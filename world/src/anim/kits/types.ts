@@ -36,6 +36,7 @@ export type Ctx = {
   stops: Spot[];
   origin: Origin;
   robot: boolean;
+  back?: number;
   book?: BookView | null;
 };
 

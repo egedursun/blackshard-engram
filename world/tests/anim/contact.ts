@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ActorFrame } from "../../src/anim/actor";
 import { applyPose } from "../../src/character/pose";
 import { buildRig } from "../../src/character/rig";
-import { lookFor, type BodyType } from "../../src/character/outfit";
+import { BUILDS, lookFor, type BodyType, type Build } from "../../src/character/outfit";
 import { buildProp } from "../../src/fx/props";
 import { heldMatrix, palmWorld } from "../../src/fx/held";
 import { HELD_REACH } from "./beat";
@@ -105,12 +105,12 @@ function endOf(c: Case, anchor: Anchor, local: THREE.Vector3): End {
 
 type Face = { rig: ReturnType<typeof buildRig>; mouth: THREE.Mesh; ears: THREE.Mesh[] };
 
-const faces = new Map<BodyType, Face>();
+const faces = new Map<string, Face>();
 
-function faceOf(body: BodyType): Face {
-  let f = faces.get(body);
+function faceOf(body: BodyType, build: Build): Face {
+  let f = faces.get(`${body}:${build}`);
   if (f) return f;
-  const rig = buildRig(lookFor(body));
+  const rig = buildRig(lookFor(body, undefined, build));
   let mouth: THREE.Mesh | null = null;
   const ears: THREE.Mesh[] = [];
   rig.root.traverse((o) => {
@@ -119,7 +119,7 @@ function faceOf(body: BodyType): Face {
   });
   if (!mouth || ears.length !== 2) throw new Error(`${body} rig has no mouth or ears`);
   f = { rig, mouth, ears };
-  faces.set(body, f);
+  faces.set(`${body}:${build}`, f);
   return f;
 }
 
@@ -148,10 +148,10 @@ function probe(face: Face, af: ActorFrame, at: Anchor): Probe {
 
 type Sample = { t: number; d: number; aim: number; held: number; missing: boolean };
 
-function measure(c: Case, item: string | null, body: BodyType): Sample[] {
+function measure(c: Case, item: string | null, body: BodyType, build: Build): Sample[] {
   const m = move(c.id);
-  const run = runFor(m, item, { body });
-  const face = faceOf(body);
+  const run = runFor(m, item, { body, build });
+  const face = faceOf(body, build);
   const out: Sample[] = [];
   const n = Math.max(1, Math.round((c.window[1] - c.window[0]) * FPS));
   for (let i = 0; i <= n; i++) {
@@ -183,18 +183,19 @@ export function contactSuite(cases: Case[]): void {
         const problems: string[] = [];
         const m = move(c.id);
         for (const body of bodiesFor(m))
-          for (const item of itemsFor(m)) {
-            const s = measure(c, item, body);
-            const where = `${body} ${item ?? "in place"}`;
-            const missing = s.filter((x) => x.missing);
-            if (missing.length) problems.push(`${where}: no ${c.prop} in hand at ${missing[0].t.toFixed(2)}`);
-            const far = s.filter((x) => !x.missing && x.d > CONTACT);
-            if (far.length) problems.push(`${where}: working end ${Math.max(...far.map((x) => x.d)).toFixed(3)} m from the ${c.anchor.join("/")} (first at ${far[0].t.toFixed(2)})`);
-            const off = s.filter((x) => !x.missing && x.aim > AIM[c.shape]);
-            if (off.length) problems.push(`${where}: points ${Math.max(...off.map((x) => x.aim)).toFixed(0)}° off the ${c.anchor.join("/")} (first at ${off[0].t.toFixed(2)})`);
-            const loose = s.filter((x) => !x.missing && x.held > HELD_REACH);
-            if (loose.length) problems.push(`${where}: ${c.prop} ${Math.max(...loose.map((x) => x.held)).toFixed(3)} m from the ${c.hand} palm (first at ${loose[0].t.toFixed(2)})`);
-          }
+          for (const build of BUILDS)
+            for (const item of itemsFor(m)) {
+              const s = measure(c, item, body, build);
+              const where = `${body} ${build} ${item ?? "in place"}`;
+              const missing = s.filter((x) => x.missing);
+              if (missing.length) problems.push(`${where}: no ${c.prop} in hand at ${missing[0].t.toFixed(2)}`);
+              const far = s.filter((x) => !x.missing && x.d > CONTACT);
+              if (far.length) problems.push(`${where}: working end ${Math.max(...far.map((x) => x.d)).toFixed(3)} m from the ${c.anchor.join("/")} (first at ${far[0].t.toFixed(2)})`);
+              const off = s.filter((x) => !x.missing && x.aim > AIM[c.shape]);
+              if (off.length) problems.push(`${where}: points ${Math.max(...off.map((x) => x.aim)).toFixed(0)}° off the ${c.anchor.join("/")} (first at ${off[0].t.toFixed(2)})`);
+              const loose = s.filter((x) => !x.missing && x.held > HELD_REACH);
+              if (loose.length) problems.push(`${where}: ${c.prop} ${Math.max(...loose.map((x) => x.held)).toFixed(3)} m from the ${c.hand} palm (first at ${loose[0].t.toFixed(2)})`);
+            }
         expect(problems).toEqual([]);
       });
     }

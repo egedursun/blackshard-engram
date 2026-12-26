@@ -13,7 +13,7 @@ import { spot } from "../../spots";
 import { leanBody } from "../../stance";
 import { angleLerp, blend, body, bump, clamp01, easedSpeed, lerp3, num, ramp, smooth, standing, walkTrack } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
-import { camSide, effect, hinge, palmLocal, reach, tool } from "./common";
+import { camSide, effect, hinge, palmLocal, reach, sidestep, tool } from "./common";
 
 export const ORB_TONES = ["#22d3ee", "#8b6cff", "#f472b6"];
 
@@ -172,9 +172,9 @@ function listFrame(s: Spot, t: number): Frame {
   const [b0, b1] = CAB.back;
   let f: Frame;
   if (t < o0) f = standing(a.x, a.y, h0, t);
-  else if (t < o1) f = stroll(a, b, (t - o0) / (o1 - o0), o1 - o0, t, (k) => h0 + w.dir * CAB.outTurn * Math.sin(Math.PI * k));
+  else if (t < o1) f = sidestep(line(a, b, (k) => h0 + w.dir * CAB.outTurn * Math.sin(Math.PI * k)), (t - o0) / (o1 - o0), t);
   else if (t < b0) f = standing(b.x, b.y, h0, t);
-  else if (t < b1) f = stroll(b, a, (t - b0) / (b1 - b0), b1 - b0, t, () => h0);
+  else if (t < b1) f = sidestep(line(b, a, () => h0), (t - b0) / (b1 - b0), t);
   else f = standing(a.x, a.y, h0, t);
   const g = listGaze(s, t);
   f.look = { p: m(s, g.x, g.y, cabinetGeom(s.place).front), w: 1 };

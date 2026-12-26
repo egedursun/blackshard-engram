@@ -11,7 +11,8 @@ import { copiesOf, spot } from "../../src/anim/spots";
 import { applyPose } from "../../src/character/pose";
 import { JOINTS } from "../../src/character/rig";
 import { buildRig } from "../../src/character/rig";
-import { BODIES, lookFor, type BodyType } from "../../src/character/outfit";
+import { BODIES, lookFor, type BodyType, type Build } from "../../src/character/outfit";
+import type { Curve } from "../../src/anim/bake";
 import { buildRobotRig } from "../../src/character/robot";
 import { heldLayer } from "../../src/fx/held";
 import { buildLive } from "../../src/fx/live";
@@ -127,11 +128,11 @@ export function staticSolids(area: Box, skip: Set<string>): Solid[] {
 
 export type Run = { actor: Actor; item: string | null; spot: Spot | null; end: number; stop: number | null; cut: boolean };
 
-export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number | null; cut?: boolean; loops?: number; body?: BodyType; robot?: boolean; book?: BookView | null } = {}): Run {
+export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number | null; cut?: boolean; loops?: number; body?: BodyType; build?: Build; robot?: boolean; book?: BookView | null; curves?: Map<string, Curve> } = {}): Run {
   const s = itemId ? spot(itemId) : null;
   const inPlace = m.item === null || m.item === IN_PLACE;
   const start = inPlace ? IN_PLACE_SPOT : m.startAt ? m.startAt(s!) : { x: s!.stand.x, y: s!.stand.y, heading: s!.look };
-  const actor = new Actor({ start, robot: opts.robot ?? m.group === "robot", body: opts.body });
+  const actor = new Actor({ start, robot: opts.robot ?? m.group === "robot", body: opts.body, build: opts.build, curves: opts.curves });
   actor.push({ type: "animation_start", start: 0, animation: m.id, item: inPlace ? null : itemId, book: opts.book ?? null });
   const loops = opts.loops ?? LOOPS;
   const stop = opts.stop === undefined ? m.enter + m.loop * loops : opts.stop;

@@ -548,15 +548,15 @@ pub const SLIM: [Delta; 9] = [
 ];
 
 pub const LARGE: [Delta; 9] = [
-    delta("neck", 1.1, 1.1),
-    delta("chest", 1.04, 1.08),
-    delta("waist", 1.03, 1.06),
-    delta("hips", 1.04, 1.08),
+    delta("neck", 1.12, 1.12),
+    delta("chest", 1.12, 1.16),
+    delta("waist", 1.2, 1.24),
+    delta("hips", 1.12, 1.14),
     delta("shoulder", 1.1, 1.1),
-    delta("upperArm", 1.1, 1.06),
-    delta("forearm", 1.06, 1.0),
-    delta("thigh", 1.08, 1.04),
-    delta("shin", 1.06, 1.04),
+    delta("upperArm", 1.16, 1.16),
+    delta("forearm", 1.12, 1.12),
+    delta("thigh", 1.16, 1.16),
+    delta("shin", 1.1, 1.1),
 ];
 
 pub const BUILDS: [Build; 3] = [
@@ -671,3 +671,10 @@ pub const TRAINER_SOLE: &str = "#eef1f5";
 pub const LIGHTER_PERMILLE: u32 = 120;
 pub const DEEPER_PERMILLE: u32 = 160;
 pub const STUBBLE_PERMILLE: u32 = 300;
+pub const STAND_BACK_PERMILLE: u32 = 1000;
+pub const BELLY_OUT_PERMILLE: u32 = 500;
+pub const BELLY_WIDTH_PERMILLE: u32 = 880;
+pub const BELLY_HEIGHT_PERMILLE: u32 = 800;
+pub const BELLY_DROP_PERMILLE: u32 = 100;
+pub const BELLY_SINK_PERMILLE: u32 = 150;
+pub const ARM_BULK_PERMILLE: u32 = 900;
