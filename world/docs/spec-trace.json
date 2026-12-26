@@ -2485,7 +2485,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:209",
+     "at": "src/panel/controller.ts:210",
      "has": "this.doc.addEventListener("
     },
     {
@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:701",
+     "at": "src/panel/strings.ts:703",
      "has": "approvalWaitOne:"
     }
    ],
@@ -7491,11 +7491,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:398",
+     "at": "src/panel/conversation.tsx:399",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:393",
+     "at": "src/panel/conversation.tsx:394",
      "has": "function Warning"
     }
    ],
@@ -7873,15 +7873,15 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:437",
+     "at": "src/panel/conversation.tsx:438",
      "has": "export function Conversation"
     },
     {
-     "at": "src/ui/chat/composer.tsx:293",
+     "at": "src/ui/chat/composer.tsx:294",
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:339",
+     "at": "src/panel/conversation.tsx:340",
      "has": "function Queue"
     },
     {
@@ -8025,7 +8025,7 @@
      "has": "pub fn safe_len"
     },
     {
-     "at": "server/src/conversations.rs:335",
+     "at": "server/src/conversations.rs:336",
      "has": "pub async fn file"
     },
     {
@@ -8204,7 +8204,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:139",
+     "at": "src/panel/strings.ts:141",
      "has": "deleteBody:"
     },
     {
@@ -8293,7 +8293,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1014",
+     "at": "src/panel/controller.ts:1025",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8320,7 +8320,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1081",
+     "at": "src/panel/controller.ts:1092",
      "has": "stop(): void {"
     }
    ],
@@ -8472,7 +8472,7 @@
    "text": "No system (or developer) messages are sent.",
    "impl": [
     {
-     "at": "server/src/request.rs:115",
+     "at": "server/src/request.rs:137",
      "has": "pub fn messages"
     }
    ],
@@ -8489,7 +8489,7 @@
    "text": "Messages go in order: first message, compaction summary if any, messages after it, then the new message.",
    "impl": [
     {
-     "at": "server/src/request.rs:115",
+     "at": "server/src/request.rs:137",
      "has": "pub fn messages"
     }
    ],
@@ -8507,7 +8507,7 @@
    "text": "The summary goes as a user message headed 'what you remember from the earlier part of this conversation'.",
    "impl": [
     {
-     "at": "server/src/request.rs:120",
+     "at": "server/src/request.rs:142",
      "has": "out.push("
     },
     {
@@ -8528,7 +8528,7 @@
    "text": "A silent answer is sent back as an assistant message with empty content.",
    "impl": [
     {
-     "at": "server/src/request.rs:69",
+     "at": "server/src/request.rs:91",
      "has": "Role::Agent => {"
     },
     {
@@ -8549,7 +8549,7 @@
    "text": "Files in earlier messages are not resent; '(gösterdi: name)' lines are written instead.",
    "impl": [
     {
-     "at": "server/src/request.rs:54",
+     "at": "server/src/request.rs:76",
      "has": "fn old_turn"
     },
     {
@@ -8582,7 +8582,7 @@
    "text": "New files go inline as base64 data parts: images as image_url, others as file with filename.",
    "impl": [
     {
-     "at": "server/src/request.rs:76",
+     "at": "server/src/request.rs:98",
      "has": "fn new_turn"
     },
     {
@@ -8658,7 +8658,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:935",
+     "at": "src/panel/controller.ts:936",
      "has": "async attach(files: File[]):"
     },
     {
@@ -9391,7 +9391,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:575",
+     "at": "src/panel/controller.ts:576",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -9741,7 +9741,7 @@
      "has": "let wrote"
     },
     {
-     "at": "server/src/request.rs:88",
+     "at": "server/src/request.rs:110",
      "has": "let Some"
     }
    ],
@@ -12076,7 +12076,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:571",
+     "at": "src/panel/controller.ts:572",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12547,7 +12547,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:209",
+     "at": "src/panel/controller.ts:210",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12575,7 +12575,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1024",
+     "at": "src/panel/controller.ts:1035",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12602,7 +12602,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1024",
+     "at": "src/panel/controller.ts:1035",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12629,7 +12629,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1084",
+     "at": "src/panel/controller.ts:1095",
      "has": "this.say("
     }
    ],
@@ -12656,7 +12656,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:755",
+     "at": "src/panel/controller.ts:756",
      "has": "this.say("
     }
    ],
@@ -12700,7 +12700,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:242",
+     "at": "src/panel/controller.ts:243",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -13035,7 +13035,7 @@
    "text": "GET /api/files/{id} serves drawings, songs and documents downloaded from BlackShard.",
    "impl": [
     {
-     "at": "server/src/conversations.rs:335",
+     "at": "server/src/conversations.rs:336",
      "has": "pub async fn file"
     }
    ],
@@ -14800,7 +14800,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:575",
+     "at": "src/panel/controller.ts:576",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14859,7 +14859,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:614",
+     "at": "src/panel/controller.ts:615",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14894,11 +14894,11 @@
    "text": "The browser asks for notification permission.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:113",
+     "at": "src/panel/controller.ts:114",
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1019",
+     "at": "src/panel/controller.ts:1030",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15342,7 +15342,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:393",
+     "at": "src/panel/conversation.tsx:394",
      "has": "function Warning"
     }
    ],
@@ -16163,7 +16163,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:402",
+     "at": "src/panel/strings.ts:404",
      "has": "stepPersonMore:"
     }
    ],
@@ -17702,7 +17702,7 @@
    "text": "Old files are not sent again; their name is written instead.",
    "impl": [
     {
-     "at": "server/src/request.rs:60",
+     "at": "server/src/request.rs:82",
      "has": "let showed"
     }
    ],
@@ -24395,7 +24395,7 @@
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:43",
+     "at": "src/ui/chat/collective/talk-parts.tsx:52",
      "has": "export function ReceivedFiles("
     }
    ],
@@ -24414,7 +24414,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:603",
+     "at": "src/panel/controller.ts:604",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
@@ -24435,7 +24435,7 @@
      "has": "Words::ReplyFrom => ("
     },
     {
-     "at": "server/src/request.rs:57",
+     "at": "server/src/request.rs:79",
      "has": "Role::Engram | Role::Notice =>"
     }
    ],
@@ -24494,7 +24494,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:171",
+     "at": "src/ui/chat/collective/contact-frame.tsx:173",
      "has": "{owner && <BlockButton"
     }
    ],
@@ -24578,7 +24578,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:140",
+     "at": "src/panel/strings.ts:142",
      "has": "deleteEngram:"
     }
    ],

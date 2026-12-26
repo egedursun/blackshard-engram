@@ -5,9 +5,12 @@ import type { MessageView } from "../../src/protocol";
 import { LangContext } from "../../src/ui/i18n";
 import { CollectiveApiContext, type CollectiveApi, type CollectiveState, type OfferView, type TalkMessage } from "../../src/ui/chat/collective/api";
 import { ContactFrame } from "../../src/ui/chat/collective/contact-frame";
+import { CollectiveNote } from "../../src/ui/chat/collective/talk-parts";
 import { fullTime } from "../../src/ui/chat/clock";
 import { msg, rig, settle, snapshot } from "./rig";
 import { COLLECTIVE_WORDS } from "../../src/ui/chat/collective/words";
+
+const BLACKSHARD = import.meta.glob<string>(["../../../src/components/chat/collective/transcript-dialog.tsx", "../../../src/pages/chat/talk/talk-parts.tsx", "../../../src/pages/chat/message-row.tsx", "../../../src/components/chat/collective/offers.tsx"], { query: "?raw", import: "default", eager: true });
 
 const PEER = "a".repeat(32);
 const CHAT = "chatayse01";
@@ -335,6 +338,40 @@ describe("The contact frame", () => {
     const second = await found("[data-contact-dialog]");
     expect(second.querySelector("[data-block]")).toBeNull();
     expect(second.querySelector("[data-pay-limit]")).toBeNull();
+  });
+
+  it("a reply in the contact dialog is framed like BlackShard's transcript: the peer's avatar beside the PeerBubble", async () => {
+    const input = JSON.stringify({ to: PEER, specters: ["expert"], message: "Merhaba", price: 1 });
+    const result = JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: CHAT });
+    shown(fakeApi(stateOf()), <ContactFrame input={input} result={result} running={false} failed={false} at={1} messages={[reply()]} />);
+    fireEvent.click(await found("[data-contact-frame] button"));
+    const entry = (await found("[data-contact-dialog]")).querySelector('[data-entry="reply"]') as HTMLElement;
+    const transcript = BLACKSHARD["../../../src/components/chat/collective/transcript-dialog.tsx"];
+    const talk = BLACKSHARD["../../../src/pages/chat/talk/talk-parts.tsx"];
+    expect(transcript).toContain(`<div key={e.key} className="${entry.className.trim()}">`);
+    const avatar = entry.firstElementChild as HTMLElement;
+    expect(transcript).toContain('className="mt-0.5 size-7 rounded-full text-[11px]"');
+    for (const c of ["mt-0.5", "size-7", "rounded-full", "text-[11px]"]) expect(avatar.className.split(" ")).toContain(c);
+    const bubble = entry.querySelector("[data-peer-bubble]") as HTMLElement;
+    expect(bubble.textContent).toContain("Bunu yaparım.");
+    expect(talk).toContain('"w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]"');
+    expect(bubble.className).toContain("w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]");
+    expect(entry.querySelector(".space-y-1")!.textContent).toContain("Ayşe");
+    expect(entry.textContent).not.toContain(COLLECTIVE_WORDS.tr.world.network);
+  });
+
+  it("a Collective notice and an offer note keep BlackShard's pill and notice framing", async () => {
+    const view = shown(fakeApi(stateOf()), <><CollectiveNote kind="notice" state="" cause={null} text="Bağlantı koptu" name="Ayşe" /><CollectiveNote kind="offer" state="expired" cause={null} text="" name="Ayşe" /></>);
+    const row = BLACKSHARD["../../../src/pages/chat/message-row.tsx"];
+    const notice = view.container.querySelector('[data-notice="notice"] > span') as HTMLElement;
+    expect(row).toContain(`<span className="${notice.className}">`);
+    const pill = view.container.querySelector("span.ring-inset.text-\\[11\\.5px\\]") as HTMLElement;
+    const bsOffers = BLACKSHARD["../../../src/components/chat/collective/offers.tsx"];
+    expect(bsOffers).toContain('muted: "bg-accent/60 text-muted-foreground ring-border/60"');
+    for (const c of ["inline-flex", "w-fit", "items-center", "gap-1.5", "px-3", "py-1", "text-[11.5px]", "font-medium", "ring-1", "ring-inset", "bg-accent/60", "text-muted-foreground", "ring-border/60"]) {
+      expect(bsOffers).toContain(c);
+      expect(pill.className.split(" ")).toContain(c);
+    }
   });
 
   it("a custom Specter shows its own name, and an unknown one its id", async () => {

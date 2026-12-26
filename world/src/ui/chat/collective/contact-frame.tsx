@@ -15,7 +15,7 @@ import { DeliveryChip, OfferSlot, OffersScope } from "./offers";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
 import { BlockButton, PayLimitNote, ReportButton } from "./report";
 import { formatCredits, specterNameOf, useCollective, useWords } from "./shared";
-import { CollectiveNote, DeliveryNote, ReceivedFiles } from "./talk-parts";
+import { CollectiveNote, DeliveryNote, PeerBubble, ReceivedFiles } from "./talk-parts";
 
 export type ContactInput = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 export type ContactResult = { message_id?: string; conversation?: string; chat_id?: string };
@@ -121,6 +121,7 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
             tracked={talk?.messages ?? []}
             entries={entriesOf(messages, chat, talk?.messages ?? [], { text, at, message_id: r.message_id, files: fileCount })}
             avatar={avatar("size-8")}
+            photo={photoOf(person?.photo, to)}
             onChanged={loaded.reload}
             onCancel={cancel}
           />
@@ -144,10 +145,11 @@ function ContactDialog(props: {
   tracked: TalkMessage[];
   entries: Entry[];
   avatar: ReactNode;
+  photo: string | null;
   onChanged: () => void;
   onCancel: (id: string) => void;
 }) {
-  const { open, onClose, chat, name, peer, blocked, owner, payLimit, specters, spent, tracked, entries, avatar, onChanged, onCancel } = props;
+  const { open, onClose, chat, name, peer, blocked, owner, payLimit, specters, spent, tracked, entries, avatar, photo, onChanged, onCancel } = props;
   const w = useWords();
   const lang = useLang();
   const C = w.talk.contact;
@@ -190,19 +192,18 @@ function ContactDialog(props: {
                   {e.tracked && <DeliveryNote message={e.tracked} onCancel={onCancel} />}
                 </div>
               ) : e.side === "reply" ? (
-                <div key={e.key} data-entry="reply" className="group max-w-[85%] space-y-1">
-                  <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    {name} · <Clock at={e.at} />
-                  </p>
-                  {e.message.collective?.delivers && <DeliveryChip />}
-                  <ReceivedFiles message={e.message.message_id} files={e.message.collective?.files ?? []} />
-                  {e.text && (
-                    <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">
-                      <Markdown text={e.text} />
-                    </div>
-                  )}
-                  {e.message.collective?.offer_id && <OfferSlot id={e.message.collective.offer_id} />}
-                  {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker chat={chat} message={e.tracked} onRated={onChanged} className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
+                <div key={e.key} data-entry="reply" className="group flex max-w-[85%] gap-2.5">
+                  <EngramAvatar name={name} seed={peer || undefined} photo={photo} className="mt-0.5 size-7 rounded-full text-[11px]" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      {name} · <Clock at={e.at} />
+                    </p>
+                    {e.message.collective?.delivers && <DeliveryChip />}
+                    <ReceivedFiles message={e.message.message_id} files={e.message.collective?.files ?? []} />
+                    {e.text && e.text !== "…" && <PeerBubble text={e.text} />}
+                    {e.message.collective?.offer_id && <OfferSlot id={e.message.collective.offer_id} />}
+                    {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker chat={chat} message={e.tracked} onRated={onChanged} className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
+                  </div>
                 </div>
               ) : (
                 <div key={e.key} data-entry="note">
