@@ -1,0 +1,145 @@
+# Geliştirme
+
+Türkçe · [English](../en/development.md)
+
+Bu rehber Engram World üzerinde çalışmayı anlatır: kurulum, BlackShard'ın yanında çalıştırma, denetimler ve testler, kurallar ve katkıda bulunanların kullandığı iç belgeler. Sürüm yayınlamanın kendi sayfası var: [Güncellemeler ve sürümler](updates.md).
+
+## Ön koşullar
+
+Tüm platformlar: [Node.js](https://nodejs.org) 22 (CI'ın kullandığı), [Rust](https://rustup.rs) stable ve Git. Bağlanacak bir BlackShard: bir sürüm ya da depo kökünde `npm run dev`.
+
+<details>
+<summary><b>macOS</b></summary>
+
+```bash
+xcode-select --install
+```
+</details>
+
+<details>
+<summary><b>Windows</b></summary>
+
+"Desktop development with C++" iş yüküyle Visual Studio Build Tools. WebView2, Windows 11 ve güncel Windows 10 ile gelir.
+</details>
+
+<details>
+<summary><b>Linux (Debian ya da Ubuntu)</b></summary>
+
+```bash
+sudo apt install build-essential libwebkit2gtk-4.1-dev librsvg2-dev \
+  libayatana-appindicator3-dev libdbus-1-dev pkg-config
+```
+</details>
+
+## İlk çalıştırma
+
+```bash
+git clone https://github.com/egedursun/blackshard-engram.git
+cd blackshard-engram/world
+npm ci
+npm run desktop:dev
+```
+
+`npm run desktop:dev`, Vite'ı `http://127.0.0.1:5400` üzerinde ve masaüstü uygulamasını onun üstünde başlatır. Gömülü sunucusu 7741 portunu dinler ve verisini ayrı bir klasörde, `engram-world-dev`'de tutar; böylece bir geliştirme derlemesi kurulu bir World'ün verisine hiç dokunmaz. Geliştirme kimliği `com.blackshard.world.dev`'dir.
+
+| Betik (`world/` içinde) | Ne yapar |
+|---|---|
+| `npm run desktop:dev` | Masaüstü uygulaması geliştirme kipinde (Vite 5400'de, sunucu 7741'de, veri `engram-world-dev`'de). |
+| `npm run dev` | Yalnızca ekran, 5390 portunda. `/api` ve `/ws`'yi yalnızca `ENGRAM_WORLD_SERVER` verilmişse bir sunucuya gönderir, örneğin `ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev`. Verilmezse ekran çevrimdışı açılır ve çalışan bir evrene kendiliğinden bağlanmaz. |
+| `npm run desktop:build` | Kendini hiç güncellemeyen, imzasız bir yerel derleme (macOS'ta `Engram World.app`). |
+| `npm run desktop:release` | İmzalı paketler ve güncelleyici anahtarıyla güncelleme paketleri. Sürüm iş akışı bunu kullanır; sürüm numaraları uyuşmazsa derlemeyi reddeder. |
+| `npm run desktop:licences` | `desktop/THIRD_PARTY_NOTICES.md`'yi kilit dosyalarından ve müzik kataloğundan yeniden üretir. |
+| `npm run typecheck` | Ekranın türlerini denetler. |
+| `npm test` | Ekranın birim testleri (Vitest). |
+| `npm run check` | Tür denetimi, birim testleri ve ekranın üretim derlemesi. |
+| `npm run e2e` | Gerçek bir sunucuya ve sahte bir BlackShard'a karşı başsız Chromium'da uçtan uca testler. |
+| `npm run trace` | Şartname izlenebilirlik tablosunu denetler (bkz. [Katkıda bulunanlar için](#katkıda-bulunanlar-için)). |
+
+Evren sunucusu masaüstü uygulaması olmadan, tek başına da çalışabilir. Ona kendi veri klasörünü ver: `ENGRAM_WORLD_DATA` olmadan kurulu bir World'le aynı `engram-world` klasörünü kullanır.
+
+```bash
+cd world/server
+export ENGRAM_WORLD_DATA="$HOME/engram-world-scratch"
+cargo run -- --port 7745
+cargo run -- connection-add "Ev profili" --port 7745
+```
+
+`serve` (varsayılan) dinlediği adresi yazar. `connection-add` yeni bağlantıyı, MCP adresini ve gizli başlığını yazar; `connection-list` bağlantıları listeler, `connection-move <numara> <adres>` birini başka bir BlackShard'a yönlendirir (anahtar `--key-stdin`'den ya da `ENGRAM_WORLD_API_KEY`'den okunur, asla komut satırından değil). Sunucu çalışırken bu komutlar onun kurulum API'sinden geçer.
+
+### Bir geliştirme World'ünü BlackShard'a bağlamak
+
+[Hızlı başlangıç](../../README.md#quick-start)'taki üç aşamayı geliştirme sunucusunun adresiyle izle: BlackShard'da **BlackShard için kopyala** ile servisi ekle, **İş ve araç adımlarını bildir**'i aç, sonra World'e bir BlackShard anahtarıyla gir.
+
+### Portlar ve klasörler
+
+| | Sürüm | `npm run desktop:dev` |
+|---|---|---|
+| Evren sunucusu | 7740 | 7741 |
+| Ekran | sunucu sunar | Vite, 5400 |
+| Veri klasörü | `engram-world` | `engram-world-dev` |
+| Uygulama kimliği | `com.blackshard.world` | `com.blackshard.world.dev` |
+
+`npm run dev` 5390'ı kullanır. `ENGRAM_WORLD_PORT` (1024 ya da üstü) ve `ENGRAM_WORLD_DATA` masaüstü uygulamasının portunu ve veri klasörünü değiştirir.
+
+## Denetimler
+
+`world/` içinden:
+
+```bash
+npx tsc -b
+npx vitest run
+npx vite build
+(cd server && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
+(cd desktop && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
+```
+
+Linux'ta masaüstü testlerini bir D-Bus oturumunda çalıştır: `dbus-run-session -- cargo test --locked`.
+
+Sürüm betiklerinin kendi testleri vardır:
+
+```bash
+cd desktop
+node --test release/changelog.test.mjs release/manifest.test.mjs release/signature.test.mjs \
+  release/updater-e2e.test.mjs release/version.test.mjs release/licences.test.mjs
+```
+
+### Testler
+
+| Nerede | Ne |
+|---|---|
+| `world/tests/` | Ekran ve panel için Türkçe ve İngilizce Vitest birim ve arayüz testleri, axe erişilebilirlik denetimleriyle. |
+| `world/server/src/**` ve `world/server/src/tests/` | Rust birim ve bütünleşik testleri. `testkit/`, testlerin ve uçtan uca programın kullandığı sahte bir BlackShard tutar (OpenAI uyumlu API, MCP ve kancalar). |
+| `world/desktop/tests/` | Masaüstü uygulaması: yapılandırma, anahtar zinciri, dil, bağlantılar, günlükler, bildirimler, güncelleme akışı, tek kopya, sinyaller, kapanış ve pencere. |
+| `world/e2e/` | `e2e` özelliğiyle derlenen ve kendi portlarında sahte bir BlackShard ile geçici bir veri klasörü açan `engram-world-e2e` sunucusuna karşı Playwright senaryoları. |
+| `world/desktop/release/*.test.mjs` | Değişiklik günlüğü denetimi, güncelleme kaynağı, imzalar, uçtan uca güncelleyici düzeneği, sürüm denetimi ve üçüncü taraf bildirimleri. |
+
+Uçtan uca sunucu boş portlar ve geçici bir veri klasörü seçer; çalışan bir World'e ya da BlackShard'a hiç dokunmaz.
+
+## Kurallar
+
+- **Kodda yorum yok.** Anlamı adlar, türler ve küçük fonksiyonlar taşır. Belgeler `world/docs` altında durur.
+- **Görünen her metin Türkçe ve İngilizce.** Ekran metinlerini onları kullanan kodun yanında tutar (`src/panel/strings.ts`, `info-copy.ts`, `controls-words.ts` ve diğerleri); sunucununkiler `text.rs`'te, masaüstü uygulamasınınkiler `words.rs`'tedir. Türkçe okura *sen* diye seslenir.
+- **Tek kurallar tablosu.** Sınırlar, süreler ve kataloglar kodun içine dağılmaz; `world/server/src/rules.rs` ve `rules/` ile ekranın `rules.ts` dosyalarında durur.
+- **Durum sunucunundur.** Ekran engramın ne yapacağına asla karar vermez; sunucunun gönderdiğini çizer.
+- **Kablo türleri üretilir.** `protocol.rs`'i değiştirdikten sonra `world/server`'da `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol` çalıştır ve yeniden üretilen `world/src/protocol/` dosyalarını commit'le.
+- **Yalnızca serbest varlıklar.** Uygulamayla giden her şey yeniden dağıtılabilir olmalıdır: buna izin veren Creative Commons lisanslı, CC0 ya da kamu malı müzik; sesler kodda üretilir. Her parça lisansı ve kaynağıyla `assets/music.json`'da listelenir ve `npm run desktop:licences` bunu üçüncü taraf bildirimlerine çevirir.
+- **Değişiklik günlüğü.** Bir kişinin görebileceği bir şeyi değiştiren pull request, [`world/CHANGELOG.md`](../../CHANGELOG.md)'de **[Unreleased]** altına bir satır ekler; bkz. [Güncellemeler ve sürümler](updates.md#değişiklik-günlüğü).
+
+## Katkıda bulunanlar için
+
+`world/docs/` içindeki bu iç belgeler koda dayanak olur:
+
+| Belge | Nedir |
+|---|---|
+| [`spec-trace.md`](../spec-trace.md) ve [`spec-trace.json`](../spec-trace.json) | Engram World şartnamesinin her gereksinimi, onu karşılayan kod ve testlerle. `npm run trace` üretir; bir gereksinim kanıtını kaybedince `tests/trace.test.ts` ve `server/src/tests/trace.rs` başarısız olur. |
+| [`manual-checks.md`](../manual-checks.md) | Hiçbir otomatik testin koruyamadığı gereksinimler ve bir sürümden önce onları denetlemenin tam adımları. |
+| [`ux-audit.md`](../ux-audit.md) | Arayüz denetimi (Türkçe ve İngilizce): yöntem, bulgular ve durumları. |
+
+Deponun [katkı rehberi](../../../CONTRIBUTING.md) World için de geçerlidir: büyük değişiklikleri önce bir konu açarak tartış, güvenlik sorunlarını [SECURITY.md](../../../SECURITY.md)'de anlatıldığı gibi gizlice bildir.
+
+## İlgili belgeler
+
+- [Mimari](architecture.md)
+- [HTTP API ve protokol](http-api.md)
+- [Güvenlik](security.md)
+- [Güncellemeler ve sürümler](updates.md)
