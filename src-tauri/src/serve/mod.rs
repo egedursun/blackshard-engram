@@ -276,7 +276,7 @@ impl Server {
         let config = lock(&self.running).get(profile).map(|r| r.config)?;
         if config.lan {
             if let Some(ip) = lan_ip() {
-                return Some(format!("http://{ip}:{}", config.port));
+                return Some(lan_url(ip, config.port));
             }
         }
         Some(format!("http://127.0.0.1:{}", config.port))
@@ -301,9 +301,9 @@ impl Server {
         };
         let lan = running.filter(|c| c.lan).and_then(|c| lan_ip().map(|ip| (ip, c.port)));
         let address = running.filter(|c| c.openai).map(|c| format!("http://127.0.0.1:{}/v1", c.port));
-        let lan_address = running.filter(|c| c.openai).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/v1"));
+        let lan_address = running.filter(|c| c.openai).and(lan).map(|(ip, port)| format!("{}/v1", lan_url(ip, port)));
         let mcp_address = running.filter(|c| c.mcp).map(|c| format!("http://127.0.0.1:{}/mcp", c.port));
-        let lan_mcp_address = running.filter(|c| c.mcp).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/mcp"));
+        let lan_mcp_address = running.filter(|c| c.mcp).and(lan).map(|(ip, port)| format!("{}/mcp", lan_url(ip, port)));
         let persona = crate::commands::common::persona(state).ok().map(|p| p.name);
         let last = stats.as_ref().map(|s| s.last_request_at.load(Ordering::SeqCst)).unwrap_or(0);
         Ok(Status {
@@ -365,14 +365,41 @@ fn host_name(raw: &str) -> String {
     name.trim_end_matches('.').to_ascii_lowercase()
 }
 
+fn lan_url(ip: IpAddr, port: u16) -> String {
+    format!("http://{}", SocketAddr::new(ip, port))
+}
+
+fn local_host_name() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        static NAME: OnceLock<Option<String>> = OnceLock::new();
+        NAME.get_or_init(|| {
+            let out = std::process::Command::new("/usr/sbin/scutil").args(["--get", "LocalHostName"]).output().ok()?;
+            let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            (out.status.success() && !name.is_empty()).then_some(name)
+        })
+        .clone()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
+}
+
 fn lan_names() -> Vec<String> {
-    let mut names: Vec<String> = lan_ip().map(|ip| ip.to_string()).into_iter().collect();
-    if let Ok(host) = sysinfo::System::host_name() {
-        let host = host.trim_end_matches('.').to_ascii_lowercase();
-        let short = host.split('.').next().unwrap_or_default().to_string();
-        names.extend([format!("{short}.local"), short, host]);
+    lan_names_from(lan_ip(), sysinfo::System::host_name().ok(), local_host_name())
+}
+
+fn lan_names_from(ip: Option<IpAddr>, host: Option<String>, mdns: Option<String>) -> Vec<String> {
+    let mut names: Vec<String> = ip.map(|ip| host_name(&SocketAddr::new(ip, 0).to_string())).into_iter().collect();
+    for name in host.into_iter().chain(mdns) {
+        let name = name.trim_end_matches('.').to_ascii_lowercase();
+        let short = name.split('.').next().unwrap_or_default().to_string();
+        names.extend([format!("{short}.local"), short, name]);
     }
     names.retain(|n| !n.is_empty());
+    names.sort();
+    names.dedup();
     names
 }
 
@@ -1195,7 +1222,33 @@ pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, da
 
 #[cfg(test)]
 mod tests {
-    use super::{allowed_host, mcp_cost, rejects_sampling};
+    use super::{allowed_host, lan_names_from, lan_url, mcp_cost, rejects_sampling};
+
+    fn host_of(url: &str) -> &str {
+        url.split("://").nth(1).unwrap_or(url).split('/').next().unwrap_or_default()
+    }
+
+    #[test]
+    fn every_address_a_real_client_is_given_passes_the_host_check() {
+        let world_default = "http://127.0.0.1:7731";
+        for url in [world_default, "http://localhost:7731/v1", &super::store::default_url(), "http://host.docker.internal:7731/v1"] {
+            assert!(allowed_host(Some(host_of(url)), &[]), "{url}: World's default, the stdio bridge's default and the Docker address work with network access off");
+        }
+        let ip: std::net::IpAddr = "192.168.1.20".parse().unwrap();
+        let names = lan_names_from(Some(ip), Some("Eges-MacBook-Pro.lan".into()), Some("Eges-MacBook-Pro".into()));
+        for advertised in [lan_url(ip, 7731), format!("{}/v1", lan_url(ip, 7731)), format!("{}/hooks/{}", lan_url(ip, 7731), "a".repeat(64))] {
+            assert!(allowed_host(Some(host_of(&advertised)), &names), "{advertised}: the network, MCP and webhook addresses the app shows are its own allowlist entries");
+            assert!(!allowed_host(Some(host_of(&advertised)), &[]), "{advertised} only works while network access is on");
+        }
+        for typed in ["eges-macbook-pro.local:7731", "Eges-MacBook-Pro.lan:7731", "eges-macbook-pro:7731"] {
+            assert!(allowed_host(Some(typed), &names), "{typed}: this computer's mDNS and host names");
+        }
+        for other in ["192.168.1.21:7731", "100.64.0.7:7731", "other-mac.local:7731", "eges-macbook-pro.evil.example:7731"] {
+            assert!(!allowed_host(Some(other), &names), "{other}: another machine, an overlay address nothing configures, or a lookalike");
+        }
+        let v6: std::net::IpAddr = "fd00::20".parse().unwrap();
+        assert!(allowed_host(Some(host_of(&lan_url(v6, 7731))), &lan_names_from(Some(v6), None, None)), "an IPv6 network address is written and matched in brackets");
+    }
 
     #[test]
     fn only_this_computers_own_names_reach_the_api() {
