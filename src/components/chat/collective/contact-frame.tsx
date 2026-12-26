@@ -128,9 +128,9 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
                 <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
-                <span className="min-w-0 truncate">{C.with(name)}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{C.with(name)}</span>
               </span>
-              <span className="block truncate text-[11px] text-muted-foreground">{[specterText, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
+              <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{[specterText, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
             </span>
             {result.conversation && (
               <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-brand-lavender">

@@ -195,9 +195,26 @@ const Block = memo(function Block({ text }: { text: string }) {
   );
 });
 
-export const Markdown = memo(function Markdown({ text, files = NO_FILES, className, children }: { text: string; files?: readonly FileRef[]; className?: string; children?: ReactNode }) {
+const BLOCK_START = /^\s*([-*+]\s|\d+[.)]\s|#{1,6}\s|>|```|~~~|\||([-*_])\s*\2\s*\2)/;
+const OWN_LINE = /^\s*(#{1,6}\s|```|~~~|\|)/;
+
+export function hardBreaks(text: string): string {
+  let fenced = false;
+  return text
+    .split("\n")
+    .map((line, i, all) => {
+      const fence = /^\s*(```|~~~)/.test(line);
+      if (fence) fenced = !fenced;
+      const next = all[i + 1];
+      const joins = !fenced && !fence && line.trim() !== "" && !OWN_LINE.test(line) && next !== undefined && next.trim() !== "" && !BLOCK_START.test(next);
+      return joins ? `${line.replace(/\s+$/, "")}\\` : line;
+    })
+    .join("\n");
+}
+
+export const Markdown = memo(function Markdown({ text, files = NO_FILES, className, breaks = false, children }: { text: string; files?: readonly FileRef[]; className?: string; breaks?: boolean; children?: ReactNode }) {
   const cites = useCites();
-  const shown = useMemo(() => unwrapCitations(text, cites), [text, cites]);
+  const shown = useMemo(() => unwrapCitations(breaks ? hardBreaks(text) : text, cites), [text, cites, breaks]);
   const blocks = useMemo(() => splitBlocks(shown), [shown]);
   return (
     <Files.Provider value={files}>

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Ban, CalendarClock, ChevronDown, CircleCheck, CircleSlash, Clock3, FileSignature, Hourglass, Loader2, PackageCheck, Undo2, Wallet } from "lucide-react";
+import { ArrowDownToLine, Ban, CalendarClock, ChevronDown, CircleCheck, CircleSlash, Clock3, FileSignature, Hourglass, Loader2, PackageCheck, Undo2, Wallet } from "lucide-react";
 
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
@@ -11,10 +11,27 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { useCollectiveApi, type OfferState, type OfferView } from "./api";
 import { formatCredits, formatDateTime, useAction, useWords, type Loaded } from "./shared";
 import { RULES, type CollectiveWords } from "./words";
+import { shortId } from "../engram/shared";
 
 export const LIVE: readonly OfferState[] = ["open", "accepted"];
 
 export const WAIT_NOTE_MS = 1200;
+
+export function deliveryAnchor(offer: string): string {
+  return `offer-delivery-${offer}`;
+}
+
+function reducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+function scrollToDelivery(offer: string) {
+  const target = document.getElementById(deliveryAnchor(offer));
+  if (!target) return;
+  target.scrollIntoView?.({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+}
 
 const OffersContext = createContext<{ chat: string; loaded: Loaded } | null>(null);
 
@@ -180,7 +197,7 @@ export function AcceptDialog({ chat, offer, open, onOpenChange, onAccepted }: { 
     }
   }, [open, action.clear]);
   const price = w.credits(formatCredits(offer.priceMicro, lang));
-  const name = offer.peerName || offer.peer.slice(0, 12);
+  const name = offer.peerName || shortId(offer.peer);
   const accept = () =>
     void action.run(async () => {
       const done = await api.accept(chat, offer.id);
@@ -235,7 +252,7 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
   const [shown, setShown] = useState<OfferView>(offer);
   useEffect(() => setShown(offer), [offer]);
   const decline = useAction();
-  const name = shown.peerName || shown.peer.slice(0, 12);
+  const name = shown.peerName || shortId(shown.peer);
   const price = w.credits(formatCredits(shown.priceMicro, lang));
   const by = acted(w, shown);
   const facts: { label: string; value: string; tone?: "success" | "warning"; hint?: string }[] = [
@@ -275,9 +292,11 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
           {by && <p className="font-medium text-foreground/80">{by}</p>}
         </div>
       </div>
-      {shown.state === "open" && !owner && (
+      {(shown.state === "open" || shown.state === "delivered") && !owner && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 px-3.5 py-2.5 max-md:flex-col-reverse max-md:items-stretch">
           <InlineError message={decline.error} className="mr-auto" />
+          {shown.state === "open" && (
+          <>
           <Button
             size="sm"
             variant="ghost"
@@ -294,6 +313,16 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
           <Button size="sm" data-offer-accept disabled={decline.busy || accepting} onClick={() => setAccepting(true)}>
             <CircleCheck /> {O.accept(price)}
           </Button>
+          </>
+          )}
+          {shown.state === "delivered" &&
+            (shown.deliveryChat ? (
+              <Button size="sm" variant="ghost" data-offer-delivery-link className="text-brand-lavender" onClick={() => scrollToDelivery(shown.id)}>
+                <ArrowDownToLine /> {O.deliveredLink}
+              </Button>
+            ) : (
+              <span className="text-[12px] text-muted-foreground">{O.deliveredWaiting}</span>
+            ))}
         </footer>
       )}
       {!owner && <AcceptDialog chat={chat} offer={shown} open={accepting} onOpenChange={setAccepting} onAccepted={changed} />}
@@ -319,7 +348,7 @@ export function OfferSlot({ id, className }: { id: string; className?: string })
 export function Pill({ tone, icon: Icon, children }: { tone: "violet" | "success" | "warning" | "muted"; icon: typeof Clock3; children: ReactNode }) {
   const tones = { violet: "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25", success: "bg-success/10 text-success ring-success/25", warning: "bg-warning/10 text-warning ring-warning/25", muted: "bg-accent/60 text-muted-foreground ring-border/60" };
   return (
-    <span className={cn("inline-flex w-fit max-w-full items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone])}>
+    <span className={cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone])}>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </span>
@@ -331,20 +360,20 @@ export function OfferStateNote({ name, state, cause }: { name: string; state: st
   const M = w.offers.marker;
   if (state === "accepted" || state === "declined") {
     return (
-      <div data-offer-note={state} className="flex justify-center">
+      <li data-offer-note={state} className="flex justify-center outline-none">
         <Pill tone={state === "accepted" ? "violet" : "muted"} icon={state === "accepted" ? CircleCheck : CircleSlash}>
           {state === "accepted" ? w.world.decided.accepted(name) : w.world.decided.declined(name)}
         </Pill>
-      </div>
+      </li>
     );
   }
   const text = state === "withdrawn" ? M.withdrawn(name) : state === "expired" ? M.expired(name) : M.refunded[refundReason(cause)](name);
   return (
-    <div data-offer-note={state} className="flex justify-center">
+    <li data-offer-note={state} className="flex justify-center outline-none">
       <Pill tone={state === "refunded" ? "warning" : "muted"} icon={state === "refunded" ? Wallet : state === "expired" ? CalendarClock : Undo2}>
         {text}
       </Pill>
-    </div>
+    </li>
   );
 }
 
