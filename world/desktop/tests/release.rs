@@ -299,7 +299,7 @@ fn release_secrets_reach_only_the_steps_that_sign() {
     let package: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../package.json")).unwrap()).unwrap();
     assert!(
-        changelog.contains(&format!("## {}", package["version"].as_str().unwrap())),
+        changelog.contains(&format!("## [{}]", package["version"].as_str().unwrap())),
         "the current version has release notes"
     );
 }

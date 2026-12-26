@@ -261,6 +261,21 @@ pub fn mirror_all(data: &crate::user_data::UserData, conn: &Connection) -> AppRe
     Ok(())
 }
 
+pub fn set_key(conn: &Connection, id: &str, key: Option<&str>) -> AppResult<()> {
+    conn.execute("UPDATE artifacts SET key_id = ?2 WHERE id = ?1", params![id, key])?;
+    Ok(())
+}
+
+pub fn key_of(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    Ok(conn.query_row("SELECT key_id FROM artifacts WHERE id = ?1", params![id.trim().to_ascii_lowercase()], |r| r.get::<_, Option<String>>(0)).optional()?.flatten())
+}
+
+pub fn made_by(conn: &Connection, key: &str) -> AppResult<std::collections::HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT id FROM artifacts WHERE key_id = ?1")?;
+    let rows = stmt.query_map(params![key], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Artifact>> {
     Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM artifacts WHERE id = ?1"), params![id.trim().to_ascii_lowercase()], map).optional()?)
 }
