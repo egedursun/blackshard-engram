@@ -3,7 +3,7 @@ mod common;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use common::{place, Fixed};
+use common::{deadline, place, Fixed, Helper};
 use engram_world_desktop::shell::{self, Screen, BLANK, MAIN};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 use tauri::{App, Manager};
@@ -37,18 +37,12 @@ fn pump() {
 fn pump() {}
 
 fn second(identifier: &str) -> std::process::ExitStatus {
-    let mut child = Command::new(std::env::current_exe().unwrap())
+    let child = Command::new(std::env::current_exe().unwrap())
         .args(["second_instance_role", MARK, "--exact", "--test-threads=1"])
         .env(ROLE, identifier)
         .spawn()
         .unwrap();
-    loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            return status;
-        }
-        pump();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    Helper(child).finish(Duration::from_secs(30), pump)
 }
 
 fn until(what: impl Fn() -> bool) -> bool {
@@ -97,6 +91,7 @@ fn second_instance_role() {
 
 #[test]
 fn a_second_instance_opens_the_closed_window_of_the_first_and_exits() {
+    let _bound = deadline("the single instance test", Duration::from_secs(120));
     let identifier = format!("com.blackshard.world.test.p{}", std::process::id());
     let dir = tempfile::tempdir().unwrap();
     let app = first(&identifier);

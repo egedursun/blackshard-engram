@@ -7,6 +7,7 @@ pub mod logs;
 pub mod menu;
 pub mod notices;
 pub mod plain;
+pub mod rules;
 pub mod screen;
 pub mod server;
 pub mod shell;
