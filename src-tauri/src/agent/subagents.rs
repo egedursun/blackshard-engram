@@ -560,12 +560,13 @@ impl Steps {
 }
 
 fn save(data: &UserData, helper: &Live, status: &str, steps: &Steps, report: Option<&str>, finished: Option<i64>) {
-    if let Ok(conn) = data.conn() {
-        let _ = conn.execute(
+    let saved = data.conn().and_then(|conn| {
+        Ok(conn.execute(
             "UPDATE agent_helper_runs SET status = ?3, steps = ?4, tool = ?5, blocks = ?6, report = ?7, finished_at = ?8 WHERE run_id = ?1 AND idx = ?2",
             params![helper.run_id, helper.index as i64, status, steps.count as i64, steps.tool, Value::Array(steps.blocks.clone()).to_string(), report, finished],
-        );
-    }
+        )?)
+    });
+    crate::noted::kept("helper_save", saved);
 }
 
 fn emit<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, helper: &Live) {
@@ -845,7 +846,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             let done = views.iter().all(|h| h.status != "running");
             if done {
                 if let Ok(conn) = ctx.data.conn() {
-                    let _ = take_delivery(&conn, &run_id);
+                    crate::noted::kept("helper_delivery", take_delivery(&conn, &run_id));
                 }
             }
             let told = ctx.data.conn().ok().and_then(|c| messages_of_run(&c, &run_id, true).ok()).unwrap_or_default();
@@ -996,7 +997,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             };
             let views = ctx.data.conn().ok().and_then(|c| of_run(&c, &run_id).ok()).unwrap_or_default();
             if let Ok(conn) = ctx.data.conn() {
-                let _ = take_delivery(&conn, &run_id);
+                crate::noted::kept("helper_delivery", take_delivery(&conn, &run_id));
             }
             let all_failed = outcomes.iter().all(|o| o.as_ref().map(|o| !o.ok).unwrap_or(true));
             let body = json!({ "run_id": run_id, "reports": reports_json(&views) }).to_string();

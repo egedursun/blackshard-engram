@@ -399,7 +399,7 @@ pub fn tick<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, now: i6
     let due = match stored.next_at {
         None => {
             stored.next_at = Some(next_slot(&stored.settings, after(&stored.settings, now)));
-            let _ = store(data, &stored);
+            crate::noted::kept("proactive_state", store(data, &stored));
             return;
         }
         Some(at) => at <= now,
@@ -628,7 +628,7 @@ pub async fn run<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     }
     recorder.publish(app, data, true);
     if felt {
-        let _ = super::inner::spend(data, &inner);
+        crate::noted::kept("proactive_spend", super::inner::spend(data, &inner));
     }
     let Ok(mut stored) = load(data) else { return };
     stored.last_reasons = reasons;
@@ -649,7 +649,7 @@ pub async fn run<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
             stored.last_error = Some(e.to_string());
         }
     }
-    let _ = store(data, &stored);
+    crate::noted::kept("proactive_state", store(data, &stored));
     drop(_released);
     crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
 }
@@ -733,7 +733,7 @@ fn drop_if_empty<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, se
             stored.session_id = None;
         }
         stored.people.retain(|_, id| id != session);
-        let _ = store(data, &stored);
+        crate::noted::kept("proactive_state", store(data, &stored));
     }
     crate::alerts::emit_for(app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
 }

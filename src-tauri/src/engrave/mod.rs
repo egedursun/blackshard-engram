@@ -242,7 +242,7 @@ impl Engraver {
         let _commit = crate::state::lock(&self.commit);
         if !token.is_cancelled() && self.current(profile, generation) {
             if let Ok(conn) = launch.data.conn() {
-                let _ = store::set_style_error(&conn, failure.as_deref());
+                crate::noted::kept("engrave_style_error", store::set_style_error(&conn, failure.as_deref()));
             }
         }
         let mut styling = crate::state::lock(&self.styling);
@@ -290,7 +290,7 @@ impl Engraver {
             if let Ok(Some(mut job)) = store::job(&conn) {
                 job.state = store::JobState::Paused;
                 job.error = Some(error);
-                let _ = store::set_job(&conn, &job);
+                crate::noted::kept("engrave_pause", store::set_job(&conn, &job));
             }
         }
     }

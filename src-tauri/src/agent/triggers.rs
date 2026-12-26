@@ -753,15 +753,16 @@ async fn tick<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Ar
     let ready = data.conn().ok().and_then(|c| due(&c, now).ok()).unwrap_or_default();
     for trigger in ready {
         let next = next_run(&trigger.kind, &trigger.spec, now).ok().flatten();
-        if let Ok(conn) = data.conn() {
-            let _ = conn.execute("UPDATE agent_triggers SET next_run_at = ?2, enabled = CASE WHEN ?2 IS NULL THEN 0 ELSE enabled END WHERE id = ?1", params![trigger.id, next]);
+        let advanced = crate::noted::kept("trigger_next_run", data.conn().and_then(|conn| Ok(conn.execute("UPDATE agent_triggers SET next_run_at = ?2, enabled = CASE WHEN ?2 IS NULL THEN 0 ELSE enabled END WHERE id = ?1", params![trigger.id, next])?)));
+        if advanced.is_none() {
+            continue;
         }
         let missed = trigger.next_run_at.map(|at| now - at > TICK.as_millis() as i64 * 4).unwrap_or(false);
         if missed {
             if let Ok(conn) = data.conn() {
                 let closed = crate::t!("core.triggers.closed");
                 for slot in missed_slots(&trigger, now) {
-                    let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: None, reason: "missed", status: "skipped", error: Some(&closed), session: None, due_at: Some(slot) }, slot);
+                    crate::noted::kept("trigger_run_record", record_run(&conn, NewRun { trigger: &trigger.id, event: None, reason: "missed", status: "skipped", error: Some(&closed), session: None, due_at: Some(slot) }, slot));
                 }
             }
         }
@@ -863,16 +864,16 @@ pub async fn fire<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data:
     });
     let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": shown, "specters": trigger.specters });
     if let Ok(conn) = data.conn() {
-        let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
-        let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
+        crate::noted::kept("trigger_mark", conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]));
+        crate::noted::kept("trigger_run_record", record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now));
     }
     announce(app, data, &trigger, "running", reason, None, Some(&session), event.as_deref(), None);
     crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
     let sent = crate::commands::chat::send_as(app, state, Arc::clone(data), session, trigger.prompt.clone(), Vec::new(), None, Some(origin)).await;
     if let Err(e) = sent {
         if let Ok(conn) = data.conn() {
-            let _ = mark(&conn, &trigger.id, "error", Some(&e.to_string()));
-            let _ = finish_run(&conn, &trigger.id, "error", Some(&e.to_string()), crate::commands::now_ms());
+            crate::noted::kept("trigger_mark", mark(&conn, &trigger.id, "error", Some(&e.to_string())));
+            crate::noted::kept("trigger_run_finish", finish_run(&conn, &trigger.id, "error", Some(&e.to_string()), crate::commands::now_ms()));
         }
         announce(app, data, &trigger, "error", reason, Some(&e.to_string()), None, event.as_deref(), None);
         notify(app, data, &trigger.name, &crate::t!("core.triggers.failed", detail = e));
@@ -980,8 +981,8 @@ pub fn after_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, sessio
         _ => ("error", Some(crate::t!("core.triggers.run_failed"))),
     };
     let ended = trigger.kind == "watch" && !trigger.enabled && outcome == "done" && trigger.last_status.as_deref() == Some("ended");
-    let _ = mark(&conn, &trigger.id, if ended { "ended" } else { outcome }, error.as_deref());
-    let _ = finish_run(&conn, &trigger.id, outcome, error.as_deref(), crate::commands::now_ms());
+    crate::noted::kept("trigger_mark", mark(&conn, &trigger.id, if ended { "ended" } else { outcome }, error.as_deref()));
+    crate::noted::kept("trigger_run_finish", finish_run(&conn, &trigger.id, outcome, error.as_deref(), crate::commands::now_ms()));
     let run_reason: String = conn.query_row("SELECT reason FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC, rowid DESC LIMIT 1", params![trigger.id], |r| r.get(0)).unwrap_or_default();
     let used: Vec<String> = crate::chat::store::messages(&conn, session)
         .ok()
@@ -1099,6 +1100,28 @@ mod tests {
 
         fn later() -> String {
             (Local::now() + chrono::Duration::days(3)).format("%Y-%m-%d %H:%M").to_string()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_due_trigger_whose_next_time_cannot_be_saved_is_not_fired_again_and_again() {
+            let t = crate::testing::TestApp::new("triggers-stuck");
+            let _model = crate::testing::MockModel::start(&t.profile, Vec::new(), "Tamam.").await;
+            let data = t.data();
+            let now = crate::commands::now_ms();
+            let daily = create(&data.conn().unwrap(), &new("Her gün", "cron", json!({ "cron": "0 9 * * *" }), None), now).unwrap();
+            due_now(&data, &daily.id, now - 1_000);
+            data.conn().unwrap().execute_batch("CREATE TRIGGER stuck BEFORE UPDATE OF next_run_at ON agent_triggers BEGIN SELECT RAISE(ABORT, 'disk full'); END;").unwrap();
+            let before = crate::noted::failures();
+            for _ in 0..3 {
+                tick(t.handle(), &t.state(), &data).await;
+            }
+            assert!(runs(&data.conn().unwrap(), &daily.id, 10).unwrap().is_empty(), "a trigger whose schedule did not move on is not fired");
+            assert!(crate::noted::failures() >= before + 3, "each failed save is logged and counted");
+            data.conn().unwrap().execute_batch("DROP TRIGGER stuck").unwrap();
+            tick(t.handle(), &t.state(), &data).await;
+            let fired = get(&data.conn().unwrap(), &daily.id).unwrap().unwrap();
+            assert!(fired.next_run_at.is_some_and(|at| at > now), "once the save works the schedule moves on and it fires once");
+            assert_eq!(runs(&data.conn().unwrap(), &daily.id, 10).unwrap().len(), 1);
         }
 
         #[tokio::test(flavor = "multi_thread")]
