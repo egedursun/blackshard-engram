@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 14] = [
+pub const ROOMS: [Room; 17] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -32,10 +32,13 @@ pub const ROOMS: [Room; 14] = [
     place("lab", ("Laboratuvardayım.", "I am in the lab."), ("laboratuvar", "lab")),
     place("muzik", ("Müzik odasındayım.", "I am in the music room."), ("müzik odası", "music room")),
     place("teras", ("Terastayım.", "I am in the glass-domed terrace."), ("teras", "terrace")),
+    place("oyun", ("Oyun odasındayım.", "I am in the game room."), ("oyun odası", "game room")),
+    place("sinema", ("Sinema odasındayım.", "I am in the cinema room."), ("sinema odası", "cinema room")),
+    place("hobi", ("Hobi odasındayım.", "I am in the hobby room."), ("hobi odası", "hobby room")),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 68] = [
+pub const ITEMS: [(&str, &str, &str); 75] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -60,6 +63,13 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("hanging_chair", "asılı koltuk", "hanging chair"),
     ("hologram", "hologram kaidesi", "hologram pedestal"),
     ("ice_cream_counter", "dondurma tezgahı", "gelato counter"),
+    ("game_console", "oyun konsolu", "game console"),
+    ("pool_table", "bilardo masası", "pool table"),
+    ("ping_pong_table", "masa tenisi", "table tennis table"),
+    ("foosball_table", "langırt", "foosball table"),
+    ("dartboard", "dart tahtası", "dartboard"),
+    ("arcade_cabinet", "arcade makinesi", "arcade cabinet"),
+    ("pinball_machine", "pinball makinesi", "pinball machine"),
     ("jump_rope", "ip atlama alanı", "jump rope area"),
     ("kanban", "kanban panosu", "kanban board"),
     ("kitchen_island", "mutfak adası", "kitchen island"),
@@ -106,7 +116,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 42] = [
+pub const DOING: [(&str, &str, &str); 49] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -157,6 +167,13 @@ pub const DOING: [(&str, &str, &str); 42] = [
         "I am making Turkish coffee on hot sand and drinking it",
     ),
     ("ice_cream", "terasta dondurma yiyorum", "I am having ice cream on the terrace"),
+    ("video_game", "konsolda oyun oynuyorum", "I am playing a game on the console"),
+    ("pool", "bilardo oynuyorum", "I am playing pool"),
+    ("darts", "dart atıyorum", "I am playing darts"),
+    ("foosball", "langırt oynuyorum", "I am playing foosball"),
+    ("table_tennis", "masa tenisi oynuyorum", "I am playing table tennis"),
+    ("arcade", "arcade makinesinde oynuyorum", "I am playing on the arcade cabinet"),
+    ("pinball", "pinball oynuyorum", "I am playing pinball"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,11 +204,43 @@ pub enum HereWords {
     RobotWaiting,
     RobotApproval,
     RobotStanding,
+    RobotPlaying,
     RobotUnnamed,
     HouseMap,
     MapRoom,
     Neighbours,
 }
+
+pub const ALL: [HereWords; 28] = [
+    HereWords::NextTo,
+    HereWords::Nearest,
+    HereWords::Standing,
+    HereWords::Walking,
+    HereWords::Going,
+    HereWords::Sitting,
+    HereWords::Using,
+    HereWords::Cryo,
+    HereWords::Doing,
+    HereWords::RoomItems,
+    HereWords::NearItems,
+    HereWords::Live,
+    HereWords::Many,
+    HereWords::Hair,
+    HereWords::Beard,
+    HereWords::Wearing,
+    HereWords::NoRobotsRoom,
+    HereWords::NoRobotsCorridor,
+    HereWords::RobotsRoom,
+    HereWords::RobotsCorridor,
+    HereWords::Robot,
+    HereWords::RobotWalking,
+    HereWords::RobotWorking,
+    HereWords::RobotWaiting,
+    HereWords::RobotApproval,
+    HereWords::RobotStanding,
+    HereWords::RobotPlaying,
+    HereWords::RobotUnnamed,
+];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
     match words {
@@ -221,6 +270,7 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotWaiting => ("sırada bekliyor", "waiting in line"),
         HereWords::RobotApproval => ("onay bekliyor", "waiting for approval"),
         HereWords::RobotStanding => ("duruyor", "standing"),
+        HereWords::RobotPlaying => ("{item} başında benimle oynuyor", "playing with me at the {item}"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
         HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
         HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
