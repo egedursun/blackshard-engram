@@ -50,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The panel menu's** long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 - **Settings** use BlackShard's words and controls: quiet hours, the wake interval and the language menu work as they do in BlackShard. A failed save shows its reason next to the save button. A failed load says why instead of loading forever.
 - **Update and first-run texts.** A failed update now gives its reason in plain words: no internet, the update server, a bad signature, the disk or the install. The offer no longer says an update is ready before it has been downloaded. A start-up failure, such as a newer data folder, a full disk, denied access or damaged data, gets its own titled dialog that says what to do. Updates wait until no job runs and the window is shown, and after Later they are offered again 12 hours later. Linux deb and rpm installs and the Windows MSI no longer download updates they can't install.
 - **Menus, dialogs and notifications** use the screen's language and keep it between starts. Notifications follow your settings for each kind and carry the engram's name, and on Windows clicking one opens its conversation. Start at login is tried once instead of at every start, and on macOS Settings explains that it needs a signed release.
