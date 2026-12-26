@@ -171,7 +171,7 @@ character.subscribe(() => {
   loop.wake();
 });
 
-const world = opts.demo || live ? buildWorld(items) : null;
+const world = opts.demo || live ? buildWorld(items, { reducedMotion: opts.reducedMotion }) : null;
 if (world) stage.scene.add(world.group);
 type Warm = { primer: Primer; finish: () => void };
 let warm: Warm | null = null;

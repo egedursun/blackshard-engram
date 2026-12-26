@@ -28,6 +28,26 @@ const S: Record<string, Stroke[]> = {
   "#": [[[0.3, 0], [0.3, 1.6]], [[0.7, 0], [0.7, 1.6]], [[0, 0.55], [1, 0.55]], [[0, 1.05], [1, 1.05]]],
 };
 
+export const PIXEL_DIGITS: Record<string, string[]> = {
+  "0": ["###", "#.#", "#.#", "#.#", "###"],
+  "1": ["##.", ".#.", ".#.", ".#.", "###"],
+  "2": ["###", "..#", "###", "#..", "###"],
+  "3": ["###", "..#", ".##", "..#", "###"],
+  "4": ["#.#", "#.#", "###", "..#", "..#"],
+  "5": ["###", "#..", "###", "..#", "###"],
+  "6": ["###", "#..", "###", "#.#", "###"],
+  "7": ["###", "..#", "..#", ".#.", ".#."],
+  "8": ["###", "#.#", "###", "#.#", "###"],
+  "9": ["###", "#.#", "###", "..#", "###"],
+};
+
+export function pixelText(str: string, gap = 1): string[] {
+  const chars = [...str].map((ch) => PIXEL_DIGITS[ch]).filter((b): b is string[] => !!b);
+  if (!chars.length) return [];
+  const rows = Math.max(...chars.map((b) => b.length));
+  return Array.from({ length: rows }, (_, r) => chars.map((b) => b[r] ?? ".".repeat(b[0].length)).join(".".repeat(gap)));
+}
+
 const unit = new THREE.BoxGeometry(1, 1, 1);
 
 export function hasGlyph(ch: string): boolean {

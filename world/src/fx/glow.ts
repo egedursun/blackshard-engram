@@ -12,6 +12,19 @@ export function haloMaterial(color: string): THREE.ShaderMaterial {
   });
 }
 
+export function boxHaloMaterial(color: string): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader:
+      "uniform vec3 uColor; uniform float uStrength; varying vec2 vUv; void main(){ vec2 q = abs(vUv - 0.5) * 2.0; float d = max(q.x, q.y); float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.0); gl_FragColor = vec4(uColor * a * uStrength, 1.0); }",
+  });
+}
+
 const unit = new THREE.PlaneGeometry(1, 1);
 
 export function halo(color: string): THREE.Mesh {
