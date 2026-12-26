@@ -182,9 +182,9 @@ function sideOf(move: string): Side {
   return move === "pool.robot" ? "R" : "E";
 }
 
-type Table = { s: Spot; L: PoolLayout; w(x: number, y: number, z: number): Vec3; dir(x: number, z: number): THREE.Vector3; local(p: Vec3): Vec2; yaw: number };
+export type Table = { s: Spot; L: PoolLayout; w(x: number, y: number, z: number): Vec3; dir(x: number, z: number): THREE.Vector3; local(p: Vec3): Vec2; yaw: number };
 
-function tableFor(s: Spot): Table {
+export function tableFor(s: Spot): Table {
   const L = tableOf(s.place.w, s.place.d);
   const c = Math.cos(s.place.yaw);
   const sn = Math.sin(s.place.yaw);
@@ -222,18 +222,20 @@ function cueFromGrip(grip: Vec3, dir: THREE.Vector3, along = C.grip): Cue {
   return { tip: [grip[0] + d.x * along, grip[1] + d.y * along, grip[2] + d.z * along], dir: d };
 }
 
-type Stance = { root: { x: number; y: number; heading: number }; ball: Vec3; d: THREE.Vector3; dir3: THREE.Vector3; address: Vec3; bridge: Vec3; palmL: Vec3; target: Vec3 };
+export type Stance = { root: { x: number; y: number; heading: number }; ball: Vec3; d: THREE.Vector3; dir3: THREE.Vector3; address: Vec3; bridge: Vec3; palmL: Vec3; target: Vec3 };
 
 const ELEV = 0.12;
 
-function stanceOf(tb: Table, side: Side, cue: Vec2, d2: Vec2, target: Vec2, balls: Vec2[] = []): Stance {
+export type Root = { root: Vec2; heading: number; back: number };
+
+export function stanceOf(tb: Table, side: Side, cue: Vec2, d2: Vec2, target: Vec2, balls: Vec2[] = [], at: Root | null = null): Stance {
   const L = tb.L;
   const ball = tb.w(cue[0], L.ballY, cue[1]);
   const d = tb.dir(d2[0], d2[1]).normalize();
   const dir3 = new THREE.Vector3(d.x * Math.cos(ELEV), -Math.sin(ELEV), d.z * Math.cos(ELEV)).normalize();
   const gap = P.ball + C.tipGap;
   const address: Vec3 = [ball[0] - dir3.x * gap, ball[1] - dir3.y * gap, ball[2] - dir3.z * gap];
-  const r = rootFor(L, side, cue, d2);
+  const r = at ?? rootFor(L, side, cue, d2);
   const bAlong = bridgeFor(L, cue, d2, C.bridge + Math.max(0, r.back - C.stretch), balls);
   const bridgeXZ: Vec3 = [ball[0] - d.x * bAlong, 0, ball[2] - d.z * bAlong];
   const cueY = address[1] + (bAlong - gap) * Math.tan(ELEV);
@@ -266,7 +268,7 @@ export function rootFor(L: PoolLayout, side: Side, cue: Vec2, d2: Vec2): { root:
   return { root: at(back), heading, back };
 }
 
-function clearOfTable(L: PoolLayout, root: Vec2, heading: number): boolean {
+export function clearOfTable(L: PoolLayout, root: Vec2, heading: number): boolean {
   const o = { x: root[0], y: root[1], heading };
   for (const ft of Object.values(stanceFeet())) {
     if (!ft) continue;
@@ -333,7 +335,7 @@ function uprightGrip(f: Pick<Frame, "x" | "y" | "heading">): Vec3 {
   return gripOf(cue, P.cue + 0.012 - C.upright.grip);
 }
 
-function uprightFrame(o: { x: number; y: number; heading: number }, t: number): Frame {
+export function uprightFrame(o: { x: number; y: number; heading: number }, t: number): Frame {
   const f = frame(o.x, o.y, o.heading, calmBody(t));
   f.feet = plantedFeet();
   const cue = uprightCue(f);
@@ -419,15 +421,18 @@ export function strokeAt(u: number): number {
   return strokeOffset(u);
 }
 
-type Where = { x: number; y: number; heading: number };
+export type Where = { x: number; y: number; heading: number };
 
 function shotFrame(tb: Table, sc: Script, slotK: number, side: Side, u: number, t: number, from: Where): Frame {
-  const m = C.slotMarks;
   const st = stanceAt(tb, sc, slotK, side);
-  const ballNow = (tt: number): Vec3 => {
+  return shotWith(tb, st, side, u, t, from, (tt) => {
     const b = ballsAt(sc, tt);
     return tb.w(b[0].x, tb.L.ballY, b[0].z);
-  };
+  });
+}
+
+export function shotWith(tb: Table, st: Stance, side: Side, u: number, t: number, from: Where, ballNow: (tt: number) => Vec3): Frame {
+  const m = C.slotMarks;
   if (u < m[1]) return walkUpright(from, st.root, u / m[1], t, awayOf(tb, side));
   if (u < m[2]) return downFrame(st, t, (u - m[1]) / (m[2] - m[1]), st.ball);
   if (u < m[8]) return addressFrame(st, t, strokeOffset(u), u < m[7] ? st.ball : ballNow(t), C.sight);
@@ -439,7 +444,7 @@ function stanceAt(tb: Table, sc: Script, k: number, side: Side): Stance {
   return stanceOf(tb, side, sc.cues[k], sc.dirs[k], sc.starts[k][C.shots[sc.mode][k].target], sc.starts[k].filter((_, i) => !sc.outs[k][i]));
 }
 
-function walkUpright(a: Where, b: Where, k: number, t: number, away: THREE.Vector3 | null = null): Frame {
+export function walkUpright(a: Where, b: Where, k: number, t: number, away: THREE.Vector3 | null = null): Frame {
   const off = away ? C.backOff : 0;
   const a2: Where = { x: a.x + (away?.x ?? 0) * off, y: a.y + (away?.z ?? 0) * off, heading: a.heading };
   const b2: Where = { x: b.x + (away?.x ?? 0) * off, y: b.y + (away?.z ?? 0) * off, heading: b.heading };
@@ -450,7 +455,7 @@ function walkUpright(a: Where, b: Where, k: number, t: number, away: THREE.Vecto
   return f;
 }
 
-function awayOf(tb: Table, side: Side): THREE.Vector3 {
+export function awayOf(tb: Table, side: Side): THREE.Vector3 {
   return tb.dir(0, side === "E" ? 1 : -1).normalize();
 }
 
@@ -541,7 +546,7 @@ function chalkHeld(p: Vec3, spin = 0): Held {
   return { kind: "pool_chalk", hand: "L", opacity: 1, at: [p[0], p[1] - C.chalkUp, p[2]], rot: [0, spin, 0] };
 }
 
-function enterFrame(tb: Table, side: Side, t: number): Frame {
+export function enterFrame(tb: Table, side: Side, t: number): Frame {
   const home = homeOf(tb, side);
   const pk = pickupOf(tb, side);
   const q = seg(t, C.enterMarks);
@@ -627,7 +632,7 @@ export function chalkSpot(tb: Pick<Table, "w" | "L">, side: Side): Vec3 {
   return tb.w(c[0], tb.L.top + P.chalkSize / 2, c[1] * tb.L.railZ);
 }
 
-function exitFrame(tb: Table, side: Side, t: number, info: Info): Frame {
+export function exitFrame(tb: Table, side: Side, t: number, info: Info): Frame {
   const home = homeOf(tb, side);
   if (info.cut) {
     const from = info.from;
@@ -668,7 +673,7 @@ function openness(move: string, t: number): number {
   return smooth((u - m[9]) / (m[10] - m[9]));
 }
 
-function shown(f: Frame, w: number): Frame {
+export function shown(f: Frame, w: number): Frame {
   f.face = C.shown.face * w;
   f.upright = C.shown.upright * w;
   return f;
