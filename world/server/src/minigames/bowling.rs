@@ -572,6 +572,40 @@ mod tests {
         nine[9].push(10);
         assert_eq!(card(nine).running()[9], Some(63 + 30));
     }
+
+    #[test]
+    fn a_game_with_pins_cleared_from_the_deck_is_saved_and_read_back() {
+        let mut spread = crate::minigames::skill::Fixed {
+            draws: vec![0.0; 400000],
+            at: 0,
+            pull: crate::minigames::skill::Pull {
+                sigma: 0.0,
+                ideal: 0.0,
+                drop: 0.0,
+                wobble: 0.0,
+            },
+        };
+        let mut b = Bowling::new(0);
+        let aim = Aim {
+            x: 25.0,
+            y: 12.0,
+            power: 0.5,
+            spin: 0.45,
+        };
+        for _ in 0..2 {
+            b.bowl(aim, More::default(), &mut spread, false);
+        }
+        let last = b.last.as_ref().expect("a roll");
+        assert!(
+            last.travel.pins.iter().flatten().any(|p| !p.0.is_finite()),
+            "the second ball starts with pins already gone"
+        );
+        let text = serde_json::to_string(&b).expect("saved");
+        let back: Bowling = serde_json::from_str(&text).expect("read back");
+        assert_eq!(back.cards, b.cards);
+        let gone = |t: &physics::Travel| t.pins.iter().flatten().filter(|p| !p.0.is_finite()).count();
+        assert_eq!(gone(&back.last.as_ref().expect("a roll").travel), gone(&last.travel));
+    }
 }
 
 #[cfg(test)]

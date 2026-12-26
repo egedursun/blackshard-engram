@@ -755,7 +755,7 @@ pub struct DressView {
 pub struct Dressing {
     pub look: Look,
     pub beats: Vec<DressBeat>,
-    pub changed: Vec<Value>,
+    pub changed: Vec<String>,
     pub put: usize,
 }
 
@@ -799,12 +799,69 @@ fn put_on(look: &mut Look, to: &Look, part: &str) {
     }
 }
 
+fn worn_token(w: &Worn) -> String {
+    match &w.colour {
+        Some(c) => format!("{}/{}", w.piece, c),
+        None => w.piece.clone(),
+    }
+}
+
+fn shown_worn(w: Option<&Worn>) -> Option<&Worn> {
+    w.filter(|w| w.piece != BAREFOOT && w.piece != NO_SOCKS)
+}
+
+fn change_words(from: &Look, to: &Look, part: &str) -> Vec<String> {
+    let styled = |h: &Hair| format!("{}/{}", h.style, h.colour);
+    let slot = |l: &Look| -> Option<Worn> {
+        match part {
+            "one_piece" => l.one_piece.clone(),
+            "top" => l.top.clone(),
+            "outer" => l.outer.clone(),
+            "bottom" => l.bottom.clone(),
+            "socks" => Some(l.socks.clone()),
+            "shoes" => Some(l.shoes.clone()),
+            "head" => l.head.clone(),
+            "eyewear" => l.eyewear.clone(),
+            _ => None,
+        }
+    };
+    match part {
+        BODY => to.body.map(|b| format!("{part}={}", body_id(b))).into_iter().collect(),
+        BUILD => vec![format!("{part}={}", to.build)],
+        SKIN => vec![format!("{part}={}", to.skin.name)],
+        EYE => vec![format!("{part}={}", to.eyes.name)],
+        HAIR => vec![format!("{part}={}", styled(&to.hair))],
+        BEARD => vec![format!("{part}={}", styled(&to.beard))],
+        "extra" => {
+            let added = to
+                .extras
+                .iter()
+                .filter(|w| !from.extras.contains(w))
+                .map(|w| format!("{part}=+{}", worn_token(w)));
+            let gone = from
+                .extras
+                .iter()
+                .filter(|w| !to.extras.iter().any(|t| t.piece == w.piece))
+                .map(|w| format!("{part}=-{}", w.piece));
+            added.chain(gone).collect()
+        }
+        _ => {
+            let (was, now) = (slot(from), slot(to));
+            match (shown_worn(was.as_ref()), shown_worn(now.as_ref())) {
+                (_, Some(n)) => vec![format!("{part}={}", worn_token(n))],
+                (Some(w), None) => vec![format!("{part}=-{}", w.piece)],
+                (None, None) => Vec::new(),
+            }
+        }
+    }
+}
+
 pub fn dressing(from: &Look, to: &Look) -> Dressing {
     let mut beats: Vec<DressBeat> = Vec::new();
-    let changed: Vec<Value> = DRESS_ORDER
+    let changed: Vec<String> = DRESS_ORDER
         .iter()
         .filter(|part| part_of(from, part) != part_of(to, part))
-        .map(|part| json!({ "part": part, "was": part_of(from, part), "now": part_of(to, part) }))
+        .flat_map(|part| change_words(from, to, part))
         .collect();
     let mut now = from.clone();
     let mut held: Vec<String> = Vec::new();
@@ -914,10 +971,13 @@ impl App {
 
     pub fn look_of(&self, world: i64) -> Look {
         let all = self.looks_of(world);
-        match self.shown_body(world) {
+        let shown = self.shown_body(world);
+        let mut look = match shown {
             Physique::Male => all.male,
             Physique::Female => all.female,
-        }
+        };
+        look.body = look.body.or(Some(shown));
+        look
     }
 }
 
@@ -1718,6 +1778,11 @@ mod tests {
         );
         assert_eq!(swap.beats[0].slots, ["top", "outer"]);
         assert_eq!(swap.beats[0].look, jacket);
+        assert_eq!(swap.changed, ["top=-tshirt", "outer=jacket/green"], "what came off is named by its piece");
+        assert_eq!(
+            plan.changed,
+            ["top=sweater/black", "bottom=trousers/grey", "shoes=trainers/white", "beard=goatee/brown"]
+        );
         assert!(
             dress_ms(4) > dress_ms(1) && dress_ms(1) < dress_ms(0),
             "one more piece is one more beat, and a browse is two"
@@ -1754,6 +1819,7 @@ mod tests {
         let plan = dressing(&male, &next);
         assert_eq!(plan.beats.iter().map(|b| b.slots.clone()).collect::<Vec<_>>(), [[BODY], [BUILD], [SKIN], [EYE]]);
         assert!(plan.restyle(), "only how it looks changes, no clothes");
+        assert_eq!(plan.changed, ["body=female", "build=large", "skin=tan", "eyes=green"]);
         assert_eq!(plan.beats[0].look.body, Some(Physique::Female));
         assert_eq!(plan.beats[0].look.build, MEDIUM, "the build waits for its own beat");
         let mut dressed = next.clone();

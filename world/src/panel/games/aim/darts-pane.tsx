@@ -15,7 +15,7 @@ import { FirstHint, Meter, useFirstHint } from "./hint";
 import { dartsRoutine, ease, followRoutine, hashOf, stepAt, type Routine } from "./routine";
 import { AIM_BUDGET, DART_INPUT, DART_SCENE, DART_SWAY, RESULT_MS, ROUTINE, SWAY } from "./rules";
 import { cueDart, preloadDarts } from "./sounds";
-import { publishShown } from "./shown";
+import { publishPlaying } from "../skill3d/playing";
 import { amplitude, makeSway } from "./sway";
 import { num, useAimWords, type AimWords } from "./words";
 
@@ -187,6 +187,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
       setShown(total);
       restick(total);
       setWatching(false);
+      setActive(null);
       wake();
       return;
     }
@@ -218,7 +219,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     const t = timers.current;
     return () => {
       for (const id of t) window.clearTimeout(id);
-      publishShown(null);
+      publishPlaying(null);
     };
   }, []);
 
@@ -456,9 +457,10 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   };
 
   const st = shownState(view, visits, shown);
+  const playingBy = active !== null ? (visits[active]?.by ?? null) : null;
   useEffect(() => {
-    publishShown({ kind: "darts", values: [st.left.owner, st.left.engram] });
-  }, [st.left.owner, st.left.engram]);
+    publishPlaying(playingBy ? { kind: "darts", by: playingBy, totals: [st.left.owner, st.left.engram] } : null);
+  }, [playingBy, st.left.owner, st.left.engram]);
   const ownerAvg = view.averages[0] ?? 0;
   const engramAvg = view.averages[1] ?? 0;
   const activeVisit = active !== null ? visits[active] : null;

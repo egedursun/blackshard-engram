@@ -13,7 +13,7 @@ import { createArcheryScene, type ArcheryScene, type BowFrame, type Season, type
 import { FirstHint, Meter, useFirstHint } from "./hint";
 import { bowRoutine, ease, hashOf, stepAt, type Routine } from "./routine";
 import { AIM_BUDGET, BOW_INPUT, BOW_SWAY, RESULT_MS, ROUTINE, WIND_STEP } from "./rules";
-import { publishShown } from "./shown";
+import { publishPlaying } from "../skill3d/playing";
 import { ambience, cue, preloadArchery } from "./sounds";
 import { amplitude, makeSway } from "./sway";
 import { windAt } from "./wind";
@@ -97,6 +97,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const [banner, setBanner] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
+  const [active, setActive] = useState<"owner" | "engram" | null>(null);
   const [drawing, setDrawing] = useState(false);
   const hint = useFirstHint("archery");
   const shownRef = useRef(total);
@@ -150,14 +151,14 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       for (const id of t) window.clearTimeout(id);
       sound.current?.stop();
       sound.current = null;
-      publishShown(null);
+      publishPlaying(null);
     };
   }, []);
 
   const card = cardOf(view, shots, shown);
   useEffect(() => {
-    publishShown({ kind: "archery", values: [card.totals[0], card.totals[1]] });
-  }, [card.totals[0], card.totals[1]]);
+    publishPlaying(active ? { kind: "archery", by: active, totals: [card.totals[0], card.totals[1]] } : null);
+  }, [active, card.totals[0], card.totals[1]]);
 
   const restick = (upto: number) => {
     const last = shots[upto - 1];
@@ -192,6 +193,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     if (host?.reduced) next.t0 = now - ((next.routine?.release ?? 0) + flight) * 1000;
     playing.current = next;
     setWatching(next.shot.by === "engram");
+    setActive(next.replay ? null : next.shot.by);
   };
 
   const skip = () => {
@@ -200,6 +202,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     queue.current = [];
     for (const p of all) reveal(p.shot, true);
     setWatching(false);
+    setActive(null);
     setCallout(null);
     wake();
   };
@@ -212,6 +215,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       setShown(total);
       restick(total);
       setWatching(false);
+      setActive(null);
       wake();
       return;
     }
@@ -386,7 +390,10 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     if (ft >= flight + beat) {
       playing.current = null;
       if (queue.current.length) startNext(now);
-      else setWatching(false);
+      else {
+        setWatching(false);
+        setActive(null);
+      }
       return stepRef.current(now);
     }
     s.draw(f);

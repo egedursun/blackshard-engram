@@ -607,6 +607,18 @@ pub struct NeedsView {
     pub needs: Vec<NeedView>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ChoreView {
+    pub chore: String,
+    pub since: i64,
+    pub stages: Vec<i64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, TS)]
+pub struct ChoresView {
+    pub chores: Vec<ChoreView>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum LifeStatus {
@@ -673,6 +685,7 @@ pub struct Snapshot {
     pub chat: ChatState,
     pub limits: Limits,
     pub calendar: CalendarView,
+    pub chores: ChoresView,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub greenhouse: Option<GreenhouseView>,
@@ -963,6 +976,7 @@ pub enum ServerEvent {
     Game(Box<crate::minigames::GamePane>),
     Greenhouse(GreenhouseView),
     Sent(SentView),
+    Chores(ChoresView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

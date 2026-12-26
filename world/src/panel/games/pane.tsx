@@ -19,7 +19,7 @@ import { hasHistory, HistoryNav, MoveList, ReviewBanner } from "./history";
 import { chessLine, damaLine, tavlaLine } from "./line";
 import { SkillPane } from "./skill";
 import { DART_STARTS, DartStartChoice } from "./aim/darts-setup";
-import { useShown } from "./aim/shown";
+import { usePlaying } from "./skill3d/playing";
 import { useGame, useGameStore } from "./store";
 import { TavlaBoardView } from "./tavla";
 import { fillIn } from "./words";
@@ -51,9 +51,9 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
   const name = useName();
   const review = useGame((s) => s.review);
   const color = who === "owner" ? game.owner_color : game.owner_color === "white" ? "black" : "white";
-  const turn = game.turn === who;
+  const playing = usePlaying(game.kind);
+  const turn = playing ? playing.by === who : game.turn === who;
   const shade = shadeOf(color);
-  const shownScore = useShown(game.kind, who === "owner" ? 0 : 1, -1);
   let extra: ReactNode = null;
   if (game.chess) {
     const all = who === "owner" ? game.chess.taken_by_owner : game.chess.taken_by_engram;
@@ -86,9 +86,9 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
         {label} <span data-seat-score className="text-base font-semibold text-foreground tabular-nums">{n}</span>
       </span>
     );
-    if (game.darts) extra = big(w.left, shownScore >= 0 ? shownScore : game.darts.left[i]);
-    else if (game.archery) extra = big(w.total, shownScore >= 0 ? shownScore : game.archery.totals[i]);
-    else if (game.bowling) extra = big(w.total, (who === "owner" ? game.bowling.owner : game.bowling.engram).total);
+    if (game.darts) extra = big(w.left, playing?.totals ? playing.totals[i] : game.darts.left[i]);
+    else if (game.archery) extra = big(w.total, playing?.totals ? playing.totals[i] : game.archery.totals[i]);
+    else if (game.bowling) extra = big(w.total, playing?.totals ? playing.totals[i] : (who === "owner" ? game.bowling.owner : game.bowling.engram).total);
     else if (game.pool) {
       const g = game.pool.groups[i];
       extra = <span className="text-xs text-muted-foreground">{g === "solids" ? w.solids : g === "stripes" ? w.stripes : ""}</span>;
@@ -124,10 +124,14 @@ function StatusLine({ game }: { game: GameView }) {
   const name = useName();
   const store = useGameStore();
   const busy = useGame((s) => s.busy);
+  const playing = usePlaying(game.kind);
   let text = "";
   let tone: "calm" | "turn" | "wait" | "over" = "calm";
   if (game.outcome) return null;
-  if (game.status === "paused" && game.pause) {
+  if (playing) {
+    text = playing.by === "owner" ? w.playingYou : fillIn(w.playingThem, { name });
+    tone = "calm";
+  } else if (game.status === "paused" && game.pause) {
     const p = game.pause;
     text = p.by === "owner" ? w.pausedOwner : p.by === "engram" ? fillIn(w.pausedEngram, { name }) : fillIn(w.pausedNeed, { name, need: w.need[p.need ?? ""] ?? "" });
     tone = "wait";
@@ -165,7 +169,7 @@ function StatusLine({ game }: { game: GameView }) {
       >
         {game.thinking && game.turn === "engram" && <Thinking />}
         <span className="min-w-0 flex-1">{text}</span>
-        {game.stalled && game.status === "playing" && (
+        {game.stalled && game.status === "playing" && !playing && (
           <Button size="sm" variant="tinted" onClick={() => void store.act("ask")} disabled={busy}>
             {w.askAgain}
           </Button>
