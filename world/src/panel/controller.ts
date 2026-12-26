@@ -6,6 +6,7 @@ import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
 import { forgetPreviews } from "./previews";
+import { looksLikeImage, prepared, shownImage } from "../media/images";
 import { agentOf, nameOf } from "./engram";
 import { FORGET_KEY_CODES, SIGN_OUT_CODES, forgetKept, lastConnection, rememberBody, rememberConnection, rememberedBody, type Autostart, type KeyPlace, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
@@ -941,16 +942,26 @@ export class PanelController {
       this.emit();
       return;
     }
-    const kept = this.ui.pending.filter((p) => !p.error);
-    const problem = fileProblem(this.state, [...kept, ...files.map((f) => ({ size: f.size }))]);
+    const owner = this.state.selected;
+    const win = this.doc.defaultView;
+    const ready = win ? await Promise.all(files.map((f) => prepared(win, f).catch(() => f))) : files;
+    const unshown = files.filter((f, i) => looksLikeImage(f) && !shownImage(ready[i].type)).map((f) => f.name);
+    if (unshown.length) this.toast({ tone: "info", title: this.tr("imageAsFile"), body: unshown.join(", ") });
+    const kept = this.draftOf(owner).pending.filter((p) => !p.error);
+    const problem = fileProblem(this.state, [...kept, ...ready.map((f) => ({ size: f.size }))]);
     if (problem) {
       this.state.notice = { code: problem.key === "tooMany" ? "too_many_files" : "files_too_large", tr: t("tr", problem.key, { n: problem.n }), en: t("en", problem.key, { n: problem.n }) };
       this.emit();
       return;
     }
-    const owner = this.state.selected;
-    const added = files.map((f) => ({ key: this.nextKey++, name: f.name, size: f.size, mime: f.type, view: null as AttachmentView | null, preview: previewOf(this.doc, f), error: null as Text | null, file: f }));
-    this.patch({ pending: [...this.ui.pending, ...added.map(({ file, ...p }) => (void file, p))] });
+    const added = ready.map((f) => ({ key: this.nextKey++, name: f.name, size: f.size, mime: f.type, view: null as AttachmentView | null, preview: previewOf(this.doc, f), error: null as Text | null, file: f }));
+    const chips = added.map(({ file, ...p }) => (void file, p));
+    if (owner === this.state.selected) this.patch({ pending: [...this.ui.pending, ...chips] });
+    else {
+      const draft = this.drafts.get(owner) ?? { text: "", pending: [] };
+      this.drafts.set(owner, { ...draft, pending: [...draft.pending, ...chips] });
+      this.emit();
+    }
     for (const p of added) {
       try {
         const view = await this.deps.api.upload(p.file);

@@ -63,6 +63,9 @@
     document.addEventListener("click", function (e) {
       if (!sheet.hidden && !e.target.closest("#sheet")) setMenu(false);
     });
+    topbar.addEventListener("topbarmode", function () {
+      if (!topbar.classList.contains("compact")) setMenu(false);
+    });
   }
 
   var reveals = all(".reveal");
