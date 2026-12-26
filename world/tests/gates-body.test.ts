@@ -125,6 +125,7 @@ describe("house layout (spec 16.2)", () => {
       lab: [33.74, 24.32, 12, 7],
       muzik: [45.9, 12.16, 7.5, 9],
       teras: [45.9, 24.32, 7.5, 7],
+      bar: [45.9, 0, 7.5, 9],
     };
     expect(Object.keys(house.rooms).sort()).toEqual(Object.keys(spec).sort());
     for (const [id, [x, y, w, h]] of Object.entries(spec)) expect(house.rooms[id], id).toEqual({ x, y, w, h });
@@ -134,7 +135,10 @@ describe("house layout (spec 16.2)", () => {
     const top = ["kutuphane", "komuta", "atolye"];
     for (const id of top) expect(house.rooms[id].y, id).toBe(0);
     const lowest = Math.max(...top.map((id) => house.rooms[id].y + house.rooms[id].h));
-    for (const [id, r] of Object.entries(house.rooms)) if (!top.includes(id)) expect(r.y, id).toBeGreaterThan(lowest);
+    const east = house.rooms.bar;
+    expect(east.y, "bar").toBe(0);
+    expect(east.x, "bar").toBeGreaterThanOrEqual(house.rooms.atolye.x + house.rooms.atolye.w);
+    for (const [id, r] of Object.entries(house.rooms)) if (![...top, "bar"].includes(id)) expect(r.y, id).toBeGreaterThan(lowest);
     const xs = top.map((id) => house.rooms[id].x);
     expect([...xs].sort((a, b) => a - b)).toEqual(xs);
     const door = (room: string, side: string) => house.doors.find((d) => d.room === room && d.side === side);

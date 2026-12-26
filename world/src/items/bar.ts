@@ -142,7 +142,7 @@ export function barCounter(s: Size): THREE.Group {
   handle.name = "bar.tap.handle";
   handle.position.set(tap[0], top + B.tapH + 0.005, tap[2] + 0.02);
   put(handle, G.cyl(0.014, 0.01, 0.15, 12), P.walnutDeep(), [0, 0.075, 0], { name: "bar.tap.handle" });
-  put(handle, G.sphere(0.017, 12, 8), P.brass(), [0, 0.155, 0], { name: "bar.tap.handle" });
+  put(handle, G.bev(0.032, 0.03, 0.032), P.brass(), [0, 0.155, 0], { rot: [0, Math.PI / 4, 0], name: "bar.tap.handle" });
   g.add(handle);
   block(g, 0.5, 0.008, 0.16, P.mat(), [B.station.serve.x, top, B.station.serve.z + 0.04], { name: "bar.mat" });
   const ice = at("ice");
@@ -273,7 +273,7 @@ export function barShelf(s: Size): THREE.Group {
     const dx = sx * (s.w / 2 - 0.32);
     for (const [k, h] of [[-0.09, 0.2], [0, 0.26], [0.09, 0.2]] as [number, number][]) {
       put(g, G.lathe(`bar.decanter.${h}`, [[0, 0], [0.045, 0], [0.05, h * 0.45], [0.02, h * 0.8], [0.016, h], [0, h]], 16), P.glass(), [dx + k, B.base + 0.02, 0.08], { name: "barshelf.decanter" });
-      put(g, G.sphere(0.022, 10, 8), P.glass(), [dx + k, B.base + 0.02 + h + 0.014, 0.08], { name: "barshelf.decanter" });
+      put(g, G.bev(0.036, 0.03, 0.036), P.glass(), [dx + k, B.base + 0.02 + h + 0.014, 0.08], { rot: [0, Math.PI / 4, 0], name: "barshelf.decanter" });
       put(g, G.cyl(0.04, 0.045, h * 0.4, 14), P.spirit(), [dx + k, B.base + 0.02 + h * 0.2, 0.08], { name: "barshelf.decanter" });
     }
     const sconce: V3 = [sx * (s.w / 2 - 0.07), B.sconce, s.d * 0.2 - 0.06];
@@ -301,22 +301,22 @@ export function barShelf(s: Size): THREE.Group {
   for (const sx of [-1, 1]) block(g, 0.024, top - B.base - 0.1, 0.024, P.brass(), [sx * (archR + 0.02), B.base + 0.1, back + 0.04], { name: "barshelf.frame" });
   block(g, C2 + 0.1, 0.07, s.d * 0.75, P.walnutDeep(), [0, B.arch + 0.04, -s.d * 0.13], { name: "barshelf.crown" });
   block(g, C2 - 0.04, 0.03, 0.2, P.walnutLight(), [0, B.base + 0.46, back + 0.12], { name: "barshelf.tier" });
-  put(g, G.hemi(0.045), P.brass(), [0, B.base + 0.02, 0.1], { name: "barshelf.bell" });
+  put(g, G.cyl(0.016, 0.045, 0.045, 8), P.brass(), [0, B.base + 0.0425, 0.1], { name: "barshelf.bell" });
   put(g, G.cyl(0.05, 0.05, 0.01, 18), P.walnut(), [0, B.base + 0.025, 0.1], { name: "barshelf.bell" });
-  put(g, G.sphere(0.01, 8, 6), P.brass(), [0, B.base + 0.075, 0.1], { name: "barshelf.bell" });
+  put(g, G.bev(0.018, 0.018, 0.018), P.brass(), [0, B.base + 0.074, 0.1], { name: "barshelf.bell" });
   return g;
 }
 
 export function barStool(s: Size): THREE.Group {
   const g = new THREE.Group();
   const S = BAR.stool;
-  put(g, G.cyl(0.2, 0.22, 0.03, 28), P.base(), [0, 0.015, 0], { name: "barstool.base" });
-  put(g, G.torus(0.205, 0.008, 32), P.brass(), [0, 0.03, 0], { rot: [Math.PI / 2, 0, 0], name: "barstool.base" });
+  block(g, 0.38, 0.03, 0.38, P.base(), [0, 0, 0], { name: "barstool.base" });
+  block(g, 0.1, 0.012, 0.1, P.brassDeep(), [0, 0.03, 0], { name: "barstool.base" });
   put(g, G.cyl(0.026, 0.03, S.seat - 0.1, 16), P.brass(), [0, 0.03 + (S.seat - 0.1) / 2, 0], { name: "barstool.column" });
   put(g, G.torus(0.16, 0.011, 32), P.brass(), [0, S.ring, 0], { rot: [Math.PI / 2, 0, 0], name: "barstool.ring" });
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-    put(g, G.cyl(0.008, 0.008, 0.15, 8), P.brass(), [Math.cos(a) * 0.08, S.ring, Math.sin(a) * 0.08], { rot: [0, -a, Math.PI / 2], name: "barstool.ring" });
+    put(g, G.bev(0.15, 0.016, 0.016), P.brass(), [Math.cos(a) * 0.08, S.ring, Math.sin(a) * 0.08], { rot: [0, -a, 0], name: "barstool.ring" });
   }
   put(g, G.cyl(0.08, 0.06, 0.04, 18), P.brassDeep(), [0, S.seat - 0.09, 0], { name: "barstool.column" });
   put(g, G.cyl(S.r, S.r - 0.01, 0.07, 30), P.leather(), [0, S.seat - 0.035, 0], { name: "barstool.seat" });

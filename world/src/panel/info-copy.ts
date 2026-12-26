@@ -2,7 +2,7 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace";
+export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "bar";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -126,10 +126,10 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "13", label: "oda, kütüphaneden terasa" },
+      rooms: { value: "14", label: "oda, kütüphaneden terasa" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "36", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "37", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -283,6 +283,7 @@ const tr: InfoCopy = {
       robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
       music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
       terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
+      bar: { name: "Bar", body: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer" },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -411,10 +412,10 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "13", label: "rooms, from the library to the terrace" },
+      rooms: { value: "14", label: "rooms, from the library to the terrace" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "36", label: "pastimes that touch no need" },
+      pastimes: { value: "37", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -568,6 +569,7 @@ const en: InfoCopy = {
       robots: { name: "Robots", body: "The helpers' bays and the robot station" },
       music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
       terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
+      bar: { name: "Bar", body: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool" },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
