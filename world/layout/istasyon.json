@@ -691,6 +691,60 @@
     23.95,
     -31.453
    ]
+  },
+  {
+   "name": "park patikasi",
+   "box": [
+    52.232,
+    -37.853,
+    54.032,
+    -8.443
+   ]
+  },
+  {
+   "name": "park patikasi",
+   "box": [
+    36.114,
+    -26.398,
+    65.45,
+    -24.598
+   ]
+  },
+  {
+   "name": "gol cimi",
+   "box": [
+    41.214,
+    -27.898,
+    51.932,
+    -26.698
+   ]
+  },
+  {
+   "name": "piknik cimi",
+   "box": [
+    54.432,
+    -37.453,
+    65.05,
+    -26.798
+   ]
+  },
+  {
+   "name": "frizbi cimi",
+   "box": [
+    41.214,
+    -24.198,
+    51.832,
+    -13.543
+   ]
+  },
+  {
+   "name": "spor zemini",
+   "box": [
+    54.432,
+    -24.198,
+    65.05,
+    -13.543
+   ]
   }
  ],
  "features": [
@@ -892,6 +946,36 @@
     -30.553,
     30.54,
     -28.153
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "bisiklet yolu",
+   "box": [
+    36.714,
+    -41.953,
+    69.55,
+    -9.043
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "kosu parkuru",
+   "box": [
+    39.414,
+    -39.253,
+    66.85,
+    -11.743
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "cardak meydani",
+   "box": [
+    49.732,
+    -28.898,
+    56.532,
+    -22.098
    ]
   }
  ],
@@ -6236,6 +6320,1166 @@
     -11.253
    ],
    "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -42.473,
+    40.394,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    40.944,
+    -42.473,
+    45.144,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    45.694,
+    -42.473,
+    49.894,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    50.444,
+    -42.473,
+    54.644,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    55.194,
+    -42.473,
+    59.394,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    59.944,
+    -42.473,
+    64.144,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    64.694,
+    -42.473,
+    68.894,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.444,
+    -42.473,
+    70.07,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -9.023,
+    40.394,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    40.944,
+    -9.023,
+    45.144,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    45.694,
+    -9.023,
+    49.894,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    50.444,
+    -9.023,
+    51.932,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    54.332,
+    -9.023,
+    58.532,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    59.082,
+    -9.023,
+    63.282,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    63.832,
+    -9.023,
+    68.032,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    68.582,
+    -9.023,
+    70.07,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -41.953,
+    36.694,
+    -37.753
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -37.203,
+    36.694,
+    -33.003
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -32.453,
+    36.694,
+    -28.253
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -27.703,
+    36.694,
+    -26.698
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -24.298,
+    36.694,
+    -20.098
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -19.548,
+    36.694,
+    -15.348
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -14.798,
+    36.694,
+    -10.598
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -10.048,
+    36.694,
+    -9.043
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -41.953,
+    70.07,
+    -37.753
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -37.203,
+    70.07,
+    -33.003
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -32.453,
+    70.07,
+    -28.253
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -27.703,
+    70.07,
+    -23.503
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -22.953,
+    70.07,
+    -18.753
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -18.203,
+    70.07,
+    -14.003
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -13.453,
+    70.07,
+    -9.253
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    38.314,
+    -40.333,
+    41.714,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    42.314,
+    -40.333,
+    44.714,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    44.714,
+    -40.333,
+    46.614,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    46.614,
+    -40.333,
+    49.014,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    49.614,
+    -40.333,
+    53.014,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    53.014,
+    -40.333,
+    53.614,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    53.614,
+    -40.333,
+    56.014,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    56.014,
+    -40.333,
+    57.914,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    57.914,
+    -40.333,
+    60.314,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    60.314,
+    -40.333,
+    60.914,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    60.914,
+    -40.333,
+    64.314,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    64.314,
+    -40.333,
+    64.914,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    64.914,
+    -40.333,
+    67.314,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    67.314,
+    -40.333,
+    67.95,
+    -39.273
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    38.314,
+    -11.723,
+    41.714,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    42.314,
+    -11.723,
+    44.714,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    44.714,
+    -11.723,
+    46.614,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    46.614,
+    -11.723,
+    49.014,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    49.614,
+    -11.723,
+    51.932,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    57.932,
+    -11.723,
+    61.332,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    61.332,
+    -11.723,
+    61.932,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    61.932,
+    -11.723,
+    64.332,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    64.332,
+    -11.723,
+    66.232,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    66.232,
+    -11.723,
+    67.95,
+    -10.663
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    38.334,
+    -39.253,
+    39.394,
+    -35.853
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    38.334,
+    -35.253,
+    39.394,
+    -32.853
+   ],
+   "face": "east"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    38.334,
+    -32.853,
+    39.394,
+    -30.953
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    38.334,
+    -30.953,
+    39.394,
+    -28.553
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    38.334,
+    -27.953,
+    39.394,
+    -26.698
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    38.334,
+    -24.298,
+    39.394,
+    -20.898
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    38.334,
+    -20.898,
+    39.394,
+    -20.298
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    38.334,
+    -20.298,
+    39.394,
+    -17.898
+   ],
+   "face": "east"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    38.334,
+    -17.898,
+    39.394,
+    -15.998
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    38.334,
+    -15.998,
+    39.394,
+    -13.598
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    38.334,
+    -13.598,
+    39.394,
+    -12.998
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    38.334,
+    -12.998,
+    39.394,
+    -11.743
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    66.87,
+    -39.253,
+    67.93,
+    -35.853
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    66.87,
+    -35.253,
+    67.93,
+    -32.853
+   ],
+   "face": "west"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    66.87,
+    -32.853,
+    67.93,
+    -30.953
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    66.87,
+    -30.953,
+    67.93,
+    -28.553
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    66.87,
+    -27.953,
+    67.93,
+    -26.698
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    66.87,
+    -24.298,
+    67.93,
+    -20.898
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    66.87,
+    -20.898,
+    67.93,
+    -20.298
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    66.87,
+    -20.298,
+    67.93,
+    -17.898
+   ],
+   "face": "west"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    66.87,
+    -17.898,
+    67.93,
+    -15.998
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    66.87,
+    -15.998,
+    67.93,
+    -13.598
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    66.87,
+    -13.598,
+    67.93,
+    -12.998
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon agac tarhi",
+   "box": [
+    66.87,
+    -12.998,
+    67.93,
+    -11.743
+   ],
+   "face": "west"
+  },
+  {
+   "name": "park cardagi",
+   "box": [
+    50.932,
+    -27.698,
+    55.332,
+    -23.298
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    49.882,
+    -28.348,
+    50.382,
+    -26.448
+   ],
+   "face": "east"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    49.882,
+    -24.548,
+    50.382,
+    -22.648
+   ],
+   "face": "east"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    55.882,
+    -28.348,
+    56.382,
+    -26.448
+   ],
+   "face": "west"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    55.882,
+    -24.548,
+    56.382,
+    -22.648
+   ],
+   "face": "west"
+  },
+  {
+   "name": "park goleti",
+   "box": [
+    42.414,
+    -36.453,
+    50.032,
+    -29.798
+   ],
+   "face": "south"
+  },
+  {
+   "name": "gol iskelesi",
+   "box": [
+    45.623,
+    -29.798,
+    46.823,
+    -28.398
+   ],
+   "face": "south"
+  },
+  {
+   "name": "sazlik",
+   "box": [
+    41.514,
+    -36.453,
+    42.314,
+    -29.798
+   ],
+   "face": "east"
+  },
+  {
+   "name": "sazlik",
+   "box": [
+    50.132,
+    -36.453,
+    50.932,
+    -29.798
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    42.414,
+    -37.553,
+    50.032,
+    -36.653
+   ],
+   "face": "south"
+  },
+  {
+   "name": "piknik masasi",
+   "box": [
+    62.85,
+    -28.598,
+    65.05,
+    -26.798
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    63.85,
+    -35.053,
+    65.05,
+    -32.253
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    63.85,
+    -31.853,
+    65.05,
+    -29.253
+   ],
+   "face": "west"
+  },
+  {
+   "name": "piknik masasi",
+   "box": [
+    62.85,
+    -37.453,
+    65.05,
+    -35.653
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    59.032,
+    -37.253,
+    60.732,
+    -35.553
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    54.632,
+    -33.853,
+    56.332,
+    -32.153
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    59.832,
+    -32.853,
+    61.532,
+    -31.153
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    62.032,
+    -32.853,
+    63.732,
+    -31.153
+   ],
+   "face": "south"
+  },
+  {
+   "name": "disk golf sepeti",
+   "box": [
+    47.432,
+    -23.598,
+    48.232,
+    -22.798
+   ],
+   "face": "south"
+  },
+  {
+   "name": "disk golf sepeti",
+   "box": [
+    41.814,
+    -23.598,
+    42.614,
+    -22.798
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    49.932,
+    -15.443,
+    51.632,
+    -13.743
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    45.814,
+    -15.143,
+    47.514,
+    -13.443
+   ],
+   "face": "south"
+  },
+  {
+   "name": "frizbi panosu",
+   "box": [
+    51.332,
+    -20.198,
+    51.832,
+    -18.998
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon citi",
+   "box": [
+    41.214,
+    -24.248,
+    44.814,
+    -23.748
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon citi",
+   "box": [
+    45.632,
+    -24.248,
+    47.032,
+    -23.748
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    43.814,
+    -14.043,
+    45.614,
+    -13.543
+   ],
+   "face": "north"
+  },
+  {
+   "name": "park banki",
+   "box": [
+    48.032,
+    -14.043,
+    49.832,
+    -13.543
+   ],
+   "face": "north"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    41.214,
+    -19.198,
+    42.914,
+    -17.498
+   ],
+   "face": "south"
+  },
+  {
+   "name": "denge kirisi",
+   "box": [
+    58.432,
+    -21.198,
+    61.432,
+    -20.798
+   ],
+   "face": "south"
+  },
+  {
+   "name": "sinav barlari",
+   "box": [
+    62.432,
+    -19.998,
+    63.632,
+    -18.998
+   ],
+   "face": "south"
+  },
+  {
+   "name": "spor golgeligi",
+   "box": [
+    55.032,
+    -16.598,
+    62.032,
+    -15.998
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon agac saksisi",
+   "box": [
+    63.85,
+    -21.398,
+    64.95,
+    -20.298
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon agac saksisi",
+   "box": [
+    59.332,
+    -18.598,
+    60.432,
+    -17.498
+   ],
+   "face": "south"
+  },
+  {
+   "name": "spor panosu",
+   "box": [
+    64.55,
+    -19.798,
+    65.05,
+    -18.598
+   ],
+   "face": "west"
+  },
+  {
+   "name": "su sebili",
+   "box": [
+    64.35,
+    -14.243,
+    65.05,
+    -13.543
+   ],
+   "face": "west"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    54.632,
+    -15.343,
+    56.332,
+    -13.643
+   ],
+   "face": "south"
+  },
+  {
+   "name": "park agaci",
+   "box": [
+    58.432,
+    -15.343,
+    60.132,
+    -13.643
+   ],
+   "face": "south"
   }
  ],
  "items": [
@@ -6993,6 +8237,426 @@
    "pose_look": [
     29.185,
     -28.953
+   ]
+  },
+  {
+   "id": "gol kenari_1",
+   "item": "gol kenari",
+   "room": "park",
+   "name": "gölet kenarı",
+   "box": [
+    45.623,
+    -28.398,
+    46.823,
+    -27.998
+   ],
+   "stand": [
+    46.223,
+    -27.548
+   ],
+   "look": [
+    46.223,
+    -28.198
+   ],
+   "pose": [
+    46.223,
+    -27.548
+   ],
+   "pose_look": [
+    46.223,
+    -28.198
+   ]
+  },
+  {
+   "id": "park banki_1",
+   "item": "park banki",
+   "room": "park",
+   "name": "park bankı",
+   "box": [
+    42.414,
+    -28.898,
+    44.314,
+    -28.398
+   ],
+   "stand": [
+    43.364,
+    -27.948
+   ],
+   "look": [
+    43.364,
+    -28.648
+   ],
+   "pose": [
+    43.364,
+    -27.948
+   ],
+   "pose_look": [
+    43.364,
+    -28.648
+   ]
+  },
+  {
+   "id": "park banki_2",
+   "item": "park banki",
+   "room": "park",
+   "name": "park bankı",
+   "box": [
+    48.132,
+    -28.898,
+    50.032,
+    -28.398
+   ],
+   "stand": [
+    49.082,
+    -27.948
+   ],
+   "look": [
+    49.082,
+    -28.648
+   ],
+   "pose": [
+    49.082,
+    -27.948
+   ],
+   "pose_look": [
+    49.082,
+    -28.648
+   ]
+  },
+  {
+   "id": "piknik ortusu_1",
+   "item": "piknik ortusu",
+   "room": "park",
+   "name": "piknik örtüsü",
+   "box": [
+    55.432,
+    -36.253,
+    57.432,
+    -34.653
+   ],
+   "stand": [
+    56.432,
+    -34.203
+   ],
+   "look": [
+    56.432,
+    -35.453
+   ],
+   "pose": [
+    56.432,
+    -34.203
+   ],
+   "pose_look": [
+    56.432,
+    -35.453
+   ]
+  },
+  {
+   "id": "piknik ortusu_2",
+   "item": "piknik ortusu",
+   "room": "park",
+   "name": "piknik örtüsü",
+   "box": [
+    60.032,
+    -35.453,
+    62.032,
+    -33.853
+   ],
+   "stand": [
+    61.032,
+    -33.403
+   ],
+   "look": [
+    61.032,
+    -34.653
+   ],
+   "pose": [
+    61.032,
+    -33.403
+   ],
+   "pose_look": [
+    61.032,
+    -34.653
+   ]
+  },
+  {
+   "id": "piknik ortusu_3",
+   "item": "piknik ortusu",
+   "room": "park",
+   "name": "piknik örtüsü",
+   "box": [
+    56.832,
+    -31.853,
+    58.832,
+    -30.253
+   ],
+   "stand": [
+    57.832,
+    -29.803
+   ],
+   "look": [
+    57.832,
+    -31.053
+   ],
+   "pose": [
+    57.832,
+    -29.803
+   ],
+   "pose_look": [
+    57.832,
+    -31.053
+   ]
+  },
+  {
+   "id": "cim_1",
+   "item": "cim",
+   "room": "park",
+   "name": "çimenlik",
+   "box": [
+    60.832,
+    -31.053,
+    62.832,
+    -30.053
+   ],
+   "stand": [
+    61.832,
+    -29.603
+   ],
+   "look": [
+    61.832,
+    -30.553
+   ],
+   "pose": [
+    61.832,
+    -29.603
+   ],
+   "pose_look": [
+    61.832,
+    -30.553
+   ]
+  },
+  {
+   "id": "frizbi alani_1",
+   "item": "frizbi alani",
+   "room": "park",
+   "name": "frizbi alanı",
+   "box": [
+    41.814,
+    -14.943,
+    42.814,
+    -13.943
+   ],
+   "stand": [
+    42.314,
+    -15.393
+   ],
+   "look": [
+    42.314,
+    -14.443
+   ],
+   "pose": [
+    42.314,
+    -15.393
+   ],
+   "pose_look": [
+    42.314,
+    -14.443
+   ]
+  },
+  {
+   "id": "barfiks_1",
+   "item": "barfiks",
+   "room": "park",
+   "name": "barfiks",
+   "box": [
+    57.032,
+    -23.398,
+    59.032,
+    -22.598
+   ],
+   "stand": [
+    58.032,
+    -22.148
+   ],
+   "look": [
+    58.032,
+    -22.998
+   ],
+   "pose": [
+    58.032,
+    -22.148
+   ],
+   "pose_look": [
+    58.032,
+    -22.998
+   ]
+  },
+  {
+   "id": "paralel bar_1",
+   "item": "paralel bar",
+   "room": "park",
+   "name": "paralel bar",
+   "box": [
+    59.832,
+    -23.398,
+    62.232,
+    -22.498
+   ],
+   "stand": [
+    61.032,
+    -22.048
+   ],
+   "look": [
+    61.032,
+    -22.948
+   ],
+   "pose": [
+    61.032,
+    -22.048
+   ],
+   "pose_look": [
+    61.032,
+    -22.948
+   ]
+  },
+  {
+   "id": "mekik sehpasi_1",
+   "item": "mekik sehpasi",
+   "room": "park",
+   "name": "mekik sehpası",
+   "box": [
+    63.232,
+    -23.398,
+    64.232,
+    -21.798
+   ],
+   "stand": [
+    62.782,
+    -22.598
+   ],
+   "look": [
+    63.732,
+    -22.598
+   ],
+   "pose": [
+    62.782,
+    -22.598
+   ],
+   "pose_look": [
+    63.732,
+    -22.598
+   ]
+  },
+  {
+   "id": "esneme minderi_1",
+   "item": "esneme minderi",
+   "room": "park",
+   "name": "esneme minderi",
+   "box": [
+    55.432,
+    -19.198,
+    56.432,
+    -17.198
+   ],
+   "stand": [
+    55.932,
+    -16.748
+   ],
+   "look": [
+    55.932,
+    -18.198
+   ],
+   "pose": [
+    55.932,
+    -16.748
+   ],
+   "pose_look": [
+    55.932,
+    -18.198
+   ]
+  },
+  {
+   "id": "esneme minderi_2",
+   "item": "esneme minderi",
+   "room": "park",
+   "name": "esneme minderi",
+   "box": [
+    58.032,
+    -19.198,
+    59.032,
+    -17.198
+   ],
+   "stand": [
+    58.532,
+    -16.748
+   ],
+   "look": [
+    58.532,
+    -18.198
+   ],
+   "pose": [
+    58.532,
+    -16.748
+   ],
+   "pose_look": [
+    58.532,
+    -18.198
+   ]
+  },
+  {
+   "id": "esneme minderi_3",
+   "item": "esneme minderi",
+   "room": "park",
+   "name": "esneme minderi",
+   "box": [
+    60.632,
+    -19.198,
+    61.632,
+    -17.198
+   ],
+   "stand": [
+    61.132,
+    -16.748
+   ],
+   "look": [
+    61.132,
+    -18.198
+   ],
+   "pose": [
+    61.132,
+    -16.748
+   ],
+   "pose_look": [
+    61.132,
+    -18.198
+   ]
+  },
+  {
+   "id": "bisiklet istasyonu_1",
+   "item": "bisiklet istasyonu",
+   "room": "park",
+   "name": "bisiklet istasyonu",
+   "box": [
+    54.732,
+    -11.693,
+    57.732,
+    -10.693
+   ],
+   "stand": [
+    56.232,
+    -12.093
+   ],
+   "look": [
+    56.232,
+    -11.193
+   ],
+   "pose": [
+    56.232,
+    -12.093
+   ],
+   "pose_look": [
+    56.232,
+    -11.193
    ]
   }
  ]

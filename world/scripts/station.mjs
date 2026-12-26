@@ -4,8 +4,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { kafe } from "./venues/kafe.mjs";
+import { park } from "./venues/park.mjs";
 
-const RECIPES = { kafe };
+const RECIPES = { kafe, park };
 const WORLD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const r3 = (v) => Math.round(v * 1000) / 1000 + 0;
 const box = (x0, y0, x1, y1) => [r3(Math.min(x0, x1)), r3(Math.min(y0, y1)), r3(Math.max(x0, x1)), r3(Math.max(y0, y1))];
@@ -250,7 +251,7 @@ export function buildStation(layout, plan, station) {
     const recipe = RECIPES[v.id];
     if (!recipe) continue;
     const at = (b) => box(v.box[0] + b[0], v.box[1] + b[1], v.box[0] + b[2], v.box[1] + b[3]);
-    const got = recipe(v, at);
+    const got = recipe(v, at, gates.filter((q) => q.venue === v.id));
     walls.push(...got.walls);
     obstacles.push(...got.obstacles);
     items.push(...got.items);

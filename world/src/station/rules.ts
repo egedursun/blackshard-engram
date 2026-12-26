@@ -56,6 +56,18 @@ export const KAFE = {
   rack: { h: 0.82, loop: 0.7 },
 };
 
+export const PARK = {
+  bench: { seat: 0.45, back: 0.85, arm: 0.62 },
+  pond: { rim: 0.4, wall: 0.42, step: 0.35, drop: 0.12, level: 0.3, lilies: 12, ducks: 5 },
+  jetty: { deck: 0.36, rail: 0.5 },
+  reed: 0.95,
+  tree: { height: 4.6, canopy: 2.1 },
+  gazebo: { deck: 0.18, h: 2.5, post: 0.18, tier: 0.16, tiers: 3 },
+  blanket: { check: 0.25 },
+  basket: { h: 1.4 },
+  gym: { bar: 2.3, dip: 1.25, gap: 0.27, beam: 0.35 },
+};
+
 export const SERVICE = {
   speed: 0.85,
   ease: 0.7,

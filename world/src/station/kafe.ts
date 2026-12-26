@@ -424,7 +424,7 @@ function streetBench(s: Size): THREE.Group {
   return g;
 }
 
-function squareWheel(g: THREE.Group, x: number, y: number, z: number, size: number, rim: THREE.Material, hub: THREE.Material, axis: "x" | "z"): void {
+export function squareWheel(g: THREE.Group, x: number, y: number, z: number, size: number, rim: THREE.Material, hub: THREE.Material, axis: "x" | "z"): void {
   const t = Math.max(0.03, size * 0.12);
   const flat = 0.04;
   const along = (h: number, w: number) => (axis === "x" ? G.box(flat, h, w) : G.box(w, h, flat));
@@ -435,7 +435,7 @@ function squareWheel(g: THREE.Group, x: number, y: number, z: number, size: numb
   put(g, along(size * 0.28, size * 0.28), hub, [x, y, z], { name: "wheel.hub" });
 }
 
-function bikeRack(s: Size): THREE.Group {
+export function bikeRack(s: Size): THREE.Group {
   const g = new THREE.Group();
   const R = KAFE.rack;
   const frameMat = steel();
