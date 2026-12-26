@@ -53,6 +53,7 @@ interface Findings {
   unevenToolbars: string[];
   tileOverlaps: string[];
   saveBar: string[];
+  blankLines: string[];
 }
 
 async function open(page: string, lang: string, width: number): Promise<Page> {
@@ -159,7 +160,12 @@ async function inspect(tab: Page, lang: string): Promise<Findings> {
       }
     }
 
-    return { pageScroll, rawIds, truncatedUiText, tightHeadings, unevenToolbars, tileOverlaps, saveBar };
+    const blankLines: string[] = [];
+    for (const el of Array.from(document.querySelectorAll("main [aria-live]"))) {
+      if (shown(el) && (el.textContent ?? "").trim() === "" && el.children.length === 0 && getComputedStyle(el).position !== "absolute") blankLines.push(`${el.tagName.toLowerCase()}#${el.id || "?"} ${el.getBoundingClientRect().height}px`);
+    }
+
+    return { pageScroll, rawIds, truncatedUiText, tightHeadings, unevenToolbars, tileOverlaps, saveBar, blankLines };
   }, lang);
 }
 
@@ -175,6 +181,7 @@ describe.each([1040, 1920])("app pages at %ipx", (width) => {
     expect(found.unevenToolbars).toEqual([]);
     expect(found.tileOverlaps).toEqual([]);
     expect(found.saveBar).toEqual([]);
+    expect(found.blankLines).toEqual([]);
   }, 120_000);
 });
 
@@ -239,7 +246,9 @@ describe("chat settings at 1040px", () => {
             if (box.width === 0 || style.display === "none" || el.closest(".font-mono")) continue;
             const ellipsis = style.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1;
             const clamped = key === "connection" && style.webkitLineClamp !== "none" && style.webkitLineClamp !== "" && el.scrollHeight > el.clientHeight + 2;
+            const blank = el.hasAttribute("aria-live") && (el.textContent ?? "").trim() === "" && el.children.length === 0 && style.position !== "absolute";
             if (ellipsis || clamped) found.push(`${key}: ${(el.textContent ?? "").trim().slice(0, 60)}`);
+            if (blank) found.push(`${key}: empty status line ${box.height}px`);
           }
           return found;
         }, key)),
@@ -247,5 +256,28 @@ describe("chat settings at 1040px", () => {
     }
     await tab.context().close();
     expect(cut).toEqual([]);
+  }, 120_000);
+});
+
+describe("chat composer at 1040px", () => {
+  it.each(["tr", "en"])("shows its whole placeholder, also the long reasons it is disabled (%s)", async (lang) => {
+    for (const tab of [await open("chat", lang, 1040), await failing("chat", lang)]) {
+      const fit = await tab.evaluate(() => {
+        const box = document.querySelector<HTMLTextAreaElement>("main textarea[placeholder]");
+        if (!box) return { placeholder: "", nowrap: true, need: 0, have: 0 };
+        const style = getComputedStyle(box);
+        const probe = document.createElement("div");
+        probe.textContent = box.placeholder;
+        Object.assign(probe.style, { position: "absolute", visibility: "hidden", boxSizing: "border-box", width: `${box.clientWidth}px`, whiteSpace: "pre-wrap", overflowWrap: "break-word", fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight, lineHeight: style.lineHeight, padding: style.padding });
+        document.body.appendChild(probe);
+        const need = probe.offsetHeight;
+        probe.remove();
+        return { placeholder: box.placeholder, nowrap: getComputedStyle(box, "::placeholder").whiteSpace === "nowrap", need, have: box.clientHeight };
+      });
+      await tab.context().close();
+      expect(fit.placeholder).not.toBe("");
+      expect(fit.nowrap).toBe(false);
+      expect(fit.have).toBeGreaterThanOrEqual(fit.need - 1);
+    }
   }, 120_000);
 });
