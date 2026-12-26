@@ -145,7 +145,7 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
                       <span className="truncate font-medium text-foreground/85">{im.name ?? L.noCaption}</span>
                       {im.score !== null && <span className="ml-auto shrink-0 tabular-nums">{Math.round(im.score * 100)}%</span>}
                     </span>
-                    {im.caption && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-5 text-foreground/70">{im.caption}</span>}
+                    {im.caption && <span className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-foreground/70">{im.caption}</span>}
                     {(im.person || im.day) && (
                       <span className="mt-0.5 block text-[10.5px] text-muted-foreground tabular-nums">{[im.person ? L.sentBy(im.person) : null, im.day ? formatMemoryDate(im.day) : null].filter(Boolean).join(" · ")}</span>
                     )}
@@ -164,8 +164,8 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
                       {r.date && <span className="shrink-0 tabular-nums">· {r.date.slice(0, 10)}</span>}
                       <ExternalLink className="ml-auto size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                     </span>
-                    <span className="mt-0.5 line-clamp-1 block text-[12.5px] font-medium text-foreground/90">{r.title || r.url}</span>
-                    {r.snippet && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-5 text-foreground/70">{r.snippet}</span>}
+                    <span className="mt-0.5 line-clamp-1 text-[12.5px] font-medium text-foreground/90">{r.title || r.url}</span>
+                    {r.snippet && <span className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-foreground/70">{r.snippet}</span>}
                     <LinkFailed show={link.failed === r.url} className="mt-0.5 block" />
                   </button>
                 </li>

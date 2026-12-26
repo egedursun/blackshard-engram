@@ -539,6 +539,7 @@ Errors use the OpenAI format:
 | 500 | `internal` | Something failed inside BlackShard. The message says so in plain words and never carries storage or file details; the app's log has the kind of failure. |
 | 404 | `file_not_found` | The drawing, song or piece doesn't exist, the signature doesn't match, or the key's person may not see it. |
 | 502 | `model_error` | The model failed or returned an error. In a stream, the error is sent as a final event before `[DONE]`. |
+| 503 | `signed_out` | The profile is signed out (locked). A locked profile keeps its port and answers every request this way, keyed or not, until someone signs in to it; it reads no key, so it can't tell a good key from a wrong one until then. When the request comes from Engram World, the sign-in screen shows "Engram World is waiting for you" under that profile, and so does the profile menu of the profile on screen. |
 | 503 | `unavailable` | The profile is being locked, the memory index is not ready, the model connection is not ready, or the chosen engine (Claude Code, Codex, Grok Build) isn't installed. |
 | 503 | `speech_model_missing` | The speech model a transcription needs isn't installed or couldn't be loaded. Install it on BlackShard's **Overview** page. |
 
