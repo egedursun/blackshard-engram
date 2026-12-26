@@ -1,7 +1,99 @@
-# Engram World changelog
+# Changelog
 
-Each release of the Engram World desktop app has a section here; the release workflow copies it into the GitHub release and the in-app update notes.
+All notable changes to Engram World are documented in this file. The release workflow copies a version's section into its GitHub release and into the update offer inside the app.
 
-## 0.0.1
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- **Music.** World ships 175 freely licensed tracks: 161 for the salon's music player across 20 genres, and 14 calm background tracks. The music player plays real songs. The engram can ask for a genre or a track or let the world choose, and it remembers what it heard. The sound comes from the player and is muffled through walls. A quiet background score follows the time of day and the season, and it lowers itself under the player and the engram's voice. Settings › Look, sound and language has a Music section (background music, keep playing in the background) and Music and Ambient music sliders. About lists every track with its artist, licence and source.
+- **Sound and voice.** Sound follows the camera: it gets quieter with distance, moves left and right with its place on screen, and is muffled from other rooms. Settings has a sound mix with a master slider and one per kind of sound. The engram's replies can be read aloud in its cloned voice, through BlackShard. The voice comes from its body, and the engram plays its talking animation while it speaks. Every finished reply has BlackShard's listen button, and the auto speak card is there too (off by default).
+- **Photos and Specters in the chat.** When a Specter answers a contact the engram started, the chat shows a short notice with Open conversation instead of a full message. Conversations the engram has with other engrams on Obsidian Collective appear in the World chat. They come with the other side's replies, offers you can accept or decline, rating, cancelling, reporting and blocking. BlackShard's Collective search and Specter inspection frames show there as well. While the engram is in a Collective room, the obsidian table in the meeting room shows the people in it as silhouettes.
+- **A bigger house.** The house grows east and south and is now close to square:
+  - The east wing has a music room (instruments come later), a glass-domed terrace and a bar.
+  - The new south row has a fully furnished retro game room and an indoor garden court with lawns, trees, a fountain and benches. It also has a cinema room and a hobby room that stay empty for now.
+  - Two new corridors and a passage from the lab join the south row to the rest of the house.
+  - The salon has an 85-inch TV at the west glass wall, and the robot bay has a status ring with one lamp per dock.
+  - The engram knows the layout: which places lie behind each door and what it can use in every room.
+- **Game room pastimes.** Seven new pastimes: console video games, pool, darts, foosball, table tennis, the arcade cabinets and pinball. Each lasts 5 to 15 minutes, mostly in the afternoon and evening and never at night. For pool, table tennis and foosball, a free robot leaves its dock to play against the engram. Every game ends with a fair result the engram remembers, such as "I beat the robot 11-7 at table tennis."
+- **More pastimes.**
+  - **TV:** 17 channels with named programs. The news shows headlines from the engram's own world, and the weather channel shows the planet's weather and a seven-day forecast. The engram watches from the sofa with the remote and remembers what it saw.
+  - **Books:** the engram reads a particular book, chosen from Turkish and world classics in 23 genres. Each book keeps its place in steps of 20%, and each genre has its own cover. The engram reads in the armchair or on the bed, whichever is nearer.
+  - **Naps:** a nap of 5 to 30 minutes on the nearest sofa or comfortable seat.
+  - **The terrace:** it is furnished, with five pastimes: a cigarette, a cigar, tea from the samovar, Turkish coffee made on hot sand, and ice cream.
+  - **Idle moments:** in free time the engram also yawns, looks around, stands by a window with its hands in its pockets and sits for a moment.
+- **Bar room, snacks and pantry.** The bar room in the east wing has a back-bar, a counter with five stools, lounge corners and a jukebox. In the bar pastime, the engram makes one of 28 drinks behind the counter and drinks it on a stool. Drinks the engram chooses itself can make it tipsy, drunk or blind drunk. Each level wears off one step every 15 minutes, and the only effect is a slower walk. For a snack, the engram eats one of 89 named snacks and fruits, each with its own model and way of being eaten. They come from the fridge, the fruit bowl or a new walnut pantry in the kitchen. Snacks still change no need.
+- **Board games with you.** You can play chess, dama and tavla against the engram from a Games pane beside the chat. Every game follows its full rules, and an illegal move is refused with the reason. The engram can offer a game, and either side can pause or resign. A game pauses while one of the engram's needs is urgent. Finished games go into the activity log, and the engram remembers them. During a game the engram sits at the chess table. The table shows the position, and each of the engram's moves is a reach that lifts the piece and sets it down.
+- **Seasons, the calendar, day and night.** World keeps one calendar for the local date, the season and the time of day, and a chip at the top right of the scene shows them. The engram is told them each time it starts a job. The light follows the local time, with golden evenings and lamp-lit nights. Plants and the garden change with the seasons. The planet outside follows the season and shows its day or night side.
+- **Hair and beards.** All seven hair styles, bald, bun and afro included, and all seven beards, from stubble to a long beard, in six colours. They fit every body and build.
+- **More in the chat.**
+  - You can answer a waiting approval right on its card, with BlackShard's buttons. BlackShard still makes and records the decision.
+  - When the engram asks you a question with choices, BlackShard's question bar appears above the chat box.
+  - A background panel follows and stops the engram's background commands and robots. From it you can send a robot a note and tick or cancel the tasks made in the chat.
+  - You can go back to an earlier message, with the chat, its files or both.
+  - Robot work shows as one card per batch. Drawings and songs show their progress live, and a strip says when the engram is using your screen, with a Stop button.
+  - The microphone dictates into your draft.
+  - Pictures a tool looked at show in the step's details.
+  - Per-world settings gain the Specters book and Research and context. The world's own writing can be edited, and the library has a Files shelf.
+  - At the start of every job, the engram is told where it is, what is around it and what it is wearing.
+- **Connection and the desktop app.**
+  - When BlackShard can't be used, World says exactly why and what to do. BlackShard may be restarting, closed, open with nobody signed in, or missing a setup step. On the Mac a button brings BlackShard to the front.
+  - Setup checks that BlackShard's MCP server and OpenAI-compatible service are on.
+  - The app and tray menus have **Check for Updates…**, and the Window menu has Bring All to Front.
+  - Settings shows whether start at login is on and why it could not be turned on.
+- **Safer data.** The server makes a daily backup of the world's database and checks it for damage at start. Each world can hold up to 2 GB of files.
+
+### Changed
+
+- **Settings** use BlackShard's words and controls: quiet hours, the wake interval and the language menu work as they do in BlackShard. A failed save shows its reason next to the save button. A failed load says why instead of loading forever.
+- **Update and first-run texts.** A failed update now gives its reason in plain words: no internet, the update server, a bad signature, the disk or the install. The offer no longer says an update is ready before it has been downloaded. A start-up failure, such as a newer data folder, a full disk, denied access or damaged data, gets its own titled dialog that says what to do. Updates wait until no job runs and the window is shown, and after Later they are offered again 12 hours later. Linux deb and rpm installs and the Windows MSI no longer download updates they can't install.
+- **Menus, dialogs and notifications** use the screen's language and keep it between starts. Notifications follow your settings for each kind and carry the engram's name, and on Windows clicking one opens its conversation. Start at login is tried once instead of at every start, and on macOS Settings explains that it needs a signed release.
+- **Deleting a chat** now asks first, in BlackShard's dialog, which says what goes and what stays. This replaces the 6-second undo. Every delete or clear uses the same red button, which stays open with the reason if it fails.
+- **The panel** looks and behaves like BlackShard: empty lists, progress, errors, avatars, the primary gradient and need meters all match. In a narrow window, lists and details show one at a time. A reply from a Collective engram looks exactly like the engram's own replies. A live document the engram writes opens in a dock beside the chat.
+- **How the engram moves.**
+  - It works at every item with its face toward the camera.
+  - It stays nearby when idle and doesn't end up with its back to you.
+  - Walks speed up and slow down smoothly, and a fast run looks like running. The walk speed setting goes from 0.5 to 4.8 m/s.
+  - Holograms, the obsidian tables and glowing effects are crisper and easier to read.
+- **Faster and lighter.**
+  - The world is usable about half a second sooner.
+  - It stops drawing while the window is hidden or nothing moves, which takes CPU use from about 50–65% down to under 5%.
+  - Frames and streaming answers no longer slow down over a long session.
+  - With a long history, the server's idle CPU use drops from about 40% to under 1%.
+  - The screen no longer freezes the first time a visual effect is drawn.
+- **What the engram is told** states only facts (where it is, who it is talking with and who sees its answer), never what to do. Its needs read as states, such as "I need the toilet."
+
+### Fixed
+
+- **Chat photos and media.** Every image you send shows as an image. HEIC, TIFF, AVIF and BMP photos are converted and large photos are scaled down, so a 50 MB phone photo goes through. Dropped and pasted images work in more cases, and one that can't be read says so. Songs, audio and video can be seeked, and a received recording plays by itself only in its own conversation.
+- **Connection.**
+  - A message sent as the connection drops is sent again, or put back in the box with a note.
+  - After a reconnect, a reply is no longer doubled or cut.
+  - An expired session signs in again quietly with the saved key. When the key is expired, revoked or moved, the sign-in says why.
+  - Moving a connection to a new port no longer locks it.
+  - After a restart or a language change, BlackShard reloads World's actions, so asking the engram to watch TV or take a nap works again.
+- **The desktop app.** Quitting saves everything to the database first. A window restored from a bigger monitor fits the screen. The notification permission prompt no longer comes up at random moments. macOS can ask for microphone permission. On Linux without a keychain service, the app still starts and keeps its keys.
+- **Server robustness.**
+  - The server no longer freezes on a chat retry, on two sign-ins at once, or while its database is busy.
+  - A background task that crashes carries on.
+  - A reply that stalls or crashes ends after two minutes with a retry, instead of answering forever.
+  - Oversized or malformed input is refused with a Turkish or English message.
+  - Slow or excessive connections are cut, and web pages can't read the local server.
+  - An older World refuses a database made by a newer one. Every data upgrade runs in order, and nothing is saved half-complete.
+  - Failed saves are logged instead of being silent.
+  - The engram's birth date never leaves the server, and its photo goes only to your own screen.
+  - Collective conversations keep mirroring through a BlackShard outage.
+- **In the house.**
+  - Chairs, stools, doors and lids move only while someone uses them.
+  - Pours tip the bottle or pot into the glass, and things brought to the face reach the mouth or ear.
+  - Books face the reader, and the treadmill belt and the record spin the right way.
+  - Bodies stay inside the cryo pod, the shower and the scan cabin, and every hair style covers the head.
+  - A move that is stopped halfway ends smoothly.
+  - The engram visibly talks and finishes its shrug before answering.
+  - Menus taller than the window scroll, the header fits at 1040 px, and Esc never stops a job behind an open panel.
+
+## [0.0.1]
 
 - The first Engram World desktop app: the world server and this computer's screen in one window, a menu bar icon that keeps the server running, and updates from the World feed.
