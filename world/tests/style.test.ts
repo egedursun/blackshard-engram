@@ -10,6 +10,7 @@ import { LINEN_PROPS } from "../src/fx/props/chores/linen";
 import { buildLive } from "../src/fx/live";
 import { ITEMS as CHORE_ITEMS } from "../src/items/chores";
 import { FACET } from "../src/items/kit";
+import { NEGLECT_GEO } from "../src/scene/neglect";
 
 export const ROUND_PARTS = /(^|\.)(orb|planet|moon|globe|plate|bowl|fruit|ball|bulb|lens|bubble|knob|dome|bead|drop|pearl|fx|glow)(\.|$)/;
 const BLOB = /^(sph|hemi|ico|cap):/;
@@ -62,23 +63,23 @@ describe("blocky style", () => {
 const BLOCKY = /^(box|bev|pl|facet):/;
 const BLOCK_TYPES = new Set(["BoxGeometry", "PlaneGeometry"]);
 
+function roundGeo(g: THREE.BufferGeometry, label: string): string[] {
+  if (!BLOCKY.test(g.name) && !BLOCK_TYPES.has(g.type)) return [label];
+  if (!g.name.startsWith("facet:")) return [];
+  const out: string[] = [];
+  if (Number(g.name.split(":")[1]) > FACET.sides) out.push(`${label} has more than ${FACET.sides} sides`);
+  const n = g.getAttribute("normal");
+  const at = (i: number) => new THREE.Vector3().fromBufferAttribute(n, i);
+  const flat = !g.index && !!n && Array.from({ length: n.count / 3 }, (_, t) => t * 3).every((i) => at(i).distanceTo(at(i + 1)) < 1e-4 && at(i).distanceTo(at(i + 2)) < 1e-4);
+  if (!flat) out.push(`${label} is not flat shaded`);
+  return out;
+}
+
 function roundIn(root: THREE.Object3D, where: string): string[] {
   const out: string[] = [];
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const g = m.geometry;
-    const label = `${where}/${m.name || "mesh"} ${g.name || g.type}`;
-    if (!BLOCKY.test(g.name) && !BLOCK_TYPES.has(g.type)) {
-      out.push(label);
-      return;
-    }
-    if (!g.name.startsWith("facet:")) return;
-    if (Number(g.name.split(":")[1]) > FACET.sides) out.push(`${label} has more than ${FACET.sides} sides`);
-    const n = g.getAttribute("normal");
-    const at = (i: number) => new THREE.Vector3().fromBufferAttribute(n, i);
-    const flat = !g.index && !!n && Array.from({ length: n.count / 3 }, (_, t) => t * 3).every((i) => at(i).distanceTo(at(i + 1)) < 1e-4 && at(i).distanceTo(at(i + 2)) < 1e-4);
-    if (!flat) out.push(`${label} is not flat shaded`);
+    if (m.isMesh) out.push(...roundGeo(m.geometry, `${where}/${m.name || "mesh"} ${m.geometry.name || m.geometry.type}`));
   });
   return out;
 }
@@ -97,5 +98,10 @@ describe("chores are blocky, with no round-part exceptions", () => {
       }
     }
     expect(found).toEqual([]);
+  });
+
+  it("builds every neglect piece from blocks, planes and flat-shaded facets of at most eight sides", () => {
+    const geos = Object.entries(NEGLECT_GEO).flatMap(([k, g]) => (Array.isArray(g) ? g.map((x, i) => [`${k}.${i}`, x] as const) : [[k, g] as const]));
+    expect(geos.flatMap(([k, g]) => roundGeo(g, `neglect ${k} ${g.name || g.type}`))).toEqual([]);
   });
 });
