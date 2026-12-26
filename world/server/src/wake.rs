@@ -151,7 +151,7 @@ pub fn clock(app: Arc<App>) {
         let every = Duration::from_millis(app.rules.wake_tick_ms);
         loop {
             tokio::time::sleep(every).await;
-            app.wake_tick();
+            app.steady(crate::rules::TASK_WAKE, || app.wake_tick());
         }
     });
 }
@@ -225,7 +225,9 @@ impl App {
             let claimed = self.wakes.with(world, |st| !std::mem::replace(&mut st.running, true));
             if claimed {
                 let app = Arc::clone(self);
-                crate::app::spawn_off(async move { app.run_wake(world).await });
+                crate::app::spawn_kept(self, crate::rules::TASK_WAKE_RUN, async move { app.run_wake(world).await }, move |app| {
+                    app.wakes.with(world, |st| st.running = false)
+                });
             }
         }
     }

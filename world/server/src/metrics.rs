@@ -23,6 +23,7 @@ pub struct Counts {
     pub tokens: BTreeMap<String, Tokens>,
     pub unreadable_texts: i64,
     pub store_failures: BTreeMap<String, i64>,
+    pub panics: BTreeMap<String, i64>,
 }
 
 #[derive(Default)]
@@ -42,6 +43,10 @@ impl Metrics {
 
     pub fn store_failed(&self, site: &str) {
         *lock(&self.0).store_failures.entry(site.to_string()).or_default() += 1;
+    }
+
+    pub fn panicked(&self, task: &str) {
+        *lock(&self.0).panics.entry(task.to_string()).or_default() += 1;
     }
 
     pub fn wake(&self, outcome: &str) {

@@ -347,6 +347,42 @@ impl App {
         }
     }
 
+    pub fn answer_panicked(self: &Arc<Self>, world: i64, world_job: &str, message_id: i64) {
+        self.note("chat_answer_lost", &[("job", Field::Id(world_job)), ("world", Field::Num(world))]);
+        let view = {
+            let db = self.db();
+            let stored = store::finish_message(&db, message_id, "", MessageStatus::Error, None, None)
+                .and_then(|_| messages::set_error(&db, message_id, Some((Code::Internal, None, true))));
+            if stored.is_err() {
+                self.note("chat_error_not_stored", &[("job", Field::Id(world_job))]);
+            }
+            store::message(&db, message_id).ok().flatten()
+        };
+        if self.finish_job(world, world_job, "error", None, true).is_err() {
+            self.note("job_end_not_stored", &[("job", Field::Id(world_job))]);
+        }
+        self.take_pending(world_job);
+        lock(&self.chats.shown).remove(&message_id);
+        if let Some(view) = view {
+            self.emit(world, ServerEvent::Message(view));
+        }
+        let worlds: Vec<i64> = {
+            let mut talks = lock(&self.chats.talks);
+            let mut freed = Vec::new();
+            for (w, talk) in talks.iter_mut() {
+                if talk.running.as_ref().is_some_and(|r| r.message_id == message_id) {
+                    talk.running = None;
+                    freed.push(*w);
+                }
+            }
+            freed
+        };
+        for w in worlds {
+            self.pump(w);
+            self.emit_chat(w);
+        }
+    }
+
     pub fn emit_chat(&self, world: i64) {
         let state = self.chat_state(world);
         self.emit(world, ServerEvent::ChatState(state));
@@ -481,14 +517,20 @@ impl App {
         }
         self.note("chat_sent", &[("job", Field::Id(&world_job)), ("world", Field::Num(world))]);
         let app = Arc::clone(self);
-        crate::app::spawn_off(async move {
-            if app.memory.wait(next.conversation_id).await {
-                app.note("chat_waited_compaction", &[("job", Field::Id(&world_job))]);
-            }
-            let body = app.chat_body(world, &world_job, next.conversation_id, person_id);
-            app.answer(world, world_job, link, key, body, (next.conversation_id, agent), next.hidden, rx)
-                .await
-        });
+        let kept = world_job.clone();
+        crate::app::spawn_kept(
+            self,
+            crate::rules::TASK_CHAT,
+            async move {
+                if app.memory.wait(next.conversation_id).await {
+                    app.note("chat_waited_compaction", &[("job", Field::Id(&world_job))]);
+                }
+                let body = app.chat_body(world, &world_job, next.conversation_id, person_id);
+                app.answer(world, world_job, link, key, body, (next.conversation_id, agent), next.hidden, rx)
+                    .await
+            },
+            move |app| app.answer_panicked(world, &kept, agent),
+        );
         Ok(())
     }
 
