@@ -937,6 +937,15 @@ export const BASIN_MOVES: MoveDef[] = [
 
 const TOOL_PART: Record<string, string> = { shave: "razor", beard_trim: "trimmer", hair_comb: "comb", hair_dry: "dryer" };
 
+export const RINSE = { from: 2.3, to: 3.4 };
+
+export function basinWater(st: Pick<FxState, "move" | "phase" | "t" | "cut">): boolean {
+  const on = st.move === "face_wash" && st.phase !== "idle";
+  const k = st.phase === "enter" ? st.t / FACE_WASH.enter : st.phase === "exit" ? st.t / FACE_WASH.exit : 0;
+  const rinsing = st.move === "shave" && st.phase === "loop" && st.t > RINSE.from && st.t < RINSE.to;
+  return rinsing || (on && ((st.phase === "enter" && k > FACE_WASH.marks[1]) || st.phase === "loop" || (st.phase === "exit" && k < FACE_WASH.exitMarks[1] * 0.8 && !st.cut)));
+}
+
 export function basinFx(live: Live) {
   const stream = new THREE.Mesh(Facet.cylinder(0.005, 0.009, 0.16, 8), fxMat("#8fd0ea", 0.6, 0.55));
   stream.name = "fx.water.care";
@@ -949,10 +958,7 @@ export function basinFx(live: Live) {
     for (const o of parts.get(n) ?? []) o.visible = v;
   };
   return (st: FxState) => {
-    const on = st.move === "face_wash" && st.phase !== "idle";
-    const k = st.phase === "enter" ? st.t / FACE_WASH.enter : st.phase === "exit" ? st.t / FACE_WASH.exit : 0;
-    const rinsing = st.move === "shave" && st.phase === "loop" && st.t > 2.3 && st.t < 3.4;
-    stream.visible = rinsing || (on && ((st.phase === "enter" && k > FACE_WASH.marks[1]) || st.phase === "loop" || (st.phase === "exit" && k < FACE_WASH.exitMarks[1] * 0.8 && !st.cut)));
+    stream.visible = basinWater(st);
     for (const [id, n] of Object.entries(TOOL_PART)) {
       const tool = TOOLS.find((x) => x.id === id)!;
       show(n, !(st.move === id && st.phase !== "idle" && homeAway(tool, st)));

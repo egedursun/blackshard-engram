@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Dress, Garment } from "./outfit";
 import { softBox } from "./rig";
-import { CUT, TOPS, type TopCut } from "./wear-rules";
+import { BOTTOMS, CUT, TOPS, type BottomCut, type TopCut } from "./wear-rules";
 
 type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
 
@@ -12,9 +12,11 @@ export type Tailor = {
   materials: THREE.MeshStandardMaterial[];
 };
 
-type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; stripe: THREE.Material };
+type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; stripe: THREE.Material; stitch: THREE.Material; roll: THREE.Material };
 
 const SIDES = ["L", "R"] as const;
+
+const AXIS_X = new THREE.Vector3(1, 0, 0);
 
 function boxOf(m: THREE.Mesh): Box {
   const g = m.geometry;
@@ -64,8 +66,10 @@ function clothOf(t: Tailor, g: Garment, rough: number): Cloth {
   t.materials.push(main, light, deep);
   const bright = new THREE.Color(g.color).getHSL({ h: 0, s: 0, l: 0 }).l > CUT.contrast;
   const white = t.mat(`#${new THREE.Color(g.color).lerp(new THREE.Color(1, 1, 1), CUT.white / 1000).getHexString()}`, rough);
-  t.materials.push(white);
-  return { main, light, deep, pop: bright ? deep : light, stripe: bright ? deep : white };
+  const stitch = t.mat(CUT.stitch, rough);
+  const roll = t.mat(`#${new THREE.Color(g.color).lerp(new THREE.Color(1, 1, 1), CUT.roll.light / 1000).getHexString()}`, rough);
+  t.materials.push(white, stitch, roll);
+  return { main, light, deep, pop: bright ? deep : light, stripe: bright ? deep : white, stitch, roll: bright ? deep : roll };
 }
 
 function skinOf(t: Tailor): { skin: THREE.Material; shade: THREE.Material } {
@@ -361,9 +365,661 @@ function layerUnder(t: Tailor, g: Garment, jacket: Garment): void {
   blazer(t, cut, g, jacket);
 }
 
+function bareLeg(t: Tailor, side: "L" | "R", from: number | null): void {
+  const { skin } = skinOf(t);
+  const th = t.joints[`thigh.${side}`];
+  const sh = t.joints[`shin.${side}`];
+  const T = one(th, "body.thigh");
+  const K = one(sh, "body.knee");
+  const S = one(sh, "body.shin");
+  if (K) shrunk(K, CUT.bare, skin);
+  if (S) shrunk(S, CUT.bare, skin);
+  if (!T || from === null) return;
+  if (from <= 0) {
+    shrunk(T, CUT.bare, skin);
+    return;
+  }
+  const top = T.y + T.h / 2;
+  const r = bevelOf(T);
+  const rest = T.h - from + r;
+  T.m.geometry = softBox(T.w - CUT.bare, rest, T.d - CUT.bare, Math.min(r, (T.w - CUT.bare) / 2 - 1e-3));
+  T.m.position.y = top - T.h + rest / 2;
+  T.m.material = skin;
+}
+
+function hemBand(parent: THREE.Object3D, b: Box, at: number, h: number, grow: number, mat: THREE.Material, name: string): void {
+  put(parent, b.w + grow, h, b.d + grow, mat, b.x, at + h / 2, b.z, name, 0.005);
+}
+
+function sideLine(parent: THREE.Object3D, b: Box, sx: number, w: number, d: number, mat: THREE.Material, name: string, y0: number, y1: number): void {
+  put(parent, d, y1 - y0, w, mat, b.x + sx * (b.w / 2 + d / 2 - 0.0005), (y0 + y1) / 2, b.z, name, Math.min(d, w) / 2 - 1e-4, false);
+}
+
+function waistband(t: Tailor, cut: BottomCut, c: Cloth, hips: Box): void {
+  const hipsJ = t.joints.hips;
+  const band = one(hipsJ, "body.jacket.band");
+  const hemBox = one(hipsJ, "body.jacket.hem");
+  const below = band ? band.y - band.h / 2 : hemBox ? hemBox.y - hemBox.h / 2 : hips.y + hips.h / 2;
+  const front = hips.z + hips.d / 2;
+  if (cut.belt) {
+    const B = CUT.belt;
+    const y = below - B.below - B.h / 2;
+    const leather = t.mat(B.leather, 0.5);
+    const metal = t.mat(B.metal, 0.35);
+    t.materials.push(leather, metal);
+    put(hipsJ, hips.w + B.grow, B.h, hips.d + B.grow, leather, 0, y, hips.z, "body.bottom.belt", 0.004);
+    put(hipsJ, B.buckle.w, B.buckle.h, B.buckle.d, metal, 0, y, front + B.grow / 2 + B.buckle.d / 2 - 0.002, "body.bottom.belt", 0.003);
+    for (const fx of B.loop.xs) for (const sx of [-1, 1]) {
+      put(hipsJ, B.loop.w, B.loop.h, B.loop.d, c.main, sx * fx * (hips.w / 2), y, front + B.grow / 2 + B.loop.d / 2 - 0.003, "body.bottom.belt", 0.002, false);
+      put(hipsJ, B.loop.w, B.loop.h, B.loop.d, c.main, sx * fx * (hips.w / 2), y, hips.z - hips.d / 2 - B.grow / 2 - B.loop.d / 2 + 0.003, "body.bottom.belt", 0.002, false);
+    }
+  }
+  if (cut.leg === "tight") {
+    const W = CUT.waistband;
+    put(hipsJ, hips.w + W.grow, W.h, hips.d + W.grow, c.deep, 0, below - W.h / 2 + 0.002, hips.z, "body.bottom.waist", 0.006);
+  }
+  if (cut.cord) {
+    const K = CUT.cord;
+    for (const sx of [-1, 1]) {
+      put(hipsJ, K.w, K.h, K.d, c.stripe, sx * K.x, below - K.h / 2 + 0.006, face(front, K.d, 0.002), "body.bottom.cord", 0.002, false);
+      put(hipsJ, K.w + 0.003, K.tip, K.d + 0.003, c.deep, sx * K.x, below - K.h + 0.006, face(front, K.d + 0.003, 0.0035), "body.bottom.cord", 0.002, false);
+    }
+  }
+  if (cut.pockets) {
+    const F = CUT.frontPocket;
+    for (const sx of [-1, 1]) {
+      const m = put(hipsJ, F.w, F.h, F.d, cut.seam ? c.stitch : c.deep, sx * (hips.w / 2) * (1 - F.x), below - F.h / 2, face(front, F.d, 0.0008), "body.bottom.pocket", 0.001, false);
+      m.rotation.z = -sx * F.tilt;
+    }
+  }
+}
+
+function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box): void {
+  const K = CUT.skirt;
+  const hipsJ = t.joints.hips;
+  const pivotY = th.position.y;
+  const hipX = Math.abs(th.position.x);
+  const half = hipX + T.x * Math.sign(th.position.x) + T.w / 2;
+  const front = T.z + T.d / 2;
+  const back = T.z - T.d / 2 - K.back;
+  const len = T.h * K.len;
+  const split = T.h * K.split;
+  const drape = new THREE.Group();
+  drape.name = "body.skirt";
+  drape.position.set(0, pivotY, 0);
+  hipsJ.add(drape);
+  const widen = (y: number) => (K.flare * y) / len;
+  const upper = K.tiers - 1;
+  const tier = split / upper;
+  for (let i = 0; i < upper; i++) {
+    const w = Math.min(hips.w, 2 * (half + widen(tier * (i + 1))));
+    const d = T.d - K.recess;
+    put(drape, w, tier + 0.01, d, c.main, 0, -tier * i - tier / 2, front - d / 2, "body.skirt", 0.012);
+  }
+  const P = K.pleat;
+  const lowLen = T.h - split;
+  const ext = len - T.h;
+  const hemY = T.y - T.h / 2;
+  const d = front - back;
+  const drops: { side: "L" | "R"; x: number; drop: THREE.Group; hem: THREE.Group; inside: THREE.Group[] }[] = [];
+  const gap = hipX + T.x - T.w / 2 + K.inset;
+  const innerOf = (side: "L" | "R") => (side === "L" ? 1 : -1) * (T.x - T.w / 2 + K.inset);
+  const hang = (parent: THREE.Object3D, w: number, x: number, pleats: number[], top = hemY) => {
+    const drop = new THREE.Group();
+    drop.name = "body.skirt.drop";
+    drop.position.set(0, top + 0.003, 0);
+    parent.add(drop);
+    const h = top - hemY + ext + 0.003;
+    put(drop, w, h, d, c.main, x, -h / 2, front - d / 2, "body.skirt", 0.008);
+    for (const px of pleats) put(drop, P.w, h, P.d, c.deep, px, -h / 2, face(front, P.d, 0.0008), "body.skirt", 0.001, false);
+    const hem = new THREE.Group();
+    hem.name = "body.skirt.drop";
+    hem.position.set(0, hemY - ext, 0);
+    parent.add(hem);
+    put(hem, w + 0.002, K.band, d + 0.002, c.deep, x, K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.004, false);
+    return { drop, hem };
+  };
+  for (const side of SIDES) {
+    const sx = side === "L" ? 1 : -1;
+    const leg = t.joints[`thigh.${side}`];
+    const inner = innerOf(side);
+    const spread = (y: number) => sx * (half - hipX + widen(y));
+    const outer = spread(len);
+    const reach = spread(T.h);
+    const w = Math.abs(outer - inner);
+    const cx = (outer + inner) / 2;
+    const y0 = T.y + T.h / 2 - split + 0.005;
+    put(leg, Math.abs(reach - inner), lowLen + 0.005, d, c.main, (reach + inner) / 2, y0 - (lowLen + 0.005) / 2, front - d / 2, "body.skirt", 0.01);
+    const xs = Array.from({ length: P.n }, (_, i) => inner + ((reach - inner) * (i + 0.5)) / P.n);
+    for (const x of xs) put(leg, P.w, lowLen, P.d, c.deep, x, y0 - lowLen / 2, face(front, P.d, 0.0008), "body.skirt", 0.001, false);
+    const g = { side, x: cx, ...hang(leg, w, cx, xs), inside: [] as THREE.Group[] };
+    if (gap > 0.002) {
+      const span = gap - K.seam / 2;
+      const body = new THREE.Group();
+      body.position.set(inner, 0, 0);
+      g.drop.add(body);
+      put(body, span, K.notch + ext, d, c.main, -sx * (span / 2), (K.notch - ext) / 2, front - d / 2, "body.skirt", 0.004);
+      const rim = new THREE.Group();
+      rim.position.set(inner, 0, 0);
+      g.hem.add(rim);
+      put(rim, span, K.band, d + 0.002, c.deep, -sx * (span / 2), K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.002, false);
+      g.inside.push(body, rim);
+    }
+    drops.push(g);
+  }
+  const rest = 2 * (hipX + T.x) - T.w - 2 * K.seam;
+  const fill: THREE.Mesh[] = [];
+  const middle = new THREE.Group();
+  middle.name = "body.skirt";
+  middle.position.copy(drape.position);
+  hipsJ.add(middle);
+  if (gap > 0.002) {
+    const fl = lowLen - K.notch;
+    const y0 = T.y + T.h / 2 - split;
+    fill.push(put(middle, 2 * gap + 0.004, fl, d, c.main, 0, y0 - fl / 2, front - d / 2, "body.skirt", 0.004));
+  }
+  const W = K.waist;
+  const band = one(hipsJ, "body.jacket.band");
+  const below = band ? band.y - band.h / 2 : hips.y + hips.h / 2;
+  put(hipsJ, hips.w + W.grow, W.h, hips.d + W.grow, c.deep, 0, below - W.h / 2 + 0.002, hips.z, "body.bottom.waist", 0.006);
+  const L = t.joints["thigh.L"];
+  const R = t.joints["thigh.R"];
+  const D = K.drop;
+  const V = K.bridge;
+  const legs = [
+    { thigh: L, shin: t.joints["shin.L"], foot: t.joints["foot.L"], x: drops.find((g) => g.side === "L")?.x ?? 0 },
+    { thigh: R, shin: t.joints["shin.R"], foot: t.joints["foot.R"], x: drops.find((g) => g.side === "R")?.x ?? 0 },
+  ];
+  const arms = [t.joints["forearm.L"], t.joints["hand.L"], t.joints["forearm.R"], t.joints["hand.R"]];
+  const S = Array.from({ length: 12 }, () => new THREE.Vector3());
+  const at = (j: THREE.Object3D, out: THREE.Vector3, x = 0, y = 0, z = 0) => inHips(hipsJ, j, out.set(x, y, z));
+  const knee = (j: THREE.Object3D, out: THREE.Vector3) => out.set(0, T.y - T.h / 2, 0).applyEuler(j.rotation).add(j.position);
+  const out = new Float64Array(6);
+  const pitch = (n: number) => {
+    const d = at(legs[n].thigh, S[0], 0, -1, 0).sub(at(legs[n].thigh, S[1])).setX(0);
+    out[n] = Math.atan2(-d.z, -d.y);
+  };
+  const base = drape.updateMatrixWorld.bind(drape);
+  drape.updateMatrixWorld = (force?: boolean) => {
+    pitch(0);
+    pitch(1);
+    drape.rotation.x = Math.min(out[0], out[1]);
+    base(force);
+  };
+  const room = (n: number) => {
+    const me = legs[n];
+    const o = legs[1 - n];
+    const mine = at(me.thigh, S[0], me.x, hemY - ext / 2, 0);
+    gapTo(mine, at(o.thigh, S[1]), at(o.shin, S[2]));
+    let near = GAP[0];
+    gapTo(mine, S[2], at(o.foot, S[3]));
+    near = Math.min(near, GAP[0]);
+    gapTo(mine, at(o.foot, S[4], 0, D.sole.y, D.sole.heel), at(o.foot, S[5], 0, D.sole.y, D.sole.toe));
+    near = Math.min(near, GAP[0]);
+    for (let i = 0; i < arms.length; i += 2) {
+      gapTo(mine, at(arms[i], S[6]), at(arms[i + 1], S[7]));
+      near = Math.min(near, GAP[0] - D.arm);
+    }
+    out[2 + n] = Math.max(0, Math.min(1, (near - D.near) / (D.far - D.near)));
+  };
+  const open = () => {
+    const space = Math.abs(knee(L, S[8]).x - knee(R, S[9]).x) + 2 * T.x - T.w - 2 * K.seam;
+    const spread = 1 - Math.abs(L.rotation.x - R.rotation.x) / K.part;
+    out[4] = Math.max(0, Math.min(1, space / rest, spread));
+  };
+  const narrow = (o: THREE.Object3D, k: number) => {
+    o.scale.x = Math.max(k, 1e-3);
+    o.visible = k > 0.05;
+  };
+  for (const g of drops) {
+    const first = g.drop.updateMatrixWorld.bind(g.drop);
+    const n = g.side === "L" ? 0 : 1;
+    g.drop.updateMatrixWorld = (force?: boolean) => {
+      room(n);
+      const k = plan().tuck ? 0 : out[2 + n];
+      g.drop.scale.y = Math.max(k, 1e-3);
+      g.drop.visible = k > 0.05;
+      g.hem.position.y = hemY - ext * k;
+      open();
+      for (let i = 0; i < g.inside.length; i++) narrow(g.inside[i], out[4]);
+      first(force);
+    };
+  }
+  const mid = middle.updateMatrixWorld.bind(middle);
+  middle.updateMatrixWorld = (force?: boolean) => {
+    middle.rotation.x = plan().tilt;
+    open();
+    const k = lays[0].list.length > 0 || lays[1].list.length > 0 ? 0 : out[4];
+    for (let i = 0; i < fill.length; i++) narrow(fill[i], k);
+    mid(force);
+  };
+  const lid = T.y + T.h / 2 - split + V.top;
+  const cap = T.y + T.h / 2 - split + 0.005;
+  const top = T.y + T.h / 2;
+  const rows = V.steps + V.falls;
+  const pieces = [0, 1].map((n) => {
+    const sx = n === 0 ? 1 : -1;
+    const inner = innerOf(n === 0 ? "L" : "R");
+    return [
+      [inner, sx * (half - hipX + widen(len)), hemY - ext - V.reach, hemY, back],
+      [inner, sx * (half - hipX + widen(T.h)), hemY, cap, back],
+      [sx * (T.x - T.w / 2), sx * (T.x + T.w / 2), cap, top, front - T.d],
+    ];
+  });
+  const limbs = [legs[0].shin, legs[1].shin, ...["upperArm.L", "forearm.L", "hand.L", "upperArm.R", "forearm.R", "hand.R"].map((n) => t.joints[n])];
+  const obstacles = limbs.flatMap((j, n) => {
+    const parts = n < 2 ? ["body.knee", "body.shin"].flatMap((name) => meshes(j, name).slice(0, 1)) : j.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh);
+    return parts.map(boxOf).map((b) => ({ n, stop: n < 2 ? 1 : 0, x: [b.x - b.w / 2, b.x + b.w / 2], y: [b.y - b.h / 2, b.y + b.h / 2], z: [b.z - b.d / 2, b.z + b.d / 2] }));
+  });
+  const thighMap = [new Float64Array(12), new Float64Array(12)];
+  const shinMap = limbs.map(() => new Float64Array(12));
+  const corners = [new Float64Array(72), new Float64Array(72)];
+  const knots = new Float64Array(48);
+  const walls = new Float64Array(obstacles.length * 5);
+  let wallCount = 0;
+  const affine = (j: THREE.Object3D, tilt: number, m: Float64Array) => {
+    const o = at(j, S[0]).sub(drape.position).applyAxisAngle(AXIS_X, -tilt);
+    for (let a = 0; a < 3; a++) {
+      const e = at(j, S[1], a === 0 ? 1 : 0, a === 1 ? 1 : 0, a === 2 ? 1 : 0).sub(drape.position).applyAxisAngle(AXIS_X, -tilt).sub(o);
+      m[3 + a * 3] = e.x;
+      m[4 + a * 3] = e.y;
+      m[5 + a * 3] = e.z;
+    }
+    m[0] = o.x;
+    m[1] = o.y;
+    m[2] = o.z;
+  };
+  const reg = new Float64Array(4);
+  const pl = new Float64Array(2);
+  const cuts = new Float64Array(rows + 3);
+  const fitted = new Float64Array(3);
+  const legX = (n: number, j: number) => {
+    const y = reg[0];
+    const plane = pl[j];
+    const m = thighMap[n];
+    const P = pieces[n];
+    const det = m[7] * m[11] - m[8] * m[10];
+    let a = NaN;
+    let b = NaN;
+    for (let f = 0; f < 2; f++) {
+      let found = NaN;
+      for (let p = 0; p < 3 && Number.isNaN(found); p++) {
+        if (Math.abs(det) < 1e-6) break;
+        const x = P[p][f];
+        const ox = m[0] + m[3] * x;
+        const oy = m[1] + m[4] * x;
+        const oz = m[2] + m[5] * x;
+        const lz = (m[7] * (plane - oz) - m[8] * (y - oy)) / det;
+        const ly = ((y - oy) * m[11] - (plane - oz) * m[10]) / det;
+        if (lz < P[p][4] - V.reach || lz > front + V.reach || ly < P[p][2] - V.reach || ly > P[p][3] + V.reach) continue;
+        found = ox + ly * m[6] + lz * m[9];
+      }
+      if (f === 0) a = found;
+      else b = found;
+    }
+    if (!Number.isNaN(a) && !Number.isNaN(b)) {
+      reg[2] = n === 0 ? Math.min(a, b) : Math.max(a, b);
+      return;
+    }
+    const c = corners[n];
+    let near = NaN;
+    for (let p = 0; p < 3; p++)
+      for (let i = 0; i < 8; i++)
+        for (let k = 1; k < 8; k <<= 1) {
+          if ((i & k) !== 0) continue;
+          const ia = (p * 8 + i) * 3;
+          const ib = (p * 8 + (i | k)) * 3;
+          const da = c[ia + 1] - y;
+          const db = c[ib + 1] - y;
+          if (da * db > 0 || da === db) continue;
+          const x = c[ia] + ((c[ib] - c[ia]) * da) / (da - db);
+          near = Number.isNaN(near) ? x : n === 0 ? Math.min(near, x) : Math.max(near, x);
+        }
+    reg[2] = near;
+  };
+  const fit = (hiIdx: number, loIdx: number) => {
+    const high = cuts[hiIdx];
+    const low = cuts[loIdx];
+    let ok = true;
+    let opened = Infinity;
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (let k = -2; k < knots.length; k++) {
+      const y = k === -2 ? high + V.reach : k === -1 ? low - V.reach : knots[k];
+      if (k >= 0 && (y >= high + V.reach || y <= low - V.reach)) continue;
+      reg[0] = y;
+      legX(0, 0);
+      let l = reg[2];
+      legX(0, 1);
+      l = Math.min(l, reg[2]);
+      legX(1, 0);
+      let r = reg[2];
+      legX(1, 1);
+      r = Math.max(r, reg[2]);
+      if (Number.isNaN(l) || Number.isNaN(r)) ok = false;
+      opened = Math.min(opened, l - r);
+      hi = Math.max(hi, l);
+      lo = Math.min(lo, r);
+    }
+    fitted[1] = lo - V.lap;
+    fitted[2] = hi + V.lap;
+    fitted[0] = ok && opened > -V.give && fitted[2] > fitted[1] && high - low > 1e-3 ? 1 : 0;
+  };
+  const block = () => {
+    wallCount = 0;
+    for (let q = 0; q < obstacles.length; q++) {
+      const s = obstacles[q];
+      const m = shinMap[s.n];
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (let i = 0; i < 8; i++)
+        for (let j = 1; j < 8; j <<= 1) {
+          if ((i & j) !== 0) continue;
+          const k = i | j;
+          const ax = s.x[(i >> 2) & 1];
+          const ay = s.y[(i >> 1) & 1];
+          const az = s.z[i & 1];
+          const bx = s.x[(k >> 2) & 1];
+          const by = s.y[(k >> 1) & 1];
+          const bz = s.z[k & 1];
+          const pz = m[2] + m[5] * ax + m[8] * ay + m[11] * az;
+          const qz = m[2] + m[5] * bx + m[8] * by + m[11] * bz;
+          for (let w = 0; w < 2; w++) {
+            const da = pz - pl[w];
+            const db = qz - pl[w];
+            if (da * db > 0 || da === db) continue;
+            const f = da / (da - db);
+            const px = m[0] + m[3] * ax + m[6] * ay + m[9] * az;
+            const py = m[1] + m[4] * ax + m[7] * ay + m[10] * az;
+            const qx = m[0] + m[3] * bx + m[6] * by + m[9] * bz;
+            const qy = m[1] + m[4] * bx + m[7] * by + m[10] * bz;
+            const hx = px + (qx - px) * f;
+            const hy = py + (qy - py) * f;
+            x0 = Math.min(x0, hx);
+            x1 = Math.max(x1, hx);
+            y0 = Math.min(y0, hy);
+            y1 = Math.max(y1, hy);
+          }
+        }
+      if (x0 > x1) continue;
+      walls[wallCount * 5] = x0;
+      walls[wallCount * 5 + 1] = x1;
+      walls[wallCount * 5 + 2] = y0;
+      walls[wallCount * 5 + 3] = y1;
+      walls[wallCount * 5 + 4] = s.stop;
+      wallCount++;
+    }
+  };
+  const planes = [front, T.z - T.d / 2 + V.sink];
+  const lays = planes.map((plane) => {
+    const z0 = plane > T.z ? plane - V.d : plane;
+    return { z0, stop: rows, list: [] as number[][], pool: Array.from({ length: rows }, () => [0, 0, z0, 0, 0, z0 + V.d]), empty: [0, 0, z0, 0, 0, z0 + V.d], strip: new Float64Array(3), shown: new Uint8Array(rows) };
+  });
+  const lay = (n: number) => {
+    const hem = reg[3];
+    const out = lays[n];
+    pl[0] = planes[n];
+    pl[1] = planes[n] - Math.sign(planes[n] - T.z) * V.d;
+    for (let i = 0; i <= rows; i++) cuts[i] = i <= V.steps ? lid + ((hemY - lid) * i) / V.steps : hemY + ((hem - hemY) * (i - V.steps)) / V.falls;
+    cuts[rows + 1] = hem + K.band;
+    cuts[rows + 2] = hem;
+    block();
+    let count = 0;
+    out.stop = rows;
+    out.shown.fill(0);
+    for (let i = 0; i < rows; i++) {
+      fit(i, i + 1);
+      const high = cuts[i];
+      const low = cuts[i + 1];
+      let hit = 0;
+      for (let w = 0; w < wallCount; w++) {
+        const o = w * 5;
+        if (Math.min(walls[o + 1], fitted[2]) - Math.max(walls[o], fitted[1]) > V.give && walls[o + 2] < high + V.rise && walls[o + 3] > low) hit = Math.max(hit, walls[o + 4] + 1);
+      }
+      if (hit === 2) {
+        out.stop = i;
+        break;
+      }
+      if (fitted[0] === 0 || hit === 1 || (n === 1 && lays[0].shown[i] === 1 && fitted[2] - fitted[1] > V.span)) continue;
+      out.shown[i] = 1;
+      const box = out.pool[count];
+      box[0] = fitted[1];
+      box[1] = low;
+      box[3] = fitted[2];
+      box[4] = high + V.rise;
+      if (out.list[count] !== box) out.list[count] = box;
+      count++;
+    }
+    if (out.list.length !== count) out.list.length = count;
+    fit(rows + 1, rows + 2);
+    out.strip[0] = fitted[0] === 1 && out.stop === rows && hemY - hem > K.band && (n === 0 || lays[0].strip[0] === 0 || fitted[2] - fitted[1] <= V.span) ? 1 : 0;
+    out.strip[1] = fitted[1];
+    out.strip[2] = fitted[2];
+  };
+  const joints = Object.values(t.joints);
+  const seen = new Float64Array(joints.length * 3).fill(NaN);
+  const state = { tilt: 0, hem: hemY, tuck: false };
+  const plan = () => {
+    let same = true;
+    for (let i = 0; i < joints.length; i++) {
+      const r = joints[i].rotation;
+      if (seen[i * 3] !== r.x || seen[i * 3 + 1] !== r.y || seen[i * 3 + 2] !== r.z) same = false;
+      seen[i * 3] = r.x;
+      seen[i * 3 + 1] = r.y;
+      seen[i * 3 + 2] = r.z;
+    }
+    if (same) return state;
+    const fall = S[10].set(0, 0, 0);
+    for (let n = 0; n < 2; n++) fall.add(at(legs[n].shin, S[2]).sub(at(legs[n].thigh, S[3])).normalize());
+    fall.setX(0);
+    const tilt = Math.atan2(-fall.z, -fall.y);
+    for (let i = 0; i < limbs.length; i++) affine(limbs[i], tilt, shinMap[i]);
+    for (let n = 0; n < 2; n++) {
+      affine(legs[n].thigh, tilt, thighMap[n]);
+      const m = thighMap[n];
+      const c = corners[n];
+      for (let p = 0; p < 3; p++)
+        for (let i = 0; i < 8; i++) {
+          const P = pieces[n][p];
+          const x = P[(i >> 2) & 1];
+          const ly = (i >> 1) & 1 ? P[3] : P[2];
+          const lz = i & 1 ? front : P[4];
+          const o = (p * 8 + i) * 3;
+          c[o] = m[0] + m[3] * x + m[6] * ly + m[9] * lz;
+          c[o + 1] = m[1] + m[4] * x + m[7] * ly + m[10] * lz;
+          c[o + 2] = m[2] + m[5] * x + m[8] * ly + m[11] * lz;
+          knots[n * 24 + p * 8 + i] = c[o + 1];
+        }
+    }
+    room(0);
+    room(1);
+    const hemL = thighMap[0][1] + thighMap[0][7] * (hemY - ext * out[2]);
+    const hemR = thighMap[1][1] + thighMap[1][7] * (hemY - ext * out[3]);
+    reg[3] = Math.min(hemY, Math.max(hemL, hemR));
+    lay(0);
+    lay(1);
+    const tuck = lays[0].stop < rows && lays[1].stop < rows;
+    if (tuck) {
+      reg[3] = hemY;
+      lay(0);
+      lay(1);
+    }
+    state.tilt = tilt;
+    state.hem = reg[3];
+    state.tuck = tuck;
+    return state;
+  };
+  planes.forEach((plane, n) => {
+    const side = n === 0 ? 1 : -1;
+    const plate = new THREE.Group();
+    plate.name = "body.skirt.bridge";
+    plate.position.copy(drape.position);
+    hipsJ.add(plate);
+    const l = lays[n];
+    const cloth = stack(rows, l.z0, l.z0 + V.d);
+    const sheet = new THREE.Mesh(cloth, c.main);
+    sheet.name = "body.skirt";
+    sheet.castShadow = true;
+    sheet.receiveShadow = true;
+    sheet.userData.boxes = l.list;
+    plate.add(sheet);
+    const strip = put(plate, 1, K.band, V.d + 0.002, c.deep, 0, 0, plane + side * 0.001 - (side * (V.d + 0.002)) / 2, "body.skirt", 0.001, false);
+    const own = plate.updateMatrixWorld.bind(plate);
+    plate.updateMatrixWorld = (force?: boolean) => {
+      const p = plan();
+      plate.rotation.x = p.tilt;
+      for (let i = 0; i < rows; i++) shape(cloth, i, i < l.list.length ? l.list[i] : l.empty);
+      sheet.visible = l.list.length > 0;
+      strip.visible = l.strip[0] === 1;
+      strip.scale.x = l.strip[2] - l.strip[1];
+      strip.position.set((l.strip[1] + l.strip[2]) / 2, p.hem + K.band / 2, strip.position.z);
+      own(force);
+    };
+  });
+}
+
+const UNIT = new THREE.BoxGeometry(1, 1, 1);
+
+function stack(n: number, z0: number, z1: number): THREE.BufferGeometry {
+  const pos = UNIT.getAttribute("position");
+  const nor = UNIT.getAttribute("normal");
+  const idx = UNIT.getIndex()!;
+  const k = pos.count;
+  const p = new Float32Array(n * k * 3);
+  const q = new Float32Array(n * k * 3);
+  const index: number[] = [];
+  for (let i = 0; i < n; i++) {
+    for (let v = 0; v < k; v++) {
+      p.set([0, 0, pos.getZ(v) < 0 ? z0 : z1], (i * k + v) * 3);
+      q.set([nor.getX(v), nor.getY(v), nor.getZ(v)], (i * k + v) * 3);
+    }
+    for (let j = 0; j < idx.count; j++) index.push(i * k + idx.getX(j));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(q, 3));
+  g.setIndex(index);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.5);
+  return g;
+}
+
+function shape(g: THREE.BufferGeometry, i: number, b: number[]): void {
+  const pos = g.getAttribute("position") as THREE.BufferAttribute;
+  const unit = UNIT.getAttribute("position");
+  const k = unit.count;
+  for (let v = 0; v < k; v++) pos.setXYZ(i * k + v, unit.getX(v) < 0 ? b[0] : b[3], unit.getY(v) < 0 ? b[1] : b[4], unit.getZ(v) < 0 ? b[2] : b[5]);
+  pos.needsUpdate = true;
+  g.boundingBox = null;
+}
+
+const QUAT = new THREE.Quaternion();
+const GA = new THREE.Vector3();
+const GB = new THREE.Vector3();
+
+function inHips(top: THREE.Object3D, j: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
+  for (let o: THREE.Object3D | null = j; o && o !== top; o = o.parent) out.applyQuaternion(QUAT.setFromEuler(o.rotation)).add(o.position);
+  return out;
+}
+
+const GAP = new Float64Array(1);
+
+function gapTo(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): void {
+  GA.subVectors(b, a);
+  const t = Math.max(0, Math.min(1, GB.subVectors(p, a).dot(GA) / Math.max(GA.lengthSq(), 1e-9)));
+  GAP[0] = GB.copy(a).addScaledVector(GA, t).distanceTo(p);
+}
+
+function wearBottom(t: Tailor, g: Garment): void {
+  const cut: BottomCut | undefined = BOTTOMS[g.piece];
+  if (!cut) return;
+  const c = clothOf(t, g, cut.rough);
+  const hips = one(t.joints.hips, "body.hips");
+  if (hips) hips.m.material = c.main;
+  const back = hips ? hips.z - hips.d / 2 : 0;
+  if (hips && cut.pockets) {
+    const P = CUT.backPocket;
+    for (const sx of [-1, 1]) {
+      const x = sx * (hips.w / 2) * P.x;
+      const y = hips.y - hips.h / 2 + P.y;
+      put(t.joints.hips, P.w + P.edge, P.h + P.edge, P.d, cut.seam ? c.stitch : c.deep, x, y, back - 0.0005 + P.d / 2, "body.bottom.pocket", 0.002, false);
+      put(t.joints.hips, P.w, P.h, P.d, c.deep, x, y, back - 0.001 + P.d / 2, "body.bottom.pocket", 0.002, false);
+    }
+  }
+  if (hips) waistband(t, cut, c, hips);
+  for (const side of SIDES) {
+    const sx = side === "L" ? 1 : -1;
+    const th = t.joints[`thigh.${side}`];
+    const sh = t.joints[`shin.${side}`];
+    const T = one(th, "body.thigh");
+    const K = one(sh, "body.knee");
+    const S = one(sh, "body.shin");
+    if (!T || !S) continue;
+    const top = T.y + T.h / 2;
+    if (cut.leg === "short") {
+      const len = T.h * CUT.shorts;
+      bareLeg(t, side, len - bevelOf(T));
+      put(th, T.w, len, T.d, c.main, T.x, top - len / 2, T.z, "body.thigh", bevelOf(T));
+      hemBand(th, T, top - len, CUT.roll.h, CUT.roll.grow / 2, c.roll, "body.thigh");
+      if (cut.seam) sideLine(th, T, sx, CUT.seam.w, CUT.seam.d, c.stitch, "body.bottom.seam", top - len + CUT.roll.h, top - 0.01);
+      continue;
+    }
+    if (cut.leg === "skirt") {
+      const under = T.h * CUT.skirt.split;
+      bareLeg(t, side, under - bevelOf(T));
+      put(th, T.w, under, T.d, c.main, T.x, top - under / 2, T.z, "body.thigh", bevelOf(T));
+      if (side === "L" && hips) skirt(t, c, T, th, hips);
+      continue;
+    }
+    if (cut.leg === "tight") {
+      const G = CUT.tight;
+      shrunk(T, G.thigh, c.main);
+      if (K) shrunk(K, G.knee, c.main);
+      shrunk(S, G.shin, c.main);
+      if (cut.ankle) {
+        const { skin } = skinOf(t);
+        const sTop = S.y + S.h / 2;
+        const len = S.h - CUT.ankle;
+        S.m.geometry = softBox(S.w - G.shin, len, S.d - G.shin, Math.min(bevelOf(S), (S.w - G.shin) / 2 - 1e-3));
+        S.m.position.y = sTop - len / 2;
+        const a = CUT.ankle + 0.01;
+        put(sh, S.w - CUT.bare - G.shin, a, S.d - CUT.bare - G.shin, skin, S.x, sTop - S.h + a / 2, S.z, "body.shin", 0.01);
+      }
+      continue;
+    }
+    T.m.material = c.main;
+    if (K) K.m.material = c.main;
+    S.m.material = c.main;
+    const low = S.y - S.h / 2;
+    if (cut.hem === "roll") hemBand(sh, S, low, CUT.roll.h, CUT.roll.grow, c.roll, "body.shin");
+    if (cut.hem === "rib") {
+      const R = CUT.ribHem;
+      hemBand(sh, S, low, R.h, R.grow, c.deep, "body.shin");
+      hemBand(sh, S, low + R.h - 0.002, R.puff.h, R.puff.grow, c.main, "body.shin");
+    }
+    if (cut.stripe) {
+      const L = CUT.stripe;
+      sideLine(th, T, sx, L.w, L.d, c.stripe, "body.bottom.stripe", T.y - T.h / 2 + 0.01, top - 0.01);
+      sideLine(sh, S, sx, L.w, L.d, c.stripe, "body.bottom.stripe", low + (cut.hem === "rib" ? CUT.ribHem.h : 0.01), S.y + S.h / 2 - 0.01);
+    }
+    if (cut.crease) {
+      const L = CUT.crease;
+      put(th, L.w, T.h - 0.03, L.d, c.light, T.x, T.y, face(T.z + T.d / 2, L.d, 0.0006), "body.bottom.crease", 0.0005, false);
+      put(sh, L.w, S.h - 0.02, L.d, c.light, S.x, S.y, face(S.z + S.d / 2, L.d, 0.0006), "body.bottom.crease", 0.0005, false);
+    }
+    if (cut.seam) {
+      const L = CUT.seam;
+      sideLine(th, T, sx, L.w, L.d, c.stitch, "body.bottom.seam", T.y - T.h / 2 + 0.01, top - 0.01);
+      sideLine(sh, S, sx, L.w, L.d, c.stitch, "body.bottom.seam", low + CUT.roll.h, S.y + S.h / 2 - 0.01);
+    }
+  }
+}
+
 export function clothe(t: Tailor): void {
   const D = t.dress;
   if (D.one) return;
   if (D.top && !D.outer) wearTop(t, D.top);
   else if (D.top && D.outer) layerUnder(t, D.top, D.outer);
+  if (D.bottom) wearBottom(t, D.bottom);
 }

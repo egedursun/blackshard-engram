@@ -2584,6 +2584,7 @@
     "server/src/tests/gates_body.rs::corridor_pastimes_take_every_copy_the_layout_file_has"
    ],
    "vitest": [
+    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition",
     "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition"
    ],
    "status": "OK"

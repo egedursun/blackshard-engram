@@ -11,9 +11,9 @@ import { soundById, trimOf } from "./catalogue";
 import { spot } from "../anim/spots";
 import type { Spot } from "../anim/kits/types";
 import type { ItemFx } from "../anim/actor";
-import { aheadHits, aheadMove, dressingHits, watcherFor } from "./ahead";
+import { aheadHits, aheadMove, dressingHits, flowing, watcherFor } from "./ahead";
 import { hitsFor, timedFor, type Hit } from "./games";
-import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, DRESSING_SOUNDS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
 
 export type Later = (run: () => void, ms: number) => void;
 
@@ -59,6 +59,7 @@ export function cueSounds(): string[] {
   for (const c of [...Object.values(BAR_TAGS), BAR.sip, BAR.put, ...Object.values(BEVERAGE_TAGS), BEVERAGE.sip, BEVERAGE.put.cold, BEVERAGE.put.hot, WATCH.cue, WATCH.clack, WATCH.dart]) for (const s of c.sounds) out.add(s);
   for (const i of Object.values(INSTRUMENTS)) for (const s of i.samples) out.add(s);
   for (const c of [DRESSING_SOUNDS.take, DRESSING_SOUNDS.hang, DRESSING_SOUNDS.swap, DRESSING_SOUNDS.comb]) for (const s of c.sounds) out.add(s);
+  for (const f of Object.values(FLOWS)) out.add(f.sound);
   return [...out].sort();
 }
 
@@ -223,6 +224,7 @@ type Track = {
   play: Play | null;
   beat: Map<Beats, number>;
   watched: number[][][];
+  flow: Loop | null;
 };
 
 const PHASES: readonly string[] = ["enter", "loop", "exit"];
@@ -270,7 +272,7 @@ export class SfxDirector {
   }
 
   view(): { actors: number; beds: string[]; zone: string | null; part: DayPart; duck: number; fixed: string[] } {
-    const beds = [...this.tracks.values()].flatMap((t) => [...t.beds.values()].map((l) => l.sound));
+    const beds = [...this.tracks.values()].flatMap((t) => [...t.beds.values(), ...(t.flow ? [t.flow] : [])].map((l) => l.sound));
     return { actors: this.tracks.size, beds, zone: this.zone.room, part: this.part.part, duck: this.duck, fixed: this.fixed.map((l) => l.sound) };
   }
 
@@ -286,13 +288,14 @@ export class SfxDirector {
     for (const [name, t] of this.tracks)
       if (!here.has(name)) {
         for (const l of t.beds.values()) l.stop();
+        t.flow?.stop();
         this.tracks.delete(name);
       }
     this.door(doors);
   }
 
   dispose(): void {
-    for (const t of this.tracks.values()) for (const l of t.beds.values()) l.stop(0);
+    for (const t of this.tracks.values()) for (const l of [...t.beds.values(), ...(t.flow ? [t.flow] : [])]) l.stop(0);
     this.tracks.clear();
     for (const l of this.fixed) l.stop(0);
     this.fixed = [];
@@ -307,7 +310,7 @@ export class SfxDirector {
     const duck = this.player.engine.playing("voice") ? SFX.voiceDuck : 1;
     if (duck === this.duck) return;
     this.duck = duck;
-    const all = [...this.fixed, this.zone.loop, this.part.loop, ...[...this.tracks.values()].flatMap((t) => [...t.beds.values()])];
+    const all = [...this.fixed, this.zone.loop, this.part.loop, ...[...this.tracks.values()].flatMap((t) => [...t.beds.values(), t.flow])];
     for (const l of all) l?.duckTo(duck, SFX.duckSeconds);
   }
 
@@ -327,7 +330,7 @@ export class SfxDirector {
   private actor(a: Seen, now: number): void {
     let t = this.tracks.get(a.name);
     if (!t) {
-      t = { move: a.move, phase: a.phase, since: now, seen: now, fired: new Set(), late: new Map(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null, beat: new Map(), watched: [] };
+      t = { move: a.move, phase: a.phase, since: now, seen: now, fired: new Set(), late: new Map(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null, beat: new Map(), watched: [], flow: null };
       this.tracks.set(a.name, t);
     }
     const dt = now - t.seen;
@@ -366,12 +369,23 @@ export class SfxDirector {
         t.beds.delete(c);
       }
     for (const c of wanted) if (!t.beds.has(c)) t.beds.set(c, this.player.loop(c.sound, at, c.gain, c.fade, this.duck));
+    this.flow(a, t, at);
     if (a.robot && phase && now >= t.servoAt) {
       this.player.once(this.pick(ROBOT.servos, t), at, ROBOT.servoGain * this.duck);
       t.servoAt = now + this.gap(ROBOT.servoGap);
     }
     this.timed(a, t, at, phase);
     this.steps(a, t, dt, now);
+  }
+
+  private flow(a: Seen, t: Track, at: Point): void {
+    const f = a.move ? FLOWS[a.move] : undefined;
+    const on = !!f && !!flowing(a.move, a.play?.fx ?? null);
+    if (on && !t.flow) t.flow = this.player.loop(f!.sound, at, f!.gain, f!.fade, this.duck);
+    else if (!on && t.flow) {
+      t.flow.stop();
+      t.flow = null;
+    }
   }
 
   private spotOf(id: string): Spot | null {
