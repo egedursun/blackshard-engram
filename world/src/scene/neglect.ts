@@ -12,6 +12,7 @@ import { TONES } from "./theme";
 
 export const NEGLECT = {
   tick: 30_000,
+  counterBag: { x: 0.3, z: 0.02 },
   plates: [3, 6, 10],
   plateR: 0.12,
   plateH: 0.018,
@@ -115,11 +116,11 @@ const GEO = {
     return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
   }),
   crumb: new THREE.BoxGeometry(1, 1, 1),
-  lump: new THREE.SphereGeometry(1, 8, 6),
+  lump: new THREE.BoxGeometry(1.6, 1.6, 1.6),
   slab: new THREE.BoxGeometry(1, 1, 1),
   quad: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-  bag: new THREE.SphereGeometry(1, 12, 8),
-  fold: new THREE.CapsuleGeometry(0.5, 1, 4, 10).rotateZ(Math.PI / 2),
+  bag: new THREE.BoxGeometry(1.8, 1.8, 1.8),
+  fold: new THREE.BoxGeometry(2, 1, 1),
 };
 
 const T = TONES.chores;
@@ -208,12 +209,12 @@ function binOverflow(out: Pieces, stage: number): void {
   out.addLocal(p, GEO.lump, T.mist, [0.07, top + bulge * 0.7, r * 0.6], new THREE.Euler(0.4, 1, 0.2), new THREE.Vector3(0.035, 0.03, 0.03));
   if (stage >= 2) out.addLocal(p, GEO.slab, T.plateRim, [-0.08, top + bulge, r * 0.55], new THREE.Euler(0.5, 0.6, 0.3), new THREE.Vector3(0.1, 0.13, 0.06));
   if (stage >= 3) {
-    out.addLocal(p, GEO.bag, T.bagFresh, [r + 0.22, 0.17, 0.06], new THREE.Euler(0, 0, 0.15), new THREE.Vector3(0.17, 0.17, 0.15));
-    out.addLocal(p, GEO.lump, T.bagFresh, [r + 0.22, 0.36, 0.06], new THREE.Euler(), new THREE.Vector3(0.04, 0.035, 0.035));
+    out.addLocal(p, GEO.bag, T.bagFresh, [r + NEGLECT.counterBag.x, COUNTER_H + 0.15, NEGLECT.counterBag.z], new THREE.Euler(0, 0.3, 0.1), new THREE.Vector3(0.15, 0.15, 0.13));
+    out.addLocal(p, GEO.lump, T.bagFresh, [r + NEGLECT.counterBag.x, COUNTER_H + 0.32, NEGLECT.counterBag.z], new THREE.Euler(), new THREE.Vector3(0.04, 0.035, 0.035));
     for (const [x, z] of [
-      [-0.3, 0.25],
-      [0.15, 0.32],
-      [-0.12, 0.38],
+      [-0.25, 0.48],
+      [0.15, 0.52],
+      [-0.05, 0.58],
     ])
       out.addLocal(p, GEO.lump, T.mist, [x, 0.03, z], new THREE.Euler(0.5, x * 4, 0.2), new THREE.Vector3(0.035, 0.03, 0.03));
   }
