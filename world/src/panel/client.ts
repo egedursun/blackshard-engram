@@ -211,8 +211,9 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
 export type SocketState = "connecting" | "open" | "closed";
 
 export type Wire = {
-  send(message: ScreenMessage): void;
+  send(message: ScreenMessage): boolean;
   close(): void;
+  retry?(): void;
 };
 
 export type Dial = (onEnvelope: (e: ServerEnvelope) => void, onState: (s: SocketState) => void) => Wire;
@@ -249,16 +250,33 @@ export function webSocketDial(url: string, make: (url: string) => SocketLike = (
         }
       };
       s.onclose = () => {
+        if (socket !== s) return;
         socket = null;
         if (closed) return;
         onState("closed");
-        timer = setTimeout(open, RECONNECT_MS[Math.min(tries++, RECONNECT_MS.length - 1)]);
+        timer = setTimeout(() => {
+          timer = null;
+          open();
+        }, RECONNECT_MS[Math.min(tries++, RECONNECT_MS.length - 1)]);
       };
     };
     open();
     return {
       send(message) {
-        if (socket && socket.readyState === 1) socket.send(JSON.stringify(message));
+        if (!socket || socket.readyState !== 1) return false;
+        try {
+          socket.send(JSON.stringify(message));
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      retry() {
+        if (closed || socket || !timer) return;
+        clearTimeout(timer);
+        timer = null;
+        tries = 0;
+        open();
       },
       close() {
         closed = true;

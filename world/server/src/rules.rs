@@ -177,6 +177,10 @@ pub struct Rules {
     pub ended_reason_ms: u64,
     pub ended_reasons_max: usize,
     pub screen_queue: usize,
+    pub snapshot_tries: usize,
+    pub send_nonce_ms: u64,
+    pub send_nonces_max: usize,
+    pub send_nonce_chars: usize,
     pub screen_ping_ms: u64,
     pub screen_idle_ms: u64,
     pub screen_message_bytes: usize,
@@ -394,6 +398,10 @@ pub const RULES: Rules = Rules {
     ended_reason_ms: 10 * 60 * 1000,
     ended_reasons_max: 256,
     screen_queue: 1024,
+    snapshot_tries: 8,
+    send_nonce_ms: 10 * 60 * 1000,
+    send_nonces_max: 4096,
+    send_nonce_chars: 64,
     screen_ping_ms: 20_000,
     screen_idle_ms: 75_000,
     screen_message_bytes: 4 * 1024 * 1024,
@@ -697,6 +705,13 @@ pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
 pub const KEPT_BACKUPS: usize = 3;
+pub const SEARCH_CHARS_MAX: usize = 500;
+pub const SEARCH_WORDS_MAX: usize = 32;
+pub const FILTER_NAMES_MAX: usize = 100;
+pub const ISO_YEAR_MAX: i64 = 9999;
+pub const ISO_OFFSET_MINUTES_MAX: i64 = 14 * 60;
+pub const MESSAGE_CHARS_MAX: usize = 200_000;
+pub const API_KEY_CHARS_MAX: usize = 4096;
 pub const STEPS_TABLE: &str = "schema_steps";
 pub const TASK_LIFE: &str = "life_clock";
 pub const TASK_WAKE: &str = "wake_clock";

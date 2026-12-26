@@ -101,6 +101,7 @@ export type { Role } from "./Role";
 export type { ScreenMessage } from "./ScreenMessage";
 export type { Season } from "./Season";
 export type { SeasonMix } from "./SeasonMix";
+export type { SentView } from "./SentView";
 export type { ServerEnvelope } from "./ServerEnvelope";
 export type { ServerEvent } from "./ServerEvent";
 export type { ServiceState } from "./ServiceState";

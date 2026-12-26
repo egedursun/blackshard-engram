@@ -152,14 +152,14 @@ describe("settings", () => {
       "Görünüm, ses ve dil",
       "Sunucu ve bağlantılar",
     ]);
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Işınlanma/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Işınlanma/ }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "İhtiyaçlar" }));
     expect(dialog.querySelector("[data-life-pending]")).not.toBeNull();
     fireEvent.click(within(dialog).getByRole("tab", { name: "Görünüm, ses ve dil" }));
     fireEvent.click(within(dialog).getByRole("radio", { name: /Kadın/ }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Sessizlik biter azalt" }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Sessiz saatlerin bitişi" }), { target: { value: "8" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 }, body: "female" });
@@ -178,10 +178,10 @@ describe("settings", () => {
     await settle();
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Saat/ }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Birim" }), { target: { value: "hour" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Uyanma aralığı artır" }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "Sohbet ve hafıza" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Özet sıklığı artır" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sohbet özeti artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ wake: { unit: "hour", every: 6 }, summary_every: 6 });

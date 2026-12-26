@@ -254,7 +254,59 @@ fn the_screen_tells_the_shell_its_language() {
     assert!(call(&rig, "https://example.com/", "screen_language", json!({ "lang": "en" })).is_err());
     assert_eq!(call(&rig, page, "screen_language", json!({ "lang": "en" })), Ok(Value::Null));
     assert_eq!(Lang::current(), Lang::En);
+    assert_eq!(
+        Lang::remembered(rig._dir.path()),
+        Some(Lang::En),
+        "the next start opens in the screen's language"
+    );
     Lang::choose(None);
+}
+
+#[test]
+fn a_notification_never_raises_the_permission_prompt_on_its_own() {
+    let rig = rig();
+    let page = rig.server.as_str();
+    *rig.bell.state.lock().unwrap() = Permission::Default;
+    assert_eq!(
+        call(&rig, page, "screen_notify", json!({ "title": "Engram", "body": "Merhaba", "conversation": 3 })),
+        Ok(Value::Null)
+    );
+    rig.app.state::<Bridge>().tell("Engram World", "İndirme tamamlandı", None);
+    assert_eq!(*rig.bell.asked.lock().unwrap(), 0, "only the screen's own request after a send may ask");
+    assert_eq!(rig.bell.shown.lock().unwrap().len(), 2);
+    assert_eq!(call(&rig, page, "screen_notify_permission", json!({})), Ok(json!("default")));
+    assert_eq!(*rig.bell.asked.lock().unwrap(), 1);
+}
+
+#[test]
+fn the_bridge_refuses_what_is_not_a_connection_a_key_or_a_world() {
+    let rig = rig();
+    let page = rig.server.as_str();
+    for connection in [0, -4] {
+        assert!(call(&rig, page, "screen_key_read", json!({ "connection": connection })).is_err());
+        assert!(call(&rig, page, "screen_key_store", json!({ "connection": connection, "key": "k" })).is_err());
+        assert!(call(&rig, page, "screen_key_clear", json!({ "connection": connection })).is_err());
+    }
+    let long = "k".repeat(engram_world_desktop::rules::KEY_MAX_CHARS + 1);
+    for key in [long.as_str(), "a\nb", "   "] {
+        assert!(call(&rig, page, "screen_key_store", json!({ "connection": 1, "key": key })).is_err(), "{key:?}");
+    }
+    assert!(rig.keys.accounts().is_empty());
+    assert!(call(&rig, page, "screen_world", json!({ "world": 0 })).is_err());
+    assert_eq!(call(&rig, page, "screen_world", json!({ "world": null })), Ok(Value::Null));
+    let title = "t".repeat(500);
+    let body = "b".repeat(100_000);
+    assert_eq!(
+        call(&rig, page, "screen_notify", json!({ "title": title, "body": body, "conversation": -1 })),
+        Ok(Value::Null)
+    );
+    let shown = rig.bell.shown.lock().unwrap();
+    assert!(
+        shown[0].0.chars().count() <= engram_world_desktop::rules::NOTICE_TITLE_CHARS,
+        "{}",
+        shown[0].0.len()
+    );
+    assert!(shown[0].1.chars().count() <= engram_world_desktop::plain::LIMIT);
 }
 
 #[test]
