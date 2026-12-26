@@ -7,6 +7,7 @@ import { POOL, tableFor } from "../../src/anim/kits/gameroom/pool";
 import { POOL_GAME, ballsNow, poolPlan, slotOf } from "../../src/anim/kits/gameroom/pool-game";
 import { copiesOf, spot } from "../../src/anim/spots";
 import { GAMEROOM_GEAR } from "../../src/items/gameroom-gear";
+import { buildLive } from "../../src/fx/live";
 import type { BoardView } from "../../src/protocol/BoardView";
 
 const BOARD = copiesOf("dartboard")[0].id;
@@ -134,6 +135,27 @@ describe("pool against the owner at the game room's table", () => {
     expect(ballsNow(plan, strike - 0.1, tb)).toEqual(plan.shot!.frames[0]);
     expect(ballsNow(plan, strike + 2 / 30 + 0.001, tb)).toEqual(plan.shot!.frames[2]);
     expect(ballsNow(plan, strike + 10, tb)).toEqual(plan.balls);
+  });
+
+  it("keeps the rack triangle off the table, under it, for the whole game, and shows the server's balls", () => {
+    const { s, actor } = standing(TABLE, POOL_GAME.id, poolView());
+    const live = buildLive(s.place);
+    const rack = live.parts("pool.rack");
+    expect(rack.length).toBe(3);
+    const before = rack.map((o) => o.position.y);
+    const tb = tableFor(s);
+    const plan = poolPlan({ view: poolView(), at: null, shift: 0 }, tb)!;
+    const slot = slotOf(tb, plan)!;
+    for (const t of [POOL.enter + 0.5, slot.strike + 10]) {
+      live.update(actor.at(t).items.find((x) => x.id === TABLE)!);
+      expect(rack.every((o) => o.position.y < 0.05)).toBe(true);
+    }
+    const ball = live.part("pool.ball.cue")!;
+    const end = plan.balls.find((b) => b.id === 0)!;
+    expect(ball.position.x).toBeCloseTo(end.x, 6);
+    expect(ball.position.z).toBeCloseTo(end.z, 6);
+    live.update({ move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time: 0, robot: false });
+    expect(rack.map((o) => o.position.y)).toEqual(before);
   });
 
   it("waits and watches the cue ball while the owner shoots", () => {

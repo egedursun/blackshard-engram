@@ -22,6 +22,7 @@ export const POOL_GAME = {
   step: 0.02,
   tries: 120,
   pivot: 0.9,
+  stowed: 0.012,
 };
 
 const G = POOL_GAME;
@@ -276,8 +277,11 @@ export function withPoolGame(kit: Kit): Kit {
     fx: (live: Live) => {
       const pastime = kit.fx!(live);
       const game = poolGameFx(live);
+      const frame = live.parts("pool.rack").map((o) => ({ o, y: o.position.y }));
       return (st: FxState) => {
-        if (st.move !== G.id) return pastime(st);
+        const playing = st.move === G.id;
+        for (const r of frame) r.o.position.y = playing ? G.stowed : r.y;
+        if (!playing) return pastime(st);
         pastime({ ...st, move: "pool" });
         game(st);
       };
