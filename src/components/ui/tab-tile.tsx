@@ -35,12 +35,12 @@ export function TabTile({ group, id, active, icon: Icon, label, value, sub, tone
         ) : state === "error" ? (
           <>
             <span className="block text-[19px] leading-7 font-semibold text-destructive/80">—</span>
-            <span className="line-clamp-2 block text-[11.5px] leading-4 text-destructive/80">{t.ui.loadError.valueUnknown}</span>
+            <span className="line-clamp-2 text-[11.5px] leading-4 text-destructive/80">{t.ui.loadError.valueUnknown}</span>
           </>
         ) : (
           <>
             <span className={cn("block text-[19px] leading-7 font-semibold tabular-nums", tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{value}</span>
-            <span className="line-clamp-2 block text-[11.5px] leading-4 text-muted-foreground tabular-nums">{sub}</span>
+            <span className="line-clamp-2 text-[11.5px] leading-4 text-muted-foreground tabular-nums">{sub}</span>
           </>
         )}
       </span>
