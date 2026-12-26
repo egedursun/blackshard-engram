@@ -1050,7 +1050,18 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     sc.s.until("eating", state("eat", "running")).await;
     let chat = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&chat).await.unwrap()["note"].as_str().unwrap().to_string();
-    assert!(note.contains("Bu iş gelince yemek yarıda kaldı."), "{note}");
+    let dish =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .find(|a| a.name == "eat")
+            .and_then(|a| serde_json::from_str::<Value>(&a.input).ok())
+            .and_then(|v| v["meal"].as_str().and_then(crate::rules::meals::meal_of))
+            .map(|m| m.tr);
+    let cut = match dish {
+        Some(d) => format!("Bu iş gelince {d} yemek yarıda kaldı."),
+        None => "Bu iş gelince yemek yarıda kaldı.".to_string(),
+    };
+    assert!(note.contains(&cut), "{note}");
     assert!(!note.contains("duş aldım"), "each activity is told once");
     assert!(!note.contains("Yarım kalan"), "leftovers wait for a wake");
     let (unsent, _) = sc.w.app.life_note(sc.world, "late-wake", JobKind::Wake);

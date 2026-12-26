@@ -45,12 +45,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - The app and tray menus have **Check for Updates…**, and the Window menu has Bring All to Front.
   - Settings shows whether start at login is on and why it could not be turned on.
 - **Safer data.** The server makes a daily backup of the world's database and checks it for damage at start. A cap on each world's stored files guards against runaway use.
+- **Meals.** The engram picks from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils, each dish with its own model.
+- **Drinks.** 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
 - **Documentation.** A production-grade README and documentation in English and Turkish: a user guide, the architecture, the HTTP API and WebSocket protocol, security, updates and releases, and development, with screenshots.
 - **Third-party notices** now credit every music track with its artist, license and source, and About Engram World links to the full notices.
 
 ### Changed
 
-- **The panel menu's** long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 - **Settings** use BlackShard's words and controls: quiet hours, the wake interval and the language menu work as they do in BlackShard. A failed save shows its reason next to the save button. A failed load says why instead of loading forever.
 - **Update and first-run texts.** A failed update now gives its reason in plain words: no internet, the update server, a bad signature, the disk or the install. The offer no longer says an update is ready before it has been downloaded. A start-up failure, such as a newer data folder, a full disk, denied access or damaged data, gets its own titled dialog that says what to do. Updates wait until no job runs and the window is shown, and after Later they are offered again 12 hours later. Linux deb and rpm installs and the Windows MSI no longer download updates they can't install.
 - **Menus, dialogs and notifications** use the screen's language and keep it between starts. Notifications follow your settings for each kind and carry the engram's name, and on Windows clicking one opens its conversation. Start at login is tried once instead of at every start, and on macOS Settings explains that it needs a signed release.
@@ -68,6 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - With a long history, the server's idle CPU use drops from about 40% to under 1%.
   - The screen no longer freezes the first time a visual effect is drawn.
 - **What the engram is told** states only facts (where it is, who it is talking with and who sees its answer), never what to do. Its needs read as states, such as "I need the toilet."
+- The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
 ### Fixed
 
@@ -97,6 +99,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - A move that is stopped halfway ends smoothly.
   - The engram visibly talks and finishes its shrug before answering.
   - Menus taller than the window scroll, the header fits at 1040 px, and Esc never stops a job behind an open panel.
+- Left facing a wall after an activity, such as putting a book back on the shelf or finishing at the dining table, the engram now walks off at once instead of standing there for a few seconds.
 
 ## [0.0.1]
 
