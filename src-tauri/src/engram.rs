@@ -975,10 +975,10 @@ pub(crate) fn corrupt() -> AppError {
 fn verify_database(path: &Path) -> AppResult<()> {
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
     conn.pragma_update(None, "trusted_schema", "OFF")?;
-    let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let newer = crate::db::is_newer_data(&conn)?;
     let active: i64 = conn.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger', 'view')", [], |r| r.get(0))?;
     let integrity: String = conn.query_row("PRAGMA integrity_check(1)", [], |r| r.get(0))?;
-    if version > crate::db::latest_version() || active > 0 || integrity != "ok" {
+    if newer || active > 0 || integrity != "ok" {
         return Err(corrupt());
     }
     Ok(())
