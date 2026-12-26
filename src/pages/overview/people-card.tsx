@@ -99,7 +99,7 @@ export function PeopleCard({
                         <span className="block truncate text-[12px] text-muted-foreground">
                           {a.teller.name} · {whenLabel(a.when)}
                         </span>
-                        <span className="line-clamp-1 block text-[13.5px] text-foreground">{anecdoteText(a) || "…"}</span>
+                        <span className="line-clamp-1 text-[13.5px] text-foreground">{anecdoteText(a) || "…"}</span>
                       </button>
                     </li>
                   ))}
