@@ -47,7 +47,7 @@ export const dna: Messages["dna"] = {
     sexes: { male: "Male", female: "Female" },
     data: {
       title: "DNA data",
-      body: (size: string) => `The reference data downloaded for the analysis (${size}); shared by every user.`,
+      body: (size: string) => `The reference data downloaded for the analysis (${size}); shared by every profile.`,
       remove: "Remove the data",
       confirmTitle: "Remove the DNA data?",
       confirmBody: (size: string) => `The reference data (${size}) and the DNA engine are deleted from this computer. Your files and results stay, and your clone keeps reading them. The data downloads again to analyse a new file.`,
