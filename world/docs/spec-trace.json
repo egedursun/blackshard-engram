@@ -7230,7 +7230,7 @@
      "has": "eat: [\"synthesizer_food\","
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:267",
+     "at": "src/anim/kits/salon/multistop.ts:272",
      "has": "stops:"
     }
    ],
@@ -7258,7 +7258,7 @@
      "has": "read: [\"bookshelf\", \"armchair\","
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:568",
+     "at": "src/anim/kits/salon/multistop.ts:573",
      "has": "stops:"
     }
    ],
@@ -16994,7 +16994,7 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:560",
+     "at": "src/anim/kits/salon/multistop.ts:565",
      "has": "id: \"read\","
     },
     {
@@ -18993,7 +18993,7 @@
      "has": "\"id\": \"eat\""
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:260",
+     "at": "src/anim/kits/salon/multistop.ts:265",
      "has": "id: \"eat\","
     }
    ],
@@ -19383,7 +19383,7 @@
      "has": "\"id\": \"read\""
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:560",
+     "at": "src/anim/kits/salon/multistop.ts:565",
      "has": "id: \"read\","
     }
    ],
