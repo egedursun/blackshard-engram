@@ -29,7 +29,7 @@ fn reach_of(app: &App, headers: &HeaderMap) -> Result<(Session, Reach), Response
         Ok((_, s)) => s,
         Err(refused) => return Err(refused),
     };
-    let reach = app.reach(&session).ok_or_else(|| failure(Code::Unreachable))?;
+    let reach = app.reach(&session).ok_or_else(|| failure(Code::WorldClosedNoKey))?;
     Ok((session, reach))
 }
 
@@ -38,9 +38,16 @@ pub fn refused_by(status: u16) -> Code {
         400 | 422 => Code::BadRequest,
         401 | 403 => Code::KeyInvalidated,
         404 => Code::NotThisWorlds,
-        405 | 409 => Code::ControlRefused,
         429 => Code::KeyRateLimited,
-        _ => Code::Unreachable,
+        _ => Code::ControlRefused,
+    }
+}
+
+pub fn refused(status: u16, body: &Value) -> Code {
+    if crate::blackshard::signed_out(status, body) {
+        Code::BlackshardLocked
+    } else {
+        refused_by(status)
     }
 }
 
@@ -52,12 +59,11 @@ async fn call(app: &App, reach: &Reach, method: Method, path: &str, body: Option
     }
     let response = request.send().await.map_err(|_| Code::Unreachable)?;
     let status = response.status().as_u16();
-    if !response.status().is_success() {
-        return Err(refused_by(status));
+    let body = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await;
+    if !(200..300).contains(&status) {
+        return Err(refused(status, &body.unwrap_or(Value::Null)));
     }
-    crate::blackshard::json_of(response, app.rules.upstream_json_bytes)
-        .await
-        .ok_or(Code::Unreachable)
+    body.ok_or(Code::ControlRefused)
 }
 
 async fn ask(app: &App, reach: &Reach, method: Method, path: &str, body: Option<Value>) -> Result<Value, Code> {
@@ -353,7 +359,7 @@ pub fn decide_refusal(status: u16, body: &Value) -> Code {
     match (status, body["error"]["code"].as_str()) {
         (404, Some(code)) if code == crate::rules::APPROVAL_GONE => Code::NotThisWorlds,
         (404 | 405, _) => Code::ApprovalsUnsupported,
-        (status, _) => refused_by(status),
+        (status, _) => refused(status, body),
     }
 }
 
@@ -722,7 +728,9 @@ mod tests {
         assert_eq!(block_of(&json!({ "type": "garip" }))["kind"], "text");
         assert_eq!(refused_by(404), Code::NotThisWorlds);
         assert_eq!(refused_by(409), Code::ControlRefused);
-        assert_eq!(refused_by(500), Code::Unreachable);
+        assert_eq!(refused_by(500), Code::ControlRefused, "an answer is never unreachable");
+        assert_eq!(refused(503, &json!({ "error": { "code": "signed_out" } })), Code::BlackshardLocked);
+        assert_eq!(refused(503, &json!({ "error": { "code": "unavailable" } })), Code::ControlRefused);
         assert!(plain("a1-B_2") && !plain("../x") && !plain(""));
     }
 

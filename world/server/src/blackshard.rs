@@ -14,6 +14,9 @@ pub enum Check {
     Invalid,
     Expired,
     Limited(Option<u64>),
+    SignedOut,
+    ApiOff,
+    Foreign,
     Unreachable,
 }
 
@@ -171,8 +174,14 @@ pub fn judge(listed: Option<&Listed>) -> Check {
         401 | 403 if listed.code.as_deref() == Some(crate::rules::EXPIRED_KEY_CODE) => Check::Expired,
         401 | 403 => Check::Invalid,
         429 => Check::Limited(listed.retry_after),
-        _ => Check::Unreachable,
+        crate::rules::SIGNED_OUT_STATUS => Check::SignedOut,
+        404 if listed.code.as_deref() == Some(crate::rules::NOT_FOUND_CODE) => Check::ApiOff,
+        _ => Check::Foreign,
     }
+}
+
+pub fn signed_out(status: u16, body: &Value) -> bool {
+    status == crate::rules::SIGNED_OUT_STATUS && body.pointer("/error/code").and_then(Value::as_str) == Some(crate::rules::SIGNED_OUT_CODE)
 }
 
 pub async fn check_key(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration) -> Check {
@@ -470,11 +479,29 @@ mod tests {
             "blackshard",
         );
         assert!(matches!(judge(Some(&limited)), Check::Limited(Some(12))));
+        let answered = |status: StatusCode, body: &[u8]| judge(Some(&read_list(status, None, body, "blackshard")));
         assert!(matches!(
-            judge(Some(&read_list(StatusCode::NOT_FOUND, None, b"", "blackshard"))),
-            Check::Unreachable
+            answered(StatusCode::SERVICE_UNAVAILABLE, br#"{"error":{"code":"signed_out"}}"#),
+            Check::SignedOut
         ));
-        assert!(matches!(judge(None), Check::Unreachable));
+        assert!(
+            matches!(
+                answered(StatusCode::SERVICE_UNAVAILABLE, br#"{"error":{"code":"unavailable"}}"#),
+                Check::SignedOut
+            ),
+            "an older BlackShard says a locked profile is unavailable"
+        );
+        assert!(matches!(answered(StatusCode::NOT_FOUND, br#"{"error":{"code":"not_found"}}"#), Check::ApiOff));
+        assert!(matches!(answered(StatusCode::NOT_FOUND, b""), Check::Foreign));
+        assert!(matches!(answered(StatusCode::INTERNAL_SERVER_ERROR, b"oops"), Check::Foreign));
+        assert!(matches!(answered(StatusCode::BAD_GATEWAY, b""), Check::Foreign));
+        assert!(
+            matches!(judge(None), Check::Unreachable),
+            "only a BlackShard that doesn't answer at all is unreachable"
+        );
+        assert!(signed_out(503, &serde_json::json!({ "error": { "code": "signed_out" } })));
+        assert!(!signed_out(503, &serde_json::json!({ "error": { "code": "unavailable" } })));
+        assert!(!signed_out(401, &serde_json::json!({ "error": { "code": "signed_out" } })));
     }
 
     #[test]

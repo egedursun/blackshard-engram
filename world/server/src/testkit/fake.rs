@@ -873,7 +873,7 @@ async fn services(State(inner): State<Arc<Inner>>, request: axum::extract::Reque
     if inner.locked.load(Ordering::SeqCst) {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "error": { "message": "No one is signed in to this profile.", "type": "server_error", "param": null, "code": "unavailable" } })),
+            Json(json!({ "error": { "message": "No one is signed in to this profile.", "type": "server_error", "param": null, "code": "signed_out" } })),
         )
             .into_response();
     }

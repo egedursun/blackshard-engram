@@ -117,6 +117,9 @@ pub enum Code {
     GameNeedPause,
     SessionExpired,
     SessionRestarted,
+    BlackshardLocked,
+    ApiOff,
+    NotBlackshard,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -130,8 +133,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
     match code {
         Code::BadRequest => ("İstek okunamadı.", "The request could not be read."),
         Code::InvalidKey => (
-            "BlackShard bu anahtarı tanımıyor: anahtar yanlış kopyalanmış ya da iptal edilmiş.",
-            "BlackShard doesn't know this key: it was copied wrong or revoked.",
+            "BlackShard bu anahtarı tanımıyor: anahtar yanlış kopyalanmış, iptal edilmiş ya da başka bir BlackShard profiline ait.",
+            "BlackShard doesn't know this key: it was copied wrong, revoked, or belongs to another BlackShard profile.",
         ),
         Code::KeyInvalidated => (
             "BlackShard bu anahtarı artık kabul etmiyor. Anahtar iptal edildiyse yeni bir anahtarla gir.",
@@ -155,8 +158,20 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::UnknownConnection => ("Bu bağlantı yok.", "There is no such connection."),
         Code::Unreachable => (
-            "BlackShard'a ulaşılamıyor. BlackShard'ın açık olduğunu ve Sohbet ayarları → API ve MCP'de sunucunun açık olduğunu denetle.",
-            "BlackShard can't be reached. Check that BlackShard is open and its server is on in Chat settings → API & MCP.",
+            "BlackShard'a ulaşılamıyor: bu adreste hiçbir şey cevap vermiyor. BlackShard'ın açık olduğunu ve Sohbet ayarları → API ve MCP'de sunucunun açık olduğunu denetle.",
+            "BlackShard can't be reached: nothing answers at this address. Check that BlackShard is open and its server is on in Chat settings → API & MCP.",
+        ),
+        Code::BlackshardLocked => (
+            "BlackShard açık ama bu bağlantının profilinde oturum kapalı. BlackShard'da o profille giriş yap; giriş yapınca Engram World seni kendiliğinden içeri alır.",
+            "BlackShard is open, but this connection's profile is signed out. Sign in to that profile in BlackShard; Engram World then signs you in by itself.",
+        ),
+        Code::ApiOff => (
+            "BlackShard cevap veriyor ama API'si kapalı. BlackShard'da Sohbet ayarları → API ve MCP'de OpenAI uyumlu API'yi aç.",
+            "BlackShard answers, but its API is off. Turn on the OpenAI-compatible API in BlackShard under Chat settings → API & MCP.",
+        ),
+        Code::NotBlackshard => (
+            "Bu adresteki sunucu BlackShard gibi cevap vermiyor. Bağlantının adresini BlackShard'daki Sohbet ayarları → API ve MCP'deki “API adresi”yle denetle.",
+            "The server at this address doesn't answer like BlackShard. Check the connection's address against the “API address” in BlackShard under Chat settings → API & MCP.",
         ),
         Code::NotSignedIn => ("Oturum açık değil.", "You are not signed in."),
         Code::SessionExpired => (
@@ -939,7 +954,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 104] = [
+    const ALL: [Code; 107] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1037,6 +1052,9 @@ mod tests {
         Code::NoSpokenText,
         Code::SessionExpired,
         Code::SessionRestarted,
+        Code::BlackshardLocked,
+        Code::ApiOff,
+        Code::NotBlackshard,
         Code::GameGoing,
         Code::GameNone,
         Code::GameNotYourTurn,

@@ -79,7 +79,7 @@ pub async fn artifact(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
         return failure(Code::BadRequest);
     }
     let Some(reach) = app.reach(&session) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let url = format!("{}{BLACKSHARD_FILES}{id}.{format}", reach.base_url.trim_end_matches('/'));
     let Some(fetched) = blackshard::fetch_file(
@@ -234,7 +234,7 @@ struct Listed {
     next_offset: Option<usize>,
 }
 
-async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usize) -> Option<Listed> {
+async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usize) -> Result<Listed, Code> {
     let list = if kind == "written" {
         crate::rules::BLACKSHARD_MADE.to_string()
     } else {
@@ -248,18 +248,21 @@ async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usiz
         .timeout(Duration::from_millis(app.rules.file_fetch_ms))
         .send()
         .await
-        .ok()?;
-    if !response.status().is_success() {
-        return None;
+        .map_err(|_| Code::Unreachable)?;
+    let status = response.status().as_u16();
+    let page = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await;
+    if !(200..300).contains(&status) {
+        return Err(crate::controls::refused(status, &page.unwrap_or(Value::Null)));
     }
-    let page: Value = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await?;
+    let page = page.ok_or(Code::ControlRefused)?;
     let items = page["items"]
-        .as_array()?
+        .as_array()
+        .ok_or(Code::ControlRefused)?
         .iter()
         .filter_map(|v| serde_json::from_value::<Made>(v.clone()).ok())
         .filter(|m| valid_id(&m.id))
         .collect();
-    Some(Listed {
+    Ok(Listed {
         items,
         total: page["total"].as_u64().unwrap_or(0) as usize,
         next_offset: page["next_offset"].as_u64().map(|n| n as usize),
@@ -283,11 +286,12 @@ pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     let limit = asked.limit.unwrap_or(MADE_PAGE).clamp(1, MADE_PAGE_MAX);
     let wanted = words(asked.query.as_deref().unwrap_or(""));
     let Some(reach) = app.reach(&session) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     if wanted.is_empty() {
-        let Some(page) = listed(&app, &reach, &kind, offset, limit).await else {
-            return failure(Code::Unreachable);
+        let page = match listed(&app, &reach, &kind, offset, limit).await {
+            Ok(page) => page,
+            Err(code) => return failure(code),
         };
         let items: Vec<Value> = page.items.iter().map(|m| m.shown(&kind)).collect();
         return Json(json!({ "kind": kind, "items": items, "total": page.total, "next_offset": page.next_offset })).into_response();
@@ -295,8 +299,9 @@ pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     let mut found: Vec<Made> = Vec::new();
     let mut at = 0;
     while at < MADE_SCAN_MAX {
-        let Some(page) = listed(&app, &reach, &kind, at, MADE_SCAN_PAGE.min(MADE_SCAN_MAX - at)).await else {
-            return failure(Code::Unreachable);
+        let page = match listed(&app, &reach, &kind, at, MADE_SCAN_PAGE.min(MADE_SCAN_MAX - at)).await {
+            Ok(page) => page,
+            Err(code) => return failure(code),
         };
         let seen = page.items.len();
         found.extend(page.items.into_iter().filter(|m| matches(&m.haystack(), &wanted)));
@@ -350,7 +355,7 @@ pub async fn made_file(
         return failure(Code::BadRequest);
     }
     let Some(reach) = app.reach(&session) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let url = format!("{}{BLACKSHARD_FILES}{id}.{ext}", reach.base_url.trim_end_matches('/'));
     let range = headers.get(RANGE).and_then(|v| v.to_str().ok());
