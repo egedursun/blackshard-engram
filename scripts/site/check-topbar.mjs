@@ -19,7 +19,7 @@ function watchMode() {
   window.__modes = [];
   const sample = () => {
     const bar = document.querySelector("[data-topbar]");
-    if (bar) window.__modes.push(bar.classList.contains("compact"));
+    if (bar) window.__modes.push(["compact", "tight"].filter((c) => bar.classList.contains(c)).join(" ") || "full");
     if (document.readyState !== "complete") requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);
@@ -68,7 +68,13 @@ function probe(js) {
 
   const now = geometry();
   if (js && now.compact === !shown(menu)) now.problems.push(now.compact ? "compact mode without a menu button" : "full nav and menu button shown together");
-  if (js && now.compact) {
+  now.mode = ["compact", "tight"].filter((c) => bar.classList.contains(c)).join(" ") || "full";
+  if (js && bar.classList.contains("tight")) {
+    bar.classList.remove("tight");
+    const roomy = geometry();
+    bar.classList.add("tight");
+    if (!roomy.problems.length) now.problems.push("tight mode although the language label and download button fit");
+  } else if (js && now.compact) {
     bar.classList.remove("compact");
     const full = geometry();
     bar.classList.add("compact");
@@ -118,7 +124,7 @@ async function freshLoad(browser, { engine, locale, width, js }) {
   const problems = [...result.problems];
   if (js) {
     const modes = await page.evaluate(() => window.__modes);
-    if (modes.some((m) => m !== result.compact)) problems.push(`topbar switched mode after it was first painted (${modes.map((m) => (m ? "compact" : "full")).join(" → ")} → ${result.compact ? "compact" : "full"})`);
+    if (modes.some((m) => m !== result.mode)) problems.push(`topbar switched mode after it was first painted (${[...modes, result.mode].join(" → ")})`);
     if (result.compact) problems.push(...(await checkSheet(page)));
   }
   await ctx.close();
@@ -138,15 +144,17 @@ async function resizeSweep(browser, { engine, locale }) {
     const r = await page.evaluate(probe, true);
     if (r.problems.length) found.push({ label: `${engine} /${locale}/ resized to ${width}px`, problems: r.problems });
   }
-  const narrow = WIDTHS.find((w) => w >= 768) ?? WIDTHS[0];
-  await page.setViewportSize({ width: narrow, height: 800 });
-  await settle(page);
-  if (await page.evaluate(() => document.querySelector("[data-topbar]").classList.contains("compact"))) {
-    await page.click("[data-menu]");
-    await page.setViewportSize({ width: WIDTHS.at(-1), height: 800 });
+  const isCompact = () => page.evaluate(() => document.querySelector("[data-topbar]").classList.contains("compact"));
+  if (!(await isCompact())) {
+    await page.setViewportSize({ width: WIDTHS.find((w) => w >= 768) ?? WIDTHS[0], height: 800 });
     await settle(page);
-    const left = await page.evaluate(() => ({ hidden: document.getElementById("sheet").hidden, expanded: document.querySelector("[data-menu]").getAttribute("aria-expanded") }));
-    if (!left.hidden || left.expanded !== "false") found.push({ label: `${engine} /${locale}/ widened with the sheet open`, problems: ["sheet stayed open after leaving compact mode"] });
+    if (await isCompact()) {
+      await page.click("[data-menu]");
+      await page.setViewportSize({ width: WIDTHS.at(-1), height: 800 });
+      await settle(page);
+      const left = await page.evaluate(() => ({ hidden: document.getElementById("sheet").hidden, expanded: document.querySelector("[data-menu]").getAttribute("aria-expanded") }));
+      if (!left.hidden || left.expanded !== "false") found.push({ label: `${engine} /${locale}/ widened with the sheet open`, problems: ["sheet stayed open after leaving compact mode"] });
+    }
   }
   await ctx.close();
   return found;

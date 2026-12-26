@@ -54,6 +54,7 @@
 }
 
 html {
+  overflow-y: scroll;
   scroll-behavior: smooth;
   scroll-padding-top: 96px;
   -webkit-text-size-adjust: 100%;
@@ -500,12 +501,7 @@ button {
 }
 
 .topbar.compact .nav {
-  position: absolute;
-  width: 0;
-  height: 0;
-  margin: 0;
-  overflow: hidden;
-  visibility: hidden;
+  display: none;
 }
 
 .nav a {
@@ -575,6 +571,16 @@ button {
 
 .topbar.compact .menu-btn {
   display: grid;
+}
+
+.topbar.tight .topbar-cta,
+.topbar.tight .lang-top .lang-label {
+  display: none;
+}
+
+.topbar.tight .lang-top .lang-btn {
+  height: 40px;
+  padding: 0 10px;
 }
 
 .menu-btn[aria-expanded="true"] {
@@ -647,6 +653,7 @@ button {
   background: linear-gradient(rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.035)) padding-box, linear-gradient(#0e0e16, #0e0e16) padding-box, var(--rim) border-box;
   font-size: 14px;
   font-weight: 540;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.2s;
 }
@@ -2560,10 +2567,6 @@ html:not(.js) .nav::-webkit-scrollbar {
   .steps::before {
     display: none;
   }
-}
-
-.topbar:not(.compact) .sheet {
-  display: none !important;
 }
 
 @media (max-width: 900px) {
