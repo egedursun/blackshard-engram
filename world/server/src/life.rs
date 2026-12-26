@@ -13,6 +13,7 @@ pub const NAP: &str = "nap";
 pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
 pub const TV: &str = "tv";
+pub const WARDROBE: &str = "wardrobe";
 
 pub const LIFE: [(&str, &str, &str, bool); 7] = [
     ("eat", "hunger", "synthesizer_food", false),
