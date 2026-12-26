@@ -1,9 +1,12 @@
 import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
+import { mealOfInput } from "../items/meals";
 import { baseId, ITEMS, NEEDS, type Name } from "../names";
 import { snackOf, type Snack } from "../items/snacks";
 import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
+import { beverage } from "../items/beverages";
+import { drink as barDrink } from "../items/drinks";
 
 export const ROOMS: Record<string, Name> = {
   salon: { tr: "Salon", en: "Living room" },
@@ -190,8 +193,14 @@ const LIFE_LINES: Record<string, Name> = {
   chess: { tr: "Kendi kendine satranç oynadı", en: "Played chess against itself" },
   game_chess: { tr: "Seninle satranç oynadı", en: "Played chess with you" },
   board_game: { tr: "Seninle oynamak için satranç masasına oturdu", en: "Sat at the chess table to play with you" },
+  darts_game: { tr: "Seninle dart attı", en: "Threw darts with you" },
+  pool_game: { tr: "Seninle bilardo oynadı", en: "Played pool with you" },
   game_dama: { tr: "Seninle dama oynadı", en: "Played Turkish draughts with you" },
   game_tavla: { tr: "Seninle tavla oynadı", en: "Played backgammon with you" },
+  game_darts: { tr: "Seninle dart oynadı", en: "Played darts with you" },
+  game_pool: { tr: "Seninle bilardo oynadı", en: "Played pool with you" },
+  game_bowling: { tr: "Seninle bowling oynadı", en: "Bowled with you" },
+  game_archery: { tr: "Seninle ok attı", en: "Shot arrows with you" },
   planet: { tr: "Gezegen maketini çevirdi", en: "Spun the planet model" },
   gallery: { tr: "Tablolara baktı", en: "Looked at the paintings" },
   garden: { tr: "İç bahçede oturdu", en: "Sat in the garden" },
@@ -256,6 +265,8 @@ const LIFE_NOW: Record<string, Name> = {
   laundry: { tr: "Dönen çamaşırları izliyor", en: "Watching the laundry spin" },
   chess: { tr: "Kendi kendine satranç oynuyor", en: "Playing chess against itself" },
   board_game: { tr: "Satranç masasında seninle oynuyor", en: "Playing with you at the chess table" },
+  darts_game: { tr: "Dart tahtasında seninle oynuyor", en: "Playing darts with you" },
+  pool_game: { tr: "Bilardo masasında seninle oynuyor", en: "Playing pool with you" },
   planet: { tr: "Gezegen maketini çeviriyor", en: "Spinning the planet model" },
   gallery: { tr: "Tablolara bakıyor", en: "Looking at the paintings" },
   garden: { tr: "İç bahçede oturuyor", en: "Sitting in the garden" },
@@ -398,6 +409,45 @@ function variantOf(input: string | null): string | null {
   return typeof e === "string" ? e : null;
 }
 
+const POURED: Record<string, { key: string; done: Name; now: Name }> = {
+  drink: { key: "beverage", done: { tr: "Mutfakta {x} içti", en: "Drank {x} in the kitchen" }, now: { tr: "Mutfakta {x} içiyor", en: "Drinking {x} in the kitchen" } },
+  coffee: {
+    key: "brew",
+    done: { tr: "Kahve makinesinde {x} hazırlayıp içti", en: "Made {x} at the coffee machine and drank it" },
+    now: { tr: "Kahve makinesinde {x} hazırlıyor", en: "Making {x} at the coffee machine" },
+  },
+  wine: { key: "wine", done: { tr: "Şarap köşesinde {x} içti", en: "Had a glass of {x} at the wine corner" }, now: { tr: "Şarap köşesinde {x} içiyor", en: "Having a glass of {x} at the wine corner" } },
+};
+
+function pouredName(id: string, lang: Lang): string | null {
+  const b = beverage(id);
+  if (b) return lang === "tr" ? b.tr : b.a;
+  const d = barDrink(id);
+  return d ? d[lang] : null;
+}
+
+export function pouredLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string | null {
+  const p = POURED[r.name];
+  if (!p) return null;
+  const v = parse(r.input);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const id = (v as Record<string, unknown>)[p.key];
+  const name = typeof id === "string" ? pouredName(id, lang) : null;
+  if (!name) return null;
+  return (r.status === "running" ? p.now : p.done)[lang].replace("{x}", name);
+}
+
+const MEAL_LINE: Record<"done" | "now", Name> = {
+  done: { tr: "Yemek masasında {tr} yedi", en: "Had {en_a} at the dining table" },
+  now: { tr: "Yemek masasında {tr} yiyor", en: "Having {en_a} at the dining table" },
+};
+
+function mealLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string | null {
+  const m = r.name === "eat" ? mealOfInput(r.input) : undefined;
+  if (!m) return null;
+  return MEAL_LINE[r.status === "running" ? "now" : "done"][lang].replace("{tr}", m.tr).replace("{en_a}", m.en_a);
+}
+
 const ATE: Record<Lang, { done: string; now: string }> = {
   tr: { done: "Mutfakta {item} yedi", now: "Mutfakta {item} yiyor" },
   en: { done: "Ate {item} in the kitchen", now: "Eating {item} in the kitchen" },
@@ -413,9 +463,13 @@ function eatenOf(r: Pick<ActivityRecord, "name" | "input">): Snack | null {
 }
 
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
+  const poured = pouredLine(r, lang);
+  if (poured) return poured;
   const eaten = eatenOf(r);
   if (eaten) return ATE[lang][r.status === "running" ? "now" : "done"].replace("{item}", lang === "tr" ? eaten.tr : eaten.en_a);
   const [head, tail] = r.name.split(".");
+  const meal = mealLine(r, lang);
+  if (meal) return meal;
   const variant = tail ?? variantOf(r.input);
   const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;
   const found = (variant && (table[variant] ?? LIFE_LINES[variant])) || table[head] || LIFE_LINES[head];

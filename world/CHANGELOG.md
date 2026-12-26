@@ -44,6 +44,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - The app and tray menus have **Check for Updates…**, and the Window menu has Bring All to Front.
   - Settings shows whether start at login is on and why it could not be turned on.
 - **Safer data.** The server makes a daily backup of the world's database and checks it for damage at start. Each world can hold up to 2 GB of files.
+- Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
+- Meals: the engram picks from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils, each dish with its own model.
+- Drinks: 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
 
 ### Changed
 
@@ -64,6 +67,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - With a long history, the server's idle CPU use drops from about 40% to under 1%.
   - The screen no longer freezes the first time a visual effect is drawn.
 - **What the engram is told** states only facts (where it is, who it is talking with and who sees its answer), never what to do. Its needs read as states, such as "I need the toilet."
+- The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
 ### Fixed
 
@@ -93,6 +97,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - A move that is stopped halfway ends smoothly.
   - The engram visibly talks and finishes its shrug before answering.
   - Menus taller than the window scroll, the header fits at 1040 px, and Esc never stops a job behind an open panel.
+- Left facing a wall after an activity, such as putting a book back on the shelf or finishing at the dining table, the engram now walks off at once instead of standing there for a few seconds.
 
 ## [0.0.1]
 
