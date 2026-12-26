@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
-import { PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
+import { PHONE_NOTIFY_EVENT, PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
 
 const PEER = "12D3KooWDpJ7As7BWAwRMfu1VU2WCqNjvq387JEYKDBj4kx6nXTN";
 
@@ -207,6 +207,21 @@ describe("the phone", () => {
     render(<Phone />);
     await user.click(await screen.findByRole("button", { name: P().notifyLater }));
     expect(push.markAsked).toHaveBeenCalled();
+  });
+
+  test("the notifications row on the Account page registers the phone with the computer's key", async () => {
+    saved();
+    vi.mocked(push.register).mockClear();
+    render(<Phone />);
+    expect(await screen.findByText("the app")).toBeInTheDocument();
+    vi.mocked(push.register).mockClear();
+    vi.mocked(push.register).mockResolvedValueOnce(true);
+    const done = vi.fn();
+    act(() => {
+      window.dispatchEvent(new CustomEvent(PHONE_NOTIFY_EVENT, { detail: { done } }));
+    });
+    await waitFor(() => expect(done).toHaveBeenCalledWith(true));
+    expect(push.register).toHaveBeenCalledWith(desk.links[desk.links.length - 1], "AQID");
   });
 
   test("an unpaired phone offers to scan again and switch to another saved profile", async () => {

@@ -72,6 +72,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The signs that float over the engram's and the robots' heads (thinking, talking, waiting in line, waiting for approval, asking, an idea, stopping and sleeping) are redrawn as crisp, blocky badges that match the world. They stay readable when you zoom out to the whole house, never cover a robot's task label, and hold still when reduced motion is on. Robot task labels use the same blocky shape.
 - A message to the engram no longer stops what it is doing: a pastime or need it started keeps going while it answers, and its queue stays as it was. Only sleep and a nap wake for a job, and the World's own idle pastimes still give way. A tool that needs the body cuts a long activity, and everything else that was queued then goes on in order; only `stop: true` empties the queue.
 - A need activity that has started counts as done even if it is cut: eating, drinking, a shower, brushing and the toilet meet their need in full, and sleep and exercise give the gain of their whole planned time. One cut on the way there still gives nothing.
+- The world's Collective conversations use BlackShard's words: offers and ratings speak of *your engram*, the block notice and the permission note say where in BlackShard to change them, and credits and dates follow the conversation's language.
+- Engram World is about 1.5 MB smaller: the chat's code highlighter ships only the one colour theme it uses and its JavaScript regex engine, instead of every theme and the Oniguruma engine. Code blocks look the same.
 
 ### Fixed
 
