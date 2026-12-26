@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 42] = [
+const PASTIMES: [(&str, &str, u64); 43] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -35,6 +35,7 @@ const PASTIMES: [(&str, &str, u64); 42] = [
     ("handheld", "armchair", 60),
     ("read", "bookshelf", 120),
     ("wine", "wine_corner", 120),
+    ("bar", "bar_counter", 240),
     ("wardrobe", "wardrobe", 30),
     ("mirror", "mirror", 20),
     ("aquarium", "aquarium", 45),

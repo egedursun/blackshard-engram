@@ -224,6 +224,7 @@ pub struct App {
     pub data_dir: std::path::PathBuf,
     pub life_ids: Arc<AtomicI64>,
     pub clock_skew: AtomicI64,
+    pub life_clock_held: Mutex<Option<i64>>,
     #[cfg(test)]
     pub fail_ticks: Mutex<Option<(&'static str, usize)>>,
     #[cfg(test)]
@@ -314,6 +315,7 @@ impl App {
             data_dir,
             life_ids: Arc::new(AtomicI64::new(life_ids)),
             clock_skew: AtomicI64::new(0),
+            life_clock_held: Mutex::new(None),
             #[cfg(test)]
             fail_ticks: Mutex::new(None),
             #[cfg(test)]
