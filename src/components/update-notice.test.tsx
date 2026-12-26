@@ -86,6 +86,8 @@ describe("update notice", () => {
     inLanguages(async () => {
       const view = show(status({ failure: "disk", asked: true }));
       expect(await screen.findByText(t.updates.failures.disk)).toBeInTheDocument();
+      expect(screen.getByText(t.updates.notice.failedTitle)).toBeInTheDocument();
+      expect(screen.queryByText(t.updates.notice.readyTitle)).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: new RegExp(t.updates.notice.restart) }));
       expect(commandCalls("updates_install").length).toBeGreaterThan(0);
       view.unmount();

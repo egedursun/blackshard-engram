@@ -25,7 +25,7 @@ export const overview = {
   stats: {
     audio: "Toplam ses",
     words: "Kelime",
-    wordsInWritings: (n: number) => `${num(n)} yazıtlarda`,
+    wordsInWritings: (n: number) => `yazıtlarda ${num(n)}`,
     memories: "Anı",
     oldest: (year: string) => `en eski ${year}`,
     none: "henüz yok",

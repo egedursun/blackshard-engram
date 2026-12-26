@@ -38,7 +38,7 @@ function note(s: UpdateStatus): string | null {
   const L = t.updates.row;
   if (s.managed === "off") return L.off;
   if (s.managed === "unconfigured") return L.unconfigured;
-  const manual = s.selfUpdate ? null : L.manual;
+  const manual = s.selfUpdate ? null : s.page ? L.manual : L.manualManaged;
   if (s.managed === "organization") return manual ? `${L.organization} ${manual}` : L.organization;
   return manual;
 }
