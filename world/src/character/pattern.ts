@@ -36,7 +36,7 @@ const APPLY = `
 {
   vec3 p = vPatPos / uPatScale;
   if (uPatKind == 1) {
-    diffuseColor.rgb = mix(diffuseColor.rgb, uPatSecond, step(0.5, fract(p.y)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, uPatSecond, step(0.5, fract(p.y)) * step(abs(normalize(vPatNormal).y), ${PATTERN.level.toFixed(3)}));
   } else if (uPatKind == 2) {
     float a = step(0.5, fract(p.x + p.z));
     float b = step(0.5, fract(p.y));
