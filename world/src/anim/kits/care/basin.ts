@@ -11,6 +11,7 @@ import { spotOf } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { along, fadeHeld, lookTo, near, reachTo, seg, stand } from "../private/util";
 import { ANCHOR, carry, headAt, held, lerp3, mid3, named, onFace, path1, path3, raised, setOn, span, toward, window, type Aim, type Key } from "./common";
+import * as Facet from "../../../items/facet";
 
 const Q = CARE_PROPS;
 const TOP = VANITY_TOP + COUNTER_T;
@@ -937,7 +938,7 @@ export const BASIN_MOVES: MoveDef[] = [
 const TOOL_PART: Record<string, string> = { shave: "razor", beard_trim: "trimmer", hair_comb: "comb", hair_dry: "dryer" };
 
 export function basinFx(live: Live) {
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.009, 0.16, 10), fxMat("#8fd0ea", 0.6, 0.55));
+  const stream = new THREE.Mesh(Facet.cylinder(0.005, 0.009, 0.16, 8), fxMat("#8fd0ea", 0.6, 0.55));
   stream.name = "fx.water.care";
   stream.position.set(0, TOP + 0.19, -0.06);
   stream.rotation.x = BASIN.pour;

@@ -15,6 +15,7 @@ import { body, bump, CAMERA_HEADING, clamp01, held, lerp3, num, ramp, spotOf, ve
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Origin, Phase, Spot } from "../types";
 import { camward, local, modelPoint, origin, plantStep, posed, sidestep, stand, towards, travel, turned } from "./common";
+import * as Facet from "../../../items/facet";
 
 const BACK_STEP = 0.36;
 
@@ -298,14 +299,14 @@ function waterFx(live: Live) {
   });
   live.overlay.add(split);
   const spray = Array.from({ length: W.spray }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), fxMat("#9fe6ff", 1.3, 0.95));
+    const m = new THREE.Mesh(Facet.ball(0.011), fxMat("#9fe6ff", 1.3, 0.95));
     m.name = "fx.spray";
     m.userData.i = i;
     live.overlay.add(m);
     return m;
   });
   const drops = Array.from({ length: W.droplets }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), fxMat("#9fe6ff", 1.3, 0.95));
+    const m = new THREE.Mesh(Facet.ball(0.012), fxMat("#9fe6ff", 1.3, 0.95));
     m.name = "fx.drop";
     m.userData.i = i;
     live.overlay.add(m);
@@ -615,7 +616,7 @@ export const planter = moveDef(
 
 function planterFx(live: Live) {
   const drops = Array.from({ length: PLANTER_MOVE.drops }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), fxMat("#6fd0ff", 1.8, 0.95));
+    const m = new THREE.Mesh(Facet.ball(0.014), fxMat("#6fd0ff", 1.8, 0.95));
     m.scale.set(1, 2.6, 1);
     m.name = "fx.drop";
     m.userData.i = i;

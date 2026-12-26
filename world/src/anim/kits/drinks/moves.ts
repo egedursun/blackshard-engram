@@ -17,6 +17,7 @@ import type { Allow, Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../t
 import { handOn, lipsOf, Plan, planFrame, propsAt, vesselGrip, vesselIn, type DBeat } from "./plan";
 import { chestAt, RITUAL, ritualOf } from "./rituals";
 import { stationOf, type Station } from "./station";
+import * as Facet from "../../../items/facet";
 
 export const SIP = {
   marks: [0, 0.6, 1.15, 1.6, 2.5, 3.05, 3.6],
@@ -198,7 +199,7 @@ SYNTH_MOVES.push({ owns: (m) => m.startsWith("drink."), pulse: pulseOf });
 export function brewFx(live: Live) {
   const cup = [...live.parts("coffee.cup"), ...live.parts("coffee.cuphandle")];
   const steam = Array.from({ length: SIP.steam.n }, () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), fxMat("#c4b5fd", 0.9, 0.55));
+    const m = new THREE.Mesh(Facet.ball(0.018), fxMat("#c4b5fd", 0.9, 0.55));
     m.name = "fx.steam.brew";
     m.castShadow = false;
     live.overlay.add(m);

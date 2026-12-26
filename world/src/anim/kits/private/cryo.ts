@@ -8,6 +8,7 @@ import { nudge } from "../../stance";
 import { CAMERA_HEADING, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../types";
 import { clamp01, near, pt, reachTo, seg, smooth, stand, step } from "./util";
+import * as Facet from "../../../items/facet";
 
 export const CRYO = {
   floor: CRYO_PLATFORM + 0.065,
@@ -285,7 +286,7 @@ function cryoFx(live: Live) {
   const ice = new THREE.Color(CRYO.ice);
   const fogColor = new THREE.Color("#cfe6ff");
   const turn = doorTurn(live.place);
-  const light = new THREE.Mesh(new THREE.CylinderGeometry(CRYO_R - 0.1, CRYO_R - 0.1, 0.02, 28), new THREE.MeshStandardMaterial({ color: "#4f9dff", emissive: new THREE.Color("#4f9dff"), emissiveIntensity: 0, transparent: true, opacity: 0.6 }));
+  const light = new THREE.Mesh(Facet.cylinder(CRYO_R - 0.1, CRYO_R - 0.1, 0.02, 28), new THREE.MeshStandardMaterial({ color: "#4f9dff", emissive: new THREE.Color("#4f9dff"), emissiveIntensity: 0, transparent: true, opacity: 0.6 }));
   light.name = "fx.cryo.light";
   light.position.y = CRYO.floor + 0.012;
   live.overlay.add(light);
