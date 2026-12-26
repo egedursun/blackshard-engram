@@ -88,6 +88,7 @@ export const USE: Record<string, UseSide | null> = {
   toilet: { face: ON, behind: "wc.cistern" },
   treadmill: { face: ON, ahead: "tread.console" },
   tv: { face: FRONT, ahead: "screen.tv" },
+  vanity: { face: ON, ahead: "dresser.mirror.glass" },
   typewriter: { face: FRONT, ahead: "typewriter.keys" },
   violin: { face: FRONT, ahead: "stand.cradle", at: "enter" },
   wardrobe: { face: FRONT, ahead: "wardrobe.door" },
