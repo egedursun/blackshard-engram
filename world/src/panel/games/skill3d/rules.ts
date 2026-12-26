@@ -13,3 +13,5 @@ export const SOUND = {
   gain: 1,
   ramp: 0.08,
 };
+
+export const RIG_SHADOW = { skip: /^body\.(eye|brow|mouth|ear|cuff|chest\.panel|sole|knee|elbow|top\.inner)/ };
