@@ -101,7 +101,7 @@ impl App {
                             &words(lang, GameWords::Tried),
                             &[("move", text.trim()), ("reason", lang.pick(game_words(reason)))],
                         );
-                        let found = store::live(&self.db(), world).ok().flatten();
+                        let found = store::current(&self.db(), world).ok().flatten();
                         if let Some(game) = found.filter(|g| g.tries >= ILLEGAL_BEFORE_LIST) {
                             let (person, _) = self.game_named(world);
                             text = format!("{text}\n{}", facts::listed(&game, &Named { person: &person, lang }));

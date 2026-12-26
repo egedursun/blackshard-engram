@@ -4,7 +4,12 @@ Each release of the Engram World desktop app has a section here; the release wor
 
 ## [Unreleased]
 
+### Added
 - Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
+
+### Changed
+- Picking a game no longer creates one. The board is set up and the game starts with the first move or throw, by you or by the engram when it opens. Closing the pane or going back before that leaves no game behind, and nothing reopens later. Games that were left without a single move no longer count in the score.
+- The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
 ## 0.0.1
 
