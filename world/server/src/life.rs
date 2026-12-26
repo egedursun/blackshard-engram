@@ -1011,7 +1011,7 @@ mod tests {
                     }
                 }
             }
-            if words.iter().any(|w| w == "sürüyordu") || line.contains('{') || line.contains('}') {
+            if words.iter().any(|w| w == "sürüyordu") || line.starts_with("Bu iş gelince") || line.contains('{') || line.contains('}') {
                 wrong.push(format!("template: {line}"));
             }
         }
@@ -1356,7 +1356,7 @@ mod tests {
         assert_eq!(told_as("snack", "cut", Some("yogurt"), None).0, "Mutfakta yoğurdu yarıda bıraktım.");
         assert_eq!(
             told_as("fruit", "cut", Some("cherries"), Some(LifeWords::Interrupted)).0,
-            "Bu iş gelince mutfakta kirazı yarıda bıraktım."
+            "Bu iş geldiğinde mutfakta kiraz yiyordum, yarıda bıraktım."
         );
         assert_eq!(told_as("snack", "cancelled", Some("popcorn"), None).0, "Sıradaki patlamış mısır iptal oldu.");
         assert_eq!(
@@ -1567,7 +1567,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(job.tr, ["Bu iş gelince puroyu yarıda bıraktım."]);
+        assert_eq!(job.tr, ["Bu iş geldiğinde terasta puro içiyordum, puroyu yarıda bıraktım."]);
         assert_eq!(job.en, ["This job came in, so I left the cigar half smoked."]);
         let tea = note_lines(
             &NoteFacts {

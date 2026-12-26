@@ -186,7 +186,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   read: [once("cushion-sit", "enter", 5.2, 0.35), pages, close],
   "read.bed": [once("sheets", "enter", 4.2, 0.3), pages, close],
   wine: [once("pour-glass", "enter", 4.4, 0.38), sips, once("glass-set", "exit", 6.8, 0.32)],
-  wardrobe: [once("wardrobe", "enter", 0.83, 0.38), beats("hangers", 2.8, [0.4], 0.3), beats("cloth", 2.8, [1.3], 0.24), once("wardrobe", "exit", 1.74, 0.38)],
+  wardrobe: [once("wardrobe", "enter", 0.83, 0.38), once("wardrobe", "exit", 1.74, 0.38)],
   aquarium: [every("fish-food", [5, 8], 0.28, 1.5)],
   swing: [bed("swing-creak", 0.24, ["loop"], 0.8)],
   telescope: [every("telescope-motor", [5, 9], 0.26, 1.2)],
@@ -288,6 +288,18 @@ export const AHEAD: Record<string, Ahead> = {
   clean_bathroom: { enter: 10.331, loop: 6.4, exit: 5.855, cues: [once("spray-bottle", "enter", 3.3, 0.3), once("spray-bottle", "enter", 3.8, 0.3), once("spray-bottle", "enter", 4.3, 0.3), beats("scrub-brush", 6.4, [0.5, 1.7, 3.5, 4.5], 0.3)] },
   windows: { enter: 24.736, loop: 3.2, exit: 24.736, cues: [beats("squeegee", 3.2, [0.05, 1.65], 0.3)] },
   board_game: { enter: 4.4, loop: 4, exit: 2.6, cues: [beats("chess-piece", 4, [1.6], 0.3)] },
+};
+
+export const DRESSING_SOUNDS = {
+  take: { sounds: ["hangers"], gain: 0.3 },
+  hang: { sounds: ["hangers"], gain: 0.26 },
+  swap: { sounds: ["cloth"], gain: 0.26 },
+  comb: { sounds: ["comb"], gain: 0.28 },
+  lead: 0.15,
+  worn: ["over", "arms", "legs", "feet"],
+  railed: ["over", "arms", "legs", "feet", "eyes", "neck"],
+  combed: ["head"],
+  browse: { take: [0.05, 1.6], hang: [4.95], swap: [2.3] },
 };
 
 export const FLOWS: Record<string, { sound: string; gain: number; fade: number }> = {

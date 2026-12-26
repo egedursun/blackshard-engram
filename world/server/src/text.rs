@@ -854,7 +854,7 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
         LifeWords::Napped => ("{place} {minutes} dakika {past}.", "I {past} {place} for {minutes} minutes."),
         LifeWords::Woke => ("Kestirirken uyandım.", "I woke up from my nap."),
         LifeWords::HalfCut => ("{past}.", "I {past}."),
-        LifeWords::HalfInterrupted => ("Bu iş gelince {past}.", "This job came in, so I {past}."),
+        LifeWords::HalfInterrupted => ("Bu iş geldiğinde {doing}, {past}.", "This job came in, so I {past}."),
         LifeWords::MetInterrupted => ("{past}; bu iş o sırada geldi.", "I {past}; this job came in meanwhile."),
         LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
         LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
@@ -1343,7 +1343,7 @@ mod tests {
         "feel free",
     ];
 
-    const ALLOWED: [(&str, &str); 12] = [
+    const ALLOWED: [(&str, &str); 11] = [
         ("here item dna_helix tr", "-meli/-malı"),
         ("MemoryWords::System tr", "söyle"),
         ("MemoryWords::System tr", "gerek"),
@@ -1355,7 +1355,6 @@ mod tests {
         ("meal apple_pie Eating tr", "-meli/-malı"),
         ("snack caramels acc tr", "-meli/-malı"),
         ("snack caramels Left tr", "-meli/-malı"),
-        ("snack caramels LeftForJob tr", "-meli/-malı"),
     ];
 
     fn spaced(text: &str, lang: Lang) -> String {

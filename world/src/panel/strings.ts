@@ -371,7 +371,7 @@ export const STRINGS = {
   showAppChats: { tr: "BlackShard sohbetlerimi göster", en: "Show my BlackShard chats" },
   showAppChatsHint: { tr: "BlackShard'da ya da telefonda yaptığın sohbetler de evrende bedenle görünür. Bir bağlantıda bunu aynı anda tek bir evren açabilir.", en: "Chats you have in BlackShard or on the phone also show in the world with a body. Only one world per connection can turn this on at a time." },
   sound: { tr: "Bildirim sesleri", en: "Notification sounds" },
-  soundHint: { tr: "Mesaj gelince, onay beklerken ve robotlar raporlayınca hafif bir ses çalar. Ses düzeyi bilgisayarının sesine uyar.", en: "A soft sound plays when a message arrives, an approval waits or the robots report. It follows your computer's volume." },
+  soundHint: { tr: "Mesaj gelince, onay beklerken ve robotlar raporlayınca hafif bir ses çalar; oyun panelindeki hamle sesleri de bu anahtara uyar. Ses düzeyi bilgisayarının sesine uyar.", en: "A soft sound plays when a message arrives, an approval waits or the robots report; the games pane's move sounds follow this switch too. It follows your computer's volume." },
   languageHint: { tr: "Arayüzün ve konuşma tanımanın dili; seçince hemen değişir. Evrenin ona anlattıkları BlackShard'ın diline uyar.", en: "The language of the interface and speech recognition; it changes as soon as you pick it. What the world tells it follows BlackShard's language." },
   languageSaveFailed: { tr: "Dil seçimin kaydedilemedi", en: "Couldn't save your language" },
   languageSaveWhy: { tr: "{reason} Arayüz şimdilik bu dilde kalır; yeniden seçerek tekrar deneyebilirsin.", en: "{reason} The interface stays in it for now; pick it again to retry." },

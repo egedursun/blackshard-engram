@@ -60,7 +60,10 @@ export type SfxCredit = Pick<Sound, "title" | "author" | "licence" | "licence_ur
 export type SfxCreditGroup = { key: SoundCategory; credits: SfxCredit[]; sounds: number };
 
 export function shownTitle(title: string): string {
-  return title.replace(/\.(wav|flac|aiff?|mp3|ogg|opus|m4a)$/i, "").trim();
+  return title
+    .split(" + ")
+    .map((part) => part.replace(/\.(wav|flac|aiff?|mp3|ogg|opus|m4a)$/i, "").trim())
+    .join(" + ");
 }
 
 export function sfxCredits(): SfxCreditGroup[] {

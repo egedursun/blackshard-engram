@@ -30,10 +30,25 @@ export function mountPanel(parent: HTMLElement, deps: Deps): Mounted {
       deps.onEvent?.(e);
     },
   });
+  gameSounds(games);
   const root = createRoot(host);
   root.render(<PanelApp controller={controller} presence={presence} games={games} />);
   void controller.start();
   return { controller, root, host, presence, games };
+}
+
+export function gameSounds(games: GameStore, load: () => Promise<typeof import("./games/cue-sound")> = () => import("./games/cue-sound")): () => void {
+  let primed = false;
+  const off = games.subscribe(() => {
+    if (primed || !games.get().pane.game) return;
+    primed = true;
+    void load().then((m) => m.preloadGameCues());
+  });
+  const quiet = games.onCues((cues) => void load().then((m) => m.playGameCues(cues)));
+  return () => {
+    off();
+    quiet();
+  };
 }
 
 export function worldOf(env: ServerEnvelope): number | null | undefined {

@@ -17,7 +17,7 @@ pub fn snack_words(words: SnackWords) -> (&'static str, &'static str) {
         SnackWords::Noun => ("{tr}", "my {en} in the kitchen"),
         SnackWords::Left => ("Mutfakta {acc} yarıda bıraktım.", "I left my {en} in the kitchen half-eaten."),
         SnackWords::LeftForJob => (
-            "Bu iş gelince mutfakta {acc} yarıda bıraktım.",
+            "Bu iş geldiğinde mutfakta {tr} yiyordum, yarıda bıraktım.",
             "This job came in, so I left my {en} in the kitchen half-eaten.",
         ),
         SnackWords::Eating => ("mutfakta {tr} yiyorum", "I am eating {en_a} in the kitchen"),
