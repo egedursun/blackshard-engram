@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:853",
+     "at": "server/src/text.rs:868",
      "has": "pub enum Lang"
     }
    ],
@@ -4805,7 +4805,7 @@
      "has": "let (tr, en) ="
     },
     {
-     "at": "server/src/life.rs:842",
+     "at": "server/src/life.rs:899",
      "has": "pub fn note_lines"
     },
     {
@@ -5679,7 +5679,7 @@
    "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
-     "at": "server/src/life.rs:871",
+     "at": "server/src/life.rs:928",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -8983,7 +8983,7 @@
    "text": "First come the seven needs' sentences, only when the world is open.",
    "impl": [
     {
-     "at": "server/src/life.rs:842",
+     "at": "server/src/life.rs:899",
      "has": "pub fn note_lines"
     },
     {
@@ -9005,7 +9005,7 @@
    "text": "Then activities since the last job, forced ones and agent-requested pastimes included, with only the last engine pastime.",
    "impl": [
     {
-     "at": "server/src/life.rs:856",
+     "at": "server/src/life.rs:913",
      "has": "for t in told_since(&facts.since) {"
     },
     {
@@ -9045,7 +9045,7 @@
    "text": "Then leftovers, only in a wake's note, told once.",
    "impl": [
     {
-     "at": "server/src/life.rs:871",
+     "at": "server/src/life.rs:928",
      "has": "for t in &facts.leftovers {"
     },
     {
@@ -9122,7 +9122,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:947",
+     "at": "server/src/text.rs:962",
      "has": "pub fn wake_words"
     }
    ],
@@ -9632,7 +9632,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:904",
+     "at": "server/src/text.rs:919",
      "has": "pub fn memory_words"
     }
    ],
@@ -17653,7 +17653,7 @@
    "text": "Only the last engine pastime is mentioned in the job note.",
    "impl": [
     {
-     "at": "server/src/life.rs:842",
+     "at": "server/src/life.rs:899",
      "has": "pub fn note_lines"
     }
    ],
@@ -17671,7 +17671,7 @@
    "text": "Leftover (unfinished) activities are told only once.",
    "impl": [
     {
-     "at": "server/src/life.rs:842",
+     "at": "server/src/life.rs:899",
      "has": "pub fn note_lines"
     }
    ],

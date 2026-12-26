@@ -447,7 +447,7 @@ mod tests {
             vec![
                 "Robot «Atlas raporu» işini bitirdi".to_string(),
                 "Kolektif'te Ayşe, Can ile bir odada yeni mesajlar var".to_string(),
-                "Evde son etkinlik: bitkileri sulamak".to_string(),
+                "Evde son etkinlik: bitki duvarını sulama".to_string(),
                 "Evde son etkinlik: müzik ve dans".to_string(),
             ]
         );

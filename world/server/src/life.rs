@@ -701,6 +701,14 @@ fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, 
 }
 
 pub fn noun_of(kind: &str, variant: Option<&str>) -> Option<(String, String)> {
+    if let Some(id) = variant.and_then(|v| choices::named(kind, v)) {
+        if let Some(s) = crate::rules::snacks::snack_of(id) {
+            return Some(crate::text::snacks::said(crate::text::snacks::SnackWords::Noun, s));
+        }
+        if let Some(m) = crate::rules::meals::meal_of(id) {
+            return Some(crate::text::meals::said(crate::text::meals::MealWords::Noun, m));
+        }
+    }
     let named = variant.and_then(|v| Some((named_of(kind)?, beverage_words(v)?)));
     let p = match &named {
         Some((p, _)) => *p,
@@ -770,7 +778,11 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
         None => (past, p.noun),
     };
-    let mut tr = fill(tt, past.0, noun.0, minutes, rt, pt);
+    let doing = match track {
+        Some(m) => crate::text::MUSIC_DOING.0.replace("{title}", &m.title),
+        None => doing_tr(&t.kind, t.variant.as_deref()),
+    };
+    let mut tr = turkish(&fill(tt, past.0, noun.0, minutes, rt, pt), noun.0, &doing);
     let mut en = fill(te, past.1, noun.1, minutes, re, pe);
     if t.kind == BAR {
         let (dtr, den) = drink_words(t.variant.as_deref());
@@ -797,8 +809,52 @@ fn meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &st
     use crate::text::meals::{said, MealWords};
     let (pt, pe) = said(MealWords::Ate, m);
     let (nt, ne) = said(MealWords::Noun, m);
+    let (dt, _) = said(MealWords::Eating, m);
     let (tt, te) = life_words(words);
-    (capital_tr(&fill(tt, &pt, &nt, 0, reason.0, "")), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+    let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+    (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+}
+
+fn task(noun: &str) -> String {
+    let verbal = noun.split(' ').count() > 1 && (noun.ends_with("ma") || noun.ends_with("me"));
+    if verbal {
+        format!("{noun} işi")
+    } else {
+        noun.to_string()
+    }
+}
+
+fn was_doing(doing: &str) -> String {
+    if let Some(stem) = doing.strip_suffix("yorum") {
+        format!("{stem}yordum")
+    } else if let Some(stem) = doing.strip_suffix("yim") {
+        format!("{stem}ydim")
+    } else {
+        doing.to_string()
+    }
+}
+
+fn turkish(line: &str, noun: &str, doing: &str) -> String {
+    line.replace("{task}", &task(noun)).replace("{doing}", &was_doing(doing))
+}
+
+pub fn doing_tr(kind: &str, variant: Option<&str>) -> String {
+    if let Some(v) = variant {
+        if let Some(s) = choices::named(kind, v).and_then(crate::rules::snacks::snack_of) {
+            return crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s).0;
+        }
+        if let Some(m) = choices::named(kind, v).and_then(crate::rules::meals::meal_of) {
+            return crate::text::meals::said(crate::text::meals::MealWords::Eating, m).0;
+        }
+        if let Some((tr, _)) = crate::text::here::doing_named(kind, v) {
+            return tr;
+        }
+    }
+    match crate::text::here::doing(kind) {
+        Some((tr, _)) => tr.to_string(),
+        None if kind == NAP => crate::text::life_words(LifeWords::Napping).0.to_string(),
+        None => String::new(),
+    }
 }
 
 fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
@@ -809,8 +865,9 @@ fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, 
         _ => {
             let (pt, pe) = said(SnackWords::Ate, s);
             let (nt, ne) = said(SnackWords::Noun, s);
+            let (dt, _) = said(SnackWords::Eating, s);
             let (tt, te) = life_words(words);
-            let tr = fill(tt, &pt, &nt, 0, reason.0, "");
+            let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
             let en = fill(te, &pe, &ne, 0, reason.1, "");
             (capital_tr(&tr), capital(&en))
         }
@@ -882,7 +939,7 @@ mod tests {
     use crate::rules::RULES;
 
     #[test]
-    fn no_turkish_note_line_names_an_activity_with_a_form_that_reads_as_a_refusal() {
+    fn every_turkish_note_line_names_its_activity_in_natural_turkish_in_every_state() {
         const REAL: [&str; 2] = ["tamam", "hamam"];
         let at = 1_798_189_560_000;
         let calendar = crate::calendar::calendar_at(at, Some("Europe/Istanbul".parse().unwrap()));
@@ -934,6 +991,30 @@ mod tests {
                 wrong.push(format!("{w}: {line}"));
             }
         }
+        let infinitive = |w: &str| (w.ends_with("mak") || w.ends_with("mek")) && !["yemek", "mercimek"].contains(&w);
+        for line in &all {
+            let words: Vec<String> = line
+                .split(|c: char| !c.is_alphabetic())
+                .filter(|w| !w.is_empty())
+                .map(str::to_lowercase)
+                .collect();
+            for pair in words.windows(2) {
+                if infinitive(&pair[0]) && ["iptal", "yarıda", "sürüyordu"].contains(&pair[1].as_str()) {
+                    wrong.push(format!("{} {}: {line}", pair[0], pair[1]));
+                }
+            }
+            for marker in ["Yarım kalan: ", "Sırada: "] {
+                if let Some(rest) = line.split_once(marker).map(|(_, r)| r) {
+                    let named = rest.split(" (").next().unwrap_or_default();
+                    for w in named.split(|c: char| !c.is_alphabetic()).map(str::to_lowercase).filter(|w| infinitive(w)) {
+                        wrong.push(format!("{marker}{w}: {line}"));
+                    }
+                }
+            }
+            if words.iter().any(|w| w == "sürüyordu") || line.contains('{') || line.contains('}') {
+                wrong.push(format!("template: {line}"));
+            }
+        }
         assert!(all.len() > 1000, "{}", all.len());
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
@@ -972,7 +1053,10 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(lines.tr, vec![format!("Bu iş gelince salonda çalan {} yarıda kaldı.", t.title)]);
+        assert_eq!(
+            lines.tr,
+            vec![format!("Bu iş geldiğinde salonda “{}” eşliğinde dans ediyordum, yarıda bıraktım.", t.title)]
+        );
         assert_eq!(lines.en, vec![format!("This job cut the {} playing in the salon short.", t.title)]);
         let mut queued = done.clone();
         queued.status = "cancelled".into();
@@ -1069,7 +1153,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(cut.tr, vec!["Bu iş gelince televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(cut.tr, vec!["Bu iş geldiğinde salonda televizyon izliyordum, yarıda bıraktım.".to_string()]);
         assert_eq!(cut.en, vec!["This job cut watching TV short.".to_string()]);
         let early = note_lines(
             &NoteFacts {
@@ -1080,7 +1164,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(early.tr, vec!["Televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(early.tr, vec!["Televizyon izleme yarıda kaldı.".to_string()]);
         assert_eq!(affects(TV), NONE_AFFECTED);
         assert!(is_leisure(TV));
         assert_eq!(item_of(TV, Some("okyanus_derinlikleri")), Some("tv"));
@@ -1119,7 +1203,7 @@ mod tests {
             ]
         );
         let cut = note_lines(&since(vec![read("cut", Some(40), None)]), &RULES);
-        assert_eq!(cut.tr, ["Kitap okumak yarıda kaldı.", "Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."]);
+        assert_eq!(cut.tr, ["Kitap okuma yarıda kaldı.", "Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."]);
         assert_eq!(
             cut.en,
             ["My reading was cut short.", "I am getting near the middle of Crime and Punishment (about 40%)."]
@@ -1138,14 +1222,14 @@ mod tests {
         assert_eq!(
             job.tr,
             [
-                "Bu iş gelince kitap okumak yarıda kaldı.",
+                "Bu iş geldiğinde kitap okuyordum, yarıda bıraktım.",
                 "Suç ve Ceza'nın ortasını geçtim (yaklaşık %60).",
-                "Yarım kalan: kitap okumak (evren kapandı).",
+                "Yarım kalan: kitap okuma (evren kapandı).",
                 "Suç ve Ceza'yı okumaya başladım.",
             ]
         );
         let cancelled = note_lines(&since(vec![read("cancelled", None, None)]), &RULES);
-        assert_eq!(cancelled.tr, ["Sıradaki kitap okumak iptal oldu."]);
+        assert_eq!(cancelled.tr, ["Sıradaki kitap okuma işi iptal oldu."]);
         let plain = note_lines(&since(vec![told(READ, "done", false, false, 120_000)]), &RULES);
         assert_eq!(plain.tr, ["Kitap okudum."]);
     }
@@ -1274,10 +1358,7 @@ mod tests {
             told_as("fruit", "cut", Some("cherries"), Some(LifeWords::Interrupted)).0,
             "Bu iş gelince mutfakta kirazı yarıda bıraktım."
         );
-        assert_eq!(
-            told_as("snack", "cancelled", Some("popcorn"), None).0,
-            "Sıradaki mutfaktaki patlamış mısır iptal oldu."
-        );
+        assert_eq!(told_as("snack", "cancelled", Some("popcorn"), None).0, "Sıradaki patlamış mısır iptal oldu.");
         assert_eq!(
             told_as("snack", "done", None, None),
             ("Buzdolabından bir şey atıştırdım.".to_string(), "I had a snack from the fridge.".to_string())
@@ -1336,7 +1417,10 @@ mod tests {
         cut.variant = Some("whisky".into());
         assert_eq!(
             told_line(&cut, None).unwrap(),
-            ("Bardaki viski yarıda kaldı.".to_string(), "My whisky at the bar was cut short.".to_string())
+            (
+                "Barda viski hazırlama yarıda kaldı.".to_string(),
+                "My whisky at the bar was cut short.".to_string()
+            )
         );
         for d in crate::rules::bar::DRINKS {
             assert!(crate::anims::get(&anim_of("bar", Some(d.id))).is_some(), "{}", d.id);
@@ -1557,9 +1641,9 @@ mod tests {
                 "Az tuvaletim var.",
                 "Uzun süredir hareketsizim.",
                 "Yemek yedim.",
-                "Kitap okumak yarıda kaldı.",
+                "Kitap okuma yarıda kaldı.",
                 "Koridor bankında oturdum.",
-                "Sıradaki su içmek iptal oldu.",
+                "Sıradaki su içme işi iptal oldu.",
                 "Uyudum; bu iş o sırada geldi.",
                 "Yarım kalan: spor (evren kapandı)."
             ]
@@ -1685,7 +1769,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(job.tr, ["Bu iş gelince oje sürme yarıda kaldı."]);
+        assert_eq!(job.tr, ["Bu iş geldiğinde tırnaklarıma oje sürüyordum, yarıda bıraktım."]);
         assert_eq!(job.en, ["This job cut my nail polish short."]);
     }
 

@@ -14,7 +14,7 @@ pub const ALL: [SnackWords; 5] = [SnackWords::Ate, SnackWords::Noun, SnackWords:
 pub fn snack_words(words: SnackWords) -> (&'static str, &'static str) {
     match words {
         SnackWords::Ate => ("mutfakta {tr} yedim", "ate {en_a} in the kitchen"),
-        SnackWords::Noun => ("mutfaktaki {tr}", "my {en} in the kitchen"),
+        SnackWords::Noun => ("{tr}", "my {en} in the kitchen"),
         SnackWords::Left => ("Mutfakta {acc} yarıda bıraktım.", "I left my {en} in the kitchen half-eaten."),
         SnackWords::LeftForJob => (
             "Bu iş gelince mutfakta {acc} yarıda bıraktım.",

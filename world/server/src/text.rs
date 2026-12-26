@@ -476,7 +476,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
 
 pub const PHRASES: [Phrase; 70] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
-    phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
+    phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
     phrase("shower", ("duş aldım", "took a shower"), ("duş", "my shower")),
     phrase("brush", ("dişlerimi fırçaladım", "brushed my teeth"), ("diş fırçalama", "brushing my teeth")),
@@ -496,17 +496,17 @@ pub const PHRASES: [Phrase; 70] = [
     phrase(
         "lounge",
         ("köşe koltukta uzandım", "lounged on the corner sofa"),
-        ("köşe koltukta uzanmak", "lounging on the sofa"),
+        ("köşe koltukta uzanma", "lounging on the sofa"),
     ),
     phrase(
         "spin",
         ("döner koltukta döndüm", "spun around in the swivel chair"),
-        ("döner koltuk", "spinning in the chair"),
+        ("döner koltukta dönme", "spinning in the chair"),
     ),
     phrase(
         "puzzle",
         ("sehpadaki küp bulmacayla oynadım", "played with the cube puzzle on the coffee table"),
-        ("bulmaca", "the puzzle"),
+        ("küp bulmaca", "the puzzle"),
     ),
     phrase(
         "music",
@@ -516,61 +516,65 @@ pub const PHRASES: [Phrase; 70] = [
     phrase(
         "stargaze",
         ("cam duvardan uzayı izledim", "watched space through the glass wall"),
-        ("uzayı izlemek", "watching space"),
+        ("uzayı izleme", "watching space"),
     ),
     phrase(
         "plants",
         ("bitki duvarını suladım", "watered the plant wall"),
-        ("bitkileri sulamak", "watering the plants"),
+        ("bitki duvarını sulama", "watering the plants"),
     ),
     phrase(
         "handheld",
         ("tekli koltukta oyun oynadım", "played a handheld game in the armchair"),
-        ("oyun", "my game"),
+        ("tekli koltukta oyun", "my game"),
     ),
-    phrase("read", ("kitap okudum", "read a book"), ("kitap okumak", "my reading")),
+    phrase("read", ("kitap okudum", "read a book"), ("kitap okuma", "my reading")),
     phrase("wine", ("şarap içtim", "had a glass of wine"), ("şarap", "my wine")),
     phrase(
         "bar",
         ("barda {drink} hazırlayıp içtim", "made myself {a_drink} at the bar and drank it"),
-        ("bardaki {drink}", "my {drink} at the bar"),
+        ("barda {drink} hazırlama", "my {drink} at the bar"),
     ),
     phrase(
         "wardrobe",
         ("gardırobu karıştırdım", "looked through the wardrobe"),
-        ("gardırop", "the wardrobe"),
+        ("gardıropta giyinme", "the wardrobe"),
     ),
-    phrase("mirror", ("aynada kendime baktım", "looked at myself in the mirror"), ("ayna", "the mirror")),
+    phrase(
+        "mirror",
+        ("aynada kendime baktım", "looked at myself in the mirror"),
+        ("aynaya bakma", "the mirror"),
+    ),
     phrase(
         "aquarium",
         ("akvaryumdaki balıkları besledim", "fed the fish in the aquarium"),
-        ("akvaryum", "the aquarium"),
+        ("balıkları besleme", "the aquarium"),
     ),
     phrase(
         "swing",
         ("asılı koltukta sallandım", "swung in the hanging chair"),
-        ("asılı koltuk", "the hanging chair"),
+        ("asılı koltukta sallanma", "the hanging chair"),
     ),
     phrase(
         "telescope",
         ("teleskopla uzaya baktım", "looked through the telescope"),
-        ("teleskop", "the telescope"),
+        ("teleskopla uzaya bakma", "the telescope"),
     ),
     phrase(
         "laundry",
         ("dönen çamaşırları izledim", "watched the laundry spin"),
-        ("çamaşır makinesi", "the washing machine"),
+        ("dönen çamaşırları izleme", "the washing machine"),
     ),
     phrase("chess", ("satranç oynadım", "played chess"), ("satranç", "my chess game")),
     phrase(
         "darts_game",
         ("seninle dart oynadım", "played darts with you"),
-        ("seninle dart", "my game of darts with you"),
+        ("seninle dart oyunu", "my game of darts with you"),
     ),
     phrase(
         "pool_game",
         ("seninle bilardo oynadım", "played pool with you"),
-        ("seninle bilardo", "my game of pool with you"),
+        ("seninle bilardo oyunu", "my game of pool with you"),
     ),
     phrase(
         "board_game",
@@ -580,40 +584,48 @@ pub const PHRASES: [Phrase; 70] = [
     phrase(
         "planet",
         ("gezegen maketini çevirdim", "spun the planet model"),
-        ("gezegen maketi", "the planet model"),
+        ("gezegen maketini çevirme", "the planet model"),
     ),
-    phrase("gallery", ("tablolara baktım", "looked at the paintings"), ("tablolar", "the paintings")),
-    phrase("garden", ("iç bahçede oturdum", "sat in the indoor garden"), ("iç bahçe", "the indoor garden")),
+    phrase("gallery", ("tablolara baktım", "looked at the paintings"), ("tablolara bakma", "the paintings")),
+    phrase(
+        "garden",
+        ("iç bahçede oturdum", "sat in the indoor garden"),
+        ("iç bahçede oturma", "the indoor garden"),
+    ),
     phrase(
         "water_wall",
         ("su duvarına dokundum", "touched the water wall"),
-        ("su duvarı", "the water wall"),
+        ("su duvarına dokunma", "the water wall"),
     ),
-    phrase("showcase", ("vitrine baktım", "looked into the showcase"), ("vitrin", "the showcase")),
+    phrase("showcase", ("vitrine baktım", "looked into the showcase"), ("vitrine bakma", "the showcase")),
     phrase(
         "sculpture",
         ("heykelin çevresinde dolaştım", "walked around the sculpture"),
-        ("heykel", "the sculpture"),
+        ("heykelin çevresinde dolaşma", "the sculpture"),
     ),
     phrase(
         "window_seat",
         ("seyir koltuğundan uzayı izledim", "watched space from the window seat"),
-        ("seyir koltuğu", "the window seat"),
+        ("seyir koltuğundan uzayı izleme", "the window seat"),
     ),
-    phrase("bench", ("koridor bankında oturdum", "sat on a corridor bench"), ("bank", "the bench")),
+    phrase(
+        "bench",
+        ("koridor bankında oturdum", "sat on a corridor bench"),
+        ("koridor bankında oturma", "the bench"),
+    ),
     phrase(
         "console",
         ("konsoldaki çiçekleri düzelttim", "tidied the flowers on the console"),
-        ("konsol", "the console"),
+        ("konsoldaki çiçekleri düzeltme", "the console"),
     ),
-    phrase("planter", ("saksıları suladım", "watered the planters"), ("saksılar", "the planters")),
+    phrase("planter", ("saksıları suladım", "watered the planters"), ("saksıları sulama", "the planters")),
     phrase("nap", ("kestirdim", "napped"), ("kestirme", "my nap")),
-    phrase("tv", ("televizyon izledim", "watched TV"), ("televizyon izlemek", "watching TV")),
-    phrase("guitar", ("gitar çaldım", "played the guitar"), ("gitar çalmak", "my guitar playing")),
-    phrase("violin", ("keman çaldım", "played the violin"), ("keman çalmak", "my violin playing")),
-    phrase("piano", ("piyano çaldım", "played the piano"), ("piyano çalmak", "my piano playing")),
-    phrase("harp", ("arp çaldım", "played the harp"), ("arp çalmak", "my harp playing")),
-    phrase("flute", ("flüt çaldım", "played the flute"), ("flüt çalmak", "my flute playing")),
+    phrase("tv", ("televizyon izledim", "watched TV"), ("televizyon izleme", "watching TV")),
+    phrase("guitar", ("gitar çaldım", "played the guitar"), ("gitar çalma", "my guitar playing")),
+    phrase("violin", ("keman çaldım", "played the violin"), ("keman çalma", "my violin playing")),
+    phrase("piano", ("piyano çaldım", "played the piano"), ("piyano çalma", "my piano playing")),
+    phrase("harp", ("arp çaldım", "played the harp"), ("arp çalma", "my harp playing")),
+    phrase("flute", ("flüt çaldım", "played the flute"), ("flüt çalma", "my flute playing")),
     phrase(
         "cigarette",
         ("terasta sigara içtim", "smoked a cigarette on the terrace"),
@@ -748,7 +760,8 @@ pub const MUSIC_PAST: (&str, &str) = (
     "listened to {genre} in the salon: {title}, {artist}",
 );
 
-pub const MUSIC_NOUN: (&str, &str) = ("salonda çalan {title}", "the {title} playing in the salon");
+pub const MUSIC_DOING: (&str, &str) = ("salonda “{title}” eşliğinde dans ediyorum", "I am dancing to {title} in the salon");
+pub const MUSIC_NOUN: (&str, &str) = ("salonda çalan “{title}”", "the {title} playing in the salon");
 
 pub const MUSIC_HEAD: (&str, &str) = (
     "Salondaki müzik çalarda olan parçalar, türüne göre (parça — sanatçı):",
@@ -817,6 +830,7 @@ pub enum LifeWords {
     ReasonCut,
     ReasonCancelled,
     ReasonClosed,
+    Napping,
 }
 
 pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
@@ -830,10 +844,10 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
             "I couldn't hold out, so I {past} for {minutes} minutes.",
         ),
         LifeWords::Cut => ("{noun} yarıda kaldı.", "{noun} was cut short."),
-        LifeWords::Cancelled => ("Sıradaki {noun} iptal oldu.", "{noun} in the queue was cancelled."),
-        LifeWords::Interrupted => ("Bu iş gelince {noun} yarıda kaldı.", "This job cut {noun} short."),
+        LifeWords::Cancelled => ("Sıradaki {task} iptal oldu.", "{noun} in the queue was cancelled."),
+        LifeWords::Interrupted => ("Bu iş geldiğinde {doing}, yarıda bıraktım.", "This job cut {noun} short."),
         LifeWords::Awaited => (
-            "Bu iş geldiğinde {noun} sürüyordu, önce onu bitirdim.",
+            "Bu iş geldiğinde {doing}, önce onu bitirdim.",
             "When this job came {noun} was under way, so I finished it first.",
         ),
         LifeWords::Leftover => ("Yarım kalan: {noun} ({reason}).", "Left unfinished: {noun} ({reason})."),
@@ -845,6 +859,7 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
         LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
         LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
         LifeWords::ReasonClosed => ("evren kapandı", "the world closed"),
+        LifeWords::Napping => ("kestiriyorum", "I am napping"),
     }
 }
 
