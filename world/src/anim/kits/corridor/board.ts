@@ -209,7 +209,7 @@ export function boardFx(live: Live) {
     const mesh = new THREE.Mesh(new THREE.ShapeGeometry(tri), p % 2 ? M.shell() : M.cushion());
     mesh.name = "board.slab";
     mesh.scale.set(pw * 0.92, len, 1);
-    mesh.rotation.set(-Math.PI / 2, 0, near ? Math.PI : 0);
+    mesh.rotation.set(-Math.PI / 2, 0, near ? 0 : Math.PI);
     mesh.position.set(x, slabTop() + 0.0006, z);
     slab.add(mesh);
   }

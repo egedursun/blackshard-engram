@@ -130,7 +130,15 @@ describe("the board game sitting at the chess table", () => {
     live.update(actor.at(BOARD_ENTER + 1).items.find((x) => x.id === live.id)!);
     const root = live.root.children.find((c) => c.name === "board.root")!;
     expect(root.children.filter((c) => c.name === "board.checker" && c.visible).length).toBe(30);
-    expect(root.children.find((c) => c.name === "board.slab")?.visible).toBe(true);
+    const slab = root.children.find((c) => c.name === "board.slab")!;
+    expect(slab.visible).toBe(true);
+    slab.updateMatrixWorld(true);
+    const base = new THREE.Box3().setFromObject(slab.children[0]);
+    const all = new THREE.Box3().setFromObject(slab);
+    for (const k of ["x", "z"] as const) {
+      expect(all.min[k]).toBeGreaterThanOrEqual(base.min[k] - 0.001);
+      expect(all.max[k]).toBeLessThanOrEqual(base.max[k] + 0.001);
+    }
     const after = actor.at(BOARD_ENTER + BOARD_LOOP + boardGame.exit + 2).items.find((x) => x.id === live.id);
     if (after) live.update(after);
     else live.update({ move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time: 0, robot: false });
