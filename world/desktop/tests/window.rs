@@ -3,7 +3,7 @@ mod common;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use common::{bound, free, place, Fixed};
+use common::{bound, deadline, free, place, Fixed};
 use engram_world_desktop::server::Running;
 use engram_world_desktop::shell::{self, Screen, Tray, BLANK, MAIN, OPEN};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
@@ -67,6 +67,7 @@ fn closing_the_window_ends_the_screen_and_open_brings_it_back_while_the_server_r
         .unwrap();
         worker.get_webview_window(MAIN).unwrap().close().unwrap();
     });
+    let _bound = deadline("a window run loop", Duration::from_secs(60));
     app.run(move |app, event| {
         if matches!(event, RunEvent::Ready) {
             let _ = ready.send(());
@@ -197,6 +198,7 @@ fn closing_with_a_tray_writes_the_one_time_note() {
         tx.send(noted).unwrap();
         worker.get_webview_window(MAIN).unwrap().close().unwrap();
     });
+    let _bound = deadline("a window run loop", Duration::from_secs(60));
     app.run(move |app, event| {
         if matches!(event, RunEvent::Ready) {
             let _ = ready.send(());

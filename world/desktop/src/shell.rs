@@ -716,27 +716,41 @@ pub fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
 }
 
 #[cfg(unix)]
-pub async fn next_signal() -> Option<&'static str> {
-    use tokio::signal::unix::{signal, SignalKind};
-    let (Ok(mut term), Ok(mut interrupt), Ok(mut hangup)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt()), signal(SignalKind::hangup()))
-    else {
-        return None;
-    };
-    Some(tokio::select! {
-        _ = term.recv() => "terminate",
-        _ = interrupt.recv() => "interrupt",
-        _ = hangup.recv() => "hangup",
-    })
+pub struct Signals {
+    term: tokio::signal::unix::Signal,
+    interrupt: tokio::signal::unix::Signal,
+    hangup: tokio::signal::unix::Signal,
+}
+
+#[cfg(unix)]
+impl Signals {
+    pub fn listen() -> Option<Signals> {
+        use tokio::signal::unix::{signal, SignalKind};
+        Some(Signals {
+            term: signal(SignalKind::terminate()).ok()?,
+            interrupt: signal(SignalKind::interrupt()).ok()?,
+            hangup: signal(SignalKind::hangup()).ok()?,
+        })
+    }
+
+    pub async fn next(&mut self) -> &'static str {
+        tokio::select! {
+            _ = self.term.recv() => "terminate",
+            _ = self.interrupt.recv() => "interrupt",
+            _ = self.hangup.recv() => "hangup",
+        }
+    }
 }
 
 #[cfg(unix)]
 pub fn watch_signals<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let Some(name) = next_signal().await else {
+        let Some(mut signals) = Signals::listen() else {
             note(&app, "signals_not_watched");
             return;
         };
+        let name = signals.next().await;
         log_line(&app, logs::line_with("signal_quit", &[("signal", name.into())]));
         quit_now(&app);
     });
