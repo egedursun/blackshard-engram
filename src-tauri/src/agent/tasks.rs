@@ -76,8 +76,18 @@ fn due_of(raw: &str) -> AppResult<Option<String>> {
     }
 }
 
-fn visible_to(viewer: &Viewer, task: &Task) -> bool {
+pub fn visible_to(viewer: &Viewer, task: &Task) -> bool {
     viewer.owns_speaker(task.speaker.as_deref())
+}
+
+pub fn key_of(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    Ok(conn.query_row("SELECT key_id FROM agent_tasks WHERE id = ?1", params![id.trim().to_ascii_lowercase()], |r| r.get::<_, Option<String>>(0)).optional()?.flatten())
+}
+
+pub fn made_by(conn: &Connection, key: &str) -> AppResult<std::collections::HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT id FROM agent_tasks WHERE key_id = ?1")?;
+    let rows = stmt.query_map(params![key], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Task>> {
