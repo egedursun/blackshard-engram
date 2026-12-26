@@ -344,6 +344,7 @@ fn a_drink_made_at_the_bar_counts_and_the_world_picks_one_when_none_is_named() {
         minutes: None,
         book: None,
         game: None,
+        wear: None,
     }];
     let ask = Ask {
         job: "j1",

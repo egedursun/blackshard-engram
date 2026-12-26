@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 
-import type { GameKind, GamePane, ServerEnvelope, Text } from "../../protocol";
+import type { AimIn, GameKind, GamePane, ServerEnvelope, Text } from "../../protocol";
 import { GameError, gameApi, type GameApi, type GameVerb } from "./api";
 
 export type GameState = {
@@ -102,6 +102,10 @@ export class GameStore {
 
   hop(from: number, to: number): Promise<boolean> {
     return this.run(() => this.api.move({ from, to }));
+  }
+
+  shoot(aim: AimIn, target?: string): Promise<boolean> {
+    return this.run(() => this.api.move({ aim, ...(target ? { text: target } : {}) }));
   }
 
   act(verb: GameVerb): Promise<boolean> {

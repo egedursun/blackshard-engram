@@ -449,7 +449,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 51] = [
+pub const PHRASES: [Phrase; 54] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -537,6 +537,21 @@ pub const PHRASES: [Phrase; 51] = [
         ("çamaşır makinesi", "the washing machine"),
     ),
     phrase("chess", ("satranç oynadım", "played chess"), ("satranç", "my chess game")),
+    phrase(
+        "darts_game",
+        ("seninle dart oynadım", "played darts with you"),
+        ("seninle dart", "my game of darts with you"),
+    ),
+    phrase(
+        "pool_game",
+        ("seninle bilardo oynadım", "played pool with you"),
+        ("seninle bilardo", "my game of pool with you"),
+    ),
+    phrase(
+        "board_game",
+        ("seninle masa oyunu oynadım", "played a board game with you"),
+        ("seninle masa oyunu", "my board game with you"),
+    ),
     phrase(
         "planet",
         ("gezegen maketini çevirdim", "spun the planet model"),

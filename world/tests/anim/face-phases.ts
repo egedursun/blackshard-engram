@@ -1,4 +1,5 @@
 import { sighting } from "../../src/anim/kits/gameroom/pool";
+import { gameSighting } from "../../src/anim/kits/gameroom/pool-game";
 import { foosWindows } from "../../src/anim/kits/gameroom/foosball";
 import { inWindows } from "../../src/anim/kits/gameroom/sight";
 import { tennisWindows } from "../../src/anim/kits/gameroom/tennis";
@@ -17,6 +18,7 @@ const FIELD =
 export const FACE_PHASES: Record<string, FacePhase> = {
   pool: { reason: CUE, during: (t) => sighting("pool", t) },
   "pool.duel": { reason: CUE, during: (t) => sighting("pool.duel", t) },
+  pool_game: { reason: CUE, during: (t) => gameSighting(t) },
   table_tennis: { reason: KEEP, during: (t) => inWindows(tennisWindows(true), t) },
   "table_tennis.duel": { reason: RALLY, during: (t) => inWindows(tennisWindows(false), t) },
   foosball: { reason: FIELD, during: (t) => inWindows(foosWindows(true), t) },
