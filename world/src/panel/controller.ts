@@ -13,7 +13,7 @@ import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsert
 import { problemText } from "./problem";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
-import { OUTBOX } from "./rules";
+import { LOCKED_CODE, LOCKED_RETRY_MS, OUTBOX } from "./rules";
 
 const RECOUNT_MS = 300;
 
@@ -168,6 +168,7 @@ export class PanelController {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTries = 0;
+  private lockedTimer: ReturnType<typeof setTimeout> | null = null;
   private idsCache: { from: MessageView[]; ids: number[]; byId: Map<number, MessageView> } = { from: [], ids: [], byId: new Map() };
   private queuedIdsCache: number[] = [];
   private rowsCache: { from: number[]; rows: Row[] } = { from: [], rows: [] };
@@ -405,8 +406,46 @@ export class PanelController {
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     if (this.recountTimer) clearTimeout(this.recountTimer);
     this.clearOffline();
+    this.clearLocked();
     this.wire?.close();
     if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
+
+  private clearLocked(): void {
+    if (this.lockedTimer) clearTimeout(this.lockedTimer);
+    this.lockedTimer = null;
+  }
+
+  private waitForSignIn(connection_id: number, api_key: string): void {
+    this.clearLocked();
+    this.lockedTimer = setTimeout(() => void this.signInOnceOpen(connection_id, api_key), LOCKED_RETRY_MS);
+  }
+
+  private async signInOnceOpen(connection_id: number, api_key: string): Promise<void> {
+    this.lockedTimer = null;
+    if (this.state.phase !== "login" || this.state.loginError?.code !== LOCKED_CODE || this.ui.busyLogin) return;
+    try {
+      await this.deps.api.login({ connection_id, api_key });
+    } catch (e) {
+      if (this.state.phase !== "login" || this.state.loginError?.code !== LOCKED_CODE) return;
+      if (e instanceof ApiError && e.text && e.text.code !== LOCKED_CODE) {
+        this.state.loginError = e.text;
+        this.emit();
+        return;
+      }
+      this.waitForSignIn(connection_id, api_key);
+      return;
+    }
+    this.signedIn(connection_id, api_key);
+  }
+
+  private signedIn(connection_id: number, api_key: string): void {
+    rememberConnection(this.doc.defaultView, connection_id);
+    this.ui = { ...this.ui, switching: false };
+    void this.deps.keys?.store(connection_id, api_key).catch(() => this.deps.onKeyNotKept?.());
+    this.patch({ busyLogin: false });
+    if (this.ui.local) void this.loadSetup();
+    this.open();
   }
 
   async loadSetup(): Promise<void> {
@@ -432,6 +471,7 @@ export class PanelController {
       this.open();
       return true;
     } catch (e) {
+      if (e instanceof ApiError && e.text?.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key);
       return e instanceof ApiError ? e.text : null;
     }
   }
@@ -552,16 +592,12 @@ export class PanelController {
 
   async login(connection_id: number, api_key: string): Promise<void> {
     if (this.ui.busyLogin) return;
+    this.clearLocked();
     this.state.loginError = null;
     this.patch({ busyLogin: true });
     try {
       await this.deps.api.login({ connection_id, api_key: api_key.trim() });
-      rememberConnection(this.doc.defaultView, connection_id);
-      this.ui = { ...this.ui, switching: false };
-      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => this.deps.onKeyNotKept?.());
-      this.patch({ busyLogin: false });
-      if (this.ui.local) void this.loadSetup();
-      this.open();
+      this.signedIn(connection_id, api_key.trim());
     } catch (e) {
       this.state.loginError = e instanceof ApiError ? e.text : null;
       if (!this.state.loginError) {
@@ -569,11 +605,13 @@ export class PanelController {
         this.offline();
         return;
       }
+      if (this.state.loginError.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key.trim());
       this.patch({ busyLogin: false });
     }
   }
 
   private open(): void {
+    this.clearLocked();
     this.wire?.close();
     this.state.phase = "open";
     this.state.loginError = null;
