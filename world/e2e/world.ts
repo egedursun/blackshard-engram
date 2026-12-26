@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 
 import type { Point, ServerEnvelope, ServerEvent } from "../src/protocol";
 
-export type Info = { world: string; control: string; blackshard: string; connection_id: number; key: string; data: string };
+export type Info = { world: string; control: string; blackshard: string; connection_id: number; key: string; free_keys: string[]; data: string };
 
 export type Tool = { name: string; input?: unknown; result?: string };
 export type TurnSpec = {

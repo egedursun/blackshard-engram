@@ -256,7 +256,7 @@ describe("approvals say exactly what waits", () => {
     r.push({ type: "approval", actor: "agent", job_id: "k", call_id: "d", tool: "web_fetch", state: "waiting", item: null, input: '{"url":"https://x.dev"}', conversation_id: 2, robot: null });
     const labels = r.$$("[data-approval] button").map((b) => b.textContent?.trim());
     expect(labels).toEqual(["Reddet", "Bu sohbette hep izin ver", "İzin ver", "Sohbete git"]);
-    const bar = screen.getByRole("alertdialog", { name: "Ajan bir komut çalıştırmak istiyor" });
+    const bar = screen.getByRole("alertdialog", { name: "Engram bir komut çalıştırmak istiyor" });
     expect([...bar.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["Reddet", "Bu sohbette hep izin ver", "İzin ver"]);
     expect(bar.querySelector("[data-approval-elsewhere]")).toBeNull();
     expect(r.$("[data-approval] [data-approval-elsewhere]")!.textContent).toContain("“Kendiliğinden” sohbetinde bekliyor");

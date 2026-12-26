@@ -401,7 +401,7 @@ describe("an approval is answered from the world with BlackShard's choices", () 
     expect(box.querySelector('[data-approval-choice="always"]')!.textContent).toBe("“npm test” komutlarına her zaman izin ver");
     expect(box.querySelector('[data-approval-choice="always"]')!.getAttribute("title")).toBe("npm test ile başlayan komutlar bundan sonra sormadan çalışır. Kuralı BlackShard'da Araçlar ayarlarından kaldırabilirsin.");
     expect(box.textContent).not.toContain("*");
-    expect(within(box as HTMLElement).getByRole("alertdialog", { name: "Ajan bir komut çalıştırmak istiyor" }).querySelector("[data-approval-cwd]")!.textContent).toBe("Klasör: /Users/deniz/proje");
+    expect(within(box as HTMLElement).getByRole("alertdialog", { name: "Engram bir komut çalıştırmak istiyor" }).querySelector("[data-approval-cwd]")!.textContent).toBe("Klasör: /Users/deniz/proje");
     act(() => fireEvent.click(within(box as HTMLElement).getByRole("button", { name: "İzin ver" })));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/approvals/decide")).toBe(true));
     expect(calls.find((c) => c.path === "/api/approvals/decide")!.body).toEqual({ id: "ap1", choice: "once" });

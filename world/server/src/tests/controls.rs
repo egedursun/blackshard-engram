@@ -362,8 +362,8 @@ async fn a_worlds_chat_settings_ride_on_every_request_and_only_when_chosen() {
     let body = sc.fake.chats().last().cloned().unwrap().0;
     assert_eq!(
         body["blackshard"],
-        json!({ "context_tokens": 1_000_000 }),
-        "the context is the world's own; the rest stays BlackShard's"
+        json!({ "context_tokens": 1_000_000, "speaker": null }),
+        "the context is the world's own; the rest stays BlackShard's, and before the world knows whose key it is nobody is named"
     );
     let (status, prefs) = call(&sc, Method::GET, "/api/answering", None).await;
     assert_eq!(status, 200);
