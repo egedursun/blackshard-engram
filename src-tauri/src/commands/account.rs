@@ -240,7 +240,10 @@ pub async fn sign_out(state: State<'_, AppState>) -> AppResult<()> {
 #[crate::command]
 pub async fn lock_profile(state: State<'_, AppState>) -> AppResult<()> {
     let state = state.inner().clone();
-    blocking(move || state.lock_profile()).await
+    let shared = state.clone();
+    blocking(move || state.lock_profile()).await?;
+    shared.serve.wait_locked(&shared).await;
+    Ok(())
 }
 
 #[crate::command]
@@ -267,11 +270,19 @@ pub struct ProfileRuntime {
     pub id: String,
     pub open: bool,
     pub unseen: u32,
+    pub world_waiting: bool,
 }
 
 #[crate::command]
 pub async fn profile_runtimes(state: State<'_, AppState>) -> AppResult<Vec<ProfileRuntime>> {
-    Ok(state.list_profiles()?.into_iter().map(|p| ProfileRuntime { open: state.runtime(&p.id).is_some(), unseen: state.unseen(&p.id), id: p.id }).collect())
+    Ok(state
+        .list_profiles()?
+        .into_iter()
+        .map(|p| {
+            let open = state.runtime(&p.id).is_some();
+            ProfileRuntime { open, unseen: state.unseen(&p.id), world_waiting: !open && state.serve.world_waiting(&p.id), id: p.id }
+        })
+        .collect())
 }
 
 #[crate::command]
