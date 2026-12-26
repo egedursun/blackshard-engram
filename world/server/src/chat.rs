@@ -132,6 +132,9 @@ impl App {
         if text.is_empty() && attachments.is_empty() {
             return Err(Code::BadRequest);
         }
+        if text.chars().count() > crate::rules::MESSAGE_CHARS_MAX {
+            return Err(Code::MessageTooLong);
+        }
         if attachments.len() > self.rules.attachments_max {
             return Err(Code::TooManyFiles);
         }
@@ -306,7 +309,7 @@ impl App {
     fn halt(self: &Arc<Self>, world: i64, job: &str) {
         self.chats.halt_job(job);
         let waiter = self.chats.waiter(job);
-        let _ = store::set_embodied(&self.db(), job, Body::None);
+        self.kept("job_body", store::set_embodied(&self.db(), job, Body::None));
         self.body_lost(world, job, Reply::Deny(Code::PersonStopped), Some(crate::anims::STOPPED));
         self.note("chat_stopped", &[("job", Field::Id(job))]);
         let app = Arc::clone(self);
@@ -319,7 +322,7 @@ impl App {
             if running(&app) && tokio::time::timeout(Duration::from_millis(app.rules.stop_wait_ms), ended).await.is_err() && running(&app) {
                 let world = app.world_of_job(&job).unwrap_or(world);
                 app.note("chat_closed_here", &[("job", Field::Id(&job))]);
-                let _ = app.finish_job(world, &job, "stopped", None, true);
+                app.kept("job_end", app.finish_job(world, &job, "stopped", None, true));
             }
             app.take_pending(&job);
         });
@@ -835,7 +838,10 @@ impl App {
                     ("chars", Field::Num(finish.text.chars().count() as i64)),
                 ],
             );
-            let _ = crate::store::keep_quiet(&self.db(), world, Some(&world_job), crate::store::QUIET_ANSWER, &finish.text);
+            self.kept(
+                "quiet_answer",
+                crate::store::keep_quiet(&self.db(), world, Some(&world_job), crate::store::QUIET_ANSWER, &finish.text),
+            );
             finish.text = String::new();
             if finish.status == MessageStatus::Done {
                 finish.status = MessageStatus::Silent;
@@ -851,7 +857,7 @@ impl App {
         }
         let view = {
             let db = self.db();
-            let _ = store::finish_message(
+            let finished = store::finish_message(
                 &db,
                 message_id,
                 &finish.text,
@@ -859,7 +865,11 @@ impl App {
                 finish.usage.as_ref().map(|u| u.to_string()).as_deref(),
                 Some(took_ms),
             );
-            let _ = messages::set_error(&db, message_id, finish.error.as_ref().map(|(c, d, r)| (*c, d.as_deref(), *r)));
+            self.kept("message_finish", finished);
+            self.kept(
+                "message_finish",
+                messages::set_error(&db, message_id, finish.error.as_ref().map(|(c, d, r)| (*c, d.as_deref(), *r))),
+            );
             store::message(&db, message_id).ok().flatten()
         };
         let world_now = self.world_of_job(&world_job).unwrap_or(world);
@@ -869,7 +879,7 @@ impl App {
         }
         self.note_tokens(world_now, &world_job, finish.usage.as_ref());
         if !halted {
-            let _ = self.finish_job(world_now, &world_job, finish.job_status, None, true);
+            self.kept("job_end", self.finish_job(world_now, &world_job, finish.job_status, None, true));
             self.take_pending(&world_job);
         }
         self.note("chat_done", &[("job", Field::Id(&world_job)), ("status", Field::Word(finish.status.as_str()))]);

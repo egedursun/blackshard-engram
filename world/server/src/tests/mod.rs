@@ -10,6 +10,7 @@ mod gates_chat;
 mod gates_life;
 mod jobs;
 mod keepalive;
+mod limits;
 mod liveness;
 mod load;
 mod login;
@@ -27,6 +28,7 @@ mod restart;
 mod screen;
 mod setup;
 mod slowloris;
+mod stored;
 mod stream;
 
 use serde_json::{json, Value};
