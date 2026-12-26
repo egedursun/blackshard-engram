@@ -1398,7 +1398,16 @@ mod tests {
                 "leggings",
                 "pyjama_bottoms",
                 TRAINERS,
+                "dress_shoes",
+                "boots",
+                "heels",
+                "sandals",
+                "slippers",
+                BAREFOOT,
                 NO_SOCKS,
+                "short_socks",
+                "long_socks",
+                "over_knee_socks",
                 "tie"
             ]
         );
