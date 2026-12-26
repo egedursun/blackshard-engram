@@ -62,12 +62,22 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(worker).toContain(`from "shiki/themes/${THEME}.mjs"`);
   });
 
+  it("loads the markdown renderer after the screen starts, outside the startup JavaScript", () => {
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/markdown-blocks.tsx"))).toBe(true);
+    expect(LAZY.some((r) => r.test("/w/node_modules/react-markdown/lib/index.js"))).toBe(true);
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/markdown.tsx"))).toBe(false);
+    const light = readFileSync(join(ROOT, "src/ui/chat/markdown.tsx"), "utf8");
+    expect(light).not.toMatch(/from "react-markdown"|from "remark-gfm"|from "\.\/markdown-blocks"/);
+    expect(light).toContain('import("./markdown-blocks")');
+  });
+
   it("loads the meal, drink and snack models with the moves, outside the startup JavaScript, and primes them once the moves are in", () => {
-    for (const f of ["meals", "beverages", "snacks"]) {
+    const lazyPacks = ["meals", "beverages", "snacks", "bar", "books", "command", "corridor", "darts-pool", "gamepad", "library", "meeting", "private", "review", "robots", "tennis", "workshop"];
+    for (const f of lazyPacks) {
       expect(LAZY.some((r) => r.test(`/w/src/fx/props/${f}.ts`)), f).toBe(true);
       expect(readFileSync(join(ROOT, `src/fx/props/${f}.ts`), "utf8"), f).toMatch(/\naddProps\(PROPS\);\n$/);
     }
-    expect(readFileSync(join(ROOT, "src/fx/props/index.ts"), "utf8")).not.toMatch(/from "\.\/(meals|beverages|snacks)"/);
+    expect(readFileSync(join(ROOT, "src/fx/props/index.ts"), "utf8")).not.toMatch(new RegExp(`from "\\./(${lazyPacks.join("|")})"`));
     const groups = (config as unknown as { build: { rolldownOptions: { output: { codeSplitting: { groups: { name: string; test: RegExp; includeDependenciesRecursively?: boolean }[] } } } } }).build.rolldownOptions.output.codeSplitting.groups;
     const dishes = groups.find((g) => g.name === "dishes")!;
     expect(dishes.includeDependenciesRecursively).toBe(false);

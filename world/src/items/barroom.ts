@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, M, block, mat, planterPot, put, type V3 } from "./kit";
+import { FLUSH, G, M, block, mat, planterPot, put, type V3 } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 import { TONES } from "../scene/theme";
 
@@ -50,7 +50,7 @@ export function clubChair(s: Size): THREE.Group {
   const L = LOUNGE;
   const leather = P.leather();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.bev(0.04, 0.1, 0.04), P.brassDeep(), [sx * (s.w / 2 - 0.08), 0.05, sz * (s.d / 2 - 0.08)], { name: "barchair.foot" });
-  block(g, s.w - 0.04, L.seat - 0.18, s.d - 0.04, P.leatherDeep(), [0, 0.1, 0], { r: 0.04, name: "barchair.base" });
+  block(g, s.w - 0.04, L.seat - 0.18, s.d - 0.04 - 2 * FLUSH, P.leatherDeep(), [0, 0.1, 0], { r: 0.04, name: "barchair.base" });
   block(g, s.w - 0.3, 0.12, s.d - 0.26, leather, [0, L.seat - 0.08, 0.06], { r: 0.05, name: "barchair.cushion" });
   block(g, s.w, L.back - 0.1, 0.18, leather, [0, 0.1, -s.d / 2 + 0.09], { r: 0.06, name: "barchair.back" });
   for (let k = 0; k < 3; k++) for (let r = 0; r < 2; r++) put(g, G.bev(0.026, 0.026, 0.014), P.leatherDeep(), [(k - 1) * 0.16, L.back - 0.2 - r * 0.16, -s.d / 2 + 0.185], { rot: [0, 0, Math.PI / 4], name: "barchair.tuft" });
@@ -114,7 +114,7 @@ export function recordCase(s: Size): THREE.Group {
   const L = LOUNGE;
   const t = 0.03;
   block(g, s.w, 0.06, s.d, P.walnutDeep(), [0, 0, 0], { name: "barcase.plinth" });
-  block(g, s.w, L.case - 0.06, 0.02, P.walnutDeep(), [0, 0.06, -s.d / 2 + 0.01], { name: "barcase.back" });
+  block(g, s.w - 2 * t, L.case - 0.06, 0.02, P.walnutDeep(), [0, 0.06, -s.d / 2 + 0.01], { name: "barcase.back" });
   for (const sx of [-1, 1]) block(g, t, L.case - 0.06, s.d, P.walnut(), [sx * (s.w / 2 - t / 2), 0.06, 0], { name: "barcase.side" });
   const levels = 2;
   const h = (L.case - 0.1) / levels;
@@ -139,7 +139,7 @@ export function recordCase(s: Size): THREE.Group {
   put(g, G.cyl(0.13, 0.13, 0.008, 8), P.ink(), [-0.03, L.case + 0.084, 0], { name: "barcase.vinyl" });
   put(g, G.cyl(0.03, 0.03, 0.01, 8), P.poster(1), [-0.03, L.case + 0.09, 0], { name: "barcase.vinyl" });
   put(g, G.cyl(0.004, 0.004, 0.2, 6), P.brass(), [0.12, L.case + 0.095, 0.02], { rot: [Math.PI / 2, 0.5, 0], name: "barcase.arm" });
-  for (let k = 0; k < 3; k++) block(g, 0.3, 0.3, 0.006, P.poster(k + 2), [0.38 + k * 0.012, L.case, -0.05], { rot: [0, 0, -0.12 + k * 0.05], name: "barcase.sleeve" });
+  for (let k = 0; k < 3; k++) block(g, 0.3, 0.3, 0.006, P.poster(k + 2), [0.38 + k * 0.012, L.case, -0.05 + k * 0.012], { rot: [0, 0, -0.12 + k * 0.05], name: "barcase.sleeve" });
   return g;
 }
 
@@ -189,7 +189,7 @@ export function fig(s: Size): THREE.Group {
   const L = LOUNGE.fig;
   const side = Math.min(s.w, s.d) - L.potInset;
   const soil = planterPot(g, side, L.pot, side, P.base(), { name: "barfig.pot" });
-  block(g, side * 0.84, 0.01, side * 0.84, mat(T.soil, { rough: 0.95 }), [0, soil, 0], { name: "barfig.soil" });
+  block(g, side * 0.84, L.pot + FLUSH - soil, side * 0.84, mat(T.soil, { rough: 0.95 }), [0, soil, 0], { name: "barfig.soil" });
   block(g, side * 0.92, 0.016, side * 0.92, P.brass(), [0, L.pot * 0.3, 0], { name: "barfig.pot" });
   block(g, 0.05, L.h - L.pot, 0.05, mat(T.trunk, { rough: 0.85 }), [0, L.pot, 0], { name: "barfig.trunk" });
   const tones = [M.leafDeep(), M.leaf(), mat(T.figLight, { rough: 0.6 })];
@@ -244,7 +244,7 @@ export function wallPanel(s: Size): THREE.Group {
     block(g, L.frame + 0.06, L.frame * 1.3 + 0.06, 0.03, P.brassDeep(), [x, y, t / 2 + 0.015], { name: "barpanel.frame" });
     block(g, L.frame, L.frame * 1.3, 0.012, P.poster(k * 2), [x, y + 0.03, t / 2 + 0.032], { name: "barpanel.poster" });
     block(g, L.frame * 0.7, L.frame * 0.32, 0.006, P.poster(k * 2 + 1), [x, y + 0.03 + L.frame * 0.62, t / 2 + 0.04], { name: "barpanel.poster" });
-    put(g, G.bev(L.frame * 0.4, L.frame * 0.4, 0.006), P.poster(k * 2 + 3), [x, y + 0.03 + L.frame * 0.4, t / 2 + 0.04], { rot: [0, 0, Math.PI / 4], name: "barpanel.poster" });
+    put(g, G.bev(L.frame * 0.4, L.frame * 0.4, 0.006), P.poster(k * 2 + 3), [x, y + 0.03 + L.frame * 0.4, t / 2 + 0.04 + FLUSH], { rot: [0, 0, Math.PI / 4], name: "barpanel.poster" });
     if (k < frames - 1) {
       const sx = x + fp / 2;
       block(g, 0.04, 0.16, 0.05, P.brass(), [sx, L.wainscot + 0.42, t / 2 + 0.025], { name: "barpanel.sconce" });
