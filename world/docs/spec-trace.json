@@ -6180,7 +6180,7 @@
    "id": "R7.3-15",
    "section": "7.3",
    "quote": "wardrobe | Gardırop | 30 sn",
-   "text": "Pastime wardrobe uses the Gardırop and lasts 30 sn.",
+   "text": "Pastime wardrobe uses the Gardırop; a visit that only browses lasts 9 s, and dressing lasts the 3.4 s door opening plus one 2.8 s beat per changed place.",
    "impl": [
     {
      "at": "server/src/life.rs:53",
@@ -6188,7 +6188,7 @@
     },
     {
      "at": "server/src/rules.rs:622",
-     "has": "(\"wardrobe\", 30 * 1000),"
+     "has": "(\"wardrobe\", 9 * 1000),"
     },
     {
      "at": "src/anim/ekb.ts:51",
@@ -6197,18 +6197,25 @@
     {
      "at": "src/names.ts:18",
      "has": "export const ITEMS"
+    },
+    {
+     "at": "server/src/wardrobe.rs:784",
+     "has": "pub fn dress_ms(beats: usize) -> i64 {"
     }
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
     "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
-    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival",
+    "server/src/body/life.rs::the_wardrobe_puts_each_piece_on_at_its_own_beat_and_a_cut_keeps_only_what_is_already_on"
    ],
    "vitest": [
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English",
+    "tests/anim/wardrobe-dress.test.ts::swaps each piece behind the door at its own beat, mid-motion, never during the walk"
    ],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Coordinator decision (2026-12-26, owner report): the spec's 30 s at the wardrobe left the engram standing idle at the open door while the new look showed only after it ended. A dressing now lasts the door opening plus one 2.8 s beat per changed place, each piece swapping mid-motion, and a visit that only browses lasts two beats (9 s)."
   },
   {
    "id": "R7.3-16",
