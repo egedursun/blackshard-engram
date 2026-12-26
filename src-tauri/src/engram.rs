@@ -1186,7 +1186,7 @@ pub fn cancel() {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     fn phrase(words: &[&str]) -> String {
         words.join("-")
     }
@@ -1213,7 +1213,7 @@ mod tests {
         assert!(matches!(place(Path::new("files/photos/a.png"), false, root, made).unwrap(), Placement::File { counted: true, .. }));
     }
 
-    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    pub(crate) static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn perception_fixture(data: &crate::user_data::UserData) {
         use crate::perception::store::{self, Finish, Modality, Scope};
