@@ -65,6 +65,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Pool and bowling are rebuilt in 3D: pool from behind the cue with a short aim guide, a drag-and-push stroke, spin, real ball physics and WPA rules; bowling down a real lane from behind the bowler with stance, arrows, a timed swing, oil-pattern hook, pin action and a proper score sheet. The engram's turns play out as an unhurried pre-shot routine and approach, with the same physics and a human amount of deviation. Both games carry their own CC0 sounds for the cushion, pocket, rolling ball, pin crash and pinsetter, credited in `public/sfx-games/NOTICE`.
 - **Settings** use BlackShard's words and controls: quiet hours, the wake interval and the language menu work as they do in BlackShard. A failed save shows its reason next to the save button. A failed load says why instead of loading forever.
 - **Update and first-run texts.** A failed update now gives its reason in plain words: no internet, the update server, a bad signature, the disk or the install. The offer no longer says an update is ready before it has been downloaded. A start-up failure, such as a newer data folder, a full disk, denied access or damaged data, gets its own titled dialog that says what to do. Updates wait until no job runs and the window is shown, and after Later they are offered again 12 hours later. Linux deb and rpm installs and the Windows MSI no longer download updates they can't install.
 - **Menus, dialogs and notifications** use the screen's language and keep it between starts. Notifications follow your settings for each kind and carry the engram's name, and on Windows clicking one opens its conversation. Start at login is tried once instead of at every start, and on macOS Settings explains that it needs a signed release.
@@ -97,6 +98,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **License in its folder.** `world/LICENSE` holds the full Apache License 2.0 text, the same as the repository's, and the README links it and BlackShard Mobile.
 - **Blocky everywhere.** Every round shape in the house is faceted: cylinders, cones, discs, rings and turned shapes have at most eight flat sides, balls and domes are octagonal, and rounded rugs, slabs and outlines have chamfered corners. The terrace's glass dome is now a stepped pavilion of flat glass, the robot room's status ring is octagonal, the pinball ramp is built from straight rails and the harp's neck from straight steps.
 - The music no longer ships inside the app, so updates get smaller: an app built from a checkout links the tracks from that checkout's `assets/music`, and a released app downloads them once on first launch.
+- Ambient music now plays from at least 10 tracks for every time of day and season, without repeating any of the last 8.
 - The screen calls your clone the engram everywhere, matching the rest of World, instead of "agent" in some places: the "Who are you?" hint, approvals and notifications, the library, tasks, activity, settings, Collective cards and the FAQ.
 
 ### Fixed

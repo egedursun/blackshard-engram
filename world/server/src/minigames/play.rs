@@ -269,18 +269,8 @@ impl App {
                     Ok(())
                 }
                 _ => {
-                    let aim = mv.aim.ok_or(Code::BadRequest)?;
-                    g.shoot(
-                        super::skill::Aim {
-                            x: aim.x,
-                            y: aim.y,
-                            power: aim.power,
-                            spin: aim.spin.unwrap_or(0.0),
-                        },
-                        mv.text.as_deref(),
-                    )
-                    .map(|_| g.stamp(now_ms()))
-                    .map_err(|_| Code::BadRequest)
+                    let (aim, more) = mv.aim.ok_or(Code::BadRequest)?.split();
+                    g.shoot(aim, more, mv.text.as_deref()).map(|_| g.stamp(now_ms())).map_err(|_| Code::BadRequest)
                 }
             }
         })?;
@@ -433,7 +423,7 @@ impl App {
         })
     }
 
-    pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, target: Option<&str>) -> Result<Moved, Code> {
+    pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, more: super::skill::More, target: Option<&str>) -> Result<Moved, Code> {
         let lang = self.lang_of_world(world);
         self.game_alter_as(world, Some(Player::Engram), |g, _| {
             if g.status == GameStatus::Paused {
@@ -445,7 +435,7 @@ impl App {
             if !g.kind.skill() {
                 return Ok(Moved::Refused(GameWords::BadAim));
             }
-            match g.shoot(aim, target) {
+            match g.shoot(aim, more, target) {
                 Ok(_) => {
                     g.stamp(now_ms());
                     g.moved_at = Some(now_ms());

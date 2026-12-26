@@ -659,7 +659,18 @@
    "title": "Night in Venice",
    "artist": "Kevin MacLeod",
    "genre": "jazz",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 216.6,
    "bytes": 2626759,
    "sha256": "643950af0dba81fdc24c5f87b145aa7a70ecad91d252df495ff715524ae8110a",
@@ -1818,7 +1829,16 @@
    "title": "spring_thaw",
    "artist": "The Green Kingdom",
    "genre": "electronic",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring"
+    ]
+   },
    "seconds": 281.2,
    "bytes": 3410637,
    "sha256": "468f542bc99451e2ba8385499f5cef8652cb2fc166ad867c14410fc14c8c6a9f",
@@ -2027,7 +2047,18 @@
    "title": "Trippin Coffee",
    "artist": "Jason Shaw (Audionautix)",
    "genre": "lofi",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 213.8,
    "bytes": 2594558,
    "sha256": "f7e8e459a8a14325d4a720c2e75a0e74388a43bb87883007c3ba5e49f7966149",
@@ -2046,7 +2077,18 @@
    "title": "Moonrise",
    "artist": "JMHBM",
    "genre": "lofi",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 176.4,
    "bytes": 2139129,
    "sha256": "91ed6876eeca7f6bbb1b7bad32241acc944cdf10fcab6a788cb9b192ee57921f",
@@ -2065,7 +2107,18 @@
    "title": "Clouds",
    "artist": "Kirk Osamayo",
    "genre": "lofi",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 209.5,
    "bytes": 2542027,
    "sha256": "4b76a7f31ee4d72c6430c4a96b0e8740a4d83e2e7ab6d6a61e38b2e9fd46bcd5",
@@ -2084,7 +2137,18 @@
    "title": "Keep Trying",
    "artist": "Lee Rosevere",
    "genre": "lofi",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 153.5,
    "bytes": 1862746,
    "sha256": "a96cb0673700ae41ccaab22e07dfbd3c319d353726f80c550cc860e59be2f0c7",
@@ -2141,7 +2205,17 @@
    "title": "Outer Space",
    "artist": "Amarent",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "night"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 249.5,
    "bytes": 3024493,
    "sha256": "7593e1d74f9354d79125548d745102ec6daa552869834ef934275418d057c634",
@@ -2160,7 +2234,16 @@
    "title": "Foreshadowing",
    "artist": "Blear Moon",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "autumn",
+     "winter"
+    ]
+   },
    "seconds": 229.0,
    "bytes": 2777138,
    "sha256": "330e29b63c3ecf696176e9de2c41d0bc0799c9c85bec8945834da461afd3dca4",
@@ -2179,7 +2262,18 @@
    "title": "Persist",
    "artist": "Brylie Christopher",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 336.6,
    "bytes": 4083564,
    "sha256": "b3fef08f996cc64ad13f45af0b84b3517a21315a37b50b2d92a0e3c0eded360d",
@@ -2198,7 +2292,16 @@
    "title": "Hanami (花見)",
    "artist": "Fabian Measures",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "spring",
+     "summer"
+    ]
+   },
    "seconds": 172.7,
    "bytes": 2096200,
    "sha256": "88639d72fd214e999bf561d3c2151a4e20913f56e5676ac6cf057c2d15b9007b",
@@ -2217,7 +2320,18 @@
    "title": "Subtle Library",
    "artist": "Fabian Measures",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 148.9,
    "bytes": 1806451,
    "sha256": "93a7401fa3c874b6a55441ebcb5e94dbd94967ed762dc67e1ce78e9c0c510457",
@@ -2236,7 +2350,18 @@
    "title": "How I Used To See The Stars",
    "artist": "Lee Rosevere",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 277.0,
    "bytes": 3360639,
    "sha256": "d3b8bf07e94745d82429dd09c09158f600289f3b218e68210b0b2dcbc82037cd",
@@ -2255,7 +2380,18 @@
    "title": "Away",
    "artist": "Meydän",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 183.5,
    "bytes": 2226787,
    "sha256": "edac99a81e16ed8e2d46019acfc7506e6c4aef5864fa1c3b30bb5cdc93f63c98",
@@ -2274,7 +2410,16 @@
    "title": "Freezing but warm",
    "artist": "Meydän",
    "genre": "ambient",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "autumn",
+     "winter"
+    ]
+   },
    "seconds": 235.7,
    "bytes": 2859741,
    "sha256": "664f6c839d8f62db11263a227cda598899cb63f06be9c158faa307b57830d8c1",
@@ -2293,7 +2438,16 @@
    "title": "Albinoni: Oboe Concerto in D minor, Op. 9 No. 2 – II. Adagio",
    "artist": "Musopen recording (performer uncredited)",
    "genre": "classical",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "autumn",
+     "winter"
+    ]
+   },
    "seconds": 257.8,
    "bytes": 3126738,
    "sha256": "a51f90d105210032c73e24287b33434a2d658cb594b4fcee9650c24b30c8df26",
@@ -2331,7 +2485,18 @@
    "title": "Beethoven: Piano Sonata No. 8 'Pathétique', Op. 13 – II. Adagio cantabile",
    "artist": "Musopen recording (performer uncredited)",
    "genre": "classical",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 298.1,
    "bytes": 3615912,
    "sha256": "b3c2926ff1518baa4969d5b6bb2c53e628abf3ad1378eb459dc0b2e8db0f0b80",
@@ -2350,7 +2515,18 @@
    "title": "Brahms: Symphony No. 2, Op. 73 – III. Allegretto grazioso",
    "artist": "Musopen Symphony Orchestra",
    "genre": "classical",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 302.1,
    "bytes": 3664108,
    "sha256": "8e2232340733be195090b2debbdec65edea1a429d879c34f3aff59f392a5fae3",
@@ -2369,7 +2545,18 @@
    "title": "Chopin: Nocturne in E-flat major, Op. 9 No. 2",
    "artist": "Peter Johnston",
    "genre": "classical",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 259.2,
    "bytes": 3145420,
    "sha256": "276f9d39ccf607995e8071ec2997e981d6b7d78f55169a3302bdadccc321a76b",
@@ -2426,7 +2613,18 @@
    "title": "Mendelssohn: Symphony No. 4 'Italian', Op. 90 – II. Andante con moto",
    "artist": "Musopen Symphony Orchestra",
    "genre": "classical",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 347.2,
    "bytes": 4211030,
    "sha256": "493ee99349d416e3bffeb0f2884f77d4a1fdcfbaecc62567ffc21e7faa240176",
@@ -2597,7 +2795,16 @@
    "title": "Fireflies and Stardust",
    "artist": "Kevin MacLeod",
    "genre": "country",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "evening",
+     "night"
+    ],
+    "seasons": [
+     "spring",
+     "summer"
+    ]
+   },
    "seconds": 253.3,
    "bytes": 3072001,
    "sha256": "5a229e2002e86d4bff1c4d583fcb780f987682e453daacf5ff4a181776f4b941",
@@ -2616,7 +2823,18 @@
    "title": "RF Country Landscape",
    "artist": "legacyAlli",
    "genre": "country",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 218.4,
    "bytes": 2650135,
    "sha256": "812883d48eda26e13fedc19f1a1aa0e0f713b346b74d9ece267c6973346ba095",
@@ -2654,7 +2872,18 @@
    "title": "Decade Of Upsets (remaster)",
    "artist": "Doctor Turtle",
    "genre": "folk",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "noon",
+     "evening"
+    ],
+    "seasons": [
+     "winter",
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 246.0,
    "bytes": 2985360,
    "sha256": "5b804083ec6e048d33fd8844633f8d838a5db94f7a4ef480fbdd9c9de1f4266d",
@@ -2768,7 +2997,17 @@
    "title": "Cattails",
    "artist": "Kevin MacLeod",
    "genre": "folk",
-   "ambient": null,
+   "ambient": {
+    "parts": [
+     "morning",
+     "noon"
+    ],
+    "seasons": [
+     "spring",
+     "summer",
+     "autumn"
+    ]
+   },
    "seconds": 156.9,
    "bytes": 1903242,
    "sha256": "71b4d3dd2de79b4a9f0781104e1987046f51257f89a09b8f47f815467ab5b656",
