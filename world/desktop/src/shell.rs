@@ -901,6 +901,9 @@ pub fn failure_event(failure: &Failure) -> &'static str {
         Failure::Storage(_) => "start_failed_storage",
         Failure::Newer { .. } => "start_failed_newer_database",
         Failure::Keychain(_) => "start_failed_keychain",
+        Failure::DiskFull => "start_failed_disk_full",
+        Failure::Denied(_) => "start_failed_data_denied",
+        Failure::Damaged(_) => "start_failed_data_damaged",
     }
 }
 

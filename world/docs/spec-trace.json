@@ -460,7 +460,7 @@
      "has": "async fn main"
     },
     {
-     "at": "desktop/src/server.rs:99",
+     "at": "desktop/src/server.rs:126",
      "has": "pub fn start"
     }
    ],
@@ -1562,7 +1562,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1009",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     },
     {
@@ -1584,11 +1584,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1009",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1053",
+     "at": "desktop/src/shell.rs:1056",
      "has": "pub fn stop"
     }
    ],
@@ -3101,7 +3101,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:720",
+     "at": "src/panel/strings.ts:721",
      "has": "approvalWaitOne:"
     }
    ],
@@ -12127,15 +12127,11 @@
    "text": "By default the server listens only on 127.0.0.1.",
    "impl": [
     {
-     "at": "server/src/rules.rs:231",
-     "has": "listen_host:"
-    },
-    {
      "at": "server/src/cli.rs:145",
      "has": "pub fn may_listen"
     },
     {
-     "at": "desktop/src/server.rs:106",
+     "at": "desktop/src/server.rs:133",
      "has": "let host"
     },
     {
@@ -15324,15 +15320,11 @@
    "text": "The listen address defaults to 127.0.0.1 and is a server setting.",
    "impl": [
     {
-     "at": "server/src/rules.rs:231",
-     "has": "listen_host:"
-    },
-    {
      "at": "server/src/main.rs:23",
      "has": "let host"
     },
     {
-     "at": "desktop/src/server.rs:106",
+     "at": "desktop/src/server.rs:133",
      "has": "let host"
     },
     {
@@ -16551,7 +16543,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:424",
+     "at": "src/panel/strings.ts:425",
      "has": "stepPersonMore:"
     }
    ],
@@ -16589,7 +16581,7 @@
      "has": "pub async fn checks_of"
     },
     {
-     "at": "src/panel/setup.tsx:373",
+     "at": "src/panel/setup.tsx:375",
      "has": "export function Checklist"
     },
     {
@@ -16597,11 +16589,11 @@
      "has": "HookState::Linked if link.their_protocol"
     },
     {
-     "at": "src/panel/setup.tsx:338",
+     "at": "src/panel/setup.tsx:340",
      "has": "const API_TEXT: Record<ApiCheck, Key>"
     },
     {
-     "at": "src/panel/setup.tsx:364",
+     "at": "src/panel/setup.tsx:366",
      "has": "export function hooksDetail"
     },
     {
@@ -18343,7 +18335,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1009",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     }
    ],
