@@ -99,12 +99,10 @@ function lowering(g: Geo, t: number, k: number): Frame {
   const q = span(k, 0, 1);
   const f = blend(pre, sit, q);
   const end = seatFeet(SEAT.feet);
-  const z0 = SEAT.pre - SEAT.back;
   for (const side of ["L", "R"] as const) {
     const e = end[side]!;
     const start = pre.feet[side]?.p ?? [e.p[0], e.p[1], 0];
-    const zStart = start[2] + z0;
-    f.feet[side] = { p: [start[0] + (e.p[0] - start[0]) * q, e.p[1], zStart + (e.p[2] - zStart) * q], knee: e.knee };
+    f.feet[side] = { p: [start[0] + (e.p[0] - start[0]) * q, start[1] + (e.p[1] - start[1]) * q, start[2] + (e.p[2] - start[2]) * q], knee: e.knee };
   }
   const crouch = Math.sin(q * Math.PI);
   nudge(f.body, "spine", SEAT.crouch.spine * crouch);

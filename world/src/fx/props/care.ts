@@ -70,11 +70,11 @@ export function razor(name = "razor"): THREE.Group {
 export function trimmer(name = "trimmer"): THREE.Group {
   const o = g(name);
   const q = CARE_PROPS.trimmer;
-  put(o, G.capsule(q.r, q.len - 2 * q.r), mat(T.grip, { rough: 0.4, metal: 0.25 }), [0, 0, 0], { rot: along, name: "prop.handle" });
+  put(o, G.bev(q.r * 2, q.r * 1.8, q.len, 0.006), mat(T.grip, { rough: 0.4, metal: 0.25 }), [0, 0, 0], { name: "prop.handle" });
   put(o, G.cyl(q.r + 0.0008, q.r + 0.0008, 0.016, 16), brass(), [0, 0, -0.02], { rot: along });
   put(o, G.circle(0.003, 12), M.glow(T.bulb, 1.4), [0, q.r + 0.0006, -0.035], { rot: [-Math.PI / 2, 0, 0], name: "glow.trimmer" });
   put(o, G.rbox(q.head.w, q.head.h, q.head.d, 0.003), M.chrome(), [0, 0.002, q.len / 2 + q.head.d / 2 - 0.004], { name: "prop.tip" });
-  for (let k = 0; k < 7; k++) put(o, G.box(0.0022, q.head.h * 0.7, 0.006), mat(T.blade, { rough: 0.2, metal: 0.8 }), [-q.head.w / 2 + 0.004 + k * ((q.head.w - 0.008) / 6), 0.002, q.len / 2 + q.head.d - 0.002]);
+  put(o, G.bev(q.head.w - 0.006, q.head.h * 0.7, 0.006, 0.001), mat(T.blade, { rough: 0.2, metal: 0.8 }), [0, 0.002, q.len / 2 + q.head.d - 0.002], { name: "prop.blade" });
   return finish(o);
 }
 
@@ -85,10 +85,7 @@ export function comb(name = "comb"): THREE.Group {
   put(o, G.box(q.t, q.h, q.handle), tone, [0, 0, -q.len / 2 + q.handle / 2], { name: "prop.handle" });
   const teethLen = q.len - q.handle;
   put(o, G.box(q.t, q.h * 0.55, teethLen), tone, [0, q.h * 0.22, -q.len / 2 + q.handle + teethLen / 2]);
-  const n = Math.floor(teethLen / q.gap);
-  const tooth = G.box(q.t * 0.8, q.teeth, 0.0018);
-  for (let k = 0; k < n; k++) put(o, tooth, tone, [0, q.h * 0.22 - q.h * 0.275 - q.teeth / 2, -q.len / 2 + q.handle + q.gap * (k + 0.5)]);
-  put(o, G.box(q.t * 0.8, q.teeth * 0.2, teethLen), tone, [0, q.h * 0.22 - q.h * 0.275 - q.teeth * 0.9, -q.len / 2 + q.handle + teethLen / 2], { name: "prop.tip" });
+  put(o, G.bev(q.t * 0.8, q.teeth, teethLen, 0.001), tone, [0, q.h * 0.22 - q.h * 0.275 - q.teeth / 2, -q.len / 2 + q.handle + teethLen / 2], { name: "prop.tip" });
   put(o, G.box(q.t + 0.0004, 0.002, 0.012), brass(), [0, 0, -q.len / 2 + q.handle - 0.006]);
   return finish(o);
 }
@@ -107,7 +104,7 @@ export function hairDryer(name = "hair_dryer"): THREE.Group {
   handle.position.set(0, -q.r * 0.6, -0.01);
   handle.rotation.x = q.tilt;
   o.add(handle);
-  put(handle, G.capsule(q.hr, q.handle - 2 * q.hr), shell, [0, -q.handle / 2, 0], { name: "prop.grip" });
+  put(handle, G.bev(q.hr * 2, q.handle, q.hr * 1.8, 0.006), shell, [0, -q.handle / 2, 0], { name: "prop.grip" });
   put(handle, G.box(0.012, 0.022, 0.006), trim, [0, -0.03, q.hr], { name: "prop.grip" });
   put(handle, G.cyl(q.hr * 0.9, q.hr * 0.9, 0.006, 12), brass(), [0, -q.handle + 0.006, 0], { name: "prop.grip" });
   return finish(o);
@@ -145,7 +142,7 @@ export function makeupBrush(name = "makeup_brush", dusted = false): THREE.Group 
   put(o, G.cyl(q.r * 1.3, q.r * 1.15, q.ferrule, 12), brass(), [0, 0, -q.len / 2 + stem + q.ferrule / 2], { rot: along });
   const tuftZ = q.len / 2 - q.tuft / 2;
   put(o, G.cyl(q.puff, q.r * 1.3, q.tuft * 0.7, 14), mat(T.bristle, { rough: 0.95 }), [0, 0, tuftZ - q.tuft * 0.12], { rot: along });
-  put(o, G.sphere(q.puff, 14, 10), mat(dusted ? T.blush : T.bristle, { rough: 0.95 }), [0, 0, tuftZ + q.tuft * 0.22], { scale: [1, 1, 1.15], name: "prop.tip" });
+  put(o, G.cone(q.puff, q.tuft * 0.6, 8), mat(dusted ? T.blush : T.bristle, { rough: 0.95 }), [0, 0, tuftZ + q.tuft * 0.32], { rot: along, name: "prop.tip" });
   return finish(o);
 }
 
