@@ -119,7 +119,7 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 50] = [
+pub const DOING: [(&str, &str, &str); 51] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
