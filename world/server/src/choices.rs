@@ -1,4 +1,5 @@
-use crate::life::{EXERCISE, EXERCISES};
+use crate::life::{BAR, EXERCISE, EXERCISES};
+use crate::rules::bar::{self, DRINK_KEY};
 use crate::rules::snacks::{self, Menu};
 use crate::text::Code;
 use serde_json::{json, Map, Value};
@@ -40,11 +41,19 @@ fn fruit_item(id: &str) -> Option<&'static str> {
     snacks::on_menu(Menu::Fruit, id).map(|s| s.source.item())
 }
 
+fn drink_ids() -> Vec<&'static str> {
+    bar::DRINKS.iter().map(|d| d.id).collect()
+}
+
+fn drink_item(id: &str) -> Option<&'static str> {
+    bar::drink_of(id).map(|_| "bar_counter")
+}
+
 fn even(_: &str) -> u64 {
     1
 }
 
-pub const CHOICES: [Choice; 3] = [
+pub const CHOICES: [Choice; 4] = [
     Choice {
         kind: EXERCISE,
         key: "exercise",
@@ -66,6 +75,14 @@ pub const CHOICES: [Choice; 3] = [
         key: "fruit",
         ids: fruit_ids,
         item: fruit_item,
+        weight: even,
+        moves: true,
+    },
+    Choice {
+        kind: BAR,
+        key: DRINK_KEY,
+        ids: drink_ids,
+        item: drink_item,
         weight: even,
         moves: true,
     },

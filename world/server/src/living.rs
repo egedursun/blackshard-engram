@@ -428,7 +428,9 @@ impl App {
             (settings, stored, drinks, shelf)
         };
         let ids = Arc::clone(&self.life_ids);
+        let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
+            st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
@@ -468,7 +470,9 @@ impl App {
                 }
             }
         }
+        let held = self.held_life_clock();
         self.with_stage(world, |st, out| {
+            st.life.held = held;
             st.life_tick(
                 &Tick {
                     now: now_ms(),
@@ -543,7 +547,7 @@ impl App {
             (crate::body::here::seen_in(&stages, world, now), loaded)
         };
         if !loaded {
-            seen.drunk = self.stored_drunk(world, now + self.clock_skew.load(Ordering::SeqCst));
+            seen.drunk = self.stored_drunk(world, self.held_life_clock().unwrap_or(now) + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
         }
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
@@ -621,6 +625,18 @@ impl App {
 
     pub fn advance_clock(&self, ms: i64) {
         self.clock_skew.fetch_add(ms, Ordering::SeqCst);
+    }
+
+    pub fn hold_life_clock(&self) {
+        let at = now_ms();
+        *crate::app::lock(&self.life_clock_held) = Some(at);
+        for st in self.body.guard().values_mut() {
+            st.life.held = Some(at);
+        }
+    }
+
+    fn held_life_clock(&self) -> Option<i64> {
+        *crate::app::lock(&self.life_clock_held)
     }
 
     pub(crate) async fn caller(self: &Arc<Self>, connection_id: i64, meta: Option<&Value>) -> Result<JobRow, Code> {
@@ -981,6 +997,28 @@ mod tests {
     }
 
     #[test]
+    fn the_bar_takes_an_optional_drink_by_name_and_refuses_one_it_does_not_pour() {
+        let (asked, _) = parse_requests(&json!({ "activities": [{ "type": "bar", "drink": "negroni" }, { "type": "bar" }] }), &RULES).unwrap();
+        assert_eq!(asked[0].variant, Some("negroni"));
+        assert_eq!(asked[1].variant, None);
+        assert_eq!(crate::life::affects("bar"), crate::rules::NONE_AFFECTED);
+        for bad in [
+            json!({ "activities": [{ "type": "bar", "drink": "water" }] }),
+            json!({ "activities": [{ "type": "bar", "drink": 3 }] }),
+        ] {
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        let (other, _) = parse_requests(&json!({ "activities": [{ "type": "coffee", "drink": "negroni" }] }), &RULES).unwrap();
+        assert_eq!(other[0].variant, None);
+        let live = tools(&RULES, Lang::En).into_iter().find(|t| t.name == "live").unwrap();
+        let drinks = live.input_schema["properties"]["activities"]["items"]["properties"]["drink"]["enum"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(drinks, crate::rules::bar::DRINKS.len());
+    }
+
+    #[test]
     fn the_live_tool_is_described_in_both_groups_and_carries_its_schema() {
         let all = tools(&RULES, Lang::Tr);
         let live = all.iter().find(|t| t.name == LIVE).unwrap();
@@ -998,7 +1036,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            50
+            51
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

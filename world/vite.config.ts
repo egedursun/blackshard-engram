@@ -111,6 +111,7 @@ export const ROOM_DRAWS: Record<string, number> = {
   inceleme: 223,
   gorusme: 113,
   lab: 112,
+  bar: 165,
   muzik: 112,
   teras: 100,
   oyun: 112,

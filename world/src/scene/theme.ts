@@ -147,6 +147,7 @@ export const STRUCTURE = {
 };
 
 export const FLOORS: Record<string, string> = {
+  bar: "#d0ae92",
   kutuphane: "#aeacc4",
   komuta: "#9db4c2",
   atolye: "#c6bba6",
@@ -168,6 +169,7 @@ export const FLOORS: Record<string, string> = {
 };
 
 export const ROOM_ACCENT: Record<string, string> = {
+  bar: BRAND.warning,
   kutuphane: BRAND.violet,
   komuta: BRAND.cyan,
   atolye: BRAND.warning,
@@ -188,6 +190,7 @@ export const ROOM_ACCENT: Record<string, string> = {
 };
 
 export const RUG_TONES = {
+  bar: { color: "#3e1812", inner: "#6b2a1f" },
   library: { color: "#8f8bb4", inner: "#a7a3c8" },
   salon: { color: "#b28d68", inner: "#c9a882" },
   bedroom: { color: "#ad91a6", inner: "#c1a9ba" },
@@ -366,6 +369,7 @@ export const FLOOR_CHECKER = -0.02;
 export type FloorPattern = { kind: "tile" | "plank" | "weave"; size: number; length?: number; vary?: number };
 
 export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
+  bar: { kind: "plank", size: 0.18, length: 1.2, vary: 0.03 },
   kutuphane: { kind: "weave", size: 1.0, vary: 0.022 },
   salon: { kind: "plank", size: 0.24, length: 1.44, vary: 0.02 },
   yatak: { kind: "plank", size: 0.24, length: 1.44, vary: 0.018 },
@@ -542,6 +546,14 @@ export const TONES = {
     colada: "#f3ead0",
     foil: "#d8b25a",
     champagne: "#1f3d2c",
+    shade: "#f3d9a8",
+    ink: "#1c1a19",
+    cream: "#efe6d2",
+    soil: "#3a2a1e",
+    trunk: "#6b5236",
+    figLight: "#6fa35a",
+    spines: ["#7b2d26", "#2e4a3a", "#8a6a2a", "#2d3a5a", "#5a2d4a", "#a3462c"],
+    posters: ["#c9772b", "#1f4f5a", "#e8c977", "#8c2f2b", "#2e5d4b", "#d9a25a"],
   },
   salon: {
     stone: "#ece8e1",

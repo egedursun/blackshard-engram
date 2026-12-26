@@ -120,6 +120,7 @@ pub struct Life {
     pub last_tick: Option<i64>,
     pub last_write: i64,
     pub skew: i64,
+    pub held: Option<i64>,
     pub ids: Option<Arc<AtomicI64>>,
     pub tv_news: crate::tv::Lines,
     pub tv_news_at: Option<i64>,
@@ -380,14 +381,14 @@ impl Stage {
         self.life.rng = life::Seeded::new(self.rules.life_seed, world);
         self.life.ids = Some(ids);
         self.life.settings = settings;
-        self.life.needs = stored.unwrap_or_else(|| Needs::full(now + self.life.skew, &self.rules));
+        self.life.needs = stored.unwrap_or_else(|| Needs::full(self.lnow(now), &self.rules));
         self.life.loaded = true;
         self.life.open = false;
-        self.life.last_write = if fresh { i64::MIN / 2 } else { now + self.life.skew };
+        self.life.last_write = if fresh { i64::MIN / 2 } else { self.lnow(now) };
     }
 
     fn lnow(&self, now: i64) -> i64 {
-        now + self.life.skew
+        self.life.held.unwrap_or(now) + self.life.skew
     }
 
     pub(crate) fn drunk_level(&self, now: i64) -> u64 {
@@ -1901,7 +1902,7 @@ impl Stage {
         }
         self.life.skew = t.skew;
         self.life.offset_ms = t.offset_ms;
-        let lnow = t.now + t.skew;
+        let lnow = self.lnow(t.now);
         self.life.seen = t.hold;
         if let Some(last) = self.life.last_tick {
             if lnow - last > self.rules.clock_gap_ms && self.life.open {
@@ -2757,7 +2758,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x2ed3_50de_2404_dbaa;
+    const SEEDED_DAY: u64 = 0x2564_7bd1_ea9d_6a7f;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
