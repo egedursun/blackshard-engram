@@ -207,6 +207,7 @@ pub const CHOICES: [Choice; 8] = [
         ids: bar_drinks,
         item: drink_item,
         weight: even,
+        fits: always,
         moves: true,
     },
 ];

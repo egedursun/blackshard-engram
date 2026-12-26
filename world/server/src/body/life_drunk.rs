@@ -331,10 +331,10 @@ fn a_drink_made_at_the_bar_counts_and_the_world_picks_one_when_none_is_named() {
     let mut st = stage();
     let bar = life::kind("bar").unwrap();
     for _ in 0..8 {
-        let v = st.random_variant(bar).unwrap();
+        let v = st.random_variant(bar, 0).unwrap();
         assert!(crate::rules::bar::drink_of(v).is_some(), "{v}");
     }
-    assert_eq!(st.random_variant(life::kind("coffee").unwrap()), None);
+    assert_eq!(st.random_variant(life::kind("coffee").unwrap(), 0), None);
     let asked = [Request {
         kind: bar,
         variant: Some("negroni"),

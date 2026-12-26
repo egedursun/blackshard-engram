@@ -2374,73 +2374,6 @@ mod tests {
                     variant: asked,
                     minutes: None,
                     book: None,
-                },
-                0,
-                &mut out,
-            );
-            let act = music_act(&st);
-            let track = crate::music::track(act.variant.unwrap()).unwrap();
-            if let Some(g) = genre {
-                assert_eq!(track.genre.as_deref(), Some(g));
-            }
-            if asked == Some(named.id.as_str()) {
-                assert_eq!(track.id, named.id);
-            }
-            let input: serde_json::Value = serde_json::from_str(&act.input).unwrap();
-            assert_eq!(input["track"], track.id.as_str());
-            assert_eq!(life::item_of(act.kind.name, act.variant), Some("music_player"));
-            let mut seen = states(&out.events);
-            seen.extend(states(&run(&mut st, 0, 40_000, 500, None)));
-            assert!(seen.iter().any(|(a, s)| a == life::MUSIC && *s == LifeStatus::Running), "{asked:?} {seen:?}");
-            assert!(!seen.iter().any(|(a, s)| a == life::MUSIC && *s == LifeStatus::Done), "{asked:?} {seen:?}");
-            let mut out = Out::default();
-            st.life_cut(40_000, None, Reason::Cut, &mut out);
-            let cut = out.events.iter().find_map(|e| match e {
-                ServerEvent::ActivityState(a) if a.activity == life::MUSIC => Some(a.clone()),
-                _ => None,
-            });
-            let cut = cut.unwrap();
-            assert_eq!(cut.status, LifeStatus::Cut);
-            assert_eq!(cut.variant.as_deref(), Some(track.id.as_str()));
-        }
-    }
-
-    #[test]
-    fn music_the_engine_starts_by_itself_still_plays_a_catalogue_track() {
-        let mut st = stage(quiet());
-        let kind = life::kind(life::MUSIC).unwrap();
-        for t in [1_000, 2_000, 3_000] {
-            let act = st.new_act(kind, None, None, t);
-            assert!(crate::music::track(act.variant.unwrap()).is_some());
-        }
-    }
-
-    fn music_act(st: &Stage) -> Act {
-        st.life
-            .running
-            .iter()
-            .chain(st.life.queue.iter())
-            .find(|a| a.kind.name == life::MUSIC)
-            .cloned()
-            .unwrap()
-    }
-
-    #[test]
-    fn music_plays_the_track_named_one_from_the_genre_asked_or_one_the_world_picks_and_a_job_cuts_it_like_any_pastime() {
-        let kind = life::kind(life::MUSIC).unwrap();
-        let named = crate::music::of_genre("soul")[0];
-        for (asked, genre) in [(Some("jazz"), Some("jazz")), (Some(named.id.as_str()), Some("soul")), (None, None)] {
-            let mut st = stage(quiet());
-            st.life.settings.forced_below = 0;
-            let mut out = Out::default();
-            request(
-                &mut st,
-                "job-1",
-                Request {
-                    kind,
-                    variant: asked,
-                    minutes: None,
-                    book: None,
                     game: None,
                 },
                 0,
@@ -3926,6 +3859,7 @@ mod tests {
             variant: meal,
             minutes: None,
             book: None,
+            game: None,
         };
         let o = request(&mut st, "j1", r, 0, &mut out).remove(0);
         assert!(o.started);

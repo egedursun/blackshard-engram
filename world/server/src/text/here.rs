@@ -312,7 +312,11 @@ pub fn item_name(kind: &str) -> Option<(&'static str, &'static str)> {
 
 pub const DOING_NAMED: [(&str, &str, &str); 3] = [
     ("drink", "mutfakta {drink} içiyorum", "I am drinking {a_drink} in the kitchen"),
-    ("coffee", "kahve makinesinde {drink} hazırlayıp içiyorum", "I am making {a_drink} at the coffee machine and drinking it"),
+    (
+        "coffee",
+        "kahve makinesinde {drink} hazırlayıp içiyorum",
+        "I am making {a_drink} at the coffee machine and drinking it",
+    ),
     ("wine", "şarap köşesinde {drink} içiyorum", "I am having a glass of {drink} at the wine corner"),
 ];
 
