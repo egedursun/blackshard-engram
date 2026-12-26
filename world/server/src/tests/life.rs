@@ -390,7 +390,16 @@ async fn acceptance_20_a_robot_calling_live_is_refused() {
     sc.fake.job_start(&bot).await.unwrap();
     let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "coffee" }] }), &bot).await;
     assert!(failed);
-    assert!(answer.as_str().unwrap().contains("Robotlar live kullanamaz"), "{answer}");
+    assert!(answer.as_str().unwrap().contains("Yardımcı robotlar (agent_run) live kullanamaz"), "{answer}");
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "dishes", "robot": true }] }), &bot)
+        .await;
+    assert!(failed);
+    assert!(
+        answer.as_str().unwrap().contains("kendi live çağrısında o ev işine robot: true ekler"),
+        "{answer}"
+    );
     assert!(life_rows(&sc).is_empty());
     let (failed, _) = sc.fake.world_tool("activity", json!({}), &bot).await;
     assert!(!failed, "robots may read the record");
