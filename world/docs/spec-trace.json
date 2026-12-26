@@ -2521,7 +2521,7 @@
      "has": "this.doc.addEventListener("
     },
     {
-     "at": "server/src/screen.rs:103",
+     "at": "server/src/screen.rs:109",
      "has": "ScreenMessage:"
     },
     {
@@ -12847,7 +12847,7 @@
      "has": "Visibility {"
     },
     {
-     "at": "server/src/screen.rs:103",
+     "at": "server/src/screen.rs:109",
      "has": "ScreenMessage:"
     },
     {
@@ -12875,7 +12875,7 @@
      "has": "Send {"
     },
     {
-     "at": "server/src/screen.rs:103",
+     "at": "server/src/screen.rs:109",
      "has": "ScreenMessage:"
     },
     {
@@ -12902,7 +12902,7 @@
      "has": "SendNow {"
     },
     {
-     "at": "server/src/screen.rs:103",
+     "at": "server/src/screen.rs:109",
      "has": "ScreenMessage:"
     },
     {
@@ -12929,7 +12929,7 @@
      "has": "Stop {"
     },
     {
-     "at": "server/src/screen.rs:103",
+     "at": "server/src/screen.rs:109",
      "has": "ScreenMessage:"
     },
     {
@@ -16136,7 +16136,7 @@
      "has": "async fn hook"
     },
     {
-     "at": "server/src/screen.rs:192",
+     "at": "server/src/screen.rs:198",
      "has": "self.tell("
     }
    ],
@@ -24863,7 +24863,7 @@
      "has": "self.mirror_world(world_id);"
     },
     {
-     "at": "server/src/screen.rs:160",
+     "at": "server/src/screen.rs:166",
      "has": "self.mirror_conversation(conversation_id);"
     }
    ],
