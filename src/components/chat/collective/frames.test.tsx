@@ -87,6 +87,39 @@ describe("Collective inspect in a chat", () => {
   });
 });
 
+describe("Collective inspect keyboard", () => {
+  test("a person's Specters are one tab stop that the arrow keys, Home and End move through", async () => {
+    const result = {
+      people: [
+        { id: ADA, found: true, name: "Ada Yıldız", specters: [
+          { id: "expert", kind: "expert", name: null, price_per_reply_credits: 2.5, model: "claude-opus", workspace: true, prestige: "new", online: true },
+          { id: "c".repeat(32), kind: "custom", name: "Kitap kulübü", description: "Okuduğu kitaplar", price_per_reply_credits: 0, model: null, workspace: false, prestige: "new", online: false },
+          { id: "d".repeat(32), kind: "custom", name: "Koşu", description: "Maratonlar", price_per_reply_credits: 0, model: null, workspace: false, prestige: "new", online: false },
+        ] },
+      ],
+    };
+    const user = userEvent.setup();
+    render(<InspectFrame block={{ ...block("done", { ids: [ADA] }, result), name: "collective_inspect" }} />);
+    const list = await screen.findByRole("tablist", { name: t.chat.collective.inspect.specters });
+    const tabs = within(list).getAllByRole("tab");
+    const selected = () => within(list).getByRole("tab", { selected: true });
+    expect(tabs.filter((tab) => tab.tabIndex === 0)).toEqual([tabs[0]]);
+    tabs[0].focus();
+    await user.keyboard("{ArrowRight}");
+    expect(selected()).toBe(tabs[1]);
+    expect(tabs[1]).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(selected()).toBe(tabs[2]);
+    await user.keyboard("{ArrowRight}");
+    expect(selected()).toBe(tabs[0]);
+    await user.keyboard("{ArrowLeft}");
+    expect(selected()).toBe(tabs[2]);
+    await user.keyboard("{Home}");
+    expect(selected()).toBe(tabs[0]);
+    expect(tabs[0]).toHaveFocus();
+  });
+});
+
 describe("shared helpers", () => {
   test("titles, short ids, search terms and descriptions", () => {
     expect(specterTitle("custom", "Kitap kulübü")).toBe("Kitap kulübü");

@@ -224,7 +224,7 @@ pub fn watch(app: Arc<App>) {
     crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
-            for link in app.links() {
+            for link in app.links().into_iter().filter(|l| l.alive) {
                 app.refresh_any(link.id).await;
             }
             tokio::time::sleep(every).await;

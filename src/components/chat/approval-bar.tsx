@@ -46,6 +46,47 @@ export function useApprovals(sessionId: string | null) {
   return { pending: all.filter((a) => a.sessionId === sessionId), others: all.filter((a) => a.sessionId !== sessionId), decide, error: load.error, reload };
 }
 
+function commandOf(pattern: string): string | null {
+  const m = /^(.+?) \*$/.exec(pattern.trim());
+  const command = m?.[1].trim();
+  return command && !/[*?[\]]/.test(command) && !RAW.test(command) ? command : null;
+}
+
+function folderOf(pattern: string): { path: string; folder: string } | null {
+  const m = /^(.+?)[\\/]\*\*$/.exec(pattern.trim());
+  if (!m || /[*?]/.test(m[1])) return null;
+  const folder = m[1].split(/[\\/]/).filter(Boolean).pop();
+  return folder && !RAW.test(folder) ? { path: m[1], folder } : null;
+}
+
+const RAW = /^(?:[-+]?\d[\d.,_]*|[0-9a-f]{12,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|true|false|null|[[{][\s\S]*)$/i;
+
+export function grantOf(approval: Pick<ToolApproval, "scope" | "suggestion">): { label: string; hint: string } | null {
+  const L = t.chat.approvals;
+  const pattern = approval.suggestion?.trim();
+  if (!pattern) return null;
+  switch (approval.scope) {
+    case "pay": {
+      if (!/^\d+$/.test(pattern)) return null;
+      const credits = formatCredits(Number(pattern));
+      return { label: L.payAlways(credits), hint: L.payAlwaysHint(credits) };
+    }
+    case "shell": {
+      const command = commandOf(pattern);
+      return command ? { label: L.always.shell(command), hint: L.alwaysHint.shell(command) } : null;
+    }
+    case "app":
+      return RAW.test(pattern) ? null : { label: L.always.app(pattern), hint: L.alwaysHint.app(pattern) };
+    case "read":
+    case "write": {
+      const at = folderOf(pattern);
+      return at ? { label: L.always[approval.scope](at.folder), hint: L.alwaysHint[approval.scope](at.path) } : null;
+    }
+    default:
+      return null;
+  }
+}
+
 export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: ToolApproval; waiting: number; name: string; onDecide: (id: string, choice: ApprovalChoice, pattern?: string | null) => Promise<void> }) {
   const L = t.chat.approvals;
   const [busy, setBusy] = useState<ApprovalChoice | null>(null);
@@ -59,8 +100,7 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
   }, [approval.id, clear]);
 
   const offer = approval.scope === "pay" && approval.tool === "engram_offer_accept";
-  const payMicro = approval.scope === "pay" && approval.suggestion && /^\d+$/.test(approval.suggestion) ? Number(approval.suggestion) : null;
-  const payAmount = payMicro !== null ? formatCredits(payMicro) : null;
+  const grant = grantOf(approval);
 
   const choose = (choice: ApprovalChoice) => {
     setBusy(choice);
@@ -93,7 +133,7 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
         {approval.scope === "screen" || approval.scope === "app" || approval.scope === "pay" ? (
           <p className="text-[12.5px] leading-5 text-foreground/80">{approval.scope === "pay" ? (offer ? L.payOfferNote(approval.detail) : L.payNote(approval.detail)) : approval.scope === "app" ? L.appNote(approval.detail) : L.screenNote}</p>
         ) : null}
-        {approval.scope === "pay" && payAmount !== null && <p className="mt-1.5 text-[11.5px] leading-4 text-muted-foreground">{L.payAlwaysHint(payAmount)}</p>}
+        {approval.scope === "pay" && grant && <p className="mt-1.5 text-[11.5px] leading-4 text-muted-foreground">{grant.hint}</p>}
         {approval.scope === "screen" || approval.scope === "app" || approval.scope === "pay" ? null : (
           <pre className={cn("max-h-48 overflow-auto rounded-lg bg-background/70 px-3 py-2 font-mono text-[12.5px] leading-5 whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-border/60 scrollbar-thin [overflow-wrap:anywhere]")}>
             <code>{approval.scope === "shell" ? <HighlightedCode code={approval.detail} lang="bash" /> : approval.detail}</code>
@@ -107,29 +147,25 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
       </div>
       <InlineError message={action.error} className="px-3.5 pt-2.5" />
       <div className="flex flex-wrap items-center justify-end gap-2 px-3.5 py-3">
-        {approval.suggestion && (approval.scope !== "pay" || payAmount !== null) && (
-          <Button size="sm" variant="ghost" className={cn("mr-auto max-w-full min-w-0 text-muted-foreground", approval.scope === "pay" && "max-md:h-auto max-md:min-h-11 max-md:basis-full max-md:justify-start max-md:px-2 max-md:py-2 max-md:whitespace-normal")} onClick={() => choose("always")} disabled={busy !== null} title={approval.scope === "pay" ? (payAmount !== null ? L.payAlwaysHint(payAmount) : undefined) : L.alwaysHint(approval.suggestion)}>
+        {grant && (
+          <Button size="sm" variant="ghost" className="mr-auto h-auto min-h-8 max-w-full min-w-0 justify-start py-1.5 text-left whitespace-normal text-muted-foreground max-md:h-auto max-md:min-h-11 max-md:basis-full" onClick={() => choose("always")} disabled={busy !== null} title={grant.hint}>
             {busy === "always" ? <Loader2 className="animate-spin" /> : <Always />}
-            {approval.scope === "pay" ? (
-              <span className="text-left md:truncate">{L.payAlways(payAmount ?? "")}</span>
-            ) : (
-              <span className="truncate">
-                {L.always}: <span className="font-mono text-foreground/85">{approval.suggestion}</span>
-              </span>
-            )}
+            <span>{grant.label}</span>
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => choose("deny")} disabled={busy !== null}>
-          {L.deny}
-        </Button>
-        {approval.scope !== "pay" && (
-          <Button size="sm" variant="outline" onClick={() => choose("session")} disabled={busy !== null}>
-            {busy === "session" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {L.session}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <Button size="sm" variant="ghost" onClick={() => choose("deny")} disabled={busy !== null}>
+            {L.deny}
           </Button>
-        )}
-        <Button size="sm" onClick={() => choose("once")} disabled={busy !== null}>
-          {busy === "once" && <Loader2 className="animate-spin" />} {L.allow}
-        </Button>
+          {approval.scope !== "pay" && (
+            <Button size="sm" variant="outline" onClick={() => choose("session")} disabled={busy !== null}>
+              {busy === "session" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {L.session}
+            </Button>
+          )}
+          <Button size="sm" onClick={() => choose("once")} disabled={busy !== null}>
+            {busy === "once" && <Loader2 className="animate-spin" />} {L.allow}
+          </Button>
+        </div>
       </div>
     </div>
   );

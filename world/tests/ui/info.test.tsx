@@ -78,12 +78,12 @@ describe("info window", () => {
     }
   });
 
-  it("walks the setup in six cards and lists the sixteen rooms and the indoor garden with their items", async () => {
+  it("walks the setup in six cards and lists the seventeen rooms and the indoor garden with their items", async () => {
     await openInfo();
     await tab("guide");
     expect(document.querySelectorAll("[data-guide-card]")).toHaveLength(6);
     expect(document.querySelectorAll("[data-house-card]")).toHaveLength(6);
-    expect(document.querySelectorAll("[data-room]")).toHaveLength(17);
+    expect(document.querySelectorAll("[data-room]")).toHaveLength(18);
     expect(document.querySelector('[data-guide-card="key"]')?.textContent).toContain("Kime ait");
     expect(document.querySelector('[data-room="bedroom"]')?.textContent).toContain(ITEMS.cryo_pod.tr);
   });

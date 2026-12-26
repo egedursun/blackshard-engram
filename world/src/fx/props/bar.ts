@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, mat, put } from "../../items/kit";
+import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import { BAR_BOTTLE, BAR_TONES, spiritGeo, wineGeo } from "../../items/bar";
 import { DRINKS, type Drink, type GlassKind } from "../../items/drinks";
 import type { PropBuild } from "./core";
@@ -98,7 +98,7 @@ function garnish(o: THREE.Group, drink: Drink): void {
     case "orange": {
       const tone = drink.garnish === "orange" ? T.orange : drink.garnish === "lemon" ? BAR_TONES.lemon : T.lime;
       put(o, G.cyl(0.024, 0.024, 0.006, 18), mat(tone, { rough: 0.5 }), [rimX, top - 0.012, 0], { rot: [0, 0, Math.PI / 2], name: "prop.garnish" });
-      put(o, G.cyl(0.019, 0.019, 0.0065, 18), mat(BAR_TONES.pith, { rough: 0.6 }), [rimX, top - 0.012, 0], { rot: [0, 0, Math.PI / 2], name: "prop.garnish" });
+      put(o, G.cyl(0.019, 0.019, 0.006 + 2 * FLUSH, 18), mat(BAR_TONES.pith, { rough: 0.6 }), [rimX, top - 0.012, 0], { rot: [0, 0, Math.PI / 2], name: "prop.garnish" });
       break;
     }
     case "olive":

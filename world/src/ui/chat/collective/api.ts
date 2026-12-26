@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
 import type { Text } from "../../../protocol";
+import { t } from "../../../panel/strings";
 
 export type TalkState = "sending" | "queued" | "processing" | "answered" | "dropped" | "cancelled";
 
@@ -152,6 +153,6 @@ export function useCollectiveApi(): CollectiveApi {
 }
 
 export function errorOf(err: unknown, lang: "tr" | "en"): string {
-  if (err instanceof CollectiveError) return err.detail ?? err.text?.[lang] ?? err.message;
-  return err instanceof Error ? err.message : String(err);
+  if (err instanceof CollectiveError) return err.detail ?? err.text?.[lang] ?? t(lang, "somethingWrong");
+  return t(lang, err instanceof TypeError ? "reachFailed" : "somethingWrong");
 }

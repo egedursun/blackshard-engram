@@ -73,6 +73,12 @@ pub fn agent_threads(conn: &Connection, session: &str) -> AppResult<Vec<Thread>>
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+pub fn clone_threads_with(conn: &Connection, peer: &str) -> AppResult<Vec<Thread>> {
+    let mut stmt = conn.prepare(&format!("{THREAD} WHERE direction = 'out' AND kind = 'a2a' AND room IS NULL AND peer = ?1 ORDER BY created_at DESC"))?;
+    let rows = stmt.query_map(params![peer], thread_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 pub fn add_thread(conn: &Connection, thread: &Thread) -> AppResult<()> {
     conn.execute(
         "INSERT INTO collective_threads (direction, peer, conversation, kind, session_id, specters, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)

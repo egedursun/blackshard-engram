@@ -1,4 +1,5 @@
 import type { Point } from "../layout";
+import type { Staged } from "./kits/types";
 import type { TvView } from "../protocol/TvView";
 import type { BookView } from "../protocol/BookView";
 import { standBack, type BodyType, type Build } from "../character/outfit";
@@ -15,6 +16,8 @@ import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
+import { findPath, lineClear } from "./planner";
+import { houseGrid, snapToFree } from "../nav";
 import { standBody } from "./stance";
 
 export const SEGMENT_BLEND = 0.3;
@@ -28,7 +31,7 @@ export const TURN_MIN = 0.02;
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
@@ -138,7 +141,18 @@ function plan(seg: Walk): { path: ReturnType<typeof pathOf>; speed: Speed; at(k:
   return { path, speed: kept ? kept.speed : trapezoidSpeed(total, path.length, least), at: (k) => (kept ? kept.at(k) : trapezoid(k, total, path.length, least)) * path.length };
 }
 
-export const JOIN = { near: 0.6, within: 3 };
+export const JOIN = { near: 0.6, within: 3, on: 0.02, reach: 1.2 };
+
+function bridge(p: Point, q: Point): Point[] {
+  const g = houseGrid();
+  if (lineClear(g, p, q)) return [p, q];
+  const a = snapToFree(g, p, JOIN.reach);
+  const b = snapToFree(g, q, JOIN.reach);
+  const way = a && b ? findPath(g, a, b) : null;
+  if (!way) return [p, q];
+  const out = [p, ...way.slice(0, -1), q];
+  return out.filter((x, i) => i === 0 || Math.hypot(x.x - out[i - 1].x, x.y - out[i - 1].y) > 1e-6);
+}
 
 function joined(p: Point, pts: Point[]): Point[] {
   let best = { d: Infinity, i: 0 };
@@ -154,7 +168,9 @@ function joined(p: Point, pts: Point[]): Point[] {
     if (d < best.d) best = { d, i };
     run += len;
   }
-  return [p, ...pts.slice(best.d < JOIN.near ? best.i + 1 : 1)];
+  const rest = pts.slice(best.d < JOIN.near ? best.i + 1 : 1);
+  if (!rest.length || best.d < JOIN.on) return [p, ...rest];
+  return [...bridge(p, rest[0]), ...rest.slice(1)];
 }
 
 export const PIVOT = { slack: 0.35, least: 0.6, early: 0.5 };
@@ -335,6 +351,7 @@ export class Actor {
 
   private forget(): void {
     this.memo.clear();
+    this.joins.clear();
     this.turns.clear();
     this.carries.clear();
     this.pivots.clear();
@@ -345,10 +362,20 @@ export class Actor {
   }
 
   private memo = new Map<number, Frame>();
+  private joins = new Map<number, Point[]>();
   private turns = new Map<number, Turn>();
   private carries = new Map<number, Replan | null>();
   private pivots = new Map<number, { seg: Extract<Segment, { kind: "turn" }>; from: Frame } | null>();
   private fold: Fold | null = null;
+
+  private join(key: number, at: Frame, pts: Point[]): Point[] {
+    let kept = this.joins.get(key);
+    if (!kept) {
+      kept = joined({ x: at.x, y: at.y }, pts);
+      this.joins.set(key, kept);
+    }
+    return kept;
+  }
 
   folded(): number {
     return this.fold?.count ?? 0;
@@ -420,7 +447,7 @@ export class Actor {
           this.memo.set(i, from);
         }
         const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
-        const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: e.teleport ? [{ x: from.x, y: from.y }, ...pts.slice(1)] : joined({ x: from.x, y: from.y }, pts), teleport: !!e.teleport, carry: null, brisk };
+        const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: e.teleport ? [{ x: from.x, y: from.y }, ...pts.slice(1)] : this.join(i, from, pts), teleport: !!e.teleport, carry: null, brisk };
         let r: Replan | null = null;
         if (prev.kind === "walk") {
           const c = this.carries.get(i);
@@ -434,7 +461,7 @@ export class Actor {
               after = this.rawFrame(segs[segs.length - 1], r.finish - CARRY.edge);
               this.memo.set(-1 - i, after);
             }
-            segs.push({ seg: { ...walk, t0: r.finish, points: joined({ x: after.x, y: after.y }, pts) }, from: after });
+            segs.push({ seg: { ...walk, t0: r.finish, points: this.join(-1 - i, after, pts) }, from: after });
           }
         } else if (r?.stop && r.halt) {
           segs.push({ seg: r.stop, from });
@@ -445,7 +472,7 @@ export class Actor {
             after = this.rawFrame(segs[segs.length - 1], r.stop.t1 - CARRY.edge);
             this.memo.set(-1 - i, after);
           }
-          segs.push({ seg: { ...walk, t0: r.stop.t1, points: joined({ x: after.x, y: after.y }, pts), brisk: r.stop.kind === "turn" }, from: after });
+          segs.push({ seg: { ...walk, t0: r.stop.t1, points: this.join(-1 - i, after, pts), brisk: r.stop.kind === "turn" }, from: after });
         } else {
           walk.carry = r?.carry ?? null;
           segs.push({ seg: walk, from });
@@ -455,6 +482,11 @@ export class Actor {
         const brief = segs[segs.length - 1].seg;
         if (segs.length > 1 && brief.kind === "play" && brief.play.move.group === "general" && !KEPT.includes(brief.play.move.id) && e.start - brief.t0 < COALESCE && (brief.play.stop === null || brief.play.stop - brief.t0 < COALESCE)) segs.pop();
         const prev = segs[segs.length - 1].seg;
+        if (e.board && prev.kind === "play" && prev.play.move.id === e.animation && prev.play.stop === null) {
+          const board = e.board;
+          segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, board, ctx: { ...prev.play.ctx, board } } };
+          continue;
+        }
         const m = move(e.animation);
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = handoffOf(m.id);
@@ -472,10 +504,10 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null };
+        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, started: t0 };
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null };
+        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         let turn = this.turns.get(i);
         if (turn === undefined) {
           turn = fresh ? { by: 0, lead: 0 } : turnOf(from, playAt(play, t0).frame);
@@ -624,6 +656,8 @@ export class Actor {
         lit: general ? 0 : i === segs.length - 1 ? pf.lit : 0,
         seats: seg.play.seats ?? null,
         tv: seg.play.tv ?? null,
+        board: seg.play.board ?? null,
+        started: seg.play.start,
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,

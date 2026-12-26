@@ -41,7 +41,7 @@ Güncelleme adresi Collective adresiyle aynı sırayı izler: önce kurumun verd
 |---|---|
 | `BLACKSHARD_UPDATES=off` | Güncellemeyi tamamen kapatır: denetim, indirme ve kurulum yapılmaz, önceden saklanmış bir paket silinir. Güncellemeler satırı ve güncelleme ekranları güncellemeleri kurumun yönettiğini söyler. Başka her değer güncellemeyi açık bırakır. |
 | `BLACKSHARD_UPDATE_URL` | Kurumun kendi `latest.json` adresi. Buradan gelen paketler de aynı açık anahtarla doğrulanır; yani kurum BlackShard'ın imzalı paketlerini yansıtır, kendi paketini imzalayamaz. Adres `https://` olmalıdır (yerel yansılar ve testler için `http://127.0.0.1`, `localhost` ya da `[::1]` kabul edilir). Geçersiz adres Güncellemeler satırında böyle anlatılır. |
-| hiçbiri | Derleme varsayılanı: derlemede verilen `BLACKSHARD_DEFAULT_UPDATE_URL`. Resmî sürümler `https://github.com/egedursun/blackshard-engram/releases/latest/download/latest.json` kullanır. Bu değer olmadan derlenenler, örneğin geliştirici sürümleri, kendini güncellemez. |
+| hiçbiri | Derleme varsayılanı: derlemede verilen `BLACKSHARD_DEFAULT_UPDATE_URL`. Resmî sürümler `https://github.com/egedursun/blackshard-engram/releases/latest/download/latest.json` kullanır. Bu değer olmadan derlenenler, örneğin geliştirici sürümleri, kendini güncellemez; Güncellemeler satırı ve güncelleme ekranı derlemede güncelleme adresi olmadığını söyler. |
 
 Adres kurumun kendi adresiyse, kendini güncelleyemeyen bir paketin "Yeni sürüm var" bildirimi BlackShard'ın sürüm sayfasını açmak yerine BT ekibine başvurmayı söyler.
 
@@ -57,7 +57,7 @@ Veri klasöründe `updates/` altında:
 
 ## Veritabanı göçünden önceki görüntü
 
-Yeni sürüm ilk açılışta bir veritabanını (profil veritabanı ya da profil listesi) göç ettirmeden önce onun anlık görüntüsünü `VACUUM INTO` ile yanına alır: `blackshard.db.before-update`. Göç ya da ardından gelen veri doldurma bozulursa veritabanı bu görüntüden olduğu gibi geri konur ve uygulama hatayı gösterir; veri bir önceki sürümdeki hâlinde kalır. Yalnızca son görüntü tutulur, bir sonraki güncellemede yenisiyle değişir. Görüntü dışa aktarıma ve Cloud Sync'e girmez.
+Yeni sürüm ilk açılışta bir veritabanını (profil veritabanı ya da profil listesi) göç ettirmeden önce onun anlık görüntüsünü `VACUUM INTO` ile yanına alır: `blackshard.db.before-update`. Göç ya da ardından gelen veri doldurma bozulursa veritabanı bu görüntüden olduğu gibi geri konur ve uygulama hatayı gösterir; veri bir önceki sürümdeki hâlinde kalır. Yalnızca son görüntü tutulur, bir sonraki güncellemede yenisiyle değişir. Görüntü dışa aktarıma ve Cloud Sync'e girmez. Görüntü, eksik bir adım olduğu her durumda alınır; geç gelen küçük numaralı bir adım tek başına eksik olduğunda da. Yeni bir veritabanı ve bütün adımları uygulanmış bir veritabanı için görüntü alınmaz.
 
 ## Sürümler
 

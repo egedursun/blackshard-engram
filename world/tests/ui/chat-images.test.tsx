@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { IMAGE_EDGE_PX, jpegName, prepared, sniff, type ImageWindow } from "../../src/media/images";
-import { RECEIVED_IMAGE, SENT_IMAGE } from "../../src/ui/chat/media";
+import { IMAGE_EAGER_MS, IMAGE_STALL_MS, RECEIVED_IMAGE, SENT_IMAGE, SENT_WAITING } from "../../src/ui/chat/media";
+import { rememberPreview } from "../../src/panel/previews";
 import { forgetPreviews } from "../../src/panel/previews";
 import { msg, rig, settle, snapshot } from "./rig";
 
@@ -188,5 +189,118 @@ describe("a sent image shows in the bubble", () => {
     }
     expect(r.c.ui.toasts.map((t) => t.title)).toContain("Bu görsel açılamadı; dosya olarak eklendi.");
     expect((r.api.upload.mock.calls[0][0] as File).name).toBe("foto.heic");
+  });
+});
+
+describe("a sent image never leaves a blank box", () => {
+  const sentImage = { attachment_id: 41, name: "Ekran.jpg", mime: "image/jpeg", size: 32, chars: null };
+  const row = () => msg({ message_id: 90, seq: 9, role: "person", text: "Hangi anıydı bu", attachments: [sentImage] });
+
+  async function opened(lang: "tr" | "en" = "tr") {
+    const r = await rig({ messages: [row()], deps: { lang } });
+    const status = vi.fn(async () => 404);
+    (r.api as unknown as { attachmentStatus: typeof status }).attachmentStatus = status;
+    r.push(snapshot());
+    await act(() => r.c.select(1));
+    await settle();
+    return { r, status };
+  }
+
+  const img = (r: Awaited<ReturnType<typeof rig>>) => r.$('li[data-id="90"] [data-sent-file="image"] img') as HTMLImageElement;
+
+  it("waits in a visible box and shows the image once it loads", async () => {
+    const { r } = await opened();
+    const box = r.$('li[data-id="90"] [data-chat-media]')!;
+    expect(box.getAttribute("data-image-state")).toBe("loading");
+    expect(img(r).className).toContain(SENT_WAITING);
+    expect(r.$('li[data-id="90"] [data-image-wait]')).not.toBeNull();
+    await act(async () => {
+      fireEvent.load(img(r));
+    });
+    expect(box.getAttribute("data-image-state")).toBe("ready");
+    expect(img(r).className).not.toContain(SENT_WAITING);
+    expect(r.$('li[data-id="90"] [data-image-wait]')).toBeNull();
+  });
+
+  it("falls back from a dead preview to the server copy without a broken state", async () => {
+    forgetPreviews();
+    rememberPreview(41, "blob:http://world.test/olu");
+    const { r, status } = await opened();
+    expect(img(r).getAttribute("src")).toBe("blob:http://world.test/olu");
+    await act(async () => {
+      fireEvent.error(img(r));
+    });
+    expect(img(r).getAttribute("src")).toBe("/api/attachments/41");
+    expect(r.$('li[data-id="90"] [data-image-state="broken"]')).toBeNull();
+    expect(status).not.toHaveBeenCalled();
+    forgetPreviews();
+  });
+
+  it.each(["tr", "en"] as const)("says the image failed, offers a retry and logs the attachment and status (%s)", async (lang) => {
+    const { r, status } = await opened(lang);
+    await act(async () => {
+      fireEvent.error(img(r));
+    });
+    await settle();
+    const broken = r.$('li[data-id="90"] [data-image-state="broken"]')!;
+    expect(broken.textContent).toContain(lang === "tr" ? "Bu görsel yüklenemedi." : "This image couldn't be loaded.");
+    const retry = r.$('[data-action="image-retry"]')!;
+    expect(retry.textContent).toContain(lang === "tr" ? "Yeniden dene" : "Try again");
+    expect(status).toHaveBeenCalledWith(41);
+    expect(r.sent).toContainEqual({ type: "image_failed", attachment_id: 41, status: 404, stalled: false });
+    await act(async () => {
+      fireEvent.click(retry);
+    });
+    expect(img(r).getAttribute("src")).toBe("/api/attachments/41?retry=1");
+  });
+
+  it("keeps a failure report that came before the socket opened and sends it once it does", async () => {
+    const { r } = await opened();
+    r.setSocket("closed");
+    await act(async () => {
+      fireEvent.error(img(r));
+    });
+    await settle();
+    const reports = () => r.sent.filter((m) => (m as { type?: string }).type === "image_failed");
+    expect(reports()).toHaveLength(1);
+    r.setSocket("open");
+    expect(reports()).toEqual([
+      { type: "image_failed", attachment_id: 41, status: 404, stalled: false },
+      { type: "image_failed", attachment_id: 41, status: 404, stalled: false },
+    ]);
+    r.setSocket("open");
+    expect(reports()).toHaveLength(2);
+  });
+
+  it("an image that never starts loading turns eager, then shows the retry and logs a stall", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const seen: ((items: { isIntersecting: boolean }[]) => void)[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: (items: { isIntersecting: boolean }[]) => void) {
+          seen.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const { r } = await opened();
+      expect(img(r).getAttribute("loading")).toBe("lazy");
+      act(() => seen.forEach((cb) => cb([{ isIntersecting: true }])));
+      await act(async () => {
+        vi.advanceTimersByTime(IMAGE_EAGER_MS);
+      });
+      expect(img(r).getAttribute("loading")).toBe("eager");
+      await act(async () => {
+        vi.advanceTimersByTime(IMAGE_STALL_MS);
+      });
+      await settle();
+      expect(r.$('li[data-id="90"] [data-image-state="broken"]')).not.toBeNull();
+      expect(r.sent).toContainEqual({ type: "image_failed", attachment_id: 41, status: 404, stalled: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

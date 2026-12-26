@@ -80,6 +80,36 @@ export function startupBudget(): Plugin {
   };
 }
 
+export const SHIKI_THEME = /[\\/]@shikijs[\\/]themes[\\/]dist[\\/]([\w-]+)\.mjs$/;
+
+export const SHIKI_ONIGURUMA = /[\\/]@shikijs[\\/]engine-oniguruma[\\/]/;
+
+export function shippedThemes(bundle: Record<string, { type: string }>): string[] {
+  const chunks = Object.values(bundle).filter((c): c is BuiltChunk => c.type === "chunk");
+  return [...new Set(chunks.flatMap((c) => c.moduleIds.map((id) => id.match(SHIKI_THEME)?.[1]).filter((t): t is string => !!t)))].sort();
+}
+
+export function highlightProblems(bundle: Record<string, { type: string }>): string[] {
+  const problems: string[] = [];
+  const themes = shippedThemes(bundle);
+  if (themes.length > 1) problems.push(`${themes.length} code colour themes ship (${themes.join(", ")}); the chat highlighter uses one`);
+  for (const c of Object.values(bundle).filter((c): c is BuiltChunk => c.type === "chunk")) {
+    if (c.moduleIds.some((id) => SHIKI_ONIGURUMA.test(id))) problems.push(`${c.fileName} ships the Oniguruma regex engine; code colouring uses the JavaScript engine`);
+  }
+  return problems;
+}
+
+export function highlightBudget(): Plugin {
+  return {
+    name: "engram-world-highlight-budget",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const found = highlightProblems(bundle as unknown as Record<string, { type: string }>);
+      if (found.length) this.error(`highlight budget: ${found.join("; ")}`);
+    },
+  };
+}
+
 export const NO_SERVER_NOTE = "Engram World: ENGRAM_WORLD_SERVER is not set, so /api and /ws are not proxied and the screen starts offline. Point it at a world server you started for development, e.g. ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev";
 
 export function devProxy(server: string | undefined) {
@@ -111,6 +141,7 @@ export const ROOM_DRAWS: Record<string, number> = {
   inceleme: 223,
   gorusme: 113,
   lab: 112,
+  bar: 165,
   muzik: 112,
   teras: 100,
   oyun: 112,
@@ -186,7 +217,7 @@ const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), musicFiles()],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles()],
   server: {
     port: 5390,
     strictPort: true,
@@ -211,6 +242,7 @@ export default defineConfig({
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "scene", test: /[\\/]src[\\/](anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
+            { name: "words", test: /[\\/]src[\\/]panel[\\/](strings|field-words)\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
           ],
         },
       },
@@ -219,7 +251,7 @@ export default defineConfig({
   test: {
     testTimeout: 180000,
     projects: [
-      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node", setupFiles: ["tests/moves.ts"] } },
+      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
       { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },
