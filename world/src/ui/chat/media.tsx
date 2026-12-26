@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AudioLines, ChevronLeft, ChevronRight, Download, File, FileArchive, FileCode2, FileSpreadsheet, FileText, FileX, Film, ImageOff, Info, Loader2, Music, Pause, Play, VolumeX } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, Download, File, FileArchive, FileCode2, FileSpreadsheet, FileText, FileX, Film, ImageOff, Info, Loader2, Music, Pause, Play, RotateCw, VolumeX } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
@@ -225,16 +225,22 @@ export function FileCard({ url, name, size, mime, note, className, probe = false
   );
 }
 
-function MissingTile({ name, className }: { name: string; className?: string }) {
+function MissingTile({ name, className, onRetry }: { name: string; className?: string; onRetry?: () => void }) {
   const t = useUi();
   return (
-    <span className={cn("flex w-full max-w-sm items-start gap-3 rounded-xl bg-muted/20 px-3.5 py-3 text-left ring-1 ring-inset ring-border/60", className)}>
+    <span data-image-state={onRetry ? "broken" : undefined} className={cn("flex w-full max-w-sm items-start gap-3 rounded-xl bg-muted/20 px-3.5 py-3 text-left ring-1 ring-inset ring-border/60", className)}>
       <ImageOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0 space-y-0.5">
         <span className="block truncate text-[13px] font-medium text-foreground/85" title={name}>
           {name}
         </span>
-        <span className="block text-[12px] leading-5 text-muted-foreground">{t.media.missingTitle}</span>
+        <span className="block text-[12px] leading-5 text-muted-foreground">{onRetry ? t.media.imageFailed : t.media.missingTitle}</span>
+        {onRetry && (
+          <button type="button" data-action="image-retry" onClick={onRetry} className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-md text-[12px] font-medium text-foreground/85 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+            <RotateCw className="size-3.5" aria-hidden="true" />
+            {t.media.retry}
+          </button>
+        )}
       </span>
     </span>
   );
@@ -289,26 +295,93 @@ export function useMedia(entry: MediaEntry): { open: () => void; standalone: Rea
   return { open, standalone: alone ? <Lightbox entries={[entry]} index={0} onIndex={() => undefined} onClose={() => setAlone(false)} /> : null };
 }
 
-export const ChatImage = memo(function ChatImage({ id, url, name, size, className, imageClassName, onBroken }: { id: string; url: string; name: string; size?: number; className?: string; imageClassName?: string; onBroken?: () => void }) {
+export const IMAGE_EAGER_MS = 3_000;
+export const IMAGE_STALL_MS = 20_000;
+
+export function retried(url: string, attempt: number): string {
+  if (!attempt || url.startsWith("blob:") || url.startsWith("data:")) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}retry=${attempt}`;
+}
+
+export const ChatImage = memo(function ChatImage({ id, url, fallback, name, size, className, imageClassName, waitingClassName, onBroken }: { id: string; url: string; fallback?: string; name: string; size?: number; className?: string; imageClassName?: string; waitingClassName?: string; onBroken?: (stalled: boolean) => void }) {
   const t = useUi();
   const [broken, setBroken] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [eagerSrc, setEagerSrc] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [fell, setFell] = useState(false);
+  const box = useRef<HTMLButtonElement>(null);
+  const shown = retried(fell && fallback ? fallback : url, attempt);
+  const loaded = loadedSrc === shown;
+  const eager = eagerSrc === shown;
   const date = useContext(MediaDate);
-  const entry = useMemo(() => ({ id, url, name, size, date }), [id, url, name, size, date]);
+  const entry = useMemo(() => ({ id, url: fell && fallback ? fallback : url, name, size, date }), [id, url, fallback, fell, name, size, date]);
   const { open, standalone } = useMedia(entry);
-  if (broken) return <MissingTile name={name} className={className} />;
+  const reported = useRef(onBroken);
+  reported.current = onBroken;
+  const fail = useCallback(
+    (stalled: boolean) => {
+      if (!stalled && fallback && !fell && fallback !== url) {
+        setFell(true);
+        return;
+      }
+      setBroken(true);
+      reported.current?.(stalled);
+    },
+    [fallback, fell, url],
+  );
+  useEffect(() => {
+    const el = box.current;
+    const Observer = el?.ownerDocument.defaultView?.IntersectionObserver;
+    if (!el || loaded || broken || typeof Observer !== "function") return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const seen = new Observer((items) => {
+      if (!items.some((i) => i.isIntersecting)) return;
+      seen.disconnect();
+      timers.push(setTimeout(() => setEagerSrc(shown), IMAGE_EAGER_MS));
+      timers.push(setTimeout(() => fail(true), IMAGE_STALL_MS));
+    });
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      timers.forEach(clearTimeout);
+    };
+  }, [shown, loaded, broken, fail]);
+  if (broken)
+    return (
+      <MissingTile
+        name={name}
+        className={className}
+        onRetry={() => {
+          setBroken(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
   return (
     <>
       <button
+        ref={box}
         type="button"
         data-chat-media={id}
+        data-image-state={loaded ? "ready" : "loading"}
         onClick={open}
         aria-label={t.media.enlarge(name)}
-        className={cn("group relative block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/70 outline-none transition-shadow hover:ring-border focus-visible:ring-2 focus-visible:ring-ring", className)}
+        aria-busy={!loaded || undefined}
+        className={cn("group relative block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/70 outline-none transition-shadow hover:ring-border focus-visible:ring-2 focus-visible:ring-ring", !loaded && "animate-pulse motion-reduce:animate-none", className)}
       >
-        <img data-file="image" src={url} alt={name} loading="lazy" draggable={false} onError={() => {
-            setBroken(true);
-            onBroken?.();
-          }} className={cn("block max-h-80 max-w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02] motion-reduce:transition-none", imageClassName)} />
+        <img
+          key={shown}
+          data-file="image"
+          src={shown}
+          alt={name}
+          loading={eager ? "eager" : "lazy"}
+          draggable={false}
+          onLoad={() => setLoadedSrc(shown)}
+          onError={() => fail(false)}
+          className={cn("block max-h-80 max-w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02] motion-reduce:transition-none", imageClassName, !loaded && waitingClassName)}
+        />
+        {!loaded && <Loader2 data-image-wait className="pointer-events-none absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-1/2 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />}
       </button>
       {standalone}
     </>
@@ -726,7 +799,9 @@ export function fileKind(mime: string): "image" | "video" | "audio" | "file" {
   return "file";
 }
 
-export type StackedFile = { key: string; url: string; preview?: string | null; name: string; size: number; mime: string; note?: string };
+export type StackedFile = { key: string; url: string; preview?: string | null; name: string; size: number; mime: string; note?: string; onBroken?: (stalled: boolean) => void };
+
+export const SENT_WAITING = "min-w-24";
 
 export const SENT_IMAGE = "h-28 max-w-[220px] max-md:h-24 max-md:max-w-[9rem]";
 export const RECEIVED_IMAGE = "max-h-80 min-h-24 min-w-24 max-w-[28rem] object-contain max-md:max-w-[16rem]";
@@ -742,7 +817,7 @@ export function FileStack({ files, side, label, autoPlay = false }: { files: rea
         return (
           <li key={f.key} data-sent-file={sent ? kind : undefined} data-received-file={sent ? undefined : kind} className={kind === "image" ? "min-w-0" : sent ? (kind === "video" ? "w-full max-w-xs" : "w-full max-w-sm") : "w-full max-w-[340px]"}>
             {kind === "image" ? (
-              <ChatImage id={f.key} url={f.preview ?? f.url} name={f.name} size={f.size} imageClassName={sent ? SENT_IMAGE : RECEIVED_IMAGE} />
+              <ChatImage id={f.key} url={f.preview ?? f.url} fallback={f.preview ? f.url : undefined} name={f.name} size={f.size} imageClassName={sent ? SENT_IMAGE : RECEIVED_IMAGE} waitingClassName={sent ? SENT_WAITING : undefined} onBroken={f.onBroken} />
             ) : kind === "video" ? (
               <VideoCard url={f.url} name={f.name} size={f.size} />
             ) : kind === "audio" ? (

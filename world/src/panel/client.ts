@@ -57,6 +57,7 @@ export type Api = {
   conversations(q: ConversationQuery): Promise<ConversationPage>;
   rename(id: number, title: string): Promise<ConversationView>;
   remove(id: number): Promise<void>;
+  attachmentStatus?(id: number): Promise<number | null>;
   working(id: number): Promise<Working[]>;
   messages(id: number, offset: number): Promise<MessagePage>;
   retry(id: number): Promise<void>;
@@ -151,6 +152,13 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     working: async (id) => (await call<{ working: Working[] }>("GET", `/api/conversations/${id}/working`)).working,
     messages: (id, offset) => call<MessagePage>("GET", `/api/conversations/${id}/messages?offset=${offset}`),
     retry: (id) => call<void>("POST", `/api/messages/${id}/retry`),
+    async attachmentStatus(id) {
+      try {
+        return (await fetcher(`${base}/api/attachments/${id}`, { method: "HEAD", credentials: "same-origin", cache: "no-store" })).status;
+      } catch {
+        return null;
+      }
+    },
     async upload(file) {
       const r = await fetcher(`${base}/api/attachments?name=${encodeURIComponent(file.name)}`, {
         method: "POST",

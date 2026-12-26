@@ -903,6 +903,11 @@ pub enum ScreenMessage {
     Read {
         conversation_id: i64,
     },
+    ImageFailed {
+        attachment_id: i64,
+        status: Option<u16>,
+        stalled: bool,
+    },
     Snapshot,
 }
 
