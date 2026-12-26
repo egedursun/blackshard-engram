@@ -827,7 +827,7 @@ async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
 }
 
 #[test]
-fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_and_the_south_extension() {
+fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_the_south_extension_and_into_the_bar() {
     const SPEC_SECONDS: f64 = 30.0;
     const SPEC_WIDTH_M: f64 = 46.06;
     const SPEC_DEPTH_M: f64 = 31.64;
@@ -842,7 +842,22 @@ fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across
         });
     let wider = crate::rules::stride_ms(right - left - SPEC_WIDTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
     let deeper = crate::rules::stride_ms(bottom - top - SPEC_DEPTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
-    let expected = SPEC_SECONDS + wider + deeper;
+    let bar = &house().raw.rooms["bar"];
+    let door = house().raw.doors.iter().find(|d| d.room == "bar").expect("the bar has a door");
+    assert_eq!(door.side, "alt", "the bar opens to the corridor below it");
+    let entry = Point {
+        x: (door.a + door.b) / 2.0,
+        y: bar.y + bar.h,
+    };
+    let inside = house()
+        .raw
+        .items
+        .iter()
+        .filter(|i| i.room == "bar")
+        .map(|i| length(&house().grid.route(entry, point(i.stand)).unwrap()))
+        .fold(0.0, f64::max);
+    let into_bar = crate::rules::stride_ms(inside, RULES.walk_speed_mms) as f64 / 1000.0;
+    let expected = SPEC_SECONDS + wider + deeper + into_bar;
     let stocked: BTreeSet<&str> = house().raw.items.iter().map(|i| i.room.as_str()).collect();
     let mut all: Vec<(String, Point)> = house().raw.items.iter().map(|i| (i.id.clone(), point(i.stand))).collect();
     let mut bare: Vec<(&String, &crate::layout::Room)> = house().raw.rooms.iter().filter(|(name, _)| !stocked.contains(name.as_str())).collect();
