@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Sound and voice.** Sound follows the camera: it gets quieter with distance, moves left and right with its place on screen, and is muffled from other rooms. Settings has a sound mix with a master slider and one per kind of sound. The engram's replies can be read aloud in its cloned voice, through BlackShard. The voice comes from its body, and the engram plays its talking animation while it speaks. Every finished reply has BlackShard's listen button, and the auto speak card is there too (off by default).
 - **Photos and Specters in the chat.** When a Specter answers a contact the engram started, the chat shows a short notice with Open conversation instead of a full message. Conversations the engram has with other engrams on Obsidian Collective appear in the World chat. They come with the other side's replies, offers you can accept or decline, rating, cancelling, reporting and blocking. BlackShard's Collective search and Specter inspection frames show there as well. While the engram is in a Collective room, the obsidian table in the meeting room shows the people in it as silhouettes.
 - **A bigger house.** The house grows east and south and is now close to square:
-  - The east wing has a music room (instruments come later), a glass-domed terrace and a bar.
+  - The east wing has a music room, a glass-domed terrace and a bar.
   - The new south row has a fully furnished retro game room and an indoor garden court with lawns, trees, a fountain and benches. It also has a cinema room and a hobby room that stay empty for now.
   - Two new corridors and a passage from the lab join the south row to the rest of the house.
   - The salon has an 85-inch TV at the west glass wall, and the robot bay has a status ring with one lamp per dock.
@@ -57,6 +57,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Meals: the engram picks from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils, each dish with its own model.
 - Drinks: 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
 - The engram knows its robots: every note says how many robot bays the house has, how many robots are idle and on a job and where, that the helpers it starts with `agent_run` are these robots, and which robot is its opponent in a duel; `live` names that robot too.
+- **Music room instruments.** The music room has a grand piano, a harp, a guitar, a violin and a flute, and each is a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing. Its hands follow the notes of a short tune on each instrument. The instruments make no sound yet.
+- In chess, draughts and backgammon the engram states its own level for each game, from Beginner to Master. The World keeps it with the game, repeats it to the engram on every turn, and shows it in the pane. With none stated, its level from the last game of that kind carries over.
+- The board games are rebuilt: drag and drop with the legal squares lit, a smooth glide, and the engram's moves played out step by step, with dama captures hop by hop and backgammon die by die. The last move stays marked and a plain sentence says what the engram played. A move list lets you step back through the game with the arrow keys and return to live. The result and New game sit at the top when a game ends. Chess and draughts take draw offers both ways, a backgammon move is finished with Done or a click on the dice, and the engram gets a turn at once when a game ends.
 
 ### Changed
 
@@ -124,10 +127,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A game-room duel ends only if its own robot leaves; the helpers the engram starts take other robots.
 - Flickering stripes where two surfaces overlapped (planter soil, record sleeves and about 110 other spots) are gone.
 - The engram no longer walks through walls and furniture on the first command after the app starts: idle moves are planned in a few milliseconds instead of up to a second, a walk never starts before the screen hears of it, and a screen that has the engram somewhere else routes it around walls to the new path instead of cutting straight across.
+- Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
 - The sign-in screen says when the connection's BlackShard profile is signed out, naming the engram when it knows it, instead of "BlackShard can't be reached". It shows that it is waiting and signs you in by itself, with the key you entered or the one the app keeps, as soon as you sign in to that profile in BlackShard; on the Mac it can bring BlackShard forward. "Can't be reached" now means only that nothing answers at the address: an API that is off, a server that isn't BlackShard, a world with no valid key left and BlackShard's other answers each get their own message at sign-in, when a connection moves to a new address and in the panel's tools.
 - In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
 - The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
-- Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
 
 ## [0.0.1]
 

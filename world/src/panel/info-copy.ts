@@ -134,7 +134,7 @@ const tr: InfoCopy = {
       rooms: { value: "17", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "44", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "49", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -255,7 +255,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 44 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 49 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -286,7 +286,7 @@ const tr: InfoCopy = {
       bath: { name: "Banyo", body: "Duş, diş ve tuvalet" },
       gym: { name: "Spor odası", body: "Hareket ihtiyacı; burada oyalanma yoktur" },
       robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
-      music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
+      music: { name: "Müzik odası", body: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi" },
       terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
       bar: { name: "Bar", body: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer" },
       game: { name: "Oyun odası", body: "Güney kanadında, iç bahçenin yanında neon ışıklı oyun salonu" },
@@ -430,7 +430,7 @@ const en: InfoCopy = {
       rooms: { value: "17", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "44", label: "pastimes that touch no need" },
+      pastimes: { value: "49", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -551,7 +551,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope: 44 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 49 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -582,7 +582,7 @@ const en: InfoCopy = {
       bath: { name: "Bathroom", body: "Shower, teeth and toilet" },
       gym: { name: "Gym", body: "The movement need; there are no pastimes here" },
       robots: { name: "Robots", body: "The helpers' bays and the robot station" },
-      music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
+      music: { name: "Music room", body: "Piano, harp, guitar, violin and flute, and a listening corner" },
       terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
       bar: { name: "Bar", body: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool" },
       game: { name: "Game room", body: "A neon-lit game room in the south wing, next to the indoor garden" },
