@@ -41,7 +41,7 @@ Updates follow the same order as the Collective address: an environment variable
 |---|---|
 | `BLACKSHARD_UPDATES=off` | Turns updates off entirely: no checks, no downloads, no installs, and a package saved before is discarded. The Updates row and the update screens say the organization manages updates. Any other value leaves updates on. |
 | `BLACKSHARD_UPDATE_URL` | The organization's own `latest.json`. Packages from it are verified with the same public key, so an organization mirrors BlackShard's signed packages; it can't sign its own. The address must be `https://` (a loopback `http://127.0.0.1`, `localhost` or `[::1]` address is accepted for local mirrors and tests). An invalid address is reported as such in the Updates row. |
-| none | The build default: `BLACKSHARD_DEFAULT_UPDATE_URL` at build time. Official builds use `https://github.com/egedursun/blackshard-engram/releases/latest/download/latest.json`. Builds without it, such as development builds, don't update themselves. |
+| none | The build default: `BLACKSHARD_DEFAULT_UPDATE_URL` at build time. Official builds use `https://github.com/egedursun/blackshard-engram/releases/latest/download/latest.json`. Builds without it, such as development builds, don't update themselves, and their Updates row and update screen say the build has no update address. |
 
 When the address is the organization's own, the "A new version is out" notice of a package that can't update itself asks the user to contact IT instead of opening BlackShard's release page.
 

@@ -24,7 +24,7 @@ export function ReplyNotice({ m, messages, autoPlay = null }: { m: MessageView; 
             <Reply className="size-2.5 text-brand-lavender" aria-hidden="true" />
           </span>
         </span>
-        <span className="min-w-0 truncate text-[12.5px] text-muted-foreground">
+        <span className="min-w-0 text-[12.5px] [overflow-wrap:anywhere] text-muted-foreground">
           <span className="font-medium text-foreground/90">{reply.name}</span> {N.replied}
         </span>
         <Clock at={m.created_at} className="shrink-0 text-[11px] text-muted-foreground/80" />

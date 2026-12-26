@@ -138,6 +138,8 @@ fn overrides(body: &Value) -> Result<Overrides, RequestError> {
             "association_size" => out.association_size = Some(whole()?),
             "association" => out.association = Some(value.as_bool().ok_or_else(|| invalid_param(&field))?),
             "specter" => out.specter = Some(value.as_str().ok_or_else(|| invalid_param(&field))?.trim().to_string()),
+            "speaker" if value.is_string() => {}
+            "speaker" => return Err(invalid_param(&field)),
             _ => return Err(unsupported_param(&field)),
         }
     }
@@ -172,6 +174,7 @@ pub struct Parsed {
     pub files: Vec<File>,
     pub history: Vec<(String, String)>,
     pub user: Option<String>,
+    pub learned: Option<Option<String>>,
     pub metadata: Option<Value>,
 }
 
@@ -594,8 +597,9 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
         Some(Value::String(s)) => crate::agent::clean_speaker(s),
         Some(_) => return Err(invalid_param("user")),
     };
+    let learned = body.get("blackshard").and_then(Value::as_object).and_then(|m| m.get("speaker")).map(|v| v.as_str().and_then(crate::agent::clean_speaker));
     let metadata = body.get("metadata").filter(|m| m.is_object()).cloned();
-    Ok(Parsed { stream, include_usage, options, text, asked, images, links, audios, files, history, user, metadata })
+    Ok(Parsed { stream, include_usage, options, text, asked, images, links, audios, files, history, user, learned, metadata })
 }
 
 pub fn usage(outcome: Option<&Value>) -> Value {
@@ -824,6 +828,11 @@ mod tests {
         let applied = asked.apply(crate::chat::ChatSettings::default());
         assert_eq!((applied.max_turns, applied.query_count, applied.retrieval_size, applied.association, applied.association_size, applied.context_tokens, applied.specter.as_str()), (7, 3, 20, false, 2, 400_000, "expert"));
         assert_eq!(with("blackshard", json!({})).unwrap().options.overrides, Overrides::default(), "an empty object keeps every setting");
+        assert_eq!(with("blackshard", json!({})).unwrap().learned, None, "without a speaker the request is the key's");
+        assert_eq!(with("blackshard", json!({ "speaker": null })).unwrap().learned, Some(None), "a conversation nobody has named yet");
+        assert_eq!(with("blackshard", json!({ "speaker": "  Kumsal   Deniz " })).unwrap().learned, Some(Some("Kumsal Deniz".into())));
+        assert_eq!(with("blackshard", json!({ "speaker": "   " })).unwrap().learned, Some(None));
+        assert_eq!(with("blackshard", json!({ "speaker": 7 })).unwrap_err().code, "invalid_parameter");
         assert_eq!(with("blackshard", json!({ "max_turns": null })).unwrap().options.overrides, Overrides::default());
         assert_eq!(with("blackshard", json!({ "max_turns": "7" })).unwrap_err().code, "invalid_parameter");
         assert_eq!(with("blackshard", json!({ "max_turns": -1 })).unwrap_err().code, "invalid_parameter");

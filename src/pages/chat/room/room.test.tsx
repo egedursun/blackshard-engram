@@ -35,7 +35,7 @@ function view(): RoomView {
 
 function state(to: string[], setTo: (ids: string[]) => void): RoomState {
   const v = view();
-  return { view: v, specters: new Map(), present: v.people, faces: new Map(v.people.map((p) => [p.peer, { name: p.name, photo: null }])), to, setTo, total: v.people.filter((p) => to.includes(p.peer)).reduce((s, p) => s + p.priceMicro, 0), error: null, setError: () => undefined, busy: false, change: async () => [], reload: () => undefined, byChat: new Map(), people: new Map() };
+  return { view: v, specters: new Map(), present: v.people, faces: new Map(v.people.map((p) => [p.peer, { name: p.name, photo: null }])), to, setTo, total: v.people.filter((p) => to.includes(p.peer)).reduce((s, p) => s + p.priceMicro, 0), error: null, setError: () => undefined, specterError: null, specterDetail: null, retrySpecters: () => undefined, busy: false, change: async () => [], reload: () => undefined, byChat: new Map(), people: new Map() };
 }
 
 beforeEach(() => {
