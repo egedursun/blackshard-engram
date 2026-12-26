@@ -74,7 +74,10 @@ fn every_game_sound_is_named_with_its_source_and_licence() {
         let id = s["id"].as_str().unwrap();
         let source = s["source"].as_str().unwrap();
         let licence = s["licence"].as_str().unwrap();
-        let row = notices.lines().find(|l| l.starts_with(&format!("| [{id}: "))).unwrap_or_else(|| panic!("run npm run desktop:licences; missing sound {id}"));
+        let row = notices
+            .lines()
+            .find(|l| l.starts_with(&format!("| [{id}: ")))
+            .unwrap_or_else(|| panic!("run npm run desktop:licences; missing sound {id}"));
         assert!(row.contains(&format!("]({source})")) && row.ends_with(&format!("| {licence} |")), "{row}");
     }
 }
