@@ -626,7 +626,7 @@ async fn react<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &A
     }
     if super::incoming::wake(app, data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
         if let Err(e) = super::turns::deliver(app, state, Arc::clone(data), session.clone(), text, Vec::new(), Some(origin)).await {
-            eprintln!("collective offer notice {session}: {e}");
+            crate::logs::line("collective_offer_notice_failed", &[("kind", crate::noted::Kind::kind(&e).into())]);
         }
     }
 }
