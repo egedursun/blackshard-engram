@@ -74,7 +74,7 @@ export function SubscriptionCard({
               <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-warning ring-1 ring-inset ring-warning/25">{L.signInRequired}</span>
             ) : null}
           </div>
-          <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere] max-md:line-clamp-none" title={summary}>
+          <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
             {summary}
           </p>
         </div>

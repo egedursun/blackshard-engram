@@ -204,7 +204,7 @@ function PartTree({ tree, openPart, onOpenPartChange, ctx }: { tree: QuestionPar
             <AccordionTrigger className="px-3 py-3">
               <span className="flex min-w-0 flex-1 flex-col gap-2">
                 <span className="flex min-w-0 items-baseline justify-between gap-3">
-                  <span className="truncate text-[14px] leading-snug font-semibold tracking-[-0.01em] text-foreground" title={part.title}>
+                  <span className="min-w-0 text-[14px] leading-snug font-semibold tracking-[-0.01em] text-pretty text-foreground">
                     {part.title}
                   </span>
                   <span className="shrink-0 text-[12px] font-normal text-muted-foreground tabular-nums">

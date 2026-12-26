@@ -18,8 +18,8 @@ const seedPhotos = () => [
   photo("w1", { ownerKind: "writing", ownerKey: "wr", caption: "Zarf", createdAt: NOW - 3000 }),
 ];
 
-function Harness({ initialMedia = [] as MediaItem[], handlers = {} as Record<string, (id: string) => void> }) {
-  const [photos, setPhotos] = useState<Photo[]>(seedPhotos());
+function Harness({ initialMedia = [] as MediaItem[], initialPhotos = seedPhotos(), handlers = {} as Record<string, (id: string) => void> }) {
+  const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
   const [items, setItems] = useState(initialMedia);
   const store = {
     media: items,
@@ -85,6 +85,14 @@ describe.each(["tr", "en"] as const)("gallery page (%s)", (lang) => {
 });
 
 describe("adding photo memories", () => {
+  test("the page size control shows only when the photos fill more than the smallest page", async () => {
+    const { unmount } = render(<Harness />);
+    expect(screen.queryByRole("combobox", { name: t.gallery.perPage })).not.toBeInTheDocument();
+    unmount();
+    render(<Harness initialPhotos={Array.from({ length: 13 }, (_, i) => photo(`p${i}`, { ownerKind: "standalone", takenOn: "2010-08-01", caption: `Foto ${i}`, createdAt: NOW - i }))} />);
+    expect(screen.getByRole("combobox", { name: t.gallery.perPage })).toBeInTheDocument();
+  });
+
   test("chosen photos get previews, captions and are saved one by one", async () => {
     setDeviceLanguage("en");
     let n = 0;

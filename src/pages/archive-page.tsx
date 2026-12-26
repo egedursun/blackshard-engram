@@ -181,7 +181,7 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
             </ul>
           )}
 
-          {page && !waiting && total > 0 && (
+          {page && !waiting && total > PAGE_SIZES[0] && (
             <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
               <Select aria-label={A.perPage} value={view.pageSize} onChange={(e) => patch({ pageSize: Number(e.target.value) })} className="w-36">
                 {PAGE_SIZES.map((n) => (
