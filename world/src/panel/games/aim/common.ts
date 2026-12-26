@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { facets } from "../../../items/facet";
 import { LIGHTS } from "../../../scene/theme";
 
 export type Part = { material: THREE.Material; geometry: THREE.BufferGeometry };
@@ -76,11 +77,12 @@ export function lights(scene: THREE.Scene, key: [number, number, number], streng
 }
 
 export function sector(r0: number, r1: number, a0: number, span: number, steps = 6): THREE.BufferGeometry {
+  const cuts = facets(steps, span);
   const pos: number[] = [];
   const p = (r: number, t: number) => [r * Math.sin(t), r * Math.cos(t), 0];
-  for (let i = 0; i < steps; i++) {
-    const a = a0 + (span * i) / steps;
-    const b = a0 + (span * (i + 1)) / steps;
+  for (let i = 0; i < cuts; i++) {
+    const a = a0 + (span * i) / cuts;
+    const b = a0 + (span * (i + 1)) / cuts;
     pos.push(...p(r0, a), ...p(r1, b), ...p(r1, a), ...p(r0, a), ...p(r0, b), ...p(r1, b));
   }
   const g = new THREE.BufferGeometry();
