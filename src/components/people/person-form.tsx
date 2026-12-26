@@ -495,7 +495,7 @@ export function PersonForm({
                   <button type="button" onClick={() => onOpenAnecdote(a.id)} className="group flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40">
                     <span className="min-w-0 flex-1">
                       <span className="block text-[12px] text-muted-foreground tabular-nums">{whenLabel(a.when)}</span>
-                      <span className="mt-0.5 line-clamp-2 block text-[13.5px] leading-6 text-foreground">{anecdoteText(a) || "…"}</span>
+                      <span className="mt-0.5 line-clamp-2 text-[13.5px] leading-6 text-foreground">{anecdoteText(a) || "…"}</span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                   </button>
