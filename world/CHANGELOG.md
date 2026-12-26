@@ -115,6 +115,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Washing the laundry is now a chore that comes after a few showers, no longer a pastime.
 
 ### Fixed
+- **Pool and bowling respond to a first-time player.**
+  - The how-to card no longer covers the game and swallows every press until Got it is clicked. Short pulsing tips sit on the table instead, and they leave after your first shot.
+  - Pool: a drag on the table always aims; a drag that starts on the cue aims or pulls depending on its first motion. A lost button or a window switch ends the drag, and Esc cancels a pull. The cursor shows what a press will do, and the power bar shows the pull in percent.
+  - Bowling: holding Roll fills the power bar once and keeps it full, so a longer hold always means a faster ball. The bar shows the power and the ball speed while you hold, the result names the speed, and only the top of the bar costs accuracy.
+  - Holding Space charges the pool shot the same way, without swinging back down.
 - No sound is lost to a slow first load anymore. Once the world is up, every sound effect decodes in the background and stays decoded, and any sound asked for before it has loaded waits for it briefly instead of being skipped. This covers moves, footsteps, doors and robots, chores, the game-room hits and the games pane.
 - Coffee and other drinks made at the machine play their preparation sounds the first time too: a move's sounds now load as the move starts, and a beat whose sound is still loading waits for it briefly instead of being dropped.
 - The World note's Turkish lines read as natural Turkish in every state. Each activity has a verbal-noun name ("flüt çalma", "su içme", "kitap okuma") or a plain noun ("duş", "kahve", the dish or the snack by name). A queued one is "Sırada: flüt çalma, sonra yemek.", a cancelled one "Sıradaki flüt çalma işi iptal oldu.", a cut one "Piyano çalma yarıda kaldı.", one a job came in on "Bu iş geldiğinde keman çalıyordum, yarıda bıraktım." or "…, önce onu bitirdim." (a snack: "Bu iş geldiğinde mutfakta ahududu yiyordum, yarıda bıraktım."), and a leftover "Yarım kalan: gitar çalma (bir iş geldi)." English is unchanged. Sound: none.

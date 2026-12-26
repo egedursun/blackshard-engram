@@ -1,9 +1,8 @@
 import { useCallback, useState, type ReactNode, type Ref } from "react";
-import { FastForward, MousePointer2 } from "lucide-react";
+import { ArrowDown, FastForward, Hand, Move, MoveHorizontal } from "lucide-react";
 import { Button } from "../../../ui/button";
 import { Keys } from "../../../ui/kbd";
 import { cn } from "../../../ui/utils";
-import { octagon } from "./outline";
 import { HUD } from "./rules";
 
 export type Tone = "mine" | "theirs" | "warn" | "plain";
@@ -51,40 +50,23 @@ export function SkipButton({ label, onSkip }: { label: string; onSkip: () => voi
   );
 }
 
-export type HintRow = { keys?: string[]; mouse?: string; label: string };
+export type CoachTip = { icon: "drag" | "pull" | "hold" | "move"; label: string; keys?: string[] };
 
-export function HintCard({ title, rows, ok, onClose }: { title: string; rows: HintRow[]; ok: string; onClose: () => void }) {
+const tipIcon = { drag: MoveHorizontal, pull: ArrowDown, hold: Hand, move: Move };
+
+export function Coach({ tips, at = "top-11" }: { tips: CoachTip[]; at?: string }) {
   return (
-    <div data-howto className="absolute inset-0 grid place-items-center bg-black/35 p-4">
-      <div className="w-full max-w-[300px] animate-result-in rounded-2xl bg-popover/95 p-3.5 ring-1 ring-white/15 motion-reduce:animate-none">
-        <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-foreground">
-          <svg width="14" height="14" viewBox="-1 -1 2 2" aria-hidden="true">
-            <polygon points={octagon(0, 0, 0.95)} className="fill-dart-flight" />
-          </svg>
-          {title}
-        </div>
-        <ul className="space-y-1.5">
-          {rows.map((r) => (
-            <li key={r.label} className="flex items-center justify-between gap-3 text-[12px] text-foreground/90">
-              <span>{r.label}</span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                {r.mouse && (
-                  <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">
-                    <MousePointer2 className="size-3" aria-hidden="true" />
-                    {r.mouse}
-                  </span>
-                )}
-                {r.keys && <Keys keys={r.keys} />}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex justify-end">
-          <Button data-action="hint-ok" size="sm" onClick={onClose} className="h-7 px-3 text-[12px]">
-            {ok}
-          </Button>
-        </div>
-      </div>
+    <div data-coach className={cn("pointer-events-none absolute inset-x-0 flex flex-wrap justify-center gap-1 px-3", at)}>
+      {tips.map((t) => {
+        const Icon = tipIcon[t.icon];
+        return (
+          <span key={t.label} className="inline-flex animate-nudge items-center gap-1.5 rounded-lg bg-black/70 px-2 py-1 text-[11.5px] font-medium text-foreground ring-1 ring-dart-flight/50 motion-reduce:animate-none">
+            <Icon className="size-3.5 text-dart-flight" aria-hidden="true" />
+            {t.label}
+            {t.keys && <Keys keys={t.keys} className="ml-0.5" />}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -110,15 +92,16 @@ export function useHint(key: string): [boolean, () => void] {
   return [seen, done];
 }
 
-export function fillMeter(rect: SVGRectElement | null, value: number): void {
+export function fillMeter(rect: SVGRectElement | null, value: number, readout?: HTMLElement | null, text?: string): void {
   if (!rect) return;
   const v = Math.max(0, Math.min(1, value));
   const h = HUD.meter.h * v;
   rect.setAttribute("y", String(HUD.meter.h - h));
   rect.setAttribute("height", String(h));
+  if (readout) readout.textContent = text ?? `${Math.round(v * 100)}%`;
 }
 
-export function Meter({ label, fill, zone, zoneTone, live, data, onDown }: { label: string; fill: Ref<SVGRectElement>; zone?: [number, number]; zoneTone?: "warn" | "good"; live: boolean; data: string; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void }) {
+export function Meter({ label, fill, readout, zone, zoneTone, live, data, onDown }: { label: string; fill: Ref<SVGRectElement>; readout?: Ref<HTMLSpanElement>; zone?: [number, number]; zoneTone?: "warn" | "good"; live: boolean; data: string; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void }) {
   const { w, h } = HUD.meter;
   return (
     <div data-meter={data} onPointerDown={onDown} className={cn("absolute top-1/2 right-2 flex -translate-y-1/2 flex-col items-center gap-1 rounded-xl bg-black/60 px-1.5 pt-1.5 pb-1 ring-1 ring-white/10", live ? "cursor-ns-resize" : "opacity-60")}>
@@ -131,6 +114,7 @@ export function Meter({ label, fill, zone, zoneTone, live, data, onDown }: { lab
         ))}
       </svg>
       <span className="text-[10px] font-medium text-muted-foreground">{label}</span>
+      {readout && <span ref={readout} data-readout className="min-w-8 text-center text-[11px] leading-tight font-semibold whitespace-pre-line text-foreground tabular-nums" />}
     </div>
   );
 }
