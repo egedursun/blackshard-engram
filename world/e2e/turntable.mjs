@@ -14,7 +14,7 @@ const BODIES = ["male", "female"];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 
 mkdirSync(out, { recursive: true });
-await build({ root, configFile: false, base: "./", logLevel: "warn", build: { outDir: dist, emptyOutDir: true, chunkSizeWarningLimit: 1e9, rollupOptions: { input: join(here, "turntable.html") } } });
+await build({ root, configFile: false, base: "./", logLevel: "warn", build: { outDir: dist, emptyOutDir: true, chunkSizeWarningLimit: 1e9, rollupOptions: { input: [join(here, "turntable.html"), join(here, "wardrobe.html")] } } });
 const gl = process.platform === "darwin" && process.env.ENGRAM_WORLD_GL !== "soft" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const browser = await chromium.launch({ headless: true, args: gl });
 const page = await browser.newPage({ viewport: { width: 2400, height: 1500 }, deviceScaleFactor: 1 });
@@ -30,7 +30,7 @@ const jobs = process.argv[4]
   : BODIES.flatMap((body) => STYLES.map((style) => ({ name: `${style}-${body}${tag ? `-${tag}` : ""}`, query: { body, style, tag } })));
 for (const job of jobs) {
   const query = new URLSearchParams(Object.entries(job.query).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  await page.goto(`http://turntable.local/e2e/turntable.html?${query}`);
+  await page.goto(`http://turntable.local/e2e/${job.page ?? "turntable"}.html?${query}`);
   await page.waitForFunction(() => document.title === "ready", null, { timeout: 120_000 });
   const file = join(out, `${job.name}.png`);
   mkdirSync(dirname(file), { recursive: true });

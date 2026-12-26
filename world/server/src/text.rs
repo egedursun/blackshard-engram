@@ -61,6 +61,7 @@ pub enum Code {
     WorldNotOpen,
     LiveRobot,
     LiveBadInput,
+    LiveWear,
     ActivityBadInput,
     ActivityNotFound,
     LiveDescription,
@@ -278,14 +279,18 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag ya da treadmill olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. Yalnızca stop da verilebilir.",
             "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag or treadmill, channel only applies to tv and is one of the listed channels, book only applies to read: title has at most 120 characters, author at most 80, and genre is one of the listed genres. stop may also be given alone.",
         ),
+        Code::LiveWear => (
+            "Bunu giyemezsin. Her parça kendi yerine giyilir, elbise, tulum ve bornoz üst ve altla birlikte giyilmez, üstünde bir üst ya da ceket ve bir alt ya da tek parça olur, renk ve desen yalnızca alan parçalara verilir.",
+            "You can't wear that. Each piece goes in its own place, a dress, jumpsuit or bathrobe isn't worn with a top or a bottom, you wear a top or a jacket and a bottom or a one-piece, and only pieces that take a colour or a pattern get one.",
+        ),
         Code::ActivityBadInput => (
             "activity girdisi geçersiz. Zamanlar ISO 8601'dir, kind tool, life ya da leisure, actor agent ya da robot, sort newest, oldest, longest, shortest ya da (query ile) relevance olur, limit en fazla 100'dür.",
             "The activity input is not valid. Times are ISO 8601, kind is tool, life or leisure, actor is agent or robot, sort is newest, oldest, longest, shortest or (with a query) relevance, and limit is at most 100.",
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. These change no need. Coffee, wine, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. wardrobe yatak odasındaki dolabın başında giyinmektir; wear ile ne giyileceği verilebilir: shortcut hazır bir kombin, colour onun rengi, pieces giyilecek parçalar (piece, colour, pattern), remove çıkarılacak yerler ya da parçalardır. Her parça kendi yerine giyilir, elbise, tulum ve bornoz üst ve altla birlikte giyilmez. wear verilmezse ne giyileceğini World seçer. Yeni kıyafet giyinme bitince üstünde olur. Uyku bu iş bitince başlar.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. These change no need. Coffee, wine, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. wardrobe is getting dressed at the wardrobe in the bedroom; wear says what to put on: shortcut is a ready outfit and colour its colour, pieces are the pieces to put on (piece, colour, pattern), remove names places or pieces to take off. Each piece goes in its own place, and a dress, jumpsuit or bathrobe isn't worn with a top or a bottom. Without wear the World picks what to wear. The new clothes are on once dressing ends. Sleep starts when this job ends.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -864,7 +869,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 92] = [
+    const ALL: [Code; 93] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -913,6 +918,7 @@ mod tests {
         Code::WorldNotOpen,
         Code::LiveRobot,
         Code::LiveBadInput,
+        Code::LiveWear,
         Code::ActivityBadInput,
         Code::ActivityNotFound,
         Code::LiveDescription,
@@ -1071,7 +1077,7 @@ mod tests {
         assert_eq!(Lang::parse("de"), None);
     }
 
-    const CLONE_CODES: [Code; 32] = [
+    const CLONE_CODES: [Code; 33] = [
         Code::BadRequest,
         Code::Storage,
         Code::Internal,
@@ -1089,6 +1095,7 @@ mod tests {
         Code::WorldNotOpen,
         Code::LiveRobot,
         Code::LiveBadInput,
+        Code::LiveWear,
         Code::ActivityBadInput,
         Code::ActivityNotFound,
         Code::LiveDescription,
