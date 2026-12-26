@@ -102,6 +102,9 @@ impl App {
         let out = f(&mut game, now)?;
         game.updated_at = now;
         let ended = game.settle(now) || game.status == GameStatus::Over;
+        if ended && actor == Some(Player::Engram) {
+            game.told = true;
+        }
         store::save(&self.db(), &game).map_err(|_| Code::Storage)?;
         drop(held);
         if ended {
