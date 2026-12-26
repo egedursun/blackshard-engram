@@ -180,7 +180,6 @@ export const mobile = {
     notifyBody: "Klonun sana kendiliğinden yazdığında ve onayını bekleyen bir işlem olduğunda telefonun haber versin.",
     notifyAllow: "İzin ver",
     notifyLater: "Şimdi değil",
-    unpairHere: "Bu telefonu ayır",
     deviceName: (platform: string, browser: string) => `${platform} · ${browser}`,
   },
 };

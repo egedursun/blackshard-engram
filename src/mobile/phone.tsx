@@ -12,7 +12,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import App, { expectProfile } from "@/App";
 
 import { fileUrlFor, listenForPages, registerWorker, reloadWhenIdle, serveFiles } from "./bridge";
-import { PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
+import { PHONE_NOTIFY_EVENT, PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT, type PhoneNotifyDetail } from "@/lib/open-page";
 import { forgetPairing, Link, RemoteError, savePairing, storedPairing, storedPairings, ticketFrom, type Account, type Hello, type Joined, type Pairing, type Ticket } from "./link";
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
@@ -185,6 +185,7 @@ export function Phone() {
   const files = useRef<UnlistenFn | null>(null);
   const [password, setPassword] = useState("");
   const tries = useRef(0);
+  const vapid = useRef<string | null>(null);
   const connectStarted = useRef(0);
 
   const unreachableNow = useCallback(() => {
@@ -209,6 +210,7 @@ export function Phone() {
   const arrive = useCallback(
     async (hello: Hello, current: Pairing) => {
       expectProfile(hello.profile);
+      vapid.current = hello.vapid ?? null;
       setLanguage(hello.language);
       const next = refreshed(current, hello);
       savePairing(next);
@@ -407,6 +409,23 @@ export function Phone() {
       .map((p) => ({ profile: p.profile, name: p.name, photo: null, paired: true, locked: true, current: p.profile === here }));
     setScreen({ kind: "accounts", list: known, error: failure instanceof RemoteError && failure.message ? failure.message : P.accountsOffline });
   }, [P.accountsOffline, pairing?.profile]);
+
+  useEffect(() => {
+    const onNotify = (event: Event) => {
+      const done = (event as CustomEvent<PhoneNotifyDetail>).detail?.done;
+      const current = link.current;
+      if (!current) {
+        done?.(false);
+        return;
+      }
+      register(current, vapid.current).then(
+        (registered) => done?.(registered),
+        () => done?.(false),
+      );
+    };
+    window.addEventListener(PHONE_NOTIFY_EVENT, onNotify);
+    return () => window.removeEventListener(PHONE_NOTIFY_EVENT, onNotify);
+  }, []);
 
   useEffect(() => {
     const onSwitch = () => void showAccounts();
