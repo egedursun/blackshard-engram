@@ -6,6 +6,8 @@ Each release of the Engram World desktop app has a section here; the release wor
 
 ### Added
 - Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
+- Meals: the engram picks from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils, each dish with its own model.
+- Drinks: 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
 
 ### Changed
 - The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
