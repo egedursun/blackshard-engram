@@ -2,4 +2,4 @@
 import type { DartView } from "./DartView";
 import type { Player } from "./Player";
 
-export type DartVisit = { by: Player, hits: Array<DartView>, bust: boolean, };
+export type DartVisit = { by: Player, hits: Array<DartView>, bust: boolean, scored: number, left: number, };
