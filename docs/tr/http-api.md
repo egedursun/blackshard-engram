@@ -539,6 +539,7 @@ Hatalar OpenAI biçimindedir:
 | 500 | `internal` | BlackShard'ın içinde bir şey bozuldu. Mesaj bunu düz bir dille söyler, depolama ya da dosya ayrıntısı içermez; hatanın türü uygulamanın kaydındadır. |
 | 404 | `file_not_found` | Çizim, şarkı ya da parça yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
 | 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
+| 503 | `signed_out` | Profilde oturum kapalı (kilitli). Kilitli bir profil bağlantı noktasını korur ve biri o profille giriş yapana kadar her isteğe, anahtarlı ya da anahtarsız, böyle cevap verir; hiçbir anahtarı okumadığı için o zamana kadar doğru anahtarı yanlışından ayıramaz. İstek Engram World'den geliyorsa giriş ekranında o profilin altında, ekrandaki profilin profil menüsünde de "Engram World seni bekliyor" yazar. |
 | 503 | `unavailable` | Profil kilitleniyor, hafıza dizini hazır değil, model bağlantısı hazır değil ya da seçili motor (Claude Code, Codex, Grok Build) kurulu değil. |
 | 503 | `speech_model_missing` | Yazıya dökmenin gerektirdiği ses tanıma modeli kurulu değil ya da yüklenemedi. Modeli BlackShard'ın **Genel** sayfasından kur. |
 
