@@ -4,6 +4,7 @@ Each release of the Engram World desktop app has a section here; the release wor
 
 ## [Unreleased]
 
+- The world's approval card matches BlackShard's: **Always allow** says in plain words what it allows (*Always allow “git log” commands*, *Always allow reading files in “Documents”*), and a request to use an app, write to a paid Specter or accept an offer shows its own title, the price that is held and what comes back.
 - Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
 
 ## 0.0.1
