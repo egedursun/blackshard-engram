@@ -25,7 +25,6 @@ import { HELP_EVENT, INFO_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcu
 import type { InfoTab } from "./info-copy";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
-import { FirstRun } from "./setup";
 import { StageLabel } from "./stage";
 import { GameContext, GameStore, useGame } from "./games/store";
 
@@ -38,6 +37,7 @@ const GamePaneView = lazy(() => import("./games/pane").then((m) => ({ default: m
 const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
 const ActivityWindow = lazy(() => loadActivity().then((m) => ({ default: m.ActivityWindow })));
 const InfoWindow = lazy(() => loadInfo().then((m) => ({ default: m.InfoWindow })));
+const FirstRun = lazy(() => import("./setup").then((m) => ({ default: m.FirstRun })));
 
 function Later() {
   const c = useController();
@@ -200,7 +200,14 @@ function Body() {
   if (waiting) return <Booting />;
   if (phase === "missing") return <Offline />;
   if (phase === "login") {
-    if (connections.length === 0) return local ? <FirstRun /> : <NoConnections />;
+    if (connections.length === 0)
+      return local ? (
+        <Suspense fallback={<Booting />}>
+          <FirstRun />
+        </Suspense>
+      ) : (
+        <NoConnections />
+      );
     return <Login />;
   }
   return <Chat />;
