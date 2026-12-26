@@ -72,6 +72,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "required": ["type"]
                 }
             },
+            "now": { "type": "boolean", "default": false },
             "stop": { "type": "boolean", "default": false }
         }
     });
@@ -216,6 +217,14 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         });
     }
     Ok((asked, stop))
+}
+
+pub fn parse_now(args: &Value) -> Result<bool, Code> {
+    match args.get("now") {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(Code::LiveBadInput),
+    }
 }
 
 pub fn allowed(asked: &[Request], bearded: bool) -> Result<(), Code> {
@@ -705,6 +714,7 @@ impl App {
             return Err(Code::WorldNotOpen);
         }
         let (mut asked, stop) = parse_requests(args, &self.rules)?;
+        let first = parse_now(args)?;
         let world = job.world_id;
         allowed(&asked, self.bearded(world))?;
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
@@ -713,7 +723,7 @@ impl App {
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;
         let source = job.kind.as_str();
-        let (outcomes, stopped, values) = self.with_stage(world, |st, out| {
+        let (outcomes, stopped, cut, values) = self.with_stage(world, |st, out| {
             let now = now_ms();
             let ask = Ask {
                 job: &job.id,
@@ -721,11 +731,12 @@ impl App {
                 embodied,
                 asked: &asked,
                 stop,
+                now: first,
                 holder: holder.as_deref(),
                 hold,
             };
-            let (o, s) = st.life_request(&ask, now, out);
-            (o, s, st.life_values(now))
+            let (o, s, c) = st.life_request(&ask, now, out);
+            (o, s, c, st.life_values(now))
         });
         let lang = self.lang(connection_id);
         let rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
@@ -738,6 +749,7 @@ impl App {
         Ok(CallToolResult::structured(json!({
             "activities": rows,
             "stopped": stopped,
+            "cut": cut,
             "needs": sentences,
         })))
     }
@@ -772,6 +784,11 @@ impl App {
             "queued": !o.started,
             "expected_end": o.expected_end.map(iso),
             "starts_after_this_job": o.after == After::JobEnds,
+            "queued_behind": o.behind.as_ref().map(|b| json!({
+                "type": b.kind.name,
+                "item": b.item,
+                "expected_end": b.expected_end.map(iso),
+            })),
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
