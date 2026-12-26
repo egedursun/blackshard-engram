@@ -54,6 +54,12 @@ pub struct Fleet {
     pub opponent: Option<Opponent>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Waiting {
+    pub ahead: Option<(&'static str, Option<&'static str>)>,
+    pub queue: Vec<(&'static str, Option<&'static str>)>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Seen {
     pub at: Point,
@@ -63,6 +69,7 @@ pub struct Seen {
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
     pub fleet: Fleet,
+    pub waiting: Waiting,
 }
 
 pub fn region(p: Point) -> &'static str {
@@ -260,6 +267,22 @@ pub fn neighbours(place: &str) -> Vec<&'static str> {
         .collect()
 }
 
+fn queue_line(seen: &Seen, lang: Lang) -> Option<String> {
+    let noun = |(kind, variant): (&'static str, Option<&'static str>)| match crate::text::here::queued_name(kind) {
+        Some(named) => Some(lang.pick(named).to_string()),
+        None => crate::life::noun_of(kind, variant).map(|(tr, en)| lang.pick((&tr, &en)).to_string()),
+    };
+    let queue: Vec<String> = seen.waiting.queue.iter().copied().filter_map(noun).collect();
+    if queue.is_empty() {
+        return None;
+    }
+    let queue = queue.join(", ");
+    Some(match seen.waiting.ahead.and_then(noun) {
+        Some(ahead) => fill(w(lang, HereWords::QueueAfter), &[("queue", &queue), ("ahead", &ahead)]),
+        None => fill(w(lang, HereWords::Queue), &[("queue", &queue)]),
+    })
+}
+
 fn neighbours_line(seen: &Seen, lang: Lang) -> Option<String> {
     let near: Vec<&str> = neighbours(region(seen.at)).into_iter().map(|id| lang.pick(room(id).name)).collect();
     (!near.is_empty()).then(|| fill(w(lang, HereWords::Neighbours), &[("rooms", &near.join(", "))]))
@@ -432,6 +455,7 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     let found = around(seen.at, rules);
     let bearded = has_facial_hair(look);
     let mut out = vec![place_line(seen, &found, lang, rules), doing_line(seen, lang)];
+    out.extend(queue_line(seen, lang));
     if !found.is_empty() {
         let words = if region(seen.at) == CORRIDOR {
             HereWords::NearItems
@@ -491,6 +515,7 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             fleet: Fleet::default(),
+            waiting: Waiting::default(),
         }
     }
 
@@ -509,6 +534,7 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             fleet: Fleet::default(),
+            waiting: Waiting::default(),
         }
     }
 
@@ -521,6 +547,7 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             fleet: Fleet::default(),
+            waiting: Waiting::default(),
         }
     }
 
@@ -776,7 +803,7 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 27] = [
+    const TR_OPENERS: [&str; 28] = [
         "Evdeki robotlar:",
         "Görevdeki robotlar:",
         "Başlattığım yardımcılar",
@@ -784,6 +811,7 @@ pub(crate) mod tests {
         "Yanımda:",
         "En yakın eşya:",
         "Şu an",
+        "Sırada:",
         "Gittiğim yer:",
         "Odadaki eşyalar:",
         "Yakındaki eşyalar:",
@@ -805,7 +833,7 @@ pub(crate) mod tests {
         "Bulunduğum yerin komşuları:",
         "Evdeki odalar:",
     ];
-    const EN_OPENERS: [&str; 27] = [
+    const EN_OPENERS: [&str; 28] = [
         "The robots of the house:",
         "Robots on a job:",
         "The helpers I start",
@@ -814,6 +842,7 @@ pub(crate) mod tests {
         "Next to me:",
         "The nearest item:",
         "Right now I am",
+        "Next in my queue:",
         "Where I am going:",
         "Items in the room:",
         "Items nearby:",
@@ -1031,6 +1060,7 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     fleet: Fleet::default(),
+                    waiting: Waiting::default(),
                 });
             }
         }
@@ -1043,6 +1073,7 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 fleet: Fleet::default(),
+                waiting: Waiting::default(),
             });
         }
         for c in crate::choices::CHOICES
@@ -1058,6 +1089,7 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     fleet: Fleet::default(),
+                    waiting: Waiting::default(),
                 });
             }
         }
@@ -1070,6 +1102,7 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 fleet: Fleet::default(),
+                waiting: Waiting::default(),
             });
         }
         for s in crate::rules::snacks::SNACKS {
@@ -1081,6 +1114,7 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 fleet: Fleet::default(),
+                waiting: Waiting::default(),
             });
         }
         for seated in [true, false] {
@@ -1100,6 +1134,16 @@ pub(crate) mod tests {
             ..bedroom()
         });
         all.push(Seen { books: shelf(), ..bedroom() });
+        let kinds: Vec<(&'static str, Option<&'static str>)> = crate::life::kinds().map(|k| (k.name, None)).collect();
+        for (n, ahead) in kinds.iter().enumerate() {
+            all.push(Seen {
+                waiting: Waiting {
+                    ahead: (n % 2 == 0).then_some(*ahead),
+                    queue: kinds[n..(n + 3).min(kinds.len())].to_vec(),
+                },
+                ..bedroom()
+            });
+        }
         let sober = all.len();
         for level in 1..=crate::rules::DRUNK_TOP + 1 {
             for seen in all[..sober].iter().step_by(5).cloned().collect::<Vec<_>>() {
@@ -1107,6 +1151,36 @@ pub(crate) mod tests {
             }
         }
         all
+    }
+
+    #[test]
+    fn the_block_lists_the_queue_and_what_it_waits_for_in_both_languages() {
+        let queued = Seen {
+            waiting: Waiting {
+                ahead: Some(("piano", None)),
+                queue: vec![("harp", None), ("flute", None)],
+            },
+            ..bedroom()
+        };
+        let l = lines(&queued, &male(), &today(), &RULES);
+        assert_eq!(l.tr[2], "Sırada: arp çalmam, flüt çalmam (piyano çalmam bitince).");
+        assert_eq!(l.en[2], "Next in my queue: my harp playing, my flute playing (after my piano playing).");
+        let free = Seen {
+            waiting: Waiting {
+                ahead: None,
+                queue: vec![("drink", Some("lemonade")), ("bar", Some("negroni"))],
+            },
+            ..bedroom()
+        };
+        let l = lines(&free, &male(), &today(), &RULES);
+        assert_eq!(l.tr[2], "Sırada: limonata, bardaki negroni.");
+        assert_eq!(l.en[2], "Next in my queue: my lemonade, my negroni at the bar.");
+        let none = lines(&bedroom(), &male(), &today(), &RULES);
+        assert!(!none
+            .tr
+            .iter()
+            .chain(none.en.iter())
+            .any(|x| x.starts_with("Sırada") || x.starts_with("Next in my queue")));
     }
 
     #[test]

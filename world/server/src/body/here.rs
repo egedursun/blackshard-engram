@@ -1,6 +1,6 @@
 use super::life::Phase;
 use super::{asleep_agent, Actor, Stage};
-use crate::here::{Doing, Fleet, Opponent, Robot, RobotDoing, Seen};
+use crate::here::{Doing, Fleet, Opponent, Robot, RobotDoing, Seen, Waiting};
 use crate::layout::house;
 use crate::protocol::Point;
 use crate::rules::AGENT;
@@ -49,6 +49,13 @@ impl Stage {
             bays: self.docks.len(),
             idle: self.docks.iter().filter(|d| d.occupied).count(),
             opponent,
+        }
+    }
+
+    fn waiting(&self) -> Waiting {
+        Waiting {
+            ahead: self.life.running.as_ref().map(|a| (a.kind.name, a.variant)),
+            queue: self.life.queue.iter().map(|a| (a.kind.name, a.variant)).collect(),
         }
     }
 
@@ -105,6 +112,7 @@ impl Stage {
             drunk: self.drunk_level(now),
             books: self.life.books.clone(),
             fleet: self.fleet(),
+            waiting: self.waiting(),
         }
     }
 }
@@ -119,6 +127,7 @@ pub fn asleep(now: i64) -> Seen {
         drunk: 0,
         books: Vec::new(),
         fleet: docked(),
+        waiting: Waiting::default(),
     }
 }
 

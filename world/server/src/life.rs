@@ -700,6 +700,24 @@ fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, 
     Some((named_of(&t.kind)?, beverage_words(t.variant.as_deref()?)?))
 }
 
+pub fn noun_of(kind: &str, variant: Option<&str>) -> Option<(String, String)> {
+    let named = variant.and_then(|v| Some((named_of(kind)?, beverage_words(v)?)));
+    let p = match &named {
+        Some((p, _)) => *p,
+        None => phrase_of(kind)?,
+    };
+    let (mut tr, mut en) = (p.noun.0.to_string(), p.noun.1.to_string());
+    if kind == BAR {
+        let (dtr, den) = drink_words(variant);
+        tr = tr.replace("{drink}", &dtr);
+        en = en.replace("{drink}", &den);
+    } else if let Some((_, (dt, de, _))) = &named {
+        tr = tr.replace("{drink}", dt);
+        en = en.replace("{drink}", de);
+    }
+    Some((tr, en))
+}
+
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let named = named_line(t);
     let p = match &named {

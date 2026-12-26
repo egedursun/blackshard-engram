@@ -170,6 +170,7 @@ impl Sim {
                 embodied,
                 asked,
                 stop,
+                now: false,
                 holder,
                 hold,
             };
@@ -851,7 +852,16 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
         let keys: BTreeSet<&str> = a.as_object().unwrap().keys().map(String::as_str).collect();
         assert_eq!(
             keys,
-            BTreeSet::from(["id", "type", "affects", "started", "queued", "expected_end", "starts_after_this_job"])
+            BTreeSet::from([
+                "id",
+                "type",
+                "affects",
+                "started",
+                "queued",
+                "expected_end",
+                "starts_after_this_job",
+                "queued_behind"
+            ])
         );
         assert_eq!(numbers_in(a), 1, "only the activity id is a number: {a}");
     }
@@ -1418,4 +1428,55 @@ async fn wake_settings_works_in_a_robot_report_job() {
     let stored = sc.w.app.wake_settings_of(sc.world);
     assert_eq!((stored.every, stored.unit.as_str()), (3, "hour"));
     sc.fake.job_end(&report, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_switch_with_now_leaves_the_piano_for_the_harp_and_the_note_names_the_queue() {
+    let mut sc = scene(lively(300, 10)).await;
+    patch(&sc, json!({ "forced_below": 0 })).await;
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    ask(&sc, &job, json!({ "activities": [{ "type": "piano" }] })).await;
+    sc.s.until("the piano plays", state("piano", "running")).await;
+    let plain = ask(&sc, &job, json!({ "activities": [{ "type": "harp" }] })).await;
+    let harp = &plain["activities"][0];
+    assert_eq!((harp["started"].clone(), harp["queued"].clone()), (json!(false), json!(true)));
+    assert_eq!(harp["queued_behind"]["type"], "piano");
+    assert_eq!(harp["queued_behind"]["item"], "piano");
+    assert!(harp["queued_behind"]["expected_end"].as_str().is_some_and(|t| t.ends_with('Z')), "{plain}");
+    assert_eq!(plain["cut"], Value::Null);
+    ask(&sc, &job, json!({ "activities": [{ "type": "flute" }] })).await;
+    let switched = ask(&sc, &job, json!({ "now": true, "activities": [{ "type": "harp" }] })).await;
+    assert_eq!((switched["cut"].clone(), switched["stopped"].clone()), (json!("piano"), json!(false)));
+    assert_eq!(switched["activities"][0]["queued_behind"], Value::Null);
+    sc.s.until("the harp plays", state("harp", "running")).await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let next = Fake::job("chat", owner());
+    let note = sc.fake.job_start(&next).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Şu an arp çalıyorum."), "{note}");
+    assert!(note.contains("Sırada: flüt çalmam (arp çalmam bitince)."), "{note}");
+    let db = sc.w.app.db();
+    let rows: Vec<(String, String, Option<i64>, Option<i64>)> = db
+        .prepare("SELECT type, status, started_at, ended_at FROM life_activities WHERE world_id = ?1 ORDER BY id")
+        .unwrap()
+        .query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    drop(db);
+    let piano = rows.iter().rposition(|r| r.0 == "piano").unwrap();
+    let cut_at = rows[piano].3.unwrap();
+    let harp_at = rows.iter().filter(|r| r.0 == "harp").find_map(|r| r.2).unwrap();
+    assert_eq!(rows[piano].1, "cut");
+    assert!(
+        !rows.iter().any(|r| r.0 != "harp" && r.2.is_some_and(|s| s >= cut_at && s < harp_at)),
+        "nothing starts between the piano and the harp: {rows:?}"
+    );
+    let harps: Vec<&str> = rows.iter().filter(|r| r.0 == "harp").map(|r| r.1.as_str()).collect();
+    assert!(
+        harps.len() == 2 && harps[0] == "cancelled" && harps[1] != "cancelled",
+        "the queued harp gave way to the one asked now: {harps:?}"
+    );
+    assert!(leftovers(&sc.w, sc.world).is_empty());
+    sc.fake.job_end(&next, "done", "").await.unwrap();
 }
