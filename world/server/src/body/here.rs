@@ -55,14 +55,18 @@ impl Stage {
             let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
             (Doing::Walking { to: Some(to) }, goal)
         } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
-            let food = a
-                .variant
-                .filter(|v| crate::choices::moves(a.kind.name, v) && crate::rules::snacks::snack_of(v).is_some());
-            let kind = match a.wear.as_ref().is_some_and(|d| !d.beats.is_empty()) {
-                true => crate::rules::wardrobe::DRESSING,
-                false => a.kind.name,
+            let food = a.variant.filter(|v| {
+                crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some())
+            });
+            let sip = a.variant.filter(|v| crate::text::here::doing_named(a.kind.name, v).is_some());
+            let dressing = a.wear.as_ref().is_some_and(|d| !d.beats.is_empty());
+            let doing = match (food, sip) {
+                _ if dressing => Doing::Life(crate::rules::wardrobe::DRESSING),
+                (Some(f), _) => Doing::Eating(f),
+                (None, Some(v)) => Doing::Drinking(a.kind.name, v),
+                (None, None) => Doing::Life(a.kind.name),
             };
-            (food.map_or(Doing::Life(kind), Doing::Eating), act_item)
+            (doing, act_item)
         } else if playing.is_some_and(|p| p.id == crate::life::CRYO_IN) {
             (Doing::Cryo, house().copies_of(crate::rules::AGENT_HOME).next().map(|i| i.id.as_str()))
         } else if let Some(seat) = playing.and_then(|p| p.seat) {
