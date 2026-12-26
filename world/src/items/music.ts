@@ -223,18 +223,34 @@ export const HARP = {
   box: { from: [0.3, 0.16] as [number, number], to: [-0.06, 1.18] as [number, number], wide: 0.16, narrow: 0.09, deep: 0.15, shallow: 0.07 },
   column: { z: 0.36, top: 1.45, w: 0.055 },
   strings: { n: 22, from: -0.03, to: 0.32 },
+  neck: { steps: 3, before: 0.02, after: 0.04 },
   tilt: 0.14,
   roll: 0.2,
   play: { low: 38, first: 6, last: 17, height: 0.86, margin: 0.06 },
   mat: { half: 0.26, back: -0.5, front: 0.46, h: 0.012, edge: 0.03, gap: 0.003 },
 }
 
-export function harpNeck(z: number): number {
+function neckCurve(z: number): number {
   const H = HARP;
   const a = H.box.to[0];
   const b = H.column.z;
   const k = Math.min(1, Math.max(0, (z - a) / (b - a)));
   return H.box.to[1] + 0.06 + (H.column.top - H.box.to[1] - 0.04) * (3 * k * k - 2 * k * k * k) + 0.05 * Math.sin(k * Math.PI * 2) * (1 - k);
+}
+
+function neckKnot(k: number): number {
+  const N = HARP.neck;
+  return HARP.box.to[0] - N.before + ((HARP.column.z + N.after - HARP.box.to[0] + N.before) * k) / N.steps;
+}
+
+export function harpNeck(z: number): number {
+  const N = HARP.neck;
+  const lo = neckKnot(0);
+  const step = neckKnot(1) - lo;
+  const k = Math.min(N.steps - 1, Math.max(0, Math.floor((z - lo) / step)));
+  const a = neckKnot(k);
+  const u = (z - a) / step;
+  return neckCurve(a) + (neckCurve(a + step) - neckCurve(a)) * u;
 }
 
 export function harpBoard(z: number): number {
@@ -290,15 +306,15 @@ function buildHarp(): THREE.Group {
   block(box, 0.025, len - 0.04, 0.01, wood, [0, 0.02, 0.028], { name: "harp.rib" });
   put(g, G.extrude("harp.neck", () => {
     const s = new THREE.Shape();
-    const n = 16;
+    const n = H.neck.steps;
     for (let k = 0; k <= n; k++) {
-      const z = z1 - 0.02 + ((H.column.z + 0.04 - z1 + 0.02) * k) / n;
+      const z = neckKnot(k);
       const y = harpNeck(z) + 0.035;
       if (k === 0) s.moveTo(z, y);
       else s.lineTo(z, y);
     }
     for (let k = n; k >= 0; k--) {
-      const z = z1 - 0.02 + ((H.column.z + 0.04 - z1 + 0.02) * k) / n;
+      const z = neckKnot(k);
       s.lineTo(z, harpNeck(z) - 0.05);
     }
     return s;

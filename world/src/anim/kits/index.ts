@@ -1,3 +1,4 @@
+import * as care from "./care";
 import { BAR_KITS } from "./bar";
 import * as command from "./command";
 import * as corridor from "./corridor";
@@ -34,7 +35,7 @@ import "../../fx/props/workshop";
 
 useBake(fitBake as Table);
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom].flatMap((g) => g.KITS).concat(BAR_KITS);
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care].flatMap((g) => g.KITS).concat(BAR_KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 

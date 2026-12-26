@@ -91,3 +91,35 @@ describe("the status card above the world", () => {
     expect(document.querySelector("[data-coachmark]")).toBeNull();
   });
 });
+
+describe("the header's connection chip", () => {
+  it("says the steps are off, and how to turn them on, instead of an amber “Connected”", async () => {
+    const r = await rig();
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "setup", hooks: "setup", warning: null, engram: null } }));
+    const chip = () => r.$("[data-status]")!;
+    expect(chip().textContent).toContain("Adımlar kapalı");
+    expect(chip().textContent).toContain("İş ve araç adımlarını bildir");
+    expect(chip().textContent).not.toContain("Bağlı");
+    expect(chip().textContent).not.toContain("Kurulmamış");
+    expect(r.$("[data-warning=steps_setup]")?.textContent).toContain("İş ve araç adımları kapalı.");
+    expect(r.$("[data-warning=steps_setup]")?.textContent).not.toContain("Bağlantıyı World'ün çalıştığı bilgisayarda");
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "setup", hooks: "reconnect", warning: null, engram: null } }));
+    expect(chip().textContent).toContain("Adımlar gelmiyor");
+    expect(r.$("[data-warning=steps_reconnect]")?.textContent).toContain("BlackShard'dan iş ve araç adımları gelmiyor.");
+    act(() => r.c.setLang("en"));
+    expect(chip().textContent).toContain("No steps arriving");
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null } }));
+    expect(chip().textContent).toContain("Connected");
+    const text = chip().querySelector("[data-status-text]")!;
+    expect(text.className).toContain("gap-1");
+    expect(text.textContent).toBe("Connected· Ev");
+  });
+
+  it("keeps the age line beside or under a long engram name instead of squeezing it away", async () => {
+    const r = await rig();
+    const name = r.$("[data-engram-name]")!;
+    const line = name.parentElement!;
+    expect(line.className).toContain("flex-wrap");
+    expect(name.className).not.toContain("shrink-0");
+  });
+});

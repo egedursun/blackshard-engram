@@ -218,6 +218,7 @@ mod tests {
                     power: 0.65,
                     spin: 0.0,
                 },
+                crate::minigames::skill::More::default(),
                 None,
             )
             .unwrap();

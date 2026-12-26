@@ -218,6 +218,14 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
     Ok((asked, stop))
 }
 
+pub fn allowed(asked: &[Request], bearded: bool) -> Result<(), Code> {
+    if asked.iter().all(|r| life::offered(r.kind.name, bearded)) {
+        Ok(())
+    } else {
+        Err(Code::LiveBadInput)
+    }
+}
+
 pub fn parse_wear(args: &Value) -> Result<Vec<Option<crate::wardrobe::Wear>>, Code> {
     let list = args.get("activities").and_then(Value::as_array).cloned().unwrap_or_default();
     list.iter()
@@ -450,8 +458,10 @@ impl App {
             (settings, stored, drinks, shelf)
         };
         let ids = Arc::clone(&self.life_ids);
+        let bearded = self.bearded(world);
         let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
+            st.life.bearded = bearded;
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
@@ -459,6 +469,10 @@ impl App {
                 st.life_books(shelf);
             }
         });
+    }
+
+    pub fn bearded(&self, world: i64) -> bool {
+        crate::wardrobe::has_facial_hair(&self.look_of(world))
     }
 
     pub(crate) fn holder_of(&self, world: i64) -> (Option<String>, Vec<String>) {
@@ -492,8 +506,10 @@ impl App {
                 }
             }
         }
+        let bearded = self.bearded(world);
         let held = self.held_life_clock();
         self.with_stage(world, |st, out| {
+            st.life.bearded = bearded;
             st.life.held = held;
             st.life_tick(
                 &Tick {
@@ -690,6 +706,7 @@ impl App {
         }
         let (mut asked, stop) = parse_requests(args, &self.rules)?;
         let world = job.world_id;
+        allowed(&asked, self.bearded(world))?;
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);
         let hold = self.holding(world);
@@ -740,7 +757,7 @@ impl App {
                 Some(w) => crate::wardrobe::wear(&look, w, &mut roll).map_err(|_| Code::LiveWear)?,
                 None => crate::wardrobe::choose_for(&look, &mut roll),
             };
-            r.wear = Some(Box::new(next.clone()));
+            r.wear = Some(Box::new(crate::wardrobe::dressing(&look, &next)));
             look = next;
         }
         Ok(())
@@ -762,8 +779,11 @@ impl App {
         if let Some(opponent) = o.opponent {
             row["opponent"] = json!(opponent.map(|bay| crate::here::bay_name(bay, Lang::En)));
         }
-        if let Some(look) = &asked.wear {
-            row["wear"] = json!(crate::wardrobe::describe(look, lang).worn);
+        if let Some(d) = &asked.wear {
+            let told = crate::wardrobe::describe(&d.look, lang);
+            row["wear"] = json!(told.worn);
+            row["hair"] = json!(told.hair);
+            row["beard"] = json!(told.beard);
         }
         row
     }
@@ -977,6 +997,19 @@ mod tests {
     }
 
     #[test]
+    fn shave_and_beard_trim_are_refused_without_facial_hair_with_a_factual_line() {
+        for kind in crate::rules::FACIAL_HAIR_KINDS {
+            let (asked, _) = parse_requests(&json!({ "activities": [{ "type": "coffee" }, { "type": kind }] }), &RULES).unwrap();
+            assert_eq!(allowed(&asked, false), Err(Code::LiveBadInput), "{kind}");
+            assert_eq!(allowed(&asked, true), Ok(()), "{kind}");
+        }
+        let (plain, _) = parse_requests(&json!({ "activities": [{ "type": "face_wash" }, { "type": "makeup" }] }), &RULES).unwrap();
+        assert_eq!(allowed(&plain, false), Ok(()));
+        assert!(say(Code::LiveBadInput, Lang::Tr).contains("shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir."));
+        assert!(say(Code::LiveBadInput, Lang::En).contains("shave and beard_trim only apply when your look has a beard, moustache or stubble."));
+    }
+
+    #[test]
     fn music_takes_a_genre_or_a_catalogue_track_by_name_and_leaves_the_pick_to_the_world_otherwise() {
         let t = crate::music::of_genre("jazz")[0];
         let ok = parse_requests(
@@ -1145,7 +1178,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            56
+            67
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

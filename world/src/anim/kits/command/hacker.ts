@@ -15,6 +15,7 @@ import { chairNow, chairPlan, deskFrame, placeChair, DESK_SIT } from "../seat";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { instanceNear, noise, overlayMesh, placeInstance, palmLocal, resetInstance, shift, sideways, type InstRef } from "./common";
 import { screen } from "./screens";
+import * as Facet from "../../../items/facet";
 
 export const HACK = {
   enter: DESK_SIT.enter,
@@ -633,7 +634,7 @@ function hackerFx(live: Live) {
   const guardOpacity = guard ? (guard.material as THREE.MeshStandardMaterial).opacity : 0.38;
   const ringMat = fxMat(HACK.colors.red, 2.6, 1);
   ringMat.transparent = true;
-  const alarm = overlayMesh(live.overlay, new THREE.TorusGeometry(0.06, 0.007, 8, 32), ringMat, "fx.server.alarm");
+  const alarm = overlayMesh(live.overlay, Facet.band(0.06, 0.007, 32), ringMat, "fx.server.alarm");
   alarm.rotation.x = Math.PI / 2;
   if (buttonBase) alarm.position.set(buttonBase.x, buttonBase.y + 0.02, buttonBase.z);
   const lever = live.part("lever");
@@ -663,8 +664,8 @@ function hackerFx(live: Live) {
     m.castShadow = false;
     caddy.add(m);
   }
-  const ring = overlayMesh(live.overlay, new THREE.TorusGeometry(0.03, 0.004, 8, 24), fxMat(HACK.colors.cursor, 2), "fx.cursor");
-  const ring2 = overlayMesh(live.overlay, new THREE.TorusGeometry(0.03, 0.004, 8, 24), fxMat(HACK.colors.cursor, 2), "fx.cursor");
+  const ring = overlayMesh(live.overlay, Facet.band(0.03, 0.004, 24), fxMat(HACK.colors.cursor, 2), "fx.cursor");
+  const ring2 = overlayMesh(live.overlay, Facet.band(0.03, 0.004, 24), fxMat(HACK.colors.cursor, 2), "fx.cursor");
   const goggles = vrSet(live.overlay);
   let plan: ReturnType<typeof chairPlan> | null = null;
   return (st: FxState) => {
@@ -761,13 +762,13 @@ function roundRect(w: number, d: number, r: number): THREE.Shape {
   const z = d / 2;
   s.moveTo(-x + r, -z);
   s.lineTo(x - r, -z);
-  s.quadraticCurveTo(x, -z, x, -z + r);
+  s.lineTo(x, -z + r);
   s.lineTo(x, z - r);
-  s.quadraticCurveTo(x, z, x - r, z);
+  s.lineTo(x - r, z);
   s.lineTo(-x + r, z);
-  s.quadraticCurveTo(-x, z, -x, z - r);
+  s.lineTo(-x, z - r);
   s.lineTo(-x, -z + r);
-  s.quadraticCurveTo(-x, -z, -x + r, -z);
+  s.lineTo(-x + r, -z);
   return s;
 }
 

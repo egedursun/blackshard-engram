@@ -327,19 +327,16 @@ impl Game {
                     h.at = now;
                 }
             }
-            Board::Pool(p) => {
-                if let Some(l) = p.last.as_mut() {
-                    l.at = now;
-                }
-            }
+            Board::Pool(p) => p.stamp(now),
+            Board::Bowling(b) => b.stamp(now),
             _ => {}
         }
     }
 
-    pub fn shoot(&mut self, aim: skill::Aim, target: Option<&str>) -> Result<skill::Landed, GameWords> {
+    pub fn shoot(&mut self, aim: skill::Aim, more: skill::More, target: Option<&str>) -> Result<skill::Landed, GameWords> {
         let aim = skill::clean(self.kind, aim, target).ok_or(GameWords::BadAim)?;
-        let pull = skill::pull_of(self.kind);
-        let mut spread = skill::Fair { pull: &pull };
+        let engram = self.turn() == Some(Player::Engram);
+        let mut spread = skill::Fair { pull: &skill::FAIR };
         let by = self.turn().unwrap_or(Player::Owner);
         if let Board::Darts(d) = &self.board {
             let synced = darts::view::effective(self, d);
@@ -348,8 +345,8 @@ impl Game {
         let landed = match &mut self.board {
             Board::Darts(d) => skill::Landed::Dart(d.throw(aim, by, &mut spread)),
             Board::Archery(a) => skill::Landed::Arrow(a.shoot(aim, by, &mut spread, crate::db::now_ms())),
-            Board::Bowling(b) => skill::Landed::Ball(Box::new(b.bowl(aim, &mut spread))),
-            Board::Pool(p) => skill::Landed::Shot(Box::new(p.shoot(aim.x, aim.power, &mut spread))),
+            Board::Bowling(b) => skill::Landed::Ball(Box::new(b.bowl(aim, more, &mut spread, engram))),
+            Board::Pool(p) => skill::Landed::Shot(Box::new(p.shoot(aim, more, &mut spread, engram)?)),
             _ => return Err(GameWords::BadAim),
         };
         Ok(landed)
@@ -706,59 +703,6 @@ pub struct TavlaFrame {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct CardView {
-    pub frames: Vec<Vec<u32>>,
-    pub total: u32,
-    pub running: Vec<Option<u32>>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct RollView {
-    pub by: Player,
-    pub path: Vec<Vec<f64>>,
-    pub gutter: bool,
-    pub down: Vec<u32>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct BowlingView {
-    pub owner: CardView,
-    pub engram: CardView,
-    pub standing: Vec<bool>,
-    pub pins: Vec<Vec<f64>>,
-    pub last: Option<RollView>,
-    pub lane: f64,
-    pub width: f64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct BallView {
-    pub id: u32,
-    pub x: f64,
-    pub y: f64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct PoolShotView {
-    pub by: Player,
-    pub frames: Vec<Vec<f32>>,
-    pub first: Option<u32>,
-    pub potted: Vec<u32>,
-    pub foul: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct PoolView {
-    pub shots: u32,
-    pub balls: Vec<BallView>,
-    pub groups: Vec<Option<String>>,
-    pub last: Option<PoolShotView>,
-    pub width: f64,
-    pub height: f64,
-    pub ball: f64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct GameView {
     pub game_id: i64,
     pub kind: GameKind,
@@ -782,8 +726,8 @@ pub struct GameView {
     pub tavla: Option<TavlaView>,
     pub darts: Option<darts::view::DartsView>,
     pub archery: Option<archery::view::ArcheryView>,
-    pub bowling: Option<BowlingView>,
-    pub pool: Option<PoolView>,
+    pub bowling: Option<bowling::BowlingView>,
+    pub pool: Option<pool::PoolView>,
     pub created_at: i64,
 }
 
@@ -868,6 +812,61 @@ pub struct AimIn {
     #[serde(default)]
     #[ts(optional)]
     pub spin: Option<f64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub top: Option<f64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub cue: Option<[f64; 2]>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub pocket: Option<u8>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub stroke: Option<StrokeIn>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub left: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, TS)]
+pub struct StrokeIn {
+    #[serde(default)]
+    pub steer: f64,
+    #[serde(default)]
+    pub jerk: f64,
+    #[serde(default)]
+    pub over: f64,
+    #[serde(default)]
+    pub timing: f64,
+    #[serde(default)]
+    pub keys: bool,
+}
+
+impl AimIn {
+    pub fn split(self) -> (skill::Aim, skill::More) {
+        (
+            skill::Aim {
+                x: self.x,
+                y: self.y,
+                power: self.power,
+                spin: self.spin.unwrap_or(0.0),
+            },
+            skill::More {
+                top: self.top.unwrap_or(0.0),
+                cue: self.cue.map(|[x, y]| (x, y)),
+                pocket: self.pocket,
+                stroke: self.stroke.map(|s| skill::Stroke {
+                    steer: s.steer,
+                    jerk: s.jerk,
+                    over: s.over,
+                    timing: s.timing,
+                    keys: s.keys,
+                }),
+                left: self.left,
+            },
+        )
+    }
 }
 
 #[derive(Default)]

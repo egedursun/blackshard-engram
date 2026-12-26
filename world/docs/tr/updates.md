@@ -75,6 +75,10 @@ macOS uygulaması imzalıdır ve noter onaylıdır. Windows kurulum dosyaları h
 https://github.com/egedursun/blackshard-engram/releases/download/world-latest/latest.json
 ```
 
+### Müzik
+
+Müzik pakete gömülmez. Bir sürüm, `assets/music.json`'daki her parçayı sha256'sıyla adlandırarak (`<sha256>.opus`) `world-music` ön sürümüne bir kez yükler (`desktop/release/music.mjs`; yalnızca eksik dosyalar yüklenir). Bir checkout'tan yerelde derlenen uygulama, açılışta veri klasöründeki `music/`'i o checkout'un `assets/music` klasöründen doldurur; her sha256'yı denetler ve dosyaları olabildiğince bağlantıyla koyar, böylece ağ olmadan çalar. Yayımlanan uygulama dosyaları ilk açılışta arka planda veri klasöründeki `music/`'e indirir: yarıda kalan dosya Range ile kaldığı yerden sürer, sha256'sı tutmayan dosya atılır, çevrimdışıyken her dakika sessizce yeniden dener. Değişmeyen bir parça bir daha indirilmez. Müzik tamamlanana kadar Ayarlar'daki Müzik bölümü ilerlemeyi gösterir ve müzik sessiz kalır; geliştirme kipi doğrudan `assets/music/`'ten çalar.
+
 ### Bir kerelik kurulum
 
 İlk sürümden önce depoda şunlar olmalıdır:

@@ -2,7 +2,6 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "game" | "cinema" | "hobby" | "garden" | "bar";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -43,7 +42,7 @@ export type InfoCopy = {
     houseSection: Section;
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
-    rooms: Record<RoomKey, { name: string; body: string }>;
+    rooms: Record<string, string>;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -87,7 +86,7 @@ const TR_FAQ: FaqItem[] = [
   { category: "general", q: "Engram World nedir?", a: "Engram World, engramının evidir: BlackShard'ın yanında çalışan, engramını yaşarken ve çalışırken izlediğin, onunla konuştuğun ayrı bir uygulama. Engram bir araç kullanınca karakteri izometrik bir uzay istasyonunda o aracın eşyasına yürür, araç o an çalışır.", tags: "nedir ne işe yarar engram ev istasyon tanıtım" },
   { category: "general", q: "BlackShard ile ilişkisi ne?", a: "Evren engrama bir beden ve bir ev verir, aklı BlackShard'da kalır. Evren model çalıştırmaz, kişilik ya da asıl hafıza tutmaz, araç onaylarına karar vermez, robot ya da tetikleyici yürütmez; bunların hepsi BlackShard'dadır. Bekleyen bir onayı evrendeki kartından cevaplayabilirsin, kararı yine BlackShard verir ve kaydeder. Evren bedeni, eşyaları, ihtiyaçları, oyalanmaları, etkinlik kaydını, kendi sohbetlerini ve özetlerini, kendiliğinden uyanmayı ekler.", tags: "blackshard fark ilişki model hafıza kişilik onay robot tetikleyici" },
   { category: "general", q: "BlackShard kapalıyken çalışır mı?", a: "Hayır. Cevaplar BlackShard'ın API'sinden gelir. Evren BlackShard'a 10 saniyede bir yoklama yollar; 30 saniye cevap gelmezse o bağlantıdaki evrenler, ekran açık olsa da kapalı sayılır ve panelde nedeni yazar. “Ulaşılamıyor” yalnızca o adreste hiçbir şey cevap vermediğinde yazar. BlackShard açık ama bağlantının profilinde oturum kapalıysa giriş ekranı ve panel bunu söyler, BlackShard da o profilin altında “Engram World seni bekliyor” yazar; o profille giriş yapınca evren seni kendiliğinden içeri alır.", tags: "kapalı çevrimdışı bağlantı yok cevap vermiyor yoklama ulaşılamıyor oturum kapalı kilitli bekliyor" },
-  { category: "setup", q: "“İş ve araç adımlarını bildir” anahtarı ne işe yarar?", a: "BlackShard her işin ve aracın adımlarını evrene bu izinle bildirir; karakterin yürümesi, aracın varınca çalışması ve evrenin ajana verdiği not buna bağlıdır. Kapalıyken sohbet, ihtiyaçlar, zorunlu etkinlikler ve oyalanmalar çalışır ama araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse izin kendiliğinden kapanır, kartta yeniden aç.", tags: "kanca hook iş araç adımları bildir izin anahtar uyarı" },
+  { category: "setup", q: "“İş ve araç adımlarını bildir” anahtarı ne işe yarar?", a: "BlackShard her işin ve aracın adımlarını evrene bu izinle bildirir; karakterin yürümesi, aracın varınca çalışması ve evrenin engrama verdiği not buna bağlıdır. Kapalıyken sohbet, ihtiyaçlar, zorunlu etkinlikler ve oyalanmalar çalışır ama araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse izin kendiliğinden kapanır, kartta yeniden aç.", tags: "kanca hook iş araç adımları bildir izin anahtar uyarı" },
   { category: "setup", q: "“Kime ait” alanını doldurmam gerekiyor mu?", a: "Kendin için gerekmez, boş kalabilir. Başka biri kendi anahtarıyla girecekse onu “Kime ait”ten seç: engram kiminle konuştuğunu bilir ve aynı kişiye sonradan verilen yeni anahtar da aynı evreni açar. Kimse seçilmezse evren o anahtara bağlı kalır.", tags: "kime ait kişi anahtar sahibi person başka biri" },
   { category: "setup", q: "“Sohbetleri sakla” neden kapalı kalmalı?", a: "Evren kendi sohbetlerini kendisi saklar. Açık olursa aynı sohbetler BlackShard'da ikinci kez saklanır.", tags: "sohbetleri sakla anahtar ayar iki kez" },
   { category: "setup", q: "Gizli başlığı kaybettim, ne yapmalıyım?", a: "Gizli kısım yalnızca bir kez gösterilir. Evren ayarları → Sunucu ve bağlantılar'da yenisini üret. Eskisi hemen geçersiz olur; yenisini BlackShard'daki Engram World kartının “Başlıklar” alanına gir.", tags: "gizli başlık secret kayıp yenile header" },
@@ -109,6 +108,8 @@ const TR_FAQ: FaqItem[] = [
   { category: "house", q: "Beraberlik teklif edebilir miyim?", a: "Satrançta ve damada evet: başlıktaki el sıkışma düğmesiyle. Kabul edip etmeyeceğine engram kendi sırasında karar verir. Engram da teklif edebilir; teklif açıkken hamle yapmak teklifi reddetmek sayılır. Aynı kişi yeniden teklif etmeden önce iki tarafın toplam on hamlesi geçmelidir. Bir oyun bittiğinde, oyunu bıraktığında ya da beraberlik teklif ettiğinde engram hemen bir tur alır ve son durumu görür.", tags: "beraberlik teklif el sıkışma kabul reddet satranç dama" },
   { category: "house", q: "Dart ve okçulukta nasıl atarım?", a: "Dartta oche'desin, tahta gerçek mesafede: 2,37 metre ileride, merkezi 1,73 metre yükseklikte. Fareyle nişan al, bas, fareyi biraz geri çek ve ileri itip bırak. Uzun tuttukça el daha çok titrer; itişin hızı dartın ne kadar yükseğe düştüğünü, itişin düzlüğü yanlara kaymasını belirler. Klavyede ok tuşlarıyla nişan alır, Boşluk'u basılı tutup tempo göstergesinin ortasında bırakırsın. 301 ya da 501 oynanır ve son dart bir çifte ya da iç boğaya düşmelidir; bitiriş yolu ekranda yazar. Okçulukta 50 metrelik açık alandasın: basıp aşağı çekerek yayı gerersin, ankrajda tık sesi gelir, nişangâh pimini hedefte tutup bırakırsın. Uzun tutuş kolu yorar, bırakırken fareyi oynatmak oku saptırır, eksik çekiş oku düşürür. Rüzgâr her sette değişir ve bayraklarda görünür; set sistemiyle 6 set puanına ilk ulaşan kazanır.", tags: "dart okçuluk ok yay atış nişan rüzgâr set çift bitiş 301 501" },
   { category: "house", q: "Engram dart ve okçulukta nasıl oynar?", a: "Engram nişan noktasını ve gücünü kendisi seçer; World onun yerine karar vermez. Atış senin atışınla aynı fizikten geçer ve üstüne bir amatörün el değişkenliği eklenir: dartta 3 dart ortalaması yaklaşık 46–56, okçulukta 50 metrede ok başına yaklaşık 7 puan, kulüp düzeyinde bir okçu gibi. Engramın sırası doğal bir hazırlıkla oynar: dartta kol geri gelir, kısa bir duraksama, atış ve uçuş; okçulukta ok takılır, yay kalkar, çekilir, tutulur, bırakılır ve kamera oku izler.", tags: "engram dart okçuluk atış ortalama amatör rutin" },
+  { category: "house", q: "Bilardoda nasıl vururum?", a: "Masayı ıstakanın arkasından görürsün; T ya da sağ üstteki düğme üstten görünüme geçer. Yana sürükleyerek nişan alırsın; nişan çizgisi 55 cm'de biter, ilk top o mesafedeyse hayalet top görünür. Aşağı çekip iterek vurursun: itiş hızın gücü belirler, yamuk ya da kesik itiş sapma ekler. Falsoyu topun yüzünden seçersin. Kurallar WPA 8 top: fauldan sonra rakibin elinde top olur, 8 için cep söylenir. Engramın vuruşu da aynı fizikle ve bir insanınki kadar sapmayla hesaplanır; vuruşunu önce yürüyüp nişan alarak, birkaç prova yaparak oynar.", tags: "bilardo istaka vuruş falso nişan elinde top 8 top" },
+  { category: "house", q: "Bowlingde nasıl atarım?", a: "Pisti atanın arkasından görürsün. Ok tuşlarıyla duruş tahtanı, Shift ile oklardaki hedefini seçersin. Topa basılı tutunca yaklaşma başlar: geri çekip ileri savurursun ve ayak kayarken bırakırsın; erken ya da geç bırakmak çizgiyi bozar, bırakırken yana kıvırmak kavis verir. Top yağlı bölümde kayar, kuru bölümde döner; strike çoğunlukla cebe isabetten gelir. Sağ ya da sol elle atmayı el düğmesinden seçersin. Skor kartı X, / ve split işaretleriyle onuncu frame'i de tutar.", tags: "bowling atış yaklaşma kavis ok strike spare skor kartı" },
   { category: "house", q: "Bir oyunu seçmek oyunu başlatır mı?", a: "Hayır. Oyunlar panelinde bir oyun seçip Oyunu başlat'a bastığında tahta kurulur, ama oyun henüz başlamaz: ilk hamle ya da ilk atış başlatır; açılış engramdaysa onun ilk hamlesi. O ana kadar paneli kapatır ya da oyun seçimine dönersen kurulan oyun silinir; skora, geçmişe ve engramın bildiklerine girmez. Hamle yapılmadan bırakılan oyun da kimseye puan yazmaz.", tags: "oyun seç başlat ilk hamle kur kapat skor satranç dart" },
   { category: "people", q: "Birden fazla kişi kullanabilir mi?", a: "Evet. Her kişi kendi BlackShard anahtarıyla girer ve kendi evrenini alır: beden, eşyalar, ihtiyaçlar, kayıtlar ve sohbetler. Evrenler birbirini görmez; etkinlik kaydı ve sohbet geçmişi başkasının kaydını döndürmez. Öteki kişiler aynı ekranı tarayıcıdan açar; başka bir bilgisayardan ulaşmak için gereken ağ ve sertifika sana aittir.", tags: "birden fazla kişi aile paylaşım ayrı evren tarayıcı" },
   { category: "people", q: "“BlackShard sohbetlerimi göster” ne yapar?", a: "BlackShard'da ya da telefonda yaptığın sohbetler de evrende bedenle görünür. Bir bağlantıda bunu tek bir evren açabilir; böylece iki beden aynı işi yapmaz.", tags: "blackshard sohbetlerimi göster telefon uygulama sohbet" },
@@ -136,7 +137,7 @@ const tr: InfoCopy = {
       rooms: { value: "17", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "49", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "60", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -273,28 +274,28 @@ const tr: InfoCopy = {
     },
     roomsSection: {
       kicker: "Ev",
-      title: "On yedi oda, tek istasyon",
-      body: "Yaklaşık 54 x 50 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+      title: "{n} oda, tek istasyon",
+      body: "Yaklaşık {v} metrelik, tek katlı bir uzay istasyonu. Oda oda ve koridor koridor, engramın orada kullandığı eşyalarla.",
     },
     rooms: {
-      library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
-      review: { name: "İnceleme", body: "Gelen dosyalar, belgeler, görseller ve kayıtlar" },
-      command: { name: "Komuta", body: "Kabuk, web, görevler, tetikleyiciler ve dış servisler" },
-      workshop: { name: "Atölye", body: "Yazı, plan, çizim ve şarkı" },
-      lab: { name: "Laboratuvar", body: "Kendi yüzüne, bedenine ve DNA'sına bakmak" },
-      meeting: { name: "Görüşme", body: "Obsidian Collective'teki engramlarla buluşmalar" },
-      salon: { name: "Salon", body: "Yemek, su ve oyalanmaların çoğu" },
-      bedroom: { name: "Yatak odası", body: "Uyku, kriyo kapsülü ve sakin oyalanmalar" },
-      bath: { name: "Banyo", body: "Duş, diş ve tuvalet" },
-      gym: { name: "Spor odası", body: "Hareket ihtiyacı; burada oyalanma yoktur" },
-      robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
-      music: { name: "Müzik odası", body: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi" },
-      terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
-      bar: { name: "Bar", body: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer" },
-      game: { name: "Oyun odası", body: "Güney kanadında, iç bahçenin yanında neon ışıklı oyun salonu; dart tahtası gerçek mesafede, 2,37 metrelik oche'den atılır" },
-      cinema: { name: "Sinema odası", body: "Güney kanadında; şimdilik boş" },
-      hobby: { name: "Hobi odası", body: "Güney kanadında; şimdilik boş" },
-      garden: { name: "İç bahçe", body: "Güney kanadında çimenleri, ağaçları, çeşmesi ve bankları olan iç bahçe" },
+      salon: "Yemek, su ve oyalanmaların çoğu",
+      yatak: "Uyku, kriyo kapsülü ve sakin oyalanmalar",
+      banyo: "Duş, diş, tuvalet ve aynalı lavabonun başında bakım",
+      spor: "Hareket ihtiyacı; burada oyalanma yoktur",
+      kutuphane: "Hafızada arama, anı saklama ve kişiler",
+      komuta: "Kabuk, web, görevler, tetikleyiciler ve dış servisler",
+      atolye: "Yazı, plan, çizim ve şarkı",
+      robot: "Yardımcıların yuvaları ve robot istasyonu",
+      inceleme: "Gelen dosyalar, belgeler, görseller ve kayıtlar",
+      gorusme: "Obsidian Collective'deki engramlarla buluşmalar",
+      lab: "Kendi yüzüne, bedenine ve DNA'sına bakmak",
+      muzik: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi",
+      teras: "Yıldızlara ve gezegene bakan, basamaklı cam köşklü gözlem terası",
+      bar: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer",
+      oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu; dart tahtası gerçek mesafede, 2,37 metrelik oche'den atılır",
+      sinema: "Güney sırasında; şimdilik boş",
+      hobi: "Güney sırasında; şimdilik boş",
+      koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -385,7 +386,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "general", q: "What is Engram World?", a: "Engram World is your engram's home: a separate app beside BlackShard where you watch your engram live and work, and talk to it. When the engram uses a tool, its character walks to that tool's item in an isometric space station, and the tool runs on arrival.", tags: "what is it purpose engram home station introduction" },
   { category: "general", q: "How is it related to BlackShard?", a: "The world gives the engram a body and a home; its mind stays in BlackShard. The world runs no model, keeps no persona or real memory, makes no approval decisions and runs no robots or triggers; all of that stays in BlackShard. You can answer a waiting approval on its card in the world, but BlackShard still makes and records the decision. It adds the body, items, needs, pastimes, the activity log, its own conversations and summaries, and waking on its own.", tags: "blackshard difference relation model memory persona approval robot trigger" },
   { category: "general", q: "Does it work while BlackShard is closed?", a: "No. Answers come from BlackShard's API. The world checks on BlackShard every 10 seconds; after 30 seconds without an answer, the worlds on that connection count as closed even with a screen open, and the panel says why. “Can't be reached” shows only when nothing answers at that address. If BlackShard is open but the connection's profile is signed out, the sign-in screen and the panel say so, and BlackShard shows “Engram World is waiting for you” under that profile; once you sign in to it, the world lets you in by itself.", tags: "closed offline no connection not answering check unreachable signed out locked waiting" },
-  { category: "setup", q: "What does “Report job and tool steps” do?", a: "With this permission BlackShard reports every job and tool step to the world; the character's walk, the tool running on arrival and the note the world gives the agent all depend on it. While it's off, chat, needs, urgent activities and pastimes still work, but tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again on the card.", tags: "hook report job tool steps permission switch warning" },
+  { category: "setup", q: "What does “Report job and tool steps” do?", a: "With this permission BlackShard reports every job and tool step to the world; the character's walk, the tool running on arrival and the note the world gives the engram all depend on it. While it's off, chat, needs, urgent activities and pastimes still work, but tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again on the card.", tags: "hook report job tool steps permission switch warning" },
   { category: "setup", q: "Do I have to fill in “Belongs to”?", a: "Not for yourself; it can stay empty. If someone else will sign in with their own key, choose them under “Belongs to”: the engram knows who it's talking to, and a new key given to the same person later opens the same world. With nobody chosen, the world stays tied to that key.", tags: "belongs to person key owner someone else" },
   { category: "setup", q: "Why should “Keep conversations” stay off?", a: "The world keeps its own conversations. With it on, the same conversations would be stored a second time in BlackShard.", tags: "keep conversations key setting twice" },
   { category: "setup", q: "I lost the secret header. What now?", a: "The secret part is shown only once. Make a new one in World settings → Server and connections. The old one stops working at once; enter the new one under “Headers” on the Engram World card in BlackShard.", tags: "secret header lost renew" },
@@ -395,7 +396,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "privacy", q: "Does anything leave this computer?", a: "The world talks only to BlackShard. By default it listens only on 127.0.0.1; listening on another address is a setting and needs a TLS certificate.", tags: "leave internet network listen tls certificate remote" },
   { category: "costs", q: "Does the world cost anything?", a: "The world itself is free and runs no model. Every answer, wake, summary and robot report is an ordinary request to BlackShard's API on the engine you chose there, so it uses that engine's tokens or subscription just like a chat in BlackShard.", tags: "cost price money tokens subscription" },
   { category: "costs", q: "What uses tokens when I'm not writing?", a: "Waking on its own (every 5 minutes by default, only while the world is open and you wrote in the last 7 days), conversation summaries (after 5 answers or 15 minutes of quiet) and the reports that come when robots finish. Needs, activities and pastimes use no model at all.", tags: "tokens wake summary report background" },
-  { category: "costs", q: "How can I spend less?", a: "Lengthen the wake interval or turn waking off, and summarise less often; all of it is in Settings. A wake that fails three times in a row waits 30 minutes before trying again.", tags: "spend less save wake off interval summary" },
+  { category: "costs", q: "How can I spend less?", a: "Lengthen the wake interval or turn waking off, and summarize less often; all of it is in Settings. A wake that fails three times in a row waits 30 minutes before trying again.", tags: "spend less save wake off interval summary" },
   { category: "house", q: "Why does the engram walk instead of answering at once?", a: "A tool runs when the character reaches its item, so the walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. Walking speed is 2 m/s by default (0.5 to 4.8). With teleporting, each change of item takes 1 second, and when no screen is visible nothing waits at all.", tags: "walk why slow waiting teleport speed" },
   { category: "house", q: "What are the robots?", a: "Robots are the helpers BlackShard starts with agent_run. They leave the ten bays in the robot room, and more come up from the store below on the lift. They use the same items and queues as the engram and have no needs. When one finishes, its report flies to the engram in a green capsule; each report is delivered at most once, and the panel says “The robots reported”.", tags: "robot helper agent_run bay capsule report lift" },
   { category: "house", q: "What happens when a need runs low?", a: "Each need runs from 100 to 0 over its own time, such as hunger in 2 hours and thirst in 1. The engram sees a sentence like “I'm getting hungry”, never a number; numbers show only in Settings. When a need drops below 10, the world starts the activity itself, the lowest first. You can change the times and this threshold in Settings; 0 turns it off.", tags: "need hunger sleep runs down urgent threshold eat" },
@@ -407,6 +408,8 @@ const EN_FAQ: FaqItem[] = [
   { category: "house", q: "Can I offer a draw?", a: "In chess and draughts, yes: with the handshake button in the header. The engram decides on its own turn whether to accept. The engram can offer one too; making a move while an offer is open declines it. Before the same player offers again, ten moves by both sides together must pass. When a game ends, when you resign or when you offer a draw, the engram gets a turn at once and sees where things stand.", tags: "draw offer handshake accept decline chess draughts" },
   { category: "house", q: "How do I throw in darts and archery?", a: "In darts you stand at the oche with the board at its real distance: 2.37 metres away, its centre 1.73 metres up. Aim with the mouse, press, pull the mouse back a little and push it forward as you let go. The longer you hold, the more the hand shakes; the speed of the push sets how high the dart lands and a crooked push sends it sideways. With the keyboard you aim with the arrow keys, hold Space and let go in the middle of the tempo bar. You play 301 or 501 and the last dart must land in a double or the inner bull; the checkout is shown on screen. In archery you stand on a 50 metre outdoor range: press and pull down to draw the bow, the clicker ticks at the anchor, hold the sight pin on the target and let go. A long hold tires the bow arm, moving the mouse as you let go throws the arrow off, and a short draw drops it. The wind changes every set and shows on the flags; on the set system the first to 6 set points wins.", tags: "darts archery arrow bow throw aim wind set double out 301 501" },
   { category: "house", q: "How does the engram play darts and archery?", a: "The engram picks its own aim point and power; the World never chooses for it. Its throw goes through the same physics as yours, with the variation of an amateur's hand added: a 3-dart average of about 46–56 in darts and about 7 points an arrow at 50 metres in archery, like a club archer. The engram's turn plays out as a natural routine: in darts the arm draws back, a short pause, the throw and the flight; in archery it nocks, raises, draws, holds, looses, and the camera follows the arrow.", tags: "engram darts archery throw average amateur routine" },
+  { category: "house", q: "How do I take a pool shot?", a: "You see the table from behind the cue; T or the button at the top right switches to the top view. Drag sideways to aim; the aim line stops at 55 cm, and a ghost ball shows when the first ball is within it. Pull down and push to strike: your push speed sets the power, and a crooked or jerky push adds error. Pick spin on the ball face. The rules are WPA 8-ball: after a foul the opponent has ball in hand, and you call the pocket for the 8. The engram's shot uses the same physics with a human amount of deviation; it walks up, lines up and takes a few practice strokes first.", tags: "pool cue stroke spin aim ball in hand 8-ball" },
+  { category: "house", q: "How do I bowl?", a: "You see the lane from behind the bowler. The arrow keys set your stance board and Shift sets the target at the arrows. Hold on the ball to start the approach: pull back, swing forward and let go as the slide foot lands; an early or late release spoils the line, and curling sideways at release adds hook. The ball skids in the oil and hooks on the dry back end, and strikes mostly come from pocket hits. The hand button switches between bowling right- or left-handed. The score sheet keeps X, / and split marks, and the tenth frame.", tags: "bowling throw approach hook arrows strike spare score sheet" },
   { category: "house", q: "Does picking a game start it?", a: "No. When you pick a game in the Games pane and press Start the game, the board is set up but the game hasn't begun: the first move or the first throw starts it, or the engram's first move when it opens. Until then, closing the pane or going back to the games removes the set-up game; it doesn't count in the score, the history or what the engram knows. A game abandoned before any move gives nobody a point either.", tags: "game pick start first move set up close score chess darts" },
   { category: "people", q: "Can more than one person use it?", a: "Yes. Each person signs in with their own BlackShard key and gets their own world: body, items, needs, records and conversations. Worlds never see each other; the activity log and chat history never return another person's records. Other people open the same screen in a browser; reaching it from another computer needs a network and certificate you set up.", tags: "more than one person family share separate world browser" },
   { category: "people", q: "What does “Show my BlackShard chats” do?", a: "Chats you have in BlackShard itself or on your phone also show in the world, with the body. Only one world per connection can turn this on, so two bodies never do the same job.", tags: "show my blackshard chats phone app chat" },
@@ -434,7 +437,7 @@ const en: InfoCopy = {
       rooms: { value: "17", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "49", label: "pastimes that touch no need" },
+      pastimes: { value: "60", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -522,7 +525,7 @@ const en: InfoCopy = {
       key: {
         title: "Create a key",
         body: "You sign in to the world with a BlackShard API key; there are no user names or passwords.",
-        steps: ["In the API & MCP tab, fill in “Key name” under Keys and click “Create key”", "For yourself, “Belongs to” can stay empty", "For someone else, choose them under “Belongs to”; the engram recognises them and opens their own world", "Leave “Keep conversations” off", "Copy the whole key starting with bsk_ right away"],
+        steps: ["In the API & MCP tab, fill in “Key name” under Keys and click “Create key”", "For yourself, “Belongs to” can stay empty", "For someone else, choose them under “Belongs to”; the engram recognizes them and opens their own world", "Leave “Keep conversations” off", "Copy the whole key starting with bsk_ right away"],
         tip: "The key is shown only when it's created. With “Keep conversations” on, the world's conversations would be stored a second time in BlackShard.",
       },
       signIn: {
@@ -571,28 +574,28 @@ const en: InfoCopy = {
     },
     roomsSection: {
       kicker: "The house",
-      title: "Seventeen rooms, one station",
-      body: "A single-storey space station of about 54 by 50 metres. Room by room, with the items the engram uses there.",
+      title: "{n} rooms, one station",
+      body: "A single-storey space station of about {v} metres. Room by room and corridor by corridor, with the items the engram uses there.",
     },
     rooms: {
-      library: { name: "Library", body: "Searching memory, saving memories and people" },
-      review: { name: "Review", body: "Received files, documents, images and recordings" },
-      command: { name: "Command", body: "Shell, web, tasks, triggers and outside services" },
-      workshop: { name: "Workshop", body: "Writing, plans, drawing and songs" },
-      lab: { name: "Laboratory", body: "Looking at its own face, body and DNA" },
-      meeting: { name: "Meeting", body: "Meetings with engrams on Obsidian Collective" },
-      salon: { name: "Living room", body: "Food, water and most pastimes" },
-      bedroom: { name: "Bedroom", body: "Sleep, the cryo capsule and quiet pastimes" },
-      bath: { name: "Bathroom", body: "Shower, teeth and toilet" },
-      gym: { name: "Gym", body: "The movement need; there are no pastimes here" },
-      robots: { name: "Robots", body: "The helpers' bays and the robot station" },
-      music: { name: "Music room", body: "Piano, harp, guitar, violin and flute, and a listening corner" },
-      terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
-      bar: { name: "Bar", body: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool" },
-      game: { name: "Game room", body: "A neon-lit game room in the south wing, next to the indoor garden; the dartboard hangs at its real distance, thrown from a 2.37 m oche" },
-      cinema: { name: "Cinema room", body: "In the south wing; empty for now" },
-      hobby: { name: "Hobby room", body: "In the south wing; empty for now" },
-      garden: { name: "Indoor garden", body: "An indoor garden in the south wing with lawns, trees, a fountain and benches" },
+      salon: "Food, water and most pastimes",
+      yatak: "Sleep, the cryo capsule and quiet pastimes",
+      banyo: "Shower, teeth, toilet and grooming at the mirrored washbasin",
+      spor: "The movement need; there are no pastimes here",
+      kutuphane: "Searching memory, saving memories and people",
+      komuta: "Shell, web, tasks, triggers and outside services",
+      atolye: "Writing, plans, drawing and songs",
+      robot: "The helpers' bays and the robot station",
+      inceleme: "Received files, documents, images and recordings",
+      gorusme: "Meetings with engrams on Obsidian Collective",
+      lab: "Looking at its own face, body and DNA",
+      muzik: "Piano, harp, guitar, violin and flute, and a listening corner",
+      teras: "An observation terrace under a stepped glass pavilion, looking out on the stars and the planet",
+      bar: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool",
+      oyun: "A neon-lit game room in the south row, next to the indoor garden; the dartboard hangs at its real distance, thrown from a 2.37 m oche",
+      sinema: "In the south row; empty for now",
+      hobi: "In the south row; empty for now",
+      koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {

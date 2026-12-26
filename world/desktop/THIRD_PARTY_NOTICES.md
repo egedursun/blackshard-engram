@@ -805,6 +805,12 @@ Engram World is licensed under the Apache License 2.0 (see LICENSE and NOTICE). 
 | [arrow-whoosh: Arrow whooshing past, by craigsmith](https://freesound.org/people/craigsmith/sounds/675821/) | 2026-12-26 | CC0 1.0 |
 | [bow-draw: Bow being drawn, by Paveroux](https://freesound.org/people/Paveroux/sounds/490556/) | 2026-12-26 | CC0 1.0 |
 | [bow-release: Bowstring released (twang), by matthewHoldenSound](https://freesound.org/people/matthewHoldenSound/sounds/542559/) | 2026-12-26 | CC0 1.0 |
+| [bowling-pins: Bowling ball hitting a few pins, by CHallSmith](https://freesound.org/people/CHallSmith/sounds/870830/) | 2026-12-26 | CC0 1.0 |
+| [bowling-roll: Bowling ball rolling down the lane (loop), by ZusIsKing](https://freesound.org/people/ZusIsKing/sounds/766870/) | 2026-12-26 | CC0 1.0 |
+| [bowling-strike: Bowling ball striking a full rack, by Yarmonics (recorded by Stuart Bowditch)](https://freesound.org/people/Yarmonics/sounds/441856/) | 2026-12-26 | CC0 1.0 |
+| [bowling-sweep: Pinsetter machine working behind the lanes, by felix.blume](https://freesound.org/people/felix.blume/sounds/684420/) | 2026-12-26 | CC0 1.0 |
+| [pool-cushion: Pool ball thumping a cushion, by mccarthy@bedmas.com](https://freesound.org/people/mccarthy@bedmas.com/sounds/42364/) | 2026-12-26 | CC0 1.0 |
+| [pool-pocket: Pool ball dropping into a pocket, by Yarmonics (recorded by Stuart Bowditch)](https://freesound.org/people/Yarmonics/sounds/441857/) | 2026-12-26 | CC0 1.0 |
 
 ## Music
 
@@ -812,27 +818,42 @@ The app ships 175 music tracks in `music/`, each by its own artist and under its
 
 | Track | Artist | Kind | License | Source |
 |---|---|---|---|---|
+| Albinoni: Oboe Concerto in D minor, Op. 9 No. 2 – II. Adagio | Musopen recording (performer uncredited) | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Albinoni,_Concerto_for_Oboe_and_Strings_No._2_in_D_minor,_Op._9,_II._Adagio.ogg) |
 | Away | Meydän | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Meydan/Ambient_1860/Away_1569/) |
 | Bach: Goldberg Variations, Aria | Musopen recording (performer uncredited) | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Bach,_Goldberg_Variations,_Aria_(Musopen_version).ogg) |
 | Bach: Well-Tempered Clavier I, Prelude No. 1 in C major, BWV 846 | Kimiko Ishizaka | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_01_Prelude_No._1_in_C_major,_BWV_846.ogg) |
 | Bach: Well-Tempered Clavier I, Prelude No. 7 in E-flat major, BWV 852 | Kimiko Ishizaka | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_13_Prelude_No._7_in_E-flat_major,_BWV_852.ogg) |
+| Beethoven: Piano Sonata No. 8 'Pathétique', Op. 13 – II. Adagio cantabile | Musopen recording (performer uncredited) | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Beethoven,_Sonata_No._8_in_C_Minor_Pathetique,_Op._13_-_II._Adagio_cantabile.ogg) |
+| Brahms: Symphony No. 2, Op. 73 – III. Allegretto grazioso | Musopen Symphony Orchestra | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Brahms,_Symphony_No._2_in_D_Major,_Op._73_-_III._Allegretto_Grazioso.ogg) |
+| Cattails | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100743) |
+| Chopin: Nocturne in E-flat major, Op. 9 No. 2 | Peter Johnston | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Chopin_Nocturne_No._2_in_E_Flat_Major,_Op._9.ogg) |
 | Chopin: Nocturne in F-sharp major, Op. 15 No. 2 | Musopen recording (performer uncredited) | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_Op._15_no._2_in_F_sharp_major.ogg) |
+| Clouds | Kirk Osamayo | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/kirk-osamayo/season-one/clouds-3/) |
+| Decade Of Upsets (remaster) | Doctor Turtle | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Doctor_Turtle/Jonahs_Message_for_New_York/decade_of_upsets_remaster/) |
 | Evening | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300002) |
+| Fireflies and Stardust | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600061) |
 | Foreshadowing | Blear Moon | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Blear_Moon/morphing-planet/foreshadowing/) |
 | Freezing but warm | Meydän | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Meydan/Ambient_1860/Freezing_but_warm/) |
 | Friday Morning | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100224) |
 | Gymnopedie No. 1 | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100787) |
 | Hanami (花見) | Fabian Measures | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Fabian_Measures/Hanami/Hanami_/) |
 | How I Used To See The Stars | Lee Rosevere | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/lee-rosevere/music-for-podcasts-ambient/how-i-used-to-see-the-stars/) |
+| Keep Trying | Lee Rosevere | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/lee-rosevere/music-for-podcasts-beats/keep-trying/) |
+| Mendelssohn: Symphony No. 4 'Italian', Op. 90 – II. Andante con moto | Musopen Symphony Orchestra | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Mendelssohn,_Symphony_No._4_in_A_Major,_Op._90_%27Italian%27_-_II._Andante_con_moto.ogg) |
+| Moonrise | JMHBM | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/beat-mekanik/single/moonrise/) |
 | Moonstone | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100145) |
 | Morning | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300003) |
+| Night in Venice | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900056) |
 | Outer Space | Amarent | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/amarent/free-atmospheric-music/outer-space/) |
 | Persist | Brylie Christopher | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Brylie_Christopher_Oxley/tides-of-change/persist/) |
 | Puppy Love | HoliznaCC0 | ambient | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/holiznacc0/lo-fi-and-chill/puppy-love/) |
+| RF Country Landscape | legacyAlli | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/legacyalli/instrumental-by-legacyalli-2024/rf-country-landscape/) |
 | Silent Dream Movie | Brylie Christopher | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Brylie_Christopher_Oxley/epicycles/silent-dream-movie/) |
+| spring_thaw | The Green Kingdom | ambient | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [source](https://freemusicarchive.org/music/The_Green_Kingdom/Summer_Tour_Remix_v2_1865/03_spring_thaw/) |
 | Subtle Library | Fabian Measures | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Fabian_Measures/Emotion_Music/Subtle_Library/) |
 | Summer Day | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200083) |
 | Thoughtful | Lee Rosevere | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/lee-rosevere/music-for-podcasts-serious/thoughtful-2/) |
+| Trippin Coffee | Jason Shaw (Audionautix) | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://audionautix.com/free-music/lo-fi) |
 | Windswept | Kevin MacLeod | ambient | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100757) |
 | ACOUSTIC BLUES | Jason Shaw | blues | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [source](https://freemusicarchive.org/music/Jason_Shaw/Audionautix_Acoustic/ACOUSTIC_BLUES____2-32/) |
 | Blues and Tooth | Ethos | blues | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/ethos/deserted/blues-and-tooth/) |
@@ -842,22 +863,15 @@ The app ships 175 music tracks in `music/`, each by its own artist and under its
 | No Home | Cullah | blues | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/MC_Cullah/Cullah_The_Wild/10_-_No_Home/) |
 | OctoBlues | Kevin MacLeod | blues | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500083) |
 | Warm Duck Shuffle | Arne Huseby | blues | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [source](https://freemusicarchive.org/music/arnebhus/arnebhus_-_Singles/Warm_Duck_Shuffle/) |
-| Albinoni: Oboe Concerto in D minor, Op. 9 No. 2 – II. Adagio | Musopen recording (performer uncredited) | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Albinoni,_Concerto_for_Oboe_and_Strings_No._2_in_D_minor,_Op._9,_II._Adagio.ogg) |
 | Bach: Jesus bleibet meine Freude, BWV 147 | Orchestra Gli Armonici | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Bach,_BWV_147,_10._Jesus_bleibet_meine_Freude.ogg) |
-| Beethoven: Piano Sonata No. 8 'Pathétique', Op. 13 – II. Adagio cantabile | Musopen recording (performer uncredited) | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Beethoven,_Sonata_No._8_in_C_Minor_Pathetique,_Op._13_-_II._Adagio_cantabile.ogg) |
-| Brahms: Symphony No. 2, Op. 73 – III. Allegretto grazioso | Musopen Symphony Orchestra | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Brahms,_Symphony_No._2_in_D_Major,_Op._73_-_III._Allegretto_Grazioso.ogg) |
-| Chopin: Nocturne in E-flat major, Op. 9 No. 2 | Peter Johnston | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Chopin_Nocturne_No._2_in_E_Flat_Major,_Op._9.ogg) |
 | Grieg: Peer Gynt Suite No. 1, Op. 46 – III. Anitra's Dance | Musopen Symphony Orchestra | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Grieg,_Peer_Gynt_Suite_No._1,_Op._46_-_III._Anitra%27s_Dance.ogg) |
 | Handel: Suite No. 5 in E major, HWV 430 – 'The Harmonious Blacksmith' | Musopen recording (performer uncredited) | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Handel_-_Suites_for_Harpsichord_-_No.5_in_E_major_-_The_Harmonious_Blacksmith.ogg) |
-| Mendelssohn: Symphony No. 4 'Italian', Op. 90 – II. Andante con moto | Musopen Symphony Orchestra | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Mendelssohn,_Symphony_No._4_in_A_Major,_Op._90_%27Italian%27_-_II._Andante_con_moto.ogg) |
 | Mozart: The Marriage of Figaro, K. 492 – Overture | Musopen recording (performer uncredited) | classical | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Mozart,_The_Marriage_of_Figaro_(overture).ogg) |
 | Vivaldi: Mandolin Concerto in C major, RV 425 | The Milan Baroque Soloists | classical | [PDM 1.0](https://creativecommons.org/publicdomain/mark/1.0/) | [source](https://commons.wikimedia.org/wiki/File:Antonio_Vivaldi,_Mandolin_Concerto_in_C_major,_RV_425.ogg) |
-| Fireflies and Stardust | Kevin MacLeod | country | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600061) |
 | Happy Dance | Cedric Galke x Fachhochschule Dortmund | country | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/cedric-galke/single/happy-dance/) |
 | Hard Miles | Bryan Mathys | country | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Bryan_Mathys/Wild_Heart/Bryan_Mathys_-_Wild_Heart_-_02_Hard_Miles/) |
 | Hurrycane | Cullah | country | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/MC_Cullah/single/Hurrycane/) |
 | It's Not Hard to Get Lost | Bryan Mathys | country | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Bryan_Mathys/Wild_Heart/Bryan_Mathys_-_Wild_Heart_-_03_Its_Not_Hard_to_Get_Lost/) |
-| RF Country Landscape | legacyAlli | country | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/legacyalli/instrumental-by-legacyalli-2024/rf-country-landscape/) |
 | WHEELS | Jason Shaw | country | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [source](https://freemusicarchive.org/music/Jason_Shaw/Audionautix_Acoustic/WHEELS_________________3-30/) |
 | WORDS | Jason Shaw | country | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [source](https://freemusicarchive.org/music/Jason_Shaw/Audionautix_Acoustic/WORDS______________________________2-35/) |
 | Consternation At The Disco | Wax Lyricist | disco | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/wax-lyricist/the-wax-lyricist/consternation-at-the-disco/) |
@@ -874,11 +888,8 @@ The app ships 175 music tracks in `music/`, each by its own artist and under its
 | Everyone is so alive | Loyalty Freak Music | electronic | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/Loyalty_Freak_Music/ROBOT_DANCE_/Loyalty_Freak_Music_-_ROBOT_DANCE__-_01_Everyone_is_so_alive/) |
 | My Luck | Broke For Free | electronic | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [source](https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_04_My_Luck/) |
 | Rumors of a Dungeon | human gazpacho | electronic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/human-gazpacho/arcane-resonance/rumors-of-a-dungeon/) |
-| spring_thaw | The Green Kingdom | electronic | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [source](https://freemusicarchive.org/music/The_Green_Kingdom/Summer_Tour_Remix_v2_1865/03_spring_thaw/) |
 | The Pirate And The Dancer | Rolemusic | electronic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Rolemusic/The_Pirate_And_The_Dancer/04_rolemusic_-_the_pirate_and_the_dancer/) |
 | All of Everything | Katy Kirby | folk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Katy_Kirby/Katy_Kirby/Katy_Kirby_-_3_-_03_All_of_Everything/) |
-| Cattails | Kevin MacLeod | folk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100743) |
-| Decade Of Upsets (remaster) | Doctor Turtle | folk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Doctor_Turtle/Jonahs_Message_for_New_York/decade_of_upsets_remaster/) |
 | Every Time | Katy Kirby | folk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Katy_Kirby/Katy_Kirby/Katy_Kirby_-_3_-_01_Every_Time/) |
 | Freyasberg | Greg Atkinson | folk | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [source](https://freemusicarchive.org/music/Greg_Atkinson/single/Freyasberg/) |
 | Gravity | Josh Woodward | folk | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [source](https://freemusicarchive.org/music/Josh_Woodward/Dirty_Wings/JoshWoodward-DW-04-Gravity/) |
@@ -913,7 +924,6 @@ The app ships 175 music tracks in `music/`, each by its own artist and under its
 | Around the Mountain | Spinning Clocks | jazz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Spinning_Clocks/Spirits_in_the_Juice/Around_the_Mountain/) |
 | Effects of Elevation | Revolution Void | jazz | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [source](https://freemusicarchive.org/music/Revolution_Void/Effects_of_Elevation/Revolution_Void__Effects_of_Elevation/) |
 | Four-Way | William Ross Chernoff's Nomads | jazz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/William_Ross_Chernoffs_Nomads/Aim_to_Stay/William_Ross_Chernoffs_Nomads_-_Aim_to_Stay_-_05_Four-Way/) |
-| Night in Venice | Kevin MacLeod | jazz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900056) |
 | Persimmon | Pierce Murphy | jazz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Pierce_Murphy/fellow-traveler/persimmon/) |
 | Silver UFOs | Spinning Clocks | jazz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Spinning_Clocks/Spirits_in_the_Juice/Silver_UFOs/) |
 | Alejandra | Mr Smith | latin | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/mr-smith/guitarista/alejandra/) |
@@ -925,13 +935,9 @@ The app ships 175 music tracks in `music/`, each by its own artist and under its
 | Lost in Brazil | TRG Banks | latin | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/TRG_Banks/Return_to_Dreamland/Lost_in_Brazil/) |
 | Soul Gecko | MrJuan | latin | [CC BY 3.0 FR](https://creativecommons.org/licenses/by/3.0/fr/) | [source](https://freemusicarchive.org/music/MrJuan/12_O_Clock/06_-_MrJuan_-_Soul_Gecko_1317/) |
 | Break From Reality | HoliznaCC0 | lofi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/break-from-reality-lofi-peaceful-mp3/) |
-| Clouds | Kirk Osamayo | lofi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/kirk-osamayo/season-one/clouds-3/) |
 | juicy fruit | snoozy beats | lofi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/snoozy-beats/single/juicy-fruit/) |
-| Keep Trying | Lee Rosevere | lofi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/lee-rosevere/music-for-podcasts-beats/keep-trying/) |
-| Moonrise | JMHBM | lofi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/beat-mekanik/single/moonrise/) |
 | Sweet Me | Loyalty Freak Music | lofi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/Loyalty_Freak_Music/MELODIES_WITH_A_BEAT/Loyalty_Freak_Music_-_MELODIES_WITH_A_BEAT_-_07_Sweet_Me/) |
 | They made it in Mallorca | Axel Lundstrom | lofi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/axel-lundstrom/single/they-made-it-in-mallorca/) |
-| Trippin Coffee | Jason Shaw (Audionautix) | lofi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://audionautix.com/free-music/lo-fi) |
 | Amber Guide | Sarin | metal | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Sarin/Darker_lakes/Sarin_-_Darker_Lakes_-_02_Amber_Guide/) |
 | Chameleon | Cloudkicker | metal | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Cloudkicker/Little_histories/Cloudkicker_-_Little_Histories_-_03_Chameleon/) |
 | Dragged Through Hellfire | Zander Noriega | metal | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [source](https://opengameart.org/content/dragged-through-hellfire) |

@@ -184,13 +184,13 @@ describe("private room beats", () => {
     expect(Math.abs(a.af.pose.joints.head[2] - b.af.pose.joints.head[2]) + Math.abs(a.af.pose.joints.head[0] - b.af.pose.joints.head[0])).toBeGreaterThan(0.05);
   });
 
-  it("wardrobe slides the door open, flicks the hangers, holds a jacket up and hangs it back", () => {
+  it("wardrobe slides the door open, flicks the hangers, holds a jacket up and hangs it back over two beats when nothing is to be worn", () => {
     const open = snap("wardrobe", loopAt("wardrobe", 0.1));
     expect(part(open, "wardrobe.slide")!.position.x).toBeGreaterThan(WARDROBE.slide * 0.9);
     expect(visible(part(open, "wardrobe.rack"))).toBe(true);
-    const hold = snap("wardrobe", loopAt("wardrobe", 3.2 / WARDROBE.loop));
+    const hold = snap("wardrobe", loopAt("wardrobe", (WARDROBE.loopMarks[3] + 0.4) / WARDROBE.loop));
     expect(holding(hold, "jacket")).toBe(true);
-    const back = snap("wardrobe", loopAt("wardrobe", 4.9 / WARDROBE.loop));
+    const back = snap("wardrobe", loopAt("wardrobe", (WARDROBE.loopMarks[5] + 0.35) / WARDROBE.loop));
     expect(holding(back, "jacket")).toBe(false);
   });
 
