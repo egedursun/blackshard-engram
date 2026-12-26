@@ -63,3 +63,4 @@ pub const POOL_FRAME_S: f64 = 1.0 / 30.0;
 pub const POOL_SIGMA_DEG: f64 = 0.35;
 pub const DART_AIM_MM: f64 = 250.0;
 pub const ARCHERY_AIM_CM: f64 = 90.0;
+pub const STAGE_VISITS: usize = 3;

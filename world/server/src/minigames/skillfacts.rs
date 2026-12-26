@@ -354,3 +354,69 @@ pub fn fill_view(game: &Game, out: &mut GameView) {
         _ => {}
     }
 }
+
+fn mm(v: f64) -> i32 {
+    (v * 1000.0).round() as i32
+}
+
+pub fn stage(game: &Game) -> Option<crate::protocol::SkillStage> {
+    use crate::protocol::{DartStage, PoolShotStage, PoolStage, SkillStage, VisitStage};
+    match &game.board {
+        Board::Darts(d) => {
+            let dart = |h: &darts::Hit| DartStage {
+                x_mm: h.x.round() as i32,
+                y_mm: h.y.round() as i32,
+                at: h.at,
+            };
+            let mut visits: Vec<VisitStage> = Vec::new();
+            let mut from = game.created_at;
+            for v in &d.visits {
+                visits.push(VisitStage {
+                    engram: game.player_at(v.by) == Player::Engram,
+                    from,
+                    darts: v.hits.iter().map(dart).collect(),
+                });
+                from = v.hits.last().map(|h| h.at).filter(|a| *a > 0).unwrap_or(from);
+            }
+            if game.status == super::GameStatus::Playing || !d.visit.is_empty() {
+                visits.push(VisitStage {
+                    engram: game.player_at(d.turn) == Player::Engram,
+                    from,
+                    darts: d.visit.iter().map(dart).collect(),
+                });
+            }
+            let keep = visits.len().saturating_sub(crate::rules::minigames::STAGE_VISITS);
+            Some(SkillStage {
+                visits: visits.split_off(keep),
+                pool: None,
+            })
+        }
+        Board::Pool(p) => Some(SkillStage {
+            visits: Vec::new(),
+            pool: Some(PoolStage {
+                width_mm: mm(POOL_W_M),
+                height_mm: mm(POOL_H_M),
+                balls: p
+                    .balls
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| b.on)
+                    .map(|(i, b)| [i as i32, mm(b.x), mm(b.y)])
+                    .collect(),
+                shot: p.last.as_ref().map(|l| PoolShotStage {
+                    engram: game.player_at(l.by) == Player::Engram,
+                    at: l.at,
+                    angle_cdeg: (l.angle * 100.0).round() as i32,
+                    fps: (1.0 / crate::rules::minigames::POOL_FRAME_S).round() as u32,
+                    frames: l
+                        .shot
+                        .frames
+                        .iter()
+                        .map(|f| f.iter().flat_map(|(i, x, y)| [*i as i32, mm(*x as f64), mm(*y as f64)]).collect())
+                        .collect(),
+                }),
+            }),
+        }),
+        _ => None,
+    }
+}

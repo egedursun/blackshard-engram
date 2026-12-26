@@ -167,6 +167,8 @@ export function shipped(l: EkbLine): boolean {
 export const EXTRA_IDS: EkbLine[] = [
   { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
   { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
+  { id: "darts_game", group: "idle_time", item: "dartboard", section: "B.1" },
+  { id: "pool_game", group: "idle_time", item: "pool_table", section: "B.1" },
 ];
 
 export const CONTINUES = ["result_page"];

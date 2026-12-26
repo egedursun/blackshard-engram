@@ -309,6 +309,46 @@ pub struct BoardView {
     pub theirs: Vec<u8>,
     pub moved: Option<BoardMove>,
     pub ply: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub skill: Option<SkillStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct SkillStage {
+    pub visits: Vec<VisitStage>,
+    pub pool: Option<PoolStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct VisitStage {
+    pub engram: bool,
+    pub from: i64,
+    pub darts: Vec<DartStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct DartStage {
+    pub x_mm: i32,
+    pub y_mm: i32,
+    pub at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PoolStage {
+    pub width_mm: i32,
+    pub height_mm: i32,
+    pub balls: Vec<[i32; 3]>,
+    pub shot: Option<PoolShotStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PoolShotStage {
+    pub engram: bool,
+    pub at: i64,
+    pub angle_cdeg: i32,
+    pub fps: u32,
+    pub frames: Vec<Vec<i32>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

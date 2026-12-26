@@ -222,7 +222,7 @@ impl App {
                         },
                         mv.text.as_deref(),
                     )
-                    .map(|_| ())
+                    .map(|_| g.stamp(now_ms()))
                     .map_err(|_| Code::BadRequest)
                 }
             }
@@ -346,6 +346,7 @@ impl App {
             }
             match g.shoot(aim, target) {
                 Ok(_) => {
+                    g.stamp(now_ms());
                     g.moved_at = Some(now_ms());
                     g.tries = 0;
                     g.tried = None;
@@ -467,7 +468,10 @@ impl App {
             return;
         }
         let live = store::live(&self.db(), world).ok().flatten();
-        let want = live.as_ref().filter(|g| !g.kind.skill()).map(facts::board_view);
+        let want = live
+            .as_ref()
+            .filter(|g| !g.kind.skill() || matches!(g.kind, GameKind::Darts | GameKind::Pool))
+            .map(facts::board_view);
         let seated = live.as_ref().is_some_and(|g| !matches!(&g.pause, Some(Pause { by: PauseBy::Need, .. })));
         if want.is_some() {
             lock(&self.games.staged).insert(world);

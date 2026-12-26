@@ -454,3 +454,80 @@ async fn archery_bowling_and_pool_each_take_an_aimed_shot_and_show_it() {
     let (status, refused) = post(&sc, "/api/game/move", json!({ "from": 1, "to": 2 })).await;
     assert!(status == 400 || status == 409, "{refused}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_dart_and_shot_timed() {
+    let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: (0..3)
+            .map(|_| FakeTool {
+                name: crate::minigames::TOOL.into(),
+                input: json!({ "action": "shoot", "target": "T20", "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } }),
+                result: String::new(),
+            })
+            .collect(),
+        ..Turn::default()
+    });
+    post(&sc, "/api/game", json!({ "kind": "darts", "color": "white" })).await;
+    let up =
+        sc.s.until("the engram goes to the dartboard", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::DARTS_GAME
+        })
+        .await;
+    assert!(up["event"]["item"].as_str().unwrap().starts_with("dartboard"), "{up}");
+    assert_eq!(up["event"]["board"]["game"], "darts");
+    let start = up["event"]["start"].clone();
+    for _ in 0..3 {
+        post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+    }
+    let thrown =
+        sc.s.until("its three darts show with their times", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == crate::life::DARTS_GAME
+                && v["event"]["board"]["skill"]["visits"]
+                    .as_array()
+                    .is_some_and(|vs| vs.iter().any(|x| x["engram"] == true && x["darts"].as_array().is_some_and(|d| d.len() == 3)))
+        })
+        .await;
+    assert_eq!(thrown["event"]["start"], start, "the same stand goes on; only the board changes");
+    let visits = thrown["event"]["board"]["skill"]["visits"].as_array().unwrap();
+    let owner = visits.iter().find(|x| x["engram"] == false).unwrap();
+    let engram = visits.iter().find(|x| x["engram"] == true).unwrap();
+    assert_eq!(owner["darts"].as_array().unwrap().len(), 3);
+    assert!(engram["darts"].as_array().unwrap().iter().all(|d| d["at"].as_i64().unwrap() > 0));
+    assert!(engram["from"].as_i64().unwrap() >= owner["darts"][2]["at"].as_i64().unwrap());
+    post(&sc, "/api/game/resign", json!({})).await;
+    sc.s.until("the engram leaves the dartboard", |v| {
+        v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::DARTS_GAME
+    })
+    .await;
+    post(&sc, "/api/game", json!({ "kind": "pool", "color": "white" })).await;
+    sc.s.until("the engram goes to the pool table", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::POOL_GAME
+    })
+    .await;
+    post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
+    let shot =
+        sc.s.until("the break shows with its frames", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == crate::life::POOL_GAME
+                && !v["event"]["board"]["skill"]["pool"]["shot"].is_null()
+        })
+        .await;
+    let pool = &shot["event"]["board"]["skill"]["pool"];
+    assert_eq!(pool["shot"]["engram"], false);
+    assert!(pool["shot"]["at"].as_i64().unwrap() > 0);
+    assert!(pool["shot"]["frames"].as_array().unwrap().len() > 5);
+    assert_eq!(pool["width_mm"], 2240);
+    post(&sc, "/api/game/resign", json!({})).await;
+    post(&sc, "/api/game", json!({ "kind": "bowling", "color": "white" })).await;
+    let since = sc.s.seen.len();
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(
+        sc.s.seen[since..]
+            .iter()
+            .all(|v| !(v["event"]["type"] == "animation_start" && crate::life::is_staged(v["event"]["animation"].as_str().unwrap_or("")))),
+        "bowling has no room yet, so nothing is staged"
+    );
+}

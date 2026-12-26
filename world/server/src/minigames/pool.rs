@@ -198,6 +198,8 @@ pub struct Played {
     pub power: f64,
     pub shot: Shot,
     pub foul: Option<Foul>,
+    #[serde(default)]
+    pub at: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -287,6 +289,7 @@ impl Pool {
             power,
             shot,
             foul,
+            at: 0,
         };
         self.last = Some(played.clone());
         played

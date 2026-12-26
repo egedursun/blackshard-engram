@@ -258,6 +258,22 @@ impl Game {
         }
     }
 
+    pub fn stamp(&mut self, now: i64) {
+        match &mut self.board {
+            Board::Darts(d) => {
+                if let Some(h) = d.visit.last_mut().or_else(|| d.visits.last_mut().and_then(|v| v.hits.last_mut())) {
+                    h.at = now;
+                }
+            }
+            Board::Pool(p) => {
+                if let Some(l) = p.last.as_mut() {
+                    l.at = now;
+                }
+            }
+            _ => {}
+        }
+    }
+
     pub fn shoot(&mut self, aim: skill::Aim, target: Option<&str>) -> Result<skill::Landed, GameWords> {
         let aim = skill::clean(self.kind, aim, target).ok_or(GameWords::BadAim)?;
         let pull = skill::pull_of(self.kind);

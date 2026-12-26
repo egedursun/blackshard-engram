@@ -80,8 +80,18 @@ pub const LEISURE: [(&str, &str); 42] = [
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
 pub const BOARD_GAME: &str = "board_game";
+pub const DARTS_GAME: &str = "darts_game";
+pub const POOL_GAME: &str = "pool_game";
 
-pub const STAGED: [(&str, &str); 1] = [(BOARD_GAME, "chess_table")];
+pub const STAGED: [(&str, &str); 3] = [(BOARD_GAME, "chess_table"), (DARTS_GAME, "dartboard"), (POOL_GAME, "pool_table")];
+
+pub fn staged_for(game: &str) -> &'static str {
+    match game {
+        "darts" => DARTS_GAME,
+        "pool" => POOL_GAME,
+        _ => BOARD_GAME,
+    }
+}
 
 pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)

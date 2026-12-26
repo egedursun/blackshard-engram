@@ -23,6 +23,8 @@ pub struct Hit {
     pub ring: Ring,
     pub number: u32,
     pub points: u32,
+    #[serde(default)]
+    pub at: i64,
 }
 
 pub fn segment_at(x: f64, y: f64) -> u32 {
@@ -57,6 +59,7 @@ pub fn score_at(x: f64, y: f64) -> Hit {
             number
         },
         points,
+        at: 0,
     }
 }
 

@@ -385,6 +385,7 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
         theirs: Vec::new(),
         moved: None,
         ply: game.ply() as u32,
+        skill: super::skillfacts::stage(game),
     };
     let at = game.moved_at.unwrap_or(0);
     let mv = |from: u8, to: u8| Some(crate::protocol::BoardMove { at, from, to });
