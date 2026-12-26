@@ -11,6 +11,7 @@ pub mod dama;
 pub mod darts;
 pub mod facts;
 pub mod history;
+pub mod level;
 pub mod play;
 pub mod pool;
 pub mod routes;
@@ -191,6 +192,12 @@ pub struct Game {
     pub declined: Option<Player>,
     #[serde(default)]
     pub offers: Vec<DrawOffer>,
+    #[serde(default)]
+    pub level: Option<level::Level>,
+    #[serde(default)]
+    pub level_from: Option<level::LevelFrom>,
+    #[serde(default)]
+    pub level_done: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -250,6 +257,9 @@ impl Game {
             draw: None,
             declined: None,
             offers: Vec::new(),
+            level: None,
+            level_from: None,
+            level_done: false,
         }
     }
 
@@ -434,6 +444,15 @@ impl Game {
             },
             now,
         );
+    }
+
+    pub fn set_level(&mut self, level: level::Level, from: level::LevelFrom) -> Result<(), level::Level> {
+        if let Some(now) = self.level {
+            return Err(now);
+        }
+        self.level = Some(level);
+        self.level_from = Some(from);
+        Ok(())
     }
 
     pub fn drawable(&self) -> bool {
@@ -757,6 +776,8 @@ pub struct GameView {
     pub draw: Option<DrawOffer>,
     pub declined: Option<Player>,
     pub can_offer_draw: bool,
+    pub level: Option<level::Level>,
+    pub level_from: Option<level::LevelFrom>,
     pub pause: Option<Pause>,
     pub outcome: Option<Outcome>,
     pub score: Score,

@@ -166,6 +166,10 @@ const tr = {
   moreBelow: "Aşağıda devamı var",
   thinkingShort: "düşünüyor",
   tavlaDone: "Zarların hepsi oynandı.",
+  level: { beginner: "Acemi", casual: "Amatör", intermediate: "Orta", advanced: "İleri", master: "Usta" } as Record<string, string>,
+  levelLine: "{name} bu oyunda {level} seviyede oynuyor",
+  levelEarlier: " (önceki oyundan)",
+  levelLabel: "Seviye: {level}",
   line: {
     move: "{name} {piece} {from}{abl} {to}{dat} oynadı.",
     capture: "{name} {with} {to}{loc}ki {taken} aldı.",
@@ -351,6 +355,10 @@ const en: typeof tr = {
   moreBelow: "More below",
   thinkingShort: "thinking",
   tavlaDone: "All the dice are played.",
+  level: { beginner: "Beginner", casual: "Casual", intermediate: "Intermediate", advanced: "Advanced", master: "Master" },
+  levelLine: "{name} is playing at {level} level in this game",
+  levelEarlier: " (from the previous game)",
+  levelLabel: "Level: {level}",
   line: {
     move: "{name} moved the {piece} from {from} to {to}.",
     capture: "{name}'s {piece} took your {taken} on {to}.",

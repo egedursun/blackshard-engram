@@ -204,6 +204,9 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
     };
     let mine = game.color_of(Player::Engram);
     let mut lines = vec![p(GameWords::Playing, &[])];
+    if let Some(line) = level_line(game, n) {
+        lines.push(line);
+    }
     if !game.kind.skill() && game.kind != super::GameKind::Tavla {
         lines.push(p(
             GameWords::Sides,
@@ -300,6 +303,15 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
         lines.push(over_line(game, o.winner, n));
     }
     lines.join("\n")
+}
+
+pub fn level_line(game: &Game, n: &Named) -> Option<String> {
+    let level = game.level?;
+    let name = w(n.lang, level.name());
+    Some(match game.level_from {
+        Some(super::level::LevelFrom::Earlier) => fill(w(n.lang, GameWords::LevelEarlier), &[("level", name), ("game", game_name(game, n.lang))]),
+        _ => fill(w(n.lang, GameWords::LevelStated), &[("level", name)]),
+    })
 }
 
 pub fn listed(game: &Game, n: &Named) -> String {
@@ -484,6 +496,8 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         draw: game.draw,
         declined: game.declined,
         can_offer_draw: game.can_offer(Player::Owner),
+        level: game.level,
+        level_from: game.level_from,
         pause: game.pause.clone(),
         outcome: game.outcome.clone(),
         score,

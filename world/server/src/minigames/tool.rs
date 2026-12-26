@@ -6,6 +6,7 @@ use serde_json::{json, Map, Value};
 use super::facts::{self, Named};
 use super::play::Moved;
 use super::skill::Aim;
+use super::level::Level;
 use super::{store, DrawVerb, GameKind, PauseBy, Player, TOOL};
 use crate::app::App;
 use crate::protocol::{Body, JobKind};
@@ -13,11 +14,20 @@ use crate::rules::minigames::{ILLEGAL_BEFORE_LIST, MOVE_CHARS};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Code, Lang};
 
-pub const ACTIONS: [&str; 8] = ["move", "shoot", "state", "offer", "draw", "pause", "resume", "resign"];
+pub const ACTIONS: [&str; 9] = ["move", "shoot", "state", "offer", "level", "draw", "pause", "resume", "resign"];
 pub const DRAW_ANSWERS: [&str; 3] = ["offer", "accept", "decline"];
+
+fn level_text(lang: Lang) -> String {
+    let each: Vec<String> = Level::ALL
+        .iter()
+        .map(|l| format!("{} ({}): {}", l.as_str(), lang.pick(game_words(l.name())), lang.pick(game_words(l.meaning()))))
+        .collect();
+    format!("{} {}", lang.pick(game_words(GameWords::LevelField)), each.join("; "))
+}
 
 pub fn tool(lang: Lang) -> Tool {
     let kinds: Vec<&str> = GameKind::ALL.iter().map(|k| k.as_str()).collect();
+    let levels: Vec<&str> = Level::ALL.iter().map(|l| l.as_str()).collect();
     let schema = json!({
         "type": "object",
         "properties": {
@@ -35,7 +45,8 @@ pub fn tool(lang: Lang) -> Tool {
                 "required": ["x", "y", "power"]
             },
             "target": { "type": "string", "maxLength": MOVE_CHARS },
-            "answer": { "type": "string", "enum": DRAW_ANSWERS }
+            "answer": { "type": "string", "enum": DRAW_ANSWERS },
+            "level": { "type": "string", "enum": levels, "description": level_text(lang) }
         },
         "required": ["action"]
     });
@@ -51,7 +62,7 @@ fn refusal(lang: Lang, w: GameWords) -> CallToolResult {
     CallToolResult::error(vec![Content::text(words(lang, w))])
 }
 
-fn code_words(code: Code) -> GameWords {
+pub(super) fn code_words(code: Code) -> GameWords {
     match code {
         Code::GameNone => GameWords::NoGame,
         Code::GameNotYourTurn => GameWords::NotYourMove,
@@ -85,15 +96,23 @@ impl App {
                 None => refusal(lang, GameWords::NoGame),
             }
         };
+        let level = args.get("level").and_then(Value::as_str).and_then(Level::parse);
+        if args.get("level").is_some_and(|v| !v.is_null()) && level.is_none() {
+            return refusal(lang, GameWords::BadInput);
+        }
         match action {
             "state" => state(self),
             "move" => {
                 let Some(text) = args.get("move").and_then(Value::as_str).filter(|t| !t.trim().is_empty()) else {
                     return refusal(lang, GameWords::BadInput);
                 };
+                let leveled = level.map(|l| self.game_level(world, l, lang));
                 match self.game_engram_move(world, text) {
                     Ok(Moved::Played(played)) => {
                         let mut out = json!({ "played": fill(&words(lang, GameWords::Played), &[("move", &played)]) });
+                        if let Some(said) = leveled {
+                            out["level"] = json!(said.unwrap_or_else(|e| e));
+                        }
                         if let Some(facts) = self.game_after_move(world, lang) {
                             out["state"] = json!(facts);
                         }
@@ -143,12 +162,22 @@ impl App {
                     Err(code) => refusal(lang, code_words(code)),
                 }
             }
+            "level" => match level {
+                Some(l) => match self.game_level(world, l, lang) {
+                    Ok(said) => CallToolResult::structured(json!({ "level": said })),
+                    Err(said) => CallToolResult::error(vec![Content::text(said)]),
+                },
+                None => refusal(lang, GameWords::BadInput),
+            },
             "offer" => {
                 let Some(kind) = args.get("game").and_then(Value::as_str).and_then(GameKind::parse) else {
                     return refusal(lang, GameWords::BadInput);
                 };
+                if level.is_some() && !super::level::leveled(kind) {
+                    return refusal(lang, GameWords::LevelNotHere);
+                }
                 let conversation = conversation.or_else(|| crate::wake::own_conversation(&self.db(), world, lang).ok());
-                match self.game_offer(world, kind, conversation) {
+                match self.game_offer(world, kind, conversation, level) {
                     Ok(()) => {
                         let (person, _) = self.game_named(world);
                         let name = lang.pick(game_words(kind.words()));

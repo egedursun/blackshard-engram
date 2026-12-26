@@ -98,6 +98,12 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
         <span className={cn("size-3 shrink-0 rotate-45 ring-1", shade === "light" ? "bg-piece-light ring-piece-light-edge" : "bg-piece-dark ring-piece-dark-edge")} />
       )}
       <span className="min-w-0 truncate text-sm font-medium text-foreground">{who === "owner" ? w.you : name}</span>
+      {who === "engram" && game.level && (
+        <span data-level-chip={game.level} title={fillIn(w.levelLabel, { level: w.level[game.level] })} className="shrink-0 bg-brand-violet/[0.18] px-1.5 py-0.5 text-[11px] font-semibold text-brand-lavender ring-1 ring-brand-violet/35">
+          <span className="sr-only">{fillIn(w.levelLabel, { level: w.level[game.level] })}</span>
+          <span aria-hidden="true">{w.level[game.level]}</span>
+        </span>
+      )}
       {turn && game.thinking && who === "engram" && (
         <span className="flex items-center gap-1.5 text-[11px] text-brand-lavender">
           <Thinking />
@@ -571,6 +577,12 @@ export function GamePane() {
               <div className="mt-2 space-y-1">
                 <StatusLine game={game} />
                 <MoveLine game={game} />
+                {game.level && (
+                  <p data-level-line className="px-3 text-xs text-muted-foreground">
+                    {fillIn(w.levelLine, { name, level: w.level[game.level] })}
+                    {game.level_from === "earlier" ? w.levelEarlier : ""}
+                  </p>
+                )}
               </div>
               <MoveList game={game} />
             </div>

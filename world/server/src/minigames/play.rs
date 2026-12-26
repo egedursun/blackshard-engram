@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use super::chess::Color;
 use super::facts::{self, Named};
+use super::level::{Level, LevelFrom};
 use super::{store, Board, DrawVerb, Game, GameKind, GameMove, GamePane, GameStart, GameStatus, OfferView, Pause, PauseBy, Player, Tried};
 use crate::app::App;
 use crate::db::now_ms;
@@ -16,7 +17,7 @@ use crate::request::Sent;
 use crate::rules::minigames::{CONTEXT_MESSAGES, ORIGIN, TICK_MS, TOLD_RESULTS, TURN_ASKS};
 use crate::store::JobRow;
 use crate::text::minigames::{game_words, GameWords};
-use crate::text::{Code, Lang};
+use crate::text::{fill, Code, Lang};
 
 pub enum Moved {
     Played(String),
@@ -148,6 +149,9 @@ impl App {
         store::insert(&self.db(), &mut game).map_err(|_| Code::Storage)?;
         drop(held);
         self.note("game_start", &[("world", Field::Num(world)), ("kind", Field::Word(start.kind.as_str()))]);
+        if super::level::leveled(start.kind) {
+            lock(&self.games.waking).insert(world);
+        }
         self.game_emit(world);
         self.game_stage(world);
         self.game_next(world);
@@ -177,6 +181,8 @@ impl App {
         let now = now_ms();
         if accept {
             let mut game = Game::fresh(offer.kind, offer.owner_color, Player::Engram, now);
+            game.level = offer.level;
+            game.level_from = offer.level_from;
             game.id = offer.id;
             game.world = world;
             game.conversation = offer.conversation.or_else(|| self.game_conversation(world, conversation));
@@ -189,6 +195,9 @@ impl App {
         store::save(&self.db(), &offer).map_err(|_| Code::Storage)?;
         drop(held);
         self.note("game_offer", &[("world", Field::Num(world)), ("accepted", Field::Num(i64::from(accept)))]);
+        if accept && super::level::leveled(offer.kind) {
+            lock(&self.games.waking).insert(world);
+        }
         self.game_emit(world);
         self.game_stage(world);
         self.game_next(world);
@@ -408,7 +417,29 @@ impl App {
         })
     }
 
-    pub fn game_offer(self: &Arc<Self>, world: i64, kind: GameKind, conversation: Option<i64>) -> Result<(), GameWords> {
+    pub fn game_level(self: &Arc<Self>, world: i64, level: Level, lang: Lang) -> Result<String, String> {
+        let words = |w: GameWords, l: Level| fill(lang.pick(game_words(w)), &[("level", lang.pick(game_words(l.name())))]);
+        let set = self.game_alter_as(world, Some(Player::Engram), |g, _| {
+            if !super::level::leveled(g.kind) {
+                return Ok(Err(lang.pick(game_words(GameWords::LevelNotHere)).to_string()));
+            }
+            Ok(match g.set_level(level, LevelFrom::Engram) {
+                Ok(()) => Ok(words(GameWords::LevelSaved, level)),
+                Err(now) => Err(words(GameWords::LevelAlready, now)),
+            })
+        });
+        match set {
+            Ok(out) => {
+                if out.is_ok() {
+                    self.note("game_level", &[("world", Field::Num(world)), ("level", Field::Word(level.as_str()))]);
+                }
+                out
+            }
+            Err(code) => Err(lang.pick(game_words(super::tool::code_words(code))).to_string()),
+        }
+    }
+
+    pub fn game_offer(self: &Arc<Self>, world: i64, kind: GameKind, conversation: Option<i64>, level: Option<Level>) -> Result<(), GameWords> {
         let guard = self.game_guard(world);
         let held = lock(&guard);
         let db = self.db();
@@ -424,6 +455,9 @@ impl App {
         offer.status = GameStatus::Offered;
         offer.world = world;
         offer.conversation = conversation;
+        if let Some(l) = level {
+            let _ = offer.set_level(l, LevelFrom::Engram);
+        }
         store::insert(&self.db(), &mut offer).map_err(|_| GameWords::BadInput)?;
         drop(held);
         self.note("game_offered", &[("world", Field::Num(world)), ("kind", Field::Word(kind.as_str()))]);
@@ -436,7 +470,11 @@ impl App {
         let (person, lang) = self.game_named(world);
         let score = self.game_score(world, game.kind);
         let text = facts::turn_text(&game, &score, &Named { person: &person, lang });
-        if resumed && game.status == GameStatus::Playing {
+        if !game.level_done && game.ply() == 0 && super::level::leveled(game.kind) {
+            let started = fill(lang.pick(game_words(GameWords::Started)), &[("person", &person), ("game", facts::game_name(&game, lang))]);
+            return Some(format!("{started}\n{text}"));
+        }
+        if resumed && game.status == GameStatus::Playing && game.draw.is_none() {
             let back = lang.pick(game_words(GameWords::Resumed));
             return Some(format!("{back}\n{text}"));
         }
@@ -469,7 +507,7 @@ impl App {
         let n = Named { person: &person, lang };
         let words = |l: Lang| facts::note_line(game, &Named { person: &person, lang: l });
         let input = json!({ "game": game.kind.as_str(), "with": person });
-        let result = json!({ "tr": words(Lang::Tr), "en": words(Lang::En), "outcome": game.outcome, "moves": game.ply() });
+        let result = json!({ "tr": words(Lang::Tr), "en": words(Lang::En), "outcome": game.outcome, "moves": game.ply(), "level": game.level, "level_from": game.level_from });
         let started = game.created_at;
         let ended = game.ended_at.unwrap_or_else(now_ms);
         let db = self.db();
@@ -702,8 +740,21 @@ impl App {
         let held = lock(&guard);
         let found = store::live(&self.db(), world);
         if let Ok(Some(mut now)) = found {
+            let mut changed = false;
             if now.id == game.id && now.ply() == ply && now.status == GameStatus::Playing && now.turn() == Some(Player::Engram) {
                 now.asks += 1;
+                changed = true;
+            }
+            if now.id == game.id && !now.level_done && super::level::leveled(now.kind) {
+                now.level_done = true;
+                if now.level.is_none() {
+                    if let Some(l) = super::level::earlier(&self.db(), world, now.kind, now.id).ok().flatten() {
+                        let _ = now.set_level(l, LevelFrom::Earlier);
+                    }
+                }
+                changed = true;
+            }
+            if changed {
                 let _ = store::save(&self.db(), &now);
             }
         }
