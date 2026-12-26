@@ -206,6 +206,9 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
     };
     let mine = game.color_of(Player::Engram);
     let mut lines = vec![p(GameWords::Playing, &[])];
+    if let Some(start) = game.options.start {
+        lines.push(p(GameWords::OptionsStart, &[("start", &start.to_string())]));
+    }
     if !game.kind.skill() && game.kind != super::GameKind::Tavla {
         lines.push(p(
             GameWords::Sides,
@@ -488,6 +491,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         can_offer_draw: game.can_offer(Player::Owner),
         pause: game.pause.clone(),
         outcome: game.outcome.clone(),
+        options: game.options,
         score,
         chess: None,
         dama: None,

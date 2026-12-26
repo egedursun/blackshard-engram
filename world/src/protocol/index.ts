@@ -81,6 +81,7 @@ export type { FileKind } from "./FileKind";
 export type { FileView } from "./FileView";
 export type { GameKind } from "./GameKind";
 export type { GameMove } from "./GameMove";
+export type { GameOptions } from "./GameOptions";
 export type { GamePane } from "./GamePane";
 export type { GameStart } from "./GameStart";
 export type { GameStatus } from "./GameStatus";

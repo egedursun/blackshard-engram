@@ -23,6 +23,7 @@ function chess(over: Partial<GameView> = {}): GameView {
     can_offer_draw: true,
     pause: null,
     outcome: null,
+    options: {},
     score: { owner: 2, engram: 1, draws: 0 },
     chess: {
       cells: START,
@@ -119,7 +120,7 @@ describe("the game pane", () => {
   });
 
   it("shows the engram's offer with accept and decline, and both answer the server for the open conversation", async () => {
-    const { r, games } = await open("tr", { game: null, offer: { offer_id: 9, kind: "tavla", created_at: 1 } });
+    const { r, games } = await open("tr", { game: null, offer: { offer_id: 9, kind: "tavla", options: {}, created_at: 1 } });
     expect(r.$("[data-game-pane]")).not.toBeNull();
     expect(r.$("[data-offer]")!.textContent).toContain("Deniz seninle tavla oynamak istiyor.");
     fireEvent.click(r.$('[data-action="accept"]')!);

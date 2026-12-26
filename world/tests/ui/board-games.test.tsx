@@ -48,6 +48,7 @@ function base(over: Partial<GameView> = {}): GameView {
     archery: null,
     bowling: null,
     pool: null,
+    options: {},
     created_at: 1,
     ...over,
   };

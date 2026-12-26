@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use super::chess::Color;
 use super::facts::{self, Named};
-use super::{store, Board, DrawVerb, Game, GameKind, GameMove, GamePane, GameStart, GameStatus, OfferView, Pause, PauseBy, Player, Tried};
+use super::{store, Board, DrawVerb, Game, GameKind, GameMove, GameOptions, GamePane, GameStart, GameStatus, OfferView, Pause, PauseBy, Player, Tried};
 use crate::app::App;
 use crate::db::now_ms;
 use crate::log::Field;
@@ -73,6 +73,7 @@ impl App {
         let offer = store::offer(&db, world).ok().flatten().map(|g| OfferView {
             offer_id: g.id,
             kind: g.kind,
+            options: g.options,
             created_at: g.created_at,
         });
         drop(db);
@@ -146,11 +147,13 @@ impl App {
         if store::live(&self.db(), world).map_err(|_| Code::Storage)?.is_some() {
             return Err(Code::GameGoing);
         }
+        let options = start.options.unwrap_or_default().check(start.kind).map_err(|_| Code::BadRequest)?;
         self.game_withdraw(world);
         self.game_drop_ready(world, None);
         let color = self.game_color(world, start.kind, start.color);
         let mut game = Game::fresh(start.kind, color, Player::Owner, now_ms());
         game.status = GameStatus::Ready;
+        game.options = options;
         game.world = world;
         game.conversation = self.game_conversation(world, start.conversation_id);
         store::insert(&self.db(), &mut game).map_err(|_| Code::Storage)?;
@@ -210,6 +213,7 @@ impl App {
         if accept {
             let mut game = Game::fresh(offer.kind, offer.owner_color, Player::Engram, now);
             game.status = GameStatus::Ready;
+            game.options = offer.options;
             game.id = offer.id;
             game.world = world;
             game.conversation = offer.conversation.or_else(|| self.game_conversation(world, conversation));
@@ -445,7 +449,8 @@ impl App {
         })
     }
 
-    pub fn game_offer(self: &Arc<Self>, world: i64, kind: GameKind, conversation: Option<i64>) -> Result<(), GameWords> {
+    pub fn game_offer(self: &Arc<Self>, world: i64, kind: GameKind, conversation: Option<i64>, options: GameOptions) -> Result<(), GameWords> {
+        let options = options.check(kind)?;
         let guard = self.game_guard(world);
         let held = lock(&guard);
         let db = self.db();
@@ -459,6 +464,7 @@ impl App {
         let color = self.game_color(world, kind, None);
         let mut offer = Game::fresh(kind, color, Player::Engram, now_ms());
         offer.status = GameStatus::Offered;
+        offer.options = options;
         offer.world = world;
         offer.conversation = conversation;
         store::insert(&self.db(), &mut offer).map_err(|_| GameWords::BadInput)?;
