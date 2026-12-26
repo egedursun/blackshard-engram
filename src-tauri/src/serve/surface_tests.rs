@@ -768,6 +768,49 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn an_artifact_an_api_request_writes_belongs_to_that_requests_key() {
+        let s = Served::new("surface-artifact-key").await;
+        let data = s.t.data();
+        {
+            let mut settings = crate::chat::load_settings(&data).unwrap();
+            settings.provider = crate::chat::Provider::Api;
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&data, settings).unwrap();
+        }
+        let (other, in_app) = {
+            let conn = data.conn().unwrap();
+            let other = crate::serve::store::create_key(&conn, "Başka istemci", crate::serve::store::KeyLimits { rate_limit: None, expires_at: None }, 1).unwrap().secret;
+            let app_chat = crate::chat::store::create_session(&conn, "Uygulamadaki sohbet", 1).unwrap().id;
+            let author = crate::agent::Author { source: crate::agent::Source::Chat, session: Some(app_chat), speaker: None };
+            let in_app = crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "document", language: None, title: "Uygulamadaki mektup", content: "# Mektup" }, None, 2).unwrap().id;
+            (other, in_app)
+        };
+        let write = MockModel::tool("a", crate::agent::artifact_tools::CREATE, json!({ "title": "Kumsal'ın mektubu", "kind": "document", "content": "# Merhaba" }));
+        let _model = MockModel::start(&s.profile(), vec![write, MockModel::text(&["Yazdım."])], "Tamam.").await;
+        let body = json!({ "model": "blackshard", "messages": [{ "role": "user", "content": "Bir mektup yaz." }], "user": "Kumsal", "blackshard": { "speaker": null } });
+        let answer = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send().await.unwrap();
+        assert_eq!(answer.status(), 200);
+
+        let (status, page) = s.get("/v1/state/artifacts").await;
+        assert_eq!(status, 200, "{page}");
+        let own = |title: &str| page["items"].as_array().unwrap().iter().find(|a| a["title"] == title).map(|a| (a["id"].as_str().unwrap().to_string(), a["own"].clone()));
+        let (mine, flag) = own("Kumsal'ın mektubu").expect("the artifact the request wrote is listed");
+        assert_eq!(flag, json!(true), "the artifact a request wrote is that key's own: {page}");
+        assert_eq!(own("Uygulamadaki mektup").map(|o| o.1), Some(json!(false)), "one written in the app is not");
+
+        let save = json!({ "content": "# Merhaba\nyeni satır" });
+        let (status, saved) = s.post(&format!("/v1/artifacts/{mine}"), save.clone()).await;
+        assert_eq!(status, 200, "the key saves a new version of what its request wrote: {saved}");
+        assert_eq!(crate::agent::artifacts::get_any(&data.conn().unwrap(), &mine).unwrap().unwrap().version, 2);
+        assert_eq!(s.post(&format!("/v1/artifacts/{in_app}"), save.clone()).await.0, 404, "nor what was written in the app");
+        let theirs = s.http.post(format!("{}/v1/artifacts/{mine}", s.base)).bearer_auth(&other).json(&save).send().await.unwrap();
+        assert_eq!(theirs.status(), 404, "another key never changes it");
+        let deleted = s.http.delete(format!("{}/v1/artifacts/{mine}", s.base)).bearer_auth(&s.secret).send().await.unwrap();
+        assert_eq!(deleted.status(), 200, "and the key may delete it");
+        assert!(crate::agent::artifacts::get_any(&data.conn().unwrap(), &mine).unwrap().is_none());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn collective_conversations_stay_out_of_every_surface() {
         let s = Served::new("surface-mcp-job").await;
         let data = s.t.data();

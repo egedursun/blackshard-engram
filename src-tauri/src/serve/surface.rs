@@ -124,6 +124,11 @@ impl Access {
         made || task.session_id.as_deref().is_some_and(|s| self.owns_work(conn, s))
     }
 
+    pub fn owns_artifact(&self, conn: &rusqlite::Connection, artifact: &crate::agent::artifacts::Artifact) -> bool {
+        let made = self.key.as_deref().is_some_and(|key| crate::agent::artifacts::key_of(conn, &artifact.id).ok().flatten().as_deref() == Some(key));
+        made || artifact.session_id.as_deref().is_some_and(|s| self.owns_work(conn, s))
+    }
+
     pub fn owns_engram_chat(&self, conn: &rusqlite::Connection, session: &str) -> bool {
         self.key.is_some() && !self.viewer.as_specter() && self.owned_by_key(conn, session) && engram_chat(conn, session)
     }
@@ -618,7 +623,11 @@ pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, a
                 let conn = conn()?;
                 let (items, total) = crate::agent::artifacts::list(&conn, Some(viewer), &crate::agent::artifacts::Filter { query: None, from: None, to: None, limit: Some(limit), offset })?;
                 let shown = offset.saturating_add(items.len());
-                let items: Vec<Value> = items.iter().map(|a| owned(json!(a), a.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect();
+                let made = match access.key.as_deref() {
+                    Some(key) => crate::agent::artifacts::made_by(&conn, key)?,
+                    None => Default::default(),
+                };
+                let items: Vec<Value> = items.iter().map(|a| owned(json!(a), made.contains(&a.id) || a.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect();
                 json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })
             }
         }
