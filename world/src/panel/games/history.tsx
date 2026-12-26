@@ -41,7 +41,7 @@ function Ply({ e, on, label }: { e: Entry; on: boolean; label: string }) {
       aria-current={on ? "step" : undefined}
       aria-label={label}
       onClick={() => store.see(e.ply)}
-      className={cn("px-1.5 py-0.5 text-left font-mono text-xs tabular-nums outline-none hover:bg-accent focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]", on ? "bg-brand-violet/25 text-foreground" : "text-foreground/85")}
+      className={cn("min-w-0 px-1.5 py-0.5 text-left font-mono text-xs break-words whitespace-normal tabular-nums outline-none hover:bg-accent focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]", on ? "bg-brand-violet/25 text-foreground" : "text-foreground/85")}
     >
       {e.text}
     </button>
@@ -63,9 +63,9 @@ export function MoveList({ game }: { game: GameView }) {
     body = (
       <ol data-moves className="grid gap-0.5">
         {list.map((e) => (
-          <li key={e.ply} className="flex items-center gap-2">
+          <li key={e.ply} className="flex items-start gap-2">
             <span className="w-6 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{e.ply}.</span>
-            <span className="w-14 shrink-0 truncate text-[11px] text-muted-foreground">{e.by === "owner" ? w.you : name}</span>
+            <span className="w-14 shrink-0 text-[11px] break-words text-muted-foreground">{e.by === "owner" ? w.you : name}</span>
             <Ply e={e} on={at === e.ply} label={label(e)} />
           </li>
         ))}
@@ -139,7 +139,9 @@ export function ReviewBanner() {
   if (review === null) return null;
   return (
     <div data-review-banner role="status" className="pointer-events-auto absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-popover/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg ring-1 ring-brand-violet/60 backdrop-blur-sm">
-      <span className="min-w-0 flex-1 truncate">{review === 0 ? w.reviewStart : fillIn(w.reviewing, { n: review })} · {w.reviewNote}</span>
+      <span className="min-w-0 flex-1 leading-snug">
+        {review === 0 ? w.reviewStart : fillIn(w.reviewing, { n: review })} · {w.reviewNote}
+      </span>
       <button type="button" onClick={() => store.see(null)} className="shrink-0 text-brand-lavender underline underline-offset-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]" data-action="banner-live">
         {w.live}
       </button>
