@@ -1,0 +1,249 @@
+import { EK_B, IN_PLACE } from "../anim/ekb";
+import { DOOR_SIDE, house, houseBounds, type Box, type HouseRoom, type Side } from "../house";
+import { baseId } from "../names";
+
+export const LIFE_RULES: readonly (readonly [activity: string, need: string, item: string])[] = [
+  ["eat", "hunger", "synthesizer_food"],
+  ["drink", "thirst", "synthesizer_food"],
+  ["sleep", "sleep", "bed"],
+  ["shower", "hygiene", "shower"],
+  ["brush", "oral", "washbasin"],
+  ["toilet", "toilet", "toilet"],
+  ["exercise", "movement", ""],
+];
+
+export const EXERCISE_RULES: readonly (readonly [exercise: string, item: string])[] = [
+  ["pull_up", "pull_up_bar"],
+  ["weights", "weight_bench"],
+  ["jump_rope", "jump_rope"],
+  ["punch_bag", "punch_bag"],
+  ["treadmill", "treadmill"],
+];
+
+export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
+
+export const ASKED_RULES: readonly (readonly [activity: string, item: string])[] = [["nap", NAP_SEATS[0]]];
+
+export const LEISURE_RULES: readonly (readonly [activity: string, item: string])[] = [
+  ["coffee", "coffee_machine"],
+  ["snack", "fridge"],
+  ["fruit", "kitchen_island"],
+  ["lounge", "sofa"],
+  ["spin", "swivel_chair"],
+  ["puzzle", "coffee_table"],
+  ["music", "music_player"],
+  ["stargaze", "glass_wall"],
+  ["plants", "plant_wall"],
+  ["handheld", "armchair"],
+  ["read", "bookshelf"],
+  ["wine", "wine_corner"],
+  ["bar", "bar_counter"],
+  ["wardrobe", "wardrobe"],
+  ["mirror", "mirror"],
+  ["aquarium", "aquarium"],
+  ["swing", "hanging_chair"],
+  ["telescope", "telescope"],
+  ["laundry", "washing_machine"],
+  ["chess", "chess_table"],
+  ["planet", "planet_model"],
+  ["gallery", "gallery"],
+  ["garden", "garden_bench"],
+  ["water_wall", "water_wall"],
+  ["showcase", "showcase"],
+  ["sculpture", "sculpture"],
+  ["window_seat", "window_seat"],
+  ["bench", "bench"],
+  ["console", "console"],
+  ["planter", "planter"],
+  ["tv", "tv"],
+  ["guitar", "guitar"],
+  ["violin", "violin"],
+  ["piano", "piano"],
+  ["harp", "harp"],
+  ["flute", "flute"],
+  ["cigarette", "ashtray_stand"],
+  ["cigar", "cigar_chair"],
+  ["tea", "samovar"],
+  ["turkish_coffee", "sand_stove"],
+  ["ice_cream", "ice_cream_counter"],
+  ["face_wash", "washbasin"],
+  ["shave", "washbasin"],
+  ["beard_trim", "washbasin"],
+  ["hair_comb", "washbasin"],
+  ["hair_dry", "washbasin"],
+  ["face_mask", "washbasin"],
+  ["cream", "washbasin"],
+  ["makeup", "vanity"],
+  ["nail_clip", "vanity"],
+  ["nail_polish", "vanity"],
+  ["perfume", "vanity"],
+  ["video_game", "game_console"],
+  ["pool", "pool_table"],
+  ["darts", "dartboard"],
+  ["foosball", "foosball_table"],
+  ["table_tennis", "ping_pong_table"],
+  ["arcade", "arcade_cabinet"],
+  ["pinball", "pinball_machine"],
+];
+
+export const CORRIDOR = "koridor";
+
+export type Purpose = "life" | "work" | "leisure" | "soon";
+
+export const PURPOSES: Purpose[] = ["life", "work", "leisure", "soon"];
+
+export type RoomItem = { kind: string; count: number };
+
+export type RoomFacts = {
+  key: string;
+  rect: HouseRoom | null;
+  items: RoomItem[];
+  placed: number;
+  needs: string[];
+  pastimes: string[];
+  tools: string[];
+  purpose: Purpose;
+};
+
+function itemsOf(key: string): RoomItem[] {
+  const out: RoomItem[] = [];
+  for (const i of house.items) {
+    if (i.room !== key) continue;
+    const found = out.find((x) => x.kind === i.item);
+    if (found) found.count++;
+    else out.push({ kind: i.item, count: 1 });
+  }
+  return out;
+}
+
+function needsOf(kinds: Set<string>): string[] {
+  return LIFE_RULES.filter(([, , item]) => (item ? [item] : EXERCISE_RULES.map(([, e]) => e)).some((k) => kinds.has(k))).map(([, need]) => need);
+}
+
+function pastimesOf(kinds: Set<string>): string[] {
+  const out = LEISURE_RULES.filter(([, item]) => kinds.has(item)).map(([a]) => a);
+  for (const [a] of ASKED_RULES) if (NAP_SEATS.some((s) => kinds.has(s))) out.push(a);
+  return out;
+}
+
+function toolsOf(kinds: string[]): string[] {
+  const out: string[] = [];
+  for (const kind of kinds)
+    for (const l of EK_B) {
+      if (l.group !== "tool" || l.item !== kind || l.item === IN_PLACE) continue;
+      const id = baseId(l.id);
+      if (!out.includes(id)) out.push(id);
+    }
+  return out;
+}
+
+function purposeOf(f: Pick<RoomFacts, "needs" | "tools" | "pastimes">): Purpose {
+  if (f.needs.length) return "life";
+  if (f.tools.length) return "work";
+  if (f.pastimes.length) return "leisure";
+  return "soon";
+}
+
+export function roomFacts(): RoomFacts[] {
+  const keys = Object.keys(house.rooms);
+  for (const i of house.items) if (!keys.includes(i.room)) keys.push(i.room);
+  return keys.map((key) => {
+    const items = itemsOf(key);
+    const kinds = new Set(items.map((i) => i.kind));
+    const facts = { needs: needsOf(kinds), pastimes: pastimesOf(kinds), tools: toolsOf(items.map((i) => i.kind)) };
+    return { key, rect: house.rooms[key] ?? null, items, placed: items.reduce((a, i) => a + i.count, 0), ...facts, purpose: purposeOf(facts) };
+  });
+}
+
+export const ROOM_FACTS = roomFacts();
+
+export function byPurpose(list: RoomFacts[] = ROOM_FACTS): { purpose: Purpose; rooms: RoomFacts[] }[] {
+  return PURPOSES.map((purpose) => ({ purpose, rooms: list.filter((r) => r.purpose === purpose) })).filter((g) => g.rooms.length > 0);
+}
+
+export const HOUSE_STATS = {
+  rooms: Object.keys(house.rooms).length,
+  items: house.items.length,
+  kinds: new Set(house.items.map((i) => i.item)).size,
+  pastimes: LEISURE_RULES.length + ASKED_RULES.length,
+  needs: LIFE_RULES.length,
+  pastimeRooms: ROOM_FACTS.filter((r) => r.pastimes.length > 0).length,
+  needRooms: ROOM_FACTS.filter((r) => r.needs.length > 0).length,
+};
+
+export type Segment = { x1: number; y1: number; x2: number; y2: number };
+
+export function bounds(): Box {
+  return houseBounds();
+}
+
+export function doorsOf(key: string): Segment[] {
+  const r = house.rooms[key];
+  if (!r) return [];
+  return house.doors
+    .filter((d) => d.room === key)
+    .map((d) => {
+      const side = DOOR_SIDE[d.side];
+      if (side === "top") return { x1: d.a, y1: r.y, x2: d.b, y2: r.y };
+      if (side === "bottom") return { x1: d.a, y1: r.y + r.h, x2: d.b, y2: r.y + r.h };
+      if (side === "left") return { x1: r.x, y1: d.a, x2: r.x, y2: d.b };
+      return { x1: r.x + r.w, y1: d.a, x2: r.x + r.w, y2: d.b };
+    });
+}
+
+function gaps(from: number, to: number, cuts: [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  let at = from;
+  for (const [a, b] of [...cuts].sort((p, q) => p[0] - q[0])) {
+    if (a > at) out.push([at, Math.min(a, to)]);
+    at = Math.max(at, b);
+  }
+  if (at < to) out.push([at, to]);
+  return out;
+}
+
+export function outlineOf(key: string): Segment[] {
+  const r = house.rooms[key];
+  if (!r) return [];
+  const cuts = (side: Side): [number, number][] => house.doors.filter((d) => d.room === key && DOOR_SIDE[d.side] === side).map((d) => [d.a, d.b]);
+  const [x0, y0, x1, y1] = [r.x, r.y, r.x + r.w, r.y + r.h];
+  return [
+    ...gaps(x0, x1, cuts("top")).map(([a, b]) => ({ x1: a, y1: y0, x2: b, y2: y0 })),
+    ...gaps(x0, x1, cuts("bottom")).map(([a, b]) => ({ x1: a, y1: y1, x2: b, y2: y1 })),
+    ...gaps(y0, y1, cuts("left")).map(([a, b]) => ({ x1: x0, y1: a, x2: x0, y2: b })),
+    ...gaps(y0, y1, cuts("right")).map(([a, b]) => ({ x1: x1, y1: a, x2: x1, y2: b })),
+  ];
+}
+
+export function windowsOf(b: Box = bounds()): Segment[] {
+  const at: Record<Side, (a: number, z: number) => Segment> = {
+    top: (a, z) => ({ x1: a, y1: b[1], x2: z, y2: b[1] }),
+    bottom: (a, z) => ({ x1: a, y1: b[3], x2: z, y2: b[3] }),
+    left: (a, z) => ({ x1: b[0], y1: a, x2: b[0], y2: z }),
+    right: (a, z) => ({ x1: b[2], y1: a, x2: b[2], y2: z }),
+  };
+  return house.windows.map((w) => at[w.side](w.a, w.b));
+}
+
+export function itemBoxes(key?: string): Box[] {
+  return house.items.filter((i) => !key || i.room === key).map((i) => i.box);
+}
+
+export function corridorSpot(step = 0.5): { x: number; y: number } {
+  const b = bounds();
+  const rooms = Object.values(house.rooms);
+  const things = itemBoxes(CORRIDOR);
+  let best = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, d: -1 };
+  for (let x = b[0] + step; x < b[2]; x += step)
+    for (let y = b[1] + step; y < b[3]; y += step) {
+      let d = Math.min(x - b[0], b[2] - x, y - b[1], b[3] - y);
+      for (const r of rooms) {
+        const dx = Math.max(r.x - x, 0, x - (r.x + r.w));
+        const dy = Math.max(r.y - y, 0, y - (r.y + r.h));
+        d = Math.min(d, dx === 0 && dy === 0 ? -1 : Math.hypot(dx, dy));
+      }
+      for (const t of things) d = Math.min(d, Math.hypot(Math.max(t[0] - x, 0, x - t[2]), Math.max(t[1] - y, 0, y - t[3])));
+      if (d > best.d) best = { x, y, d };
+    }
+  return { x: best.x, y: best.y };
+}

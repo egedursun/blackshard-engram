@@ -170,7 +170,7 @@ Komut satırı aynı işi yapar: `engram-world-server connection-add <ad> [adres
 | Araç | Ne zaman | World'ün cevabı |
 |---|---|---|
 | `hook_info` | BlackShard bağlandığında | `{ protocol: 1 }` |
-| `hook_job_start` | Bir iş başladığında | `{ note }`: engramın nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati. Süre 1 saniye. |
+| `hook_job_start` | Bir iş başladığında | `{ note }`: önce engramın ne yaptığı, ne zamandan beri yaptığı ve sırada ne olduğu, sonra nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati, ihtiyaçları ve en sonda evin haritası. Süre 1 saniye. |
 | `hook_tool_start` | Bir araç çalışmadan önce | Beden eşyaya varınca `{ decision: "run" }`, ya da `{ decision: "deny", reason }`. |
 | `hook_approval` | Bir onay beklediğinde ya da sonuçlandığında | Alındı; eşyanın üstündeki kilit onu izler. |
 | `hook_tool_end` | Bir araç bittiğinde, hata verdiğinde ya da iptal edildiğinde | Alındı; animasyon biter. |
@@ -184,7 +184,7 @@ Aynı sunucu engrama kendi araçlarını da sunar; BlackShard bunları her dış
 
 | Araç | Görevi |
 |---|---|
-| `live` | Bir oyalanma ister: bir kitap, bir TV kanalı, müzik, bir içki, bir atıştırmalık, şekerleme, oyun odasında bir oyun vb. |
+| `live` | Bir oyalanma ister: bir kitap, bir TV kanalı, müzik, bir içki, bir atıştırmalık, şekerleme, oyun odasında bir oyun vb. Varsayılan olarak sürmekte olanın arkasında sıraya girer (`queued_behind` onu adlandırır); `now: true` süren etkinliği keser ve isteneni hemen başlatır, sıranın kalanını korur; `stop: true` keser ve sırayı boşaltır, ikisi birden verilirse geçerli olan odur. |
 | `activity` | Etkinlik günlüğünü okur. |
 | `chat_history` | World'ün kendi sohbetlerinde arar ve okur. |
 | `wake_settings` | Engramın ne sıklıkla uyandığını ve sessiz saatlerini okur ya da değiştirir. Robotlar kullanamaz. |

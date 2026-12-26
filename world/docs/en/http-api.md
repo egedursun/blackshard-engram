@@ -170,7 +170,7 @@ With **Report job and tool steps** on, BlackShard calls these for every job:
 | Tool | When | World's answer |
 |---|---|---|
 | `hook_info` | When BlackShard connects | `{ protocol: 1 }` |
-| `hook_job_start` | A job starts | `{ note }`: where the engram is, what is around it, what it wears, the date, the season and the time of day. Budget 1 second. |
+| `hook_job_start` | A job starts | `{ note }`: first what the engram is doing, since when and what is queued next, then where it is, what is around it, what it wears, the date, the season and the time of day, its needs, and last the house map. Budget 1 second. |
 | `hook_tool_start` | Before a tool runs | `{ decision: "run" }` once the body reaches the item, or `{ decision: "deny", reason }`. |
 | `hook_approval` | An approval waits or is settled | Acknowledged; the lock over the item follows it. |
 | `hook_tool_end` | A tool finished, failed or was cancelled | Acknowledged; the animation ends. |
@@ -184,7 +184,7 @@ The same server offers the engram tools of its own, which BlackShard shows like 
 
 | Tool | Purpose |
 |---|---|
-| `live` | Ask for a pastime: a book, a TV channel, music, a drink, a snack, a nap, a game-room game and so on. |
+| `live` | Ask for a pastime: a book, a TV channel, music, a drink, a snack, a nap, a game-room game and so on. By default it is queued behind what is going on (`queued_behind` names it); `now: true` cuts the running activity and starts the asked one at once, keeping the rest of the queue; `stop: true` cuts and empties the queue, and wins when both are given. |
 | `activity` | Read the activity log. |
 | `chat_history` | Search and read World's own conversations. |
 | `wake_settings` | Read or change how often the engram wakes and its quiet hours. Robots can't use it. |

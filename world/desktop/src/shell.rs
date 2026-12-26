@@ -450,11 +450,15 @@ pub fn launch<R: Runtime>(app: &AppHandle<R>, place: &Place, vault: &dyn Vault) 
     let log = Arc::new(FileLog::new(&place.data));
     let sink: Arc<dyn Sink> = log.clone();
     let music = Arc::new(Pack::shipped(place.data.join(MUSIC_DIR)));
+    let media = screen::Media {
+        music: Some(Arc::clone(&music)),
+        sfx: sfx_dir(app),
+    };
     let server = Server::start(place, vault, Arc::clone(&sink), |addr| {
         if dev {
             axum::Router::new()
         } else {
-            screen::router(assets, addr, Some(Arc::clone(&music)))
+            screen::router(assets, addr, media)
         }
     })?;
     if !dev {
@@ -833,6 +837,10 @@ fn fetch_music(pack: Arc<Pack>, log: Arc<dyn Sink>) {
         };
         pack::keep_fetching(pack, http, base, log).await;
     });
+}
+
+pub fn sfx_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    app.path().resource_dir().ok().map(|d| d.join("sfx")).filter(|d| d.is_dir())
 }
 
 pub fn licences_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {

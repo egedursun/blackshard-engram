@@ -700,6 +700,24 @@ fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, 
     Some((named_of(&t.kind)?, beverage_words(t.variant.as_deref()?)?))
 }
 
+pub fn noun_of(kind: &str, variant: Option<&str>) -> Option<(String, String)> {
+    let named = variant.and_then(|v| Some((named_of(kind)?, beverage_words(v)?)));
+    let p = match &named {
+        Some((p, _)) => *p,
+        None => phrase_of(kind)?,
+    };
+    let (mut tr, mut en) = (p.noun.0.to_string(), p.noun.1.to_string());
+    if kind == BAR {
+        let (dtr, den) = drink_words(variant);
+        tr = tr.replace("{drink}", &dtr);
+        en = en.replace("{drink}", &den);
+    } else if let Some((_, (dt, de, _))) = &named {
+        tr = tr.replace("{drink}", dt);
+        en = en.replace("{drink}", de);
+    }
+    Some((tr, en))
+}
+
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let named = named_line(t);
     let p = match &named {
@@ -862,6 +880,63 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
 mod tests {
     use super::*;
     use crate::rules::RULES;
+
+    #[test]
+    fn no_turkish_note_line_names_an_activity_with_a_form_that_reads_as_a_refusal() {
+        const REAL: [&str; 2] = ["tamam", "hamam"];
+        let at = 1_798_189_560_000;
+        let calendar = crate::calendar::calendar_at(at, Some("Europe/Istanbul".parse().unwrap()));
+        let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut all = std::collections::BTreeSet::new();
+        for k in kinds() {
+            let mut variants: Vec<Option<&'static str>> = vec![None];
+            variants.extend(choices::ids(k.name).into_iter().map(Some));
+            if k.name == MUSIC {
+                variants.extend(crate::music::genres().filter_map(|g| crate::music::of_genre(g).first().map(|t| Some(t.id.as_str()))));
+            }
+            if k.name == NAP {
+                variants.extend(NAP_SEATS.iter().map(|s| Some(*s)));
+            }
+            for v in &variants {
+                for status in ["done", "cut", "cancelled", "running"] {
+                    let mut t = told(k.name, status, false, false, 5 * 60_000);
+                    t.variant = v.map(str::to_string);
+                    t.reason = Some("cut".into());
+                    let facts = NoteFacts {
+                        since: if status == "running" { Vec::new() } else { vec![t.clone()] },
+                        interrupted: Some(t.clone()),
+                        leftovers: if status == "running" { Vec::new() } else { vec![t] },
+                        ..NoteFacts::default()
+                    };
+                    all.extend(note_lines(&facts, &RULES).tr);
+                }
+                let seen = crate::here::Seen {
+                    at: Point { x: 6.0, y: 22.7 },
+                    doing: crate::here::Doing::Life(k.name),
+                    item: None,
+                    robots: Vec::new(),
+                    drunk: 0,
+                    books: Vec::new(),
+                    fleet: crate::here::Fleet::default(),
+                    waiting: crate::here::Waiting {
+                        since: Some(at - 60_000),
+                        queue: vec![(k.name, *v)],
+                    },
+                };
+                all.extend(crate::here::lines(&seen, &look, &calendar, &RULES).tr);
+            }
+        }
+        let mut wrong = Vec::new();
+        for line in &all {
+            println!("{line}");
+            let words = line.split(|c: char| !c.is_alphabetic()).map(str::to_lowercase);
+            for w in words.filter(|w| (w.ends_with("mam") || w.ends_with("mem")) && !REAL.contains(&w.as_str())) {
+                wrong.push(format!("{w}: {line}"));
+            }
+        }
+        assert!(all.len() > 1000, "{}", all.len());
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
 
     #[test]
     fn music_tells_the_genre_track_and_artist_it_played_in_turkish_and_english() {

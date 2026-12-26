@@ -121,7 +121,7 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
 
   let look: BodyType | null = null;
   const redraw = (b: Body, always: boolean) => {
-    const body = b.look ?? b.actor.body;
+    const body = (b.worn?.body as BodyType | null | undefined) ?? b.look ?? b.actor.body;
     const key = drawnKey(body, b.worn);
     if (!always && key === b.drawn) return;
     b.drawn = key;

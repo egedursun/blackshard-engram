@@ -458,12 +458,12 @@ pub const PIECES: [Piece; 39] = [
     piece("hoodie", "kapüşonlu", "hoodie", Slot::Top, true, true, Modelled::Yes),
     piece("tank_top", "atlet", "tank top", Slot::Top, true, true, Modelled::Yes),
     piece(JACKET, "ceket", "jacket", Slot::Outer, true, true, Modelled::Yes),
-    piece("jeans", "kot", "jeans", Slot::Bottom, true, true, Modelled::No),
+    piece("jeans", "kot", "jeans", Slot::Bottom, true, true, Modelled::Yes),
     piece(TROUSERS, "kumaş pantolon", "trousers", Slot::Bottom, true, true, Modelled::Yes),
-    piece("joggers", "eşofman altı", "joggers", Slot::Bottom, true, true, Modelled::No),
-    piece("shorts", "şort", "shorts", Slot::Bottom, true, true, Modelled::No),
-    piece("skirt", "etek", "skirt", Slot::Bottom, true, true, Modelled::No),
-    piece("leggings", "tayt", "leggings", Slot::Bottom, true, true, Modelled::No),
+    piece("joggers", "eşofman altı", "joggers", Slot::Bottom, true, true, Modelled::Yes),
+    piece("shorts", "şort", "shorts", Slot::Bottom, true, true, Modelled::Yes),
+    piece("skirt", "etek", "skirt", Slot::Bottom, true, true, Modelled::Yes),
+    piece("leggings", "tayt", "leggings", Slot::Bottom, true, true, Modelled::Yes),
     piece(TRAINERS, "spor ayakkabı", "trainers", Slot::Shoes, true, false, Modelled::Yes),
     piece("dress_shoes", "klasik ayakkabı", "dress shoes", Slot::Shoes, true, false, Modelled::No),
     piece("boots", "bot", "boots", Slot::Shoes, true, false, Modelled::No),
@@ -683,7 +683,41 @@ pub const ARM_BULK_PERMILLE: u32 = 900;
 pub const HAIR: &str = "hair";
 pub const BEARD: &str = "beard";
 pub const DRESS_ANIM: &str = "wardrobe";
-pub const DRESS_ORDER: [&str; 11] = ["one_piece", "top", "outer", "bottom", "socks", "shoes", HAIR, BEARD, "extra", "head", "eyewear"];
+pub const BODY: &str = "body";
+pub const BUILD: &str = "build";
+pub const SKIN: &str = "skin";
+pub const EYE: &str = "eyes";
+pub const IDENTITY: [&str; 4] = [BODY, BUILD, SKIN, EYE];
+pub const DRESS_ORDER: [&str; 15] = [
+    BODY,
+    BUILD,
+    SKIN,
+    EYE,
+    "one_piece",
+    "top",
+    "outer",
+    "bottom",
+    "socks",
+    "shoes",
+    HAIR,
+    BEARD,
+    "extra",
+    "head",
+    "eyewear",
+];
+pub const BODIES: [Named; 2] = [
+    Named {
+        id: "female",
+        tr: "kadın",
+        en: "female",
+    },
+    Named {
+        id: "male",
+        tr: "erkek",
+        en: "male",
+    },
+];
 pub const DRESS_SWAP_PERMILLE: i64 = 560;
 pub const BROWSE_BEATS: i64 = 2;
 pub const DRESSING: &str = "dressing";
+pub const RESTYLING: &str = "restyling";

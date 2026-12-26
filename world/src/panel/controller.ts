@@ -727,6 +727,7 @@ export class PanelController {
   private redress(): void {
     void this.deps.api.settings().then(
       (s) => {
+        if (s?.body !== undefined) character.apply({ body: s.body }, { gender: s.gender ?? null });
         if (s?.looks) character.serve(s.looks);
       },
       () => {},
