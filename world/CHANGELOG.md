@@ -48,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Meals: the engram picks from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils, each dish with its own model.
 - Drinks: 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
 - The engram knows its robots: every note says how many robot bays the house has, how many robots are idle and on a job and where, that the helpers it starts with `agent_run` are these robots, and which robot is its opponent in a duel; `live` names that robot too.
+- Bottoms at the wardrobe: the engram now dresses itself in jeans, trousers, joggers, shorts, a skirt or leggings, in 12 colours, with any top and with or without the jacket, and it can ask for a particular piece.
 
 ### Changed
 
