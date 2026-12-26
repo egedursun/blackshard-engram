@@ -30,7 +30,7 @@ const P = {
 };
 
 export const ORIGIN: Record<string, { x: number; z: number }> = {
-  piano: { x: 0.191, z: 0.051 },
+  piano: { x: 0.163, z: 0.061 },
   harp: { x: 0, z: -0.02 },
   guitar: { x: -0.024, z: -0.047 },
   violin: { x: 0.0135, z: 0.0095 },
@@ -61,6 +61,7 @@ export const PIANO = {
   desk: { z: -0.46, y: 1.0, tilt: 0.32, w: 0.78, h: 0.26 },
   play: { press: 0.012, reach: 0.06, lift: 0.045 },
   lyre: 0.4,
+  outline: [[1, 0], [1, 0.95], [0.83, 1], [-0.08, 0.95], [-0.46, 0.68], [-0.7, 0.45], [-1, 0.26], [-1, 0]] as [number, number][],
 };
 
 const WHITE_STEPS = [0, 2, 4, 5, 7, 9, 11];
@@ -88,15 +89,22 @@ export function pianoKey(note: number): V3 {
 
 function pianoCase(): THREE.Shape {
   const B = PIANO.body;
+  const pts = PIANO.outline.map(([x, z]): [number, number] => [x * B.half, B.z0 + z * (B.tail - B.z0)]);
   const s = new THREE.Shape();
-  const h = B.half;
-  s.moveTo(h, B.z0);
-  s.lineTo(h, B.tail - 0.08);
-  s.quadraticCurveTo(h, B.tail, h - 0.14, B.tail);
-  s.bezierCurveTo(0.05, B.tail + 0.02, -0.22, B.tail - 0.25, -0.33, B.tail - 0.55);
-  s.bezierCurveTo(-0.45, B.tail - 0.9, -h, B.z0 + 0.75, -h, B.z0 + 0.35);
-  s.lineTo(-h, B.z0);
-  s.lineTo(h, B.z0);
+  s.moveTo(pts[0][0], pts[0][1]);
+  for (const [x, z] of pts.slice(1)) s.lineTo(x, z);
+  s.lineTo(pts[0][0], pts[0][1]);
+  return s;
+}
+
+function bodyShape(len: number, side: [number, number][]): THREE.Shape {
+  const x0 = -len / 2;
+  const s = new THREE.Shape();
+  s.moveTo(x0, 0);
+  for (const [x, y] of side) s.lineTo(x0 + x * len, y);
+  s.lineTo(x0 + len, 0);
+  for (const [x, y] of [...side].reverse()) s.lineTo(x0 + x * len, -y);
+  s.lineTo(x0, 0);
   return s;
 }
 
@@ -170,7 +178,7 @@ function buildPiano(): THREE.Group {
     [0.42, B.tail - 0.22],
   ] as [number, number][]) {
     block(g, 0.11, B.under, 0.11, lacquer, [x, 0, z], { name: "piano.leg" });
-    put(g, G.cyl(0.03, 0.03, 0.03, 14), P.brass(), [x, 0.015, z], { name: "piano.caster" });
+    put(g, G.cyl(0.03, 0.03, 0.03, 8), P.brass(), [x, 0.015, z], { name: "piano.caster" });
   }
   const lyre = group(g, [0, 0, B.z0 + PIANO.lyre]);
   block(lyre, 0.2, 0.05, 0.12, lacquer, [0, 0.03, 0], { name: "piano.lyre" });
@@ -202,7 +210,7 @@ function seatAt(kind: string, key: string, lz: number, lx: number, build: () => 
 
 export const HARP = {
   seat: SEAT_HEIGHT,
-  stool: { z: -0.265, w: 0.42, d: 0.38 },
+  stool: { z: -0.265, w: 0.4, d: 0.4 },
   base: { x: 0, z: 0.035 },
   box: { from: [0.3, 0.16] as [number, number], to: [-0.06, 1.18] as [number, number], wide: 0.16, narrow: 0.09, deep: 0.15, shallow: 0.07 },
   column: { z: 0.36, top: 1.45, w: 0.055 },
@@ -344,6 +352,7 @@ export const GUITAR = {
   seat: 0.47,
   chair: { z: -0.07, x: 0.23 },
   stand: { x: -0.31, z: -0.01 },
+  outline: [[0, 0.3], [0.14, 0.5], [0.35, 0.5], [0.55, 0.32], [0.67, 0.38], [0.92, 0.38], [1, 0.22]] as [number, number][],
 };
 
 export function guitarFret(fret: number): number {
@@ -359,15 +368,7 @@ export function guitarPoint(fret: number, str: number): V3 {
 
 function guitarOutline(): THREE.Shape {
   const B = GUITAR.body;
-  const s = new THREE.Shape();
-  const x0 = -B.len / 2;
-  const x1 = B.len / 2;
-  s.moveTo(x0, 0);
-  s.bezierCurveTo(x0, B.lower * 0.56, x0 + 0.2, B.lower * 0.54, x0 + 0.27, B.waist / 2);
-  s.bezierCurveTo(x0 + 0.33, B.upper * 0.5, x1, B.upper * 0.6, x1, 0);
-  s.bezierCurveTo(x1, -B.upper * 0.6, x0 + 0.33, -B.upper * 0.5, x0 + 0.27, -B.waist / 2);
-  s.bezierCurveTo(x0 + 0.2, -B.lower * 0.54, x0, -B.lower * 0.56, x0, 0);
-  return s;
+  return bodyShape(B.len, GUITAR.outline.map(([x, y]): [number, number] => [x, y * B.lower]));
 }
 
 export function buildGuitar(): THREE.Group {
@@ -379,8 +380,8 @@ export function buildGuitar(): THREE.Group {
   const side = P.rosewood();
   put(g, G.extrude("guitar.body", guitarOutline, B.deep - 0.01), side, [0, 0, -0.005], { name: "guitar.back" });
   put(g, G.extrude("guitar.top", guitarOutline, 0.01), top, [0, 0, B.deep / 2 - 0.005], { name: "guitar.top" });
-  put(g, G.cyl(Q.hole.r + 0.01, Q.hole.r + 0.01, 0.002, 28), P.rosewood(), [Q.hole.x, 0, B.deep / 2 + 0.0005], { rot: [Math.PI / 2, 0, 0], name: "guitar.rosette" });
-  put(g, G.cyl(Q.hole.r, Q.hole.r, 0.003, 28), P.ebony(), [Q.hole.x, 0, B.deep / 2 + 0.0012], { rot: [Math.PI / 2, 0, 0], name: "guitar.hole" });
+  put(g, G.cyl(Q.hole.r + 0.01, Q.hole.r + 0.01, 0.002, 8), P.rosewood(), [Q.hole.x, 0, B.deep / 2 + 0.0005], { rot: [Math.PI / 2, 0, 0], name: "guitar.rosette" });
+  put(g, G.cyl(Q.hole.r, Q.hole.r, 0.003, 8), P.ebony(), [Q.hole.x, 0, B.deep / 2 + 0.0012], { rot: [Math.PI / 2, 0, 0], name: "guitar.hole" });
   block(g, 0.03, 0.012, 0.012, P.ebony(), [Q.bridge, -0.06, B.deep / 2], { name: "guitar.bridge" });
   put(g, G.box(0.03, 0.13, 0.012), P.ebony(), [Q.bridge, 0, B.deep / 2 + 0.006], { name: "guitar.bridge" });
   put(g, G.box(Q.nut - B.len / 2 + 0.06, Q.neck.w, Q.neck.t), P.maple(), [(Q.nut + B.len / 2 - 0.06) / 2, 0, B.deep / 2 - Q.neck.t / 2 + 0.004], { name: "guitar.neck" });
@@ -464,21 +465,12 @@ export const VIOLIN = {
   spread: 0.0075,
   bow: { len: 0.74, frog: 0.05, tip: 0.02 },
   stand: { h: 0.82 },
+  outline: [[0, 0.3], [0.11, 0.5], [0.31, 0.5], [0.45, 0.27], [0.56, 0.27], [0.7, 0.4], [0.92, 0.4], [1, 0.22]] as [number, number][],
 };
 
 function violinOutline(): THREE.Shape {
   const B = VIOLIN.body;
-  const s = new THREE.Shape();
-  const x0 = -B.len / 2;
-  const x1 = B.len / 2;
-  s.moveTo(x0, 0);
-  s.bezierCurveTo(x0, B.lower * 0.58, x0 + 0.12, B.lower * 0.56, x0 + 0.16, B.waist / 2);
-  s.bezierCurveTo(x0 + 0.2, B.waist * 0.45, x0 + 0.2, B.upper * 0.55, x0 + 0.25, B.upper * 0.52);
-  s.bezierCurveTo(x1, B.upper * 0.55, x1, B.upper * 0.2, x1, 0);
-  s.bezierCurveTo(x1, -B.upper * 0.2, x1, -B.upper * 0.55, x0 + 0.25, -B.upper * 0.52);
-  s.bezierCurveTo(x0 + 0.2, -B.upper * 0.55, x0 + 0.2, -B.waist * 0.45, x0 + 0.16, -B.waist / 2);
-  s.bezierCurveTo(x0 + 0.12, -B.lower * 0.56, x0, -B.lower * 0.58, x0, 0);
-  return s;
+  return bodyShape(B.len, VIOLIN.outline.map(([x, y]): [number, number] => [x, y * B.lower]));
 }
 
 export function violinPoint(pos: number, str: number): V3 {
@@ -503,7 +495,7 @@ export function buildViolin(): THREE.Group {
   put(g, G.box(V.neck, 0.022, 0.018), wood, [B.len / 2 + V.neck / 2 - 0.01, 0, B.deep / 2 - 0.004], { name: "violin.neck" });
   const sc = group(g, [B.len / 2 + V.neck + V.scroll / 2 - 0.01, 0, B.deep / 2 - 0.004], 0, "violin.scroll");
   put(sc, G.box(V.scroll, 0.02, 0.024), wood, [0, 0, 0], { name: "violin.pegbox" });
-  put(sc, G.cyl(0.016, 0.016, 0.022, 14), wood, [V.scroll / 2, 0, 0.004], { rot: [Math.PI / 2, 0, 0], name: "violin.curl" });
+  put(sc, G.cyl(0.016, 0.016, 0.022, 8), wood, [V.scroll / 2, 0, 0.004], { rot: [Math.PI / 2, 0, 0], name: "violin.curl" });
   const pegs: Inst[] = [];
   for (let k = 0; k < 4; k++) pegs.push({ p: [-0.025 + k * 0.016, (k % 2 ? 1 : -1) * 0.02, 0], r: [Math.PI / 2, 0, 0] });
   many(sc, G.cyl(0.004, 0.004, 0.03, 8), P.ebony(), pegs, "violin.pegs");
@@ -586,14 +578,14 @@ export function buildFlute(): THREE.Group {
   const F = FLUTE;
   const silver = P.silver();
   const len = F.foot - F.crown;
-  put(g, G.cyl(F.r, F.r, len, 16), silver, [(F.crown + F.foot) / 2, 0, 0], { rot: [0, 0, Math.PI / 2], name: "flute.tube" });
-  put(g, G.cyl(F.r * 1.25, F.r * 1.25, 0.022, 16), silver, [F.crown + 0.011, 0, 0], { rot: [0, 0, Math.PI / 2], name: "flute.crown" });
-  for (const x of [0.12, 0.42]) put(g, G.cyl(F.r * 1.18, F.r * 1.18, 0.016, 16), silver, [x, 0, 0], { rot: [0, 0, Math.PI / 2], name: "flute.joint" });
+  put(g, G.cyl(F.r, F.r, len, 8), silver, [(F.crown + F.foot) / 2, 0, 0], { rot: [0, 0, Math.PI / 2], name: "flute.tube" });
+  put(g, G.cyl(F.r * 1.25, F.r * 1.25, 0.022, 8), silver, [F.crown + 0.011, 0, 0], { rot: [0, 0, Math.PI / 2], name: "flute.crown" });
+  for (const x of [0.12, 0.42]) put(g, G.cyl(F.r * 1.18, F.r * 1.18, 0.016, 8), silver, [x, 0, 0], { rot: [0, 0, Math.PI / 2], name: "flute.joint" });
   put(g, G.box(F.lip.w, F.lip.t, F.lip.d), silver, [0, F.r + F.lip.t / 2 - 0.002, 0.004], { name: "prop.lip" });
   put(g, G.box(0.01, 0.002, 0.007), P.ebony(), [0, F.r + F.lip.t, 0.004], { name: "flute.hole" });
   const keys: Inst[] = [];
   for (const x of F.keys) keys.push({ p: [x, F.r + 0.002, 0] });
-  many(g, G.cyl(0.0075, 0.0075, 0.004, 12), silver, keys, "flute.keys");
+  many(g, G.cyl(0.0075, 0.0075, 0.004, 8), silver, keys, "flute.keys");
   put(g, G.box(F.keys[F.keys.length - 1] - F.keys[0], 0.003, 0.003), silver, [(F.keys[0] + F.keys[F.keys.length - 1]) / 2, F.r + 0.002, -0.009], { name: "flute.rod" });
   return g;
 }
