@@ -470,7 +470,7 @@ pub fn parse_iso(text: &str) -> Option<i64> {
     let y: i64 = parts.next()?.parse().ok()?;
     let m: i64 = parts.next()?.parse().ok()?;
     let d: i64 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+    if parts.next().is_some() || !(0..=crate::rules::ISO_YEAR_MAX).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
         return None;
     }
     let (clock, offset) = match time.find(['Z', 'z', '+', '-']) {
@@ -489,7 +489,11 @@ pub fn parse_iso(text: &str) -> Option<i64> {
         Some(sign) => {
             let rest = &offset[1..];
             let (oh, om) = rest.split_once(':').unwrap_or((rest.get(..2)?, rest.get(2..).unwrap_or("0")));
-            let total = oh.parse::<i64>().ok()? * 60 + om.parse::<i64>().ok().unwrap_or(0);
+            let (oh, om) = (oh.parse::<i64>().ok()?, om.parse::<i64>().ok().unwrap_or(0));
+            let total = oh * 60 + om;
+            if !(0..=59).contains(&om) || !(0..=crate::rules::ISO_OFFSET_MINUTES_MAX).contains(&total) {
+                return None;
+            }
             if sign == '-' {
                 -total
             } else {
