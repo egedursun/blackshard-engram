@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { house, roomBox, type Box } from "../house";
 import { itemPlacements } from "../items/catalog";
-import { BASKET, BIN, BOARD, SINK, basketBody } from "../items/chores";
+import { BASKET, BIN, BOARD, SINK, basketBody, boardRestX } from "../items/chores";
 import { SHOWER_TRAY } from "../items/private/bath";
 import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
 import { COUNTER_H, LOUNGE_TABLE_H, SHELF_H, TABLE_H } from "../items/salon";
@@ -249,13 +249,14 @@ function board(out: Pieces, fold: number, iron: number): void {
   if (!p) return;
   const r = rng(53);
   const top = BOARD.top + 0.01;
+  const side = Math.sign(boardRestX(p.w)) || 1;
   if (fold) {
     const n = NEGLECT.lumps[fold - 1];
-    for (let k = 0; k < n; k++) out.addLocal(p, GEO.lump, T.laundry[(k + 1) % T.laundry.length], [-0.12 + (r() - 0.5) * 0.36, top + 0.03 + (k / n) * 0.06 * fold, (r() - 0.5) * 0.18], new THREE.Euler(r(), r() * 3, r()), new THREE.Vector3(0.1 + r() * 0.04, 0.04, 0.08));
+    for (let k = 0; k < n; k++) out.addLocal(p, GEO.lump, T.laundry[(k + 1) % T.laundry.length], [-side * 0.16 + (r() - 0.5) * 0.3, top + 0.03 + (k / n) * 0.06 * fold, (r() - 0.5) * 0.18], new THREE.Euler(0.3 * r(), r() * 3, 0.3 * r()), new THREE.Vector3(0.1 + r() * 0.04, 0.04, 0.08));
   }
   if (iron) {
     const n = NEGLECT.folded[iron - 1];
-    for (let k = 0; k < n; k++) out.addLocal(p, GEO.slab, T.laundry[k % T.laundry.length], [0.3, top + 0.012 + k * 0.026, (r() - 0.5) * 0.01], new THREE.Euler(0, (r() - 0.5) * 0.25, 0), new THREE.Vector3(0.26, 0.024, 0.2));
+    for (let k = 0; k < n; k++) out.addLocal(p, GEO.slab, T.laundry[k % T.laundry.length], [side * 0.12, top + 0.012 + k * 0.026, (r() - 0.5) * 0.01], new THREE.Euler(0, (r() - 0.5) * 0.25, 0), new THREE.Vector3(0.26, 0.024, 0.2));
   }
 }
 
