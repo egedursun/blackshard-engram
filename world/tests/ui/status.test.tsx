@@ -101,7 +101,7 @@ describe("the header's connection chip", () => {
     expect(chip().textContent).toContain("İş ve araç adımlarını bildir");
     expect(chip().textContent).not.toContain("Bağlı");
     expect(chip().textContent).not.toContain("Kurulmamış");
-    expect(r.$("[data-warning=steps_setup]")?.textContent).toContain("BlackShard iş ve araç adımlarını bildirmiyor.");
+    expect(r.$("[data-warning=steps_setup]")?.textContent).toContain("İş ve araç adımları kapalı.");
     expect(r.$("[data-warning=steps_setup]")?.textContent).not.toContain("Bağlantıyı World'ün çalıştığı bilgisayarda");
     r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "setup", hooks: "reconnect", warning: null, engram: null } }));
     expect(chip().textContent).toContain("Adımlar gelmiyor");
