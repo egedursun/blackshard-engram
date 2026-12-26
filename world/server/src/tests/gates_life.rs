@@ -190,6 +190,7 @@ fn req(name: &str) -> Request {
         variant: None,
         minutes: None,
         book: None,
+        wear: None,
     }
 }
 

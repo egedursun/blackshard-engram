@@ -288,6 +288,7 @@ export function applyPose(rig: Rig, pose: Pose): void {
   rig.setGaze?.(gazeOf(pose));
   const j = pose.joints;
   rig.setHang?.(j.hips[0] + j.spine[0] + j.chest[0] + j.neck[0] + j.head[0], j.neck[0] + j.head[0]);
+  rig.settle?.();
 }
 
 export const GAZE = { up: 0.35, side: 0.9 };

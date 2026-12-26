@@ -551,7 +551,7 @@
       "coloured": true,
       "en": "dress",
       "id": "dress",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "one_piece",
       "tr": "elbise"
@@ -560,7 +560,7 @@
       "coloured": true,
       "en": "jumpsuit",
       "id": "jumpsuit",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "one_piece",
       "tr": "tulum"
@@ -569,7 +569,7 @@
       "coloured": true,
       "en": "bathrobe",
       "id": "bathrobe",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "one_piece",
       "tr": "bornoz"
@@ -578,7 +578,7 @@
       "coloured": true,
       "en": "T-shirt",
       "id": "tshirt",
-      "modelled": "under_outer",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "tişört"
@@ -587,7 +587,7 @@
       "coloured": true,
       "en": "long-sleeved top",
       "id": "long_sleeve",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "uzun kollu"
@@ -596,7 +596,7 @@
       "coloured": true,
       "en": "shirt",
       "id": "shirt",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "gömlek"
@@ -605,7 +605,7 @@
       "coloured": true,
       "en": "sweater",
       "id": "sweater",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "kazak"
@@ -614,7 +614,7 @@
       "coloured": true,
       "en": "hoodie",
       "id": "hoodie",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "kapüşonlu"
@@ -623,10 +623,19 @@
       "coloured": true,
       "en": "tank top",
       "id": "tank_top",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "atlet"
+    },
+    {
+      "coloured": true,
+      "en": "pyjama top",
+      "id": "pyjama_top",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "top",
+      "tr": "pijama üstü"
     },
     {
       "coloured": true,
@@ -641,7 +650,7 @@
       "coloured": true,
       "en": "jeans",
       "id": "jeans",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "kot"
@@ -659,7 +668,7 @@
       "coloured": true,
       "en": "joggers",
       "id": "joggers",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "eşofman altı"
@@ -668,7 +677,7 @@
       "coloured": true,
       "en": "shorts",
       "id": "shorts",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "şort"
@@ -677,7 +686,7 @@
       "coloured": true,
       "en": "skirt",
       "id": "skirt",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "etek"
@@ -686,10 +695,19 @@
       "coloured": true,
       "en": "leggings",
       "id": "leggings",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "tayt"
+    },
+    {
+      "coloured": true,
+      "en": "pyjama bottoms",
+      "id": "pyjama_bottoms",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "pijama altı"
     },
     {
       "coloured": true,
@@ -704,7 +722,7 @@
       "coloured": true,
       "en": "dress shoes",
       "id": "dress_shoes",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "klasik ayakkabı"
@@ -713,7 +731,7 @@
       "coloured": true,
       "en": "boots",
       "id": "boots",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "bot"
@@ -722,7 +740,7 @@
       "coloured": true,
       "en": "heels",
       "id": "heels",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "topuklu"
@@ -731,7 +749,7 @@
       "coloured": true,
       "en": "sandals",
       "id": "sandals",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "sandalet"
@@ -740,7 +758,7 @@
       "coloured": true,
       "en": "slippers",
       "id": "slippers",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "terlik"
@@ -749,7 +767,7 @@
       "coloured": false,
       "en": "bare feet",
       "id": "barefoot",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "çıplak ayak"
@@ -767,7 +785,7 @@
       "coloured": true,
       "en": "short socks",
       "id": "short_socks",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "socks",
       "tr": "kısa çorap"
@@ -776,7 +794,7 @@
       "coloured": true,
       "en": "long socks",
       "id": "long_socks",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "socks",
       "tr": "uzun çorap"
@@ -785,7 +803,7 @@
       "coloured": true,
       "en": "over-the-knee socks",
       "id": "over_knee_socks",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "socks",
       "tr": "diz üstü çorap"
@@ -794,7 +812,7 @@
       "coloured": true,
       "en": "hat",
       "id": "hat",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "head",
       "tr": "şapka"
@@ -803,7 +821,7 @@
       "coloured": true,
       "en": "beanie",
       "id": "beanie",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "head",
       "tr": "bere"
@@ -812,7 +830,7 @@
       "coloured": true,
       "en": "flat cap",
       "id": "cap",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "head",
       "tr": "kasket"
@@ -821,7 +839,7 @@
       "coloured": true,
       "en": "glasses",
       "id": "glasses",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "eyewear",
       "tr": "gözlük"
@@ -830,7 +848,7 @@
       "coloured": true,
       "en": "sunglasses",
       "id": "sunglasses",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "eyewear",
       "tr": "güneş gözlüğü"
@@ -839,7 +857,7 @@
       "coloured": true,
       "en": "scarf",
       "id": "scarf",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "extra",
       "tr": "atkı"
@@ -848,7 +866,7 @@
       "coloured": true,
       "en": "tie",
       "id": "tie",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "extra",
       "tr": "kravat"
@@ -857,7 +875,7 @@
       "coloured": true,
       "en": "necklace",
       "id": "necklace",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "kolye"
@@ -866,7 +884,7 @@
       "coloured": true,
       "en": "earrings",
       "id": "earrings",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "küpe"
@@ -875,7 +893,7 @@
       "coloured": true,
       "en": "watch",
       "id": "watch",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "saat"
@@ -884,7 +902,7 @@
       "coloured": true,
       "en": "backpack",
       "id": "backpack",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "extra",
       "tr": "sırt çantası"
@@ -893,7 +911,7 @@
       "coloured": true,
       "en": "headphones",
       "id": "headphones",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "kulaklık"
@@ -963,8 +981,8 @@
       "en": "pyjamas",
       "id": "pyjamas",
       "pieces": [
-        "long_sleeve",
-        "joggers"
+        "pyjama_top",
+        "pyjama_bottoms"
       ],
       "tr": "pijama"
     },

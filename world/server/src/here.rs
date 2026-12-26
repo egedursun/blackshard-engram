@@ -809,6 +809,36 @@ mod tests {
             tone: None,
         });
         looks.push(bearded);
+        for shortcut in ["pyjamas", "suit"] {
+            looks.push(crate::wardrobe::dressed(&male(), shortcut, "navy").unwrap());
+        }
+        for one in ["dress", "jumpsuit", "bathrobe"] {
+            let mut dressed = male();
+            dressed.one_piece = Some(crate::wardrobe::Worn {
+                piece: one.into(),
+                colour: Some("white".into()),
+                pattern: "plain".into(),
+                tone: None,
+            });
+            dressed.top = None;
+            dressed.outer = None;
+            dressed.bottom = None;
+            looks.push(dressed);
+        }
+        let mut decked = male();
+        let item = |piece: &str, colour: Option<&str>| crate::wardrobe::Worn {
+            piece: piece.into(),
+            colour: colour.map(str::to_string),
+            pattern: "plain".into(),
+            tone: None,
+        };
+        decked.head = Some(item("cap", Some("grey")));
+        decked.eyewear = Some(item("sunglasses", Some("black")));
+        decked.extras = ["scarf", "necklace", "earrings", "watch", "backpack", "headphones"]
+            .into_iter()
+            .map(|p| item(p, Some("black")))
+            .collect();
+        looks.push(decked);
         let mut checked = 0;
         for seen in situations() {
             for look in &looks {
