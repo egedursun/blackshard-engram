@@ -5,7 +5,8 @@ import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ITEMS, NEEDS } from "../../src/names";
-import { INFO_TABS, ROOMS, searchFaq } from "../../src/panel/info";
+import { INFO_TABS, searchFaq } from "../../src/panel/info";
+import { ROOM_FACTS as ROOMS } from "../../src/panel/rooms-data";
 import { INFO } from "../../src/panel/info-copy";
 import { shortcutGroups } from "../../src/panel/help";
 import { COACH_KEY } from "../../src/panel/status";
@@ -60,13 +61,13 @@ describe("info window", () => {
     const rooms = Object.keys(layout.rooms).length;
     const places = new Set([...Object.keys(layout.rooms), ...layout.items.map((i) => i.room)]);
     expect(ROOMS.map((r) => r.key).sort()).toEqual([...places].sort());
-    for (const i of layout.items) expect(ROOMS.find((r) => r.key === i.room)?.items, i.item).toContain(i.item);
+    for (const i of layout.items) expect(ROOMS.find((r) => r.key === i.room)?.items.map((x) => x.kind), i.item).toContain(i.item);
     for (const lang of ["tr", "en"] as const) for (const r of ROOMS) expect(INFO[lang].guide.rooms[r.key], `${lang} ${r.key}`).toBeTruthy();
     expect(String(rooms)).toBe(INFO.en.intro.facts.rooms.value);
     expect(String(Object.keys(NEEDS).length)).toBe(INFO.en.intro.facts.needs.value);
     const count = (name: string) => Number(new RegExp(`pub const ${name}: \\[\\(&str, &str\\); (\\d+)\\]`).exec(life)?.[1] ?? NaN);
     expect(String(count("LEISURE") + count("ASKED"))).toBe(INFO.en.intro.facts.pastimes.value);
-    for (const room of ROOMS) for (const id of room.items) expect(ITEMS[id], id).toBeDefined();
+    for (const room of ROOMS) for (const { kind } of room.items) expect(ITEMS[kind], kind).toBeDefined();
   });
 
   it("opens from the header before signing in and shows every tab without serious axe violations", async () => {

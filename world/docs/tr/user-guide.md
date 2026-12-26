@@ -19,7 +19,7 @@ Ev pencerenin solunu, panel sağını kaplar.
 
 ## Ev
 
-Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyon. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür.
+Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyon. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
 
 | Oda | İçinde ne var |
 |---|---|
