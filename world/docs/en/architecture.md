@@ -1,0 +1,158 @@
+# Architecture
+
+[Türkçe](../tr/architecture.md) · English
+
+Engram World has three parts: a Rust **world server** that keeps the state, the time and the hooks; a TypeScript **screen** that draws the house with three.js and shows the chat panel in React; and a [Tauri 2](https://tauri.app) **desktop app** that runs the server in its own process and opens the screen in a window. World is a separate app that runs beside [BlackShard](../../../README.md). It runs no model: every answer, wake and summary is a request to BlackShard's API.
+
+```mermaid
+flowchart LR
+    subgraph BS["BlackShard (separate app)"]
+        API["OpenAI-compatible API<br/>/v1 on 127.0.0.1:7731"]
+        BSMCP["BlackShard MCP server<br/>/mcp"]
+        Hooks["Hook client<br/>(Report job and tool steps)"]
+    end
+    subgraph Desktop["Engram World desktop app (Tauri 2)"]
+        Shell["Shell: window, tray, menus,<br/>updater, notifications, keychain"]
+        subgraph Server["World server (Rust, axum)"]
+            HTTP["HTTP API and WebSocket<br/>/api, /ws"]
+            MCP["World MCP server<br/>/mcp (hooks and world tools)"]
+            Sim["Bodies, needs, life,<br/>calendar, games"]
+            DB[("SQLite<br/>world.db")]
+        end
+    end
+    Screen["Screen (three.js + React)<br/>in the window or a browser"]
+    Screen -- "HTTP and WebSocket" --> HTTP
+    Shell --> Server
+    Hooks -- "hook_job_start, hook_tool_start, ..." --> MCP
+    Server -- "chat, wakes, summaries" --> API
+    Server -- "profile, photo" --> BSMCP
+    HTTP --> Sim
+    MCP --> Sim
+    Sim --> DB
+```
+
+## Processes
+
+| Process | Started | Purpose |
+|---|---|---|
+| Engram World (Tauri) | At launch, or at sign-in when start at login is on | The window, the tray or menu bar icon, the app menu, the updater and notifications. It runs the world server inside the same process and serves the bundled screen and music from it. |
+| World server | With the desktop app; or on its own as `engram-world-server` | HTTP API, WebSocket, the MCP server BlackShard reports to, the simulation of the house and the SQLite database. It listens on `127.0.0.1:7740` by default. |
+| Screen | In the app's window, or in any browser that opens `http://127.0.0.1:7740` | Draws the house, the characters and the robots, plays sound and music, and shows the chat panel, settings, setup and the games pane. |
+| BlackShard | By you; World never starts it | Answers chats, runs tools, robots and triggers, and reports each job and tool step to World. |
+
+On macOS the app holds an activity token while the server runs, so App Nap does not slow it down. Quitting, a system shutdown or a signal flushes the database before the process ends.
+
+## How a tool step becomes a walk
+
+1. You write in the panel. The screen sends a `send` message over the WebSocket.
+2. The server starts a chat job and calls BlackShard's `POST /v1/chat/completions` with your key, streaming the answer back to the screen as `chat_delta` events.
+3. BlackShard calls World's MCP hook `hook_job_start`, and World answers with a short note: where the engram is, what is around it, what it wears, the date, the season and the time of day.
+4. Before each tool runs, BlackShard calls `hook_tool_start`. World maps the tool to an item (for example memory search to the library's orb cabinet, the shell to the command room's hacker station), picks the nearest free copy and walks the body there. The answer to the hook, `run` or `deny`, is given only when the body arrives, so the tool runs on arrival.
+5. `hook_approval` shows a lock over the item while BlackShard waits for your approval. `hook_tool_end` stops the animation. `hook_job_end` ends the job.
+6. The answer shows in the panel when the last animation ends. Every step goes into the activity log.
+
+If no screen is visible, tools never wait: the body is placed straight at the item. If the world is closed, tools run in BlackShard as usual and only the activity log records them.
+
+Helpers that BlackShard starts with `agent_run` get a robot body instead of the engram's. A robot leaves one of the ten bays in the robot room, or comes up from the store below when all ten are busy, and its report flies back to the engram in a green capsule.
+
+## The world server
+
+`world/server` is a Rust crate (`engram-world-server`) on [axum](https://github.com/tokio-rs/axum), [tokio](https://tokio.rs), [rusqlite](https://github.com/rusqlite/rusqlite) and [rmcp](https://github.com/modelcontextprotocol/rust-sdk).
+
+```
+world/server/src/
+├── main.rs, cli.rs        Command line: serve, connection-add, connection-list, connection-move
+├── http.rs                Router, origin and session gates, login, settings, activity, health, TLS
+├── app.rs                 Shared state: sessions, screens, origins, the login rate limit, backups
+├── screen.rs              The WebSocket loop and the messages a screen sends
+├── protocol.rs            Wire types, exported to TypeScript with ts-rs
+├── rules.rs, rules/       Every limit, duration and catalogue in one place
+├── setup.rs               Connections, the admin token and the setup checks
+├── worlds.rs              Sign-in: one world per BlackShard key or person
+├── db.rs, store.rs        SQLite, migrations, backups, queries
+├── vault.rs               The master key, the keychain and AES-256-GCM sealing
+├── log.rs, metrics.rs     Content-free log lines and in-memory counters
+├── blackshard.rs          The HTTP client for BlackShard's API
+├── hooks.rs               The MCP server BlackShard reports to
+├── profile.rs             The engram's name, gender, language and photo, read over BlackShard's MCP
+├── chat.rs, request.rs    Chat jobs and the request sent to BlackShard
+├── conversations.rs, messages.rs, memory.rs   Conversations, attachments and summaries
+├── mirror.rs, collective.rs, controls.rs      BlackShard chats, Obsidian Collective, shells, helpers, approvals and rewind
+├── body.rs, body/, path.rs, layout.rs         Bodies, walking, the house layout
+├── needs.rs, life.rs, living.rs, drunk.rs     Needs, activities, pastimes and the world tools
+├── calendar.rs, greenhouse.rs                 The date, the season, the time of day and the plants
+├── wake.rs, continuity.rs                     Waking on its own, quiet hours, time zone
+├── robots.rs, crew.rs                         Robot reports and the background panel
+├── books.rs, tv.rs, music.rs, games.rs, wardrobe.rs   Catalogues
+├── minigames.rs, minigames/                   Chess, dama, tavla, darts, pool, bowling and archery
+└── tests/, testkit/                            Integration tests and a fake BlackShard
+```
+
+### Lifecycle
+
+1. **Start.** The server opens the data folder (`engram-world`), opens `world.db`, runs any pending migrations and checks the database with `PRAGMA quick_check`. A database made by a newer World is refused and left untouched.
+2. **Listen.** It binds `127.0.0.1:7740`. The standalone server accepts `--host` and `--port`; a host other than loopback is refused unless `--tls-cert` and `--tls-key` are given.
+3. **Connect.** For each connection it checks BlackShard every 10 seconds. After 30 seconds without an answer, the worlds on that connection count as closed even with a screen open, and the panel says why.
+4. **Sign in.** A screen signs in with a BlackShard API key. The server checks the key with BlackShard (`GET /v1/models`) and opens the world bound to that key or to the person it belongs to.
+5. **Live.** While a screen is visible, the world is open: needs run down, the engram passes the time, wakes now and then and answers. 30 seconds after the last screen closes, the world closes: the engram goes into the cryo pod and its needs freeze. A clock gap of more than 60 seconds, as when the computer sleeps, counts as closed time.
+6. **Maintain.** Every hour it prunes old hook answers and makes a daily `VACUUM INTO` backup when the last one is older than 24 hours.
+
+### Persistence
+
+One SQLite database, `world.db`, in WAL mode, holds every world, conversation, message, activity record, need, game and setting. Message texts are stored compressed with zstd. Migrations are numbered and recorded; before a migration the server writes a `VACUUM INTO` copy and keeps the last three. Attachments and generated speech live under `files/`, the engram's photo under `engram/`.
+
+## The screen
+
+`world/src` is a TypeScript app built with [Vite](https://vite.dev).
+
+```
+world/src/
+├── main.ts, world.ts, boot.ts    Start-up, the scene loop, loading
+├── house.ts, layout.ts           The house built from layout/ev-yerlesimi.json
+├── scene/                        three.js stage, camera, daylight, seasons, GPU warm-up
+├── items/                        Furniture and the items tools are used at
+├── character/, anim/             The rig, outfits, gait, inverse kinematics and animation kits
+├── fx/, garden/, tv/             Props and effects, plants, the TV's channels and programmes
+├── live/                         Live state, the clock, motion and visibility
+├── music/, audio/                The music player, the background score and the sound engine
+├── panel/                        The React panel: chat, setup, settings, About, games pane
+├── protocol/                     Types generated from the server's protocol.rs
+└── ui/                           BlackShard's design kit, copied under Apache 2.0
+```
+
+- **One source of truth.** The server owns all state. The screen draws what the server sends and asks for a full `snapshot` when it misses an event.
+- **Drawing only when needed.** The scene stops drawing while the window is hidden or nothing moves.
+- **Same layout everywhere.** `world/layout/ev-yerlesimi.json` is read by both the server (paths, items, rooms) and the screen (walls, furniture).
+- **Wire types.** `world/src/protocol/*.ts` are generated from `protocol.rs`; regenerate them with `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol` in `world/server`.
+
+## The desktop app
+
+`world/desktop` is a Tauri 2 app (`engram-world-desktop`) that links the server crate.
+
+```
+world/desktop/src/
+├── shell.rs       The app: windows, tray, events, close and quit
+├── server.rs      Starting and stopping the embedded server, port and data folder
+├── screen.rs      Serving the bundled screen and the music with a fixed CSP
+├── bridge.rs      Commands the screen may call: keys, notifications, admin token, language
+├── menu.rs        The tray and app menus
+├── updater.rs     Update checks and installs
+├── launch.rs      Start at login
+├── notices.rs     System notifications
+├── logs.rs        The rotating log file
+├── links.rs       Which links stay in the app and which open in the browser
+├── status.rs      Open worlds and running jobs, for the tray and for quitting
+└── words.rs       The app's own Turkish and English texts
+```
+
+- A second launch brings the running window to the front instead of starting another copy.
+- The window is 1320×860 at first and never smaller than 1040×700.
+- Closing the window keeps the server running behind the tray or menu bar icon. Without a usable tray (on Linux without a StatusNotifierWatcher), closing the window quits.
+- The app hands the setup API's admin token only to its own window.
+
+## Related documents
+
+- [HTTP API and protocol](http-api.md) for the endpoints, the WebSocket and the hooks
+- [Security](security.md) for the threat model and protections
+- [Development](development.md) for running, testing and building
+- [Updates and releases](updates.md) for versions, the changelog and the updater
