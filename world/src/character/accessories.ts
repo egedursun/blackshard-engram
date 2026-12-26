@@ -36,6 +36,10 @@ function rebuild(hair: THREE.Mesh, kept: Slab[]): void {
   )!;
 }
 
+function isKnot(b: Slab, top: number): boolean {
+  return b[1] > top + CUT.hat.knot && b[4] - b[1] > CUT.hat.bun;
+}
+
 function inside(b: Slab, c: Crown): boolean {
   return b[0] >= c.x0 && b[3] <= c.x1 && b[2] >= c.z0 && b[5] <= c.z1;
 }
@@ -82,7 +86,7 @@ function head(t: Tailor, g: Garment): void {
   const hair = slabs(hairOf(t));
   const hairTop = Math.max(top, ...hair.map((b) => b[4]));
   const afro = hair.some((b) => b[0] < -(H.w / 2 + 0.03));
-  const knot = hair.filter((b) => b[1] > top + K.knot);
+  const knot = hair.filter((b) => isKnot(b, top));
   const knotBox = knot.length ? ([Math.min(...knot.map((b) => b[0])), 0, Math.min(...knot.map((b) => b[2])), Math.max(...knot.map((b) => b[3])), 0, Math.max(...knot.map((b) => b[5]))] as Slab) : null;
   const tall = piece === "hat" ? K.hat.crown.h + K.hat.crown.top.h : piece === "beanie" ? K.beanie.h : K.cap.h + K.cap.button.h;
   const grow = piece === "hat" ? K.hat.crown.grow : piece === "beanie" ? K.beanie.grow : K.cap.grow;
@@ -107,7 +111,7 @@ function head(t: Tailor, g: Garment): void {
     const bz0 = Math.max(cz - (d + A.brim.grow) / 2, foot ? foot.z0 : -Infinity);
     const bz1 = Math.min(cz + (d + A.brim.grow) / 2 + A.brim.front, foot ? foot.z1 : Infinity);
     put(parent, Math.min(w + A.brim.grow, foot ? 2 * foot.x : Infinity), A.brim.h, bz1 - bz0, c.main, 0, base + A.brim.h / 2, (bz0 + bz1) / 2, "body.hat", 0.005);
-    press(t, crown(base, high.y1, A.crown.top.narrow), (b) => !!hole && b[1] > top + K.knot);
+    press(t, crown(base, high.y1, A.crown.top.narrow), (b) => !!hole && isKnot(b, top));
     return;
   }
   if (piece === "beanie") {
@@ -120,7 +124,7 @@ function head(t: Tailor, g: Garment): void {
       const x = body.x0 + ((body.x1 - body.x0) * (i + 0.5)) / B.rib.n;
       put(parent, B.rib.w, B.h - B.cuff.h - 0.03, B.rib.d, c.deep, x, base + B.cuff.h + (B.h - B.cuff.h - 0.03) / 2, face(front, B.rib.d, 0.001), "body.hat", 0.001, false);
     }
-    press(t, body, (b) => !!hole && b[1] > top + K.knot);
+    press(t, body, (b) => !!hole && isKnot(b, top));
     return;
   }
   const C = K.cap;
@@ -133,7 +137,7 @@ function head(t: Tailor, g: Garment): void {
   const brim = put(parent, (body.x1 - body.x0) * C.brim.w, C.brim.h, C.brim.d, c.main, 0, base + C.brim.h / 2 - C.dip, body.z1 + C.brim.d / 2 - C.brim.under, "body.hat", 0.005);
   brim.rotation.x = C.brim.tilt;
   if (!hole) put(parent, C.button.s, C.button.h, C.button.s, c.deep, 0, body.y1 + C.button.h / 2 - 0.002, (body.z0 + split) / 2, "body.hat", 0.004, false);
-  press(t, { ...body, y1: top + K.press }, (b) => !!hole && b[1] > top + K.knot);
+  press(t, { ...body, y1: top + K.press }, (b) => !!hole && isKnot(b, top));
 }
 
 function eyes(t: Tailor, g: Garment): void {
@@ -178,13 +182,16 @@ function scarf(t: Tailor, g: Garment): void {
   if (!C) return;
   const S = CUT.scarf;
   const c = clothOf(t, g, S.rough);
+  const checked = g.pattern === "checked";
+  const plain = checked ? clothOf(t, { ...g, pattern: "plain" }, S.rough).main : c.main;
   const top = C.y + C.h / 2;
   put(chest, S.ring.w, S.ring.h, S.ring.d, c.main, 0, top + S.ring.h / 2 - S.ring.drop, C.z, "body.scarf", 0.016);
   const front = C.z + C.d / 2;
   for (const [i, sx] of [1, -1].entries()) {
     const h = S.tail.h - i * S.tail.step;
     const y = top - S.ring.drop - h / 2;
-    put(chest, S.tail.w, h, S.tail.d, c.main, S.tail.x * sx, y, face(front, S.tail.d, 0.003 - i * 0.001), "body.scarf", 0.004, false);
+    put(chest, S.tail.w, h, S.tail.d, checked ? plain : c.main, S.tail.x * sx, y, face(front, S.tail.d, 0.003 - i * 0.001), "body.scarf", 0.004, false);
+    if (checked) put(chest, S.tail.w, S.tail.band, S.tail.d + 0.001, c.main, S.tail.x * sx, y - h / 2 + S.tail.fringe + S.tail.band / 2, face(front, S.tail.d + 0.001, 0.003 - i * 0.001), "body.scarf", 0.002, false);
     put(chest, S.tail.w, S.tail.fringe, S.tail.d + 0.001, c.deep, S.tail.x * sx, y - h / 2 + S.tail.fringe / 2, face(front, S.tail.d + 0.001, 0.003 - i * 0.001), "body.scarf", 0.002, false);
   }
 }
@@ -254,27 +261,58 @@ function backpack(t: Tailor, g: Garment): void {
   }
 }
 
+type Span = { y0: number; y1: number; x: number };
+
 function headphones(t: Tailor, g: Garment): void {
   const parent = t.joints.head;
   const H = one(parent, "body.head");
   const ears = meshes(parent, "body.ear").map(boxOf);
   if (!H || !ears.length) return;
   const K = CUT.headphones;
+  const B = K.band;
   const c = clothOf(t, g, K.rough);
+  const top = H.y + H.h / 2;
   const hair = slabs(hairOf(t));
-  const hats = meshes(parent, "body.hat").map(boxOf);
+  const hats = meshes(parent, "body.hat").map((m) => {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    m.updateMatrix();
+    return m.geometry.boundingBox!.clone().applyMatrix4(m.matrix);
+  });
+  const solid: Slab[] = [[H.x - H.w / 2, H.y - H.h / 2, H.z - H.d / 2, H.x + H.w / 2, top, H.z + H.d / 2], ...hair, ...hats.map((b) => [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z] as Slab)];
   const ey = ears[0].y;
-  const at = (b: Slab) => b[1] <= ey + K.cup.h / 2 && b[4] >= ey - K.cup.h / 2 && b[2] <= ears[0].z + K.cup.d / 2 && b[5] >= ears[0].z - K.cup.d / 2;
-  const side = Math.max(H.w / 2 + 0.012, ...ears.map((e) => Math.abs(e.x) + e.w / 2), ...hair.filter(at).map((b) => Math.max(Math.abs(b[0]), Math.abs(b[3]))));
-  const crownTop = Math.max(H.y + H.h / 2, ...hair.filter((b) => Math.abs(b[2] + b[5]) / 2 - H.z < 0.06).map((b) => b[4]), ...hats.map((b) => b.y + b.h / 2));
+  const ez = ears[0].z;
+  const knot = hair.filter((b) => isKnot(b, top));
+  const front = knot.length ? Math.max(...knot.map((b) => b[5])) : -Infinity;
+  const zb = knot.some((b) => b[2] < ez + B.w / 2 && b[5] > ez - B.w / 2) ? front + B.w / 2 + B.clear : ez;
+  const across = solid.filter((b) => b[2] < zb + B.w / 2 && b[5] > zb - B.w / 2);
+  const crown = Math.max(...across.map((b) => b[4]));
+  const at = (b: Slab) => b[1] <= ey + K.cup.h / 2 && b[4] >= ey - K.cup.h / 2 && b[2] <= ez + K.cup.d / 2 && b[5] >= ez - K.cup.d / 2;
+  const side = Math.max(...ears.map((e) => Math.abs(e.x) + e.w / 2), ...solid.filter(at).map((b) => Math.max(Math.abs(b[0]), Math.abs(b[3]))));
   const x = side + K.cup.gap + K.cup.w / 2;
-  const bandY = crownTop + K.band.lift + K.band.h / 2;
-  for (const sx of [-1, 1]) {
-    put(parent, K.cup.w, K.cup.h, K.cup.d, c.main, sx * x, ey, ears[0].z, "body.headphones", 0.014);
-    put(parent, K.pad, K.cup.h - 0.016, K.cup.d - 0.016, c.deep, sx * (x - K.cup.w / 2 - K.pad / 2 + 0.002), ey, ears[0].z, "body.headphones", 0.004, false);
-    put(parent, K.band.h, bandY - ey - K.cup.h / 2, K.band.w, c.deep, sx * x, (bandY + ey + K.cup.h / 2) / 2, ears[0].z, "body.headphones", 0.005);
+  const low = ey + K.cup.h / 2;
+  const cuts = [...new Set([low, crown, ...across.flatMap((b) => [b[1], b[4]]).filter((y) => y > low && y < crown)])].sort((p, q) => q - p);
+  const spans: Span[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [y1, y0] = [cuts[i], cuts[i + 1]];
+    const wide = Math.max(H.w / 2, ...across.filter((b) => b[1] < y1 && b[4] > y0).map((b) => Math.max(Math.abs(b[0]), Math.abs(b[3]))));
+    const last = spans[spans.length - 1];
+    if (last && Math.abs(last.x - wide) < B.merge) [last.y0, last.x] = [y0, Math.max(last.x, wide)];
+    else spans.push({ y0, y1, x: wide });
   }
-  put(parent, 2 * x + K.band.h, K.band.h, K.band.w, c.deep, 0, bandY, ears[0].z, "body.headphones", 0.005);
+  for (const sx of [-1, 1]) {
+    put(parent, K.cup.w, K.cup.h, K.cup.d, c.main, sx * x, ey, ez, "body.headphones", 0.014);
+    put(parent, K.pad, K.cup.h - 0.016, K.cup.d - 0.016, c.deep, sx * (x - K.cup.w / 2 - K.pad / 2 + 0.002), ey, ez, "body.headphones", 0.004, false);
+    spans.forEach((sp, i) => {
+      put(parent, B.h, sp.y1 - sp.y0 + (i === 0 ? B.h : 0), B.w, c.deep, sx * (sp.x + B.h / 2), (sp.y0 + sp.y1 + (i === 0 ? B.h : 0)) / 2, zb, "body.headphones.band", 0.004);
+      const next = spans[i + 1];
+      if (!next) return;
+      const [x0, x1] = [Math.min(sp.x, next.x), Math.max(sp.x, next.x) + B.h];
+      const y = next.x > sp.x ? sp.y0 + B.h / 2 : sp.y0 - B.h / 2;
+      put(parent, x1 - x0, B.h, B.w, c.deep, sx * (x0 + x1) / 2, y, zb, "body.headphones.band", 0.004);
+    });
+  }
+  const span = spans[0]?.x ?? H.w / 2;
+  put(parent, 2 * (span + B.h), B.h, B.w, c.deep, 0, crown + B.h / 2, zb, "body.headphones.band", 0.004);
 }
 
 export function wearExtras(t: Tailor, D: Dress): void {

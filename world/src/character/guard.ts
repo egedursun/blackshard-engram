@@ -13,7 +13,7 @@ type Lift = { hang: THREE.Object3D; drape: THREE.Box3; meshes: THREE.Mesh[]; pac
 
 export type Guard = { walls: Wall[]; keep: Keep[]; arms: Arm[]; lift: Lift | null };
 
-const HEAD_WEAR = /^body\.(hat|headphones)$/;
+const HEAD_WEAR = /^body\.(hat|headphones)(\.band)?$/;
 const CHEST_WEAR = /^body\.(backpack|scarf)$/;
 const SOFT = /^body\.(hair|beard|stubble)/;
 
