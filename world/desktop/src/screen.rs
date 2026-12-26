@@ -1,13 +1,16 @@
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::http::header::{ACCEPT_RANGES, CACHE_CONTROL, CONTENT_RANGE, CONTENT_SECURITY_POLICY, CONTENT_TYPE, RANGE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::Router;
+
+use crate::pack::Pack;
+use crate::rules::MUSIC_STATE;
 
 const RESERVED: [&str; 4] = ["/api/", "/ws", "/mcp", "/health"];
 pub const PAGE: &str = "/index.html";
@@ -72,15 +75,18 @@ pub fn policy(addr: SocketAddr) -> String {
     .join("; ")
 }
 
-pub fn router(assets: impl Assets, addr: SocketAddr, music: Option<PathBuf>) -> Router {
+pub fn router(assets: impl Assets, addr: SocketAddr, music: Option<Arc<Pack>>) -> Router {
     let assets: Arc<dyn Assets> = Arc::new(assets);
     let policy: Arc<str> = policy(addr).into();
-    let music: Arc<Option<PathBuf>> = Arc::new(music);
+    let music: Arc<Option<Arc<Pack>>> = Arc::new(music);
     Router::new().fallback(move |method: Method, uri: Uri, headers: HeaderMap| {
         let assets = Arc::clone(&assets);
         let policy = Arc::clone(&policy);
         let music = Arc::clone(&music);
         async move {
+            if let (Some(pack), MUSIC_STATE) = (music.as_ref(), uri.path()) {
+                return ([(CONTENT_TYPE, "application/json"), (CACHE_CONTROL, "no-store")], pack.state()).into_response();
+            }
             if uri.path().starts_with(MUSIC) {
                 let range = headers.get(RANGE).and_then(|v| v.to_str().ok());
                 return music_answer(music.as_deref(), &method, uri.path(), range);
@@ -90,14 +96,14 @@ pub fn router(assets: impl Assets, addr: SocketAddr, music: Option<PathBuf>) -> 
     })
 }
 
-pub fn music_file(dir: &Path, path: &str) -> Option<PathBuf> {
+pub fn music_file(pack: &Pack, path: &str) -> Option<PathBuf> {
     let name = path.strip_prefix(MUSIC)?;
     let stem = name.strip_suffix(".opus")?;
     let plain = !stem.is_empty()
         && name.len() <= MUSIC_NAME_MAX
         && !stem.starts_with('-')
         && stem.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-    plain.then(|| dir.join(name)).filter(|p| p.is_file())
+    plain.then(|| pack.file(stem)).flatten()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,11 +135,11 @@ pub fn byte_range(header: Option<&str>, len: u64) -> Ranged {
     }
 }
 
-fn music_answer(dir: Option<&Path>, method: &Method, path: &str, range: Option<&str>) -> Response {
+fn music_answer(pack: Option<&Pack>, method: &Method, path: &str, range: Option<&str>) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    let Some(file) = dir.and_then(|d| music_file(d, path)) else {
+    let Some(file) = pack.and_then(|p| music_file(p, path)) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Ok(mut f) = std::fs::File::open(&file) else {

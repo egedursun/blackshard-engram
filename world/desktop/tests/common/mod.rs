@@ -149,3 +149,8 @@ impl Helper {
         }
     }
 }
+
+pub fn sha(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    hex::encode(sha2::Sha256::digest(bytes))
+}

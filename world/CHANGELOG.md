@@ -97,6 +97,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Picking a game no longer creates one. The board is set up and the game starts with the first move or throw, by you or by the engram when it opens. Closing the pane or going back before that leaves no game behind, and nothing reopens later. Games that were left without a single move no longer count in the score.
 - **License in its folder.** `world/LICENSE` holds the full Apache License 2.0 text, the same as the repository's, and the README links it and BlackShard Mobile.
 - **Blocky everywhere.** Every round shape in the house is faceted: cylinders, cones, discs, rings and turned shapes have at most eight flat sides, balls and domes are octagonal, and rounded rugs, slabs and outlines have chamfered corners. The terrace's glass dome is now a stepped pavilion of flat glass, the robot room's status ring is octagonal, the pinball ramp is built from straight rails and the harp's neck from straight steps.
+- The music no longer ships inside the app, so updates get smaller: an app built from a checkout links the tracks from that checkout's `assets/music`, and a released app downloads them once on first launch.
+- Ambient music now plays from at least 10 tracks for every time of day and season, without repeating any of the last 8.
 
 ### Fixed
 
@@ -136,6 +138,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The sign-in screen says when the connection's BlackShard profile is signed out, naming the engram when it knows it, instead of "BlackShard can't be reached". It shows that it is waiting and signs you in by itself, with the key you entered or the one the app keeps, as soon as you sign in to that profile in BlackShard; on the Mac it can bring BlackShard forward. "Can't be reached" now means only that nothing answers at the address: an API that is off, a server that isn't BlackShard, a world with no valid key left and BlackShard's other answers each get their own message at sign-in, when a connection moves to a new address and in the panel's tools.
 - In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
 - The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
+- **The activity log and the Info guide.** Every log entry reads as a sentence: a nap or a read names its seat, World's own tools and the games with you have their own lines, a running cryo or robot move says what is happening, music names the track and the TV the programme or channel. The log's name filter offers only what the log can hold. Info's room cards come from the house itself, with every room and the corridors, and use the same room names as the log; the status card wraps a long engram name; and the header chip says when job and tool steps are off or not arriving instead of "Connected".
 
 ## [0.0.1]
 
