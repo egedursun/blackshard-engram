@@ -343,12 +343,14 @@ export const BEVERAGE = {
 export const VARIANTS: Record<string, string> = { eat: "eat", wine: "wine" };
 
 export const INSTRUMENTS: Record<string, { samples: string[]; gain: number; release: number; strum: number }> = {
-  piano: { samples: ["piano-48", "piano-60", "piano-72"], gain: 0.34, release: 0.25, strum: 0 },
+  piano: { samples: ["piano-48", "piano-60", "piano-72", "piano-84"], gain: 0.34, release: 0.25, strum: 0 },
   harp: { samples: ["harp-48", "harp-60", "harp-72"], gain: 0.32, release: 0.6, strum: 0 },
-  guitar: { samples: ["guitar-48", "guitar-60"], gain: 0.28, release: 0.2, strum: 0.012 },
-  violin: { samples: ["violin-60", "violin-69"], gain: 0.3, release: 0.12, strum: 0 },
+  guitar: { samples: ["guitar-48", "guitar-60", "guitar-64"], gain: 0.28, release: 0.2, strum: 0.012 },
+  violin: { samples: ["violin-60", "violin-69", "violin-76"], gain: 0.3, release: 0.12, strum: 0 },
   flute: { samples: ["flute-72", "flute-81"], gain: 0.3, release: 0.1, strum: 0 },
 };
+
+export const SHIFT_MAX = 6;
 
 export const CHORD = { minorRoots: [2, 4, 9], minor: [0, 3, 7], major: [0, 4, 7], octave: 12 };
 
