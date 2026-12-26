@@ -10,6 +10,9 @@ import { CreditsPanel } from "@/pages/collective/credits-panel";
 import type { OfferView } from "@/lib/api";
 import { OfferCard } from "./offers";
 import { ReplyNotice } from "./reply-notice";
+import type { ChatSession, RoomView } from "@/lib/api";
+import { LoadNotice } from "@/components/ui/load-error";
+import { RoomPeople, useInRoom, useRoom } from "@/pages/chat/room/room-view";
 import { ContactFrame } from "./contact-frame";
 import { RoomFrame } from "./room-frame";
 
@@ -233,5 +236,53 @@ describe("every Collective state says what happened and what to do", () => {
     setDeviceLanguage("en");
     const C = t.collective;
     expect([C.tiles.credits.days(1), C.tiles.credits.days(3), C.buy.lasts(1), C.buy.lastsDays(1), C.standing.people("1"), C.standing.people("12")]).toEqual(["About 1 day at current use", "About 3 days at current use", "≈ 1 month at today's size", "≈ 1 day at today's size", "1 person", "12 people"]);
+  });
+
+  const roomSession = (side: "out" | "in"): ChatSession => ({ id: "s0".repeat(16), title: "Oda", createdAt: 1, updatedAt: 1, messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null, room: { id: "r0".repeat(16), side, people: [PEER] } }) as ChatSession;
+
+  test("a room whose people's Specters can't be loaded says so with a retry instead of pickers that wait for ever", async () => {
+    const room: RoomView = { room: { id: "r0".repeat(16), sessionId: "s0".repeat(16), kind: "h2a", createdAt: 1, updatedAt: 1 }, people: [{ peer: PEER, name: "Deniz Kaya", photo: null, conversation: CONVERSATION, specters: ["expert"], names: ["Expert"], priceMicro: 2_000_000, removed: false, joinedAt: 1 }], messages: [], said: [] } as unknown as RoomView;
+    let fail = true;
+    onCommands({
+      collective_room: room,
+      collective_inspect: () => {
+        if (fail) throw new Error('no test handler for command "collective_inspect"');
+        return { people: [{ id: PEER, name: "Deniz Kaya", found: true, specters: [] }] };
+      },
+    });
+    function Room() {
+      const state = useRoom(roomSession("out"), new Map());
+      return state ? <RoomPeople room={state} offers={[]} me={"e4".repeat(16)} /> : null;
+    }
+    const user = userEvent.setup();
+    render(<Room />);
+    const alert = await screen.findByText(t.collective.loadFailed.specterList);
+    const box = alert.closest('[role="alert"]') as HTMLElement;
+    expect(box.querySelector("details")?.open).toBe(false);
+    expect([...box.children].filter((n) => n.tagName !== "DETAILS").map((n) => n.textContent).join(" ")).not.toContain("no test handler");
+    expect(screen.queryByText(t.chat.talk.loadingSpecters)).toBeNull();
+    fail = false;
+    await user.click(within(box).getByRole("button", { name: t.common.retry }));
+    await waitFor(() => expect(screen.queryByText(t.collective.loadFailed.specterList)).toBeNull());
+  });
+
+  test("an incoming room whose people can't be loaded says so with a retry", async () => {
+    let fail = true;
+    onCommands({
+      collective_gelen_room: () => {
+        if (fail) throw new Error("raw backend text");
+        return { id: "r0".repeat(16), people: [{ id: PEER, name: "Deniz Kaya", specters: ["Expert"] }] };
+      },
+    });
+    function Incoming() {
+      const live = useInRoom(roomSession("in"));
+      return live.error ? <LoadNotice title={live.error} detail={live.detail} onRetry={live.reload} /> : <p>{live.value?.people.map((p) => p.name).join(", ")}</p>;
+    }
+    const user = userEvent.setup();
+    render(<Incoming />);
+    const box = (await screen.findByText(t.collective.loadFailed.roomPeople)).closest('[role="alert"]') as HTMLElement;
+    fail = false;
+    await user.click(within(box).getByRole("button", { name: t.common.retry }));
+    expect(await screen.findByText("Deniz Kaya")).toBeInTheDocument();
   });
 });

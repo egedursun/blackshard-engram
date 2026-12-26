@@ -270,7 +270,8 @@ export function ChatPage({
   const threadKind = activeSession?.thread ?? null;
   const threadPerson = thread?.view?.person ?? null;
   const room = useRoom(activeSession, talkPeople);
-  const inRoom = useInRoom(activeSession);
+  const inRoomLive = useInRoom(activeSession);
+  const inRoom = inRoomLive.value;
   const roomFaces = useMemo(() => {
     if (room) return room.faces;
     const out = new Map<string, RoomFace>();
@@ -555,6 +556,7 @@ export function ChatPage({
             {threadKind === "h2a" && <OfferHeaderLine offers={offers.offers} />}
             {threadKind === "h2a" && activeSession?.peer && <CloneThreadsLine peer={activeSession.peer} />}
             {roomOut && room && <RoomPeople room={room} offers={offers.offers} me={profileId} />}
+            {roomIn && inRoomLive.error && <LoadNotice title={inRoomLive.error} detail={inRoomLive.detail} onRetry={inRoomLive.reload} className="mx-5 my-1.5 shrink-0 max-md:mx-4" />}
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
               <div className={cn("shrink-0 border-b px-5 py-2 transition-colors max-md:px-4 max-md:py-1", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
                 <div className="flex min-w-0 items-center gap-1">

@@ -20,6 +20,9 @@ export const collective: Messages["collective"] = {
     cancel: "Couldn't cancel the message. It may already be answered; try again in a moment.",
     block: "Couldn't block this person. Try again in a moment.",
     unblock: "Couldn't lift the block. Try again in a moment.",
+    specterList: "Couldn't load the Specters of the people in this room",
+    personSpecters: "Couldn't load this person's Specters",
+    roomPeople: "Couldn't load who is in this room",
   },
   tiles: {
     specters: {

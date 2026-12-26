@@ -18,6 +18,9 @@ export const collective = {
     cancel: "Mesaj iptal edilemedi. Cevaplanmış olabilir; birazdan yeniden dene.",
     block: "Bu kişi engellenemedi. Birazdan yeniden dene.",
     unblock: "Engel kaldırılamadı. Birazdan yeniden dene.",
+    specterList: "Bu odadaki kişilerin Specter'ları yüklenemedi",
+    personSpecters: "Bu kişinin Specter'ları yüklenemedi",
+    roomPeople: "Bu odada kimlerin olduğu yüklenemedi",
   },
   tiles: {
     specters: {
