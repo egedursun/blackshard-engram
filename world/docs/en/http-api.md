@@ -1,0 +1,201 @@
+# HTTP API and protocol
+
+[Türkçe](../tr/http-api.md) · English
+
+The world server speaks to three kinds of clients: **screens** (the app's window or a browser) over HTTP and a WebSocket, the **setup tools** (the setup screen, the desktop app and the command line) over an admin API, and **BlackShard** over MCP. This page lists each surface, how it is authenticated and what it accepts. The server's code is in `world/server/src`; the limits quoted here live in `rules.rs`.
+
+## Basics
+
+| | |
+|---|---|
+| Address | `http://127.0.0.1:7740` by default. The desktop app always binds `127.0.0.1`; `ENGRAM_WORLD_PORT` changes the port (1024 or higher). The standalone server takes `--host` and `--port`, and a non-loopback host needs `--tls-cert` and `--tls-key`. |
+| Protocol | HTTP/1.1, with TLS (rustls) when a certificate is given. The header must arrive within 15 seconds, and at most 512 connections are served at once. |
+| Bodies | JSON, at most 1 MiB, except uploads (45 MiB), transcription (25 MiB) and the MCP endpoint (64 MiB). |
+| Errors | A status code with `{ "error": { "code", "tr", "en" } }`: the error code and its text in Turkish and English. |
+| CORS | None. Browsers on other sites can't read the server. |
+
+### The origin gate
+
+Every `/api` route and `/ws` pass through one gate:
+
+- A request with no `Origin` header passes. A request with an `Origin` must come from the server's own address (`http://127.0.0.1:<port>` or `http://localhost:<port>`, `https://` under TLS). Development builds also allow the Vite page (5390 for the standalone server, 5400 for the desktop app's dev build).
+- Without TLS, the `Host` header must be `127.0.0.1`, `localhost` or another loopback address on the same port, which defeats DNS rebinding.
+- Anything else is refused with `403 OriginRefused`.
+
+### Sessions
+
+Signing in sets the `engram_world` cookie: `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` under TLS. The session lives in memory only, so a server restart ends every session (`SessionRestarted`). A session ends after 7 days without use (`SessionExpired`).
+
+## Screen endpoints
+
+All of these need the session cookie, except where noted.
+
+### Sign-in
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/connections` | No session needed. The connections on this server, with the engram's name for each. The engram's photo is included only for a caller signed in to that connection or a trusted local caller. |
+| `POST /api/login` | No session needed. Body `{ connection_id, api_key, time_zone? }`. The key (at most 4096 characters) is checked with BlackShard's `GET /v1/models`. On success the world bound to that key, or to the person the key belongs to, is opened and the cookie is set. Five failures within 60 seconds from one address give `429`. |
+| `POST /api/logout` | Ends the session. |
+| `GET /api/session` | No session needed. `{ signed_in, reason? }`. |
+| `GET /api/engram/{id}/photo` | The engram's photo, under the same rule as above, sent with `nosniff` and a sandboxing CSP. |
+
+### Settings and activity
+
+| Method and path | Purpose |
+|---|---|
+| `GET`, `PATCH /api/settings` | This person's settings: walk mode and speed, copies of each item (1 to 4), needs, leisure, waking, quiet hours, summaries, context size, time zone, and whether BlackShard chats show in the world. |
+| `GET`, `PATCH /api/preferences` | Interface preferences: notification sounds, the language, which notifications to show, the reasoning effort and reading replies aloud. |
+| `GET`, `PATCH /api/answering` | Which Specter answers in this world and how much it researches. |
+| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | The activity log: every tool step, need and pastime. |
+
+### Conversations and files
+
+| Method and path | Purpose |
+|---|---|
+| `GET`, `POST /api/conversations` | List or create conversations. |
+| `PATCH`, `DELETE /api/conversations/{id}` | Rename (up to 200 characters) or delete one, with its files and summary. |
+| `GET /api/conversations/{id}/messages` | Messages, 20 per page and at most 100. |
+| `GET /api/conversations/{id}/working` | What the engram is doing in that conversation right now. |
+| `POST /api/messages/{id}/retry` | Send a failed message again. |
+| `POST /api/attachments?name=` | Upload an attachment, up to 45 MiB. A message carries at most 10. |
+| `GET /api/attachments/{id}`, `GET /api/files/{id}` | Read an attachment or a file from an answer. |
+| `GET /api/tool-images/{record}/{n}` | A picture a tool looked at, for the step's details. |
+| `POST /api/transcribe?lang=` | Dictation: a recording (up to 25 MiB) is passed to BlackShard's transcription and the text comes back for your draft. |
+| `GET`, `POST /api/messages/{id}/speech`; `POST /api/messages/{id}/speech/play`; `GET /api/voice`; `POST /api/voice/stop` | Reading replies aloud in the engram's voice, through BlackShard. |
+| `POST /api/questions/{id}/answer` | Answer a question the engram asked with choices. |
+
+### BlackShard controls
+
+These are passed on to BlackShard with your key, so BlackShard still makes and records every decision.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/approvals/decide` | Answer a waiting approval from its card: allow once, always allow in this chat, or deny. |
+| `GET`, `POST /api/rewind` | Preview or go back to an earlier message, with the chat, its files or both. |
+| `GET /api/robots`, `GET /api/background`, `POST /api/background/wait` | The background panel: robots and commands. |
+| `GET /api/shells/{id}/output`, `POST /api/shells/{id}/stop` | A background command's output, and stopping it. |
+| `GET /api/helpers/{run}/{index}`, `POST .../message`, `POST .../stop` | A robot's transcript, sending it a note, stopping it. |
+| `POST /api/tasks/{id}/status` | Tick or cancel a task made in the chat. |
+| `GET /api/specters`, `GET /api/permissions` | The Specters and lasting permissions shown in settings. |
+| `GET`, `POST`, `DELETE /api/artifacts/{id}`; `POST /api/artifacts/{id}/cell` | Live documents the engram writes. |
+| `GET /api/made`, `GET /api/made/file/{id}`, `GET /api/made/where`, `POST /api/made/{id}/forget` | The library of things the engram made. |
+| `GET /api/collective/{chat}` and its `offers`, `replies`, `report`, `letters` and `block` routes | Obsidian Collective conversations the engram has with other engrams. |
+| `GET /api/engram-files/{id}/{index}`, `GET /api/collective-photos/{peer}` | Files and photos from those conversations. |
+
+### Games
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/game` | The games pane: the live game, if any, and an open offer from the engram. |
+| `POST /api/game` | Start a game: `{ kind, color?, conversation_id?, options? }`, where `kind` is `chess`, `dama`, `tavla`, `darts`, `pool`, `bowling` or `archery`, and `options` carries the game's options, for now `{ start: 301 }` or `{ start: 501 }` in darts. |
+| `POST /api/game/move` | Your move or shot: `{ text? , from?, to?, promo?, path?, aim? }`. An illegal move is refused with the reason. |
+| `POST /api/game/{verb}` | `pause`, `resume`, `resign`, `roll` (tavla), `undo` and `ask` (ask the engram again) on the live game. |
+| `POST /api/game/offers/{id}/{verb}` | Accept or decline the engram's offer of a game. |
+
+## The WebSocket
+
+`GET /ws` upgrades to a WebSocket. It needs the session cookie and passes the origin gate; without a live session the upgrade is refused with `401` and the reason.
+
+- **Frames** are JSON. The server sends `{ seq, server_time, event: { type, ... } }`; `seq` counts up per world. The client sends `{ type, ... }`.
+- **First frame.** Right after the upgrade the server sends a full `snapshot`. There is no other handshake.
+- **Size.** A frame is at most 4 MiB. A malformed one is answered with a `refused` event.
+- **Gaps.** When the client sees `seq` jump by more than one, it sends `snapshot` and redraws from the answer. A screen that falls more than 1024 events behind is sent a fresh snapshot once it catches up.
+- **Heartbeat.** The server pings every 20 seconds and closes a socket that has been silent for 75 seconds.
+- **Reconnect.** The screen reconnects after 0.4, 1, 2.5 and 5 seconds, then every 5 seconds, and sends `visibility` and the open conversation again.
+
+### Client to server
+
+| `type` | Meaning |
+|---|---|
+| `visibility` | `{ visible }`. Whether this screen is shown. The world is open while at least one screen is visible. |
+| `send` | `{ text, conversation_id?, attachments?, nonce? }`. Send a message (up to 200,000 characters and 10 attachments). The `nonce` makes a resend after a dropped connection safe; nonces are remembered for 10 minutes. |
+| `send_now` | The same, but it cuts the running answer and goes first. |
+| `stop` | `{ conversation_id? }`. Stop the answer. |
+| `conversation_open` | `{ conversation_id }`. The screen opened a conversation. |
+| `read` | `{ conversation_id }`. Mark it read. |
+| `snapshot` | Ask for the full state again. |
+
+### Server to client
+
+| `type` | Meaning |
+|---|---|
+| `snapshot` | Everything: the world, the connection, jobs, actors, items, approvals, questions, robot docks, needs, activity, chat state, limits, the calendar and the plants. |
+| `connection`, `world_state` | BlackShard's state and the world's open or closed state, with the reason. |
+| `conversation`, `conversation_gone`, `message`, `messages_removed` | Conversation and message changes, including a rewind. |
+| `chat_delta`, `chat_state` | Streamed answer text, and the queue and answering state. |
+| `sent`, `refused` | A send was accepted (with its `nonce`), or a request failed. |
+| `actor_move`, `actor_teleport`, `animation_start`, `animation_stop` | Walks along a path, jumps, and animations of the engram and the robots. |
+| `item_state`, `robot_state` | A house item or a robot dock changed. |
+| `approval`, `question`, `step`, `progress`, `capsule` | A waiting approval, a question with choices, a tool step, a tool's progress, a report capsule. |
+| `needs`, `activity_state` | The needs, and the current activity or pastime. |
+| `calendar`, `greenhouse` | The date, the season, the time of day, and the plants. |
+| `collective`, `game` | An Obsidian Collective conversation, and the games pane. |
+
+The types are defined once in `world/server/src/protocol.rs` and generated into `world/src/protocol/`.
+
+## Setup API
+
+The setup API manages connections to BlackShard profiles. Each route needs three things: a loopback peer, the admin token in the `x-engram-world-admin` header, and the origin gate. The token is 64 hexadecimal characters in `admin.token` in the data folder (mode 0600). The desktop app hands it only to its own window, and the command line reads it from the file.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/setup` | The listen address, the MCP address, BlackShard's default address, the hook protocol and the connections. |
+| `POST /api/setup/connections` | Add a connection: `{ name, base_url }` (name up to 60 characters). The answer is `201` with the MCP address and a one-time `Authorization: Bearer <secret>` header for BlackShard. |
+| `PATCH /api/setup/connections/{id}` | Rename it or change BlackShard's address. Moving a connection that has worlds needs a key the BlackShard at the new address accepts. |
+| `DELETE /api/setup/connections/{id}` | Remove it. Refused with `409` while it has worlds. |
+| `POST /api/setup/connections/{id}/secret` | Make a new secret header. The old one stops working at once. |
+| `GET /api/setup/connections/{id}/checks` | The setup checks: BlackShard's API, its MCP server, step reports, and the profile. Each probe waits up to 3 seconds and is cached for 60 seconds. |
+
+**Copy for BlackShard** produces the JSON BlackShard's **Paste JSON** expects:
+
+```json
+{"mcpServers":{"Engram World":{"url":"http://127.0.0.1:7740/mcp","headers":{"Authorization":"Bearer <secret>"}}}}
+```
+
+The command line does the same work: `engram-world-server connection-add <name> [address]`, `connection-list` and `connection-move <number> <address> [--key-stdin]` talk to the running server's setup API when it answers, and write the database directly otherwise.
+
+## Health
+
+`GET /health` needs no session and passes no origin gate. It answers `{ app: "engram-world", ok, database }`, and `503` when the database doesn't answer within a second. With the admin header it also lists each connection's state and the server's counters (holds, API errors, wakes, the queue, failed saves and others).
+
+## The hooks BlackShard calls
+
+`/mcp` is an MCP server (Streamable HTTP, through [rmcp](https://github.com/modelcontextprotocol/rust-sdk)). BlackShard connects to it as an outside service, with the connection's `Authorization: Bearer` secret; any other caller gets `401`. A request that carries an `Origin` header is refused, so browsers can't reach it.
+
+### Hook tools
+
+With **Report job and tool steps** on, BlackShard calls these for every job:
+
+| Tool | When | World's answer |
+|---|---|---|
+| `hook_info` | When BlackShard connects | `{ protocol: 1 }` |
+| `hook_job_start` | A job starts | `{ note }`: where the engram is, what is around it, what it wears, the date, the season and the time of day. Budget 1 second. |
+| `hook_tool_start` | Before a tool runs | `{ decision: "run" }` once the body reaches the item, or `{ decision: "deny", reason }`. |
+| `hook_approval` | An approval waits or is settled | Acknowledged; the lock over the item follows it. |
+| `hook_tool_end` | A tool finished, failed or was cancelled | Acknowledged; the animation ends. |
+| `hook_job_end` | The job ended (done, silent, stopped, error or step limit) | Acknowledged. |
+
+Every event carries `{ event_id, at, job: { id, source, owner, conversation_id, metadata, ... } }`. Events are idempotent: the answer is stored by `event_id` for 24 hours and replayed if BlackShard sends the same event again. A hook other than `hook_tool_start` that can't be answered within its budget gets an empty answer, so BlackShard never waits on World longer than that.
+
+### World tools
+
+The same server offers the engram tools of its own, which BlackShard shows like any outside MCP tool:
+
+| Tool | Purpose |
+|---|---|
+| `live` | Ask for a pastime: a book, a TV channel, music, a drink, a snack, a nap, a game-room game and so on. |
+| `activity` | Read the activity log. |
+| `chat_history` | Search and read World's own conversations. |
+| `wake_settings` | Read or change how often the engram wakes and its quiet hours. Robots can't use it. |
+| `game` | Offer a game, make a move or a shot, pause, resign. |
+
+## What World calls in BlackShard
+
+World uses BlackShard's [OpenAI-compatible API and MCP server](../../../docs/en/http-api.md) with the signed-in person's key, as `Authorization: Bearer <key>` and with the user agent `engram-world/<version>`.
+
+- `GET /v1/models` checks a key and, without a key, whether BlackShard is up (every 10 seconds).
+- `POST /v1/chat/completions` with `model: "blackshard"`, `stream: true` and `metadata: { world_job, world_kind }` runs chats, wakes, summaries and robot reports. An answer that opens no stream within 120 seconds, or stalls for 60, ends with a retry.
+- `GET /v1/events` follows changes BlackShard reports, such as resources, tool progress, shells and helpers.
+- Other `/v1` routes cover files, BlackShard chats, Obsidian Collective, transcription and speech, questions, shells, helpers, tasks, approvals, rewind, Specters, permissions and artifacts.
+- Over BlackShard's MCP server World reads `blackshard://profile` (name, birth date, gender, language) and `blackshard://profile/photo`, every 5 minutes. Only the age leaves the server, never the birth date.

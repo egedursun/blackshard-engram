@@ -14,10 +14,10 @@ import { active, instanceVisible, matrices, named, pivot, standMove } from "./co
 
 export const MAIL_MOVES = {
   dial: { inward: -0.028, side: 0.172, turn: 0.87 },
-  near: { inward: 0.119, side: 0.061 },
+  near: { inward: 0.119, side: 0.21, turn: -0.03 },
   tube: { inward: 0.407, side: -0.311 },
   search: { loop: 3.4, bow: 0.3, strokes: 3, run: [0.2, 1.9] as const, rise: [2.15, 2.7] as const, back: [2.62, 3.2] as const, hold: 3.0, twist: 0.75 },
-  list: { loop: 3.8, per: 0.8, lean: 1.5, order: [1, 3, 0, 2], sink: [3.2, 3.7] as const, lift: 0.12 },
+  list: { loop: 3.8, per: 0.8, lean: 1.5, order: [1, 3, 0, 2], sink: [3.2, 3.7] as const, lift: 0.12, elbow: [0.8, -0.7, -0.2] as [number, number, number], gaze: [0.22, 0.35, 0.72, 0.88] as const },
   read: { loop: 3.9, lean: 0.7 },
   send: { loop: 3.4, lean: 0.8, fall: [0.1, 1.1] as const },
   ages: ["#22d3ee", "#34d399", "#c4b5fd", "#8b6cff"],
@@ -173,7 +173,7 @@ function listPlan(s: Spot, t: number): ListPlan {
       [0.85, at(k)],
       [1, up(k)],
     ]);
-    if (u >= 0.35 && u < 0.72) carry = { rank: k, at: [hand[0], hand[1] - 0.058 - MAIL_MOVES.gripAbove, hand[2]] };
+    if (u >= 0.35 && u < 0.72) carry = { rank: k, at: gripOf(hand) };
     if (u >= 0.72) ring = { slot: k, k: bump(u, 0.72, 1, 0.1) };
   } else {
     hand = lerp3(up(3), hover, smooth(ramp(t, 4 * L.per, 4 * L.per + 0.35)));
@@ -194,13 +194,26 @@ function lean(f: Frame, a: number): void {
   f.body.hips = [f.body.hips[0], f.body.hips[1] - 0.006 * a, f.body.hips[2] - 0.05 * a];
 }
 
+function gripOf(hand: Vec3): Vec3 {
+  return [hand[0], hand[1] - 0.058 - MAIL_MOVES.gripAbove, hand[2]];
+}
+
+function listGaze(t: number): number {
+  const L = MAIL_MOVES.list;
+  if (t >= 4 * L.per) return 0;
+  const u = (t % L.per) / L.per;
+  const [a, b, c, d] = L.gaze;
+  return smooth(clamp01((u - a) / (b - a))) * (1 - smooth(clamp01((u - c) / (d - c))));
+}
+
 function listWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
-  lean(f, MAIL_MOVES.list.lean);
+  const L = MAIL_MOVES.list;
+  lean(f, L.lean);
   const P = listPlan(s, t);
-  f.hands.L = { p: P.hand, w: 1, elbow: [0.8, -0.7, -0.2], wrist: [0.5, 0, 0] };
+  f.hands.L = { p: P.hand, w: 1, elbow: L.elbow, wrist: [0.5, 0, 0] };
   f.hands.R = { p: body(f, [-0.18, 0.9, 0.12]), w: 1, elbow: [-0.6, -1, -0.3] };
-  f.look = { p: P.carry ? P.carry.at : lerp3(slotWorld(s, 1, HOLE_Y), slotWorld(s, 6, HOLE_Y), 0.5), w: 0.8 };
+  f.look = { p: lerp3(lerp3(slotWorld(s, 1, HOLE_Y), slotWorld(s, 6, HOLE_Y), 0.5), gripOf(P.hand), listGaze(t)), w: 0.8 };
   return f;
 }
 
@@ -367,7 +380,7 @@ const received_search = standMove("received_search", "mail_tube", MAIL_MOVES.sea
 }, MAIL_MOVES.dial.side, MAIL_MOVES.dial.turn);
 const received_list = standMove("received_list", "mail_tube", MAIL_MOVES.list.loop, MAIL_MOVES.near.inward, (ctx, f, t) => listWork(ctx, f, t), {
   allow: [{ body: /^hand\.L$/, part: /^fx\.slotcap$/ }],
-}, MAIL_MOVES.near.side);
+}, MAIL_MOVES.near.side, MAIL_MOVES.near.turn);
 const received_read = standMove("received_read", "mail_tube", MAIL_MOVES.read.loop, MAIL_MOVES.tube.inward, (ctx, f, t) => readWork(ctx, f, t), {
   held: "mail_capsule",
   allow: [{ body: /^(hand|forearm)\.R$/, part: /^tube\.(capsule|band|cup|chamber)$/ }],
