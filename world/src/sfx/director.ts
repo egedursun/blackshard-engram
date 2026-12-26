@@ -11,9 +11,9 @@ import { soundById, trimOf } from "./catalogue";
 import { spot } from "../anim/spots";
 import type { Spot } from "../anim/kits/types";
 import type { ItemFx } from "../anim/actor";
-import { aheadHits, aheadMove, flowing, watcherFor } from "./ahead";
+import { aheadHits, aheadMove, dressingHits, flowing, watcherFor } from "./ahead";
 import { hitsFor, timedFor, type Hit } from "./games";
-import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
 
 export type Later = (run: () => void, ms: number) => void;
 
@@ -58,6 +58,7 @@ export function cueSounds(): string[] {
   for (const g of Object.values(GAME_SOUNDS)) if (typeof g === "object" && "sounds" in g) for (const s of [...g.sounds, ...g.layer]) out.add(s);
   for (const c of [...Object.values(BAR_TAGS), BAR.sip, BAR.put, ...Object.values(BEVERAGE_TAGS), BEVERAGE.sip, BEVERAGE.put.cold, BEVERAGE.put.hot, WATCH.cue, WATCH.clack, WATCH.dart]) for (const s of c.sounds) out.add(s);
   for (const i of Object.values(INSTRUMENTS)) for (const s of i.samples) out.add(s);
+  for (const c of [DRESSING_SOUNDS.take, DRESSING_SOUNDS.hang, DRESSING_SOUNDS.swap, DRESSING_SOUNDS.comb]) for (const s of c.sounds) out.add(s);
   for (const f of Object.values(FLOWS)) out.add(f.sound);
   return [...out].sort();
 }
@@ -429,9 +430,10 @@ export class SfxDirector {
     for (const l of h.layer) this.player.once(l, at, h.gain * this.duck);
   }
 
-  private hitsOf(s: Spot, move: string, phase: When, cycle: number): Hit[] {
+  private hitsOf(s: Spot, move: string, phase: When, cycle: number, fx: ItemFx): Hit[] {
     const ahead = aheadHits(move, phase) ?? [];
-    return phase === "loop" ? [...hitsFor(s, move, cycle), ...ahead] : ahead;
+    const dressing = move === "wardrobe" && phase === "loop" ? dressingHits(fx, cycle) : [];
+    return phase === "loop" ? [...hitsFor(s, move, cycle), ...ahead, ...dressing] : ahead;
   }
 
   private timed(a: Seen, t: Track, at: Point, phase: When | null): void {
@@ -451,7 +453,7 @@ export class SfxDirector {
     const ph = phase!;
     const key = ph === "loop" ? p.cycle : ph === "enter" ? -1 : -2;
     const fire = (cycle: number, k: number, from: number, to: number) =>
-      this.hitsOf(s, a.move!, ph, cycle).forEach((h, i) => {
+      this.hitsOf(s, a.move!, ph, cycle, p.fx).forEach((h, i) => {
         if (h.t <= from || h.t > to) return;
         const id = `${k}|${i}`;
         if (heard.has(id)) return;

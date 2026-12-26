@@ -158,7 +158,7 @@ export function rackShift(t: number): number {
 
 export type DressMotion = { family: DressFamily; off: boolean; tint: string | null };
 
-export function beatOf(ctx: Ctx, cycle: number): DressMotion | null {
+export function beatOf(ctx: Pick<Ctx, "dress">, cycle: number): DressMotion | null {
   const beats = ctx.dress?.beats ?? [];
   if (!beats.length) return null;
   const n = Math.min(cycle, beats.length - 1);
