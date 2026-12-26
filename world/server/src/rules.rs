@@ -193,6 +193,9 @@ pub struct Rules {
     pub leisure_rooms_window: usize,
     pub leisure_same_room_permille: u64,
     pub leisure_recent_room_permille: u64,
+    pub leisure_near_mm: u64,
+    pub leisure_long_ms: u64,
+    pub leisure_long_gap_ms: i64,
     pub beat_gap_min_ms: u64,
     pub beat_gap_max_ms: u64,
     pub beat_slot_ms: u64,
@@ -414,6 +417,9 @@ pub const RULES: Rules = Rules {
     leisure_rooms_window: 2,
     leisure_same_room_permille: 40,
     leisure_recent_room_permille: 350,
+    leisure_near_mm: 12_000,
+    leisure_long_ms: 5 * 60 * 1000,
+    leisure_long_gap_ms: 60 * 60 * 1000,
     beat_gap_min_ms: 9_000,
     beat_gap_max_ms: 18_000,
     beat_slot_ms: 5_000,
@@ -454,7 +460,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 42] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 43] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -467,6 +473,7 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 42] = [
     ("handheld", [4, 3, 5, 7]),
     ("read", [5, 5, 5, 7]),
     ("wine", [3, 0, 1, 8]),
+    ("bar", [1, 0, 2, 7]),
     ("wardrobe", [1, 7, 3, 3]),
     ("mirror", [1, 7, 3, 3]),
     ("aquarium", [5, 4, 5, 5]),
@@ -555,7 +562,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 42] = [
+pub const LEISURE_MS: [(&str, u64); 43] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -568,6 +575,7 @@ pub const LEISURE_MS: [(&str, u64); 42] = [
     ("handheld", 60 * 1000),
     ("read", 2 * 60 * 1000),
     ("wine", 2 * 60 * 1000),
+    ("bar", 4 * 60 * 1000),
     ("wardrobe", 30 * 1000),
     ("mirror", 20 * 1000),
     ("aquarium", 45 * 1000),
@@ -909,7 +917,7 @@ pub fn stride_ms(metres: f64, speed_mms: u64) -> i64 {
     ((seconds * 1000.0 - 1e-6).ceil() as i64).max(WALK_MIN_MS as i64)
 }
 
-pub const ALCOHOL_KINDS: [&str; 2] = ["wine", "cigar"];
+pub const ALCOHOL_KINDS: [&str; 3] = ["wine", "cigar", "bar"];
 pub const DRUNK_STEP_MS: u64 = 15 * 60 * 1000;
 pub const DRUNK_TOP: u64 = 3;
 pub const DRUNK_SLOW_STEP_PERMILLE: u64 = 50;
