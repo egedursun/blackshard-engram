@@ -4,7 +4,7 @@ use std::time::Duration;
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Manager, Runtime, Url};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use tauri_plugin_updater::{Error as PluginError, Update, UpdaterExt};
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::words::Lang;
 
@@ -15,68 +15,64 @@ pub const EVERY: Duration = Duration::from_secs(12 * 60 * 60);
 pub const BUSY_RETRY: Duration = Duration::from_secs(5 * 60);
 pub const SHOWN_RETRY: Duration = Duration::from_secs(30);
 const TIMEOUT: Duration = Duration::from_secs(30);
-const DISK_FULL: &[i32] = if cfg!(windows) { &[39, 112] } else { &[28] };
 
-static WORKING: AtomicBool = AtomicBool::new(false);
+static CHECKING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UpdateFailure {
+pub enum Trouble {
     Offline,
-    Server,
-    Signature,
-    Disk,
+    Unsigned,
+    Missing,
     Install,
+    Disk,
+    Other,
 }
 
-impl UpdateFailure {
-    pub const ALL: [UpdateFailure; 5] = [
-        UpdateFailure::Offline,
-        UpdateFailure::Server,
-        UpdateFailure::Signature,
-        UpdateFailure::Disk,
-        UpdateFailure::Install,
-    ];
-
-    pub fn event(self) -> &'static str {
+impl Trouble {
+    pub fn name(self) -> &'static str {
         match self {
-            UpdateFailure::Offline => "offline",
-            UpdateFailure::Server => "server",
-            UpdateFailure::Signature => "signature",
-            UpdateFailure::Disk => "disk",
-            UpdateFailure::Install => "install",
+            Trouble::Offline => "offline",
+            Trouble::Unsigned => "unsigned",
+            Trouble::Missing => "missing",
+            Trouble::Install => "install",
+            Trouble::Disk => "disk",
+            Trouble::Other => "other",
         }
     }
 }
 
-pub fn io_failure(error: &std::io::Error) -> UpdateFailure {
-    if error.kind() == std::io::ErrorKind::StorageFull || error.raw_os_error().is_some_and(|code| DISK_FULL.contains(&code)) {
-        UpdateFailure::Disk
-    } else {
-        UpdateFailure::Install
+const DISK_FULL: &[i32] = if cfg!(windows) { &[39, 112] } else { &[28] };
+
+pub fn disk_full(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::StorageFull || error.raw_os_error().is_some_and(|code| DISK_FULL.contains(&code))
+}
+
+pub fn trouble(error: &tauri_plugin_updater::Error) -> Trouble {
+    use tauri_plugin_updater::Error as E;
+    match error {
+        E::Io(e) if disk_full(e) => Trouble::Disk,
+        E::Reqwest(_) | E::Network(_) | E::Http(_) => Trouble::Offline,
+        E::Minisign(_) | E::Base64(_) | E::SignatureUtf8(_) | E::SignedVersionMismatch { .. } | E::MissingSignedVersion => Trouble::Unsigned,
+        E::ReleaseNotFound | E::TargetNotFound(_) | E::TargetsNotFound(_) | E::UnsupportedArch | E::UnsupportedOs => Trouble::Missing,
+        E::Io(_)
+        | E::TempDirNotOnSameMountPoint
+        | E::PreviousAppNotRestored(_)
+        | E::BinaryNotFoundInArchive
+        | E::TempDirNotFound
+        | E::AuthenticationFailed
+        | E::DebInstallFailed
+        | E::PackageInstallFailed
+        | E::FailedToDetermineExtractPath => Trouble::Install,
+        _ => Trouble::Other,
     }
 }
 
-pub fn classify(error: &PluginError) -> UpdateFailure {
-    match error {
-        PluginError::Reqwest(e) if e.is_status() || e.is_decode() => UpdateFailure::Server,
-        PluginError::Reqwest(_) => UpdateFailure::Offline,
-        PluginError::Network(_)
-        | PluginError::ReleaseNotFound
-        | PluginError::TargetNotFound(_)
-        | PluginError::TargetsNotFound(_)
-        | PluginError::Serialization(_)
-        | PluginError::Semver(_)
-        | PluginError::UrlParse(_)
-        | PluginError::InsecureTransportProtocol
-        | PluginError::EmptyEndpoints => UpdateFailure::Server,
-        PluginError::Minisign(_)
-        | PluginError::Base64(_)
-        | PluginError::SignatureUtf8(_)
-        | PluginError::SignedVersionMismatch { .. }
-        | PluginError::MissingSignedVersion => UpdateFailure::Signature,
-        PluginError::Io(e) => io_failure(e),
-        _ => UpdateFailure::Install,
-    }
+pub enum Checked {
+    Off,
+    Busy,
+    Current,
+    Found(Box<Update>),
+    Failed(Trouble),
 }
 
 pub fn automatic() -> bool {
@@ -173,16 +169,12 @@ pub fn schedule<R: Runtime>(app: &AppHandle<R>) {
     if !enabled(tauri::is_dev(), key.as_deref(), url.as_ref()) {
         return;
     }
-    let (Some(key), Some(url)) = (key, url) else { return };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(first_check()).await;
         loop {
-            if !WORKING.swap(true, Ordering::SeqCst) {
-                if let Ok(Some(update)) = find(&app, &key, &url).await {
-                    deliver(&app, Lang::current(), update).await;
-                }
-                WORKING.store(false, Ordering::SeqCst);
+            if let Checked::Found(update) = check(&app).await {
+                deliver(&app, Lang::current(), *update, false).await;
             }
             tokio::time::sleep(EVERY).await;
         }
@@ -190,49 +182,23 @@ pub fn schedule<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub fn check_now<R: Runtime>(app: &AppHandle<R>) {
-    let lang = Lang::current();
-    let (key, url) = (pubkey(), endpoint());
-    if !enabled(tauri::is_dev(), key.as_deref(), url.as_ref()) {
-        return message(app, lang.updates_title(), lang.update_off().into(), MessageDialogKind::Info);
-    }
-    let (Some(key), Some(url)) = (key, url) else { return };
-    if WORKING.swap(true, Ordering::SeqCst) {
-        return message(app, lang.updates_title(), lang.update_busy().into(), MessageDialogKind::Info);
-    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        match find(&app, &key, &url).await {
-            Ok(Some(update)) => {
-                if ask(&app, lang, &update).await {
-                    install(&app, lang, update, true).await;
-                } else {
-                    crate::shell::note(&app, "update_later");
-                }
-            }
-            Ok(None) => message(
+        let lang = Lang::current();
+        match check(&app).await {
+            Checked::Busy => {}
+            Checked::Found(update) => deliver(&app, lang, *update, true).await,
+            Checked::Current => crate::shell::say(
                 &app,
-                lang.updates_title(),
-                lang.update_current(&app.package_info().version.to_string()),
+                lang.up_to_date_title(),
+                &lang.up_to_date(&app.package_info().version.to_string()),
                 MessageDialogKind::Info,
+                false,
             ),
-            Err(failure) => message(
-                &app,
-                lang.update_check_failed_title(),
-                lang.update_failure(failure).into(),
-                MessageDialogKind::Error,
-            ),
+            Checked::Off => crate::shell::say(&app, lang.updates_off_title(), &lang.updates_off(), MessageDialogKind::Info, false),
+            Checked::Failed(trouble) => crate::shell::say(&app, lang.check_failed_title(), &lang.check_failed(trouble), MessageDialogKind::Warning, true),
         }
-        WORKING.store(false, Ordering::SeqCst);
     });
-}
-
-fn message<R: Runtime>(app: &AppHandle<R>, title: &str, body: String, kind: MessageDialogKind) {
-    app.dialog()
-        .message(body)
-        .title(title)
-        .kind(kind)
-        .buttons(MessageDialogButtons::OkCustom(Lang::current().ok().into()))
-        .show(|_| {});
 }
 
 fn window_shown<R: Runtime>(app: &AppHandle<R>) -> bool {
@@ -241,11 +207,31 @@ fn window_shown<R: Runtime>(app: &AppHandle<R>) -> bool {
         && !crate::shell::resting(app)
 }
 
-fn noted<R: Runtime>(app: &AppHandle<R>, event: &str, failure: UpdateFailure, error: &PluginError) {
-    crate::shell::note_with(app, event, &[("reason", failure.event().into()), ("detail", error.to_string().into())]);
+struct Checking;
+
+impl Checking {
+    fn begin() -> Option<Checking> {
+        (!CHECKING.swap(true, Ordering::SeqCst)).then_some(Checking)
+    }
 }
 
-async fn find<R: Runtime>(app: &AppHandle<R>, key: &str, url: &Url) -> Result<Option<Update>, UpdateFailure> {
+impl Drop for Checking {
+    fn drop(&mut self) {
+        CHECKING.store(false, Ordering::SeqCst);
+    }
+}
+
+fn failed<R: Runtime>(app: &AppHandle<R>, event: &str, trouble: Trouble) {
+    crate::shell::log_line(app, crate::logs::line_with(event, &[("reason", trouble.name().into())]));
+}
+
+pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Checked {
+    let (key, url) = (pubkey(), endpoint());
+    if !enabled(tauri::is_dev(), key.as_deref(), url.as_ref()) {
+        return Checked::Off;
+    }
+    let (Some(key), Some(url)) = (key, url) else { return Checked::Off };
+    let Some(_checking) = Checking::begin() else { return Checked::Busy };
     let stopping = app.clone();
     let mut builder = app
         .updater_builder()
@@ -255,29 +241,37 @@ async fn find<R: Runtime>(app: &AppHandle<R>, key: &str, url: &Url) -> Result<Op
     if let Some(target) = exact_target(tauri::utils::platform::bundle_type(), std::env::consts::ARCH) {
         builder = builder.target(target);
     }
-    let updater = match builder.endpoints(vec![url.clone()]).and_then(|b| b.build()) {
+    let updater = match builder.endpoints(vec![url]).and_then(|b| b.build()) {
         Ok(updater) => updater,
         Err(e) => {
-            let failure = classify(&e);
-            noted(app, "update_setup_failed", failure, &e);
-            return Err(failure);
+            failed(app, "update_setup_failed", trouble(&e));
+            return Checked::Failed(trouble(&e));
         }
     };
     match updater.check().await {
         Ok(Some(update)) => {
             crate::shell::note(app, "update_found");
-            Ok(Some(update))
+            Checked::Found(Box::new(update))
         }
-        Ok(None) => Ok(None),
+        Ok(None) => Checked::Current,
         Err(e) => {
-            let failure = classify(&e);
-            noted(app, "update_check_failed", failure, &e);
-            Err(failure)
+            failed(app, "update_check_failed", trouble(&e));
+            Checked::Failed(trouble(&e))
         }
     }
 }
 
-async fn deliver<R: Runtime>(app: &AppHandle<R>, lang: Lang, update: Update) {
+async fn deliver<R: Runtime>(app: &AppHandle<R>, lang: Lang, update: Update, asked: bool) {
+    if asked {
+        if !ask(app, lang, &update).await {
+            crate::shell::note(app, "update_later");
+            return;
+        }
+        while crate::shell::status_of(app).busy() {
+            tokio::time::sleep(BUSY_RETRY).await;
+        }
+        return install(app, lang, update, true).await;
+    }
     loop {
         match next_step(crate::shell::status_of(app).busy(), window_shown(app), automatic()) {
             Step::WaitIdle => tokio::time::sleep(BUSY_RETRY).await,
@@ -312,7 +306,7 @@ async fn install<R: Runtime>(app: &AppHandle<R>, lang: Lang, update: Update, tel
     crate::shell::note(app, "update_downloading");
     if tell {
         if let Some(bridge) = app.try_state::<crate::bridge::Bridge>() {
-            bridge.tell_if_allowed(lang.update_title(), lang.update_downloading());
+            bridge.tell(lang.update_title(), lang.update_downloading(), None);
         }
     }
     match update.download_and_install(|_, _| {}, || {}).await {
@@ -321,10 +315,15 @@ async fn install<R: Runtime>(app: &AppHandle<R>, lang: Lang, update: Update, tel
             app.restart();
         }
         Err(e) => {
-            let failure = classify(&e);
-            noted(app, "update_failed", failure, &e);
+            failed(app, "update_failed", trouble(&e));
             if tell {
-                message(app, lang.update_failed_title(), lang.update_failed(failure), MessageDialogKind::Error);
+                crate::shell::say(
+                    app,
+                    lang.update_failed_title(),
+                    &lang.update_failed(trouble(&e)),
+                    MessageDialogKind::Error,
+                    true,
+                );
             }
         }
     }

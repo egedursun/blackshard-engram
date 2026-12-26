@@ -17,7 +17,7 @@ use tauri_plugin_window_state::StateFlags;
 use crate::bridge::{self, Bridge, KeyStore};
 use crate::links::{self, Downloads, Route};
 use crate::logs::{self, FileLog};
-use crate::menu::{self, StatusItem, ABOUT, LOGS};
+use crate::menu::{self, StatusItem, ABOUT, LOGS, UPDATES};
 pub use crate::menu::{OPEN, QUIT};
 use crate::notices::Watch;
 use crate::screen;
@@ -126,11 +126,11 @@ fn keys<R: Runtime>(app: &AppHandle<R>, data: &Path) -> (Box<dyn KeyStore>, bool
 }
 
 fn start<R: Runtime>(app: &AppHandle<R>) {
-    let lang = Lang::current();
     let place = match Place::from_env(tauri::is_dev(), screen_port(app.config())) {
         Ok(place) => place,
-        Err(failure) => return refuse(app, lang, &failure),
+        Err(failure) => return refuse(app, Lang::current(), &failure, None),
     };
+    let lang = Lang::restore(&place.data);
     let mut kept = true;
     let launched = launch(app, &place, vault().as_ref()).and_then(|url| {
         let (store, persistent) = keys(app, &place.data);
@@ -144,8 +144,12 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         if let Failure::Busy(port) = failure {
             return busy(app, lang, port);
         }
-        return refuse(app, lang, &failure);
+        return refuse(app, lang, &failure, Some(&place.data));
     }
+    if let Some(screen) = app.try_state::<Screen>() {
+        logs::catch_panics(Arc::clone(&screen.log));
+    }
+    watch_signals(app);
     #[cfg(target_os = "macos")]
     if let Ok(bar) = menu::app(app, lang) {
         let _ = app.set_menu(bar);
@@ -163,7 +167,7 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
     let at_login = crate::launch::started_at_login(std::env::args());
     if !crate::launch::starts_hidden(at_login, usable) {
         if let Err(e) = show(app) {
-            refuse(app, lang, &Failure::Listen(e.to_string()));
+            refuse(app, lang, &Failure::Listen(e.to_string()), Some(&place.data));
         }
     }
     crate::launch::register_once(app, &place.data);
@@ -280,10 +284,6 @@ pub const FIRST_PAINT_WAIT: Duration = Duration::from_secs(4);
 
 pub fn note<R: Runtime>(app: &AppHandle<R>, event: &str) {
     log_line(app, logs::line(event));
-}
-
-pub fn note_with<R: Runtime>(app: &AppHandle<R>, event: &str, fields: &[(&str, serde_json::Value)]) {
-    log_line(app, logs::line_with(event, fields));
 }
 
 pub fn log_line<R: Runtime>(app: &AppHandle<R>, line: String) {
@@ -573,10 +573,38 @@ fn show_later<R: Runtime>(window: WebviewWindow<R>) {
     });
 }
 
+pub fn fit(want: (f64, f64), least: (f64, f64), area: Option<(f64, f64)>) -> (f64, f64) {
+    let Some((room_w, room_h)) = area.filter(|(w, h)| *w > 0.0 && *h > 0.0) else {
+        return want;
+    };
+    let share = crate::rules::SCREEN_SHARE;
+    let side = |want: f64, least: f64, room: f64| want.min((room * share).floor()).max(least.min(room));
+    (side(want.0, least.0, room_w), side(want.1, least.1, room_h))
+}
+
+fn fit_screen<R: Runtime>(window: &WebviewWindow<R>, least: (f64, f64)) {
+    let (Ok(Some(monitor)), Ok(size)) = (window.current_monitor(), window.outer_size()) else {
+        return;
+    };
+    let scale = monitor.scale_factor().max(1.0);
+    let room = monitor.work_area().size;
+    let now = (size.width as f64 / scale, size.height as f64 / scale);
+    let area = (room.width as f64 / scale, room.height as f64 / scale);
+    if now.0 <= area.0 && now.1 <= area.1 {
+        return;
+    }
+    let fitted = fit(now, least, Some(area));
+    if fitted != now {
+        let _ = window.set_size(tauri::LogicalSize::new(fitted.0, fitted.1));
+        let _ = window.center();
+    }
+}
+
 pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Result<WebviewWindow<R>> {
     let mut config = app.config().app.windows.iter().find(|w| w.label == MAIN).cloned().unwrap_or_default();
     config.label = MAIN.into();
     config.title = TITLE.into();
+    let least = (config.min_width.unwrap_or(0.0), config.min_height.unwrap_or(0.0));
     let own = own_places(app, &url);
     #[cfg(feature = "probe")]
     let url = crate::probe::url(url);
@@ -591,6 +619,7 @@ pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Re
         }
     });
     let window = builder.build()?;
+    fit_screen(&window, least);
     show_later(window.clone());
     #[cfg(feature = "probe")]
     crate::probe::start(window.clone());
@@ -681,9 +710,59 @@ pub fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
         QUIT => request_quit(app),
         ABOUT => about(app, Lang::current()),
         LOGS => show_logs(app),
-        menu::CHECK => crate::updater::check_now(app),
+        UPDATES => crate::updater::check_now(app),
         _ => {}
     }
+}
+
+#[cfg(unix)]
+pub async fn next_signal() -> Option<&'static str> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let (Ok(mut term), Ok(mut interrupt), Ok(mut hangup)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt()), signal(SignalKind::hangup()))
+    else {
+        return None;
+    };
+    Some(tokio::select! {
+        _ = term.recv() => "terminate",
+        _ = interrupt.recv() => "interrupt",
+        _ = hangup.recv() => "hangup",
+    })
+}
+
+#[cfg(unix)]
+pub fn watch_signals<R: Runtime>(app: &AppHandle<R>) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(name) = next_signal().await else {
+            note(&app, "signals_not_watched");
+            return;
+        };
+        log_line(&app, logs::line_with("signal_quit", &[("signal", name.into())]));
+        quit_now(&app);
+    });
+}
+
+#[cfg(not(unix))]
+pub fn watch_signals<R: Runtime>(_app: &AppHandle<R>) {}
+
+pub fn say<R: Runtime>(app: &AppHandle<R>, title: &str, body: &str, kind: MessageDialogKind, logs: bool) {
+    if app.try_state::<tauri_plugin_dialog::Dialog<R>>().is_none() {
+        return;
+    }
+    let lang = Lang::current();
+    let dialog = app.dialog().message(body).title(title).kind(kind);
+    if !logs {
+        dialog.buttons(MessageDialogButtons::OkCustom(lang.ok().into())).show(|_| {});
+        return;
+    }
+    let handle = app.clone();
+    dialog
+        .buttons(MessageDialogButtons::OkCancelCustom(lang.ok().into(), lang.open_logs().into()))
+        .show(move |ok| {
+            if !ok {
+                show_logs(&handle);
+            }
+        });
 }
 
 pub fn quit_needs_asking(status: Status, quitting: bool) -> bool {
@@ -729,6 +808,9 @@ pub fn licences_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
 }
 
 fn about<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+    if app.try_state::<tauri_plugin_dialog::Dialog<R>>().is_none() {
+        return;
+    }
     let version = app.package_info().version.to_string();
     let handle = app.clone();
     app.dialog()
@@ -786,12 +868,12 @@ fn close_note<R: Runtime>(app: &AppHandle<R>) {
 
 fn fallback_menu<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
     let about = MenuItem::with_id(app, ABOUT, lang.about(), true, None::<&str>)?;
-    let check = MenuItem::with_id(app, menu::CHECK, lang.update_check(), true, None::<&str>)?;
+    let updates = MenuItem::with_id(app, UPDATES, lang.check_updates(), true, None::<&str>)?;
     let logs = MenuItem::with_id(app, LOGS, lang.open_logs(), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, lang.quit(), true, Some("CmdOrCtrl+Q"))?;
     app.set_menu(Menu::with_items(
         app,
-        &[&Submenu::with_items(app, TITLE, true, &[&about, &check, &logs, &quit])?],
+        &[&Submenu::with_items(app, TITLE, true, &[&about, &updates, &logs, &quit])?],
     )?)?;
     Ok(())
 }
@@ -803,38 +885,52 @@ pub fn failure_event(failure: &Failure) -> &'static str {
         Failure::Busy(_) => "start_failed_busy_port",
         Failure::Listen(_) => "start_failed_listen",
         Failure::Storage(_) => "start_failed_storage",
+        Failure::Newer { .. } => "start_failed_newer_database",
         Failure::Keychain(_) => "start_failed_keychain",
-        Failure::Newer { .. } => "start_failed_newer_data",
         Failure::DiskFull => "start_failed_disk_full",
         Failure::Denied(_) => "start_failed_data_denied",
         Failure::Damaged(_) => "start_failed_data_damaged",
     }
 }
 
-pub fn failure_detail(failure: &Failure) -> Option<&str> {
+pub fn failure_line(failure: &Failure) -> String {
     match failure {
-        Failure::Listen(detail) | Failure::Storage(detail) | Failure::Keychain(detail) => Some(detail),
-        _ => None,
+        Failure::Newer { found, known } => logs::line_with(failure_event(failure), &[("found", (*found).into()), ("known", (*known).into())]),
+        other => match other.detail() {
+            Some(detail) => logs::line_with(failure_event(other), &[("detail", detail.into())]),
+            None => logs::line(failure_event(other)),
+        },
     }
 }
 
-fn refuse<R: Runtime>(app: &AppHandle<R>, lang: Lang, failure: &Failure) {
-    let data = app
-        .try_state::<Screen>()
-        .map(|s| s.data.clone())
+pub fn failure_shows_logs(failure: &Failure) -> bool {
+    failure.detail().is_some()
+}
+
+fn refuse<R: Runtime>(app: &AppHandle<R>, lang: Lang, failure: &Failure, data: Option<&Path>) {
+    let message = lang.failure(failure);
+    eprintln!("{message}");
+    let data = data
+        .map(Path::to_path_buf)
+        .or_else(|| app.try_state::<Screen>().map(|s| s.data.clone()))
         .unwrap_or_else(engram_world_server::db::data_dir);
     let log = FileLog::new(&data);
-    let message = lang.refusal(failure, log.path());
-    eprintln!("{message}");
-    let fields: Vec<(&str, serde_json::Value)> = failure_detail(failure).map(|d| ("detail", d.into())).into_iter().collect();
-    log.line(logs::line_with(failure_event(failure), &fields));
+    log.line(failure_line(failure));
     let handle = app.clone();
-    app.dialog()
-        .message(message)
-        .title(lang.headline(failure))
-        .kind(MessageDialogKind::Error)
-        .buttons(MessageDialogButtons::OkCustom(lang.ok().into()))
-        .show(move |_| handle.exit(1));
+    let dialog = app.dialog().message(message).title(lang.headline(failure)).kind(MessageDialogKind::Error);
+    if !failure_shows_logs(failure) {
+        dialog.buttons(MessageDialogButtons::OkCustom(lang.ok().into())).show(move |_| handle.exit(1));
+        return;
+    }
+    let path = log.path().to_path_buf();
+    dialog
+        .buttons(MessageDialogButtons::OkCancelCustom(lang.quit().into(), lang.open_logs().into()))
+        .show(move |quit| {
+            if !quit {
+                let _ = handle.opener().reveal_item_in_dir(&path);
+            }
+            handle.exit(1);
+        });
 }
 
 fn show<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {

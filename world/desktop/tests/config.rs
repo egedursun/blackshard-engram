@@ -50,11 +50,86 @@ fn the_tray_and_errors_follow_the_system_language() {
     for lang in [Lang::Tr, Lang::En] {
         let busy = lang.failure(&Failure::Busy(7740));
         assert!(busy.contains("7740") && busy.contains(PORT_ENV));
-        assert!(
-            !lang.failure(&Failure::Storage("disk full".into())).contains("disk full"),
-            "raw errors stay in the log"
-        );
+        assert!(!lang.failure(&Failure::Storage("disk full".into())).contains("disk full"));
     }
+}
+
+#[test]
+fn startup_failures_speak_one_language_say_what_to_do_and_keep_raw_errors_in_the_log() {
+    use engram_world_desktop::server::Failure;
+    use engram_world_desktop::shell::{failure_line, failure_shows_logs};
+    let raw = [
+        "Address already in use (os error 48)",
+        "unable to open database file",
+        "Platform secure storage failure",
+    ];
+    let newer = Failure::Newer { found: 99, known: 41 };
+    let t = engram_world_server::text::text(engram_world_server::text::Code::DatabaseNewer);
+    for lang in [Lang::Tr, Lang::En] {
+        for (failure, detail) in [
+            (Failure::Listen(raw[0].into()), raw[0]),
+            (Failure::Storage(raw[1].into()), raw[1]),
+            (Failure::Keychain(raw[2].into()), raw[2]),
+        ] {
+            let said = lang.failure(&failure);
+            assert!(!said.contains(detail), "{said}");
+            assert!(said.contains(if lang == Lang::Tr { "günlük" } else { "logs" }), "{said}");
+            assert!(failure_shows_logs(&failure));
+            let line: serde_json::Value = serde_json::from_str(&failure_line(&failure)).unwrap();
+            assert_eq!(line["detail"], detail);
+        }
+        let said = lang.failure(&newer);
+        assert!(said.contains("99") && said.contains("41"), "{said}");
+        let other = if lang == Lang::Tr { &t.en } else { &t.tr };
+        assert!(!said.contains(&other[..20]), "{said}");
+        assert!(!said.contains(" / "), "{said}");
+        assert_ne!(lang.headline(&newer), lang.headline(&Failure::Storage(String::new())));
+    }
+    let line: serde_json::Value = serde_json::from_str(&failure_line(&newer)).unwrap();
+    assert_eq!(
+        (line["event"].as_str(), line["found"].as_i64(), line["known"].as_i64()),
+        (Some("start_failed_newer_database"), Some(99), Some(41))
+    );
+    assert!(!failure_shows_logs(&Failure::Port("x".into())));
+}
+
+#[test]
+fn update_troubles_are_named_and_told_without_raw_errors() {
+    use engram_world_desktop::updater::{trouble, Trouble};
+    use tauri_plugin_updater::Error as E;
+    let cases = [
+        (E::Network("dns error: failed to lookup address".into()), Trouble::Offline),
+        (E::SignatureUtf8("bad".into()), Trouble::Unsigned),
+        (E::MissingSignedVersion, Trouble::Unsigned),
+        (E::ReleaseNotFound, Trouble::Missing),
+        (E::TargetNotFound("darwin-aarch64".into()), Trouble::Missing),
+        (E::Io(std::io::Error::from(std::io::ErrorKind::PermissionDenied)), Trouble::Install),
+        (E::EmptyEndpoints, Trouble::Other),
+    ];
+    for (error, expected) in cases {
+        let found = trouble(&error);
+        assert_eq!(found, expected, "{error}");
+        for lang in [Lang::Tr, Lang::En] {
+            for said in [lang.update_failed(found), lang.check_failed(found)] {
+                assert!(!said.contains(&error.to_string()), "{said}");
+                assert!(said.len() > 40);
+            }
+        }
+    }
+    for lang in [Lang::Tr, Lang::En] {
+        assert!(lang.up_to_date("1.2.3").contains("1.2.3"));
+        assert!(lang.updates_off().contains(engram_world_desktop::rules::SITE));
+        for text in [
+            lang.check_updates(),
+            lang.up_to_date_title(),
+            lang.check_failed_title(),
+            lang.updates_off_title(),
+            lang.update_failed_title(),
+        ] {
+            assert!(!text.is_empty());
+        }
+    }
+    assert_ne!(Lang::Tr.trouble(Trouble::Offline), Lang::En.trouble(Trouble::Offline));
 }
 
 #[test]
@@ -91,11 +166,8 @@ fn the_shell_speaks_both_languages_everywhere() {
             Failure::Busy(7740),
             Failure::Listen("e".into()),
             Failure::Storage("e".into()),
+            Failure::Newer { found: 2, known: 1 },
             Failure::Keychain("e".into()),
-            Failure::Newer { found: 9, known: 8 },
-            Failure::DiskFull,
-            Failure::Denied("/d".into()),
-            Failure::Damaged("/d".into()),
         ] {
             assert!(!lang.headline(&failure).is_empty());
             assert_ne!(lang.headline(&failure), "Engram World");
@@ -123,6 +195,18 @@ fn the_shell_speaks_both_languages_everywhere() {
     }
     assert_ne!(Lang::Tr.menu(), Lang::En.menu());
     assert_eq!(Lang::Tr.menu().copy, "Kopyala");
+    for word in Lang::Tr.menu().all() {
+        assert!(
+            word.split(' ').all(|w| w.chars().next().is_some_and(|c| !c.is_lowercase())),
+            "{word} follows the macOS Turkish menu case"
+        );
+    }
+    assert_eq!(Lang::Tr.menu_title("Engram World hakkında"), "Engram World Hakkında");
+    assert_eq!(Lang::Tr.menu_title("Güncellemeleri denetle…"), "Güncellemeleri Denetle…");
+    assert_eq!(Lang::Tr.menu_title("iç"), "İç");
+    assert_eq!(Lang::En.menu_title("Show logs"), "Show Logs");
+    assert_eq!(Lang::En.menu_title("Check for Updates…"), "Check for Updates…");
+    assert_eq!(Lang::Tr.menu_title("emoji ve semboller"), "Emoji ve Semboller");
     assert_eq!(Lang::Tr.reveal(true), "Finder'da göster");
     assert_eq!(Lang::Tr.reveal(false), "Klasörde göster");
     assert_eq!(Lang::En.reveal(true), "Show in Finder");
