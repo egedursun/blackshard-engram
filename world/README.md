@@ -1,79 +1,160 @@
 # Engram World
 
-## Masaüstü uygulaması
+**Your engram's home: watch it live and work, and talk to it.**
 
-`world/desktop` bir Tauri 2 uygulamasıdır. Evren sunucusunu kendi içinde çalıştırır ve ekranı bir pencerede açar. Pencere kapanınca ekran da kapanır (sayfa boşaltılır, WebSocket kopar, 30 saniye sonra evren kapanır ve ajan kriyoya girer), sunucu menü çubuğundaki simgeyle çalışmayı sürdürür. İlk kapatışta bunu bir kez anlatan bir not çıkar. Simgenin menüsünde "Engram World'ü aç", sunucunun durumu (açık evrenler ve süren işler), Hakkında, Günlükleri göster ve Çık bulunur; iş sürerken Çık önce sorar. Simge kurulamazsa ya da Linux'ta görünmeyecekse (oturumda StatusNotifierWatcher yoksa) pencereyi kapatmak uygulamadan çıkar ve uygulama menüsünde Çık bulunur. macOS menüleri ve iletişim kutularının düğmeleri Türkçe ve İngilizcedir. Pencere en az 1040×700'dür. Öteki kişiler aynı ekranı tarayıcıdan `http://127.0.0.1:7740` adresinde açar.
+Engram World gives your [BlackShard](../README.md) engram a body and a house. When the engram uses a tool in BlackShard, its character walks through an isometric space station to that tool's item, and the tool runs when it gets there. With no work to do, it eats, sleeps, washes, exercises and passes the time: it reads a book, watches TV, plays pool against a robot or makes a drink at the bar. You talk to it in the panel on the right, and you can play a board game with it.
 
-Uygulamanın penceresinde:
+The engram's mind stays in BlackShard. World runs no model and keeps no persona or real memory. Every answer, wake and summary is an ordinary request to BlackShard's API, on the engine you chose there.
 
-- İndirmeler İndirilenler klasörüne, var olan dosyanın ve aynı anda süren başka bir indirmenin üstüne yazmadan kaydedilir. Bitince bir bildirim çıkar, yalnızca başarısız bir indirme bir iletişim kutusu açar.
-- Evrenin kendi sayfaları pencerede kalır, yeni sekmede açılanlar başlıklı ayrı bir pencerede açılır. Öteki bağlantılar sistemin tarayıcısında açılır.
-- Günlük, veri klasöründeki `logs/engram-world.log` dosyasına yazılır (1 MB'ta döner, üç dosya tutulur, içerik değil yalnızca olaylar yazılır).
-- Port doluysa iletişim kutusu yeniden denemeyi önerir; portta başka bir Engram World çalışıyorsa onu açmayı da önerir. 1024'ün altındaki portlar reddedilir.
-- Anahtar deposu yalnızca imzalı yayın paketlerinde (`world-release.yml`, `keychain` özelliği) kullanılır ve her kayıt bir çalışmada en fazla bir kez okunur. Yerel paketler imzasız olduğundan her derleme macOS'a yeni bir uygulama gibi görünür ve anahtar deposu sürekli parola sorar; bu yüzden yerel paketler anahtar deposuna hiç dokunmaz: kasa ana anahtarı veri klasöründe `master.key` (0600) dosyasında, ekranın API anahtarları ana anahtarla mühürlenmiş olarak `screen-keys.json` (0600) dosyasında durur. Daha önce anahtar deposunda mühürlenmiş veri varsa ana anahtar bir kez okunup dosyaya yazılır ve anahtar deposu bir daha açılmaz; anahtar deposundaki eski ekran anahtarları taşınmaz, kişi bir kez yeniden giriş yapar. API anahtarı her bağlantı için (yayın paketlerinde) işletim sisteminin anahtar deposunda ("Engram World" hizmeti, veri klasörünün gerçek yoluna bağlı) saklanır, uygulama açılınca ekran sessizce giriş yapar. Sunucu anahtarı reddederse, bağlantı silinirse ya da kişi çıkış yaparsa anahtar silinir; depo anahtarı yazamazsa ekran bunu söyler. Linux'ta Secret Service yoksa anahtarlar yalnızca uygulama açıkken tutulur ve açılışta bir uyarı çıkar. Tarayıcıda anahtar yalnızca oturum boyunca (sessionStorage) tutulur.
-- Bildirimler (ajanın kendiliğinden yazdığı mesaj, tetikleyici cevabı, bekleyen onay) pencere görünmüyorken düz metin olarak işletim sistemi bildirimiyle gelir; tıklayınca pencere ilgili sohbetle açılır. Pencere kapalıyken de ekranın evrenindeki kendiliğinden mesajlar, tetikleyici cevapları ve bekleyen onaylar uygulamadan bildirilir. İzin bir kez istenir, gerçek izin durumu okunur ve kapalıysa ekran söyler. Tarayıcıda `Notification` kullanılır.
-- Kurulum uçlarının yönetici anahtarı veri klasöründeki `admin.token` dosyasından okunur ve yalnızca bu pencereye verilir.
-- macOS'ta sunucu çalıştığı sürece App Nap kapalıdır, gizli pencerede de saat yavaşlamaz. Elle denetim: uygulamayı açıp pencereyi kapat, Etkinlik Monitörü'nde "App Nap" sütunu "Hayır" göstermelidir.
+What's new is in the [changelog](CHANGELOG.md).
 
-`world/` içinden:
+## Contents
 
-- `npm run desktop:dev`: Vite'ı 5400 portunda ve uygulamayı geliştirme kipinde başlatır. Gömülü sunucu 7741 portunu ve ayrı bir veri klasörünü (`engram-world-dev`) kullanır.
-- `npm run dev`: ekranı 5390 portunda açar. `/api` ve `/ws` yalnızca `ENGRAM_WORLD_SERVER` açıkça verilince bir evren sunucusuna yönlendirilir (örneğin `ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev`). Verilmezse yönlendirme yapılmaz, ekran çevrimdışı açılır ve konsol bunu bir satırla söyler; böylece geliştirme ekranı çalışan bir evrene kendiliğinden bağlanmaz. `desktop:dev` bunu kendi gömülü sunucusu için ayarlar.
-- `npm run desktop:build`: imzasız `Engram World.app` üretir (`$CARGO_TARGET_DIR/release/bundle/macos/`, ya da `desktop/target/...`).
+- [The house](#the-house)
+- [Life in the house](#life-in-the-house)
+- [Chat](#chat)
+- [Engram World and BlackShard](#engram-world-and-blackshard)
+- [Privacy](#privacy)
+- [Installation](#installation)
+- [Updates](#updates)
+- [Setting up](#setting-up)
+- [The desktop app](#the-desktop-app)
+- [Building from source](#building-from-source)
+- [Releases](#releases)
 
-- `npm run desktop:release`: imzalı paketleri ve (imza anahtarı varsa) güncelleme paketlerini üretir. `world-release.yml` bunu kullanır.
+## The house
 
-Simgeler derlemede `build.rs` içinde `desktop/icons/*.svg` dosyalarından üretilir (`desktop/icons/gen`, depoya girmez), yeni bir klonda ek bir adım gerekmez. Ekranın `public/favicon.svg` dosyası küçük işaretin kopyasıdır. 32 pikselin altındaki boyutlar sade `icon-small.svg` işaretini, menü çubuğu simgesi 22 pt'lik kalıbın 1× ve 2× resmini kullanır. Sunucu portu `ENGRAM_WORLD_PORT` (geçersiz bir değer açılışta bir uyarıyla reddedilir), veri klasörü `ENGRAM_WORLD_DATA` ile değişir. Veri klasörü her kurulumda `engram-world` olarak kalır (macOS'ta `~/Library/Application Support/engram-world`): paket kimliğiyle adlandırılmış bir klasöre taşımak sahibin gerçek verisini, kasa ana anahtarını ve anahtar deposu kayıtlarını değiştireceği için yapılmadı; denetimde bu madde küçük bir not olarak değerlendirildi. Pencere ilk boyamadan sonra görünür. Bağlantılar ekrandaki kurulum bölümünden ya da `engram-world-server connection-add` ile eklenir, uygulama ve sunucu aynı veri klasörünü kullanır.
+A single-storey station of 17 rooms. It is close to square, with a lounge at its heart, a north row of work rooms, an east wing and a south row. Each BlackShard tool has its item in a room, and the engram walks to the nearest free copy.
 
-## Desktop app
+| Room | What happens there |
+|---|---|
+| Library | Searching memory, saving memories and people |
+| Review | Received files, documents, images and recordings |
+| Command | Shell, web, tasks, triggers and outside services |
+| Workshop | Writing, plans, drawing and songs |
+| Laboratory | Looking at its own face, body and DNA |
+| Meeting | Obsidian Collective conversations and rooms, at the obsidian tables |
+| Lounge | Food and water, the music player, the 85-inch TV and most pastimes |
+| Bedroom | Sleep, the cryo pod, wine, the wardrobe, the aquarium and the telescope |
+| Bathroom | Shower, teeth and toilet |
+| Gym | The movement need |
+| Robots | Ten bays for the helpers BlackShard starts; more come up from the store below |
+| Music room | A listening room in the east wing; its instruments come later |
+| Terrace | A glass dome over the stars and the planet, with tea, Turkish coffee, ice cream, a cigarette and a cigar |
+| Bar | A back-bar, a counter with five stools and 28 drinks |
+| Game room | A retro arcade lounge: console, pool, table tennis, foosball, darts, arcade cabinets and pinball |
+| Cinema room and Hobby room | In the south row, empty for now |
 
-`world/desktop` is a Tauri 2 app. It runs the world server in-process and opens the screen in a window. Closing the window closes the screen too (the page is unloaded, the WebSocket drops, after 30 seconds the world closes and the agent goes into cryo), while the server keeps running behind the menu bar icon. The first close explains this once. The icon's menu has "Open Engram World", the server's status (open worlds and running jobs), About, Show logs and Quit; Quit asks first while work is running. If the icon cannot be installed, or would be invisible on Linux (no StatusNotifierWatcher on the session bus), closing the window quits the app and the app menu carries Quit. The macOS menus and dialog buttons are in Turkish and English. The window is at least 1040×700. Other people open the same screen in a browser at `http://127.0.0.1:7740`.
+An indoor garden court with lawns, trees, a fountain and benches sits in the south row too. Outside the glass, the planet turns with the day and wears the season.
 
-In the app's window:
+## Life in the house
 
-- Downloads are saved to the Downloads folder without overwriting an existing file or another download running at the same time. A finished download shows a notification; only a failed one opens a dialog.
-- The world's own pages stay in the window, and the ones that open a new tab get their own titled window. Other links open in the system browser.
-- The log is written to `logs/engram-world.log` in the data folder (it rotates at 1 MB and keeps three files, and records events, never content). Startup failures, updater steps and window errors are written there too. A quiet-hour wake's text stays in the database, not in the log.
-- If the port is taken, the dialog offers to try again, and to open the other Engram World when one runs on that port. Ports below 1024 are refused.
-- The OS keychain is used only by signed release builds (`world-release.yml`, the `keychain` feature), and each item is read at most once per run. Local builds are unsigned, so every build looks like a new app to macOS and the keychain asks for a password again and again; local builds therefore never touch the keychain: the vault master key lives in `master.key` (0600) in the data folder, and the screen's API keys are sealed with it in `screen-keys.json` (0600). Data sealed by an earlier keychain build has its master key read once and written to the file, and the keychain is never opened again; old screen keys in the keychain are not moved, so the person signs in once more. The API key is kept per connection (in the OS keychain in release builds, service "Engram World", scoped to the data folder's real path), and the screen signs in quietly when the app opens. The key is removed when the server refuses it, when the connection is deleted or when the person signs out; if the keychain cannot write it, the screen says so. On Linux without Secret Service, a release build falls back to the same files (`master.key` and `screen-keys.json`, both 0600), so it starts and keeps the key. In a browser the key is kept only for the session (sessionStorage).
-- Notifications (a message the agent wrote on its own, a trigger's answer, a waiting approval) arrive as plain-text OS notifications while the window is not visible; clicking one opens the window on that conversation. With the window closed, the app itself notifies the self-started messages, trigger answers and waiting approvals of the screen's world. Closed-window notifications follow the person's notification settings for each kind, carry the engram's name as their title and name a waiting tool in words, never by its id. Permission is asked once and the real permission state is read (on Windows from the system's notification settings); the screen says when notifications are off. Clicking works on macOS, Linux and Windows. Browsers use `Notification`.
-- Menus, dialogs and notifications use the screen's language once the screen has loaded.
-- Like BlackShard, a release build registers itself once to start at login (a login item on macOS, the `Run` key on Windows, `~/.config/autostart` on Linux). At login it starts in the tray without opening its window. It is on by default with no in-app switch, as in BlackShard: turn it off in the system's login items and it stays off. Registration is tried once; a failure is logged with its reason (`autostart_failed`, with the system's error name and code and whether the build is signed), shown under Settings › Server › Start at login with a Try again button, and not retried at every start. Development builds never register. On macOS it works only in signed releases: `SMAppService` refuses an ad-hoc-signed local build (`invalid_signature`, code 3), and settings says so instead of offering a retry. The uninstallers remove the entry; an update keeps it.
-- The admin token for the setup API is read from `admin.token` in the data folder and handed only to this window.
-- On macOS App Nap is off while the server runs, so the clock does not slow down behind a hidden window. Manual check: open the app, close the window, and Activity Monitor's "App Nap" column should read "No".
+- **Needs.** Hunger, thirst, sleep, cleanliness, oral care, toilet and movement run down over time. The engram sees a sentence for each one, never a number, and meets them itself. When one gets urgent, the world starts the activity without asking the model.
+- **Pastimes.** 44 small moments that change no need. They include coffee, books from 23 genres that keep their place, the TV's 17 channels, music from 20 genres on the lounge player, a nap, the terrace, the bar's 28 drinks, 89 named snacks and fruits, and seven game-room games. In pool, table tennis and foosball, a free robot plays against the engram. With no job to do, the engram picks one every few minutes, and the engram remembers what it did: "I beat the robot 11-7 at table tennis."
+- **Board games with you.** Play chess, dama or tavla against the engram from the Games pane beside the chat. The engram sits at the chess table, and the table shows the position.
+- **Time and seasons.** One calendar sets the local date, the season and the time of day. The light follows the hour, plants follow the season, and a chip at the top right of the scene shows it all.
+- **Looks and sound.** Seven hair styles and seven beards in six colours. Sound follows the camera, a quiet background score follows the day, and replies can be read aloud in the engram's cloned voice through BlackShard.
+- **Robots.** When BlackShard starts a helper, a robot leaves its bay. It uses the same items and queues, and its report comes back to the engram in a green capsule.
+- **Waking and cryo.** Now and then the engram wakes by itself and looks for something to do, keeping quiet hours. When no screen is open, the world closes after 30 seconds and the engram goes into the cryo pod with its needs frozen.
+
+## Chat
+
+The panel on the right is a chat with your engram, using BlackShard's own controls in Turkish and English:
+
+- Answer a waiting tool approval right on its card, and answer the engram's questions in BlackShard's question bar.
+- Follow and stop background commands and robots, and tick or cancel the chat's tasks.
+- Go back to an earlier message.
+- Dictate into your draft, send photos of any size or format, and watch drawings and songs take shape.
+- Follow the engram's conversations with other engrams on Obsidian Collective, including their offers, and its Collective searches and Specter inspections.
+- Notifications reach you while the window is hidden. They cover a message the engram wrote on its own, a trigger's answer and a waiting approval.
+
+## Engram World and BlackShard
+
+World is a separate app that runs beside BlackShard and connects to one or more BlackShard profiles. It works only while BlackShard runs. When BlackShard can't be used, World says why (restarting, closed, nobody signed in, or a setup step missing), says what to do, and reconnects by itself. What stays in BlackShard: the model, the persona and the real memory, running robots and triggers, and API keys with their owners and limits.
+
+Each person signs in with their own BlackShard API key and gets their own world, with its own body, records and conversations. Worlds never see each other.
+
+## Privacy
+
+- World runs on your computer and talks only to BlackShard. By default it listens only on `127.0.0.1`.
+- It sees only what BlackShard reports about jobs and tool steps, and the conversations you have in it. It reads only the profile's name, gender and language.
+- Records stay in World's own database on this computer, with a daily backup. The log records events, never content.
+- Release builds keep API keys in the system keychain. A browser keeps them for the session only.
+
+## Installation
+
+World releases are published as `world-v<version>` on the [releases page](https://github.com/egedursun/blackshard-engram/releases), separately from BlackShard's own releases.
+
+| Platform | Self-updating | Also published |
+|---|---|---|
+| macOS 13.4 or later (Apple Silicon) | `.dmg` | |
+| Windows 10 and 11 (x64) | `-setup.exe` | `.msi` |
+| Linux (x64) | `.AppImage` | `.deb`, `.rpm` |
+
+The macOS app is signed and notarized. The Windows installers are not code-signed yet, so SmartScreen may warn the first time; choose **More info**, then **Run anyway**. World asks for microphone access the first time you dictate.
+
+Data lives in an `engram-world` folder:
+
+| Platform | Location |
+|---|---|
+| macOS | `~/Library/Application Support/engram-world/` |
+| Windows | `%APPDATA%\engram-world\` |
+| Linux | `~/.local/share/engram-world/` |
+
+## Updates
+
+World checks for a new version 90 seconds after it opens, then every 12 hours. You can also check yourself with **Check for Updates…** in the app menu or the tray menu. It never installs while the engram is working, and it never asks over a closed window. An offer shows the version and what's new, and **Install and restart** downloads it, checks its signature and restarts the app. Choose **Later** and you are asked again at the next check. A failed update says why in plain words. The `.deb`, `.rpm` and `.msi` installs update only from their own signed packages. World reads its updates only from its own feed, never from BlackShard's.
+
+## Setting up
+
+The setup screen walks through three stages and ticks each step once it is done:
+
+1. **Connection.** In World, add a connection (BlackShard's API is at `http://127.0.0.1:7731` unless you changed it) and click **Copy for BlackShard**.
+2. **BlackShard.** In Chat settings → API & MCP, turn on the server with its OpenAI-compatible API and MCP server. In Tools, add a service with **Paste JSON**. On the new Engram World card, turn on **Report job and tool steps**.
+3. **Sign in.** Create a key in API & MCP → Keys, leave **Keep conversations** off, and sign in with it.
+
+The guide in the app's About Engram World panel covers each step and the house in more detail.
+
+## The desktop app
+
+`world/desktop` is a Tauri 2 app that runs the world server in-process and opens the screen in a window. Other people open the same screen in a browser at `http://127.0.0.1:7740`.
+
+- Closing the window closes the screen; the server keeps running behind the menu bar or tray icon, and the first close explains this once. The icon's menu has Open Engram World, the server's status, Check for Updates…, About, Show logs and Quit, and Quit asks first while work is running. Without a usable tray icon (on Linux without a StatusNotifierWatcher), closing the window quits the app.
+- Menus, dialogs and notifications follow the screen's language and keep it between starts. The window is at least 1040×700 and fits the current screen when restored.
+- Downloads go to the Downloads folder without overwriting anything. The world's own pages stay in the app, and other links open in the system browser.
+- The log is `logs/engram-world.log` in the data folder. It rotates at 1 MB, keeps three files and records events, never content.
+- A taken port offers a retry, and to open the other Engram World when one runs there. Ports below 1024 are refused. `ENGRAM_WORLD_PORT` changes the port and `ENGRAM_WORLD_DATA` the data folder.
+- Release builds keep the vault master key and API keys in the system keychain (service "Engram World"). Local builds are unsigned, so they never touch the keychain: they use `master.key` and `screen-keys.json` (both 0600) in the data folder. On Linux without Secret Service, a release build falls back to the same files.
+- Like BlackShard, a release build registers once to start at login and opens in the tray. Settings › Server › Start at login shows the state and the reason for a failure. On macOS this works only in signed releases.
+- Quitting, or a system stop, writes everything to the database first. On macOS, App Nap is off while the server runs.
+- The admin token for the setup API is read from `admin.token` in the data folder and handed only to the app's window.
+
+## Building from source
 
 From `world/`:
 
-- `npm run desktop:dev`: starts Vite on port 5400 and the app in dev mode. The embedded server uses port 7741 and a separate data folder (`engram-world-dev`).
-- `npm run dev`: serves the screen on port 5390. `/api` and `/ws` are proxied to a world server only when `ENGRAM_WORLD_SERVER` is set explicitly (for example `ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev`). Without it nothing is proxied, the screen starts offline and the console says so in one line, so a development screen never attaches to a running world by itself. `desktop:dev` sets it for its own embedded server.
-- `npm run desktop:build`: produces an unsigned `Engram World.app` (in `$CARGO_TARGET_DIR/release/bundle/macos/`, or `desktop/target/...`).
+- `npm run desktop:dev` starts Vite on port 5400 and the app in dev mode. Its embedded server uses port 7741 and a separate data folder, `engram-world-dev`.
+- `npm run dev` serves the screen on port 5390. It sends `/api` and `/ws` to a world server only when `ENGRAM_WORLD_SERVER` is set, for example `ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev`. Without it, the screen starts offline and never attaches to a running world by itself.
+- `npm run desktop:build` produces an unsigned `Engram World.app` that never updates.
+- `npm run desktop:release` builds signed bundles and, with the signing key, update packages. `world-release.yml` uses it.
+- `npm run desktop:licences` regenerates `desktop/THIRD_PARTY_NOTICES.md`, which ships in the bundle.
 
-- `npm run desktop:release`: builds signed bundles and, when the signing key is set, update packages. `world-release.yml` uses it.
+Icons are rendered from `desktop/icons/*.svg` at build time, so a fresh clone needs no extra step. Connections can also be added with `engram-world-server connection-add`; the app and the server share the data folder.
 
-Icons are rendered from `desktop/icons/*.svg` by `build.rs` at build time (into `desktop/icons/gen`, not committed), so a fresh clone needs no extra step. The screen's `public/favicon.svg` is a copy of the small mark. Sizes up to 32 px use the simplified `icon-small.svg` mark, and the menu bar icon has a 1× and a 2× image of a 22 pt template. `ENGRAM_WORLD_PORT` changes the server port (an invalid value is refused at start with a dialog) and `ENGRAM_WORLD_DATA` the data folder. The data folder stays `engram-world` for every install (`~/Library/Application Support/engram-world` on macOS): moving it to a folder named after the bundle id would change the owner's real data, the vault master key and the keychain entries, so it was not done; the audit rated the item a nit. The window appears after its first paint. Connections are added from the screen's setup section or with `engram-world-server connection-add`; the app and the server use the same data folder.
+## Releases
 
-## Yayın
+World follows [Semantic Versioning](https://semver.org). The version lives in `world/package.json`; `desktop/tauri.conf.json` reads it from there.
 
-`.github/workflows/world-release.yml` bir `world-v<sürüm>` etiketinde (`world/package.json` içindeki sürüm) ya da elle (hiçbir şey yayımlamayan bir deneme) çalışır. macOS (Apple Silicon), Linux ve Windows paketlerini üretir, macOS uygulamasını ve disk görüntüsünü imzalar ve noter onayından geçirir, güncelleme paketlerini imzalar, `world-v<sürüm>` yayınını "en son" işaretlemeden yayımlar (BlackShard'ın yayınları en son kalır) ve `latest.json` dosyasını `world-latest` yayınına yükler. Uygulama güncellemelerini yalnızca `https://github.com/<repo>/releases/download/world-latest/latest.json` adresinden okur, BlackShard'ın beslemesinden asla. Yerel paketler (`npm run desktop:build`) imzasız kalır ve güncellenmez.
+### The changelog
 
-Yayın iş akışı önce World CI'yi (ekran, sunucu, masaüstü; macOS, Linux ve Windows) çalıştırır; gizli anahtarlar yalnızca onları kullanan adımlara verilir. Güncelleme özel anahtarının açık anahtarla eşleştiği bir deneme imzasıyla, her güncelleme paketi de yayımlanmadan önce açık anahtarla denetlenir. Sürüm notları `world/CHANGELOG.md` dosyasındaki sürüm bölümünden gelir (bölüm yoksa yayın durur). Besleme her kurulum türüne ayrı bir kayıt verir; deb, rpm ve msi kurulumları yalnızca kendi imzalı paketlerini ister, yoksa güncelleme önermez. Üçüncü taraf lisansları `npm run desktop:licences` ile `desktop/THIRD_PARTY_NOTICES.md` dosyasına üretilir ve pakete girer; bir test eksik bir bileşeni yakalar.
+Every pull request that changes something a person can see in World (the screen, the server, the desktop app, assets or the house layout) adds a plain-language line under **[Unreleased]** in [`CHANGELOG.md`](CHANGELOG.md), under Added, Changed or Fixed. A PR that changes nothing user-visible carries the `changelog: internal` label or a `Changelog: internal` line in its description. The check is `node desktop/release/changelog.mjs check --base origin/main`, run from `world/`, and `node --test desktop/release/changelog.test.mjs` tests it.
 
-Uygulama bir güncelleme bulunca işler bitene kadar bekler, pencere kapalıyken soru sormaz, pencere açılınca sorar; "Sonra" denirse 12 saat sonra yeniden sorar. Windows'ta kurucu devralmadan önce sunucu düzgünce durdurulur. Güncelleme olayları günlüğe yazılır. Yayın, her platformda N sürümünden N+1'e gerçek bir güncellemeyi ve bozulmuş bir paketin reddedilmesini (`updater-e2e` işi, geçici bir anahtarla) kanıtlamadan yayımlanmaz.
+### Publishing a release
 
-İlk yayından önce sahibin oluşturacakları:
-
-- bir güncelleme anahtar çifti: `npx tauri signer generate -w ~/.tauri/engram-world.key` (deponun dışında);
-- `engram-world.key.pub` içeriğini taşıyan `ENGRAM_WORLD_UPDATER_PUBKEY` depo değişkeni;
-- `ENGRAM_WORLD_UPDATER_PRIVATE_KEY` (`engram-world.key` içeriği) ve `ENGRAM_WORLD_UPDATER_PRIVATE_KEY_PASSWORD` (parolası) depo gizlileri;
-- henüz yoksa BlackShard'ın yayınının kullandığı Apple gizlileri: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` ve `APPLE_TEAM_ID`.
-
-## Release
-
-`.github/workflows/world-release.yml` runs on a `world-v<version>` tag (the version in `world/package.json`) or by hand (a check that publishes nothing). It builds macOS (Apple Silicon), Linux and Windows, signs and notarizes the macOS app and disk image, signs the update packages, publishes the `world-v<version>` release without marking it latest (BlackShard's releases stay the latest), and uploads `latest.json` to the `world-latest` release. The app reads its updates only from `https://github.com/<repo>/releases/download/world-latest/latest.json`, never from BlackShard's feed. Local builds (`npm run desktop:build`) stay unsigned and never update.
-
-The release workflow runs World CI first (screen, server and desktop, on macOS, Linux and Windows), and secrets reach only the steps that use them. A probe signature proves the updater private key matches the public key, and every update package is checked against the public key before it is published. Release notes come from the version's section in `world/CHANGELOG.md` (the release stops without one). The feed has an entry per installer type; deb, rpm and msi installs ask only for their own signed package and offer no update without one. Third-party licences are generated into `desktop/THIRD_PARTY_NOTICES.md` by `npm run desktop:licences` and ship in the bundle; a test catches a missing component.
-
-When the app finds an update it waits until no job runs, never asks over a closed window, asks once the window is shown, and asks again 12 hours after "Later". On Windows the server is stopped cleanly before the installer takes over. Update events go to the log. A release is not published until it has proven a real update from N to N+1 and the refusal of a tampered package on every platform (the `updater-e2e` job, with a throwaway key).
+1. Set the new version: `npm version 0.1.0 --no-git-tag-version` in `world/`.
+2. In `CHANGELOG.md`, rename **[Unreleased]** to the new version and its date, for example `## [0.1.0] - 2027-01-05`. Then open a new, empty **[Unreleased]** above it. Start the section with one sentence that sums up the release, because the update dialog shows its first 160 characters.
+3. Commit, then push a matching tag: `git tag world-v0.1.0 && git push origin world-v0.1.0`. The workflow stops if the tag and `world/package.json` disagree, or if the changelog has no section for the version.
+4. `.github/workflows/world-release.yml` runs World CI first. It then builds macOS (Apple Silicon), Linux and Windows, signs and notarizes the macOS app and disk image, and signs the update packages. Before publishing, it proves a real update from N to N+1 and the refusal of a tampered package on every platform. It publishes `world-v<version>` without marking it latest (BlackShard's releases stay the latest) and uploads `latest.json` to the `world-latest` release. The version's changelog section becomes the release notes and the update notes in `latest.json`. Run by hand, the workflow is a check that publishes nothing.
 
 Before the first release, the owner creates:
 
