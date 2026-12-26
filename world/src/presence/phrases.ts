@@ -30,6 +30,7 @@ export const TOOL_GROUPS = {
   world: { tr: "Evrendeki hayatıyla ilgileniyor", en: "Looking after its life in the world" },
   engrams: { tr: "Başka engramlarla görüşüyor", en: "Talking with other engrams" },
   service: { tr: "Bir hizmeti kullanıyor", en: "Using an outside service" },
+  games: { tr: "Seninle oyun oynuyor", en: "Playing a game with you" },
 } satisfies Record<string, Phrase>;
 
 export type ToolGroup = keyof typeof TOOL_GROUPS;
@@ -59,6 +60,7 @@ const GROUP_OF: [RegExp, ToolGroup][] = [
   [/^(live|activity)$/, "world"],
   [/^engram_/, "engrams"],
   [/^external_mcp$/, "service"],
+  [/^game$/, "games"],
 ];
 
 export function toolGroup(id: string): ToolGroup | null {
@@ -126,6 +128,9 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   laundry: { tr: "Çamaşırları izliyor", en: "Watching the laundry spin" },
   chess: { tr: "Satranç oynuyor", en: "Playing chess" },
   board_game: { tr: "Seninle oynuyor", en: "Playing with you" },
+  game_chess: { tr: "Seninle satranç oynuyor", en: "Playing chess with you" },
+  game_dama: { tr: "Seninle dama oynuyor", en: "Playing Turkish draughts with you" },
+  game_tavla: { tr: "Seninle tavla oynuyor", en: "Playing backgammon with you" },
   planet: { tr: "Gezegen maketini inceliyor", en: "Studying the planet model" },
   gallery: { tr: "Tablolara bakıyor", en: "Looking at the paintings" },
   garden: { tr: "İç bahçede geziniyor", en: "Strolling in the garden" },
