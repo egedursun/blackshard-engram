@@ -121,7 +121,7 @@ export const CUT = {
   hat: {
     hat: { band: 0.045, crown: { grow: 0.024, h: 0.06, top: { narrow: 0.03, h: 0.02 } }, brim: { grow: 0.05, h: 0.01, front: 0.012 }, ribbon: { h: 0.016, grow: 0.004, lift: 0.008 }, rough: 0.85 },
     beanie: { band: 0.07, grow: 0.026, h: 0.11, cuff: { h: 0.032, grow: 0.008 }, rib: { w: 0.008, d: 0.002, n: 9 }, rough: 0.98 },
-    cap: { band: 0.04, grow: 0.026, h: 0.05, ahead: 0.02, back: 0.62, seam: 0.01, fill: 0.55, tilt: 0.38, dip: 0.012, brim: { d: 0.05, h: 0.01, w: 0.86, tilt: 0.12, under: 0.022 }, button: { s: 0.016, h: 0.008 }, rough: 0.92 },
+    cap: { band: 0.04, grow: 0.026, h: 0.065, ahead: 0.02, back: 0.62, seam: 0.01, tilt: 0.24, dip: 0.012, brim: { d: 0.05, h: 0.01, w: 0.86, tilt: 0.12, under: 0.022 }, button: { s: 0.016, h: 0.008 }, rough: 0.92 },
     seam: 0.004,
     press: 0.005,
     knot: 0.004,

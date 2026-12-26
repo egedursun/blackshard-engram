@@ -127,13 +127,13 @@ function head(t: Tailor, g: Garment): void {
   const body = crown(base, base + C.h, 0, C.ahead / 2);
   const split = body.z0 + (body.z1 - body.z0) * C.back;
   ring(parent, c.main, { ...body, z1: split + C.seam }, hole, "body.hat", 0.016);
-  const slope = put(parent, body.x1 - body.x0, C.h, body.z1 - split, c.main, 0, base + C.h / 2 - C.dip, (split + body.z1) / 2, "body.hat", 0.016);
+  const run = body.z1 - split;
+  const slope = put(parent, body.x1 - body.x0, C.h, run, c.main, 0, body.y1 - (C.h / 2) * Math.cos(C.tilt) - (run / 2) * Math.sin(C.tilt), (split + body.z1) / 2, "body.hat", 0.016);
   slope.rotation.x = C.tilt;
-  ring(parent, c.main, { ...body, z0: split, y1: base + C.h * C.fill }, hole, "body.hat", 0.008);
   const brim = put(parent, (body.x1 - body.x0) * C.brim.w, C.brim.h, C.brim.d, c.main, 0, base + C.brim.h / 2 - C.dip, body.z1 + C.brim.d / 2 - C.brim.under, "body.hat", 0.005);
   brim.rotation.x = C.brim.tilt;
   if (!hole) put(parent, C.button.s, C.button.h, C.button.s, c.deep, 0, body.y1 + C.button.h / 2 - 0.002, (body.z0 + split) / 2, "body.hat", 0.004, false);
-  press(t, body, (b) => !!hole && b[1] > top + K.knot);
+  press(t, { ...body, y1: top + K.press }, (b) => !!hole && b[1] > top + K.knot);
 }
 
 function eyes(t: Tailor, g: Garment): void {
