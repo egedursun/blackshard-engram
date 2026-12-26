@@ -21,6 +21,7 @@ pub mod drunk;
 #[path = "testkit/fake.rs"]
 pub mod fake;
 pub mod games;
+pub mod greenhouse;
 pub mod here;
 pub mod history;
 pub mod hooks;

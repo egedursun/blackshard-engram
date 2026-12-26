@@ -4,6 +4,7 @@ use ts_rs::TS;
 pub mod books;
 pub mod calendar;
 pub mod games;
+pub mod greenhouse;
 pub mod here;
 pub mod snacks;
 pub mod tv;

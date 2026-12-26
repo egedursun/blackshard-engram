@@ -897,6 +897,7 @@ impl App {
             needs,
             activity: activity.map(Box::new),
             calendar,
+            greenhouse: None,
         }))
     }
 
