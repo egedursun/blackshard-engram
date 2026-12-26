@@ -92,6 +92,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Engram World starts with about 200 KB less JavaScript: the chat's markdown renderer and the models of the things the engram only holds during an activity now load right after the screen opens.
 - A game can carry its options from the picker or from the engram's offer: for now the starting score in darts, 301 or 501. They are checked per game, kept with the game, shown in the pane's state and given to the engram as plain facts.
 - Picking a game no longer creates one. The board is set up and the game starts with the first move or throw, by you or by the engram when it opens. Closing the pane or going back before that leaves no game behind, and nothing reopens later. Games that were left without a single move no longer count in the score.
+- **License in its folder.** `world/LICENSE` holds the full Apache License 2.0 text, the same as the repository's, and the README links it and BlackShard Mobile.
 
 ### Fixed
 

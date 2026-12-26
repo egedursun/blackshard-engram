@@ -68,7 +68,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td valign="top">
       <h3>Approvals on the card</h3>
-      <p>When a tool waits for your approval, a lock lights over its item and the approval card appears above the chat box with BlackShard's own buttons: Allow, Always allow in this chat and Deny. You can also answer in BlackShard or on your phone; BlackShard still makes and records the decision.</p>
+      <p>When a tool waits for your approval, a lock lights over its item and the approval card appears above the chat box with BlackShard's own buttons: Allow, Always allow in this chat and Deny. You can also answer in BlackShard or on your phone with <a href="../docs/en/mobile.md">BlackShard Mobile</a>; BlackShard still makes and records the decision.</p>
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
@@ -240,7 +240,7 @@ Documentation is available in English and Turkish in [`docs/`](docs).
 
 For contributors: [`spec-trace.md`](docs/spec-trace.md) traces every requirement of the specification to its code and tests, [`manual-checks.md`](docs/manual-checks.md) lists the checks to run by hand before a release, and [`ux-audit.md`](docs/ux-audit.md) is the interface audit.
 
-Release history is in [`CHANGELOG.md`](CHANGELOG.md). BlackShard's own documentation is in the repository's [`docs/`](../docs/README.md).
+Release history is in [`CHANGELOG.md`](CHANGELOG.md). BlackShard's own documentation is in the repository's [`docs/`](../docs/README.md); answering approvals and talking to your clone from your phone is covered in [BlackShard Mobile](../docs/en/mobile.md).
 
 ## FAQ
 
@@ -282,4 +282,4 @@ Please report security problems privately, as described in [SECURITY.md](../SECU
 
 Copyright © 2026 Ege Dogan Dursun.
 
-Engram World is part of BlackShard and is licensed under the [Apache License 2.0](../LICENSE), the repository's license. Its notices are [`desktop/NOTICE`](desktop/NOTICE) for the app, [`server/NOTICE`](server/NOTICE) for the parts of the server adapted from BlackShard, and [`src/ui/NOTICE`](src/ui/NOTICE) for BlackShard's design kit. [`desktop/THIRD_PARTY_NOTICES.md`](desktop/THIRD_PARTY_NOTICES.md) lists every Rust crate, JavaScript package and music track World ships, with its license; the music tracks are each under their own Creative Commons license, CC0 or the public domain mark. All of these ship inside every app bundle, and About Engram World shows the license, the notices and the music credits.
+Engram World is part of BlackShard and is licensed under the Apache License 2.0: the full text is in [`LICENSE`](LICENSE) in this folder, identical to the repository's [root `LICENSE`](../LICENSE). Its notices are [`desktop/NOTICE`](desktop/NOTICE) for the app, [`server/NOTICE`](server/NOTICE) for the parts of the server adapted from BlackShard, and [`src/ui/NOTICE`](src/ui/NOTICE) for BlackShard's design kit. [`desktop/THIRD_PARTY_NOTICES.md`](desktop/THIRD_PARTY_NOTICES.md) lists every Rust crate, JavaScript package and music track World ships, with its license; the music tracks are each under their own Creative Commons license, CC0 or the public domain mark. All of these ship inside every app bundle, and About Engram World shows the license, the notices and the music credits.
