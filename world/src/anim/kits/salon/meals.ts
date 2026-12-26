@@ -149,9 +149,20 @@ function knifeHold(f: Frame, plate: Vec3, saw: number): Hold {
   return inHand(MEAL.knife, add3(add3(plate, dirToWorld(f.heading, MEAL.knifeAt)), along), f.heading, r);
 }
 
-function pieceHold(m: Meal, f: Frame, plate: Vec3): Hold {
+function pieceHold(m: Meal, f: Pick<Frame, "heading">, plate: Vec3, scale = 1): Hold {
   const r = pieceRest(m);
-  return inHand(pieceGrip(m), add3(plate, dirToWorld(f.heading, r.at)), f.heading, [0, r.rot, 0]);
+  return inHand(pieceGrip(m), add3(plate, dirToWorld(f.heading, [r.at[0] * scale, r.at[1] * scale, r.at[2] * scale])), f.heading, [0, r.rot, 0]);
+}
+
+function whole(m: Meal) {
+  const dish = mealKind(m, "dish");
+  const rest = mealKind(m, "rest");
+  const piece = mealKind(m, "piece");
+  return (f: Pick<Frame, "heading">, at: Vec3, opacity: number, scale: number): Held[] => {
+    if (m.utensil !== "hands") return [held(dish, null, opacity, { at, scale })];
+    const h = pieceHold(m, f, at, scale);
+    return [held(rest, null, opacity, { at, scale }), held(piece, null, opacity, { at: h.at, rot: bodyRot(h, f.heading), scale })];
+  };
 }
 
 function leftOn(m: Meal, h: Hold): Vec3 | null {
@@ -183,15 +194,13 @@ function handsWork(m: Meal) {
 
 function laid(m: Meal) {
   const resting = toolRest(m);
+  const served = whole(m);
   return (f: Frame, plan: ChairPlan, q: number): Held[] => {
     const plate = tablePlate(plan);
     const k = sm(q, 0.85, 1);
-    if (m.utensil === "hands") {
-      const h = pieceHold(m, f, plate);
-      return [held(mealKind(m, "rest"), null, 1, { at: plate }), held(mealKind(m, "piece"), null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
-    }
+    if (m.utensil === "hands") return served(f, plate, 1, 1);
     const r = resting(f, plate, 0);
-    const out = [held(mealKind(m, "dish"), null, 1, { at: plate }), held(mealKind(m, "tool"), null, k, { at: r.at, rot: bodyRot(r, f.heading) })];
+    const out = [...served(f, plate, 1, 1), held(mealKind(m, "tool"), null, k, { at: r.at, rot: bodyRot(r, f.heading) })];
     if (m.utensil === "knife_fork") {
       const kh = knifeHold(f, plate, 0);
       out.push(held(KNIFE, null, k, { at: kh.at, rot: bodyRot(kh, f.heading) }));
@@ -202,10 +211,11 @@ function laid(m: Meal) {
 
 function leaving(m: Meal) {
   const resting = toolRest(m);
+  const served = whole(m);
   return (f: Frame, plan: ChairPlan, gone: number): Held[] => {
     if (gone >= 1) return [];
     const plate = tablePlate(plan);
-    const out = [held(mealKind(m, "dish"), null, 1 - gone, { at: plate })];
+    const out = served(f, plate, 1 - gone, 1);
     if (m.utensil === "hands") return out;
     const r = resting(f, plate, 0);
     out.push(held(mealKind(m, "tool"), null, 1 - gone, { at: r.at, rot: bodyRot(r, f.heading) }));
@@ -218,7 +228,7 @@ function leaving(m: Meal) {
 }
 
 export function mealStyle(m: Meal): EatStyle {
-  return { dish: mealKind(m, "dish"), forms: true, work: m.utensil === "hands" ? handsWork(m) : utensilWork(m), laid: laid(m), leaving: leaving(m) };
+  return { dish: mealKind(m, "dish"), forms: true, whole: whole(m), work: m.utensil === "hands" ? handsWork(m) : utensilWork(m), laid: laid(m), leaving: leaving(m) };
 }
 
 export function mealMoves(): MoveDef[] {

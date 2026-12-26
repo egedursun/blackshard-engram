@@ -77,6 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Engram World is about 1.5 MB smaller: the chat's code highlighter ships only the one colour theme it uses and its JavaScript regex engine, instead of every theme and the Oniguruma engine. Code blocks look the same.
 - Each delivery state of a Collective message in the world explains what happened and what to do, as in BlackShard.
 - The world's Collective conversations look like BlackShard's: the contact frame shows the offer a contact brought, the transcript keeps line breaks and BlackShard's sender line, delivery state and offer notes, a delivered offer links to the message that delivered it, and the rating, report and block controls use BlackShard's layout. Long names and amounts wrap instead of being cut off, and a person without a name shows as their shortened BlackShard ID.
+- The world's approval card matches BlackShard's: **Always allow** says in plain words what it allows (*Always allow “git log” commands*, *Always allow reading files in “Documents”*), and a request to use an app, write to a paid Specter or accept an offer shows its own title, the price that is held and what comes back.
 
 ### Fixed
 
@@ -112,6 +113,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Flickering stripes where two surfaces overlapped (planter soil, record sleeves and about 110 other spots) are gone.
 - The engram no longer walks through walls and furniture on the first command after the app starts: idle moves are planned in a few milliseconds instead of up to a second, a walk never starts before the screen hears of it, and a screen that has the engram somewhere else routes it around walls to the new path instead of cutting straight across.
 - Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
+- The sign-in screen says when the connection's BlackShard profile is signed out, naming the engram when it knows it, instead of "BlackShard can't be reached". It shows that it is waiting and signs you in by itself, with the key you entered or the one the app keeps, as soon as you sign in to that profile in BlackShard; on the Mac it can bring BlackShard forward. "Can't be reached" now means only that nothing answers at the address: an API that is off, a server that isn't BlackShard, a world with no valid key left and BlackShard's other answers each get their own message at sign-in, when a connection moves to a new address and in the panel's tools.
+- In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
+- The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
 
 ## [0.0.1]
 
