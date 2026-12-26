@@ -258,8 +258,7 @@ impl Server {
             port: config.port,
             sessions: Arc::default(),
         };
-        let hooks: Router<Ctx<R>> = Router::new().route("/hooks/{token}", post(hook::<R>));
-        let router = routes(hooks, config, ctx);
+        let router = routes(hooks(&ctx), config, ctx);
         let (tx, rx) = oneshot::channel::<()>();
         tauri::async_runtime::spawn(async move {
             let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move {
@@ -345,7 +344,34 @@ fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) 
         let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard::<R>));
         router = router.merge(mcp_router);
     }
-    router.fallback(not_found).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx)
+    router.fallback(not_found).layer(axum::middleware::from_fn_with_state(ctx.clone(), key_first::<R>)).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx)
+}
+
+fn hooks<R: tauri::Runtime>(ctx: &Ctx<R>) -> Router<Ctx<R>> {
+    Router::new().route("/hooks/{token}", post(hook::<R>)).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), hook_first::<R>))
+}
+
+fn carries_body(method: &Method) -> bool {
+    method != Method::GET && method != Method::HEAD && method != Method::OPTIONS
+}
+
+async fn key_first<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if carries_body(request.method()) && request.uri().path().starts_with("/v1/") {
+        if let Err(e) = authorize(&ctx, request.headers(), 0).await {
+            return error_response(&e);
+        }
+    }
+    next.run(request).await
+}
+
+async fn hook_first<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, axum::extract::Path(token): axum::extract::Path<String>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let known = token.len() == 64
+        && token.chars().all(|c| c.is_ascii_hexdigit())
+        && ctx.app.state::<AppState>().runtime(&ctx.owner).is_some_and(|r| r.data.conn().ok().and_then(|c| crate::agent::triggers::by_token(&c, &token).ok().flatten()).is_some_and(|t| t.enabled));
+    if !known {
+        return not_found().await;
+    }
+    next.run(request).await
 }
 
 const MCP_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "::1", "host.docker.internal"];
@@ -367,6 +393,9 @@ fn mcp_cost(body: &[u8]) -> usize {
 
 async fn mcp_guard<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let (mut parts, body) = request.into_parts();
+    if let Err(e) = authorize(&ctx, &parts.headers, 0).await {
+        return error_response(&e);
+    }
     let bytes = if parts.method == Method::POST {
         match axum::body::to_bytes(body, MAX_BODY_BYTES).await {
             Ok(b) => b,
@@ -440,6 +469,16 @@ fn unavailable(message: String) -> RequestError {
     RequestError::new(503, "server_error", "unavailable", message)
 }
 
+fn unavailable_from(e: AppError) -> RequestError {
+    match e {
+        AppError::Validation(m) | AppError::Model(m) => unavailable(m),
+        other => {
+            eprintln!("serve_unavailable kind={}", other.code());
+            unavailable(crate::t!("core.serve.internal_error"))
+        }
+    }
+}
+
 async fn not_found() -> Response {
     error_response(&RequestError::new(404, "invalid_request_error", "not_found", crate::t!("core.serve.not_found")))
 }
@@ -460,8 +499,8 @@ async fn authorize<R: tauri::Runtime>(ctx: &Ctx<R>, headers: &HeaderMap, cost: u
         store::authorize(&conn, &secret, now_ms())
     })
     .await
-    .map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?
-    .map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
+    .map_err(internal)?
+    .map_err(internal)?;
     match access {
         Access::Denied => Err(invalid()),
         Access::Expired => Err(RequestError::new(401, "invalid_request_error", "expired_api_key", crate::t!("core.serve.expired_key"))),
@@ -547,8 +586,37 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
     }
 }
 
-fn internal(e: impl std::fmt::Display) -> RequestError {
-    RequestError::new(500, "server_error", "internal", e.to_string())
+trait FailureKind {
+    fn kind(&self) -> &'static str;
+}
+
+impl FailureKind for AppError {
+    fn kind(&self) -> &'static str {
+        self.code()
+    }
+}
+
+impl FailureKind for &AppError {
+    fn kind(&self) -> &'static str {
+        self.code()
+    }
+}
+
+impl FailureKind for std::io::Error {
+    fn kind(&self) -> &'static str {
+        "io"
+    }
+}
+
+impl FailureKind for tauri::Error {
+    fn kind(&self) -> &'static str {
+        "task"
+    }
+}
+
+fn internal(e: impl FailureKind) -> RequestError {
+    eprintln!("serve_internal kind={}", e.kind());
+    RequestError::new(500, "server_error", "internal", crate::t!("core.serve.internal_error"))
 }
 
 fn image_extension(mime: &str) -> &'static str {
@@ -593,7 +661,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     let state = ctx.app.state::<AppState>();
     let metadata = parsed.metadata.clone();
     let options = parsed.options;
-    let mut settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
+    let mut settings = crate::chat::load_settings(&data).map_err(unavailable_from)?;
     if let Some(effort) = &options.effort {
         settings.effort = effort.clone();
     }
@@ -605,7 +673,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     }
     let specter = match options.overrides.specter.as_deref().filter(|s| !s.is_empty()) {
         Some(_) => {
-            let conn = data.conn().map_err(|e| unavailable(e.to_string()))?;
+            let conn = data.conn().map_err(unavailable_from)?;
             let chosen = crate::specters::chat_choice(&conn, &settings).map_err(|e| match e {
                 AppError::Validation(message) => RequestError::invalid("invalid_parameter", message),
                 other => unavailable(other.to_string()),
@@ -614,18 +682,18 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
         }
         None => None,
     };
-    let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(|e| unavailable(e.to_string()))?;
-    let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(|e| unavailable(e.to_string()))?;
+    let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(unavailable_from)?;
+    let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(unavailable_from)?;
     let (speaker, mut keep) = match parsed.user.clone() {
         Some(user) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
         None => {
-            let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(|e| unavailable(e.to_string()))?;
+            let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(unavailable_from)?;
             let cell = crate::agent::SpeakerCell::bound(known.clone(), false, scope, key);
             let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
             (cell, Some(keep))
         }
     };
-    let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
+    let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(unavailable_from)?;
     speaker.set_work(Some(work));
     speaker.set_specters(specter.map(|id| vec![id]));
     speaker.set_asks(options.questions && !options.tools_off);
@@ -635,7 +703,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     let caller = crate::agent::Caller::Api(Arc::clone(&speaker));
     let route = crate::tools::server::route(caller.clone());
     speaker.set_route(Some(route.id().to_string()));
-    let mut backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
+    let mut backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(unavailable_from)?;
     if options.tools_off {
         match &mut backend {
             Backend::Claude { tools_url, .. } | Backend::Codex { tools_url, .. } | Backend::Grok { tools_url, .. } => *tools_url = None,
@@ -646,9 +714,9 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
         }
     }
     let api = matches!(backend, Backend::Api { .. });
-    let viewer = data.conn().and_then(|c| caller.viewer(&c)).map_err(|e| unavailable(e.to_string()))?;
+    let viewer = data.conn().and_then(|c| caller.viewer(&c)).map_err(unavailable_from)?;
     let inner = crate::agent::inner::chat(&data);
-    let prompt = format!("{}{}", crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(|e| unavailable(e.to_string()))?, inner.rules);
+    let prompt = format!("{}{}", crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(unavailable_from)?, inner.rules);
     let recalling = if parsed.asked.trim().is_empty() { parsed.text.clone() } else { parsed.asked.clone() };
     let (recalled, style) = tokio::join!(crate::chat::association::recall(&state.search, &data, &settings, &viewer, &recalling), crate::style::for_caller(&state.search, &data, &caller, None));
     let owner = crate::agent::Owner { source: crate::agent::Source::Api, session: None, speaker: speaker.get() };
@@ -739,7 +807,7 @@ async fn hook<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, axum::extract::Path(
     match crate::agent::triggers::fire_webhook(&ctx.app, &ctx.owner, &token, text).await {
         Ok(true) => json_response(StatusCode::ACCEPTED, &serde_json::json!({ "accepted": true })),
         Ok(false) => not_found().await,
-        Err(e) => error_response(&unavailable(e.to_string())),
+        Err(e) => error_response(&unavailable_from(e)),
     }
 }
 
@@ -1071,7 +1139,7 @@ pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, da
     lock(test_stats()).insert(data.profile_id.clone(), Arc::clone(&stats));
     let ctx = Ctx { app, owner: data.profile_id.clone(), stats, cancel, slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
     let ctx_stop = ctx.cancel.clone();
-    let router = routes(Router::new(), store::Config { enabled: true, ..store::Config::default() }, ctx);
+    let router = routes(hooks(&ctx), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let stop = ctx_stop;
