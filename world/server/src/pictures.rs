@@ -112,7 +112,7 @@ pub async fn tool_image(State(app): State<Arc<App>>, headers: HeaderMap, Path((r
         return failure(Code::UnknownFile);
     };
     let Some(reach) = app.blocking(move |app| app.reach(&session)).await else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let url = format!("{}{BLACKSHARD_FILES}{name}", reach.base_url.trim_end_matches('/'));
     let Some(fetched) = blackshard::fetch_file(

@@ -3,6 +3,7 @@ import { FLUSH, G, M, mat, put, type V3 } from "../../items/kit";
 import { SNACKS, kindOf, coverOf, type Snack } from "../../items/snacks";
 import { SNACK_TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const SNACK_SIZE = {
   pouch: { w: 0.11, h: 0.15, d: 0.045, strip: 0.024 },
@@ -849,3 +850,5 @@ export const PROPS: Record<string, PropBuild> = Object.fromEntries(
 export function snackProp(o: THREE.Object3D): SnackProp {
   return (o.userData.snack as SnackProp | undefined) ?? { grip: [0, 0, 0], open: [0, 0, 0], span: 0 };
 }
+
+addProps(PROPS);
