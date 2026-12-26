@@ -1,10 +1,16 @@
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 
 use crate::activity::LifeRow;
+use crate::life::Told;
 use crate::protocol::{ChoreView, ChoresView, LifeStatus};
-use crate::rules::chores::{self as rules, Chore, Comes, CHORES, DAYS_FROM_MS, FRESH_MS, HOURS_FROM_MS, HOUR_MS, MINUTE_MS};
-use crate::text::chores::{chore_text, chore_words, ChoreWords};
-use crate::text::{fill, Lang};
+use crate::rules::chores::{self as rules, Chore, Comes, CHORES, CHORE_MS, DAYS_FROM_MS, FRESH_MS, HOURS_FROM_MS, HOUR_MS, MINUTE_MS, MIN_SLICE_MS};
+use crate::text::chores::{chore_part, chore_text, chore_words, part_words, ChoreWords, Part};
+use crate::text::{fill, Lang, LifeWords};
+
+pub const SCHEMA_WORK: &str = "
+ALTER TABLE chores ADD COLUMN worked_ms INTEGER NOT NULL DEFAULT 0;
+";
 
 type Sql<T> = rusqlite::Result<T>;
 
@@ -15,15 +21,19 @@ pub struct State {
     pub tally: u32,
     pub since: Option<i64>,
     pub done_at: i64,
+    pub worked_ms: u64,
 }
 
 pub type States = [State; COUNT];
+
+pub type Worked = [u64; COUNT];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Event {
     pub activity: &'static str,
     pub happened: bool,
     pub done: bool,
+    pub worked: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +41,78 @@ pub struct Due {
     pub chore: &'static Chore,
     pub waited_ms: i64,
     pub stage: u8,
+    pub worked_ms: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Work {
+    pub done_ms: u64,
+    pub left_ms: u64,
+}
+
+impl Work {
+    pub fn stored(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+
+    pub fn parse(text: &str) -> Option<Work> {
+        serde_json::from_str(text).ok()
+    }
+
+    pub fn part(&self) -> Part {
+        let need = self.done_ms + self.left_ms;
+        if self.done_ms * 3 < need {
+            Part::Some
+        } else if self.done_ms * 3 <= need * 2 {
+            Part::Half
+        } else {
+            Part::Most
+        }
+    }
+}
+
+pub fn base_ms(id: &str) -> u64 {
+    CHORE_MS.iter().find(|(k, _)| *k == id).map_or(0, |(_, ms)| *ms)
+}
+
+pub fn enter_ms(id: &str) -> u64 {
+    crate::anims::get(id).and_then(|a| a.enter).map_or(0, |s| (s * 1000.0).round() as u64)
+}
+
+pub fn need_ms(id: &str) -> u64 {
+    base_ms(id).saturating_sub(enter_ms(id))
+}
+
+pub fn slice_ms(id: &str, worked: u64) -> u64 {
+    let need = need_ms(id);
+    need.saturating_sub(worked).max(MIN_SLICE_MS.min(need))
+}
+
+pub fn plan_ms(id: &str, worked: u64) -> u64 {
+    enter_ms(id) + slice_ms(id, worked)
+}
+
+pub fn worked_after(id: &str, before: u64, ran_ms: u64) -> u64 {
+    (before + ran_ms.saturating_sub(enter_ms(id))).min(need_ms(id).saturating_sub(1))
+}
+
+pub fn work_of(id: &str, worked: u64) -> Option<Work> {
+    let need = need_ms(id);
+    (worked > 0 && need > 0).then(|| {
+        let done = worked.min(need);
+        Work {
+            done_ms: done,
+            left_ms: need - done,
+        }
+    })
+}
+
+pub fn worked_of(states: &States) -> Worked {
+    let mut out = [0; COUNT];
+    for (n, s) in states.iter().enumerate() {
+        out[n] = s.worked_ms;
+    }
+    out
 }
 
 pub fn index(id: &str) -> Option<usize> {
@@ -46,6 +128,7 @@ pub fn fresh(at: i64) -> States {
         tally: 0,
         since: None,
         done_at: at,
+        worked_ms: 0,
     }; COUNT]
 }
 
@@ -87,6 +170,7 @@ pub fn event_of(row: &LifeRow) -> Option<Event> {
         activity: row.activity,
         happened,
         done,
+        worked: None,
     })
 }
 
@@ -98,7 +182,14 @@ pub fn record(states: &mut States, e: &Event, now: i64) -> Vec<usize> {
                 tally: 0,
                 since: None,
                 done_at: now,
+                worked_ms: 0,
             };
+            changed.push(n);
+        }
+    }
+    if let (Some(worked), Some(n)) = (e.worked.filter(|_| !e.done), index(e.activity)) {
+        if states[n].worked_ms != worked {
+            states[n].worked_ms = worked;
             changed.push(n);
         }
     }
@@ -150,6 +241,7 @@ pub fn due(states: &States, now: i64) -> Vec<Due> {
                 chore: c,
                 waited_ms: now - st[0],
                 stage,
+                worked_ms: s.worked_ms,
             })
         })
         .collect();
@@ -163,17 +255,24 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
         .optional()?
         .unwrap_or(0);
     let mut states = fresh(created);
-    let mut stmt = conn.prepare_cached("SELECT chore, tally, since, done_at FROM chores WHERE world_id = ?1")?;
+    let mut stmt = conn.prepare_cached("SELECT chore, tally, since, done_at, worked_ms FROM chores WHERE world_id = ?1")?;
     let rows = stmt.query_map([world], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<i64>>(2)?, r.get::<_, i64>(3)?))
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, i64>(1)?,
+            r.get::<_, Option<i64>>(2)?,
+            r.get::<_, i64>(3)?,
+            r.get::<_, i64>(4)?,
+        ))
     })?;
     for row in rows {
-        let (id, tally, since, done_at) = row?;
+        let (id, tally, since, done_at, worked) = row?;
         if let Some(n) = index(&id) {
             states[n] = State {
                 tally: u32::try_from(tally.max(0)).unwrap_or(u32::MAX),
                 since,
                 done_at,
+                worked_ms: u64::try_from(worked.max(0)).unwrap_or(0),
             };
         }
     }
@@ -182,12 +281,13 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
 
 pub fn save(conn: &Connection, world: i64, states: &States, which: &[usize]) -> Sql<()> {
     let mut stmt = conn.prepare_cached(
-        "INSERT INTO chores (world_id, chore, tally, since, done_at) VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT(world_id, chore) DO UPDATE SET tally = excluded.tally, since = excluded.since, done_at = excluded.done_at",
+        "INSERT INTO chores (world_id, chore, tally, since, done_at, worked_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(world_id, chore) DO UPDATE SET tally = excluded.tally, since = excluded.since, done_at = excluded.done_at, worked_ms = excluded.worked_ms",
     )?;
     for n in which {
         let s = &states[*n];
-        stmt.execute(params![world, CHORES[*n].id, s.tally, s.since, s.done_at])?;
+        let worked = i64::try_from(s.worked_ms).unwrap_or(i64::MAX);
+        stmt.execute(params![world, CHORES[*n].id, s.tally, s.since, s.done_at, worked])?;
     }
     Ok(())
 }
@@ -237,10 +337,14 @@ pub fn lines(due: &[Due], room: &str, lang: Lang) -> Vec<String> {
         .filter_map(|d| {
             let t = chore_text(d.chore.id)?;
             let waited = waited(d.waited_ms, lang);
-            Some(fill(
-                lang.pick(chore_words(ChoreWords::Item)),
-                &[("name", lang.pick(t.name)), ("waited", &waited)],
-            ))
+            let values = [("name", lang.pick(t.name)), ("waited", waited.as_str())];
+            Some(match work_of(d.chore.id, d.worked_ms) {
+                Some(w) => fill(
+                    lang.pick(chore_words(ChoreWords::ItemLeft)),
+                    &[values[0], values[1], ("left", &left_words(w.left_ms, lang))],
+                ),
+                None => fill(lang.pick(chore_words(ChoreWords::Item)), &values),
+            })
         })
         .collect();
     let mut out = vec![fill(lang.pick(chore_words(ChoreWords::Waiting)), &[("chores", &listed.join(", "))])];
@@ -253,6 +357,45 @@ pub fn lines(due: &[Due], room: &str, lang: Lang) -> Vec<String> {
         out.push(fill(lang.pick(chore_words(ChoreWords::Seen)), &[("seen", &seen.join("; "))]));
     }
     out
+}
+
+pub fn left_words(ms: u64, lang: Lang) -> String {
+    let n = ms.div_ceil(1000).max(1);
+    let words = if n == 1 { ChoreWords::LeftOne } else { ChoreWords::Left };
+    fill(lang.pick(chore_words(words)), &[("n", &n.to_string())])
+}
+
+pub fn work_line(id: &str, w: &Work, lang: Lang) -> Option<String> {
+    let (acc, gen, en) = part_words(w.part());
+    let part = fill(lang.pick(chore_part(id)?), &[("part", if lang == Lang::Tr { acc } else { en }), ("of", gen)]);
+    let line = fill(
+        lang.pick(chore_words(ChoreWords::Worked)),
+        &[("part", &part), ("left", &left_words(w.left_ms, lang))],
+    );
+    Some(match lang {
+        Lang::Tr => crate::life::capital_tr(&line),
+        Lang::En => line,
+    })
+}
+
+pub fn work_lines(w: &Work, id: &str) -> Option<Said> {
+    Some((work_line(id, w, Lang::Tr)?, work_line(id, w, Lang::En)?))
+}
+
+pub type Said = (String, String);
+
+pub type Plain = fn(&Told, Option<LifeWords>) -> Option<Said>;
+
+pub fn told_lines(t: &Told, words: Option<LifeWords>, plain: Plain) -> Option<Vec<Said>> {
+    if t.status != "cut" || !is_chore(&t.kind) {
+        return None;
+    }
+    let line = work_lines(&Work::parse(t.shown.as_deref()?)?, &t.kind)?;
+    match words {
+        None => Some(vec![line]),
+        Some(LifeWords::Interrupted) => Some(plain(t, words).into_iter().chain([line]).collect()),
+        Some(_) => None,
+    }
 }
 
 #[cfg(test)]
@@ -270,6 +413,7 @@ mod tests {
                 activity,
                 happened: true,
                 done: true,
+                worked: None,
             },
             now,
         )
@@ -277,6 +421,10 @@ mod tests {
 
     fn of(states: &States, id: &str) -> State {
         states[index(id).unwrap()]
+    }
+
+    fn timed(id: &str) -> bool {
+        matches!(rules::chore(id).unwrap().comes, Comes::Every(_))
     }
 
     #[test]
@@ -300,13 +448,26 @@ mod tests {
             ]
         );
         let every = |id: &str| match rules::chore(id).unwrap().comes {
-            Comes::Every(ms) => ms as i64 / D,
+            Comes::Every(ms) => ms as i64 / H,
             Comes::After { .. } => panic!("{id}"),
         };
         assert_eq!(
             [every("sweep"), every("dust"), every("mop"), every("clean_bathroom"), every("windows")],
-            [2, 2, 3, 3, 7]
+            [12, 12, 12, 24, 24]
         );
+        let staged = |id: &str| rules::chore(id).unwrap().stage_ms.map(|ms| ms as i64 / H);
+        assert_eq!(
+            ["sweep", "dust", "mop", "clean_bathroom", "windows"].map(staged),
+            [[12, 24], [12, 24], [12, 24], [24, 48], [24, 48]],
+            "a stage longer than the interval is fitted to one and two intervals past due"
+        );
+        assert_eq!(
+            rules::fitted(DAY_MS, [DAY_MS / 2, DAY_MS]),
+            [DAY_MS / 2, DAY_MS],
+            "stages inside the interval stay"
+        );
+        assert_eq!(["dishes", "laundry", "trash"].map(staged), [[12, 24], [24, 48], [24, 48]]);
+        assert_eq!((rules::SHOWERS_PER_WASH, rules::BITES_PER_BAG), (1, 2));
         let after = |id: &str| match rules::chore(id).unwrap().comes {
             Comes::After { events, every } => (events.to_vec(), every),
             Comes::Every(_) => panic!("{id}"),
@@ -337,6 +498,7 @@ mod tests {
                 activity: "eat",
                 happened: true,
                 done: true,
+                worked: None,
             },
             10 * H,
         );
@@ -350,7 +512,11 @@ mod tests {
         assert_eq!(of(&s, "dishes").since, Some(10 * H), "the wait counts from the first meal");
         let cleared = did(&mut s, "dishes", 16 * H);
         assert_eq!(cleared, [index("dishes").unwrap()]);
-        assert_eq!(due(&s, 16 * H).iter().map(|d| d.chore.id).collect::<Vec<_>>(), ["wipe_table"]);
+        assert_eq!(
+            due(&s, 16 * H).iter().map(|d| d.chore.id).filter(|id| !timed(id)).collect::<Vec<_>>(),
+            ["wipe_table", "trash"],
+            "every second meal fills a bag"
+        );
         did(&mut s, "eat", 20 * H);
         assert_eq!(
             due(&s, 20 * H + 12 * H).iter().find(|d| d.chore.id == "dishes").unwrap().stage,
@@ -360,14 +526,17 @@ mod tests {
     }
 
     #[test]
-    fn showers_bring_the_laundry_and_each_finished_step_brings_the_next() {
+    fn each_shower_brings_a_load_of_laundry_and_each_finished_step_brings_the_next() {
         let mut s = fresh(0);
-        for k in 0..rules::SHOWERS_PER_WASH as i64 - 1 {
-            did(&mut s, "shower", k * H);
-        }
-        assert!(due(&s, 5 * H).is_empty(), "a couple of showers are not a wash yet");
+        assert!(due(&s, 5 * H).is_empty());
         did(&mut s, "shower", 5 * H);
         assert_eq!(due(&s, 5 * H).iter().map(|d| d.chore.id).collect::<Vec<_>>(), ["laundry"]);
+        did(&mut s, "shower", 5 * H + 1);
+        assert_eq!(
+            piles(rules::chore("laundry").unwrap(), &of(&s, "laundry")),
+            2,
+            "a second shower is a second load"
+        );
         did(&mut s, "laundry", 6 * H);
         assert_eq!(due(&s, 6 * H).iter().map(|d| d.chore.id).collect::<Vec<_>>(), ["fold"]);
         did(&mut s, "fold", 7 * H);
@@ -385,6 +554,7 @@ mod tests {
                 activity: "sleep",
                 happened: true,
                 done: false,
+                worked: None,
             },
             H,
         );
@@ -411,20 +581,25 @@ mod tests {
     fn timed_chores_count_down_in_real_time_and_thicken_while_they_wait() {
         let s = fresh(0);
         let sweep = |s: &States, now| due(s, now).into_iter().find(|d| d.chore.id == "sweep").map(|d| d.stage);
-        assert_eq!(sweep(&s, 2 * D - 1), None);
-        assert_eq!(sweep(&s, 2 * D), Some(1));
-        assert_eq!(sweep(&s, 3 * D), Some(2));
-        assert_eq!(sweep(&s, 4 * D), Some(3));
+        assert_eq!(sweep(&s, 12 * H - 1), None);
+        assert_eq!(sweep(&s, 12 * H), Some(1));
+        assert_eq!(sweep(&s, 24 * H), Some(2));
+        assert_eq!(sweep(&s, 36 * H), Some(3));
         let mut s = s;
-        did(&mut s, "sweep", 4 * D);
-        assert_eq!(sweep(&s, 5 * D), None);
-        assert_eq!(sweep(&s, 6 * D), Some(1));
+        did(&mut s, "sweep", 36 * H);
+        assert_eq!(sweep(&s, 47 * H), None);
+        assert_eq!(sweep(&s, 48 * H), Some(1));
+        let bathroom = |now| due(&fresh(0), now).into_iter().find(|d| d.chore.id == "clean_bathroom").map(|d| d.stage);
+        assert_eq!(
+            [bathroom(D - 1), bathroom(D), bathroom(2 * D), bathroom(3 * D)],
+            [None, Some(1), Some(2), Some(3)]
+        );
         let ids: Vec<&str> = due(&fresh(0), 7 * D).iter().map(|d| d.chore.id).collect();
-        assert_eq!(ids, ["dust", "sweep", "clean_bathroom", "mop", "windows"], "the longest waiting comes first");
+        assert_eq!(ids, ["dust", "mop", "sweep", "clean_bathroom", "windows"], "the longest waiting comes first");
         let v = view(&fresh(0));
         let order: Vec<&str> = v.chores.iter().map(|c| c.chore.as_str()).collect();
-        assert_eq!(order, ["dust", "sweep", "clean_bathroom", "mop", "windows"]);
-        assert_eq!(v.chores[0].stages, [2 * D, 3 * D, 4 * D]);
+        assert_eq!(order, ["dust", "mop", "sweep", "clean_bathroom", "windows"]);
+        assert_eq!(v.chores[0].stages, [12 * H, 24 * H, 36 * H]);
     }
 
     #[test]
@@ -462,7 +637,8 @@ mod tests {
             Some(Event {
                 activity: "eat",
                 happened: true,
-                done: false
+                done: false,
+                worked: None
             })
         );
         let mut s = fresh(0);
@@ -498,6 +674,7 @@ mod tests {
                 activity: "eat",
                 happened: true,
                 done: true,
+                worked: None,
             }],
             now,
         )
@@ -522,14 +699,14 @@ mod tests {
         assert_eq!(
             lines(&d, "salon", Lang::Tr),
             [
-                "Bekleyen ev işleri: bulaşık (5 saattir), masa silme (5 saattir), yatak toplama (3 saattir).",
-                "Burada gördüklerim: tezgâhta bulaşıklar birikmiş; yemek masasında kırıntılar ve lekeler var."
+                "Bekleyen ev işleri: bulaşık (5 saattir), masa silme (5 saattir), çöp atma (4 saattir), yatak toplama (3 saattir).",
+                "Burada gördüklerim: tezgâhta bulaşıklar birikmiş; yemek masasında kırıntılar ve lekeler var; mutfaktaki çöp kutusu dolu."
             ]
         );
         assert_eq!(
             lines(&d, "yatak", Lang::En),
             [
-                "Chores waiting: the dishes (for 5 hours), wiping the table (for 5 hours), making the bed (for 3 hours).",
+                "Chores waiting: the dishes (for 5 hours), wiping the table (for 5 hours), taking out the trash (for 4 hours), making the bed (for 3 hours).",
                 "What I see here: the bed is unmade."
             ]
         );
@@ -541,5 +718,273 @@ mod tests {
         assert_eq!(waited(H, Lang::En), "for an hour");
         assert_eq!(waited(47 * H, Lang::En), "for 47 hours");
         assert_eq!(waited(3 * D, Lang::Tr), "3 gündür");
+    }
+
+    fn work(id: &str, worked: u64) -> Work {
+        work_of(id, worked).unwrap()
+    }
+
+    #[test]
+    fn a_dishes_run_cut_at_25_seconds_plans_35_seconds_of_loop_after_the_enter_and_completion_clears_it() {
+        assert_eq!((enter_ms("dishes"), need_ms("dishes")), (2_200, 57_800));
+        let worked = worked_after("dishes", 0, 25_000);
+        assert_eq!(worked, 22_800, "only the loop counts, not the enter");
+        assert_eq!(slice_ms("dishes", worked), 35_000);
+        assert_eq!(plan_ms("dishes", worked), enter_ms("dishes") + 35_000);
+        assert_eq!(
+            work("dishes", worked),
+            Work {
+                done_ms: 22_800,
+                left_ms: 35_000
+            }
+        );
+        assert_eq!(worked_after("dishes", worked, 1_000), worked, "a run cut during its enter adds nothing");
+        let mut s = fresh(0);
+        did(&mut s, "eat", 0);
+        let cut = |worked| Event {
+            activity: "dishes",
+            happened: false,
+            done: false,
+            worked: Some(worked),
+        };
+        assert_eq!(record(&mut s, &cut(worked), H), [index("dishes").unwrap()]);
+        assert_eq!(of(&s, "dishes").worked_ms, worked);
+        assert_eq!(due(&s, H)[0].worked_ms, worked);
+        did(&mut s, "eat", 2 * H);
+        assert_eq!(
+            of(&s, "dishes").worked_ms,
+            worked,
+            "a fresh meal keeps the work already done until the dishes are done"
+        );
+        assert_eq!(
+            due(&s, 2 * H).iter().find(|d| d.chore.id == "dishes").unwrap().stage,
+            2,
+            "and the stack still grows"
+        );
+        assert!(record(&mut s, &cut(worked), 3 * H).is_empty(), "the same progress again changes nothing");
+        did(&mut s, "dishes", 4 * H);
+        assert_eq!(
+            of(&s, "dishes"),
+            State {
+                tally: 0,
+                since: None,
+                done_at: 4 * H,
+                worked_ms: 0
+            }
+        );
+    }
+
+    #[test]
+    fn a_fresh_chore_keeps_its_length_and_a_nearly_done_one_still_plays_the_minimum_slice() {
+        for c in &CHORES {
+            let enter = enter_ms(c.id);
+            let anim = crate::anims::get(c.id).unwrap_or_else(|| panic!("{}", c.id));
+            let cycle = (anim.cycle.unwrap() * 1000.0).round() as u64;
+            assert!(enter < base_ms(c.id) && need_ms(c.id) > 0, "{}", c.id);
+            assert!(MIN_SLICE_MS >= cycle, "{} loops for {cycle} ms", c.id);
+            assert_eq!(plan_ms(c.id, 0), base_ms(c.id), "{} is as long as before when nothing is done", c.id);
+            let nearly = need_ms(c.id) - 1;
+            assert_eq!(slice_ms(c.id, nearly), MIN_SLICE_MS.min(need_ms(c.id)), "{}", c.id);
+            assert!(plan_ms(c.id, nearly) <= base_ms(c.id), "{}", c.id);
+            assert_eq!(
+                worked_after(c.id, nearly, 60_000),
+                nearly,
+                "{} never counts as finished without being done",
+                c.id
+            );
+        }
+        assert_eq!(slice_ms("dishes", 55_000), MIN_SLICE_MS);
+        assert_eq!(plan_ms("dishes", 55_000), 2_200 + MIN_SLICE_MS);
+        assert_eq!(work("dishes", 55_000).left_ms, 2_800);
+        assert_eq!(work_of("dishes", 0), None);
+    }
+
+    #[test]
+    fn the_progress_column_comes_with_an_upgrade_that_keeps_every_existing_chore() {
+        let conn = Connection::open_in_memory().unwrap();
+        let before = crate::db::MIGRATIONS.iter().position(|m| m.sql == SCHEMA_WORK).unwrap();
+        assert_eq!(crate::db::MIGRATIONS[before].version, 24);
+        crate::db::migrate(&conn, None, &crate::db::MIGRATIONS[..before]).unwrap();
+        let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+        let world = crate::store::add_world(&conn, c, None).unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO chores (world_id, chore, tally, since, done_at) VALUES (?1, 'dishes', 2, 500, 100)",
+            [world],
+        )
+        .unwrap();
+        let kept: Vec<(String, i64, Option<i64>, i64)> = {
+            let mut stmt = conn
+                .prepare("SELECT chore, tally, since, done_at FROM chores WHERE world_id = ?1 ORDER BY chore")
+                .unwrap();
+            stmt.query_map([world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert!(!kept.is_empty());
+        crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+        let after: Vec<(String, i64, Option<i64>, i64, i64)> = {
+            let mut stmt = conn
+                .prepare("SELECT chore, tally, since, done_at, worked_ms FROM chores WHERE world_id = ?1 ORDER BY chore")
+                .unwrap();
+            stmt.query_map([world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert_eq!(after.iter().map(|(a, b, c, d, _)| (a.clone(), *b, *c, *d)).collect::<Vec<_>>(), kept);
+        assert!(after.iter().all(|r| r.4 == 0), "nothing counts as done before the upgrade");
+        let s = load(&conn, world).unwrap();
+        assert_eq!(
+            of(&s, "dishes"),
+            State {
+                tally: 2,
+                since: Some(500),
+                done_at: 100,
+                worked_ms: 0
+            }
+        );
+        let view = apply(
+            &conn,
+            world,
+            &[Event {
+                activity: "dishes",
+                happened: false,
+                done: false,
+                worked: Some(22_800),
+            }],
+            1_000,
+        )
+        .unwrap();
+        assert!(view.is_some());
+        assert_eq!(of(&load(&conn, world).unwrap(), "dishes").worked_ms, 22_800);
+        apply(
+            &conn,
+            world,
+            &[Event {
+                activity: "dishes",
+                happened: true,
+                done: true,
+                worked: None,
+            }],
+            2_000,
+        )
+        .unwrap();
+        assert_eq!(
+            of(&load(&conn, world).unwrap(), "dishes").worked_ms,
+            0,
+            "a done chore starts from nothing again"
+        );
+    }
+
+    fn told(kind: &str, shown: Option<String>) -> Told {
+        Told {
+            kind: kind.to_string(),
+            status: "cut".to_string(),
+            forced: false,
+            engine: false,
+            ran_ms: 25_000,
+            reason: Some("cut".into()),
+            variant: None,
+            shown,
+            book: None,
+        }
+    }
+
+    #[test]
+    fn the_note_and_the_live_result_tell_how_much_was_done_and_how_much_is_left_in_turkish_and_english() {
+        let w = work("dishes", 22_800);
+        assert_eq!(work_line("dishes", &w, Lang::Tr).unwrap(), "Bulaşığın yarısını yıkadım, 35 saniyelik iş kaldı.");
+        assert_eq!(work_line("dishes", &w, Lang::En).unwrap(), "I washed half the dishes; 35 seconds of work left.");
+        assert_eq!(
+            work_line("dust", &work("dust", 2_000), Lang::Tr).unwrap(),
+            "Eşyaların birazının tozunu aldım, 22 saniyelik iş kaldı."
+        );
+        assert_eq!(
+            work_line("trash", &work("trash", 6_000), Lang::En).unwrap(),
+            "I took most of the trash out; 1 second of work left."
+        );
+        let facts = crate::life::NoteFacts {
+            since: vec![told("dishes", Some(w.stored()))],
+            interrupted: Some(told("dishes", Some(w.stored()))),
+            ..crate::life::NoteFacts::default()
+        };
+        let lines = crate::life::note_lines(&facts, &crate::rules::RULES);
+        assert_eq!(
+            lines.tr,
+            [
+                "Bulaşığın yarısını yıkadım, 35 saniyelik iş kaldı.",
+                "Bu iş geldiğinde evyede bulaşık yıkıyordum, yarıda bıraktım.",
+                "Bulaşığın yarısını yıkadım, 35 saniyelik iş kaldı."
+            ]
+        );
+        assert_eq!(lines.en[0], "I washed half the dishes; 35 seconds of work left.");
+        let plain = crate::life::note_lines(
+            &crate::life::NoteFacts {
+                since: vec![told("dishes", None)],
+                ..crate::life::NoteFacts::default()
+            },
+            &crate::rules::RULES,
+        );
+        assert_eq!(plain.tr, ["Bulaşık yıkama yarıda kaldı."], "a run cut in its enter tells nothing new");
+        let mut s = fresh(0);
+        did(&mut s, "eat", 0);
+        record(
+            &mut s,
+            &Event {
+                activity: "dishes",
+                happened: false,
+                done: false,
+                worked: Some(22_800),
+            },
+            0,
+        );
+        let d = due(&s, 5 * H);
+        assert_eq!(
+            super::lines(&d, "salon", Lang::Tr)[0],
+            "Bekleyen ev işleri: bulaşık (5 saattir; 35 saniyelik iş kaldı), masa silme (5 saattir)."
+        );
+        assert_eq!(
+            super::lines(&d, "salon", Lang::En)[0],
+            "Chores waiting: the dishes (for 5 hours; 35 seconds of work left), wiping the table (for 5 hours)."
+        );
+    }
+
+    #[test]
+    fn every_progress_line_reads_as_natural_turkish_and_plain_english_for_every_chore_and_share() {
+        let mut all = Vec::new();
+        for c in &CHORES {
+            let need = need_ms(c.id);
+            for worked in [1, need / 2, need - 1] {
+                let w = work(c.id, worked);
+                let (tr, en) = work_lines(&w, c.id).unwrap();
+                assert!(en.starts_with("I ") && en.ends_with(" left."), "{en}");
+                assert!(tr.ends_with(" kaldı."), "{tr}");
+                all.push(tr);
+                all.push(en);
+                let t = told(c.id, Some(w.stored()));
+                for words in [None, Some(LifeWords::Interrupted), Some(LifeWords::Leftover)] {
+                    let facts = crate::life::NoteFacts {
+                        since: if words.is_none() { vec![t.clone()] } else { Vec::new() },
+                        interrupted: (words == Some(LifeWords::Interrupted)).then(|| t.clone()),
+                        leftovers: if words == Some(LifeWords::Leftover) { vec![t.clone()] } else { Vec::new() },
+                        ..crate::life::NoteFacts::default()
+                    };
+                    let lines = crate::life::note_lines(&facts, &crate::rules::RULES);
+                    all.extend(lines.tr);
+                    all.extend(lines.en);
+                }
+            }
+        }
+        for p in crate::text::chores::PARTS {
+            assert_ne!(part_words(p).0, part_words(p).1);
+        }
+        for line in &all {
+            let words = line.split(|c: char| !c.is_alphabetic()).map(str::to_lowercase);
+            for w in words {
+                assert!(!(w.ends_with("mam") || w.ends_with("mem")) || w == "tamam", "{w}: {line}");
+            }
+            assert!(!line.starts_with("Bu iş gelince") && !line.contains('{') && !line.contains('}'), "{line}");
+        }
     }
 }

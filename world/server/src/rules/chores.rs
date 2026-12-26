@@ -39,11 +39,19 @@ const fn after(
     }
 }
 
+pub const fn fitted(every: u64, stage_ms: [u64; 2]) -> [u64; 2] {
+    if stage_ms[0] > every || stage_ms[1] > every {
+        [every, 2 * every]
+    } else {
+        stage_ms
+    }
+}
+
 const fn every(id: &'static str, every: u64, stage_ms: [u64; 2], rooms: &'static [&'static str]) -> Chore {
     Chore {
         id,
         comes: Comes::Every(every),
-        stage_ms,
+        stage_ms: fitted(every, stage_ms),
         stage_piles: [0, 0],
         rooms,
     }
@@ -56,8 +64,8 @@ pub const WASHES: &[&str] = &["laundry"];
 pub const FOLDS: &[&str] = &["fold"];
 pub const BITES: &[&str] = &["eat", "snack", "fruit"];
 
-pub const SHOWERS_PER_WASH: u32 = 3;
-pub const BITES_PER_BAG: u32 = 4;
+pub const SHOWERS_PER_WASH: u32 = 1;
+pub const BITES_PER_BAG: u32 = 2;
 
 pub const CHORES: [Chore; 12] = [
     after("dishes", MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
@@ -67,11 +75,11 @@ pub const CHORES: [Chore; 12] = [
     after("fold", WASHES, 1, [0, 0], [DAY_MS, 2 * DAY_MS], &["yatak"]),
     after("iron", FOLDS, 1, [0, 0], [DAY_MS, 2 * DAY_MS], &["yatak"]),
     after("trash", BITES, BITES_PER_BAG, [2, 3], [DAY_MS, 2 * DAY_MS], &["salon"]),
-    every("sweep", 2 * DAY_MS, [DAY_MS, 2 * DAY_MS], &["salon", "yatak"]),
-    every("dust", 2 * DAY_MS, [DAY_MS, 2 * DAY_MS], &["salon", "yatak"]),
-    every("mop", 3 * DAY_MS, [DAY_MS, 3 * DAY_MS], &["salon"]),
-    every("clean_bathroom", 3 * DAY_MS, [DAY_MS, 3 * DAY_MS], &["banyo"]),
-    every("windows", 7 * DAY_MS, [2 * DAY_MS, 5 * DAY_MS], &["salon"]),
+    every("sweep", 12 * HOUR_MS, [DAY_MS, 2 * DAY_MS], &["salon", "yatak"]),
+    every("dust", 12 * HOUR_MS, [DAY_MS, 2 * DAY_MS], &["salon", "yatak"]),
+    every("mop", 12 * HOUR_MS, [DAY_MS, 3 * DAY_MS], &["salon"]),
+    every("clean_bathroom", DAY_MS, [DAY_MS, 3 * DAY_MS], &["banyo"]),
+    every("windows", DAY_MS, [2 * DAY_MS, 5 * DAY_MS], &["salon"]),
 ];
 
 pub const CHORE_MS: [(&str, u64); 12] = [
@@ -88,6 +96,8 @@ pub const CHORE_MS: [(&str, u64); 12] = [
     ("clean_bathroom", 60 * 1000),
     ("windows", 45 * 1000),
 ];
+
+pub const MIN_SLICE_MS: u64 = 8 * 1000;
 
 pub const ROBOT_JOB: &str = "chore";
 pub const CLOSET: &str = "cleaning_closet";
@@ -138,9 +148,14 @@ const _: () = {
         assert!(c.stage_piles[0] <= c.stage_piles[1]);
         match c.comes {
             Comes::After { events, every } => assert!(every > 0 && !events.is_empty()),
-            Comes::Every(ms) => assert!(ms > 0 && c.stage_piles[1] == 0),
+            Comes::Every(ms) => assert!(ms > 0 && c.stage_piles[1] == 0 && c.stage_ms[1] <= 2 * ms),
         }
         n += 1;
     }
     assert!(FRESH_MS < HOURS_FROM_MS && HOURS_FROM_MS < DAYS_FROM_MS && STAGES == 3);
+    let mut n = 0;
+    while n < CHORE_MS.len() {
+        assert!(CHORE_MS[n].1 <= MINUTE_MS && CHORE_MS[n].1 > MIN_SLICE_MS);
+        n += 1;
+    }
 };

@@ -11,6 +11,7 @@ import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
 import { beverage } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
+import { workedLine } from "./chore-work";
 
 export const ROOMS: Record<string, Name> = {
   salon: { tr: "Salon", en: "Living room" },
@@ -642,6 +643,8 @@ function wardrobeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: str
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null; result?: string | null }, lang: Lang): string {
   const dressed = wardrobeLine(r, lang);
   if (dressed) return dressed;
+  const worked = workedLine(r, lang);
+  if (worked) return worked;
   const poured = pouredLine(r, lang);
   if (poured) return poured;
   const eaten = eatenOf(r);

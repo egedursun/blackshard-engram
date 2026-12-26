@@ -1,6 +1,7 @@
 use super::life::LifeWrite;
 use super::{Out, Playing, Stage};
 use crate::anims;
+use crate::chores::{self as work, Work, Worked};
 use crate::layout::{point, Item};
 use crate::life::{self, Kind};
 use crate::path::distance;
@@ -11,7 +12,7 @@ use crate::rules::ROBOT_PREFIX;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Errand {
     Walking { arrive: i64 },
-    Working { end: i64 },
+    Working { start: i64, end: i64 },
 }
 
 #[derive(Clone, Debug)]
@@ -24,6 +25,55 @@ pub struct RobotChore {
 }
 
 impl Stage {
+    pub(crate) fn life_chores(&mut self, worked: Worked) {
+        self.life.worked = worked;
+    }
+
+    fn worked(&self, name: &str) -> u64 {
+        work::index(name).map_or(0, |n| self.life.worked[n])
+    }
+
+    pub(crate) fn chore_work(&self, name: &str) -> Option<Work> {
+        work::work_of(name, self.worked(name))
+    }
+
+    pub(crate) fn chore_ms(&self, name: &str) -> Option<u64> {
+        let worked = self.worked(name);
+        (worked > 0).then(|| work::plan_ms(name, worked))
+    }
+
+    fn chore_ran(&mut self, name: &'static str, ran_ms: u64, out: &mut Out) {
+        let Some(n) = work::index(name) else { return };
+        let before = self.life.worked[n];
+        let after = work::worked_after(name, before, ran_ms);
+        if after != before {
+            self.life.worked[n] = after;
+            out.life.push(LifeWrite::Worked { chore: name, ms: after });
+        }
+    }
+
+    pub(crate) fn chore_cut(&mut self, name: &'static str, ran: i64, out: &mut Out) {
+        let ran_ms = u64::try_from(ran.max(0)).unwrap_or(0) * 1000 / self.rules.life_pace_permille.max(1);
+        self.chore_ran(name, ran_ms, out);
+    }
+
+    pub(crate) fn chore_done(&mut self, name: &str) {
+        if let Some(n) = work::index(name) {
+            self.life.worked[n] = 0;
+        }
+    }
+
+    pub(crate) fn errand_cut(&mut self, aid: &str, now: i64, out: &mut Out) {
+        let Some(at) = self.life.errands.iter().position(|e| e.aid == aid) else {
+            return;
+        };
+        let e = self.life.errands.remove(at);
+        if let Errand::Working { start, .. } = e.phase {
+            let ran_ms = u64::try_from((now - start).max(0)).unwrap_or(0) * 1000 / self.rules.pace_permille.max(1);
+            self.chore_ran(e.kind.name, ran_ms, out);
+        }
+    }
+
     pub(crate) fn idle_robots(&self, now: i64) -> usize {
         self.docks.iter().filter(|d| d.occupied && d.ready_at <= now).count()
     }
@@ -57,7 +107,7 @@ impl Stage {
     fn errand_start(&mut self, at: i64, e: &RobotChore, out: &mut Out) -> i64 {
         let anim = life::anim_of(e.kind.name, None);
         let timing = anims::timing(&anim);
-        let end = at + self.scaled(life::base_ms(e.kind.name) as i64);
+        let end = at + self.scaled(work::plan_ms(e.kind.name, self.worked(e.kind.name)) as i64);
         let facing = super::heading_of(point(e.copy.stand), point(e.copy.look));
         if let Some(a) = self.actors.get_mut(&e.aid) {
             a.walk = None;
@@ -109,10 +159,10 @@ impl Stage {
             match e.phase {
                 Errand::Walking { arrive } if now >= arrive => {
                     let end = self.errand_start(arrive, &e, out);
-                    e.phase = Errand::Working { end };
+                    e.phase = Errand::Working { start: arrive, end };
                     kept.push(e);
                 }
-                Errand::Working { end } if now >= end => {
+                Errand::Working { end, .. } if now >= end => {
                     if let Some(a) = self.actors.get_mut(&e.aid) {
                         if let Some(p) = a.playing.as_mut() {
                             p.ended = true;
@@ -121,6 +171,7 @@ impl Stage {
                         a.at = e.stops.last().copied().unwrap_or(a.at);
                     }
                     self.robot_home(&e.aid, false, visible, end.max(now - 1), out);
+                    self.chore_done(e.kind.name);
                     out.life.push(LifeWrite::Chore(e.kind.name));
                 }
                 _ => kept.push(e),
@@ -133,8 +184,178 @@ impl Stage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::body::life::{Ask, Reason, Request, Tick};
     use crate::body::Settings;
+    use crate::life::LifeSettings;
+    use crate::protocol::LifeStatus;
     use crate::rules::RULES;
+    use std::sync::atomic::AtomicI64;
+    use std::sync::Arc;
+
+    const JOB: &str = "job";
+
+    fn tick(now: i64) -> Tick<'static> {
+        Tick {
+            now,
+            skew: 0,
+            open: true,
+            hold: false,
+            visible: false,
+            alive: true,
+            holder: Some(JOB),
+            running_jobs: &[],
+            offset_ms: 0,
+        }
+    }
+
+    fn living() -> Stage {
+        let mut st = stage();
+        st.life_load(1, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&RULES), None, 0);
+        st.life_tick(&tick(0), &mut Out::default());
+        st
+    }
+
+    fn ask(st: &mut Stage, name: &str, now: i64, out: &mut Out) -> crate::body::life::Outcome {
+        let asked = [Request {
+            kind: life::kind(name).unwrap(),
+            variant: None,
+            minutes: None,
+            book: None,
+            wear: None,
+            game: None,
+        }];
+        let ask = Ask {
+            job: JOB,
+            source: "chat",
+            embodied: true,
+            asked: &asked,
+            stop: false,
+            now: false,
+            holder: Some(JOB),
+            hold: false,
+        };
+        st.life_request(&ask, now, out).0.remove(0)
+    }
+
+    fn started(out: &Out, actor: &str, animation: &str) -> AnimationStart {
+        out.events
+            .iter()
+            .find_map(|e| match e {
+                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == animation => Some(a.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{actor} never started {animation}"))
+    }
+
+    fn rows(out: &Out, status: LifeStatus) -> Vec<crate::activity::LifeRow> {
+        out.life
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.status == status => Some((**r).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn run(st: &mut Stage, from: i64, to: i64) -> Out {
+        let mut out = Out::default();
+        let mut t = from;
+        while t <= to {
+            st.life_tick(&tick(t), &mut out);
+            t += 1_000;
+        }
+        out
+    }
+
+    fn dishes() -> usize {
+        crate::chores::index("dishes").unwrap()
+    }
+
+    #[test]
+    fn the_engram_cut_at_25_seconds_into_the_dishes_resumes_with_35_seconds_of_loop_and_finishing_clears_it() {
+        let mut st = living();
+        let mut out = Out::default();
+        let first = ask(&mut st, "dishes", 1_000, &mut out);
+        assert_eq!(first.work, None);
+        let fresh = started(&out, crate::rules::AGENT, "dishes");
+        assert_eq!(fresh.first_cycle_ms, 60_000, "a fresh chore is as long as before");
+        run(&mut st, 2_000, fresh.start + 24_000);
+        let mut out = Out::default();
+        st.life_cut(fresh.start + 25_000, None, Reason::Cut, &mut out);
+        assert!(out.life.contains(&LifeWrite::Worked { chore: "dishes", ms: 22_800 }), "{:?}", out.life);
+        let cut = rows(&out, LifeStatus::Cut).remove(0);
+        let told = Work {
+            done_ms: 22_800,
+            left_ms: 35_000,
+        };
+        assert_eq!(cut.shown.as_deref().and_then(Work::parse), Some(told));
+        let result: serde_json::Value = serde_json::from_str(cut.result.as_deref().unwrap()).unwrap();
+        assert_eq!(result["work"], serde_json::json!({ "done_ms": 22_800, "left_ms": 35_000 }));
+        assert_eq!(st.life.worked[dishes()], 22_800);
+        let again = fresh.start + 60_000;
+        run(&mut st, fresh.start + 26_000, again - 1_000);
+        let mut out = Out::default();
+        let second = ask(&mut st, "dishes", again, &mut out);
+        assert_eq!(second.work, Some(told), "the live result tells the progress");
+        let resumed = started(&out, crate::rules::AGENT, "dishes");
+        assert_eq!(resumed.first_cycle_ms, 2_200 + 35_000, "the enter, then only the 35 seconds left");
+        assert_eq!(second.expected_end, Some(resumed.start + 37_200));
+        let out = run(&mut st, again + 1_000, resumed.start + 38_000);
+        assert_eq!(rows(&out, LifeStatus::Done).len(), 1);
+        assert!(
+            out.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::AnimationStop(s) if s.animation == "dishes" && !s.cut)),
+            "the exit plays"
+        );
+        assert_eq!(st.life.worked[dishes()], 0, "a done chore starts from nothing");
+        assert_eq!(st.chore_ms("dishes"), None);
+    }
+
+    #[test]
+    fn a_robot_resumes_the_work_left_keeps_its_own_cut_short_work_and_finishing_clears_it() {
+        let mut st = stage();
+        let mut worked = [0; crate::chores::COUNT];
+        worked[dishes()] = 22_800;
+        st.life_chores(worked);
+        let dishes_kind = life::kind("dishes").unwrap();
+        let aid = st.robot_chore(dishes_kind, 0, true, &mut Out::default()).unwrap();
+        let Errand::Walking { arrive } = st.life.errands[0].phase else {
+            panic!("walking first")
+        };
+        let mut out = Out::default();
+        st.errands_tick(arrive, true, &mut out);
+        let a = started(&out, &aid, "dishes");
+        assert_eq!(a.first_cycle_ms, 2_200 + 35_000, "the robot plans only what is left");
+        let mut out = Out::default();
+        st.robots_close(true, a.start + 12_200, &mut out);
+        assert_eq!(
+            out.life,
+            [LifeWrite::Worked { chore: "dishes", ms: 32_800 }],
+            "a robot sent home keeps its work"
+        );
+        assert!(st.life.errands.is_empty());
+        let mut st = stage();
+        let mut worked = [0; crate::chores::COUNT];
+        worked[dishes()] = 57_000;
+        st.life_chores(worked);
+        let aid = st.robot_chore(dishes_kind, 0, true, &mut Out::default()).unwrap();
+        let Errand::Walking { arrive } = st.life.errands[0].phase else {
+            panic!("walking first")
+        };
+        let mut out = Out::default();
+        st.errands_tick(arrive, true, &mut out);
+        let a = started(&out, &aid, "dishes");
+        assert_eq!(
+            a.first_cycle_ms,
+            2_200 + crate::rules::chores::MIN_SLICE_MS as i64,
+            "a nearly done chore still plays its minimum slice"
+        );
+        let mut out = Out::default();
+        st.errands_tick(a.start + a.first_cycle_ms, true, &mut out);
+        assert_eq!(out.life, [LifeWrite::Chore("dishes")]);
+        assert_eq!(st.life.worked[dishes()], 0);
+    }
 
     fn stage() -> Stage {
         Stage::new(RULES, Settings::defaults(&RULES))

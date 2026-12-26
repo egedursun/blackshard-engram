@@ -1209,6 +1209,7 @@ pub(crate) mod tests {
                             chore,
                             waited_ms: waited,
                             stage,
+                            worked_ms: u64::from(stage - 1) * 15_000,
                         })
                         .collect();
                     all.push(Seen { at, chores, ..bedroom() });

@@ -314,6 +314,8 @@ impl Stage {
         if !actor.robot || actor.back.is_some() {
             return;
         }
+        self.errand_cut(aid, now, out);
+        let Some(actor) = self.actors.get(aid) else { return };
         let Some(d) = actor.dock else {
             self.stop(aid, now, out);
             if let Some(a) = self.actors.remove(aid) {

@@ -696,6 +696,7 @@ fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
         .or_else(|| played_lines(t, words))
         .or_else(|| read_lines(t, words))
+        .or_else(|| crate::chores::told_lines(t, words, told_line))
         .unwrap_or_else(|| told_line(t, words).into_iter().collect())
 }
 
