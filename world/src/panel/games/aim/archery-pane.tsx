@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArcheryView, ArrowView, GameView } from "../../../protocol";
 import { lookFor } from "../../../character/outfit";
 import { character } from "../../../settings/character";
-import { usePresence } from "../../status";
+import { usePresence } from "../../presence-context";
 import { Button } from "../../../ui/button";
 import { cn } from "../../../ui/utils";
 import { useSkillHost } from "../skill3d/use-host";

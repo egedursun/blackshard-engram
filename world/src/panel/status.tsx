@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Coachmark, Needs, NEED_ORDER, StatusCard, type NeedMeter } from "../ui/status-card";
 import { needName } from "../names";
 import { phraseOf, robotsLine, robotsWaitLine, STATES } from "../presence/phrases";
-import { EMPTY, PresenceStore, type Presence } from "../presence/store";
+import type { Presence } from "../presence/store";
+import { usePresence } from "./presence-context";
 import { useController, usePanel, useTr } from "./hooks";
 import type { Lang } from "./strings";
 import { aboutEngram, useEngram } from "./engram";
@@ -14,12 +15,6 @@ import type { CalendarView } from "../protocol";
 export const COACH_KEY = "engram-world-coach-seen";
 const WAITING_TOOLS = new Set(["agent_wait", "agent_status"]);
 
-export const PresenceContext = createContext<PresenceStore | null>(null);
-
-export function usePresence(): Presence {
-  const store = useContext(PresenceContext);
-  return useSyncExternalStore(store?.subscribe ?? (() => () => {}), store?.get ?? (() => EMPTY));
-}
 
 export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" | "closed" = "open"): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean; asking?: boolean } {
   if (socket === "closed") return { text: STATES.offline[lang], tone: "quiet" };
