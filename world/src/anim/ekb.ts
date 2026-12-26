@@ -1,3 +1,5 @@
+import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
+import { SERVED, mealMove } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { DRINKS } from "../items/drinks";
 import type { Group } from "./kits/types";
@@ -68,11 +70,27 @@ const leisure: [string, string][] = [
   ["nap.hanging_chair", "hanging_chair"],
   ["nap.window_seat", "window_seat"],
   ["tv", "tv"],
+  ["guitar", "guitar"],
+  ["violin", "violin"],
+  ["piano", "piano"],
+  ["harp", "harp"],
+  ["flute", "flute"],
   ["cigarette", "ashtray_stand"],
   ["cigar", "cigar_chair"],
   ["tea", "samovar"],
   ["turkish_coffee", "sand_stove"],
   ["ice_cream", "ice_cream_counter"],
+  ["face_wash", "washbasin"],
+  ["shave", "washbasin"],
+  ["beard_trim", "washbasin"],
+  ["hair_comb", "washbasin"],
+  ["hair_dry", "washbasin"],
+  ["face_mask", "washbasin"],
+  ["cream", "washbasin"],
+  ["makeup", "vanity"],
+  ["nail_clip", "vanity"],
+  ["nail_polish", "vanity"],
+  ["perfume", "vanity"],
   ["video_game", "game_console"],
   ["arcade", "arcade_cabinet"],
   ["pinball", "pinball_machine"],
@@ -173,7 +191,10 @@ export const EXTRA_IDS: EkbLine[] = [
   { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
   { id: "darts_game", group: "idle_time", item: "dartboard", section: "B.1" },
   { id: "pool_game", group: "idle_time", item: "pool_table", section: "B.1" },
+  ...BEVERAGES.map((b): EkbLine => ({ id: moveOf(b), group: b.served === "cold" ? "activity" : "idle_time", item: b.served === "cold" ? "synthesizer_food" : "coffee_machine", section: "B.1" })),
+  ...CORNER_WINES.map((id): EkbLine => ({ id: `wine.${id}`, group: "idle_time", item: "wine_corner", section: "B.1" })),
   ...SNACKS.map((s): EkbLine => ({ id: moveId(s), group: "idle_time", item: s.item, section: "B.1" })),
+  ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
 ];
 

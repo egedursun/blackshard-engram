@@ -1,3 +1,6 @@
+import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
+import { drink as barDrink } from "../items/drinks";
+import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
@@ -21,7 +24,7 @@ export const TOOL_GROUPS = {
   files: { tr: "Dosyalar üzerinde çalışıyor", en: "Working on files" },
   computer: { tr: "Bilgisayarda çalışıyor", en: "Working at the computer" },
   robots: { tr: "Robotlara iş veriyor", en: "Giving the robots work" },
-  plans: { tr: "Planlarını düzenliyor", en: "Organising its plans" },
+  plans: { tr: "Planlarını düzenliyor", en: "Organizing its plans" },
   reach: { tr: "Birine yazıyor", en: "Writing to someone" },
   ask: { tr: "Sana bir soru soruyor", en: "Asking you a question" },
   dna: { tr: "DNA'sını inceliyor", en: "Studying its DNA" },
@@ -68,6 +71,26 @@ export function toolGroup(id: string): ToolGroup | null {
   for (const [re, group] of GROUP_OF) if (re.test(base)) return group;
   return null;
 }
+
+const POURING: Record<string, Phrase> = {
+  drink: { tr: "{x} içiyor", en: "Drinking {x}" },
+  coffee: { tr: "{x} hazırlıyor", en: "Making {x}" },
+  wine: { tr: "{x} içiyor", en: "Having a glass of {x}" },
+};
+
+function pouring(kind: string, tr: string, en: string): Phrase {
+  const up = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+  return { tr: up(POURING[kind].tr.replace("{x}", tr), "tr"), en: up(POURING[kind].en.replace("{x}", en), "en") };
+}
+
+const POURED: Record<string, Phrase> = Object.fromEntries([
+  ...BEVERAGES.map((b) => [moveOf(b), pouring(b.served === "cold" ? "drink" : "coffee", b.tr, b.a)]),
+  ...CORNER_WINES.map((id) => [`wine.${id}`, pouring("wine", barDrink(id)!.tr, barDrink(id)!.en)]),
+]);
+
+const firstUpper = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+
+export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.map((m) => [`eat.${m.id}`, { tr: `${firstUpper(m.tr, "tr")} yiyor`, en: `Eating ${m.en_a}` }]));
 
 const EATING: Record<string, Phrase> = Object.fromEntries(
   SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
@@ -155,11 +178,27 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   "nap.hanging_chair": { tr: "Asılı koltukta kestiriyor", en: "Napping in the hanging chair" },
   "nap.window_seat": { tr: "Seyir koltuğunda kestiriyor", en: "Napping in the window seat" },
   tv: { tr: "Televizyon izliyor", en: "Watching TV" },
+  guitar: { tr: "Gitar çalıyor", en: "Playing the guitar" },
+  violin: { tr: "Keman çalıyor", en: "Playing the violin" },
+  piano: { tr: "Piyano çalıyor", en: "Playing the piano" },
+  harp: { tr: "Arp çalıyor", en: "Playing the harp" },
+  flute: { tr: "Flüt çalıyor", en: "Playing the flute" },
   cigarette: { tr: "Terasta sigara içiyor", en: "Smoking a cigarette on the terrace" },
   cigar: { tr: "Terasta puro içiyor", en: "Smoking a cigar on the terrace" },
   tea: { tr: "Semaverden çay içiyor", en: "Having tea from the samovar" },
   turkish_coffee: { tr: "Kumda Türk kahvesi pişiriyor", en: "Making Turkish coffee on hot sand" },
   ice_cream: { tr: "Terasta dondurma yiyor", en: "Having ice cream on the terrace" },
+  face_wash: { tr: "Yüzünü yıkıyor", en: "Washing their face" },
+  shave: { tr: "Tıraş oluyor", en: "Shaving" },
+  beard_trim: { tr: "Sakalını düzeltiyor", en: "Trimming their beard" },
+  hair_comb: { tr: "Saçını tarıyor", en: "Combing their hair" },
+  hair_dry: { tr: "Saçını fönle kurutuyor", en: "Blow-drying their hair" },
+  face_mask: { tr: "Yüzüne maske yapıyor", en: "Putting on a face mask" },
+  cream: { tr: "Yüzüne krem sürüyor", en: "Putting cream on their face" },
+  makeup: { tr: "Makyaj yapıyor", en: "Doing their makeup" },
+  nail_clip: { tr: "Tırnaklarını kesiyor", en: "Clipping their nails" },
+  nail_polish: { tr: "Tırnaklarına oje sürüyor", en: "Painting their nails" },
+  perfume: { tr: "Parfüm sıkıyor", en: "Putting on perfume" },
   video_game: { tr: "Konsolda oyun oynuyor", en: "Playing a console game" },
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
@@ -177,6 +216,8 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  ...POURED,
+  ...MEAL_PHRASES,
   ...EATING,
 };
 

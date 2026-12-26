@@ -5,13 +5,15 @@ import { BENCH_SEAT } from "../../../items/corridor";
 import { house } from "../../../house";
 import { forwardOf } from "../../../layout";
 import { spot } from "../../spots";
-import type { Frame } from "../../frame";
+import { posture, toWorld, type Frame } from "../../frame";
+import { fk, jointPoint } from "../../ik";
 import { hunch, nudge, seatHips } from "../../stance";
 import { DIM } from "../../../character/rig";
 import { body, bump, CAMERA_HEADING, clamp01, num, seated, smooth, spotOf, vec, type Seat } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { local, MOVE, origin, plantStep, posed, reachTo, sitDown, stand } from "./common";
 import { baseExitTime, baseStop } from "../naptime";
+import * as Facet from "../../../items/facet";
 
 export const SEATS = {
   bench: { height: BENCH_SEAT - 0.012 + 0.03, z: 0.06, front: 0.32, feet: 0.44 },
@@ -32,6 +34,10 @@ export const WINDOW_MOVE = {
   probe: 3,
   inset: 0.04,
   point: 0.46,
+  pointing: "R" as "L" | "R",
+  reachYaw: 0.25,
+  reachEase: 0.15,
+  elbow: [-1, -1, -0.3] as [number, number, number],
   inSteps: { out: 0.22, sit: 0.72 },
   outSteps: { turn: 0.3, rise: 0.75 },
   cut: 0.5,
@@ -206,7 +212,17 @@ function windowLoop(s: Spot, f: Frame, t: number): Frame {
   const head = body(f, [0, 1.25, 0.1]);
   const dir = new THREE.Vector3(light[0] - head[0], light[1] - head[1], light[2] - head[2]).normalize().multiplyScalar(W.point);
   const sh = body(f, [-0.18, 1.07, 0.05]);
-  reachTo(f, "R", [sh[0] + dir.x, sh[1] + dir.y, sh[2] + dir.z], follow, { elbow: [-1, -1, -0.3], wrist: [-0.2, 0, 0] });
+  const o = new THREE.Vector3(...body(f, [0, 0, 0]));
+  const axis = (v: Vec3) => new THREE.Vector3(...body(f, v)).sub(o);
+  const [side, up, fwd] = [axis([1, 0, 0]), axis([0, 1, 0]), axis([0, 0, 1])];
+  const yaw = Math.atan2(dir.dot(side), dir.dot(fwd));
+  const lean = Math.asin(Math.max(-1, Math.min(1, dir.dot(up) / W.point)));
+  const kept = W.reachYaw - W.reachEase * Math.log1p(Math.exp((W.reachYaw - yaw) / W.reachEase));
+  const aim = new THREE.Vector3(...sh)
+    .addScaledVector(side, W.point * Math.sin(kept) * Math.cos(lean))
+    .addScaledVector(up, W.point * Math.sin(lean))
+    .addScaledVector(fwd, W.point * Math.cos(kept) * Math.cos(lean));
+  reachTo(f, W.pointing, [aim.x, aim.y, aim.z], follow, { elbow: W.elbow, wrist: [-0.2, 0, 0] });
   const far = s.model(0.4 * Math.sin(t * 0.6), W.lightY, windowDepth(s));
   f.look = follow > 0.05 ? { p: light, w: W.lookW } : { p: far, w: W.farW };
   return f;
@@ -257,10 +273,23 @@ function windowFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const from = info.from;
   if (phase !== "exit" || !from) return f;
   const k = smooth(Math.min(1, t / WINDOW_MOVE.exit / WINDOW_MOVE.handBlend));
+  const sk = fk(posture(f));
   for (const side of ["L", "R"] as const) {
     const a = from.hands[side];
     const b = f.hands[side];
-    if (a && b && a.w >= 0.999) f.hands[side] = { ...b, p: [a.p[0] + (b.p[0] - a.p[0]) * k, a.p[1] + (b.p[1] - a.p[1]) * k, a.p[2] + (b.p[2] - a.p[2]) * k] };
+    if (!a || !b || a.w < 0.999) continue;
+    const mix = (x?: Vec3, y?: Vec3) => (x && y ? ([0, 1, 2].map((i) => x[i] + (y[i] - x[i]) * k) as Vec3) : y);
+    if (side !== WINDOW_MOVE.pointing) {
+      f.hands[side] = { ...b, p: mix(a.p, b.p)! };
+      continue;
+    }
+    const sh = new THREE.Vector3(...toWorld(f, jointPoint(sk, `upperArm.${side}`).toArray()));
+    const da = new THREE.Vector3(...a.p).sub(sh);
+    const db = new THREE.Vector3(...b.p).sub(sh);
+    const len = da.length() + (db.length() - da.length()) * k;
+    const way = new THREE.Quaternion().setFromUnitVectors(da.clone().normalize(), db.clone().normalize());
+    const p = da.normalize().applyQuaternion(new THREE.Quaternion().slerp(way, k)).multiplyScalar(len).add(sh);
+    f.hands[side] = { ...b, p: [p.x, p.y, p.z], elbow: mix(a.elbow, b.elbow), wrist: mix(a.wrist, b.wrist) };
   }
   return f;
 }
@@ -317,8 +346,8 @@ function windowFx(live: Live) {
   const W = WINDOW_MOVE;
   const star = new THREE.Group();
   star.name = "fx.passing";
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), fxMat("#fff3c4", 3.0));
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.03, 0.6, 8), fxMat("#bfe9ff", 1.6, 0.6));
+  const core = new THREE.Mesh(Facet.ball(0.05), fxMat("#fff3c4", 3.0));
+  const tail = new THREE.Mesh(Facet.cylinder(0.004, 0.03, 0.6, 8), fxMat("#bfe9ff", 1.6, 0.6));
   tail.rotation.z = Math.PI / 2;
   tail.position.x = -0.32;
   core.name = tail.name = "fx.passing";

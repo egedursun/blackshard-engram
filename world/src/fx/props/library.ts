@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const MAGNIFIER = { handle: 0.13, lensR: 0.062, rim: 0.009 };
 export const PHOTO = { w: 0.16, d: 0.125, image: [0.136, 0.1] as [number, number] };
@@ -28,3 +29,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

@@ -62,7 +62,10 @@ export function changelogSection(text, version) {
   if (start < 0) return "";
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((l) => /^##\s/.test(l));
-  return (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
+  return (end < 0 ? rest : rest.slice(0, end))
+    .filter((l) => !/^\[[^\]]+\]:\s*\S+/.test(l))
+    .join("\n")
+    .trim();
 }
 
 export const WINDOWS_NOTE =

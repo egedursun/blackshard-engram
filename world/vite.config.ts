@@ -37,7 +37,7 @@ export const STARTUP_JS_MAX = 2.75 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /node_modules[\\/]react-markdown[\\/]/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -76,6 +76,36 @@ export function startupBudget(): Plugin {
     generateBundle(_, bundle) {
       const found = startupProblems(bundle as unknown as Record<string, { type: string }>);
       if (found.length) this.error(`startup budget: ${found.join("; ")}`);
+    },
+  };
+}
+
+export const SHIKI_THEME = /[\\/]@shikijs[\\/]themes[\\/]dist[\\/]([\w-]+)\.mjs$/;
+
+export const SHIKI_ONIGURUMA = /[\\/]@shikijs[\\/]engine-oniguruma[\\/]/;
+
+export function shippedThemes(bundle: Record<string, { type: string }>): string[] {
+  const chunks = Object.values(bundle).filter((c): c is BuiltChunk => c.type === "chunk");
+  return [...new Set(chunks.flatMap((c) => c.moduleIds.map((id) => id.match(SHIKI_THEME)?.[1]).filter((t): t is string => !!t)))].sort();
+}
+
+export function highlightProblems(bundle: Record<string, { type: string }>): string[] {
+  const problems: string[] = [];
+  const themes = shippedThemes(bundle);
+  if (themes.length > 1) problems.push(`${themes.length} code colour themes ship (${themes.join(", ")}); the chat highlighter uses one`);
+  for (const c of Object.values(bundle).filter((c): c is BuiltChunk => c.type === "chunk")) {
+    if (c.moduleIds.some((id) => SHIKI_ONIGURUMA.test(id))) problems.push(`${c.fileName} ships the Oniguruma regex engine; code colouring uses the JavaScript engine`);
+  }
+  return problems;
+}
+
+export function highlightBudget(): Plugin {
+  return {
+    name: "engram-world-highlight-budget",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const found = highlightProblems(bundle as unknown as Record<string, { type: string }>);
+      if (found.length) this.error(`highlight budget: ${found.join("; ")}`);
     },
   };
 }
@@ -187,7 +217,7 @@ const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), musicFiles()],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles()],
   server: {
     port: 5390,
     strictPort: true,
@@ -211,6 +241,7 @@ export default defineConfig({
             { name: "markdown", test: /node_modules[\\/](react-markdown|remark-[\w-]+|micromark[\w-]*|mdast-[\w-]+|hast-[\w-]+|unist-[\w-]+|unified|vfile[\w-]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|decode-named-character-reference|character-entities[\w-]*|ccount|escape-string-regexp|markdown-table|longest-streak|zwitch|html-url-attributes|estree-util-is-identifier-name|trim-lines|inline-style-parser|style-to-[\w-]+)[\\/]/, priority: 20 },
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
+            { name: "dishes", test: LAZY[2], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "scene", test: /[\\/]src[\\/](anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
             { name: "words", test: /[\\/]src[\\/]panel[\\/](strings|field-words)\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
           ],
@@ -221,7 +252,7 @@ export default defineConfig({
   test: {
     testTimeout: 180000,
     projects: [
-      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node", setupFiles: ["tests/moves.ts"] } },
+      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
       { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },

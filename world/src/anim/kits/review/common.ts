@@ -85,7 +85,7 @@ function backOut(from: Frame, to: { x: number; y: number }, k: number, seconds: 
   return walkAlong(path, path.length * smooth(clamp01(k)), t, undefined, undefined, heading, undefined, easedSpeed(path.length, seconds));
 }
 
-export type DeskOpts = { workGap: number; extraIn: number; extraOut: number; flip?: boolean };
+export type DeskOpts = { workGap: number; extraIn: number; extraOut: number; flip?: boolean; wide?: number };
 
 export function deskEnter(o: DeskOpts): number {
   return DESK_SIT.enter + o.extraIn;
@@ -96,7 +96,8 @@ export function deskExit(o: DeskOpts): number {
 }
 
 export function planOf(s: Spot, o: DeskOpts): ChairPlan {
-  const plan = chairPlan(s, 0, undefined, o.workGap);
+  const base = chairPlan(s, 0, undefined, o.workGap);
+  const plan = o.wide === undefined ? base : { ...base, cutWide: o.wide };
   if (!o.flip) return plan;
   const r = rightOf(plan.work.heading);
   const d = DESK_SIT.side;

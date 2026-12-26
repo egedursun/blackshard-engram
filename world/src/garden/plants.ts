@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { G } from "../items/kit";
 import { TONES } from "../scene/theme";
 import { plantInfo, TOP } from "./catalog";
+import * as Facet from "../items/facet";
 
 const T = TONES.greenhouse;
 
@@ -31,7 +32,7 @@ function geo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometr
 }
 
 function prism(top: number, bottom: number, h: number): THREE.BufferGeometry {
-  return new THREE.CylinderGeometry(top * DETAIL.corner, bottom * DETAIL.corner, h, DETAIL.side, 1).rotateY(DETAIL.turn);
+  return Facet.cylinder(top * DETAIL.corner, bottom * DETAIL.corner, h, DETAIL.side, 1).rotateY(DETAIL.turn);
 }
 
 function bars(list: [number, number, number, number, number, number][]): THREE.BufferGeometry {
@@ -64,10 +65,10 @@ function steppedArch(): THREE.BufferGeometry {
   ]);
 }
 
-const LEAF = () => geo("leaf", () => new THREE.SphereGeometry(1, DETAIL.leaf[0], DETAIL.leaf[1]));
+const LEAF = () => geo("leaf", () => Facet.stone(1, DETAIL.leaf[0], DETAIL.leaf[1]));
 const BALL = () => geo("ball", () => G.bev(2, 2, 2, DETAIL.fruit).clone());
 const ROD = () => geo("rod", () => prism(1, 1, 1).translate(0, 0.5, 0));
-const CONE = () => geo("cone", () => new THREE.ConeGeometry(DETAIL.corner, 1, DETAIL.side, 1).rotateY(DETAIL.turn).translate(0, 0.5, 0));
+const CONE = () => geo("cone", () => Facet.cone(DETAIL.corner, 1, DETAIL.side, 1).rotateY(DETAIL.turn).translate(0, 0.5, 0));
 const DISC = () => geo("disc", () => prism(1, 1, 1));
 const RIB = () => geo("rib", () => prism(1, 1, 1).translate(0, 0.5, 0));
 const HOOP = () => geo("hoop", squareHoop);
