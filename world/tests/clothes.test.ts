@@ -364,7 +364,7 @@ describe("accessories", () => {
         }
   });
 
-  it("lets a bun rise through the hat and sits a hat on top of an afro", () => {
+  it("lets a bun rise through the hat and presses an afro under it inside its own height and width", () => {
     for (const piece of ["hat", "beanie", "cap"]) {
       const bun = dressed({ hair: hair("bun"), head: worn(piece, "red") });
       const plain = slabsOf(dressed({ hair: hair("bun") }));
@@ -378,7 +378,25 @@ describe("accessories", () => {
         expect(apart, piece).toBe(true);
       }
       const afro = dressed({ hair: hair("afro"), head: worn(piece, "red") });
-      expect(slabsOf(afro)).toEqual(slabsOf(dressed({ hair: hair("afro") })));
+      const bare = dressed({ hair: hair("afro") });
+      const tallest = (r: ReturnType<typeof dressed>) => Math.max(...[...named(r.root, "body.hat", "head"), ...named(r.root, "body.hair", "head")].map((m) => new THREE.Box3().setFromObject(m).max.y));
+      expect(tallest(afro), piece).toBeLessThanOrEqual(tallest(bare) + 1e-6);
+      const reach = (r: ReturnType<typeof dressed>, name: string) => new THREE.Box3().setFromObject(named(r.root, name, "head")[0]);
+      const rings = named(afro.root, "body.hat", "head").filter((m) => m.rotation.x === 0 && size(m).y > 0.014);
+      const x = Math.max(...rings.map((m) => Math.abs(m.position.x) + size(m).x / 2));
+      const ringBase = Math.min(...rings.map((m) => m.position.y - size(m).y / 2));
+      const ringTop = Math.max(...rings.map((m) => m.position.y + size(m).y / 2));
+      for (const b of slabsOf(afro)) {
+        expect(b[4], piece).toBeLessThan(ringTop);
+        if (Math.max(Math.abs(b[0]), Math.abs(b[3])) > x) expect(b[4], piece).toBeLessThanOrEqual(ringBase + 1e-6);
+      }
+      expect(Math.max(...slabsOf(afro).map((b) => b[4]))).toBeLessThan(Math.max(...slabsOf(bare).map((b) => b[4])));
+      for (const m of named(afro.root, "body.hat", "head")) {
+        const b = new THREE.Box3().setFromObject(m);
+        const all = reach(bare, "body.hair");
+        expect(b.min.x, piece).toBeGreaterThanOrEqual(all.min.x - 1e-6);
+        expect(b.max.x, piece).toBeLessThanOrEqual(all.max.x + 1e-6);
+      }
     }
   });
 

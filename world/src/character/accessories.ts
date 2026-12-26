@@ -84,16 +84,17 @@ function head(t: Tailor, g: Garment): void {
   const afro = hair.some((b) => b[0] < -(H.w / 2 + 0.03));
   const knot = hair.filter((b) => b[1] > top + K.knot);
   const knotBox = knot.length ? ([Math.min(...knot.map((b) => b[0])), 0, Math.min(...knot.map((b) => b[2])), Math.max(...knot.map((b) => b[3])), 0, Math.max(...knot.map((b) => b[5]))] as Slab) : null;
-  const span = afro ? Math.max(...hair.map((b) => b[3])) - Math.min(...hair.map((b) => b[0])) : H.w;
-  const deep = afro ? Math.max(...hair.map((b) => b[5])) - Math.min(...hair.map((b) => b[2])) : H.d;
-  const cz = afro ? (Math.max(...hair.map((b) => b[5])) + Math.min(...hair.map((b) => b[2]))) / 2 : H.z;
+  const tall = piece === "hat" ? K.hat.crown.h + K.hat.crown.top.h : piece === "beanie" ? K.beanie.h : K.cap.h + K.cap.button.h;
   const grow = piece === "hat" ? K.hat.crown.grow : piece === "beanie" ? K.beanie.grow : K.cap.grow;
-  const base = afro ? (piece === "beanie" ? hairTop - K.beanie.band : hairTop - K.perch) : top - (piece === "hat" ? K.hat.band : piece === "beanie" ? K.beanie.band : K.cap.band);
-  const band = hair.filter((b) => b[1] < base && b[4] > base && b[1] <= top);
-  const wide = Math.max(H.w, ...band.map((b) => 2 * Math.max(Math.abs(b[0]), Math.abs(b[3]))));
-  const long = Math.max(H.d, ...band.map((b) => 2 * Math.max(Math.abs(b[2] - H.z), Math.abs(b[5] - H.z))));
-  const w = (afro && piece !== "hat" ? span : wide) + grow;
-  const d = (afro && piece !== "hat" ? deep : long) + grow;
+  const band = top - (piece === "hat" ? K.hat.band : piece === "beanie" ? K.beanie.band : K.cap.band);
+  const base = afro ? Math.min(band, hairTop - tall) : band;
+  const around = afro ? [] : hair.filter((b) => b[1] < base && b[4] > base && b[1] <= top);
+  const wide = Math.max(H.w, ...around.map((b) => 2 * Math.max(Math.abs(b[0]), Math.abs(b[3]))));
+  const long = Math.max(H.d, ...around.map((b) => 2 * Math.max(Math.abs(b[2] - H.z), Math.abs(b[5] - H.z))));
+  const cz = H.z;
+  const w = wide + grow;
+  const d = long + grow;
+  const foot = afro ? { x: Math.max(...hair.map((b) => Math.max(Math.abs(b[0]), Math.abs(b[3])))), z0: Math.min(...hair.map((b) => b[2])), z1: Math.max(...hair.map((b) => b[5])) } : null;
   const crown = (y0: number, y1: number, narrow = 0, ahead = 0): Crown => ({ x0: -(w - narrow) / 2, x1: (w - narrow) / 2, z0: cz - (d - narrow) / 2 + ahead, z1: cz + (d - narrow) / 2 + ahead, y0, y1 });
   const hole = knotBox && !afro ? knotBox : null;
   if (piece === "hat") {
@@ -103,8 +104,10 @@ function head(t: Tailor, g: Garment): void {
     ring(parent, c.main, low, hole, "body.hat", 0.012);
     ring(parent, c.main, high, hole, "body.hat", 0.01);
     ring(parent, c.deep, { ...crown(base + A.ribbon.lift, base + A.ribbon.lift + A.ribbon.h), x0: low.x0 - A.ribbon.grow / 2, x1: low.x1 + A.ribbon.grow / 2, z0: low.z0 - A.ribbon.grow / 2, z1: low.z1 + A.ribbon.grow / 2 }, hole, "body.hat", 0.004);
-    put(parent, w + A.brim.grow, A.brim.h, d + A.brim.grow + A.brim.front, c.main, 0, base + A.brim.h / 2, cz + A.brim.front / 2, "body.hat", 0.005);
-    if (!afro) press(t, crown(base, high.y1, A.crown.top.narrow), (b) => !!hole && b[1] > top + K.knot);
+    const bz0 = Math.max(cz - (d + A.brim.grow) / 2, foot ? foot.z0 : -Infinity);
+    const bz1 = Math.min(cz + (d + A.brim.grow) / 2 + A.brim.front, foot ? foot.z1 : Infinity);
+    put(parent, Math.min(w + A.brim.grow, foot ? 2 * foot.x : Infinity), A.brim.h, bz1 - bz0, c.main, 0, base + A.brim.h / 2, (bz0 + bz1) / 2, "body.hat", 0.005);
+    press(t, crown(base, high.y1, A.crown.top.narrow), (b) => !!hole && b[1] > top + K.knot);
     return;
   }
   if (piece === "beanie") {
@@ -117,7 +120,7 @@ function head(t: Tailor, g: Garment): void {
       const x = body.x0 + ((body.x1 - body.x0) * (i + 0.5)) / B.rib.n;
       put(parent, B.rib.w, B.h - B.cuff.h - 0.03, B.rib.d, c.deep, x, base + B.cuff.h + (B.h - B.cuff.h - 0.03) / 2, face(front, B.rib.d, 0.001), "body.hat", 0.001, false);
     }
-    if (!afro) press(t, body, (b) => !!hole && b[1] > top + K.knot);
+    press(t, body, (b) => !!hole && b[1] > top + K.knot);
     return;
   }
   const C = K.cap;
@@ -126,10 +129,11 @@ function head(t: Tailor, g: Garment): void {
   ring(parent, c.main, { ...body, z1: split + C.seam }, hole, "body.hat", 0.016);
   const slope = put(parent, body.x1 - body.x0, C.h, body.z1 - split, c.main, 0, base + C.h / 2 - C.dip, (split + body.z1) / 2, "body.hat", 0.016);
   slope.rotation.x = C.tilt;
+  ring(parent, c.main, { ...body, z0: split, y1: base + C.h * C.fill }, hole, "body.hat", 0.008);
   const brim = put(parent, (body.x1 - body.x0) * C.brim.w, C.brim.h, C.brim.d, c.main, 0, base + C.brim.h / 2 - C.dip, body.z1 + C.brim.d / 2 - C.brim.under, "body.hat", 0.005);
   brim.rotation.x = C.brim.tilt;
   if (!hole) put(parent, C.button.s, C.button.h, C.button.s, c.deep, 0, body.y1 + C.button.h / 2 - 0.002, (body.z0 + split) / 2, "body.hat", 0.004, false);
-  if (!afro) press(t, body, (b) => !!hole && b[1] > top + K.knot);
+  press(t, body, (b) => !!hole && b[1] > top + K.knot);
 }
 
 function eyes(t: Tailor, g: Garment): void {
@@ -175,7 +179,7 @@ function scarf(t: Tailor, g: Garment): void {
   const S = CUT.scarf;
   const c = clothOf(t, g, S.rough);
   const top = C.y + C.h / 2;
-  put(chest, S.ring.w, S.ring.h, S.ring.d, c.main, 0, top + S.ring.h / 2 - S.ring.drop, C.z - (C.d - S.ring.d) / 2 + 0.004, "body.scarf", 0.016);
+  put(chest, S.ring.w, S.ring.h, S.ring.d, c.main, 0, top + S.ring.h / 2 - S.ring.drop, C.z, "body.scarf", 0.016);
   const front = C.z + C.d / 2;
   for (const [i, sx] of [1, -1].entries()) {
     const h = S.tail.h - i * S.tail.step;

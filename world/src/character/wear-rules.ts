@@ -34,6 +34,8 @@ export const BOTTOMS: Record<string, BottomCut> = {
   leggings: { leg: "tight", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: true, elastic: true, rough: 0.55 },
 };
 
+export const REST = { margin: 0.0015, give: 0.005, tries: 8, shares: [1, 0.6, 0.3], tiny: 1e-4, thin: 0.004, lift: { step: 0.05, cap: 0.45, refine: 6, flat: 0.5, fold: 0.05, least: 0.3 } };
+
 export const PATTERN = { scale: { striped: 0.036, checked: 0.06, dotted: 0.034, camo: 0.045 }, dot: 0.22, camo: [0.46, 0.56], second: 640, shade: 450, khaki: "#b3a46e", tint: 550 };
 
 export type Waist = "seam" | "belt" | "sash";
@@ -117,20 +119,19 @@ export const CUT = {
   },
   socks: { short_socks: 0.07, long_socks: 0.2, over_knee_socks: 0.1, rib: { h: 0.012, grow: 0.003 }, rough: 0.95 },
   hat: {
-    hat: { band: 0.045, crown: { grow: 0.03, h: 0.065, top: { narrow: 0.03, h: 0.022 } }, brim: { grow: 0.085, h: 0.01, front: 0.012 }, ribbon: { h: 0.016, grow: 0.004, lift: 0.008 }, rough: 0.85 },
+    hat: { band: 0.045, crown: { grow: 0.024, h: 0.06, top: { narrow: 0.03, h: 0.02 } }, brim: { grow: 0.05, h: 0.01, front: 0.012 }, ribbon: { h: 0.016, grow: 0.004, lift: 0.008 }, rough: 0.85 },
     beanie: { band: 0.07, grow: 0.026, h: 0.11, cuff: { h: 0.032, grow: 0.008 }, rib: { w: 0.008, d: 0.002, n: 9 }, rough: 0.98 },
-    cap: { band: 0.04, grow: 0.026, h: 0.05, ahead: 0.02, back: 0.62, seam: 0.01, tilt: 0.38, dip: 0.012, brim: { d: 0.05, h: 0.01, w: 0.86, tilt: 0.12, under: 0.022 }, button: { s: 0.016, h: 0.008 }, rough: 0.92 },
-    perch: 0.006,
+    cap: { band: 0.04, grow: 0.026, h: 0.05, ahead: 0.02, back: 0.62, seam: 0.01, fill: 0.55, tilt: 0.38, dip: 0.012, brim: { d: 0.05, h: 0.01, w: 0.86, tilt: 0.12, under: 0.022 }, button: { s: 0.016, h: 0.008 }, rough: 0.92 },
     seam: 0.004,
     press: 0.005,
     knot: 0.004,
   },
   glasses: { rim: { t: 0.006, d: 0.004, pad: 0.008 }, out: 0.009, bridge: { w: 0.024, h: 0.006 }, temple: { h: 0.006, w: 0.004, back: 0.02 }, lens: { color: "#14161b", rough: 0.15 }, clear: { color: "#cfe3ef", opacity: 0.22 } },
-  scarf: { ring: { w: 0.22, h: 0.046, d: 0.17, drop: 0.022 }, tail: { w: 0.06, h: 0.2, d: 0.004, x: 0.045, step: 0.03, fringe: 0.012 }, rough: 0.97 },
+  scarf: { ring: { w: 0.17, h: 0.046, d: 0.14, drop: 0.022 }, tail: { w: 0.06, h: 0.2, d: 0.004, x: 0.045, step: 0.03, fringe: 0.012 }, rough: 0.97 },
   necklace: { chain: { w: 0.004, h: 0.075, d: 0.002, x: 0.026, tilt: 0.42 }, pendant: { s: 0.014, d: 0.003, drop: 0.07 }, metal: "#d6b34c" },
   earring: { s: 0.01, d: 0.008, drop: 0.012, hang: { w: 0.006, h: 0.014 }, metal: "#d6b34c" },
   watch: { band: { h: 0.018, grow: 0.006 }, face: { s: 0.026, d: 0.006 }, glass: { s: 0.018 }, up: 0.035, strap: "#2a211c", steel: "#c9ccd2", dial: "#1d2230" },
-  backpack: { w: 0.26, h: 0.3, d: 0.05, gap: 0.004, drop: 0.03, pocket: { w: 0.18, h: 0.12, d: 0.012 }, strap: { w: 0.036, d: 0.004, x: 0.085 }, rough: 0.8 },
-  headphones: { band: { w: 0.03, h: 0.014, lift: 0.004 }, cup: { w: 0.03, h: 0.074, d: 0.064, gap: 0.004 }, pad: 0.008, rough: 0.5 },
+  backpack: { w: 0.24, h: 0.22, d: 0.03, gap: 0.004, drop: 0.025, pocket: { w: 0.16, h: 0.09, d: 0.01 }, strap: { w: 0.036, d: 0.004, x: 0.085 }, rough: 0.8 },
+  headphones: { band: { w: 0.03, h: 0.014, lift: 0.004 }, cup: { w: 0.024, h: 0.064, d: 0.056, gap: 0.004 }, pad: 0.008, rough: 0.5 },
   tie: { knot: { w: 0.03, h: 0.028, d: 0.007, drop: 0.006 }, blade: { w: 0.034, d: 0.004, wide: 0.046 }, tip: 0.032 },
 };
