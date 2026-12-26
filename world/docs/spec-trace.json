@@ -1542,7 +1542,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1021",
+     "at": "desktop/src/shell.rs:1030",
      "has": "pub fn on_event"
     },
     {
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1021",
+     "at": "desktop/src/shell.rs:1030",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1065",
+     "at": "desktop/src/shell.rs:1074",
      "has": "pub fn stop"
     }
    ],
@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:752",
+     "at": "src/panel/strings.ts:754",
      "has": "approvalWaitOne:"
     }
    ],
@@ -8215,7 +8215,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:172",
+     "at": "src/panel/strings.ts:174",
      "has": "deleteBody:"
     },
     {
@@ -16178,7 +16178,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:455",
+     "at": "src/panel/strings.ts:457",
      "has": "stepPersonMore:"
     }
    ],
@@ -17887,7 +17887,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1021",
+     "at": "desktop/src/shell.rs:1030",
      "has": "pub fn on_event"
     }
    ],
@@ -24594,7 +24594,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:173",
+     "at": "src/panel/strings.ts:175",
      "has": "deleteEngram:"
     }
    ],
