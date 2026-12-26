@@ -441,21 +441,23 @@ function Scroller({ children, label, moreLabel, top }: { children: ReactNode; la
     };
   }, []);
   return (
-    <div className="relative min-h-0 flex-1">
-      <div ref={ref} data-game-scroll data-label={label} className="h-full overflow-y-auto px-4 py-4 outline-none scrollbar-thin">
-        <div>{children}</div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative min-h-0 flex-1">
+        <div ref={ref} data-game-scroll data-label={label} className="h-full overflow-y-auto px-4 py-4 outline-none scrollbar-thin">
+          <div>{children}</div>
+        </div>
+        <div aria-hidden="true" data-fade="top" className={cn("pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-popover to-transparent transition-opacity duration-200", edges.top ? "opacity-100" : "opacity-0")} />
+        <div aria-hidden="true" data-fade="bottom" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-popover to-transparent transition-opacity duration-200", edges.bottom ? "opacity-100" : "opacity-0")} />
       </div>
-      <div aria-hidden="true" data-fade="top" className={cn("pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-popover to-transparent transition-opacity duration-200", edges.top ? "opacity-100" : "opacity-0")} />
-      <div aria-hidden="true" data-fade="bottom" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-popover to-transparent transition-opacity duration-200", edges.bottom ? "opacity-100" : "opacity-0")} />
       {edges.bottom && (
         <button
           type="button"
           data-more-below
-          aria-label={moreLabel}
           onClick={() => ref.current?.scrollBy?.({ top: ref.current.clientHeight * 0.8, behavior: "smooth" })}
-          className="absolute right-3 bottom-2 grid size-7 place-items-center bg-popover/90 text-muted-foreground shadow-md ring-1 ring-border outline-none hover:text-foreground focus-visible:shadow-[0_0_0_2px_var(--ring)]"
+          className="flex h-6 shrink-0 items-center justify-center gap-1 border-t border-border/40 text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]"
         >
-          <ChevronDown className="size-4" aria-hidden="true" />
+          <ChevronDown className="size-3.5" aria-hidden="true" />
+          {moreLabel}
         </button>
       )}
     </div>

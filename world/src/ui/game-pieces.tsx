@@ -39,18 +39,20 @@ const FACETS: Record<ChessKind, string | null> = {
   k: "M22.5 13.4v14.2",
 };
 
-const SHADE: Record<PieceShade, { body: string; rim: string; mark: string; glow: string }> = {
+const SHADE: Record<PieceShade, { body: string; rim: string; mark: string; glow: string; width: number }> = {
   light: {
     body: "fill-piece-light",
     rim: "stroke-piece-light-edge",
     mark: "stroke-piece-light-edge fill-piece-light-edge",
     glow: "drop-shadow-[0_3px_3px_color-mix(in_oklab,var(--board-frame)_80%,transparent)]",
+    width: 1.35,
   },
   dark: {
     body: "fill-piece-dark",
-    rim: "stroke-piece-dark-edge",
-    mark: "stroke-piece-dark-edge fill-piece-dark-edge",
-    glow: "drop-shadow-[0_3px_3px_color-mix(in_oklab,var(--board-frame)_90%,transparent)]",
+    rim: "stroke-piece-dark-rim",
+    mark: "stroke-piece-dark-rim fill-piece-dark-rim",
+    glow: "drop-shadow-[0_2px_4px_color-mix(in_oklab,var(--board-frame)_70%,transparent)]",
+    width: 1,
   },
 };
 
@@ -59,7 +61,7 @@ export function ChessPiece({ kind, shade, className }: { kind: ChessKind; shade:
   const facet = FACETS[kind];
   return (
     <svg viewBox="0 0 45 45" aria-hidden="true" focusable="false" data-chess-piece={kind} className={cn("size-full", s.glow, className)}>
-      <g className={cn(s.body, s.rim)} strokeWidth={1.35} strokeLinejoin="miter">
+      <g className={cn(s.body, s.rim)} strokeWidth={s.width} strokeLinejoin="miter">
         {SHAPES[kind].map((d) => (
           <path key={d} d={d} />
         ))}
