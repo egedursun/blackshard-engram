@@ -19601,7 +19601,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/chores/linen/laundry.ts:323",
+     "at": "src/anim/kits/chores/linen/laundry.ts:324",
      "has": "kind: \"washing_machine\","
     }
    ],

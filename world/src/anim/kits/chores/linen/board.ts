@@ -2,9 +2,12 @@ import * as THREE from "three";
 import type { Vec3 } from "../../../../character/pose";
 import { BOARD, boardRestX } from "../../../../items/chores";
 import { G, mat, put } from "../../../../items/kit";
+import { toLocal } from "../../../../items/place";
 import { TONES } from "../../../../scene/theme";
 import { LINEN } from "../../../../fx/props/chores/linen";
 import { blend, type Frame } from "../../../frame";
+import { rightOf } from "../../../../layout";
+import { spot } from "../../../spots";
 import { spotOf, stepBetween } from "../../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../../types";
 import { bow } from "../../salon/common";
@@ -37,12 +40,13 @@ export const IRON = {
   enterMarks: [0, 0.8, 1.3, 1.9, 2.4],
   exitMarks: [0, 0.5, 1.2, 1.4, 2.1],
   strokes: 2,
+  center: 0.08,
   along: 0.12,
   inward: 0.3,
-  from: 0.08,
-  to: -0.24,
+  from: 0.12,
+  to: -0.02,
   wobble: 0.04,
-  smooth: { x: -0.17, z: 0.08, sweep: 0.04 },
+  smooth: { x: -0.18, z: 0.08, sweep: 0.03 },
   lift: 0.07,
 };
 
@@ -50,11 +54,19 @@ const W = BOARD_WORK;
 
 type Geo = { s: Spot; work: { x: number; y: number }; top: number; restX: number; yaw: number; on: (x: number, z: number, up?: number) => Vec3 };
 
+export function boardSide(s: Pick<Spot, "model" | "look">): number {
+  const a = s.model(0, 0, 0);
+  const b = s.model(1, 0, 0);
+  const r = rightOf(s.look);
+  return (b[0] - a[0]) * r.x + (b[2] - a[2]) * r.y >= 0 ? 1 : -1;
+}
+
 function geo(ctx: Ctx, along = 0, inward = W.inward): Geo {
   const s = spotOf(ctx);
   const p = s.front(along, 0, inward, s.stand, s.look);
   const top = BOARD.top;
-  return { s, work: pt(p[0], p[2]), top, restX: boardRestX(s.place.w), yaw: s.place.yaw, on: (x, z, up = 0) => s.model(x, top + up, z) };
+  const r = boardSide(s);
+  return { s, work: pt(p[0], p[2]), top, restX: boardRestX(s.place.w), yaw: s.place.yaw, on: (x, z, up = 0) => s.model(r * x, top + up, z) };
 }
 
 function working(g: Geo, t: number, k = 1): Frame {
@@ -148,17 +160,17 @@ function foldLoop(g: Geo, t: number): Frame {
     return f;
   }
   if (i === 4) {
-    const from = edge(-sx, 0);
-    const to = edge(-sx / 3, 0);
-    handOn(f, "L", mix(from, to, k, 0.08));
-    handOn(f, "R", mix(edge(sx, -S.z / 2 + 0.02), rR, smooth(clamp01(k * 2)), 0.03));
+    const from = edge(sx, 0);
+    const to = edge(sx / 3, 0);
+    handOn(f, "R", mix(from, to, k, 0.08));
+    handOn(f, "L", mix(edge(-sx, -S.z / 2 + 0.02), [rL[0], rL[1] - W.palm, rL[2]], smooth(clamp01(k * 2)), 0.03));
     return f;
   }
   if (i === 5) {
-    const from = edge(sx, 0);
-    const to = edge(sx / 3 - (S.x / 3) * 0.5, 0);
-    handOn(f, "R", mix(from, to, k, 0.08));
-    handOn(f, "L", mix(edge(-sx / 3, 0), [rL[0], rL[1] - W.palm, rL[2]], smooth(clamp01(k * 2)), 0.03));
+    const from = edge(-sx, 0);
+    const to = edge(-sx / 3 + (S.x / 3) * 0.5, 0);
+    handOn(f, "L", mix(from, to, k, 0.08));
+    handOn(f, "R", mix(edge(sx / 3, 0), [rR[0], rR[1] - W.palm, rR[2]], smooth(clamp01(k * 2)), 0.03));
     return f;
   }
   const narrow = S.x / 6;
@@ -245,26 +257,26 @@ function strokeX(t: number): number {
 
 function ironLoop(g: Geo, t: number): Frame {
   const f = working(g, t);
-  const x = W.center + strokeX(t);
+  const x = IRON.center + strokeX(t);
   const z = Math.sin((t / IRON.loop) * Math.PI * 2 * IRON.strokes * 0.5) * IRON.wobble;
   const at = ironOn(g, x, z);
   holdIron(g, f, at);
   const sm = IRON.smooth;
   const sweep = Math.sin((t / IRON.loop) * Math.PI * 2 * IRON.strokes) * sm.sweep;
-  handOn(f, "L", ironOn(g, W.center + sm.x + sweep, sm.z));
+  handOn(f, "L", ironOn(g, IRON.center + sm.x + sweep, sm.z));
   lookTo(f, at, 0.7);
   return f;
 }
 
 function restAt(g: Geo): Vec3 {
-  return g.on(g.restX, 0, 0);
+  return g.s.model(g.restX, g.top, 0);
 }
 
 function ironEnter(g: Geo, t: number): Frame {
   const m = IRON.enterMarks;
   const { i, k } = seg(t, m);
   const rest = restAt(g);
-  const start = ironOn(g, W.center + IRON.from, 0);
+  const start = ironOn(g, IRON.center + IRON.from, 0);
   if (i === 0) {
     const f = readyFrame(g, t, k);
     return f;
@@ -280,11 +292,11 @@ function ironEnter(g: Geo, t: number): Frame {
   }
   if (i === 2) {
     holdIron(g, f, mix(rest, start, k, IRON.lift * 1.5));
-    handOn(f, "L", mix([rL[0], rL[1] - W.palm, rL[2]], ironOn(g, W.center + IRON.smooth.x, IRON.smooth.z), k, 0.04));
+    handOn(f, "L", mix([rL[0], rL[1] - W.palm, rL[2]], ironOn(g, IRON.center + IRON.smooth.x, IRON.smooth.z), k, 0.04));
     lookTo(f, start, 0.6);
     return f;
   }
-  return blend(holdIron(g, handOn(f, "L", ironOn(g, W.center + IRON.smooth.x, IRON.smooth.z)), start), ironLoop(g, 0), smooth(k));
+  return blend(holdIron(g, handOn(f, "L", ironOn(g, IRON.center + IRON.smooth.x, IRON.smooth.z)), start), ironLoop(g, 0), smooth(k));
 }
 
 function ironExit(g: Geo, t: number, info: Info): Frame {
@@ -292,12 +304,12 @@ function ironExit(g: Geo, t: number, info: Info): Frame {
   const m = IRON.exitMarks;
   const { i, k } = seg(t, m);
   const rest = restAt(g);
-  const from = ironOn(g, W.center + strokeX(0), 0);
+  const from = ironOn(g, IRON.center + strokeX(0), 0);
   const f = working(g, t);
   const rL = ready(f, "L");
   if (i === 0) {
     holdIron(g, f, mix(from, [from[0], from[1] + IRON.lift, from[2]], k));
-    handOn(f, "L", mix(ironOn(g, W.center + IRON.smooth.x, IRON.smooth.z), [rL[0], rL[1] - W.palm, rL[2]], k, 0.03));
+    handOn(f, "L", mix(ironOn(g, IRON.center + IRON.smooth.x, IRON.smooth.z), [rL[0], rL[1] - W.palm, rL[2]], k, 0.03));
     return f;
   }
   if (i === 1) {
@@ -342,36 +354,56 @@ export function shirtFlat(st: Pick<FxState, "move" | "phase">): boolean {
   return st.move === "iron" && st.phase !== "idle";
 }
 
+export const FLAT = { body: 0.24, sleeve: { len: 0.11, w: 0.085, tilt: 0.55 }, collar: { w: 0.09, d: 0.035, h: 0.004 }, placket: 0.012 };
+
+function flatShirt(parent: THREE.Object3D, cloth: (k: number) => THREE.Material, far: number): THREE.Group {
+  const S = W.shirt;
+  const F = FLAT;
+  const g = new THREE.Group();
+  g.name = "fx.board.shirt";
+  parent.add(g);
+  put(g, G.box(F.body, S.t, S.z), cloth(0), [0, S.t / 2, 0], { name: "fx.board.shirt.body" });
+  for (const sx of [-1, 1])
+    put(g, G.box(F.sleeve.len, S.t, F.sleeve.w), cloth(0), [sx * (F.body / 2 + F.sleeve.len * 0.4), S.t / 2, far * (S.z / 2 - F.sleeve.w * 0.7)], { rot: [0, sx * far * F.sleeve.tilt, 0], name: "fx.board.shirt.sleeve" });
+  put(g, G.box(F.collar.w, S.t + F.collar.h, F.collar.d), cloth(2), [0, (S.t + F.collar.h) / 2, far * (S.z / 2 - F.collar.d / 2)], { name: "fx.board.shirt.collar" });
+  put(g, G.box(F.placket, S.t + F.collar.h / 2, S.z - F.collar.d), cloth(1), [0, (S.t + F.collar.h / 2) / 2, -far * F.collar.d / 2], { name: "fx.board.shirt.placket" });
+  return g;
+}
+
 function boardFx(live: Live) {
   const S = W.shirt;
   const top = BOARD.top;
   const iron = live.part("board.iron");
   const tones = TONES.chores.laundry;
   const cloth = (k: number) => mat(tones[k % tones.length], { rough: 0.95 });
-  const shirt = put(live.overlay, G.box(1, 1, 1), cloth(0), [W.center, top + S.t / 2, 0], { name: "fx.board.shirt" });
-  shirt.scale.set(S.x, S.t, S.z);
+  const s = spot(live.id);
+  const r = boardSide(s);
+  const far = toLocal(live.place, s.stand.x, s.stand.y)[1] > 0 ? -1 : 1;
+  const shirt = flatShirt(live.overlay, cloth, far);
+  shirt.position.set(r * W.center, top, 0);
   shirt.visible = false;
   const piles: THREE.Mesh[] = [];
   for (let n = 0; n < W.pile.n; n++) {
-    const m = put(live.overlay, G.ico(LINEN.crumpled.r, 1), cloth(n + 1), [W.pile.x + (n % 2) * 0.03, top + 0.03 + n * W.pile.gap, (n % 2 ? -1 : 1) * 0.03], { scale: [1.3, 0.5, 1], name: "fx.board.pile" });
+    const m = put(live.overlay, G.ico(LINEN.crumpled.r, 1), cloth(n + 1), [r * (W.pile.x + (n % 2) * 0.03), top + 0.03 + n * W.pile.gap, (n % 2 ? -1 : 1) * 0.03], { scale: [1.3, 0.5, 1], name: "fx.board.pile" });
     m.visible = false;
     piles.push(m);
   }
   const F = LINEN.folded;
   const stack: THREE.Mesh[] = [];
   for (let n = 0; n < W.stack.base + W.stack.max + 1; n++) {
-    const m = put(live.overlay, G.bev(F.w, F.h, F.d, 0.008), cloth(n + 2), [W.stack.x, top + F.h / 2 + n * F.h, 0], { name: "fx.board.stack" });
+    const m = put(live.overlay, G.bev(F.w, F.h, F.d, 0.008), cloth(n + 2), [r * W.stack.x, top + F.h / 2 + n * F.h, 0], { name: "fx.board.stack" });
     m.visible = false;
     stack.push(m);
   }
   return (st: FxState) => {
     const fold = foldShown(st);
     const flat = shirtFlat(st);
-    const s = fold.shirt ?? (flat ? ([1, 1] as [number, number]) : null);
-    shirt.visible = !!s;
-    if (s) {
-      shirt.scale.set(S.x * s[0], S.t * (1 + (1 - s[0]) * 3 + (1 - s[1]) * 2), S.z * s[1]);
-      shirt.position.set(W.center - (S.x * (1 - s[0])) / 2 + (S.x * (1 - s[0])) * 0.5 * Math.min(1, (1 - s[0]) * 3) * 0, top + shirt.scale.y / 2, -(S.z * (1 - s[1])) / 2);
+    const v = fold.shirt ?? (flat ? ([1, 1] as [number, number]) : null);
+    shirt.visible = !!v;
+    if (v) {
+      shirt.scale.set(v[0], 1 + (1 - v[0]) * 3 + (1 - v[1]) * 2, v[1]);
+      const c = fold.shirt ? W.center : IRON.center;
+      shirt.position.set(r * (c - (S.x * (1 - v[0])) / 2), top, -(S.z * (1 - v[1])) / 2);
     }
     piles.forEach((m, n) => (m.visible = n < fold.pile));
     stack.forEach((m, n) => (m.visible = n < fold.stack));

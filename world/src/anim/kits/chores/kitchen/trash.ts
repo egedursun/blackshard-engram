@@ -66,6 +66,7 @@ export const TRASH = {
   hover: { right: 0.12, forward: 0.3, y: 0.84 },
   rest: { right: 0.2, forward: 0.06, y: 0.9, drop: 1.0, lean: 0.4 },
   hopper: { y: 1.48, z: 0.13 },
+  slide: 0.4,
   sweep: { from: 0.55, to: 1.15 },
   elbowL: [0.6, -0.9, -0.2] as Vec3,
   elbowR: [-0.2, -1, -0.3] as Vec3,
@@ -252,7 +253,7 @@ function chuteStage(g: Geo, t: number): Frame {
     holdR(f, handle);
     holdL(f, restOf(f, "L"), 0);
     const inside = g.c.model(g.flapX, T.hopper.y - 0.08, g.c.place.d / 2 - 0.12);
-    f.held = [bag(neckOf(mix3(up(hop, -0.01), inside, q.k)), "trash_bag_tied", null, 1 - smooth(Math.max(0, (q.k - 0.25) / 0.6)))];
+    f.held = [bag(neckOf(mix3(up(hop, -0.01), inside, Math.min(1, q.k / T.slide))), "trash_bag_tied", null, 1 - smooth(Math.min(1, q.k / T.slide)))];
     return f;
   }
   holdR(f, mix3(flapTop(g, 0), restOf(f, "R"), Math.min(1, q.k * 1.6), 0.03), 1 - smooth(Math.max(0, (q.k - 0.5) / 0.5)));

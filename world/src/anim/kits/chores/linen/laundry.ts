@@ -30,9 +30,10 @@ export const LAUNDRY = {
   dipCrouch: 0.45,
   dip: { y: 0.53, spread: 0.07, ahead: 0.17 },
   carry: { y: 1.0, out: 0.3, spread: 0.11 },
-  lap: { y: 0.6, out: 0.29, side: 0.05 },
+  lap: { y: 0.6, out: 0.29, side: -0.05 },
   load: { side: 0.5, back: 0, crouch: 1.12, bow: 0.5, turn: 0.85 },
-  open: { pull: 0.75, max: 1.15, follow: 0.78 },
+  open: { pull: 0.55, max: 1.15, follow: 0.78 },
+  cross: [-0.4, -1, -0.1] as Vec3,
   marks: { step: 0.8, dip: 0.7, lift: 0.8, turn: 0.6, crouch: 1.0, open: 1.0, load: 1.9, close: 1.0, press: 0.8, settle: 0.8 },
 };
 
@@ -195,7 +196,7 @@ function atWasher(ctx: Ctx, g: Geo, t: number): Frame {
   const depth = C.load.crouch;
   const angle = doorAngle(t);
   const drum = g.w.model(0, DRUM.y, g.face);
-  if (i === P.Settle) return blend(crouched(g, t, depth), laundryWork(ctx, 0), smooth(k));
+  if (i === P.Settle) return blend(crouched(g, t, depth, 1), laundryWork(ctx, 0), smooth(k));
   if (i === P.Crouch) {
     const f = blend(carry(stand(g.loadAt, g.facing, t)), crouched(g, t, depth), smooth(k));
     const at = mix(local(f, 0, C.carry.y, C.carry.out), lapAt(f), k);
@@ -205,21 +206,21 @@ function atWasher(ctx: Ctx, g: Geo, t: number): Frame {
     lookTo(f, drum, 0.6 * k);
     return f;
   }
-  const turn = i === P.Open ? 0 : i === P.Load ? smooth(clamp01(k / 0.3)) : i === P.Close ? 1 - smooth(clamp01(k / 0.35)) : 0;
+  const turn = i === P.Open ? 0 : i === P.Load ? smooth(clamp01(k / 0.3)) : 1;
   const f = crouched(g, t, depth, turn);
   lookTo(f, drum, 0.6);
   const restL = local(f, -0.16, C.lap.y + 0.02, 0.22);
   const restR = local(f, 0.16, C.lap.y + 0.02, 0.22);
   if (i === P.Open) {
     const lap = lapAt(f);
-    reachTo(f, "R", local(f, C.lap.side + 0.11, C.lap.y + 0.02, C.lap.out - 0.04), 1, { elbow: [-1, -0.6, -0.2] });
+    reachTo(f, "L", local(f, C.lap.side - 0.11, C.lap.y + 0.02, C.lap.out - 0.04), 1, { elbow: [1, -0.6, -0.2] });
     f.held = [bundleHeld(lap)];
     const latch = doorAt(g, DRUM.latch, angle);
     const reach = smooth(clamp01(k / 0.25));
     const release = smooth(clamp01((k - C.open.pull) / (1 - C.open.pull)));
-    const from = local(f, C.lap.side - 0.11, C.lap.y + 0.02, C.lap.out - 0.04);
+    const from = local(f, C.lap.side + 0.11, C.lap.y + 0.02, C.lap.out - 0.04);
     const p = k < 0.25 ? mix(from, latch, reach, 0.04) : release > 0 ? mix(latch, from, release, 0.03) : latch;
-    reachTo(f, "L", p, 1, { elbow: [1, -0.5, -0.2], wrist: [0, 0, -0.3] });
+    reachTo(f, "R", p, 1, { elbow: C.cross, wrist: [0, 0, 0.3] });
     return f;
   }
   if (i === P.Load) {
@@ -240,16 +241,16 @@ function atWasher(ctx: Ctx, g: Geo, t: number): Frame {
   }
   if (i === P.Close) {
     const push = doorAt(g, DRUM.push, angle);
-    const p = k < 0.2 ? mix(restL, doorAt(g, DRUM.push, C.open.max), k / 0.2, 0.03) : k > 0.85 ? mix(push, restL, (k - 0.85) / 0.15) : push;
-    reachTo(f, "L", p, 1, { elbow: [1, -0.5, -0.2], wrist: [0, 0, -0.3] });
-    reachTo(f, "R", restR, 1, { elbow: [-1, -0.5, -0.2] });
+    const p = k < 0.2 ? mix(restR, doorAt(g, DRUM.push, C.open.max), k / 0.2, 0.03) : k > 0.85 ? mix(push, restR, (k - 0.85) / 0.15) : push;
+    reachTo(f, "R", p, 1, { elbow: C.cross, wrist: [0, 0, 0.3] });
+    reachTo(f, "L", restL, 1, { elbow: [1, -0.5, -0.2] });
     return f;
   }
   const button = g.w.model(DRUM.button[0], DRUM.button[1], g.face + DRUM.inset + DRUM.button[2] + 0.02);
   const press = hump(k, 0.25, 0.75) * 0.01;
-  const p = k < 0.35 ? mix(restL, button, k / 0.35, 0.04) : k > 0.7 ? mix(button, restL, (k - 0.7) / 0.3) : [button[0], button[1], button[2] - press];
-  reachTo(f, "L", p as Vec3, 1, { elbow: [1, -0.5, -0.2], wrist: [0.5, 0, 0] });
-  reachTo(f, "R", restR, 1, { elbow: [-1, -0.5, -0.2] });
+  const p = k < 0.35 ? mix(restR, button, k / 0.35, 0.04) : k > 0.7 ? mix(button, restR, (k - 0.7) / 0.3) : [button[0], button[1], button[2] - press];
+  reachTo(f, "R", p as Vec3, 1, { elbow: C.cross, wrist: [0.5, 0, 0] });
+  reachTo(f, "L", restL, 1, { elbow: [1, -0.5, -0.2] });
   lookTo(f, button, 0.7);
   return f;
 }
@@ -314,7 +315,7 @@ function laundryFx(live: Live) {
 
 const allow = [
   { body: /^hand\./, part: /^(washer\.(ring|glass|latch|gasket|drum|laundry|button|panel|bezel)|screen\.washer)$/ },
-  { body: /^forearm\.L$/, part: /^washer\.(ring|glass|latch)$/ },
+  { body: /^forearm\.R$/, part: /^washer\.(ring|glass|latch)$/ },
   { body: /^(hand|forearm)\./, part: /^basket\.(rim|side|floor)$/ },
 ];
 
