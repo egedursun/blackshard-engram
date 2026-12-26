@@ -49,6 +49,18 @@
       "tr": "uzun sakal"
     }
   ],
+  "bodies": [
+    {
+      "en": "female",
+      "id": "female",
+      "tr": "kadın"
+    },
+    {
+      "en": "male",
+      "id": "male",
+      "tr": "erkek"
+    }
+  ],
   "builds": [
     {
       "deltas": [
@@ -241,6 +253,10 @@
   "dressing": {
     "browse_beats": 2,
     "order": [
+      "body",
+      "build",
+      "skin",
+      "eyes",
       "one_piece",
       "top",
       "outer",

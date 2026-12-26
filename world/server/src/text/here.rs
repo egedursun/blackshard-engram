@@ -125,7 +125,7 @@ pub const ITEMS: [(&str, &str, &str); 83] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 70] = [
+pub const DOING: [(&str, &str, &str); 71] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -159,6 +159,11 @@ pub const DOING: [(&str, &str, &str); 70] = [
         crate::rules::wardrobe::DRESSING,
         "dolabın başında giyiniyorum",
         "I am getting dressed at the wardrobe",
+    ),
+    (
+        crate::rules::wardrobe::RESTYLING,
+        "dolabın başında görünüşümü değiştiriyorum",
+        "I am changing how I look at the wardrobe",
     ),
     ("mirror", "aynada kendime bakıyorum", "I am looking at myself in the mirror"),
     ("aquarium", "akvaryumdaki balıkları besliyorum", "I am feeding the fish in the aquarium"),
@@ -260,9 +265,11 @@ pub enum HereWords {
     HouseMap,
     MapRoom,
     Neighbours,
+    Queue,
+    QueueAfter,
 }
 
-pub const ALL: [HereWords; 37] = [
+pub const ALL: [HereWords; 39] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -300,6 +307,8 @@ pub const ALL: [HereWords; 37] = [
     HereWords::Helpers,
     HereWords::OpponentPlaying,
     HereWords::OpponentComing,
+    HereWords::Queue,
+    HereWords::QueueAfter,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -350,6 +359,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
         HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
         HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),
+        HereWords::Queue => ("Sırada: {queue}.", "Next in my queue: {queue}."),
+        HereWords::QueueAfter => ("Sırada: {queue} ({ahead} bitince).", "Next in my queue: {queue} (after {ahead})."),
     }
 }
 
@@ -386,6 +397,16 @@ pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
     let (_, tr, en) = DOING_NAMED.iter().find(|(k, _, _)| *k == kind)?;
     let (dt, de, da) = crate::life::beverage_words(id)?;
     Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
+}
+
+pub const QUEUED: [(&str, &str, &str); 3] = [
+    ("board_game", "masa oyunu", "a board game"),
+    ("darts_game", "dart oyunu", "a game of darts"),
+    ("pool_game", "bilardo oyunu", "a game of pool"),
+];
+
+pub fn queued_name(kind: &str) -> Option<(&'static str, &'static str)> {
+    QUEUED.iter().find(|(k, _, _)| *k == kind).map(|(_, tr, en)| (*tr, *en))
 }
 
 pub fn doing(kind: &str) -> Option<(&'static str, &'static str)> {

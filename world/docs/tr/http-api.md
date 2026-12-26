@@ -184,7 +184,7 @@ Aynı sunucu engrama kendi araçlarını da sunar; BlackShard bunları her dış
 
 | Araç | Görevi |
 |---|---|
-| `live` | Bir oyalanma ister: bir kitap, bir TV kanalı, müzik, bir içki, bir atıştırmalık, şekerleme, oyun odasında bir oyun vb. |
+| `live` | Bir oyalanma ister: bir kitap, bir TV kanalı, müzik, bir içki, bir atıştırmalık, şekerleme, oyun odasında bir oyun vb. Varsayılan olarak sürmekte olanın arkasında sıraya girer (`queued_behind` onu adlandırır); `now: true` süren etkinliği keser ve isteneni hemen başlatır, sıranın kalanını korur; `stop: true` keser ve sırayı boşaltır, ikisi birden verilirse geçerli olan odur. |
 | `activity` | Etkinlik günlüğünü okur. |
 | `chat_history` | World'ün kendi sohbetlerinde arar ve okur. |
 | `wake_settings` | Engramın ne sıklıkla uyandığını ve sessiz saatlerini okur ya da değiştirir. Robotlar kullanamaz. |

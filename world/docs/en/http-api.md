@@ -184,7 +184,7 @@ The same server offers the engram tools of its own, which BlackShard shows like 
 
 | Tool | Purpose |
 |---|---|
-| `live` | Ask for a pastime: a book, a TV channel, music, a drink, a snack, a nap, a game-room game and so on. |
+| `live` | Ask for a pastime: a book, a TV channel, music, a drink, a snack, a nap, a game-room game and so on. By default it is queued behind what is going on (`queued_behind` names it); `now: true` cuts the running activity and starts the asked one at once, keeping the rest of the queue; `stop: true` cuts and empties the queue, and wins when both are given. |
 | `activity` | Read the activity log. |
 | `chat_history` | Search and read World's own conversations. |
 | `wake_settings` | Read or change how often the engram wakes and its quiet hours. Robots can't use it. |
