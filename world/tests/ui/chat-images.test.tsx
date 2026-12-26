@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { IMAGE_EDGE_PX, jpegName, prepared, sniff, type ImageWindow } from "../../src/panel/images";
+import { IMAGE_EDGE_PX, jpegName, prepared, sniff, type ImageWindow } from "../../src/media/images";
 import { RECEIVED_IMAGE, SENT_IMAGE } from "../../src/ui/chat/media";
 import { forgetPreviews } from "../../src/panel/previews";
 import { msg, rig, settle, snapshot } from "./rig";

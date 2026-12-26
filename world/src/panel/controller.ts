@@ -5,7 +5,7 @@ import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
 import { forgetPreviews } from "./previews";
-import { looksLikeImage, prepared, shownImage } from "./images";
+import { looksLikeImage, prepared, shownImage } from "../media/images";
 import { agentOf, nameOf } from "./engram";
 import { FORGET_KEY_CODES, SIGN_OUT_CODES, forgetKept, lastConnection, rememberBody, rememberConnection, rememberedBody, type Autostart, type KeyPlace, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
