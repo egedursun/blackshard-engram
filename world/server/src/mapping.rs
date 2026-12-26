@@ -123,7 +123,7 @@ pub fn body_of(kind: JobKind, show_app_chats: bool) -> Body {
         JobKind::Chat | JobKind::RobotReport | JobKind::Trigger | JobKind::Wake | JobKind::EngramReply => Body::Agent,
         JobKind::AppChat if show_app_chats => Body::Agent,
         JobKind::Helper => Body::Robot,
-        JobKind::AppChat | JobKind::Summary | JobKind::BlackshardWake => Body::None,
+        JobKind::AppChat | JobKind::Summary | JobKind::BlackshardWake | JobKind::Game => Body::None,
     }
 }
 

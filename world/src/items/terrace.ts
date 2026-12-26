@@ -46,7 +46,7 @@ const woodDeep = () => mat(TONE.walnutDeep, { rough: 0.6 });
 const brass = () => mat(T.brass, { rough: 0.32, metal: 0.7 });
 const brassDeep = () => mat(T.brassDeep, { rough: 0.38, metal: 0.65 });
 const glass = () => mat(C.glass, { rough: 0.05, opacity: 0.22 });
-const clearGlass = () => mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide });
+const clearGlass = () => mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide, single: true });
 const GLOW = 1.2;
 
 function cabinet(g: THREE.Group, s: Size, name: string, paint: THREE.Material): number {
@@ -132,7 +132,7 @@ function cigarChair(s: Size): THREE.Group {
 function samovar(g: THREE.Group, x: number, z: number, y: number): void {
   const S = I.samovar;
   const copper = mat(T.copper, { rough: 0.3, metal: 0.65 });
-  const deep = mat(T.copperDeep, { rough: 0.35, metal: 0.6 });
+  const deep = mat(T.copperDeep, { rough: 0.35, metal: 0.65 });
   put(g, G.cyl(0.13, 0.13, 0.012, 28), brass(), [x, y + S.lift - 0.006, z], { name: "samovar.stand" });
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2 + Math.PI / 6;
@@ -163,7 +163,7 @@ export function teaSet(g: THREE.Group, at: V3, name: string): THREE.Group {
   g.add(holder);
   const sc = TERRACE_PROPS.saucer;
   put(holder, G.cyl(sc.r, sc.r * 0.6, sc.h, 22), mat(T.porcelain, { rough: 0.3 }), [0, sc.h / 2, 0], { name: `${name}.saucer` });
-  put(holder, G.lathe("terrace.teaglass.set", [[0, 0], [q.foot, 0], [q.waist + 0.003, q.h * 0.3], [q.waist, q.h * 0.48], [q.rim - 0.003, q.h * 0.78], [q.rim, q.h]], 18), mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide }), [0, sc.h, 0], { name: `${name}.glass` });
+  put(holder, G.lathe("terrace.teaglass.set", [[0, 0], [q.foot, 0], [q.waist + 0.003, q.h * 0.3], [q.waist, q.h * 0.48], [q.rim - 0.003, q.h * 0.78], [q.rim, q.h]], 18), clearGlass(), [0, sc.h, 0], { name: `${name}.glass` });
   return holder;
 }
 
@@ -206,7 +206,7 @@ function sandStove(s: Size): THREE.Group {
   put(set, G.cyl(0.052, 0.032, 0.01, 22), mat(T.porcelain, { rough: 0.3 }), [0, 0.005, 0], { name: "sand_stove.saucer" });
   put(set, G.cyl(cup.r, cup.foot, cup.h, 20), mat(T.porcelain, { rough: 0.3 }), [0, 0.01 + cup.h / 2, 0], { name: "sand_stove.cup" });
   put(set, G.torus(cup.r - 0.001, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, 0.01 + cup.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0], name: "sand_stove.cupband" });
-  block(g, 0.08, 0.1, 0.08, mat(T.copperDeep, { rough: 0.35, metal: 0.6 }), [Q.tin[0], top, Q.tin[1]], { r: 0.02, name: "sand_stove.tin" });
+  block(g, 0.08, 0.1, 0.08, mat(T.copperDeep, { rough: 0.35, metal: 0.65 }), [Q.tin[0], top, Q.tin[1]], { r: 0.02, name: "sand_stove.tin" });
   return g;
 }
 

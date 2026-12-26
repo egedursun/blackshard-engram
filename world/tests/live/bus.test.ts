@@ -25,7 +25,7 @@ function wired(local: () => number = () => 1_000): Wired {
     w.dials++;
     onEnvelope = env;
     onState = state;
-    return { send: (m) => sent.push(m), close: () => {} };
+    return { send: (m) => (sent.push(m), true), close: () => {} };
   };
   w.bus = new Bus({ dial, frame: (run) => frames.push(run), clock: new ServerClock(local) });
   return w;
@@ -189,7 +189,7 @@ describe("a batch reaches the world on the next frame, or soon when frames stall
   function busOn(doc: Document) {
     let onEnvelope: (e: ServerEnvelope) => void = () => {};
     const batches: Batch[] = [];
-    const bus = new Bus({ dial: (env) => ((onEnvelope = env), { send: () => {}, close: () => {} }), frame: frameOf(doc), clock: new ServerClock(() => 1_000) });
+    const bus = new Bus({ dial: (env) => ((onEnvelope = env), { send: () => true, close: () => {} }), frame: frameOf(doc), clock: new ServerClock(() => 1_000) });
     bus.on((b) => batches.push(b));
     bus.open();
     return { batches, push: (seq: number) => onEnvelope({ seq, server_time: 5_000, event: move }) };

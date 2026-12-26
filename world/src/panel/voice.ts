@@ -2,10 +2,12 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { worldAudio, type AudioEngine, type Source } from "../audio/engine";
 import { VOICE } from "../audio/rules";
+import { resumeOnDrop } from "../audio/resume";
 import type { MessageView, Text } from "../protocol";
 import { exclusive } from "../ui/chat/media";
 import type { SpeechPhase } from "../ui/chat/listen-button";
 import { ApiError, type Api } from "./client";
+import { t } from "./strings";
 import type { PanelController } from "./controller";
 
 export type Speech = { messageId: number; phase: SpeechPhase } | null;
@@ -108,7 +110,7 @@ export class Voice {
     if (id !== this.request) return;
     this.release();
     this.speech = null;
-    this.error = e instanceof ApiError ? e.text : null;
+    this.error = e instanceof ApiError ? e.text : e instanceof TypeError ? said("speech_failed", "voiceOffline") : null;
     this.broke = true;
     this.emit();
   }
@@ -150,16 +152,15 @@ export class Voice {
     const onPause = () => {
       if (id === this.request && !audio.ended) this.stop();
     };
-    const onError = () => this.failed(id, null);
+    const unresume = resumeOnDrop(audio, (dropped) => this.failed(id, dropped ? new ApiError(0, said("speech_failed", "voiceDropped")) : null));
     audio.addEventListener("playing", onPlaying);
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("pause", onPause);
-    audio.addEventListener("error", onError);
     this.unhook = () => {
       audio.removeEventListener("playing", onPlaying);
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("pause", onPause);
-      audio.removeEventListener("error", onError);
+      unresume();
     };
     try {
       await audio.play();
@@ -167,6 +168,10 @@ export class Voice {
       this.failed(id, e);
     }
   }
+}
+
+function said(code: Text["code"], key: "voiceDropped" | "voiceOffline"): Text {
+  return { code, tr: t("tr", key), en: t("en", key) };
 }
 
 const voices = new WeakMap<PanelController, Voice>();
