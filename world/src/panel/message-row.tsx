@@ -6,6 +6,7 @@ import { Button } from "../ui/button";
 import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { EngramAvatar } from "../ui/engram-avatar";
+import { useLookPortrait } from "./portrait";
 import { DetailFold } from "../ui/load-error";
 import { agentOf, engramOf } from "./engram";
 import { MediaDateProvider, ProactiveProvider } from "../ui/chat/media";
@@ -388,7 +389,9 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
   const m = usePanel((c) => c.message(id));
   const streaming = usePanel((c) => c.state.chat.answering?.message_id === id && c.message(id)?.status === "streaming");
   const name = usePanel(agentOf);
-  const photo = usePanel((c) => engramOf(c)?.photo ?? null);
+  const own = usePanel((c) => engramOf(c)?.photo ?? null);
+  const portrait = useLookPortrait();
+  const photo = portrait ?? own;
   if (!m) return null;
   return (
     <li data-id={id} data-status={m.status} data-role={m.role} data-head={head || undefined} className={cn("[contain-intrinsic-size:auto_96px] [content-visibility:auto]", head ? "pt-6 first:pt-0 [[data-day]+&]:pt-3" : "pt-1.5")}>
