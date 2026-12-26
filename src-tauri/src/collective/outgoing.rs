@@ -183,7 +183,7 @@ async fn happen<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 let chain = threads::chain_of(&*data.conn()?, &tracked.id);
                 if super::incoming::wake(app, data, &thread.session_id, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
                     if let Err(e) = super::turns::deliver(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), Some(origin)).await {
-                        eprintln!("collective dropped notice {}: {e}", thread.session_id);
+                        crate::logs::line("collective_dropped_notice_failed", &[("kind", crate::noted::Kind::kind(&e).into())]);
                     }
                 }
             }

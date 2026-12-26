@@ -70,7 +70,7 @@ impl App {
 
     pub fn game_pane(&self, world: i64) -> GamePane {
         let db = self.db();
-        let game = store::live(&db, world).ok().flatten().or_else(|| store::latest(&db, world).ok().flatten());
+        let game = store::current(&db, world).ok().flatten().or_else(|| store::latest(&db, world).ok().flatten());
         let offer = store::offer(&db, world).ok().flatten().map(|g| OfferView {
             offer_id: g.id,
             kind: g.kind,
@@ -80,7 +80,7 @@ impl App {
         let game = game.map(|g| {
             let score = self.game_score(world, g.kind);
             let thinking = lock(&self.games.thinking).contains_key(&world);
-            let stalled = g.status == GameStatus::Playing && g.turn() == Some(Player::Engram) && g.asks >= TURN_ASKS && !thinking;
+            let stalled = matches!(g.status, GameStatus::Playing | GameStatus::Ready) && g.turn() == Some(Player::Engram) && g.asks >= TURN_ASKS && !thinking;
             facts::view(&g, score, thinking, stalled)
         });
         GamePane { game, offer }
@@ -97,10 +97,13 @@ impl App {
     fn game_alter_as<R>(self: &Arc<Self>, world: i64, actor: Option<Player>, f: impl FnOnce(&mut Game, i64) -> Result<R, Code>) -> Result<R, Code> {
         let guard = self.game_guard(world);
         let held = lock(&guard);
-        let mut game = store::live(&self.db(), world).map_err(|_| Code::Storage)?.ok_or(Code::GameNone)?;
+        let mut game = store::current(&self.db(), world).map_err(|_| Code::Storage)?.ok_or(Code::GameNone)?;
         let now = now_ms();
         let out = f(&mut game, now)?;
         game.updated_at = now;
+        if game.start_if_moved(now) {
+            self.note("game_started", &[("world", Field::Num(world)), ("kind", Field::Word(game.kind.as_str()))]);
+        }
         let ended = game.settle(now) || game.status == GameStatus::Over;
         if ended && actor == Some(Player::Engram) {
             game.told = true;
@@ -145,8 +148,10 @@ impl App {
             return Err(Code::GameGoing);
         }
         self.game_withdraw(world);
+        self.game_drop_ready(world, None);
         let color = self.game_color(world, start.kind, start.color);
         let mut game = Game::fresh(start.kind, color, Player::Owner, now_ms());
+        game.status = GameStatus::Ready;
         game.world = world;
         game.conversation = self.game_conversation(world, start.conversation_id);
         store::insert(&self.db(), &mut game).map_err(|_| Code::Storage)?;
@@ -156,6 +161,27 @@ impl App {
         self.game_stage(world);
         self.game_next(world);
         Ok(self.game_pane(world))
+    }
+
+    fn game_drop_ready(&self, world: i64, only: Option<i64>) -> bool {
+        let Ok(Some(mut ready)) = store::ready(&self.db(), world) else { return false };
+        if only.is_some_and(|id| id != ready.id) {
+            return false;
+        }
+        ready.discard(now_ms());
+        store::save(&self.db(), &ready).is_ok()
+    }
+
+    pub fn game_discard(self: &Arc<Self>, world: i64, only: Option<i64>) -> GamePane {
+        let guard = self.game_guard(world);
+        let held = lock(&guard);
+        let dropped = self.game_drop_ready(world, only);
+        drop(held);
+        if dropped {
+            self.note("game_discarded", &[("world", Field::Num(world))]);
+            self.game_emit(world);
+        }
+        self.game_pane(world)
     }
 
     fn game_withdraw(&self, world: i64) {
@@ -178,11 +204,15 @@ impl App {
         if accept && store::live(&self.db(), world).map_err(|_| Code::Storage)?.is_some() {
             return Err(Code::GameGoing);
         }
+        if accept {
+            self.game_drop_ready(world, None);
+        }
         let now = now_ms();
         if accept {
             let mut game = Game::fresh(offer.kind, offer.owner_color, Player::Engram, now);
             game.level = offer.level;
             game.level_from = offer.level_from;
+            game.status = GameStatus::Ready;
             game.id = offer.id;
             game.world = world;
             game.conversation = offer.conversation.or_else(|| self.game_conversation(world, conversation));
@@ -319,7 +349,11 @@ impl App {
 
     pub fn game_resign(self: &Arc<Self>, world: i64, by: Player) -> Result<(), Code> {
         self.game_alter_as(world, Some(by), |g, now| {
-            g.resign(by, now);
+            if g.status == GameStatus::Ready {
+                g.discard(now);
+            } else {
+                g.resign(by, now);
+            }
             Ok(())
         })
     }
@@ -463,7 +497,10 @@ impl App {
     }
 
     pub fn game_facts(&self, world: i64, resumed: bool) -> Option<String> {
-        let game = store::live(&self.db(), world).ok().flatten()?;
+        let game = store::current(&self.db(), world)
+            .ok()
+            .flatten()
+            .filter(|g| g.status != GameStatus::Ready || g.turn() == Some(Player::Engram))?;
         let (person, lang) = self.game_named(world);
         let score = self.game_score(world, game.kind);
         let text = facts::turn_text(&game, &score, &Named { person: &person, lang });
@@ -610,7 +647,7 @@ impl App {
             self.game_spawn(world);
             return;
         }
-        let Ok(Some(game)) = store::live(&self.db(), world) else { return };
+        let Ok(Some(game)) = store::current(&self.db(), world) else { return };
         if game.status == GameStatus::Playing && game.turn() == Some(Player::Engram) && game.needs_roll() {
             let _ = self.game_alter(world, |g, _| {
                 if g.turn() == Some(Player::Engram) && g.needs_roll() {
@@ -620,7 +657,7 @@ impl App {
             });
             return;
         }
-        let engram_turn = game.status == GameStatus::Playing && game.turn() == Some(Player::Engram) && game.asks < TURN_ASKS;
+        let engram_turn = matches!(game.status, GameStatus::Playing | GameStatus::Ready) && game.turn() == Some(Player::Engram) && game.asks < TURN_ASKS;
         let waking = lock(&self.games.waking).contains(&world);
         if engram_turn || waking {
             self.game_spawn(world);
@@ -716,7 +753,7 @@ impl App {
     }
 
     async fn game_turn(self: Arc<Self>, world: i64, woke: bool) {
-        let before = store::live(&self.db(), world).ok().flatten();
+        let before = store::current(&self.db(), world).ok().flatten();
         let Some(game) = before else {
             lock(&self.games.thinking).remove(&world);
             self.game_emit(world);
@@ -738,10 +775,10 @@ impl App {
         lock(&self.games.thinking).remove(&world);
         let guard = self.game_guard(world);
         let held = lock(&guard);
-        let found = store::live(&self.db(), world);
+        let found = store::current(&self.db(), world);
         if let Ok(Some(mut now)) = found {
             let mut changed = false;
-            if now.id == game.id && now.ply() == ply && now.status == GameStatus::Playing && now.turn() == Some(Player::Engram) {
+            if now.id == game.id && now.ply() == ply && matches!(now.status, GameStatus::Playing | GameStatus::Ready) && now.turn() == Some(Player::Engram) {
                 now.asks += 1;
                 changed = true;
             }

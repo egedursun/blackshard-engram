@@ -102,22 +102,37 @@ impl Player {
 #[serde(rename_all = "snake_case")]
 pub enum GameStatus {
     Offered,
+    Ready,
     Playing,
     Paused,
     Over,
     Declined,
     Withdrawn,
+    Discarded,
 }
 
 impl GameStatus {
+    pub const ALL: [GameStatus; 8] = [
+        GameStatus::Offered,
+        GameStatus::Ready,
+        GameStatus::Playing,
+        GameStatus::Paused,
+        GameStatus::Over,
+        GameStatus::Declined,
+        GameStatus::Withdrawn,
+        GameStatus::Discarded,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             GameStatus::Offered => "offered",
+            GameStatus::Ready => "ready",
             GameStatus::Playing => "playing",
             GameStatus::Paused => "paused",
             GameStatus::Over => "over",
             GameStatus::Declined => "declined",
             GameStatus::Withdrawn => "withdrawn",
+            GameStatus::Discarded => "discarded",
         }
     }
 
@@ -333,7 +348,25 @@ impl Game {
     }
 
     pub fn turn(&self) -> Option<Player> {
-        (self.status == GameStatus::Playing).then(|| self.player_of(self.to_move()))
+        matches!(self.status, GameStatus::Playing | GameStatus::Ready).then(|| self.player_of(self.to_move()))
+    }
+
+    pub fn start_if_moved(&mut self, now: i64) -> bool {
+        if self.status != GameStatus::Ready || self.ply() == 0 {
+            return false;
+        }
+        self.status = GameStatus::Playing;
+        self.created_at = now;
+        true
+    }
+
+    pub fn discard(&mut self, now: i64) {
+        self.status = GameStatus::Discarded;
+        self.outcome = None;
+        self.pause = None;
+        self.told = true;
+        self.ended_at = Some(now);
+        self.updated_at = now;
     }
 
     pub fn ply(&self) -> usize {

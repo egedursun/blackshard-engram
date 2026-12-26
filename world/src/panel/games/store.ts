@@ -22,6 +22,7 @@ export class GameStore {
   private listeners = new Set<() => void>();
   private seenOffer: number | null = null;
   private loaded = false;
+  private inflight: Promise<unknown> = Promise.resolve();
 
   constructor(private api: GameApi = gameApi) {}
 
@@ -42,13 +43,16 @@ export class GameStore {
     const fresh = offer !== null && offer !== this.seenOffer;
     this.seenOffer = offer;
     const live = pane.game !== null && (pane.game.status === "playing" || pane.game.status === "paused");
+    const first = !this.loaded;
     const before = this.state.pane.game;
     const other = before?.game_id !== pane.game?.game_id;
     const ended = !!before && !other && (before.status === "playing" || before.status === "paused") && pane.game?.status === "over";
-    const screen = live || ended ? "game" : other && this.loaded ? "picker" : this.state.screen;
+    const drafting = pane.game?.status === "ready" && !first;
+    const screen = live || ended || drafting ? "game" : other && this.loaded ? "picker" : this.state.screen;
     const review = other || (this.state.review !== null && this.state.review > plies(pane)) ? null : this.state.review;
     this.set({ pane, open: this.state.open || fresh || (live && !this.loaded), screen, review });
     this.loaded = true;
+    if (first && pane.game?.status === "ready") void this.discard();
   }
 
   apply(env: ServerEnvelope): void {
@@ -70,9 +74,24 @@ export class GameStore {
   }
 
   setOpen(open: boolean): void {
+    const was = this.state.open;
     const game = this.state.pane.game;
     const over = !!game && game.status !== "playing" && game.status !== "paused";
-    this.set({ open, error: null, ...(open && !this.state.open && over ? { screen: "picker" as const, review: null } : {}) });
+    this.set({ open, error: null, ...(open && !was && over ? { screen: "picker" as const, review: null } : {}) });
+    if (was !== open && game?.status === "ready") void this.discard();
+  }
+
+  async discard(): Promise<boolean> {
+    await this.inflight.catch(() => undefined);
+    const game = this.state.pane.game;
+    if (game?.status !== "ready") return false;
+    try {
+      this.take(await this.api.discard(game.game_id));
+      this.set({ screen: "picker", review: null });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   show(screen: "game" | "picker"): void {
@@ -111,7 +130,9 @@ export class GameStore {
     if (this.state.busy) return false;
     this.set({ busy: true, error: null });
     try {
-      this.take(await work());
+      const now = work();
+      this.inflight = now;
+      this.take(await now);
       this.set({ busy: false });
       return true;
     } catch (err) {

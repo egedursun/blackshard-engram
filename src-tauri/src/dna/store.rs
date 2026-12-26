@@ -279,7 +279,7 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
                 running.insert(key.clone());
             }
             if let Ok(conn) = data.conn() {
-                let _ = conn.execute("UPDATE dna_files SET status = 'running' WHERE id = ?1", [&file.id]);
+                crate::noted::kept("dna_status", conn.execute("UPDATE dna_files SET status = 'running' WHERE id = ?1", [&file.id]));
             }
             emit(&app, &data.profile_id, AnalysisEvent { file_id: file.id.clone(), status: "running".into(), stage: Some("start".into()), progress: Some(0.0), part: None, parts: None, error: None });
             let work = work_dir(&data, &file.id);
@@ -309,7 +309,7 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
             let _ = fs::remove_dir_all(&work);
             if outcome.is_err() && state.runtime(&data.profile_id).is_none() {
                 if let Ok(conn) = data.conn() {
-                    let _ = conn.execute("UPDATE dna_files SET status = 'pending' WHERE id = ?1", [&file.id]);
+                    crate::noted::kept("dna_status", conn.execute("UPDATE dna_files SET status = 'pending' WHERE id = ?1", [&file.id]));
                 }
                 if let Ok(mut running) = RUNNING.lock() {
                     running.remove(&key);
@@ -321,7 +321,7 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
                 Err(e) => {
                     let message = e.to_string();
                     if let Ok(conn) = data.conn() {
-                        let _ = conn.execute("UPDATE dna_files SET status = 'failed', error = ?2, analyzed_at = ?3 WHERE id = ?1", params![file.id, message, crate::commands::common::now_ms()]);
+                        crate::noted::kept("dna_status", conn.execute("UPDATE dna_files SET status = 'failed', error = ?2, analyzed_at = ?3 WHERE id = ?1", params![file.id, message, crate::commands::common::now_ms()]));
                     }
                     emit(&app, &data.profile_id, AnalysisEvent { file_id: file.id.clone(), status: "failed".into(), stage: None, progress: None, part: None, parts: None, error: Some(message) });
                 }

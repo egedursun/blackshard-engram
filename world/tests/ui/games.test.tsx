@@ -60,6 +60,7 @@ function fakeApi(first: GamePane) {
     move: vi.fn(async () => now),
     act: vi.fn(async () => now),
     answer: vi.fn(async () => now),
+    discard: vi.fn(async () => ({ game: null, offer: null }) as GamePane),
     set(p: GamePane) {
       now = p;
     },
@@ -306,4 +307,62 @@ describe("the game pane", () => {
     await settle();
     expect(games.move).toHaveBeenCalledWith({ aim: { x: 0.5, y: 0, power: 0.5 } });
   });
+
+  it("keeps a picked game as a draft: the board waits for the first move, and closing the pane or going back discards it", async () => {
+    const ready = chess({ status: "ready" });
+    const { r, games } = await open("tr", { game: null, offer: null });
+    act(() => r.mounted.games.setOpen(true));
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    games.set({ game: ready, offer: null });
+    fireEvent.click(r.$('[data-action="start-game"]')!);
+    await settle();
+    expect(r.$("[data-game-status]")!.textContent).toBe("Sıra sende; oyun ilk hamlenle başlar.");
+    expect(r.$('[data-action="resign"]')).toBeNull();
+    expect(r.$('[data-action="pause"]')).toBeNull();
+    fireEvent.click(r.$('[data-action="close-game"]')!);
+    await settle();
+    expect(games.discard).toHaveBeenCalledWith(1);
+    act(() => r.mounted.games.setOpen(true));
+    await settle();
+    expect(r.$("[data-game-picker]")).not.toBeNull();
+    expect(r.$("[data-board]")).toBeNull();
+    games.set({ game: ready, offer: null });
+    fireEvent.click(r.$('[data-action="start-game"]')!);
+    await settle();
+    fireEvent.click(r.$('[data-action="back-to-games"]')!);
+    await settle();
+    expect(games.discard).toHaveBeenCalledTimes(2);
+    expect(r.$("[data-game-picker]")).not.toBeNull();
+  });
+
+  it("drops a draft left over from before instead of resuming it", async () => {
+    const { r, games } = await open("en", { game: chess({ status: "ready" }), offer: null });
+    await settle();
+    expect(games.discard).toHaveBeenCalledWith(1);
+    expect(r.$("[data-board]")).toBeNull();
+  });
+
+  it("never discards a game whose first move was sent just before the pane closed", async () => {
+    const ready = chess({ status: "ready" });
+    const { r, games } = await open("en", { game: null, offer: null });
+    act(() => r.mounted.games.setOpen(true));
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    games.set({ game: ready, offer: null });
+    fireEvent.click(r.$('[data-action="start-game"]')!);
+    await settle();
+    let finish: (p: GamePane) => void = () => undefined;
+    games.move.mockImplementationOnce(() => new Promise<GamePane>((ok) => (finish = ok)));
+    fireEvent.click(square("e2"));
+    await settle(2);
+    fireEvent.click(square("e4"));
+    await settle(1);
+    fireEvent.click(r.$('[data-action="close-game"]')!);
+    await settle(1);
+    expect(games.discard).not.toHaveBeenCalled();
+    finish({ game: chess({ status: "playing", turn: "engram" }), offer: null });
+    await settle(4);
+    expect(games.discard).not.toHaveBeenCalled();
+    expect(r.mounted.games.get().pane.game!.status).toBe("playing");
+  });
 });
+

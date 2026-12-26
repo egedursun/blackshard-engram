@@ -84,6 +84,7 @@ function fakeApi(first: GamePane) {
     move: vi.fn(async () => now),
     act: vi.fn(async () => now),
     answer: vi.fn(async () => now),
+    discard: vi.fn(async () => ({ game: null, offer: null }) as GamePane),
     set(p: GamePane) {
       now = p;
     },
