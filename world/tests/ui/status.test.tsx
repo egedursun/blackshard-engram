@@ -110,6 +110,9 @@ describe("the header's connection chip", () => {
     expect(chip().textContent).toContain("No steps arriving");
     r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null } }));
     expect(chip().textContent).toContain("Connected");
+    const text = chip().querySelector("[data-status-text]")!;
+    expect(text.className).toContain("gap-1");
+    expect(text.textContent).toBe("Connected· Ev");
   });
 
   it("keeps the age line beside or under a long engram name instead of squeezing it away", async () => {
