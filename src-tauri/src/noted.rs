@@ -41,6 +41,7 @@ pub fn failed(site: &'static str, kind: &str) {
     eprintln!("store_failed site={site} kind={kind}");
 }
 
+#[cfg(test)]
 pub fn failures() -> u64 {
     FAILURES.load(Ordering::SeqCst)
 }
