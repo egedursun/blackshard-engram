@@ -129,6 +129,7 @@
       "grok_no_model": "Grok Build için kullanılabilir model bulunamadı.",
       "api_model_first": "Önce sohbet ayarlarından bir API modeli seç.",
       "empty_message": "Boş mesaj gönderilemez.",
+      "message_too_long": "Bu mesaj gönderilemeyecek kadar uzun. Bir mesaj en çok {rules.message_chars} karakter olabilir.",
       "too_many_attachments": "Bir mesaja en fazla 10 ek eklenebilir.",
       "session_unreadable": "Sohbet okunamadı.",
       "message_not_found": "Mesaj bulunamadı.",
@@ -758,6 +759,9 @@
     "photo_unreadable": "Fotoğraf okunamadı: {error}"
   },
   "serve": {
+    "message_too_long": "Bu mesaj çok uzun. Mesajlar toplamda en çok {rules.message_chars} karakter olabilir.",
+    "speech_input_too_long": "Seslendirilecek metin çok uzun. En çok {rules.speech_input_chars} karakter olabilir.",
+    "internal_error": "BlackShard yanıt verirken içeride bir sorun çıktı. Yeniden dene; sürerse BlackShard'ı yeniden başlat.",
     "port_range": "1024 ile 65535 arasında bir bağlantı noktası seç.",
     "key_name_required": "Anahtara bir ad ver.",
     "key_name_too_long": "Anahtar adı en fazla {max} karakter olabilir.",
@@ -821,6 +825,7 @@
     "work_title": "{name} · bağlantı",
     "port_taken_by_profile": "{port} numaralı bağlantı noktasını {profile} profili kullanıyor. Farklı bir bağlantı noktası seç.",
     "surface": {
+      "offset_invalid": "Offset, 0 ile 9223372036854775807 arasında bir tam sayı olmalı.",
       "owner_only": "Bunu yalnızca uygulama sahibinin kendi anahtarı yapabilir.",
       "conversation_missing": "Böyle bir sohbet yok ya da bu anahtar onu göremiyor.",
       "bad_tab": "tab own, out, in ya da all olmalı.",
