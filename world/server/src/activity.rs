@@ -370,6 +370,13 @@ pub fn match_expr(query: &str) -> Option<String> {
 }
 
 pub fn filter_of(q: &ActivityQuery, rules: &Rules) -> Result<Filter, Code> {
+    if q.query.as_deref().is_some_and(|t| !crate::search::query_fits(t)) {
+        return Err(Code::ActivityBadInput);
+    }
+    let too_many = |list: &Option<Vec<String>>| list.as_ref().is_some_and(|l| l.len() > crate::rules::FILTER_NAMES_MAX);
+    if too_many(&q.names) || too_many(&q.items) {
+        return Err(Code::ActivityBadInput);
+    }
     let query = q.query.as_deref().and_then(match_expr);
     let sort = match q.sort.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         None if query.is_some() => Sort::Relevance,

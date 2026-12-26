@@ -2,7 +2,7 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "game" | "cinema" | "hobby" | "garden";
+export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "game" | "cinema" | "hobby" | "garden" | "bar";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -101,6 +101,7 @@ const TR_FAQ: FaqItem[] = [
   { category: "house", q: "Engram neden hemen cevap vermek yerine yürüyor?", a: "Araç, karakter eşyaya varınca çalışır; bu yüzden yürüyüş cevaba eklenir: çoğu zaman birkaç saniye, evin bir ucundan öbürüne en fazla yaklaşık 30 saniye. Yürüme hızı varsayılan 2 m/sn'dir (0,5-4,8). Işınlanmada her eşya değişimi 1 saniye sürer; hiçbir ekran görünmüyorsa hiçbir şey beklemez.", tags: "yürüme neden yavaş bekleme ışınlanma hız" },
   { category: "house", q: "Robotlar nedir?", a: "Robotlar, BlackShard'ın agent_run ile başlattığı yardımcılardır. Robot odasındaki on yuvadan çıkarlar, fazlası alttaki depodan asansörle gelir. Engramla aynı eşyaları ve sırayı kullanırlar, ihtiyaçları yoktur. Bitince raporları yeşil kapsülle engrama uçar; her rapor en fazla bir kez iletilir ve panelde “Robotlar raporladı” yazar.", tags: "robot yardımcı agent_run yuva kapsül rapor asansör" },
   { category: "house", q: "Bir ihtiyaç azalınca ne olur?", a: "Her ihtiyaç kendi süresinde 100'den 0'a iner; örneğin açlık 2, susuzluk 1 saatte. Engram sayıyı değil “Karnım acıktı” gibi bir cümleyi görür; sayılar yalnızca Ayarlar'da görünür. Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, önce en düşüğü. Süreleri ve bu sınırı Ayarlar'dan değiştirebilirsin; 0 sınırı kapatır.", tags: "ihtiyaç açlık uyku azalır zorunlu sınır yemek" },
+  { category: "house", q: "Ev işleri nasıl çalışır?", a: "Bulaşık ve masa silme yemekten, yatak toplama uykudan, çamaşır birkaç duştan sonra gelir; katlama yıkamadan, ütü katlamadan sonra gelir, çöp de birkaç atıştırma ya da yemekten sonra dolar. Süpürme ve toz alma 2 günde, yer silme ve banyo 3 günde, cam silme haftada bir sıraya girer. İşler birikir. İhtiyaç çubuğundaki sayaç bekleyen işleri sayar; üstüne gelince hangi işin ne zamandan beri beklediğini ve sırası yaklaşanları görürsün. Engram neyin beklediğini bilir, ne zaman yapacağına kendisi karar verir ya da işi boştaki bir robota verir. Ev işleri hiçbir ihtiyacı karşılamaz.", tags: "ev işleri iş bulaşık masa yatak çamaşır katlama ütü çöp süpürme toz yer silme banyo cam sayaç robot" },
   { category: "house", q: "Sessiz saatler nedir?", a: "Engramın sana kendiliğinden yazmadığı, senin yerel saatine göre belirlenen saatlerdir; varsayılan 22.00-09.00. Bu sırada yine uyanır ve araç kullanabilir, ama yazdıkları sana gösterilmez. Başlangıç ve bitiş aynıysa sessiz saat yoktur.", tags: "sessiz saat gece rahatsız etme uyanma" },
   { category: "house", q: "Engram yaptığı şeyi neden yarıda bıraktı?", a: "Yeni bir mesaj, robot raporu ya da tetikleyici yemeği, uykuyu, sporu ve oyalanmayı hemen keser; su içme, duş, diş ve tuvalet önce biter. Kesilen uyku ve spor o ana kadarki kazancı korur, kesilen yemek hiçbir şey değiştirmez. Yarım kalan, sonraki uyanmada bir kez söylenir; devam edip etmeyeceğine engram karar verir.", tags: "yarım kesildi bıraktı etkinlik uyku yemek" },
   { category: "people", q: "Birden fazla kişi kullanabilir mi?", a: "Evet. Her kişi kendi BlackShard anahtarıyla girer ve kendi evrenini alır: beden, eşyalar, ihtiyaçlar, kayıtlar ve sohbetler. Evrenler birbirini görmez; etkinlik kaydı ve sohbet geçmişi başkasının kaydını döndürmez. Öteki kişiler aynı ekranı tarayıcıdan açar; başka bir bilgisayardan ulaşmak için gereken ağ ve sertifika sana aittir.", tags: "birden fazla kişi aile paylaşım ayrı evren tarayıcı" },
@@ -126,10 +127,10 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "16", label: "oda, kütüphaneden hobi odasına" },
+      rooms: { value: "17", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "35", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "43", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -250,7 +251,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 36 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 44 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -283,6 +284,7 @@ const tr: InfoCopy = {
       robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
       music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
       terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
+      bar: { name: "Bar", body: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer" },
       game: { name: "Oyun odası", body: "Güney kanadında, iç bahçenin yanında neon ışıklı oyun salonu" },
       cinema: { name: "Sinema odası", body: "Güney kanadında, büyük ekranlı ve kademeli koltuklu sinema" },
       hobby: { name: "Hobi odası", body: "Güney kanadında el işlerine, yogaya ve meditasyona ayrılmış oda" },
@@ -390,6 +392,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "house", q: "Why does the engram walk instead of answering at once?", a: "A tool runs when the character reaches its item, so the walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. Walking speed is 2 m/s by default (0.5 to 4.8). With teleporting, each change of item takes 1 second, and when no screen is visible nothing waits at all.", tags: "walk why slow waiting teleport speed" },
   { category: "house", q: "What are the robots?", a: "Robots are the helpers BlackShard starts with agent_run. They leave the ten bays in the robot room, and more come up from the store below on the lift. They use the same items and queues as the engram and have no needs. When one finishes, its report flies to the engram in a green capsule; each report is delivered at most once, and the panel says “The robots reported”.", tags: "robot helper agent_run bay capsule report lift" },
   { category: "house", q: "What happens when a need runs low?", a: "Each need runs from 100 to 0 over its own time, such as hunger in 2 hours and thirst in 1. The engram sees a sentence like “I'm getting hungry”, never a number; numbers show only in Settings. When a need drops below 10, the world starts the activity itself, the lowest first. You can change the times and this threshold in Settings; 0 turns it off.", tags: "need hunger sleep runs down urgent threshold eat" },
+  { category: "house", q: "How do chores work?", a: "Dishes and wiping the table come after meals, making the bed after sleep and the laundry after a few showers; folding follows the wash and ironing follows folding, and the bin fills after a few snacks or meals. Sweeping and dusting come round every 2 days, mopping and the bathroom every 3 days and the windows once a week. Chores pile up. The counter in the needs bar counts the chores waiting; hover it to see which ones and since when, and the timed ones coming up. The engram knows what is waiting and decides when to do it, or hands it to an idle robot. Chores meet no need.", tags: "chores chore dishes table bed laundry folding ironing trash sweeping dusting mopping bathroom windows counter robot" },
   { category: "house", q: "What are quiet hours?", a: "Hours, in your local time, when the engram doesn't write to you on its own: 22:00 to 09:00 by default. It still wakes and may use tools, but what it writes isn't shown to you. When start and end are the same, there are no quiet hours.", tags: "quiet hours night do not disturb wake" },
   { category: "house", q: "Why did the engram stop what it was doing?", a: "A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. Cut sleep and exercise keep what they gained so far; a cut meal changes nothing. What was left unfinished is mentioned once at the next wake, and the engram decides whether to go back to it.", tags: "stopped cut unfinished activity sleep meal" },
   { category: "people", q: "Can more than one person use it?", a: "Yes. Each person signs in with their own BlackShard key and gets their own world: body, items, needs, records and conversations. Worlds never see each other; the activity log and chat history never return another person's records. Other people open the same screen in a browser; reaching it from another computer needs a network and certificate you set up.", tags: "more than one person family share separate world browser" },
@@ -415,10 +418,10 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "16", label: "rooms, from the library to the hobby room" },
+      rooms: { value: "17", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "35", label: "pastimes that touch no need" },
+      pastimes: { value: "43", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -539,7 +542,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope: 36 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope: 44 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -572,6 +575,7 @@ const en: InfoCopy = {
       robots: { name: "Robots", body: "The helpers' bays and the robot station" },
       music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
       terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
+      bar: { name: "Bar", body: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool" },
       game: { name: "Game room", body: "A neon-lit game room in the south wing, next to the indoor garden" },
       cinema: { name: "Cinema room", body: "A cinema in the south wing with a big screen and tiered seats" },
       hobby: { name: "Hobby room", body: "A room in the south wing for crafts, yoga and meditation" },
