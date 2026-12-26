@@ -592,6 +592,7 @@ export const STRINGS = {
   musicAmbientHint: { tr: "Günün saatine ve mevsime göre sakin, sözsüz parçalar çalar; müzik çalar çalarken ya da engram konuşurken kendiliğinden kısılır.", en: "Calm tracks without words that follow the time of day and the season; it drops by itself while the music player plays or the engram speaks." },
   musicBackground: { tr: "Arka planda müzik çalsın", en: "Keep music playing in the background" },
   musicBackgroundHint: { tr: "Pencere arkadayken ortam müziği ve müzik çalar çalmaya devam eder; adım, su ve makine sesleri eskisi gibi susar.", en: "While the window is in the back, the ambient music and the music player keep playing; steps, water and machines still go quiet." },
+  musicDownloading: { tr: "Müzik indiriliyor… %{n}", en: "Downloading music… {n}%" },
   mixPercent: { tr: "%{n}", en: "{n}%" },
   mixReset: { tr: "Varsayılana dön", en: "Back to defaults" },
   listenTitleHint: { tr: "Sunucunun dinlediği adres ve BlackShard'a eklenen MCP adresi.", en: "The address the server listens on and the MCP address added to BlackShard." },

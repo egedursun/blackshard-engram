@@ -1512,15 +1512,15 @@
    "text": "The desktop package is Tauri 2 and carries both the server and this computer's screen.",
    "impl": [
     {
-     "at": "desktop/Cargo.toml:40",
+     "at": "desktop/Cargo.toml:42",
      "has": "tauri ="
     },
     {
-     "at": "desktop/src/shell.rs:445",
+     "at": "desktop/src/shell.rs:447",
      "has": "pub fn launch"
     },
     {
-     "at": "desktop/src/screen.rs:75",
+     "at": "desktop/src/screen.rs:78",
      "has": "pub fn router"
     }
    ],
@@ -1538,15 +1538,15 @@
    "text": "Closing the window hides it and the server keeps running behind a tray icon.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:188",
+     "at": "desktop/src/shell.rs:190",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1012",
+     "at": "desktop/src/shell.rs:1021",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:679",
+     "at": "desktop/src/shell.rs:685",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1012",
+     "at": "desktop/src/shell.rs:1021",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1056",
+     "at": "desktop/src/shell.rs:1065",
      "has": "pub fn stop"
     }
    ],
@@ -1585,7 +1585,7 @@
    "text": "Other people open the same screen from a browser, served by the server next to its API.",
    "impl": [
     {
-     "at": "desktop/src/screen.rs:75",
+     "at": "desktop/src/screen.rs:78",
      "has": "pub fn router"
     }
    ],
@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:739",
+     "at": "src/panel/strings.ts:740",
      "has": "approvalWaitOne:"
     }
    ],
@@ -17871,11 +17871,11 @@
    "text": "Closing the window keeps the server running; quitting the app stops it.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:188",
+     "at": "desktop/src/shell.rs:190",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1012",
+     "at": "desktop/src/shell.rs:1021",
      "has": "pub fn on_event"
     }
    ],
@@ -17897,7 +17897,7 @@
      "has": "rusqlite ="
     },
     {
-     "at": "desktop/Cargo.toml:40",
+     "at": "desktop/Cargo.toml:42",
      "has": "tauri ="
     }
    ],

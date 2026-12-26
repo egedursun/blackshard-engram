@@ -116,11 +116,10 @@ fn the_binary_and_the_bundles_match_blackshard_s() {
         assert!(depends.iter().any(|d| d.contains("appindicator")), "{kind}");
     }
     for (source, target) in bundle["resources"].as_object().unwrap() {
-        if target == "music/" {
-            assert_eq!(source, "../assets/music/");
-            assert!(root().join(source).is_dir(), "{source}");
-            continue;
-        }
+        assert!(
+            !source.contains("assets") && !target.as_str().unwrap().contains("music"),
+            "{source}: the music is fetched once, never bundled"
+        );
         assert!(root().join(source).is_file(), "{source}");
         assert!(target.as_str().unwrap().starts_with("licenses/"));
     }
@@ -483,4 +482,18 @@ fn autostart_registers_once_says_why_it_failed_and_never_retries_by_itself() {
     let hooks = text("windows/hooks.nsh");
     assert!(hooks.contains("IfErrors 0 +5") && hooks.contains(".autostart-failed"));
     assert!(text("linux/postrm.sh").contains(".autostart-failed"));
+}
+
+#[test]
+fn the_release_uploads_the_music_where_the_app_looks_before_publishing_the_installers() {
+    let tag = engram_world_desktop::rules::MUSIC_TAG;
+    let flow = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/world-release.yml")).unwrap();
+    let publish = job(&flow, "publish");
+    let music = publish
+        .find(&format!(
+            "release/music.mjs --manifest world/assets/music.json --dir world/assets/music --tag {tag}"
+        ))
+        .unwrap();
+    assert!(music < publish.find("Upload the installers and publish the release").unwrap());
+    assert!(text("release/music.mjs").contains(&format!("MUSIC_TAG = \"{tag}\"")));
 }

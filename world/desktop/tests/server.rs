@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::net::TcpListener;
 
 use common::{bound, free, free_port, place, request, start};
+use engram_world_desktop::pack::Pack;
 use engram_world_desktop::screen::{byte_range, is_asset, music_file, router, Bundle, Ranged};
 use engram_world_desktop::server::{Failure, Running, Server, PORT_ENV};
 use engram_world_desktop::words::Lang;
@@ -231,7 +232,7 @@ fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
 }
 
 #[test]
-fn music_files_stream_from_the_shipped_folder_in_ranges_and_nothing_else_is_reachable() {
+fn music_files_stream_from_the_data_folder_in_ranges_and_nothing_else_is_reachable() {
     let mut files = std::collections::HashMap::new();
     files.insert("/index.html".to_string(), b"<!doctype html><title>Engram World</title>".to_vec());
     let app = mock_builder().build(mock_context(Bundled(files))).unwrap();
@@ -240,15 +241,27 @@ fn music_files_stream_from_the_shipped_folder_in_ranges_and_nothing_else_is_reac
     let music = dir.path().join("music");
     std::fs::create_dir_all(&music).unwrap();
     let bytes: Vec<u8> = (0..=255u8).cycle().take(4096).collect();
-    std::fs::write(music.join("jazz-a-track.opus"), &bytes).unwrap();
+    let sha = common::sha(&bytes);
+    let manifest = format!(
+        r#"{{"tracks":[{{"id":"jazz-a-track","bytes":4096,"sha256":"{sha}"}},{{"id":"pop-later","bytes":9,"sha256":"{}"}}]}}"#,
+        common::sha(b"not yet!!")
+    );
+    std::fs::write(music.join(format!("{sha}.opus")), &bytes).unwrap();
+    std::fs::write(music.join("secret.opus"), b"secret").unwrap();
     std::fs::write(dir.path().join("secret.opus"), b"secret").unwrap();
+    let pack = std::sync::Arc::new(Pack::new(music.clone(), &manifest));
     let data = tempfile::tempdir().unwrap();
-    let shipped = music.clone();
+    let shared = std::sync::Arc::clone(&pack);
     let server = Server::start(&place(data.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), move |addr| {
-        router(bundle, addr, Some(shipped))
+        router(bundle, addr, Some(shared))
     })
     .unwrap();
     let addr = server.addr();
+    let (status, headers, body) = ranged(addr, "/music/state", None);
+    assert_eq!((status, header(&headers, "content-type")), (200, Some("application/json")));
+    assert_eq!(String::from_utf8(body).unwrap(), r#"{"percent":99,"ready":false}"#);
+    std::fs::write(music.join(format!("{}.opus", common::sha(b"not yet!!"))), b"not yet!!").unwrap();
+    assert_eq!(ranged(addr, "/music/state", None).2, br#"{"percent":100,"ready":true}"#.to_vec());
     let (status, headers, body) = ranged(addr, "/music/jazz-a-track.opus", None);
     assert_eq!(status, 200);
     assert_eq!(body, bytes);
@@ -264,6 +277,7 @@ fn music_files_stream_from_the_shipped_folder_in_ranges_and_nothing_else_is_reac
     assert_eq!(status, 416);
     assert_eq!(header(&headers, "content-range"), Some("bytes */4096"));
     for path in [
+        "/music/secret.opus",
         "/music/../secret.opus",
         "/music/%2e%2e/secret.opus",
         "/music/missing.opus",
@@ -276,8 +290,8 @@ fn music_files_stream_from_the_shipped_folder_in_ranges_and_nothing_else_is_reac
         assert_eq!(status, 404, "{path}");
         assert!(!body.windows(6).any(|w| w == b"secret"), "{path}");
     }
-    assert_eq!(music_file(&music, "/music/jazz-a-track.opus"), Some(music.join("jazz-a-track.opus")));
-    assert_eq!(music_file(&music, "/music/-x.opus"), None);
+    assert_eq!(music_file(&pack, "/music/jazz-a-track.opus"), Some(music.join(format!("{sha}.opus"))));
+    assert_eq!(music_file(&pack, "/music/-x.opus"), None);
     assert_eq!(byte_range(None, 10), Ranged::Whole);
     assert_eq!(byte_range(Some("bytes=2-"), 10), Ranged::Part(2, 9));
     assert_eq!(byte_range(Some("bytes=8-100"), 10), Ranged::Part(8, 9));

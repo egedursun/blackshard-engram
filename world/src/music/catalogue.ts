@@ -14,6 +14,7 @@ export type Track = {
   ambient: Ambient | null;
   seconds: number;
   bytes: number;
+  sha256: string;
   licence: string;
   licence_url: string;
   licence_name: string;

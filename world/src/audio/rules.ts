@@ -55,3 +55,8 @@ export const MEDIA = {
   resumes: 2,
   networkError: 2,
 };
+
+export const PACK = {
+  route: "/music/state",
+  pollMs: 2_000,
+};
