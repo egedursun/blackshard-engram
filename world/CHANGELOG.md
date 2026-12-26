@@ -14,6 +14,9 @@ Each release of the Engram World desktop app has a section here; the release wor
 ### Changed
 - The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
+### Fixed
+- Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
+
 ## 0.0.1
 
 - The first Engram World desktop app: the world server and this computer's screen in one window, a menu bar icon that keeps the server running, and updates from the World feed.
