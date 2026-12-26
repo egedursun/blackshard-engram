@@ -4,8 +4,14 @@ Each release of the Engram World desktop app has a section here; the release wor
 
 ## [Unreleased]
 
-- Each chat has its own "Who are you?" name, as each chat in BlackShard does. A new chat starts with nobody named; the name you type is kept for that chat and locked against the engram, and a name the engram learns when someone introduces themselves stays in the chat where it was said, shown under the title and in the chat list with who set it. A name no longer follows you into the next chat, and a running board game names whom it was started with. The world-wide name saved before moves to your latest chat. Needs a BlackShard with `blackshard.speaker` support.
+### Added
 - Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
+
+### Fixed
+- Each chat has its own "Who are you?" name, as each chat in BlackShard does. A new chat starts with nobody named; the name you type is kept for that chat and locked against the engram, and a name the engram learns when someone introduces themselves stays in the chat where it was said, shown under the title and in the chat list with who set it. A name no longer follows you into the next chat, and a running board game names whom it was started with. The world-wide name saved before moves to your latest chat. Needs a BlackShard with `blackshard.speaker` support.
+
+### Changed
+- The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
 ## 0.0.1
 
