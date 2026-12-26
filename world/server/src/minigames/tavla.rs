@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::chess::Color;
-use crate::rules::games::{TAVLA_CHECKERS, TAVLA_MARS_POINTS, TAVLA_WIN_POINTS};
+use crate::rules::minigames::{TAVLA_CHECKERS, TAVLA_MARS_POINTS, TAVLA_WIN_POINTS};
 
 pub const BAR: u8 = 25;
 pub const OFF: u8 = 0;

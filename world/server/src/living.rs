@@ -24,7 +24,7 @@ pub const LIVE: &str = "live";
 pub const ACTIVITY: &str = "activity";
 pub const CHAT_HISTORY: &str = "chat_history";
 pub const WAKE_SETTINGS: &str = "wake_settings";
-pub const WORLD_TOOLS: [&str; 5] = [LIVE, ACTIVITY, CHAT_HISTORY, WAKE_SETTINGS, crate::games::TOOL];
+pub const WORLD_TOOLS: [&str; 5] = [LIVE, ACTIVITY, CHAT_HISTORY, WAKE_SETTINGS, crate::minigames::TOOL];
 
 fn schema(value: Value) -> Arc<Map<String, Value>> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -58,6 +58,13 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                                 "title": { "type": "string", "maxLength": crate::rules::books::TITLE_CHARS },
                                 "author": { "type": "string", "maxLength": crate::rules::books::AUTHOR_CHARS },
                                 "genre": { "type": "string", "enum": crate::books::genre_ids() }
+                            }
+                        },
+                        "game": {
+                            "type": "object",
+                            "properties": {
+                                "title": { "type": "string", "maxLength": crate::rules::games::TITLE_CHARS },
+                                "genre": { "type": "string", "enum": crate::games::genre_ids() }
                             }
                         },
                         GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
@@ -187,7 +194,17 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             Some(v) if name == life::READ && !v.is_null() => Some(asked_book(v)?),
             _ => None,
         };
-        asked.push(Request { kind, variant, minutes, book });
+        let game = match item.get("game") {
+            Some(v) if name == crate::rules::games::VIDEO_GAME && !v.is_null() => Some(asked_game(v)?),
+            _ => None,
+        };
+        asked.push(Request {
+            kind,
+            variant,
+            minutes,
+            book,
+            game,
+        });
     }
     Ok((asked, stop))
 }
@@ -208,6 +225,20 @@ fn asked_book(v: &Value) -> Result<crate::books::Asked, Code> {
         Some(g) => Some(g.as_str().and_then(crate::books::genre_id).ok_or(Code::LiveBadInput)?),
     };
     Ok(crate::books::Asked { title, author, genre })
+}
+
+fn asked_game(v: &Value) -> Result<crate::games::Asked, Code> {
+    let o = v.as_object().ok_or(Code::LiveBadInput)?;
+    let title = match o.get("title") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(t)) => Some(crate::games::clean_title(t).ok_or(Code::LiveBadInput)?),
+        Some(_) => return Err(Code::LiveBadInput),
+    };
+    let genre = match o.get("genre") {
+        None | Some(Value::Null) => None,
+        Some(g) => Some(g.as_str().and_then(crate::games::genre_id).ok_or(Code::LiveBadInput)?),
+    };
+    Ok(crate::games::Asked { title, genre })
 }
 
 fn settings_json(conn: &Connection, world: i64) -> rusqlite::Result<Value> {
@@ -605,7 +636,7 @@ impl App {
             ACTIVITY => self.activity_call(connection_id, args, meta).await,
             CHAT_HISTORY => self.chat_history_call(connection_id, args, meta).await,
             WAKE_SETTINGS => self.wake_settings_call(connection_id, args, meta).await,
-            crate::games::TOOL => self.game_call(connection_id, args, meta).await,
+            crate::minigames::TOOL => self.game_call(connection_id, args, meta).await,
             _ => return None,
         };
         Some(found.unwrap_or_else(|code| refused(code, self.lang(connection_id))))
@@ -928,7 +959,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            43
+            50
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

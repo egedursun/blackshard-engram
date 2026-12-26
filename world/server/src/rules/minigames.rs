@@ -1,0 +1,17 @@
+pub const CHESS_REPEATS: usize = 3;
+pub const CHESS_FIFTY_HALFMOVES: u32 = 100;
+pub const DAMA_REPEATS: usize = 3;
+pub const DAMA_QUIET_PLIES: u32 = 100;
+pub const TAVLA_CHECKERS: u8 = 15;
+pub const TAVLA_WIN_POINTS: u32 = 1;
+pub const TAVLA_MARS_POINTS: u32 = 2;
+pub const ILLEGAL_BEFORE_LIST: u32 = 3;
+pub const TURN_ASKS: u32 = 3;
+pub const TICK_MS: u64 = 1000;
+pub const CONTEXT_MESSAGES: usize = 12;
+pub const RECENT_MOVES: usize = 8;
+pub const LISTED_MOVES: usize = 60;
+pub const MOVE_CHARS: usize = 80;
+pub const OFFER_MS: i64 = 30 * 60 * 1000;
+pub const TOLD_RESULTS: usize = 5;
+pub const ORIGIN: &str = "game";

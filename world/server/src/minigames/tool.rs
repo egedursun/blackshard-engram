@@ -8,8 +8,8 @@ use super::play::Moved;
 use super::{store, GameKind, PauseBy, Player, TOOL};
 use crate::app::App;
 use crate::protocol::{Body, JobKind};
-use crate::rules::games::{ILLEGAL_BEFORE_LIST, MOVE_CHARS};
-use crate::text::games::{game_words, GameWords};
+use crate::rules::minigames::{ILLEGAL_BEFORE_LIST, MOVE_CHARS};
+use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Code, Lang};
 
 pub const ACTIONS: [&str; 6] = ["move", "state", "offer", "pause", "resume", "resign"];
