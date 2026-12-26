@@ -3,7 +3,7 @@ import type { Pose, Vec3 } from "../../../character/pose";
 import { fade } from "../../../fx/glow";
 import { GAMEROOM_GEAR, foosLayout, type FoosLayout } from "../../../items/gameroom-gear";
 import { G, mat } from "../../../items/kit";
-import { frame, type Frame } from "../../frame";
+import { frame, toRoot, toWorld, type Frame } from "../../frame";
 import { ANKLE } from "../../ik";
 import { smooth } from "../../sequence";
 import { spot } from "../../spots";
@@ -34,7 +34,7 @@ export const FOOS = {
   step: 0.08,
   view: { face: 1.2, open: 1, upright: 1 },
   goalSettle: 0.25,
-  shuffle: { share: 0.8, max: 0.3 },
+  shuffle: { share: 0.8, max: 0.3, time: 0.26, lift: 0.045, toe: 0.2 },
   ball: F.ball,
   front: 0.032,
   lift: 1.4,
@@ -481,7 +481,7 @@ export function rootAt(s: Spot, game: Game, side: Side, t: number, cycle: number
     const d = sideDir(side, [Math.max(-C.shuffle.max, Math.min(C.shuffle.max, centerOf(L, mode, role, f, side))), 0, 0]);
     return [home[0] + d[0], home[1] + d[2]];
   };
-  return { a: at(m.from), b: at(m.to), k: m.k };
+  return { a: at(m.from), b: at(m.to), k: clamp01((t - m.t0) / C.shuffle.time) };
 }
 
 function rootNow(r: { a: [number, number]; b: [number, number]; k: number }): [number, number] {
@@ -498,13 +498,31 @@ function loopFrame(s: Spot, side: Side, t: number, cycle: number, game: Game): F
   const look: Vec3 = ball.o > 0.5 ? ball.p : [0, layoutOf(s).fieldY, 0];
   const g = playFrame(s, side, now, 1, { L: h.L, R: h.R, spinL: h.rodL !== null ? rods[h.rodL].spin : 0, spinR: h.rodR !== null ? rods[h.rodR].spin : 0 }, look, t);
   if (Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) < 0.01 || r.k <= 0 || r.k >= 1) return g;
-  const fa = playFrame(s, side, r.a, 1, { L: null, R: null, spinL: 0, spinR: 0 }, null, t);
-  const fb = playFrame(s, side, r.b, 1, { L: null, R: null, spinL: 0, spinR: 0 }, null, t);
-  const st = step(fa, fb, r.k);
-  g.feet = st.feet;
-  g.x = st.x;
-  g.y = st.y;
+  g.feet = shuffleFeet(s, side, r, g);
   return g;
+}
+
+function shuffleFeet(s: Spot, side: Side, r: { a: [number, number]; b: [number, number]; k: number }, g: Frame): Frame["feet"] {
+  const S = C.shuffle;
+  const h = headingOf(s, side);
+  const wa = worldOf(s, [r.a[0], 0, r.a[1]]);
+  const wb = worldOf(s, [r.b[0], 0, r.b[1]]);
+  const fa = { x: wa[0], y: wa[2], heading: h };
+  const fb = { x: wb[0], y: wb[2], heading: h };
+  const left = toRoot(fa, [wb[0], 0, wb[2]])[0] > 0;
+  const lead: ("L" | "R")[] = left ? ["L", "R"] : ["R", "L"];
+  const base = stanceFeet(1);
+  const out: Frame["feet"] = {};
+  lead.forEach((sd, i) => {
+    const foot = base[sd]!;
+    const u = clamp01(r.k * 2 - i);
+    const e = smooth(u);
+    const from = toWorld(fa, foot.p);
+    const to = toWorld(fb, foot.p);
+    const w: [number, number, number] = [from[0] + (to[0] - from[0]) * e, foot.p[1] + S.lift * Math.sin(Math.PI * u), from[2] + (to[2] - from[2]) * e];
+    out[sd] = { ...foot, p: toRoot(g, w), toe: S.toe * Math.sin(Math.PI * u) };
+  });
+  return out;
 }
 
 function restRel(side: Side, root: [number, number], r: Vec3): Vec3 {
