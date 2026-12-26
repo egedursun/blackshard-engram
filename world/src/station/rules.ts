@@ -193,7 +193,19 @@ export const KAMP = {
   hammock: { post: 1.4, sag: [0.62, 0.52, 0.46, 0.52, 0.62] },
 };
 
+export const GALERI = {
+  panel: { h: 2.2, wall: 0.16, foot: 0.08, canvas: [1.5, 1.1], canvasY: 1.3, frame: 0.06, light: 0.04 },
+  plinth: { h: 0.6, inset: 0.08 },
+  bench: { seat: 0.45, slab: 0.08 },
+  lectern: { h: 1.0, tilt: 0.5 },
+  pool: { rim: 0.3, wall: 0.36, level: 0.26, floor: 0.04, slabs: 4 },
+  topiary: { pot: 0.42, tiers: [0.62, 0.46, 0.3] },
+  hedge: { h: 0.9, base: 0.12 },
+  bollard: { h: 0.75, w: 0.18, slot: 0.12 },
+  works: { cell: 256, rotate: 75, refresh: 600, limit: 48 },
+};
+
 export const STATION_VIEWS: { seats: Record<string, string[]>; spots: Record<string, string[]> } = {
-  seats: { "gun batimi banki": ["yapay ufuk"], "park banki": ["park goleti"], "plaj sezlongu": ["yapay ufuk"], "kamp sandalyesi": ["kamp atesi"], "yildiz sezlongu": ["kamp golu"] },
-  spots: { "tas sektirme": ["lagun"], "gol kenari": ["park goleti"], "balik tutma yeri": ["kamp golu"], "marshmallow yeri": ["kamp atesi"] },
+  seats: { "gun batimi banki": ["yapay ufuk"], "park banki": ["park goleti"], "plaj sezlongu": ["yapay ufuk"], "kamp sandalyesi": ["kamp atesi"], "yildiz sezlongu": ["kamp golu"], "galeri banki": ["galeri panosu", "anit heykel"] },
+  spots: { "tas sektirme": ["lagun"], "gol kenari": ["park goleti"], "balik tutma yeri": ["kamp golu"], "marshmallow yeri": ["kamp atesi"], "sergi noktasi": ["heykel", "anit heykel"] },
 };

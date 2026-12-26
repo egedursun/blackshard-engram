@@ -7,6 +7,7 @@ import { BODY_HEIGHTS } from "../scene/occlusion";
 import { STRUCTURE } from "../scene/theme";
 import { station, type StationWall, type Venue } from "./layout";
 import { buildService } from "./service";
+import { buildWorks } from "./works";
 import { KAFE, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
@@ -25,6 +26,7 @@ export type StationScene = {
   service(): { id: string; phase: string; placed: string | null }[];
   setDetail(on: boolean): void;
   focus(venue: string | null): void;
+  showWorks(urls: string[]): void;
 };
 
 function hashed(i: number, j: number): number {
@@ -199,7 +201,7 @@ function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THRE
   kit.box(mats.ribDeep, [x0, z0, x0 + 0.04, z1], 0, Pv.sill);
 }
 
-const PATTERNS: Record<string, string> = { ...T.kafe.details, ...T.park.details, ...T.plaj.details, ...T.kamp.details };
+const PATTERNS: Record<string, string> = { ...T.kafe.details, ...T.park.details, ...T.plaj.details, ...T.kamp.details, ...T.galeri.details };
 const FRAMES: Record<string, { cell: number; tones: string[]; solid: boolean }> = { ...T.kafe.frames, ...T.park.frames };
 
 function frameTiles(b: Box, spec: { cell: number; tones: string[]; solid: boolean } | undefined, out: { box: Box; color: THREE.Color; lift: number }[], lift: number): void {
@@ -554,6 +556,9 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   let roofing = false;
   const service = buildService({ reducedMotion: still });
   group.add(service.group);
+  const works = buildWorks();
+  group.add(works.group);
+  let hanging = false;
   const doors = [
     { center: { x: (door[0] + door[2]) / 2, y: door[3] }, leaves: [0, 1] },
     { center: { x: (br[0] + br[2]) / 2, y: gateY }, leaves: [2, 3] },
@@ -563,7 +568,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
 
   return {
     group,
-    update(_time, dt, actors) {
+    update(time, dt, actors) {
       doors.forEach((d, k) => {
         const want = actors.some((p) => Math.hypot(p.x - d.center.x, p.y - d.center.y) < A.trigger) ? 1 : 0;
         moving[k] = want !== open[k];
@@ -578,17 +583,20 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
       });
       settle();
       service.update(dt, actors);
+      hanging = works.update(time);
       fading = fadeCanopies(dt, actors);
       roofing = fadeRoofs(dt, actors);
     },
     doorOpen: () => [...open],
     setDetail: (on) => {
       service.group.visible = on;
+      works.setDetail(on);
     },
+    showWorks: (urls) => works.show(urls),
     focus: (id) => {
       roofFocus = id;
     },
-    moving: (seen) => fading || roofing || service.busy() || doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
+    moving: (seen) => fading || roofing || hanging || works.pending() || service.busy() || doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
     service: () => service.probe(),
   };
 }

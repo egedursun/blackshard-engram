@@ -24,9 +24,10 @@ import * as stationKafe from "../station/kafe";
 import * as stationPark from "../station/park";
 import * as stationPlaj from "../station/plaj";
 import * as stationKamp from "../station/kamp";
+import * as stationGaleri from "../station/galeri";
 import { station, venueWalls } from "../station/layout";
 
-const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, court, gameroom, gameroomGear, corridorDecor, stationItems, stationKafe, stationPark, stationPlaj, stationKamp];
+const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, court, gameroom, gameroomGear, corridorDecor, stationItems, stationKafe, stationPark, stationPlaj, stationKamp, stationGaleri];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));

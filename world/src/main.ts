@@ -13,8 +13,9 @@ import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToZone, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { buildStation } from "./station/scene";
+import { drawingUrls } from "./station/works";
 import { mapBox, onStation, station, venueAt } from "./station/layout";
-import { STATION } from "./station/rules";
+import { GALERI, STATION } from "./station/rules";
 import { DETAIL, buildBatches, setGlow } from "./scene/instancer";
 import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots } from "./scene/pools";
@@ -101,6 +102,14 @@ const bodyNow = () => opts.body ?? character.get();
 let demo: ReturnType<typeof demoScript> | null = null;
 const bus = new Bus({ dial: webSocketDial(socketUrl(window.location)) });
 const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow()) : null;
+if (live) {
+  const hang = () =>
+    void drawingUrls()
+      .then((urls) => stationScene.showWorks(urls))
+      .catch((e: unknown) => console.warn("galeri: the drawings could not be loaded, the panels keep their last works", e));
+  hang();
+  window.setInterval(hang, GALERI.works.refresh * 1000);
+}
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());

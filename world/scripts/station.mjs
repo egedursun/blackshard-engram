@@ -7,8 +7,9 @@ import { kafe } from "./venues/kafe.mjs";
 import { park } from "./venues/park.mjs";
 import { plaj } from "./venues/plaj.mjs";
 import { kamp } from "./venues/kamp.mjs";
+import { galeri } from "./venues/galeri.mjs";
 
-const RECIPES = { kafe, park, plaj, kamp };
+const RECIPES = { kafe, park, plaj, kamp, galeri };
 const WORLD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const r3 = (v) => Math.round(v * 1000) / 1000 + 0;
 const box = (x0, y0, x1, y1) => [r3(Math.min(x0, x1)), r3(Math.min(y0, y1)), r3(Math.max(x0, x1)), r3(Math.max(y0, y1))];
