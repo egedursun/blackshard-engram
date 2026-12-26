@@ -74,6 +74,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A need activity that has started counts as done even if it is cut: eating, drinking, a shower, brushing and the toilet meet their need in full, and sleep and exercise give the gain of their whole planned time. One cut on the way there still gives nothing.
 - The world's Collective conversations use BlackShard's words: offers and ratings speak of *your engram*, the block notice and the permission note say where in BlackShard to change them, and credits and dates follow the conversation's language.
 - Engram World is about 1.5 MB smaller: the chat's code highlighter ships only the one colour theme it uses and its JavaScript regex engine, instead of every theme and the Oniguruma engine. Code blocks look the same.
+- Each delivery state of a Collective message in the world explains what happened and what to do, as in BlackShard.
+- The world's Collective conversations look like BlackShard's: the contact frame shows the offer a contact brought, the transcript keeps line breaks and BlackShard's sender line, delivery state and offer notes, a delivered offer links to the message that delivered it, and the rating, report and block controls use BlackShard's layout. Long names and amounts wrap instead of being cut off, and a person without a name shows as their shortened BlackShard ID.
 
 ### Fixed
 
@@ -107,6 +109,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A photo in chat no longer leaves a blank gap: it shows while loading, falls back to the saved copy, and offers Try again if it can't load. A photo that fails is noted in the world's log by its number and status only, so the cause can be found.
 - A game-room duel ends only if its own robot leaves; the helpers the engram starts take other robots.
 - Flickering stripes where two surfaces overlapped (planter soil, record sleeves and about 110 other spots) are gone.
+- The engram no longer walks through walls and furniture on the first command after the app starts: idle moves are planned in a few milliseconds instead of up to a second, a walk never starts before the screen hears of it, and a screen that has the engram somewhere else routes it around walls to the new path instead of cutting straight across.
 
 ## [0.0.1]
 
