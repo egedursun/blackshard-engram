@@ -36,9 +36,14 @@ fn status_of(code: Code) -> StatusCode {
         Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile | Code::QuestionGone => StatusCode::NOT_FOUND,
         Code::AnswerRefused => StatusCode::BAD_REQUEST,
-        Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::KeyOtherProfile | Code::NotSignedIn | Code::McpUnauthorized => {
-            StatusCode::UNAUTHORIZED
-        }
+        Code::InvalidKey
+        | Code::KeyInvalidated
+        | Code::KeyExpired
+        | Code::KeyOtherProfile
+        | Code::NotSignedIn
+        | Code::SessionExpired
+        | Code::SessionRestarted
+        | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
         Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
@@ -91,7 +96,7 @@ pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Re
             StatusCode::UNAUTHORIZED,
             [(SET_COOKIE, session_cookie(app, None))],
             Json(ErrorAnswer {
-                error: text(app.ended_reason(&token).unwrap_or(Code::NotSignedIn)),
+                error: text(app.lost_reason(&token).unwrap_or(Code::NotSignedIn)),
             }),
         )
             .into_response()),
@@ -190,7 +195,7 @@ async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
 async fn session_state(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     match cookie_of(&headers) {
         Some(token) if app.session(&token).is_some() => Json(json!({ "signed_in": true })).into_response(),
-        Some(token) => match app.ended_reason(&token) {
+        Some(token) => match app.lost_reason(&token) {
             Some(code) => (
                 [(SET_COOKIE, session_cookie(&app, None))],
                 Json(json!({ "signed_in": false, "reason": text(code) })),
@@ -461,10 +466,12 @@ async fn activity_clear(State(app): State<Arc<App>>, headers: HeaderMap) -> Resp
 }
 
 async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
-    let (token, _) = match signed_in(&app, &headers) {
-        Ok(found) => found,
-        Err(refused) => return refused,
+    let Some(token) = cookie_of(&headers) else {
+        return failure(Code::NotSignedIn);
     };
+    if app.session(&token).is_none() {
+        return failure(app.lost_reason(&token).unwrap_or(Code::NotSignedIn));
+    }
     let (tx, rx) = tokio::sync::mpsc::channel::<String>(app.rules.screen_queue);
     let Some(id) = app.attach(&token, tx) else {
         return failure(Code::NotSignedIn);

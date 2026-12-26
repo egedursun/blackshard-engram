@@ -21,7 +21,7 @@ async function deltaFrame(rows: number): Promise<{ count: number; by: [string, n
   renders.count = 0;
   renders.by.clear();
   renders.on = true;
-  for (const word of [" bir", " iki", " üç"]) r.push({ type: "chat_delta", message_id: 9_999, conversation_id: 1, text: word });
+  for (const [word, at] of [[" bir", 4], [" iki", 8], [" üç", 12]] as const) r.push({ type: "chat_delta", message_id: 9_999, conversation_id: 1, text: word, at });
   r.runFrames();
   await act(async () => await Promise.resolve());
   renders.on = false;

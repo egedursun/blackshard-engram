@@ -25,6 +25,7 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
   const tr = useTr();
   const phase = usePanel((p) => p.state.phase);
   const socket = usePanel((p) => p.state.socket);
+  const netOff = usePanel((p) => p.ui.netOff);
   const connection = usePanel((p) => p.state.connection);
   if (phase !== "open")
     return (
@@ -32,8 +33,8 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
         <span className="brand-text font-semibold">BlackShard</span>
       </p>
     );
-  const socketKey = socket === "open" ? "socketOpen" : socket === "connecting" ? "socketConnecting" : "socketClosed";
-  const shortKey = socket === "open" ? "socketOpenShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
+  const socketKey = socket === "open" ? "socketOpen" : netOff ? "socketNetOff" : socket === "connecting" ? "socketConnecting" : "socketClosed";
+  const shortKey = socket === "open" ? "socketOpenShort" : netOff ? "socketNetOffShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
   const alive = connection?.alive ?? false;
   const hooks = connection?.hooks ?? "unknown";
   const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : !alive ? "bad" : hooks === "linked" ? "ok" : "warn";

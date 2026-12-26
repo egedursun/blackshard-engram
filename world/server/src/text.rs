@@ -101,6 +101,8 @@ pub enum Code {
     SpeechUnsupported,
     SpeechFailed,
     NoSpokenText,
+    SessionExpired,
+    SessionRestarted,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -143,6 +145,14 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "BlackShard can't be reached. Check that BlackShard is open and its server is on in Chat settings → API & MCP.",
         ),
         Code::NotSignedIn => ("Oturum açık değil.", "You are not signed in."),
+        Code::SessionExpired => (
+            "Oturumun uzun süre kullanılmadığı için kapandı. Anahtarınla yeniden gir.",
+            "Your session closed after a long time without use. Sign in again with your key.",
+        ),
+        Code::SessionRestarted => (
+            "Engram World yeniden başladığı için oturumun kapandı. Anahtarınla yeniden gir.",
+            "Your session closed because Engram World restarted. Sign in again with your key.",
+        ),
         Code::OriginRefused => ("Bu kaynaktan gelen isteklere izin verilmiyor.", "Requests from this origin are not allowed."),
         Code::McpUnauthorized => (
             "Gizli başlık yanlış. Engram World'de Evren ayarları → Sunucu ve bağlantılar'da yeni bir gizli başlık üretip BlackShard'daki servise yapıştır.",
@@ -864,7 +874,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 92] = [
+    const ALL: [Code; 94] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -957,6 +967,8 @@ mod tests {
         Code::SpeechUnsupported,
         Code::SpeechFailed,
         Code::NoSpokenText,
+        Code::SessionExpired,
+        Code::SessionRestarted,
     ];
 
     #[test]
