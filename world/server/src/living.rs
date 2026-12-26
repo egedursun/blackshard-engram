@@ -24,7 +24,7 @@ pub const LIVE: &str = "live";
 pub const ACTIVITY: &str = "activity";
 pub const CHAT_HISTORY: &str = "chat_history";
 pub const WAKE_SETTINGS: &str = "wake_settings";
-pub const WORLD_TOOLS: [&str; 4] = [LIVE, ACTIVITY, CHAT_HISTORY, WAKE_SETTINGS];
+pub const WORLD_TOOLS: [&str; 5] = [LIVE, ACTIVITY, CHAT_HISTORY, WAKE_SETTINGS, crate::minigames::TOOL];
 
 fn schema(value: Value) -> Arc<Map<String, Value>> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -652,6 +652,7 @@ impl App {
             ACTIVITY => self.activity_call(connection_id, args, meta).await,
             CHAT_HISTORY => self.chat_history_call(connection_id, args, meta).await,
             WAKE_SETTINGS => self.wake_settings_call(connection_id, args, meta).await,
+            crate::minigames::TOOL => self.game_call(connection_id, args, meta).await,
             _ => return None,
         };
         Some(found.unwrap_or_else(|code| refused(code, self.lang(connection_id))))

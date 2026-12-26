@@ -37,6 +37,7 @@ pub mod mapping;
 pub mod memory;
 pub mod messages;
 pub mod metrics;
+pub mod minigames;
 pub mod mirror;
 pub mod music;
 pub mod needs;

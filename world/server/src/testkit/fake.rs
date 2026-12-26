@@ -231,6 +231,7 @@ struct Inner {
     photo_reads: AtomicUsize,
     summary_turns: Mutex<VecDeque<Turn>>,
     wake_turns: Mutex<VecDeque<Turn>>,
+    game_turns: Mutex<VecDeque<Turn>>,
     asked: Mutex<Vec<(String, Value, Value)>>,
     helpers: Mutex<HashMap<(String, i64), Helper>>,
     helper_change: Notify,
@@ -915,6 +916,10 @@ async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(b
             inner.asked.lock().unwrap().push((kind.clone(), body, job.clone()));
             inner.wake_turns.lock().unwrap().pop_front().unwrap_or_default()
         }
+        "game" => {
+            inner.asked.lock().unwrap().push((kind.clone(), body, job.clone()));
+            inner.game_turns.lock().unwrap().pop_front().unwrap_or_default()
+        }
         _ => {
             inner.chats.lock().unwrap().push((body, job.clone()));
             inner.turns.lock().unwrap().pop_front().unwrap_or_else(|| Turn {
@@ -1001,6 +1006,7 @@ impl Fake {
             photo_reads: AtomicUsize::new(0),
             summary_turns: Mutex::new(VecDeque::new()),
             wake_turns: Mutex::new(VecDeque::new()),
+            game_turns: Mutex::new(VecDeque::new()),
             asked: Mutex::new(Vec::new()),
             helpers: Mutex::new(HashMap::new()),
             helper_change: Notify::new(),
@@ -1288,6 +1294,10 @@ impl Fake {
 
     pub fn wake_turn(&self, turn: Turn) {
         self.inner.wake_turns.lock().unwrap().push_back(turn);
+    }
+
+    pub fn game_turn(&self, turn: Turn) {
+        self.inner.game_turns.lock().unwrap().push_back(turn);
     }
 
     pub fn asked(&self, kind: &str) -> Vec<(Value, Value)> {

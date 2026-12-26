@@ -60,6 +60,9 @@ fn status_of(code: Code) -> StatusCode {
         Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
         Code::EngramChatGone => StatusCode::NOT_FOUND,
         Code::NotThisWorlds => StatusCode::NOT_FOUND,
+        Code::GameNone | Code::GameOfferGone => StatusCode::NOT_FOUND,
+        Code::GameGoing | Code::GameNotYourTurn | Code::GamePaused | Code::GameNeedPause => StatusCode::CONFLICT,
+        Code::GameIllegal => StatusCode::BAD_REQUEST,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
@@ -554,6 +557,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/made/where", get(crate::made::made_where))
         .route("/api/tool-images/{record}/{n}", get(crate::pictures::tool_image))
         .route("/api/questions/{id}/answer", post(crate::asking::answer))
+        .merge(crate::minigames::routes::routes())
         .route("/api/attachments/{id}", get(conversations::attachment))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
         .layer(DefaultBodyLimit::max(app.rules.api_body_bytes))
@@ -748,6 +752,7 @@ fn start(app: Arc<App>, addr: SocketAddr, tls: bool) -> Router {
     crate::memory::sweep(Arc::clone(&app));
     crate::wake::clock(Arc::clone(&app));
     crate::calendar::clock(Arc::clone(&app));
+    crate::minigames::play::clock(Arc::clone(&app));
     crate::profile::watch(Arc::clone(&app));
     router(app)
 }

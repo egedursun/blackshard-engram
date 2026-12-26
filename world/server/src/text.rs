@@ -6,6 +6,7 @@ pub mod calendar;
 pub mod games;
 pub mod greenhouse;
 pub mod here;
+pub mod minigames;
 pub mod snacks;
 pub mod tv;
 
@@ -107,6 +108,13 @@ pub enum Code {
     SpeechUnsupported,
     SpeechFailed,
     NoSpokenText,
+    GameGoing,
+    GameNone,
+    GameNotYourTurn,
+    GamePaused,
+    GameIllegal,
+    GameOfferGone,
+    GameNeedPause,
     SessionExpired,
     SessionRestarted,
 }
@@ -361,6 +369,13 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
         Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
         Code::HooksVersion => ("BlackShard kanca protokolü {theirs} ile, Engram World {ours} ile konuşuyor. Protokoller uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelle.", "BlackShard speaks hook protocol {theirs}, Engram World speaks {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
+        Code::GameGoing => ("Zaten süren bir oyun var.", "A game is already going on."),
+        Code::GameNone => ("Süren bir oyun yok.", "No game is going on."),
+        Code::GameNotYourTurn => ("Hamle sırası sende değil.", "It is not your move."),
+        Code::GamePaused => ("Oyun duraklatılmış.", "The game is paused."),
+        Code::GameIllegal => ("Bu hamle kurallara uymuyor.", "This move is not legal."),
+        Code::GameOfferGone => ("Bu teklif artık geçerli değil.", "This offer is no longer open."),
+        Code::GameNeedPause => ("Oyun, ihtiyacı giderilince kendiliğinden sürecek.", "The game goes on by itself once the need is met."),
     }
 }
 
@@ -909,7 +924,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 97] = [
+    const ALL: [Code; 104] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1007,6 +1022,13 @@ mod tests {
         Code::NoSpokenText,
         Code::SessionExpired,
         Code::SessionRestarted,
+        Code::GameGoing,
+        Code::GameNone,
+        Code::GameNotYourTurn,
+        Code::GamePaused,
+        Code::GameIllegal,
+        Code::GameOfferGone,
+        Code::GameNeedPause,
     ];
 
     #[test]
