@@ -140,7 +140,7 @@ describe("first run and setup", () => {
 });
 
 describe("settings", () => {
-  it("edits the person's settings, wake and body through /api/settings and saves only what changed", async () => {
+  it("edits the person's settings and wake through /api/settings, saves only what changed, and offers no body picker", async () => {
     const r = await rig({ setup: SETUP });
     r.push(snapshot());
     fireEvent.click(r.$('[data-action="settings"]')!);
@@ -160,14 +160,15 @@ describe("settings", () => {
     fireEvent.click(within(dialog).getByRole("tab", { name: "İhtiyaçlar" }));
     expect(dialog.querySelector("[data-life-pending]")).not.toBeNull();
     fireEvent.click(within(dialog).getByRole("tab", { name: "Görünüm, ses ve dil" }));
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Kadın/ }));
+    expect(within(dialog).queryByRole("radiogroup", { name: "Karakter" })).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: /Kadın|Erkek|Profilden/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Sessiz saatlerin bitişi" }), { target: { value: "8" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
-    expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 }, body: "female" });
+    expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 } });
     expect(r.api.changePreferences).not.toHaveBeenCalled();
-    expect(character.setting()).toBe("female");
+    expect(character.setting()).toBeNull();
     expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedildi");
     expect(document.querySelector("[data-toast]")).toBeNull();
   });

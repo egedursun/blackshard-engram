@@ -1405,6 +1405,10 @@ async fn the_engram_changes_its_body_type_at_the_wardrobe_and_the_screen_shows_t
     assert_eq!(settings["looks"]["male"]["skin"]["name"], "dark");
     assert_eq!(settings["looks"]["male"]["eyes"]["name"], "hazel");
     assert_eq!(settings["looks"]["male"]["outer"]["piece"], "jacket", "the clothes stay on");
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Bedenim: erkek, ince; tenim koyu, gözlerim ela."), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
