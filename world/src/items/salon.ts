@@ -141,6 +141,8 @@ function localSpan(p: Pick<Placement, "x" | "z" | "yaw">, b: Box): [number, numb
 
 export const COUNTER_BAY: Record<string, number> = { trash_bin: 0.08 };
 
+export const SPOUT = { r: 0.011, path: [[0, 0], [0.2, 0], [0.28, 0.06], [0.25, 0.16], [0.2, 0.18]] as [number, number][] };
+
 export const KITCHEN_FIXTURES: { kind: "sink" | "hob"; at: [number, number] }[] = [
   { kind: "sink", at: [9.66, 13.7] },
   { kind: "hob", at: [9.66, 14.8] },
@@ -151,17 +153,15 @@ export function sink(g: THREE.Object3D, x: number, d: number): void {
   const basin = M.steel();
   block(g, 0.56, 0.006, 0.44, steel, [x, COUNTER_H, 0.01], { name: "sink.rim", r: 0.04 });
   block(g, 0.48, 0.004, 0.36, basin, [x, COUNTER_H + 0.006, 0.01], { name: "sink.basin", r: 0.04 });
-  put(g, G.cyl(0.03, 0.03, 0.003, 20), M.dark(), [x, COUNTER_H + 0.0105, 0.01], { name: "sink.drain" });
+  put(g, G.facet(0.03, 0.03, 0.003), M.dark(), [x, COUNTER_H + 0.0105, 0.01], { name: "sink.drain" });
   const back = -d / 2 + 0.06;
-  put(g, G.cyl(0.024, 0.028, 0.03, 18), M.chrome(), [x, COUNTER_H + 0.015, back], { name: "sink.faucet" });
-  put(g, G.tube("salon.faucet", [
-    [0, 0, 0],
-    [0, 0.2, 0],
-    [0, 0.28, 0.06],
-    [0, 0.25, 0.16],
-    [0, 0.2, 0.18],
-  ], 0.011, 24), M.chrome(), [x, COUNTER_H + 0.03, back], { name: "sink.spout" });
-  put(g, G.cyl(0.008, 0.008, 0.06, 10), M.chrome(), [x + 0.06, COUNTER_H + 0.06, back], { name: "sink.lever", rot: [0, 0, -0.6] });
+  put(g, G.facet(0.024, 0.028, 0.03), M.chrome(), [x, COUNTER_H + 0.015, back], { name: "sink.faucet" });
+  SPOUT.path.slice(1).forEach(([y1, z1], k) => {
+    const [y0, z0] = SPOUT.path[k];
+    const len = Math.hypot(y1 - y0, z1 - z0) + SPOUT.r;
+    put(g, G.facet(SPOUT.r, SPOUT.r, len), M.chrome(), [x, COUNTER_H + 0.03 + (y0 + y1) / 2, back + (z0 + z1) / 2], { rot: [Math.atan2(z1 - z0, y1 - y0), 0, 0], name: "sink.spout" });
+  });
+  put(g, G.facet(0.008, 0.008, 0.06), M.chrome(), [x + 0.06, COUNTER_H + 0.06, back], { name: "sink.lever", rot: [0, 0, -0.6] });
 }
 
 function hob(g: THREE.Object3D, x: number): void {

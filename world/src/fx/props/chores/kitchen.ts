@@ -30,15 +30,15 @@ function dish(dirty: boolean): PropBuild {
   return () => {
     const o = g(dirty ? "dish_dirty" : "dish_clean");
     const D = KITCHEN_PROP.dish;
-    put(o, G.cyl(D.r, D.r * 0.82, D.h, 28), mat(T.plate, { rough: 0.3 }), [0, 0, D.r], { name: "prop.dish" });
-    put(o, G.torus(D.r - 0.006, 0.004, 28), mat(T.plateRim, { rough: 0.3 }), [0, D.h / 2, D.r], { rot: [Math.PI / 2, 0, 0], name: "prop.rim" });
+    put(o, G.facet(D.r, D.r * 0.82, D.h), mat(T.plate, { rough: 0.3 }), [0, 0, D.r], { name: "prop.dish" });
+    put(o, G.facetRing(D.r - 0.006, 0.008, 0.008), mat(T.plateRim, { rough: 0.3 }), [0, D.h / 2, D.r], { rot: [Math.PI / 2, 0, 0], name: "prop.rim" });
     if (dirty)
       for (const [x, z, r] of [
         [0.02, D.r - 0.03, 0.028],
         [-0.035, D.r + 0.02, 0.02],
         [0.04, D.r + 0.035, 0.014],
       ] as [number, number, number][])
-        put(o, G.circle(r, 12), mat(T.grime, { rough: 0.9 }), [x, D.h / 2 + 0.0015, z], { rot: [-Math.PI / 2, 0, 0], name: "prop.grime" });
+        put(o, G.facetDisc(r), mat(T.grime, { rough: 0.9 }), [x, D.h / 2 + 0.0015, z], { rot: [-Math.PI / 2, 0, 0], name: "prop.grime" });
     return o;
   };
 }
@@ -49,11 +49,11 @@ function bag(tied: boolean): PropBuild {
     const B = KITCHEN_PROP.bag;
     const skin = mat(T.bag, { rough: 0.55 });
     put(o, G.bev(B.r * 2, B.h, B.r * 1.84, B.r * 0.5), skin, [0, -B.neck - B.h / 2 + 0.02, 0], { name: "prop.bag" });
-    put(o, G.cyl(0.02, B.r * 0.55, B.neck + 0.02, 14), skin, [0, -B.neck / 2 - 0.01, 0], { name: "prop.neck" });
+    put(o, G.facet(0.02, B.r * 0.55, B.neck + 0.02), skin, [0, -B.neck / 2 - 0.01, 0], { name: "prop.neck" });
     if (tied) {
       put(o, G.bev(B.knot * 2, B.knot * 2, B.knot * 2), skin, [0, 0.005, 0], { name: "prop.knot" });
       for (const s of [-1, 1]) put(o, G.bev(0.018, 0.058, 0.018), skin, [s * 0.025, 0.02, 0], { rot: [0, 0, s * 0.9], name: "prop.ear" });
-    } else put(o, G.torus(0.035, 0.008, 16), skin, [0, 0.005, 0], { rot: [Math.PI / 2, 0, 0], name: "prop.mouth" });
+    } else put(o, G.facetRing(0.035, 0.016, 0.016), skin, [0, 0.005, 0], { rot: [Math.PI / 2, 0, 0], name: "prop.mouth" });
     return o;
   };
 }
