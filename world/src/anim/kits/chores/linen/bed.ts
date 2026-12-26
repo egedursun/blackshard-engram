@@ -33,6 +33,7 @@ export const MAKE_BED = {
   exitBlend: 0.04,
   corner: 0.25,
   off: 0.45,
+  headward: 0,
 };
 
 const B = MAKE_BED;
@@ -76,7 +77,7 @@ function geoOf(s: Spot): Geo {
   const xd = { x: ax[0] - o[0], y: ax[2] - o[2] };
   const head = headingOf(az1[0] - o[0], az1[2] - o[2]);
   const east = w2p(side * e, sz);
-  const wz = (sz + az) / 2;
+  const wz = sz + B.headward;
   const west = w2p(-side * e, wz);
   const westOff = w2p(-side * (place.w / 2 + B.off), wz);
   const pz = -place.d / 2 + HEADBOARD_T + B.pillow.z;

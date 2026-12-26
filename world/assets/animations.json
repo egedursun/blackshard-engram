@@ -75,7 +75,7 @@
     {"id": "ice_cream", "group": "idle_time", "item": "ice_cream_counter", "enter": 7.8, "loop": 6, "exit": 2.6, "held": "ice_cream_cone", "stops": ["ice_cream_counter", "ice_cream_counter.alt"]},
     {"id": "dishes", "group": "chore", "item": "kitchen_sink", "enter": 2.2, "loop": 6.4, "exit": 2.8, "held": "sponge"},
     {"id": "wipe_table", "group": "chore", "item": "kitchen_sink", "enter": 8.271, "loop": 5.6, "exit": 8.271, "held": "sponge", "stops": ["kitchen_sink", "dining_table", "kitchen_sink"]},
-    {"id": "make_bed", "group": "chore", "item": "bed", "enter": 12.111, "loop": 6, "exit": 12.82, "held": null, "stops": ["bed", "bed.alt"]},
+    {"id": "make_bed", "group": "chore", "item": "bed", "enter": 11.796, "loop": 6, "exit": 12.602, "held": null, "stops": ["bed", "bed.alt"]},
     {"id": "laundry", "group": "chore", "item": "washing_machine", "enter": 12.738, "loop": 3, "exit": 1.4, "held": "laundry_bundle", "stops": ["laundry_basket", "washing_machine"]},
     {"id": "fold", "group": "chore", "item": "ironing_board", "enter": 1.2, "loop": 6.4, "exit": 1.1, "held": "shirt_folded"},
     {"id": "iron", "group": "chore", "item": "ironing_board", "enter": 2.4, "loop": 4.4, "exit": 2.1, "held": "iron"},
