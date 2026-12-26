@@ -7,7 +7,7 @@ import { orient } from "./orient";
 import { smooth } from "../../sequence";
 import { nudge, plantedFeet } from "../../stance";
 import { bump, clamp01, lean, spotOf, standing } from "../kit";
-import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../types";
+import type { Ctx, FxState, Kit, Live, Phase, Spot } from "../types";
 import { reachTo, lookTo, step } from "../private/util";
 
 const A = GAMEROOM_GEAR.arcade;
@@ -206,11 +206,11 @@ function home(s: Spot, t: number): Frame {
   return standing(s.stand.x, s.stand.y, s.look, t);
 }
 
-function arcadeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+function arcadeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
   const s = spotOf(ctx);
-  if (phase === "loop") return playing(s, t, info.cycle);
+  if (phase === "loop") return playing(s, t % K.loop, Math.floor(t / K.loop));
   if (phase === "enter") return step(home(s, t), playing(s, 0, 0), t / K.enter);
-  return step(playing(s, 0, info.cycle + 1), home(s, t), t / K.exit);
+  return step(playing(s, 0, 0), home(s, t), t / K.exit);
 }
 
 export type ArcadeShown = { dir: [number, number]; pressed: number[]; playing: boolean; t: number; cycle: number };
@@ -220,8 +220,10 @@ export function arcadeShown(st: FxState): ArcadeShown {
   if (st.move !== "arcade" || st.phase === "idle") return none;
   if (st.phase !== "loop") return { ...none, playing: true, t: 0 };
   const pressed = C.buttons.map(() => 0);
-  for (const p of pressAt(st.t, st.cycle)) pressed[p.index] = Math.max(pressed[p.index], p.k);
-  return { dir: stickAt(st.t, st.cycle), pressed, playing: true, t: st.t, cycle: st.cycle };
+  const t = st.t % K.loop;
+  const round = Math.floor(st.t / K.loop);
+  for (const p of pressAt(t, round)) pressed[p.index] = Math.max(pressed[p.index], p.k);
+  return { dir: stickAt(t, round), pressed, playing: true, t, cycle: round };
 }
 
 function wrapX(x: number): number {
@@ -286,7 +288,7 @@ export const ARCADE_KITS: Kit[] = [
         item: "arcade_cabinet",
         held: null,
         enter: K.enter,
-        loop: K.loop,
+        loop: K.loop * K.seeds,
         exit: K.exit,
         facing: "free",
         exitBlend: 0.2,

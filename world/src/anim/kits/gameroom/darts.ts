@@ -7,7 +7,7 @@ import { ANKLE } from "../../ik";
 import { leanBody } from "../../stance";
 import { spot } from "../../spots";
 import { at, clamp01, easedSpeed, pathOf, smooth, spotOf, standing, walkAlong } from "../kit";
-import { lookTo, reachTo, seg, step } from "../private/util";
+import { fadeHeld, lookTo, reachTo, seg, step } from "../private/util";
 import { pivot } from "../salon/common";
 import { pinPalm } from "./hands";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot, Stopped } from "../types";
@@ -504,7 +504,7 @@ export const DARTS_KITS: Kit[] = [
         facing: "free",
         exitBlend: 0.4,
         allow: [{ body: /^hand\.R$/, part: /^dart\.(tip|barrel|shaft|flight)$/ }],
-        frame: dartsFrame,
+        frame: fadeHeld(dartsFrame),
       },
     ],
     fx: dartsFx,

@@ -9,7 +9,7 @@ import { clonePose, frame, toWorld, type Foot, type Frame, type Held } from "../
 import { calmBody, nudge, plantedFeet } from "../../stance";
 import { spot } from "../../spots";
 import { clamp01, smooth, spotOf } from "../kit";
-import { lookTo, reachTo, seg, step, through, toCam } from "../private/util";
+import { fadeHeld, lookTo, reachTo, seg, step, through, toCam } from "../private/util";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
 import { BILLIARDS, at as ballAt, ghost, simulate, tableOf, type Track, type Vec2 } from "./billiards";
 import { fade } from "../../../fx/glow";
@@ -719,7 +719,7 @@ function poolFx(live: Live) {
   const s = spot(live.id);
   const tb = tableFor(s);
   const named = (n: string) => live.part(n);
-  const balls: (THREE.Object3D | null)[] = [named("pool.cueball"), ...P.play.map((_, k) => named(`pool.play.${k}`))];
+  const balls: (THREE.Object3D | null)[] = [named("pool.ball.cue"), ...P.play.map((_, k) => named(`pool.ball.play.${k}`))];
   const rackParts = live.parts("pool.ball").filter((o) => o.name === "pool.ball");
   const all = [...balls, ...rackParts];
   for (const o of all) {
@@ -753,9 +753,9 @@ const ALLOW = [
 ];
 
 export const POOL_MOVES: MoveDef[] = [
-  { id: "pool", ...shared, allow: ALLOW, frame: poolFrame },
-  { id: "pool.duel", ...shared, allow: ALLOW, frame: poolFrame },
-  { id: "pool.robot", ...shared, group: "robot", allow: ALLOW, startAt: (s) => ({ x: s.alt!.stand.x, y: s.alt!.stand.y, heading: s.alt!.look }), frame: poolFrame },
+  { id: "pool", ...shared, allow: ALLOW, frame: fadeHeld(poolFrame) },
+  { id: "pool.duel", ...shared, allow: ALLOW, frame: fadeHeld(poolFrame) },
+  { id: "pool.robot", ...shared, group: "robot", allow: ALLOW, startAt: (s) => ({ x: s.alt!.stand.x, y: s.alt!.stand.y, heading: s.alt!.look }), frame: fadeHeld(poolFrame) },
 ];
 
 export const POOL_KITS: Kit[] = [{ kind: "pool_table", moves: POOL_MOVES, fx: poolFx }];

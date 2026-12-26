@@ -35,13 +35,14 @@ function v(p: [number, number, number]): THREE.Vector3 {
 
 function loopFrames(id: string, item: string, body: BodyType, loops = 2): { af: ActorFrame; lt: number; cycle: number }[] {
   const m = move(id);
-  const run = runFor(m, item, { body, loops, stop: null });
+  const run = runFor(m, item, { body, loops: id === "video_game" ? loops : 1, stop: null });
   const out: { af: ActorFrame; lt: number; cycle: number }[] = [];
-  for (let i = 0; i <= Math.round(m.loop * loops * FPS); i += STEP) {
+  for (let i = 0; i <= Math.round(m.loop * (id === "video_game" ? loops : 1) * FPS); i += STEP) {
     const lt = i / FPS;
     const af = run.actor.at(m.enter + lt);
     if (af.phase !== "loop") continue;
-    out.push({ af, lt: lt % m.loop, cycle: Math.floor(lt / m.loop) });
+    const round = id === "arcade" ? ARCADE.loop : id === "pinball" ? PINBALL.loop : m.loop;
+    out.push({ af, lt: lt % round, cycle: Math.floor(lt / round) });
   }
   return out;
 }

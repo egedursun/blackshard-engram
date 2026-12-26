@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TONES } from "../scene/theme";
 import { G, mat, put, shared } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
@@ -173,24 +174,24 @@ function poolTable(s: Size): THREE.Group {
   for (const sz of [-1, 1])
     for (let k = 1; k <= p.diamonds * 2 + 1; k++) {
       if (k === p.diamonds + 1) continue;
-      put(g, G.cyl(0.008, 0.008, 0.004, 8), pearl, [-s.w / 2 + (s.w * k) / (p.diamonds * 2 + 2), top + 0.001, sz * L.railZ], { name: "pool.diamond" });
+      put(g, G.bev(0.008 * 2, 0.004, 0.008 * 2), pearl, [-s.w / 2 + (s.w * k) / (p.diamonds * 2 + 2), top + 0.001, sz * L.railZ], { name: "pool.diamond" });
     }
   for (const [x, z] of L.pockets) {
-    put(g, G.cyl(p.pocket, p.pocket * 0.8, 0.05, 18), black(), [x, top - 0.03, z], { name: "pool.pocket" });
+    put(g, G.bev(Math.max(p.pocket, p.pocket * 0.8) * 2, 0.05, Math.max(p.pocket, p.pocket * 0.8) * 2), black(), [x, top - 0.03, z], { name: "pool.pocket" });
     put(g, G.torus(p.pocket, 0.008, 18), chrome(), [x, top - 0.01, z], { name: "pool.pocketrim", rot: [Math.PI / 2, 0, 0] });
   }
   const colors = T.balls;
   rackSpots().forEach(([x, z], n) => put(g, G.sphere(p.ball, 14, 10), mat(colors[n % colors.length], { rough: 0.2 }), [x, L.ballY, z], { name: "pool.ball" }));
-  p.play.forEach(([x, z], n) => put(g, G.sphere(p.ball, 14, 10), mat(colors[n % colors.length], { rough: 0.2 }), [x, L.ballY, z], { name: `pool.play.${n}` }));
+  p.play.forEach(([x, z], n) => put(g, G.sphere(p.ball, 14, 10), mat(colors[n % colors.length], { rough: 0.2 }), [x, L.ballY, z], { name: `pool.ball.play.${n}` }));
   const rackMat = woodDeep();
   const f = p.foot;
   const tri: [number, number][] = [[f - p.ball * 1.4, 0], [f + p.ball * 8.3, p.ball * 5.6], [f + p.ball * 8.3, -p.ball * 5.6]];
   tri.forEach((a, i) => {
     const b = tri[(i + 1) % 3];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    put(g, G.box(len, 0.02, 0.012), rackMat, [(a[0] + b[0]) / 2, bedY + p.bed / 2 + 0.01, (a[1] + b[1]) / 2], { name: "pool.rack", rot: [0, -Math.atan2(b[1] - a[1], b[0] - a[0]), 0] });
+    put(g, G.bev(len, 0.02, 0.012), rackMat, [(a[0] + b[0]) / 2, bedY + p.bed / 2 + 0.01, (a[1] + b[1]) / 2], { name: "pool.rack", rot: [0, -Math.atan2(b[1] - a[1], b[0] - a[0]), 0] });
   });
-  put(g, G.sphere(p.ball, 14, 10), white(), [p.cueBall[0], L.ballY, p.cueBall[1]], { name: "pool.cueball" });
+  put(g, G.sphere(p.ball, 14, 10), white(), [p.cueBall[0], L.ballY, p.cueBall[1]], { name: "pool.ball.cue" });
   for (const which of [0, 1] as const) {
     const cue = poolCue(`pool.rest.${which}`);
     const r = cueRest(L, which);
@@ -215,7 +216,7 @@ function cueRack(s: Size): THREE.Group {
     put(g, G.cyl(r.butt * 0.7, r.butt, r.cue * 0.4, 10), mat(k % 2 ? T.ebony : T.mahoganyDeep, { rough: 0.2 }), [x, r.tray + r.cue * 0.2, z], { name: "rack.butt" });
     put(g, G.cyl(r.tip * 1.4, r.tip * 1.4, 0.012, 8), mat(T.tip, { rough: 0.8 }), [x, r.tray + r.cue + 0.006, z], { name: "rack.tip" });
   }
-  put(g, G.box(0.03, 0.03, 0.03), mat(T.chalk, { rough: 0.8 }), [s.w / 2 - 0.08, r.tray + 0.015, 0], { name: "rack.chalk" });
+  put(g, G.bev(0.03, 0.03, 0.03), mat(T.chalk, { rough: 0.8 }), [s.w / 2 - 0.08, r.tray + 0.015, 0], { name: "rack.chalk" });
   return g;
 }
 
@@ -320,7 +321,7 @@ function foosball(s: Size): THREE.Group {
     g.add(rod);
   }
   for (const sx of [-1, 1])
-    for (let k = 0; k < 5; k++) put(g, G.sphere(0.011, 8, 6), mat(k < 3 ? T.teamA : T.teamB, { rough: 0.4 }), L.bead(sx, k, false), { name: `foos.score.${sx > 0 ? "east" : "west"}.${k}` });
+    for (let k = 0; k < 5; k++) put(g, G.bev(0.011 * 2, 0.011 * 2, 0.011 * 2), mat(k < 3 ? T.teamA : T.teamB, { rough: 0.4 }), L.bead(sx, k, false), { name: `foos.score.${sx > 0 ? "east" : "west"}.${k}` });
   for (const sz of [-1, 1]) put(g, G.torus(f.cup, 0.005, 16), chrome(), [0, f.top + 0.004, sz * L.cup], { name: "foos.cup", rot: [Math.PI / 2, 0, 0] });
   put(g, G.sphere(f.ball, 12, 8), white(), [0, f.top + 0.012, L.cup], { name: "foos.ball" });
   return g;
@@ -364,12 +365,12 @@ function arcade(s: Size): THREE.Group {
     };
     const geo = G.extrude("gear.arcadeside", shape, 0.03);
     put(g, geo, side, [sx > 0 ? s.w / 2 : -s.w / 2 + 0.03, 0, back], { name: "arcade.side", rot: [0, -Math.PI / 2, 0] });
-    put(g, G.box(0.004, 0.5, 0.06), glow(T.stripe, 1.4), [sx * (s.w / 2 + 0.002), 1.2, back + bodyD * 0.55], { name: "glow.arcade", rot: [0.5, 0, 0] });
+    put(g, G.bev(0.004, 0.5, 0.06), glow(T.stripe, 1.4), [sx * (s.w / 2 + 0.002), 1.2, back + bodyD * 0.55], { name: "glow.arcade", rot: [0.5, 0, 0] });
   }
   put(g, G.bev(s.w - 0.06, a.height - 0.02, 0.04, 0.008), ink(), [0, (a.height - 0.02) / 2, back + 0.02], { name: "arcade.back" });
   put(g, G.bev(s.w - 0.06, a.base - 0.05, 0.04, 0.008), side, [0, (a.base - 0.05) / 2, back + s.d - 0.02], { name: "arcade.front" });
   put(g, G.bev(0.2, 0.26, 0.012, 0.004), ink(), [0, 0.45, back + s.d + 0.004], { name: "arcade.coindoor" });
-  for (const x of [-0.04, 0.04]) put(g, G.box(0.025, 0.04, 0.006), glow(T.coin, 1.8), [x, 0.5, back + s.d + 0.012], { name: "glow.coin" });
+  for (const x of [-0.04, 0.04]) put(g, G.bev(0.025, 0.04, 0.006), glow(T.coin, 1.8), [x, 0.5, back + s.d + 0.012], { name: "glow.coin" });
   const panel = new THREE.Group();
   panel.name = "arcade.controls";
   panel.position.set(0, a.panel, back + s.d - ARCADE_CONTROLS.inset);
@@ -395,8 +396,8 @@ function arcade(s: Size): THREE.Group {
   screen.name = "arcade.display";
   screen.rotation.x = ARCADE_CONTROLS.screenTilt;
   put(screen, G.bev(s.w - 0.07, a.screen + 0.06, 0.03, 0.008), black(), [0, 0, 0], { name: "arcade.bezel" });
-  put(screen, G.box(s.w - 0.16, a.screen - 0.04, 0.004), glow(T.screen, 0.9), [0, 0, 0.017], { name: "glow.screen" });
-  const px = (x: number, y: number, w: number, h: number, c: string) => put(screen, G.box(w, h, 0.003), glow(c, 1.3), [x, y, 0.02], { name: "glow.pixel" });
+  put(screen, G.bev(s.w - 0.16, a.screen - 0.04, 0.004), glow(T.screen, 0.9), [0, 0, 0.017], { name: "glow.screen" });
+  const px = (x: number, y: number, w: number, h: number, c: string) => put(screen, G.bev(w, h, 0.003), glow(c, 1.3), [x, y, 0.02], { name: "glow.pixel" });
   px(0, -0.17, 0.4, 0.02, T.pixel[0]);
   px(-0.12, -0.12, 0.05, 0.05, T.pixel[1]);
   px(0.06, 0.02, 0.04, 0.04, T.pixel[2]);
@@ -405,9 +406,9 @@ function arcade(s: Size): THREE.Group {
   px(-0.12, -0.04, 0.012, 0.03, T.pixel[0]);
   g.add(screen);
   put(g, G.bev(s.w - 0.04, a.marquee, 0.1, 0.01), ink(), [0, a.height - a.marquee / 2, back + bodyD], { name: "arcade.marqueebox" });
-  put(g, G.box(s.w - 0.1, a.marquee - 0.05, 0.004), glow(T.marquee, 1.8), [0, a.height - a.marquee / 2, back + bodyD + 0.051], { name: "glow.marquee" });
-  for (let k = 0; k < 5; k++) put(g, G.box(0.04, 0.04, 0.003), glow(T.pixel[k % T.pixel.length], 2), [-0.16 + k * 0.08, a.height - a.marquee / 2, back + bodyD + 0.054], { name: "glow.marqueepixel" });
-  for (const sx of [-1, 1]) put(g, G.box(a.molding, a.height - 0.1, a.molding), glow(T.molding, 1.5), [sx * (s.w / 2 - 0.004), a.height / 2, back + bodyD + 0.035], { name: "glow.molding" });
+  put(g, G.bev(s.w - 0.1, a.marquee - 0.05, 0.004), glow(T.marquee, 1.8), [0, a.height - a.marquee / 2, back + bodyD + 0.051], { name: "glow.marquee" });
+  for (let k = 0; k < 5; k++) put(g, G.bev(0.04, 0.04, 0.003), glow(T.pixel[k % T.pixel.length], 2), [-0.16 + k * 0.08, a.height - a.marquee / 2, back + bodyD + 0.054], { name: "glow.marqueepixel" });
+  for (const sx of [-1, 1]) put(g, G.bev(a.molding, a.height - 0.1, a.molding), glow(T.molding, 1.5), [sx * (s.w / 2 - 0.004), a.height / 2, back + bodyD + 0.035], { name: "glow.molding" });
   return g;
 }
 
@@ -524,13 +525,13 @@ export function dartModel(k: number, prefix: string): THREE.Group {
   const g = new THREE.Group();
   const along: [number, number, number] = [Math.PI / 2, 0, 0];
   const steel = mat(T.steel, { rough: 0.2, metal: 0.75 });
-  put(g, G.cyl(0.0006, 0.0016, d.point, 6), chrome(), [0, 0, d.barrel / 2 + d.point / 2], { name: `${prefix}.tip`, rot: along });
-  put(g, G.cyl(d.barrelR * 0.75, d.barrelR, d.barrel, 10), steel, [0, 0, 0], { name: `${prefix}.barrel`, rot: along });
-  put(g, G.cyl(d.shaftR, d.shaftR, d.shaft, 8), mat(T.ink, { rough: 0.4 }), [0, 0, -d.barrel / 2 - d.shaft / 2], { name: `${prefix}.shaft`, rot: along });
+  put(g, G.bev(Math.max(0.0006, 0.0016) * 2, d.point, Math.max(0.0006, 0.0016) * 2), chrome(), [0, 0, d.barrel / 2 + d.point / 2], { name: `${prefix}.tip`, rot: along });
+  put(g, G.bev(Math.max(d.barrelR * 0.75, d.barrelR) * 2, d.barrel, Math.max(d.barrelR * 0.75, d.barrelR) * 2), steel, [0, 0, 0], { name: `${prefix}.barrel`, rot: along });
+  put(g, G.bev(d.shaftR * 2, d.shaft, d.shaftR * 2), mat(T.ink, { rough: 0.4 }), [0, 0, -d.barrel / 2 - d.shaft / 2], { name: `${prefix}.shaft`, rot: along });
   const tone = mat(T.flight[k % T.flight.length], { rough: 0.4 });
   const back = -d.barrel / 2 - d.shaft - d.flight / 2 + 0.006;
-  put(g, G.box(d.wing * 2, 0.0012, d.flight), tone, [0, 0, back], { name: `${prefix}.flight` });
-  put(g, G.box(0.0012, d.wing * 2, d.flight), tone, [0, 0, back], { name: `${prefix}.flight` });
+  put(g, G.bev(d.wing * 2, 0.0012, d.flight), tone, [0, 0, back], { name: `${prefix}.flight` });
+  put(g, G.bev(0.0012, d.wing * 2, d.flight), tone, [0, 0, back], { name: `${prefix}.flight` });
   return g;
 }
 
@@ -557,7 +558,7 @@ function dartboard(s: Size): THREE.Group {
   const back = -s.d / 2;
   const disc = new THREE.Group();
   disc.position.set(0, d.center, back + 0.03);
-  put(disc, G.cyl(d.surround, d.surround, 0.03, 40), mat(T.black, { rough: 0.8 }), [0, 0, 0], { name: "dart.surround", rot: [Math.PI / 2, 0, 0] });
+  put(disc, G.bev(d.surround * 2, 0.03, d.surround * 2), mat(T.black, { rough: 0.8 }), [0, 0, 0], { name: "dart.surround", rot: [Math.PI / 2, 0, 0] });
   const face = dartFace(s);
   const span = (Math.PI * 2) / d.sectors;
   const rings: [number, number, boolean][] = [
@@ -570,13 +571,15 @@ function dartboard(s: Size): THREE.Group {
   const green = mat(T.dartGreen, { rough: 0.8 });
   const cream = mat(T.dartCream, { rough: 0.8 });
   const dark = mat(T.dartBlack, { rough: 0.8 });
+  const faces = new Map<THREE.Material, THREE.BufferGeometry[]>();
   for (let k = 0; k < d.sectors; k++) {
     const a = -span / 2 + k * span;
     for (const [r0, r1, scoring] of rings) {
       const m = scoring ? (k % 2 ? green : red) : k % 2 ? cream : dark;
-      put(g, sector(r0, r1, a, span), m, [0, d.center, face], { name: "dart.sector", shadow: false });
+      faces.set(m, [...(faces.get(m) ?? []), sector(r0, r1, a, span)]);
     }
   }
+  [red, green, cream, dark].forEach((m, k) => put(g, shared(`gear.board:${d.board.toFixed(3)}:${k}`, () => mergeGeometries(faces.get(m)!, false)!), m, [0, d.center, face], { name: "dart.sector", shadow: false }));
   put(g, G.circle(d.board * 0.075, 20), green, [0, d.center, face + 0.001], { name: "dart.bull", shadow: false });
   put(g, G.circle(d.board * 0.03, 16), red, [0, d.center, face + 0.002], { name: "dart.bull", shadow: false });
   put(g, G.torus(d.board, 0.003, 40), chrome(), [0, d.center, face + 0.002], { name: "dart.wire" });
@@ -614,7 +617,7 @@ export function gamePad(tone: string): THREE.Group {
   const dark = black();
   const [bw, bh, bd] = D.body;
   put(g, G.rbox(bw, bh, bd, 0.012), shell, [0, 0, 0], { name: "pad.body" });
-  for (const sx of [-1, 1]) put(g, G.capsule(D.grip.r, D.grip.len), shell, [sx * D.grip.x, D.grip.y, D.grip.z], { name: "pad.grip", rot: [D.grip.tilt, 0, -sx * D.grip.splay] });
+  for (const sx of [-1, 1]) put(g, G.bev(D.grip.r * 2, D.grip.len + D.grip.r * 2, D.grip.r * 2), shell, [sx * D.grip.x, D.grip.y, D.grip.z], { name: "pad.grip", rot: [D.grip.tilt, 0, -sx * D.grip.splay] });
   for (const [x, z] of D.sticks) {
     put(g, G.cyl(D.stick.stem, D.stick.stem, D.stick.h, 10), dark, [x, bh / 2 + D.stick.h / 2, z], { name: "pad.stick" });
     put(g, G.cyl(D.stick.r, D.stick.r * 0.9, 0.004, 14), dark, [x, bh / 2 + D.stick.h + 0.002, z], { name: "pad.stick" });
@@ -709,26 +712,26 @@ function clawMachine(s: Size): THREE.Group {
   put(g, G.bev(s.w, c.base, s.d, 0.02), cab, [0, c.base / 2, 0], { name: "claw.base" });
   put(g, G.bev(0.22, 0.2, 0.012, 0.004), ink(), [s.w / 4, 0.3, s.d / 2 + 0.004], { name: "claw.chute" });
   put(g, G.bev(s.w - 0.1, 0.04, 0.16, 0.01), ink(), [0, c.base + 0.02, s.d / 2 - 0.08], { name: "claw.panel" });
-  put(g, G.cyl(0.008, 0.01, 0.07, 10), black(), [-0.12, c.base + 0.07, s.d / 2 - 0.08], { name: "claw.stick" });
+  put(g, G.bev(Math.max(0.008, 0.01) * 2, 0.07, Math.max(0.008, 0.01) * 2), black(), [-0.12, c.base + 0.07, s.d / 2 - 0.08], { name: "claw.stick" });
   put(g, G.sphere(0.022, 12, 8), mat(T.knob, { rough: 0.2 }), [-0.12, c.base + 0.11, s.d / 2 - 0.08], { name: "claw.knob" });
-  put(g, G.cyl(0.024, 0.024, 0.02, 14), glow(T.buttons[1], 1.4), [0.1, c.base + 0.05, s.d / 2 - 0.08], { name: "glow.clawbutton" });
+  put(g, G.bev(0.024 * 2, 0.02, 0.024 * 2), glow(T.buttons[1], 1.4), [0.1, c.base + 0.05, s.d / 2 - 0.08], { name: "glow.clawbutton" });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.bev(0.04, c.glass, 0.04, 0.006), chrome(), [sx * (s.w / 2 - 0.02), c.base + c.glass / 2, sz * (s.d / 2 - 0.02)], { name: "claw.post" });
-  put(g, G.box(s.w - 0.06, c.glass, s.d - 0.06), mat(T.glass, { rough: 0.2, opacity: 0.22 }), [0, c.base + c.glass / 2, 0], { name: "claw.glass", shadow: false });
+  put(g, G.bev(s.w - 0.06, c.glass, s.d - 0.06), mat(T.glass, { rough: 0.2, opacity: 0.22 }), [0, c.base + c.glass / 2, 0], { name: "claw.glass", shadow: false });
   const colors = T.prizes;
   for (let k = 0; k < c.prizes; k++) {
     const x = -s.w / 2 + 0.14 + (k % 3) * ((s.w - 0.28) / 2);
     const z = -s.d / 2 + 0.16 + Math.floor(k / 3) * ((s.d - 0.32) / 2);
-    put(g, G.sphere(0.06, 12, 8), mat(colors[k % colors.length], { rough: 0.8 }), [x, c.base + 0.07, z], { name: "claw.prize" });
-    put(g, G.sphere(0.025, 10, 6), mat(colors[(k + 2) % colors.length], { rough: 0.8 }), [x + 0.03, c.base + 0.14, z - 0.02], { name: "claw.prize" });
+    put(g, G.bev(0.06 * 2, 0.06 * 2, 0.06 * 2), mat(colors[k % colors.length], { rough: 0.8 }), [x, c.base + 0.07, z], { name: "claw.prize" });
+    put(g, G.bev(0.025 * 2, 0.025 * 2, 0.025 * 2), mat(colors[(k + 2) % colors.length], { rough: 0.8 }), [x + 0.03, c.base + 0.14, z - 0.02], { name: "claw.prize" });
   }
-  put(g, G.cyl(0.004, 0.004, 0.3, 6), chrome(), [0.05, c.base + c.glass - 0.15, -0.05], { name: "claw.wire" });
+  put(g, G.bev(0.004 * 2, 0.3, 0.004 * 2), chrome(), [0.05, c.base + c.glass - 0.15, -0.05], { name: "claw.wire" });
   for (let k = 0; k < 3; k++) {
     const a = (k * Math.PI * 2) / 3;
-    put(g, G.box(0.01, 0.08, 0.01), chrome(), [0.05 + Math.cos(a) * 0.03, c.base + c.glass - 0.33, -0.05 + Math.sin(a) * 0.03], { name: "claw.finger", rot: [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4] });
+    put(g, G.bev(0.01, 0.08, 0.01), chrome(), [0.05 + Math.cos(a) * 0.03, c.base + c.glass - 0.33, -0.05 + Math.sin(a) * 0.03], { name: "claw.finger", rot: [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4] });
   }
   put(g, G.bev(s.w, c.height - c.base - c.glass, s.d, 0.02), cab, [0, c.height - (c.height - c.base - c.glass) / 2, 0], { name: "claw.top" });
-  put(g, G.box(s.w - 0.08, c.height - c.base - c.glass - 0.06, 0.004), glow(T.clawSign, 1.8), [0, c.height - (c.height - c.base - c.glass) / 2, s.d / 2 + 0.003], { name: "glow.clawsign" });
-  for (const sx of [-1, 1]) put(g, G.box(0.012, c.height - 0.1, 0.012), glow(T.molding, 1.5), [sx * (s.w / 2 + 0.003), c.height / 2, s.d / 2 - 0.02], { name: "glow.clawedge" });
+  put(g, G.bev(s.w - 0.08, c.height - c.base - c.glass - 0.06, 0.004), glow(T.clawSign, 1.8), [0, c.height - (c.height - c.base - c.glass) / 2, s.d / 2 + 0.003], { name: "glow.clawsign" });
+  for (const sx of [-1, 1]) put(g, G.bev(0.012, c.height - 0.1, 0.012), glow(T.molding, 1.5), [sx * (s.w / 2 + 0.003), c.height / 2, s.d / 2 - 0.02], { name: "glow.clawedge" });
   return g;
 }
 
@@ -738,7 +741,7 @@ function beanBag(s: Size): THREE.Group {
   const fabric = mat(T.beans[s.variant % T.beans.length], { rough: 0.8 });
   const r = Math.min(s.w, s.d) / 2;
   put(g, G.lathe("gear.bean", [[0, 0], [r * 0.92, 0], [r, b.seat * 0.4], [r * 0.9, b.seat], [r * 0.55, b.seat + 0.04], [0, b.seat + 0.02]], 24), fabric, [0, 0, 0], { name: "bean.body" });
-  put(g, G.sphere(r * 0.62, 18, 12), fabric, [0, b.seat + 0.02, -r * 0.42], { name: "bean.back", scale: [1.2, 0.85, 0.8] });
+  put(g, G.bev(r * 0.62 * 2, r * 0.62 * 2, r * 0.62 * 2), fabric, [0, b.seat + 0.02, -r * 0.42], { name: "bean.back", scale: [1.2, 0.85, 0.8] });
   put(g, G.torus(r * 0.75, 0.01, 24), mat(T.beanSeam, { rough: 0.8 }), [0, b.seat * 0.45, 0], { name: "bean.seam", rot: [Math.PI / 2, 0, 0] });
   return g;
 }
@@ -747,12 +750,12 @@ function sideTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   const t = P.side;
   const r = Math.min(s.w, s.d) / 2;
-  put(g, G.cyl(r * 0.6, r * 0.7, 0.02, 20), black(), [0, 0.01, 0], { name: "side.foot" });
-  put(g, G.cyl(0.02, 0.02, t.height - 0.04, 10), chrome(), [0, t.height / 2, 0], { name: "side.stem" });
-  put(g, G.cyl(r, r, 0.03, 28), mat(T.mahogany, { rough: 0.4 }), [0, t.height - 0.015, 0], { name: "side.top" });
+  put(g, G.bev(Math.max(r * 0.6, r * 0.7) * 2, 0.02, Math.max(r * 0.6, r * 0.7) * 2), black(), [0, 0.01, 0], { name: "side.foot" });
+  put(g, G.bev(0.02 * 2, t.height - 0.04, 0.02 * 2), chrome(), [0, t.height / 2, 0], { name: "side.stem" });
+  put(g, G.bev(r * 2, 0.03, r * 2), mat(T.mahogany, { rough: 0.4 }), [0, t.height - 0.015, 0], { name: "side.top" });
   put(g, G.torus(r - 0.005, 0.006, 28), glow(T.stripe, 1.4), [0, t.height - 0.03, 0], { name: "glow.side", rot: [Math.PI / 2, 0, 0] });
-  put(g, G.cyl(0.035, 0.03, 0.09, 14), mat(T.popcorn, { rough: 0.4 }), [-0.05, t.height + 0.045, 0.02], { name: "side.bowl" });
-  put(g, G.cyl(0.03, 0.03, 0.11, 14), mat(T.prizes[1], { rough: 0.2, metal: 0.75 }), [0.06, t.height + 0.055, -0.03], { name: "side.can" });
+  put(g, G.bev(Math.max(0.035, 0.03) * 2, 0.09, Math.max(0.035, 0.03) * 2), mat(T.popcorn, { rough: 0.4 }), [-0.05, t.height + 0.045, 0.02], { name: "side.bowl" });
+  put(g, G.bev(0.03 * 2, 0.11, 0.03 * 2), mat(T.prizes[1], { rough: 0.2, metal: 0.75 }), [0.06, t.height + 0.055, -0.03], { name: "side.can" });
   return g;
 }
 
@@ -760,11 +763,11 @@ function neonLamp(s: Size): THREE.Group {
   const g = new THREE.Group();
   const l = P.lamp;
   const r = Math.min(s.w, s.d) / 2;
-  put(g, G.cyl(r, r, 0.03, 24), black(), [0, 0.015, 0], { name: "lamp.base" });
-  put(g, G.cyl(0.012, 0.012, 0.12, 10), chrome(), [0, 0.09, 0], { name: "lamp.collar" });
+  put(g, G.bev(r * 2, 0.03, r * 2), black(), [0, 0.015, 0], { name: "lamp.base" });
+  put(g, G.bev(0.012 * 2, 0.12, 0.012 * 2), chrome(), [0, 0.09, 0], { name: "lamp.collar" });
   const c = s.variant % 2 ? T.pixel[1] : T.pixel[0];
-  put(g, G.cyl(l.tube, l.tube, l.height - 0.15, 16), glow(c, 2.2), [0, 0.15 + (l.height - 0.15) / 2, 0], { name: "glow.lamp" });
-  put(g, G.cyl(l.tube * 1.4, l.tube * 1.4, 0.03, 14), chrome(), [0, l.height + 0.015, 0], { name: "lamp.cap" });
+  put(g, G.bev(l.tube * 2, l.height - 0.15, l.tube * 2), glow(c, 2.2), [0, 0.15 + (l.height - 0.15) / 2, 0], { name: "glow.lamp" });
+  put(g, G.bev(l.tube * 1.4 * 2, 0.03, l.tube * 1.4 * 2), chrome(), [0, l.height + 0.015, 0], { name: "lamp.cap" });
   return g;
 }
 

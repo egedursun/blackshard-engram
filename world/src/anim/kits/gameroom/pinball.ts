@@ -445,11 +445,11 @@ function home(s: Spot, t: number): Frame {
 
 function pinballFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
-  if (phase === "loop") return playing(s, t, info.cycle);
+  if (phase === "loop") return playing(s, t % K.loop, Math.floor(t / K.loop));
   if (phase === "enter") return approach(step(home(s, t), playing(s, 0, 0), t / K.enter), s, t / K.enter);
   const from = info.stopped?.phase === "enter" ? info.stopped.t / K.enter : 1;
   const k = t / K.exit;
-  return approach(step(playing(s, 0, info.cycle + 1), home(s, t), 1 - from * (1 - k)), s, from * (1 - k));
+  return approach(step(playing(s, 0, 0), home(s, t), 1 - from * (1 - k)), s, from * (1 - k));
 }
 
 export type PinShown = { ball: { x: number; z: number; scale: number }; flip: [number, number]; buttons: [number, number]; pull: number; shake: number; pops: number[] };
@@ -461,21 +461,23 @@ export function pinShown(st: FxState, w: number, d: number): PinShown {
   if (st.move !== "pinball" || st.phase === "idle") return idle;
   if (st.phase === "enter") return idle;
   if (st.phase === "exit") {
-    const from = st.stopped?.phase === "loop" ? ballAt(ballPlan(w, d, st.cycle), st.stopped.t) : null;
+    const from = st.stopped?.phase === "loop" ? ballAt(ballPlan(w, d, Math.floor(st.stopped.t / K.loop)), st.stopped.t % K.loop) : null;
     if (!from || !from.on) return { ...idle, ball: { ...rest, scale: smooth(clamp01(st.k * 2)) } };
     const fade = clamp01(st.k * 3);
     return fade < 1 ? { ...idle, ball: { x: from.x, z: from.z, scale: 1 - smooth(fade) } } : { ...idle, ball: { ...rest, scale: smooth(clamp01(st.k * 2 - 1)) } };
   }
-  const b = ballPlan(w, d, st.cycle);
-  const at = ballAt(b, st.t);
-  const appear = st.cycle > 0 ? smooth(clamp01(st.t / K.plunge.appear)) : 1;
-  const pops = F.bumpers.map((_, j) => b.hits.filter(([, hj]) => hj === j).reduce((m, [ht]) => Math.max(m, bump(st.t, ht, ht + K.bumper.pop, 0)), 0));
+  const tt = st.t % K.loop;
+  const round = Math.floor(st.t / K.loop);
+  const b = ballPlan(w, d, round);
+  const at = ballAt(b, tt);
+  const appear = st.cycle > 0 || round > 0 ? smooth(clamp01(tt / K.plunge.appear)) : 1;
+  const pops = F.bumpers.map((_, j) => b.hits.filter(([, hj]) => hj === j).reduce((m, [ht]) => Math.max(m, bump(tt, ht, ht + K.bumper.pop, 0)), 0));
   return {
     ball: { x: at.x, z: at.z, scale: at.on ? appear : 0 },
-    flip: [flipperAngle(0, st.t, b.flips).a, flipperAngle(1, st.t, b.flips).a],
-    buttons: [pressed(b, 0, st.t), pressed(b, 1, st.t)],
-    pull: pullAt(st.t),
-    shake: bump(st.t, b.nudge - K.nudgeSpan / 2, b.nudge + K.nudgeSpan / 2, 0.05),
+    flip: [flipperAngle(0, tt, b.flips).a, flipperAngle(1, tt, b.flips).a],
+    buttons: [pressed(b, 0, tt), pressed(b, 1, tt)],
+    pull: pullAt(tt),
+    shake: bump(tt, b.nudge - K.nudgeSpan / 2, b.nudge + K.nudgeSpan / 2, 0.05),
     pops,
   };
 }
@@ -526,7 +528,7 @@ export const PINBALL_KITS: Kit[] = [
         item: "pinball_machine",
         held: null,
         enter: K.enter,
-        loop: K.loop,
+        loop: K.loop * K.balls.length,
         exit: K.exit,
         facing: "free",
         exitBlend: 0.2,
