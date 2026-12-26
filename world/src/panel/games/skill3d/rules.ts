@@ -7,3 +7,9 @@ export const HOST = {
   envIntensity: 0.35,
   maxStep: 0.05,
 };
+
+export const SOUND = {
+  route: "/sfx-games/",
+  gain: 1,
+  ramp: 0.08,
+};
