@@ -151,7 +151,10 @@ export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
 }
 
-export const EXTRA_IDS: EkbLine[] = [{ id: "codex", group: "tool", item: "hacker_station", section: "B.2" }];
+export const EXTRA_IDS: EkbLine[] = [
+  { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
+  { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
+];
 
 export const CONTINUES = ["result_page"];
 
