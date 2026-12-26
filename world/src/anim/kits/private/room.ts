@@ -53,6 +53,10 @@ export const WARDROBE = {
 export type DressFamily = "over" | "arms" | "legs" | "feet" | "head" | "chin" | "eyes" | "neck";
 
 export const DRESS_FAMILY: Record<string, DressFamily> = {
+  body: "head",
+  build: "head",
+  skin: "head",
+  eyes: "head",
   one_piece: "over",
   top: "over",
   outer: "arms",
@@ -65,6 +69,8 @@ export const DRESS_FAMILY: Record<string, DressFamily> = {
   head: "head",
   extra: "neck",
 };
+
+const IDENTITY_SLOTS = { body: true, build: true, skin: true, eyes: true };
 
 export const DRESS_HELD: Partial<Record<DressFamily, string>> = { over: "jacket", arms: "jacket", legs: "trousers", feet: "shoes", eyes: "jacket", neck: "jacket" };
 
@@ -152,7 +158,7 @@ export function rackShift(t: number): number {
 
 export type DressMotion = { family: DressFamily; off: boolean; tint: string | null };
 
-export function beatOf(ctx: Ctx, cycle: number): DressMotion | null {
+export function beatOf(ctx: Pick<Ctx, "dress">, cycle: number): DressMotion | null {
   const beats = ctx.dress?.beats ?? [];
   if (!beats.length) return null;
   const n = Math.min(cycle, beats.length - 1);
@@ -189,7 +195,7 @@ function slotWorn(look: Dressed, slot: string): Worn | null {
 }
 
 function wornIn(look: Dressed, slot: string): boolean {
-  if (slot === "hair" || slot === "beard") return true;
+  if (slot === "hair" || slot === "beard" || slot in IDENTITY_SLOTS) return true;
   return slotWorn(look, slot) !== null;
 }
 

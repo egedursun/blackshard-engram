@@ -393,13 +393,6 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
       const setA = (patch: Partial<typeof alerts>) => setP({ alerts: { ...alerts, ...patch } });
       return (
         <div className="space-y-8">
-          <Field title={tr("character")} description={tr("characterHint")}>
-            <div role="radiogroup" aria-label={tr("character")} className="grid grid-cols-3 gap-2.5">
-              <Choice selected={s.body === null} onSelect={() => setS({ body: null })} title={tr("fromProfile")} note={tr("fromProfileNote")} />
-              <Choice selected={s.body === "female"} onSelect={() => setS({ body: "female" })} title={tr("female")} />
-              <Choice selected={s.body === "male"} onSelect={() => setS({ body: "male" })} title={tr("male")} />
-            </div>
-          </Field>
           <Field title={tr("soundTitle")} description={tr("soundTitleHint")}>
             <Group>
               <ToggleRow checked={p.sound} onChange={(v) => setP({ sound: v })} label={tr("sound")} description={tr("soundHint")} />

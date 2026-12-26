@@ -19,7 +19,7 @@ The house fills the left of the window and the panel the right.
 
 ## The house
 
-A single-storey station of 17 rooms, close to square, around a central corridor. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy.
+A single-storey station of 17 rooms, close to square, around a central corridor. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy. The guide in About Engram World draws the same house as a floor plan: point at a room to see its size, needs, pastimes and items, and click it to jump to its card.
 
 | Room | What is there |
 |---|---|
@@ -77,7 +77,7 @@ With no work to do, the engram passes the time. Every few minutes (1 to 3 by def
 - **Books:** the engram reads a particular book from 91 Turkish and world classics in 23 genres, each genre with its own cover. A book keeps its place in steps of 20%. It reads at the bookshelf or in bed, whichever is nearer.
 - **TV:** 17 channels with named programmes. The news shows headlines from the engram's own world (robot jobs, Collective rooms, recent activity), and the weather channel shows a forecast. The engram watches from the sofa with the remote and remembers what it saw.
 - **Music:** it puts on a track from the music player in the living room; see [Music and sound](#music-and-sound).
-- **The music room:** the grand piano, the harp, the guitar, the violin and the flute, each a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing, its hands following a short tune on each. The instruments make no sound yet.
+- **The music room:** the grand piano, the harp, the guitar, the violin and the flute, each a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing, its hands following a short tune on each. Each note sounds as the hand plays it, from real recorded instrument samples on the music slider.
 - **Snacks:** one of 89 named snacks and fruits, each with its own model and way of being eaten, from the fridge, the walnut pantry or the fruit bowl. Snacks change no need.
 - **The bar:** the engram makes one of 28 drinks behind the counter and drinks it on a stool.
 - **The terrace:** a cigarette, a cigar, tea from the samovar, Turkish coffee made on hot sand, and ice cream.
@@ -157,7 +157,7 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.
 - Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met.
-- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. Darts and pool are played at the game room's dartboard and pool table.
+- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table.
 - Finished games go into the activity log, and the engram remembers them.
 
 <p align="center">
@@ -176,8 +176,9 @@ The engram dresses itself at the wardrobe in the bedroom. It wears one of six to
 - **The music player.** World ships 175 freely licensed tracks: 161 for the living room's music player across 20 genres, and 14 calm background tracks. The engram can ask for a genre or a track or let the world choose, and it remembers what it heard. The sound comes from the player and is muffled through walls.
 - **The background score.** A quiet score follows the time of day and the season, and lowers itself under the player and the engram's voice.
 - **Sound follows the camera.** It gets quieter with distance, moves left and right with its place on screen, and is muffled from other rooms.
+- **Sound effects.** 184 freely licensed recordings bring the house to life: footsteps on wood, tiles and rugs, the robots' steps and servos, water, machines, the doors, a room tone that follows the camera, birds or crickets on the terrace by the time of day, and the sounds of every move, from a cup set down to each drink's preparation and a piece of clothing going on. Each one plays through its slider in the mix.
 - **The sound mix.** **Settings › Look, sound and language** has an overall level and a slider for each kind of sound (voice, footsteps, water, machines, robots, ambience, everyday life, music and ambient music), and switches for background music and for keeping music playing while the window is in the background.
-- **Credits.** About Engram World lists every track with its artist, license and source.
+- **Credits.** About Engram World lists every track and every sound effect with its author, license and source.
 
 ## Settings
 

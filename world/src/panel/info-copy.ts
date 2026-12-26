@@ -12,6 +12,28 @@ type Titled = { title: string; body: string };
 type Section = { kicker: string; title: string; body?: string };
 type Fact = { value: string; label: string };
 
+export type PlanCopy = {
+  label: string;
+  idleTitle: string;
+  idleBody: string;
+  open: string;
+  stats: Record<"rooms" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
+  purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
+  size: string;
+  area: string;
+  between: string;
+  here: string;
+  needs: string;
+  pastimes: string;
+  tools: string;
+  more: string;
+  moreOne: string;
+  items: string;
+  emptyTitle: string;
+  emptyBody: string;
+  scale: string;
+};
+
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
 
 export type InfoCopy = {
@@ -43,6 +65,7 @@ export type InfoCopy = {
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
     rooms: Record<string, string>;
+    plan: PlanCopy;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -78,7 +101,8 @@ export type InfoCopy = {
     stack: { title: string; body: string; rows: [string, string][] };
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
-    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string };
+    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string; notes: string; noteCount: string };
+    sfx: { title: string; body: string; show: string; hide: string; loading: string; source: string; count: string; groups: Record<"footsteps" | "water" | "machines" | "robots" | "ambience" | "life" | "music", string> };
   };
 };
 
@@ -292,9 +316,40 @@ const tr: InfoCopy = {
       teras: "Yıldızlara ve gezegene bakan, basamaklı cam köşklü gözlem terası",
       bar: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer",
       oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu",
-      sinema: "Güney sırasında; şimdilik boş",
-      hobi: "Güney sırasında; şimdilik boş",
+      sinema: "Güney sırasında, oyun odasıyla aynı boyda",
+      hobi: "Güney sırasında, iç bahçenin hemen yanında",
       koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
+    },
+    plan: {
+      label: "Evin planı",
+      idleTitle: "Planda gez",
+      idleBody: "Bir odanın üstüne gel ya da Tab ile odalar arasında dolaş. Tıklayınca o odanın kartına inersin.",
+      open: "Kartına git",
+      stats: {
+        rooms: { label: "Oda", caption: "{n} m² oda alanı" },
+        items: { label: "Eşya", caption: "{n} çeşit" },
+        pastimes: { label: "Oyalanma", caption: "{n} yerde" },
+        needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
+      },
+      purposes: {
+        life: { title: "Yaşam", body: "İhtiyaçların karşılandığı odalar" },
+        work: { title: "Çalışma", body: "Araçların kullanıldığı odalar" },
+        leisure: { title: "Keyif", body: "Oyalanmaların geçtiği yerler" },
+        soon: { title: "Yakında", body: "Yeri ve kapısı hazır, içi boş odalar" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Odaların arasında",
+      here: "Burada",
+      needs: "İhtiyaçlar",
+      pastimes: "Oyalanmalar",
+      tools: "İş",
+      more: "{n} araç daha",
+      moreOne: "1 araç daha",
+      items: "Eşyalar",
+      emptyTitle: "Boş, yakında",
+      emptyBody: "Oda yerinde ve kapısı açık; içine henüz eşya konmadı.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -377,7 +432,17 @@ const tr: InfoCopy = {
     },
     developer: { title: "Geliştirici", role: "BlackShard'ın ve Engram World'ün yaratıcısı", website: "Web sitesi", contact: "İletişim", repository: "Depo" },
     notices: { title: "Apache 2.0 notları", body: "Lisansın istediği NOTICE metinleri, depodaki hâliyle.", ui: "Arayüz kiti", server: "Evren sunucusu", show: "Metni göster", hide: "Metni gizle" },
-    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça" },
+    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada. Müzik odasındaki çalgılar her notayı CC0 lisanslı gerçek kayıtlardan çalar; o kayıtlar listenin sonunda.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça", notes: "Çalgı notaları", noteCount: "{n} nota" },
+    sfx: {
+      title: "Ses efekti kredileri",
+      body: "Ayak seslerinden suya, makinelerden ortam sesine kadar evrende duyduğun bütün efektler uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır. Her biri kısaltıldı, tek kanala indirildi, ses düzeyi eşitlendi ve Opus olarak kodlandı; döngüler dikişsiz olacak biçimde birleştirildi. Her sesin adı, yapanı, lisansı ve kaynağı burada.",
+      show: "Listeyi göster",
+      hide: "Listeyi gizle",
+      loading: "Liste yükleniyor…",
+      source: "Kaynak",
+      count: "{n} ses",
+      groups: { footsteps: "Ayak sesleri", water: "Su", machines: "Makineler", robots: "Robotlar", ambience: "Ortam", life: "Ev yaşamı", music: "Enstrüman notaları" },
+    },
   },
 };
 
@@ -591,9 +656,40 @@ const en: InfoCopy = {
       teras: "An observation terrace under a stepped glass pavilion, looking out on the stars and the planet",
       bar: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool",
       oyun: "A neon-lit game room in the south row, next to the indoor garden",
-      sinema: "In the south row; empty for now",
-      hobi: "In the south row; empty for now",
+      sinema: "In the south row, as big as the game room",
+      hobi: "In the south row, right next to the indoor garden",
       koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
+    },
+    plan: {
+      label: "Floor plan of the house",
+      idleTitle: "Explore the plan",
+      idleBody: "Point at a room or move between the rooms with Tab. Click and you land on that room's card.",
+      open: "Go to its card",
+      stats: {
+        rooms: { label: "Rooms", caption: "{n} m² of rooms" },
+        items: { label: "Items", caption: "{n} kinds" },
+        pastimes: { label: "Pastimes", caption: "in {n} places" },
+        needs: { label: "Needs", caption: "met in {n} rooms" },
+      },
+      purposes: {
+        life: { title: "Living", body: "Rooms where needs are met" },
+        work: { title: "Work", body: "Rooms where tools are used" },
+        leisure: { title: "Leisure", body: "Places where pastimes happen" },
+        soon: { title: "Coming soon", body: "Rooms with walls and a door, and nothing inside yet" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Between the rooms",
+      here: "What happens here",
+      needs: "Needs",
+      pastimes: "Pastimes",
+      tools: "Work",
+      more: "{n} more tools",
+      moreOne: "1 more tool",
+      items: "Items",
+      emptyTitle: "Empty for now",
+      emptyBody: "The room is in place and its door is open; nothing has been put in it yet.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
@@ -676,7 +772,17 @@ const en: InfoCopy = {
     },
     developer: { title: "Developer", role: "Creator of BlackShard and Engram World", website: "Website", contact: "Contact", repository: "Repository" },
     notices: { title: "Apache 2.0 notices", body: "The NOTICE texts the licence asks for, as they are in the repository.", ui: "Interface kit", server: "World server", show: "Show the text", hide: "Hide the text" },
-    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks" },
+    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here. The music room's instruments play every note from real CC0 recordings, listed at the end.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks", notes: "Instrument notes", noteCount: "{n} notes" },
+    sfx: {
+      title: "Sound effect credits",
+      body: "Every effect you hear in the world, from footsteps and water to machines and ambience, ships with the app. All of them are CC0 or CC BY. Each one was trimmed, mixed to mono, levelled and encoded as Opus, and loops were joined so they repeat without a seam. Each sound's title, maker, licence and source are here.",
+      show: "Show the list",
+      hide: "Hide the list",
+      loading: "Loading the list…",
+      source: "Source",
+      count: "{n} sounds",
+      groups: { footsteps: "Footsteps", water: "Water", machines: "Machines", robots: "Robots", ambience: "Ambience", life: "Everyday life", music: "Instrument notes" },
+    },
   },
 };
 
