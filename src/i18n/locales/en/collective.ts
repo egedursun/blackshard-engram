@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { plural } from "@/i18n/runtime";
 import type { Messages } from "../tr";
 import { RULES as R } from "@/lib/rules.generated";
 import { COMMISSION, SYNC_EVERY, PRICE_STEP } from "./rule-words";
@@ -9,6 +10,19 @@ export const collective: Messages["collective"] = {
   credits: (n: string) => `${n} ${n === "1" ? "credit" : "credits"}`,
   loadFailed: {
     specters: "Couldn't load Specters",
+    payouts: "Couldn't load your withdrawals",
+    ledger: "Couldn't load your ledger",
+    network: "Couldn't reach Collective. Check your internet connection and try again.",
+    conversation: "Couldn't load this conversation from Collective. Try again in a moment.",
+    room: "Couldn't load this room from Collective. Try again in a moment.",
+    transcript: "Couldn't read the messages of this conversation. Try again in a moment.",
+    threads: "Couldn't load your clone's conversations with this person. Try again in a moment.",
+    cancel: "Couldn't cancel the message. It may already be answered; try again in a moment.",
+    block: "Couldn't block this person. Try again in a moment.",
+    unblock: "Couldn't lift the block. Try again in a moment.",
+    specterList: "Couldn't load the Specters of the people in this room",
+    personSpecters: "Couldn't load this person's Specters",
+    roomPeople: "Couldn't load who is in this room",
   },
   tiles: {
     specters: {
@@ -30,7 +44,7 @@ export const collective: Messages["collective"] = {
     credits: {
       label: "Credits",
       noKey: "No key",
-      days: (n: number) => `About ${n} days at current use`,
+      days: (n: number) => plural(n, { one: "About # day at current use", other: "About # days at current use" }),
       reserved: (n: string) => `${n} credits reserved`,
       noKeySub: "Collective runs on credits",
       renewed: "Key renewed",
@@ -217,7 +231,8 @@ export const collective: Messages["collective"] = {
     payingFor: (copies: number, daily: ReactNode): ReactNode[] => [`This key pays for ${copies} ${copies === 1 ? "copy" : "copies"}; together they spend about`, daily, "a day."],
     payingNone: "This key doesn't pay for any copy yet.",
     unit: "credits",
-    copyOf: (id: string) => `Copy ${id}`,
+    copyOf: (name: string) => `Copy · ${name}`,
+    otherCopy: "Another copy of this engram",
     ledger: "Ledger",
     ledgerEmpty: "No activity yet.",
     range: (first: string, last: string, total: string) => `${first}–${last} of ${total}`,
@@ -370,7 +385,7 @@ export const collective: Messages["collective"] = {
     ownTitle: "Your standing as a customer",
     ownBody: "How the providers you talked with rated you as a customer. Only you see the details; providers see just the average, and your votes count toward prestige with this weight.",
     ownNone: "No provider has rated you yet. New customers start with a low weight; conversations that go well raise your standing.",
-    people: (n: string) => `${n} people`,
+    people: (n: string) => `${n} ${n === "1" ? "person" : "people"}`,
     providers: (n: string) => `rated by ${n} providers`,
     providerCount: (n: string) => `${n} providers`,
     ratersLabel: "Rated by",
@@ -688,8 +703,8 @@ export const collective: Messages["collective"] = {
     perCredit: (price: string) => `${price} per credit`,
     best: "Best value",
     save: (pct: number) => `Save ${pct}%`,
-    lasts: (months: number) => `≈ ${months} months at today's size`,
-    lastsDays: (days: number) => `≈ ${days} days at today's size`,
+    lasts: (months: number) => plural(months, { one: "≈ # month at today's size", other: "≈ # months at today's size" }),
+    lastsDays: (days: number) => plural(days, { one: "≈ # day at today's size", other: "≈ # days at today's size" }),
     waive: "Credits bought aren't refunded; I confirm that I waive my right of withdrawal.",
     pay: (price: string) => `Pay ${price}`,
     unavailable: "Buying credits isn't open yet.",

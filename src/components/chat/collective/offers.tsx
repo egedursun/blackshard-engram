@@ -110,6 +110,22 @@ export function scrollToAnchor(id: string) {
   target.focus({ preventScroll: true });
 }
 
+export const OPEN_DELIVERY_EVENT = "blackshard:open-delivery";
+
+export type OpenDelivery = { chat: string; offer: string; taken: boolean };
+
+export function deliveryAnchor(offer: string): string {
+  return `offer-delivery-${offer}`;
+}
+
+export function goToDelivery(offer: OfferView) {
+  if (document.getElementById(deliveryAnchor(offer.id))) return scrollToAnchor(deliveryAnchor(offer.id));
+  if (!offer.deliveryChat) return;
+  const ask = new CustomEvent<OpenDelivery>(OPEN_DELIVERY_EVENT, { detail: { chat: offer.deliveryChat, offer: offer.id, taken: false } });
+  window.dispatchEvent(ask);
+  if (!ask.detail.taken) scrollToAnchor(messageAnchor(offer.deliveryChat));
+}
+
 export function latestLive(offers: OfferView[], direction?: "in" | "out"): OfferView | null {
   return [...offers].filter((o) => LIVE.includes(o.state) && (!direction || o.direction === direction)).sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
 }
@@ -408,7 +424,7 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
           {offer.state === "delivered" &&
             !owner &&
             (offer.deliveryChat ? (
-              <Button size="sm" variant="ghost" className="text-brand-lavender" onClick={() => scrollToAnchor(messageAnchor(offer.deliveryChat as string))}>
+              <Button size="sm" variant="ghost" className="text-brand-lavender" onClick={() => goToDelivery(offer)}>
                 <ArrowDownToLine /> {O.deliveredLink}
               </Button>
             ) : (

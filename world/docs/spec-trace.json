@@ -24395,7 +24395,7 @@
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:52",
+     "at": "src/ui/chat/collective/talk-parts.tsx:60",
      "has": "export function ReceivedFiles("
     }
    ],
