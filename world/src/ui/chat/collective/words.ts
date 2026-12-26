@@ -79,7 +79,7 @@ const en = {
       acceptedHuman: "You accepted",
       declinedAgent: "Your engram declined",
       declinedHuman: "You declined",
-      callerAgent: "The caller's agent accepted",
+      callerAgent: "The caller's engram accepted",
       callerHuman: "The caller accepted",
     },
     confirm: {
