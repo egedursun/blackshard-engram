@@ -6,6 +6,7 @@ import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
 import { TONES } from "../scene/theme";
 import { GLASS_PANEL, band } from "./command/parts";
+import { OPEN_FRONT, hinged } from "./access-rules";
 
 export const COUNTER_H = 0.9;
 export const COUNTER_TOP = 0.04;
@@ -17,6 +18,8 @@ export const SOFA_BACK_T = 0.2;
 export const SOFA_ARM_T = 0.18;
 export const SOFA_ARM_H = 0.6;
 export const TABLE_H = 0.74;
+export const TURNTABLE_SPIN = -3.5;
+export const TURNTABLE = { x: -0.17, z: -0.01, r: 0.14, top: 0.668 };
 export const LOUNGE_TABLE_H = 0.4;
 export const CHAIR_OUT = 0.26;
 export const STOOL_OUT = -0.02;
@@ -394,12 +397,31 @@ function island(s: { w: number; d: number }): THREE.Group {
     [-0.04, 0.12, -0.02, 0.042],
   ];
   fruit.forEach(([x, y, z, r], k) => put(g, G.sphere(r, 16, 12), P.fruit(k), [bx + x, COUNTER_H + y, fz + z], { name: "island.fruit" }));
+  bowlDressing(g, bx, fz);
   block(g, 0.34, 0.018, 0.24, M.wood(), [-0.45, COUNTER_H, -0.08], { name: "island.board" });
   block(g, 0.05, 0.018, 0.03, M.wood(), [-0.645, COUNTER_H, -0.08], { name: "island.board" });
   const herb = group(g, [-0.85, COUNTER_H, -0.12], 0, "island.herb");
   const soil = planterPot(herb, 0.11, 0.1, 0.11, P.pot(), { name: "island.pot" });
   foliage(herb, [0, soil, 0], 0.13, 4);
   return g;
+}
+
+export const BOWL_DRESSING = { banana: { r: 0.016, len: 0.11, x: -0.06, y: 0.115, z: 0.07 }, grapes: { r: 0.016, x: 0.085, y: 0.105, z: -0.045 } };
+
+function bowlDressing(g: THREE.Object3D, bx: number, fz: number): void {
+  const B = BOWL_DRESSING.banana;
+  const yellow = mat(SALON.banana, { rough: 0.5 });
+  for (let k = 0; k < 3; k++) put(g, G.capsule(B.r, B.len), yellow, [bx + B.x + k * 0.012, COUNTER_H + B.y + k * 0.008, fz + B.z - k * 0.022], { rot: [Math.PI / 2 - 0.25, 0.5 + k * 0.18, 0.35], name: "island.fruit" });
+  put(g, G.cyl(0.006, 0.007, 0.03, 8), mat(SALON.stem, { rough: 0.7 }), [bx + B.x - 0.03, COUNTER_H + B.y + 0.03, fz + B.z + 0.04], { rot: [0.6, 0, 0.5], name: "island.fruit" });
+  const R = BOWL_DRESSING.grapes;
+  const grape = mat(SALON.grape, { rough: 0.3 });
+  const rows = [3, 3, 2, 1];
+  rows.forEach((n, row) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + row;
+      put(g, G.sphere(R.r, 10, 8), grape, [bx + R.x + Math.cos(a) * 0.018 * (n / 3), COUNTER_H + R.y - row * 0.014, fz + R.z + Math.sin(a) * 0.018 * (n / 3) + row * 0.012], { name: "island.fruit" });
+    }
+  });
 }
 
 function islandExtras(p: Placement): Extra[] {
@@ -674,9 +696,9 @@ function musicPlayer(s: { w: number; d: number }): THREE.Group {
   });
   const ty = ch + 0.02;
   block(g, 0.44, 0.07, 0.34, M.shell(), [-0.12, ty, -0.01], { name: "turntable.plinth" });
-  put(g, G.cyl(0.145, 0.145, 0.014, 32), M.chrome(), [-0.17, ty + 0.077, -0.01], { name: "turntable.platter" });
-  put(g, G.cyl(0.14, 0.14, 0.004, 32), M.ink(), [-0.17, ty + 0.086, -0.01], { name: "turntable.record", shadow: false }).userData.spin = 3.5;
-  put(g, G.cyl(0.045, 0.045, 0.002, 24), P.accent(), [-0.17, ty + 0.089, -0.01], { name: "turntable.label" });
+  put(g, G.cyl(TURNTABLE.r + 0.005, TURNTABLE.r + 0.005, 0.014, 32), M.chrome(), [TURNTABLE.x, ty + 0.077, TURNTABLE.z], { name: "turntable.platter" });
+  put(g, G.cyl(TURNTABLE.r, TURNTABLE.r, 0.004, 32), M.ink(), [TURNTABLE.x, ty + 0.086, TURNTABLE.z], { name: "turntable.record", shadow: false }).userData.spin = TURNTABLE_SPIN;
+  put(g, G.cyl(0.045, 0.045, 0.002, 24), P.accent(), [TURNTABLE.x, ty + 0.089, TURNTABLE.z], { name: "turntable.label" });
   put(g, G.cyl(0.012, 0.012, 0.03, 10), M.chrome(), [0.04, ty + 0.085, -0.12], { name: "turntable.pivot" });
   put(g, G.cyl(0.004, 0.004, 0.22, 8), M.chrome(), [-0.04, ty + 0.098, -0.06], { rot: [Math.PI / 2, 0, -0.9], name: "turntable.arm" });
   put(g, G.cyl(0.02, 0.02, 0.016, 16), M.dark(), [0.04, ty + 0.077, 0.1], { name: "turntable.knob" });
@@ -961,9 +983,9 @@ function sideTable(s: { w: number; d: number; variant: number }): THREE.Group {
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  synthesizer_food: { build: (s) => foodSynth(s) },
+  synthesizer_food: { build: (s) => foodSynth(s), access: OPEN_FRONT },
   coffee_machine: { build: (s) => coffeeMachine(s) },
-  fridge: { build: (s) => fridge(s) },
+  fridge: { build: (s) => fridge(s), access: hinged(1) },
   kitchen_island: { build: (s) => island(s), extras: islandExtras },
   dining_table: { build: (s) => diningTable(s), extras: diningExtras },
   sofa: { build: (s) => sofa(s) },
@@ -973,7 +995,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   glass_wall: { build: (s) => glassWall(s) },
   plant_wall: { build: (s) => plantWall(s), board: true },
   armchair: { build: (s) => armchair(s), facing: "exact" },
-  bookshelf: { build: (s) => bookshelf(s), board: true },
+  bookshelf: { build: (s) => bookshelf(s), board: true, access: OPEN_FRONT },
 };
 
 export const DECOR: Record<string, ModelSpec> = {

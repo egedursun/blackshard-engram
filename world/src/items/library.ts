@@ -4,6 +4,7 @@ import { C, G, M, group, mat, put, type V3 } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES as THEME } from "../scene/theme";
 import { GLASS_PANEL, PROJECTION, band, merged, projectionBack } from "./command/parts";
+import { OPEN_FRONT } from "./access-rules";
 
 export const CABINET_HEIGHT = 2.0;
 export const CABINET_ROWS = 5;
@@ -707,7 +708,7 @@ function sortingTable(s: Size): THREE.Group {
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  orb_cabinet: { build: orbCabinet, board: true },
+  orb_cabinet: { build: orbCabinet, board: true, access: OPEN_FRONT },
   orb_bench: { build: orbBench },
   hologram: { build: hologram },
   light_table: { build: lightTable },

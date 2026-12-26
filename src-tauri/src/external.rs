@@ -23,17 +23,19 @@ pub fn watch(app: AppHandle) {
             let on_screen = state.active_profile_id().ok().flatten();
             for runtime in open {
                 let data = &runtime.data;
-                let Some(now) = version(data) else { continue };
-                let before = seen.insert(data.profile_id.clone(), now);
-                if before.is_none_or(|before| before == now) {
-                    continue;
-                }
-                state.search.poke();
-                if on_screen.as_deref() == Some(data.profile_id.as_str()) {
-                    crate::alerts::emit_for(&app, &data.profile_id, EVENT, ());
-                    crate::alerts::emit_for(&app, &data.profile_id, "brain://changed", ());
-                    crate::alerts::emit_for(&app, &data.profile_id, "experience://changed", String::new());
-                }
+                crate::kept::step_blocking("external_watch", &data.profile_id, || {
+                    let Some(now) = version(data) else { return };
+                    let before = seen.insert(data.profile_id.clone(), now);
+                    if before.is_none_or(|before| before == now) {
+                        return;
+                    }
+                    state.search.poke();
+                    if on_screen.as_deref() == Some(data.profile_id.as_str()) {
+                        crate::alerts::emit_for(&app, &data.profile_id, EVENT, ());
+                        crate::alerts::emit_for(&app, &data.profile_id, "brain://changed", ());
+                        crate::alerts::emit_for(&app, &data.profile_id, "experience://changed", String::new());
+                    }
+                });
             }
         }
     });
@@ -62,9 +64,8 @@ mod tests {
             assert!(begun.elapsed() < std::time::Duration::from_millis(500), "checking costs well under a millisecond: {:?} for 1000", begun.elapsed());
             let held = other.conn().unwrap();
             held.execute_batch("BEGIN IMMEDIATE; INSERT INTO settings (key, value) VALUES ('probe', '1');").unwrap();
-            let during = std::time::Instant::now();
-            assert!(super::super::version(&data).is_some());
-            assert!(during.elapsed() < std::time::Duration::from_millis(100), "an open write elsewhere does not make the check wait");
+            data.conn().unwrap().busy_timeout(std::time::Duration::ZERO).unwrap();
+            assert!(super::super::version(&data).is_some(), "an open write elsewhere does not make the check wait: with no busy wait allowed it still answers");
             held.execute_batch("COMMIT").unwrap();
             drop(held);
             drop(other);

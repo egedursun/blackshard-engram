@@ -8,6 +8,7 @@ import { buildLive } from "../../src/fx/live";
 import { spot } from "../../src/anim/spots";
 import { ISO } from "../../src/scene/camera";
 import { FACE_VIEW, eyesOf, faceSeen, faceShown, longestAway } from "../../src/scene/face";
+import { FACE_PHASES } from "./face-phases";
 import { runFor } from "./harness";
 
 export const VIEW = {
@@ -59,6 +60,7 @@ export function seen(m: MoveDef, item: string | null, body: BodyType, occlusion 
     const t = i / VIEW.fps;
     const af = run.actor.at(t);
     if (af.phase !== "loop") continue;
+    if (!occlusion && FACE_PHASES[m.id]?.during(t - m.enter)) continue;
     rig.root.position.set(af.x, af.rootY, af.y);
     rig.root.rotation.y = af.heading;
     applyPose(rig, af.pose);

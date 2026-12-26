@@ -4,6 +4,7 @@ import type { DayPart } from "../protocol/DayPart";
 import type { Season } from "../protocol/Season";
 import { ambientTracks, musicUrl, type Track } from "./catalogue";
 import { AMBIENT } from "./rules";
+import { resumeOnDrop } from "../audio/resume";
 
 export type Clock = { every(run: () => void, ms: number): () => void; after(run: () => void, ms: number): () => void };
 
@@ -33,7 +34,7 @@ export function duckOf(engine: Pick<AudioEngine, "playing">): number {
   return engine.playing("music") || engine.playing("voice") ? AMBIENT.duck : 1;
 }
 
-type Playing = { track: Track; media: HTMLAudioElement; source: Source; ended: () => void };
+type Playing = { track: Track; media: HTMLAudioElement; source: Source; ended: () => void; unresume: () => void };
 
 export type DirectorView = { playing: string | null; part: DayPart; season: Season; duck: number; waiting: boolean; fading: number };
 
@@ -129,8 +130,9 @@ export class AmbientDirector {
     source.setScale(0, 0);
     source.attach(media);
     source.setScale(this.duck, AMBIENT.fadeInSeconds);
-    const p: Playing = { track, media, source, ended: () => this.ended(p) };
+    const p: Playing = { track, media, source, ended: () => this.ended(p), unresume: () => undefined };
     media.addEventListener("ended", p.ended);
+    p.unresume = resumeOnDrop(media, () => this.ended(p));
     this.now = p;
     this.last = track.id;
     this.resume(p);
@@ -161,6 +163,7 @@ export class AmbientDirector {
   }
 
   private release(p: Playing): void {
+    p.unresume();
     p.media.removeEventListener("ended", p.ended);
     p.media.pause();
     p.media.removeAttribute("src");
