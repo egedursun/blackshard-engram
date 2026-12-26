@@ -108,11 +108,19 @@ function bodyShape(len: number, side: [number, number][]): THREE.Shape {
   return s;
 }
 
+function caseInner(k = 1): THREE.Vector2[] {
+  const B = PIANO.body;
+  return pianoCase().getPoints(24).map((p) => new THREE.Vector2(p.x * 0.94 * k, B.z0 + ((p.y - B.z0) * 0.965 + 0.02 - 0.5 * (B.tail - B.z0)) * k + 0.5 * (B.tail - B.z0)));
+}
+
 function caseRing(): THREE.Shape {
   const outer = pianoCase();
-  const inner = new THREE.Path(pianoCase().getPoints(24).map((p) => new THREE.Vector2(p.x * 0.94, PIANO.body.z0 + (p.y - PIANO.body.z0) * 0.965 + 0.02)).reverse());
-  outer.holes.push(inner);
+  outer.holes.push(new THREE.Path(caseInner().reverse()));
   return outer;
+}
+
+function soundboard(): THREE.Shape {
+  return new THREE.Shape(caseInner(0.99));
 }
 
 function flat(parent: THREE.Object3D, key: string, shape: () => THREE.Shape, depth: number, y: number, material: THREE.Material, name: string): THREE.Mesh {
@@ -126,7 +134,7 @@ function buildPiano(): THREE.Group {
   const K = PIANO.keys;
   const lacquer = P.lacquer();
   flat(g, "piano.rim", caseRing, B.top - B.under, B.under, lacquer, "piano.case");
-  flat(g, "piano.board", () => pianoCase(), 0.02, B.top - 0.12, P.spruce(), "piano.soundboard");
+  flat(g, "piano.board", soundboard, 0.02, B.top - 0.12, P.spruce(), "piano.soundboard");
   const plate = group(g, [0, B.top - 0.095, 0]);
   put(plate, G.extrude("piano.plate", () => {
     const s = new THREE.Shape();
@@ -297,7 +305,7 @@ function buildHarp(): THREE.Group {
   }, 0.05), wood, [0, 0, 0], { rot: [0, -Math.PI / 2, 0], name: "harp.neck" });
   block(g, H.column.w, H.column.top - 0.06, H.column.w, wood, [0, 0.06, H.column.z], { name: "harp.column" });
   block(g, H.column.w + 0.04, 0.1, H.column.w + 0.04, gold, [0, H.column.top - 0.04, H.column.z + 0.01], { name: "harp.crown", r: 0.02 });
-  block(g, H.column.w + 0.03, 0.05, H.column.w + 0.03, gold, [0, H.column.top - 0.12, H.column.z], { name: "harp.collar" });
+  block(g, H.column.w + 0.024, 0.05, H.column.w + 0.024, gold, [0, H.column.top - 0.12, H.column.z], { name: "harp.collar" });
   block(g, H.column.w + 0.05, 0.12, H.column.w + 0.05, wood, [0, 0.06, H.column.z], { name: "harp.pedestal" });
   const plain: Inst[] = [];
   const red: Inst[] = [];
@@ -380,7 +388,7 @@ export function buildGuitar(): THREE.Group {
   const side = P.rosewood();
   put(g, G.extrude("guitar.body", guitarOutline, B.deep - 0.01), side, [0, 0, -0.005], { name: "guitar.back" });
   put(g, G.extrude("guitar.top", guitarOutline, 0.01), top, [0, 0, B.deep / 2 - 0.005], { name: "guitar.top" });
-  put(g, G.cyl(Q.hole.r + 0.01, Q.hole.r + 0.01, 0.002, 8), P.rosewood(), [Q.hole.x, 0, B.deep / 2 + 0.0005], { rot: [Math.PI / 2, 0, 0], name: "guitar.rosette" });
+  put(g, G.cyl(Q.hole.r + 0.01, Q.hole.r + 0.01, 0.002, 8), P.rosewood(), [Q.hole.x, 0, B.deep / 2 + 0.0002], { rot: [Math.PI / 2, 0, 0], name: "guitar.rosette" });
   put(g, G.cyl(Q.hole.r, Q.hole.r, 0.003, 8), P.ebony(), [Q.hole.x, 0, B.deep / 2 + 0.0012], { rot: [Math.PI / 2, 0, 0], name: "guitar.hole" });
   block(g, 0.03, 0.012, 0.012, P.ebony(), [Q.bridge, -0.06, B.deep / 2], { name: "guitar.bridge" });
   put(g, G.box(0.03, 0.13, 0.012), P.ebony(), [Q.bridge, 0, B.deep / 2 + 0.006], { name: "guitar.bridge" });
@@ -491,7 +499,7 @@ export function buildViolin(): THREE.Group {
     return new THREE.Shape(s.getPoints(18).map((p) => new THREE.Vector2(p.x * 0.82, p.y * 0.72)));
   }, B.arch), wood, [0, 0, B.deep / 2 + B.arch / 2], { name: "violin.arch" });
   for (const sy of [-1, 1]) put(g, G.box(0.05, 0.005, 0.002), P.ebony(), [-0.035, sy * 0.04, B.deep / 2 + B.arch + 0.001], { rot: [0, 0, sy * 0.25], name: "violin.fhole" });
-  put(g, G.box(V.board.to - V.board.from + 0.12, 0.024, 0.008), P.ebony(), [(V.board.to + V.board.from) / 2 - 0.06 + 0.02, 0, B.deep / 2 + B.arch + 0.012], { rot: [0, -0.04, 0], name: "violin.fingerboard" });
+  put(g, G.box(V.board.to - V.board.from + 0.12, 0.026, 0.008), P.ebony(), [(V.board.to + V.board.from) / 2 - 0.06 + 0.02, 0, B.deep / 2 + B.arch + 0.012], { rot: [0, -0.04, 0], name: "violin.fingerboard" });
   put(g, G.box(V.neck, 0.022, 0.018), wood, [B.len / 2 + V.neck / 2 - 0.01, 0, B.deep / 2 - 0.004], { name: "violin.neck" });
   const sc = group(g, [B.len / 2 + V.neck + V.scroll / 2 - 0.01, 0, B.deep / 2 - 0.004], 0, "violin.scroll");
   put(sc, G.box(V.scroll, 0.02, 0.024), wood, [0, 0, 0], { name: "violin.pegbox" });
@@ -517,7 +525,7 @@ export function buildBow(): THREE.Group {
   put(g, G.box(V.len, 0.008, 0.008), P.rosewood(), [V.len / 2 - V.frog, 0.018, 0], { name: "bow.stick" });
   put(g, G.box(V.len - V.frog - 0.03, 0.002, 0.01), P.hair(), [(V.len - V.frog) / 2 - 0.0, 0, 0], { name: "bow.hair" });
   block(g, 0.04, 0.026, 0.012, P.ebony(), [0, -0.006, 0], { name: "bow.frog" });
-  put(g, G.box(0.012, 0.02, 0.01), P.ivory(), [V.len - V.frog - 0.006, 0.01, 0], { name: "bow.tip" });
+  put(g, G.box(0.012, 0.02, 0.01), P.ivory(), [V.len - V.frog - 0.005, 0.01, 0], { name: "bow.tip" });
   put(g, G.cyl(0.006, 0.006, 0.02, 8), P.silver(), [-0.03, 0.018, 0], { rot: [0, 0, Math.PI / 2], name: "bow.screw" });
   return g;
 }
@@ -625,7 +633,7 @@ function fluteShelf(s: Size): THREE.Group {
   put(mt, G.box(0.06, 0.14, 0.002), P.ivory(), [0, 0.09, 0.036], { name: "metronome.face" });
   const arm = group(mt, [0, 0.03, 0.04], 0, "metronome.arm");
   put(arm, G.box(0.006, 0.16, 0.003), P.silver(), [0, 0.08, 0], { name: "metronome.rod" });
-  block(arm, 0.02, 0.02, 0.008, P.brass(), [0, 0.11, 0], { name: "metronome.weight" });
+  block(arm, 0.02, 0.02, 0.008, P.brass(), [0, 0.104, 0], { name: "metronome.weight" });
   const rest = fluteOnShelf(w);
   const fl = buildFlute();
   fl.name = "flute.rest";

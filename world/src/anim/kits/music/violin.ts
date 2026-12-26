@@ -18,7 +18,7 @@ const H = BLOCK.head;
 export const VIOLIN_MOVE = {
   enter: 4.4,
   exit: 3.8,
-  standOff: 0.3,
+  standOff: 0.27,
   chin: [0.045, H.y - H.h / 2 - 0.002, H.z + H.d / 2 - 0.075] as Vec3,
   rest: [VIOLIN.chin.x + 0.02, VIOLIN.chin.y, VIOLIN.body.deep / 2 + VIOLIN.chin.h + 0.002] as Vec3,
   axis: [0.6, 0.16, 0.78] as Vec3,
