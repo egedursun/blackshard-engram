@@ -1,0 +1,205 @@
+{
+  "basket": 6,
+  "kinds": [
+    "water_plants",
+    "prune",
+    "sow",
+    "repot",
+    "harvest",
+    "pick_flowers"
+  ],
+  "plants": [
+    {
+      "default_stage": 3,
+      "en": "tomato",
+      "group": "fruit",
+      "id": "domates",
+      "item": "plant_bed_1",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "harvest"
+      ],
+      "station": "bed",
+      "tr": "domates"
+    },
+    {
+      "default_stage": 2,
+      "en": "strawberry",
+      "group": "fruit",
+      "id": "cilek",
+      "item": "plant_bed_2",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "harvest"
+      ],
+      "station": "bed",
+      "tr": "çilek"
+    },
+    {
+      "default_stage": 2,
+      "en": "pepper",
+      "group": "fruit",
+      "id": "biber",
+      "item": "plant_bed_3",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "harvest"
+      ],
+      "station": "bed",
+      "tr": "biber"
+    },
+    {
+      "default_stage": 2,
+      "en": "lettuce",
+      "group": "leaf",
+      "id": "marul",
+      "item": "plant_bed_4",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "harvest"
+      ],
+      "station": "bed",
+      "tr": "marul"
+    },
+    {
+      "default_stage": 3,
+      "en": "mint",
+      "group": "leaf",
+      "id": "nane",
+      "item": "plant_bed_5",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "harvest"
+      ],
+      "station": "bed",
+      "tr": "nane"
+    },
+    {
+      "default_stage": 2,
+      "en": "basil",
+      "group": "leaf",
+      "id": "feslegen",
+      "item": "plant_bed_6",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "harvest"
+      ],
+      "station": "bed",
+      "tr": "fesleğen"
+    },
+    {
+      "default_stage": 2,
+      "en": "tulip",
+      "group": "flower",
+      "id": "lale",
+      "item": "plant_bed_7",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "pick_flowers"
+      ],
+      "station": "bed",
+      "tr": "lale"
+    },
+    {
+      "default_stage": 2,
+      "en": "sunflower",
+      "group": "flower",
+      "id": "aycicegi",
+      "item": "plant_bed_8",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "sow",
+        "pick_flowers"
+      ],
+      "station": "bed",
+      "tr": "ayçiçeği"
+    },
+    {
+      "default_stage": 3,
+      "en": "lemon",
+      "group": "fruit",
+      "id": "limon",
+      "item": "plant_bed_9",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "repot",
+        "harvest"
+      ],
+      "station": "pot",
+      "tr": "limon"
+    },
+    {
+      "default_stage": 3,
+      "en": "rose",
+      "group": "flower",
+      "id": "gul",
+      "item": "plant_bed_10",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "repot",
+        "pick_flowers"
+      ],
+      "station": "pot",
+      "tr": "gül"
+    },
+    {
+      "default_stage": 3,
+      "en": "orchid",
+      "group": "flower",
+      "id": "orkide",
+      "item": "plant_bed_11",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "repot",
+        "pick_flowers"
+      ],
+      "station": "pot",
+      "tr": "orkide"
+    },
+    {
+      "default_stage": 2,
+      "en": "cactus",
+      "group": "succulent",
+      "id": "kaktus",
+      "item": "plant_bed_12",
+      "kinds": [
+        "water_plants",
+        "prune",
+        "repot"
+      ],
+      "station": "pot",
+      "tr": "kaktüs"
+    }
+  ],
+  "stages": [
+    "seedling",
+    "growing",
+    "mature",
+    "top"
+  ],
+  "vase": 6,
+  "water": {
+    "drain_ms": 259200000,
+    "droop_below": 50.0,
+    "full": 100.0,
+    "wilt_below": 20.0
+  }
+}
