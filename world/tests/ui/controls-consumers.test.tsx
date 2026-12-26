@@ -47,10 +47,10 @@ const CONSUMERS: Record<string, Read[]> = {
   "spin:En uzun ara": [["server/src/body/life.rs", /s\.gap_max_ms\.saturating_sub\(s\.gap_min_ms\)/]],
   "switch:Kendiliğinden uyansın": [["server/src/wake.rs", /!open \|\| !settings\.enabled/]],
   "spin:Uyanma aralığı": [["server/src/wake.rs", /w\.every\.clamp\(1, rules\.wake_every_max\)/]],
-  "radiogroup:Birim": [["server/src/wake.rs", /WAKE_UNITS\.iter\(\)\.find\(\|\(u, _\)\| \*u == w\.unit\.as_str\(\)\)/]],
-  "spin:Sessizlik başlar": [["server/src/continuity.rs", /w\.quiet_from % rules\.hours_in_day/], ["server/src/wake.rs", /fn is_quiet_now/]],
-  "spin:Sessizlik biter": [["server/src/continuity.rs", /w\.quiet_to % rules\.hours_in_day/], ["server/src/wake.rs", /fn is_quiet_now/]],
-  "spin:Özet sıklığı": [["server/src/memory.rs", /\.map\(\|c\| c\.summary_every\)/]],
+  "select:Birim": [["server/src/wake.rs", /WAKE_UNITS\.iter\(\)\.find\(\|\(u, _\)\| \*u == w\.unit\.as_str\(\)\)/]],
+  "select:Sessiz saatlerin başlangıcı": [["server/src/continuity.rs", /w\.quiet_from % rules\.hours_in_day/], ["server/src/wake.rs", /fn is_quiet_now/]],
+  "select:Sessiz saatlerin bitişi": [["server/src/continuity.rs", /w\.quiet_to % rules\.hours_in_day/], ["server/src/wake.rs", /fn is_quiet_now/]],
+  "spin:Sohbet özeti": [["server/src/memory.rs", /\.map\(\|c\| c\.summary_every\)/]],
   "spin:Bağlam boyutu": [["server/src/memory.rs", /\.context_tokens as usize/], ["server/src/request.rs", /out\.insert\("context_tokens"/]],
   "radiogroup:Akıl yürütme düzeyi": [["server/src/chat.rs", /body\["reasoning_effort"\] = json!\(effort\.as_str\(\)\)/]],
   "switch:BlackShard sohbetlerimi göster": [["server/src/store.rs", /WHERE connection_id = \?1 AND show_app_chats = 1/], ["server/src/hooks.rs", /store::app_chats_world\(/]],
@@ -72,7 +72,7 @@ const CONSUMERS: Record<string, Read[]> = {
   "switch:Tetikleyici cevap verince": [["src/panel/controller.ts", /this\.alerts\.triggers/], ["desktop/src/notices.rs", /Kind::Trigger => alerts\.triggers/]],
   "switch:Kendiliğinden yazınca": [["src/panel/controller.ts", /this\.alerts\.proactive/], ["desktop/src/notices.rs", /Kind::Wrote => alerts\.proactive/]],
   "switch:Robotlar bitirince": [["src/panel/controller.ts", /this\.alerts\.robots/], ["desktop/src/notices.rs", /Kind::Robots => alerts\.robots/]],
-  "radiogroup:Dil": [["src/panel/hooks.ts", /usePanel\(\(c\) => c\.ui\.lang\)/]],
+  "select:Dil": [["src/panel/hooks.ts", /usePanel\(\(c\) => c\.ui\.lang\)/]],
   "button:Kopyala": [["src/ui/copy-value.tsx", /<CopyButton variant="label" text=\{value\}/], ["src/ui/chat/use-copy.ts", /navigator\.clipboard\.writeText\(text\)/]],
   "button:Bağlantı ekle": [["src/panel/setup.tsx", /addConnection/]],
 };
@@ -103,8 +103,13 @@ function controlsIn(root: Element): string[] {
   for (const s of root.querySelectorAll('[role="switch"]')) out.push(`switch:${s.getAttribute("aria-label")}`);
   for (const s of root.querySelectorAll('[role="spinbutton"]')) out.push(s.closest("[data-needs]") ? "spin:need" : `spin:${s.getAttribute("aria-label")}`);
   for (const s of root.querySelectorAll('input[type="range"]')) out.push(`range:${s.getAttribute("aria-label")}`);
+  for (const s of root.querySelectorAll("select")) out.push(`select:${s.getAttribute("aria-label")}`);
   for (const b of root.querySelectorAll<HTMLButtonElement>("button")) {
     const name = (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
+    if (b.getAttribute("aria-haspopup") === "menu") {
+      out.push(`select:${name.split(":")[0].trim()}`);
+      continue;
+    }
     if (b.getAttribute("role") || b.closest('[role="radiogroup"]') || b.closest('[role="tablist"]') || SKIP.test(name) || b.hasAttribute("data-action") || ["Kapat", "Kaydet", "Yeniden dene"].includes(name)) continue;
     out.push(`button:${name}`);
   }

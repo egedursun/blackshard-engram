@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlarmClock, Check, Footprints, Ghost, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
+import { AlarmClock, Check, Footprints, Ghost, HeartPulse, Loader2, MessagesSquare, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
 
 import type { AnswerSettings, AnswerSettingsPatch, Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
@@ -9,6 +9,8 @@ import { Tip } from "../ui/tip";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
 import { Choice, Field, Group, Note, NumberControl, Row, Stepper, ToggleRow } from "../ui/fields";
+import { LanguageSelect } from "../ui/language-select";
+import { Select } from "../ui/select";
 import { PanelError } from "../ui/load-error";
 import { Delayed, PanelSkeleton } from "../ui/skeleton";
 import { Segmented } from "../ui/segmented";
@@ -18,7 +20,6 @@ import { band, lifePatch, needStep, shortDuration } from "../life/settings";
 import { Progress, TONE } from "../ui/progress";
 import { label as lifeLabel } from "../life/words";
 import { character } from "../settings/character";
-import { ApiError } from "./client";
 import { useController, usePanel, useTr } from "./hooks";
 import { AnsweringTab } from "./answering";
 import { Connections } from "./setup";
@@ -27,7 +28,8 @@ import { sounds } from "./sound";
 import { MixField, MusicField } from "./mix";
 import { voiceOf } from "./voice";
 import { ReadAloud } from "../ui/chat/read-aloud";
-import { say, type Key } from "./strings";
+import { problemText } from "./problem";
+import { type Key } from "./strings";
 import type { Autostart } from "./desktop";
 
 type Person = PersonSettings;
@@ -178,14 +180,16 @@ function LifePending() {
   );
 }
 
-function hour(n: number, lang: "tr" | "en"): string {
-  return `${String(n).padStart(2, "0")}${lang === "tr" ? "." : ":"}00`;
+function hour(n: number): string {
+  return `${String(n).padStart(2, "0")}:00`;
 }
 
 function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits: (next: Edits) => void }) {
   const c = useController();
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
+  const langSaving = usePanel((p) => p.ui.langSaving);
+  const langError = usePanel((p) => p.ui.langError);
   const s = edits.settings;
   const p = edits.prefs;
   const L = s.continuity_limits;
@@ -208,7 +212,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           </Field>
           <Field title={tr("speedItems")} description={tr("speedItemsHint")}>
             <Group>
-              <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} effect={tr("walkSpeedEffect", { s: span })} value={s.walk_speed} min={WALK_SPEED.min} max={WALK_SPEED.max} step={0.1} decimals={1} onChange={(v) => setS({ walk_speed: v })} />
+              <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} effect={tr("walkSpeedEffect", { s: span })} value={s.walk_speed} min={WALK_SPEED.min} max={WALK_SPEED.max} step={0.1} decimals={1} disabled={s.walk_mode === "teleport"} onChange={(v) => setS({ walk_speed: v })} />
               <Stepper label={tr("copies")} hint={tr("copiesHint")} unit={tr("copiesUnit")} effect={rest === 0 ? tr("copiesAll") : s.copies === 1 ? tr("copiesOne") : tr("copiesEffect", { n: s.copies, rest })} value={s.copies} min={1} max={COPIES_MAX} onChange={(v) => setS({ copies: v })} />
             </Group>
           </Field>
@@ -262,6 +266,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
       const setW = (patch: Partial<typeof w>) => setS({ wake: { ...w, ...patch } });
       const bad = problems(edits).life !== undefined;
       const [many, one] = EVERY[w.unit];
+      const hours = Array.from({ length: L.hour_max + 1 }, (_, h) => h);
       return (
         <div className="space-y-8">
           <Field title={tr("leisureTitle")} description={tr("leisureTitleHint")}>
@@ -282,20 +287,40 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           <Field title={tr("wakeTitle")} description={tr("wakeTitleHint")}>
             <Group data-wake>
               <ToggleRow checked={w.enabled} onChange={(v) => setW({ enabled: v })} label={tr("wake")} description={tr("wakeRule", { days: L.wake_recent_days })} />
-              <Stepper label={tr("wakeEvery")} hint={tr("wakeEveryHint")} unit={tr(UNITS.find(([u]) => u === w.unit)![1]).toLocaleLowerCase(locale)} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
-              <Row label={tr("wakeUnit")} hint={tr("wakeUnitHint")} disabled={!w.enabled}>
-                <Segmented<WakeUnit> value={w.unit} onChange={(unit) => setW({ unit })} label={tr("wakeUnit")} disabled={!w.enabled} options={UNITS.map(([unit, label]) => ({ value: unit, label: tr(label) }))} />
+              <Row label={tr("wakeEvery")} hint={tr("wakeEveryHint")} disabled={!w.enabled}>
+                <div data-wake-every className="flex items-center gap-2">
+                  <NumberControl label={tr("wakeEvery")} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
+                  <Select aria-label={tr("wakeUnit")} className="w-32" value={w.unit} disabled={!w.enabled} onChange={(e) => setW({ unit: e.target.value as WakeUnit })}>
+                    {UNITS.map(([unit, label]) => (
+                      <option key={unit} value={unit}>
+                        {tr(label)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </Row>
+              <Row label={tr("quietHours")} hint={<span data-quiet="">{w.enabled ? tr("quietHoursHint") : tr("quietOff")}</span>} disabled={!w.enabled}>
+                <div data-quiet-hours className="flex items-center gap-2">
+                  <Select aria-label={tr("quietFrom")} className="w-24" value={w.quiet_from} disabled={!w.enabled} onChange={(e) => setW({ quiet_from: Number(e.target.value) })}>
+                    {hours.map((h) => (
+                      <option key={h} value={h}>
+                        {hour(h)}
+                      </option>
+                    ))}
+                  </Select>
+                  <span className="text-muted-foreground" aria-hidden="true">
+                    –
+                  </span>
+                  <Select aria-label={tr("quietTo")} className="w-24" value={w.quiet_to} disabled={!w.enabled} onChange={(e) => setW({ quiet_to: Number(e.target.value) })}>
+                    {hours.map((h) => (
+                      <option key={h} value={h}>
+                        {hour(h)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
               </Row>
               <Note icon={<AlarmClock />}>{w.enabled ? tr(w.every === 1 ? one : many, { n: w.every }) : tr("wakeOff")}</Note>
-            </Group>
-          </Field>
-          <Field title={tr("quietHours")} description={tr("quietHoursHint")}>
-            <Group data-quiet-hours>
-              <Stepper label={tr("quietFrom")} hint={tr("quietFromHint")} unit={tr("hourUnit")} effect={hour(w.quiet_from, lang)} value={w.quiet_from} min={0} max={L.hour_max} disabled={!w.enabled} onChange={(v) => setW({ quiet_from: v })} />
-              <Stepper label={tr("quietTo")} hint={tr("quietToHint")} unit={tr("hourUnit")} effect={hour(w.quiet_to, lang)} value={w.quiet_to} min={0} max={L.hour_max} disabled={!w.enabled} onChange={(v) => setW({ quiet_to: v })} />
-              <Note icon={<Moon />} data-quiet="">
-                {!w.enabled ? tr("quietOff") : w.quiet_from === w.quiet_to ? tr("quietSame") : tr("quietRange", { from: hour(w.quiet_from, lang), to: hour(w.quiet_to, lang) })}
-              </Note>
             </Group>
           </Field>
         </div>
@@ -378,7 +403,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           <Field title={tr("soundTitle")} description={tr("soundTitleHint")}>
             <Group>
               <ToggleRow checked={p.sound} onChange={(v) => setP({ sound: v })} label={tr("sound")} description={tr("soundHint")} />
-              <Row label={tr("soundTest")} disabled={!p.sound}>
+              <Row label={tr("soundSample")} hint={tr("soundSampleHint")} disabled={!p.sound}>
                 <Button variant="secondary" size="sm" disabled={!p.sound} onClick={() => sounds.preview("received")} className="w-[164px]">
                   <Volume2 /> {tr("soundTest")}
                 </Button>
@@ -399,10 +424,15 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
             </Group>
           </Field>
           <Field title={tr("tabLanguage")} description={tr("languageHint")}>
-            <div role="radiogroup" aria-label={tr("tabLanguage")} className="grid grid-cols-2 gap-2.5">
-              <Choice selected={lang === "tr"} onSelect={() => c.setLang("tr")} title="Türkçe" note={lang === "tr" ? tr("languageNow") : undefined} />
-              <Choice selected={lang === "en"} onSelect={() => c.setLang("en")} title="English" note={lang === "en" ? tr("languageNow") : undefined} />
+            <div data-language className="flex items-center gap-3">
+              <LanguageSelect onChange={(next) => c.setLang(next)} disabled={langSaving} className="w-full max-w-xs" />
+              {langSaving && (
+                <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {tr("saving")}
+                </span>
+              )}
             </div>
+            {langError && <InlineError data-language-error message={`${tr("languageSaveFailed")}: ${langError}`} />}
           </Field>
         </div>
       );
@@ -421,11 +451,11 @@ function ServerTab() {
       <Field title={tr("tabListen")} description={tr("listenTitleHint")}>
         <div data-listen className="space-y-2">
           <ValueRow label={tr("listenAddress")} value={setup.listen} />
-          <ValueRow label={tr("mcpAddress")} value={setup.mcp_url} nowrap />
+          <ValueRow label={tr("mcpAddress")} value={setup.mcp_url} />
           <p className="pt-1 text-[12px] leading-5 text-muted-foreground">{tr("listenHint")}</p>
         </div>
       </Field>
-      <Field title={tr("connections")}>
+      <Field title={tr("connections")} description={tr("connectionsHint")}>
         <Connections />
       </Field>
       <AutostartField />
@@ -448,6 +478,7 @@ function AutostartField() {
   const c = useController();
   const [state, setState] = useState<Autostart | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     void c.autostart().then((s) => live && setState(s));
@@ -458,15 +489,26 @@ function AutostartField() {
   if (!state) return null;
   const retry = () => {
     setBusy(true);
+    setFailed(false);
     void c.autostart(true).then((s) => {
-      setState(s);
+      if (s) setState(s);
+      setFailed(s === null);
       setBusy(false);
     });
   };
   return (
     <Field title={tr("autostartTitle")} description={tr("autostartHint")}>
       <Group data-autostart={state.state}>
-        <Row label={tr(AUTOSTART_TEXT[state.state], { reason: state.reason ?? "" })}>
+        <Row
+          label={tr(AUTOSTART_TEXT[state.state], { reason: state.reason ?? "" })}
+          hint={
+            failed ? (
+              <span data-autostart-error role="alert" className="text-destructive">
+                {tr("autostartRetryFailed")}
+              </span>
+            ) : undefined
+          }
+        >
           {state.state === "failed" && (
             <Button variant="outline" size="sm" disabled={busy} onClick={retry}>
               {busy ? <Loader2 className="animate-spin" /> : <RotateCcw />} {tr("autostartRetry")}
@@ -478,7 +520,7 @@ function AutostartField() {
   );
 }
 
-function usePerson(open: boolean) {
+function usePerson(open: boolean, onLoad: (loaded: Edits) => void) {
   const c = useController();
   const [loaded, setLoaded] = useState<Edits | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -488,8 +530,12 @@ function usePerson(open: boolean) {
     let live = true;
     setError(null);
     Promise.all([c.api.settings(), c.api.preferences(), c.api.answering()]).then(
-      ([settings, prefs, answering]) => live && setLoaded({ settings, prefs, answering }),
-      (e) => live && setError(e instanceof ApiError ? say(c.ui.lang, e.text) : String(e)),
+      ([settings, prefs, answering]) => {
+        if (!live) return;
+        setLoaded({ settings, prefs, answering });
+        onLoad({ settings, prefs, answering });
+      },
+      (e) => live && setError(problemText(c.ui.lang, e)),
     );
     return () => {
       live = false;
@@ -507,8 +553,8 @@ export function SettingsDialog() {
   const signed = usePanel((p) => p.state.phase === "open");
   const local = usePanel((p) => p.ui.local === true);
   const [tab, setTab] = useState<Tab>("movement");
-  const person = usePerson(open && signed);
   const [edits, setEdits] = useState<Edits | null>(null);
+  const person = usePerson(open && signed, setEdits);
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -538,7 +584,6 @@ export function SettingsDialog() {
     setSaveError(null);
     setNote(null);
   }, [open, wanted]);
-  useEffect(() => setEdits(person.loaded), [person.loaded]);
 
   const current = tabs.find((t) => t.key === tab) ?? tabs[0];
   const settingsPatch = edits && person.loaded ? settingsChange(person.loaded.settings, edits.settings) : {};
@@ -551,20 +596,29 @@ export function SettingsDialog() {
     if (!edits || !person.loaded || !dirty || blocked || saving) return;
     setSaving(true);
     setSaveError(null);
+    let done = person.loaded;
     try {
-      const settings = Object.keys(settingsPatch).length ? await c.api.changeSettings(settingsPatch) : person.loaded.settings;
-      const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
-      const answering = Object.keys(answeringPatch).length ? await c.api.changeAnswering(answeringPatch) : person.loaded.answering;
-      if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
-      if (settings.looks) character.serve(settings.looks);
-      sounds.enabled = prefs.sound;
-      voiceOf(c).took(prefs);
-      if (prefs.alerts) c.alerts = { ...prefs.alerts };
-      person.setLoaded({ settings, prefs, answering });
+      if (Object.keys(settingsPatch).length) {
+        const settings = await c.api.changeSettings(settingsPatch);
+        done = { ...done, settings };
+        if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
+        if (settings.looks) character.serve(settings.looks);
+      }
+      if (Object.keys(prefsPatch).length) {
+        const prefs = await c.api.changePreferences(prefsPatch as PreferencesPatch);
+        done = { ...done, prefs };
+        sounds.enabled = prefs.sound;
+        voiceOf(c).took(prefs);
+        if (prefs.alerts) c.alerts = { ...prefs.alerts };
+      }
+      if (Object.keys(answeringPatch).length) done = { ...done, answering: await c.api.changeAnswering(answeringPatch) };
+      person.setLoaded(done);
+      setEdits(done);
       setJustSaved(true);
       setNote(null);
     } catch (e) {
-      setSaveError(e instanceof ApiError ? say(lang, e.text) : tr("saveFailed"));
+      person.setLoaded(done);
+      setSaveError(problemText(lang, e));
     } finally {
       setSaving(false);
     }
@@ -578,11 +632,13 @@ export function SettingsDialog() {
   const discard = () => {
     setEdits(person.loaded);
     setNote(null);
+    setSaveError(null);
   };
 
   const isServer = current?.group === "server";
   const canReset = !isServer && signed && edits !== null && current !== undefined && RESETTABLE.includes(current.key);
-  const status = isServer ? tr("serverApplied") : blocked ? tr("invalid") : dirty ? tr("unsaved") : justSaved ? tr("saved") : tr("personApplied");
+  const failed = !isServer && saveError !== null && dirty;
+  const status = isServer ? tr("serverApplied") : blocked ? tr("invalid") : failed ? tr("saveFailed") : dirty ? tr("unsaved") : justSaved ? tr("saved") : tr("personApplied");
   return (
     <>
       <SettingsShell
@@ -595,6 +651,12 @@ export function SettingsDialog() {
         active={current}
         onSelect={setTab}
         footer={
+          <div className="flex w-full flex-col gap-3">
+          {failed && (
+            <Alert tone="destructive" data-save-error className="px-3.5 py-2.5">
+              {tr("saveFailedWhy", { reason: saveError })}
+            </Alert>
+          )}
           <div
             data-settings-footer
             className="flex w-full items-center justify-between gap-3"
@@ -624,9 +686,9 @@ export function SettingsDialog() {
                 </Tip>
               )}
               <p data-save-state className="flex min-w-0 items-center gap-2 text-[12px] whitespace-nowrap text-muted-foreground" aria-live="polite">
-                {!isServer && (blocked || dirty) && <span className={cn("size-2 shrink-0 rounded-full", blocked ? "bg-destructive" : "bg-warning")} aria-hidden="true" />}
+                {!isServer && (blocked || dirty) && <span className={cn("size-2 shrink-0 rounded-full", blocked || failed ? "bg-destructive" : "bg-warning")} aria-hidden="true" />}
                 {!isServer && !dirty && justSaved && <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />}
-                <span className={cn("truncate leading-tight", blocked ? "text-destructive" : dirty ? "text-warning" : "")}>{note && dirty ? note : status}</span>
+                <span className={cn("truncate leading-tight", blocked || failed ? "text-destructive" : dirty ? "text-warning" : "")}>{note && dirty && !failed ? note : status}</span>
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
@@ -648,6 +710,7 @@ export function SettingsDialog() {
               )}
             </div>
           </div>
+          </div>
         }
       >
         <div
@@ -661,7 +724,7 @@ export function SettingsDialog() {
           {isServer && current ? (
             <ServerTab />
           ) : person.error ? (
-            <PanelError title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} className="min-h-[360px]" />
+            <PanelError title={tr("settingsFailed")} hint={person.error} onRetry={person.reload} className="min-h-[360px]" />
           ) : !edits ? (
             <Delayed>
               <PanelSkeleton lines={4} />
@@ -677,11 +740,6 @@ export function SettingsDialog() {
               }}
             />
           ) : null}
-          {saveError && !isServer && (
-            <Alert tone="destructive" className="mt-5 px-3.5 py-2.5">
-              {saveError}
-            </Alert>
-          )}
         </div>
       </SettingsShell>
       <AlertDialog open={leaving} onOpenChange={setLeaving}>

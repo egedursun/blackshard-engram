@@ -14,7 +14,8 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::notices::{self, Permission, Watch};
-use crate::plain::plain;
+use crate::plain::{clip, plain};
+use crate::rules::{KEY_MAX_CHARS, NOTICE_INPUT_CHARS, NOTICE_TITLE_CHARS};
 use crate::words::Lang;
 
 pub const COMMANDS: &[&str] = &[
@@ -407,9 +408,13 @@ impl Bridge {
     }
 
     pub fn tell(&self, title: &str, body: &str, click: Option<Click>) {
-        if self.permit().may_send() {
-            let _ = self.bell.show(title, &plain(body), click);
+        if self.bell.permission().may_send() {
+            let _ = self.bell.show(&clip(title, NOTICE_TITLE_CHARS), &plain(&clip(body, NOTICE_INPUT_CHARS)), click);
         }
+    }
+
+    pub fn data(&self) -> &Path {
+        &self.data
     }
 
     pub fn permit(&self) -> Permission {
@@ -425,27 +430,51 @@ pub fn scope_of(data: &Path) -> String {
     digest(&canonical.to_string_lossy())[..16].to_string()
 }
 
-#[tauri::command]
-fn screen_key_read(bridge: State<'_, Bridge>, connection: i64) -> Result<Option<String>, String> {
-    bridge.keys.read(&bridge.account(connection))
+pub fn connection_of(connection: i64) -> Result<i64, String> {
+    if connection > 0 {
+        Ok(connection)
+    } else {
+        Err("unknown connection".into())
+    }
 }
 
-#[tauri::command]
-fn screen_key_store(bridge: State<'_, Bridge>, connection: i64, key: String) -> Result<(), String> {
+pub fn key_of(key: &str) -> Result<&str, String> {
     let key = key.trim();
     if key.is_empty() {
         return Err("empty key".into());
     }
-    bridge.keys.store(&bridge.account(connection), key)
+    if key.chars().count() > KEY_MAX_CHARS || key.chars().any(char::is_control) {
+        return Err("not a key".into());
+    }
+    Ok(key)
+}
+
+pub fn world_of(world: Option<i64>) -> Result<Option<i64>, String> {
+    match world {
+        Some(id) if id <= 0 => Err("unknown world".into()),
+        other => Ok(other),
+    }
+}
+
+#[tauri::command]
+fn screen_key_read(bridge: State<'_, Bridge>, connection: i64) -> Result<Option<String>, String> {
+    bridge.keys.read(&bridge.account(connection_of(connection)?))
+}
+
+#[tauri::command]
+fn screen_key_store(bridge: State<'_, Bridge>, connection: i64, key: String) -> Result<(), String> {
+    let account = bridge.account(connection_of(connection)?);
+    bridge.keys.store(&account, key_of(&key)?)
 }
 
 #[tauri::command]
 fn screen_key_clear(bridge: State<'_, Bridge>, connection: i64) -> Result<(), String> {
-    bridge.keys.clear(&bridge.account(connection))
+    bridge.keys.clear(&bridge.account(connection_of(connection)?))
 }
 
 #[tauri::command]
 async fn screen_notify<R: Runtime>(app: AppHandle<R>, bridge: State<'_, Bridge>, title: String, body: String, conversation: Option<i64>) -> Result<(), String> {
+    let conversation = conversation.filter(|id| *id > 0);
     let click: Click = Box::new(move || crate::shell::open_conversation(&app, conversation));
     bridge.tell(&title, &body, Some(click));
     Ok(())
@@ -459,10 +488,12 @@ async fn screen_notify_permission<R: Runtime>(app: AppHandle<R>) -> Result<&'sta
 }
 
 #[tauri::command]
-fn screen_world<R: Runtime>(app: AppHandle<R>, world: Option<i64>) {
+fn screen_world<R: Runtime>(app: AppHandle<R>, world: Option<i64>) -> Result<(), String> {
+    let world = world_of(world)?;
     if let Some(watch) = app.try_state::<Watch>() {
         watch.set_world(world);
     }
+    Ok(())
 }
 
 #[tauri::command]
@@ -485,11 +516,14 @@ pub fn openable(url: &str) -> Option<Url> {
 }
 
 #[tauri::command]
-fn screen_language<R: Runtime>(app: AppHandle<R>, lang: String) -> Result<(), String> {
+fn screen_language<R: Runtime>(app: AppHandle<R>, bridge: State<'_, Bridge>, lang: String) -> Result<(), String> {
     let lang = Lang::parse(&lang).ok_or_else(|| "unknown language".to_string())?;
     if Lang::chosen() != Some(lang) {
         Lang::choose(Some(lang));
         crate::shell::relabel(&app, lang);
+    }
+    if Lang::remembered(&bridge.data) != Some(lang) {
+        lang.save(&bridge.data);
     }
     Ok(())
 }

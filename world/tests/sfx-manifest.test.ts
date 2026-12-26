@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 import { animations } from "../src/anim/animations";
 import { EXTRA_IDS } from "../src/anim/ekb";
 import { SFX_CATALOGUE, SFX_CATEGORIES, sfxCredits, sfxUrl, soundById, trimOf } from "../src/sfx/catalogue";
-import { cueSounds } from "../src/sfx/director";
-import { ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
+import { cueSounds, cuesFor, foodCues, timedMove } from "../src/sfx/director";
+import { timedItems } from "../src/sfx/games";
+import { FOOD, ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "assets", "sfx");
@@ -133,13 +134,29 @@ describe("what makes a sound in the world", () => {
     const known = new Set(moves.map((m) => m.id));
     for (const id of [...Object.keys(MOVE_CUES), ...SILENT, ...STEPS.moves]) expect(known, id).toContain(id);
     for (const m of moves) {
-      const own = MOVE_CUES[m.id];
-      const byItem = m.item ? ITEM_CUES[m.item] : undefined;
+      const sounding = cuesFor(m.id).length > 0 || timedMove(m.id);
       const silent = SILENT.includes(m.id) || STEPS.moves.includes(m.id);
-      expect(Boolean(own || byItem) !== silent, `${m.id} must be either sounding or listed as silent`).toBe(true);
-      if (own) expect(own.length, m.id).toBeGreaterThan(0);
+      expect(sounding !== silent, `${m.id} must be either sounding or listed as silent`).toBe(true);
+      if (MOVE_CUES[m.id]) expect(MOVE_CUES[m.id].length, m.id).toBeGreaterThan(0);
     }
     for (const item of Object.keys(ITEM_CUES)) expect(moves.some((m) => m.item === item && !MOVE_CUES[m.id]), item).toBe(true);
+    for (const item of timedItems()) expect(moves.some((m) => m.item === item), item).toBe(true);
+  });
+
+  it("knows for every snack and fruit whether it crunches or chews softly, once those moves exist", () => {
+    expect(FOOD.crunch.filter((f) => FOOD.soft.includes(f))).toEqual([]);
+    expect(new Set([...FOOD.crunch, ...FOOD.soft]).size).toBe(FOOD.crunch.length + FOOD.soft.length);
+    for (const food of ["potato_chips", "apple", "carrot_sticks"]) expect(FOOD.crunch, food).toContain(food);
+    for (const food of ["pudding", "banana", "yogurt", "mochi"]) expect(FOOD.soft, food).toContain(food);
+    expect(foodCues("snack.potato_chips")).toBe(FOOD.crunchy);
+    expect(foodCues("fruit.banana")).toBe(FOOD.softly);
+    expect(foodCues("snack.unknown_food")).toBeNull();
+    expect(foodCues("coffee")).toBeNull();
+    const family = moves.filter((m) => FOOD.families.some((f) => m.id.startsWith(`${f}.`)));
+    if (family.length > 0) {
+      const named = new Set(family.map((m) => m.id.slice(m.id.indexOf(".") + 1)));
+      for (const food of [...FOOD.crunch, ...FOOD.soft]) expect(named, `${food} is listed but no move eats it`).toContain(food);
+    }
   });
 
   it("times every once cue inside the phase it belongs to", () => {

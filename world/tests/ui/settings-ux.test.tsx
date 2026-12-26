@@ -162,8 +162,8 @@ describe("settings that guide and protect", () => {
   it("turns the wake interval, unit and quiet hours off with waking", async () => {
     const { dialog } = await openSettings("wake");
     fireEvent.click(within(dialog).getByRole("switch", { name: "Kendiliğinden uyansın" }));
-    for (const name of ["Uyanma aralığı", "Sessizlik başlar", "Sessizlik biter"]) expect((within(dialog).getByRole("spinbutton", { name }) as HTMLInputElement).disabled).toBe(true);
-    expect(within(dialog).getAllByRole("radio", { name: /Dakika|Saat/ }).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect((within(dialog).getByRole("spinbutton", { name: "Uyanma aralığı" }) as HTMLInputElement).disabled).toBe(true);
+    for (const name of ["Birim", "Sessiz saatlerin başlangıcı", "Sessiz saatlerin bitişi"]) expect((within(dialog).getByRole("combobox", { name }) as HTMLSelectElement).disabled).toBe(true);
     expect(dialog.querySelector("[data-quiet]")!.textContent).toBe("Uyanma kapalıyken sessiz saatlerin bir etkisi yok");
   });
 

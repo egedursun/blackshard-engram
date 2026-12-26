@@ -79,6 +79,24 @@ export const DOORS = {
 
 export const CAPSULE_SOUND = { sound: "pneumatic-tube", gain: 0.35 };
 
+const play = (sounds: string | string[], gain: number, layer: string | string[] = []) => ({ sounds: typeof sounds === "string" ? [sounds] : sounds, layer: typeof layer === "string" ? [layer] : layer, gain });
+
+export const GAME_SOUNDS = {
+  dart: play("dart-thunk", 0.42),
+  paddle: play("pingpong-hit", 0.36),
+  bounce: play("pingpong-bounce", 0.3),
+  kick: play("foosball-knock", 0.36, "foosball-spin"),
+  flipper: play(["pinball-flipper-1", "pinball-flipper-2"], 0.3),
+  bumper: play("pinball-bumper", 0.3),
+  strike: play(["pool-strike-1", "pool-strike-2"], 0.4),
+  clack: play("pool-clack", 0.34),
+  button: play(["arcade-button-1", "arcade-button-2"], 0.26),
+  tennis: { step: 0.005, clear: 0.04, tail: 1.2 },
+  pool: { step: 1 / 120, span: 6, moved: 0.001 },
+  dedupe: 4000,
+  cache: 64,
+};
+
 export const ITEM_BEDS: Record<string, { sound: string; gain: number }> = {
   aquarium: { sound: "aquarium-loop", gain: 0.22 },
   water_wall: { sound: "fountain-loop", gain: 0.3 },
@@ -100,6 +118,7 @@ export const ROOM_TONES: Record<string, { sound: string; gain: number }> = {
   gorusme: { sound: "tone-quiet", gain: 0.12 },
   lab: { sound: "tone-tech", gain: 0.16 },
   muzik: { sound: "tone-quiet", gain: 0.12 },
+  oyun: { sound: "tone-quiet", gain: 0.14 },
 };
 
 export const ZONE = { fade: 1.5 };
@@ -183,6 +202,8 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   tea: [bed("kettle-loop", 0.22, ["enter", "loop"], 1.4), once("pour-cup", "enter", 2.6, 0.36), every("spoon-stir", [9, 14], 0.28, 2), sips, once("glass-set", "exit", 4.6, 0.32)],
   turkish_coffee: [bed("simmer-loop", 0.26, ["enter"], 1.2), once("pour-cup", "enter", 9.6, 0.34), sips, once("cup-set", "exit", 5.2, 0.32)],
   ice_cream: [once("fridge-open", "enter", 1.4, 0.3), once("scoop", "enter", 3, 0.36), once("fridge-close", "enter", 5.4, 0.3), every("chew-soft", [7, 12], 0.22, 2.5)],
+  video_game: [every("handheld-press", [1.2, 2.6], 0.2, 0.8)],
+  arcade: [every("arcade-bleeps", [2.6, 5.5], 0.22, 1.5)],
   agent_wait: [tapPhone],
   agent_stop: [once("button", "loop", 0.4, 0.3)],
   agent_list: [tapPhone],
@@ -209,6 +230,23 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   robot_dock_in: [once("robot-dock", "loop", 1.8, 0.38)],
   robot_lift_up: [once("robot-lift", "loop", 0, 0.34)],
   robot_lift_down: [once("robot-lift", "loop", 0, 0.34)],
+};
+
+export const FOOD = {
+  families: ["snack", "fruit"],
+  crunch: [
+    "potato_chips", "tortilla_chips", "popcorn", "crackers", "pretzels", "rice_cakes", "peanuts", "almonds", "walnuts", "cashews", "pistachios", "hazelnuts", "mixed_nuts",
+    "sunflower_seeds", "pumpkin_seeds", "roasted_chickpeas", "pickles", "seaweed_snacks", "carrot_sticks", "cucumber_slices", "celery_peanut_butter", "onion_rings", "wafer",
+    "biscuits", "chocolate_chip_cookie", "oat_cookie", "gingerbread", "churros", "hard_candy", "granola_bar", "banana_chips", "apple_chips", "apple", "pear", "watermelon", "coconut",
+  ],
+  soft: [
+    "edamame", "olives", "cheese_cubes", "string_cheese", "beef_jerky", "mozzarella_sticks", "boiled_egg", "chocolate", "dark_chocolate", "chocolate_bar", "macarons", "muffin", "cupcake",
+    "mochi", "marshmallows", "gummy_bears", "lollipop", "caramels", "turkish_delight", "cotton_candy", "pudding", "jelly", "yogurt", "frozen_yogurt", "ice_pop", "protein_bar",
+    "energy_balls", "raisins", "dried_apricots", "dates", "dried_figs", "banana", "orange", "mandarin", "grapes", "strawberries", "blueberries", "raspberries", "cherries", "peach",
+    "apricot", "plum", "kiwi", "pineapple", "mango", "melon", "pomegranate", "fig", "papaya", "passion_fruit", "dragon_fruit", "lychee", "grapefruit",
+  ],
+  crunchy: [once("bite", "loop", 0.3, 0.3), crunch] as Cue[],
+  softly: [soft] as Cue[],
 };
 
 export const ITEM_CUES: Record<string, Cue[]> = {

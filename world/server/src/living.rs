@@ -60,6 +60,13 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                                 "genre": { "type": "string", "enum": crate::books::genre_ids() }
                             }
                         },
+                        "game": {
+                            "type": "object",
+                            "properties": {
+                                "title": { "type": "string", "maxLength": crate::rules::games::TITLE_CHARS },
+                                "genre": { "type": "string", "enum": crate::games::genre_ids() }
+                            }
+                        },
                         GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
                         TRACK_KEY: { "type": "string", "description": music_catalogue(lang) }
                     },
@@ -133,7 +140,7 @@ pub fn clock(app: Arc<App>) {
         let every = Duration::from_millis(app.rules.life_tick_ms);
         loop {
             tokio::time::sleep(every).await;
-            app.life_tick_all();
+            app.steady(crate::rules::TASK_LIFE, || app.life_tick_all());
         }
     });
 }
@@ -187,7 +194,17 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             Some(v) if name == life::READ && !v.is_null() => Some(asked_book(v)?),
             _ => None,
         };
-        asked.push(Request { kind, variant, minutes, book });
+        let game = match item.get("game") {
+            Some(v) if name == crate::rules::games::VIDEO_GAME && !v.is_null() => Some(asked_game(v)?),
+            _ => None,
+        };
+        asked.push(Request {
+            kind,
+            variant,
+            minutes,
+            book,
+            game,
+        });
     }
     Ok((asked, stop))
 }
@@ -208,6 +225,20 @@ fn asked_book(v: &Value) -> Result<crate::books::Asked, Code> {
         Some(g) => Some(g.as_str().and_then(crate::books::genre_id).ok_or(Code::LiveBadInput)?),
     };
     Ok(crate::books::Asked { title, author, genre })
+}
+
+fn asked_game(v: &Value) -> Result<crate::games::Asked, Code> {
+    let o = v.as_object().ok_or(Code::LiveBadInput)?;
+    let title = match o.get("title") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(t)) => Some(crate::games::clean_title(t).ok_or(Code::LiveBadInput)?),
+        Some(_) => return Err(Code::LiveBadInput),
+    };
+    let genre = match o.get("genre") {
+        None | Some(Value::Null) => None,
+        Some(g) => Some(g.as_str().and_then(crate::games::genre_id).ok_or(Code::LiveBadInput)?),
+    };
+    Ok(crate::games::Asked { title, genre })
 }
 
 fn settings_json(conn: &Connection, world: i64) -> rusqlite::Result<Value> {
@@ -347,23 +378,23 @@ fn record_json(r: &ActivityRecord) -> Value {
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
         let db = self.db();
-        let Ok(tx) = db.unchecked_transaction() else {
-            self.note("life_write_failed", &[("world", Field::Num(world))]);
-            return;
-        };
-        for write in writes {
-            let done = match &write {
-                LifeWrite::Row(row) => activity::save_life(&tx, row),
-                LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
-                LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
-                LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
-            };
-            if done.is_err() {
-                self.note("life_write_failed", &[("world", Field::Num(world))]);
+        let saved = db.unchecked_transaction().and_then(|tx| {
+            for write in &writes {
+                match write {
+                    LifeWrite::Row(row) => activity::save_life(&tx, row),
+                    LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
+                    LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
+                    LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
+                }?;
             }
-        }
-        if tx.commit().is_err() {
-            self.note("life_write_failed", &[("world", Field::Num(world))]);
+            tx.commit()
+        });
+        if saved.is_err() {
+            self.metrics.store_failed("life_write");
+            self.note(
+                "life_write_failed",
+                &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
+            );
         }
     }
 
@@ -430,7 +461,8 @@ impl App {
         let now = now_ms();
         let stale = self.body.guard().get(&world).is_none_or(|st| st.tv_news_stale(now));
         if stale {
-            if let Ok(news) = crate::tv::headlines(&self.db(), world, now) {
+            let news = crate::tv::headlines(&self.db(), world, now);
+            if let Ok(news) = news {
                 if let Some(st) = self.body.guard().get_mut(&world) {
                     st.set_tv_news(news, now);
                 }
@@ -499,8 +531,8 @@ impl App {
 
     pub fn life_told(&self, world: i64, told: &crate::note::Told) {
         let db = self.db();
-        let _ = activity::mark_noted(&db, &told.activities);
-        let _ = activity::tell_leftovers(&db, world, &told.leftovers);
+        self.kept("life_told", activity::mark_noted(&db, &told.activities));
+        self.kept("life_told", activity::tell_leftovers(&db, world, &told.leftovers));
     }
 
     pub fn here_note(&self, world: i64) -> NoteLines {
@@ -926,7 +958,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            43
+            50
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

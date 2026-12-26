@@ -8,6 +8,11 @@ import { SFX_CATALOGUE, SFX_CATEGORIES } from "../../src/sfx/catalogue";
 import { cueSounds, cuesFor, surfaceAt, type Seen } from "../../src/sfx/director";
 import { DOORS, HOUSE_HUM, ITEM_BEDS, OUTDOOR, ROOM_TONES, SFX, STEPS } from "../../src/sfx/rules";
 import { seenOf } from "../../src/sfx/start";
+import { throwTimes } from "../../src/anim/kits/gameroom/darts";
+import { scriptOf } from "../../src/anim/kits/gameroom/pool";
+import { tableOf } from "../../src/anim/kits/gameroom/billiards";
+import { spot } from "../../src/anim/spots";
+import { animation } from "../../src/anim/animations";
 import type { FakeGain, FakeNode } from "../audio/fake";
 import { pathTo, sfxRig, warm } from "./fake";
 
@@ -165,6 +170,46 @@ describe("moves and items", () => {
     await warm(r.bank, ["robot-servo-1", "robot-servo-2", "robot-servo-3", "robot-servo-4"]);
     for (let t = 0; t < 30; t += 0.25) r.director.frame([still("robot:1", 20, 15, "web_search", "loop")], [], t);
     expect(r.played().filter((id) => id.startsWith("robot-servo")).length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("game room", () => {
+  it("thunks each dart into the board at the moment it lands", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["dart-thunk"]);
+    const board = house.items.find((i) => i.item === "dartboard")!;
+    const enter = animation("darts").enter!;
+    const loop = animation("darts").loop!;
+    const actor = new Actor({ start: { x: board.stand[0], y: board.stand[1], heading: 0 } });
+    actor.push({ type: "animation_start", start: 0, animation: "darts", item: board.id });
+    const times: number[] = [];
+    let seen = 0;
+    for (let t = 0; t <= enter + loop * 2; t += 1 / 60) {
+      r.director.frame([seenOf("agent", actor.at(t))], [], t);
+      const n = r.played().filter((id) => id === "dart-thunk").length;
+      if (n > seen) times.push(t);
+      seen = n;
+    }
+    const want = [0, 1].flatMap((cycle) => [0, 1, 2].map((k) => enter + cycle * loop + throwTimes(spot(board.id), cycle, k).land)).filter((t) => t > enter + 1 / 30);
+    expect(times.length).toBe(want.length);
+    times.forEach((t, i) => expect(Math.abs(t - want[i]), `dart ${i}`).toBeLessThanOrEqual(1 / 30));
+  });
+
+  it("strikes the cue ball once per shot in a duel, even with both players at the table", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["pool-strike-1", "pool-strike-2", "pool-clack", "robot-servo-1", "robot-servo-2", "robot-servo-3", "robot-servo-4"]);
+    const table = house.items.find((i) => i.item === "pool_table")!;
+    const enter = animation("pool.duel").enter!;
+    const loop = animation("pool.duel").loop!;
+    const me = new Actor({ start: { x: table.stand[0], y: table.stand[1], heading: 0 } });
+    const robot = new Actor({ start: { x: table.stand[0] + 1, y: table.stand[1], heading: 0 }, robot: true });
+    me.push({ type: "animation_start", start: 0, animation: "pool.duel", item: table.id });
+    robot.push({ type: "animation_start", start: 0, animation: "pool.robot", item: table.id });
+    for (let t = 0; t <= enter + loop + 0.5; t += 1 / 30) r.director.frame([seenOf("agent", me.at(t)), seenOf("robot:1", robot.at(t))], [], t);
+    const s = spot(table.id);
+    const sc = scriptOf(tableOf(s.place.w, s.place.d), "duel");
+    expect(r.played().filter((id) => id.startsWith("pool-strike")).length).toBe(sc.strikes.length);
+    expect(r.played().filter((id) => id === "pool-clack").length).toBeGreaterThanOrEqual(sc.strikes.length);
   });
 });
 
