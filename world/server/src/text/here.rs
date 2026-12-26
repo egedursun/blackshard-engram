@@ -189,6 +189,9 @@ pub enum HereWords {
     RobotApproval,
     RobotStanding,
     RobotUnnamed,
+    HouseMap,
+    MapRoom,
+    Neighbours,
 }
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -220,6 +223,9 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotApproval => ("onay bekliyor", "waiting for approval"),
         HereWords::RobotStanding => ("duruyor", "standing"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
+        HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
+        HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
+        HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),
     }
 }
 

@@ -1,9 +1,11 @@
-use crate::layout::{house, point, Item, Rect};
+use std::sync::OnceLock;
+
+use crate::layout::{house, point, Door, Item, Rect};
 use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
-use crate::rules::{Rules, NAP_SEATS};
-use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR};
+use crate::rules::{Rules, DOOR_PROBE_MM, NAP_SEATS, PLASMA_CORE};
+use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR, ROOMS};
 use crate::text::{fill, Lang};
 use crate::wardrobe::{describe, Look};
 
@@ -136,15 +138,106 @@ fn listed(found: &[(&'static Item, f64)], lang: Lang, most: usize) -> String {
             } else {
                 name
             };
-            let live = live_names(kind);
-            if live.is_empty() {
-                name
-            } else {
-                fill(w(lang, HereWords::Live), &[("item", &name), ("names", &live.join(", "))])
-            }
+            with_live(name, kind, lang)
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+fn with_live(name: String, kind: &str, lang: Lang) -> String {
+    let live = live_names(kind);
+    if live.is_empty() {
+        name
+    } else {
+        fill(w(lang, HereWords::Live), &[("item", &name), ("names", &live.join(", "))])
+    }
+}
+
+pub fn usable(kind: &str) -> bool {
+    !live_names(kind).is_empty()
+        || crate::tools::ITEM_TOOLS.iter().any(|(k, _)| *k == kind)
+        || [crate::tools::TYPEWRITER, crate::tools::WHITEBOARD, PLASMA_CORE].contains(&kind)
+}
+
+pub fn house_map() -> Vec<(&'static str, Vec<&'static str>)> {
+    let items = &house().raw.items;
+    ROOMS
+        .iter()
+        .filter(|r| r.id == CORRIDOR || house().raw.rooms.contains_key(r.id))
+        .map(|r| {
+            let mut kinds: Vec<&'static str> = Vec::new();
+            for item in items.iter().filter(|i| i.room == r.id && usable(&i.item)) {
+                if !kinds.contains(&item.item.as_str()) {
+                    kinds.push(item.item.as_str());
+                }
+            }
+            (r.id, kinds)
+        })
+        .collect()
+}
+
+fn map_line(lang: Lang) -> String {
+    let rooms: Vec<String> = house_map()
+        .into_iter()
+        .map(|(id, kinds)| {
+            let name = lang.pick(room(id).name);
+            if kinds.is_empty() {
+                return name.to_string();
+            }
+            let items: Vec<String> = kinds.iter().map(|k| with_live(name_of(k, lang), k, lang)).collect();
+            fill(w(lang, HereWords::MapRoom), &[("room", name), ("items", &items.join(", "))])
+        })
+        .collect();
+    fill(w(lang, HereWords::HouseMap), &[("rooms", &rooms.join("; "))])
+}
+
+pub fn map_text(lang: Lang) -> &'static str {
+    static MAP: OnceLock<(String, String)> = OnceLock::new();
+    let (tr, en) = MAP.get_or_init(|| (map_line(Lang::Tr), map_line(Lang::En)));
+    lang.pick((tr.as_str(), en.as_str()))
+}
+
+fn beyond(door: &Door) -> Option<&'static str> {
+    let r = house().raw.rooms.get(&door.room)?;
+    let reach = DOOR_PROBE_MM as f64 / 1000.0;
+    let along = (door.a + door.b) / 2.0;
+    let p = match door.side.as_str() {
+        "üst" => Point { x: along, y: r.y - reach },
+        "alt" => Point {
+            x: along,
+            y: r.y + r.h + reach,
+        },
+        "sol" => Point { x: r.x - reach, y: along },
+        "sağ" => Point {
+            x: r.x + r.w + reach,
+            y: along,
+        },
+        _ => return None,
+    };
+    Some(region(p))
+}
+
+pub fn neighbours(place: &str) -> Vec<&'static str> {
+    static PAIRS: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
+    let pairs = PAIRS.get_or_init(|| {
+        house()
+            .raw
+            .doors
+            .iter()
+            .filter_map(|d| beyond(d).map(|other| (d.room.as_str(), other)))
+            .filter(|(a, b)| a != b)
+            .collect()
+    });
+    ROOMS
+        .iter()
+        .map(|r| r.id)
+        .filter(|id| *id != place && pairs.iter().any(|(a, b)| (*a == place && b == id) || (a == id && *b == place)))
+        .collect()
+}
+
+fn neighbours_line(seen: &Seen, lang: Lang) -> Option<String> {
+    let near: Vec<&str> = neighbours(region(seen.at)).into_iter().map(|id| lang.pick(room(id).name)).collect();
+    (!near.is_empty()).then(|| fill(w(lang, HereWords::Neighbours), &[("rooms", &near.join(", "))]))
 }
 
 fn place_line(seen: &Seen, found: &[(&'static Item, f64)], lang: Lang, rules: &Rules) -> String {
@@ -273,6 +366,8 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     }
     out.push(robots_line(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
+    out.extend(neighbours_line(seen, lang));
+    out.push(map_text(lang).to_string());
     out
 }
 
@@ -388,6 +483,8 @@ mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
+                "Bulunduğum yerin komşuları: banyo, koridor.",
+                map_text(Lang::Tr),
             ]
         );
         assert_eq!(
@@ -399,6 +496,8 @@ mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
+                "The places next to where I am: bathroom, corridor.",
+                map_text(Lang::En),
             ]
         );
     }
@@ -415,6 +514,8 @@ mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
+                "Bulunduğum yerin komşuları: yatak odası.",
+                map_text(Lang::Tr),
             ]
         );
         assert_eq!(
@@ -426,6 +527,8 @@ mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
+                "The places next to where I am: bedroom.",
+                map_text(Lang::En),
             ]
         );
     }
@@ -442,6 +545,8 @@ mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras.",
+                map_text(Lang::Tr),
             ]
         );
         assert_eq!(
@@ -453,6 +558,8 @@ mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
+                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace.",
+                map_text(Lang::En),
             ]
         );
     }
@@ -465,7 +572,7 @@ mod tests {
             at: stand("hacker_station_1"),
             doing: RobotDoing::Working("hacker_station_1"),
         });
-        assert_eq!(lines(&s, &male(), &today(), &RULES).tr.iter().rev().nth(1).unwrap(), "Odada robot yok.");
+        assert_eq!(lines(&s, &male(), &today(), &RULES).tr.iter().rev().nth(3).unwrap(), "Odada robot yok.");
         s.at = stand("hacker_station_2");
         s.robots.push(Robot {
             title: Some("Kodu yaz".into()),
@@ -474,11 +581,11 @@ mod tests {
         });
         let l = lines(&s, &male(), &today(), &RULES);
         assert_eq!(
-            l.tr.iter().rev().nth(1).unwrap(),
+            l.tr.iter().rev().nth(3).unwrap(),
             "Odadaki robotlar: “adsız robot”: hacker istasyonu başında çalışıyor; “Kodu yaz”: onay bekliyor."
         );
         assert_eq!(
-            l.en.iter().rev().nth(1).unwrap(),
+            l.en.iter().rev().nth(3).unwrap(),
             "Robots in the room: “unnamed robot”: working at the hacker station; “Kodu yaz”: waiting for approval."
         );
     }
@@ -547,7 +654,7 @@ mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 21] = [
+    const TR_OPENERS: [&str; 23] = [
         "Yanımda:",
         "En yakın eşya:",
         "Şu an",
@@ -569,8 +676,10 @@ mod tests {
         "Mevsim:",
         "Günün vakti:",
         "Okumakta olduğum kitaplar:",
+        "Bulunduğum yerin komşuları:",
+        "Evdeki odalar:",
     ];
-    const EN_OPENERS: [&str; 21] = [
+    const EN_OPENERS: [&str; 23] = [
         "I am in the",
         "Next to me:",
         "The nearest item:",
@@ -592,6 +701,8 @@ mod tests {
         "The season:",
         "The time of day:",
         "Books I am in the middle of:",
+        "The places next to where I am:",
+        "The rooms of the house:",
     ];
 
     fn unquoted(text: &str) -> String {
@@ -797,6 +908,89 @@ mod tests {
         }
         for name in house().raw.rooms.keys() {
             assert_ne!(room(name).id, CORRIDOR, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_house_map_names_every_room_once_and_every_usable_kind_once_in_its_own_room() {
+        let map = house_map();
+        let ids: Vec<&str> = map.iter().map(|(id, _)| *id).collect();
+        let mut rooms: Vec<&str> = house().raw.rooms.keys().map(String::as_str).chain([CORRIDOR]).collect();
+        rooms.sort();
+        let mut sorted = ids.clone();
+        sorted.sort();
+        assert_eq!(sorted, rooms);
+        let mut usable_kinds: Vec<&str> = house().raw.items.iter().map(|i| i.item.as_str()).filter(|k| usable(k)).collect();
+        usable_kinds.sort();
+        usable_kinds.dedup();
+        let mut listed: Vec<&str> = map.iter().flat_map(|(_, kinds)| kinds.iter().copied()).collect();
+        let count = listed.len();
+        listed.sort();
+        listed.dedup();
+        assert_eq!(listed.len(), count, "a kind is listed twice");
+        assert_eq!(listed, usable_kinds);
+        for (id, kinds) in &map {
+            for kind in kinds {
+                assert!(house().copies_of(kind).any(|i| i.room == *id), "{kind} in {id}");
+            }
+        }
+        for kind in [crate::rules::AGENT_HOME, crate::rules::ROBOT_HOME, "dining_table"] {
+            assert!(!listed.contains(&kind), "{kind}");
+        }
+        for lang in [Lang::Tr, Lang::En] {
+            let text = map_text(lang);
+            for (id, kinds) in &map {
+                let name = lang.pick(room(id).name);
+                let shown = if kinds.is_empty() {
+                    name.to_string()
+                } else {
+                    let items: Vec<String> = kinds.iter().map(|k| with_live(name_of(k, lang), k, lang)).collect();
+                    format!("{name} — {}", items.join(", "))
+                };
+                assert_eq!(
+                    text.matches(&format!("{shown};")).count() + text.matches(&format!("{shown}.")).count(),
+                    1,
+                    "{shown}"
+                );
+            }
+        }
+        assert_eq!(map_text(Lang::Tr).matches("; ").count() + 1, map.len());
+    }
+
+    #[test]
+    fn the_neighbour_line_names_the_places_behind_the_doors_of_the_room() {
+        assert_eq!(neighbours("yatak"), ["banyo", CORRIDOR]);
+        assert_eq!(neighbours("banyo"), ["yatak"]);
+        assert_eq!(neighbours("salon"), [CORRIDOR]);
+        assert_eq!(neighbours("teras"), [CORRIDOR]);
+        let hall = neighbours(CORRIDOR);
+        assert!(hall.contains(&"salon") && hall.contains(&"muzik") && !hall.contains(&"banyo"), "{hall:?}");
+        for id in house().raw.rooms.keys() {
+            assert!(!neighbours(id).is_empty(), "{id}");
+            for other in neighbours(id) {
+                assert!(neighbours(other).contains(&id.as_str()), "{id} {other}");
+            }
+        }
+        let l = lines(&shower(), &male(), &today(), &RULES);
+        assert_eq!(l.tr.iter().rev().nth(1).unwrap(), "Bulunduğum yerin komşuları: yatak odası.");
+        assert_eq!(l.en.iter().rev().nth(1).unwrap(), "The places next to where I am: bedroom.");
+    }
+
+    #[test]
+    fn the_house_map_is_the_same_in_every_block_and_stays_within_its_token_budget() {
+        let (least, most) = crate::rules::HOUSE_MAP_TOKENS;
+        for lang in [Lang::Tr, Lang::En] {
+            let tokens = crate::memory::tokens(map_text(lang));
+            assert!(tokens >= least && tokens <= most, "{lang:?}: {tokens}");
+            assert_eq!(map_text(lang), map_line(lang));
+            for seen in [bedroom(), shower(), corridor()] {
+                let l = lines(&seen, &male(), &today(), &RULES);
+                let all = match lang {
+                    Lang::Tr => l.tr,
+                    Lang::En => l.en,
+                };
+                assert_eq!(all.last().map(String::as_str), Some(map_text(lang)));
+            }
         }
     }
 }
