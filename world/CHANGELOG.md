@@ -14,7 +14,6 @@ Each release of the Engram World desktop app has a section here; the release wor
 - The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
 ### Fixed
-- Specter konuşmasında BlackShard'da kendin yazdığın mesajlar artık senin mesajın olarak görünüyor, uyarı gibi değil.
 - In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
 - Each delivery state of a Collective message in the world explains what happened and what to do, as in BlackShard.
 
