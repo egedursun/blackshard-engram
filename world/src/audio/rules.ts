@@ -50,3 +50,8 @@ export const FOCUS = {
 export const RECEIVED = {
   freshMs: 30_000,
 };
+
+export const MEDIA = {
+  resumes: 2,
+  networkError: 2,
+};
