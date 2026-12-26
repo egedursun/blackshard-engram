@@ -24399,7 +24399,7 @@
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:60",
+     "at": "src/ui/chat/collective/talk-parts.tsx:61",
      "has": "export function ReceivedFiles("
     }
    ],
@@ -24498,7 +24498,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:213",
+     "at": "src/ui/chat/collective/contact-frame.tsx:215",
      "has": "{owner && <BlockButton"
     }
    ],
