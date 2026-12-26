@@ -200,7 +200,7 @@ The `perception.enabled` setting holds whether perception is on for the user.
 
 ### Migrations
 
-Both databases are versioned with `PRAGMA user_version`. Migrations run in order inside a transaction when a database is opened, and the foreign-key check must pass before they commit. The per-user schema is defined in `src-tauri/src/db.rs`, the registry in `src-tauri/src/profiles.rs`. An engram whose database is newer than the app is refused.
+Both databases record every applied migration step in a `schema_steps` table, and `PRAGMA user_version` holds the highest applied step so older builds can still tell a newer database apart. When a database is opened, every shipped step that is not recorded runs, in ascending order, each inside one transaction together with its `schema_steps` row, and the foreign-key check must pass before it commits. A lower step that reaches a database after a higher one already ran there still runs and is logged as `late`. A database from before step tracking is read as having every step up to its `user_version`. A shipped list with two steps of the same number, or out of order, is refused before anything is written. The per-user schema is defined in `src-tauri/src/db.rs`, the registry in `src-tauri/src/profiles.rs`. A database or engram that holds a step this app does not know is refused as newer.
 
 ## Cloud Sync files
 
