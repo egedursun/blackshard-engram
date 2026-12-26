@@ -189,6 +189,7 @@ describe("the game pane", () => {
     await settle();
     expect(games.move).toHaveBeenCalledWith({ from: 24, to: 18 });
     expect(point(13).getAttribute("aria-label")).toBe("13. nokta, Sen: 5 pul");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Puan");
     expect(point(12).getAttribute("aria-label")).toBe("12. nokta, Deniz: 5 pul");
   });
 
@@ -201,6 +202,11 @@ describe("the game pane", () => {
     };
     const { r, games } = await open("tr", { game: view, offer: null });
     expect(r.$("[data-game-pane] h2")!.textContent).toBe("Dart");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Oyunlar");
+    expect(r.$("[data-score]")!.getAttribute("aria-label")).toBe("Skor: Oyunlar");
+    fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
+    await settle(2);
+    expect(r.$('[data-rules="darts"]')!.textContent).toContain("bitirmek için çift gerekmez");
     expect(r.$("[data-game-status]")!.textContent).toBe("Atış sırası sende");
     expect(r.$('[data-seat="owner"] [data-seat-score]')!.textContent).toBe("281");
     expect(r.$('[data-skill="darts"]')!.textContent).toContain("T20 · 60");
@@ -240,13 +246,22 @@ describe("the game pane", () => {
       ...chess(),
       kind: "bowling",
       chess: null,
-      bowling: { owner: { frames: [[10], [7, 3]], total: 30 }, engram: { frames: [[3, 4]], total: 7 }, standing: Array(10).fill(true), pins, last: { by: "engram", path: [[0, 0], [0.02, 4.5], [0.05, 9]], gutter: false, down: [0, 2] }, lane: 9, width: 1.05 },
+      bowling: { owner: { frames: [[10], [7, 3]], total: 20, running: [20, null] }, engram: { frames: [[10]], total: 0, running: [null] }, standing: Array(10).fill(true), pins, last: { by: "engram", path: [[0, 0], [0.02, 4.5], [0.05, 9]], gutter: false, down: [0, 2] }, lane: 9, width: 1.05 },
     };
     const { r, games } = await open("tr", { game: view, offer: null });
     const card = r.$("[data-scorecard]")!.textContent!;
     expect(card).toContain("X");
     expect(card).toContain("7 /");
-    expect(card).toContain("30");
+    const rows = [...document.querySelectorAll("[data-scorecard] tbody tr")];
+    const running = (row: Element) => [...row.querySelectorAll("[data-running]")].slice(0, 3).map((c) => c.textContent);
+    expect(running(rows[0])).toEqual(["20", "", ""]);
+    expect(rows[0].querySelector("[data-card-total]")!.textContent).toBe("20");
+    expect(running(rows[1])).toEqual(["", "", ""]);
+    expect(rows[1].querySelector("[data-card-total]")!.textContent).toBe("");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Oyunlar");
+    fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
+    await settle(2);
+    expect(r.$('[data-rules="bowling"]')!.textContent).toContain("bonus atışları gelince yazılır");
     expect(r.$('[aria-label="Bowling pisti"]')).not.toBeNull();
     expect(document.querySelectorAll('[data-pin][data-standing="yes"]').length).toBe(10);
     expect(r.$("[data-bowl-aim]")).not.toBeNull();
@@ -271,6 +286,10 @@ describe("the game pane", () => {
     const { r, games } = await open("en", { game: view, offer: null });
     expect(r.$('[data-skill="pool"]')!.textContent).toContain("You: Solids · Deniz: Stripes");
     expect(r.$('[data-skill="pool"]')!.textContent).toContain("Foul: the wrong ball first");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Games");
+    fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
+    await settle(2);
+    expect(r.$('[data-rules="pool"]')!.textContent).toContain("potting the 8 early loses");
     expect(document.querySelectorAll("[data-ball]").length).toBe(3);
     expect(r.$("[data-pool-cue]")).not.toBeNull();
     fireEvent.keyDown(r.$('[aria-label="Pool table"]')!, { key: "ArrowLeft" });

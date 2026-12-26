@@ -364,8 +364,10 @@ function Score({ game }: { game: GameView }) {
   const w = useWords();
   const name = useName();
   const s = game.score;
+  const series = game.kind === "tavla" ? w.seriesPoints : w.seriesGames;
   return (
-    <div data-score className="flex items-center justify-center gap-3 rounded-xl bg-background/40 px-3 py-2 ring-1 ring-border/70" aria-label={w.score}>
+    <div data-score className="flex items-center justify-center gap-3 rounded-xl bg-background/40 px-3 py-2 ring-1 ring-border/70" aria-label={`${w.score}: ${series}`}>
+      <span data-score-label className="mr-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{series}</span>
       <span className="text-xs text-muted-foreground">{w.you}</span>
       <span className="text-lg font-semibold tabular-nums text-foreground">{s.owner}</span>
       <span className="text-muted-foreground">–</span>

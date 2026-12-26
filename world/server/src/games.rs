@@ -531,6 +531,7 @@ pub struct ArcheryView {
 pub struct CardView {
     pub frames: Vec<Vec<u32>>,
     pub total: u32,
+    pub running: Vec<Option<u32>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

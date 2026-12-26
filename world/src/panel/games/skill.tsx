@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import type { ArcheryView, ArrowView, BowlingView, DartView, DartsView, GameView, PoolView } from "../../protocol";
 import { Button } from "../../ui/button";
+import { Disclosure } from "../../ui/disclosure";
 import { Level } from "../../ui/level";
 import { ArcheryTarget, BowlingLane, DartBoard, PoolTable, usePlayback, type Landed, type Point } from "../../ui/skill-boards";
 import { BOWLING, DART, PLAY, POOL } from "../../ui/skill-rules";
@@ -154,18 +155,21 @@ function frameMarks(f: number[], tenth: boolean): string[] {
   return out;
 }
 
-function Card({ label, frames, total, tone }: { label: string; frames: number[][]; total: number; tone: "mine" | "theirs" }) {
+function Card({ label, card, tone }: { label: string; card: { frames: number[][]; running: (number | null)[]; total: number }; tone: "mine" | "theirs" }) {
+  const frames = card.frames;
+  const settled = card.running.some((r) => r !== null);
   return (
     <tr>
       <th scope="row" className="max-w-16 truncate pr-2 text-left text-xs font-medium text-foreground">
         {label}
       </th>
       {Array.from({ length: 10 }, (_, i) => (
-        <td key={i} className={cn("h-7 min-w-6 border border-border/70 px-0.5 text-center font-mono text-[11px] tabular-nums", frames[i] ? "text-foreground" : "text-muted-foreground/50")}>
-          {frames[i] ? frameMarks(frames[i], i === 9).join(" ") : ""}
+        <td key={i} data-frame={i + 1} className="h-10 min-w-6 border border-border/70 px-0.5 text-center align-top font-mono tabular-nums">
+          <span className="block text-[11px] leading-4 text-foreground">{frames[i] ? frameMarks(frames[i], i === 9).join(" ") : ""}</span>
+          <span data-running className="block text-[11px] leading-4 font-semibold text-muted-foreground">{card.running[i] ?? ""}</span>
         </td>
       ))}
-      <td className={cn("pl-2 text-right text-sm font-semibold tabular-nums", tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")}>{total}</td>
+      <td data-card-total className={cn("pl-2 text-right text-sm font-semibold tabular-nums", tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")}>{settled ? card.total : ""}</td>
     </tr>
   );
 }
@@ -220,8 +224,8 @@ function BowlingPane({ game, w, name, view }: Props & { view: BowlingView }) {
             </tr>
           </thead>
           <tbody>
-            <Card label={w.you} frames={view.owner.frames} total={view.owner.total} tone="mine" />
-            <Card label={name} frames={view.engram.frames} total={view.engram.total} tone="theirs" />
+            <Card label={w.you} card={view.owner} tone="mine" />
+            <Card label={name} card={view.engram} tone="theirs" />
           </tbody>
         </table>
       </div>
@@ -295,10 +299,31 @@ function PoolPane({ game, w, name, view }: Props & { view: PoolView }) {
   );
 }
 
+function Rules({ kind, w }: { kind: string; w: GameWords }) {
+  return (
+    <Disclosure label={w.rulesLabel} tone="muted" className="mt-3">
+      <p data-rules={kind} className="text-xs leading-relaxed text-muted-foreground">
+        {w.rules[kind]}
+      </p>
+    </Disclosure>
+  );
+}
+
 export function SkillPane({ game, w, name }: Props) {
-  if (game.darts) return <DartsPane game={game} w={w} name={name} view={game.darts} />;
-  if (game.archery) return <ArcheryPane game={game} w={w} name={name} view={game.archery} />;
-  if (game.bowling) return <BowlingPane game={game} w={w} name={name} view={game.bowling} />;
-  if (game.pool) return <PoolPane game={game} w={w} name={name} view={game.pool} />;
-  return null;
+  const body = game.darts ? (
+    <DartsPane game={game} w={w} name={name} view={game.darts} />
+  ) : game.archery ? (
+    <ArcheryPane game={game} w={w} name={name} view={game.archery} />
+  ) : game.bowling ? (
+    <BowlingPane game={game} w={w} name={name} view={game.bowling} />
+  ) : game.pool ? (
+    <PoolPane game={game} w={w} name={name} view={game.pool} />
+  ) : null;
+  if (!body) return null;
+  return (
+    <>
+      {body}
+      <Rules kind={game.kind} w={w} />
+    </>
+  );
 }

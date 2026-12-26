@@ -184,9 +184,9 @@ pub fn lines(game: &Game, n: &Named) -> Vec<String> {
             out.push(p(
                 GameWords::BowlingCard,
                 &[
-                    ("mine", &b.cards[me].total().to_string()),
+                    ("mine", &b.cards[me].scored().to_string()),
                     ("frames", &frames_text(&b.cards[me])),
-                    ("theirs", &b.cards[them].total().to_string()),
+                    ("theirs", &b.cards[them].scored().to_string()),
                     ("their_frames", &frames_text(&b.cards[them])),
                 ],
             ));
@@ -270,7 +270,8 @@ fn arrow_view(a: &archery::Arrow) -> ArrowView {
 fn card_view(c: &bowling::Card) -> CardView {
     CardView {
         frames: c.frames.clone(),
-        total: c.total(),
+        total: c.scored(),
+        running: c.running(),
     }
 }
 

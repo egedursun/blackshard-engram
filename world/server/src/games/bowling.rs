@@ -137,6 +137,46 @@ impl Card {
         }
     }
 
+    pub fn running(&self) -> Vec<Option<u32>> {
+        let flat: Vec<u32> = self.frames.iter().flatten().copied().collect();
+        let mut out = Vec::new();
+        let mut i = 0;
+        let mut sum = 0;
+        let mut known = true;
+        for (f, frame) in self.frames.iter().enumerate().take(BOWL_FRAMES) {
+            let value = if f == BOWL_FRAMES - 1 {
+                self.done().then(|| frame.iter().sum::<u32>())
+            } else if frame.first() == Some(&10) {
+                let bonus = flat.get(i + 1).zip(flat.get(i + 2)).map(|(a, b)| 10 + a + b);
+                i += 1;
+                bonus
+            } else {
+                let value = match frame.as_slice() {
+                    [a, b] if a + b == 10 => flat.get(i + 2).map(|c| 10 + c),
+                    [a, b] => Some(a + b),
+                    _ => None,
+                };
+                i += frame.len();
+                value
+            };
+            match value {
+                Some(v) if known => {
+                    sum += v;
+                    out.push(Some(sum));
+                }
+                _ => {
+                    known = false;
+                    out.push(None);
+                }
+            }
+        }
+        out
+    }
+
+    pub fn scored(&self) -> u32 {
+        self.running().into_iter().flatten().last().unwrap_or(0)
+    }
+
     pub fn total(&self) -> u32 {
         let flat: Vec<u32> = self.frames.iter().flatten().copied().collect();
         let mut i = 0;
@@ -296,6 +336,27 @@ mod tests {
         let open = Card { frames: vec![vec![3, 4]; 10] };
         assert!(open.done());
         assert_eq!(open.total(), 70);
+        assert_eq!(card.running().last(), Some(&Some(300)));
+        assert_eq!(open.running()[..3], [Some(7), Some(14), Some(21)]);
+    }
+
+    #[test]
+    fn a_frame_total_waits_for_its_bonus_rolls_and_every_frame_after_it_waits_too() {
+        let card = |frames: Vec<Vec<u32>>| Card { frames };
+        assert_eq!(card(vec![vec![10]]).running(), vec![None]);
+        assert_eq!(card(vec![vec![10]]).scored(), 0);
+        assert_eq!(card(vec![vec![8, 2]]).running(), vec![None]);
+        assert_eq!(card(vec![vec![3, 4], vec![10], vec![7, 3]]).running(), vec![Some(7), Some(27), None]);
+        assert_eq!(card(vec![vec![3, 4], vec![10], vec![7, 3]]).scored(), 27);
+        assert_eq!(card(vec![vec![10], vec![10]]).running(), vec![None, None]);
+        assert_eq!(card(vec![vec![10], vec![10], vec![4]]).running(), vec![Some(24), None, None]);
+        assert_eq!(card(vec![vec![8, 2], vec![5]]).running(), vec![Some(15), None]);
+        assert_eq!(card(vec![vec![4]]).running(), vec![None]);
+        let mut nine = vec![vec![3, 4]; 9];
+        nine.push(vec![10, 10]);
+        assert_eq!(card(nine.clone()).running()[9], None);
+        nine[9].push(10);
+        assert_eq!(card(nine).running()[9], Some(63 + 30));
     }
 
     #[test]
