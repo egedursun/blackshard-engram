@@ -77,7 +77,7 @@ function dialAngle(t: number): number {
   const whole = Math.floor(n);
   const part = n - whole;
   const fwd = part < 0.55 ? (1 - Math.cos((part / 0.55) * Math.PI)) / 2 : 1;
-  return -((whole + fwd) / S.strokes) * Math.PI * 2;
+  return ((whole + fwd) / S.strokes) * Math.PI * 2;
 }
 
 function twistAt(t: number): number {
