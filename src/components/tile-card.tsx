@@ -81,11 +81,11 @@ export function TileText({ top, title, titleMuted, detail, detailMuted, foot }: 
         </span>
       )}
       {foot && (
-        <span className="flex items-center justify-between gap-3 pt-0.5 text-[11.5px] text-muted-foreground/80 max-md:flex-col max-md:items-start max-md:gap-0.5">
-          <span className="min-w-0 truncate max-md:max-w-full" title={foot[0]}>
+        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 pt-0.5 text-[11.5px] text-muted-foreground/80 max-md:flex-col max-md:items-start">
+          <span className="min-w-0 max-w-full truncate" title={foot[0]}>
             {foot[0]}
           </span>
-          {foot[1] && <span className="shrink-0 tabular-nums">{foot[1]}</span>}
+          {foot[1] && <span className="ml-auto shrink-0 tabular-nums max-md:ml-0">{foot[1]}</span>}
         </span>
       )}
     </span>

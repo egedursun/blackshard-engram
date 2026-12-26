@@ -3,7 +3,7 @@ import { plural } from "@/i18n/runtime";
 export const engram = {
   phase: {
     export: { prepare: "Anlık kopya alınıyor", write: "Şifrelenip yazılıyor", read: "Dosya doğrulanıyor", finish: "Tamamlanıyor" },
-    import: { prepare: "Şifre doğrulanıyor", write: "Yazılıyor", read: "Açılıp doğrulanıyor", finish: "Kullanıcı ekleniyor" },
+    import: { prepare: "Şifre doğrulanıyor", write: "Yazılıyor", read: "Açılıp doğrulanıyor", finish: "Profil ekleniyor" },
     preparing: "Hazırlanıyor",
     cancelling: "İptal ediliyor",
   },

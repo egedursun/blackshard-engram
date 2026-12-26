@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import type { AnswerDto, AnswerStatus, MemoryDto, WritingDto } from "@/lib/api";
 import { formatClock } from "@/lib/format";
 import { memoryLabel } from "@/lib/memory-when";
-import { QUESTION_BY_ID } from "@/lib/questions";
+import { QUESTION_BY_ID, questionNumber } from "@/lib/questions";
 import { CATEGORY_BY_KEY, writingHeadline } from "@/lib/writings";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +52,7 @@ export function RecentCard({ answers, memories, writings, onOpenQuestion, onOpen
       key: `a-${a.questionId}`,
       kind: "answer",
       target: a.questionId,
-      label: a.questionId,
+      label: questionNumber(a.questionId),
       text: QUESTION_BY_ID.get(a.questionId)?.text ?? "",
       status: a.status,
       meta: a.hasAudio ? formatClock(a.durationMs) : r.textOnly,

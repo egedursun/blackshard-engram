@@ -8,7 +8,7 @@ import { useTools } from "@/lib/use-tools";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { useAction } from "@/lib/use-action";
-import { InlineError } from "@/components/ui/inline-error";
+import { SectionLoadError } from "@/components/ui/load-error";
 import { RecordAvatar, headline, rowLead, rowText, rowWho } from "@/components/post/post-meta";
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -54,7 +54,7 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
         </button>
       }
     >
-      <InlineError message={load.error} onRetry={refresh} className={counts ? "mb-3" : undefined} />
+      <SectionLoadError error={load.error} stale={Boolean(counts)} onRetry={refresh} />
       {counts && (
         <div className="space-y-4">
           <dl className="grid gap-2 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/50 max-sm:rounded-xl max-sm:bg-background/40 max-sm:ring-1 max-sm:ring-inset max-sm:ring-border/60 sm:grid-cols-5">
