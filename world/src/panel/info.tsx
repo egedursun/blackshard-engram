@@ -3,6 +3,7 @@ import {
   AlarmClock,
   ArrowRight,
   ArrowUpRight,
+  AudioLines,
   Bell,
   Bot,
   Boxes,
@@ -45,9 +46,8 @@ import {
 import { version } from "../../package.json";
 import serverNotice from "../../server/NOTICE?raw";
 import uiNotice from "../ui/NOTICE?raw";
-import { ITEMS } from "../names";
 import { house } from "../house";
-import { ROOMS as ROOM_NAMES } from "./story";
+import { RoomsSection, stationDims } from "./rooms";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Disclosure } from "../ui/disclosure";
 import { ShardMark, WorldMark } from "../ui/icons";
@@ -62,7 +62,6 @@ import { fill, INFO, type FaqCategory, type FaqItem, type GuideTarget, type Hous
 import type { Lang } from "./strings";
 
 export const INFO_TABS: InfoTab[] = ["intro", "guide", "faq", "keys", "about"];
-const WIDE_ROOM = 11;
 
 const REPOSITORY = "https://github.com/egedursun/blackshard-engram";
 const WEBSITE = "https://egedursun.github.io/blackshard-engram";
@@ -248,26 +247,6 @@ const HOUSE: { key: HouseCard; icon: LucideIcon; tone: IconTone; target?: GuideT
   { key: "wake", icon: AlarmClock, tone: "warning", target: "life" },
   { key: "cryo", icon: Snowflake, tone: "cyan" },
 ];
-export type RoomCard = { key: string; items: string[] };
-
-export function roomCards(): RoomCard[] {
-  const order = Object.keys(house.rooms);
-  const cards = new Map<string, string[]>(order.map((k) => [k, []]));
-  for (const i of house.items) {
-    const list = cards.get(i.room) ?? cards.set(i.room, []).get(i.room)!;
-    if (!list.includes(i.item)) list.push(i.item);
-  }
-  return [...cards].map(([key, items]) => ({ key, items }));
-}
-
-export const ROOMS = roomCards();
-
-function stationSize(): string {
-  const rooms = Object.values(house.rooms);
-  const w = Math.max(...rooms.map((r) => r.x + r.w)) - Math.min(...rooms.map((r) => r.x));
-  const h = Math.max(...rooms.map((r) => r.y + r.h)) - Math.min(...rooms.map((r) => r.y));
-  return `${Math.round(w)} × ${Math.round(h)}`;
-}
 const TIPS: { key: TipKey; icon: LucideIcon }[] = [
   { key: "around", icon: Mouse },
   { key: "teleport", icon: Zap },
@@ -386,26 +365,7 @@ function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
         </div>
       </section>
 
-      <section className="space-y-7">
-        <SectionTitle kicker={g.roomsSection.kicker} title={fill(g.roomsSection.title, { n: Object.keys(house.rooms).length })} body={fill(g.roomsSection.body ?? "", { v: stationSize() })} />
-        <div data-rooms className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ROOMS.map((room) => (
-            <div key={room.key} data-room={room.key} className={cn("rounded-2xl bg-card/40 p-4 ring-1 ring-inset ring-border/70", room.items.length > WIDE_ROOM && "lg:col-span-2")}>
-              <p className="text-[14px] font-semibold text-foreground">{ROOM_NAMES[room.key]?.[lang]}</p>
-              <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{g.rooms[room.key]}</p>
-              {room.items.length > 0 && (
-                <ul className="mt-3 flex flex-wrap gap-1.5">
-                  {room.items.map((id) => (
-                    <li key={id} className="rounded-md bg-foreground/[0.05] px-2 py-0.5 text-[11.5px] text-foreground/80 ring-1 ring-inset ring-border/60">
-                      {ITEMS[id]?.[lang]}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
+      <RoomsSection lang={lang} p={g.plan} kicker={g.roomsSection.kicker} title={fill(g.roomsSection.title, { n: Object.keys(house.rooms).length })} body={fill(g.roomsSection.body ?? "", { v: stationDims(lang) })} roles={g.rooms} />
 
       <section className="space-y-7">
         <SectionTitle kicker={g.tipsSection.kicker} title={g.tipsSection.title} />
@@ -592,10 +552,14 @@ function Shortcuts() {
   );
 }
 
-type CreditsModule = { groups: import("../music/catalogue").CreditGroup[]; names: typeof import("../music/genres").GENRE_NAMES };
+type CreditsModule = { groups: import("../music/catalogue").CreditGroup[]; names: typeof import("../music/genres").GENRE_NAMES; notes: import("../sfx/catalogue").SfxCredit[] };
 
 function loadCredits(): Promise<CreditsModule> {
-  return Promise.all([import("../music/catalogue"), import("../music/genres")]).then(([c, g]) => ({ groups: c.credits(), names: g.GENRE_NAMES }));
+  return Promise.all([import("../music/catalogue"), import("../music/genres"), import("../sfx/catalogue")]).then(([c, g, s]) => ({
+    groups: c.credits(),
+    names: g.GENRE_NAMES,
+    notes: s.sfxCredits().find((x) => x.key === "music")?.credits ?? [],
+  }));
 }
 
 function CreditsList({ c, lang }: { c: InfoCopy["about"]["music"]; lang: Lang }) {
@@ -638,6 +602,32 @@ function CreditsList({ c, lang }: { c: InfoCopy["about"]["music"]; lang: Lang })
           </ul>
         </div>
       ))}
+      {list.notes.length ? (
+        <div data-credit-group="instrument-notes">
+          <p className="mb-1.5 flex items-baseline justify-between gap-3 text-[12px] font-medium text-brand-lavender">
+            <span>{c.notes}</span>
+            <span className="text-muted-foreground tabular-nums">{fill(c.noteCount, { n: list.notes.reduce((n, s) => n + s.ids.length, 0) })}</span>
+          </p>
+          <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+            {list.notes.map((s) => (
+              <li key={s.ids[0]} data-note-credit={s.ids.join(" ")} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3.5 py-2.5">
+                <span className="min-w-0 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <span className="font-medium">{s.title}</span>
+                  <span className="text-muted-foreground"> · {s.author}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-[12px]">
+                  <a href={s.licence_url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 underline-offset-2 hover:underline">
+                    {s.licence}
+                  </a>
+                  <a href={s.source} target="_blank" rel="noopener noreferrer" className="text-brand-lavender underline-offset-2 hover:underline">
+                    {c.source}
+                  </a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -654,6 +644,76 @@ function MusicCredits() {
           <p className="mt-0.5 text-[13px] leading-6 text-muted-foreground">{c.body}</p>
           <Disclosure label={c.show} openLabel={c.hide} className="mt-2">
             <CreditsList c={c} lang={lang} />
+          </Disclosure>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function loadSfxCredits(): Promise<import("../sfx/catalogue").SfxCreditGroup[]> {
+  return import("../sfx/catalogue").then((c) => c.sfxCredits());
+}
+
+function SfxList({ c }: { c: InfoCopy["about"]["sfx"] }) {
+  const [groups, setGroups] = useState<import("../sfx/catalogue").SfxCreditGroup[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadSfxCredits().then((g) => {
+      if (live) setGroups(g);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!groups) return <p className="mt-2 text-[12.5px] text-muted-foreground">{c.loading}</p>;
+  return (
+    <div data-selectable className="mt-2 max-h-[420px] space-y-4 overflow-auto pr-1 scrollbar-thin">
+      {groups.map((g) => (
+        <div key={g.key} data-sfx-group={g.key}>
+          <p className="mb-1.5 flex items-baseline justify-between gap-3 text-[12px] font-medium text-brand-lavender">
+            <span>{c.groups[g.key]}</span>
+            <span className="text-muted-foreground tabular-nums">{fill(c.count, { n: g.sounds })}</span>
+          </p>
+          <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+            {g.credits.map((s) => (
+              <li key={s.ids[0]} data-sfx-credit={s.ids.join(" ")} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3.5 py-2.5">
+                <span className="min-w-0 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <span className="font-medium">{s.title}</span>
+                  <span className="text-muted-foreground"> · {s.author}</span>
+                  {s.ids.length > 1 ? <span className="text-muted-foreground tabular-nums"> · {fill(c.count, { n: s.ids.length })}</span> : null}
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-[12px]">
+                  <a href={s.licence_url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 underline-offset-2 hover:underline">
+                    {s.licence}
+                  </a>
+                  {s.source.startsWith("https://") ? (
+                    <a href={s.source} target="_blank" rel="noopener noreferrer" className="text-brand-lavender underline-offset-2 hover:underline">
+                      {c.source}
+                    </a>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SfxCredits() {
+  const { m } = useCopy();
+  const c = m.about.sfx;
+  return (
+    <section data-info-sfx className="rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">
+      <div className="flex min-w-0 items-start gap-3.5">
+        <Tile icon={AudioLines} tone="cyan" size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-semibold text-foreground">{c.title}</p>
+          <p className="mt-0.5 text-[13px] leading-6 text-muted-foreground">{c.body}</p>
+          <Disclosure label={c.show} openLabel={c.hide} className="mt-2">
+            <SfxList c={c} />
           </Disclosure>
         </div>
       </div>
@@ -754,6 +814,7 @@ function About() {
               <div className="flex flex-wrap gap-2">
                 <ExternalLink icon={Scale} label={a.licence.link} href={`${REPOSITORY}/blob/main/LICENSE`} />
                 <ExternalLink icon={ScrollText} label={a.licence.notice} href={`${REPOSITORY}/blob/main/world/src/ui/NOTICE`} />
+                <ExternalLink icon={Layers} label={a.licence.thirdParty} href={`${REPOSITORY}/blob/main/world/desktop/THIRD_PARTY_NOTICES.md`} />
               </div>
             </div>
           </div>
@@ -779,6 +840,8 @@ function About() {
       </section>
 
       <MusicCredits />
+
+      <SfxCredits />
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="min-w-0 rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">

@@ -2,6 +2,7 @@ import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
 import { mealOfInput } from "../items/meals";
 import { snackOf, type Snack } from "../items/snacks";
+import wardrobe from "../protocol/wardrobe.json";
 import { baseId, ITEMS, NEEDS, worldTool, type Name } from "../names";
 import { trackById } from "../music/catalogue";
 import { PLAYER } from "../music/rules";
@@ -547,7 +548,100 @@ function eatenOf(r: Pick<ActivityRecord, "name" | "input">): Snack | null {
   return s && s.menu === head ? s : null;
 }
 
-function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null }, lang: Lang): string {
+export const DRESSED: Record<Lang, { now: string; cut: string; restyle: string; restyleCut: string; on: string; off: string; hair: string; beard: string; body: string; skin: string; eyes: string }> = {
+  tr: { now: "Giyiniyor", cut: "Giyinmeye başladı", restyle: "Görünüşünü değiştiriyor", restyleCut: "Görünüşünü değiştirmeye başladı", on: "Giyindi", off: "Çıkardı", hair: "Saç", beard: "Sakal", body: "Beden", skin: "Ten", eyes: "Göz" },
+  en: { now: "Getting dressed", cut: "Started getting dressed", restyle: "Changing its look", restyleCut: "Started changing its look", on: "Got dressed", off: "Took off", hair: "Hair", beard: "Beard", body: "Body", skin: "Skin", eyes: "Eyes" },
+};
+
+const RESTYLED = new Set(["body", "build", "skin", "eyes", "hair", "beard"]);
+
+type Named = { id: string; tr: string; en: string };
+type Change = { part: string; value: string };
+
+function named(all: Named[], id: unknown, lang: Lang): string | null {
+  const n = all.find((x) => x.id === id);
+  return n ? n[lang] : null;
+}
+
+function changeIn(text: string | null | undefined): Change[] | null {
+  const v = parse(text ?? null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const list = (v as Record<string, unknown>).change;
+  if (!Array.isArray(list)) return null;
+  return list.flatMap((t) => {
+    if (typeof t !== "string" || !t.includes("=")) return [];
+    const at = t.indexOf("=");
+    return [{ part: t.slice(0, at), value: t.slice(at + 1) }];
+  });
+}
+
+function changesOf(r: { input: string | null; result?: string | null }): Change[] {
+  return changeIn(r.result) ?? changeIn(r.input) ?? [];
+}
+
+function wornWords(token: string, lang: Lang): string {
+  const [piece, colour] = token.split("/");
+  const p = named(wardrobe.pieces, piece, lang) ?? piece;
+  const c = colour ? named(wardrobe.colours, colour, lang) : null;
+  return c ? `${c} ${p}` : p;
+}
+
+function styledWords(token: string, styles: Named[], lang: Lang): string | null {
+  const [id, colour] = token.split("/");
+  const style = named(styles, id, lang);
+  if (!style) return null;
+  const c = id === "bald" || id === "none" ? null : named(wardrobe.hair_colours, colour, lang);
+  return c ? `${style}, ${c}` : style;
+}
+
+export function dressedLine(changes: Change[], lang: Lang): string | null {
+  const L = DRESSED[lang];
+  const on: string[] = [];
+  const off: string[] = [];
+  const out: string[] = [];
+  let hair: string | null = null;
+  let beard: string | null = null;
+  let body: string | null = null;
+  let build: string | null = null;
+  let skin: string | null = null;
+  let eyes: string | null = null;
+  for (const c of changes) {
+    if (c.part === "body") body = named(wardrobe.bodies, c.value, lang);
+    else if (c.part === "build") build = named(wardrobe.builds, c.value, lang);
+    else if (c.part === "skin") skin = named(wardrobe.skins, c.value, lang);
+    else if (c.part === "eyes") eyes = named(wardrobe.eyes, c.value, lang);
+    else if (c.part === "hair") hair = styledWords(c.value, wardrobe.hair_styles, lang);
+    else if (c.part === "beard") beard = styledWords(c.value, wardrobe.beards, lang);
+    else {
+      const value = c.value.replace(/^\+/, "");
+      if (value.startsWith("-")) off.push(named(wardrobe.pieces, value.slice(1), lang) ?? value.slice(1));
+      else on.push(wornWords(value, lang));
+    }
+  }
+  const shape = [body, build].filter((x): x is string => !!x);
+  if (shape.length) out.push(`${L.body}: ${shape.join(", ")}`);
+  if (skin) out.push(`${L.skin}: ${skin}`);
+  if (eyes) out.push(`${L.eyes}: ${eyes}`);
+  if (on.length) out.push(`${L.on}: ${on.join(", ")}`);
+  if (off.length) out.push(`${L.off}: ${off.join(", ")}`);
+  if (hair) out.push(`${L.hair}: ${hair}`);
+  if (beard) out.push(`${L.beard}: ${beard}`);
+  return out.length ? out.join(" · ") : null;
+}
+
+function wardrobeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; result?: string | null }, lang: Lang): string | null {
+  if (r.name.split(".")[0] !== "wardrobe") return null;
+  const changes = changesOf(r);
+  if (!changes.length) return null;
+  const restyle = changes.every((c) => RESTYLED.has(c.part));
+  if (r.status === "running" || r.status === "walking") return DRESSED[lang][restyle ? "restyle" : "now"];
+  if (r.status === "cut") return DRESSED[lang][restyle ? "restyleCut" : "cut"];
+  return dressedLine(changes, lang);
+}
+
+function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null; result?: string | null }, lang: Lang): string {
+  const dressed = wardrobeLine(r, lang);
+  if (dressed) return dressed;
   const poured = pouredLine(r, lang);
   if (poured) return poured;
   const eaten = eatenOf(r);

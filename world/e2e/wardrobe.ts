@@ -18,6 +18,8 @@ export const SHEET = {
   body: 2.05,
   torso: 0.95,
   lift: 0.07,
+  legs: 1.3,
+  drop: -0.32,
   yaws: [0, 45, 90, 135, 180, 225, 270, 315],
   poses: [
     { name: "stand", move: null, pick: "rest" },
@@ -39,6 +41,16 @@ export const SHEET = {
     { name: "house 45°", yaw: 45, frame: "house" },
     { name: "house 225°", yaw: 225, frame: "house" },
   ],
+  legsLineup: [
+    { name: "front", yaw: 0, frame: "legs" },
+    { name: "45°", yaw: 45, frame: "legs" },
+    { name: "side", yaw: 90, frame: "legs" },
+    { name: "back", yaw: 180, frame: "legs" },
+    { name: "desk 45°", yaw: 45, frame: "legs", pose: "desk" },
+    { name: "body 45°", yaw: 45, frame: "body" },
+    { name: "house 45°", yaw: 45, frame: "house" },
+    { name: "house 225°", yaw: 225, frame: "house" },
+  ] as { name: string; yaw: number; frame: string; pose?: string }[],
   fps: 30,
   gutter: 96,
   title: 34,
@@ -92,8 +104,9 @@ function lineup(q: URLSearchParams, rows: { title: string; body: "male" | "femal
   stage.renderer.setPixelRatio(1);
   stage.resize();
   const gutter = 190;
+  const cols = q.get("frames") === "legs" ? SHEET.legsLineup : SHEET.lineup;
   const sheet = document.getElementById("sheet") as HTMLCanvasElement;
-  sheet.width = gutter + SHEET.lineup.length * cell;
+  sheet.width = gutter + cols.length * cell;
   sheet.height = SHEET.title + SHEET.label + rows.length * cell;
   const g = sheet.getContext("2d") as CanvasRenderingContext2D;
   g.fillStyle = RENDER.backdrop[1];
@@ -102,7 +115,7 @@ function lineup(q: URLSearchParams, rows: { title: string; body: "male" | "femal
   g.font = "bold 18px system-ui, sans-serif";
   g.fillText(q.get("title") ?? "lineup", 10, 24);
   g.font = "13px system-ui, sans-serif";
-  SHEET.lineup.forEach((v, i) => g.fillText(v.name, gutter + i * cell + 8, SHEET.title + 13));
+  cols.forEach((v, i) => g.fillText(v.name, gutter + i * cell + 8, SHEET.title + 13));
   const at = new THREE.Vector3();
   const span = new THREE.Box3();
   rows.forEach((row, r) => {
@@ -111,11 +124,15 @@ function lineup(q: URLSearchParams, rows: { title: string; body: "male" | "femal
     stage.scene.add(rig.root);
     g.fillStyle = "#e6e8f0";
     g.fillText(row.title, 10, SHEET.title + SHEET.label + r * cell + cell / 2);
-    SHEET.lineup.forEach((v, c) => {
+    cols.forEach((v: { yaw: number; frame: string; pose?: string }, c) => {
       rig.root.rotation.set(0, Math.PI / 4 + v.yaw * DEG, 0);
-      applyPose(rig, idlePose(0));
+      const named = SHEET.poses.find((p) => p.name === v.pose);
+      applyPose(rig, named ? poseOf(named, row.body) : idlePose(0));
       rig.root.updateMatrixWorld(true);
-      if (v.frame === "torso") {
+      if (v.frame === "legs") {
+        at.set(0, SHEET.drop, 0).applyMatrix4(rig.joints.hips.matrixWorld);
+        stage.frame(at, SHEET.legs, ISO_DIRECTION, 5);
+      } else if (v.frame === "torso") {
         at.set(0, SHEET.lift, 0).applyMatrix4(rig.joints.chest.matrixWorld);
         stage.frame(at, SHEET.torso, ISO_DIRECTION, 5);
       } else {
@@ -140,6 +157,7 @@ function main(): void {
   const outfit = outfitOf(dressed, body);
   const build = BUILDS.find((b) => b === (q.get("build") ?? dressed.build)) ?? ("medium" as Build);
   const torso = q.get("frame") === "torso";
+  const legs = q.get("frame") === "legs";
   const title = q.get("title") ?? body;
   const only = q.get("poses")?.split(",") ?? null;
   const cell = Number(q.get("cell") ?? SHEET.cell);
@@ -179,7 +197,10 @@ function main(): void {
       rig.root.rotation.set(0, Math.PI / 4 + v.yaw * DEG, 0);
       applyPose(rig, pose);
       rig.root.updateMatrixWorld(true);
-      if (torso) {
+      if (legs) {
+        at.set(0, SHEET.drop, 0).applyMatrix4(rig.joints.hips.matrixWorld);
+        stage.frame(at, Number(q.get("size") ?? SHEET.legs), v.dir, 5);
+      } else if (torso) {
         at.set(0, SHEET.lift, 0).applyMatrix4(rig.joints.chest.matrixWorld);
         stage.frame(at, Number(q.get("size") ?? SHEET.torso), v.dir, 5);
       } else {

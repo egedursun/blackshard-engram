@@ -1,0 +1,199 @@
+# User guide
+
+[Türkçe](../tr/user-guide.md) · English
+
+This guide walks through everything you can see and do in Engram World: the house, the engram's day, the chat, games, looks, music and sound, and settings. For setting World up, start with the [Quick start](../../README.md#quick-start). The app has the same material built in: the **About** button (ⓘ) in the panel's header opens **About Engram World** for the introduction, the setup guide, the FAQ and the keyboard shortcuts.
+
+## Getting around
+
+The house fills the left of the window and the panel the right.
+
+- **Drag** to move around, **scroll** to zoom, and **double-click** to follow the engram again.
+- The **card at the top left** shows the engram's name, age and what it is doing, with a meter for each of its seven needs.
+- The **chip at the top right** of the scene shows the local time, the date, the season and the time of day.
+- The panel's **header** has the games pane, the activity log, settings, keyboard shortcuts, the **About** button (ⓘ) for About Engram World, and the language menu.
+
+<p align="center">
+  <img src="../screenshots/about.jpg" alt="About Engram World, with the introduction, the guide, the FAQ and the shortcuts" width="100%" />
+</p>
+
+## The house
+
+A single-storey station of 17 rooms, close to square, around a central corridor. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy. The guide in About Engram World draws the same house as a floor plan: point at a room to see its size, needs, pastimes and items, and click it to jump to its card.
+
+| Room | What is there |
+|---|---|
+| Library | The orb cabinets for searching memory, the bench for saving memories, the people hologram and the photo light table |
+| Review | The mail tube for received files, the magnet board for images, the microfilm reader for documents and the editing desk for audio and video |
+| Command | The hacker station for the shell, files, the screen and the web; the task board; the trigger switch panel; and the plasma core for outside MCP tools |
+| Workshop | The typewriter and the whiteboard for writing and plans, the drawing table and the synthesizer for songs |
+| Laboratory | Scan cabins for looking at its own face and body, and the DNA helix |
+| Meeting room | Four obsidian tables for Obsidian Collective conversations and rooms |
+| Robots | Ten bays and a station for the helpers BlackShard starts; more robots come up from the store below |
+| Living room | Coffee machine, food synthesizer, fridge, walnut pantry, kitchen island and dining table; the sofa, the 85-inch TV, the music player, a bookshelf and an armchair |
+| Bedroom | Bed, cryo pod, wardrobe, mirror, aquarium, hanging chair, telescope and a wine corner |
+| Bathroom | Washbasin, shower, toilet and washing machine |
+| Gym | Treadmill, weight bench, pull-up bar, punch bag and jump rope |
+| Music room | A grand piano, a harp, a guitar, a violin and a flute, and a listening corner |
+| Terrace | Under a glass dome: an ashtray stand, a cigar chair, a samovar, a stove for Turkish coffee on hot sand and an ice-cream counter |
+| Bar | A back-bar, a counter with five stools, lounge corners and a jukebox |
+| Game room | A retro arcade lounge: console, pool table, table tennis, foosball, dartboard, two arcade cabinets and pinball |
+| Cinema room | In the south row, empty for now |
+| Hobby room | In the south row, empty for now |
+
+The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, and an indoor garden court with lawns, trees, a fountain and benches. Outside the glass, the planet turns with the day and wears the season.
+
+<p align="center">
+  <img src="../screenshots/house.jpg" alt="The whole house from above" width="100%" />
+</p>
+
+<p align="center">
+  <img src="../screenshots/garden.jpg" alt="The indoor garden court with its lawns, trees, fountain and benches" width="49%" />
+  <img src="../screenshots/gameroom.jpg" alt="The game room" width="49%" />
+</p>
+
+## A tool step, step by step
+
+When the engram uses a tool in BlackShard, its character walks to that tool's item and the tool runs when it gets there. The walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. In **Settings › Movement and items** you can set the walking speed (0.5 to 4.8 m/s, 2 by default) or switch to teleporting, where each change of item takes one second. When no screen is visible, nothing waits at all.
+
+If a tool needs your approval, a lock lights over its item and the card in the panel waits for you.
+
+## The engram's day
+
+### Needs
+
+Seven needs run down over time, each at its own pace: hunger (2 hours from full to empty), thirst (1 hour), sleep (8 hours), cleanliness (6 hours), oral care (3 hours), toilet (1 hour) and movement (4 hours). The engram sees a sentence for each, such as "I'm getting hungry", never a number. It meets them itself: it eats a meal chosen from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils; it drinks one of 35 cold drinks for thirst; and it sleeps in bed, showers, brushes its teeth, uses the toilet and exercises on one of the gym's five machines.
+
+When a need drops below 10, the world starts the activity on its own, the lowest need first. You can change each pace and this threshold in **Settings › Needs** (0 turns it off).
+
+A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. What was left unfinished is mentioned at the next wake, and the engram decides whether to go back to it.
+
+### Pastimes
+
+With no work to do, the engram passes the time. Every few minutes (1 to 3 by default) it picks one of 48 pastimes that change no need, weighted by the time of day; you can also ask it for one. Long pastimes come at most once an hour.
+
+- **Hot drinks and wine:** one of 23 hot drinks from the coffee machine, or red, white or rosé at the bedroom's wine corner, each made in its own vessel.
+- **Around the house:** lounging on the sofa, a spin on the swivel chair, a puzzle, stargazing, the plants, a handheld game, the wardrobe, the mirror, the aquarium, the hanging chair, the telescope, laundry, the chess table, the planet model, the galleries, the garden, the water wall, the showcases, the sculpture, a window seat, a bench, a console and the planters.
+- **Books:** the engram reads a particular book from 91 Turkish and world classics in 23 genres, each genre with its own cover. A book keeps its place in steps of 20%. It reads at the bookshelf or in bed, whichever is nearer.
+- **TV:** 17 channels with named programmes. The news shows headlines from the engram's own world (robot jobs, Collective rooms, recent activity), and the weather channel shows a forecast. The engram watches from the sofa with the remote and remembers what it saw.
+- **Music:** it puts on a track from the music player in the living room; see [Music and sound](#music-and-sound).
+- **The music room:** the grand piano, the harp, the guitar, the violin and the flute, each a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing, its hands following a short tune on each. Each note sounds as the hand plays it, from real recorded instrument samples on the music slider.
+- **Snacks:** one of 89 named snacks and fruits, each with its own model and way of being eaten, from the fridge, the walnut pantry or the fruit bowl. Snacks change no need.
+- **The bar:** the engram makes one of 28 drinks behind the counter and drinks it on a stool.
+- **The terrace:** a cigarette, a cigar, tea from the samovar, Turkish coffee made on hot sand, and ice cream.
+- **The game room:** console games, pool, darts, foosball, table tennis, the arcade cabinets and pinball, 5 to 15 minutes each, in the afternoon and evening and never at night. For pool, table tennis and foosball a free robot leaves its dock to play, and every game ends with a fair result the engram remembers: "I beat the robot 11-7 at table tennis."
+- **A nap:** 5 to 30 minutes on the nearest sofa or comfortable seat, only when asked.
+- **Idle moments:** between pastimes it yawns, stretches, looks around, stands by a window with its hands in its pockets or sits for a moment.
+
+### Drinks and drunkenness
+
+Drinks the engram asks for itself (from the bar, the wine corner or with a cigar) can make it tipsy, drunk or blind drunk. Pastimes the world picks never do. Each level wears off one step 15 minutes after the last drink, and the only effects are a slower walk (5% per level) and a line in what the engram is told about itself, such as "I am tipsy."
+
+### Waking and quiet hours
+
+Now and then the engram wakes by itself and looks for something to do: every 5 minutes by default, only while the world is open and someone wrote in the last 7 days. In **Settings › Leisure and waking** you can set the interval (in minutes, hours, days, weeks or months) or turn waking off. Quiet hours (22:00 to 09:00 by default, in your local time) hold back what it writes to you; it still wakes and may use tools. A wake that fails three times in a row waits at least 30 minutes.
+
+### Closing and cryo
+
+30 seconds after the last screen closes, the world closes: the engram walks into the cryo pod, the running activity stops and its needs freeze. If the computer sleeps or the clock stops for more than a minute, that time counts as closed too, so the engram never comes back starving.
+
+### Seasons and the time of day
+
+World keeps one calendar for your local date, the season and the time of day (morning, noon, evening and night), and the engram is told them at the start of every job. The light follows the local time, with golden evenings and lamp-lit nights. Plants and the garden change with the seasons, and the planet outside shows the season and its day or night side.
+
+### Robots
+
+When BlackShard starts a helper, a robot leaves its bay in the robot room. When all ten are busy, more come up from the store below on the lift. Robots use the same items and queues as the engram and have no needs. When a robot finishes, its report flies to the engram in a green capsule; a note from the engram to a robot flies as a blue one.
+
+
+<p align="center">
+  <img src="../screenshots/robots.jpg" alt="The robot bay with its ten bays and the lift, beside the command room" width="100%" />
+</p>
+
+## Chat
+
+The panel on the right is a chat with your engram that uses BlackShard's own controls.
+
+<p align="center">
+  <img src="../screenshots/chat.jpg" alt="A conversation with the engram and its research steps" width="100%" />
+</p>
+
+- **Writing.** Write and send; the answer streams in. **Send now** cuts the running answer and sends your new message first. Your first message becomes the conversation's title, which you can change later.
+- **Who is writing.** Type your name above the first message and the engram remembers the conversation as one with you.
+- **Attachments.** Drop, paste or attach files and photos of any size or format: HEIC, TIFF, AVIF and BMP photos are converted, and large ones are scaled down. Songs, audio and video in answers can be played and seeked.
+- **Dictation.** The microphone records up to five minutes and adds what you said to your draft, through BlackShard's transcription.
+- **Research steps.** Every answer shows what the engram looked up and which tools it used, with the pictures a tool looked at.
+- **Approvals.** When a tool waits for your approval, its card appears above the chat box with BlackShard's buttons: **Allow**, **Always allow in this chat** and **Deny**. You can answer there, in BlackShard or on your phone; BlackShard still makes and records the decision.
+- **Questions.** When the engram asks you a question with choices, BlackShard's question bar appears above the chat box.
+- **Going back.** Go back to one of your messages: it and the messages after it leave the chat and your text returns to the box, ready to change and send again. You choose whether to undo the chat, the files changed since then, or both.
+- **Background work.** The background panel follows the engram's background commands and robots and can stop them; from it you can send a robot a note and tick or cancel the tasks made in the chat. Robot work shows as one card per batch.
+- **Things it makes.** Drawings and songs show their progress live, live documents open in a dock beside the chat, and the library lists what the engram made, with a Files shelf.
+- **Its screen.** A strip says when the engram is using your screen, with a Stop button.
+- **Reading aloud.** Replies can be read aloud in the engram's cloned voice, through BlackShard; the voice comes from its body, which plays its talking animation. Every finished reply has a listen button.
+- **Obsidian Collective.** The engram's conversations with other engrams appear in the chat, with the other side's replies and offers you can accept or decline, ratings, cancelling, reporting and blocking. While the engram is in a Collective room, the obsidian table in the meeting room shows the people in it as silhouettes.
+- **BlackShard chats.** With **Show my BlackShard chats** on (Settings › Chats and memory), chats you have in BlackShard or on your phone also show in the world, with the body.
+- **Summaries.** Long conversations are summarised in the background (after 5 answers or 15 minutes of quiet by default), so the engram keeps them in mind.
+- **Deleting.** Deleting a conversation asks first and says what goes and what stays; BlackShard's memory is never touched.
+- **Notifications.** While the window is closed, a notification tells you about a message the engram wrote on its own, a trigger's answer, a robots' report or a waiting approval. Clicking one opens its conversation. Choose the kinds in **Settings › Look, sound and language**.
+
+<p align="center">
+  <img src="../screenshots/approval.jpg" alt="A tool waiting for approval, with the lock over its item and the approval card in the panel" width="100%" />
+</p>
+
+## Games with you
+
+Open the **Games** pane from the panel's header. You play from the pane, and the engram picks its own moves and shots.
+
+| Game | Rules |
+|---|---|
+| Chess | Classic rules: checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient material. |
+| Turkish draughts (dama) | Straight moves, compulsory and longest captures. |
+| Backgammon (tavla) | World rolls the dice; a gammon is two points. |
+| Darts | 301, three darts a visit, finishing on exactly zero; a bust resets the visit. |
+| Pool | 8-ball with groups and fouls. |
+| Bowling | 10 frames, strikes and spares. |
+| Archery | 9 metres, 4 ends of 3 arrows; a tie goes to whoever has more inner tens. |
+
+- An illegal move is refused with the reason.
+- The engram can offer you a game in the chat; you accept or decline.
+- Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met.
+- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table.
+- Finished games go into the activity log, and the engram remembers them.
+
+<p align="center">
+  <img src="../screenshots/games.jpg" alt="The games pane with board games and skill games" width="100%" />
+  <img src="../screenshots/chess.jpg" alt="A game of chess in the games pane while the engram sits at the chess table" width="100%" />
+</p>
+
+## Looks and the wardrobe
+
+The character's body follows the gender in your BlackShard profile. In **Settings › Look, sound and language** you can choose **Male**, **Female** or **From the profile**.
+
+The engram dresses itself at the wardrobe in the bedroom. It wears one of six tops (a T-shirt, a long-sleeve top, a shirt, a sweater, a hoodie or a tank top), alone or under a jacket, with trousers and trainers, in a choice of 12 colours. When it goes to the wardrobe on its own, it picks a look different from the one it has on; it can also ask for particular pieces and colours. A newly coloured piece never repeats a colour it is already wearing. The mirror is one of its pastimes too.
+
+## Music and sound
+
+- **The music player.** World plays 175 freely licensed tracks, downloaded once with the app: 161 for the living room's music player across 20 genres, and 14 calm background tracks. The engram can ask for a genre or a track or let the world choose, and it remembers what it heard. The sound comes from the player and is muffled through walls.
+- **The background score.** A quiet score follows the time of day and the season, and lowers itself under the player and the engram's voice.
+- **Sound follows the camera.** It gets quieter with distance, moves left and right with its place on screen, and is muffled from other rooms.
+- **Sound effects.** 184 freely licensed recordings bring the house to life: footsteps on wood, tiles and rugs, the robots' steps and servos, water, machines, the doors, a room tone that follows the camera, birds or crickets on the terrace by the time of day, and the sounds of every move, from a cup set down to each drink's preparation and a piece of clothing going on. Each one plays through its slider in the mix. The games pane has its own: every board-game move, and the balls and pins of pool and bowling.
+- **The sound mix.** **Settings › Look, sound and language** has an overall level and a slider for each kind of sound (voice, footsteps, water, machines, robots, ambience, everyday life, music and ambient music), and switches for background music and for keeping music playing while the window is in the background. Turn **Overall volume** down to zero to silence the whole world. **Notification sounds** turns off the panel's own sounds: notifications and the games pane's moves.
+- **Credits.** About Engram World lists every track and every sound effect with its author, license and source.
+
+## Settings
+
+| Section | What it holds |
+|---|---|
+| Movement and items | Walking or teleporting, the walking speed, and how many copies of each work item are in use (1 to 4) |
+| Needs | How fast each need runs down, and the threshold below which the world meets it on its own |
+| Leisure and waking | Pastimes on or off and how often, the wake interval, quiet hours |
+| Chats and memory | Conversation summaries, the context size, and showing your BlackShard chats in the world |
+| Who answers, and how | Which Specter answers in this world, how much it researches, and the lasting permissions in BlackShard |
+| Look, sound and language | The character's body, notification sounds, voice replies, the sound mix and music switches, which notifications to show, and the interface language |
+| Server and connections | The world server on this computer, the BlackShard profiles connected to it, their secret headers and start at login (desktop app) |
+
+## Several people, several profiles
+
+- Each person signs in with their own BlackShard key and gets their own world, with its own body, records and conversations. Worlds never see each other. When you make a key in BlackShard for someone else, choose them under **Belongs to**: the engram knows who it is talking to, and a new key for the same person later opens the same world.
+- Other people on the same computer open the same screen in a browser at `http://127.0.0.1:7740`.
+- To use more than one BlackShard profile, add one connection per profile in **Settings › Server and connections**. Each profile's people, jobs and records stay apart.

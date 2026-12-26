@@ -46,6 +46,7 @@ fn ask(st: &mut Stage, name: &str, minutes: Option<u64>, now: i64) -> Outcome {
         embodied: true,
         asked: &asked,
         stop: false,
+        now: false,
         holder: Some("j1"),
         hold: false,
     };
@@ -176,6 +177,7 @@ fn a_glass_cut_while_drinking_counts_one_cut_on_the_way_does_not_and_nothing_els
         embodied: true,
         asked: &asked,
         stop: false,
+        now: false,
         holder: Some("j1"),
         hold: true,
     };
@@ -300,6 +302,7 @@ fn a_drunk_agent_walks_to_its_pastime_in_the_slowed_time_and_the_estimate_ends_w
             embodied: true,
             asked: &asked,
             stop: false,
+            now: false,
             holder: Some("j1"),
             hold: true,
         };
@@ -351,6 +354,7 @@ fn a_drink_made_at_the_bar_counts_and_the_world_picks_one_when_none_is_named() {
         embodied: true,
         asked: &asked,
         stop: false,
+        now: false,
         holder: Some("j1"),
         hold: false,
     };

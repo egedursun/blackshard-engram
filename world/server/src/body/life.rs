@@ -58,7 +58,7 @@ pub struct Act {
     pub begin_value: f64,
     pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
-    pub wear: Option<Box<crate::wardrobe::Look>>,
+    pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<Played>,
 }
 
@@ -68,7 +68,7 @@ pub struct Request {
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
     pub book: Option<Asked>,
-    pub wear: Option<Box<crate::wardrobe::Look>>,
+    pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<games::Asked>,
 }
 
@@ -81,6 +81,14 @@ pub struct Outcome {
     pub expected_end: Option<i64>,
     pub book: Option<Reading>,
     pub opponent: Option<Option<usize>>,
+    pub behind: Option<Behind>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Behind {
+    pub kind: Kind,
+    pub item: Option<&'static str>,
+    pub expected_end: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -193,6 +201,7 @@ pub struct Ask<'a> {
     pub embodied: bool,
     pub asked: &'a [Request],
     pub stop: bool,
+    pub now: bool,
     pub holder: Option<&'a str>,
     pub hold: bool,
 }
@@ -885,12 +894,15 @@ impl Stage {
                 return;
             }
         }
-        if reach.is_finite() {
-            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, TRIES, now) {
-                self.life.widened += 1;
-                self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
-                self.beat_walk(path, now, out);
-            }
+        let wider = if reach.is_finite() {
+            self.wander_path(here, false, f64::INFINITY, TRIES, now)
+        } else {
+            None
+        };
+        if let Some((path, item)) = wider.or_else(|| self.wander_path(here, true, f64::INFINITY, TRIES, now)) {
+            self.life.widened += 1;
+            self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
+            self.beat_walk(path, now, out);
         }
     }
 
@@ -945,6 +957,9 @@ impl Stage {
             let mut r = serde_json::json!({ "status": status.as_str(), "affects": life::affects(act.kind.name) });
             if act.forced {
                 r["forced"] = serde_json::json!(true);
+            }
+            if let Some(d) = act.wear.as_ref().filter(|d| !d.changed.is_empty()) {
+                r["change"] = serde_json::json!(d.changed);
             }
             if let Some(b) = &act.book {
                 r["book"] = crate::living::book_json(&b.book, b.point());
@@ -1020,6 +1035,8 @@ impl Stage {
             ends_at,
             gained: gained.map(round1),
             at,
+            dressing: act.wear.as_ref().is_some_and(|d| !d.beats.is_empty()).then_some(true),
+            restyle: act.wear.as_ref().is_some_and(|d| d.restyle()).then_some(true),
         }
     }
 
@@ -1209,6 +1226,7 @@ impl Stage {
         let timing = anims::timing(&anim);
         let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
+        let dress = act.wear.as_deref().map(crate::wardrobe::view_of);
         let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.walk = None;
@@ -1232,6 +1250,7 @@ impl Stage {
                 tv: shown.clone(),
                 book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
                 board: board.clone(),
+                dress: dress.clone(),
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1253,6 +1272,7 @@ impl Stage {
             tv: shown.as_ref().map(crate::protocol::TvView::from),
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             board,
+            dress,
         }));
         if act.variant == Some(crate::rules::games::DUEL) {
             if let Some(copy) = act.copy {
@@ -1287,8 +1307,10 @@ impl Stage {
                 out.life.push(LifeWrite::Book(Box::new(s)));
             }
         }
-        if let Some(look) = act.wear.take() {
-            out.life.push(LifeWrite::Look(look));
+        if let Some(d) = act.wear.as_ref() {
+            for b in &d.beats[d.put.min(d.beats.len())..] {
+                out.life.push(LifeWrite::Look(Box::new(b.look.clone())));
+            }
         }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
@@ -1316,7 +1338,21 @@ impl Stage {
         out.kicks.push(AGENT.to_string());
     }
 
+    fn dress_due(&mut self, now: i64, out: &mut Out) {
+        let pace = self.rules.pace_permille as i64;
+        let Some(act) = self.life.running.as_mut() else { return };
+        let Phase::Running { start, .. } = act.phase else { return };
+        if let Some(d) = act.wear.as_mut() {
+            let at = |n: usize| start + crate::wardrobe::beat_at_ms(n) * pace / 1000;
+            while d.put < d.beats.len() && at(d.put) <= now {
+                out.life.push(LifeWrite::Look(Box::new(d.beats[d.put].look.clone())));
+                d.put += 1;
+            }
+        }
+    }
+
     pub(crate) fn life_progress(&mut self, now: i64, out: &mut Out) {
+        self.dress_due(now, out);
         loop {
             let Some(phase) = self.life.running.as_ref().map(|a| a.phase) else { return };
             match phase {
@@ -1357,6 +1393,7 @@ impl Stage {
 
     pub(super) fn life_cut(&mut self, now: i64, by: Option<&str>, reason: Reason, out: &mut Out) {
         self.rebase(now);
+        self.dress_due(now, out);
         let values = self.life_values(now);
         let Some(act) = self.life.running.take() else { return };
         self.life.awaited_by = None;
@@ -1583,14 +1620,22 @@ impl Stage {
         act.book = Some(Reading::of(book));
     }
 
-    fn choose_look(&self, act: &mut Act, look: Option<&crate::wardrobe::Look>) {
-        let Some(look) = look.filter(|_| act.kind.name == life::WARDROBE) else {
+    fn choose_look(&self, act: &mut Act, look: Option<&crate::wardrobe::Dressing>) {
+        let Some(d) = look.filter(|_| act.kind.name == life::WARDROBE) else {
             return;
         };
+        let told = crate::wardrobe::describe(&d.look, crate::text::Lang::En);
         let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
-        input["wear"] = serde_json::json!(crate::wardrobe::describe(look, crate::text::Lang::En).worn);
+        input["wear"] = serde_json::json!(told.worn);
+        input["hair"] = serde_json::json!(told.hair);
+        input["beard"] = serde_json::json!(told.beard);
+        input["body"] = serde_json::json!(told.body);
+        if !d.changed.is_empty() {
+            input["change"] = serde_json::json!(d.changed);
+        }
         act.input = input.to_string();
-        act.wear = Some(Box::new(look.clone()));
+        act.planned_ms = needs::paced(crate::wardrobe::dress_ms(d.beats.len()) as u64, &self.rules).round() as i64;
+        act.wear = Some(Box::new(d.clone()));
     }
 
     fn shelf_point(&self, r: &Reading) -> Option<u8> {
@@ -1757,29 +1802,44 @@ impl Stage {
         }
     }
 
-    pub(crate) fn life_request(&mut self, ask: &Ask, now: i64, out: &mut Out) -> (Vec<Outcome>, bool) {
+    pub(crate) fn life_request(&mut self, ask: &Ask, now: i64, out: &mut Out) -> (Vec<Outcome>, bool, Option<&'static str>) {
         let Ask {
             job,
             source,
             embodied,
             asked,
             stop,
+            now: first,
             holder,
             hold,
         } = *ask;
         self.life_progress(now, out);
         self.life.seen = hold;
         let mut stopped = false;
+        let mut switched = None;
+        let first = first && !stop && !asked.is_empty();
         if stop {
             stopped = self.life.running.is_some() || !self.life.queue.is_empty();
             self.life_cut(now, None, Reason::Stopped, out);
             self.life_cancel_queue(now, Reason::Stopped, out);
+        } else if first {
+            switched = self.life.running.as_ref().map(|a| a.kind.name);
+            self.life_cut(now, Some(job), Reason::Stopped, out);
+            let all: Vec<Act> = self.life.queue.drain(..).collect();
+            for act in all {
+                if asked.iter().any(|r| r.kind.name == act.kind.name) {
+                    self.tell(&act, LifeStatus::Cancelled, now, None, Some(job.to_string()), out);
+                } else {
+                    self.life.queue.push_back(act);
+                }
+            }
         }
         if self.life.running.as_ref().is_some_and(|a| a.engine) && !asked.is_empty() {
             self.life_cut(now, None, Reason::Cut, out);
         }
-        let mut deferred = self.life.queue.iter().any(|a| a.by_job.as_deref() == Some(job) && a.after == After::JobEnds);
+        let mut deferred = !first && self.life.queue.iter().any(|a| a.by_job.as_deref() == Some(job) && a.after == After::JobEnds);
         let mut ids = Vec::new();
+        let mut fronts = Vec::new();
         for r in asked {
             let variant = match r.variant {
                 Some(v) => Some(v),
@@ -1806,10 +1866,33 @@ impl Stage {
                 ..b
             });
             ids.push((act.id, act.kind, act.after, told));
-            self.life.queue.push_back(act);
+            if first {
+                fronts.push(act);
+            } else {
+                self.life.queue.push_back(act);
+            }
+        }
+        for act in fronts.into_iter().rev() {
+            self.life.queue.push_front(act);
         }
         self.life_begin(now, holder, hold, out);
         let ends = self.estimate(now, holder, hold);
+        let line: Vec<(i64, Kind, Option<&'static str>)> = self
+            .life
+            .running
+            .iter()
+            .chain(self.life.queue.iter())
+            .map(|a| (a.id, a.kind, a.variant))
+            .collect();
+        let behind = |id: i64| {
+            let at = line.iter().position(|(i, _, _)| *i == id)?;
+            let (ahead, kind, variant) = *line.get(at.checked_sub(1)?)?;
+            Some(Behind {
+                kind,
+                item: life::item_of(kind.name, variant),
+                expected_end: ends.iter().find(|(i, _)| *i == ahead).and_then(|(_, e)| *e),
+            })
+        };
         let opponent = self.life.opponent.as_ref().and_then(|aid| self.actors.get(aid)).and_then(|a| a.dock);
         let outcomes = ids
             .into_iter()
@@ -1826,9 +1909,10 @@ impl Stage {
                 after,
                 expected_end: ends.iter().find(|(i, _)| *i == id).and_then(|(_, e)| *e),
                 book,
+                behind: behind(id),
             })
             .collect();
-        (outcomes, stopped)
+        (outcomes, stopped, switched)
     }
 
     fn estimate(&self, now: i64, holder: Option<&str>, hold: bool) -> Vec<(i64, Option<i64>)> {
@@ -2119,6 +2203,7 @@ mod tests {
             embodied: true,
             asked: &asked,
             stop: false,
+            now: false,
             holder: Some(job),
             hold: false,
         };
@@ -2401,6 +2486,7 @@ mod tests {
             embodied: true,
             asked: &asked,
             stop: false,
+            now: false,
             holder: Some("j1"),
             hold: true,
         };
@@ -2536,6 +2622,7 @@ mod tests {
             embodied: true,
             asked: &[],
             stop: true,
+            now: false,
             holder: Some("j1"),
             hold: false,
         };
@@ -2545,6 +2632,157 @@ mod tests {
             [("pinball".to_string(), LifeStatus::Cut), ("drink".to_string(), LifeStatus::Cancelled)]
         );
         assert!(st.life.queue.is_empty());
+    }
+
+    type Switched = (Vec<Outcome>, bool, Option<&'static str>, Out);
+
+    fn switch(st: &mut Stage, job: &str, names: &[&str], first: bool, stop: bool, hold: bool, now: i64) -> Switched {
+        let mut out = Out::default();
+        let asked: Vec<Request> = names
+            .iter()
+            .map(|n| Request {
+                kind: life::kind(n).unwrap(),
+                variant: None,
+                minutes: None,
+                book: None,
+                wear: None,
+                game: None,
+            })
+            .collect();
+        let ask = Ask {
+            job,
+            source: "chat",
+            embodied: true,
+            asked: &asked,
+            stop,
+            now: first,
+            holder: Some(job),
+            hold,
+        };
+        let (o, stopped, cut) = st.life_request(&ask, now, &mut out);
+        (o, stopped, cut, out)
+    }
+
+    fn queued(st: &Stage) -> Vec<&'static str> {
+        st.life.queue.iter().map(|a| a.kind.name).collect()
+    }
+
+    fn playing_piano_with_the_flute_queued() -> Stage {
+        let mut st = stage(quiet());
+        ask(&mut st, "j1", "piano", None, 0);
+        ask(&mut st, "j1", "flute", None, 0);
+        run(&mut st, 0, 10_000, 1_000, Some("j1"));
+        assert!(st
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "piano" && matches!(a.phase, Phase::Running { .. })));
+        st.life_job_gone("j1", 10_000);
+        st
+    }
+
+    #[test]
+    fn a_plain_ask_while_the_piano_plays_queues_the_harp_and_names_what_it_waits_behind() {
+        let mut st = playing_piano_with_the_flute_queued();
+        let (o, stopped, cut, out) = switch(&mut st, "j2", &["harp"], false, false, false, 10_000);
+        assert!(cut_or_cancelled(&out.events).is_empty(), "{:?}", states(&out.events));
+        assert_eq!((stopped, cut), (false, None));
+        assert!(!o[0].started);
+        let behind = o[0].behind.as_ref().unwrap();
+        assert_eq!(
+            (behind.kind.name, behind.item),
+            ("flute", Some("flute")),
+            "the harp waits behind the queued flute"
+        );
+        assert_eq!(queued(&st), ["flute", "harp"]);
+        let flute = st.life.queue[0].id;
+        let ends = st.estimate(10_000, Some("j2"), false);
+        assert_eq!(behind.expected_end, ends.iter().find(|(i, _)| *i == flute).and_then(|(_, e)| *e));
+        let mut st = stage(quiet());
+        ask(&mut st, "j1", "piano", None, 0);
+        run(&mut st, 0, 10_000, 1_000, Some("j1"));
+        let end = match st.life.running.as_ref().unwrap().phase {
+            Phase::Running { end, .. } => end,
+            _ => unreachable!(),
+        };
+        let (o, _, _, _) = switch(&mut st, "j1", &["harp"], false, false, false, 10_000);
+        let behind = o[0].behind.as_ref().unwrap();
+        assert_eq!((behind.kind.name, behind.item, behind.expected_end), ("piano", Some("piano"), Some(end)));
+        let (o, _, _, _) = switch(&mut st, "j1", &["guitar"], true, false, false, 11_000);
+        assert!(o[0].behind.is_none(), "nothing is ahead of a now switch");
+    }
+
+    #[test]
+    fn now_cuts_the_piano_starts_the_harp_with_nothing_between_and_keeps_the_rest_of_the_queue() {
+        let mut st = playing_piano_with_the_flute_queued();
+        let (o, stopped, cut, out) = switch(&mut st, "j2", &["harp"], true, false, false, 10_000);
+        assert_eq!((stopped, cut), (false, Some("piano")));
+        assert_eq!(cut_or_cancelled(&out.events), [("piano".to_string(), LifeStatus::Cut)]);
+        assert!(out.life.iter().all(|w| !matches!(w, LifeWrite::Leftover { .. })), "a switch leaves no leftover");
+        let row = out
+            .life
+            .iter()
+            .find_map(|w| match w {
+                LifeWrite::Row(r) if r.status == LifeStatus::Cut => Some(r.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(row.cut_by.as_deref(), Some("j2"));
+        assert!(st.life.free_at > 10_000, "the piano's exit still plays");
+        assert!(o[0].behind.is_none());
+        assert_eq!(queued(&st), ["harp", "flute"]);
+        let events = run(&mut st, 10_000, 30 * 60_000, 1_000, Some("j2"));
+        let told = states(&events);
+        let flute_done = told.iter().position(|(a, s)| a == "flute" && *s == LifeStatus::Done).unwrap();
+        assert!(
+            told[..flute_done].iter().all(|(a, _)| a == "harp" || a == "flute"),
+            "nothing runs between the piano and the harp: {told:?}"
+        );
+        assert_eq!(told[0].0, "harp");
+        assert_eq!(done_order(&events)[..2], ["harp", "flute"]);
+        let mut st = playing_piano_with_the_flute_queued();
+        switch(&mut st, "j2", &["harp"], false, false, false, 10_000);
+        let (_, _, _, out) = switch(&mut st, "j3", &["harp"], true, false, false, 11_000);
+        assert_eq!(
+            cut_or_cancelled(&out.events),
+            [("piano".to_string(), LifeStatus::Cut), ("harp".to_string(), LifeStatus::Cancelled)],
+            "the queued harp gives way to the one asked now"
+        );
+        assert_eq!(queued(&st), ["harp", "flute"]);
+    }
+
+    #[test]
+    fn now_during_the_walk_to_the_sofa_turns_to_the_harp_at_once() {
+        let mut st = stage(quiet());
+        st.actors.get_mut(AGENT).unwrap().at = crate::protocol::Point { x: 30.0, y: 3.0 };
+        switch(&mut st, "j1", &["lounge"], false, false, true, 0);
+        assert!(st
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "lounge" && matches!(a.phase, Phase::Walking { .. })));
+        let (o, _, cut, out) = switch(&mut st, "j2", &["harp"], true, false, true, 500);
+        assert_eq!(cut, Some("lounge"));
+        assert_eq!(cut_or_cancelled(&out.events), [("lounge".to_string(), LifeStatus::Cancelled)]);
+        assert!(o[0].started, "the harp starts at once");
+        let harp = st.life.running.as_ref().unwrap();
+        assert_eq!(harp.kind.name, "harp");
+        assert!(matches!(harp.phase, Phase::Walking { .. }));
+        let to = st.actors.get(AGENT).unwrap().walk.as_ref().and_then(|w| w.path.last().copied()).unwrap();
+        assert!(crate::path::distance(to, harp.stops[0]) < 1e-6, "the walk now ends at the harp");
+    }
+
+    #[test]
+    fn stop_with_now_still_cuts_and_empties_the_queue() {
+        let mut st = playing_piano_with_the_flute_queued();
+        let (o, stopped, cut, out) = switch(&mut st, "j2", &["harp"], true, true, false, 10_000);
+        assert_eq!((stopped, cut), (true, None));
+        assert_eq!(
+            cut_or_cancelled(&out.events),
+            [("piano".to_string(), LifeStatus::Cut), ("flute".to_string(), LifeStatus::Cancelled)]
+        );
+        assert_eq!(queued(&st), ["harp"]);
+        assert!(o[0].behind.is_none());
     }
 
     #[test]
@@ -3048,7 +3286,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0xd8b0_07ec_707f_f626;
+    const SEEDED_DAY: u64 = 0xd883_96b8_5b7a_731a;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -4020,7 +4258,7 @@ mod tests {
         writes
     }
 
-    fn dressing(st: &mut Stage, job: &str, wear: Option<crate::wardrobe::Look>, from: i64, to: i64, cut_at: Option<i64>) -> Vec<LifeWrite> {
+    fn dressing(st: &mut Stage, job: &str, wear: Option<crate::wardrobe::Dressing>, from: i64, to: i64, cut_after: Option<i64>) -> Vec<(i64, LifeWrite)> {
         let mut out = Out::default();
         let kind = life::kind(life::WARDROBE).unwrap();
         request(
@@ -4037,11 +4275,12 @@ mod tests {
             from,
             &mut out,
         );
-        let mut writes = out.life;
+        let mut writes: Vec<(i64, LifeWrite)> = out.life.into_iter().map(|w| (from, w)).collect();
         let mut t = from;
         while t <= to {
             let mut out = Out::default();
-            if cut_at.is_some_and(|c| t >= c) {
+            let start = wardrobe_rows(&writes, LifeStatus::Running).first().and_then(|r| r.started_at);
+            if cut_after.zip(start).is_some_and(|(c, s)| t >= s + c) {
                 st.life_request(
                     &Ask {
                         job,
@@ -4049,61 +4288,211 @@ mod tests {
                         embodied: true,
                         asked: &[],
                         stop: true,
+                        now: false,
                         holder: Some(job),
                         hold: false,
                     },
                     t,
                     &mut out,
                 );
-                writes.extend(out.life);
+                writes.extend(out.life.into_iter().map(|w| (t, w)));
                 break;
             }
             st.life_tick(&tick(t, Some(job)), &mut out);
-            writes.extend(out.life);
+            writes.extend(out.life.into_iter().map(|w| (t, w)));
             t += 500;
         }
         writes
     }
 
-    fn looks_of(writes: &[LifeWrite]) -> Vec<crate::wardrobe::Look> {
+    fn looks_of(writes: &[(i64, LifeWrite)]) -> Vec<(i64, crate::wardrobe::Look)> {
         writes
             .iter()
-            .filter_map(|w| match w {
-                LifeWrite::Look(l) => Some((**l).clone()),
+            .filter_map(|(t, w)| match w {
+                LifeWrite::Look(l) => Some((*t, (**l).clone())),
                 _ => None,
             })
             .collect()
     }
 
-    #[test]
-    fn the_wardrobe_puts_the_chosen_look_on_when_dressing_ends_and_not_before_or_when_cut() {
-        let mut st = still();
-        let mut hoodie = crate::wardrobe::legacy(crate::protocol::Physique::Female);
-        hoodie.top = Some(crate::wardrobe::Worn {
-            piece: "hoodie".into(),
-            colour: Some("grey".into()),
+    fn wardrobe_rows(writes: &[(i64, LifeWrite)], status: LifeStatus) -> Vec<LifeRow> {
+        writes
+            .iter()
+            .filter_map(|(_, w)| match w {
+                LifeWrite::Row(r) if r.activity == life::WARDROBE && r.status == status => Some((**r).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn worn(piece: &str, colour: &str) -> crate::wardrobe::Worn {
+        crate::wardrobe::Worn {
+            piece: piece.into(),
+            colour: Some(colour.into()),
             pattern: "plain".into(),
             tone: None,
-        });
-        let writes = dressing(&mut st, "j1", Some(hoodie.clone()), 1_000, 400_000, None);
-        assert_eq!(looks_of(&writes), vec![hoodie.clone()]);
-        let done: Vec<LifeRow> = writes
+        }
+    }
+
+    #[test]
+    fn the_wardrobe_puts_each_piece_on_at_its_own_beat_and_a_cut_keeps_only_what_is_already_on() {
+        let mut st = still();
+        let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut next = today.clone();
+        next.top = Some(worn("hoodie", "grey"));
+        next.outer = None;
+        next.shoes = worn("trainers", "white");
+        next.hair = crate::wardrobe::Hair {
+            style: "bun".into(),
+            colour: "black".into(),
+            tone: None,
+        };
+        let plan = crate::wardrobe::dressing(&today, &next);
+        assert_eq!(
+            plan.beats.iter().map(|b| b.slots.join("+")).collect::<Vec<_>>(),
+            ["top", "outer", "shoes", "hair"],
+            "the top goes over the head, the jacket comes off, then the shoes and the hair"
+        );
+        let writes = dressing(&mut st, "j1", Some(plan.clone()), 1_000, 400_000, None);
+        let running = wardrobe_rows(&writes, LifeStatus::Running);
+        let start = running[0].started_at.unwrap();
+        let put = looks_of(&writes);
+        assert_eq!(
+            put.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(),
+            plan.beats.iter().map(|b| b.look.clone()).collect::<Vec<_>>()
+        );
+        assert_eq!(put.last().map(|(_, l)| l), Some(&next));
+        for (n, (at, _)) in put.iter().enumerate() {
+            let beat = start + crate::wardrobe::beat_at_ms(n);
+            assert!(*at >= beat && *at < beat + 500, "beat {n} is put on at {at}, its beat is {beat}");
+        }
+        let done = wardrobe_rows(&writes, LifeStatus::Done);
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].planned_ms, crate::wardrobe::dress_ms(4), "four beats and no idle loop");
+        assert_eq!(
+            done[0].ended_at.unwrap() - start,
+            crate::wardrobe::dress_ms(4) + anims::timing("wardrobe").exit_ms,
+            "four beats, then the door closes"
+        );
+        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+        let result: serde_json::Value = serde_json::from_str(done[0].result.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            result["change"],
+            serde_json::json!(["top=hoodie/grey", "outer=-jacket", "shoes=trainers/white", "hair=bun/black"]),
+            "the result names the change in a few words, so the log list can read it"
+        );
+        assert_eq!(input["wear"], serde_json::json!(["grey hoodie", "navy trousers", "white trainers"]));
+        assert_eq!(input["hair"], serde_json::json!("bun, black"));
+        let again = crate::wardrobe::dressing(&next, &today);
+        let halfway = dressing(&mut st, "j2", Some(again.clone()), 400_500, 800_000, Some(crate::wardrobe::beat_at_ms(1) + 200));
+        let kept = looks_of(&halfway);
+        assert_eq!(
+            kept.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(),
+            vec![again.beats[0].look.clone(), again.beats[1].look.clone()],
+            "a dressing cut short keeps the pieces already put on and nothing after"
+        );
+        assert_eq!(wardrobe_rows(&halfway, LifeStatus::Cut).len(), 1);
+        let after = halfway.last().map(|(t, _)| *t).unwrap() + 500;
+        let plain = dressing(&mut st, "j3", None, after, after + 400_000, None);
+        assert!(looks_of(&plain).is_empty(), "a wardrobe visit with nothing chosen changes nothing");
+        let browsed = wardrobe_rows(&plain, LifeStatus::Done);
+        assert_eq!(browsed[0].planned_ms, crate::wardrobe::dress_ms(0));
+        assert_eq!(
+            life::planned_ms(life::WARDROBE, None, &RULES) as i64,
+            crate::wardrobe::dress_ms(0),
+            "a visit that only browses lasts two beats"
+        );
+    }
+
+    #[test]
+    fn nothing_but_the_wardrobe_changes_the_look_even_when_a_change_is_attached() {
+        let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut next = today.clone();
+        next.top = Some(worn("sweater", "red"));
+        next.body = Some(crate::protocol::Physique::Male);
+        for name in ["shower", "sleep", "exercise", "coffee"] {
+            let mut st = still();
+            let mut out = Out::default();
+            let kind = life::kind(name).unwrap();
+            let r = Request {
+                kind,
+                variant: (name == "exercise").then_some("treadmill"),
+                minutes: None,
+                book: None,
+                game: None,
+                wear: Some(Box::new(crate::wardrobe::dressing(&today, &next))),
+            };
+            request(&mut st, "j", r, 1_000, &mut out);
+            let mut writes: Vec<LifeWrite> = out.life;
+            for t in (1_500..8_000_000).step_by(5_000) {
+                let mut o = Out::default();
+                st.life_tick(&tick(t, Some("j")), &mut o);
+                writes.extend(o.life);
+                if st.life.running.is_none() && st.life.queue.is_empty() && t > 10_000 {
+                    break;
+                }
+            }
+            assert!(!writes.iter().any(|w| matches!(w, LifeWrite::Look(_))), "{name} changed the look");
+        }
+    }
+
+    fn first_input(out: &Out) -> serde_json::Value {
+        let row = out
+            .life
             .iter()
-            .filter_map(|w| match w {
-                LifeWrite::Row(r) if r.activity == life::WARDROBE && r.status == LifeStatus::Done => Some((**r).clone()),
+            .find_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == life::WARDROBE => Some(r.input.clone()),
+                _ => None,
+            })
+            .unwrap();
+        serde_json::from_str(&row).unwrap()
+    }
+
+    #[test]
+    fn a_dressing_run_is_told_as_dressing_with_what_changed_and_a_browse_stays_a_browse() {
+        let mut st = still();
+        let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut next = today.clone();
+        next.top = Some(worn("sweater", "red"));
+        next.beard = crate::wardrobe::Hair {
+            style: "goatee".into(),
+            colour: "brown".into(),
+            tone: None,
+        };
+        let kind = life::kind(life::WARDROBE).unwrap();
+        let ask = |wear: Option<crate::wardrobe::Dressing>| Request {
+            kind,
+            variant: None,
+            minutes: None,
+            book: None,
+            game: None,
+            wear: wear.map(Box::new),
+        };
+        let mut out = Out::default();
+        request(&mut st, "j1", ask(Some(crate::wardrobe::dressing(&today, &next))), 1_000, &mut out);
+        let views: Vec<Option<bool>> = out
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                ServerEvent::ActivityState(a) if a.activity == life::WARDROBE => Some(a.dressing),
                 _ => None,
             })
             .collect();
-        assert_eq!(done.len(), 1);
-        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
-        assert_eq!(
-            input["wear"],
-            serde_json::json!(["grey hoodie", "green jacket", "navy trousers", "brown trainers"])
-        );
-        let cut = dressing(&mut st, "j2", Some(hoodie), 500_000, 900_000, Some(510_000));
-        assert!(looks_of(&cut).is_empty(), "a dressing cut short changes nothing");
-        let plain = dressing(&mut st, "j3", None, 1_000_000, 1_400_000, None);
-        assert!(looks_of(&plain).is_empty(), "a wardrobe visit with nothing chosen changes nothing");
+        assert!(!views.is_empty() && views.iter().all(|d| *d == Some(true)), "{views:?}");
+        let input = first_input(&out);
+        assert_eq!(input["change"], serde_json::json!(["top=sweater/red", "beard=goatee/brown"]));
+        let running = (1_000..400_000).step_by(500).find(|t| {
+            let mut o = Out::default();
+            st.life_tick(&tick(*t, Some("j1")), &mut o);
+            matches!(st.life.running.as_ref().map(|a| a.phase), Some(Phase::Running { .. }))
+        });
+        let at = running.unwrap() + 1_000;
+        assert_eq!(st.seen(at).doing, crate::here::Doing::Life(crate::rules::wardrobe::DRESSING));
+        let mut st = still();
+        let mut out = Out::default();
+        request(&mut st, "j2", ask(None), 1_000, &mut out);
+        assert!(out.events.iter().all(|e| !matches!(e, ServerEvent::ActivityState(a) if a.dressing.is_some())));
+        assert!(first_input(&out).get("change").is_none(), "a browse records no change");
     }
 
     fn still() -> Stage {

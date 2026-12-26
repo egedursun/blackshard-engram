@@ -73,6 +73,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "required": ["type"]
                 }
             },
+            "now": { "type": "boolean", "default": false },
             "stop": { "type": "boolean", "default": false }
         }
     });
@@ -227,6 +228,14 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
 
 fn robot_of(item: &Value) -> Result<bool, Code> {
     match item.get("robot") {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(Code::LiveBadInput),
+    }
+}
+
+pub fn parse_now(args: &Value) -> Result<bool, Code> {
+    match args.get("now") {
         None | Some(Value::Null) => Ok(false),
         Some(Value::Bool(b)) => Ok(*b),
         Some(_) => Err(Code::LiveBadInput),
@@ -766,6 +775,7 @@ impl App {
         }
         let (mut asked, stop) = parse_requests(args, &self.rules)?;
         let robots = robot_chores(args);
+        let first = parse_now(args)?;
         let world = job.world_id;
         allowed(&asked, self.bearded(world))?;
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
@@ -774,7 +784,7 @@ impl App {
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;
         let source = job.kind.as_str();
-        let (outcomes, stopped, values, sent) = self.with_stage(world, |st, out| {
+        let (outcomes, stopped, cut, values, sent) = self.with_stage(world, |st, out| {
             let now = now_ms();
             if st.idle_robots(now) < robots.len() {
                 return Err(Code::LiveNoRobot);
@@ -785,12 +795,13 @@ impl App {
                 embodied,
                 asked: &asked,
                 stop,
+                now: first,
                 holder: holder.as_deref(),
                 hold,
             };
-            let (o, s) = st.life_request(&ask, now, out);
+            let (o, s, c) = st.life_request(&ask, now, out);
             let sent: Vec<&'static str> = robots.iter().filter_map(|k| st.robot_chore(*k, now, hold, out).map(|_| k.name)).collect();
-            Ok((o, s, st.life_values(now), sent))
+            Ok((o, s, c, st.life_values(now), sent))
         })?;
         let lang = self.lang(connection_id);
         let mut rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
@@ -807,6 +818,7 @@ impl App {
         Ok(CallToolResult::structured(json!({
             "activities": rows,
             "stopped": stopped,
+            "cut": cut,
             "needs": sentences,
         })))
     }
@@ -826,7 +838,7 @@ impl App {
                 Some(w) => crate::wardrobe::wear(&look, w, &mut roll).map_err(|_| Code::LiveWear)?,
                 None => crate::wardrobe::choose_for(&look, &mut roll),
             };
-            r.wear = Some(Box::new(next.clone()));
+            r.wear = Some(Box::new(crate::wardrobe::dressing(&look, &next)));
             look = next;
         }
         Ok(())
@@ -841,6 +853,11 @@ impl App {
             "queued": !o.started,
             "expected_end": o.expected_end.map(iso),
             "starts_after_this_job": o.after == After::JobEnds,
+            "queued_behind": o.behind.as_ref().map(|b| json!({
+                "type": b.kind.name,
+                "item": b.item,
+                "expected_end": b.expected_end.map(iso),
+            })),
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
@@ -848,8 +865,14 @@ impl App {
         if let Some(opponent) = o.opponent {
             row["opponent"] = json!(opponent.map(|bay| crate::here::bay_name(bay, Lang::En)));
         }
-        if let Some(look) = &asked.wear {
-            row["wear"] = json!(crate::wardrobe::describe(look, lang).worn);
+        if let Some(d) = &asked.wear {
+            let told = crate::wardrobe::describe(&d.look, lang);
+            row["wear"] = json!(told.worn);
+            row["hair"] = json!(told.hair);
+            row["body"] = json!(told.body);
+            row["skin"] = json!(told.skin);
+            row["eyes"] = json!(told.eyes);
+            row["beard"] = json!(told.beard);
         }
         row
     }

@@ -4,12 +4,17 @@ export type Wait = (f: () => void, ms: number) => unknown;
 
 export const REST = { frames: 30, peek: 250 };
 
+export const YIELD = { capMs: 100 };
+
+export type Yield = "none" | "cap" | "hold";
+
 export class FrameLoop {
   private shown = true;
   private parked = false;
   private calm = 0;
   private idle = false;
   private timer: unknown = null;
+  private yielded: Yield = "none";
 
   constructor(
     private readonly ask: Ask,
@@ -27,9 +32,21 @@ export class FrameLoop {
     return this.idle;
   }
 
+  get yielding(): Yield {
+    return this.yielded;
+  }
+
   next(still = false, due = Infinity): void {
-    if (!this.shown) {
+    if (!this.shown || this.yielded === "hold") {
       this.parked = true;
+      return;
+    }
+    if (this.yielded === "cap") {
+      this.idle = true;
+      this.timer = this.wait(() => {
+        this.timer = null;
+        this.ask(this.tick);
+      }, Math.max(YIELD.capMs, Math.min(REST.peek, due)));
       return;
     }
     this.calm = still ? this.calm + 1 : 0;
@@ -46,16 +63,38 @@ export class FrameLoop {
   }
 
   wake(): void {
-    if (!this.idle || !this.shown || this.timer === null) return;
+    if (this.yielded === "cap" || !this.idle || !this.shown || this.timer === null) return;
     this.cancel(this.timer);
     this.timer = null;
     this.woke();
     this.ask(this.tick);
   }
 
+  setYield(mode: Yield): void {
+    if (mode === this.yielded) return;
+    this.yielded = mode;
+    if (mode === "hold") return;
+    if (this.parked) {
+      this.resume();
+      return;
+    }
+    if (mode === "none" && this.timer !== null) {
+      this.cancel(this.timer);
+      this.timer = null;
+      this.idle = false;
+      this.calm = 0;
+      this.ask(this.tick);
+    }
+  }
+
   setShown(visible: boolean): void {
     this.shown = visible;
     if (!visible || !this.parked) return;
+    this.resume();
+  }
+
+  private resume(): void {
+    if (!this.shown || this.yielded === "hold") return;
     this.parked = false;
     this.idle = false;
     this.calm = 0;

@@ -1,8 +1,9 @@
-import { act, fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { TOOLS, ACTIVITIES } from "../../src/names";
 import { COACH_KEY } from "../../src/panel/status";
+import { StatusCard } from "../../src/ui/status-card";
 import { seriousViolations } from "./axe";
 import { rig, snapshot, named } from "./rig";
 
@@ -156,11 +157,15 @@ describe("the header's connection chip", () => {
     expect(text.textContent).toBe("Connected· Ev");
   });
 
-  it("keeps the age line beside or under a long engram name instead of squeezing it away", async () => {
-    const r = await rig();
-    const name = r.$("[data-engram-name]")!;
+  it("keeps the age line beside or under a long engram name instead of squeezing it away", () => {
+    const { container } = render(<StatusCard name="Deniz Yıldırım Uzunsoyadlıoğlu" about="BlackShard engramı · 36 yaşında" doing="Dinleniyor" />);
+    const name = container.querySelector("[data-engram-name]")!;
     const line = name.parentElement!;
     expect(line.className).toContain("flex-wrap");
-    expect(name.className).not.toContain("shrink-0");
+    expect(line.className).toContain("flex-auto");
+    expect(name.className).not.toMatch(/truncate|line-clamp|overflow-hidden/);
+    const about = container.querySelector("[data-engram-about]")!;
+    expect(about.className).toContain("max-w-full");
+    expect(about.textContent).toBe("BlackShard engramı · 36 yaşında");
   });
 });

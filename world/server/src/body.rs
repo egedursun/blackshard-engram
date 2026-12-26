@@ -82,6 +82,7 @@ struct Playing {
     tv: Option<crate::tv::Show>,
     book: Option<crate::protocol::BookView>,
     board: Option<crate::protocol::BoardView>,
+    dress: Option<crate::wardrobe::DressView>,
 }
 
 enum Target {
@@ -195,6 +196,7 @@ pub fn asleep_agent(now: i64) -> ActorView {
             tv: None,
             book: None,
             board: None,
+            dress: None,
         }),
         title: None,
     }
@@ -445,6 +447,7 @@ impl Stage {
             tv: p.tv.as_ref().map(crate::protocol::TvView::from),
             book: p.book.clone(),
             board: p.board.clone(),
+            dress: p.dress.clone(),
         }
     }
 
@@ -509,6 +512,7 @@ impl Stage {
             tv: None,
             book: None,
             board: None,
+            dress: None,
         };
         actor.playing = Some(playing.clone());
         if let Some(old) = old {
@@ -1534,6 +1538,7 @@ impl App {
                         tv: None,
                         book: None,
                         board: None,
+                        dress: None,
                     }));
                 }
                 ApprovalState::Allowed => {
@@ -1583,6 +1588,7 @@ impl App {
                     tv: None,
                     book: None,
                     board: None,
+                    dress: None,
                 }));
             } else {
                 let held = st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id);

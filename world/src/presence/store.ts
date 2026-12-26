@@ -1,4 +1,4 @@
-import type { CalendarView, ChoreView, ServerEnvelope } from "../protocol";
+import type { CalendarView, ChoreView, DressView, ServerEnvelope } from "../protocol";
 
 export const AGENT = "agent";
 const LEAVING = new Set(["robot_dock_in", "robot_lift_down"]);
@@ -11,6 +11,8 @@ export type Presence = {
   open: boolean;
   name: string;
   animation: string | null;
+  dressing: boolean;
+  restyle: boolean;
   answering: boolean;
   approval: boolean;
   waiting: string[];
@@ -20,7 +22,7 @@ export type Presence = {
   chores: ChoreView[] | null;
 };
 
-export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null, chores: null };
+export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, dressing: false, restyle: false, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null, chores: null };
 
 function same(a: Presence, b: Presence): boolean {
   return (
@@ -28,6 +30,8 @@ function same(a: Presence, b: Presence): boolean {
     a.open === b.open &&
     a.name === b.name &&
     a.animation === b.animation &&
+    a.dressing === b.dressing &&
+    a.restyle === b.restyle &&
     a.answering === b.answering &&
     a.approval === b.approval &&
     a.waiting.join() === b.waiting.join() &&
@@ -37,6 +41,12 @@ function same(a: Presence, b: Presence): boolean {
     JSON.stringify(a.calendar) === JSON.stringify(b.calendar) &&
     JSON.stringify(a.chores) === JSON.stringify(b.chores)
   );
+}
+
+const RESTYLED = new Set(["body", "build", "skin", "eyes", "hair", "beard"]);
+
+function restyled(d: DressView): boolean {
+  return d.beats.length > 0 && d.beats.every((b) => b.slots.every((s) => RESTYLED.has(s)));
 }
 
 export function reduce(p: Presence, env: ServerEnvelope): Presence {
@@ -50,6 +60,8 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
         open: e.world.open,
         name: e.world.name,
         animation: agent?.animation?.animation ?? (e.activity && (e.activity.status === "running" || e.activity.status === "walking") ? e.activity.animation : null),
+        dressing: !!agent?.animation?.dress?.beats.length || (!!e.activity?.dressing && (e.activity.status === "running" || e.activity.status === "walking")),
+        restyle: agent?.animation?.dress ? restyled(agent.animation.dress) : !!e.activity?.restyle,
         answering: e.chat.answering !== null,
         approval: e.approvals.some((a) => a.state === "waiting"),
         waiting: e.approvals.filter((a) => a.state === "waiting").map((a) => `${a.job_id}/${a.call_id ?? a.tool}`),
@@ -79,13 +91,13 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
     case "needs":
       return { ...p, needs: e.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) };
     case "animation_start": {
-      if (e.actor === AGENT) return { ...p, animation: e.animation };
+      if (e.actor === AGENT) return { ...p, animation: e.animation, dressing: !!e.dress?.beats.length, restyle: !!e.dress && restyled(e.dress) };
       if (!e.actor.startsWith("robot")) return p;
       if (LEAVING.has(e.animation)) return { ...p, robots: p.robots.filter((r) => r.id !== e.actor) };
       return p.robots.some((r) => r.id === e.actor) ? p : { ...p, robots: [...p.robots, { id: e.actor, title: null }] };
     }
     case "animation_stop":
-      return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null } : p;
+      return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null, dressing: false, restyle: false } : p;
     case "robot_state": {
       let robots = p.robots;
       for (const m of e.moves) {
@@ -103,8 +115,8 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
       return robots === p.robots ? p : { ...p, robots };
     }
     case "activity_state":
-      if (e.status === "running" || e.status === "walking") return { ...p, animation: e.animation };
-      return p.animation === e.animation ? { ...p, animation: null } : p;
+      if (e.status === "running" || e.status === "walking") return { ...p, animation: e.animation, dressing: e.dressing === true, restyle: e.restyle === true };
+      return p.animation === e.animation ? { ...p, animation: null, dressing: false, restyle: false } : p;
     default:
       return p;
   }

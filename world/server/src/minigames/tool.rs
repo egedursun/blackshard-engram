@@ -48,7 +48,10 @@ pub fn tool(lang: Lang) -> Tool {
                     "x": { "type": "number" },
                     "y": { "type": "number" },
                     "power": { "type": "number", "minimum": 0, "maximum": 1 },
-                    "spin": { "type": "number", "minimum": -1, "maximum": 1 }
+                    "spin": { "type": "number", "minimum": -1, "maximum": 1 },
+                    "top": { "type": "number", "minimum": -1, "maximum": 1 },
+                    "cue": { "type": "object", "properties": { "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["x", "y"] },
+                    "pocket": { "type": "integer", "minimum": 1, "maximum": 6 }
                 },
                 "required": ["x", "y", "power"]
             },
@@ -133,7 +136,7 @@ impl App {
                         );
                         let found = store::current(&self.db(), world).ok().flatten();
                         if let Some(game) = found.filter(|g| g.tries >= ILLEGAL_BEFORE_LIST) {
-                            let (person, _) = self.game_named(world);
+                            let (person, _) = self.game_named(&game);
                             text = format!("{text}\n{}", facts::listed(&game, &Named { person: &person, lang }));
                         }
                         CallToolResult::error(vec![Content::text(text)])
@@ -158,7 +161,15 @@ impl App {
                     power,
                     spin: num("spin").unwrap_or(0.0),
                 };
-                match self.game_engram_shoot(world, aim, target) {
+                let field = |k: &str| args.get("aim").and_then(|a| a.get(k));
+                let more = super::skill::More {
+                    top: num("top").unwrap_or(0.0),
+                    cue: field("cue").and_then(|c| Some((c.get("x")?.as_f64()?, c.get("y")?.as_f64()?))),
+                    pocket: field("pocket").and_then(Value::as_u64).and_then(|p| u8::try_from(p).ok()),
+                    stroke: None,
+                    left: None,
+                };
+                match self.game_engram_shoot(world, aim, more, target) {
                     Ok(Moved::Played(shot)) => {
                         let mut out = json!({ "shot": fill(&words(lang, GameWords::Shot), &[("shot", &shot)]) });
                         if let Some(facts) = self.game_after_move(world, lang) {
@@ -194,7 +205,11 @@ impl App {
                 };
                 match self.game_offer(world, kind, conversation, options, level) {
                     Ok(()) => {
-                        let (person, _) = self.game_named(world);
+                        let offered = store::offer(&self.db(), world).ok().flatten();
+                        let (person, _) = match &offered {
+                            Some(g) => self.game_named(g),
+                            None => (self.person_label_in(world, conversation, lang).0, lang),
+                        };
                         let name = lang.pick(game_words(kind.words()));
                         CallToolResult::structured(json!({ "offer": fill(&words(lang, GameWords::OfferWaiting), &[("person", &person), ("game", name)]) }))
                     }
@@ -213,7 +228,7 @@ impl App {
             "resign" => match self.game_resign(world, Player::Engram).map(|_| store::latest(&self.db(), world).ok().flatten()) {
                 Ok(found) => match found {
                     Some(g) => {
-                        let (person, _) = self.game_named(world);
+                        let (person, _) = self.game_named(&g);
                         CallToolResult::structured(
                             json!({ "over": facts::over_line(&g, g.outcome.as_ref().and_then(|o| o.winner), &Named { person: &person, lang }) }),
                         )
@@ -243,7 +258,7 @@ impl App {
             return Some(text);
         }
         let g = store::latest(&self.db(), world).ok().flatten()?;
-        let (person, _) = self.game_named(world);
+        let (person, _) = self.game_named(&g);
         Some(facts::over_line(
             &g,
             g.outcome.as_ref().and_then(|o| o.winner),

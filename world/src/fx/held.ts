@@ -22,6 +22,22 @@ export function heldMatrix(s: Solved, h: Held): THREE.Matrix4 {
   return new THREE.Matrix4().compose(pos, q, new THREE.Vector3(k, k, k));
 }
 
+export const HELD_CLOTH = "prop.cloth";
+
+function tint(o: THREE.Object3D, color: string | null): void {
+  o.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh || m.name !== HELD_CLOTH) return;
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (m.userData.cloth === undefined) m.userData.cloth = `#${mat.color.getHexString()}`;
+    const want = color ?? (m.userData.cloth as string);
+    if (m.userData.tint !== want) {
+      mat.color.set(want);
+      m.userData.tint = want;
+    }
+  });
+}
+
 export type HeldLayer = { group: THREE.Group; update(s: Solved | null): void; shown(): { kind: string; opacity: number; position: THREE.Vector3 }[] };
 
 export function heldLayer(): HeldLayer {
@@ -61,6 +77,7 @@ export function heldLayer(): HeldLayer {
         o.matrix.copy(heldMatrix(s, h));
         o.matrixWorldNeedsUpdate = true;
         const opacity = Math.min(1, h.opacity) * s.opacity;
+        tint(o, h.tint ?? null);
         fade(o, opacity);
         current.push({ kind: h.kind, opacity, position: new THREE.Vector3().setFromMatrixPosition(o.matrix) });
       }

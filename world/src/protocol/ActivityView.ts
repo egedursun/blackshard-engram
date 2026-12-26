@@ -2,4 +2,4 @@
 import type { LifeStatus } from "./LifeStatus";
 import type { Point } from "./Point";
 
-export type ActivityView = { activity_id: number, activity: string, variant: string | null, leisure: boolean, animation: string, status: LifeStatus, item: string | null, stops: Array<Point>, forced: boolean, engine: boolean, source: string, started_at: number | null, ends_at: number | null, gained: number | null, at: number, };
+export type ActivityView = { activity_id: number, activity: string, variant: string | null, leisure: boolean, animation: string, status: LifeStatus, item: string | null, stops: Array<Point>, forced: boolean, engine: boolean, source: string, started_at: number | null, ends_at: number | null, gained: number | null, at: number, dressing?: boolean, restyle?: boolean, };
