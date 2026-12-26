@@ -1,10 +1,8 @@
-import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright";
 
-import { SITE_URL } from "./page.mjs";
+import { serveSite } from "./serve.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT = resolve(ROOT, process.argv.slice(2).find((a) => !a.startsWith("--")) ?? ".build/site");
@@ -14,28 +12,9 @@ const PAGES = (process.env.PAGES ?? "en/,tr/,nojs:,nojs:tr/").split(",");
 const ENGINES = (process.env.ENGINES ?? "chromium,webkit").split(",");
 const GUARDS = "html,body,main,.footer{overflow-x:visible!important}";
 const LONG = "x".repeat(160) + "@" + "y".repeat(80) + ".example";
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json" };
 
-if (!existsSync(join(OUT, "en", "index.html"))) {
-  console.error(`No built site in ${OUT}. Run npm run site:build first.`);
-  process.exit(1);
-}
-
-function serve(pathname) {
-  let file = join(OUT, decodeURIComponent(pathname).replace(/^\/+/, ""));
-  if (!file.startsWith(OUT)) return { status: 403, contentType: "text/plain", body: "" };
-  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-  if (!existsSync(file)) return { status: 404, contentType: "text/plain", body: "" };
-  return { status: 200, contentType: TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file) };
-}
-
-const server = createServer((req, res) => {
-  const { status, contentType, body } = serve(new URL(req.url, "http://x").pathname);
-  res.writeHead(status, { "content-type": contentType }).end(body);
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const BASE = `http://127.0.0.1:${server.address().port}/`;
-const SITE_PATH = new URL(SITE_URL).pathname;
+const site = await serveSite(OUT);
+const BASE = site.base;
 
 function probe(guards) {
   const vw = document.documentElement.clientWidth;
@@ -139,11 +118,7 @@ await Promise.all(
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         const label = `${engine} ${job.width}px /${job.path}${job.js ? "" : " (no JavaScript)"}`;
         const ctx = await browser.newContext({ viewport: { width: job.width, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, javaScriptEnabled: job.js });
-        await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => {
-          const url = new URL(route.request().url());
-          if (url.origin + url.pathname.slice(0, SITE_PATH.length) === SITE_URL) return route.fulfill(serve(url.pathname.slice(SITE_PATH.length)));
-          return route.abort();
-        });
+        await site.route(ctx);
         const page = await ctx.newPage();
         await page.goto(BASE + job.path, { waitUntil: "load" });
         if (job.js) await page.waitForSelector("[data-topbar]");
@@ -164,7 +139,7 @@ await Promise.all(
     await browser.close();
   }),
 );
-server.close();
+site.close();
 
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 const runs = ENGINES.length * WIDTHS.length * PAGES.length;
