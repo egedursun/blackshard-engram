@@ -68,7 +68,7 @@ export const LINEN_PROPS: Record<string, PropBuild> = {
   spray_mist: () => {
     const o = g("spray_mist");
     const M = LINEN.mist;
-    put(o, G.cone(M.r, M.len, 18), mat(T.mist, { rough: 0.2, opacity: 0.35, depthWrite: false }), [0, 0, M.len / 2], { rot: [-Math.PI / 2, 0, 0], name: "prop.mist" });
+    put(o, G.facet(0, M.r, M.len), mat(T.mist, { rough: 0.2, opacity: 0.35, depthWrite: false }), [0, 0, M.len / 2], { rot: [-Math.PI / 2, 0, 0], name: "prop.mist" });
     return o;
   },
   scrub_brush: () => {

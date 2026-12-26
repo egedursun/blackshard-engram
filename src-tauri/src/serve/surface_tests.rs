@@ -4428,4 +4428,61 @@ mod integration {
         assert_eq!(fetch(Some(mert.secret.clone()), url.replace(".png", ".jpg")).await.0, 404);
         job.unwrap().finish("", crate::chat::engine::End::Completed, None).await;
     }
+
+    async fn head_only(base: &str, request: &str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut socket = tokio::net::TcpStream::connect(base.trim_start_matches("http://")).await.unwrap();
+        socket.write_all(request.as_bytes()).await.unwrap();
+        let mut got = vec![0u8; 512];
+        let n = tokio::time::timeout(Duration::from_secs(30), socket.read(&mut got)).await.expect("the answer comes while the body is still being sent").unwrap();
+        String::from_utf8_lossy(&got[..n]).lines().next().unwrap_or_default().to_string()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn bad_input_gets_a_clear_code_and_no_body_is_read_before_the_key_or_token_is_known() {
+        let s = Served::new("surface-limits").await;
+        let host = s.base.trim_start_matches("http://").to_string();
+        for (path, key) in [("/v1/chat/completions", ""), ("/v1/conversations", ""), ("/mcp", ""), ("/v1/chat/completions", "Authorization: Bearer bsk_wrong\r\n"), (&*format!("/hooks/{}", "a".repeat(64)), "")] {
+            let request = format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\n{key}Content-Length: 60000000\r\n\r\n{{\"messages\": [");
+            let status = head_only(&s.base, &request).await;
+            let wanted = if path.starts_with("/hooks/") { "404" } else { "401" };
+            assert!(status.contains(wanted), "{path}: answered {status:?} before the 60 MB body arrived");
+        }
+        let get = |query: &'static str| {
+            let (http, base, secret) = (s.http.clone(), s.base.clone(), s.secret.clone());
+            async move {
+                let r = http.get(format!("{base}/v1/conversations?{query}")).bearer_auth(secret).send().await.expect("the server answers instead of dropping the connection");
+                (r.status().as_u16(), r.json::<Value>().await.unwrap())
+            }
+        };
+        for query in ["offset=18446744073709551615", "offset=9223372036854775808", "offset=-1", "offset=bir"] {
+            let (status, body) = get(query).await;
+            assert_eq!((status, body["error"]["code"].as_str()), (400, Some("invalid_request")), "{query}: {body}");
+            assert_eq!(body["error"]["message"], crate::t!("core.serve.surface.offset_invalid"));
+        }
+        assert_eq!(get("offset=9223372036854775807").await.0, 200, "the largest offset SQLite takes is a valid, empty page");
+        let long = "a".repeat(crate::rules::LOCAL.message_chars as usize + 1);
+        let posted = s.http.post(format!("{}/v1/conversations", s.base)).bearer_auth(&s.secret).json(&json!({ "text": long, "wait": false })).send().await.unwrap();
+        assert_eq!(posted.status().as_u16(), 413);
+        assert_eq!(posted.json::<Value>().await.unwrap()["error"]["code"], "message_too_long");
+        let half = "a".repeat(crate::rules::LOCAL.message_chars as usize / 2 + 1);
+        let completion = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "messages": [{ "role": "user", "content": half }, { "role": "assistant", "content": "tamam" }, { "role": "user", "content": half }] })).send().await.unwrap();
+        assert_eq!(completion.status().as_u16(), 413, "the limit counts every message of the request");
+        assert_eq!(completion.json::<Value>().await.unwrap()["error"]["code"], "message_too_long");
+        let speech = s.http.post(format!("{}/v1/audio/speech", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "input": "a".repeat(crate::rules::LOCAL.speech_input_chars as usize + 1) })).send().await.unwrap();
+        assert_eq!(speech.status().as_u16(), 413);
+        assert_eq!(speech.json::<Value>().await.unwrap()["error"]["code"], "input_too_long");
+        let refused = crate::commands::chat::send_via(s.t.handle(), &s.t.state(), s.t.data(), "a".repeat(32), "a".repeat(crate::rules::LOCAL.message_chars as usize + 1), Vec::new(), None, None, crate::chat::Via::App).await.err().map(|e| e.to_string());
+        assert_eq!(refused, Some(crate::t!("core.commands.chat.message_too_long")), "the desktop path has the same limit");
+    }
+
+    #[test]
+    fn an_internal_failure_answers_a_plain_message_and_never_the_storage_detail() {
+        let refused = crate::serve::surface::Refusal::from(crate::error::AppError::Db(rusqlite::Error::InvalidColumnName("gizli_sutun".into())));
+        assert_eq!((refused.status, refused.code), (500, "internal"));
+        assert_eq!(refused.message, crate::t!("core.serve.internal_error"));
+        assert!(!refused.message.contains("gizli_sutun"));
+        let invalid = crate::serve::surface::Refusal::from(crate::error::AppError::Validation("açık neden".into()));
+        assert_eq!((invalid.status, invalid.message.as_str()), (400, "açık neden"), "a reason meant for the client still reaches it");
+    }
 }

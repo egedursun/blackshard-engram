@@ -200,7 +200,7 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]" aria-labelledby="panel-list-title" onKeyDown={moveFocus}>
         {!ready ? (
           listError ? (
-            <LoadError compact title={tr("listFailed")} detail={say(lang, listError)} onRetry={() => void c.loadList(false)} />
+            <LoadError compact title={tr("listFailed")} hint={say(lang, listError) || undefined} onRetry={() => void c.loadList(false)} />
           ) : (
             <ListSkeleton rows={6} lines={2} className="pt-1" />
           )

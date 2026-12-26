@@ -818,13 +818,18 @@ mod refused_tests {
     async fn a_closed_loopback_port_is_refused_at_once_and_an_open_or_remote_one_is_not() {
         let open = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let open_at = open.local_addr().unwrap();
-        let closed_at = {
-            let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-            closed.local_addr().unwrap()
-        };
-        let started = std::time::Instant::now();
-        assert!(super::refused(&format!("http://{closed_at}/mcp")).await, "nothing listens there");
-        assert!(started.elapsed() < std::time::Duration::from_secs(1), "the refusal comes at once, without the system's SYN retries: {:?}", started.elapsed());
+        loop {
+            let closed_at = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+            let started = std::time::Instant::now();
+            let refused = super::refused(&format!("http://{closed_at}/mcp")).await;
+            let elapsed = started.elapsed();
+            if !refused && tokio::net::TcpListener::bind(closed_at).await.is_err() {
+                continue;
+            }
+            assert!(refused, "nothing listens there");
+            assert!(elapsed < std::time::Duration::from_secs(1), "the refusal comes at once, without the system's SYN retries: {elapsed:?}");
+            break;
+        }
         assert!(!super::refused(&format!("http://{open_at}/mcp")).await, "a listening server is not refused");
         assert!(!super::refused("http://192.0.2.1:9/mcp").await, "only loopback addresses are probed");
         assert!(!super::refused("not a url").await);

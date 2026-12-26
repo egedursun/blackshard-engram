@@ -10,6 +10,7 @@ import { materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
 import { G, markGeometry } from "../items/kit";
 import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, type FloorPattern, type Quality } from "./theme";
+import { GREENHOUSE_ROOM, greenhouseShell } from "./greenhouse";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -53,6 +54,7 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   lab: { tr: "Laboratuvar", en: "Laboratory" },
   muzik: { tr: "Müzik odası", en: "Music room" },
   teras: { tr: "Teras", en: "Terrace" },
+  bar: { tr: "Bar", en: "Bar" },
   oyun: { tr: "Oyun odası", en: "Game room" },
   sinema: { tr: "Sinema odası", en: "Cinema room" },
   hobi: { tr: "Hobi odası", en: "Hobby room" },
@@ -61,6 +63,9 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
 
 export const RUGS: Rug[] = [
+  { box: [46.1, 3.85, 48.5, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { box: [50.8, 3.85, 53.2, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { box: [49.15, 3.2, 50.15, 8.95], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.12, kind: "runner" },
   { box: [1.7, 2.05, 3.9, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
   { box: [8.1, 2.05, 10.3, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
   { box: [0.9, 13.75, 5.0, 17.15], color: RUG_TONES.salon.color, inner: RUG_TONES.salon.inner, radius: 0.25, kind: "rug" },
@@ -624,6 +629,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       tops.add(shellFrame, domeRib(shell, "z", v), 0, 0, 0);
     }
   }
+  const greenhouse = house.rooms[GREENHOUSE_ROOM];
+  if (greenhouse) group.add(greenhouseShell(greenhouse));
   for (const p of pieces) {
     if (shell && onTerraceGlass(p.box)) continue;
     if (p.kind === "glass-partition") {

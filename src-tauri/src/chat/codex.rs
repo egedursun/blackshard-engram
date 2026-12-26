@@ -371,7 +371,7 @@ async fn refresh_catalog(exe: &Path, home: &super::engine::Home, catalog: &Path)
 fn place_catalog(home: &super::engine::Home, catalog: &Path, listing: &Value) -> bool {
     let Some(bytes) = tool_free(listing).and_then(|patched| serde_json::to_vec(&patched).ok()) else { return false };
     if let Err(e) = write_atomic(catalog, &bytes) {
-        eprintln!("codex model catalog {} could not be written: {e}", catalog.display());
+        crate::logs::line("codex_catalog_unwritten", &[("kind", crate::noted::Kind::kind(&e).into())]);
         return false;
     }
     let _ = std::fs::remove_file(bad_mark(catalog));
@@ -521,7 +521,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let first = attempt(&spec, catalog.as_deref(), &cancel, &mut on_event).await;
     match catalog {
         Some(catalog) if refused_catalog(&first, &catalog) => {
-            eprintln!("codex did not start with the model catalog {}, so the turn runs again without it: {}", catalog.display(), first.said.trim());
+            crate::logs::line("codex_catalog_refused", &[("output_chars", first.said.trim().chars().count().into())]);
             let _ = std::fs::write(bad_mark(&catalog), b"");
             attempt(&spec, None, &cancel, &mut on_event).await.outcome
         }

@@ -43,13 +43,14 @@ describe("the world header at the desktop minimum", () => {
     });
     await settle();
     const menu = document.querySelector("[data-header-more]") as HTMLElement;
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.getAttribute("data-action"))).toEqual(["activity", "settings", "shortcuts", "info"]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.getAttribute("data-action"))).toEqual(["games", "activity", "settings", "shortcuts", "info"]);
     act(() => fireEvent.click(menu.querySelector('[data-action="activity"]')!));
     expect(r.c.ui.activityOpen).toBe(true);
+    expect(head.querySelector('[data-action="games"]')).toBeNull();
   });
 
   it("keeps every button while the brand fits beside them", async () => {
-    Width.px = 520;
+    Width.px = 560;
     vi.stubGlobal("ResizeObserver", Width);
     Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
       configurable: true,
@@ -65,6 +66,7 @@ describe("the world header at the desktop minimum", () => {
     expect(head.querySelector('[data-action="shortcuts"]')).not.toBeNull();
     expect(head.querySelector('[data-action="activity"]')).not.toBeNull();
     expect(head.querySelector('[data-action="settings"]')).not.toBeNull();
+    expect(head.querySelector('[data-action="games"]')).not.toBeNull();
     Width.px = 380;
   });
 });

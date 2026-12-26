@@ -79,6 +79,7 @@ impl Stage {
                 told: false,
                 tv: None,
                 book: None,
+                board: None,
             });
         }
         out.events.push(ServerEvent::AnimationStart(AnimationStart {
@@ -91,6 +92,7 @@ impl Stage {
             lit: None,
             tv: None,
             book: None,
+            board: None,
         }));
         end
     }

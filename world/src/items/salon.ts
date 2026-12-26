@@ -141,6 +141,8 @@ function localSpan(p: Pick<Placement, "x" | "z" | "yaw">, b: Box): [number, numb
 
 export const COUNTER_BAY: Record<string, number> = { trash_bin: 0.08 };
 
+export const SPOUT = { r: 0.011, path: [[0, 0], [0.2, 0], [0.28, 0.06], [0.25, 0.16], [0.2, 0.18]] as [number, number][] };
+
 export const KITCHEN_FIXTURES: { kind: "sink" | "hob"; at: [number, number] }[] = [
   { kind: "sink", at: [9.66, 13.7] },
   { kind: "hob", at: [9.66, 14.8] },
@@ -151,17 +153,15 @@ export function sink(g: THREE.Object3D, x: number, d: number): void {
   const basin = M.steel();
   block(g, 0.56, 0.006, 0.44, steel, [x, COUNTER_H, 0.01], { name: "sink.rim", r: 0.04 });
   block(g, 0.48, 0.004, 0.36, basin, [x, COUNTER_H + 0.006, 0.01], { name: "sink.basin", r: 0.04 });
-  put(g, G.cyl(0.03, 0.03, 0.003, 20), M.dark(), [x, COUNTER_H + 0.0105, 0.01], { name: "sink.drain" });
+  put(g, G.facet(0.03, 0.03, 0.003), M.dark(), [x, COUNTER_H + 0.0105, 0.01], { name: "sink.drain" });
   const back = -d / 2 + 0.06;
-  put(g, G.cyl(0.024, 0.028, 0.03, 18), M.chrome(), [x, COUNTER_H + 0.015, back], { name: "sink.faucet" });
-  put(g, G.tube("salon.faucet", [
-    [0, 0, 0],
-    [0, 0.2, 0],
-    [0, 0.28, 0.06],
-    [0, 0.25, 0.16],
-    [0, 0.2, 0.18],
-  ], 0.011, 24), M.chrome(), [x, COUNTER_H + 0.03, back], { name: "sink.spout" });
-  put(g, G.cyl(0.008, 0.008, 0.06, 10), M.chrome(), [x + 0.06, COUNTER_H + 0.06, back], { name: "sink.lever", rot: [0, 0, -0.6] });
+  put(g, G.facet(0.024, 0.028, 0.03), M.chrome(), [x, COUNTER_H + 0.015, back], { name: "sink.faucet" });
+  SPOUT.path.slice(1).forEach(([y1, z1], k) => {
+    const [y0, z0] = SPOUT.path[k];
+    const len = Math.hypot(y1 - y0, z1 - z0) + SPOUT.r;
+    put(g, G.facet(SPOUT.r, SPOUT.r, len), M.chrome(), [x, COUNTER_H + 0.03 + (y0 + y1) / 2, back + (z0 + z1) / 2], { rot: [Math.atan2(z1 - z0, y1 - y0), 0, 0], name: "sink.spout" });
+  });
+  put(g, G.facet(0.008, 0.008, 0.06), M.chrome(), [x + 0.06, COUNTER_H + 0.06, back], { name: "sink.lever", rot: [0, 0, -0.6] });
 }
 
 function hob(g: THREE.Object3D, x: number): void {
@@ -404,12 +404,31 @@ function island(s: { w: number; d: number }): THREE.Group {
     [-0.04, 0.12, -0.02, 0.042],
   ];
   fruit.forEach(([x, y, z, r], k) => put(g, G.sphere(r, 16, 12), P.fruit(k), [bx + x, COUNTER_H + y, fz + z], { name: "island.fruit" }));
+  bowlDressing(g, bx, fz);
   block(g, 0.34, 0.018, 0.24, M.wood(), [-0.45, COUNTER_H, -0.08], { name: "island.board" });
   block(g, 0.05, 0.018, 0.03, M.wood(), [-0.645, COUNTER_H, -0.08], { name: "island.board" });
   const herb = group(g, [-0.85, COUNTER_H, -0.12], 0, "island.herb");
   const soil = planterPot(herb, 0.11, 0.1, 0.11, P.pot(), { name: "island.pot" });
   foliage(herb, [0, soil, 0], 0.13, 4);
   return g;
+}
+
+export const BOWL_DRESSING = { banana: { r: 0.016, len: 0.11, x: -0.06, y: 0.115, z: 0.07 }, grapes: { r: 0.016, x: 0.085, y: 0.105, z: -0.045 } };
+
+function bowlDressing(g: THREE.Object3D, bx: number, fz: number): void {
+  const B = BOWL_DRESSING.banana;
+  const yellow = mat(SALON.banana, { rough: 0.5 });
+  for (let k = 0; k < 3; k++) put(g, G.capsule(B.r, B.len), yellow, [bx + B.x + k * 0.012, COUNTER_H + B.y + k * 0.008, fz + B.z - k * 0.022], { rot: [Math.PI / 2 - 0.25, 0.5 + k * 0.18, 0.35], name: "island.fruit" });
+  put(g, G.cyl(0.006, 0.007, 0.03, 8), mat(SALON.stem, { rough: 0.7 }), [bx + B.x - 0.03, COUNTER_H + B.y + 0.03, fz + B.z + 0.04], { rot: [0.6, 0, 0.5], name: "island.fruit" });
+  const R = BOWL_DRESSING.grapes;
+  const grape = mat(SALON.grape, { rough: 0.3 });
+  const rows = [3, 3, 2, 1];
+  rows.forEach((n, row) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + row;
+      put(g, G.sphere(R.r, 10, 8), grape, [bx + R.x + Math.cos(a) * 0.018 * (n / 3), COUNTER_H + R.y - row * 0.014, fz + R.z + Math.sin(a) * 0.018 * (n / 3) + row * 0.012], { name: "island.fruit" });
+    }
+  });
 }
 
 function islandExtras(p: Placement): Extra[] {
