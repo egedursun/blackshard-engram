@@ -196,3 +196,26 @@ describe("the activity log window", () => {
     expect(screen.getByRole("dialog").querySelector("[data-settings]")).not.toBeNull();
   });
 });
+
+describe("the activity log when the server can't be read", () => {
+  it("says why in plain sight and what to do, for the list and for a record, with a retry", async () => {
+    const r = await rig();
+    r.api.activity.mockRejectedValue(new TypeError("fetch failed"));
+    r.push(snapshot());
+    fireEvent.click(screen.getByRole("button", { name: "Etkinlik kaydı" }));
+    await waitFor(() => expect(document.querySelector("[data-activity] [role=alert]")).not.toBeNull());
+    const alert = () => document.querySelector("[data-activity] [role=alert]") as HTMLElement;
+    expect(alert().textContent).toContain("Kayıt yüklenemedi");
+    expect(alert().textContent).toContain("Uygulamanın açık olduğuna bak, sonra yeniden dene.");
+    expect(alert().querySelector("details")).toBeNull();
+    r.api.activity.mockResolvedValue(pageOf([rec(1)]));
+    r.api.record.mockRejectedValue(new TypeError("fetch failed"));
+    await act(async () => fireEvent.click(within(alert()).getByRole("button")));
+    await settle();
+    await act(async () => fireEvent.click(document.querySelector('[data-record="1"]')!.closest("button")!));
+    await settle();
+    expect(alert().textContent).toContain("Kayıt açılamadı");
+    expect(alert().textContent).toContain("Evren sunucusuna ulaşılamadı.");
+    expect(alert().querySelector("details")).toBeNull();
+  });
+});

@@ -886,7 +886,7 @@ function Activity({ onClose }: { onClose: () => void }) {
             }
             list={
               error && !page ? (
-                <LoadError compact title={say("listFailed", lang)} detail={error} onRetry={() => void load(filters)} />
+                <LoadError compact title={say("listFailed", lang)} hint={error} onRetry={() => void load(filters)} />
               ) : !page ? (
                 <ListPending lead />
               ) : rows.length === 0 ? (
@@ -929,7 +929,7 @@ function Activity({ onClose }: { onClose: () => void }) {
                   <EmptyState icon={ScrollText} title={say("pickTitle", lang)} body={say("pick", lang)} />
                 )
               ) : recordError ? (
-                <LoadError compact title={say("failed", lang)} detail={recordError} onRetry={() => void pick(chosen)} />
+                <LoadError compact title={say("recordFailed", lang)} hint={recordError} onRetry={() => void pick(chosen)} />
               ) : !record ? (
                 <DetailPending />
               ) : (

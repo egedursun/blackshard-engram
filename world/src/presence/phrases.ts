@@ -19,7 +19,7 @@ export const TOOL_GROUPS = {
   files: { tr: "Dosyalar üzerinde çalışıyor", en: "Working on files" },
   computer: { tr: "Bilgisayarda çalışıyor", en: "Working at the computer" },
   robots: { tr: "Robotlara iş veriyor", en: "Giving the robots work" },
-  plans: { tr: "Planlarını düzenliyor", en: "Organising its plans" },
+  plans: { tr: "Planlarını düzenliyor", en: "Organizing its plans" },
   reach: { tr: "Birine yazıyor", en: "Writing to someone" },
   ask: { tr: "Sana bir soru soruyor", en: "Asking you a question" },
   dna: { tr: "DNA'sını inceliyor", en: "Studying its DNA" },
