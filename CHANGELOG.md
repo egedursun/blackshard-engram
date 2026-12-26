@@ -112,6 +112,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Exporting an engram asks for your account password and a separate file password, which locks the file. Importing it always adds a new profile with a new profile ID, a new data key and a new identity key pair, which opens with the file password, so whoever holds the file cannot reach the profile it came from. The choice to replace an existing user on import is gone. The engram format is now 3; older engrams still import, with the account password of the day they were exported.
 - The suggested engram file name includes the time as well as the date.
 - Engrave waits for the tagging model: until it is downloaded the Engrave button is inactive and says why, and the Overview's identity card points to the download.
+- **Mobile guide.** BlackShard Mobile's guide opens like the main README: logo, badges, phone screenshots and quick links. The README's BlackShard Mobile and Engram World sections get their badges, screenshots and links to the full guides.
 
 ## [0.5.0] - 2026-12-11
 

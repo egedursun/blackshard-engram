@@ -460,11 +460,51 @@ When the app first opens, it asks you to confirm that you are over 18 and accept
 
 ## BlackShard Mobile
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-8b6cff.svg" alt="License: Apache 2.0" /></a>
+  <a href="docs/en/mobile.md#install-it-on-your-phone"><img src="https://img.shields.io/badge/platforms-iPhone%20%7C%20iPad%20%7C%20Android%20%28PWA%29-22d3ee.svg" alt="Platforms: iPhone, iPad, Android (PWA)" /></a>
+  <a href="docs/en/mobile.md#what-it-is"><img src="https://img.shields.io/badge/install-from%20the%20website%2C%20no%20store-f472b6.svg" alt="Install from the website, no store" /></a>
+  <a href="docs/en/mobile.md#security"><img src="https://img.shields.io/badge/connection-end--to--end%20encrypted-24c8db.svg" alt="Connection: end-to-end encrypted" /></a>
+  <a href="docs/en/mobile.md#what-it-is"><img src="https://img.shields.io/badge/data-stays%20on%20your%20computer-34d399.svg" alt="Data stays on your computer" /></a>
+</p>
+
 BlackShard Mobile is BlackShard on your phone: the whole interface as a web app, while your data and all the work stay on your computer. Pair it with **Connect a mobile device** in the profile menu. The phone reaches the computer over an end-to-end encrypted connection, either on your own network or VPN (Local, free) or from anywhere through Obsidian Collective (Managed, where only traffic that can't go directly costs credits). It carries the same version and the same Apache-2.0 license as the desktop app. Installing on iPhone and Android, pairing, notifications, security and troubleshooting are in [BlackShard Mobile](docs/en/mobile.md).
+
+<p align="center">
+  <img src="docs/screenshots/mobile/en/chat.jpg" alt="BlackShard Mobile: a chat on a phone, for a fictional sample user" width="32%" />
+  <img src="docs/screenshots/mobile/en/pairing.jpg" alt="BlackShard Mobile: the first screen, ready to scan the pairing code" width="32%" />
+</p>
+
+- **Install from the website.** Scan the code on the computer; on iPhone and iPad add BlackShard to the Home Screen, on Android it pairs straight away. There is no app store.
+- **Every page.** Chat, the Engram pages, Automation, Archive, Collective and Account all work on the phone; heavy jobs such as a clone or a DNA analysis start there and run on the computer.
+- **Notifications.** The phone tells you when your clone writes first or waits for your approval or answer, sent by Web Push from your computer through the phone's own push service, with no BlackShard server in between.
+- **A lost phone.** **Unpair** on the computer cuts it off at once.
+
+**Full guide: [docs/en/mobile.md](docs/en/mobile.md)** ([Türkçe](docs/tr/mobile.md)).
 
 ## Engram World
 
+<p align="center">
+  <a href="world/README.md#license"><img src="https://img.shields.io/badge/license-Apache%202.0-8b6cff.svg" alt="License: Apache 2.0" /></a>
+  <a href="world/README.md#installation"><img src="https://img.shields.io/badge/status-build%20from%20source-f59e0b.svg" alt="Status: build from source" /></a>
+  <a href="world/README.md#system-requirements"><img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-22d3ee.svg" alt="Platforms: macOS, Windows, Linux" /></a>
+  <a href="world/README.md#privacy-and-security"><img src="https://img.shields.io/badge/data-stays%20on%20your%20computer-34d399.svg" alt="Data stays on your computer" /></a>
+  <a href="https://tauri.app"><img src="https://img.shields.io/badge/built%20with-Tauri%202-24c8db.svg" alt="Built with Tauri 2" /></a>
+  <a href="world/README.md#languages"><img src="https://img.shields.io/badge/languages-English%20%7C%20T%C3%BCrk%C3%A7e-a78bfa.svg" alt="Languages: English, Türkçe" /></a>
+</p>
+
 Engram World is an isometric world where your digital clone lives and works: when the clone uses a tool, its character walks to that tool's item and the tool runs when it arrives, and between jobs it eats, sleeps, exercises and passes the time. It is a separate desktop app in [`world/`](world) that runs no model of its own; it connects to BlackShard's [OpenAI-compatible API](#openai-compatible-api-and-mcp) with a key from **Chat settings → API & MCP**, and BlackShard reports each job and tool step back to it. It has no public release yet: build it from source as described in [its README](world/README.md).
+
+<p align="center">
+  <img src="world/docs/screenshots/overview.jpg" alt="Engram World: the house on the left and the chat panel on the right, for a fictional sample engram" width="100%" />
+</p>
+
+- **Work you can watch.** Before a tool runs, the character walks to the nearest free copy of its item in a house of 17 rooms, and the tool runs when it gets there.
+- **A day of its own.** Between jobs it meets seven needs by itself (eating, drinking, sleeping, washing, exercise) and fills its free time with 44 pastimes, from a book to the telescope and a nap.
+- **Talk and play.** You chat with it in the panel on the right, answer its approvals on the card, and play chess, backgammon, darts and more against it.
+- **The mind stays in BlackShard.** World runs no model and keeps no persona; every answer is a request to BlackShard's API under your key. It runs on your computer and its records stay there.
+
+**More:** [Engram World README](world/README.md) · [User guide](world/docs/en/user-guide.md) ([Türkçe](world/docs/tr/user-guide.md)) · [Changelog](world/CHANGELOG.md)
 
 ## Languages
 
@@ -638,6 +678,8 @@ Technical documentation is available in English and Turkish in [`docs/`](docs).
 | The `.blackshard` file | [Engram format](docs/en/engram-format.md) | [Engram formatı](docs/tr/engram-format.md) |
 | Cloud Sync, Specters, conversations, credits and earnings | [Obsidian Collective](docs/en/collective.md) | [Obsidian Collective](docs/tr/collective.md) |
 | The phone app | [BlackShard Mobile](docs/en/mobile.md) | [BlackShard Mobile](docs/tr/mobile.md) |
+| Engram World, the engram's home | [World documentation](world/docs/en/README.md) | [World belgeleri](world/docs/tr/README.md) |
+| Using Engram World | [World user guide](world/docs/en/user-guide.md) | [World kullanım rehberi](world/docs/tr/user-guide.md) |
 | Threat model and protections | [Security](docs/en/security.md) | [Güvenlik](docs/tr/security.md) |
 | Translations and new languages | [Internationalization](docs/en/internationalization.md) | [Çok dillilik](docs/tr/internationalization.md) |
 | Working on the code | [Development](docs/en/development.md) | [Geliştirme](docs/tr/development.md) |
