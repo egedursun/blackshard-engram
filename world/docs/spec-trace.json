@@ -2493,7 +2493,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:210",
+     "at": "src/panel/controller.ts:215",
      "has": "this.doc.addEventListener("
     },
     {
@@ -3069,7 +3069,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:703",
+     "at": "src/panel/strings.ts:708",
      "has": "approvalWaitOne:"
     }
    ],
@@ -8365,16 +8365,16 @@
    "text": "Send now stops the running job and sends the message immediately (put at the front of the queue).",
    "impl": [
     {
+     "at": "src/panel/controller.ts:1042",
+     "has": "send(now: boolean): boolean {"
+    },
+    {
      "at": "server/src/chat.rs:202",
      "has": "if now {"
     },
     {
      "at": "server/src/chat.rs:284",
      "has": "pub fn stop"
-    },
-    {
-     "at": "src/panel/controller.ts:1025",
-     "has": "send(now: boolean): boolean {"
     }
    ],
    "rust": [
@@ -8392,12 +8392,12 @@
    "text": "Stop halts the running job and keeps the text so far as a partial answer (which goes back next time).",
    "impl": [
     {
-     "at": "server/src/chat.rs:941",
-     "has": "Streamed:"
+     "at": "src/panel/controller.ts:1109",
+     "has": "stop(): void {"
     },
     {
-     "at": "src/panel/controller.ts:1092",
-     "has": "stop(): void {"
+     "at": "server/src/chat.rs:941",
+     "has": "Streamed:"
     },
     {
      "at": "server/src/chat.rs:284",
@@ -8750,20 +8750,20 @@
      "has": "export function fileProblem"
     },
     {
+     "at": "src/panel/controller.ts:953",
+     "has": "async attach(files: File[]):"
+    },
+    {
+     "at": "server/src/rules.rs:303",
+     "has": "attachments_total_bytes:"
+    },
+    {
      "at": "server/src/chat.rs:149",
      "has": "if files.iter().map(|f| f.size.max(0)"
     },
     {
      "at": "server/src/conversations.rs:235",
      "has": "if bytes.len() >"
-    },
-    {
-     "at": "src/panel/controller.ts:936",
-     "has": "async attach(files: File[]):"
-    },
-    {
-     "at": "server/src/rules.rs:303",
-     "has": "attachments_total_bytes:"
     }
    ],
    "rust": [
@@ -9531,16 +9531,16 @@
    "text": "In normal hours the wake text lands in the self-started conversation and a notification is shown.",
    "impl": [
     {
-     "at": "server/src/wake.rs:428",
-     "has": "pub fn deliver"
-    },
-    {
      "at": "src/panel/store.ts:236",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:576",
+     "at": "src/panel/controller.ts:581",
      "has": "if (fx.notify) this.announce(fx.notify);"
+    },
+    {
+     "at": "server/src/wake.rs:428",
+     "has": "pub fn deliver"
     }
    ],
    "rust": [
@@ -10052,12 +10052,12 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/rules.rs:364",
-     "has": "context_tokens:"
+     "at": "src/panel/settings.tsx:88",
+     "has": "context_tokens: 1_000_000"
     },
     {
-     "at": "src/panel/settings.tsx:86",
-     "has": "context_tokens: 1_000_000"
+     "at": "server/src/rules.rs:364",
+     "has": "context_tokens:"
     }
    ],
    "rust": [
@@ -11548,11 +11548,7 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/http.rs:294",
-     "has": "let database_bytes = crate::db::size"
-    },
-    {
-     "at": "src/panel/settings.tsx:355",
+     "at": "src/panel/settings.tsx:380",
      "has": "data-database-bytes"
     },
     {
@@ -11562,6 +11558,10 @@
     {
      "at": "server/src/db.rs:755",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
+    },
+    {
+     "at": "server/src/http.rs:294",
+     "has": "let database_bytes = crate::db::size"
     }
    ],
    "rust": [
@@ -12252,7 +12252,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:572",
+     "at": "src/panel/controller.ts:577",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12719,12 +12719,12 @@
      "has": "Visibility {"
     },
     {
-     "at": "server/src/screen.rs:89",
-     "has": "ScreenMessage:"
+     "at": "src/panel/controller.ts:215",
+     "has": "this.doc.addEventListener("
     },
     {
-     "at": "src/panel/controller.ts:210",
-     "has": "this.doc.addEventListener("
+     "at": "server/src/screen.rs:89",
+     "has": "ScreenMessage:"
     }
    ],
    "rust": [
@@ -12747,12 +12747,12 @@
      "has": "Send {"
     },
     {
-     "at": "server/src/screen.rs:89",
-     "has": "ScreenMessage:"
+     "at": "src/panel/controller.ts:1052",
+     "has": "type: now && s.chat.answering ?"
     },
     {
-     "at": "src/panel/controller.ts:1035",
-     "has": "type: now && s.chat.answering ?"
+     "at": "server/src/screen.rs:89",
+     "has": "ScreenMessage:"
     }
    ],
    "rust": [
@@ -12774,12 +12774,12 @@
      "has": "SendNow {"
     },
     {
-     "at": "server/src/screen.rs:89",
-     "has": "ScreenMessage:"
+     "at": "src/panel/controller.ts:1052",
+     "has": "type: now && s.chat.answering ?"
     },
     {
-     "at": "src/panel/controller.ts:1035",
-     "has": "type: now && s.chat.answering ?"
+     "at": "server/src/screen.rs:89",
+     "has": "ScreenMessage:"
     }
    ],
    "rust": [
@@ -12801,12 +12801,12 @@
      "has": "Stop {"
     },
     {
-     "at": "server/src/screen.rs:89",
-     "has": "ScreenMessage:"
+     "at": "src/panel/controller.ts:1112",
+     "has": "this.say("
     },
     {
-     "at": "src/panel/controller.ts:1095",
-     "has": "this.say("
+     "at": "server/src/screen.rs:89",
+     "has": "ScreenMessage:"
     }
    ],
    "rust": [
@@ -12828,12 +12828,12 @@
      "has": "ConversationOpen {"
     },
     {
-     "at": "server/src/chat.rs:644",
-     "has": "pub fn conversation_open"
+     "at": "src/panel/controller.ts:773",
+     "has": "this.say("
     },
     {
-     "at": "src/panel/controller.ts:756",
-     "has": "this.say("
+     "at": "server/src/chat.rs:644",
+     "has": "pub fn conversation_open"
     }
    ],
    "rust": [
@@ -12876,7 +12876,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:243",
+     "at": "src/panel/controller.ts:248",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -13266,12 +13266,12 @@
    "text": "Need values are shown to the person as numbers on the settings page.",
    "impl": [
     {
-     "at": "server/src/http.rs:279",
-     "has": "async fn settings"
+     "at": "src/panel/settings.tsx:157",
+     "has": "function NeedRow("
     },
     {
-     "at": "src/panel/settings.tsx:155",
-     "has": "function NeedRow("
+     "at": "server/src/http.rs:279",
+     "has": "async fn settings"
     }
    ],
    "rust": [
@@ -13734,7 +13734,7 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:380",
+     "at": "src/panel/settings.tsx:405",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -14980,7 +14980,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:576",
+     "at": "src/panel/controller.ts:581",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -15039,7 +15039,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:615",
+     "at": "src/panel/controller.ts:620",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -15074,11 +15074,11 @@
    "text": "The browser asks for notification permission.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:114",
+     "at": "src/panel/controller.ts:117",
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1030",
+     "at": "src/panel/controller.ts:1047",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15418,16 +15418,16 @@
    "text": "Context size defaults to 1,000,000 (owner decision), bounded 200,000-1,000,000.",
    "impl": [
     {
-     "at": "server/src/rules.rs:364",
-     "has": "context_tokens:"
-    },
-    {
      "at": "server/src/continuity.rs:122",
      "has": "let Some"
     },
     {
-     "at": "src/panel/settings.tsx:86",
+     "at": "src/panel/settings.tsx:88",
      "has": "context_tokens: 1_000_000"
+    },
+    {
+     "at": "server/src/rules.rs:364",
+     "has": "context_tokens:"
     }
    ],
    "rust": [
@@ -15497,7 +15497,7 @@
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:380",
+     "at": "src/panel/settings.tsx:405",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -16351,7 +16351,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:404",
+     "at": "src/panel/strings.ts:414",
      "has": "stepPersonMore:"
     }
    ],
@@ -24626,7 +24626,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:604",
+     "at": "src/panel/controller.ts:609",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
