@@ -98,6 +98,7 @@ pub struct Shortcut {
     pub tr: &'static str,
     pub en: &'static str,
     pub pieces: &'static [&'static str],
+    pub fixed: &'static [(&'static str, &'static str)],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,6 +130,7 @@ pub const TSHIRT: &str = "tshirt";
 pub const TROUSERS: &str = "trousers";
 pub const TRAINERS: &str = "trainers";
 pub const NO_SOCKS: &str = "no_socks";
+pub const BAREFOOT: &str = "barefoot";
 
 pub const COLOURS: [Swatch; 12] = [
     Swatch {
@@ -446,30 +448,32 @@ pub const BEARDS: [Style; 8] = [
     },
 ];
 
-pub const PIECES: [Piece; 39] = [
-    piece("dress", "elbise", "dress", Slot::OnePiece, true, true, Modelled::No),
-    piece("jumpsuit", "tulum", "jumpsuit", Slot::OnePiece, true, true, Modelled::No),
-    piece("bathrobe", "bornoz", "bathrobe", Slot::OnePiece, true, true, Modelled::No),
-    piece(TSHIRT, "tişört", "T-shirt", Slot::Top, true, true, Modelled::UnderOuter),
-    piece("long_sleeve", "uzun kollu", "long-sleeved top", Slot::Top, true, true, Modelled::No),
-    piece("shirt", "gömlek", "shirt", Slot::Top, true, true, Modelled::No),
-    piece("sweater", "kazak", "sweater", Slot::Top, true, true, Modelled::No),
-    piece("hoodie", "kapüşonlu", "hoodie", Slot::Top, true, true, Modelled::No),
-    piece("tank_top", "atlet", "tank top", Slot::Top, true, true, Modelled::No),
+pub const PIECES: [Piece; 41] = [
+    piece("dress", "elbise", "dress", Slot::OnePiece, true, true, Modelled::Yes),
+    piece("jumpsuit", "tulum", "jumpsuit", Slot::OnePiece, true, true, Modelled::Yes),
+    piece("bathrobe", "bornoz", "bathrobe", Slot::OnePiece, true, true, Modelled::Yes),
+    piece(TSHIRT, "tişört", "T-shirt", Slot::Top, true, true, Modelled::Yes),
+    piece("long_sleeve", "uzun kollu", "long-sleeved top", Slot::Top, true, true, Modelled::Yes),
+    piece("shirt", "gömlek", "shirt", Slot::Top, true, true, Modelled::Yes),
+    piece("sweater", "kazak", "sweater", Slot::Top, true, true, Modelled::Yes),
+    piece("hoodie", "kapüşonlu", "hoodie", Slot::Top, true, true, Modelled::Yes),
+    piece("tank_top", "atlet", "tank top", Slot::Top, true, true, Modelled::Yes),
+    piece("pyjama_top", "pijama üstü", "pyjama top", Slot::Top, true, true, Modelled::Yes),
     piece(JACKET, "ceket", "jacket", Slot::Outer, true, true, Modelled::Yes),
-    piece("jeans", "kot", "jeans", Slot::Bottom, true, true, Modelled::No),
+    piece("jeans", "kot", "jeans", Slot::Bottom, true, true, Modelled::Yes),
     piece(TROUSERS, "kumaş pantolon", "trousers", Slot::Bottom, true, true, Modelled::Yes),
-    piece("joggers", "eşofman altı", "joggers", Slot::Bottom, true, true, Modelled::No),
-    piece("shorts", "şort", "shorts", Slot::Bottom, true, true, Modelled::No),
-    piece("skirt", "etek", "skirt", Slot::Bottom, true, true, Modelled::No),
-    piece("leggings", "tayt", "leggings", Slot::Bottom, true, true, Modelled::No),
+    piece("joggers", "eşofman altı", "joggers", Slot::Bottom, true, true, Modelled::Yes),
+    piece("shorts", "şort", "shorts", Slot::Bottom, true, true, Modelled::Yes),
+    piece("skirt", "etek", "skirt", Slot::Bottom, true, true, Modelled::Yes),
+    piece("leggings", "tayt", "leggings", Slot::Bottom, true, true, Modelled::Yes),
+    piece("pyjama_bottoms", "pijama altı", "pyjama bottoms", Slot::Bottom, true, true, Modelled::Yes),
     piece(TRAINERS, "spor ayakkabı", "trainers", Slot::Shoes, true, false, Modelled::Yes),
     piece("dress_shoes", "klasik ayakkabı", "dress shoes", Slot::Shoes, true, false, Modelled::No),
     piece("boots", "bot", "boots", Slot::Shoes, true, false, Modelled::No),
     piece("heels", "topuklu", "heels", Slot::Shoes, true, false, Modelled::No),
     piece("sandals", "sandalet", "sandals", Slot::Shoes, true, false, Modelled::No),
     piece("slippers", "terlik", "slippers", Slot::Shoes, true, false, Modelled::No),
-    piece("barefoot", "çıplak ayak", "bare feet", Slot::Shoes, false, false, Modelled::No),
+    piece(BAREFOOT, "çıplak ayak", "bare feet", Slot::Shoes, false, false, Modelled::No),
     piece(NO_SOCKS, "çorapsız", "no socks", Slot::Socks, false, false, Modelled::Yes),
     piece("short_socks", "kısa çorap", "short socks", Slot::Socks, true, false, Modelled::No),
     piece("long_socks", "uzun çorap", "long socks", Slot::Socks, true, false, Modelled::No),
@@ -488,7 +492,7 @@ pub const PIECES: [Piece; 39] = [
     piece("glasses", "gözlük", "glasses", Slot::Eyewear, true, false, Modelled::No),
     piece("sunglasses", "güneş gözlüğü", "sunglasses", Slot::Eyewear, true, false, Modelled::No),
     piece("scarf", "atkı", "scarf", Slot::Extra, true, true, Modelled::No),
-    piece("tie", "kravat", "tie", Slot::Extra, true, true, Modelled::No),
+    piece("tie", "kravat", "tie", Slot::Extra, true, true, Modelled::Yes),
     piece("necklace", "kolye", "necklace", Slot::Extra, true, false, Modelled::No),
     piece("earrings", "küpe", "earrings", Slot::Extra, true, false, Modelled::No),
     piece("watch", "saat", "watch", Slot::Extra, true, false, Modelled::No),
@@ -502,36 +506,42 @@ pub const SHORTCUTS: [Shortcut; 6] = [
         tr: "tişört ve kot",
         en: "T-shirt and jeans",
         pieces: &[TSHIRT, "jeans"],
+        fixed: &[],
     },
     Shortcut {
         id: "hoodie_joggers",
         tr: "kapüşonlu ve eşofman",
         en: "hoodie and joggers",
         pieces: &["hoodie", "joggers"],
+        fixed: &[],
     },
     Shortcut {
         id: "shirt_trousers",
         tr: "gömlek ve pantolon",
         en: "shirt and trousers",
         pieces: &["shirt", TROUSERS],
+        fixed: &[],
     },
     Shortcut {
         id: "suit",
         tr: "takım elbise",
         en: "suit",
         pieces: &["shirt", JACKET, TROUSERS, "tie"],
+        fixed: &[("shirt", "white")],
     },
     Shortcut {
         id: "pyjamas",
         tr: "pijama",
         en: "pyjamas",
-        pieces: &["long_sleeve", "joggers"],
+        pieces: &["pyjama_top", "pyjama_bottoms"],
+        fixed: &[],
     },
     Shortcut {
         id: "tank_shorts",
         tr: "atlet ve şort",
         en: "tank top and shorts",
         pieces: &["tank_top", "shorts"],
+        fixed: &[],
     },
 ];
 
