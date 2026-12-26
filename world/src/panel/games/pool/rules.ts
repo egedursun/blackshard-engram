@@ -43,17 +43,17 @@ export const CUE = {
 
 export const BALL_TEX = { w: 512, h: 256, band: [0.27, 0.73] as [number, number], circle: 0.16, font: 0.17 };
 
-export const GUIDE = { length: 0.55, width: 0.0035, opacity: 0.75 };
+export const GUIDE = { width: 0.0065, opacity: 0.9, stubOpacity: 0.75, object: 0.32, cue: 0.2, grab: 2.6 };
 
 export const CAMERA = {
-  behind: { dist: 0.95, pitch: 0.34, ahead: 0.42, fov: 46, min: 0.6, max: 1.6 },
+  behind: { dist: 1.1, pitch: 0.58, ahead: 0.3, fov: 46, min: 0.6, max: 1.8 },
   top: { height: 3.55, fov: 38 },
-  roll: { dist: 1.6, pitch: 0.75, ease: 0.6 },
-  orbit: { ease: 0.8 },
+  overview: { height: 2.45, back: 1.9, look: -0.12, lean: 0.14, fov: 46 },
+  snap: 0.3,
   engram: { back: 1.5, side: 1.6, height: 1.5, ahead: 0.5, near: 0.9, head: 1.3, knee: 0.5, fit: 0.92, min: 1.5 },
 };
 
-export const LIGHT = { hemi: 0.3, spot: 7, spotAngle: 1.0, spotPenumbra: 0.75, spotDecay: 1.4, fill: 0.5, shadowMap: 1024 };
+export const LIGHT = { hemi: 0.3, spot: 7, spotAngle: 1.0, spotPenumbra: 0.75, spotDecay: 1.4, fill: 0.5, shadowMap: 512 };
 
 export const DRAWS = 48;
 
@@ -112,22 +112,13 @@ export const REST = {
 };
 
 
-export const STROKE = {
-  lock: 10,
-  pxPerM: 700,
-  maxDraw: 0.3,
-  window: 60,
-  fullSpeed: 2600,
-  overFrom: 0.85,
-  steerPerDeg: 0.12,
-  shortBack: 0.3,
-  keyRate: 0.35,
-  trace: 48,
-};
+export const POWER = { lock: 8, pxFull: 170, maxDraw: 0.3, keyFill: 1.1, min: 0.04, warn: 0.6 };
 
 export const AIM = { drag: 0.25, fine: 0.02, key: 0.5, keyFine: 0.05, spinStep: 0.1, zoom: 0.0015 };
 
-export const ROUTINE = { orbit: [0.5, 1.1], settle: [0.2, 0.4], sweep: [0.3, 0.8], feather: [2, 4], featherS: [0.35, 0.5], featherM: [0.04, 0.1], pause: [0.2, 0.35], stroke: [0.12, 0.25], sweepDeg: [4, 10], beat: 1.0 } as const;
+export const ROUTINE = { orbit: [0.3, 0.5], settle: [0.1, 0.18], sweep: [0.22, 0.4], feather: [1, 1], featherS: [0.28, 0.34], featherM: [0.04, 0.08], pause: [0.12, 0.2], stroke: [0.12, 0.2], sweepDeg: [3, 7], fit: [0.7, 1.3] } as const;
+
+export const PACE = { thrust: 0.09, thrustM: 0.02, cueHold: 0.35, beat: 0.45, skip: 5, flash: 0.7, overviewRate: 3.2, aimRate: 7, toast: 1700, tailSpeed: 0.3, tailRate: 3 };
 
 export const SOUNDS: Record<string, string[]> = {
   strike: ["pool-strike-1", "pool-strike-2"],

@@ -102,6 +102,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The screen calls your clone the engram everywhere, matching the rest of World, instead of "agent" in some places: the "Who are you?" hint, approvals and notifications, the library, tasks, activity, settings, Collective cards and the FAQ.
 
 ### Fixed
+- **Pool and bowling are playable.**
+  - Pool aiming follows every drag at full frame rate. The cue used to move once per press, so it looked like a fraction of a frame per second.
+  - The house now draws slowly behind an open 3D game, and pauses while the game is moving.
+  - Pool controls: drag sideways to aim, pull down and release to strike with a visible power bar, or hold Space. The aim line runs to the first ball you hit and shows the ghost ball and where both balls go. You can drag the cue ball itself when it is in your hand.
+  - Bowling controls: drag the ball to place it, drag on the lane to aim, and hold Roll or Space and let go while the swinging power bar is in the green. Arrows show the path and which way the ball hooks, and turn amber when it heads for the gutter.
+  - Both games show a short how-to card the first time you play.
+  - Results are called out: strike, spare, split with its pins, gutter, balls potted, fouls and whose turn is next.
+  - Shots play faster: the engram's turn is brisk, the slow end of a pool roll speeds up, a bowling ball rolls in under 3 seconds, and Skip, Space or Enter shows the result at once.
+  - The game sounds play: pocket, cushion, rolling ball, pin crash, pin clatter and the sweep.
+  - A bowling game no longer disappears after the second ball of a frame.
 - The harp's standing spot in the music room keeps the engram's clearance from the harp, so the walk to it is always found.
 - Dressing at the wardrobe now changes the engram's clothes on screen as each piece goes on, instead of after a 30-second stand at the open door. The engram opens the door, takes each new piece from the rail, puts it on with its own motion (a top over the head, a jacket's sleeves, trousers, shoes, a hand through the hair), steps back and closes the door. Each piece takes 2.8 seconds and the swap happens mid-motion, so changing three pieces takes about 15 seconds from opening the door to closing it. Every open screen redraws at that moment, and a reload shows what is already on. A visit that only browses takes 9 seconds.
 - While the engram dresses, the status card reads "Getting dressed" and the activity log names what changed, for example "Got dressed: red sweater, grey trousers · Beard: goatee, brown". "Picking something to wear" is kept for a visit that only browses.
