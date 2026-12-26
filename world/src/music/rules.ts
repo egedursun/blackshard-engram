@@ -1,7 +1,7 @@
 export const MUSIC_RULES = {
   genres: ["pop", "rock", "metal", "punk", "jazz", "blues", "soul", "funk", "disco", "rnb", "hiphop", "electronic", "house", "lofi", "ambient", "classical", "country", "folk", "reggae", "latin"],
   perGenre: [6, 10] as const,
-  ambient: [10, 15] as const,
+  ambient: [30, 45] as const,
   totalBytes: [300_000_000, 500_000_000] as const,
   lufs: -18,
   lufsSlack: 1.5,
@@ -11,6 +11,9 @@ export const MUSIC_RULES = {
 };
 
 export const AMBIENT = {
+  parts: ["morning", "noon", "evening", "night"] as const,
+  minPool: 10,
+  recent: 8,
   tickMs: 500,
   firstMs: 4_000,
   gapMs: [20_000, 60_000] as const,

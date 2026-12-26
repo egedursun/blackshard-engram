@@ -54,6 +54,6 @@ export type CreditGroup = { key: Genre | "ambient"; tracks: Track[] };
 export function credits(): CreditGroup[] {
   const byTitle = (a: Track, b: Track) => a.title.localeCompare(b.title, "en") || a.artist.localeCompare(b.artist, "en");
   const groups: CreditGroup[] = GENRES.map((g) => ({ key: g, tracks: playerTracks(g).sort(byTitle) }));
-  groups.push({ key: "ambient", tracks: ambientTracks().sort(byTitle) });
+  groups.push({ key: "ambient", tracks: MUSIC.tracks.filter((t) => t.genre === null).sort(byTitle) });
   return groups.filter((g) => g.tracks.length > 0);
 }
