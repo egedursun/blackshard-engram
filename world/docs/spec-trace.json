@@ -14623,7 +14623,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_and_the_south_extension"
+    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_the_south_extension_and_into_the_bar"
    ],
    "vitest": [],
    "status": "OK"
