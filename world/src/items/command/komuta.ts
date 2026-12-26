@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "../furniture";
-import { C, G, M, block, brandMark, group, mat, put, shared } from "../kit";
+import { C, FLUSH, G, M, block, brandMark, group, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { GLASS_PANEL, band, bend, bentPlane, disc, glowMat, hash, many, merged, onArc, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
@@ -80,7 +80,7 @@ function hackerStation(s: Size): THREE.Group {
   const deskX = (deskL + deskR) / 2;
   block(g, deskW, H.top, s.d, M.shell(), [deskX, DESK_HEIGHT - H.top, 0], { name: "desk.top" });
   block(g, 0.04, DESK_HEIGHT - H.top, s.d - 0.04, M.shell(), [deskL + 0.02, 0, 0], { name: "desk.leg" });
-  block(g, 0.05, 0.012, s.d - 0.1, M.dark(), [deskL + 0.025, 0, 0], { name: "desk.foot" });
+  block(g, 0.05, 0.012, s.d - 0.1, M.dark(), [deskL + 0.02, 0, 0], { name: "desk.foot" });
   block(g, deskW - 0.06, 0.12, 0.03, M.shade(), [deskX + 0.01, DESK_HEIGHT - H.top - 0.12, -halfD + 0.05], { name: "desk.rail" });
   block(g, deskW - 0.08, 0.006, 0.004, glowMat(C.glow), [deskX, DESK_HEIGHT - 0.03, halfD + 0.0005], { name: "glow.edge" });
 
@@ -290,7 +290,7 @@ function plasmaCore(s: Size): THREE.Group {
 
   const con = group(g, [0, P.baseH, r - 0.045]);
   block(con, 0.12, 0.6, 0.06, M.shell(), [0, 0.03, 0], { name: "core.console" });
-  block(con, 0.16, 0.03, 0.08, M.dark(), [0, 0.0, 0], { name: "core.console.foot" });
+  block(con, 0.16, 0.03 + FLUSH, 0.08, M.dark(), [0, 0.0, 0], { name: "core.console.foot" });
   const head = group(con, [0, 0.66, 0.0]);
   head.rotation.x = 0.6;
   block(head, 0.38, 0.036, 0.22, M.shell(), [0, -0.04, 0], { name: "core.console.head" });
@@ -373,7 +373,7 @@ function switchPanel(s: Size): THREE.Group {
   const side = s.glass ? GLASS_PANEL() : M.shade();
   for (const sx of [-1, 1]) {
     block(g, 0.05, S.floor, s.d, M.dark(), [sx * (halfW - 0.035), 0, 0], { name: "switch.foot" });
-    block(g, 0.02, S.height - S.floor, S.bodyD, side, [sx * (halfW - 0.01), S.floor, S.bodyZ], { name: "panel.side" });
+    block(g, 0.02, S.height - S.floor - FLUSH, S.bodyD, side, [sx * (halfW - 0.01), S.floor, S.bodyZ], { name: "panel.side" });
   }
   const inner = s.w - 0.04;
   block(g, s.w + 0.01, 0.03, S.bodyD + 0.02, panel, [0, S.height - 0.03, S.bodyZ], { name: "panel.top" });
@@ -504,7 +504,7 @@ function planTable(s: Size): THREE.Group {
     return { p: [Math.sin(a) * (r - 0.03), top, Math.cos(a) * (r - 0.03)], r: [0, a, 0] };
   });
   many(g, G.bev(0.05, 0.014, 0.028, 0.004), M.dark(), nubs, "plan.emitter");
-  block(g, 0.2, 0.003, 0.28, mat(C.paper, { rough: 0.9 }), [0.13, top + 0.004, 0.08], { name: "plan.sheet", sharp: true });
+  block(g, 0.2, 0.003, 0.28, mat(C.paper, { rough: 0.9 }), [0.13, top + 0.004 + FLUSH, 0.08], { name: "plan.sheet", sharp: true });
   return g;
 }
 

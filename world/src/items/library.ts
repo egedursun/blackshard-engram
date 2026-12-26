@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "./furniture";
-import { C, G, M, group, mat, put, type V3 } from "./kit";
+import { C, FLUSH, G, M, group, mat, put, type V3 } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES as THEME } from "../scene/theme";
 import { GLASS_PANEL, PROJECTION, band, merged, projectionBack } from "./command/parts";
@@ -80,7 +80,7 @@ function desk(g: THREE.Object3D, w: number, d: number): number {
   const leg = M.shade();
   put(g, G.bev(w, DESK_TOP, d), top, [0, DESK_HEIGHT - DESK_TOP / 2, 0], { name: "desk.top" });
   const legH = DESK_HEIGHT - DESK_TOP;
-  put(g, G.box(w - 0.06, 0.012, d - 0.06), M.trim(), [0, legH - 0.006, 0], { name: "desk.reveal" });
+  put(g, G.box(w - 0.06, 0.012, d - 0.06), M.trim(), [0, legH - 0.006 - FLUSH, 0], { name: "desk.reveal" });
   for (const sx of [-1, 1]) {
     put(g, G.bev(0.04, legH, d - 0.04), leg, [sx * (w / 2 - 0.035), legH / 2, 0], { name: "desk.side" });
     put(g, G.bev(0.05, 0.012, d - 0.03, 0.004), M.trim(), [sx * (w / 2 - 0.035), 0.006, 0], { name: "desk.foot" });
@@ -171,7 +171,7 @@ function orbBench(s: Size): THREE.Group {
   }
   put(g, G.box(W - 0.06, 0.006, 0.006), M.glow(), [0, BENCH_HEIGHT - 0.056, D / 2 - 0.035], { name: "glow.edge" });
   const sz = -D / 2 + 0.017;
-  put(g, G.bev(W - 0.04, 0.05, 0.034), shell, [0, BENCH_HEIGHT + 0.025, sz], { name: "bench.splash" });
+  put(g, G.bev(W - 0.04 - 2 * FLUSH, 0.05, 0.034), shell, [0, BENCH_HEIGHT + 0.025, sz], { name: "bench.splash" });
   put(g, G.box(W - 0.1, 0.24, 0.012), M.glass(), [0, BENCH_HEIGHT + 0.17, sz], { name: "bench.splash.glass" });
   put(g, G.bev(W - 0.04, 0.022, 0.03, 0.006), M.chrome(), [0, BENCH_HEIGHT + 0.3, sz], { name: "bench.splash.cap" });
   for (const sx of [-1, 1]) put(g, G.bev(0.024, 0.27, 0.03, 0.005), M.chrome(), [sx * (W / 2 - 0.032), BENCH_HEIGHT + 0.165, sz], { name: "bench.splash.post" });
@@ -275,7 +275,7 @@ function hologram(s: Size): THREE.Group {
   put(g, G.bev(P0 - 0.05, 0.004, P0 - 0.05), M.glow(), [0, 0.052, 0], { name: "glow.base" });
   put(g, G.bev(0.72, 0.08, 0.72), shell, [0, 0.09, 0], { name: "holo.pedestal" });
   put(g, G.bev(0.54, 0.38, 0.54), shell, [0, 0.32, 0], { name: "holo.pedestal" });
-  put(g, G.bev(0.548, 0.012, 0.548), M.glow(), [0, 0.42, 0], { name: "glow.waist" });
+  put(g, G.bev(0.548 + 2 * FLUSH, 0.012, 0.548 + 2 * FLUSH), M.glow(), [0, 0.42, 0], { name: "glow.waist" });
   for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) put(g, G.bev(0.012, 0.3, 0.012), M.trim(), [x * 0.268, 0.29, z * 0.268], { name: "holo.seam" });
   put(g, G.bev(0.64, 0.09, 0.64), shell, [0, 0.555, 0], { name: "holo.pedestal" });
   put(g, G.bev(0.7, 0.12, 0.7), shell, [0, PEDESTAL_HEIGHT - 0.06, 0], { name: "holo.pedestal" });
@@ -433,7 +433,7 @@ function mailTube(s: Size): THREE.Group {
   const pipeBottom = chamberY + 0.34;
   const pipeTop = TUBE_TOP - 0.12;
   put(g, G.cyl(0.075, 0.075, pipeTop - pipeBottom, 28), M.glass(), [tx, (pipeTop + pipeBottom) / 2, tz], { name: "tube.pipe" });
-  for (const y of [pipeBottom + 0.02, 1.75, pipeTop - 0.02]) put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, y, tz], { name: "tube.joint" });
+  for (const y of [pipeBottom + 0.02, 1.75, pipeTop - 0.02 + FLUSH]) put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, y, tz], { name: "tube.joint" });
   put(g, G.cyl(0.05, 0.05, 0.16, 20), P.tone(2), [tx, 1.98, tz], { name: "tube.capsule" });
   const colZ = -D / 2 + 0.06;
   put(g, G.rbox(0.16, 1.62 - (H + 0.04), 0.1, 0.03), shell, [tx, (H + 0.04 + 1.62) / 2, colZ], { name: "tube.column" });
@@ -499,9 +499,9 @@ function magnetBoard(s: Size): THREE.Group {
       put(g, G.bev(0.24, 0.18, 0.002, 0.0006), P.paper(), [ox, oy, z + 0.001], { name: "face.card" });
       put(g, G.box(0.21, 0.13, 0.002), P.print(k + j), [ox, oy + 0.012, z + 0.0016], { name: "face.image" });
       if (j === n - 1) text.push({ p: [ox - 0.03, oy - 0.07, z + 0.0026], s: [0.15, 0.008, 0.001] });
-      put(g, G.box(0.21, 0.04, 0.002), mat(THEME.library.printShade, { rough: 0.6 }), [ox, oy - 0.033, z + 0.0026], { name: "face.band" });
+      put(g, G.box(0.21 - 2 * FLUSH, 0.04, 0.002), mat(THEME.library.printShade, { rough: 0.6 }), [ox, oy - 0.033, z + 0.0026], { name: "face.band" });
       put(g, G.cyl(0.016, 0.016, 0.002, 16), M.white(), [ox + 0.06, oy + 0.04, z + 0.0028], { rot: [Math.PI / 2, 0, 0], name: "face.sun" });
-      if (j === n - 1) magnets.push({ p: [ox, oy + 0.085, z + 0.006], r: [Math.PI / 2, 0, 0] });
+      if (j === n - 1) magnets.push({ p: [ox, oy + 0.085, z + 0.006 + 2 * FLUSH], r: [Math.PI / 2, 0, 0] });
     }
   });
   inst(g, G.box(1, 1, 1), M.trim(), text, "face.text");
@@ -552,7 +552,7 @@ function microfilm(s: Size): THREE.Group {
   put(head, G.box(0.5, 0.01, 0.004), M.glow(C.glow, 1.1), [0, -0.05, 0.124], { name: "glow.cursor" });
   const holes: Xf[] = [];
   for (const sy of [-1, 1]) {
-    put(head, G.box(0.5, 0.03, 0.003), M.ink(), [0, 0.01 + sy * 0.155, 0.1225], { name: "reader.sprocket" });
+    put(head, G.box(0.5 - 2 * FLUSH, 0.03, 0.003), M.ink(), [0, 0.01 + sy * (0.155 - FLUSH), 0.1225], { name: "reader.sprocket" });
     for (let k = 0; k < 11; k++) holes.push({ p: [-0.225 + k * 0.045, 0.01 + sy * 0.155, 0.1243], s: [0.016, 0.012, 0.002] });
   }
   inst(head, G.box(1, 1, 1), M.glow(C.glowSoft, 0.6), holes, "glow.sprocket");
@@ -585,17 +585,17 @@ function editingDesk(s: Size): THREE.Group {
       put(m, G.box(0.54, 0.15, 0.002), mat(vDeep, { rough: 0.4, glow: 0.7 }), [0, 0.077, 0.0185], { name: "glow.sky" });
       put(m, G.cyl(0.045, 0.045, 0.002, 28), mat(vSun, { rough: 0.4, glow: 1.3 }), [0.12, 0.03, 0.0192], { rot: [Math.PI / 2, 0, 0], name: "glow.sun" });
       const hills: Xf[] = [
-        { p: [-0.14, -0.01, 0.0196], r: [0, 0, Math.PI / 4], s: [0.13, 0.13, 0.002] },
-        { p: [0.04, -0.03, 0.0197], r: [0, 0, Math.PI / 4], s: [0.1, 0.1, 0.002] },
-        { p: [0.2, -0.02, 0.0196], r: [0, 0, Math.PI / 4], s: [0.09, 0.09, 0.002] },
+        { p: [-0.14, -0.01, 0.0195], r: [0, 0, Math.PI / 4], s: [0.13, 0.13, 0.002] },
+        { p: [0.04, -0.03, 0.0195], r: [0, 0, Math.PI / 4], s: [0.1, 0.1, 0.002] },
+        { p: [0.2, -0.02, 0.0195], r: [0, 0, Math.PI / 4], s: [0.09, 0.09, 0.002] },
       ];
       inst(m, G.box(1, 1, 1), mat(vMid, { rough: 0.4, glow: 1.0 }), hills, "glow.hills");
       put(m, G.box(0.54, 0.06, 0.002), mat(vDeep, { rough: 0.4, glow: 0.5 }), [0, -0.073, 0.0199], { name: "glow.ground" });
       const corners: Xf[] = [];
       for (const sx of [-1, 1])
         for (const sy of [-1, 1]) {
-          corners.push({ p: [sx * 0.235, sy * 0.115 + 0.01, 0.0202], s: [0.04, 0.005, 0.002] });
-          corners.push({ p: [sx * 0.253, sy * 0.097 + 0.01, 0.0202], s: [0.005, 0.04, 0.002] });
+          corners.push({ p: [sx * 0.235, sy * 0.115 + 0.01, 0.0203], s: [0.04, 0.005, 0.002] });
+          corners.push({ p: [sx * 0.253, sy * 0.097 + 0.01, 0.0203], s: [0.005, 0.04, 0.002] });
         }
       inst(m, G.box(1, 1, 1), M.glow(C.white, 1.0), corners, "glow.frame");
       put(m, G.box(0.54, 0.024, 0.002), M.ink(), [0, -0.123, 0.0185], { name: "monitor.track" });
@@ -702,7 +702,7 @@ function sortingTable(s: Size): THREE.Group {
   inst(g, G.box(1, 1, 1), mat(C.violet, { rough: 0.5 }), stamps, "sort.stamp");
   for (const sx of [-1, 1]) {
     put(g, G.bev(0.24, 0.05, 0.32), M.shade(), [sx * 0.27, H + 0.025, sx * 0.55], { name: "sort.tray" });
-    put(g, G.box(0.18, 0.02, 0.24), P.paper(), [sx * 0.27, H + 0.04, sx * 0.55], { name: "sort.pile" });
+    put(g, G.box(0.18, 0.02, 0.24), P.paper(), [sx * 0.27, H + 0.04 + FLUSH, sx * 0.55], { name: "sort.pile" });
   }
   return g;
 }

@@ -76,6 +76,14 @@ const r3 = (v: number) => Math.round(v * 1e4) / 1e4;
 
 export const BEVEL = { max: 0.016, ratio: 0.16, min: 0.002 };
 
+export const FLUSH = 0.001;
+
+export function layered(v: number, layer: number, layers: number): number {
+  const step = FLUSH * Math.max(1, layers);
+  const phase = (layer % Math.max(1, layers)) * FLUSH;
+  return Math.round((v - phase) / step) * step + phase;
+}
+
 export function bevelSize(w: number, h: number, d: number, b?: number): number {
   const lim = Math.min(w, h, d) / 2 - 1e-4;
   const want = b ?? Math.min(BEVEL.max, Math.min(w, h, d) * BEVEL.ratio);
@@ -276,13 +284,16 @@ export function foliage(parent: THREE.Object3D, at: V3, size: number, seed = 0, 
     [3, 0.17, 0.36, 0.42, 1],
     [1, 0, 0.3, 0.7, 2],
   ];
+  const layers = (o.tones ?? LEAF_TONES()).length;
   let k = 0;
   for (const [n, rad, sz, y, tone] of tiers)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.PI / 4 + seed * 0.9 + tone;
       const s = size * sz * (0.9 + 0.2 * hash(seed * 11 + k));
       const r = size * rad;
-      leafMesh(parent, cube(s), tone + (i % 2) * (tone === 0 ? 1 : 0), [at[0] + Math.cos(a) * r, at[1] + size * y + s * 0.44, at[2] + Math.sin(a) * r], o, turn(k));
+      const t = tone + (i % 2) * (tone === 0 ? 1 : 0);
+      const top = layered(at[1] + size * y + s * 0.88, t, layers);
+      leafMesh(parent, cube(s), t, [at[0] + Math.cos(a) * r, top - s * 0.44, at[2] + Math.sin(a) * r], o, turn(k));
       k++;
     }
 }
@@ -317,8 +328,10 @@ export function blooms(parent: THREE.Object3D, at: V3, spread: number, n: number
     const h = height * (0.6 + 0.4 * hash(seed + i * 7));
     const x = at[0] + Math.cos(a) * r;
     const z = at[2] + Math.sin(a) * r;
-    put(parent, G.box(0.006, h, 0.006), stem, [x, at[1] + h / 2, z], { name: "plant.stem" });
-    put(parent, G.bev(0.034, 0.022, 0.034, 0.005), colors[(i + seed) % colors.length], [x, at[1] + h + 0.008, z], { name: "plant.flower", rot: [0, a, 0] }).userData.season = "bloom";
+    const c = (i + seed) % colors.length;
+    const head = layered(at[1] + h + 0.019, c, colors.length) + FLUSH / 2 - 0.011;
+    put(parent, G.box(0.006, head - at[1], 0.006), stem, [x, (at[1] + head) / 2, z], { name: "plant.stem" });
+    put(parent, G.bev(0.034, 0.022, 0.034, 0.005), colors[c], [x, head, z], { name: "plant.flower", rot: [0, a, 0] }).userData.season = "bloom";
   }
 }
 
@@ -353,8 +366,9 @@ export function markGeometry(height: number, depth = 0): THREE.BufferGeometry {
     const v = [0, 2, 4].map((i) => [(p[i] - cx) * k, -(p[i + 1] - cy) * k]);
     const ccw = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0;
     c.set(f.color);
+    const z = depth + (f.layer ?? 0) * FLUSH;
     for (const q of ccw ? v : [v[0], v[2], v[1]]) {
-      pos.push(q[0], q[1], depth);
+      pos.push(q[0], q[1], z);
       col.push(c.r, c.g, c.b);
     }
   }
@@ -381,7 +395,7 @@ export function brandMark(parent: THREE.Object3D, height: number, at: V3, o: { r
     const p = f.points;
     const v = [0, 2, 4].map((i) => [(p[i] - cx) * k, -(p[i + 1] - cy) * k]);
     const ccw = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0;
-    for (const q of ccw ? v : [v[0], v[2], v[1]]) list.push(q[0], q[1], 0);
+    for (const q of ccw ? v : [v[0], v[2], v[1]]) list.push(q[0], q[1], (f.layer ?? 0) * FLUSH);
     byColor.set(f.color, list);
   }
   for (const [color, list] of byColor) {

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, block, mat, put } from "../../items/kit";
+import { FLUSH, G, block, mat, put } from "../../items/kit";
 import { FACET, prism, pyramid, ring, squarePot, stepHandle, voxel } from "../../items/facets";
 import { TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
@@ -50,7 +50,7 @@ function can(): THREE.Group {
   const body = P.copper();
   const top = -C.grip;
   block(o, C.r * 1.9, C.h, C.r * 1.5, body, [0, top - C.h, -0.01]);
-  block(o, C.r * 1.8, 0.012, C.r * 1.4, P.brass(), [0, top - 0.012, -0.01]);
+  block(o, C.r * 1.8, 0.012, C.r * 1.4, P.brass(), [0, top - 0.012 + FLUSH, -0.01]);
   block(o, C.r * 1.9 + 0.004, 0.014, C.r * 1.5 + 0.004, P.copperDeep(), [0, top - C.h, -0.01]);
   stepHandle(o, 0.05, 0.035, 0.014, P.brass(), [0, top, -0.01], "prop.handle", [0, Math.PI / 2, 0]);
   const base: [number, number, number] = [0, top - C.h * 0.7, C.r * 0.6];
@@ -68,7 +68,7 @@ function shears(open: boolean): THREE.Group {
   const a = open ? S.open : 0.03;
   put(o, G.bev(0.022, 0.09, 0.022), P.wood(), [-0.012, 0, -0.02], { rot: [Math.PI / 2, -a, 0], name: "prop.handle" });
   put(o, G.bev(0.022, 0.09, 0.022), mat(T.hose, { rough: 0.5 }), [0.012, -0.012, -0.02], { rot: [Math.PI / 2, a, 0], name: "prop.handle" });
-  put(o, G.bev(0.02, 0.012, 0.012), P.brass(), [0, -0.006, 0.03]);
+  put(o, G.bev(0.02, 0.012, 0.012), P.brass(), [0, -0.006 + FLUSH, 0.03]);
   block(o, 0.008, 0.004, S.blade, P.steel(), [-0.004 - Math.sin(a) * 0.03, -0.004, 0.03 + S.blade / 2 - 0.01], { rot: [0, a, 0], name: "prop.tip" });
   block(o, 0.008, 0.004, S.blade, P.steel(), [0.004 + Math.sin(a) * 0.03, -0.01, 0.03 + S.blade / 2 - 0.01], { rot: [0, -a, 0], name: "prop.tip" });
   return o;
@@ -172,13 +172,13 @@ function stemMesh(o: THREE.Group, id: string, x: number, lean: number): void {
   const head = (m: THREE.Material, size: [number, number, number]) => voxel(o, size, m, top, "prop.tip");
   if (id === "gul") {
     head(mat(T.rose, { rough: 0.4 }), [0.046, 0.042, 0.046]);
-    ring(o, 0.022, 0.012, 0.014, mat(T.roseDeep, { rough: 0.4 }), [top[0], top[1] + 0.012, top[2]], "prop.tip", [0, FACET.turn, 0]);
+    ring(o, 0.022 + FLUSH, 0.012, 0.014, mat(T.roseDeep, { rough: 0.4 }), [top[0], top[1] + 0.012, top[2]], "prop.tip", [0, FACET.turn, 0]);
   } else if (id === "lale") {
     const colors = [T.tulipRed, T.tulipYellow, T.tulipPink];
     head(mat(colors[Math.abs(Math.round(x * 100)) % colors.length], { rough: 0.35 }), [0.04, 0.056, 0.04]);
   } else if (id === "orkide") {
     for (let f = 0; f < 3; f++) voxel(o, [0.036, 0.03, 0.01], mat(T.orchid, { rough: 0.4 }), [top[0] + f * 0.025, top[1] - f * 0.03, top[2]], "prop.tip", [0, 0, FACET.turn]);
-    voxel(o, [0.014, 0.012, 0.012], mat(T.orchidLip, { rough: 0.4 }), [top[0], top[1] - 0.006, top[2] + 0.008], "");
+    voxel(o, [0.014, 0.012, 0.012], mat(T.orchidLip, { rough: 0.4 }), [top[0], top[1] - 0.006 - FLUSH, top[2] + 0.008], "");
   } else if (id === "aycicegi") {
     const face: [number, number, number] = [Math.PI / 2 - 0.4, 0, 0];
     put(o, G.bev(0.06, 0.014, 0.06), mat(T.sunDisc, { rough: 0.7 }), top, { rot: face, name: "prop.tip" });

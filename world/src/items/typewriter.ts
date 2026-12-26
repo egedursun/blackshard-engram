@@ -4,7 +4,7 @@ import { CHAIR_BACK, restingSeat, smooth, tuckedSeat } from "../anim/sequence";
 import { KEY_COLUMNS, KEY_ROWS, LINES_PER_PAGE, SPACE_KEY, STROKES_PER_LINE, lineWords } from "../anim/typing";
 import type { Item } from "../layout";
 import { TONES } from "../scene/theme";
-import { G, mat, shared } from "./kit";
+import { FLUSH, G, mat, shared } from "./kit";
 
 export const DESK_HEIGHT = 0.68;
 export const DESK_TOP = 0.035;
@@ -215,7 +215,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
     caps.setMatrixAt(i, m);
     m.compose(p.clone().add(up(0.0028)), tilt, one);
     rims.setMatrixAt(i, m);
-    m.compose(p.clone().add(up(0.0032)), tilt, one);
+    m.compose(p.clone().add(up(0.003 + FLUSH)), tilt, one);
     dots.setMatrixAt(i, m);
     m.compose(p.clone().add(up(-0.004)), slant, new THREE.Vector3(1, 1, leverLength[i]));
     levers.setMatrixAt(i, m);
@@ -359,7 +359,7 @@ function buildDesk(item: Item, accent: THREE.MeshStandardMaterial) {
   const stack = new THREE.Group();
   stack.name = "desk.stack";
   for (let i = 0; i < 6; i++) {
-    const s = mesh(G.box(0.205, 0.0035, 0.29), paperMat, 0, DESK_HEIGHT + 0.002 + i * 0.0036, 0);
+    const s = mesh(G.box(0.205, 0.0035, 0.29), paperMat, 0, DESK_HEIGHT + 0.002 + FLUSH + i * 0.0036, 0);
     s.rotation.y = Math.sin(i * 2.3) * 0.04;
     stack.add(s);
   }

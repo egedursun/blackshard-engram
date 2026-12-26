@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, M, mat, put, type V3 } from "../../items/kit";
+import { FLUSH, G, M, mat, put, type V3 } from "../../items/kit";
 import { SNACKS, kindOf, coverOf, type Snack } from "../../items/snacks";
 import { SNACK_TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
@@ -154,7 +154,7 @@ export function pieceInto(parent: THREE.Object3D, s: Snack, shape: string, p: Pi
       break;
     case "sheet":
       put(o, G.box(0.034, 0.0018, 0.034), food(P, 0.35), [0, 0, 0], { name: named(p.tip, "prop.tip") });
-      for (let i = 0; i < 3; i++) put(o, G.box(0.03, 0.0019, 0.0016), food(lighter(P, 0.18), 0.3), [0, 0.0001, (i - 1) * 0.01]);
+      for (let i = 0; i < 3; i++) put(o, G.box(0.03, 0.0019, 0.0016), food(lighter(P, 0.18), 0.3), [0, FLUSH / 2, (i - 1) * 0.01]);
       break;
     case "carrot":
       stickPiece(o, 0.06, 0.0055, food(P, 0.55), food(A, 0.55), p, 8);
@@ -166,7 +166,7 @@ export function pieceInto(parent: THREE.Object3D, s: Snack, shape: string, p: Pi
       break;
     case "celery":
       stickPiece(o, 0.06, 0.007, food(P, 0.55), food(P, 0.55), p, 7);
-      put(o, G.box(0.008, 0.004, 0.028), food(A, 0.75), [0, 0.004, -0.014]);
+      put(o, G.box(0.008, 0.004, 0.028), food(A, 0.75), [0, 0.004, -0.014 - FLUSH]);
       break;
     case "ring":
       put(o, G.torus(0.015, 0.0055, 18), food(P, 0.85), [0, 0, 0], { rot: [Math.PI / 2, 0, 0], name: named(p.tip, "prop.tip") });
@@ -228,7 +228,7 @@ export function pieceInto(parent: THREE.Object3D, s: Snack, shape: string, p: Pi
       break;
     case "crisp":
       flat(o, 0.017, 0.0028, food(P, 0.55), p, 18);
-      put(o, G.torus(0.017, 0.0016, 20), food(A, 0.5), [0, 0, 0], { rot: [Math.PI / 2, 0, 0] });
+      put(o, G.torus(0.017, 0.0014 + FLUSH, 20), food(A, 0.5), [0, 0, 0], { rot: [Math.PI / 2, 0, 0] });
       break;
     case "orange":
     case "mandarin":
@@ -297,7 +297,7 @@ function pouch(s: Snack): THREE.Group {
   const bag = mat(s.accent, { rough: 0.32, metal: 0.15 });
   put(o, G.rbox(S.w, S.h - S.strip, S.d, 0.012), bag, [cx, (S.h - S.strip) / 2 - cy, 0]);
   put(o, G.rbox(S.w * 0.74, S.h * 0.4, 0.003, 0.001), food(lighter(s.accent, 0.82), 0.5), [cx, S.h * 0.48 - cy, S.d / 2 + 0.0005]);
-  put(o, G.box(S.w * 0.74, 0.008, 0.0035), mat(SNACK_TONES.foil, { rough: 0.25, metal: 0.6 }), [cx, S.h * 0.27 - cy, S.d / 2 + 0.0006]);
+  put(o, G.box(S.w * 0.74 - 2 * FLUSH, 0.008, 0.0035), mat(SNACK_TONES.foil, { rough: 0.25, metal: 0.6 }), [cx, S.h * 0.27 - cy, S.d / 2 + 0.0006 + FLUSH / 2]);
   const icon = pieceInto(o, s, s.shape, { tip: false, k: 1 });
   icon.position.set(cx, S.h * 0.5 - cy, S.d / 2 + 0.006);
   icon.rotation.set(Math.PI / 2, 0, 0.3);
@@ -453,7 +453,7 @@ function cup(s: Snack): THREE.Group {
   put(o, G.cyl(S.top, S.bottom, S.h, 22), sleeve, [cx, S.h / 2 - cy, 0]);
   put(o, G.torus(S.top, 0.002, 24), mat(SNACK_TONES.ceramic, { rough: 0.3 }), [cx, S.h - cy, 0], { rot: [Math.PI / 2, 0, 0] });
   const fill = s.shape === "jelly" ? mat(s.colour, { rough: 0.12, opacity: 0.82 }) : food(s.colour, s.shape === "pudding" ? 0.3 : 0.55);
-  put(o, G.cyl(S.top - 0.002, S.bottom, S.h - 0.012, 22), fill, [cx, (S.h - 0.012) / 2 - cy, 0]);
+  put(o, G.cyl(S.top - 0.002, S.bottom - 0.002, S.h - 0.012, 22), fill, [cx, (S.h - 0.012) / 2 - cy, 0]);
   if (s.shape === "froyo") {
     put(o, G.cone(S.top * 0.78, 0.035, 18), food(s.colour, 0.55), [cx, S.h + 0.012 - cy, 0]);
     put(o, G.torus(S.top * 0.55, 0.008, 18), food(lighter(s.colour, 0.3), 0.55), [cx, S.h + 0.004 - cy, 0], { rot: [Math.PI / 2, 0, 0] });
@@ -562,15 +562,15 @@ function wrapper(s: Snack): THREE.Group {
   switch (s.shape) {
     case "tablet": {
       const o = wrapped(s, 0.05, 0.011, 0.11, food(s.colour, 0.35));
-      for (let i = 0; i < 3; i++) put(o, G.box(0.05, 0.012, 0.0015), food(darker(s.colour, 0.25), 0.4), [0, 0, -0.012 - i * 0.014]);
-      put(o, G.box(0.0015, 0.012, 0.05), food(darker(s.colour, 0.25), 0.4), [0, 0, -0.03]);
+      for (let i = 0; i < 3; i++) put(o, G.box(0.05 - 2 * FLUSH, 0.012, 0.0015), food(darker(s.colour, 0.25), 0.4), [0, 0, -0.012 - i * 0.014]);
+      put(o, G.box(0.0015, 0.012, 0.05 - 2 * FLUSH), food(darker(s.colour, 0.25), 0.4), [0, 0, -0.03]);
       return o;
     }
     case "bar":
       return wrapped(s, 0.03, 0.018, 0.11, food(s.colour, 0.45));
     case "wafer": {
       const o = wrapped(s, 0.034, 0.02, 0.1, food(s.colour, 0.75));
-      for (let i = 0; i < 3; i++) put(o, G.box(0.0345, 0.0025, 0.05), food(T.cream, 0.6), [0, -0.006 + i * 0.006, -0.025]);
+      for (let i = 0; i < 3; i++) put(o, G.box(0.034 + FLUSH, 0.0025, 0.05 - 2 * FLUSH), food(T.cream, 0.6), [0, -0.006 + i * 0.006, -0.025]);
       return o;
     }
     case "granola": {
@@ -585,7 +585,7 @@ function wrapper(s: Snack): THREE.Group {
     }
     case "ice_pop": {
       const o = twoPart(s, { geo: G.rbox(0.034, 0.016, 0.07, 0.008), m: mat(s.colour, { rough: 0.2 }), at: [0, 0, -0.04] }, { geo: G.rbox(0.008, 0.002, 0.05, 0.001), m: M.wood(), at: [0, 0, 0.02] });
-      put(o, G.rbox(0.035, 0.0165, 0.02, 0.008), mat(lighter(s.colour, 0.4), { rough: 0.2 }), [0, 0, -0.065]);
+      put(o, G.rbox(0.034 + FLUSH, 0.016 + FLUSH, 0.02, 0.008), mat(lighter(s.colour, 0.4), { rough: 0.2 }), [0, 0, -0.065]);
       return o;
     }
     default:
@@ -635,7 +635,7 @@ function treat(s: Snack): THREE.Group {
       return o;
     case "muffin":
       put(o, G.cyl(0.03, 0.023, 0.034, 18), food(A, 0.85), [0, 0.017, 0]);
-      for (let i = 0; i < 12; i++) put(o, G.box(0.002, 0.034, 0.003), food(darker(A, 0.1), 0.85), [Math.cos(i * 0.52) * 0.027, 0.017, Math.sin(i * 0.52) * 0.027], { rot: [0, -i * 0.52, 0] });
+      for (let i = 0; i < 12; i++) put(o, G.box(0.002, 0.034 - FLUSH, 0.003), food(darker(A, 0.1), 0.85), [Math.cos(i * 0.52) * 0.027, (0.034 - FLUSH) / 2, Math.sin(i * 0.52) * 0.027], { rot: [0, -i * 0.52, 0] });
       put(o, G.sphere(0.036, 18, 12), food(P, 0.85), [0, 0.04, 0], { scale: [1, 0.62, 1], name: "prop.tip" });
       for (let i = 0; i < 6; i++) put(o, G.sphere(0.0035, 6, 4), food(darker(P, 0.45), 0.6), [Math.cos(i * 1.05) * 0.018, 0.058, Math.sin(i * 1.05) * 0.018]);
       return o;
