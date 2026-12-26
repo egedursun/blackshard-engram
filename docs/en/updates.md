@@ -41,7 +41,7 @@ Updates follow the same order as the Collective address: an environment variable
 |---|---|
 | `BLACKSHARD_UPDATES=off` | Turns updates off entirely: no checks, no downloads, no installs, and a package saved before is discarded. The Updates row and the update screens say the organization manages updates. Any other value leaves updates on. |
 | `BLACKSHARD_UPDATE_URL` | The organization's own `latest.json`. Packages from it are verified with the same public key, so an organization mirrors BlackShard's signed packages; it can't sign its own. The address must be `https://` (a loopback `http://127.0.0.1`, `localhost` or `[::1]` address is accepted for local mirrors and tests). An invalid address is reported as such in the Updates row. |
-| none | The build default: `BLACKSHARD_DEFAULT_UPDATE_URL` at build time. Official builds use `https://github.com/egedursun/blackshard-engram/releases/latest/download/latest.json`. Builds without it, such as development builds, don't update themselves. |
+| none | The build default: `BLACKSHARD_DEFAULT_UPDATE_URL` at build time. Official builds use `https://github.com/egedursun/blackshard-engram/releases/latest/download/latest.json`. Builds without it, such as development builds, don't update themselves, and their Updates row and update screen say the build has no update address. |
 
 When the address is the organization's own, the "A new version is out" notice of a package that can't update itself asks the user to contact IT instead of opening BlackShard's release page.
 
@@ -57,7 +57,7 @@ In the data folder, under `updates/`:
 
 ## Snapshot before a database migration
 
-On its first start, a new version takes a `VACUUM INTO` snapshot of a database (a profile database or the profile list) before migrating it: `blackshard.db.before-update`. If the migration or the backfill after it fails, the database is put back from that snapshot exactly as it was and the app shows the error; the data stays as the previous version left it. Only the latest snapshot is kept; the next update replaces it. The snapshot is never exported or synced.
+On its first start, a new version takes a `VACUUM INTO` snapshot of a database (a profile database or the profile list) before migrating it: `blackshard.db.before-update`. If the migration or the backfill after it fails, the database is put back from that snapshot exactly as it was and the app shows the error; the data stays as the previous version left it. Only the latest snapshot is kept; the next update replaces it. The snapshot is never exported or synced. The snapshot is taken whenever any step is missing, also when only a lower step that arrived late is missing; a fresh database and one whose steps are all applied take none.
 
 ## Releases
 

@@ -351,7 +351,7 @@ describe("The contact frame", () => {
     expect(talk).toContain('"w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]"');
     expect(bubble.className).toContain("w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]");
     expect(entry.querySelector(".space-y-1")!.textContent).toContain("Ayşe");
-    expect(entry.textContent).not.toContain(COLLECTIVE_WORDS.tr.world.network);
+    expect(entry.textContent).not.toContain("Obsidian Collective");
   });
 
   it("a Collective notice and an offer note keep BlackShard's pill and notice framing", async () => {

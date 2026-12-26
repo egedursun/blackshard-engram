@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ArrowLeftRight, Lock, Power, Smartphone, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Globe, Lock, Power, Smartphone, UserRound, type LucideIcon } from "lucide-react";
 
 import { leaveAfterSync } from "@/lib/leave";
 import { api, toBackendError, type Profile } from "@/lib/api";
@@ -51,6 +51,7 @@ interface Props {
 export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave, onError }: Props) {
   const M = t.shell.accountMenu;
   const [others, setOthers] = useState<{ profile: Profile; runtime: ProfileRuntime }[]>([]);
+  const [waiting, setWaiting] = useState<Profile[]>([]);
   const [confirmLock, setConfirmLock] = useState(false);
   const [pairing, setPairing] = useState(false);
   useEffect(() => {
@@ -70,7 +71,9 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
         .then(([profiles, runtimes]) => {
           if (!alive) return;
           const open = new Map(runtimes.filter((r) => r.open && r.id !== profile.id).map((r) => [r.id, r]));
+          const waited = new Set(runtimes.filter((r) => r.worldWaiting && !r.open && r.id !== profile.id).map((r) => r.id));
           setOthers(profiles.filter((p) => open.has(p.id)).map((p) => ({ profile: p, runtime: open.get(p.id)! })));
+          setWaiting(profiles.filter((p) => waited.has(p.id)));
         })
         .catch(() => undefined);
     refresh();
@@ -118,7 +121,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
           >
             <BadgeAnchor className="grid">
               <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-10 rounded-lg shadow-none ring-0" />
-              {unseen > 0 && <NavDot label={t.profiles.users.unseen(unseen)} />}
+              {unseen > 0 ? <NavDot label={t.profiles.users.unseen(unseen)} /> : waiting.length > 0 && <NavDot tone="cyan" pulse label={M.worldWaitingFor(waiting.map((p) => p.displayName).join(", "))} />}
             </BadgeAnchor>
           </button>
         </Menu.Trigger>
@@ -152,6 +155,30 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
                     <ProfileCardAvatar profileId={other.id} initial={initialOf(other.displayName)} className="size-6 rounded-md text-[10.5px]" />
                     <span className="min-w-0 flex-1 truncate">{other.displayName}</span>
                     {runtime.unseen > 0 && <Badge count={runtime.unseen} />}
+                  </Menu.Item>
+                ))}
+              </>
+            )}
+            {waiting.length > 0 && (
+              <>
+                <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+                <Menu.Label className="px-2.5 pt-1.5 pb-1 text-[11.5px] font-medium text-muted-foreground">{M.worldWaiting}</Menu.Label>
+                {waiting.map((other) => (
+                  <Menu.Item
+                    key={other.id}
+                    data-world-waiting={other.id}
+                    onSelect={() => void leave(false, other.id)}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-foreground/90 outline-none select-none transition-colors data-[highlighted]:bg-accent data-[highlighted]:text-foreground"
+                  >
+                    <ProfileCardAvatar profileId={other.id} initial={initialOf(other.displayName)} className="size-6 rounded-md text-[10.5px]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{other.displayName}</span>
+                      <span className="mt-0.5 flex min-w-0 items-start gap-1 text-[11.5px] leading-4 font-medium text-brand-cyan">
+                        <Globe aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                        <span className="min-w-0">{t.profiles.users.worldWaiting}</span>
+                      </span>
+                    </span>
+                    <Lock aria-label={t.profiles.users.locked} className="size-3.5 shrink-0 text-muted-foreground" />
                   </Menu.Item>
                 ))}
               </>

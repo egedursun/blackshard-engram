@@ -158,6 +158,7 @@ mod tests {
 
         #[test]
         fn an_engram_leaves_through_the_ipc_and_comes_back_as_a_new_profile() {
+            let _serial = crate::state::lock(&crate::engram::tests::SERIAL);
             let signed = Signed::new("engram-ipc");
             let ipc = Ipc::new(
                 &signed.state,

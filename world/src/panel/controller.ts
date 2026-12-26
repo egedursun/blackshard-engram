@@ -1,3 +1,4 @@
+import type { GameApi } from "./games/api";
 import type { Alerts, AttachmentView, ConnectionChoice, EngramView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
 import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
@@ -42,6 +43,7 @@ export type Deps = {
   autostart?: (retry?: boolean) => Promise<Autostart | null>;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
+  games?: GameApi;
 };
 
 export type Pending = { key: number; name: string; size: number; mime: string; view: AttachmentView | null; preview: string | null; error: Text | null };
@@ -161,6 +163,8 @@ export class PanelController {
   private frame: Frame;
   private nextKey = 1;
   private asked = false;
+  private failedImages = new Set<number>();
+  private unsentImages: ScreenMessage[] = [];
   private told = new Set<number>();
   private announced = new Set<number>();
   private chosen = false;
@@ -317,6 +321,18 @@ export class PanelController {
     if (!this.ui.toasts.some((t) => t.id === id)) return;
     this.patch({ toasts: this.ui.toasts.filter((t) => t.id !== id) });
   };
+
+  imageFailed(attachment_id: number, stalled: boolean): void {
+    if (this.failedImages.has(attachment_id)) return;
+    this.failedImages.add(attachment_id);
+    const asked = this.deps.api.attachmentStatus?.(attachment_id) ?? Promise.resolve(null);
+    void asked
+      .catch(() => null)
+      .then((status) => {
+        const report: ScreenMessage = { type: "image_failed", attachment_id, status, stalled };
+        if (!this.say(report)) this.unsentImages.push(report);
+      });
+  }
 
   private say(message: ScreenMessage): boolean {
     return this.wire?.send(message) ?? false;
@@ -624,6 +640,7 @@ export class PanelController {
     if (s === "open") this.say({ type: "visibility", visible: !this.doc.hidden });
     if (s === "open" && this.state.selected !== null) this.say({ type: "conversation_open", conversation_id: this.state.selected });
     if (s === "open") for (const o of this.outbox.values()) this.say(o.message);
+    if (s === "open") this.unsentImages = this.unsentImages.filter((m) => !this.say(m));
     if (s === "closed" && this.queue.length) this.flush();
     if (s === "closed" && this.state.phase === "open") {
       void this.deps.api.session().then(
@@ -634,6 +651,15 @@ export class PanelController {
       );
     }
     this.emit();
+  }
+
+  private redress(): void {
+    void this.deps.api.settings().then(
+      (s) => {
+        if (s?.looks) character.serve(s.looks);
+      },
+      () => {},
+    );
   }
 
   receive(env: ServerEnvelope): void {
@@ -650,6 +676,7 @@ export class PanelController {
     let changed = false;
     for (const env of batch) {
       this.deps.onEvent?.(env);
+      if (env.event.type === "activity_state" && env.event.activity === "wardrobe" && env.event.status === "done") this.redress();
       if (this.ui.sending && (env.event.type === "message" || env.event.type === "chat_state" || env.event.type === "refused" || env.event.type === "conversation")) {
         this.doneSending(false);
         changed = true;

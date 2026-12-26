@@ -12,7 +12,7 @@ import { character } from "../../src/settings/character";
 import { BODY_KEY_PREFIX, LAST_CONNECTION_KEY } from "../../src/panel/desktop";
 
 const DENIZ: EngramView = { name: "Deniz", age: 36, photo: "/api/engram/7/photo?v=5", body: "female" };
-const signedIn = (engram: EngramView | null) => snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram } });
+const signedIn = (engram: EngramView | null) => snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram } });
 
 describe("the engram's identity", () => {
   it("names the engram in the header, the status card, the chat header and every answer, with its photo", async () => {
@@ -47,7 +47,7 @@ describe("the engram's identity", () => {
     r.push(signedIn(null));
     expect(r.$("[data-world-title]")!.textContent).toBe("Engram World");
     expect(r.$("[data-status-card] [data-engram-photo]")).toBeNull();
-    r.push({ type: "connection", connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { ...DENIZ, photo: "/api/engram/7/photo?v=9" } });
+    r.push({ type: "connection", connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: { ...DENIZ, photo: "/api/engram/7/photo?v=9" } });
     expect(r.$("[data-world-title]")!.textContent).toBe("Engram World · Deniz");
     expect(r.$("[data-status-card] [data-engram-photo] img")!.getAttribute("src")).toBe("/api/engram/7/photo?v=9");
   });

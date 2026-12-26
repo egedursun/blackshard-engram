@@ -4,7 +4,11 @@ use ts_rs::TS;
 pub mod books;
 pub mod calendar;
 pub mod games;
+pub mod greenhouse;
 pub mod here;
+pub mod meals;
+pub mod minigames;
+pub mod snacks;
 pub mod tv;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -23,6 +27,8 @@ pub enum Code {
     HooksSetup,
     HooksReconnect,
     WorldClosedUnreachable,
+    WorldClosedRestarting,
+    WorldClosedLocked,
     WorldClosedNoKey,
     WorldClosedNoScreen,
     AppChatsTaken,
@@ -62,6 +68,7 @@ pub enum Code {
     WorldNotOpen,
     LiveRobot,
     LiveBadInput,
+    LiveWear,
     ActivityBadInput,
     ActivityNotFound,
     LiveDescription,
@@ -103,6 +110,13 @@ pub enum Code {
     SpeechUnsupported,
     SpeechFailed,
     NoSpokenText,
+    GameGoing,
+    GameNone,
+    GameNotYourTurn,
+    GamePaused,
+    GameIllegal,
+    GameOfferGone,
+    GameNeedPause,
     SessionExpired,
     SessionRestarted,
 }
@@ -170,6 +184,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "BlackShard didn't report this job. In Chat settings → Tools, check that “Report job and tool steps” is on for the “Engram World” card; if it is, turn it off and on again.",
         ),
         Code::WorldClosedUnreachable => ("BlackShard cevap vermiyor, evren kapalı.", "BlackShard isn't answering, so the world is closed."),
+        Code::WorldClosedRestarting => ("BlackShard yeniden başlıyor, evren kapalı.", "BlackShard is restarting, so the world is closed."),
+        Code::WorldClosedLocked => ("BlackShard'da oturum kapalı, evren kapalı.", "BlackShard is signed out, so the world is closed."),
         Code::WorldClosedNoKey => ("Geçerli anahtar kalmadı, evren kapalı.", "No valid key is left, so the world is closed."),
         Code::WorldClosedNoScreen => ("Açık ekran yok, evren kapalı.", "No screen is open, so the world is closed."),
         Code::AppChatsTaken => (
@@ -290,14 +306,18 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag ya da treadmill olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. Yalnızca stop da verilebilir.",
             "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag or treadmill, channel only applies to tv and is one of the listed channels, book only applies to read: title has at most 120 characters, author at most 80, and genre is one of the listed genres. stop may also be given alone.",
         ),
+        Code::LiveWear => (
+            "Bunu giyemezsin. Her parça kendi yerine giyilir, elbise, tulum ve bornoz üst ve altla birlikte giyilmez, üstünde bir üst ya da ceket ve bir alt ya da tek parça olur, renk ve desen yalnızca alan parçalara verilir.",
+            "You can't wear that. Each piece goes in its own place, a dress, jumpsuit or bathrobe isn't worn with a top or a bottom, you wear a top or a jacket and a bottom or a one-piece, and only pieces that take a colour or a pattern get one.",
+        ),
         Code::ActivityBadInput => (
             "activity girdisi geçersiz. Zamanlar ISO 8601'dir, kind tool, life ya da leisure, actor agent ya da robot, sort newest, oldest, longest, shortest ya da (query ile) relevance olur, limit en fazla 100'dür.",
             "The activity input is not valid. Times are ISO 8601, kind is tool, life or leisure, actor is agent or robot, sort is newest, oldest, longest, shortest or (with a query) relevance, and limit is at most 100.",
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. video_game, pool, darts, foosball, table_tennis, arcade ve pinball oyun odasında olur ve 5-15 dakika sürer; her oyun rastgele bir sonuçla biter. pool, table_tennis ve foosball'da o an işi olmayan bir robot karşı tarafta oynar; boşta robot yoksa tek başına alıştırma yapılır, o robota bir iş gelirse oyun biter. video_game konsolda oynanır; game ile oyun verilebilir: title oyunun adı, genre türüdür (platform, racing, action, adventure, rpg, strategy, simulation, farming, city_building, sports, fighting, shooter, survival, horror, puzzle, rhythm, card, retro_arcade). Tür verilmezse World bir tür seçer; ekranda türün görüntüsü oynar, oyunun adı ekrana yazılmaz. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5), kestirmede (5-30, verilmezse 15) ve oyun odasındaki oyunlarda (5-15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar. guitar, violin, piano, harp ve flute müzik odasında o çalgıyı çalar ve hiçbir ihtiyacı değiştirmez.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, video_game, pool, darts, foosball, table_tennis, arcade, pinball. These change no need. Coffee, wine, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. video_game, pool, darts, foosball, table_tennis, arcade and pinball happen in the game room and last 5-15 minutes; every game ends with a random result. In pool, table_tennis and foosball a robot with no job at the moment plays on the other side; with no idle robot it is practice alone, and if that robot gets a job the game ends. video_game is played on the console; game names the game: title is the game's name, genre its genre (platform, racing, action, adventure, rpg, strategy, simulation, farming, city_building, sports, fighting, shooter, survival, horror, puzzle, rhythm, card, retro_arcade). Without a genre the World picks one; the screen shows that genre's picture and never the game's name. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5), nap (5-30, 15 when not given) and the game room games (5-15). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends. guitar, violin, piano, harp and flute play that instrument in the music room and change no need.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. Yeni bir mesaj ya da iş gelmesi süren etkinliğe ve sıraya dokunmaz; yalnızca uyku ve kestirme bir işle uyanır. Bedenle yapılan bir araç uzun bir etkinliği keser, kısa olanın (drink, shower, brush, toilet) bitmesini bekler. stop: true dışındaki her kesilmede sıra kaldığı yerden sırasıyla sürer. Başlamış bir ihtiyaç etkinliği kesilse de ihtiyacı tam karşılar. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, bar, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, bardaki içkiler, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. bar barda kendine bir içki hazırlayıp içmektir; drink ile içki verilebilir (beer, red_wine, white_wine, rose_wine, champagne, cider, sangria, sake, soju, whisky, vodka, rum, tequila, gin, cognac, liqueur, gin_tonic, margarita, mojito, martini, negroni, aperol_spritz, old_fashioned, whiskey_sour, espresso_martini, pina_colada, bloody_mary, cosmopolitan), verilmezse içkiyi World seçer. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. drink yemek sentezleyicisinde hazırlanan soğuk ve alkolsüz bir içecektir; beverage ile içecek verilebilir (water, mineral_water, lemon_water, coconut_water, cola, diet_cola, gazoz, orange_soda, tonic, ginger_ale, energy_drink, sports_drink, lemonade, iced_tea, orange_juice, apple_juice, grape_juice, pineapple_juice, pomegranate_juice, tomato_juice, carrot_juice, green_juice, smoothie, milkshake, protein_shake, milk, almond_milk, oat_milk, chocolate_milk, ayran, kefir, lassi, kombucha, horchata, bubble_tea), verilmezse içeceği World seçer. coffee kahve makinesinde hazırlanan sıcak bir içecektir; brew ile içecek verilebilir (espresso, americano, filter_coffee, latte, cappuccino, flat_white, macchiato, mocha, iced_latte, cold_brew, frappe, green_tea, earl_grey, milk_tea, masala_chai, matcha_latte, chamomile_tea, mint_tea, ginger_tea, hibiscus_tea, mate, hot_chocolate, hot_apple_juice), verilmezse içeceği World seçer. wine şarap köşesinde bir kadeh şaraptır; wine ile şarap verilebilir (red_wine, white_wine, rose_wine), verilmezse şarabı World seçer. İçeceğin adı onun hazırlandığı yeri belirler: soğuk listedeki bir ad sentezleyicide, sıcak listedeki bir ad kahve makinesinde hazırlanır. Susuzluğu yalnızca soğuk listedekiler giderir. beverage ya da brew olarak black_tea terastaki semaverde çay, turkish_coffee kum ocağında Türk kahvesi olur. snack ile yiyecek, fruit ile meyve adıyla verilebilir (seçenekler şemada), verilmezse World seçer. eat ile meal yemeğin adını verir (seçenekler şemada); verilmezse World yerel saate göre seçer: sabah kahvaltılık, öğlen ve akşam ana yemek. Her yemek açlığı aynı ölçüde giderir. meal: ice_cream terastaki dondurma tezgâhına gider. video_game, pool, darts, foosball, table_tennis, arcade ve pinball oyun odasında olur ve 5-15 dakika sürer; her oyun rastgele bir sonuçla biter. pool, table_tennis ve foosball'da o an işi olmayan bir robot karşı tarafta oynar ve sonuçtaki opponent onun adıdır; boşta robot yoksa tek başına alıştırma yapılır ve opponent boştur. Başlattığın yardımcılar (agent_run) evdeki başka robotlardır; onların işi oyunu bitirmez. video_game konsolda oynanır; game ile oyun verilebilir: title oyunun adı, genre türüdür (platform, racing, action, adventure, rpg, strategy, simulation, farming, city_building, sports, fighting, shooter, survival, horror, puzzle, rhythm, card, retro_arcade). Tür verilmezse World bir tür seçer; ekranda türün görüntüsü oynar, oyunun adı ekrana yazılmaz. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5), kestirmede (5-30, verilmezse 15) ve oyun odasındaki oyunlarda (5-15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. wardrobe yatak odasındaki dolabın başında giyinmektir; wear ile ne giyileceği verilebilir: shortcut hazır bir kombin, colour onun rengi, pieces giyilecek parçalar (piece, colour, pattern), remove çıkarılacak yerler ya da parçalardır. Her parça kendi yerine giyilir, elbise, tulum ve bornoz üst ve altla birlikte giyilmez. wear verilmezse ne giyileceğini World seçer. Yeni kıyafet giyinme bitince üstünde olur. Uyku bu iş bitince başlar. guitar, violin, piano, harp ve flute müzik odasında o çalgıyı çalar ve hiçbir ihtiyacı değiştirmez.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. A new message or job arriving leaves the running activity and the queue as they are; only sleep and nap wake for a job. A tool that needs the body cuts a long activity and waits for a short one (drink, shower, brush, toilet) to end. On any cut other than stop: true the queue goes on in order from where it was. A need activity that has started meets its need in full even when it is cut. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, bar, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, video_game, pool, darts, foosball, table_tennis, arcade, pinball. These change no need. Coffee, wine, bar drinks, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. bar is making yourself a drink at the bar and drinking it; drink names the drink (beer, red_wine, white_wine, rose_wine, champagne, cider, sangria, sake, soju, whisky, vodka, rum, tequila, gin, cognac, liqueur, gin_tonic, margarita, mojito, martini, negroni, aperol_spritz, old_fashioned, whiskey_sour, espresso_martini, pina_colada, bloody_mary, cosmopolitan), and without it the World picks one. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. drink is a cold, non-alcoholic drink made at the food synthesizer; beverage names it (water, mineral_water, lemon_water, coconut_water, cola, diet_cola, gazoz, orange_soda, tonic, ginger_ale, energy_drink, sports_drink, lemonade, iced_tea, orange_juice, apple_juice, grape_juice, pineapple_juice, pomegranate_juice, tomato_juice, carrot_juice, green_juice, smoothie, milkshake, protein_shake, milk, almond_milk, oat_milk, chocolate_milk, ayran, kefir, lassi, kombucha, horchata, bubble_tea), and without it the World picks one. coffee is a hot drink made at the coffee machine; brew names it (espresso, americano, filter_coffee, latte, cappuccino, flat_white, macchiato, mocha, iced_latte, cold_brew, frappe, green_tea, earl_grey, milk_tea, masala_chai, matcha_latte, chamomile_tea, mint_tea, ginger_tea, hibiscus_tea, mate, hot_chocolate, hot_apple_juice), and without it the World picks one. wine is a glass of wine at the wine corner; wine names the wine (red_wine, white_wine, rose_wine), and without it the World picks one. Where a drink is made follows its name: a name from the cold list is made at the synthesizer, a name from the hot list at the coffee machine. Only the cold list quenches thirst. Given as beverage or brew, black_tea is tea at the samovar on the terrace and turkish_coffee is Turkish coffee at the hot-sand stove. snack names the snack and fruit names the fruit (the choices are in the schema), and without one the World picks. eat takes meal to name the dish (the choices are in the schema); without one the World picks by local time: a breakfast dish in the morning, a main dish at noon and in the evening. Every dish ends hunger by the same amount. meal: ice_cream goes to the ice cream counter on the terrace. video_game, pool, darts, foosball, table_tennis, arcade and pinball happen in the game room and last 5-15 minutes; every game ends with a random result. In pool, table_tennis and foosball a robot with no job at the moment plays on the other side, and opponent in the result is its name; with no idle robot it is practice alone and opponent is null. The helpers you start (agent_run) are other robots of the house; their work does not end the game. video_game is played on the console; game names the game: title is the game's name, genre its genre (platform, racing, action, adventure, rpg, strategy, simulation, farming, city_building, sports, fighting, shooter, survival, horror, puzzle, rhythm, card, retro_arcade). Without a genre the World picks one; the screen shows that genre's picture and never the game's name. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5), nap (5-30, 15 when not given) and the game room games (5-15). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. wardrobe is getting dressed at the wardrobe in the bedroom; wear says what to put on: shortcut is a ready outfit and colour its colour, pieces are the pieces to put on (piece, colour, pattern), remove names places or pieces to take off. Each piece goes in its own place, and a dress, jumpsuit or bathrobe isn't worn with a top or a bottom. Without wear the World picks what to wear. The new clothes are on once dressing ends. Sleep starts when this job ends. guitar, violin, piano, harp and flute play that instrument in the music room and change no need.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -355,6 +375,13 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
         Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
         Code::HooksVersion => ("BlackShard kanca protokolü {theirs} ile, Engram World {ours} ile konuşuyor. Protokoller uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelle.", "BlackShard speaks hook protocol {theirs}, Engram World speaks {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
+        Code::GameGoing => ("Zaten süren bir oyun var.", "A game is already going on."),
+        Code::GameNone => ("Süren bir oyun yok.", "No game is going on."),
+        Code::GameNotYourTurn => ("Hamle sırası sende değil.", "It is not your move."),
+        Code::GamePaused => ("Oyun duraklatılmış.", "The game is paused."),
+        Code::GameIllegal => ("Bu hamle kurallara uymuyor.", "This move is not legal."),
+        Code::GameOfferGone => ("Bu teklif artık geçerli değil.", "This offer is no longer open."),
+        Code::GameNeedPause => ("Oyun, ihtiyacı giderilince kendiliğinden sürecek.", "The game goes on by itself once the need is met."),
     }
 }
 
@@ -423,7 +450,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 55] = [
+pub const PHRASES: [Phrase; 59] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -480,6 +507,11 @@ pub const PHRASES: [Phrase; 55] = [
     phrase("read", ("kitap okudum", "read a book"), ("kitap okumak", "my reading")),
     phrase("wine", ("şarap içtim", "had a glass of wine"), ("şarap", "my wine")),
     phrase(
+        "bar",
+        ("barda {drink} hazırlayıp içtim", "made myself {a_drink} at the bar and drank it"),
+        ("bardaki {drink}", "my {drink} at the bar"),
+    ),
+    phrase(
         "wardrobe",
         ("gardırobu karıştırdım", "looked through the wardrobe"),
         ("gardırop", "the wardrobe"),
@@ -506,6 +538,21 @@ pub const PHRASES: [Phrase; 55] = [
         ("çamaşır makinesi", "the washing machine"),
     ),
     phrase("chess", ("satranç oynadım", "played chess"), ("satranç", "my chess game")),
+    phrase(
+        "darts_game",
+        ("seninle dart oynadım", "played darts with you"),
+        ("seninle dart", "my game of darts with you"),
+    ),
+    phrase(
+        "pool_game",
+        ("seninle bilardo oynadım", "played pool with you"),
+        ("seninle bilardo", "my game of pool with you"),
+    ),
+    phrase(
+        "board_game",
+        ("seninle masa oyunu oynadım", "played a board game with you"),
+        ("seninle masa oyunu", "my board game with you"),
+    ),
     phrase(
         "planet",
         ("gezegen maketini çevirdim", "spun the planet model"),
@@ -580,6 +627,27 @@ pub const PHRASES: [Phrase; 55] = [
     ),
     phrase("pinball", ("pinball oynadım", "played pinball"), ("pinball", "my pinball game")),
 ];
+
+pub const NAMED: [Phrase; 3] = [
+    phrase("drink", ("mutfakta {drink} içtim", "drank {a_drink} in the kitchen"), ("{drink}", "my {drink}")),
+    phrase(
+        "coffee",
+        (
+            "kahve makinesinde {drink} hazırlayıp içtim",
+            "made {a_drink} at the coffee machine and drank it",
+        ),
+        ("{drink}", "my {drink}"),
+    ),
+    phrase(
+        "wine",
+        ("şarap köşesinde {drink} içtim", "had a glass of {drink} at the wine corner"),
+        ("{drink}", "my {drink}"),
+    ),
+];
+
+pub fn named_of(kind: &str) -> Option<&'static Phrase> {
+    NAMED.iter().find(|p| p.kind == kind)
+}
 
 pub const NAP_PLACES: [(&str, (&str, &str)); 5] = [
     ("sofa", ("kanepede", "on the sofa")),
@@ -672,6 +740,7 @@ pub fn phrase_of(kind: &str) -> Option<&'static Phrase> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LifeWords {
+    SomeDrink,
     Done,
     Forced,
     Minutes,
@@ -685,6 +754,7 @@ pub enum LifeWords {
     Woke,
     HalfCut,
     HalfInterrupted,
+    MetInterrupted,
     ReasonCut,
     ReasonCancelled,
     ReasonClosed,
@@ -692,6 +762,7 @@ pub enum LifeWords {
 
 pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
     match words {
+        LifeWords::SomeDrink => ("bir içki", "drink"),
         LifeWords::Done => ("{past}.", "I {past}."),
         LifeWords::Forced => ("Dayanamadım, gidip {past}.", "I couldn't hold out, so I {past}."),
         LifeWords::Minutes => ("{minutes} dakika {past}.", "I {past} for {minutes} minutes."),
@@ -711,6 +782,7 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
         LifeWords::Woke => ("Kestirirken uyandım.", "I woke up from my nap."),
         LifeWords::HalfCut => ("{past}.", "I {past}."),
         LifeWords::HalfInterrupted => ("Bu iş gelince {past}.", "This job came in, so I {past}."),
+        LifeWords::MetInterrupted => ("{past}; bu iş o sırada geldi.", "I {past}; this job came in meanwhile."),
         LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
         LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
         LifeWords::ReasonClosed => ("evren kapandı", "the world closed"),
@@ -901,7 +973,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 95] = [
+    const ALL: [Code; 105] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -915,6 +987,8 @@ mod tests {
         Code::HooksSetup,
         Code::HooksReconnect,
         Code::WorldClosedUnreachable,
+        Code::WorldClosedRestarting,
+        Code::WorldClosedLocked,
         Code::WorldClosedNoKey,
         Code::WorldClosedNoScreen,
         Code::AppChatsTaken,
@@ -950,6 +1024,7 @@ mod tests {
         Code::WorldNotOpen,
         Code::LiveRobot,
         Code::LiveBadInput,
+        Code::LiveWear,
         Code::ActivityBadInput,
         Code::ActivityNotFound,
         Code::LiveDescription,
@@ -997,6 +1072,13 @@ mod tests {
         Code::NoSpokenText,
         Code::SessionExpired,
         Code::SessionRestarted,
+        Code::GameGoing,
+        Code::GameNone,
+        Code::GameNotYourTurn,
+        Code::GamePaused,
+        Code::GameIllegal,
+        Code::GameOfferGone,
+        Code::GameNeedPause,
     ];
 
     #[test]
@@ -1050,6 +1132,7 @@ mod tests {
             LifeWords::Woke,
             LifeWords::HalfCut,
             LifeWords::HalfInterrupted,
+            LifeWords::MetInterrupted,
             LifeWords::ReasonCut,
             LifeWords::ReasonCancelled,
             LifeWords::ReasonClosed,
@@ -1061,7 +1144,7 @@ mod tests {
 
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
-        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. video_game, pool, darts, foosball, table_tennis, arcade ve pinball oyun odasında olur ve 5-15 dakika sürer; her oyun rastgele bir sonuçla biter."));
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, bar, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, bardaki içkiler, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. bar barda kendine bir içki hazırlayıp içmektir; drink ile içki verilebilir (beer, red_wine, white_wine, rose_wine, champagne, cider, sangria, sake, soju, whisky, vodka, rum, tequila, gin, cognac, liqueur, gin_tonic, margarita, mojito, martini, negroni, aperol_spritz, old_fashioned, whiskey_sour, espresso_martini, pina_colada, bloody_mary, cosmopolitan), verilmezse içkiyi World seçer. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. drink yemek sentezleyicisinde hazırlanan soğuk ve alkolsüz bir içecektir; beverage ile içecek verilebilir (water, mineral_water, lemon_water, coconut_water, cola, diet_cola, gazoz, orange_soda, tonic, ginger_ale, energy_drink, sports_drink, lemonade, iced_tea, orange_juice, apple_juice, grape_juice, pineapple_juice, pomegranate_juice, tomato_juice, carrot_juice, green_juice, smoothie, milkshake, protein_shake, milk, almond_milk, oat_milk, chocolate_milk, ayran, kefir, lassi, kombucha, horchata, bubble_tea), verilmezse içeceği World seçer. coffee kahve makinesinde hazırlanan sıcak bir içecektir; brew ile içecek verilebilir (espresso, americano, filter_coffee, latte, cappuccino, flat_white, macchiato, mocha, iced_latte, cold_brew, frappe, green_tea, earl_grey, milk_tea, masala_chai, matcha_latte, chamomile_tea, mint_tea, ginger_tea, hibiscus_tea, mate, hot_chocolate, hot_apple_juice), verilmezse içeceği World seçer. wine şarap köşesinde bir kadeh şaraptır; wine ile şarap verilebilir (red_wine, white_wine, rose_wine), verilmezse şarabı World seçer. İçeceğin adı onun hazırlandığı yeri belirler: soğuk listedeki bir ad sentezleyicide, sıcak listedeki bir ad kahve makinesinde hazırlanır. Susuzluğu yalnızca soğuk listedekiler giderir. beverage ya da brew olarak black_tea terastaki semaverde çay, turkish_coffee kum ocağında Türk kahvesi olur. snack ile yiyecek, fruit ile meyve adıyla verilebilir (seçenekler şemada), verilmezse World seçer. eat ile meal yemeğin adını verir (seçenekler şemada); verilmezse World yerel saate göre seçer: sabah kahvaltılık, öğlen ve akşam ana yemek. Her yemek açlığı aynı ölçüde giderir. meal: ice_cream terastaki dondurma tezgâhına gider. video_game, pool, darts, foosball, table_tennis, arcade ve pinball oyun odasında olur ve 5-15 dakika sürer; her oyun rastgele bir sonuçla biter."));
     }
 
     #[test]
@@ -1111,7 +1194,7 @@ mod tests {
         assert_eq!(Lang::parse("de"), None);
     }
 
-    const CLONE_CODES: [Code; 32] = [
+    const CLONE_CODES: [Code; 33] = [
         Code::BadRequest,
         Code::Storage,
         Code::Internal,
@@ -1129,6 +1212,7 @@ mod tests {
         Code::WorldNotOpen,
         Code::LiveRobot,
         Code::LiveBadInput,
+        Code::LiveWear,
         Code::ActivityBadInput,
         Code::ActivityNotFound,
         Code::LiveDescription,
@@ -1179,12 +1263,19 @@ mod tests {
         "feel free",
     ];
 
-    const ALLOWED: [(&str, &str); 5] = [
+    const ALLOWED: [(&str, &str); 12] = [
         ("here item dna_helix tr", "-meli/-malı"),
         ("MemoryWords::System tr", "söyle"),
         ("MemoryWords::System tr", "gerek"),
         ("MemoryWords::System tr", "devam et"),
         ("MemoryWords::System en", "remember"),
+        ("meal apple_pie name tr", "-meli/-malı"),
+        ("meal apple_pie Ate tr", "-meli/-malı"),
+        ("meal apple_pie Noun tr", "-meli/-malı"),
+        ("meal apple_pie Eating tr", "-meli/-malı"),
+        ("snack caramels acc tr", "-meli/-malı"),
+        ("snack caramels Left tr", "-meli/-malı"),
+        ("snack caramels LeftForJob tr", "-meli/-malı"),
     ];
 
     fn spaced(text: &str, lang: Lang) -> String {
@@ -1228,6 +1319,22 @@ mod tests {
             all.push((format!("{} past", p.kind), p.past.0, p.past.1));
             all.push((format!("{} noun", p.kind), p.noun.0, p.noun.1));
         }
+        let own = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        for p in &NAMED {
+            for id in crate::choices::accepted(p.kind) {
+                let Some((tr, en, a)) = crate::life::beverage_words(id) else { continue };
+                let said = |t: &str| {
+                    t.replace("{a_drink}", &a)
+                        .replace("{drink}", if t == p.past.0 || t == p.noun.0 { tr } else { en })
+                };
+                all.push((format!("{} {id} past", p.kind), own(said(p.past.0)), own(said(p.past.1))));
+                all.push((format!("{} {id} noun", p.kind), own(said(p.noun.0)), own(said(p.noun.1))));
+                all.push((format!("{} {id} name", p.kind), tr, own(a.clone())));
+                if let Some((dt, de)) = crate::text::here::doing_named(p.kind, id) {
+                    all.push((format!("{} {id} doing", p.kind), own(dt), own(de)));
+                }
+            }
+        }
         for w in [
             LifeWords::Done,
             LifeWords::Forced,
@@ -1242,6 +1349,7 @@ mod tests {
             LifeWords::Woke,
             LifeWords::HalfCut,
             LifeWords::HalfInterrupted,
+            LifeWords::MetInterrupted,
             LifeWords::ReasonCut,
             LifeWords::ReasonCancelled,
             LifeWords::ReasonClosed,
@@ -1346,6 +1454,29 @@ mod tests {
                     let (tr, en) = crate::books::fact(&book, p);
                     all.push((format!("books {} {p}", b.title.en), leak(tr), leak(en)));
                 }
+            }
+        }
+        for w in crate::text::meals::ALL {
+            let (tr, en) = crate::text::meals::meal_words(w);
+            all.push((format!("MealWords::{w:?}"), tr, en));
+        }
+        for m in crate::rules::meals::MEALS {
+            all.push((format!("meal {} name", m.id), m.tr, m.en_a));
+            for w in crate::text::meals::ALL {
+                let (tr, en) = crate::text::meals::said(w, &m);
+                all.push((format!("meal {} {w:?}", m.id), leak(tr), leak(en)));
+            }
+        }
+        for w in crate::text::snacks::ALL {
+            let (tr, en) = crate::text::snacks::snack_words(w);
+            all.push((format!("SnackWords::{w:?}"), tr, en));
+        }
+        for s in crate::rules::snacks::SNACKS {
+            all.push((format!("snack {} name", s.id), s.tr, s.en));
+            all.push((format!("snack {} acc", s.id), s.acc, s.en_a));
+            for w in crate::text::snacks::ALL {
+                let (tr, en) = crate::text::snacks::said(w, &s);
+                all.push((format!("snack {} {w:?}", s.id), leak(tr), leak(en)));
             }
         }
         for (kind, form, (tr, en)) in crate::text::games::PASTIMES {

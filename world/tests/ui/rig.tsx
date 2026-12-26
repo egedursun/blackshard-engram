@@ -62,6 +62,7 @@ export function quietBackground(): void {
       const url = new URL(String(input), "http://world.test");
       const path = url.pathname;
       if (path === "/api/background/wait") return json({ cursor: "0", changed: false, tasks: false });
+      if (path === "/api/game") return json({ game: null, offer: null });
       if (path === "/api/made" && url.searchParams.get("kind") === "tasks") return before === NATIVE_FETCH ? json({ kind: "tasks", items: [], total: 0, next_offset: null }) : before(input, init);
       if (path.startsWith("/api/shells/") || path.startsWith("/api/helpers/")) return new Response(JSON.stringify({ error: null }), { status: 404, headers: { "content-type": "application/json" } });
       return before(input, init);
@@ -205,7 +206,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "", open: true, reason: null },
-    connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
+    connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [],
     items: [],
@@ -217,7 +218,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
 }
 
 export function named(name: string) {
-  return { connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
+  return { connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
 }
 
 export { ApiError };

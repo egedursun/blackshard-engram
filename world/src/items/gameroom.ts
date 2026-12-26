@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { TONES } from "../scene/theme";
-import { G, mat, put } from "./kit";
+import { FLUSH, G, mat, put } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 import { OPEN_FRONT, hinged } from "./access-rules";
 
@@ -47,7 +47,7 @@ function backing(g: THREE.Group, s: Size, h: number): number {
   const P = D.panel;
   const face = s.d / 2 - P.inset;
   const back = s.d - P.inset - P.slatDepth;
-  put(g, G.bev(s.w, h, back, 0.01), panelDeep(), [0, h / 2, -s.d / 2 + back / 2], { name: "panel.back" });
+  put(g, G.bev(s.w, h, back, 0.01), panelDeep(), [0, h / 2, -s.d / 2 + back / 2 + FLUSH], { name: "panel.back" });
   const n = Math.max(2, Math.floor(s.w / P.slats));
   for (let i = 0; i < n; i++) put(g, G.box(P.slat, h - 0.12, P.slatDepth), slatMat(), [-s.w / 2 + (s.w / n) * (i + 0.5), h / 2, face - P.slatDepth / 2], { name: "panel.slat" });
   put(g, G.bev(s.w + 0.02, P.cap, s.d, 0.008), frameMat(), [0, h + P.cap / 2, 0], { name: "panel.cap" });
@@ -100,7 +100,7 @@ function featureWall(s: Size): THREE.Group {
   const h = P.h;
   const z = backing(g, s, h);
   const strip = neon(v === 1 ? A.cyan : A.pink);
-  put(g, G.bev(s.w - 0.04, 0.02, 0.02, 0.004), strip, [0, h - 0.04, z + 0.01], { name: "glow.strip" });
+  put(g, G.bev(s.w - 0.04 - 2 * FLUSH, 0.02, 0.02, 0.004), strip, [0, h - 0.04, z + 0.01 + FLUSH], { name: "glow.strip" });
   bar(g, -s.w / 2 + 0.06, 0.16, s.w / 2 - 0.06, 0.16, z, neon(v === 1 ? A.pink : A.violet));
   const n = Math.floor(s.w / P.sconceEvery);
   for (let k = 0; k <= n; k++) {
@@ -185,7 +185,7 @@ function snackShelf(s: Size): THREE.Group {
   const S = D.shelf;
   const side = wood();
   for (const x of [-s.w / 2 + 0.015, s.w / 2 - 0.015]) put(g, G.bev(0.03, S.h, s.d, 0.006), side, [x, S.h / 2, 0], { name: "shelf.side" });
-  put(g, G.box(s.w - 0.03, S.h - 0.02, 0.012), panelDeep(), [0, S.h / 2, -s.d / 2 + 0.006], { name: "shelf.back" });
+  put(g, G.box(s.w - 0.03, S.h - 0.02, 0.012), panelDeep(), [0, S.h / 2, -s.d / 2 + 0.006 + FLUSH], { name: "shelf.back" });
   const colors = A.snacks.map((c) => mat(c, { rough: 0.6 }));
   for (let l = 0; l < S.levels; l++) {
     const y = 0.06 + l * ((S.h - 0.1) / (S.levels - 1));
