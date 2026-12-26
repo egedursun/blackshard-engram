@@ -12,6 +12,28 @@ type Titled = { title: string; body: string };
 type Section = { kicker: string; title: string; body?: string };
 type Fact = { value: string; label: string };
 
+export type PlanCopy = {
+  label: string;
+  idleTitle: string;
+  idleBody: string;
+  open: string;
+  stats: Record<"rooms" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
+  purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
+  size: string;
+  area: string;
+  between: string;
+  here: string;
+  needs: string;
+  pastimes: string;
+  tools: string;
+  more: string;
+  moreOne: string;
+  items: string;
+  emptyTitle: string;
+  emptyBody: string;
+  scale: string;
+};
+
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
 
 export type InfoCopy = {
@@ -43,6 +65,7 @@ export type InfoCopy = {
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
     rooms: Record<string, string>;
+    plan: PlanCopy;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -78,7 +101,8 @@ export type InfoCopy = {
     stack: { title: string; body: string; rows: [string, string][] };
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
-    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string };
+    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string; notes: string; noteCount: string };
+    sfx: { title: string; body: string; show: string; hide: string; loading: string; source: string; count: string; groups: Record<"footsteps" | "water" | "machines" | "robots" | "ambience" | "life" | "music", string> };
   };
 };
 
@@ -100,14 +124,17 @@ const TR_FAQ: FaqItem[] = [
   { category: "house", q: "Engram neden hemen cevap vermek yerine yürüyor?", a: "Araç, karakter eşyaya varınca çalışır; bu yüzden yürüyüş cevaba eklenir: çoğu zaman birkaç saniye, evin bir ucundan öbürüne en fazla yaklaşık 30 saniye. Yürüme hızı varsayılan 2 m/sn'dir (0,5-4,8). Işınlanmada her eşya değişimi 1 saniye sürer; hiçbir ekran görünmüyorsa hiçbir şey beklemez.", tags: "yürüme neden yavaş bekleme ışınlanma hız" },
   { category: "house", q: "Robotlar nedir?", a: "Robotlar, BlackShard'ın agent_run ile başlattığı yardımcılardır. Robot odasındaki on yuvadan çıkarlar, fazlası alttaki depodan asansörle gelir. Engramla aynı eşyaları ve sırayı kullanırlar, ihtiyaçları yoktur. Bitince raporları yeşil kapsülle engrama uçar; her rapor en fazla bir kez iletilir ve panelde “Robotlar raporladı” yazar.", tags: "robot yardımcı agent_run yuva kapsül rapor asansör" },
   { category: "house", q: "Bir ihtiyaç azalınca ne olur?", a: "Her ihtiyaç kendi süresinde 100'den 0'a iner; örneğin açlık 2, susuzluk 1 saatte. Engram sayıyı değil “Karnım acıktı” gibi bir cümleyi görür; sayılar yalnızca Ayarlar'da görünür. Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, önce en düşüğü. Süreleri ve bu sınırı Ayarlar'dan değiştirebilirsin; 0 sınırı kapatır.", tags: "ihtiyaç açlık uyku azalır zorunlu sınır yemek" },
+  { category: "house", q: "Ev işleri nasıl çalışır?", a: "Bulaşık ve masa silme yemekten, yatak toplama uykudan, çamaşır birkaç duştan sonra gelir; katlama yıkamadan, ütü katlamadan sonra gelir, çöp de birkaç atıştırma ya da yemekten sonra dolar. Süpürme ve toz alma 2 günde, yer silme ve banyo 3 günde, cam silme haftada bir sıraya girer. İşler birikir. İhtiyaç çubuğundaki sayaç bekleyen işleri sayar; üstüne gelince hangi işin ne zamandan beri beklediğini ve sırası yaklaşanları görürsün. Engram neyin beklediğini bilir, ne zaman yapacağına kendisi karar verir. Ev işleri hiçbir ihtiyacı karşılamaz.", tags: "ev işleri iş bulaşık masa yatak çamaşır katlama ütü çöp süpürme toz yer silme banyo cam sayaç" },
   { category: "house", q: "Sessiz saatler nedir?", a: "Engramın sana kendiliğinden yazmadığı, senin yerel saatine göre belirlenen saatlerdir; varsayılan 22.00-09.00. Bu sırada yine uyanır ve araç kullanabilir, ama yazdıkları sana gösterilmez. Başlangıç ve bitiş aynıysa sessiz saat yoktur.", tags: "sessiz saat gece rahatsız etme uyanma" },
   { category: "house", q: "Engram yaptığı şeyi neden yarıda bıraktı?", a: "Yeni bir mesaj, robot raporu ya da tetikleyici yemeği, uykuyu, sporu ve oyalanmayı hemen keser; su içme, duş, diş ve tuvalet önce biter. Kesilen uyku ve spor o ana kadarki kazancı korur, kesilen yemek hiçbir şey değiştirmez. Yarım kalan, sonraki uyanmada bir kez söylenir; devam edip etmeyeceğine engram karar verir.", tags: "yarım kesildi bıraktı etkinlik uyku yemek" },
   { category: "house", q: "Engramla nasıl oyun oynarım?", a: "Paneldeki Oyunlar düğmesi oyun panelini açar: satranç, dama, tavla, dart, bilardo, bowling ve okçuluk. Masa oyunlarında taşı sürükleyip bırakabilir, tıklayarak ya da klavyeyle oynayabilirsin; sürüklerken gidebileceği yerler yanar. Engram kendi hamlesini kendisi seçer; World yalnızca kuralları denetler ve tavlada zarları atar. Engramın hamlesi tahtada adım adım oynanır, bir sonraki hamleye kadar işaretli kalır ve altında düz bir cümleyle yazar; Tekrar oynat onu yeniden gösterir. Tavlada hamleni Bitir'e ya da zarlara tıklayarak bitirirsin; o zamana kadar Geri al son pulu geri alır.", tags: "oyun satranç dama tavla sürükle bırak hamle zar bitir geri al" },
   { category: "house", q: "Hamleleri geri sarıp inceleyebilir miyim?", a: "Evet. Hamle listesinde bir hamleye tıkla ya da ok tuşlarını kullan: sol ve sağ bir hamle, Home ya da yukarı ok başlangıç, End ya da aşağı ok son konum. İncelerken tahta kilitlidir ve üstünde İnceleme yazar; Canlıya dön seni oyuna geri getirir. Oyun bittiğinde sonuç, Yeni oyun ve Rövanş en üstte durur; paneli sonra açtığında önce oyun seçici gelir, biten oyunu Oyunu incele ile yeniden açarsın.", tags: "geçmiş hamle listesi incele geri sar canlı yeni oyun rövanş" },
   { category: "house", q: "Engramın oyundaki seviyesi ne demek?", a: "Satrançta, damada ve tavlada her oyun başlarken engram kendi seviyesini bir kez belirtir: Acemi, Amatör, Orta, İleri ya da Usta. World bunu oyunla birlikte saklar, her hamle sırasında engrama bir olgu olarak hatırlatır ve panelde gösterir. Seviye engramın kendi değerlendirmesidir; hamlelerini yine kendisi seçer. Belirtmezse aynı türdeki son oyunun seviyesi geçer; hiç yoksa seviye gösterilmez.", tags: "seviye acemi amatör orta ileri usta engram oyun" },
   { category: "house", q: "Beraberlik teklif edebilir miyim?", a: "Satrançta ve damada evet: başlıktaki el sıkışma düğmesiyle. Kabul edip etmeyeceğine engram kendi sırasında karar verir. Engram da teklif edebilir; teklif açıkken hamle yapmak teklifi reddetmek sayılır. Aynı kişi yeniden teklif etmeden önce iki tarafın toplam on hamlesi geçmelidir. Bir oyun bittiğinde, oyunu bıraktığında ya da beraberlik teklif ettiğinde engram hemen bir tur alır ve son durumu görür.", tags: "beraberlik teklif el sıkışma kabul reddet satranç dama" },
-  { category: "house", q: "Bilardoda nasıl vururum?", a: "Masayı ıstakanın arkasından görürsün; T ya da sağ üstteki düğme üstten görünüme geçer. Yana sürükleyerek nişan alırsın; nişan çizgisi 55 cm'de biter, ilk top o mesafedeyse hayalet top görünür. Aşağı çekip iterek vurursun: itiş hızın gücü belirler, yamuk ya da kesik itiş sapma ekler. Falsoyu topun yüzünden seçersin. Kurallar WPA 8 top: fauldan sonra rakibin elinde top olur, 8 için cep söylenir. Engramın vuruşu da aynı fizikle ve bir insanınki kadar sapmayla hesaplanır; vuruşunu önce yürüyüp nişan alarak, birkaç prova yaparak oynar.", tags: "bilardo istaka vuruş falso nişan elinde top 8 top" },
-  { category: "house", q: "Bowlingde nasıl atarım?", a: "Pisti atanın arkasından görürsün. Ok tuşlarıyla duruş tahtanı, Shift ile oklardaki hedefini seçersin. Topa basılı tutunca yaklaşma başlar: geri çekip ileri savurursun ve ayak kayarken bırakırsın; erken ya da geç bırakmak çizgiyi bozar, bırakırken yana kıvırmak kavis verir. Top yağlı bölümde kayar, kuru bölümde döner; strike çoğunlukla cebe isabetten gelir. Sağ ya da sol elle atmayı el düğmesinden seçersin. Skor kartı X, / ve split işaretleriyle onuncu frame'i de tutar.", tags: "bowling atış yaklaşma kavis ok strike spare skor kartı" },
+  { category: "house", q: "Dart ve okçulukta nasıl atarım?", a: "Dartta oche'desin, tahta gerçek mesafede: 2,37 metre ileride, merkezi 1,73 metre yükseklikte. Fareyi gezdirerek nişan alırsın; nişangâhın çevresindeki çerçeve elinin titremesini gösterir. Basılı tuttuğunda güç göstergesi dolup boşalır; yeşil bölgede bırakırsan dart doğal hızında gider, erken bırakırsan alçalır, geç bırakırsan yükselir. Uzun tuttukça el daha çok titrer. Klavyede ok tuşlarıyla nişan alır, Boşluk'u basılı tutup bırakırsın; Esc atışı bırakır. 301 ya da 501 oynanır ve son dart bir çifte ya da iç boğaya düşmelidir; bitiriş yolu ekranda yazar. Okçulukta 50 metrelik açık alandasın ve hedefin büyük görünür: fareyi gezdirerek nişangâhı hedefte tutarsın, basılı tuttuğunda yay gerilir, tam çekişte tık sesi gelir ve gösterge yeşile döner; bırakınca ok çıkar. Uzun tutuş kolu yorar, tam çekişten önce bırakılan ok düşer, Esc yayı indirir. Rüzgâr her sette değişir ve bayraklarda görünür; set sistemiyle 6 set puanına ilk ulaşan kazanır.", tags: "dart okçuluk ok yay atış nişan rüzgâr set çift bitiş 301 501" },
+  { category: "house", q: "Engram dart ve okçulukta nasıl oynar?", a: "Engram nişan noktasını ve gücünü kendisi seçer; World onun yerine karar vermez. Atış senin atışınla aynı fizikten geçer ve üstüne bir amatörün el değişkenliği eklenir: dartta 3 dart ortalaması yaklaşık 46–56, okçulukta 50 metrede ok başına yaklaşık 7 puan, kulüp düzeyinde bir okçu gibi. Engramın sırası doğal bir hazırlıkla oynar: dartta kol geri gelir, kısa bir duraksama, atış ve uçuş; okçulukta ok takılır, yay kalkar, çekilir, tutulur, bırakılır ve kamera oku izler.", tags: "engram dart okçuluk atış ortalama amatör rutin" },
+  { category: "house", q: "Bilardoda nasıl vururum?", a: "Masayı ıstakanın arkasından görürsün; T ya da sağ üstteki düğme üstten görünüme geçer. Yana sürükleyerek nişan alırsın, Shift ile ince ayar yaparsın. Nişan çizgisi ilk değeceğin topa kadar uzanır; hayalet top, hedef topun gideceği yön ve beyazın sekeceği yön kısa çizgilerle görünür. Aşağı çekip bırakarak vurursun: ne kadar çekersen o kadar sert vurursun, sağdaki güç çubuğu bunu gösterir; sarı bölgede vuruş sertleşir, isabet düşer. Boşluk'u basılı tutup bırakmak da vurur, Esc vazgeçer. Falsoyu topun yüzünden ya da W A S D ile seçersin. Elinde top varken beyazı tutup istediğin yere sürüklersin. Toplar yuvarlanırken Geç düğmesi, Boşluk ya da Enter vuruşu hızlandırır. Kurallar WPA 8 top: fauldan sonra rakibin elinde top olur, 8 için cep söylenir. Engramın vuruşu da aynı fizikle ve bir insanınki kadar sapmayla hesaplanır; kısa bir nişan ve provadan sonra vurur, istersen bunu da geçebilirsin.", tags: "bilardo istaka vuruş falso nişan elinde top 8 top" },
+  { category: "house", q: "Bowlingde nasıl atarım?", a: "Pisti topun arkasından görürsün. Topu yana sürükleyerek ya da ← → ile yerini seçersin. Şeritte bir yere sürükleyerek ya da A D ile nişan alırsın; oklar topun gideceği yolu, sondaki soluk eğri de kavisin yönünü gösterir. Kavisi H ya da alttaki seçimle değiştirirsin: düz, kavis ya da güçlü. Yuvarla'yı ya da Boşluk'u basılı tutunca güç çubuğu inip çıkar; yeşildeyken bırakırsan temiz bırakış olur, erken bırakmak topu yavaşlatır, geç bırakmak çizgiyi çeker. Top yağlı bölümde kayar, kuru bölümde döner; strike çoğunlukla cebe isabetten gelir. Atış sürerken Geç düğmesi, Boşluk ya da Enter sonucu hemen gösterir. Sağ ya da sol elle atmayı el düğmesinden seçersin. Skor kartı X, / ve split işaretleriyle onuncu frame'i de tutar.", tags: "bowling atış yuvarla güç kavis nişan strike spare skor kartı" },
   { category: "house", q: "Bir oyunu seçmek oyunu başlatır mı?", a: "Hayır. Oyunlar panelinde bir oyun seçip Oyunu başlat'a bastığında tahta kurulur, ama oyun henüz başlamaz: ilk hamle ya da ilk atış başlatır; açılış engramdaysa onun ilk hamlesi. O ana kadar paneli kapatır ya da oyun seçimine dönersen kurulan oyun silinir; skora, geçmişe ve engramın bildiklerine girmez. Hamle yapılmadan bırakılan oyun da kimseye puan yazmaz.", tags: "oyun seç başlat ilk hamle kur kapat skor satranç dart" },
   { category: "people", q: "Birden fazla kişi kullanabilir mi?", a: "Evet. Her kişi kendi BlackShard anahtarıyla girer ve kendi evrenini alır: beden, eşyalar, ihtiyaçlar, kayıtlar ve sohbetler. Evrenler birbirini görmez; etkinlik kaydı ve sohbet geçmişi başkasının kaydını döndürmez. Öteki kişiler aynı ekranı tarayıcıdan açar; başka bir bilgisayardan ulaşmak için gereken ağ ve sertifika sana aittir.", tags: "birden fazla kişi aile paylaşım ayrı evren tarayıcı" },
   { category: "people", q: "“BlackShard sohbetlerimi göster” ne yapar?", a: "BlackShard'da ya da telefonda yaptığın sohbetler de evrende bedenle görünür. Bir bağlantıda bunu tek bir evren açabilir; böylece iki beden aynı işi yapmaz.", tags: "blackshard sohbetlerimi göster telefon uygulama sohbet" },
@@ -135,7 +162,7 @@ const tr: InfoCopy = {
       rooms: { value: "17", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "60", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "59", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -290,10 +317,41 @@ const tr: InfoCopy = {
       muzik: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi",
       teras: "Yıldızlara ve gezegene bakan, basamaklı cam köşklü gözlem terası",
       bar: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer",
-      oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu",
-      sinema: "Güney sırasında; şimdilik boş",
-      hobi: "Güney sırasında; şimdilik boş",
+      oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu; dart tahtası gerçek mesafede, 2,37 metrelik oche'den atılır",
+      sinema: "Güney sırasında, oyun odasıyla aynı boyda",
+      hobi: "Güney sırasında, iç bahçenin hemen yanında",
       koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
+    },
+    plan: {
+      label: "Evin planı",
+      idleTitle: "Planda gez",
+      idleBody: "Bir odanın üstüne gel ya da Tab ile odalar arasında dolaş. Tıklayınca o odanın kartına inersin.",
+      open: "Kartına git",
+      stats: {
+        rooms: { label: "Oda", caption: "{n} m² oda alanı" },
+        items: { label: "Eşya", caption: "{n} çeşit" },
+        pastimes: { label: "Oyalanma", caption: "{n} yerde" },
+        needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
+      },
+      purposes: {
+        life: { title: "Yaşam", body: "İhtiyaçların karşılandığı odalar" },
+        work: { title: "Çalışma", body: "Araçların kullanıldığı odalar" },
+        leisure: { title: "Keyif", body: "Oyalanmaların geçtiği yerler" },
+        soon: { title: "Yakında", body: "Yeri ve kapısı hazır, içi boş odalar" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Odaların arasında",
+      here: "Burada",
+      needs: "İhtiyaçlar",
+      pastimes: "Oyalanmalar",
+      tools: "İş",
+      more: "{n} araç daha",
+      moreOne: "1 araç daha",
+      items: "Eşyalar",
+      emptyTitle: "Boş, yakında",
+      emptyBody: "Oda yerinde ve kapısı açık; içine henüz eşya konmadı.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -376,7 +434,17 @@ const tr: InfoCopy = {
     },
     developer: { title: "Geliştirici", role: "BlackShard'ın ve Engram World'ün yaratıcısı", website: "Web sitesi", contact: "İletişim", repository: "Depo" },
     notices: { title: "Apache 2.0 notları", body: "Lisansın istediği NOTICE metinleri, depodaki hâliyle.", ui: "Arayüz kiti", server: "Evren sunucusu", show: "Metni göster", hide: "Metni gizle" },
-    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça" },
+    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada. Müzik odasındaki çalgılar her notayı CC0 lisanslı gerçek kayıtlardan çalar; o kayıtlar listenin sonunda.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça", notes: "Çalgı notaları", noteCount: "{n} nota" },
+    sfx: {
+      title: "Ses efekti kredileri",
+      body: "Ayak seslerinden suya, makinelerden ortam sesine kadar evrende duyduğun bütün efektler uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır. Her biri kısaltıldı, tek kanala indirildi, ses düzeyi eşitlendi ve Opus olarak kodlandı; döngüler dikişsiz olacak biçimde birleştirildi. Her sesin adı, yapanı, lisansı ve kaynağı burada.",
+      show: "Listeyi göster",
+      hide: "Listeyi gizle",
+      loading: "Liste yükleniyor…",
+      source: "Kaynak",
+      count: "{n} ses",
+      groups: { footsteps: "Ayak sesleri", water: "Su", machines: "Makineler", robots: "Robotlar", ambience: "Ortam", life: "Ev yaşamı", music: "Enstrüman notaları" },
+    },
   },
 };
 
@@ -398,14 +466,17 @@ const EN_FAQ: FaqItem[] = [
   { category: "house", q: "Why does the engram walk instead of answering at once?", a: "A tool runs when the character reaches its item, so the walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. Walking speed is 2 m/s by default (0.5 to 4.8). With teleporting, each change of item takes 1 second, and when no screen is visible nothing waits at all.", tags: "walk why slow waiting teleport speed" },
   { category: "house", q: "What are the robots?", a: "Robots are the helpers BlackShard starts with agent_run. They leave the ten bays in the robot room, and more come up from the store below on the lift. They use the same items and queues as the engram and have no needs. When one finishes, its report flies to the engram in a green capsule; each report is delivered at most once, and the panel says “The robots reported”.", tags: "robot helper agent_run bay capsule report lift" },
   { category: "house", q: "What happens when a need runs low?", a: "Each need runs from 100 to 0 over its own time, such as hunger in 2 hours and thirst in 1. The engram sees a sentence like “I'm getting hungry”, never a number; numbers show only in Settings. When a need drops below 10, the world starts the activity itself, the lowest first. You can change the times and this threshold in Settings; 0 turns it off.", tags: "need hunger sleep runs down urgent threshold eat" },
+  { category: "house", q: "How do chores work?", a: "Dishes and wiping the table come after meals, making the bed after sleep and the laundry after a few showers; folding follows the wash and ironing follows folding, and the bin fills after a few snacks or meals. Sweeping and dusting come round every 2 days, mopping and the bathroom every 3 days and the windows once a week. Chores pile up. The counter in the needs bar counts the chores waiting; hover it to see which ones and since when, and the timed ones coming up. The engram knows what is waiting and decides when to do it. Chores meet no need.", tags: "chores chore dishes table bed laundry folding ironing trash sweeping dusting mopping bathroom windows counter" },
   { category: "house", q: "What are quiet hours?", a: "Hours, in your local time, when the engram doesn't write to you on its own: 22:00 to 09:00 by default. It still wakes and may use tools, but what it writes isn't shown to you. When start and end are the same, there are no quiet hours.", tags: "quiet hours night do not disturb wake" },
   { category: "house", q: "Why did the engram stop what it was doing?", a: "A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. Cut sleep and exercise keep what they gained so far; a cut meal changes nothing. What was left unfinished is mentioned once at the next wake, and the engram decides whether to go back to it.", tags: "stopped cut unfinished activity sleep meal" },
   { category: "house", q: "How do I play a game with the engram?", a: "The Games button in the panel opens the game pane: chess, Turkish draughts, backgammon, darts, pool, bowling and archery. In the board games you can drag and drop a piece, or play by clicking or with the keyboard; while you drag, the squares it can reach light up. The engram picks its own moves; the World only checks the rules and rolls the dice in backgammon. The engram's move plays out on the board step by step, stays marked until the next move, and is written underneath in a plain sentence; Replay shows it again. In backgammon you finish your move with Done or by clicking the dice; until then Undo takes back the last checker.", tags: "game chess draughts backgammon drag drop move dice done undo" },
   { category: "house", q: "Can I step back through the moves?", a: "Yes. Click a move in the move list or use the arrow keys: left and right step one move, Home or the up arrow goes to the start, End or the down arrow to the latest position. While you review, the board is locked and says Review; Back to live returns you to the game. When a game ends, the result, New game and Rematch sit at the top; the next time you open the pane the picker comes first, and Review the game opens the finished game again.", tags: "history move list review step back live new game rematch" },
   { category: "house", q: "What does the engram's level in a game mean?", a: "In chess, draughts and backgammon the engram states its own level once as each game starts: Beginner, Casual, Intermediate, Advanced or Master. The World keeps it with the game, repeats it to the engram as a fact on every move, and shows it in the pane. The level is the engram's own view of itself; it still picks its own moves. If it states none, its level from the last game of that kind carries over; if there is none, no level is shown.", tags: "level beginner casual intermediate advanced master engram game" },
   { category: "house", q: "Can I offer a draw?", a: "In chess and draughts, yes: with the handshake button in the header. The engram decides on its own turn whether to accept. The engram can offer one too; making a move while an offer is open declines it. Before the same player offers again, ten moves by both sides together must pass. When a game ends, when you resign or when you offer a draw, the engram gets a turn at once and sees where things stand.", tags: "draw offer handshake accept decline chess draughts" },
-  { category: "house", q: "How do I take a pool shot?", a: "You see the table from behind the cue; T or the button at the top right switches to the top view. Drag sideways to aim; the aim line stops at 55 cm, and a ghost ball shows when the first ball is within it. Pull down and push to strike: your push speed sets the power, and a crooked or jerky push adds error. Pick spin on the ball face. The rules are WPA 8-ball: after a foul the opponent has ball in hand, and you call the pocket for the 8. The engram's shot uses the same physics with a human amount of deviation; it walks up, lines up and takes a few practice strokes first.", tags: "pool cue stroke spin aim ball in hand 8-ball" },
-  { category: "house", q: "How do I bowl?", a: "You see the lane from behind the bowler. The arrow keys set your stance board and Shift sets the target at the arrows. Hold on the ball to start the approach: pull back, swing forward and let go as the slide foot lands; an early or late release spoils the line, and curling sideways at release adds hook. The ball skids in the oil and hooks on the dry back end, and strikes mostly come from pocket hits. The hand button switches between bowling right- or left-handed. The score sheet keeps X, / and split marks, and the tenth frame.", tags: "bowling throw approach hook arrows strike spare score sheet" },
+  { category: "house", q: "How do I throw in darts and archery?", a: "In darts you stand at the oche with the board at its real distance: 2.37 metres away, its centre 1.73 metres up. You aim by moving the mouse; the frame around the sight shows how much your hand shakes. Hold, and the power meter fills and empties; release in the green and the dart flies at its natural speed, release early and it drops, late and it rises. The longer you hold, the more the hand shakes. With the keyboard you aim with the arrow keys, hold Space and release it; Esc cancels the throw. You play 301 or 501 and the last dart must land in a double or the inner bull; the checkout is shown on screen. In archery you stand on a 50 metre outdoor range with your target large in view: move the mouse to hold the sight on the target, hold to draw the bow, the clicker ticks and the meter turns green at full draw, and releasing looses the arrow. A long hold tires the bow arm, an arrow loosed before full draw drops, and Esc lets the bow down. The wind changes every set and shows on the flags; on the set system the first to 6 set points wins.", tags: "darts archery arrow bow throw aim wind set double out 301 501" },
+  { category: "house", q: "How does the engram play darts and archery?", a: "The engram picks its own aim point and power; the World never chooses for it. Its throw goes through the same physics as yours, with the variation of an amateur's hand added: a 3-dart average of about 46–56 in darts and about 7 points an arrow at 50 metres in archery, like a club archer. The engram's turn plays out as a natural routine: in darts the arm draws back, a short pause, the throw and the flight; in archery it nocks, raises, draws, holds, looses, and the camera follows the arrow.", tags: "engram darts archery throw average amateur routine" },
+  { category: "house", q: "How do I take a pool shot?", a: "You see the table from behind the cue; T or the button at the top right switches to the top view. Drag sideways to aim, with Shift for fine aim. The aim line runs to the first ball you will hit; a ghost ball and two short lines show where that ball goes and where the cue ball glances off. Pull down and release to strike: the further you pull, the harder the shot, and the power bar on the right shows it; in its amber zone the shot gets harder and less accurate. Holding and releasing Space strikes too, and Esc cancels. Pick spin on the ball face or with W A S D. With ball in hand, grab the cue ball and drag it where you want it. While the balls roll, Skip, Space or Enter speeds the shot up. The rules are WPA 8-ball: after a foul the opponent has ball in hand, and you call the pocket for the 8. The engram's shot uses the same physics with a human amount of deviation; it lines up briefly and takes a practice stroke first, and you can skip that too.", tags: "pool cue stroke spin aim ball in hand 8-ball" },
+  { category: "house", q: "How do I bowl?", a: "You see the lane from behind the ball. Drag the ball sideways or use ← → to place it. Drag anywhere on the lane or use A D to aim; the arrows show the ball's path and the faint curve at the end shows which way it hooks. Change the hook with H or the choice below the lane: straight, hook or big. Hold Roll or Space and the power bar swings up and down; let go in the green for a clean release, while an early release slows the ball and a late one pulls the line. The ball skids in the oil and hooks on the dry back end, and strikes mostly come from pocket hits. While a ball plays, Skip, Space or Enter shows the result at once. The hand button switches between bowling right- or left-handed. The score sheet keeps X, / and split marks, and the tenth frame.", tags: "bowling throw roll power hook aim strike spare score sheet" },
   { category: "house", q: "Does picking a game start it?", a: "No. When you pick a game in the Games pane and press Start the game, the board is set up but the game hasn't begun: the first move or the first throw starts it, or the engram's first move when it opens. Until then, closing the pane or going back to the games removes the set-up game; it doesn't count in the score, the history or what the engram knows. A game abandoned before any move gives nobody a point either.", tags: "game pick start first move set up close score chess darts" },
   { category: "people", q: "Can more than one person use it?", a: "Yes. Each person signs in with their own BlackShard key and gets their own world: body, items, needs, records and conversations. Worlds never see each other; the activity log and chat history never return another person's records. Other people open the same screen in a browser; reaching it from another computer needs a network and certificate you set up.", tags: "more than one person family share separate world browser" },
   { category: "people", q: "What does “Show my BlackShard chats” do?", a: "Chats you have in BlackShard itself or on your phone also show in the world, with the body. Only one world per connection can turn this on, so two bodies never do the same job.", tags: "show my blackshard chats phone app chat" },
@@ -433,7 +504,7 @@ const en: InfoCopy = {
       rooms: { value: "17", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "60", label: "pastimes that touch no need" },
+      pastimes: { value: "59", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -588,10 +659,41 @@ const en: InfoCopy = {
       muzik: "Piano, harp, guitar, violin and flute, and a listening corner",
       teras: "An observation terrace under a stepped glass pavilion, looking out on the stars and the planet",
       bar: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool",
-      oyun: "A neon-lit game room in the south row, next to the indoor garden",
-      sinema: "In the south row; empty for now",
-      hobi: "In the south row; empty for now",
+      oyun: "A neon-lit game room in the south row, next to the indoor garden; the dartboard hangs at its real distance, thrown from a 2.37 m oche",
+      sinema: "In the south row, as big as the game room",
+      hobi: "In the south row, right next to the indoor garden",
       koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
+    },
+    plan: {
+      label: "Floor plan of the house",
+      idleTitle: "Explore the plan",
+      idleBody: "Point at a room or move between the rooms with Tab. Click and you land on that room's card.",
+      open: "Go to its card",
+      stats: {
+        rooms: { label: "Rooms", caption: "{n} m² of rooms" },
+        items: { label: "Items", caption: "{n} kinds" },
+        pastimes: { label: "Pastimes", caption: "in {n} places" },
+        needs: { label: "Needs", caption: "met in {n} rooms" },
+      },
+      purposes: {
+        life: { title: "Living", body: "Rooms where needs are met" },
+        work: { title: "Work", body: "Rooms where tools are used" },
+        leisure: { title: "Leisure", body: "Places where pastimes happen" },
+        soon: { title: "Coming soon", body: "Rooms with walls and a door, and nothing inside yet" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Between the rooms",
+      here: "What happens here",
+      needs: "Needs",
+      pastimes: "Pastimes",
+      tools: "Work",
+      more: "{n} more tools",
+      moreOne: "1 more tool",
+      items: "Items",
+      emptyTitle: "Empty for now",
+      emptyBody: "The room is in place and its door is open; nothing has been put in it yet.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
@@ -674,7 +776,17 @@ const en: InfoCopy = {
     },
     developer: { title: "Developer", role: "Creator of BlackShard and Engram World", website: "Website", contact: "Contact", repository: "Repository" },
     notices: { title: "Apache 2.0 notices", body: "The NOTICE texts the licence asks for, as they are in the repository.", ui: "Interface kit", server: "World server", show: "Show the text", hide: "Hide the text" },
-    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks" },
+    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here. The music room's instruments play every note from real CC0 recordings, listed at the end.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks", notes: "Instrument notes", noteCount: "{n} notes" },
+    sfx: {
+      title: "Sound effect credits",
+      body: "Every effect you hear in the world, from footsteps and water to machines and ambience, ships with the app. All of them are CC0 or CC BY. Each one was trimmed, mixed to mono, levelled and encoded as Opus, and loops were joined so they repeat without a seam. Each sound's title, maker, licence and source are here.",
+      show: "Show the list",
+      hide: "Hide the list",
+      loading: "Loading the list…",
+      source: "Source",
+      count: "{n} sounds",
+      groups: { footsteps: "Footsteps", water: "Water", machines: "Machines", robots: "Robots", ambience: "Ambience", life: "Everyday life", music: "Instrument notes" },
+    },
   },
 };
 

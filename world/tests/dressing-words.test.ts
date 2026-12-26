@@ -2,27 +2,17 @@ import { describe, expect, it } from "vitest";
 import { storyOf } from "../src/panel/story";
 import { doingOf } from "../src/panel/status";
 import { EMPTY, reduce, type Presence } from "../src/presence/store";
-import type { ServerEnvelope, ServerEvent, Worn } from "../src/protocol";
+import type { ServerEnvelope, ServerEvent } from "../src/protocol";
 
-const worn = (piece: string, colour: string | null): Worn => ({ piece, colour, pattern: "plain", tone: null });
-
-function record(changed: unknown[] | null, status: string) {
-  const input = JSON.stringify({ type: "wardrobe", ...(changed ? { changed } : {}) });
-  return { kind: "life", name: "wardrobe", input, actor: "agent", status, result: null };
+function record(change: string[] | null, status: string, where: "input" | "result" = "input") {
+  const body = JSON.stringify({ type: "wardrobe", ...(change ? { change } : {}) });
+  const result = where === "result" ? JSON.stringify({ status, affects: "none", change }) : null;
+  return { kind: "life", name: "wardrobe", input: where === "input" ? body : `${body.slice(0, 40)}…`, actor: "agent", status, result };
 }
 
-const SWEATER = [
-  { part: "top", was: worn("tshirt", "white"), now: worn("sweater", "red") },
-  { part: "bottom", was: worn("trousers", "navy"), now: worn("trousers", "grey") },
-  { part: "beard", was: { style: "none", colour: "brown", tone: null }, now: { style: "goatee", colour: "brown", tone: null } },
-];
+const SWEATER = ["top=sweater/red", "bottom=trousers/grey", "beard=goatee/brown"];
 
-const HOODIE = [
-  { part: "top", was: worn("tshirt", "white"), now: worn("hoodie", "red") },
-  { part: "outer", was: worn("jacket", "green"), now: null },
-  { part: "shoes", was: worn("trainers", "brown"), now: worn("barefoot", null) },
-  { part: "hair", was: { style: "long", colour: "brown", tone: null }, now: { style: "bun", colour: "brown", tone: null } },
-];
+const HOODIE = ["top=hoodie/red", "outer=-jacket", "shoes=-trainers", "hair=bun/brown"];
 
 describe("the activity log names what a dressing changed", () => {
   it("lists the pieces put on with their colours, and the hair or beard, in both languages", () => {
@@ -36,6 +26,10 @@ describe("the activity log names what a dressing changed", () => {
     expect(storyOf(record([HOODIE[3]], "done"), "en")).toBe("Hair: bun, brown");
   });
 
+  it("reads the change from the result, so a list row with a cut-off input still names it", () => {
+    expect(storyOf(record(SWEATER, "done", "result"), "tr")).toBe("Giyindi: kırmızı kazak, gri kumaş pantolon · Sakal: keçi sakalı, kahverengi");
+  });
+
   it("says it is getting dressed while it runs, that it started when cut, and keeps the browse words for a browse", () => {
     expect(storyOf(record(SWEATER, "running"), "tr")).toBe("Giyiniyor");
     expect(storyOf(record(SWEATER, "running"), "en")).toBe("Getting dressed");
@@ -46,12 +40,7 @@ describe("the activity log names what a dressing changed", () => {
 });
 
 describe("a change of body, build, skin or eyes is told as a change of look", () => {
-  const IDENTITY = [
-    { part: "body", was: null, now: "female" },
-    { part: "build", was: "medium", now: "large" },
-    { part: "skin", was: { name: "light", tone: null }, now: { name: "tan", tone: null } },
-    { part: "eyes", was: { name: "black", tone: null }, now: { name: "green", tone: null } },
-  ];
+  const IDENTITY = ["body=female", "build=large", "skin=tan", "eyes=green"];
 
   it("names the new body, build, skin and eyes in both languages", () => {
     expect(storyOf(record(IDENTITY, "done"), "tr")).toBe("Beden: kadın, iri · Ten: esmer · Göz: yeşil");

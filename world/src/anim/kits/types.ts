@@ -9,7 +9,7 @@ import type { BookView } from "../../protocol/BookView";
 import type { BoardView } from "../../protocol/BoardView";
 import type { DressView } from "../../protocol/DressView";
 
-export type Group = "general" | "tool" | "activity" | "idle_time" | "robot";
+export type Group = "general" | "tool" | "activity" | "idle_time" | "chore" | "robot";
 export type Phase = "enter" | "loop" | "exit";
 
 export type Spot = {

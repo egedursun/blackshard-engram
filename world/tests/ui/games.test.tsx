@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { GameApi } from "../../src/panel/games/api";
 import "../../src/panel/games/pane";
-import type { GamePane, GameView } from "../../src/protocol";
+import type { ArcheryView, ArrowView, DartView, DartsView, GamePane, GameView, WindView } from "../../src/protocol";
 import { named, rig, settle, snapshot } from "./rig";
 
 const START = ["wr", "wn", "wb", "wq", "wk", "wb", "wn", "wr", "wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp", ...Array(32).fill(""), "bp", "bp", "bp", "bp", "bp", "bp", "bp", "bp", "br", "bn", "bb", "bq", "bk", "bb", "bn", "br"];
@@ -67,6 +67,20 @@ function fakeApi(first: GamePane) {
     },
   };
   return api;
+}
+
+function dart(over: Partial<DartView> = {}): DartView {
+  return { x: 0, y: 0, points: 0, ring: "single", number: 0, at: 0, aim_x: 0, aim_y: 0, speed: 6, pitch: 0.36, yaw: 0, flight: 0.34, ...over };
+}
+
+function dartsView(over: Partial<DartsView> = {}): DartsView {
+  return { start: 301, left: [301, 301], darts: [0, 0], averages: [0, 0], visit: [], visits: [], last: null, release: [2.37, 1.9, 1.68, 1.73, 9.81], ...over };
+}
+
+function archeryView(): ArcheryView {
+  const wind: WindView = { speed: 3.4, from: 90, gust: 0.25, phases: [0, 1, 2], periods: [3.1, 5.3, 8.7], weights: [0.5, 0.3, 0.2], wobble: 8, elapsed: 0 };
+  const arrow: ArrowView = { x: 1, y: 1, points: 10, inner: true, at: 1, aim_x: 0, aim_y: 0, draw: 1, speed: 56, wind: 0, flight: 0.93 };
+  return { sets: [{ first: "owner", owner: [arrow], engram: [], totals: [10, 0], points: null, wind }], points: [0, 0], totals: [10, 0], shoot_off: null, wind, last: { by: "owner", arrow }, arrows: 3, to_win: 6, distance: 50, face: 122 };
 }
 
 async function open(lang: "tr" | "en", pane: GamePane) {
@@ -203,51 +217,60 @@ describe("the game pane", () => {
     expect(point(12).getAttribute("aria-label")).toBe("12. nokta, Deniz: 5 pul");
   });
 
-  it("throws darts in Turkish: the board, the visit and points left, a quick aim, a nudge and the throw", async () => {
-    const view: GameView = {
-      ...chess(),
-      kind: "darts",
-      chess: null,
-      darts: { left: [281, 301], visit: [{ x: 0, y: 103, points: 60, ring: "triple", number: 20 }], last: { by: "engram", hits: [{ x: 3, y: 2, points: 50, ring: "bull", number: 0 }], bust: false } },
-    };
+  it("throws darts in Turkish: the 3D oche, the visit, points left and a keyboard throw released in the power meter's green band", async () => {
+    const view: GameView = { ...chess(), kind: "darts", chess: null, darts: dartsView({ left: [241, 301], darts: [1, 0], visit: [dart({ x: 0, y: 103, points: 60, ring: "triple", number: 20 })] }) };
     const { r, games } = await open("tr", { game: view, offer: null });
+    await vi.waitFor(() => expect(r.$('[data-skill="darts"]')).not.toBeNull());
     expect(r.$("[data-game-pane] h2")!.textContent).toBe("Dart");
-    expect(r.$("[data-score-label]")!.textContent).toBe("Oyunlar");
-    expect(r.$("[data-score]")!.getAttribute("aria-label")).toBe("Skor: Oyunlar");
     fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
     await settle(2);
-    expect(r.$('[data-rules="darts"]')!.textContent).toContain("bitirmek için çift gerekmez");
+    expect(r.$('[data-rules="darts"]')!.textContent).toContain("son dart bir ikili halkaya");
     expect(r.$("[data-game-status]")!.textContent).toBe("Atış sırası sende");
-    expect(r.$('[data-seat="owner"] [data-seat-score]')!.textContent).toBe("281");
-    expect(r.$('[data-skill="darts"]')!.textContent).toContain("T20 · 60");
-    expect(r.$('[aria-label="Dart tahtası"]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-landed="mine"]').length).toBe(1);
-    expect(r.$('[data-action="shoot"]')!.textContent).toBe("Dartı at");
-    fireEvent.click([...document.querySelectorAll("[data-skill-controls] button")].find((b) => b.textContent === "Bull")!);
-    fireEvent.keyDown(r.$('[aria-label="Dart tahtası"]')!, { key: "ArrowUp" });
-    await settle(2);
-    fireEvent.click(r.$('[data-action="shoot"]')!);
+    expect(r.$('[data-seat="owner"] [data-seat-score]')!.textContent).toBe("241");
+    expect(r.$("[data-visit]")!.textContent).toContain("T20 · 60");
+    const canvas = r.$('[data-skill-canvas="darts"]') as HTMLCanvasElement;
+    expect(canvas.getAttribute("aria-label")).toContain("Dart tahtası");
+    fireEvent.keyDown(canvas, { key: "ArrowUp" });
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(2000);
+    fireEvent.keyDown(canvas, { key: " " });
+    now.mockReturnValue(2550);
+    fireEvent.keyUp(canvas, { key: " " });
+    now.mockRestore();
     await settle();
-    expect(games.move).toHaveBeenCalledWith({ aim: { x: 0, y: 4, power: 0.65 } });
+    expect(games.move).toHaveBeenCalledTimes(1);
+    const aim = (vi.mocked(games.move).mock.calls[0] as unknown as [{ aim: { x: number; y: number; power: number } }])[0].aim;
+    expect(aim.power).toBeGreaterThan(0.38);
+    expect(aim.power).toBeLessThan(0.62);
+    expect(Math.abs(aim.y - 107)).toBeLessThan(40);
   });
 
-  it("shoots arrows in English with the draw set on its slider, and shows the end and the arrows", async () => {
-    const view: GameView = {
-      ...chess(),
-      kind: "archery",
-      chess: null,
-      archery: { totals: [27, 25], end: [{ x: 1, y: 1, points: 10, inner: true }], last: { by: "engram", arrows: [] }, ends: 1, of: 4 },
-    };
+  it("shoots arrows in English: the set table, the wind, and a keyboard draw that lets down when released early", async () => {
+    const view: GameView = { ...chess(), kind: "archery", chess: null, archery: archeryView() };
     const { r, games } = await open("en", { game: view, offer: null });
-    expect(r.$('[data-skill="archery"]')!.textContent).toContain("End 2 of 4");
-    expect(r.$('[data-skill="archery"]')!.textContent).toContain("10X");
-    expect(r.$('[data-seat="engram"] [data-seat-score]')!.textContent).toBe("25");
-    const draw = r.$('[data-skill-controls] input[aria-label="Draw"]') as HTMLInputElement;
-    fireEvent.change(draw, { target: { value: "0.9" } });
-    await settle(2);
-    fireEvent.click(r.$('[data-action="shoot"]')!);
+    await vi.waitFor(() => expect(r.$('[data-skill="archery"]')).not.toBeNull());
+    const pane = r.$('[data-skill="archery"]')!;
+    expect(pane.textContent).toContain("Set 1 · arrow 2/3");
+    expect(pane.textContent).toContain("First to 6 set points wins");
+    expect(r.$("[data-sets]")!.textContent).toContain("X");
+    expect(r.$("[data-wind]")!.textContent).toContain("m/s");
+    expect(r.$('[data-seat="engram"] [data-seat-score]')!.textContent).toBe("0");
+    const canvas = r.$('[data-skill-canvas="archery"]') as HTMLCanvasElement;
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(1000);
+    fireEvent.keyDown(canvas, { key: " " });
+    now.mockReturnValue(1100);
+    fireEvent.keyUp(canvas, { key: " " });
     await settle();
-    expect(games.move).toHaveBeenCalledWith({ aim: { x: 0, y: 0, power: 0.9 } });
+    expect(games.move).not.toHaveBeenCalled();
+    now.mockReturnValue(5000);
+    fireEvent.keyDown(canvas, { key: " " });
+    now.mockReturnValue(6400);
+    fireEvent.keyUp(canvas, { key: " " });
+    await settle();
+    now.mockRestore();
+    expect(games.move).toHaveBeenCalledTimes(1);
+    expect((vi.mocked(games.move).mock.calls[0] as unknown as [{ aim: { power: number } }])[0].aim.power).toBe(1);
   });
 
   it("keeps a picked game as a draft: the board waits for the first move, and closing the pane or going back discards it", async () => {
@@ -318,7 +341,7 @@ describe("the game pane", () => {
       ...chess({ status: "ready" }),
       kind: "darts",
       chess: null,
-      darts: { left: [301, 301], visit: [], last: null },
+      darts: dartsView(),
     };
     const { r, games } = await open("tr", { game: null, offer: null });
     act(() => r.mounted.games.setOpen(true));
@@ -328,9 +351,57 @@ describe("the game pane", () => {
     fireEvent.click(r.$('[data-action="start-game"]')!);
     await settle();
     expect(r.$("[data-game-status]")!.textContent).toBe("İlk atış sende; oyun ilk atışınla başlar.");
-    fireEvent.click(r.$('[data-action="shoot"]')!);
+    expect(games.start).toHaveBeenCalledWith(expect.objectContaining({ kind: "darts", options: { start: 301 } }));
+    const canvas = r.$('[data-skill-canvas="darts"]') as HTMLCanvasElement;
+    fireEvent.keyDown(canvas, { key: " " });
+    fireEvent.keyUp(canvas, { key: " " });
     await settle();
     expect(games.move).toHaveBeenCalled();
+  });
+
+  it("goes back to the games from a set-up darts game, and a finished 501 shows one result card whose Rematch keeps 501", async () => {
+    const draft: GameView = { ...chess({ status: "ready" }), kind: "darts", chess: null, options: { start: 501 }, darts: dartsView({ start: 501, left: [501, 501] }) };
+    const { r, games } = await open("en", { game: null, offer: null });
+    act(() => r.mounted.games.setOpen(true));
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    games.set({ game: draft, offer: null });
+    fireEvent.click(r.$('[data-kind="darts"]')!);
+    await settle();
+    fireEvent.click([...r.$("[data-dart-start]")!.querySelectorAll("button")].find((b) => b.textContent === "501")!);
+    fireEvent.click(r.$('[data-action="start-game"]')!);
+    await settle();
+    expect(games.start).toHaveBeenCalledWith(expect.objectContaining({ kind: "darts", options: { start: 501 } }));
+    expect(r.$('[data-skill-canvas="darts"]')).not.toBeNull();
+    expect(r.$('[data-action="resign"]')).toBeNull();
+    fireEvent.click(r.$('[data-action="back-to-games"]')!);
+    await settle();
+    expect(games.discard).toHaveBeenCalled();
+    const finish = dart({ x: 0, y: 166, points: 40, ring: "double", number: 20 });
+    const won: GameView = {
+      ...chess({ status: "over", turn: null, outcome: { winner: "owner", end: "checkout", points: 1 } }),
+      kind: "darts",
+      chess: null,
+      options: { start: 501 },
+      darts: dartsView({ start: 501, left: [0, 120], darts: [3, 3], averages: [501, 381], visits: [{ by: "owner", hits: [finish], bust: false, scored: 40, left: 0 }] }),
+    };
+    act(() => r.push({ type: "game", game: won, offer: null }));
+    act(() => r.mounted.games.setOpen(true));
+    act(() => r.mounted.games.show("game"));
+    await settle(2);
+    expect(document.querySelectorAll("[data-result]")).toHaveLength(1);
+    expect(r.$("[data-result]")!.textContent).toContain("Double-out checkout");
+    expect(document.querySelectorAll('[data-action="new-game"]')).toHaveLength(1);
+    expect(r.$("[data-result-detail]")!.textContent).toContain("You checked out 40 with D20");
+    fireEvent.click(r.$('[data-action="new-game"]')!);
+    await settle(2);
+    expect(r.$("[data-game-picker]")).not.toBeNull();
+    expect(r.$("[data-last-game]")!.textContent).toContain("Darts");
+    fireEvent.click(r.$('[data-action="review-last"]')!);
+    await settle(2);
+    expect(r.$('[data-skill-canvas="darts"]')).not.toBeNull();
+    fireEvent.click(r.$('[data-action="rematch"]')!);
+    await settle();
+    expect(games.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "darts", options: { start: 501 } }));
   });
 });
 

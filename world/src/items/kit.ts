@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ITEM, MARK, NEUTRAL } from "../scene/theme";
 import { FACET } from "./blocky-rules";
 import * as Facet from "./facet";
@@ -91,6 +92,18 @@ export function bevelSize(w: number, h: number, d: number, b?: number): number {
   const want = b ?? Math.min(BEVEL.max, Math.min(w, h, d) * BEVEL.ratio);
   const q = Math.max(0, Math.min(want, lim));
   return q < BEVEL.min ? 0 : q;
+}
+
+function ring(r: number, t: number, h: number, n: number, arc: number): THREE.BufferGeometry {
+  const step = (Math.PI * 2) / n;
+  const count = Math.max(1, Math.round(n * arc));
+  const len = 2 * r * Math.sin(step / 2) + t * Math.tan(step / 2);
+  const parts = Array.from({ length: count }, (_, k) => {
+    const a = step * (k + 0.5);
+    const mid = r * Math.cos(step / 2);
+    return new THREE.BoxGeometry(len, t, h).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * mid, Math.sin(a) * mid, 0).toNonIndexed();
+  });
+  return mergeGeometries(parts, false)!;
 }
 
 function chamferBox(w: number, h: number, d: number, b: number): THREE.BufferGeometry {
@@ -189,6 +202,17 @@ export const G = {
   ico: (r: number, _detail = 1) => shared(`ico:${r3(r)}`, () => Facet.gem(r)),
   torus: (r: number, tube: number, seg = 32, arc = Math.PI * 2) => shared(`tor:${r3(r)}:${r3(tube)}:${Facet.facets(seg, arc)}:${r3(arc)}`, () => Facet.band(r, tube, seg, arc)),
   capsule: (r: number, len: number) => shared(`cap:${r3(r)}:${r3(len)}`, () => Facet.capsule(r, len)),
+  facet: (rt: number, rb: number, h: number, sides: number = FACET.sides, open = false) =>
+    shared(`facet:${Facet.facets(sides)}:${r3(rt)}:${r3(rb)}:${r3(h)}:${open}`, () => Facet.cylinder(rt, rb, h, sides, 1, open)),
+  facetDisc: (r: number, sides: number = FACET.sides) => shared(`facet:${Facet.facets(sides)}:disc:${r3(r)}`, () => Facet.flatten(Facet.disc(r, sides))),
+  facetRing: (r: number, t: number, h: number, sides: number = FACET.sides, arc = 1) =>
+    shared(`facet:${Facet.facets(sides)}:ring:${r3(r)}:${r3(t)}:${r3(h)}:${r3(arc)}`, () => Facet.flatten(ring(r, t, h, Facet.facets(sides), arc))),
+  facetPrism: (key: string, points: [number, number][], depth: number) =>
+    shared(`facet:poly:${key}:${r3(depth)}`, () => {
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false, curveSegments: FACET.curve });
+      g.translate(0, 0, -depth / 2);
+      return Facet.flatten(g);
+    }),
   plane: (w: number, h: number) => shared(`pl:${r3(w)}:${r3(h)}`, () => new THREE.PlaneGeometry(w, h)),
   circle: (r: number, seg = 32) => shared(`ci:${r3(r)}:${Facet.facets(seg)}`, () => Facet.disc(r, seg)),
   ring: (ri: number, ro: number, seg = 40) => shared(`ri:${r3(ri)}:${r3(ro)}:${Facet.facets(seg)}`, () => Facet.ring(ri, ro, seg)),

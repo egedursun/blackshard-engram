@@ -285,8 +285,8 @@ impl Lang {
             return engram.to_string();
         }
         match (self, kind) {
-            (Lang::Tr, crate::notices::Kind::Wrote) => "Ajan yazdı".into(),
-            (Lang::En, crate::notices::Kind::Wrote) => "The agent wrote".into(),
+            (Lang::Tr, crate::notices::Kind::Wrote) => "Engram yazdı".into(),
+            (Lang::En, crate::notices::Kind::Wrote) => "Your engram wrote".into(),
             _ => crate::shell::TITLE.into(),
         }
     }

@@ -101,24 +101,28 @@ export const APPROACH = {
   ] as Key[],
 };
 
-export const SWING = {
-  approachS: 2.2,
-  releaseAt: 0.86,
+export const THROW = {
+  fill: 1.3,
+  band: [0.45, 0.7] as [number, number],
   window: 60,
-  pxPerS: 2200,
-  curlWindow: 120,
-  curlGain: 1.6,
-  steerGain: 0.25,
-  keyPowers: [0.35, 0.55, 0.75],
-  keyHooks: [0, 0.45, 0.8],
-  arc: 0.12,
+  msPerMiss: 400,
+  hooks: [0, 0.45, 0.8] as [number, number, number],
+  lay: [3, 33] as [number, number],
+  offset: 6,
+  dragBoards: 0.11,
 };
 
+export const AIM_GUIDE = { count: 26, from: 0.35, spread: 1.15, chevronW: 0.07, chevronL: 0.085, chevronT: 0.03, grow: [1.2, 3.2] as [number, number], hook: { from: 7.2, at: 17.5, base: 1.5, perPower: 1.3 }, fadeHook: 0.75, grab: 0.35 };
+
+export const BOWL_PACE = { ball: 1.25, slowBefore: 0.35, release: 0.3, approach: 1.2, pinHold: 1.3, callAfter: 0.55, sweep: 0.8, hold: 0.25, skip: 6, restZ: 0.55, sweepUp: 0.9, toast: 1600 };
+
 export const CAM = {
-  stance: { back: 7.0, height: 1.75, look: 8.5, fov: 24 },
+  setup: { back: 5.2, height: 1.9, look: 8, fov: 34, follow: 0.55 },
+  pinsFrom: 3.6,
+  snap: 0.35,
   behind: { side: 0.85, height: 2.3, back: 5.7, look: 8, fov: 34, trail: 4.6, ahead: 9 },
   follow: { back: 3.2, height: 0.95, ahead: 7, fov: 46 },
-  pins: { side: 0.32, height: 0.62, front: 3.4, fov: 30 },
+  pins: { side: 0.3, height: 0.7, front: 3.2, fov: 30, lookY: 0.14 },
 };
 
 export const BOWL_SOUNDS = {

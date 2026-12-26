@@ -1266,7 +1266,12 @@ async fn each_job_start_note_opens_with_where_the_agent_is_what_it_does_and_what
     let second = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
     let here = note.split("\n\n").nth(1).unwrap_or_default();
-    assert!(here.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\nŞu an duş alıyorum.\n"), "{note}");
+    let (first, rest) = here.split_once('\n').unwrap_or_default();
+    assert!(
+        first.starts_with("Şu an duş alıyorum (başladı ") && first.ends_with(").") && !first.contains('·'),
+        "{note}"
+    );
+    assert!(rest.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\n"), "{note}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 
@@ -1323,7 +1328,7 @@ async fn every_glass_of_wine_raises_the_level_in_the_note_a_reloaded_world_remem
     let drunk = note(&sc.fake.job_start(&second).await.unwrap());
     let lines: Vec<&str> = drunk.split("\n\n").nth(1).unwrap_or_default().lines().collect();
     let at = lines.iter().position(|l| *l == "Sarhoşum.").unwrap_or_else(|| panic!("{drunk}"));
-    assert!(lines[at - 1].starts_with("Saçım:") || lines[at - 1].starts_with("Üstümde:"), "{drunk}");
+    assert!(["Bedenim:", "Saçım:", "Üstümde:"].iter().any(|p| lines[at - 1].starts_with(p)), "{drunk}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
     sc.w.app.body.guard().remove(&sc.world);
     let third = Fake::job("trigger", owner());
@@ -1400,6 +1405,10 @@ async fn the_engram_changes_its_body_type_at_the_wardrobe_and_the_screen_shows_t
     assert_eq!(settings["looks"]["male"]["skin"]["name"], "dark");
     assert_eq!(settings["looks"]["male"]["eyes"]["name"], "hazel");
     assert_eq!(settings["looks"]["male"]["outer"]["piece"], "jacket", "the clothes stay on");
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Bedenim: erkek, ince; tenim koyu, gözlerim ela."), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -6,6 +6,7 @@ export const HOST = {
   envBlur: 0.04,
   envIntensity: 0.35,
   maxStep: 0.05,
+  calmMs: 600,
 };
 
 export const SOUND = {
@@ -15,3 +16,5 @@ export const SOUND = {
 };
 
 export const RIG_SHADOW = { skip: /^body\.(eye|brow|mouth|ear|cuff|chest\.panel|sole|knee|elbow|top\.inner)/ };
+
+export const HUD = { hintKey: "engram-world-hint-", meter: { w: 14, h: 150 } };

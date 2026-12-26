@@ -4,6 +4,7 @@ use crate::layout::{house, point, Door, Item, Rect};
 use crate::life::{offered, NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
+use crate::rules::chores::CHORE_ITEMS;
 use crate::rules::{Rules, DOOR_PROBE_MM, HERE_ROBOTS_LISTED, NAP_SEATS, PLASMA_CORE};
 use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR, ROOMS};
 use crate::text::{fill, Lang};
@@ -56,7 +57,7 @@ pub struct Fleet {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Waiting {
-    pub ahead: Option<(&'static str, Option<&'static str>)>,
+    pub since: Option<i64>,
     pub queue: Vec<(&'static str, Option<&'static str>)>,
 }
 
@@ -68,6 +69,7 @@ pub struct Seen {
     pub robots: Vec<Robot>,
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
+    pub chores: Vec<crate::chores::Due>,
     pub fleet: Fleet,
     pub waiting: Waiting,
 }
@@ -125,6 +127,7 @@ pub fn live_names(kind: &str, bearded: bool) -> Vec<String> {
             .filter(|(n, item)| *item == kind && offered(n, bearded))
             .map(|(n, _)| n.to_string()),
     );
+    out.extend(CHORE_ITEMS.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
     for c in crate::choices::CHOICES.iter().filter(|c| c.kind != EXERCISE) {
         if !out.iter().any(|n| n == c.kind) && (c.ids)().into_iter().any(|id| (c.item)(id) == Some(kind)) {
             out.push(c.kind.to_string());
@@ -175,6 +178,16 @@ fn listed(found: &[(&'static Item, f64)], lang: Lang, most: usize, bearded: bool
         .join(", ")
 }
 
+fn on_map(kind: &str, lang: Lang, bearded: bool) -> String {
+    let name = name_of(kind, lang);
+    let live = live_names(kind, bearded);
+    if live.is_empty() {
+        name
+    } else {
+        fill(w(lang, HereWords::MapLive), &[("item", &name), ("names", &live.join(", "))])
+    }
+}
+
 fn with_live(name: String, kind: &str, lang: Lang, bearded: bool) -> String {
     let live = live_names(kind, bearded);
     if live.is_empty() {
@@ -215,7 +228,7 @@ fn map_line(lang: Lang, bearded: bool) -> String {
             if kinds.is_empty() {
                 return name.to_string();
             }
-            let items: Vec<String> = kinds.iter().map(|k| with_live(name_of(k, lang), k, lang, bearded)).collect();
+            let items: Vec<String> = kinds.iter().map(|k| on_map(k, lang, bearded)).collect();
             fill(w(lang, HereWords::MapRoom), &[("room", name), ("items", &items.join(", "))])
         })
         .collect();
@@ -276,11 +289,33 @@ fn queue_line(seen: &Seen, lang: Lang) -> Option<String> {
     if queue.is_empty() {
         return None;
     }
-    let queue = queue.join(", ");
-    Some(match seen.waiting.ahead.and_then(noun) {
-        Some(ahead) => fill(w(lang, HereWords::QueueAfter), &[("queue", &queue), ("ahead", &ahead)]),
-        None => fill(w(lang, HereWords::Queue), &[("queue", &queue)]),
-    })
+    let joined = queue.join(lang.pick((", sonra ", ", ")));
+    Some(fill(w(lang, HereWords::Queue), &[("queue", &joined)]))
+}
+
+fn clock(ms: i64, when: &CalendarView) -> String {
+    let minutes = (ms.div_euclid(60_000) + when.offset_minutes as i64).rem_euclid(24 * 60);
+    format!("{:02}:{:02}", minutes / 60, minutes % 60)
+}
+
+fn summary_line(seen: &Seen, when: &CalendarView, lang: Lang) -> String {
+    let doing = doing_line(seen, lang);
+    let since = seen.waiting.since.map(|t| fill(w(lang, HereWords::Since), &[("time", &clock(t, when))]));
+    let queue = queue_line(seen, lang);
+    if since.is_none() && queue.is_none() {
+        return doing;
+    }
+    let mut out = doing.trim_end_matches('.').to_string();
+    if let Some(since) = since {
+        out.push(' ');
+        out.push_str(&since);
+    }
+    if let Some(queue) = queue {
+        out.push_str(" · ");
+        out.push_str(&queue);
+    }
+    out.push('.');
+    out
 }
 
 fn neighbours_line(seen: &Seen, lang: Lang) -> Option<String> {
@@ -353,6 +388,9 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
 fn look_line(look: &Look, lang: Lang) -> String {
     let d = describe(look, lang);
     let mut parts = Vec::new();
+    if let (Some(body), Some(skin), Some(eyes)) = (d.body.as_ref().filter(|_| look.body.is_some()), &d.skin, &d.eyes) {
+        parts.push(fill(w(lang, HereWords::Body), &[("body", body), ("skin", skin), ("eyes", eyes)]));
+    }
     if let Some(hair) = d.hair {
         parts.push(fill(w(lang, HereWords::Hair), &[("hair", &hair)]));
     }
@@ -454,8 +492,7 @@ fn robots_line(seen: &Seen, lang: Lang) -> String {
 pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules: &Rules) -> Vec<String> {
     let found = around(seen.at, rules);
     let bearded = has_facial_hair(look);
-    let mut out = vec![place_line(seen, &found, lang, rules), doing_line(seen, lang)];
-    out.extend(queue_line(seen, lang));
+    let mut out = vec![summary_line(seen, when, lang), place_line(seen, &found, lang, rules)];
     if !found.is_empty() {
         let words = if region(seen.at) == CORRIDOR {
             HereWords::NearItems
@@ -477,11 +514,11 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
             Lang::En => en,
         });
     }
+    out.extend(crate::chores::lines(&seen.chores, region(seen.at), lang));
     out.push(robots_line(seen, lang));
     out.extend(fleet_lines(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
     out.extend(neighbours_line(seen, lang));
-    out.push(map_text(lang, bearded).to_string());
     out
 }
 
@@ -514,6 +551,7 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -533,6 +571,7 @@ pub(crate) mod tests {
             }],
             drunk: 0,
             books: Vec::new(),
+            chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -546,6 +585,7 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -599,27 +639,25 @@ pub(crate) mod tests {
         assert_eq!(
             l.tr,
             [
-                "Yatak odasındayım. Yanımda: gardırop.",
                 "Şu an ayakta duruyorum.",
-                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), makyaj masası (live: makeup, nail_clip, nail_polish, perfume), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep, read), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
+                "Yatak odasındayım. Yanımda: gardırop.",
+                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), makyaj masası (live: makeup, nail_clip, nail_polish, perfume), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep, make_bed, read), şarap köşesi (live: wine), ütü masası (live: fold, iron), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: banyo, koridor.",
-                map_text(Lang::Tr, false),
             ]
         );
         assert_eq!(
             l.en,
             [
-                "I am in the bedroom. Next to me: wardrobe.",
                 "Right now I am standing.",
-                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), vanity table (live: makeup, nail_clip, nail_polish, perfume), aquarium (live: aquarium), cryo pod, bed (live: sleep, read), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing, nap).",
+                "I am in the bedroom. Next to me: wardrobe.",
+                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), vanity table (live: makeup, nail_clip, nail_polish, perfume), aquarium (live: aquarium), cryo pod, bed (live: sleep, make_bed, read), wine corner (live: wine), ironing board (live: fold, iron), telescope (live: telescope), hanging chair (live: swing, nap).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: bathroom, corridor.",
-                map_text(Lang::En, false),
             ]
         );
     }
@@ -630,27 +668,25 @@ pub(crate) mod tests {
         assert_eq!(
             l.tr,
             [
-                "Banyodayım. Yanımda: ışık ve buhar kabini.",
                 "Şu an duş alıyorum.",
-                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
+                "Banyodayım. Yanımda: ışık ve buhar kabini.",
+                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), çamaşır sepeti (live: clean_bathroom), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: yatak odası.",
-                map_text(Lang::Tr, false),
             ]
         );
         assert_eq!(
             l.en,
             [
-                "I am in the bathroom. Next to me: light and steam cabin.",
                 "Right now I am taking a shower.",
-                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), toilet cabin (live: toilet), washing machine (live: laundry).",
+                "I am in the bathroom. Next to me: light and steam cabin.",
+                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), laundry basket (live: clean_bathroom), toilet cabin (live: toilet), washing machine (live: laundry).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: bedroom.",
-                map_text(Lang::En, false),
             ]
         );
     }
@@ -684,27 +720,25 @@ pub(crate) mod tests {
         assert_eq!(
             l.tr,
             [
-                "Koridordayım. Yanımda: konsol.",
                 "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop.",
+                "Koridordayım. Yanımda: konsol.",
                 "Yakındaki eşyalar: konsol ×2 (live: console), koridor bankı ×2 (live: bench).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası.",
-                map_text(Lang::Tr, false),
             ]
         );
         assert_eq!(
             l.en,
             [
-                "I am in the corridor. Next to me: console table.",
                 "Right now I am walking. Where I am going: bedroom, wardrobe.",
+                "I am in the corridor. Next to me: console table.",
                 "Items nearby: console table ×2 (live: console), corridor bench ×2 (live: bench).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room.",
-                map_text(Lang::En, false),
             ]
         );
     }
@@ -719,7 +753,7 @@ pub(crate) mod tests {
             bay: None,
             job: true,
         });
-        assert_eq!(lines(&s, &male(), &today(), &RULES).tr.iter().rev().nth(3).unwrap(), "Odada robot yok.");
+        assert_eq!(lines(&s, &male(), &today(), &RULES).tr.iter().rev().nth(2).unwrap(), "Odada robot yok.");
         s.at = stand("hacker_station_2");
         s.robots.push(Robot {
             title: Some("Kodu yaz".into()),
@@ -730,11 +764,11 @@ pub(crate) mod tests {
         });
         let l = lines(&s, &male(), &today(), &RULES);
         assert_eq!(
-            l.tr.iter().rev().nth(3).unwrap(),
+            l.tr.iter().rev().nth(2).unwrap(),
             "Odadaki robotlar: “adsız robot”: hacker istasyonu başında çalışıyor; “Kodu yaz”: onay bekliyor."
         );
         assert_eq!(
-            l.en.iter().rev().nth(3).unwrap(),
+            l.en.iter().rev().nth(2).unwrap(),
             "Robots in the room: “unnamed robot”: working at the hacker station; “Kodu yaz”: waiting for approval."
         );
     }
@@ -780,6 +814,31 @@ pub(crate) mod tests {
         );
     }
 
+    #[test]
+    fn the_note_states_the_chosen_body_build_skin_and_eyes_as_facts() {
+        let mut look = crate::wardrobe::legacy(Physique::Female);
+        look.body = Some(Physique::Female);
+        look.build = "large".into();
+        look.skin = crate::wardrobe::Shade {
+            name: "tan".into(),
+            tone: None,
+        };
+        look.eyes = crate::wardrobe::Shade {
+            name: "green".into(),
+            tone: None,
+        };
+        let l = lines(&bedroom(), &look, &today(), &RULES);
+        assert_eq!(
+            l.tr[3],
+            "Bedenim: kadın, iri; tenim esmer, gözlerim yeşil. Saçım: uzun, kahverengi. Üstümde: beyaz tişört, yeşil ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."
+        );
+        assert!(
+            l.en[3].starts_with("My body: female, large; my skin is tan, my eyes are green. My hair: long, brown."),
+            "{}",
+            l.en[3]
+        );
+    }
+
     pub(crate) const TR_BANNED_STEMS: [&str; 13] = [
         "istersen",
         "isteyebilir",
@@ -803,7 +862,9 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 28] = [
+    const TR_OPENERS: [&str; 29] = [
+        "Bekleyen ev işleri:",
+        "Burada gördüklerim:",
         "Evdeki robotlar:",
         "Görevdeki robotlar:",
         "Başlattığım yardımcılar",
@@ -811,7 +872,6 @@ pub(crate) mod tests {
         "Yanımda:",
         "En yakın eşya:",
         "Şu an",
-        "Sırada:",
         "Gittiğim yer:",
         "Odadaki eşyalar:",
         "Yakındaki eşyalar:",
@@ -833,7 +893,9 @@ pub(crate) mod tests {
         "Bulunduğum yerin komşuları:",
         "Evdeki odalar:",
     ];
-    const EN_OPENERS: [&str; 28] = [
+    const EN_OPENERS: [&str; 29] = [
+        "Chores waiting:",
+        "What I see here:",
         "The robots of the house:",
         "Robots on a job:",
         "The helpers I start",
@@ -842,7 +904,6 @@ pub(crate) mod tests {
         "Next to me:",
         "The nearest item:",
         "Right now I am",
-        "Next in my queue:",
         "Where I am going:",
         "Items in the room:",
         "Items nearby:",
@@ -1059,6 +1120,7 @@ pub(crate) mod tests {
                     robots: near.clone(),
                     drunk: 0,
                     books: Vec::new(),
+                    chores: Vec::new(),
                     fleet: Fleet::default(),
                     waiting: Waiting::default(),
                 });
@@ -1072,6 +1134,7 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
             });
@@ -1089,6 +1152,7 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     fleet: Fleet::default(),
+                    chores: Vec::new(),
                     waiting: Waiting::default(),
                 });
             }
@@ -1102,6 +1166,7 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 fleet: Fleet::default(),
+                chores: Vec::new(),
                 waiting: Waiting::default(),
             });
         }
@@ -1113,6 +1178,7 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
             });
@@ -1134,11 +1200,27 @@ pub(crate) mod tests {
             ..bedroom()
         });
         all.push(Seen { books: shelf(), ..bedroom() });
+        for at in [stand("kitchen_island_1"), stand("bed_1"), stand("shower_1"), Point { x: 6.0, y: 22.7 }] {
+            for stage in 1..=crate::rules::chores::STAGES {
+                for waited in [0, 90_000, 3_600_000, 5 * 3_600_000, 4 * 86_400_000] {
+                    let chores = crate::rules::chores::CHORES
+                        .iter()
+                        .map(|chore| crate::chores::Due {
+                            chore,
+                            waited_ms: waited,
+                            stage,
+                        })
+                        .collect();
+                    all.push(Seen { at, chores, ..bedroom() });
+                }
+            }
+        }
         let kinds: Vec<(&'static str, Option<&'static str>)> = crate::life::kinds().map(|k| (k.name, None)).collect();
         for (n, ahead) in kinds.iter().enumerate() {
             all.push(Seen {
+                doing: if n % 2 == 0 { Doing::Life(ahead.0) } else { Doing::Standing },
                 waiting: Waiting {
-                    ahead: (n % 2 == 0).then_some(*ahead),
+                    since: (n % 2 == 0).then_some(1_798_189_560_000),
                     queue: kinds[n..(n + 3).min(kinds.len())].to_vec(),
                 },
                 ..bedroom()
@@ -1154,33 +1236,60 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_block_lists_the_queue_and_what_it_waits_for_in_both_languages() {
-        let queued = Seen {
+    fn the_first_line_sums_up_what_i_am_doing_since_when_and_what_is_next() {
+        let at = today();
+        let since = 1_798_189_560_000 - 7 * 60_000;
+        let playing = Seen {
+            doing: Doing::Life("piano"),
             waiting: Waiting {
-                ahead: Some(("piano", None)),
+                since: Some(since),
                 queue: vec![("harp", None), ("flute", None)],
             },
             ..bedroom()
         };
-        let l = lines(&queued, &male(), &today(), &RULES);
-        assert_eq!(l.tr[2], "Sırada: arp çalmam, flüt çalmam (piyano çalmam bitince).");
-        assert_eq!(l.en[2], "Next in my queue: my harp playing, my flute playing (after my piano playing).");
+        let l = lines(&playing, &male(), &at, &RULES);
+        let hhmm = clock(since, &at);
+        assert_eq!(hhmm, "11:59");
+        assert_eq!(l.tr[0], "Şu an piyano çalıyorum (başladı 11:59) · Sırada: arp çalma, sonra flüt çalma.");
+        assert_eq!(
+            l.en[0],
+            "Right now I am playing the piano (since 11:59) · Next: my harp playing, my flute playing."
+        );
+        let alone = Seen {
+            waiting: Waiting {
+                since: Some(since),
+                queue: Vec::new(),
+            },
+            ..playing.clone()
+        };
+        let l = lines(&alone, &male(), &at, &RULES);
+        assert_eq!(l.tr[0], "Şu an piyano çalıyorum (başladı 11:59).");
+        assert_eq!(l.en[0], "Right now I am playing the piano (since 11:59).");
         let free = Seen {
             waiting: Waiting {
-                ahead: None,
+                since: None,
                 queue: vec![("drink", Some("lemonade")), ("bar", Some("negroni"))],
             },
             ..bedroom()
         };
-        let l = lines(&free, &male(), &today(), &RULES);
-        assert_eq!(l.tr[2], "Sırada: limonata, bardaki negroni.");
-        assert_eq!(l.en[2], "Next in my queue: my lemonade, my negroni at the bar.");
-        let none = lines(&bedroom(), &male(), &today(), &RULES);
+        let l = lines(&free, &male(), &at, &RULES);
+        assert_eq!(l.tr[0], "Şu an ayakta duruyorum · Sırada: limonata, sonra barda negroni hazırlama.");
+        assert_eq!(l.en[0], "Right now I am standing · Next: my lemonade, my negroni at the bar.");
+        let walking = Seen {
+            waiting: Waiting {
+                since: None,
+                queue: vec![("harp", None)],
+            },
+            ..corridor()
+        };
+        let l = lines(&walking, &male(), &at, &RULES);
+        assert_eq!(l.tr[0], "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop · Sırada: arp çalma.");
+        let none = lines(&bedroom(), &male(), &at, &RULES);
         assert!(!none
             .tr
             .iter()
             .chain(none.en.iter())
-            .any(|x| x.starts_with("Sırada") || x.starts_with("Next in my queue")));
+            .any(|x| x.contains("Sırada") || x.contains("Next:") || x.contains("(başladı") || x.contains("(since")));
     }
 
     #[test]
@@ -1283,7 +1392,14 @@ pub(crate) mod tests {
             };
             let shown_tr = line.split("tr: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
             let shown_en = line.split("en: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
-            assert_eq!((lower(shown_tr), lower(shown_en)), (tr.to_string(), en.to_string()), "{kind}");
+            let lower_en = |t: &str| {
+                let mut c = t.chars();
+                match c.next() {
+                    Some(f) if !t.starts_with("DNA") => format!("{}{}", f.to_lowercase(), c.as_str()),
+                    _ => t.to_string(),
+                }
+            };
+            assert_eq!((lower(shown_tr), lower_en(shown_en)), (tr.to_string(), en.to_string()), "{kind}");
         }
         for name in house().raw.rooms.keys() {
             assert_ne!(room(name).id, CORRIDOR, "{name}");
@@ -1323,7 +1439,7 @@ pub(crate) mod tests {
                 let shown = if kinds.is_empty() {
                     name.to_string()
                 } else {
-                    let items: Vec<String> = kinds.iter().map(|k| with_live(name_of(k, lang), k, lang, false)).collect();
+                    let items: Vec<String> = kinds.iter().map(|k| on_map(k, lang, false)).collect();
                     format!("{name} — {}", items.join(", "))
                 };
                 assert_eq!(
@@ -1351,8 +1467,8 @@ pub(crate) mod tests {
             }
         }
         let l = lines(&shower(), &male(), &today(), &RULES);
-        assert_eq!(l.tr.iter().rev().nth(1).unwrap(), "Bulunduğum yerin komşuları: yatak odası.");
-        assert_eq!(l.en.iter().rev().nth(1).unwrap(), "The places next to where I am: bedroom.");
+        assert_eq!(l.tr.last().unwrap(), "Bulunduğum yerin komşuları: yatak odası.");
+        assert_eq!(l.en.last().unwrap(), "The places next to where I am: bedroom.");
     }
 
     #[test]
@@ -1368,7 +1484,10 @@ pub(crate) mod tests {
                     Lang::Tr => l.tr,
                     Lang::En => l.en,
                 };
-                assert_eq!(all.last().map(String::as_str), Some(map_text(lang, false)));
+                assert!(
+                    !all.iter().any(|l| l.contains(map_text(lang, false))),
+                    "the map is its own part of the note, after the needs"
+                );
             }
         }
     }

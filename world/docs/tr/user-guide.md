@@ -19,7 +19,7 @@ Ev pencerenin solunu, panel sağını kaplar.
 
 ## Ev
 
-Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyon. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür.
+Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyon. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
 
 | Oda | İçinde ne var |
 |---|---|
@@ -77,7 +77,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 - **Kitaplar:** engram 23 türde, her türün kendi kapağıyla 91 Türk ve dünya klasiğinden belirli bir kitabı okur. Kitap kaldığı yeri yüzde 20'lik adımlarla tutar. Kitaplıkta ya da yatakta, hangisi yakınsa orada okur.
 - **Televizyon:** adlı programlarıyla 17 kanal. Haberler engramın kendi dünyasından başlıklar gösterir (robot işleri, Collective odaları, son etkinlikler), hava durumu kanalı bir tahmin gösterir. Engram kumandayla kanepeden izler ve gördüğünü hatırlar.
 - **Müzik:** salondaki müzik çalardan bir parça açar; bkz. [Müzik ve ses](#müzik-ve-ses).
-- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Çalgılar henüz ses çıkarmıyor.
+- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Her nota, el onu çaldığı anda gerçek kayıtlı çalgı örneklerinden duyulur ve müzik kaydırıcısına bağlıdır.
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
 - **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
@@ -149,15 +149,15 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 | Satranç | Klasik kurallar: şah mat, pat, üç kez tekrar, elli hamle kuralı ve yetersiz taş. |
 | Dama | Türk daması: düz ilerleme, zorunlu ve en uzun alış. |
 | Tavla | Zarları World atar; mars iki puandır. |
-| Dart | 301; turda üç dart, tam sıfırda biter; sıfırın altına inen tur sayılmaz. |
+| Dart | Gerçek 2,37 metrelik oche'den 301 ya da 501, turda üç dart; son dart bir çifte ya da iç boğaya düşmelidir. Sıfırın altına inmek, 1 bırakmak ya da sıfıra başka yoldan inmek turu sayılmaz yapar. |
 | Bilardo | 8 top, gruplar ve fauller. |
 | Bowling | 10 frame, strike ve spare. |
-| Okçuluk | 9 metre, 4 seri × 3 ok; eşitlikte daha çok iç 10 vuran kazanır. |
+| Okçuluk | World Archery set sistemiyle 50 metre: setler 3 oktur, seti kazanan 2, berabere biten sette ikisi de 1 set puanı alır, 6'ya ilk ulaşan kazanır; 5–5'te birer ok atılır ve merkeze yakın olan kazanır. Rüzgâr her sette değişir. |
 
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
 - İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
-- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır.
+- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Dart ve okçuluk panelde 3B oynanır: fareyi gezdirerek nişan alır, basılı tutarak gücü doldurur ya da yayı gerer ve bırakırsın; senin ve engramın her atışında bir insanın doğal el hatası vardır. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
 - Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
 
 <p align="center">
@@ -173,11 +173,12 @@ Engram yatak odasındaki gardıropta kendisi giyinir. Altı üstten birini (tiş
 
 ## Müzik ve ses
 
-- **Müzik çalar.** World serbest lisanslı 175 parçayla gelir: salondaki müzik çalar için 20 türde 161 parça ve 14 sakin arka plan parçası. Engram bir tür ya da parça isteyebilir ya da seçimi evrene bırakabilir; dinlediğini hatırlar. Ses çalardan gelir ve duvarların arkasından boğuk duyulur.
+- **Müzik çalar.** World serbest lisanslı 175 parça çalar; parçalar uygulamayla bir kez indirilir: salondaki müzik çalar için 20 türde 161 parça ve 14 sakin arka plan parçası. Engram bir tür ya da parça isteyebilir ya da seçimi evrene bırakabilir; dinlediğini hatırlar. Ses çalardan gelir ve duvarların arkasından boğuk duyulur.
 - **Arka plan müziği.** Sessiz bir müzik günün saatini ve mevsimi izler; müzik çaların ve engramın sesinin altında kendini kısar.
 - **Ses kamerayı izler.** Uzaklaştıkça kısılır, ekrandaki yerine göre sağa sola kayar, başka odalardan boğuk gelir.
-- **Ses karışımı.** **Ayarlar › Görünüm, ses ve dil**'de genel bir düzey, her ses türü için bir kaydırıcı (ses, ayak sesleri, su, makineler, robotlar, ortam, gündelik hayat, müzik ve ortam müziği), arka plan müziği ve pencere arkadayken müziğin sürmesi için anahtarlar bulunur.
-- **Krediler.** Engram World Hakkında her parçayı sanatçısı, lisansı ve kaynağıyla listeler.
+- **Ses efektleri.** Serbest lisanslı 184 kayıt evi canlandırır: ahşapta, karoda ve halıda ayak sesleri, robotların adımları ve servoları, su, makineler, kapılar, kamerayı izleyen bir oda sesi, terasta günün saatine göre kuşlar ya da cırcır böcekleri ve her hareketin sesi; yere bırakılan bir fincandan her içeceğin hazırlanışına ve giyilen bir kıyafete kadar. Her biri karışımdaki kendi kaydırıcısından çalar. Oyun panelinin kendi sesleri vardır: masa oyunlarında her hamle, bilardo ve bowlingde toplar ve lobutlar.
+- **Ses karışımı.** **Ayarlar › Görünüm, ses ve dil**'de genel bir düzey, her ses türü için bir kaydırıcı (ses, ayak sesleri, su, makineler, robotlar, ortam, gündelik hayat, müzik ve ortam müziği), arka plan müziği ve pencere arkadayken müziğin sürmesi için anahtarlar bulunur. Bütün evreni susturmak için **Genel ses**'i sıfıra indir. **Bildirim sesleri** panelin kendi seslerini kapatır: bildirimler ve oyun panelindeki hamleler.
+- **Krediler.** Engram World Hakkında her parçayı ve her ses efektini yapanı, lisansı ve kaynağıyla listeler.
 
 ## Ayarlar
 

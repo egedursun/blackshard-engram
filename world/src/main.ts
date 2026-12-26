@@ -39,7 +39,7 @@ import { Bus } from "./live/bus";
 import { honourMotion, storeOf } from "./live/motion";
 import { LiveState } from "./live/state";
 import { WorldViewModel } from "./live/view";
-import { watchVisibility } from "./live/visibility";
+import { GAME_CANVAS_EVENT, watchVisibility, type GameCanvas } from "./live/visibility";
 import { liveMode } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
@@ -364,11 +364,16 @@ const deltas: number[] = [];
 const audio = worldAudio();
 audio.useRooms(roomOf);
 let music: import("./music/start").Music | null = null;
+let sfx: import("./sfx/start").Sfx | null = null;
 if (live && opts.frozenAt === null) {
   void import("./music/start").then(({ startMusic }) => {
     music = startMusic(audio, musicAt);
   });
+  void import("./sfx/start").then(({ startSfx }) => {
+    sfx = startSfx(audio, musicAt.part);
+  });
   bus.on((batch) => music?.take(batch));
+  bus.on((batch) => sfx?.take(batch));
   view.subscribe((m) => music?.agent(m.agent));
 }
 const hearFrom = (lead: { x: number; y: number } | null) => {
@@ -389,6 +394,10 @@ for (const type of ["pointerdown", "pointermove", "wheel", "dblclick"]) canvas.a
 window.addEventListener("keydown", wake);
 window.addEventListener("resize", wake);
 document.addEventListener(SCENE_INSET_EVENT, wake);
+window.addEventListener(GAME_CANVAS_EVENT, (e) => {
+  const d = (e as CustomEvent<GameCanvas>).detail;
+  loop.setYield(!d?.open ? "none" : d.busy ? "hold" : "cap");
+});
 media.addEventListener?.("change", wake);
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
@@ -455,6 +464,7 @@ function render(): void {
       followFrame(dt);
     }
     hearFrom(lead);
+    sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);

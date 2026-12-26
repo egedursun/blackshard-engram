@@ -54,7 +54,10 @@ impl Stage {
 
     fn waiting(&self) -> Waiting {
         Waiting {
-            ahead: self.life.running.as_ref().map(|a| (a.kind.name, a.variant)),
+            since: self.life.running.as_ref().and_then(|a| match a.phase {
+                Phase::Running { start, .. } => Some(start),
+                _ => None,
+            }),
             queue: self.life.queue.iter().map(|a| (a.kind.name, a.variant)).collect(),
         }
     }
@@ -112,6 +115,7 @@ impl Stage {
             robots,
             drunk: self.drunk_level(now),
             books: self.life.books.clone(),
+            chores: Vec::new(),
             fleet: self.fleet(),
             waiting: self.waiting(),
         }
@@ -127,6 +131,7 @@ pub fn asleep(now: i64) -> Seen {
         robots: Vec::new(),
         drunk: 0,
         books: Vec::new(),
+        chores: Vec::new(),
         fleet: docked(),
         waiting: Waiting::default(),
     }
@@ -207,7 +212,7 @@ mod tests {
             &crate::calendar::calendar_at(1_000, None),
             &RULES,
         );
-        assert_eq!(lines.tr[1], "Şu an kriyo kapsülündeyim.");
-        assert_eq!(lines.en[0], "I am in the bedroom. Next to me: cryo pod.");
+        assert_eq!(lines.tr[0], "Şu an kriyo kapsülündeyim.");
+        assert_eq!(lines.en[1], "I am in the bedroom. Next to me: cryo pod.");
     }
 }

@@ -10,6 +10,7 @@ import { calmBody, nudge } from "../../stance";
 import { lerp3, seated, sitPhase, spotOf, standing } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { clamp01, reachTo, seg, smooth } from "./util";
+import { MAKE_BED_MOVE, makeBedFx } from "../chores/linen/bed";
 
 export const SLEEP = {
   enter: 4.6,
@@ -206,4 +207,13 @@ function bedFx(live: Live) {
   };
 }
 
-export const BED_KITS: Kit[] = [{ kind: "bed", moves: [sleep], fx: bedFx }];
+function bedAll(live: Live) {
+  const sleepFx = bedFx(live);
+  const makeFx = makeBedFx(live);
+  return (st: FxState) => {
+    sleepFx(st);
+    makeFx(st);
+  };
+}
+
+export const BED_KITS: Kit[] = [{ kind: "bed", moves: [sleep, MAKE_BED_MOVE], fx: bedAll }];

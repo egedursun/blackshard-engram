@@ -83,7 +83,7 @@ export function MoveList({ game }: { game: GameView }) {
   }
   return (
     <section aria-label={w.moveList} data-move-list className="mt-3">
-      <h3 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{w.moves}</h3>
+      <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">{w.moves}</h3>
       <div data-move-scroll className="relative max-h-40 overflow-y-auto pr-1 scrollbar-thin">{body}</div>
     </section>
   );

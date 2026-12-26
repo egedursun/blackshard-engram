@@ -10,11 +10,11 @@ import type { PoolView } from "../../src/protocol/PoolView";
 import type { SkillHost } from "../../src/panel/games/skill3d/host";
 import { PoolScene, routinePlan, routineSeconds, type Replay } from "../../src/panel/games/pool/scene";
 import { BowlingScene } from "../../src/panel/games/bowling/scene";
-import { StrokeMeter, keyStroke } from "../../src/panel/games/pool/stroke";
-import { SwingMeter } from "../../src/panel/games/bowling/swing";
+import { CueDrag, drawOfPx, keyDraw, powerOf } from "../../src/panel/games/pool/stroke";
+import { meterAt, throwOf } from "../../src/panel/games/bowling/swing";
 import { frameBoxes } from "../../src/panel/games/bowling/Sheet";
-import { DRAWS as POOL_DRAWS, STROKE } from "../../src/panel/games/pool/rules";
-import { DRAWS as BOWL_DRAWS } from "../../src/panel/games/bowling/rules";
+import { DRAWS as POOL_DRAWS, POWER } from "../../src/panel/games/pool/rules";
+import { BOWL_PACE, DRAWS as BOWL_DRAWS, THROW } from "../../src/panel/games/bowling/rules";
 import { named, rig, settle, snapshot } from "./rig";
 
 function base(over: Partial<GameView>): GameView {
@@ -92,6 +92,7 @@ function bowlView(over: Partial<BowlingView> = {}): BowlingView {
 }
 
 async function open(lang: "tr" | "en", pane: GamePane) {
+  localStorage.clear();
   let now = pane;
   const games = { pane: vi.fn(async () => now), start: vi.fn(async () => now), move: vi.fn(async () => now), act: vi.fn(async () => now), answer: vi.fn(async () => now) };
   void now;
@@ -126,13 +127,15 @@ function fakeHost(): SkillHost & { steps: ((dt: number, now: number) => boolean)
 }
 
 describe("the pool pane", () => {
-  it("shows the groups, the history with its foul, the spin picker and the stroke help, and strikes with the keyboard", async () => {
+  it("shows the groups, the first-time controls, the spin picker and the power rail, and strikes with the keyboard", async () => {
     const { r, games } = await open("en", { game: base({ pool: poolView() }), offer: null });
     const pane = r.$('[data-skill="pool"]')!;
     expect(pane.textContent).toContain("Solids (1–7)");
     expect(pane.textContent).toContain("Stripes (9–15)");
     expect(r.$("[data-spin]")).not.toBeNull();
-    expect(pane.textContent).toContain("Pull down, then push");
+    expect(r.$('[data-meter="power"]')!.textContent).toContain("Power");
+    expect(r.$("[data-howto]")!.textContent).toContain("Pull down, release to strike");
+    expect(pane.textContent).toContain("Pull down and release to strike");
     expect(document.querySelector('input[type="range"]')).toBeNull();
     const table = r.$('[aria-label^="Pool table"]')!;
     fireEvent.keyDown(table, { key: "w" });
@@ -148,20 +151,21 @@ describe("the pool pane", () => {
     expect(sent.top).toBeCloseTo(0.1);
     expect(sent.x).toBeCloseTo(0.5, 5);
     expect(sent.stroke.keys).toBe(true);
-    expect(sent.power).toBeGreaterThan(0.4);
+    expect(sent.power).toBeCloseTo(powerOf(keyDraw(0.5)), 5);
+    expect(r.$("[data-howto]")).toBeNull();
   });
 
   it("asks for ball in hand and for the called pocket in Turkish", async () => {
     const { r } = await open("tr", { game: base({ pool: poolView({ hand: "anywhere", call: true }) }), offer: null });
     const pane = r.$('[data-skill="pool"]')!;
-    expect(pane.textContent).toContain("Faul · elinde top");
-    expect(pane.textContent).toContain("Beyazı masada boş bir yere sürükle");
+    expect(pane.textContent).toContain("Elinde top · beyazı sürükle");
+    expect(pane.textContent).toContain("Beyazı tutup istediğin yere sürükle");
     expect(r.$("[data-call]")!.textContent).toContain("8'i sokacağın cebe");
   });
 });
 
 describe("the bowling pane", () => {
-  it("keeps a proper sheet with X, / and a circled split, sets the stance and target with the keys and bowls with Space", async () => {
+  it("keeps a proper sheet with X, / and a circled split, moves the ball and the aim with the keys and rolls on a held Space", async () => {
     const { r, games } = await open("en", { game: base({ kind: "bowling", bowling: bowlView() }), offer: null });
     const sheet = r.$("[data-scorecard]")!;
     expect(sheet.textContent).toContain("X");
@@ -170,22 +174,26 @@ describe("the bowling pane", () => {
     expect(sheet.querySelectorAll("tbody tr")[0].querySelectorAll("[data-frame]").length).toBe(10);
     expect(sheet.querySelectorAll('[data-frame="10"] [data-box]').length).toBe(6);
     expect(document.querySelector('input[type="range"]')).toBeNull();
+    expect(r.$('[data-action="roll"]')!.textContent).toContain("Roll");
+    expect(r.$("[data-howto]")!.textContent).toContain("Hold Roll, let go in the green");
     const lane = r.$('[aria-label^="Bowling lane"]')!;
     fireEvent.keyDown(lane, { key: "ArrowLeft" });
-    fireEvent.keyDown(lane, { key: "ArrowLeft", shiftKey: true });
+    fireEvent.keyDown(lane, { key: "a" });
+    fireEvent.keyDown(lane, { key: "h" });
     await settle(2);
-    expect(r.$('[data-chip="stance"]')!.textContent).toContain("Stance board 26");
     const clock = vi.spyOn(performance, "now").mockReturnValue(100);
     fireEvent.keyDown(lane, { key: " " });
-    clock.mockReturnValue(100 + 2200 * 0.86);
-    fireEvent.keyDown(lane, { key: " " });
+    clock.mockReturnValue(100 + THROW.fill * 0.55 * 1000);
+    fireEvent.keyUp(lane, { key: " " });
     clock.mockRestore();
     await settle();
-    const sent = (games.move.mock.calls as unknown as [{ aim: { x: number; y: number; power: number; stroke: { timing: number; keys: boolean } } }][])[0][0].aim;
-    expect(sent.x).toBe(26);
-    expect(sent.y).toBe(11);
-    expect(Math.abs(sent.stroke.timing)).toBeLessThan(1);
-    expect(sent.stroke.keys).toBe(true);
+    const sent = (games.move.mock.calls as unknown as [{ aim: { x: number; y: number; power: number; spin: number; stroke: { timing: number; keys: boolean } } }][])[0][0].aim;
+    expect(sent.x).toBe(21 + THROW.offset);
+    expect(sent.y).toBe(17);
+    expect(sent.spin).toBe(THROW.hooks[2]);
+    expect(sent.power).toBeCloseTo(0.55, 2);
+    expect(sent.stroke.timing).toBe(0);
+    expect(sent.stroke.keys).toBe(false);
   });
 
   it("marks the tenth frame with three boxes", () => {
@@ -197,83 +205,63 @@ describe("the bowling pane", () => {
   });
 });
 
-describe("the stroke and swing controls", () => {
-  const drag = (meter: StrokeMeter, pts: [number, number, number][]) => {
-    meter.start({ t: pts[0][0], x: pts[0][1], y: pts[0][2] });
-    let res = null;
-    for (const [t, x, y] of pts.slice(1)) res = meter.move({ t, x, y }) ?? res;
-    return res;
-  };
-
-  it("reads a smooth straight push as power with little error and a jerky crooked one as error", () => {
-    const smooth: [number, number, number][] = [[0, 0, 0]];
-    for (let i = 1; i <= 20; i++) smooth.push([i * 16, 0, i * 7]);
-    for (let i = 1; i <= 14; i++) smooth.push([320 + i * 10, 0, 140 - i * 10]);
-    const a = drag(new StrokeMeter(), smooth)!;
-    expect(a).not.toBeNull();
-    expect(a.power).toBeGreaterThan(0.3);
-    expect(Math.abs(a.steer)).toBeLessThan(0.2);
-    expect(a.jerk).toBeLessThan(0.35);
-    const rough: [number, number, number][] = [[0, 0, 0]];
-    for (let i = 1; i <= 20; i++) rough.push([i * 16, 0, i * 7]);
-    const fwd = [40, 60, 30, 20, 10, 6, 4, 2];
-    let y = 140;
-    let x = 0;
-    fwd.forEach((d, i) => {
-      y = Math.max(-1, y - d);
-      x += 6;
-      rough.push([320 + (i + 1) * 12, x, y]);
-    });
-    rough.push([440, x, -2]);
-    const b = drag(new StrokeMeter(), rough)!;
-    expect(b).not.toBeNull();
-    expect(b.jerk).toBeGreaterThan(a.jerk);
-    expect(Math.abs(b.steer)).toBeGreaterThan(Math.abs(a.steer));
-    expect(keyStroke(STROKE.maxDraw).power).toBe(1);
+describe("the cue and throw controls", () => {
+  it("locks a drag to aiming when it goes sideways and to power when it goes down, with power following the pull", () => {
+    const side = new CueDrag();
+    side.start(0, 0);
+    side.move(30, 2);
+    expect(side.state?.mode).toBe("aim");
+    expect(side.move(80, 4)?.dx).toBe(50);
+    const pull = new CueDrag();
+    pull.start(0, 0);
+    pull.move(1, 12);
+    expect(pull.state?.mode).toBe("power");
+    expect(pull.move(2, 12 + POWER.pxFull / 2)?.draw).toBeCloseTo(POWER.maxDraw / 2, 5);
+    expect(pull.move(2, 12 + POWER.pxFull * 3)?.draw).toBe(POWER.maxDraw);
+    expect(pull.end()?.mode).toBe("power");
+    expect(pull.active).toBe(false);
+    expect(drawOfPx(-40)).toBe(0);
+    expect(keyDraw(POWER.keyFill)).toBeCloseTo(POWER.maxDraw, 5);
+    expect(keyDraw(POWER.keyFill * 1.5)).toBeCloseTo(POWER.maxDraw / 2, 5);
   });
 
-  it("turns a sideways drag into aiming, not a stroke", () => {
-    const m = new StrokeMeter();
-    m.start({ t: 0, x: 0, y: 0 });
-    expect(m.move({ t: 20, x: 30, y: 2 })).toBeNull();
-    expect(m.active).toBe(false);
-  });
-
-  it("times a swing release against the slide and reads the curl as hook", () => {
-    const m = new SwingMeter();
-    m.begin({ t: 0, x: 0, y: 0 });
-    m.move({ t: 600, x: 0, y: 160 });
-    m.move({ t: 1500, x: 0, y: 60 });
-    m.move({ t: 1800, x: -30, y: 0 });
-    const r = m.release({ t: 1892, x: -60, y: -30 })!;
-    expect(Math.abs(r.timing)).toBeLessThan(20);
-    expect(r.spin).toBeGreaterThan(0);
-    expect(r.power).toBeGreaterThan(0);
+  it("swings the bowling meter up and down and turns a release outside the green into early or late timing", () => {
+    expect(meterAt(THROW.fill / 2)).toBeCloseTo(0.5, 5);
+    expect(meterAt(THROW.fill * 1.25)).toBeCloseTo(0.75, 5);
+    const mid = (THROW.band[0] + THROW.band[1]) / 2;
+    expect(throwOf(mid)).toEqual({ power: mid, timing: 0, clean: true });
+    const low = throwOf(THROW.band[0] - 0.1);
+    expect(low.clean).toBe(false);
+    expect(low.timing).toBeLessThan(-THROW.window);
+    const high = throwOf(THROW.band[1] + 0.2);
+    expect(high.timing).toBeGreaterThan(THROW.window + 0.1 * THROW.msPerMiss);
   });
 });
 
 describe("the engram's turn", () => {
-  it("lasts the routine and keeps the engram and its cue in view before the strike", () => {
-    const plan = routinePlan(42, 2000);
-    expect(routineSeconds(plan)).toBeGreaterThanOrEqual(1.5);
-    for (const seed of [1, 7, 99, 1234]) for (const ms of [1500, 2600, 4000]) expect(routineSeconds(routinePlan(seed, ms))).toBeGreaterThanOrEqual(1.5);
+  it("lines up briskly but keeps the engram and its cue in view before the strike", () => {
+    for (const seed of [1, 7, 99, 1234]) for (const ms of [900, 1200, 1600]) {
+      const t = routineSeconds(routinePlan(seed, ms));
+      expect(t).toBeGreaterThanOrEqual(0.8);
+      expect(t).toBeLessThanOrEqual(2.4);
+    }
     const host = fakeHost();
     const scene = new PoolScene(host, "#22d3ee", "#f472b6");
     scene.setBalls(poolView().balls);
     const replay: Replay = { frames: [[0, 0.6, 0.56, 3, 1.2, 0.56], [0, 0.9, 0.56, 3, 1.4, 0.56]], fps: 30, events: [], angle: 0, by: "engram" };
     let rolled = false;
-    scene.startRoutine(replay, 2000, 5, () => (rolled = true));
+    scene.startRoutine(replay, 1200, 5, () => (rolled = true));
     let t = 0;
     let seenCue = 0;
     while (scene.phase.kind === "routine" && t < 10) {
       scene.step(1 / 30);
       t += 1 / 30;
-      const cue = scene.root.getObjectByName("pool.cue");
       const rig = scene.root.getObjectByName("engram.rig");
-      if (cue?.visible && rig?.visible) seenCue += 1 / 30;
+      const cue = scene.root.children.find((c) => c.name === "pool.cue" && c.visible);
+      if (cue && rig?.visible) seenCue += 1 / 30;
     }
-    expect(t).toBeGreaterThanOrEqual(1.5);
-    expect(seenCue).toBeGreaterThanOrEqual(1.5);
+    expect(t).toBeGreaterThanOrEqual(0.8);
+    expect(seenCue).toBeGreaterThanOrEqual(0.8);
     expect(scene.phase.kind).toBe("roll");
     while (scene.phase.kind === "roll" && t < 20) {
       scene.step(1 / 30);
@@ -282,17 +270,67 @@ describe("the engram's turn", () => {
     expect(rolled).toBe(true);
   });
 
-  it("walks the bowler through the approach before the ball leaves the hand", () => {
+  it("skips the routine straight to the roll and fast-forwards the roll", () => {
     const host = fakeHost();
-    const scene = new BowlingScene(host, "#22d3ee", "#f472b6");
-    scene.beginApproach(true, 2.6);
+    const scene = new PoolScene(host, "#22d3ee", "#f472b6");
+    scene.setBalls(poolView().balls);
+    const frames = Array.from({ length: 150 }, (_, i) => [0, 0.6 + i * 0.004, 0.56, 3, 1.2, 0.56]);
+    let rolled = false;
+    scene.startRoutine({ frames, fps: 30, events: [], angle: 0, by: "engram" }, 1600, 3, () => (rolled = true));
+    scene.step(1 / 30);
+    scene.skip();
+    scene.step(1 / 30);
+    expect(scene.phase.kind).toBe("roll");
+    scene.skip();
     let t = 0;
-    while (scene.phase.kind === "approach" && t < 2.5) {
+    while (!rolled && t < 3) {
       scene.step(1 / 30);
       t += 1 / 30;
     }
-    expect(t).toBeGreaterThanOrEqual(2.4);
+    expect(rolled).toBe(true);
+    expect(t).toBeLessThan(1.5);
+  });
+
+  it("walks the bowler through a brisk approach before the ball leaves the hand", () => {
+    const host = fakeHost();
+    const scene = new BowlingScene(host, "#22d3ee", "#f472b6");
+    scene.beginApproach(BOWL_PACE.approach);
+    let t = 0;
+    while (scene.phase.kind === "approach" && t < 3) {
+      scene.step(1 / 30);
+      t += 1 / 30;
+      if (t > BOWL_PACE.approach + 0.2) break;
+    }
+    expect(t).toBeGreaterThanOrEqual(BOWL_PACE.approach - 0.05);
     expect(scene.root.getObjectByName("engram.rig")?.visible).toBe(true);
+  });
+});
+
+describe("aiming costs nothing but a moved cue", () => {
+  it("builds no geometry or material and keeps a single animation step while the aim and the pull change", () => {
+    const host = fakeHost();
+    const scene = new PoolScene(host, "#22d3ee", "#f472b6");
+    scene.setBalls(poolView().balls);
+    const owned = () => {
+      const g = new Set<string>();
+      const m = new Set<string>();
+      host.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.geometry) g.add(mesh.geometry.uuid);
+        for (const mat of [mesh.material].flat()) if (mat) m.add((mat as THREE.Material).uuid);
+      });
+      return { g: [...g].sort().join(), m: [...m].sort().join() };
+    };
+    scene.step(1 / 60);
+    const before = owned();
+    for (let i = 0; i < 200; i++) {
+      scene.aim = i * 0.7;
+      scene.draw = (i % 30) / 100;
+      scene.refresh();
+      scene.step(1 / 60);
+    }
+    expect(owned()).toEqual(before);
+    expect(new Set(host.steps).size).toBe(1);
   });
 });
 
@@ -328,7 +366,7 @@ describe("what the scenes cost to draw", () => {
   it("keeps three lanes, the pins, both balls and the bowler inside the bowling draw budget", () => {
     const host = fakeHost();
     const scene = new BowlingScene(host, "#22d3ee", "#f472b6");
-    scene.beginApproach(true, 2.6);
+    scene.beginApproach(BOWL_PACE.approach);
     scene.step(1 / 30);
     const c = census(host.scene);
     expect(c.draws).toBeGreaterThan(5);

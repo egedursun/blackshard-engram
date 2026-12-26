@@ -6,7 +6,6 @@ import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { crouchBody, leanBody, nudge, seatBody } from "../../stance";
 import { DRESSING } from "../../dress";
-import { LAUNDRY } from "./bath";
 import wardrobe from "../../../protocol/wardrobe.json";
 import { BARE_FEET, LEGACY_WEAR } from "../../../character/wear-rules";
 import type { Look as Dressed, Worn } from "../../../protocol";
@@ -44,6 +43,7 @@ export const WARDROBE = {
   hangMarks: [2.25, 2.55, 2.8],
   fade: 0.4,
   squat: 0.15,
+  depth: 1.0,
   offMarks: [0, 0.6, 1.9, 2.8],
   dropMarks: [1.9, 2.45, 2.8],
   dropAt: [-0.55, 1.37, 0.2],
@@ -158,7 +158,7 @@ export function rackShift(t: number): number {
 
 export type DressMotion = { family: DressFamily; off: boolean; tint: string | null };
 
-export function beatOf(ctx: Ctx, cycle: number): DressMotion | null {
+export function beatOf(ctx: Pick<Ctx, "dress">, cycle: number): DressMotion | null {
   const beats = ctx.dress?.beats ?? [];
   if (!beats.length) return null;
   const n = Math.min(cycle, beats.length - 1);
@@ -239,7 +239,7 @@ function posed(ctx: Ctx, t: number, key: Key): Frame {
   let f = up;
   const crouch = clamp01(((key.crouch ?? 0) - WARDROBE.squat) / (1 - WARDROBE.squat));
   if (crouch > 0) {
-    const low = stand(p, heading, t, 0, crouchBody(LAUNDRY.depth, 0.5));
+    const low = stand(p, heading, t, 0, crouchBody(WARDROBE.depth, 0.5));
     low.feet = { L: { p: [0.15, ANKLE, 0.0], knee: [0.35, 0.3, 1] }, R: { p: [-0.15, ANKLE, 0.0], knee: [-0.35, 0.3, 1] } };
     f = blend(up, low, crouch);
   }

@@ -40,7 +40,7 @@ export function tally(frames: number[][]): { strikes: number; spares: number; op
   return { strikes, spares, opens };
 }
 
-function Row({ label, card, who, current }: { label: string; card: CardView; who: "owner" | "engram"; current: number | null }) {
+function Row({ label, card, who, current, fresh }: { label: string; card: CardView; who: "owner" | "engram"; current: number | null; fresh: number | null }) {
   const boxes = frameBoxes(card.frames, card.splits);
   const settled = card.running.some((r) => r !== null);
   return (
@@ -55,7 +55,7 @@ function Row({ label, card, who, current }: { label: string; card: CardView; who
         const n = k === 9 ? 3 : 2;
         const cells = boxes[k] ? (k < 9 && boxes[k][0]?.mark === "X" ? [{ mark: "", split: false }, boxes[k][0]] : boxes[k]) : [];
         return (
-          <td key={k} data-frame={k + 1} className={cn("h-11 border border-border/70 p-0 align-top", k === 9 ? "w-[54px]" : "w-[34px]", current === k && "bg-white/[0.06] ring-1 ring-inset", current === k && (who === "owner" ? "ring-dart-flight/70" : "ring-dart-flight-them/70"))}>
+          <td key={fresh === k ? `fresh-${card.frames.flat().length}` : k} data-frame={k + 1} data-fresh={fresh === k || undefined} className={cn(fresh === k && "animate-mark-in motion-reduce:animate-none", "h-11 border border-border/70 p-0 align-top", k === 9 ? "w-[54px]" : "w-[34px]", current === k && "bg-white/[0.06] ring-1 ring-inset", current === k && (who === "owner" ? "ring-dart-flight/70" : "ring-dart-flight-them/70"))}>
             <div className="flex justify-end">
               {Array.from({ length: n }, (_, j) => {
                 const c = cells[j];
@@ -79,7 +79,7 @@ function Row({ label, card, who, current }: { label: string; card: CardView; who
   );
 }
 
-export function Sheet({ owner, engram, name, w, current }: { owner: CardView; engram: CardView; name: string; w: BowlWords; current: { who: "owner" | "engram"; frame: number } | null }) {
+export function Sheet({ owner, engram, name, w, current, fresh = null }: { owner: CardView; engram: CardView; name: string; w: BowlWords; current: { who: "owner" | "engram"; frame: number } | null; fresh?: { who: "owner" | "engram"; frame: number } | null }) {
   return (
     <table data-scorecard className="mt-3 w-full border-collapse" aria-label={w.sheet}>
       <thead>
@@ -96,8 +96,8 @@ export function Sheet({ owner, engram, name, w, current }: { owner: CardView; en
         </tr>
       </thead>
       <tbody>
-        <Row label={w.you} card={owner} who="owner" current={current?.who === "owner" ? current.frame : null} />
-        <Row label={name} card={engram} who="engram" current={current?.who === "engram" ? current.frame : null} />
+        <Row label={w.you} card={owner} who="owner" current={current?.who === "owner" ? current.frame : null} fresh={fresh?.who === "owner" ? fresh.frame : null} />
+        <Row label={name} card={engram} who="engram" current={current?.who === "engram" ? current.frame : null} fresh={fresh?.who === "engram" ? fresh.frame : null} />
       </tbody>
     </table>
   );

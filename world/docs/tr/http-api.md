@@ -88,7 +88,7 @@ Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard ver
 | Yöntem ve yol | Görevi |
 |---|---|
 | `GET /api/game` | Oyun paneli: varsa süren oyun ve engramın açık teklifi. |
-| `POST /api/game` | Bir oyun başlatır: `{ kind, color?, conversation_id? }`; `kind` şunlardan biridir: `chess`, `dama`, `tavla`, `darts`, `pool`, `bowling`, `archery`. |
+| `POST /api/game` | Bir oyun başlatır: `{ kind, color?, conversation_id?, options? }`; `kind` şunlardan biridir: `chess`, `dama`, `tavla`, `darts`, `pool`, `bowling`, `archery`. `options` oyunun seçeneklerini taşır; şimdilik dartta `{ start: 301 }` ya da `{ start: 501 }`. |
 | `POST /api/game/move` | Senin hamlen ya da atışın: `{ text?, from?, to?, promo?, path?, aim? }`. Kurala aykırı hamle nedeniyle birlikte reddedilir. |
 | `POST /api/game/{verb}` | Süren oyunda `pause`, `resume`, `resign`, `roll` (tavla), `undo` ve `ask` (engrama yeniden sor). |
 | `POST /api/game/offers/{id}/{verb}` | Engramın oyun teklifini kabul eder ya da geri çevirir. |
@@ -170,7 +170,7 @@ Komut satırı aynı işi yapar: `engram-world-server connection-add <ad> [adres
 | Araç | Ne zaman | World'ün cevabı |
 |---|---|---|
 | `hook_info` | BlackShard bağlandığında | `{ protocol: 1 }` |
-| `hook_job_start` | Bir iş başladığında | `{ note }`: engramın nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati. Süre 1 saniye. |
+| `hook_job_start` | Bir iş başladığında | `{ note }`: önce engramın ne yaptığı, ne zamandan beri yaptığı ve sırada ne olduğu, sonra nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati, ihtiyaçları ve en sonda evin haritası. Süre 1 saniye. |
 | `hook_tool_start` | Bir araç çalışmadan önce | Beden eşyaya varınca `{ decision: "run" }`, ya da `{ decision: "deny", reason }`. |
 | `hook_approval` | Bir onay beklediğinde ya da sonuçlandığında | Alındı; eşyanın üstündeki kilit onu izler. |
 | `hook_tool_end` | Bir araç bittiğinde, hata verdiğinde ya da iptal edildiğinde | Alındı; animasyon biter. |
