@@ -9,6 +9,7 @@ import { body, bump, clamp01, pathOf, ramp, spotOf, standing, vec, walkAlong, ty
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { approach, hinge, turn } from "./common";
 import { angleLerp } from "../../path";
+import * as Facet from "../../../items/facet";
 
 const S = SYNTH;
 const TOP = S.top + S.bodyH;
@@ -236,7 +237,7 @@ export function synthFx(live: Live) {
     live.overlay.add(m);
     return m;
   });
-  const tempo = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 24), fxMat("#f472b6", 0.1));
+  const tempo = new THREE.Mesh(Facet.cylinder(0.03, 0.03, 0.012, 24), fxMat("#f472b6", 0.1));
   tempo.name = "fx.tempo";
   tempo.rotation.x = Math.PI / 2;
   tempo.position.set(SY.tempo[0], SY.tempo[1], SY.tempo[2]);

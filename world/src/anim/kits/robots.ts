@@ -12,6 +12,7 @@ import { atPose, body, bump, clamp01, hand, lean, look, ramp, rightDir, spotOf, 
 import { toRoot } from "../frame";
 import { BRAND } from "../../scene/theme";
 import type { Ctx, FxState, Kit, Live, MoveDef, Origin, Phase, Spot } from "./types";
+import * as Facet from "../../items/facet";
 
 export const DOCK = {
   back: DOCK_BACK,
@@ -299,7 +300,7 @@ function bayFx(live: Live) {
   const liftY0 = lift ? lift.position.y : 0;
   const ring = live.part("glow.ring");
   const core = live.part("glow.core");
-  const shaft = new THREE.Mesh(new THREE.CircleGeometry(DOCK.shaft, 40), new THREE.MeshBasicMaterial({ color: "#0b1320" }));
+  const shaft = new THREE.Mesh(Facet.disc(DOCK.shaft, 40), new THREE.MeshBasicMaterial({ color: "#0b1320" }));
   shaft.rotation.x = -Math.PI / 2;
   shaft.position.set(0, BAY_PLATE + 0.004, BAY_STAND_Z);
   shaft.name = "fx.shaft";
@@ -310,13 +311,13 @@ function bayFx(live: Live) {
   glow.scale.set(DOCK.shaft * 2.6, DOCK.shaft * 2.6, 1);
   glow.position.set(0, BAY_PLATE + 0.006, BAY_STAND_Z);
   live.overlay.add(glow);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(DOCK.shaft * DOCK.ring, DOCK.shaft * DOCK.ring, DOCK.beam, 32, 1, true), fxMat(DOCK.blue, 1.4, 0.34));
+  const beam = new THREE.Mesh(Facet.cylinder(DOCK.shaft * DOCK.ring, DOCK.shaft * DOCK.ring, DOCK.beam, 32, 1, true), fxMat(DOCK.blue, 1.4, 0.34));
   beam.name = "fx.beam";
   beam.position.set(0, DOCK.beam / 2, BAY_STAND_Z);
   (beam.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   live.overlay.add(beam);
   const rims = [0, 1].map(() => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(DOCK.shaft * DOCK.ring, 0.012, 8, 48), fxMat(DOCK.blue, 2.4));
+    const m = new THREE.Mesh(Facet.band(DOCK.shaft * DOCK.ring, 0.012, 48), fxMat(DOCK.blue, 2.4));
     m.rotation.x = Math.PI / 2;
     m.name = "fx.beam.rim";
     live.overlay.add(m);
