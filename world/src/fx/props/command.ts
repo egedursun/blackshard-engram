@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
@@ -45,3 +46,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

@@ -116,9 +116,13 @@ pub enum Code {
     GamePaused,
     GameIllegal,
     GameOfferGone,
+    GameDraw,
     GameNeedPause,
     SessionExpired,
     SessionRestarted,
+    BlackshardLocked,
+    ApiOff,
+    NotBlackshard,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -132,8 +136,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
     match code {
         Code::BadRequest => ("İstek okunamadı.", "The request could not be read."),
         Code::InvalidKey => (
-            "BlackShard bu anahtarı tanımıyor: anahtar yanlış kopyalanmış ya da iptal edilmiş.",
-            "BlackShard doesn't know this key: it was copied wrong or revoked.",
+            "BlackShard bu anahtarı tanımıyor: anahtar yanlış kopyalanmış, iptal edilmiş ya da başka bir BlackShard profiline ait.",
+            "BlackShard doesn't know this key: it was copied wrong, revoked, or belongs to another BlackShard profile.",
         ),
         Code::KeyInvalidated => (
             "BlackShard bu anahtarı artık kabul etmiyor. Anahtar iptal edildiyse yeni bir anahtarla gir.",
@@ -157,8 +161,20 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::UnknownConnection => ("Bu bağlantı yok.", "There is no such connection."),
         Code::Unreachable => (
-            "BlackShard'a ulaşılamıyor. BlackShard'ın açık olduğunu ve Sohbet ayarları → API ve MCP'de sunucunun açık olduğunu denetle.",
-            "BlackShard can't be reached. Check that BlackShard is open and its server is on in Chat settings → API & MCP.",
+            "BlackShard'a ulaşılamıyor: bu adreste hiçbir şey cevap vermiyor. BlackShard'ın açık olduğunu ve Sohbet ayarları → API ve MCP'de sunucunun açık olduğunu denetle.",
+            "BlackShard can't be reached: nothing answers at this address. Check that BlackShard is open and its server is on in Chat settings → API & MCP.",
+        ),
+        Code::BlackshardLocked => (
+            "BlackShard açık ama bu bağlantının profilinde oturum kapalı. BlackShard'da o profille giriş yap; giriş yapınca Engram World seni kendiliğinden içeri alır.",
+            "BlackShard is open, but this connection's profile is signed out. Sign in to that profile in BlackShard; Engram World then signs you in by itself.",
+        ),
+        Code::ApiOff => (
+            "BlackShard cevap veriyor ama API'si kapalı. BlackShard'da Sohbet ayarları → API ve MCP'de OpenAI uyumlu API'yi aç.",
+            "BlackShard answers, but its API is off. Turn on the OpenAI-compatible API in BlackShard under Chat settings → API & MCP.",
+        ),
+        Code::NotBlackshard => (
+            "Bu adresteki sunucu BlackShard gibi cevap vermiyor. Bağlantının adresini BlackShard'daki Sohbet ayarları → API ve MCP'deki “API adresi”yle denetle.",
+            "The server at this address doesn't answer like BlackShard. Check the connection's address against the “API address” in BlackShard under Chat settings → API & MCP.",
         ),
         Code::NotSignedIn => ("Oturum açık değil.", "You are not signed in."),
         Code::SessionExpired => (
@@ -381,6 +397,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::GamePaused => ("Oyun duraklatılmış.", "The game is paused."),
         Code::GameIllegal => ("Bu hamle kurallara uymuyor.", "This move is not legal."),
         Code::GameOfferGone => ("Bu teklif artık geçerli değil.", "This offer is no longer open."),
+        Code::GameDraw => ("Şu an beraberlik teklif edilemez ya da cevaplanamaz.", "A draw can't be offered or answered right now."),
         Code::GameNeedPause => ("Oyun, ihtiyacı giderilince kendiliğinden sürecek.", "The game goes on by itself once the need is met."),
     }
 }
@@ -1008,7 +1025,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 105] = [
+    const ALL: [Code; 109] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1107,6 +1124,9 @@ mod tests {
         Code::NoSpokenText,
         Code::SessionExpired,
         Code::SessionRestarted,
+        Code::BlackshardLocked,
+        Code::ApiOff,
+        Code::NotBlackshard,
         Code::GameGoing,
         Code::GameNone,
         Code::GameNotYourTurn,
@@ -1114,6 +1134,7 @@ mod tests {
         Code::GameIllegal,
         Code::GameOfferGone,
         Code::GameNeedPause,
+        Code::GameDraw,
     ];
 
     #[test]
@@ -1179,7 +1200,7 @@ mod tests {
 
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
-        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, bar, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, bardaki içkiler, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. bar barda kendine bir içki hazırlayıp içmektir; drink ile içki verilebilir (beer, red_wine, white_wine, rose_wine, champagne, cider, sangria, sake, soju, whisky, vodka, rum, tequila, gin, cognac, liqueur, gin_tonic, margarita, mojito, martini, negroni, aperol_spritz, old_fashioned, whiskey_sour, espresso_martini, pina_colada, bloody_mary, cosmopolitan), verilmezse içkiyi World seçer. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. drink yemek sentezleyicisinde hazırlanan soğuk ve alkolsüz bir içecektir; beverage ile içecek verilebilir (water, mineral_water, lemon_water, coconut_water, cola, diet_cola, gazoz, orange_soda, tonic, ginger_ale, energy_drink, sports_drink, lemonade, iced_tea, orange_juice, apple_juice, grape_juice, pineapple_juice, pomegranate_juice, tomato_juice, carrot_juice, green_juice, smoothie, milkshake, protein_shake, milk, almond_milk, oat_milk, chocolate_milk, ayran, kefir, lassi, kombucha, horchata, bubble_tea), verilmezse içeceği World seçer. coffee kahve makinesinde hazırlanan sıcak bir içecektir; brew ile içecek verilebilir (espresso, americano, filter_coffee, latte, cappuccino, flat_white, macchiato, mocha, iced_latte, cold_brew, frappe, green_tea, earl_grey, milk_tea, masala_chai, matcha_latte, chamomile_tea, mint_tea, ginger_tea, hibiscus_tea, mate, hot_chocolate, hot_apple_juice), verilmezse içeceği World seçer. wine şarap köşesinde bir kadeh şaraptır; wine ile şarap verilebilir (red_wine, white_wine, rose_wine), verilmezse şarabı World seçer. İçeceğin adı onun hazırlandığı yeri belirler: soğuk listedeki bir ad sentezleyicide, sıcak listedeki bir ad kahve makinesinde hazırlanır. Susuzluğu yalnızca soğuk listedekiler giderir. beverage ya da brew olarak black_tea terastaki semaverde çay, turkish_coffee kum ocağında Türk kahvesi olur. snack ile yiyecek, fruit ile meyve adıyla verilebilir (seçenekler şemada), verilmezse World seçer. eat ile meal yemeğin adını verir (seçenekler şemada); verilmezse World yerel saate göre seçer: sabah kahvaltılık, öğlen ve akşam ana yemek. Her yemek açlığı aynı ölçüde giderir. meal: ice_cream terastaki dondurma tezgâhına gider. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken olur. video_game, pool, darts, foosball, table_tennis, arcade ve pinball oyun odasında olur ve 5-15 dakika sürer; her oyun rastgele bir sonuçla biter."));
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, bar, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, bardaki içkiler, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. bar barda kendine bir içki hazırlayıp içmektir; drink ile içki verilebilir (beer, red_wine, white_wine, rose_wine, champagne, cider, sangria, sake, soju, whisky, vodka, rum, tequila, gin, cognac, liqueur, gin_tonic, margarita, mojito, martini, negroni, aperol_spritz, old_fashioned, whiskey_sour, espresso_martini, pina_colada, bloody_mary, cosmopolitan), verilmezse içkiyi World seçer. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken olur."));
         assert!(text(Code::LiveDescription).en.contains("cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask and cream happen at the mirrored washbasin in the bathroom, makeup, nail_clip, nail_polish and perfume at the vanity table in the bedroom; each lasts 3-10 minutes. They don't change the beard, the hair, the makeup or the nail colour; only the wardrobe changes the look. shave and beard_trim only happen when your look has a beard, moustache or stubble."));
     }
 

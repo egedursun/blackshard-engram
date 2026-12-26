@@ -6,7 +6,7 @@ import { standBack, type BodyType, type Build } from "../character/outfit";
 import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
 import { fitFor, type Bend, type Fit } from "./fit";
-import { BAKE, bendAt, curvesFor, type Curve } from "./bake";
+import { BAKE, bakeVersion, bendAt, curvesFor, type Curve } from "./bake";
 import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
@@ -284,6 +284,9 @@ export class Actor {
   private fit: Fit | null = null;
   private back = 0;
   private curves = new Map<string, Curve>();
+  private curvesAt = -1;
+  private build: Build | undefined;
+  private fitBody: BodyType = "male";
   private fixed: Map<string, Curve> | null;
 
   constructor(opts: ActorOptions = {}) {
@@ -297,13 +300,20 @@ export class Actor {
   fitTo(body: BodyType, build?: Build): void {
     this.fit = this.robot ? null : fitFor(body, build);
     this.back = this.robot ? 0 : standBack(body, build);
+    this.fitBody = body;
+    this.build = build;
     this.curves = this.robot ? new Map() : this.fixed ?? curvesFor(body, build);
+    this.curvesAt = bakeVersion();
   }
 
   private bendOf(entry: { seg: Segment; from: Frame | null }, t: number): { bend: Bend; w: number } | null {
     const { seg, from } = entry;
     if (seg.kind !== "play") return null;
     const m = seg.play.move;
+    if (!this.robot && !this.fixed && this.curvesAt !== bakeVersion()) {
+      this.curves = curvesFor(this.fitBody, this.build);
+      this.curvesAt = bakeVersion();
+    }
     const c = this.curves.get(m.id);
     if (!c) return null;
     const pf = playAt(seg.play, t);

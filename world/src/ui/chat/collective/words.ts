@@ -206,6 +206,7 @@ const en = {
   },
   world: {
     reply: "Reply from Collective",
+    typed: "You wrote in BlackShard",
     decided: { accepted: (name: string) => `You accepted ${name}'s offer`, declined: (name: string) => `You declined ${name}'s offer` },
     notice: "Note from Collective",
     files: "Files that came with the reply",
@@ -453,6 +454,7 @@ const tr: typeof en = {
   },
   world: {
     reply: "Collective'den cevap",
+    typed: "BlackShard'da yazdın",
     decided: { accepted: (name: string) => `${name} adlı kişinin teklifini kabul ettin`, declined: (name: string) => `${name} adlı kişinin teklifini reddettin` },
     notice: "Collective'den not",
     files: "Cevapla gelen dosyalar",

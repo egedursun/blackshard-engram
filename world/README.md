@@ -35,8 +35,8 @@ A single-storey station of 17 rooms. It is close to square, with a lounge at its
 | Laboratory | Looking at its own face, body and DNA |
 | Meeting | Obsidian Collective conversations and rooms, at the obsidian tables |
 | Lounge | Food and water, the music player, the 85-inch TV and most pastimes |
-| Bedroom | Sleep, the cryo pod, wine, the wardrobe, the aquarium and the telescope |
-| Bathroom | Shower, teeth and toilet |
+| Bedroom | Sleep, the cryo pod, wine, the wardrobe, the vanity table, the aquarium and the telescope |
+| Bathroom | Shower, teeth, toilet and grooming at the mirrored washbasin |
 | Gym | The movement need |
 | Robots | Ten bays for the helpers BlackShard starts; more come up from the store below |
 | Music room | A room in the east wing with a grand piano, a harp, a guitar, a violin and a flute, each played as a pastime |
@@ -50,7 +50,7 @@ An indoor garden court with lawns, trees, a fountain and benches sits in the sou
 ## Life in the house
 
 - **Needs.** Hunger, thirst, sleep, cleanliness, oral care, toilet and movement run down over time. The engram sees a sentence for each one, never a number, and meets them itself. When one gets urgent, the world starts the activity without asking the model. Meals come from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table, and thirst is met with one of 35 cold drinks.
-- **Pastimes.** 44 small moments that change no need. They include 23 hot drinks from the coffee machine, wine at the wine corner, books from 23 genres that keep their place, the TV's 17 channels, music from 20 genres on the lounge player, a nap, the terrace, the bar's 28 drinks, 89 named snacks and fruits, and seven game-room games. In pool, table tennis and foosball, a free robot plays against the engram. With no job to do, the engram picks one every few minutes, and the engram remembers what it did: "I beat the robot 11-7 at table tennis."
+- **Pastimes.** 60 small moments that change no need. They include 23 hot drinks from the coffee machine, wine at the wine corner, books from 23 genres that keep their place, the TV's 17 channels, music from 20 genres on the lounge player, a nap, the terrace, the bar's 28 drinks, 89 named snacks and fruits, five instruments in the music room, eleven kinds of grooming at the washbasin and the vanity, and seven game-room games. In pool, table tennis and foosball, a free robot plays against the engram. With no job to do, the engram picks one every few minutes, and the engram remembers what it did: "I beat the robot 11-7 at table tennis."
 - **Board games with you.** Play chess, dama or tavla against the engram from the Games pane beside the chat. The engram sits at the chess table, and the table shows the position.
 - **Time and seasons.** One calendar sets the local date, the season and the time of day. The light follows the hour, plants follow the season, and a chip at the top right of the scene shows it all.
 - **Looks and sound.** Seven hair styles and seven beards in six colours. Sound follows the camera, a quiet background score follows the day, and replies can be read aloud in the engram's cloned voice through BlackShard.
@@ -124,7 +124,7 @@ The guide in the app's About Engram World panel covers each step and the house i
 - Downloads go to the Downloads folder without overwriting anything. The world's own pages stay in the app, and other links open in the system browser.
 - The log is `logs/engram-world.log` in the data folder. It rotates at 1 MB, keeps three files and records events, never content.
 - A taken port offers a retry, and to open the other Engram World when one runs there. Ports below 1024 are refused. `ENGRAM_WORLD_PORT` changes the port and `ENGRAM_WORLD_DATA` the data folder.
-- Release builds keep the vault master key and API keys in the system keychain (service "Engram World"). Local builds are unsigned, so they never touch the keychain: they use `master.key` and `screen-keys.json` (both 0600) in the data folder. On Linux without Secret Service, a release build falls back to the same files.
+- Release builds keep the vault master key and API keys in the system keychain (service "Engram World"). Local builds are unsigned, so they never touch the keychain: they use `master.key` and `screen-keys.json` (both 0600) in the data folder. On Linux without Secret Service, a release build falls back to the same files. The screen signs in quietly with the saved key when the app opens, and while the connection's BlackShard profile is signed out the key is kept: the sign-in screen says so and signs in by itself within seconds of the profile opening.
 - Like BlackShard, a release build registers once to start at login and opens in the tray. Settings › Server › Start at login shows the state and the reason for a failure. On macOS this works only in signed releases.
 - Quitting, or a system stop, writes everything to the database first. On macOS, App Nap is off while the server runs.
 - The admin token for the setup API is read from `admin.token` in the data folder and handed only to the app's window.

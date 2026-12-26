@@ -4,6 +4,7 @@ import { MEALS, SERVED, type Family, type Meal, type Utensil } from "../../items
 import type { PropBuild } from "./core";
 import * as Facet from "../../items/facet";
 import { FACET } from "../../items/blocky-rules";
+import { addProps } from "./index";
 
 export const MEAL_PROP = {
   plate: { r: 0.12, floor: 0.011 },
@@ -2186,3 +2187,5 @@ export const PROPS: Record<string, PropBuild> = {
 };
 
 export const ALL_MEALS = MEALS;
+
+addProps(PROPS);
