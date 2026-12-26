@@ -1,5 +1,6 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
+use engram_world_server::rules::DAILY_BACKUP;
 use engram_world_server::text::{text, Code};
 
 use crate::server::{Failure, PORT_ENV};
@@ -133,6 +134,12 @@ impl Lang {
             (Lang::En, Failure::Listen(_)) => "The server could not start",
             (Lang::Tr, Failure::Storage(_)) => "Veri klasörü kullanılamıyor",
             (Lang::En, Failure::Storage(_)) => "The data folder cannot be used",
+            (Lang::Tr, Failure::DiskFull) => "Diskte yer kalmadı",
+            (Lang::En, Failure::DiskFull) => "The disk is full",
+            (Lang::Tr, Failure::Denied(_)) => "Veri klasörü kullanılamıyor",
+            (Lang::En, Failure::Denied(_)) => "The data folder cannot be used",
+            (Lang::Tr, Failure::Damaged(_)) => "Evren veritabanı okunamıyor",
+            (Lang::En, Failure::Damaged(_)) => "The world database cannot be read",
             (Lang::Tr, Failure::Newer { .. }) => "Veriler daha yeni bir sürümden",
             (Lang::En, Failure::Newer { .. }) => "The data is from a newer version",
             (Lang::Tr, Failure::Keychain(_)) => "Anahtar deposu açılamadı",
@@ -381,15 +388,21 @@ impl Lang {
 
     pub fn update_title(self) -> &'static str {
         match self {
-            Lang::Tr => "Engram World güncellemesi hazır",
-            Lang::En => "An Engram World update is ready",
+            Lang::Tr => "Yeni bir Engram World sürümü var",
+            Lang::En => "A new version of Engram World is out",
         }
     }
 
-    pub fn update_body(self, version: &str, current: &str) -> String {
-        match self {
-            Lang::Tr => format!("Engram World {version} hazır (şu an {current}). Kurulunca uygulama yeniden başlar; sunucu kısa bir süre durur, evren kapanıp yeniden açılır."),
-            Lang::En => format!("Engram World {version} is ready (you have {current}). Installing restarts the app; the server stops for a moment and the world closes and opens again."),
+    pub fn update_body(self, version: &str, current: &str, notes: Option<&str>) -> String {
+        let body = match self {
+            Lang::Tr => format!("Engram World {version} çıktı (sende {current} var). İndirilir ve imzası doğrulanır; kurulunca uygulama yeniden başlar: sunucu kısa bir süre durur, evren kapanıp yeniden açılır."),
+            Lang::En => format!("Engram World {version} is out (you have {current}). It is downloaded and its signature checked; installing restarts the app: the server stops for a moment and the world closes and opens again."),
+        };
+        let notes = notes.map(crate::plain::plain).filter(|n| !n.trim().is_empty());
+        match (self, notes) {
+            (Lang::Tr, Some(notes)) => format!("{body}\n\nNeler değişti: {notes}"),
+            (Lang::En, Some(notes)) => format!("{body}\n\nWhat's new: {notes}"),
+            (_, None) => body,
         }
     }
 
@@ -402,8 +415,8 @@ impl Lang {
 
     pub fn update_downloading(self) -> &'static str {
         match self {
-            Lang::Tr => "Güncelleme indiriliyor. Kurulunca Engram World yeniden başlar.",
-            Lang::En => "Downloading the update. Engram World restarts once it is installed.",
+            Lang::Tr => "Güncelleme indiriliyor. İmzası doğrulanıp kurulunca Engram World yeniden başlar.",
+            Lang::En => "Downloading the update. Once its signature is checked and it is installed, Engram World restarts.",
         }
     }
 
@@ -428,6 +441,8 @@ impl Lang {
 
     pub fn trouble(self, trouble: Trouble) -> &'static str {
         match (self, trouble) {
+            (Lang::Tr, Trouble::Disk) => "Diskte güncelleme için yeterli yer yok. Biraz yer açıp güncellemeleri yeniden denetle.",
+            (Lang::En, Trouble::Disk) => "There isn't enough disk space for the update. Free up some space, then check for updates again.",
             (Lang::Tr, Trouble::Offline) => "Güncelleme sunucusuna ulaşılamadı. İnternet bağlantını denetle, sonra güncellemeleri yeniden denetle.",
             (Lang::En, Trouble::Offline) => "The update server could not be reached. Check your internet connection, then check for updates again.",
             (Lang::Tr, Trouble::Unsigned) => "İndirilen güncellemenin imzası doğrulanamadı, bu yüzden hiçbir şey kurulmadı. Daha sonra yeniden dene ya da son sürümü siteden indir.",
@@ -542,6 +557,12 @@ impl Lang {
             (Lang::En, Failure::Listen(_)) => "The Engram World server could not start on this computer. Try opening Engram World again. If it keeps happening, the logs say what went wrong.".into(),
             (Lang::Tr, Failure::Storage(_)) => "Engram World veri klasöründeki veritabanını açamadı. Diskte boş yer olduğundan ve veri klasörüne yazabildiğinden emin ol, sonra Engram World'ü yeniden aç. Ne olduğunu günlüklerde görebilirsin.".into(),
             (Lang::En, Failure::Storage(_)) => "Engram World could not open the database in its data folder. Make sure the disk has free space and that you can write to the data folder, then open Engram World again. The logs say what went wrong.".into(),
+            (Lang::Tr, Failure::DiskFull) => "Engram World verilerini kaydedemiyor, çünkü diskte yer kalmadı. Biraz yer açıp Engram World'ü yeniden aç; kayıtların olduğu gibi duruyor.".into(),
+            (Lang::En, Failure::DiskFull) => "Engram World can't save its data because the disk is full. Free up some space and open Engram World again; your records are untouched.".into(),
+            (Lang::Tr, Failure::Denied(dir)) => format!("Engram World veri klasörüne yazamıyor: {}. Klasörün senin kullanıcına ait ve yazılabilir olduğunu denetle, sonra Engram World'ü yeniden aç.", dir.display()),
+            (Lang::En, Failure::Denied(dir)) => format!("Engram World can't write to its data folder: {}. Check that the folder belongs to your user and can be written to, then open Engram World again.", dir.display()),
+            (Lang::Tr, Failure::Damaged(dir)) => format!("world.db bozulmuş görünüyor; üzerine yazılmasın diye açılmadı. Engram World kapalıyken veri klasöründeki world.db'yi kenara taşı ve bir yedeğini (world.db.{DAILY_BACKUP} ya da world.db.v*.bak) world.db adıyla yerine koy. Veri klasörü: {}", dir.display()),
+            (Lang::En, Failure::Damaged(dir)) => format!("world.db looks damaged, so it was not opened and nothing was written over it. With Engram World closed, move world.db in the data folder aside and put one of its backups (world.db.{DAILY_BACKUP} or world.db.v*.bak) in its place under the name world.db. Data folder: {}", dir.display()),
             (_, Failure::Newer { found, known }) => {
                 let (found, known) = (found.to_string(), known.to_string());
                 engram_world_server::text::fill(&pick(Code::DatabaseNewer), &[("found", found.as_str()), ("known", known.as_str())])

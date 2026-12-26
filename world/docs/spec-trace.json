@@ -460,7 +460,7 @@
      "has": "async fn main"
     },
     {
-     "at": "desktop/src/server.rs:99",
+     "at": "desktop/src/server.rs:126",
      "has": "pub fn start"
     }
    ],
@@ -1562,7 +1562,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1009",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     },
     {
@@ -1584,11 +1584,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1009",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1053",
+     "at": "desktop/src/shell.rs:1056",
      "has": "pub fn stop"
     }
    ],
@@ -18519,7 +18519,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1009",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     }
    ],

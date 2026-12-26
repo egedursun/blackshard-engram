@@ -35,6 +35,9 @@ describe("first run and setup", () => {
     await settle();
     expect(r.api.addConnection).toHaveBeenLastCalledWith({ name: "Ev profili", base_url: "http://127.0.0.1:7731" });
     const secret = r.$("[data-secret]")!;
+    expect(secret.querySelector("[data-config-preview]"), "the raw setting is an optional detail, folded at first").toBeNull();
+    expect(r.$("[data-first-run]")!.textContent).not.toMatch(/7732|ilk açılan profil/);
+    fireEvent.click(within(secret).getByRole("button", { name: /Kopyalanan ayarı göster/ }));
     expect(secret.querySelector("[data-config-preview]")!.textContent).toContain('"url": "http://127.0.0.1:7740/mcp"');
     expect(secret.querySelector("[data-config-preview]")!.textContent).not.toContain("gizli-deger-123");
     expect(secret.textContent).toContain("yalnızca şimdi gösterilir");
@@ -87,7 +90,7 @@ describe("first run and setup", () => {
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();
     expect(r.$('[data-step="1"]')!.getAttribute("data-state")).toBe("failed");
-    expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap vermiyor. BlackShard açık mı ve “Sunucuyu aç” açık mı bak. İkinci bir profilin adresi 7732 gibi başka bir bağlantı noktasıdır.");
+    expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap vermiyor. BlackShard açık mı ve “Sunucuyu aç” açık mı bak. Birden çok profilin varsa bağlamak istediğin profilin adresini kullandığından emin ol.");
     expect(r.$('[data-step="1"]')!.textContent).not.toContain("API modeli");
     expect(r.$('[data-step="1"] [data-step-badge]')!.getAttribute("data-slot")).toBe("badge");
     expect(r.$('[data-step="1"] [data-step-badge]')!.className).toContain("text-warning");
