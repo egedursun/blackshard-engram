@@ -14,8 +14,15 @@ fn copy_id(st: &Stage, a: &Actor) -> Option<&'static str> {
 }
 
 impl Stage {
-    fn robot_seen(&self, a: &Actor, now: i64) -> Robot {
-        let doing = if walking(a, now).is_some() {
+    fn robot_seen(&self, id: &str, a: &Actor, now: i64) -> Robot {
+        let errand = self
+            .life
+            .errands
+            .iter()
+            .find(|e| e.aid == id && matches!(e.phase, super::chores::Errand::Working { .. }));
+        let doing = if let Some(e) = errand {
+            RobotDoing::Working(e.copy.id.as_str())
+        } else if walking(a, now).is_some() {
             RobotDoing::Walking
         } else if a.approval.is_some() {
             RobotDoing::Approval
@@ -38,7 +45,7 @@ impl Stage {
             .actors
             .iter()
             .filter(|(_, a)| a.robot)
-            .map(|(id, a)| (id, self.robot_seen(a, now)))
+            .map(|(id, a)| (id, self.robot_seen(id, a, now)))
             .collect();
         robots.sort_by(|a, b| a.0.cmp(b.0));
         let robots: Vec<Robot> = robots.into_iter().map(|(_, r)| r).collect();

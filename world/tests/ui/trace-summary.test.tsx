@@ -91,6 +91,9 @@ describe("World's own tools", () => {
     expect(traceHeader(running, true, "tr").title).toBe("Evrendeki sohbetlerine bakıyor");
     expect(traceHeader(running, true, "en").title).toBe("Reading its conversations in the world");
     expect(describeStep({ name: "engram_world__live", status: "running", input: '{"stop":true}', result: null }, "tr").title).toBe("Evrende yaptığını bırakıyor");
+    const chores = JSON.stringify({ activities: [{ type: "dishes", robot: true }, { type: "sweep" }] });
+    expect(describeStep({ name: "engram_world__live", status: "done", input: chores, result: "{}" }, "tr").title).toContain("Bulaşık (robota), Süpürme");
+    expect(describeStep({ name: "engram_world__live", status: "done", input: chores, result: "{}" }, "en").title).toContain("Dishes (to a robot), Sweeping");
     const outside = traceHeader([{ name: "github__list_issues", status: "running" }], true, "tr");
     expect(outside.title).toBe("Github kullanıyor");
     expect(outside.detail).toBe("1 adım");
