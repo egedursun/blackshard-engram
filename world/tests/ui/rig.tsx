@@ -205,7 +205,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "", open: true, reason: null },
-    connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
+    connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [],
     items: [],
@@ -217,7 +217,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
 }
 
 export function named(name: string) {
-  return { connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
+  return { connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
 }
 
 export { ApiError };

@@ -10,7 +10,7 @@ use tokio::sync::mpsc::Sender;
 
 use crate::db::now_ms;
 use crate::log::{self, Field, Sink};
-use crate::protocol::{Body, ConnectionView, HookState, JobKind, JobView, ServerEnvelope, ServerEvent, Snapshot, WorldView};
+use crate::protocol::{BlackShardState, Body, ConnectionView, HookState, JobKind, JobView, ServerEnvelope, ServerEvent, Snapshot, WorldView};
 use crate::rules::Rules;
 use crate::store;
 use crate::text::{text, Code};
@@ -91,6 +91,7 @@ struct Facts {
     row: Option<store::WorldRow>,
     keys: i64,
     alive: bool,
+    state: BlackShardState,
 }
 
 struct Parts {
@@ -146,6 +147,7 @@ pub struct Link {
     pub seen: bool,
     pub warning: Option<Code>,
     pub their_protocol: Option<u64>,
+    pub reach: crate::liveness::Reach,
 }
 
 #[derive(Clone, Debug)]
@@ -281,6 +283,7 @@ impl App {
                         seen: c.seen,
                         warning: version_warning(c.their_protocol, rules.hook_protocol),
                         their_protocol: c.their_protocol,
+                        reach: crate::liveness::Reach::default(),
                     },
                 )
             })
@@ -411,6 +414,7 @@ impl App {
                 seen: false,
                 warning: None,
                 their_protocol: None,
+                reach: crate::liveness::Reach::default(),
             },
         );
         if self.watching.load(Ordering::SeqCst) {
@@ -501,6 +505,7 @@ impl App {
                                 seen: c.seen,
                                 warning: version_warning(c.their_protocol, self.rules.hook_protocol),
                                 their_protocol: c.their_protocol,
+                                reach: crate::liveness::Reach::default(),
                             },
                         );
                     }
@@ -758,12 +763,17 @@ impl App {
         }
     }
 
+    pub fn blackshard_state(&self, link: &Link) -> BlackShardState {
+        crate::liveness::state_at(&link.reach, link.warning, Duration::from_millis(self.rules.restart_grace_ms), Instant::now())
+    }
+
     pub fn connection_view(&self, connection_id: i64) -> ConnectionView {
         match self.link(connection_id) {
             Some(link) => ConnectionView {
                 connection_id,
                 name: link.name.clone(),
                 alive: link.alive,
+                blackshard: self.blackshard_state(&link),
                 hooks: Self::hook_state(&link),
                 warning: link.warning.map(|code| self.warning_text(code, &link)),
                 engram: self.engram_view(connection_id),
@@ -772,6 +782,7 @@ impl App {
                 connection_id,
                 name: String::new(),
                 alive: false,
+                blackshard: BlackShardState::Unreachable,
                 hooks: HookState::Unknown,
                 warning: None,
                 engram: None,
@@ -784,12 +795,14 @@ impl App {
             let db = self.db();
             (store::world(&db, world_id).ok().flatten(), store::valid_keys(&db, world_id).unwrap_or(0))
         };
-        let alive = row.as_ref().is_some_and(|r| self.link(r.connection_id).is_some_and(|l| l.alive));
-        Facts { row, keys, alive }
+        let link = row.as_ref().and_then(|r| self.link(r.connection_id));
+        let alive = link.as_ref().is_some_and(|l| l.alive);
+        let state = link.as_ref().map(|l| self.blackshard_state(l)).unwrap_or(BlackShardState::Unreachable);
+        Facts { row, keys, alive, state }
     }
 
     fn world_view(&self, world_id: i64, facts: Facts, live: Option<&Live>) -> WorldView {
-        let Facts { row, keys, alive } = facts;
+        let Facts { row, keys, alive, state } = facts;
         let Some(row) = row else {
             return WorldView {
                 world_id,
@@ -802,7 +815,11 @@ impl App {
         let grace = Duration::from_millis(self.rules.screen_grace_ms);
         let screened = live.is_some_and(|l| !l.screens.is_empty() || l.last_left.is_some_and(|t| t.elapsed() < grace));
         let reason = if !alive {
-            Some(Code::WorldClosedUnreachable)
+            Some(match state {
+                BlackShardState::Locked => Code::WorldClosedLocked,
+                BlackShardState::Restarting => Code::WorldClosedRestarting,
+                _ => Code::WorldClosedUnreachable,
+            })
         } else if keys == 0 {
             Some(Code::WorldClosedNoKey)
         } else if !screened {
@@ -1293,19 +1310,65 @@ impl App {
         }
     }
 
-    pub fn answered(self: &Arc<Self>, connection_id: i64) {
-        let revived = {
+    pub fn answered(self: &Arc<Self>, connection_id: i64, status: u16) {
+        let (revived, locked) = {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
             link.last_answer = Instant::now();
-            let revived = !link.alive;
-            link.alive = true;
-            revived
+            link.reach.heard(status);
+            let was = link.alive;
+            link.alive = !link.reach.locked;
+            (!was && link.alive, was && !link.alive)
         };
+        if locked {
+            self.note("blackshard_locked", &[("connection", Field::Num(connection_id))]);
+            self.went_down(connection_id);
+        }
         if revived {
             self.note("blackshard_back", &[("connection", Field::Num(connection_id))]);
             self.broadcast_connection(connection_id);
             self.mirror_connection(connection_id);
+            let app = Arc::clone(self);
+            spawn_off(async move {
+                app.refresh_any(connection_id).await;
+            });
+        }
+    }
+
+    pub fn missed(&self, connection_id: i64) {
+        if let Some(link) = lock(&self.links).get_mut(&connection_id) {
+            link.reach.missed(Instant::now());
+        }
+    }
+
+    pub fn blackshard_moved(&self, connection_id: i64, from: BlackShardState, to: BlackShardState) {
+        let word = |s: BlackShardState| match s {
+            BlackShardState::Ready => "ready",
+            BlackShardState::Restarting => "restarting",
+            BlackShardState::Unreachable => "unreachable",
+            BlackShardState::Locked => "locked",
+            BlackShardState::Setup => "setup",
+        };
+        self.note(
+            "blackshard_state",
+            &[
+                ("connection", Field::Num(connection_id)),
+                ("from", Field::Word(word(from))),
+                ("to", Field::Word(word(to))),
+            ],
+        );
+        match self.link(connection_id) {
+            Some(link) if !link.alive => self.broadcast_connection(connection_id),
+            _ => self.announce_connection(connection_id),
+        }
+    }
+
+    fn went_down(self: &Arc<Self>, connection_id: i64) {
+        self.close_orphans(connection_id);
+        self.broadcast_connection(connection_id);
+        let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
+        for world in worlds {
+            self.body_visibility(world);
         }
     }
 
@@ -1322,12 +1385,7 @@ impl App {
         };
         if died {
             self.note("blackshard_gone", &[("connection", Field::Num(connection_id))]);
-            self.close_orphans(connection_id);
-            self.broadcast_connection(connection_id);
-            let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
-            for world in worlds {
-                self.body_visibility(world);
-            }
+            self.went_down(connection_id);
         }
     }
 

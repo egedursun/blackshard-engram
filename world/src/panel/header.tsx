@@ -11,6 +11,7 @@ import { cn } from "../ui/utils";
 import { useHeaderFold } from "../ui/header-fold";
 import { useController, usePanel, useTr } from "./hooks";
 import { nameOf } from "./engram";
+import { blackshardOf, COPY } from "./blackshard";
 
 type Tone = "ok" | "warn" | "bad" | "idle";
 
@@ -35,11 +36,12 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
     );
   const socketKey = socket === "open" ? "socketOpen" : netOff ? "socketNetOff" : socket === "connecting" ? "socketConnecting" : "socketClosed";
   const shortKey = socket === "open" ? "socketOpenShort" : netOff ? "socketNetOffShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
-  const alive = connection?.alive ?? false;
   const hooks = connection?.hooks ?? "unknown";
-  const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : !alive ? "bad" : hooks === "linked" ? "ok" : "warn";
-  const state = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknownShort") : tr("online")) : tr("offlineShort")) : tr(shortKey);
-  const full = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr("offline")) : tr(socketKey);
+  const blackshard = blackshardOf(connection);
+  const copy = blackshard === "ready" ? null : COPY[blackshard];
+  const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : copy ? copy.tone : hooks === "linked" ? "ok" : "warn";
+  const state = connection && socket === "open" ? (copy ? tr(copy.short) : hooks === "unknown" ? tr("hooksUnknownShort") : tr("online")) : tr(shortKey);
+  const full = connection && socket === "open" ? (copy ? tr(copy.full) : hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr(socketKey);
   return (
     <Tip content={connection ? tr("statusTip", { conn: connection.name, state: full }) : full} align="start" className="min-w-0 max-w-full">
       <p ref={textRef} data-status role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-[11.5px] leading-tight text-muted-foreground">

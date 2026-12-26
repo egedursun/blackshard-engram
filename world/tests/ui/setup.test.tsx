@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEV_COMMAND } from "../../src/panel/offline";
 import { blackShardConfig, formNoteKey, SERVICE_NAME } from "../../src/panel/setup";
 import { character } from "../../src/settings/character";
+import { t } from "../../src/panel/strings";
 import { ApiError, rig, SETUP, settle, snapshot, text } from "./rig";
 
 const SECRET = {
@@ -391,12 +392,12 @@ describe("the setup steps behind a warning", () => {
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", mcp: "ok", mcp_refused: false, hooks: "failed", hook_state: "reconnect", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
     r.push(
       snapshot({
-        connection: { connection_id: 7, name: "Ev", alive: false, hooks: "reconnect", warning: text("hooks_reconnect", "BlackShard bu işi bildirmedi.") },
+        connection: { connection_id: 7, name: "Ev", alive: false, blackshard: "unreachable", hooks: "reconnect", warning: text("hooks_reconnect", "BlackShard bu işi bildirmedi.") },
         world: { world_id: 1, name: "", open: false, reason: text("world_closed_unreachable", "BlackShard cevap vermiyor, evren kapalı.") },
       }),
     );
     await settle();
-    expect(r.$$("[data-warning]").map((w) => w.textContent)).toEqual(["BlackShard cevap vermiyor, evren kapalı.", "BlackShard bu işi bildirmedi."]);
+    expect(r.$$("[data-warning]").map((w) => w.textContent)).toEqual([t("tr", "bsUnreachableTitle") + t("tr", "bsUnreachableBody"), "BlackShard bu işi bildirmedi."]);
     fireEvent.click(screen.getByRole("button", { name: /Kurulum adımlarını aç/ }));
     await settle();
     const card = screen.getByRole("dialog").querySelector('[data-connection="7"]') as HTMLElement;

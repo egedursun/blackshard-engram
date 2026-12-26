@@ -191,7 +191,7 @@ describe("the chat panel", () => {
 
   it("shows the approval warning and the connection state, and notifies while hidden", async () => {
     const r = await rig();
-    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "setup", warning: text("hooks_setup", "Kancalar kapalı.") } }));
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "setup", warning: text("hooks_setup", "Kancalar kapalı.") } }));
     expect(r.$("[data-warning]")!.textContent).toBe("Kancalar kapalı.");
     expect(r.$("[data-status] .sr-only")!.textContent).toBe("Bağlı · Ev");
     Object.defineProperty(document, "hidden", { value: true, configurable: true });

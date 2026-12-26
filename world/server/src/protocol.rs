@@ -90,6 +90,16 @@ pub enum HookState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
+pub enum BlackShardState {
+    Ready,
+    Restarting,
+    Unreachable,
+    Locked,
+    Setup,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum Role {
     Person,
     Agent,
@@ -198,6 +208,7 @@ pub struct ConnectionView {
     pub connection_id: i64,
     pub name: String,
     pub alive: bool,
+    pub blackshard: BlackShardState,
     pub hooks: HookState,
     pub warning: Option<Text>,
     pub engram: Option<EngramView>,
