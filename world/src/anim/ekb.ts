@@ -168,6 +168,7 @@ export function shipped(l: EkbLine): boolean {
 
 export const EXTRA_IDS: EkbLine[] = [
   { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
+  { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
   ...SNACKS.map((s): EkbLine => ({ id: moveId(s), group: "idle_time", item: s.item, section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
 ];

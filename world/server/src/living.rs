@@ -35,7 +35,7 @@ fn described(code: Code, lang: Lang) -> String {
 }
 
 pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
-    let types: Vec<&str> = life::kinds().map(|k| k.name).collect();
+    let types: Vec<&str> = life::kinds().map(|k| k.name).filter(|n| !life::is_staged(n)).collect();
     let genres: Vec<&str> = crate::music::genres().collect();
     let mut live = json!({
         "type": "object",
@@ -173,7 +173,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
     let mut asked = Vec::new();
     for item in &list {
         let name = item.get("type").and_then(Value::as_str).ok_or(Code::LiveBadInput)?;
-        let kind = life::kind(name).ok_or(Code::LiveBadInput)?;
+        let kind = life::kind(name).filter(|k| !life::is_staged(k.name)).ok_or(Code::LiveBadInput)?;
         let minutes = match (item.get("minutes"), life::minutes_range(name, rules)) {
             (None | Some(Value::Null), _) => None,
             (Some(m), Some((lo, hi))) => {
@@ -439,7 +439,7 @@ impl App {
         });
     }
 
-    fn holder_of(&self, world: i64) -> (Option<String>, Vec<String>) {
+    pub(crate) fn holder_of(&self, world: i64) -> (Option<String>, Vec<String>) {
         let running = store::running_jobs(&self.db(), world).unwrap_or_default();
         let holder = running.iter().find(|j| j.embodied == Body::Agent).map(|j| j.id.clone());
         (holder, running.into_iter().map(|j| j.id).collect())

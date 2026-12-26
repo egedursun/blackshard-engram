@@ -83,6 +83,14 @@ pub const LEISURE: [(&str, &str); 43] = [
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
+pub const BOARD_GAME: &str = "board_game";
+
+pub const STAGED: [(&str, &str); 1] = [(BOARD_GAME, "chess_table")];
+
+pub fn is_staged(name: &str) -> bool {
+    STAGED.iter().any(|(k, _)| *k == name)
+}
+
 pub const STOPS: [(&str, &[(&str, bool)]); 9] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
@@ -138,7 +146,13 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         item,
         short: false,
     });
-    life.chain(leisure).chain(asked)
+    let staged = STAGED.iter().map(|(name, item)| Kind {
+        name,
+        class: Class::Leisure,
+        item,
+        short: false,
+    });
+    life.chain(leisure).chain(asked).chain(staged)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -214,6 +228,9 @@ pub fn robot_anim(name: &str) -> String {
 pub fn base_ms(name: &str) -> u64 {
     if name == NAP {
         return RULES.nap_minutes * 60 * 1000;
+    }
+    if is_staged(name) {
+        return crate::rules::minigames::STAGE_MS;
     }
     LIFE_MS
         .iter()
@@ -1084,7 +1101,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 51);
+        assert_eq!(all.len(), 52);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);

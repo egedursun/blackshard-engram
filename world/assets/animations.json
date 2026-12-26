@@ -197,6 +197,7 @@
     {"id": "foosball.robot", "group": "robot", "item": "foosball_table", "enter": 1.6, "loop": 6, "exit": 1.4, "held": null},
     {"id": "robot_lift_down", "group": "robot", "item": "robot_bay", "loop": 3.6, "exit": 1.6, "held": null},
     {"id": "codex", "group": "tool", "item": "hacker_station", "turn": 2.5, "enter": 2.6, "exit": 2.6, "held": null},
+    {"id": "board_game", "group": "idle_time", "item": "chess_table", "enter": 4.4, "loop": 4, "exit": 2.6, "held": "chess_white", "stops": ["chess_table"]},
     {"id": "snack.potato_chips", "group": "idle_time", "item": "pantry", "enter": 6.5, "loop": 3.2, "exit": 0.9, "held": "snack.potato_chips"},
     {"id": "snack.tortilla_chips", "group": "idle_time", "item": "pantry", "enter": 6.5, "loop": 3.2, "exit": 0.9, "held": "snack.tortilla_chips"},
     {"id": "snack.popcorn", "group": "idle_time", "item": "pantry", "enter": 6.5, "loop": 3.2, "exit": 0.9, "held": "snack.popcorn"},

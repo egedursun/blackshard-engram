@@ -103,6 +103,7 @@ impl App {
             self.game_over(&game);
         }
         self.game_emit(world);
+        self.game_stage(world);
         self.game_next(world);
         Ok(out)
     }
@@ -141,6 +142,7 @@ impl App {
         drop(held);
         self.note("game_start", &[("world", Field::Num(world)), ("kind", Field::Word(start.kind.as_str()))]);
         self.game_emit(world);
+        self.game_stage(world);
         self.game_next(world);
         Ok(self.game_pane(world))
     }
@@ -181,6 +183,7 @@ impl App {
         drop(held);
         self.note("game_offer", &[("world", Field::Num(world)), ("accepted", Field::Num(i64::from(accept)))]);
         self.game_emit(world);
+        self.game_stage(world);
         self.game_next(world);
         Ok(self.game_pane(world))
     }
@@ -291,6 +294,7 @@ impl App {
             }
             match g.play(text) {
                 Ok(played) => {
+                    g.moved_at = Some(now_ms());
                     g.tries = 0;
                     g.tried = None;
                     g.asks = 0;
@@ -410,8 +414,30 @@ impl App {
         let worlds = live_worlds(&self.db()).unwrap_or_default();
         for world in worlds {
             self.game_need_check(world);
+            self.game_stage(world);
             self.game_next(world);
         }
+        let staged: Vec<i64> = lock(&self.games.staged).iter().copied().collect();
+        for world in staged {
+            self.game_stage(world);
+        }
+    }
+
+    pub fn game_stage(self: &Arc<Self>, world: i64) {
+        if !self.is_open(world) || !self.has_stage(world) {
+            return;
+        }
+        let live = store::live(&self.db(), world).ok().flatten();
+        let want = live.as_ref().map(facts::board_view);
+        let seated = live.as_ref().is_some_and(|g| !matches!(&g.pause, Some(Pause { by: PauseBy::Need, .. })));
+        if want.is_some() {
+            lock(&self.games.staged).insert(world);
+        } else if !lock(&self.games.staged).remove(&world) {
+            return;
+        }
+        let hold = self.holding(world);
+        let (holder, _) = self.holder_of(world);
+        self.with_stage(world, |st, out| st.board_sync(want, seated, now_ms(), holder.as_deref(), hold, out));
     }
 
     fn game_need_check(self: &Arc<Self>, world: i64) {

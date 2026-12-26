@@ -18,6 +18,8 @@ export type { ApprovalView } from "./ApprovalView";
 export type { AttachmentView } from "./AttachmentView";
 export type { BackgroundView } from "./BackgroundView";
 export type { BlackShardState } from "./BlackShardState";
+export type { BoardMove } from "./BoardMove";
+export type { BoardView } from "./BoardView";
 export type { Body } from "./Body";
 export type { BodyLooks } from "./BodyLooks";
 export type { BookView } from "./BookView";

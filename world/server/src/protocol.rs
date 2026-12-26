@@ -299,6 +299,27 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub book: Option<BookView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub board: Option<BoardView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BoardMove {
+    pub at: i64,
+    pub from: u8,
+    pub to: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BoardView {
+    pub game: String,
+    pub color: String,
+    pub cells: Vec<String>,
+    pub mine: Vec<u8>,
+    pub theirs: Vec<u8>,
+    pub moved: Option<BoardMove>,
+    pub ply: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

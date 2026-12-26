@@ -15,3 +15,4 @@ pub const MOVE_CHARS: usize = 80;
 pub const OFFER_MS: i64 = 30 * 60 * 1000;
 pub const TOLD_RESULTS: usize = 5;
 pub const ORIGIN: &str = "game";
+pub const STAGE_MS: u64 = 4 * 60 * 60 * 1000;
