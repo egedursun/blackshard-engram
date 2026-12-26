@@ -13,7 +13,7 @@ pub enum Answer {
     Error(serde_json::Value),
 }
 
-const HIDDEN: &[&str] = &["archive_reveal", "archive_entry_reveal", "engram_reveal"];
+const HIDDEN: &[&str] = &["archive_reveal", "archive_entry_reveal", "engram_reveal", "logs_reveal"];
 
 const DESKTOP_DIALOGS: &[&str] = &["dna_pick", "media_pick", "experience_pick_files", "engram_pick_open", "pick_folder"];
 
