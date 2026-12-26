@@ -23,6 +23,17 @@ describe("World speaks of its agent, not of BlackShard's digital twin", () => {
   });
 });
 
+const SHARED_WITH_BLACKSHARD = [join(root, "src", "ui", "chat", "collective", "words.ts")];
+
+describe("World calls its character the engram everywhere", () => {
+  it("never says ajan, the agent or your agent in World's own strings, in either language", () => {
+    const found = [...files(join(root, "src")), join(root, "index.html")].filter((f) => !SHARED_WITH_BLACKSHARD.includes(f)).flatMap((f) =>
+      (readFileSync(f, "utf8").match(/(?<![\p{L}])ajan\p{L}*|\b(the|your) agent('s)?\b|\bagent's note\b/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
 describe("World uses BlackShard's words for the same things", () => {
   it("says Etkinlik as BlackShard does, never Aktivite, anywhere in the screen's strings", () => {
     const found = [...files(join(root, "src")), join(root, "index.html")].flatMap((f) => (readFileSync(f, "utf8").match(/aktivite\p{L}*/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`));
@@ -34,5 +45,22 @@ describe("World uses BlackShard's words for the same things", () => {
     const label = (lang: string, key: string) => common(lang).match(new RegExp(`^  ${key}: "([^"]+)"`, "m"))?.[1];
     expect({ tr: label("tr", "delete"), en: label("en", "delete") }).toEqual(STRINGS.remove);
     expect({ tr: label("tr", "cancel"), en: label("en", "cancel") }).toEqual(STRINGS.cancel);
+  });
+});
+
+describe("World's Collective words stay word for word with BlackShard's", () => {
+  it("every Collective string that names the clone is BlackShard's own string, in both languages", () => {
+    const source = readFileSync(SHARED_WITH_BLACKSHARD[0], "utf8");
+    const half = { en: source.slice(source.indexOf("const en = {"), source.indexOf("const tr: typeof en = {")), tr: source.slice(source.indexOf("const tr: typeof en = {"), source.indexOf("export const COLLECTIVE_WORDS")) };
+    const locales = (lang: string) => {
+      const dir = join(root, "..", "src", "i18n", "locales", lang);
+      return readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+    };
+    for (const lang of ["tr", "en"] as const) {
+      const theirs = locales(lang);
+      const named = [...half[lang].matchAll(/"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2]).filter((l) => /ajan|agent/i.test(l));
+      expect(named.length, lang).toBeGreaterThan(5);
+      expect(named.filter((l) => !theirs.includes(l)), lang).toEqual([]);
+    }
   });
 });

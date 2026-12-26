@@ -27,7 +27,7 @@ import { listMade, madeFileUrl, madeSource, madeWhere, problemOf, sayProblem, ty
 const WORDS = {
   tr: {
     title: "Yapıtlar",
-    hint: "Ajanının senin için ürettiği her şey",
+    hint: "Engramının senin için ürettiği her şey",
     tabs: "Yapıt türü",
     artifacts: "Yazdıkları",
     drawings: "Çizimleri",
@@ -36,10 +36,10 @@ const WORDS = {
     search: "Yapıtlarda ara",
     emptyTitle: "Henüz burada bir şey yok",
     empty: {
-      artifacts: "Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.",
-      drawings: "Ajanın senin için bir şey çizdiğinde burada birikir.",
-      songs: "Ajanın senin için bir şarkı yaptığında burada birikir.",
-      written: "Ajanın bu evrenden bilgisayarında bir dosya yazdığında burada birikir.",
+      artifacts: "Engramın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.",
+      drawings: "Engramın senin için bir şey çizdiğinde burada birikir.",
+      songs: "Engramın senin için bir şarkı yaptığında burada birikir.",
+      written: "Engramın bu evrenden bilgisayarında bir dosya yazdığında burada birikir.",
     },
     forget: "Listeden kaldır",
     forgetNamed: (title: string) => `Listeden kaldır: ${title}`,
@@ -69,7 +69,7 @@ const WORDS = {
   },
   en: {
     title: "Made",
-    hint: "Everything your agent has made for you",
+    hint: "Everything your engram has made for you",
     tabs: "Kind of work",
     artifacts: "Writing",
     drawings: "Drawings",
@@ -78,10 +78,10 @@ const WORDS = {
     search: "Search what it made",
     emptyTitle: "Nothing here yet",
     empty: {
-      artifacts: "When your agent writes you a letter, a list or a story, it gathers here.",
-      drawings: "When your agent draws something for you, it gathers here.",
-      songs: "When your agent makes you a song, it gathers here.",
-      written: "When your agent writes a file on your computer from this world, it gathers here.",
+      artifacts: "When your engram writes you a letter, a list or a story, it gathers here.",
+      drawings: "When your engram draws something for you, it gathers here.",
+      songs: "When your engram makes you a song, it gathers here.",
+      written: "When your engram writes a file on your computer from this world, it gathers here.",
     },
     forget: "Remove from list",
     forgetNamed: (title: string) => `Remove ${title} from the list`,

@@ -14,7 +14,7 @@ import { rig, settle, snapshot } from "./rig";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(here, "..", "..", "package.json"), "utf8")) as { version: string };
-const layout = JSON.parse(readFileSync(join(here, "..", "..", "layout", "ev-yerlesimi.json"), "utf8")) as { rooms: unknown[] | Record<string, unknown> };
+const layout = JSON.parse(readFileSync(join(here, "..", "..", "layout", "ev-yerlesimi.json"), "utf8")) as { rooms: Record<string, unknown>; items: { item: string; room: string }[] };
 const life = readFileSync(join(here, "..", "..", "server", "src", "life.rs"), "utf8");
 
 function shape(v: unknown): unknown {
@@ -57,8 +57,11 @@ describe("info window", () => {
   });
 
   it("its numbers match the house: rooms, needs, pastimes and every listed item exists", () => {
-    const rooms = Array.isArray(layout.rooms) ? layout.rooms.length : Object.keys(layout.rooms).length;
-    expect(ROOMS).toHaveLength(rooms);
+    const rooms = Object.keys(layout.rooms).length;
+    const places = new Set([...Object.keys(layout.rooms), ...layout.items.map((i) => i.room)]);
+    expect(ROOMS.map((r) => r.key).sort()).toEqual([...places].sort());
+    for (const i of layout.items) expect(ROOMS.find((r) => r.key === i.room)?.items, i.item).toContain(i.item);
+    for (const lang of ["tr", "en"] as const) for (const r of ROOMS) expect(INFO[lang].guide.rooms[r.key], `${lang} ${r.key}`).toBeTruthy();
     expect(String(rooms)).toBe(INFO.en.intro.facts.rooms.value);
     expect(String(Object.keys(NEEDS).length)).toBe(INFO.en.intro.facts.needs.value);
     const count = (name: string) => Number(new RegExp(`pub const ${name}: \\[\\(&str, &str\\); (\\d+)\\]`).exec(life)?.[1] ?? NaN);
@@ -78,14 +81,16 @@ describe("info window", () => {
     }
   });
 
-  it("walks the setup in six cards and lists the thirteen rooms with their items", async () => {
+  it("walks the setup in six cards and lists every room and corridor of the house with its items", async () => {
     await openInfo();
     await tab("guide");
     expect(document.querySelectorAll("[data-guide-card]")).toHaveLength(6);
     expect(document.querySelectorAll("[data-house-card]")).toHaveLength(6);
-    expect(document.querySelectorAll("[data-room]")).toHaveLength(13);
+    expect(document.querySelectorAll("[data-room]")).toHaveLength(ROOMS.length);
+    expect(document.querySelector("[data-rooms]")?.closest("section")?.textContent).toContain(`${Object.keys(layout.rooms).length} oda`);
     expect(document.querySelector('[data-guide-card="key"]')?.textContent).toContain("Kime ait");
-    expect(document.querySelector('[data-room="bedroom"]')?.textContent).toContain(ITEMS.cryo_pod.tr);
+    expect(document.querySelector('[data-room="yatak"]')?.textContent).toContain(ITEMS.cryo_pod.tr);
+    expect(document.querySelector('[data-room="koridor"]')?.textContent).toContain(ITEMS.chess_table.tr);
   });
 
   it("filters the FAQ by search and by category, and sends you to the guide when nothing fits", async () => {

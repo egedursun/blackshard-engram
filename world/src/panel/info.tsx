@@ -46,6 +46,8 @@ import { version } from "../../package.json";
 import serverNotice from "../../server/NOTICE?raw";
 import uiNotice from "../ui/NOTICE?raw";
 import { ITEMS } from "../names";
+import { house } from "../house";
+import { ROOMS as ROOM_NAMES } from "./story";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Disclosure } from "../ui/disclosure";
 import { ShardMark, WorldMark } from "../ui/icons";
@@ -56,10 +58,11 @@ import { cn } from "../ui/utils";
 import { ShortcutList, shortcutGroups, type Row } from "./help";
 import { useController, useTr, usePanel } from "./hooks";
 import { Button } from "../ui/button";
-import { fill, INFO, type FaqCategory, type FaqItem, type GuideTarget, type HouseCard, type InfoCopy, type InfoTab, type JourneyStage, type RoomKey, type SetupCard, type TipKey } from "./info-copy";
+import { fill, INFO, type FaqCategory, type FaqItem, type GuideTarget, type HouseCard, type InfoCopy, type InfoTab, type JourneyStage, type SetupCard, type TipKey } from "./info-copy";
 import type { Lang } from "./strings";
 
 export const INFO_TABS: InfoTab[] = ["intro", "guide", "faq", "keys", "about"];
+const WIDE_ROOM = 11;
 
 const REPOSITORY = "https://github.com/egedursun/blackshard-engram";
 const WEBSITE = "https://egedursun.github.io/blackshard-engram";
@@ -245,21 +248,26 @@ const HOUSE: { key: HouseCard; icon: LucideIcon; tone: IconTone; target?: GuideT
   { key: "wake", icon: AlarmClock, tone: "warning", target: "life" },
   { key: "cryo", icon: Snowflake, tone: "cyan" },
 ];
-export const ROOMS: { key: RoomKey; items: string[] }[] = [
-  { key: "library", items: ["orb_cabinet", "orb_bench", "hologram", "light_table"] },
-  { key: "review", items: ["mail_tube", "microfilm", "magnet_board", "editing_desk"] },
-  { key: "command", items: ["hacker_station", "plasma_core", "kanban", "switch_panel"] },
-  { key: "workshop", items: ["typewriter", "whiteboard", "drawing_table", "synthesizer"] },
-  { key: "lab", items: ["scan_cabin", "dna_helix"] },
-  { key: "meeting", items: ["obsidian_table"] },
-  { key: "salon", items: ["synthesizer_food", "dining_table", "coffee_machine", "fridge", "kitchen_island", "sofa", "swivel_chair", "coffee_table", "music_player", "glass_wall", "plant_wall", "armchair", "bookshelf", "tv"] },
-  { key: "bedroom", items: ["bed", "cryo_pod", "wine_corner", "wardrobe", "mirror", "aquarium", "hanging_chair", "telescope"] },
-  { key: "bath", items: ["washbasin", "shower", "toilet", "washing_machine"] },
-  { key: "gym", items: ["pull_up_bar", "weight_bench", "jump_rope", "punch_bag", "treadmill"] },
-  { key: "robots", items: ["robot_station", "robot_bay"] },
-  { key: "music", items: [] },
-  { key: "terrace", items: ["ashtray_stand", "cigar_chair", "samovar", "sand_stove", "ice_cream_counter"] },
-];
+export type RoomCard = { key: string; items: string[] };
+
+export function roomCards(): RoomCard[] {
+  const order = Object.keys(house.rooms);
+  const cards = new Map<string, string[]>(order.map((k) => [k, []]));
+  for (const i of house.items) {
+    const list = cards.get(i.room) ?? cards.set(i.room, []).get(i.room)!;
+    if (!list.includes(i.item)) list.push(i.item);
+  }
+  return [...cards].map(([key, items]) => ({ key, items }));
+}
+
+export const ROOMS = roomCards();
+
+function stationSize(): string {
+  const rooms = Object.values(house.rooms);
+  const w = Math.max(...rooms.map((r) => r.x + r.w)) - Math.min(...rooms.map((r) => r.x));
+  const h = Math.max(...rooms.map((r) => r.y + r.h)) - Math.min(...rooms.map((r) => r.y));
+  return `${Math.round(w)} × ${Math.round(h)}`;
+}
 const TIPS: { key: TipKey; icon: LucideIcon }[] = [
   { key: "around", icon: Mouse },
   { key: "teleport", icon: Zap },
@@ -379,17 +387,17 @@ function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
       </section>
 
       <section className="space-y-7">
-        <SectionTitle kicker={g.roomsSection.kicker} title={g.roomsSection.title} body={g.roomsSection.body} />
+        <SectionTitle kicker={g.roomsSection.kicker} title={fill(g.roomsSection.title, { n: Object.keys(house.rooms).length })} body={fill(g.roomsSection.body ?? "", { v: stationSize() })} />
         <div data-rooms className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {ROOMS.map((room) => (
-            <div key={room.key} data-room={room.key} className={cn("rounded-2xl bg-card/40 p-4 ring-1 ring-inset ring-border/70", room.key === "salon" && "lg:col-span-2")}>
-              <p className="text-[14px] font-semibold text-foreground">{g.rooms[room.key].name}</p>
-              <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{g.rooms[room.key].body}</p>
+            <div key={room.key} data-room={room.key} className={cn("rounded-2xl bg-card/40 p-4 ring-1 ring-inset ring-border/70", room.items.length > WIDE_ROOM && "lg:col-span-2")}>
+              <p className="text-[14px] font-semibold text-foreground">{ROOM_NAMES[room.key]?.[lang]}</p>
+              <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{g.rooms[room.key]}</p>
               {room.items.length > 0 && (
                 <ul className="mt-3 flex flex-wrap gap-1.5">
                   {room.items.map((id) => (
                     <li key={id} className="rounded-md bg-foreground/[0.05] px-2 py-0.5 text-[11.5px] text-foreground/80 ring-1 ring-inset ring-border/60">
-                      {ITEMS[id]?.[lang] ?? id}
+                      {ITEMS[id]?.[lang]}
                     </li>
                   ))}
                 </ul>

@@ -43,7 +43,7 @@ const en = (agent: string, named: boolean) => ({
     stop: "Stop",
     brief: "What it was asked to do",
     yourNote: "Your note",
-    agentNote: named ? `${agent}'s note` : "The agent's note",
+    agentNote: named ? `${agent}'s note` : "Your engram's note",
     note: "Note for the helper",
     notePlaceholder: "Add something while it works, such as “only look at 2026”",
     resumePlaceholder: "Pick it up where it left off: write what it should do next",
@@ -122,7 +122,7 @@ const en = (agent: string, named: boolean) => ({
     appsHint: "For any other app it asks before its first use.",
     appsEmpty: "None yet; it asks for every app first.",
     blockedTitle: "Blocked apps",
-    blockedHint: `${named ? agent : "The agent"} can never click or type in these apps. Password managers and banking, investing and crypto apps are blocked by default.`,
+    blockedHint: `${named ? agent : "Your engram"} can never click or type in these apps. Password managers and banking, investing and crypto apps are blocked by default.`,
     blockedEmpty: `No blocked apps; ${agent} can use any app you allow.`,
     searchBlocked: "Search blocked apps",
     readOnly: "You see these here; adding or removing a rule is an approval, so it is done in BlackShard: Chat settings → Tools.",
@@ -173,7 +173,7 @@ const tr = (agent: string, named: boolean): Words => ({
     stop: "Durdur",
     brief: "Ondan istenen",
     yourNote: "Notun",
-    agentNote: "Ajanın notu",
+    agentNote: "Engramın notu",
     note: "Yardımcıya not",
     notePlaceholder: "Çalışırken bir şey ekle, örneğin “yalnızca 2026'ya bak”",
     resumePlaceholder: "Kaldığı yerden devam etsin: ne yapmasını istediğini yaz",
@@ -226,7 +226,7 @@ const tr = (agent: string, named: boolean): Words => ({
   },
   research: {
     title: "Araştırma ve bağlam",
-    hint: `${named ? agent : "Ajan"} bu evrende cevap vermeden önce hafızasında ne kadar araştırsın.`,
+    hint: `${named ? agent : "Engram"} bu evrende cevap vermeden önce hafızasında ne kadar araştırsın.`,
     own: "BlackShard'daki ayarları kullan",
     ownOff: "Bunlar yalnızca bu evrendeki cevaplara uygulanır; BlackShard'ın kendi sohbeti kendi ayarlarını korur.",
     ownOn: "BlackShard'ın Sohbet ayarları belirler; yalnızca bu evren için ayarlamak istersen kapat.",
@@ -234,7 +234,7 @@ const tr = (agent: string, named: boolean): Words => ({
     results: { label: "Sorgu başına sonuç", hint: "Her aramanın getireceği anı ve yazı sayısı" },
     association: {
       label: "Serbest çağrışım",
-      hint: `${named ? agent : "Ajan"} her mesajı okurken, aramaya gerek kalmadan aklına kendiliğinden gelen hafıza kırıntıları. Daha derin araştırmayı yine kendisi yapar.`,
+      hint: `${named ? agent : "Engram"} her mesajı okurken, aramaya gerek kalmadan aklına kendiliğinden gelen hafıza kırıntıları. Daha derin araştırmayı yine kendisi yapar.`,
       size: { label: "Aklına gelen parça", hint: "Her mesajda kendiliğinden aklına gelebilecek en fazla hafıza parçası" },
     },
     turns: { label: "Tur sınırı", hint: "Bir cevapta en fazla kaç araştırma adımı atabileceği" },
@@ -252,7 +252,7 @@ const tr = (agent: string, named: boolean): Words => ({
     appsHint: "Bunların dışındaki her uygulama için ilk kullanımdan önce izin ister.",
     appsEmpty: "Henüz yok; her uygulama için önce sorar.",
     blockedTitle: "Engelli uygulamalar",
-    blockedHint: `${named ? agent : "Ajan"} bu uygulamalara hiç tıklayamaz ve yazamaz. Parola yöneticileri, bankacılık, yatırım ve kripto uygulamaları varsayılan olarak engellidir.`,
+    blockedHint: `${named ? agent : "Engram"} bu uygulamalara hiç tıklayamaz ve yazamaz. Parola yöneticileri, bankacılık, yatırım ve kripto uygulamaları varsayılan olarak engellidir.`,
     blockedEmpty: `Engelli uygulama yok; ${agent} izin verdiğin her uygulamayı kullanabilir.`,
     searchBlocked: "Engellilerde ara",
     readOnly: "Bunları burada görürsün; bir kural eklemek ya da kaldırmak bir onaydır, bu yüzden BlackShard'da yapılır: Sohbet ayarları → Araçlar.",
@@ -265,8 +265,8 @@ export type ControlWords = Words;
 
 export function controlWords(lang: "tr" | "en", name: string): Words {
   const named = name.trim().length > 0;
-  if (lang === "tr") return tr(named ? name : "ajan", named);
-  return en(named ? name : "the agent", named);
+  if (lang === "tr") return tr(named ? name : "engram", named);
+  return en(named ? name : "your engram", named);
 }
 
 export function useControlWords(): Words {

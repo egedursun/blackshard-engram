@@ -1,7 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ITEMS, TOOLS } from "../src/names";
-import { argOf, byDay, dayLabel, effectOf, placeOf, roomOf, storyOf } from "../src/panel/story";
+import { house } from "../src/house";
+import { playerTracks } from "../src/music/catalogue";
+import { ACTIVITIES, ITEMS, TOOLS } from "../src/names";
+import { namesFor } from "../src/panel/activity";
+import { argOf, byDay, dayLabel, effectOf, placeOf, ROOMS, roomOf, storyOf } from "../src/panel/story";
+import { CHANNELS } from "../src/tv/channels";
 
 const tool = (name: string, input: unknown, actor = "agent") => ({ kind: "tool", name, input: typeof input === "string" ? input : JSON.stringify(input), actor });
 const life = (kind: "life" | "leisure", name: string, input: unknown = { type: name }) => ({ kind, name, input: JSON.stringify(input), actor: "agent" });
@@ -90,5 +96,116 @@ describe("where and when", () => {
     expect(dayLabel(at(23, 22), now, "en")).toBe("Yesterday");
     expect(dayLabel(at(20, 10), now, "en")).toBe("Sunday 20 December");
     expect(dayLabel(new Date(2025, 4, 2).getTime(), now, "tr")).toBe("2 Mayıs 2025");
+  });
+});
+
+const rust = (file: string) => readFileSync(join(__dirname, "../server/src", file), "utf8");
+const LIFE_RS = rust("life.rs");
+const CONSTS = Object.fromEntries([...[LIFE_RS, rust("anims.rs"), rust("living.rs"), rust("tools.rs")].join("\n").matchAll(/pub const (\w+): &str = "([^"]+)";/g)].map((m) => [m[1], m[2]]));
+
+function list(source: string, name: string): string[] {
+  const body = new RegExp(`pub const ${name}: [^=]+= \\[([\\s\\S]*?)\\];`).exec(source)?.[1];
+  if (!body) throw new Error(`no ${name}`);
+  return [...body.matchAll(/"([^"]+)"|\b([A-Z][A-Z_]+)\b(?!\[)/g)].map((m) => m[1] ?? CONSTS[m[2]]).filter((x): x is string => !!x);
+}
+
+function firsts(source: string, name: string): string[] {
+  const body = new RegExp(`pub const ${name}: [^=]+= \\[([\\s\\S]*?)\\];`).exec(source)?.[1];
+  if (!body) throw new Error(`no ${name}`);
+  return [...body.matchAll(/\(\s*(?:"([^"]+)"|([A-Z_]+))/g)].map((m) => m[1] ?? CONSTS[m[2]]);
+}
+
+const FALLBACKS = ["Bir araç kullandı", "Used a tool", "Dış bir hizmet kullandı", "Used an outside service"];
+const RAW = /[a-z]+_[a-z_]+|\b[a-z]+\.[a-z_]+\b|[{}]/;
+
+type Case = { name: string; input: Record<string, unknown>; result?: Record<string, unknown>; shown?: { tr: string; en: string } };
+
+function lifeCases(): Case[] {
+  const needs = firsts(LIFE_RS, "LIFE");
+  const pastimes = [...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED")];
+  const exercises = firsts(LIFE_RS, "EXERCISES");
+  const seats = list(rust("rules.rs"), "NAP_SEATS");
+  const spots = list(rust("rules/books.rs"), "SPOTS");
+  const robots = Object.values(CONSTS).filter((v) => v.startsWith("robot_"));
+  const cases: Case[] = [...needs, ...pastimes, CONSTS.CRYO_IN, CONSTS.CRYO_OUT, ...robots].map((name) => ({ name, input: { type: name } }));
+  for (const e of exercises) cases.push({ name: "exercise", input: { type: "exercise", exercise: e } }, { name: `exercise.${e}`, input: { type: "exercise" } });
+  for (const seat of seats) cases.push({ name: "nap", input: { type: "nap", exercise: seat } });
+  for (const spot of spots) cases.push({ name: "read", input: { type: "read", exercise: spot } });
+  for (const t of playerTracks()) cases.push({ name: "music", input: { type: "music", track: t.id }, shown: { tr: t.title, en: t.title } });
+  for (const c of CHANNELS) for (const p of c.programs) cases.push({ name: "tv", input: { type: "tv", channel: c.id }, result: { status: "done", affects: "none", channel: c.id, program: p.id }, shown: p.name });
+  return cases;
+}
+
+describe("every kind World logs is told as a sentence", () => {
+  it("has a past and a present line in both languages for every need, pastime, variant, track and programme on the server, with no id and no tool fallback", () => {
+    const cases = lifeCases();
+    expect(cases.length).toBeGreaterThan(60);
+    const bad: string[] = [];
+    for (const c of cases) {
+      for (const lang of ["tr", "en"] as const) {
+        const kind = firsts(LIFE_RS, "LIFE").includes(c.name.split(".")[0]) ? "life" : "leisure";
+        const base = { kind, name: c.name, input: JSON.stringify(c.input), actor: "agent" };
+        const done = storyOf({ ...base, status: "done", result: c.result ? JSON.stringify(c.result) : null }, lang);
+        const now = storyOf({ ...base, status: "running", result: null }, lang);
+        const tag = `${c.name} ${JSON.stringify(c.input)} ${lang}`;
+        for (const line of [done, now]) {
+          const plain = c.shown ? line.replace(c.shown[lang], "") : line;
+          if (!line.trim() || FALLBACKS.some((f) => line.startsWith(f)) || RAW.test(plain)) bad.push(`${tag}: ${line}`);
+        }
+        if (done === now) bad.push(`${tag}: no present line, “${done}”`);
+        if (c.shown && c.result && !done.includes(c.shown[lang])) bad.push(`${tag}: does not name “${c.shown[lang]}”: ${done}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("never tells a variant with the line of another kind that shares its name", () => {
+    const kinds = new Set([...firsts(LIFE_RS, "LIFE"), ...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED")]);
+    const bad: string[] = [];
+    for (const c of lifeCases()) {
+      const variant = c.input.exercise;
+      if (typeof variant !== "string" || !kinds.has(variant) || c.name.startsWith("exercise")) continue;
+      for (const lang of ["tr", "en"] as const) {
+        const line = storyOf({ kind: "leisure", name: c.name, input: JSON.stringify(c.input), actor: "agent" }, lang);
+        const other = storyOf({ kind: "leisure", name: variant, input: JSON.stringify({ type: variant }), actor: "agent" }, lang);
+        if (line === other) bad.push(`${c.name}.${variant} ${lang}: ${line}`);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(storyOf({ kind: "leisure", name: "nap", input: '{"type":"nap","exercise":"window_seat"}', actor: "agent" }, "en")).toBe("Napped in the window seat");
+  });
+
+  it("tells every tool World maps, and World's own tools under any server prefix, without the tool fallback", () => {
+    const tools = rust("tools.rs");
+    const items = /pub const ITEM_TOOLS[^=]+= &\[([\s\S]*?)\n\];/.exec(tools)![1];
+    const mapped = [...items.matchAll(/&\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+    const own = [CONSTS.LIVE, CONSTS.ACTIVITY, CONSTS.CHAT_HISTORY, CONSTS.WAKE_SETTINGS];
+    const names = [...new Set([...mapped, ...list(tools, "ARTIFACT_TOOLS"), ...list(tools, "PHONE_TOOLS"), ...own, ...own.map((t) => `engram_world__${t}`), ...Object.keys(TOOLS)])].filter((t) => t !== CONSTS.EXTERNAL_ANIM);
+    expect(mapped.length).toBeGreaterThan(50);
+    const bad: string[] = [];
+    for (const name of names)
+      for (const lang of ["tr", "en"] as const) {
+        const line = storyOf({ kind: "tool", name, input: "{}", actor: "agent" }, lang);
+        if (FALLBACKS.some((f) => line.startsWith(f)) || RAW.test(line)) bad.push(`${name} ${lang}: ${line}`);
+      }
+    expect(bad).toEqual([]);
+  });
+
+  it("names every room and every item of the house in both languages, and variant labels use the item's own name", () => {
+    const rooms = new Set([...Object.keys(house.rooms), ...house.items.map((i) => i.room)]);
+    for (const r of rooms) for (const lang of ["tr", "en"] as const) expect(ROOMS[r]?.[lang], r).toBeTruthy();
+    for (const i of house.items) for (const lang of ["tr", "en"] as const) expect(ITEMS[i.item]?.[lang], i.item).toBeTruthy();
+    for (const [id, name] of Object.entries(ACTIVITIES)) {
+      const item = id.split(".")[1];
+      if (!item || !ITEMS[item] || id.startsWith("exercise.")) continue;
+      for (const lang of ["tr", "en"] as const) expect(name[lang], id).toMatch(new RegExp(` · ${ITEMS[item][lang]}$`));
+    }
+  });
+
+  it("offers in the name filter only the needs and pastimes the log can hold, every one of them", () => {
+    const logged = [...firsts(LIFE_RS, "LIFE"), ...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED")];
+    const offered = namesFor("leisure", "en").map((o) => o.value);
+    expect(offered.filter((v) => !logged.includes(v) && v !== CONSTS.CRYO_IN && v !== CONSTS.CRYO_OUT)).toEqual([]);
+    expect(logged.filter((v) => !offered.includes(v))).toEqual([]);
   });
 });

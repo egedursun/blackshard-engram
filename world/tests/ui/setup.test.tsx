@@ -68,7 +68,7 @@ describe("first run and setup", () => {
     expect(r.$('[data-step="2"] [data-step-more]')!.textContent).toContain("“Uzak sunucu”");
     expect(r.$("[data-progress]")!.textContent).toBe("1/4 hazır");
     expect(r.$('[data-step="3"]')!.textContent).toContain("İş ve araç adımlarını bildir");
-    expect(r.$('[data-step="4"] [data-step-detail]')!.textContent).toContain("onu Kişiler'den seçersen ajan onu tanır ve ona kendi evrenini açar");
+    expect(r.$('[data-step="4"] [data-step-detail]')!.textContent).toContain("onu Kişiler'den seçersen engram onu tanır ve ona kendi evrenini açar");
     expect(document.body.textContent).not.toMatch(/kendini seç|choose yourself/);
     r.api.connections.mockResolvedValue([{ connection_id: 7, name: "Ev profili" }]);
     fireEvent.click(screen.getByRole("button", { name: /Girişe geç/ }));

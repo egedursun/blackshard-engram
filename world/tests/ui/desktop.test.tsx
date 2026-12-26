@@ -59,7 +59,7 @@ describe("the desktop shell", () => {
     expect(await shell.keys.read(3)).toBe("bsk_key");
     await shell.keys.clear(3);
     expect(await shell.keys.read(3)).toBeNull();
-    shell.notify!("Ajan yazdı", "Merhaba");
+    shell.notify!("Engram yazdı", "Merhaba");
     shell.askPermission!();
     expect(await shell.admin!()).toEqual({ "x-engram-world-admin": "tok" });
     await settle(1);
@@ -68,7 +68,7 @@ describe("the desktop shell", () => {
       ["screen_key_read", { connection: 3 }],
       ["screen_key_clear", { connection: 3 }],
       ["screen_key_read", { connection: 3 }],
-      ["screen_notify", { title: "Ajan yazdı", body: "Merhaba", conversation: null }],
+      ["screen_notify", { title: "Engram yazdı", body: "Merhaba", conversation: null }],
       ["screen_notify_permission", undefined],
       ["screen_admin", undefined],
     ]);
@@ -120,8 +120,8 @@ describe("the desktop shell", () => {
     r.c.send(false);
     await settle(1);
     expect(desktop.calls).toEqual([
-      ["screen_notify", { title: "Ajan", body: "Onay bekliyor: Komut çalıştırma", conversation: null }],
-      ["screen_notify", { title: "Ajan yazdı", body: "Aklıma sen geldin.", conversation: 2 }],
+      ["screen_notify", { title: "Engram", body: "Onay bekliyor: Komut çalıştırma", conversation: null }],
+      ["screen_notify", { title: "Engram yazdı", body: "Aklıma sen geldin.", conversation: 2 }],
       ["screen_notify_permission", undefined],
     ]);
   });
@@ -351,7 +351,7 @@ describe("notifications that lead somewhere", () => {
     } finally {
       Object.defineProperty(document, "hidden", { value: false, configurable: true });
     }
-    expect(seen).toEqual([["Ajan yazdı", "Merhaba, bak", 2]]);
+    expect(seen).toEqual([["Engram yazdı", "Merhaba, bak", 2]]);
   });
 
   it("report a denied permission and stay quiet otherwise", async () => {

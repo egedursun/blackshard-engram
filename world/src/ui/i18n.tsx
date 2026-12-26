@@ -52,14 +52,14 @@ const en = {
   speaker: {
     ask: "Who are you?",
     placeholder: "Your name (empty = anonymous)",
-    hint: "If you say who you are, your agent remembers this conversation as one with you and keeps what you share for you alone.",
+    hint: "If you say who you are, your engram remembers this conversation as one with you and keeps what you share for you alone.",
     hintNamed: (name: string) => `If you say who you are, ${name} remembers this conversation as one with you and keeps what you share for you alone.`,
     remembered: (name: string) => `Will be remembered as ${name}`,
     button: "Name of the person writing",
     inputLabel: "Full name of the person writing",
     byUser: (name: string) => `${name} · set by you`,
     keyPerson: "Belongs to",
-    keyPersonHint: "The person in your People this key belongs to. Whatever name the app using it gives, your agent takes whoever uses this key to be this person.",
+    keyPersonHint: "The person in your People this key belongs to. Whatever name the app using it gives, your engram takes whoever uses this key to be this person.",
     keyPersonHintNamed: (name: string) => `The person in your People this key belongs to. Whatever name the app using it gives, ${name} takes whoever uses this key to be this person.`,
   },
   voice: {
@@ -274,14 +274,14 @@ const tr: typeof en = {
   speaker: {
     ask: "Kimsin?",
     placeholder: "Adın soyadın (boşsa anonim)",
-    hint: "Söylersen ajanın bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.",
+    hint: "Söylersen engramın bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.",
     hintNamed: (name: string) => `Söylersen ${name} bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.`,
     remembered: (name: string) => `${name} olarak hatırlanacak`,
     button: "Yazanın adı",
     inputLabel: "Yazanın adı soyadı",
     byUser: (name: string) => `${name} · sen belirledin`,
     keyPerson: "Kime ait",
-    keyPersonHint: "Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ajanın bu anahtarı kullananı bu kişi sayar.",
+    keyPersonHint: "Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, engramın bu anahtarı kullananı bu kişi sayar.",
     keyPersonHintNamed: (name: string) => `Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ${name} bu anahtarı kullananı bu kişi sayar.`,
   },
   voice: {

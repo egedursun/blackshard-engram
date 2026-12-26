@@ -12,10 +12,10 @@ type Pair = { tr: string; en: string };
 
 const pairs = {
   activityTitle: { tr: "Etkinlik kaydı", en: "Activity log" },
-  activityBody: { tr: "Ajanın kullandığı araçlar, karşıladığı ihtiyaçlar ve oyalanmaları.", en: "The tools your agent used, the needs it met and its pastimes." },
+  activityBody: { tr: "Engramının kullandığı araçlar, karşıladığı ihtiyaçlar ve oyalanmaları.", en: "The tools your engram used, the needs it met and its pastimes." },
   none: { tr: "Henüz kayıt yok", en: "Nothing logged yet" },
   records: { tr: "kayıt", en: "records" },
-  noneBody: { tr: "Ajan bir araç kullandığında ya da bir ihtiyacını karşıladığında burada görünür.", en: "When the agent uses a tool or meets a need, it shows up here." },
+  noneBody: { tr: "Engramın bir araç kullandığında ya da bir ihtiyacını karşıladığında burada görünür.", en: "When your engram uses a tool or meets a need, it shows up here." },
   noMatch: { tr: "Bu filtrelerle kayıt yok", en: "No records match these filters" },
   pickTitle: { tr: "Bir kayıt seç", en: "Pick a record" },
   listFailed: { tr: "Kayıt yüklenemedi", en: "Couldn't load the log" },
@@ -129,7 +129,7 @@ const choices: Record<string, Record<string, Pair>> = {
     leisure: { tr: "Oyalanma", en: "Pastime" },
   },
   actor: {
-    agent: { tr: "Ajan", en: "Agent" },
+    agent: { tr: "Engram", en: "Engram" },
     robot: { tr: "Robot", en: "Robot" },
   },
   source: {

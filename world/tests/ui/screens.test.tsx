@@ -164,7 +164,7 @@ describe("the shortcuts sheet", () => {
     const world = sheet.querySelector('[data-shortcut-group="scGroupWorld"]')!;
     expect(world.textContent).toContain("Evrende kaydır");
     expect(world.textContent).toContain("Yakınlaş");
-    expect(world.textContent).toContain("Ajanı takip et");
+    expect(world.textContent).toContain("Engramı takip et");
     expect(world.textContent).toContain("Tab ile odaklan");
     const line = (label: string) => [...sheet.querySelectorAll("dl > div")].find((d) => d.querySelector("dt")!.textContent === label)!.querySelector("[data-keys]")!.textContent;
     expect(line("Cevabı durdur")).toMatch(/^Escya da.+\.$/);
