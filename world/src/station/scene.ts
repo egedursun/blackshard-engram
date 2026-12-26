@@ -24,6 +24,7 @@ export type StationScene = {
   moving(seen: (s: THREE.Sphere) => boolean): boolean;
   service(): { id: string; phase: string; placed: string | null }[];
   setDetail(on: boolean): void;
+  focus(venue: string | null): void;
 };
 
 function hashed(i: number, j: number): number {
@@ -138,6 +139,8 @@ function near(kit: Kit, w: StationWall, mats: { cut: THREE.Material; strip: THRE
   kit.box(mats.strip, strip, N.height, N.height + 0.006);
 }
 
+const roofTag = (id: string) => `roof:${id}`;
+
 function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THREE.Material; glass: THREE.Material; roof: THREE.Material }): void {
   const Pv = STATION.pavilion;
   const [x0, z0, x1, z1] = [v.box[0] + Pv.inset, v.box[1] + Pv.inset, v.box[2] - Pv.inset, v.box[3] - Pv.inset];
@@ -161,14 +164,15 @@ function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THRE
     beamX(x0, x1, z0, y, Pv.mullion);
     beamZ(z0, z1, x0, y, Pv.mullion);
   }
-  beamX(x0, x1, z0, H);
-  beamX(x0, x1, z1, H);
-  beamZ(z0, z1, x0, H);
-  beamZ(z0, z1, x1, H);
   kit.box(mats.glass, [x0, z1 - 0.01, x1, z1 + 0.01], Pv.sill, Pv.rail);
   kit.box(mats.glass, [x1 - 0.01, z0, x1 + 0.01, z1], Pv.sill, Pv.rail);
   beamX(x0, x1, z1, Pv.rail, Pv.mullion);
   beamZ(z0, z1, x1, Pv.rail, Pv.mullion);
+  kit.tagged(roofTag(v.id));
+  beamX(x0, x1, z0, H);
+  beamX(x0, x1, z1, H);
+  beamZ(z0, z1, x0, H);
+  beamZ(z0, z1, x1, H);
   for (let i = 1; i < nx; i++) beamZ(z0, z1, x0 + ((x1 - x0) * i) / nx, H, Pv.mullion);
   for (let j = 1; j < nz; j++) beamX(x0, x1, z0 + ((z1 - z0) * j) / nz, H, Pv.mullion);
   kit.box(mats.roof, [x0, z0, x1, z1], H - 0.02, H);
@@ -190,6 +194,7 @@ function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THRE
   beamZ(w0, w1, u0, top);
   beamZ(w0, w1, u1, top);
   kit.box(mats.roof, [u0, w0, u1, w1], top - 0.02, top);
+  kit.tagged(null);
   kit.box(mats.ribDeep, [x0, z0, x1, z0 + 0.04], 0, Pv.sill);
   kit.box(mats.ribDeep, [x0, z0, x0 + 0.04, z1], 0, Pv.sill);
 }
@@ -402,6 +407,24 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   const jointMat = matte(T.joint);
   for (const p of [...station.paving, ...station.plazas]) kit.box(jointMat, p, S.deck.top, P.top * 0.4);
   for (const m of kit.meshes("station")) group.add(m);
+  const roofs = kit.fader();
+  const pavilions = station.venues.filter((v) => v.kind === "pavilion");
+  const roofAlpha = new Map(pavilions.map((v) => [v.id, 1]));
+  let roofFocus: string | null = null;
+  const fadeRoofs = (dt: number, actors: P[]) => {
+    const k = still ? 1 : 1 - Math.exp(-S.fade.rate * Math.max(0, dt));
+    let busy = false;
+    for (const v of pavilions) {
+      const inside = actors.some((p) => p.x > v.box[0] && p.x < v.box[2] && p.y > v.box[1] && p.y < v.box[3]);
+      const want = inside || roofFocus === v.id ? S.fade.ghost : 1;
+      const now = roofAlpha.get(v.id)!;
+      const next = Math.abs(want - now) < 1e-3 ? want : now + (want - now) * k;
+      roofAlpha.set(v.id, next);
+      roofs.set(roofTag(v.id), next);
+      busy ||= next !== want;
+    }
+    return busy;
+  };
   const inlay: { box: Box; color: THREE.Color }[] = [];
   for (const d of station.details) {
     if (d.name in PATTERNS) continue;
@@ -528,6 +551,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     return canopyFade !== want;
   };
   let fading = false;
+  let roofing = false;
   const service = buildService({ reducedMotion: still });
   group.add(service.group);
   const doors = [
@@ -555,12 +579,16 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
       settle();
       service.update(dt, actors);
       fading = fadeCanopies(dt, actors);
+      roofing = fadeRoofs(dt, actors);
     },
     doorOpen: () => [...open],
     setDetail: (on) => {
       service.group.visible = on;
     },
-    moving: (seen) => fading || service.busy() || doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
+    focus: (id) => {
+      roofFocus = id;
+    },
+    moving: (seen) => fading || roofing || service.busy() || doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
     service: () => service.probe(),
   };
 }

@@ -276,6 +276,15 @@ const zoneView = () => {
   const v = venueAt(leadAt.x, leadAt.y);
   return v ? fitBox(v.box, stage.aspect(), STATION.view.venueTop, 1.04) : mapView();
 };
+const lookDir = new THREE.Vector3();
+const roofFocus = (): string | null => {
+  const c = stage.camera;
+  c.getWorldDirection(lookDir);
+  if (Math.abs(lookDir.y) < 1e-6) return null;
+  const t = -c.position.y / lookDir.y;
+  const v = venueAt(c.position.x + lookDir.x * t, c.position.z + lookDir.z * t);
+  return v && v.kind === "pavilion" && c.right - c.left <= fitBox(v.box, stage.aspect(), STATION.view.venueTop, 1.04).width + 1e-3 ? v.id : null;
+};
 const first = opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
@@ -439,6 +448,7 @@ function render(): void {
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stationScene.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stationScene.focus(roofFocus());
     screen.set(director.show(lead?.items ?? null, time, tvLang, null) ?? tvStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
@@ -484,6 +494,7 @@ function render(): void {
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stationScene.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stationScene.focus(roofFocus());
     screen.set(director.show(lead?.items ?? null, time, tvLang, tvDemo) ?? tvStill);
     stepScreen(time);
     stage.renderer.render(stage.scene, stage.camera);
@@ -529,6 +540,7 @@ function render(): void {
   show(hud, `${label(state)}\n${hint()}`);
   items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stationScene.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stationScene.focus(roofFocus());
   stepScreen(time);
   stage.renderer.render(stage.scene, stage.camera);
   frameCount(state.phase);

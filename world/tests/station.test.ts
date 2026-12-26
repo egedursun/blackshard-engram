@@ -9,7 +9,8 @@ import { findPath } from "../src/anim/planner";
 import { house, type Box } from "../src/house";
 import { snapToFree, stationGrid } from "../src/nav";
 import { station } from "../src/station/layout";
-import { STATION_LIMITS } from "../src/station/rules";
+import { buildStation as buildStationScene } from "../src/station/scene";
+import { STATION, STATION_LIMITS } from "../src/station/rules";
 import { buildService } from "../src/station/service";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -104,6 +105,33 @@ describe("the station plan", () => {
       }
     const scene = readFileSync(join(root, "src/station/scene.ts"), "utf8");
     for (const kind of [...ROUND, "CatmullRomCurve3", "absarc", "Math.cos"]) expect(scene.includes(kind), kind).toBe(false);
+  });
+});
+
+describe("the pavilion roofs", () => {
+  it("fade to a ghost while the camera is zoomed into the venue or the engram is inside, and come back after", () => {
+    const scene = buildStationScene({ reducedMotion: true });
+    const low = () => {
+      let min = 1;
+      scene.group.traverse((o) => {
+        const c = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry.attributes.color : null;
+        if (c && c.itemSize === 4) for (let i = 0; i < c.count; i++) min = Math.min(min, c.getW(i));
+      });
+      return min;
+    };
+    const park = station.venues.find((v) => v.id === "park")!.box;
+    scene.update(0, 1, []);
+    expect(low()).toBe(1);
+    scene.focus("park");
+    scene.update(0, 1, []);
+    expect(low()).toBeCloseTo(STATION.fade.ghost, 6);
+    scene.focus(null);
+    scene.update(0, 1, []);
+    expect(low()).toBe(1);
+    scene.update(0, 1, [{ x: (park[0] + park[2]) / 2, y: (park[1] + park[3]) / 2 }]);
+    expect(low()).toBeCloseTo(STATION.fade.ghost, 6);
+    scene.update(0, 1, [{ x: station.airlock.x, y: station.airlock.door[1] }]);
+    expect(low()).toBe(1);
   });
 });
 

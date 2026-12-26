@@ -10,6 +10,7 @@ export const STATION = {
   pavilion: { inset: 0.35, height: 6.2, rise: 1.5, step: 0.24, bay: 3.2, post: 0.16, beam: 0.22, mullion: 0.07, sill: 0.72, transom: 2.7, rail: 1.05, glass: 0.14 },
   view: { top: 2.4, venueTop: 4.0, mapTop: 7.2 },
   season: 0.35,
+  fade: { cut: 0.02, ghost: 0.08, rate: 6 },
   finish: { matte: 0.6, rough: 0.4, metal: 0.25, glow: 1.4, glass: 0.1, tile: 0.75 },
 };
 
