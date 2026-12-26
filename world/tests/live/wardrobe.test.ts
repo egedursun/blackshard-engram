@@ -94,6 +94,27 @@ describe("an open screen redraws the engram at each dressing beat, without a rel
     expect(after.drawn).toBe(hair.drawn);
   });
 
+  it("changes the body type and build at its beat and refits the actor to them", () => {
+    const s = screen(stood());
+    const T = S0 + 1000;
+    const female: Look = { ...SERVED.male, body: "female" };
+    const large: Look = { ...female, build: "large" };
+    const dress: DressView = { beats: [{ slots: ["body"], look: female }, { slots: ["build"], look: large }] };
+    s.push({ type: "animation_start", ...dressing(T, dress) });
+    const play = { move: m, start: T / 1000 };
+    const at = (n: number, after: number) => Math.round((swapAt(play, n) + after) * 1000);
+    const before = s.at(at(0, -0.1));
+    expect(before.drawn.startsWith('["male"')).toBe(true);
+    const fitted = () => s.world.bodies.get(FEED.agent)!.actor as unknown as { fitBody: string; build?: string };
+    const body = s.at(at(0, 0.05));
+    expect(body.drawn.startsWith('["female"')).toBe(true);
+    expect(body.rig).not.toBe(before.rig);
+    expect(fitted().fitBody).toBe("female");
+    const built = s.at(at(1, 0.05));
+    expect(built.drawn).toContain('"build":"large"');
+    expect([fitted().fitBody, fitted().build]).toEqual(["female", "large"]);
+  });
+
   it("after a reload mid-dressing it shows at once what is already on, and after dressing the stored look", () => {
     const T = S0 - 6000;
     const dress = plan();

@@ -80,9 +80,10 @@ impl Stage {
                 crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some())
             });
             let sip = a.variant.filter(|v| crate::text::here::doing_named(a.kind.name, v).is_some());
-            let dressing = a.wear.as_ref().is_some_and(|d| !d.beats.is_empty());
+            let dressing = a.wear.as_ref().filter(|d| !d.beats.is_empty());
             let doing = match (food, sip) {
-                _ if dressing => Doing::Life(crate::rules::wardrobe::DRESSING),
+                _ if dressing.is_some_and(|d| d.restyle()) => Doing::Life(crate::rules::wardrobe::RESTYLING),
+                _ if dressing.is_some() => Doing::Life(crate::rules::wardrobe::DRESSING),
                 (Some(f), _) => Doing::Eating(f),
                 (None, Some(v)) => Doing::Drinking(a.kind.name, v),
                 (None, None) => Doing::Life(a.kind.name),
