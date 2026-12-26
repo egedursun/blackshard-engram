@@ -66,6 +66,20 @@ fn every_shipped_component_is_named_in_the_third_party_notices() {
 }
 
 #[test]
+fn every_game_sound_is_named_with_its_source_and_licence() {
+    let notices = std::fs::read_to_string(root().join("THIRD_PARTY_NOTICES.md")).unwrap();
+    let list: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root().join("../src/panel/games/skill3d/sounds.json")).unwrap()).unwrap();
+    assert!(notices.contains("## Sounds (the games' own recordings)"));
+    for s in list.as_array().unwrap() {
+        let id = s["id"].as_str().unwrap();
+        let source = s["source"].as_str().unwrap();
+        let licence = s["licence"].as_str().unwrap();
+        let row = notices.lines().find(|l| l.starts_with(&format!("| [{id}: "))).unwrap_or_else(|| panic!("run npm run desktop:licences; missing sound {id}"));
+        assert!(row.contains(&format!("]({source})")) && row.ends_with(&format!("| {licence} |")), "{row}");
+    }
+}
+
+#[test]
 fn the_notices_ship_in_the_bundle() {
     let config: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root().join("tauri.conf.json")).unwrap()).unwrap();
     assert_eq!(config["bundle"]["resources"]["THIRD_PARTY_NOTICES.md"], "licenses/THIRD_PARTY_NOTICES.md");
