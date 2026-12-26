@@ -36,7 +36,7 @@ export const BOTTOMS: Record<string, BottomCut> = {
 
 export const REST = { margin: 0.0015, give: 0.005, tries: 8, shares: [1, 0.6, 0.3], tiny: 1e-4, thin: 0.004, lift: { step: 0.05, cap: 0.45, refine: 6, flat: 0.5, fold: 0.05, least: 0.3 } };
 
-export const PATTERN = { scale: { striped: 0.036, checked: 0.06, dotted: 0.034, camo: 0.045 }, dot: 0.22, camo: [0.46, 0.56], second: 640, shade: 450, khaki: "#b3a46e", tint: 550 };
+export const PATTERN = { scale: { striped: 0.036, checked: 0.06, dotted: 0.034, camo: 0.045 }, level: 0.9, dot: 0.22, camo: [0.46, 0.56], second: 640, shade: 450, khaki: "#b3a46e", tint: 550 };
 
 export type Waist = "seam" | "belt" | "sash";
 
