@@ -2841,7 +2841,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x30a8_aea0_accd_ae09;
+    const SEEDED_DAY: u64 = 0x66d2_b746_eb8e_e6cb;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -3973,6 +3973,7 @@ mod tests {
             minutes: None,
             book: None,
             game: None,
+            wear: None,
         };
         let o = request(&mut st, "j1", r, 0, &mut out).remove(0);
         assert!(o.started);
