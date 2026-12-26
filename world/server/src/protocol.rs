@@ -1276,6 +1276,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::wardrobe::export(&config, dir)?;
     crate::rules::bar::export(dir)?;
     crate::rules::greenhouse::export(dir)?;
+    crate::rules::snacks::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

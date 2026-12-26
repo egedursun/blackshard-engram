@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 17] = [
+pub const ROOMS: [Room; 18] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -32,13 +32,14 @@ pub const ROOMS: [Room; 17] = [
     place("lab", ("Laboratuvardayım.", "I am in the lab."), ("laboratuvar", "lab")),
     place("muzik", ("Müzik odasındayım.", "I am in the music room."), ("müzik odası", "music room")),
     place("teras", ("Terastayım.", "I am in the glass-domed terrace."), ("teras", "terrace")),
+    place("bar", ("Bardayım.", "I am in the bar."), ("bar", "bar")),
     place("oyun", ("Oyun odasındayım.", "I am in the game room."), ("oyun odası", "game room")),
     place("sinema", ("Sinema odasındayım.", "I am in the cinema room."), ("sinema odası", "cinema room")),
     place("hobi", ("Hobi odasındayım.", "I am in the hobby room."), ("hobi odası", "hobby room")),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 75] = [
+pub const ITEMS: [(&str, &str, &str); 77] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -82,6 +83,7 @@ pub const ITEMS: [(&str, &str, &str); 75] = [
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
+    ("pantry", "kiler dolabı", "pantry"),
     ("planet_model", "gezegen maketi", "planet model"),
     ("plant_wall", "bitki duvarı", "plant wall"),
     ("planter", "saksılık", "planter"),
@@ -114,9 +116,10 @@ pub const ITEMS: [(&str, &str, &str); 75] = [
     ("whiteboard", "beyaz tahta", "whiteboard"),
     ("window_seat", "seyir koltuğu", "window seat"),
     ("wine_corner", "şarap köşesi", "wine corner"),
+    ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 49] = [
+pub const DOING: [(&str, &str, &str); 50] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -140,6 +143,11 @@ pub const DOING: [(&str, &str, &str); 49] = [
     ("handheld", "tekli koltukta oyun oynuyorum", "I am playing a handheld game in the armchair"),
     ("read", "kitap okuyorum", "I am reading a book"),
     ("wine", "şarap içiyorum", "I am having a glass of wine"),
+    (
+        "bar",
+        "barda bir içki hazırlayıp içiyorum",
+        "I am making myself a drink at the bar and drinking it",
+    ),
     ("wardrobe", "gardırobu karıştırıyorum", "I am looking through the wardrobe"),
     ("mirror", "aynada kendime bakıyorum", "I am looking at myself in the mirror"),
     ("aquarium", "akvaryumdaki balıkları besliyorum", "I am feeding the fish in the aquarium"),
