@@ -521,7 +521,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let first = attempt(&spec, catalog.as_deref(), &cancel, &mut on_event).await;
     match catalog {
         Some(catalog) if refused_catalog(&first, &catalog) => {
-            eprintln!("codex did not start with the model catalog {}, so the turn runs again without it: {}", catalog.display(), first.said.trim());
+            eprintln!("codex did not start with the model catalog {}, so the turn runs again without it ({} characters of output)", catalog.display(), first.said.trim().chars().count());
             let _ = std::fs::write(bad_mark(&catalog), b"");
             attempt(&spec, None, &cancel, &mut on_event).await.outcome
         }
