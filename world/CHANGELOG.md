@@ -49,6 +49,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Drinks: 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
 - The engram knows its robots: every note says how many robot bays the house has, how many robots are idle and on a job and where, that the helpers it starts with `agent_run` are these robots, and which robot is its opponent in a duel; `live` names that robot too.
 - **Music room instruments.** The music room has a grand piano, a harp, a guitar, a violin and a flute, and each is a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing. Its hands follow the notes of a short tune on each instrument. The instruments make no sound yet.
+- In chess, draughts and backgammon the engram states its own level for each game, from Beginner to Master. The World keeps it with the game, repeats it to the engram on every turn, and shows it in the pane. With none stated, its level from the last game of that kind carries over.
+- The board games are rebuilt: drag and drop with the legal squares lit, a smooth glide, and the engram's moves played out step by step, with dama captures hop by hop and backgammon die by die. The last move stays marked and a plain sentence says what the engram played. A move list lets you step back through the game with the arrow keys and return to live. The result and New game sit at the top when a game ends. Chess and draughts take draw offers both ways, a backgammon move is finished with Done or a click on the dice, and the engram gets a turn at once when a game ends.
 
 ### Changed
 
