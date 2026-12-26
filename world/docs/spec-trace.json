@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1306",
+     "at": "server/src/protocol.rs:1311",
      "has": "pub fn export"
     }
    ],
@@ -2485,11 +2485,11 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:225",
+     "at": "src/panel/controller.ts:226",
      "has": "this.doc.addEventListener("
     },
     {
-     "at": "server/src/screen.rs:109",
+     "at": "server/src/screen.rs:110",
      "has": "ScreenMessage:"
     },
     {
@@ -7980,11 +7980,11 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:308",
-     "has": "<img data-file=\"image\" src={url}"
+     "at": "src/ui/chat/media.tsx:375",
+     "has": "data-file=\"image\""
     },
     {
-     "at": "src/ui/chat/media.tsx:529",
+     "at": "src/ui/chat/media.tsx:602",
      "has": "<span data-song data-attachment-card"
     },
     {
@@ -8293,7 +8293,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1130",
+     "at": "src/panel/controller.ts:1138",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8320,7 +8320,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1201",
+     "at": "src/panel/controller.ts:1209",
      "has": "stop(): void {"
     }
    ],
@@ -8658,7 +8658,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:1041",
+     "at": "src/panel/controller.ts:1049",
      "has": "async attach(files: File[]):"
     },
     {
@@ -9391,7 +9391,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:669",
+     "at": "src/panel/controller.ts:677",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -11463,7 +11463,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:910",
+     "at": "server/src/protocol.rs:915",
      "has": "pub struct LoginRequest"
     },
     {
@@ -12017,7 +12017,7 @@
      "has": "async fn screen"
     },
     {
-     "at": "server/src/screen.rs:14",
+     "at": "server/src/screen.rs:15",
      "has": "pub async fn run"
     }
    ],
@@ -12076,7 +12076,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:665",
+     "at": "src/panel/controller.ts:673",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12543,11 +12543,11 @@
      "has": "Visibility {"
     },
     {
-     "at": "server/src/screen.rs:109",
+     "at": "server/src/screen.rs:110",
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:225",
+     "at": "src/panel/controller.ts:226",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12571,11 +12571,11 @@
      "has": "Send {"
     },
     {
-     "at": "server/src/screen.rs:109",
+     "at": "server/src/screen.rs:110",
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1142",
+     "at": "src/panel/controller.ts:1150",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12598,11 +12598,11 @@
      "has": "SendNow {"
     },
     {
-     "at": "server/src/screen.rs:109",
+     "at": "server/src/screen.rs:110",
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1142",
+     "at": "src/panel/controller.ts:1150",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12625,11 +12625,11 @@
      "has": "Stop {"
     },
     {
-     "at": "server/src/screen.rs:109",
+     "at": "server/src/screen.rs:110",
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1150",
+     "at": "src/panel/controller.ts:1158",
      "has": "this.say("
     }
    ],
@@ -12656,7 +12656,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:666",
+     "at": "src/panel/controller.ts:672",
      "has": "this.say("
     }
    ],
@@ -12700,7 +12700,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:267",
+     "at": "src/panel/controller.ts:268",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -14804,7 +14804,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:669",
+     "at": "src/panel/controller.ts:677",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14863,7 +14863,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:708",
+     "at": "src/panel/controller.ts:716",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14902,7 +14902,7 @@
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1135",
+     "at": "src/panel/controller.ts:1143",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15752,7 +15752,7 @@
      "has": "async fn hook"
     },
     {
-     "at": "server/src/screen.rs:198",
+     "at": "server/src/screen.rs:218",
      "has": "self.tell("
     }
    ],
@@ -24331,7 +24331,7 @@
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
-     "at": "server/src/screen.rs:166",
+     "at": "server/src/screen.rs:167",
      "has": "self.mirror_conversation(conversation_id);"
     },
     {
@@ -24418,7 +24418,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:697",
+     "at": "src/panel/controller.ts:705",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],

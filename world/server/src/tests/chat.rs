@@ -543,6 +543,33 @@ async fn an_image_with_a_missing_or_wrong_type_is_still_shown_live_in_history_an
     assert_eq!(kept["attachments"][0]["mime"], "image/png");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_screen_reports_an_image_it_could_not_show_and_the_log_keeps_only_the_id_and_status() {
+    let mut sc = scene(rules(20)).await;
+    let (_, image) = upload(&sc.w, &sc.cookie, "Ekran görüntüsü.jpg", "image/jpeg", vec![0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).await;
+    let id = image["attachment_id"].as_i64().unwrap();
+    sc.s.say(json!({ "type": "image_failed", "attachment_id": id, "status": 404, "stalled": false })).await;
+    sc.s.say(json!({ "type": "image_failed", "attachment_id": 999_999, "status": null, "stalled": true })).await;
+    let failed = |id: i64| {
+        sc.w.logs
+            .all()
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .find(|l| l["event"] == "chat_image_failed" && l["attachment"] == id)
+    };
+    let mut waited = 0;
+    while (failed(id).is_none() || failed(999_999).is_none()) && waited < 100 {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        waited += 1;
+    }
+    let known = failed(id).expect("the failure is logged");
+    assert_eq!((known["status"].as_i64(), known["stalled"].as_i64(), known["known"].as_i64()), (Some(404), Some(0), Some(1)));
+    let unknown = failed(999_999).expect("a stall is logged");
+    assert_eq!((unknown["status"].as_i64(), unknown["stalled"].as_i64(), unknown["known"].as_i64()), (Some(0), Some(1), Some(0)));
+    let text = sc.w.logs.all();
+    assert!(!text.contains("Ekran"), "the log never carries the file's name or content");
+}
+
 fn photo(seed: u32, len: usize) -> Vec<u8> {
     let mut state = seed;
     let mut out = vec![0xff, 0xd8, 0xff, 0xe0];

@@ -6,6 +6,7 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
 
 use crate::app::{lock, App};
+use crate::log::Field;
 use crate::protocol::{Refusal, ScreenMessage, SentView, ServerEvent};
 use crate::rules::TASK_SCREEN;
 use crate::store;
@@ -171,11 +172,30 @@ impl App {
                     self.read(session.world_id, conversation_id);
                 }
             }
+            ScreenMessage::ImageFailed { attachment_id, status, stalled } => {
+                if let Some(session) = self.session(token) {
+                    self.image_failed(session.world_id, attachment_id, status, stalled);
+                }
+            }
         }
     }
 }
 
 impl App {
+    pub fn image_failed(&self, world: i64, attachment: i64, status: Option<u16>, stalled: bool) {
+        let known = crate::messages::attachment_file(&self.db(), world, attachment).ok().flatten().is_some();
+        self.note(
+            "chat_image_failed",
+            &[
+                ("world", Field::Num(world)),
+                ("attachment", Field::Num(attachment)),
+                ("status", Field::Num(status.map(i64::from).unwrap_or(0))),
+                ("stalled", Field::Num(stalled as i64)),
+                ("known", Field::Num(known as i64)),
+            ],
+        );
+    }
+
     pub fn read(&self, world: i64, conversation: i64) {
         let view = {
             let db = self.db();
