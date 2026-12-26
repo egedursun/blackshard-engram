@@ -9,7 +9,8 @@ import { clonePose, frame, toWorld, type Foot, type Frame, type Held } from "../
 import { calmBody, nudge, plantedFeet } from "../../stance";
 import { spot } from "../../spots";
 import { clamp01, smooth, spotOf } from "../kit";
-import { fadeHeld, lookTo, reachTo, seg, step, through, toCam } from "../private/util";
+import { fadeHeld, lookTo, reachTo, seg, step, toCam } from "../private/util";
+import { stepPath } from "./steps";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
 import { BILLIARDS, at as ballAt, ghost, simulate, tableOf, type Track, type Vec2 } from "./billiards";
 import { fade } from "../../../fx/glow";
@@ -442,7 +443,7 @@ function walkUpright(a: Where, b: Where, k: number, t: number, away: THREE.Vecto
   const off = away ? C.backOff : 0;
   const a2: Where = { x: a.x + (away?.x ?? 0) * off, y: a.y + (away?.z ?? 0) * off, heading: a.heading };
   const b2: Where = { x: b.x + (away?.x ?? 0) * off, y: b.y + (away?.z ?? 0) * off, heading: b.heading };
-  const f = through([frameAt(a, t), frameAt(a2, t), frameAt(b2, t), frameAt(b, t)], k);
+  const f = stepPath([a, a2, b2, b], k, (o) => frameAt(o, t));
   const c = uprightFrame({ x: f.x, y: f.y, heading: f.heading }, t);
   f.hands = { R: c.hands.R, L: c.hands.L };
   f.held = c.held;

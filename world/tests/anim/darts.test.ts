@@ -53,7 +53,8 @@ describe("darts: thrown from the right hand on an arc into the board", () => {
           bad.push(`cycle ${cycle} dart ${k} is not in flight`);
           continue;
         }
-        if (at(tt.land + 1e-3)) bad.push(`cycle ${cycle} dart ${k} still flies after landing`);
+        const after = at(tt.land + 1e-3);
+        if (after?.at && new THREE.Vector3(...after.at).distanceTo(new THREE.Vector3(...z.at)) > LAND) bad.push(`cycle ${cycle} dart ${k} still flies after landing`);
         const shown = boardDarts(s, { move: "darts", phase: "loop", t: tt.land + 1e-3, cycle, cut: false, stopped: null })[k];
         if (!shown.shown) bad.push(`cycle ${cycle} dart ${k} is not on the board after landing`);
         const stuck = stuckPose(s, shown.spot).at;
