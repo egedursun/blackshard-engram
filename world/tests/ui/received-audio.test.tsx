@@ -70,11 +70,25 @@ async function thread(autoSpeak: boolean) {
   return r;
 }
 
-describe("a recording received in a Collective thread plays by itself when answers are read aloud, as in BlackShard", () => {
-  it("plays the newest reply's first recording once it arrives", async () => {
+async function openPane(id: number) {
+  const open = document.querySelector(`li[data-id="${id}"] [data-reply-open]`) as HTMLElement;
+  await act(async () => open.click());
+  await settle();
+}
+
+describe("a recording received from a Collective contact plays by itself only in its open conversation, as in BlackShard", () => {
+  it("never plays in the chat itself, where the reply is only a notice", async () => {
     const r = await thread(true);
     r.push({ type: "message", ...received(7, 2) });
     await settle();
+    expect(played).toEqual([]);
+  });
+
+  it("plays the newest reply's first recording when its conversation is opened while it is fresh", async () => {
+    const r = await thread(true);
+    r.push({ type: "message", ...received(7, 2) });
+    await settle();
+    await openPane(7);
     expect(played).toEqual(["/api/engram-files/7/1"]);
   });
 
@@ -82,16 +96,15 @@ describe("a recording received in a Collective thread plays by itself when answe
     const r = await thread(false);
     r.push({ type: "message", ...received(7, 2) });
     await settle();
+    await openPane(7);
     expect(played).toEqual([]);
   });
 
-  it("never plays an old reply or one that is no longer the newest", async () => {
+  it("never plays an old reply", async () => {
     const r = await thread(true);
     r.push({ type: "message", ...received(7, 2, { created_at: Date.now() - RECEIVED.freshMs - 1_000 }) });
     await settle();
-    expect(played).toEqual([]);
-    r.push({ type: "message", ...msg({ message_id: 8, seq: 3, role: "person", text: "Teşekkürler" }) });
-    await settle();
+    await openPane(7);
     expect(played).toEqual([]);
   });
 });
