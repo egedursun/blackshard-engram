@@ -188,14 +188,14 @@ function top(o: THREE.Group, v: Vessel, b: Poured, level: number): void {
       put(o, G.cyl(r * 0.28, r * 0.28, 0.005, 14), mat(T.foam, { rough: 0.7 }), [r * 0.15, y + 0.003, 0], { scale: [1, 1, 0.7], name: "prop.top" });
       break;
     case "cream":
-      put(o, G.sphere(r * 0.95, 16, 10), mat(T.cream, { rough: 0.9 }), [0, y, 0], { scale: [1, 0.55, 1], name: "prop.top" });
+      put(o, G.sphere(r * 0.95, 16, 10), mat(T.cream, { rough: 0.9 }), [0, y, 0], { rot: [0, Math.PI / 8, 0], scale: [1, 0.55, 1], name: "prop.top" });
       put(o, G.cone(r * 0.45, 0.02, 14), mat(T.cream, { rough: 0.9 }), [0, y + r * 0.6, 0], { name: "prop.top" });
       break;
     case "bubbles":
       for (let k = 0; k < 6; k++) put(o, G.sphere(0.0022, 6, 4), mat(T.foam, { rough: 0.2, opacity: 0.8 }), [r * 0.6 * Math.cos(k * 2.1), y * (0.3 + 0.1 * k), r * 0.6 * Math.sin(k * 2.1)], { name: "prop.top" });
       break;
     case "pearls":
-      for (let k = 0; k < 9; k++) put(o, G.sphere(0.0055, 8, 6), mat(T.pearl, { rough: 0.25 }), [r * 0.6 * Math.cos(k * 2.4) * (k % 3 === 0 ? 0.3 : 1), VESSEL[v].foot + 0.006 + (k % 2) * 0.008, r * 0.6 * Math.sin(k * 2.4)], { name: "prop.top" });
+      for (let k = 0; k < 9; k++) put(o, G.sphere(0.0055, 8, 6), mat(T.pearl, { rough: 0.25 }), [r * 0.6 * Math.cos(k * 2.4) * (k % 3 === 0 ? 0.3 : 1), VESSEL[v].foot + 0.006 + (k % 2) * 0.008, r * 0.6 * Math.sin(k * 2.4)], { rot: [0, Math.PI / 8, 0], name: "prop.top" });
       break;
     default:
       break;

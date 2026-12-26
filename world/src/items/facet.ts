@@ -72,6 +72,15 @@ export function ball(r: number, phiStart = 0, phiLength = TAU, thetaStart = 0, t
   return lathe(pts, FACET.sides, phiStart - Math.PI / 2, phiLength);
 }
 
+export function stone(r: number, sides: number, rings: number): THREE.LatheGeometry {
+  const pts = Array.from({ length: rings + 1 }, (_, k) => {
+    const t = (k / rings) * Math.PI;
+    const x = Math.sin(t) * r;
+    return new THREE.Vector2(Math.abs(x) < 1e-9 ? 0 : x, -Math.cos(t) * r);
+  });
+  return lathe(pts, sides);
+}
+
 export function dome(r: number): THREE.LatheGeometry {
   return ball(r, 0, TAU, 0, Math.PI / 2);
 }
