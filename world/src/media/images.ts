@@ -2,6 +2,7 @@ export const IMAGE_EDGE_PX = 1568;
 export const IMAGE_QUALITY = 0.9;
 export const HEAD_BYTES = 32;
 export const DECODE_MS = 20_000;
+export const JPEG_MATTE = "#ffffff";
 
 const SHOWN = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const HEIF_BRANDS = ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"];
@@ -101,7 +102,7 @@ function encoded(win: ImageWindow, drawn: Drawable, edge: number): Promise<Blob 
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx || typeof canvas.toBlob !== "function") return Promise.resolve(null);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = JPEG_MATTE;
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(drawn.source, 0, 0, width, height);
   return new Promise((ok) => canvas.toBlob((blob) => ok(blob), "image/jpeg", IMAGE_QUALITY));
