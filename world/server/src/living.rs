@@ -715,6 +715,9 @@ impl App {
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
         }
+        if let Some(opponent) = o.opponent {
+            row["opponent"] = json!(opponent.map(|bay| crate::here::bay_name(bay, Lang::En)));
+        }
         row
     }
 

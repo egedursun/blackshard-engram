@@ -164,12 +164,44 @@ fn with_an_idle_robot_both_sides_start_together_on_the_same_table_and_the_robot_
     }
 }
 
+fn queue(st: &mut Stage, names: &[&str], now: i64, out: &mut Out) {
+    let asked: Vec<Request> = names
+        .iter()
+        .map(|n| Request {
+            kind: life::kind(n).unwrap(),
+            variant: None,
+            minutes: None,
+            book: None,
+            game: None,
+        })
+        .collect();
+    let ask = Ask {
+        job: "j1",
+        source: "chat",
+        embodied: true,
+        asked: &asked,
+        stop: false,
+        holder: Some("j1"),
+        hold: true,
+    };
+    st.life_request(&ask, now, out);
+}
+
+fn queued(st: &Stage) -> Vec<&'static str> {
+    st.life.queue.iter().map(|a| a.kind.name).collect()
+}
+
 #[test]
-fn a_robot_job_cuts_the_game_at_once_and_the_opponent_goes_home() {
+fn another_robots_job_leaves_the_duel_and_its_queue_and_the_opponent_taking_a_job_ends_only_the_game() {
     let mut st = stage();
     let mut out = Out::default();
-    play(&mut st, "table_tennis", None, None, 1_000, true, &mut out);
+    for need in ["thirst", "hunger", "oral"] {
+        st.life_set_need(crate::needs::index(need).unwrap(), 20.0, 0, &mut out);
+    }
+    let told = play(&mut st, "table_tennis", None, None, 1_000, true, &mut out);
+    queue(&mut st, &["drink", "eat", "brush"], 1_000, &mut out);
     let aid = st.life.opponent.clone().unwrap();
+    assert_eq!(told.opponent, Some(st.actors[&aid].dock), "the live result names the robot that plays");
     let Some(Phase::Walking { arrive }) = st.life.running.as_ref().map(|a| a.phase) else {
         panic!()
     };
@@ -177,15 +209,27 @@ fn a_robot_job_cuts_the_game_at_once_and_the_opponent_goes_home() {
     let now = arrive + 5_000;
     let mut out = Out::default();
     let job = st.robot_out("robot:j2", "j2", Some("Rapor"), now, true, &mut out).unwrap();
-    assert!(st.life.running.is_none(), "the game ends at once");
+    assert!(
+        st.life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "table_tennis" && matches!(a.phase, Phase::Running { .. })),
+        "another robot's job leaves the game going"
+    );
+    assert_eq!(st.life.opponent.as_deref(), Some(aid.as_str()));
+    assert!(rows(&out, LifeStatus::Cut).is_empty() && rows(&out, LifeStatus::Cancelled).is_empty());
+    assert_ne!(job.dock, st.actors[&aid].dock.unwrap(), "the job robot takes another ready dock");
+    assert_eq!(queued(&st), ["drink", "eat", "brush"]);
+    let mut out = Out::default();
+    st.robot_out(&aid, "j3", None, now + 1_000, true, &mut out);
+    assert!(st.life.running.as_ref().is_none_or(|a| a.kind.name != "table_tennis"), "the game ends at once");
     let cut = rows(&out, LifeStatus::Cut);
     assert_eq!(cut.len(), 1);
-    assert_eq!(cut[0].cut_by.as_deref(), Some("j2"));
+    assert_eq!(cut[0].cut_by.as_deref(), Some("j3"));
     let played = Played::parse(cut[0].shown.as_deref().unwrap()).unwrap();
     assert!(played.robot && played.score.is_none(), "a cut game has no result");
-    assert!(st.actors[&aid].back.is_some(), "the opponent goes home");
     assert!(st.life.opponent.is_none());
-    assert_ne!(job.dock, st.actors[&aid].dock.unwrap(), "the job robot takes another ready dock");
+    assert!(rows(&out, LifeStatus::Cancelled).is_empty(), "the queue is kept");
     let note = life::note_lines(
         &life::NoteFacts {
             since: vec![life::Told {
@@ -205,17 +249,30 @@ fn a_robot_job_cuts_the_game_at_once_and_the_opponent_goes_home() {
     );
     assert_eq!(note.tr, ["Masa tenisi yarıda kaldı."]);
     assert_eq!(note.en, ["My table tennis game was cut short."]);
+    run(&mut st, now + 1_000, now + 90 * MIN, true, &mut out);
+    let done: Vec<&str> = rows(&out, LifeStatus::Done).iter().map(|r| r.activity).collect();
+    assert_eq!(done, ["drink", "eat", "brush"], "the queue goes on in order");
+    assert!(rows(&out, LifeStatus::Cancelled).is_empty());
 }
 
 #[test]
-fn a_robot_job_during_the_robots_walk_out_sends_it_back_from_the_dock() {
+fn a_stop_during_the_robots_walk_out_sends_it_back_from_the_dock() {
     let mut st = stage();
     let mut out = Out::default();
     play(&mut st, "pool", None, None, 1_000, true, &mut out);
     let aid = st.life.opponent.clone().unwrap();
     let d = st.actors[&aid].dock.unwrap();
     let mut out = Out::default();
-    st.robot_out("robot:j2", "j2", None, 1_100, true, &mut out).unwrap();
+    let ask = Ask {
+        job: "j1",
+        source: "chat",
+        embodied: true,
+        asked: &[],
+        stop: true,
+        holder: Some("j1"),
+        hold: true,
+    };
+    st.life_request(&ask, 1_100, &mut out);
     assert!(st.life.running.is_none() && st.actors[&aid].back.is_some());
     let home = walks_of(&out, &aid).last().unwrap();
     assert_eq!(home.path[0], st.docks[d].out, "it turns back at the dock's way out");
@@ -231,7 +288,8 @@ fn with_no_idle_robot_the_engram_practises_alone_and_no_robot_comes_out() {
     }
     assert!(st.idle_dock(1_000).is_none());
     let mut out = Out::default();
-    play(&mut st, "foosball", None, None, 1_000, true, &mut out);
+    let told = play(&mut st, "foosball", None, None, 1_000, true, &mut out);
+    assert_eq!(told.opponent, Some(None), "the live result says no robot plays");
     assert!(st.life.opponent.is_none() && opponents(&st).is_empty());
     let act = st.life.running.as_ref().unwrap();
     assert_eq!(act.variant, None);
