@@ -66,6 +66,24 @@ describe("every mix slider controls real sounds", () => {
       r.engine.setLevel(c, 0.8);
     }
   });
+
+  it("goes silent when the master slider is turned to zero, every sound effect category included", async () => {
+    const r = sfxRig();
+    const sample = SFX_CATEGORIES.map((c) => SFX_CATALOGUE.sounds.find((s) => s.category === c)!.id);
+    await warm(r.bank, sample);
+    r.engine.listen(SALON.x, SALON.z, 10);
+    r.engine.setMaster(0);
+    for (const id of sample) {
+      expect(r.player.once(id, SALON, 0.5), id).toBe(true);
+      const path = pathTo(r.ctx.sources.at(-1)! as unknown as FakeNode, r.ctx.destination)!;
+      expect(path, id).not.toBeNull();
+      expect(path.some((n) => (n as unknown as FakeGain).gain?.value === 0), `${id} still reaches the speakers`).toBe(true);
+    }
+    r.engine.setMaster(0.6);
+    expect(r.player.once(sample[0], SALON, 0.5)).toBe(true);
+    const back = pathTo(r.ctx.sources.at(-1)! as unknown as FakeNode, r.ctx.destination)!;
+    expect(back.filter((n) => (n as unknown as FakeGain).gain !== undefined).every((n) => (n as unknown as FakeGain).gain.value > 0)).toBe(true);
+  });
 });
 
 describe("footsteps", () => {

@@ -8,11 +8,11 @@ Generated from `docs/spec-trace.json` by `npm run trace`. Do not edit by hand. S
 
 | Status | Count |
 |---|---|
-| OK | 968 |
+| OK | 969 |
 | MISSING | 1 |
 | WRONG | 0 |
 | UNTESTED | 9 |
-| PARTIAL | 16 |
+| PARTIAL | 15 |
 | Total | 994 |
 
 | Open owner | Count |
@@ -20,7 +20,6 @@ Generated from `docs/spec-trace.json` by `npm run trace`. Do not edit by hand. S
 | world-anims | 12 |
 | manual | 7 |
 | blackshard | 6 |
-| world-live | 1 |
 
 ## Requirements
 
@@ -801,7 +800,7 @@ Generated from `docs/spec-trace.json` by `npm run trace`. Do not edit by hand. S
 | R16-16 | Target is 60 fps on a mid-range laptop.<br>_Hedef: orta seviye dizüstünde 60 kare_ | `src/main.ts:585` |  | **UNTESTED** (manual): Frame time is measured by hand on a mid-range laptop (a CI frame budget is not reliable): see docs/manual-checks.md#r16-16. |
 | R16-17 | Copies of the same item are drawn from one geometry (instancing).<br>_Aynı eşyanın kopyaları tek geometriyle çizilir_ | `src/scene/instancer.ts:199` | `tests/house-models.test.ts::adds each variant's geometry once and draws its copies as instances`<br>`tests/house-models.test.ts::shares one prototype between same-size copies of a repeated item` | OK |
 | R16-18 | With the OS 'reduce motion' setting on, teleport mode is used.<br>_"Hareketi azalt" sistem ayarı açıksa ışınlanma modu kullanılır_ | `src/main.ts:91`<br>`src/view.ts:79`<br>`src/anim/sequence.ts:47`<br>`src/live/motion.ts:15`<br>`src/main.ts:272` | `tests/reduced-motion.test.ts::replaces the walk with a 1 second teleport`<br>`tests/live/view.test.ts::turns teleport on while the system asks for less motion and gives walking back after` | OK |
-| R16-19 | Sound can be turned off.<br>_Ses kapatılabilir_ | `src/panel/settings.tsx:398`<br>`server/src/prefs.rs:138` | `server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings` | **PARTIAL** (world-live): The sound preference is stored and toggled, and the live screen is server driven, but it plays no sound yet, so there is nothing to mute. |
+| R16-19 | Sound can be turned off.<br>_Ses kapatılabilir_ | `src/panel/settings.tsx:398`<br>`server/src/prefs.rs:138`<br>`src/panel/sound.ts:107`<br>`src/panel/games/skill3d/sound.ts:35`<br>`src/panel/mix.tsx:77`<br>`src/audio/engine.ts:315` | `server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings`<br>`tests/sfx/director.test.ts::goes silent when the master slider is turned to zero, every sound effect category included`<br>`tests/sfx/director.test.ts::routes every category's sources through its own bus, which only that category's slider moves`<br>`tests/ui/skill3d-sound.test.tsx::plays a known cue through the world mix once it is loaded, and respects the sound setting`<br>`tests/ui/game-sounds.test.tsx::loads the cues once a game is on, then plays each moment's sounds through the world mix` | OK |
 
 ### 16.1
 

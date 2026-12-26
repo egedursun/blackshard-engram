@@ -105,6 +105,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The screen calls your clone the engram everywhere, matching the rest of World, instead of "agent" in some places: the "Who are you?" hint, approvals and notifications, the library, tasks, activity, settings, Collective cards and the FAQ.
 
 ### Fixed
+- The Notification sounds hint says it also silences the games pane's move sounds, and the guides explain that Overall volume at zero silences the whole world.
 - The World note's Turkish names for playing an instrument no longer read as a refusal: "flüt çalmam" ("I won't play the flute") is now "flüt çalmak" in the summary, queue, cut and leftover lines, for the guitar, violin, piano, harp and flute. Sound: none.
 - The World note now opens with one line on what the engram is doing, since when and what is next, for example "Şu an arp çalıyorum (başladı 23:28) · Sırada: flüt çalmak." The house map moves to the end of the note and lists each item's live types in brackets, so the current state is no longer buried under it. Sound: none.
 - The harp's standing spot in the music room keeps the engram's clearance from the harp, so the walk to it is always found.
