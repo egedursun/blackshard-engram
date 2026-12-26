@@ -14,7 +14,7 @@ import { active, instanceVisible, matrices, named, pivot, standMove } from "./co
 
 export const MAIL_MOVES = {
   dial: { inward: -0.028, side: 0.172, turn: 0.87 },
-  near: { inward: 0.119, side: 0.15, turn: -0.15 },
+  near: { inward: 0.119, side: 0.21, turn: -0.03 },
   tube: { inward: 0.407, side: -0.311 },
   search: { loop: 3.4, bow: 0.3, strokes: 3, run: [0.2, 1.9] as const, rise: [2.15, 2.7] as const, back: [2.62, 3.2] as const, hold: 3.0, twist: 0.75 },
   list: { loop: 3.8, per: 0.8, lean: 1.5, order: [1, 3, 0, 2], sink: [3.2, 3.7] as const, lift: 0.12, elbow: [0.8, -0.7, -0.2] as [number, number, number], gaze: [0.22, 0.35, 0.72, 0.88] as const },

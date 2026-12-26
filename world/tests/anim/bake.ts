@@ -33,6 +33,7 @@ export const SOLVE = {
   rounds: 8,
   hit: 0.01,
   mag: 0.002,
+  margin: 0.0002,
   slideMag: 0.02,
   ramp: 3,
   scale: 10000,
@@ -96,12 +97,12 @@ function cost(parts: Part[], at: Place, was: Seen, bones: Set<string> | null, on
       const soft = softPair(a, b);
       if (soft && soft.piece.mine) {
         const p = pressed(soft.piece.raw, soft.arm.raw, core, HANGING.test(soft.piece.mesh));
-        if (p && p.d > p.t) {
+        if (p && p.d > p.t - SOLVE.margin) {
           const key = `${soft.piece.mesh}|${soft.arm.bone}`;
           if (p.head) {
-            const ex = p.d - (was.inHead.get(soft.arm.bone) ?? 0) - CLIP.slack;
+            const ex = p.d - (was.inHead.get(soft.arm.bone) ?? 0) - CLIP.slack + SOLVE.margin;
             if (ex > 0) c += SOLVE.hit + ex;
-          } else if (only || !was.deep.has(key)) c += SOLVE.hit + p.d - p.t;
+          } else if (only || !was.deep.has(key)) c += SOLVE.hit + p.d - p.t + SOLVE.margin;
         }
       }
       if (only) continue;
@@ -109,7 +110,7 @@ function cost(parts: Part[], at: Place, was: Seen, bones: Set<string> | null, on
       const d = depth(a.raw, b.raw);
       if (d <= 0) continue;
       const key = [a.bone, b.bone].sort().join("|");
-      const ex = d - (was.self.get(key)?.d ?? 0) - CLIP.slack;
+      const ex = d - (was.self.get(key)?.d ?? 0) - CLIP.slack + SOLVE.margin;
       if (ex > 0) c += SOLVE.hit + ex;
     }
   return c;
@@ -417,6 +418,7 @@ function bakeBuild(m: MoveDef, body: BodyType, build: Build, log: (s: string) =>
       }
   }
   bakeDrapes(m, ctx, P, log);
+  for (let i = 0; i < n; i++) P[i] = shipped(P[i]);
   const left: number[] = [];
   let worst = 0;
   for (let i = 0; i < n; i++) {
@@ -606,6 +608,12 @@ function swingDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void
 
 function q(x: number): number {
   return Math.round(x * SOLVE.scale);
+}
+
+function shipped(p: Params): Params {
+  const r = (x: number) => q(x) / SOLVE.scale;
+  const hold = (h: Hold | null): Hold | null => (h ? { turn: r(h.turn), slide: h.slide.map(r) as Hold["slide"] } : null);
+  return { L: hold(p.L), R: hold(p.R), kL: r(p.kL), kR: r(p.kR), head: p.head ? [r(p.head[0]), r(p.head[1])] : null, drape: Object.fromEntries(Object.entries(p.drape).map(([k, v]) => [k, r(v)])) };
 }
 
 function encode(P: Params[]): Channels {
