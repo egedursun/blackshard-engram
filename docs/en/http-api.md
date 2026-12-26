@@ -533,7 +533,6 @@ Errors use the OpenAI format:
 | 403 | | A browser request came from a site other than this computer (MCP). |
 | 429 | `rate_limit_exceeded` | The key's request limit was reached; `Retry-After` says how many seconds to wait. |
 | 404 | `not_found` | Unknown endpoint. |
-| 421 | `misdirected_request` | The request named a host other than this computer: `localhost`, `127.0.0.1`, `[::1]` or `host.docker.internal`, and with network access on, this computer's network address or name. This shuts out DNS rebinding: a web page can't reach the API through a name of its own. |
 | 413 | `audio_too_large` | A transcription's recording is over the [size or length limit](#post-v1audiotranscriptions). |
 | 413 | `message_too_long` | The text of a request is longer than `message_chars` in the central rules: all the messages of a chat completion together, or the text sent to a conversation. The app's own composer has the same limit. |
 | 413 | `input_too_long` | The text of `POST /v1/audio/speech` is longer than `speech_input_chars` in the central rules. |

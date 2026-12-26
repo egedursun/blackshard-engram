@@ -113,13 +113,12 @@ struct Ctx<R: tauri::Runtime = tauri::Wry> {
     slots: Arc<slots::Slots>,
     limiter: Arc<Limiter>,
     port: u16,
-    lan: bool,
     sessions: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
 }
 
 impl<R: tauri::Runtime> Clone for Ctx<R> {
     fn clone(&self) -> Self {
-        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port, lan: self.lan, sessions: Arc::clone(&self.sessions) }
+        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port, sessions: Arc::clone(&self.sessions) }
     }
 }
 
@@ -257,7 +256,6 @@ impl Server {
             slots: slots::Slots::standard(),
             limiter: Arc::clone(&limiter),
             port: config.port,
-            lan: config.lan,
             sessions: Arc::default(),
         };
         let router = routes(hooks(&ctx), config, ctx);
@@ -276,7 +274,7 @@ impl Server {
         let config = lock(&self.running).get(profile).map(|r| r.config)?;
         if config.lan {
             if let Some(ip) = lan_ip() {
-                return Some(lan_url(ip, config.port));
+                return Some(format!("http://{ip}:{}", config.port));
             }
         }
         Some(format!("http://127.0.0.1:{}", config.port))
@@ -301,9 +299,9 @@ impl Server {
         };
         let lan = running.filter(|c| c.lan).and_then(|c| lan_ip().map(|ip| (ip, c.port)));
         let address = running.filter(|c| c.openai).map(|c| format!("http://127.0.0.1:{}/v1", c.port));
-        let lan_address = running.filter(|c| c.openai).and(lan).map(|(ip, port)| format!("{}/v1", lan_url(ip, port)));
+        let lan_address = running.filter(|c| c.openai).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/v1"));
         let mcp_address = running.filter(|c| c.mcp).map(|c| format!("http://127.0.0.1:{}/mcp", c.port));
-        let lan_mcp_address = running.filter(|c| c.mcp).and(lan).map(|(ip, port)| format!("{}/mcp", lan_url(ip, port)));
+        let lan_mcp_address = running.filter(|c| c.mcp).and(lan).map(|(ip, port)| format!("http://{ip}:{port}/mcp"));
         let persona = crate::commands::common::persona(state).ok().map(|p| p.name);
         let last = stats.as_ref().map(|s| s.last_request_at.load(Ordering::SeqCst)).unwrap_or(0);
         Ok(Status {
@@ -346,76 +344,7 @@ fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) 
         let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard::<R>));
         router = router.merge(mcp_router);
     }
-    router
-        .fallback(not_found)
-        .layer(axum::middleware::from_fn_with_state(ctx.clone(), key_first::<R>))
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .layer(axum::middleware::from_fn_with_state(ctx.clone(), host_first::<R>))
-        .with_state(ctx)
-}
-
-const LOCAL_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "[::1]", "host.docker.internal"];
-
-fn host_name(raw: &str) -> String {
-    let raw = raw.trim();
-    let name = match raw.strip_prefix('[') {
-        Some(rest) => rest.split_once(']').map(|(inside, _)| format!("[{inside}]")).unwrap_or_default(),
-        None => raw.split(':').next().unwrap_or_default().to_string(),
-    };
-    name.trim_end_matches('.').to_ascii_lowercase()
-}
-
-fn lan_url(ip: IpAddr, port: u16) -> String {
-    format!("http://{}", SocketAddr::new(ip, port))
-}
-
-fn local_host_name() -> Option<String> {
-    #[cfg(target_os = "macos")]
-    {
-        static NAME: OnceLock<Option<String>> = OnceLock::new();
-        NAME.get_or_init(|| {
-            let out = std::process::Command::new("/usr/sbin/scutil").args(["--get", "LocalHostName"]).output().ok()?;
-            let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            (out.status.success() && !name.is_empty()).then_some(name)
-        })
-        .clone()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        None
-    }
-}
-
-fn lan_names() -> Vec<String> {
-    lan_names_from(lan_ip(), sysinfo::System::host_name().ok(), local_host_name())
-}
-
-fn lan_names_from(ip: Option<IpAddr>, host: Option<String>, mdns: Option<String>) -> Vec<String> {
-    let mut names: Vec<String> = ip.map(|ip| host_name(&SocketAddr::new(ip, 0).to_string())).into_iter().collect();
-    for name in host.into_iter().chain(mdns) {
-        let name = name.trim_end_matches('.').to_ascii_lowercase();
-        let short = name.split('.').next().unwrap_or_default().to_string();
-        names.extend([format!("{short}.local"), short, name]);
-    }
-    names.retain(|n| !n.is_empty());
-    names.sort();
-    names.dedup();
-    names
-}
-
-fn allowed_host(raw: Option<&str>, lan_names: &[String]) -> bool {
-    let Some(name) = raw.map(host_name).filter(|n| !n.is_empty()) else { return false };
-    LOCAL_HOSTS.contains(&name.as_str()) || lan_names.iter().any(|n| *n == name)
-}
-
-async fn host_first<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
-    let raw = request.headers().get(header::HOST).and_then(|v| v.to_str().ok()).map(str::to_string).or_else(|| request.uri().authority().map(|a| a.to_string()));
-    let lan = if ctx.lan { lan_names() } else { Vec::new() };
-    if !allowed_host(raw.as_deref(), &lan) {
-        crate::logs::line("serve_host_refused", &[("lan", ctx.lan.into())]);
-        return error_response(&RequestError::new(421, "invalid_request_error", "misdirected_request", crate::t!("core.serve.host_refused")));
-    }
-    next.run(request).await
+    router.fallback(not_found).layer(axum::middleware::from_fn_with_state(ctx.clone(), key_first::<R>)).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx)
 }
 
 fn hooks<R: tauri::Runtime>(ctx: &Ctx<R>) -> Router<Ctx<R>> {
@@ -1208,7 +1137,7 @@ pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, da
     lock(test_servers()).entry(data.profile_id.clone()).or_default().push(cancel.clone());
     let stats: Arc<Stats> = Arc::default();
     lock(test_stats()).insert(data.profile_id.clone(), Arc::clone(&stats));
-    let ctx = Ctx { app, owner: data.profile_id.clone(), stats, cancel, slots, limiter: Arc::default(), port: 7911, lan: false, sessions: Arc::default() };
+    let ctx = Ctx { app, owner: data.profile_id.clone(), stats, cancel, slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
     let ctx_stop = ctx.cancel.clone();
     let router = routes(hooks(&ctx), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1222,49 +1151,7 @@ pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, da
 
 #[cfg(test)]
 mod tests {
-    use super::{allowed_host, lan_names_from, lan_url, mcp_cost, rejects_sampling};
-
-    fn host_of(url: &str) -> &str {
-        url.split("://").nth(1).unwrap_or(url).split('/').next().unwrap_or_default()
-    }
-
-    #[test]
-    fn every_address_a_real_client_is_given_passes_the_host_check() {
-        let world_default = "http://127.0.0.1:7731";
-        for url in [world_default, "http://localhost:7731/v1", &super::store::default_url(), "http://host.docker.internal:7731/v1"] {
-            assert!(allowed_host(Some(host_of(url)), &[]), "{url}: World's default, the stdio bridge's default and the Docker address work with network access off");
-        }
-        let ip: std::net::IpAddr = "192.168.1.20".parse().unwrap();
-        let names = lan_names_from(Some(ip), Some("Eges-MacBook-Pro.lan".into()), Some("Eges-MacBook-Pro".into()));
-        for advertised in [lan_url(ip, 7731), format!("{}/v1", lan_url(ip, 7731)), format!("{}/hooks/{}", lan_url(ip, 7731), "a".repeat(64))] {
-            assert!(allowed_host(Some(host_of(&advertised)), &names), "{advertised}: the network, MCP and webhook addresses the app shows are its own allowlist entries");
-            assert!(!allowed_host(Some(host_of(&advertised)), &[]), "{advertised} only works while network access is on");
-        }
-        for typed in ["eges-macbook-pro.local:7731", "Eges-MacBook-Pro.lan:7731", "eges-macbook-pro:7731"] {
-            assert!(allowed_host(Some(typed), &names), "{typed}: this computer's mDNS and host names");
-        }
-        for other in ["192.168.1.21:7731", "100.64.0.7:7731", "other-mac.local:7731", "eges-macbook-pro.evil.example:7731"] {
-            assert!(!allowed_host(Some(other), &names), "{other}: another machine, an overlay address nothing configures, or a lookalike");
-        }
-        let v6: std::net::IpAddr = "fd00::20".parse().unwrap();
-        assert!(allowed_host(Some(host_of(&lan_url(v6, 7731))), &lan_names_from(Some(v6), None, None)), "an IPv6 network address is written and matched in brackets");
-    }
-
-    #[test]
-    fn only_this_computers_own_names_reach_the_api() {
-        for host in ["localhost", "localhost:7731", "LOCALHOST.", "127.0.0.1:7731", "[::1]:7731", "[::1]", "host.docker.internal:7731"] {
-            assert!(allowed_host(Some(host), &[]), "{host}");
-        }
-        for host in ["evil.example", "evil.example:7731", "127.0.0.1.evil.example", "localhost.evil.example", "192.168.1.20:7731", "[::2]:7731", "", ":7731"] {
-            assert!(!allowed_host(Some(host), &[]), "{host} is refused, a DNS-rebinding name above all");
-        }
-        assert!(!allowed_host(None, &[]), "a request without a host is refused");
-        let lan = vec!["192.168.1.20".to_string(), "studio.local".to_string(), "studio".to_string()];
-        for host in ["192.168.1.20:7731", "studio.local:7731", "Studio"] {
-            assert!(allowed_host(Some(host), &lan), "with network access on, {host} is this computer");
-        }
-        assert!(!allowed_host(Some("192.168.1.21:7731"), &lan));
-    }
+    use super::{mcp_cost, rejects_sampling};
 
     #[test]
     fn only_mcp_calls_that_do_work_count_against_the_rate_limit() {
@@ -1354,7 +1241,7 @@ S(('127.0.0.1', port), H).serve_forever()
         async fn serve(p: testkit::Profile, config: Config) -> Served {
             let app = p.app();
             let cancel = CancellationToken::new();
-            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: cancel.clone(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, lan: false, sessions: Arc::default() };
+            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: cancel.clone(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, sessions: Arc::default() };
             let router = routes(Router::new(), config, ctx);
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());

@@ -763,7 +763,6 @@
     "photo_unreadable": "Couldn't read the photo: {error}"
   },
   "serve": {
-    "host_refused": "This address isn't one BlackShard answers on. Connect through localhost or 127.0.0.1, or, with network access on, through this computer's network address or name.",
     "message_too_long": "This message is too long. Messages can be at most {rules.message_chars} characters in all.",
     "speech_input_too_long": "The text to speak is too long. It can be at most {rules.speech_input_chars} characters.",
     "internal_error": "Something went wrong inside BlackShard while answering. Try again; if it keeps happening, restart BlackShard.",

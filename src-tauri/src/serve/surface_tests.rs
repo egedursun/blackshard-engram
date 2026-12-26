@@ -4485,22 +4485,4 @@ mod integration {
         let invalid = crate::serve::surface::Refusal::from(crate::error::AppError::Validation("açık neden".into()));
         assert_eq!((invalid.status, invalid.message.as_str()), (400, "açık neden"), "a reason meant for the client still reaches it");
     }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_request_for_another_host_name_is_refused_before_anything_runs() {
-        let s = Served::new("surface-host").await;
-        let port = s.base.rsplit(':').next().unwrap().to_string();
-        for (host, path) in [("rebind.example", "/v1/models"), ("rebind.example", "/mcp"), (&*format!("127.0.0.1.rebind.example:{port}"), "/v1/conversations"), ("rebind.example", &*format!("/hooks/{}", "a".repeat(64)))] {
-            let status = head_only(&s.base, &format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\nContent-Length: 2\r\n\r\n{{}}", s.secret)).await;
-            assert!(status.contains("421"), "{host}{path}: {status}");
-        }
-        for host in [format!("localhost:{port}"), format!("127.0.0.1:{port}"), format!("[::1]:{port}")] {
-            let status = head_only(&s.base, &format!("GET /v1/models HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\n\r\n", s.secret)).await;
-            assert!(status.contains("200"), "{host}: {status}");
-        }
-        let refused = s.http.get(format!("{}/v1/models", s.base)).header(reqwest::header::HOST, "rebind.example").bearer_auth(&s.secret).send().await.unwrap();
-        assert_eq!(refused.status().as_u16(), 421);
-        let body: Value = refused.json().await.unwrap();
-        assert_eq!((body["error"]["code"].as_str(), body["error"]["message"].as_str()), (Some("misdirected_request"), Some(crate::t!("core.serve.host_refused").as_str())));
-    }
 }

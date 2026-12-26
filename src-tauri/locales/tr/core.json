@@ -763,7 +763,6 @@
     "photo_unreadable": "Fotoğraf okunamadı: {error}"
   },
   "serve": {
-    "host_refused": "BlackShard bu adreste yanıt vermiyor. localhost ya da 127.0.0.1 üzerinden bağlan; ağ erişimi açıksa bu bilgisayarın ağ adresini ya da adını kullan.",
     "message_too_long": "Bu mesaj çok uzun. Mesajlar toplamda en çok {rules.message_chars} karakter olabilir.",
     "speech_input_too_long": "Seslendirilecek metin çok uzun. En çok {rules.speech_input_chars} karakter olabilir.",
     "internal_error": "BlackShard yanıt verirken içeride bir sorun çıktı. Yeniden dene; sürerse BlackShard'ı yeniden başlat.",
