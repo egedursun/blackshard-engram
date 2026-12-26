@@ -8,6 +8,7 @@ import { forgetPreviews } from "./previews";
 import { agentOf, nameOf } from "./engram";
 import { FORGET_KEY_CODES, SIGN_OUT_CODES, forgetKept, lastConnection, rememberBody, rememberConnection, rememberedBody, type Autostart, type KeyPlace, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
+import { problemText } from "./problem";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
 
@@ -62,6 +63,8 @@ export type Ui = {
   renaming: number | null;
   removing: number | null;
   settingsOpen: boolean;
+  langSaving: boolean;
+  langError: string | null;
   activityOpen: boolean;
   settingsTab: string | null;
   setupFocus: number | null;
@@ -190,6 +193,8 @@ export class PanelController {
       renaming: null,
       removing: null,
       settingsOpen: false,
+      langSaving: false,
+      langError: null,
       activityOpen: false,
       settingsTab: null,
       setupFocus: null,
@@ -625,8 +630,20 @@ export class PanelController {
     } catch {
       void 0;
     }
-    this.patch({ lang });
-    if (save && this.state.phase === "open") void this.deps.api.changePreferences({ language: lang }).catch(() => {});
+    this.patch({ lang, langError: null });
+    if (save && this.state.phase === "open") void this.saveLang(lang);
+  }
+
+  private async saveLang(lang: Lang): Promise<void> {
+    this.patch({ langSaving: true });
+    try {
+      await this.deps.api.changePreferences({ language: lang });
+      this.patch({ langSaving: false });
+    } catch (e) {
+      const why = t(this.ui.lang, "languageSaveWhy", { reason: problemText(this.ui.lang, e) });
+      this.patch({ langSaving: false, langError: why });
+      if (!this.ui.settingsOpen) this.toast({ tone: "error", title: t(this.ui.lang, "languageSaveFailed"), body: why });
+    }
   }
 
   setQuery(query: string): void {
