@@ -1,9 +1,11 @@
 import type { ItemFx } from "../anim/actor";
+import { SIP, shapeBeats as beverageBeats } from "../anim/kits/drinks/moves";
+import { beverageOfMove, BEVERAGES, type Poured } from "../items/beverages";
 import { POOL } from "../anim/kits/gameroom/pool";
 import type { Spot } from "../anim/kits/types";
 import { soundById } from "./catalogue";
 import type { Hit } from "./games";
-import { BAR, BAR_TAGS, CHORD, INSTRUMENTS, WATCH, type When } from "./rules";
+import { BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CHORD, INSTRUMENTS, WATCH, type TagCue, type When } from "./rules";
 
 type BarBeat = { dur: number; tag?: string };
 
@@ -52,6 +54,59 @@ function bar(move: string, phase: When): Hit[] | null {
     at += b.dur;
   }
   return out;
+}
+
+export function beverageTag(b: Poured, tag: string): TagCue | null {
+  const keys = [`${b.prep}.${tag}`, ...(BEVERAGE.fizzy.includes(b.id) ? [`fizzy.${tag}`] : []), `${b.served}.${tag}`, tag];
+  for (const k of keys) if (BEVERAGE_TAGS[k]) return BEVERAGE_TAGS[k];
+  return null;
+}
+
+type Run = { tag: string; at: number; dur: number };
+
+function runs(beats: { dur: number; tag?: string }[]): Run[] {
+  const out: Run[] = [];
+  let at = 0;
+  let last: string | undefined;
+  for (const b of beats) {
+    const cur = out[out.length - 1];
+    if (b.tag && b.tag === last && cur) cur.dur += b.dur;
+    else if (b.tag) out.push({ tag: b.tag, at, dur: b.dur });
+    last = b.tag;
+    at += b.dur;
+  }
+  return out;
+}
+
+export function sipAt(): number {
+  return SIP.marks[3];
+}
+
+export function putAt(): number {
+  return SIP.exit.turn + SIP.exit.down;
+}
+
+function beverage(move: string, phase: When): Hit[] | null {
+  if (!BEVERAGE.prefixes.some((p) => move.startsWith(p))) return null;
+  const b = beverageOfMove(move);
+  if (!b) return null;
+  if (phase === "loop") return [hit(sipAt(), BEVERAGE.sip)];
+  if (phase === "exit") return [hit(putAt(), BEVERAGE.put[b.served])];
+  const out: Hit[] = [];
+  for (const r of runs(beverageBeats(b))) {
+    const c = beverageTag(b, r.tag);
+    if (!c) continue;
+    if (c.span) out.push(hit(r.at, c, { span: r.dur }));
+    else if (c.end) out.push(hit(r.at + r.dur, c));
+    else out.push(hit(r.at, c, c.cut ? { dur: r.dur } : {}));
+  }
+  return out;
+}
+
+export function beverageTags(): string[] {
+  const tags = new Set<string>();
+  for (const b of BEVERAGES) for (const r of runs(beverageBeats(b))) tags.add(r.tag);
+  return [...tags].sort();
 }
 
 function nearest(samples: string[], pitch: number): { id: string; rate: number } | null {
@@ -105,7 +160,7 @@ export function scoredInstruments(): string[] | null {
 }
 
 export function aheadHits(move: string, phase: When): Hit[] | null {
-  return bar(move, phase) ?? instrument(move, phase);
+  return bar(move, phase) ?? beverage(move, phase) ?? instrument(move, phase);
 }
 
 export function aheadMove(move: string): boolean {

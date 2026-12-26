@@ -186,7 +186,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   read: [once("cushion-sit", "enter", 5.2, 0.35), pages, close],
   "read.bed": [once("sheets", "enter", 4.2, 0.3), pages, close],
   wine: [once("pour-glass", "enter", 4.4, 0.38), sips, once("glass-set", "exit", 6.8, 0.32)],
-  wardrobe: [once("wardrobe", "enter", 2.2, 0.38), every("hangers", [3, 5.5], 0.3, 1), every("cloth", [4, 7], 0.22, 2.5), once("wardrobe", "exit", 2, 0.38)],
+  wardrobe: [once("wardrobe", "enter", 0.83, 0.38), beats("hangers", 2.8, [0.4], 0.3), beats("cloth", 2.8, [1.3], 0.24), once("wardrobe", "exit", 1.74, 0.38)],
   aquarium: [every("fish-food", [5, 8], 0.28, 1.5)],
   swing: [bed("swing-creak", 0.24, ["loop"], 0.8)],
   telescope: [every("telescope-motor", [5, 9], 0.26, 1.2)],
@@ -306,6 +306,41 @@ export const BAR_TAGS: Record<string, { sounds: string[]; gain: number; span: bo
 };
 
 export const BAR = { prefix: "bar.", sip: { sounds: ["sip"], gain: 0.3 }, put: { sounds: ["glass-set"], gain: 0.32, at: 1.2 }, quiet: ["garnish", "salt"] };
+
+export type TagCue = { sounds: string[]; gain: number; span: boolean; cut?: boolean; end?: boolean };
+
+export const BEVERAGE_TAGS: Record<string, TagCue> = {
+  dispense: { sounds: ["food-synth"], gain: 0.26, span: false },
+  "hot.dispense": { sounds: ["cup-set"], gain: 0.28, span: false },
+  tap: { sounds: ["pour-glass"], gain: 0.3, span: false, cut: true },
+  pour: { sounds: ["pour-glass"], gain: 0.3, span: false, cut: true },
+  "fizzy.pour": { sounds: ["pour-fizzy"], gain: 0.3, span: false, cut: true },
+  "hot.pour": { sounds: ["pour-cup"], gain: 0.3, span: false, cut: true },
+  water: { sounds: ["pour-cup"], gain: 0.3, span: false, cut: true },
+  ice: { sounds: ["ice-glass"], gain: 0.32, span: false, end: true },
+  twist: { sounds: ["jar-open"], gain: 0.26, span: false },
+  recap: { sounds: ["jar-close"], gain: 0.24, span: false },
+  open: { sounds: ["beer-cap"], gain: 0.28, span: false },
+  "sport.open": { sounds: ["button"], gain: 0.24, span: false },
+  press: { sounds: ["button"], gain: 0.26, span: false },
+  blend: { sounds: ["blender"], gain: 0.28, span: true },
+  shake: { sounds: ["shaker"], gain: 0.28, span: true },
+  shot: { sounds: ["espresso"], gain: 0.34, span: false, cut: true },
+  drip: { sounds: ["espresso"], gain: 0.28, span: false, cut: true },
+  froth: { sounds: ["iron-steam"], gain: 0.2, span: false, cut: true },
+  stir: { sounds: ["spoon-stir"], gain: 0.26, span: false, cut: true },
+  whisk: { sounds: ["spoon-stir"], gain: 0.2, span: false, cut: true },
+};
+
+export const BEVERAGE = {
+  prefixes: ["drink.", "coffee."],
+  fizzy: ["mineral_water", "cola", "diet_cola", "gazoz", "orange_soda", "tonic", "ginger_ale", "kombucha"],
+  quiet: ["straw", "steep"],
+  sip: { sounds: ["sip"], gain: 0.3 },
+  put: { cold: { sounds: ["glass-set"], gain: 0.32 }, hot: { sounds: ["cup-set"], gain: 0.3 } },
+};
+
+export const VARIANTS: Record<string, string> = { eat: "eat", wine: "wine" };
 
 export const INSTRUMENTS: Record<string, { samples: string[]; gain: number; release: number; strum: number }> = {
   piano: { samples: ["piano-48", "piano-60", "piano-72"], gain: 0.34, release: 0.25, strum: 0 },

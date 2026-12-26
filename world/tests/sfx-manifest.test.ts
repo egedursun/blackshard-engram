@@ -6,10 +6,13 @@ import { describe, expect, it } from "vitest";
 import { animations } from "../src/anim/animations";
 import { EXTRA_IDS } from "../src/anim/ekb";
 import { CREDIT_GROUPS, SFX_CATALOGUE, sfxCredits, sfxUrl, soundById, trimOf } from "../src/sfx/catalogue";
-import { barTags, chordOf, scoredInstruments } from "../src/sfx/ahead";
-import { cueSounds, cuesFor, foodCues, timedMove } from "../src/sfx/director";
+import { aheadHits, barTags, beverageTag, beverageTags, chordOf, putAt, scoredInstruments, sipAt } from "../src/sfx/ahead";
+import { cueSounds, cuesFor, foodCues, timedMove, variantCues } from "../src/sfx/director";
+import { BEVERAGES, moveOf } from "../src/items/beverages";
+import { SIP, exitSeconds } from "../src/anim/kits/drinks/moves";
+import { wardrobeDoor } from "../src/anim/kits/private/room";
 import { timedItems } from "../src/sfx/games";
-import { AHEAD, BAR, BAR_TAGS, FOOD, INSTRUMENTS, ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, FOOD, VARIANTS, INSTRUMENTS, ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "assets", "sfx");
@@ -28,7 +31,9 @@ function head(file: string, n: number): Buffer {
   return buf;
 }
 
-const moves = [...animations.map((a) => ({ id: a.id, item: a.item, enter: a.enter ?? 0, loop: a.turn ?? a.loop ?? 0, exit: a.exit ?? 0 })), ...EXTRA_IDS.map((l) => ({ id: l.id, item: l.item, enter: 0, loop: 0, exit: 0 }))];
+const timed = animations.map((a) => ({ id: a.id, item: a.item, enter: a.enter ?? 0, loop: a.turn ?? a.loop ?? 0, exit: a.exit ?? 0 }));
+
+const moves = [...timed, ...EXTRA_IDS.filter((l) => !timed.some((m) => m.id === l.id)).map((l) => ({ id: l.id, item: l.item, enter: 0, loop: 0, exit: 0 }))];
 
 describe("the sound effect manifest", () => {
   it("ships only CC0 and CC BY sounds, each with the licence's own link and name", () => {
@@ -189,10 +194,61 @@ describe("what makes a sound in the world", () => {
     expect(chordOf(53)).toEqual([53, 57, 60]);
   });
 
-  it("times every once cue inside the phase it belongs to", () => {
+  it("times every once cue inside the phase it belongs to, and every beat cue on its move's own loop", () => {
     for (const [id, cues] of Object.entries(MOVE_CUES)) {
       const m = moves.find((x) => x.id === id)!;
       for (const c of cues) if (c.kind === "once") expect(c.at, `${id} ${c.sounds.join(",")}`).toBeLessThan(m[c.when] || Infinity);
+      for (const c of cues) if (c.kind === "beats") expect(c.len, `${id} ${c.sounds.join(",")}`).toBe(m.loop);
     }
+  });
+
+  it("slides the wardrobe door sound as the door starts to move, opening and closing", () => {
+    const w = moves.find((m) => m.id === "wardrobe")!;
+    const first = (phase: "enter" | "exit", moving: (v: number) => boolean) => {
+      for (let t = 0; t <= w[phase]; t += 0.005) if (moving(wardrobeDoor({ move: "wardrobe", phase, t, cut: false } as Parameters<typeof wardrobeDoor>[0]))) return t;
+      return Infinity;
+    };
+    const [open, close] = MOVE_CUES.wardrobe.filter((c) => c.kind === "once" && c.sounds[0] === "wardrobe") as { at: number; when: string }[];
+    expect(open.when).toBe("enter");
+    expect(close.when).toBe("exit");
+    expect(Math.abs(open.at - first("enter", (v) => v > 1e-3))).toBeLessThan(0.02);
+    expect(Math.abs(close.at - first("exit", (v) => v < 1 - 1e-3))).toBeLessThan(0.02);
+  });
+
+  it("gives every served variant of a meal or wine its base move's cues, on the same timing", () => {
+    for (const m of moves) {
+      const dot = m.id.indexOf(".");
+      const base = dot > 0 ? VARIANTS[m.id.slice(0, dot)] : undefined;
+      if (!base) continue;
+      expect(variantCues(m.id), m.id).toBe(MOVE_CUES[base]);
+      const b = moves.find((x) => x.id === base)!;
+      expect([m.enter, m.loop, m.exit], m.id).toEqual([b.enter, b.loop, b.exit]);
+    }
+    expect(moves.filter((m) => m.id.startsWith("eat.")).length).toBeGreaterThan(0);
+    expect(moves.filter((m) => m.id.startsWith("wine.")).length).toBeGreaterThan(0);
+    expect(variantCues("eat.not_a_meal")).toBeNull();
+  });
+
+  it("plays every drink's preparation at the beats its ritual tags, sips at the lips and sets the glass down", () => {
+    for (const tag of beverageTags()) expect([...Object.keys(BEVERAGE_TAGS).map((k) => k.slice(k.lastIndexOf(".") + 1)), ...BEVERAGE.quiet], `drink tag ${tag} has no sound decision`).toContain(tag);
+    for (const c of Object.values(BEVERAGE_TAGS)) for (const s of c.sounds) expect(soundById(s)!.loop, s).toBe(c.span);
+    for (const id of BEVERAGE.fizzy) expect(BEVERAGES.some((b) => b.id === id), id).toBe(true);
+    expect(sipAt()).toBe(SIP.marks[3]);
+    expect(putAt()).toBeLessThan(exitSeconds());
+    for (const b of BEVERAGES) {
+      const m = moves.find((x) => x.id === moveOf(b))!;
+      expect(m, moveOf(b)).toBeDefined();
+      const enter = aheadHits(m.id, "enter")!;
+      expect(enter.length, m.id).toBeGreaterThan(0);
+      for (const h of enter) expect(h.t + (h.span ?? 0), `${m.id} ${h.sounds}`).toBeLessThanOrEqual(m.enter + 1e-9);
+      expect(aheadHits(m.id, "loop")!.map((h) => h.t)).toEqual([sipAt()]);
+      expect(aheadHits(m.id, "exit")![0].sounds).toEqual(BEVERAGE.put[b.served].sounds);
+    }
+    const cola = BEVERAGES.find((b) => b.id === "cola")!;
+    expect(beverageTag(cola, "pour")!.sounds).toEqual(["pour-fizzy"]);
+    expect(beverageTag(BEVERAGES.find((b) => b.id === "orange_juice")!, "pour")!.sounds).toEqual(["pour-glass"]);
+    expect(beverageTag(BEVERAGES.find((b) => b.id === "latte")!, "pour")!.sounds).toEqual(["pour-cup"]);
+    const ice = aheadHits(moveOf(cola), "enter")!.find((h) => h.sounds[0] === "ice-glass")!;
+    expect(ice.t).toBeCloseTo(1.45, 5);
   });
 });

@@ -13,7 +13,7 @@ import type { Spot } from "../anim/kits/types";
 import type { ItemFx } from "../anim/actor";
 import { aheadHits, aheadMove, watcherFor } from "./ahead";
 import { hitsFor, timedFor, type Hit } from "./games";
-import { AHEAD, BAR, BAR_TAGS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
 
 export type Later = (run: () => void, ms: number) => void;
 
@@ -30,9 +30,15 @@ export function foodCues(move: string): Cue[] | null {
   return FOOD.crunch.includes(food) ? FOOD.crunchy : FOOD.soft.includes(food) ? FOOD.softly : null;
 }
 
+export function variantCues(move: string): Cue[] | null {
+  const dot = move.indexOf(".");
+  const base = dot > 0 ? VARIANTS[move.slice(0, dot)] : undefined;
+  return base && items.has(move) ? MOVE_CUES[base] : null;
+}
+
 export function cuesFor(move: string | null): Cue[] {
   if (!move) return [];
-  const own = MOVE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move);
+  const own = MOVE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move);
   if (own) return own;
   const item = items.get(move);
   return item ? ITEM_CUES[item] ?? [] : [];
@@ -50,7 +56,7 @@ export function cueSounds(): string[] {
   for (const b of [...Object.values(ITEM_BEDS), ...Object.values(ROOM_TONES), ...Object.values(OUTDOOR.parts)]) out.add(b.sound);
   for (const c of [...FOOD.crunchy, ...FOOD.softly]) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const g of Object.values(GAME_SOUNDS)) if (typeof g === "object" && "sounds" in g) for (const s of [...g.sounds, ...g.layer]) out.add(s);
-  for (const c of [...Object.values(BAR_TAGS), BAR.sip, BAR.put, WATCH.cue, WATCH.clack, WATCH.dart]) for (const s of c.sounds) out.add(s);
+  for (const c of [...Object.values(BAR_TAGS), BAR.sip, BAR.put, ...Object.values(BEVERAGE_TAGS), BEVERAGE.sip, BEVERAGE.put.cold, BEVERAGE.put.hot, WATCH.cue, WATCH.clack, WATCH.dart]) for (const s of c.sounds) out.add(s);
   for (const i of Object.values(INSTRUMENTS)) for (const s of i.samples) out.add(s);
   return [...out].sort();
 }
