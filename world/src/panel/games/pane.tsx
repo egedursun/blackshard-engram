@@ -30,7 +30,7 @@ function isSkill(kind: GameKind): boolean {
 }
 
 function isLive(game: GameView | null): boolean {
-  return !!game && (game.status === "playing" || game.status === "paused");
+  return !!game && (game.status === "playing" || game.status === "paused" || game.status === "ready");
 }
 
 function Thinking() {
@@ -121,6 +121,9 @@ function StatusLine({ game }: { game: GameView }) {
     const p = game.pause;
     text = p.by === "owner" ? w.pausedOwner : p.by === "engram" ? fillIn(w.pausedEngram, { name }) : fillIn(w.pausedNeed, { name, need: w.need[p.need ?? ""] ?? "" });
     tone = "wait";
+  } else if (game.status === "ready") {
+    text = game.turn === "engram" ? fillIn(isSkill(game.kind) ? w.readyThemShot : w.readyThem, { name }) : isSkill(game.kind) ? w.readyYouShot : w.readyYou;
+    tone = game.turn === "engram" ? "calm" : "turn";
   } else if (game.draw?.by === "owner") {
     text = fillIn(w.drawOffered, { name });
     tone = "wait";
@@ -490,11 +493,12 @@ export function GamePane() {
   const [asking, setAsking] = useState<"resign" | "draw" | null>(null);
   if (!open || phase !== "open") return null;
   const live = isLive(game);
+  const ready = game?.status === "ready";
   const showing = !!game && (live || (game.status === "over" && screen === "game"));
   const Icon = game && showing ? KIND_ICON[game.kind] : Dices;
   const title = game && showing ? w.kind[game.kind] : w.open;
   const needPause = game?.pause?.by === "need";
-  const board = showing && game && hasHistory(game);
+  const board = showing && game && hasHistory(game) && !ready;
   const copy: ConfirmCopy | null =
     asking === "resign"
       ? { title: w.resign, body: fillIn(w.resignConfirm, { name }), action: w.resignYes, cancel: w.keepPlaying, tone: "destructive" }
@@ -512,7 +516,11 @@ export function GamePane() {
         className="fixed top-4 right-[calc(var(--panel-w)+12px)] bottom-4 z-30 flex w-[min(500px,calc(100%-var(--panel-w)-200px))] min-w-[300px] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl backdrop-blur-xl motion-reduce:animate-none"
       >
         <header className="flex shrink-0 items-center gap-2 border-b border-border/60 px-4 py-3">
-          {game && showing && !live ? (
+          {ready ? (
+            <Button variant="ghost" size="icon-sm" aria-label={w.backToGames} title={w.backToGames} onClick={() => void store.discard()} disabled={busy} data-action="back-to-games">
+              <ArrowLeft aria-hidden="true" />
+            </Button>
+          ) : game && showing && !live ? (
             <Button variant="ghost" size="icon-sm" aria-label={w.back} title={w.back} onClick={() => store.show("picker")} data-action="back">
               <ArrowLeft aria-hidden="true" />
             </Button>
@@ -523,7 +531,7 @@ export function GamePane() {
             <h2 className="truncate text-[15px] font-semibold text-foreground">{title}</h2>
             {game && showing && <p className="truncate text-xs text-muted-foreground">{live ? `${w.you} · ${name}` : w.finalPosition}</p>}
           </div>
-          {game && live && !game.outcome && (
+          {game && live && !ready && !game.outcome && (
             <>
               {game.can_offer_draw && (
                 <Button variant="ghost" size="icon-sm" aria-label={w.offerDraw} title={w.offerDraw} onClick={() => setAsking("draw")} disabled={busy} data-action="offer-draw">
