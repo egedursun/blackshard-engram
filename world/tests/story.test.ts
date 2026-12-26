@@ -223,4 +223,21 @@ describe("every kind World logs is told as a sentence", () => {
     expect(offered.filter((v) => !logged.includes(v) && v !== CONSTS.CRYO_IN && v !== CONSTS.CRYO_OUT)).toEqual([]);
     expect(logged.filter((v) => !offered.includes(v))).toEqual([]);
   });
+
+  it("names the seat of a nap from the item the log keeps, and offers every name in the filter once", () => {
+    const seats = [.../pub const NAP_SEATS: [^=]+= \[([^\]]*)\]/.exec(rust("rules.rs"))![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(seats.length).toBeGreaterThan(0);
+    for (const seat of seats) {
+      const copy = house.items.find((i) => i.item === seat);
+      if (!copy) continue;
+      for (const lang of ["tr", "en"] as const) {
+        const plain = storyOf({ kind: "leisure", name: "nap", input: "{}", actor: "agent" }, lang);
+        expect(storyOf({ kind: "leisure", name: "nap", input: "{}", actor: "agent", item: copy.id }, lang), `${seat} ${lang}`).not.toBe(plain);
+      }
+    }
+    for (const lang of ["tr", "en"] as const) {
+      const labels = namesFor("", lang).map((o) => o.label);
+      expect(labels.filter((l, i) => labels.indexOf(l) !== i), lang).toEqual([]);
+    }
+  });
 });
