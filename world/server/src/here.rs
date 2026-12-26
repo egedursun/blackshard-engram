@@ -384,7 +384,7 @@ pub fn lines(seen: &Seen, look: &Look, when: &CalendarView, rules: &Rules) -> No
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::protocol::Physique;
     use crate::rules::RULES;
@@ -636,7 +636,7 @@ mod tests {
         );
     }
 
-    const TR_BANNED_STEMS: [&str; 13] = [
+    pub(crate) const TR_BANNED_STEMS: [&str; 13] = [
         "istersen",
         "isteyebilir",
         "unutma",
@@ -651,11 +651,11 @@ mod tests {
         "bence",
         "hatırla",
     ];
-    const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
-    const TR_NOUNS: [&str; 1] = ["sarmalı"];
-    const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
-    const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
-    const EN_BANNED: [&str; 24] = [
+    pub(crate) const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
+    pub(crate) const TR_NOUNS: [&str; 1] = ["sarmalı"];
+    pub(crate) const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
+    pub(crate) const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
+    pub(crate) const EN_BANNED: [&str; 24] = [
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
@@ -724,7 +724,7 @@ mod tests {
         out
     }
 
-    fn words(text: &str) -> Vec<String> {
+    pub(crate) fn words(text: &str) -> Vec<String> {
         text.split(|c: char| !c.is_alphabetic() && c != '\'')
             .filter(|w| !w.is_empty())
             .map(|w| w.to_lowercase())
