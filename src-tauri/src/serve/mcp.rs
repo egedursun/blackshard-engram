@@ -294,7 +294,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
 
     fn viewer(s: &Scope, context: &RequestContext<RoleServer>) -> Result<crate::agent::Viewer, ErrorData> {
         let speaker = Self::known_speaker(s, Self::client_key(context).as_deref())?;
-        Ok(crate::agent::Viewer { session: None, speaker, present: false, replies: false, works: false, specters: None })
+        Ok(crate::agent::Viewer { session: None, speaker, present: false, replies: false, works: false, own_conversation: false, specters: None })
     }
 
     async fn send_file(&self, s: &Scope, context: &RequestContext<RoleServer>, args: &Value) -> CallToolResult {

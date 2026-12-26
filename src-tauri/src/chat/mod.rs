@@ -955,7 +955,7 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         let workdir = turn_dir(&ctx.data);
         let _ = std::fs::create_dir_all(&workdir);
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
-        let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true , works: false, specters: None });
+        let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true , works: false, own_conversation: false, specters: None });
         let state = tauri::Manager::state::<crate::state::AppState>(&ctx.app);
         let writing = ctx.data.conn().ok().and_then(|c| crate::style::focus(&c, &session, assistant.seq).ok()).flatten();
         let caller = crate::agent::Caller::Chat(session.clone());

@@ -173,7 +173,7 @@ export const mobile: typeof tr = {
     password: "Password",
     unlock: "Unlock",
     desktopOldTitle: "Update the desktop app",
-    desktopOldBody: (phone: string, desktop: string) => `BlackShard on the phone is ${phone}, on the desktop ${desktop}. The desktop has started looking for the new version; when it's ready, “Restart and update” appears there. After the update the phone connects by itself.`,
+    desktopOldBody: (phone: string, desktop: string) => `BlackShard on the phone is ${phone}, on the desktop ${desktop}. The desktop has started looking for the new version; when it's ready, “Restart and update” appears there. After the update, tap “Try again” here.`,
     updating: "Updating the app on the phone…",
     unpairedTitle: "This phone was unpaired",
     unpairedBody: "This phone's access was closed on the desktop. Scan the code again to reconnect.",
@@ -181,7 +181,6 @@ export const mobile: typeof tr = {
     notifyBody: "Let your phone tell you when your clone writes to you on its own and when something waits for your approval.",
     notifyAllow: "Allow",
     notifyLater: "Not now",
-    unpairHere: "Forget this computer",
     deviceName: (platform: string, browser: string) => `${platform} · ${browser}`,
   },
 };

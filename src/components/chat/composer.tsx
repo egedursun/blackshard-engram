@@ -16,6 +16,32 @@ const CUT_LIMIT = 300_000;
 
 const iconButton = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
+function placeholderHeight(el: HTMLTextAreaElement): number {
+  if (el.value || !el.placeholder || el.clientWidth === 0) return 0;
+  const style = getComputedStyle(el);
+  const probe = document.createElement("div");
+  probe.textContent = el.placeholder;
+  Object.assign(probe.style, {
+    position: "absolute",
+    visibility: "hidden",
+    pointerEvents: "none",
+    boxSizing: "border-box",
+    width: `${el.clientWidth}px`,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "break-word",
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    letterSpacing: style.letterSpacing,
+    lineHeight: style.lineHeight,
+    padding: style.padding,
+  });
+  document.body.appendChild(probe);
+  const height = probe.offsetHeight;
+  probe.remove();
+  return height;
+}
+
 function revoke(list: Pending[]) {
   list.forEach((x) => x.preview && URL.revokeObjectURL(x.preview));
 }
@@ -138,12 +164,25 @@ export function Composer({
     }
   }, [sessionId]);
 
+  const shownPlaceholder = transcribing ? L.transcribing : (disabledReason ?? placeholder ?? L.placeholder);
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = "0px";
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }, [text]);
+    const fit = () => {
+      el.style.height = "0px";
+      el.style.height = `${Math.min(Math.max(el.scrollHeight, placeholderHeight(el)), 240)}px`;
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, shownPlaceholder]);
 
   const isClipped = (a: ChatAttachment) => a.kind === "document" && !documentsEnabled && (a.chars ?? 0) > CUT_LIMIT;
   const clippedNames = pending.filter((p) => p.status === "ready" && p.attachment && isClipped(p.attachment)).map((p) => p.name);
@@ -372,11 +411,11 @@ export function Composer({
                 onStop();
               }
             }}
-            placeholder={transcribing ? L.transcribing : (disabledReason ?? placeholder ?? L.placeholder)}
+            placeholder={shownPlaceholder}
             aria-label={placeholder ?? L.placeholder}
             aria-describedby={hintId}
             disabled={disabled || transcribing}
-            className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80 disabled:cursor-not-allowed"
+            className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed"
           />
           {canRecord && !running && (
             <button type="button" onClick={() => void startRecording()} disabled={disabled || transcribing || sending} aria-label={transcribing ? L.transcribing : L.record} title={transcribing ? L.transcribing : L.record} className={iconButton}>
