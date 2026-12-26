@@ -132,6 +132,9 @@ impl App {
         if text.is_empty() && attachments.is_empty() {
             return Err(Code::BadRequest);
         }
+        if text.chars().count() > crate::rules::MESSAGE_CHARS_MAX {
+            return Err(Code::MessageTooLong);
+        }
         if attachments.len() > self.rules.attachments_max {
             return Err(Code::TooManyFiles);
         }

@@ -10,6 +10,7 @@ mod gates_chat;
 mod gates_life;
 mod jobs;
 mod keepalive;
+mod limits;
 mod liveness;
 mod load;
 mod login;

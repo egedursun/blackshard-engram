@@ -33,7 +33,7 @@ pub fn refuse(status: StatusCode, code: Code) -> Response {
 fn status_of(code: Code) -> StatusCode {
     match code {
         Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
-        Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        Code::FilesTooLarge | Code::RequestTooLarge | Code::MessageTooLong => StatusCode::PAYLOAD_TOO_LARGE,
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile | Code::QuestionGone => StatusCode::NOT_FOUND,
         Code::AnswerRefused => StatusCode::BAD_REQUEST,
         Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::KeyOtherProfile | Code::NotSignedIn | Code::McpUnauthorized => {
@@ -144,6 +144,9 @@ async fn login(
         return failure(Code::UnknownConnection);
     };
     let key = asked.api_key.trim();
+    if key.chars().count() > crate::rules::API_KEY_CHARS_MAX {
+        return failure(Code::BadRequest);
+    }
     if key.is_empty() {
         app.failed(peer.ip());
         return failure(Code::InvalidKey);
