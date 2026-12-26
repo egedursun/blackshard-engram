@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::chess::{at, file_of, name, parse_square, rank_of, Color, Square};
-use crate::rules::games::{DAMA_QUIET_PLIES, DAMA_REPEATS};
+use crate::rules::minigames::{DAMA_QUIET_PLIES, DAMA_REPEATS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Man {

@@ -3,8 +3,8 @@ use super::{
     archery, bowling, darts, pool, ArcheryEnd, ArcheryView, ArrowView, BallView, Board, BowlingView, CardView, DartView, DartVisit, DartsView, Game, GameView,
     Player, PoolShotView, PoolView, RollView,
 };
-use crate::rules::games::{ARCHERY_ENDS, BOWL_LANE_M, BOWL_WIDTH_M, POOL_BALL_M, POOL_H_M, POOL_W_M};
-use crate::text::games::{game_words, GameWords};
+use crate::rules::minigames::{ARCHERY_ENDS, BOWL_LANE_M, BOWL_WIDTH_M, POOL_BALL_M, POOL_H_M, POOL_W_M};
+use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Lang};
 
 fn w(lang: Lang, words: GameWords) -> &'static str {

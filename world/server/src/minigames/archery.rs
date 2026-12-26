@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::skill::{Aim, Spread};
-use crate::rules::games::{ARCHERY_ARROWS, ARCHERY_ENDS, ARCHERY_FACE_CM, ARCHERY_RINGS, ARCHERY_X_CM};
+use crate::rules::minigames::{ARCHERY_ARROWS, ARCHERY_ENDS, ARCHERY_FACE_CM, ARCHERY_RINGS, ARCHERY_X_CM};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Arrow {
@@ -92,7 +92,7 @@ impl Archery {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::skill::{Fixed, Pull};
+    use crate::minigames::skill::{Fixed, Pull};
 
     fn exact() -> Fixed {
         Fixed {

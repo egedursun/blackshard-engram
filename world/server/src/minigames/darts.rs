@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::skill::{Aim, Spread};
-use crate::rules::games::{DART_BOARD_MM, DART_BULL_MM, DART_DARTS, DART_DOUBLE_MM, DART_OUTER_BULL_MM, DART_START, DART_TRIPLE_MM};
+use crate::rules::minigames::{DART_BOARD_MM, DART_BULL_MM, DART_DARTS, DART_DOUBLE_MM, DART_OUTER_BULL_MM, DART_START, DART_TRIPLE_MM};
 
 pub const ORDER: [u32; 20] = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 
@@ -143,7 +143,7 @@ impl Darts {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::skill::{Fixed, Pull};
+    use crate::minigames::skill::{Fixed, Pull};
 
     fn still() -> Fixed {
         Fixed {

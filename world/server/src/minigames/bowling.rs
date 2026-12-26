@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::skill::{Aim, Spread};
-use crate::rules::games::{BOWL_BALL_M, BOWL_FRAMES, BOWL_HOOK_M, BOWL_LANE_M, BOWL_PIN_M, BOWL_PIN_REACH_M, BOWL_PIN_SPACING_M, BOWL_WIDTH_M};
+use crate::rules::minigames::{BOWL_BALL_M, BOWL_FRAMES, BOWL_HOOK_M, BOWL_LANE_M, BOWL_PIN_M, BOWL_PIN_REACH_M, BOWL_PIN_SPACING_M, BOWL_WIDTH_M};
 
 pub const PINS: usize = 10;
 
@@ -269,7 +269,7 @@ fn frame_closed(f: &[u32], index: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::skill::{Fixed, Pull};
+    use crate::minigames::skill::{Fixed, Pull};
 
     fn exact() -> Fixed {
         Fixed {

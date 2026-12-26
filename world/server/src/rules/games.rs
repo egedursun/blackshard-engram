@@ -1,65 +1,64 @@
-pub const CHESS_REPEATS: usize = 3;
-pub const CHESS_FIFTY_HALFMOVES: u32 = 100;
-pub const DAMA_REPEATS: usize = 3;
-pub const DAMA_QUIET_PLIES: u32 = 100;
-pub const TAVLA_CHECKERS: u8 = 15;
-pub const TAVLA_WIN_POINTS: u32 = 1;
-pub const TAVLA_MARS_POINTS: u32 = 2;
-pub const ILLEGAL_BEFORE_LIST: u32 = 3;
-pub const TURN_ASKS: u32 = 3;
-pub const TICK_MS: u64 = 1000;
-pub const CONTEXT_MESSAGES: usize = 12;
-pub const RECENT_MOVES: usize = 8;
-pub const LISTED_MOVES: usize = 60;
-pub const MOVE_CHARS: usize = 80;
-pub const OFFER_MS: i64 = 30 * 60 * 1000;
-pub const TOLD_RESULTS: usize = 5;
-pub const ORIGIN: &str = "game";
-pub const STAGE_MS: u64 = 4 * 60 * 60 * 1000;
-pub const DART_START: u32 = 301;
-pub const DART_DARTS: usize = 3;
-pub const DART_BULL_MM: f64 = 6.35;
-pub const DART_OUTER_BULL_MM: f64 = 15.9;
-pub const DART_TRIPLE_MM: (f64, f64) = (99.0, 107.0);
-pub const DART_DOUBLE_MM: (f64, f64) = (162.0, 170.0);
-pub const DART_BOARD_MM: f64 = 170.0;
-pub const DART_SIGMA_MM: f64 = 8.0;
-pub const DART_IDEAL_POWER: f64 = 0.65;
-pub const DART_DROP_MM: f64 = 140.0;
-pub const DART_WOBBLE: f64 = 2.5;
-pub const ARCHERY_FACE_CM: f64 = 61.0;
-pub const ARCHERY_RINGS: u32 = 10;
-pub const ARCHERY_X_CM: f64 = 3.05;
-pub const ARCHERY_ARROWS: usize = 3;
-pub const ARCHERY_ENDS: usize = 4;
-pub const ARCHERY_SIGMA_CM: f64 = 4.0;
-pub const ARCHERY_IDEAL_POWER: f64 = 0.8;
-pub const ARCHERY_DROP_CM: f64 = 70.0;
-pub const ARCHERY_WOBBLE: f64 = 2.0;
-pub const ARCHERY_DISTANCE_M: f64 = 9.0;
-pub const BOWL_LANE_M: f64 = 9.0;
-pub const BOWL_WIDTH_M: f64 = 1.05;
-pub const BOWL_BALL_M: f64 = 0.108;
-pub const BOWL_PIN_M: f64 = 0.06;
-pub const BOWL_PIN_SPACING_M: f64 = 0.3048;
-pub const BOWL_PIN_REACH_M: f64 = 0.42;
-pub const BOWL_HOOK_M: f64 = 0.25;
-pub const BOWL_FRAMES: usize = 10;
-pub const BOWL_SIGMA_M: f64 = 0.03;
-pub const BOWL_IDEAL_POWER: f64 = 0.7;
-pub const BOWL_WOBBLE: f64 = 1.5;
-pub const POOL_W_M: f64 = 2.24;
-pub const POOL_H_M: f64 = 1.12;
-pub const POOL_BALL_M: f64 = 0.028575;
-pub const POOL_CORNER_M: f64 = 0.06;
-pub const POOL_SIDE_M: f64 = 0.055;
-pub const POOL_CUSHION: f64 = 0.75;
-pub const POOL_RESTITUTION: f64 = 0.95;
-pub const POOL_DECEL: f64 = 0.2;
-pub const POOL_SPEED: f64 = 5.0;
-pub const POOL_STILL: f64 = 0.005;
-pub const POOL_DT: f64 = 0.0005;
-pub const POOL_FRAME_S: f64 = 1.0 / 30.0;
-pub const POOL_SIGMA_DEG: f64 = 0.35;
-pub const DART_AIM_MM: f64 = 250.0;
-pub const ARCHERY_AIM_CM: f64 = 90.0;
+use crate::games::{Draws, Form};
+
+pub const VIDEO_GAME: &str = "video_game";
+pub const POOL: &str = "pool";
+pub const DARTS: &str = "darts";
+pub const FOOSBALL: &str = "foosball";
+pub const TABLE_TENNIS: &str = "table_tennis";
+pub const ARCADE: &str = "arcade";
+pub const PINBALL: &str = "pinball";
+pub const KINDS: [&str; 7] = [VIDEO_GAME, POOL, DARTS, FOOSBALL, TABLE_TENNIS, ARCADE, PINBALL];
+pub const DUELS: [&str; 3] = [POOL, TABLE_TENNIS, FOOSBALL];
+pub const DUEL: &str = "duel";
+pub const ROBOT_SIDE: &str = "robot";
+pub const OPPONENT: &str = "opponent-";
+pub const CHANNEL: &str = "game";
+pub const MINUTES_MIN: u64 = 5;
+pub const MINUTES_MAX: u64 = 15;
+pub const MINUTES_DEFAULT: u64 = 10;
+pub const TITLE_CHARS: usize = 80;
+
+pub const TABLE_TENNIS_TO: u32 = 11;
+pub const FOOSBALL_TO: u32 = 10;
+pub const POOL_BALLS: u32 = 7;
+pub const BOUNCES: (u32, u32) = (200, 900);
+pub const POTTED: (u32, u32) = (10, 40);
+pub const SHOTS: (u32, u32) = (5, 30);
+
+pub const DARTS_FORMS: [(Form, u64); 3] = [(Form::Checkout, 5), (Form::Max, 1), (Form::Best, 4)];
+pub const CHECKOUT_DARTS: (u32, u32) = (12, 30);
+pub const BEST_VISIT: (u32, u32) = (60, 140);
+
+pub const ARCADE_FORMS: [(Form, u64); 3] = [(Form::Level, 4), (Form::Points, 5), (Form::Record, 1)];
+pub const ARCADE_LEVEL: (u32, u32) = (2, 9);
+pub const ARCADE_POINTS: (u32, u32) = (500, 25_000);
+pub const PINBALL_FORMS: [(Form, u64); 2] = [(Form::Points, 9), (Form::Record, 1)];
+pub const PINBALL_POINTS: (u32, u32) = (20_000, 500_000);
+pub const POINTS_STEP: u32 = 10;
+
+pub const SPORTS_FORMS: [(Form, u64); 3] = [(Form::Beat, 2), (Form::Lost, 2), (Form::Draw, 1)];
+pub const SPORTS_GOALS: u32 = 5;
+pub const SPORTS_DRAW_GOALS: u32 = 3;
+pub const FIGHT_ROUNDS: u32 = 2;
+pub const CARD_GAMES: u32 = 3;
+
+pub const GENRES: [(&str, Draws); 18] = [
+    ("platform", Draws::Range(Form::Level, 2, 12)),
+    ("racing", Draws::Range(Form::Place, 1, 8)),
+    ("action", Draws::Duel),
+    ("adventure", Draws::Range(Form::Count, 2, 6)),
+    ("rpg", Draws::Range(Form::Level, 3, 40)),
+    ("strategy", Draws::Duel),
+    ("simulation", Draws::Range(Form::Count, 3, 30)),
+    ("farming", Draws::Range(Form::Count, 5, 40)),
+    ("city_building", Draws::Points(1_000, 50_000)),
+    ("sports", Draws::Sports),
+    ("fighting", Draws::Rounds(FIGHT_ROUNDS)),
+    ("shooter", Draws::Range(Form::Count, 2, 25)),
+    ("survival", Draws::Range(Form::Count, 2, 30)),
+    ("horror", Draws::Range(Form::Level, 2, 8)),
+    ("puzzle", Draws::Range(Form::Count, 5, 40)),
+    ("rhythm", Draws::Range(Form::Count, 70, 100)),
+    ("card", Draws::Rounds(CARD_GAMES)),
+    ("retro_arcade", Draws::Points(1_000, 99_990)),
+];

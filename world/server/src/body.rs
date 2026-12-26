@@ -1865,8 +1865,9 @@ impl App {
                 let dead: Vec<(String, Option<String>)> = st
                     .actors
                     .iter()
-                    .filter(|(_, a)| {
+                    .filter(|(id, a)| {
                         a.back.is_none()
+                            && st.life.opponent.as_deref() != Some(id.as_str())
                             && !a.job.as_ref().is_some_and(|j| living.contains(j))
                             && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
                     })

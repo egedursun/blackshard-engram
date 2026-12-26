@@ -718,7 +718,7 @@ impl ServerHandler for Mcp {
             .unwrap_or_default();
         let mut all = tools();
         all.extend(crate::living::tools(&self.app.rules, lang));
-        all.push(crate::games::tool::tool(lang));
+        all.push(crate::minigames::tool::tool(lang));
         Ok(ListToolsResult::with_all_items(all))
     }
 

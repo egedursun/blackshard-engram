@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::rules::games::{CHESS_FIFTY_HALFMOVES, CHESS_REPEATS};
+use crate::rules::minigames::{CHESS_FIFTY_HALFMOVES, CHESS_REPEATS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]

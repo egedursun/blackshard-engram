@@ -1,7 +1,7 @@
 use super::chess::{self, Color};
 use super::{dama, tavla, Board, ChessMove, ChessView, DamaMove, DamaView, Game, GameStatus, GameView, HopView, PauseBy, Player, Score, TavlaLast, TavlaView};
-use crate::rules::games::{LISTED_MOVES, RECENT_MOVES};
-use crate::text::games::{game_words, GameWords};
+use crate::rules::minigames::{LISTED_MOVES, RECENT_MOVES};
+use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Lang};
 
 pub fn chess_reason(i: chess::Illegal) -> GameWords {
@@ -283,7 +283,7 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
         let reason = reason_of(&t.reason).map(|r| w(lang, r)).unwrap_or_default();
         lines.push(p(GameWords::Tried, &[("move", &t.text), ("reason", reason)]));
     }
-    if game.tries >= crate::rules::games::ILLEGAL_BEFORE_LIST && game.turn() == Some(Player::Engram) {
+    if game.tries >= crate::rules::minigames::ILLEGAL_BEFORE_LIST && game.turn() == Some(Player::Engram) {
         lines.push(listed(game, n));
     }
     if let Some(o) = &game.outcome {
@@ -531,7 +531,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::{GameKind, Pause, Tried};
+    use crate::minigames::{GameKind, Pause, Tried};
 
     fn named(lang: Lang) -> Named<'static> {
         Named { person: "Ege", lang }

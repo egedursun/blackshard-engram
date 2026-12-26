@@ -18,7 +18,7 @@ pub enum Landed {
 }
 
 pub fn pull_of(kind: super::GameKind) -> Pull {
-    use crate::rules::games::*;
+    use crate::rules::minigames::*;
     match kind {
         super::GameKind::Darts => Pull {
             sigma: DART_SIGMA_MM,
@@ -52,7 +52,7 @@ fn finite(v: f64) -> Option<f64> {
 }
 
 pub fn clean(kind: super::GameKind, aim: Aim, target: Option<&str>) -> Option<Aim> {
-    use crate::rules::games::*;
+    use crate::rules::minigames::*;
     let power = finite(aim.power).filter(|p| (0.0..=1.0).contains(p))?;
     let spin = finite(aim.spin).filter(|s| (-1.0..=1.0).contains(s))?;
     let (mut x, mut y) = (finite(aim.x)?, finite(aim.y)?);

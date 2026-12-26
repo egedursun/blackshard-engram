@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::skill::Spread;
-use crate::rules::games::{
+use crate::rules::minigames::{
     POOL_BALL_M, POOL_CORNER_M, POOL_CUSHION, POOL_DECEL, POOL_DT, POOL_FRAME_S, POOL_H_M, POOL_RESTITUTION, POOL_SIDE_M, POOL_SPEED, POOL_STILL, POOL_W_M,
 };
 
@@ -241,7 +241,7 @@ impl Pool {
         let me = self.turn;
         let mut balls = self.grid();
         let off = spread.normal();
-        let angle = (angle_deg + off * crate::rules::games::POOL_SIGMA_DEG).to_radians();
+        let angle = (angle_deg + off * crate::rules::minigames::POOL_SIGMA_DEG).to_radians();
         let cleared_before = self.cleared(me);
         let shot = strike(&mut balls, angle, power);
         self.shots += 1;
@@ -296,7 +296,7 @@ impl Pool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::skill::{Fixed, Pull};
+    use crate::minigames::skill::{Fixed, Pull};
 
     fn exact() -> Fixed {
         Fixed {

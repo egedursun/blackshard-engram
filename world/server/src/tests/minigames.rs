@@ -52,7 +52,7 @@ fn prompt(body: &Value) -> String {
 
 fn mover(text: &str) -> FakeTool {
     FakeTool {
-        name: crate::games::TOOL.into(),
+        name: crate::minigames::TOOL.into(),
         input: json!({ "action": "move", "move": text }),
         result: String::new(),
     }
@@ -129,7 +129,7 @@ async fn an_illegal_engram_move_is_refused_with_its_reason_and_after_three_the_l
     let game = |input: Value| {
         let fake = &sc.fake;
         let job = job.clone();
-        async move { fake.world_tool(crate::games::TOOL, input, &job).await }
+        async move { fake.world_tool(crate::minigames::TOOL, input, &job).await }
     };
     let (failed, said) = game(json!({ "action": "move", "move": "e4e5" })).await;
     assert!(failed);
@@ -181,8 +181,8 @@ async fn the_owner_pauses_and_resumes_and_an_urgent_need_pauses_until_it_is_met(
         (paused["game"]["status"].clone(), paused["game"]["pause"]["by"].clone()),
         (json!("paused"), json!("owner"))
     );
-    let a3 = crate::games::chess::parse_square("a3").unwrap();
-    let a4 = crate::games::chess::parse_square("a4").unwrap();
+    let a3 = crate::minigames::chess::parse_square("a3").unwrap();
+    let a4 = crate::minigames::chess::parse_square("a4").unwrap();
     let (status, _) = post(&sc, "/api/game/move", json!({ "path": [a3, a4] })).await;
     assert_eq!(status, 409, "no move while paused");
     let (status, resumed) = post(&sc, "/api/game/resume", json!({})).await;
@@ -200,7 +200,7 @@ async fn the_owner_pauses_and_resumes_and_an_urgent_need_pauses_until_it_is_met(
         p.game
             .as_ref()
             .and_then(|g| g.pause.clone())
-            .is_some_and(|p| p.by == crate::games::PauseBy::Need && p.need.as_deref() == Some("thirst"))
+            .is_some_and(|p| p.by == crate::minigames::PauseBy::Need && p.need.as_deref() == Some("thirst"))
     })
     .await;
     let (status, refused) = post(&sc, "/api/game/resume", json!({})).await;
@@ -218,7 +218,10 @@ async fn the_owner_pauses_and_resumes_and_an_urgent_need_pauses_until_it_is_met(
         st.life.needs.at = crate::db::now_ms();
     });
     eventually("the game picks up where it stopped", || {
-        sc.w.app.game_pane(world).game.is_some_and(|g| g.status == crate::games::GameStatus::Playing)
+        sc.w.app
+            .game_pane(world)
+            .game
+            .is_some_and(|g| g.status == crate::minigames::GameStatus::Playing)
     })
     .await;
     let now = pane(&sc).await;
@@ -242,12 +245,12 @@ async fn the_engram_offers_a_game_the_owner_answers_and_the_result_goes_to_the_l
     let (_, chat) = sc.fake.chats().last().cloned().unwrap();
     let (failed, offered) = sc
         .fake
-        .world_tool(crate::games::TOOL, json!({ "action": "offer", "game": "chess" }), &chat)
+        .world_tool(crate::minigames::TOOL, json!({ "action": "offer", "game": "chess" }), &chat)
         .await;
     assert!(!failed, "{offered}");
     let (failed, again) = sc
         .fake
-        .world_tool(crate::games::TOOL, json!({ "action": "offer", "game": "tavla" }), &chat)
+        .world_tool(crate::minigames::TOOL, json!({ "action": "offer", "game": "tavla" }), &chat)
         .await;
     assert!(failed);
     assert_eq!(again, json!("Cevap bekleyen bir teklif var."));
@@ -262,12 +265,18 @@ async fn the_engram_offers_a_game_the_owner_answers_and_the_result_goes_to_the_l
     assert!(accepted["offer"].is_null());
     let white = accepted["game"]["owner_color"] == "white";
     assert!(white, "the first game of a kind gives the owner white");
-    let sq = |s: &str| crate::games::chess::parse_square(s).unwrap();
+    let sq = |s: &str| crate::minigames::chess::parse_square(s).unwrap();
     post(&sc, "/api/game/move", json!({ "from": sq("f2"), "to": sq("f3") })).await;
-    let (failed, _) = sc.fake.world_tool(crate::games::TOOL, json!({ "action": "move", "move": "e5" }), &chat).await;
+    let (failed, _) = sc
+        .fake
+        .world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "e5" }), &chat)
+        .await;
     assert!(!failed);
     post(&sc, "/api/game/move", json!({ "from": sq("g2"), "to": sq("g4") })).await;
-    let (failed, mate) = sc.fake.world_tool(crate::games::TOOL, json!({ "action": "move", "move": "Qh4#" }), &chat).await;
+    let (failed, mate) = sc
+        .fake
+        .world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "Qh4#" }), &chat)
+        .await;
     assert!(!failed, "{mate}");
     assert!(mate["state"].as_str().unwrap().contains("Oyunu sen kazandın (şah mat)."), "{mate}");
     let over = pane(&sc).await;
@@ -284,7 +293,7 @@ async fn the_engram_offers_a_game_the_owner_answers_and_the_result_goes_to_the_l
     assert!(sc.w.app.game_note(sc.world, true).is_empty(), "a result is told once");
     let (failed, _) = sc
         .fake
-        .world_tool(crate::games::TOOL, json!({ "action": "offer", "game": "tavla" }), &chat)
+        .world_tool(crate::minigames::TOOL, json!({ "action": "offer", "game": "tavla" }), &chat)
         .await;
     assert!(!failed);
     let offer = pane(&sc).await["offer"]["offer_id"].as_i64().unwrap();
@@ -390,7 +399,7 @@ async fn darts_takes_the_owners_aimed_throws_and_the_engram_throws_its_own_from_
     let game = |input: Value| {
         let fake = &sc.fake;
         let job = job.clone();
-        async move { fake.world_tool(crate::games::TOOL, input, &job).await }
+        async move { fake.world_tool(crate::minigames::TOOL, input, &job).await }
     };
     let (failed, said) = game(json!({ "action": "move", "move": "T20" })).await;
     assert!(failed);

@@ -235,7 +235,7 @@ pub struct App {
     pub waiting: crate::waiting::Waiting,
     pub mirror: crate::mirror::Mirror,
     pub asking: crate::asking::Asking,
-    pub games: crate::games::Games,
+    pub games: crate::minigames::Games,
 }
 
 impl App {
@@ -321,7 +321,7 @@ impl App {
             waiting: crate::waiting::Waiting::default(),
             mirror: crate::mirror::Mirror::default(),
             asking: crate::asking::Asking::default(),
-            games: crate::games::Games::default(),
+            games: crate::minigames::Games::default(),
         }))
     }
 

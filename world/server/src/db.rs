@@ -420,7 +420,7 @@ pub const MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 20,
-        sql: crate::games::store::SCHEMA,
+        sql: crate::minigames::store::SCHEMA,
     },
 ];
 

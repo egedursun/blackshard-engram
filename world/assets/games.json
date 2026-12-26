@@ -1,0 +1,130 @@
+{
+ "genres": [
+  {
+   "id": "platform",
+   "name": {
+    "tr": "Platform",
+    "en": "Platform"
+   }
+  },
+  {
+   "id": "racing",
+   "name": {
+    "tr": "Yarış",
+    "en": "Racing"
+   }
+  },
+  {
+   "id": "action",
+   "name": {
+    "tr": "Aksiyon",
+    "en": "Action"
+   }
+  },
+  {
+   "id": "adventure",
+   "name": {
+    "tr": "Macera",
+    "en": "Adventure"
+   }
+  },
+  {
+   "id": "rpg",
+   "name": {
+    "tr": "Rol yapma",
+    "en": "Role-playing"
+   }
+  },
+  {
+   "id": "strategy",
+   "name": {
+    "tr": "Strateji",
+    "en": "Strategy"
+   }
+  },
+  {
+   "id": "simulation",
+   "name": {
+    "tr": "Simülasyon",
+    "en": "Simulation"
+   }
+  },
+  {
+   "id": "farming",
+   "name": {
+    "tr": "Çiftlik",
+    "en": "Farming"
+   }
+  },
+  {
+   "id": "city_building",
+   "name": {
+    "tr": "Şehir kurma",
+    "en": "City building"
+   }
+  },
+  {
+   "id": "sports",
+   "name": {
+    "tr": "Spor",
+    "en": "Sports"
+   }
+  },
+  {
+   "id": "fighting",
+   "name": {
+    "tr": "Dövüş",
+    "en": "Fighting"
+   }
+  },
+  {
+   "id": "shooter",
+   "name": {
+    "tr": "Nişancı",
+    "en": "Shooter"
+   }
+  },
+  {
+   "id": "survival",
+   "name": {
+    "tr": "Hayatta kalma",
+    "en": "Survival"
+   }
+  },
+  {
+   "id": "horror",
+   "name": {
+    "tr": "Korku",
+    "en": "Horror"
+   }
+  },
+  {
+   "id": "puzzle",
+   "name": {
+    "tr": "Bulmaca",
+    "en": "Puzzle"
+   }
+  },
+  {
+   "id": "rhythm",
+   "name": {
+    "tr": "Ritim",
+    "en": "Rhythm"
+   }
+  },
+  {
+   "id": "card",
+   "name": {
+    "tr": "Kart",
+    "en": "Card"
+   }
+  },
+  {
+   "id": "retro_arcade",
+   "name": {
+    "tr": "Retro arcade",
+    "en": "Retro arcade"
+   }
+  }
+ ]
+}
