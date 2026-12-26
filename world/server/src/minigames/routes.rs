@@ -1,0 +1,99 @@
+use std::sync::Arc;
+
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{Path, State};
+use axum::http::HeaderMap;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+
+use super::{GameMove, GameStart, PauseBy, Player};
+use crate::app::App;
+use crate::http::{failure, signed_in};
+use crate::text::Code;
+
+#[derive(Deserialize)]
+struct Answer {
+    #[serde(default)]
+    conversation_id: Option<i64>,
+}
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/api/game", get(pane).post(start))
+        .route("/api/game/move", post(owner_move))
+        .route("/api/game/{verb}", post(act))
+        .route("/api/game/offers/{id}/{verb}", post(answer))
+}
+
+fn world_of(app: &App, headers: &HeaderMap) -> Result<i64, Response> {
+    signed_in(app, headers).map(|(_, s)| s.world_id)
+}
+
+async fn run<T: serde::Serialize + Send + 'static>(app: Arc<App>, work: impl FnOnce(&Arc<App>) -> Result<T, Code> + Send + 'static) -> Response {
+    match app.blocking(work).await {
+        Ok(out) => Json(out).into_response(),
+        Err(code) => failure(code),
+    }
+}
+
+async fn pane(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let world = match world_of(&app, &headers) {
+        Ok(w) => w,
+        Err(r) => return r,
+    };
+    run(app, move |a| Ok(a.game_pane(world))).await
+}
+
+async fn start(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Json<GameStart>, JsonRejection>) -> Response {
+    let world = match world_of(&app, &headers) {
+        Ok(w) => w,
+        Err(r) => return r,
+    };
+    let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
+    run(app, move |a| a.game_start(world, &asked)).await
+}
+
+async fn owner_move(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Json<GameMove>, JsonRejection>) -> Response {
+    let world = match world_of(&app, &headers) {
+        Ok(w) => w,
+        Err(r) => return r,
+    };
+    let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
+    run(app, move |a| a.game_owner_move(world, &asked)).await
+}
+
+async fn act(State(app): State<Arc<App>>, headers: HeaderMap, Path(verb): Path<String>) -> Response {
+    let world = match world_of(&app, &headers) {
+        Ok(w) => w,
+        Err(r) => return r,
+    };
+    run(app, move |a| {
+        match verb.as_str() {
+            "roll" => return a.game_roll(world),
+            "undo" => return a.game_undo(world),
+            "ask" => return a.game_ask_again(world),
+            "pause" => a.game_pause(world, PauseBy::Owner, None)?,
+            "resume" => a.game_resume(world, PauseBy::Owner)?,
+            "resign" => a.game_resign(world, Player::Owner)?,
+            _ => return Err(Code::BadRequest),
+        }
+        Ok(a.game_pane(world))
+    })
+    .await
+}
+
+async fn answer(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, verb)): Path<(i64, String)>, body: Option<Json<Answer>>) -> Response {
+    let world = match world_of(&app, &headers) {
+        Ok(w) => w,
+        Err(r) => return r,
+    };
+    let accept = match verb.as_str() {
+        "accept" => true,
+        "decline" => false,
+        _ => return failure(Code::BadRequest),
+    };
+    let conversation = body.and_then(|Json(a)| a.conversation_id);
+    run(app, move |a| a.game_answer(world, id, accept, conversation)).await
+}

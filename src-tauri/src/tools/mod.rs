@@ -450,6 +450,13 @@ impl Hub {
         crate::chat::chat_dir(data).join("tools").join(format!("{id}.log"))
     }
 
+    fn connect_panicked(&self, id: &str, epoch: u64) {
+        let mut book = self.book();
+        if book.epoch(id) == epoch {
+            book.put_live(id, Live { state: State::Error, error: Some(crate::kept::text()), tools: Vec::new(), at: Instant::now() });
+        }
+    }
+
     async fn connect_cancellable(&self, data: Arc<UserData>, entry: ServerEntry, epoch: u64, cancelled: CancellationToken) {
         tokio::select! {
             _ = self.connect_one(data, entry, epoch) => {}
@@ -606,7 +613,13 @@ impl Hub {
         let hub = self.clone();
         let data = Arc::clone(data);
         let cancelled = self.0.connecting.lock().map(|c| c.clone()).unwrap_or_default();
-        tauri::async_runtime::spawn(async move { hub.connect_cancellable(data, entry, epoch, cancelled).await });
+        tauri::async_runtime::spawn(async move {
+            let profile = data.profile_id.clone();
+            let id = entry.id.clone();
+            if crate::kept::step("tools_connect", &profile, hub.connect_cancellable(data, entry, epoch, cancelled)).await.is_none() {
+                hub.connect_panicked(&id, epoch);
+            }
+        });
     }
 
     fn closed(&self, profile: &str) -> bool {
@@ -1390,7 +1403,10 @@ impl Hub {
                     };
                     if let Some((entry, epoch)) = next {
                         let cancelled = hub.0.connecting.lock().map(|c| c.clone()).unwrap_or_default();
-                        hub.connect_cancellable(data, entry, epoch, cancelled).await;
+                        let profile = data.profile_id.clone();
+                        if crate::kept::step("tools_connect", &profile, hub.connect_cancellable(data, entry, epoch, cancelled)).await.is_none() {
+                            hub.connect_panicked(&id, epoch);
+                        }
                     }
                 }
                 Err(message) => hub.set_live(&id, Live { state: State::Auth, error: Some(message), tools: Vec::new(), at: Instant::now() }),

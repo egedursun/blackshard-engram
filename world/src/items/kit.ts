@@ -11,12 +11,13 @@ export type MatOpts = {
   opacity?: number;
   side?: THREE.Side;
   depthWrite?: boolean;
+  single?: boolean;
 };
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
 export function mat(color: string, o: MatOpts = {}): THREE.MeshStandardMaterial {
-  const key = JSON.stringify([color, o.rough ?? 0.5, o.metal ?? 0, o.emissive ?? null, o.glow ?? 0, o.opacity ?? 1, o.side ?? 0, o.depthWrite ?? true]);
+  const key = JSON.stringify([color, o.rough ?? 0.5, o.metal ?? 0, o.emissive ?? null, o.glow ?? 0, o.opacity ?? 1, o.side ?? 0, o.depthWrite ?? true, ...(o.single ? [true] : [])]);
   let m = mats.get(key);
   if (!m) {
     const transparent = (o.opacity ?? 1) < 1;
@@ -30,6 +31,7 @@ export function mat(color: string, o: MatOpts = {}): THREE.MeshStandardMaterial 
       opacity: o.opacity ?? 1,
       side: o.side ?? THREE.FrontSide,
       depthWrite: o.depthWrite ?? !transparent,
+      forceSinglePass: o.single ?? false,
     });
     m.name = key;
     mats.set(key, m);

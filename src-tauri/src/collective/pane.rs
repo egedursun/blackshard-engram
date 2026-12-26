@@ -167,7 +167,7 @@ mod tests {
         let own = session(&conn, "Kendi");
         thread(&conn, &own, &hex(1), &hex(2), "a2a", "out");
         let id = reply(&conn, &own, json!({ "kind": "collective_reply", "peer": hex(1), "name": "Deniz", "conversation": hex(2), "message": hex(3), "reply": hex(4) }));
-        let upgraded = crate::db::guarded(&path, conn, crate::db::latest_version(), crate::db::upgrade).unwrap();
+        let upgraded = crate::db::guarded(&path, conn, all, crate::db::upgrade).unwrap();
         assert_eq!(origin_of(&upgraded, &id)["pane"], CONTACT);
         drop(upgraded);
         let snapshot = Connection::open(crate::db::before_update(&path)).unwrap();

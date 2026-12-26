@@ -492,9 +492,10 @@ describe("paying approvals", () => {
       const L = t.chat.approvals;
       expect(screen.getByText(L.payAlwaysHint(formatCredits(2_000_000)))).toBeInTheDocument();
       const always = screen.getByText(L.payAlways(formatCredits(2_000_000)));
-      expect(always).toHaveClass("md:truncate");
       expect(always).not.toHaveClass("truncate");
-      expect(always.closest("button")).toHaveClass("max-md:whitespace-normal", "max-md:basis-full");
+      expect(always).not.toHaveClass("md:truncate");
+      expect(always.closest("button")).toHaveClass("whitespace-normal", "max-md:basis-full");
+      expect(always.closest("button")).not.toHaveClass("truncate");
       await user.click(screen.getByRole("button", { name: new RegExp(L.payAlways(formatCredits(2_000_000))) }));
       expect(decide).toHaveBeenCalledWith(base.id, "always", "2000000");
       expect(screen.queryByRole("button", { name: new RegExp(L.session) })).not.toBeInTheDocument();
