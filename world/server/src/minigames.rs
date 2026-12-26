@@ -195,6 +195,8 @@ pub struct Game {
     pub asks: u32,
     pub outcome: Option<Outcome>,
     pub conversation: Option<i64>,
+    #[serde(default)]
+    pub with: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
     pub ended_at: Option<i64>,
@@ -266,6 +268,7 @@ impl Game {
             asks: 0,
             outcome: None,
             conversation: None,
+            with: None,
             created_at: now,
             updated_at: now,
             ended_at: None,

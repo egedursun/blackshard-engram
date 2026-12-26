@@ -173,6 +173,8 @@ export type { ShootOffView } from "./ShootOffView";
 export type { SkillStage } from "./SkillStage";
 export type { Snapshot } from "./Snapshot";
 export type { Sort } from "./Sort";
+export type { SpeakerPatch } from "./SpeakerPatch";
+export type { SpeakerSource } from "./SpeakerSource";
 export type { SpeechPlay } from "./SpeechPlay";
 export type { SpeechTalk } from "./SpeechTalk";
 export type { SpeechView } from "./SpeechView";
