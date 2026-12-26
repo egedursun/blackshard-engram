@@ -10,6 +10,7 @@ import { materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
 import { G, markGeometry } from "../items/kit";
 import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, type FloorPattern, type Quality } from "./theme";
+import { GREENHOUSE_ROOM, greenhouseShell } from "./greenhouse";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -628,6 +629,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       tops.add(shellFrame, domeRib(shell, "z", v), 0, 0, 0);
     }
   }
+  const greenhouse = house.rooms[GREENHOUSE_ROOM];
+  if (greenhouse) group.add(greenhouseShell(greenhouse));
   for (const p of pieces) {
     if (shell && onTerraceGlass(p.box)) continue;
     if (p.kind === "glass-partition") {

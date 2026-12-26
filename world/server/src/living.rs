@@ -15,7 +15,6 @@ use crate::life::{self, iso, LifeSettings, NoteFacts, NoteLines, Told};
 use crate::log::Field;
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, Body, JobKind, LifeLimits, NeedMinutes, NeedSetting, SettingsPatch};
-use crate::rules::bar::DRINK_KEY;
 use crate::rules::music::{GENRE_KEY, TRACK_KEY};
 use crate::rules::Rules;
 use crate::store::{self, JobRow};
@@ -37,10 +36,8 @@ fn described(code: Code, lang: Lang) -> String {
 
 pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
     let types: Vec<&str> = life::kinds().map(|k| k.name).filter(|n| !life::is_staged(n)).collect();
-    let exercises: Vec<&str> = life::EXERCISES.iter().map(|(v, _)| *v).collect();
-    let drinks: Vec<&str> = crate::rules::bar::DRINKS.iter().map(|d| d.id).collect();
     let genres: Vec<&str> = crate::music::genres().collect();
-    let live = json!({
+    let mut live = json!({
         "type": "object",
         "properties": {
             "activities": {
@@ -52,8 +49,6 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "properties": {
                         "type": { "type": "string", "enum": types },
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
-                        "exercise": { "type": "string", "enum": exercises },
-                        DRINK_KEY: { "type": "string", "enum": drinks },
                         "channel": { "type": "string", "enum": crate::tv::ids() },
                         "book": {
                             "type": "object",
@@ -79,6 +74,9 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
             "stop": { "type": "boolean", "default": false }
         }
     });
+    if let Some(props) = live["properties"]["activities"]["items"]["properties"].as_object_mut() {
+        props.extend(crate::choices::schema());
+    }
     let list = |kinds: &[&str]| json!({ "type": "array", "items": { "type": "string" } , "description": kinds.join(", ") });
     let activity = json!({
         "type": "object",
@@ -187,11 +185,9 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         let variant = if name == life::MUSIC {
             music_variant(item)?
         } else {
-            match (item.get("exercise"), item.get("channel"), item.get(DRINK_KEY)) {
-                (Some(v), _, _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
-                (_, Some(v), _) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
-                (_, _, Some(v)) if name == life::BAR && !v.is_null() => Some(v.as_str().and_then(life::drink).ok_or(Code::LiveBadInput)?),
-                _ => None,
+            match item.get("channel") {
+                Some(v) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+                _ => crate::choices::asked(name, item)?,
             }
         };
         let book = match item.get("book") {
@@ -959,6 +955,46 @@ mod tests {
                 .len(),
             7
         );
+    }
+
+    #[test]
+    fn snack_and_fruit_take_an_optional_item_by_name_from_their_own_list_and_refuse_any_other() {
+        let (asked, _) = parse_requests(
+            &json!({ "activities": [
+                { "type": "snack", "snack": "turkish_delight" },
+                { "type": "fruit", "fruit": "banana" },
+                { "type": "snack" },
+                { "type": "coffee", "snack": "turkish_delight" }
+            ] }),
+            &RULES,
+        )
+        .unwrap();
+        let variants: Vec<Option<&str>> = asked.iter().map(|r| r.variant).collect();
+        assert_eq!(variants, [Some("turkish_delight"), Some("banana"), None, None]);
+        for bad in [
+            json!({ "activities": [{ "type": "snack", "snack": "banana" }] }),
+            json!({ "activities": [{ "type": "fruit", "fruit": "potato_chips" }] }),
+            json!({ "activities": [{ "type": "snack", "snack": "cake" }] }),
+            json!({ "activities": [{ "type": "fruit", "fruit": 7 }] }),
+        ] {
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        for lang in Lang::ALL {
+            let live = tools(&RULES, lang).into_iter().find(|t| t.name == LIVE).unwrap();
+            let props = &live.input_schema["properties"]["activities"]["items"]["properties"];
+            let names = |key: &str| {
+                props[key]["enum"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_string())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(names("snack"), crate::rules::snacks::ids(crate::rules::snacks::Menu::Snack));
+            assert_eq!(names("fruit"), crate::rules::snacks::ids(crate::rules::snacks::Menu::Fruit));
+            assert_eq!(names("exercise"), life::EXERCISES.iter().map(|(v, _)| v.to_string()).collect::<Vec<_>>());
+            assert!(props["snack"].get("description").is_none() && props["fruit"].get("description").is_none());
+        }
     }
 
     #[test]

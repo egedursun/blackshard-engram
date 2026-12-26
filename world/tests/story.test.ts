@@ -32,6 +32,17 @@ describe("an activity record told as a sentence", () => {
     }
   });
 
+  it("names the snack or fruit that was eaten in the kitchen, and keeps the old line without one", () => {
+    const delight = { ...life("leisure", "snack", { type: "snack", snack: "turkish_delight" }), status: "done" };
+    expect(storyOf(delight, "tr")).toBe("Mutfakta lokum yedi");
+    expect(storyOf(delight, "en")).toBe("Ate Turkish delight in the kitchen");
+    const apple = { ...life("leisure", "fruit", { type: "fruit", fruit: "apple" }), status: "running" };
+    expect(storyOf(apple, "tr")).toBe("Mutfakta elma yiyor");
+    expect(storyOf(apple, "en")).toBe("Eating an apple in the kitchen");
+    expect(storyOf({ ...life("leisure", "snack"), status: "done" }, "en")).toBe("Had a snack from the fridge");
+    expect(storyOf({ ...life("leisure", "fruit", { type: "fruit", fruit: "potato_chips" }), status: "done" }, "en")).toBe("Ate some fruit");
+  });
+
   it("names the book of a reading with the point it reached, in its own language", () => {
     const book = { title: "Suç ve Ceza", title_en: "Crime and Punishment", author: "Fyodor Dostoyevski", genre: "klasikler" };
     const done = { ...life("leisure", "read", { type: "read", book }), status: "done", result: JSON.stringify({ status: "done", affects: "none", book: { ...book, from: 20, point: 40 } }) };
