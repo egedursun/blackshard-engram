@@ -9,8 +9,10 @@ import { looksLikeImage, prepared, shownImage } from "../media/images";
 import { agentOf, nameOf } from "./engram";
 import { FORGET_KEY_CODES, SIGN_OUT_CODES, forgetKept, lastConnection, rememberBody, rememberConnection, rememberedBody, type Autostart, type KeyPlace, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
+import { problemText } from "./problem";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
+import { OUTBOX } from "./rules";
 
 const RECOUNT_MS = 300;
 
@@ -46,6 +48,8 @@ export type Pending = { key: number; name: string; size: number; mime: string; v
 
 export type Draft = { text: string; pending: Pending[] };
 
+type Outgoing = { message: ScreenMessage; draft: Draft; conversation: number | null; timer: ReturnType<typeof setTimeout> };
+
 export type ToastInput = { tone?: ToastTone; title: string; body?: string; action?: ToastItem["action"]; ttl?: number };
 
 export type Ui = {
@@ -63,6 +67,8 @@ export type Ui = {
   renaming: number | null;
   removing: number | null;
   settingsOpen: boolean;
+  langSaving: boolean;
+  langError: string | null;
   activityOpen: boolean;
   settingsTab: string | null;
   setupFocus: number | null;
@@ -77,6 +83,7 @@ export type Ui = {
   editingSpeaker: boolean;
   dictationOff: string | null;
   dictationError: string | null;
+  netOff: boolean;
 };
 
 export function paired(list: MessageView[]): MessageView[] {
@@ -169,6 +176,9 @@ export class PanelController {
   private composer: HTMLTextAreaElement | null = null;
   private snapshots = 0;
   private drafts = new Map<number | null, Draft>();
+  private outbox = new Map<string, Outgoing>();
+  private reopening = new Set<number>();
+  private recovering: Promise<void> | null = null;
   alerts: Alerts = { waiting: true, triggers: true, proactive: true, robots: true };
 
   constructor(deps: Deps) {
@@ -191,6 +201,8 @@ export class PanelController {
       renaming: null,
       removing: null,
       settingsOpen: false,
+      langSaving: false,
+      langError: null,
       activityOpen: false,
       settingsTab: null,
       setupFocus: null,
@@ -205,12 +217,22 @@ export class PanelController {
       editingSpeaker: false,
       dictationOff: null,
       dictationError: null,
+      netOff: this.doc.defaultView?.navigator?.onLine === false,
     };
     this.doc.documentElement.lang = this.ui.lang;
     this.doc.addEventListener("visibilitychange", () => {
       this.say({ type: "visibility", visible: !this.doc.hidden });
       if (!this.doc.hidden && this.state.selected !== null) this.markRead(this.state.selected);
     });
+    const win = this.doc.defaultView;
+    win?.addEventListener?.("online", () => this.netBack());
+    win?.addEventListener?.("offline", () => this.patch({ netOff: true }));
+  }
+
+  private netBack(): void {
+    this.patch({ netOff: false });
+    if (this.state.phase === "missing") this.retryNow();
+    else this.wire?.retry?.();
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -296,8 +318,48 @@ export class PanelController {
     this.patch({ toasts: this.ui.toasts.filter((t) => t.id !== id) });
   };
 
-  private say(message: ScreenMessage): void {
-    this.wire?.send(message);
+  private say(message: ScreenMessage): boolean {
+    return this.wire?.send(message) ?? false;
+  }
+
+  private nonce(): string {
+    const bytes = new Uint8Array(16);
+    const crypto = this.doc.defaultView?.crypto ?? globalThis.crypto;
+    if (crypto?.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  private clearOutbox(): void {
+    for (const o of this.outbox.values()) clearTimeout(o.timer);
+    this.outbox.clear();
+  }
+
+  private delivered(nonce: string): void {
+    const o = this.outbox.get(nonce);
+    if (!o) return;
+    clearTimeout(o.timer);
+    this.outbox.delete(nonce);
+  }
+
+  private giveBack(nonce: string): boolean {
+    const o = this.outbox.get(nonce);
+    if (!o) return false;
+    clearTimeout(o.timer);
+    this.outbox.delete(nonce);
+    const { text, pending } = o.draft;
+    if (o.conversation === this.state.selected) {
+      if (this.ui.draft.trim() || this.ui.pending.length) return true;
+      this.ui = { ...this.ui, draft: text, pending };
+    } else if (!this.drafts.has(o.conversation)) this.drafts.set(o.conversation, { text, pending });
+    if (o.conversation === null && this.state.selected === null) this.state.waitingFresh = false;
+    return true;
+  }
+
+  private undelivered(nonce: string): void {
+    if (!this.giveBack(nonce)) return;
+    this.doneSending(false);
+    this.toast({ tone: "error", title: this.tr("sendLost"), body: this.tr("sendLostBody"), ttl: 10_000 });
   }
 
   async start(): Promise<void> {
@@ -339,6 +401,7 @@ export class PanelController {
   }
 
   dispose(): void {
+    this.clearOutbox();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     if (this.recountTimer) clearTimeout(this.recountTimer);
     this.clearOffline();
@@ -386,6 +449,8 @@ export class PanelController {
     this.snapshots = 0;
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = null;
+    this.clearOutbox();
+    this.reopening.clear();
     this.clearDrafts();
     this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: null, editingSpeaker: false };
     forgetPreviews();
@@ -420,6 +485,25 @@ export class PanelController {
     } catch (e) {
       this.fail(e);
     }
+  }
+
+  private sessionLost(given: Text | null): Promise<void> {
+    if (!this.recovering) {
+      this.recovering = this.recover(given).finally(() => {
+        this.recovering = null;
+      });
+    }
+    return this.recovering;
+  }
+
+  private async recover(given: Text | null): Promise<void> {
+    const reason = this.signOutReason(given);
+    if (reason && SIGN_OUT_CODES.includes(reason.code)) return this.toLogin(reason);
+    this.wire?.close();
+    this.wire = null;
+    const quiet = await this.signInQuietly();
+    if (quiet === true) return;
+    await this.toLogin(quiet ?? reason);
   }
 
   private signOutReason(reason: Text | null): Text | null {
@@ -490,6 +574,7 @@ export class PanelController {
   }
 
   private open(): void {
+    this.wire?.close();
     this.state.phase = "open";
     this.state.loginError = null;
     this.chosen = false;
@@ -538,11 +623,12 @@ export class PanelController {
     this.state.socket = s;
     if (s === "open") this.say({ type: "visibility", visible: !this.doc.hidden });
     if (s === "open" && this.state.selected !== null) this.say({ type: "conversation_open", conversation_id: this.state.selected });
+    if (s === "open") for (const o of this.outbox.values()) this.say(o.message);
     if (s === "closed" && this.queue.length) this.flush();
     if (s === "closed" && this.state.phase === "open") {
       void this.deps.api.session().then(
         (signed) => {
-          if (signed !== true && this.state.phase === "open") void this.toLogin(signed === false ? null : signed);
+          if (signed !== true && this.state.phase === "open") void this.sessionLost(signed === false ? null : signed);
         },
         () => {},
       );
@@ -569,6 +655,11 @@ export class PanelController {
         changed = true;
       }
       const fx = apply(this.state, env, this.doc.hidden);
+      const ev = env.event;
+      if (ev.type === "sent") this.delivered(ev.nonce);
+      if (ev.type === "refused" && ev.nonce && this.giveBack(ev.nonce)) changed = true;
+      if (ev.type === "message") this.reopening.delete(ev.conversation_id);
+      if (fx.reopen !== undefined && !this.reopening.has(fx.reopen) && this.say({ type: "conversation_open", conversation_id: fx.reopen })) this.reopening.add(fx.reopen);
       if (fx.snapshot) this.say({ type: "snapshot" });
       if (fx.read !== undefined) this.say({ type: "read", conversation_id: fx.read });
       if (fx.moved) this.moved();
@@ -576,7 +667,7 @@ export class PanelController {
       if (fx.notify) this.announce(fx.notify);
       if (fx.signOut !== undefined) {
         this.queue.length = 0;
-        void this.toLogin(fx.signOut);
+        void this.sessionLost(fx.signOut);
         return;
       }
       const e = env.event;
@@ -626,8 +717,20 @@ export class PanelController {
     } catch {
       void 0;
     }
-    this.patch({ lang });
-    if (save && this.state.phase === "open") void this.deps.api.changePreferences({ language: lang }).catch(() => {});
+    this.patch({ lang, langError: null });
+    if (save && this.state.phase === "open") void this.saveLang(lang);
+  }
+
+  private async saveLang(lang: Lang): Promise<void> {
+    this.patch({ langSaving: true });
+    try {
+      await this.deps.api.changePreferences({ language: lang });
+      this.patch({ langSaving: false });
+    } catch (e) {
+      const why = t(this.ui.lang, "languageSaveWhy", { reason: problemText(this.ui.lang, e) });
+      this.patch({ langSaving: false, langError: why });
+      if (!this.ui.settingsOpen) this.toast({ tone: "error", title: t(this.ui.lang, "languageSaveFailed"), body: why });
+    }
   }
 
   setQuery(query: string): void {
@@ -672,7 +775,7 @@ export class PanelController {
   fail(e: unknown): void {
     if (e instanceof ApiError && e.status === 401) {
       if (this.queue.length) this.flush();
-      if (this.state.phase === "open") void this.toLogin(e.text);
+      if (this.state.phase === "open") void this.sessionLost(e.text);
       return;
     }
     this.state.notice = e instanceof ApiError ? e.text : null;
@@ -857,7 +960,7 @@ export class PanelController {
     try {
       await this.deps.api.remove(id);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) void this.toLogin(e.text);
+      if (e instanceof ApiError && e.status === 401) void this.sessionLost(e.text);
       throw e;
     }
     this.dropDraft(id);
@@ -1030,14 +1133,18 @@ export class PanelController {
       (this.deps.askPermission ?? systemPermission(this.doc))();
     }
     const s = this.state;
-    const attachments = this.ui.pending.filter((p) => p.view).map((p) => p.view!.attachment_id);
+    const sent = this.ui.pending.filter((p) => p.view);
+    const attachments = sent.map((p) => p.view!.attachment_id);
+    const nonce = this.nonce();
     const message: ScreenMessage = {
       type: now && s.chat.answering ? "send_now" : "send",
       text,
       ...(s.selected !== null ? { conversation_id: s.selected } : {}),
       ...(attachments.length ? { attachments } : {}),
+      nonce,
     };
     if (s.selected === null) s.waitingFresh = true;
+    this.outbox.set(nonce, { message, draft: { text: this.ui.draft, pending: sent }, conversation: s.selected, timer: setTimeout(() => this.undelivered(nonce), OUTBOX.waitMs) });
     this.say(message);
     s.notice = null;
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
@@ -1092,7 +1199,7 @@ export class PanelController {
   stop(): void {
     const answering = this.state.chat.answering;
     if (!answering) return;
-    this.say({ type: "stop", conversation_id: answering.conversation_id });
+    if (!this.say({ type: "stop", conversation_id: answering.conversation_id })) this.toast({ tone: "error", title: this.tr("stopOffline"), body: this.tr("stopOfflineBody") });
   }
 
   overlayOpen(): boolean {

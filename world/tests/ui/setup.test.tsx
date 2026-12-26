@@ -34,6 +34,9 @@ describe("first run and setup", () => {
     await settle();
     expect(r.api.addConnection).toHaveBeenLastCalledWith({ name: "Ev profili", base_url: "http://127.0.0.1:7731" });
     const secret = r.$("[data-secret]")!;
+    expect(secret.querySelector("[data-config-preview]"), "the raw setting is an optional detail, folded at first").toBeNull();
+    expect(r.$("[data-first-run]")!.textContent).not.toMatch(/7732|ilk açılan profil/);
+    fireEvent.click(within(secret).getByRole("button", { name: /Kopyalanan ayarı göster/ }));
     expect(secret.querySelector("[data-config-preview]")!.textContent).toContain('"url": "http://127.0.0.1:7740/mcp"');
     expect(secret.querySelector("[data-config-preview]")!.textContent).not.toContain("gizli-deger-123");
     expect(secret.textContent).toContain("yalnızca şimdi gösterilir");
@@ -86,7 +89,7 @@ describe("first run and setup", () => {
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();
     expect(r.$('[data-step="1"]')!.getAttribute("data-state")).toBe("failed");
-    expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap vermiyor. BlackShard açık mı ve “Sunucuyu aç” açık mı bak. İkinci bir profilin adresi 7732 gibi başka bir bağlantı noktasıdır.");
+    expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap vermiyor. BlackShard açık mı ve “Sunucuyu aç” açık mı bak. Birden çok profilin varsa bağlamak istediğin profilin adresini kullandığından emin ol.");
     expect(r.$('[data-step="1"]')!.textContent).not.toContain("API modeli");
     expect(r.$('[data-step="1"] [data-step-badge]')!.getAttribute("data-slot")).toBe("badge");
     expect(r.$('[data-step="1"] [data-step-badge]')!.className).toContain("text-warning");
@@ -151,14 +154,14 @@ describe("settings", () => {
       "Görünüm, ses ve dil",
       "Sunucu ve bağlantılar",
     ]);
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Işınlanma/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Işınlanma/ }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "İhtiyaçlar" }));
     expect(dialog.querySelector("[data-life-pending]")).not.toBeNull();
     fireEvent.click(within(dialog).getByRole("tab", { name: "Görünüm, ses ve dil" }));
     fireEvent.click(within(dialog).getByRole("radio", { name: /Kadın/ }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Sessizlik biter azalt" }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Sessiz saatlerin bitişi" }), { target: { value: "8" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 }, body: "female" });
@@ -177,10 +180,10 @@ describe("settings", () => {
     await settle();
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Saat/ }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Birim" }), { target: { value: "hour" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Uyanma aralığı artır" }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "Sohbet ve hafıza" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Özet sıklığı artır" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sohbet özeti artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ wake: { unit: "hour", every: 6 }, summary_every: 6 });

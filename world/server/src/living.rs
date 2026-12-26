@@ -378,23 +378,23 @@ fn record_json(r: &ActivityRecord) -> Value {
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
         let db = self.db();
-        let Ok(tx) = db.unchecked_transaction() else {
-            self.note("life_write_failed", &[("world", Field::Num(world))]);
-            return;
-        };
-        for write in writes {
-            let done = match &write {
-                LifeWrite::Row(row) => activity::save_life(&tx, row),
-                LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
-                LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
-                LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
-            };
-            if done.is_err() {
-                self.note("life_write_failed", &[("world", Field::Num(world))]);
+        let saved = db.unchecked_transaction().and_then(|tx| {
+            for write in &writes {
+                match write {
+                    LifeWrite::Row(row) => activity::save_life(&tx, row),
+                    LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
+                    LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
+                    LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
+                }?;
             }
-        }
-        if tx.commit().is_err() {
-            self.note("life_write_failed", &[("world", Field::Num(world))]);
+            tx.commit()
+        });
+        if saved.is_err() {
+            self.metrics.store_failed("life_write");
+            self.note(
+                "life_write_failed",
+                &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
+            );
         }
     }
 
@@ -531,8 +531,8 @@ impl App {
 
     pub fn life_told(&self, world: i64, told: &crate::note::Told) {
         let db = self.db();
-        let _ = activity::mark_noted(&db, &told.activities);
-        let _ = activity::tell_leftovers(&db, world, &told.leftovers);
+        self.kept("life_told", activity::mark_noted(&db, &told.activities));
+        self.kept("life_told", activity::tell_leftovers(&db, world, &told.leftovers));
     }
 
     pub fn here_note(&self, world: i64) -> NoteLines {

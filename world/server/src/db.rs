@@ -1219,4 +1219,109 @@ mod tests {
         assert!(packed.len() < text.len());
         assert_eq!(unpack(&packed), text);
     }
+
+    fn user_tables(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name")
+            .unwrap();
+        let names: Vec<String> = stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        names
+            .into_iter()
+            .filter(|name| name != crate::rules::STEPS_TABLE && !names_shadow(conn, name))
+            .collect()
+    }
+
+    fn names_shadow(conn: &Connection, name: &str) -> bool {
+        let virtuals: Vec<String> = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL%'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        virtuals.iter().any(|v| name.starts_with(&format!("{v}_")))
+    }
+
+    fn seed(conn: &Connection, rows: i64) -> Vec<(String, i64)> {
+        conn.execute_batch("PRAGMA foreign_keys = OFF;").unwrap();
+        let mut seeded = Vec::new();
+        for table in user_tables(conn) {
+            let columns: Vec<(String, String)> = conn
+                .prepare(&format!("PRAGMA table_info(\"{table}\")"))
+                .unwrap()
+                .query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            let names = columns.iter().map(|(n, _)| format!("\"{n}\"")).collect::<Vec<_>>().join(", ");
+            let mut inserted = 0;
+            for row in 1..=rows {
+                let values = columns
+                    .iter()
+                    .map(|(name, kind)| {
+                        let kind = kind.to_ascii_uppercase();
+                        if kind.contains("INT") || kind.contains("REAL") {
+                            row.to_string()
+                        } else if kind.contains("BLOB") {
+                            "zeroblob(4)".to_string()
+                        } else if name.contains("json") || name.ends_with("_ids") || name == "data" || name == "args" {
+                            "'{}'".to_string()
+                        } else {
+                            format!("'{name} {row}'")
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if conn.execute(&format!("INSERT INTO \"{table}\" ({names}) VALUES ({values})"), []).is_ok() {
+                    inserted += 1;
+                }
+            }
+            if inserted > 0 {
+                seeded.push((table, inserted));
+            }
+        }
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        seeded
+    }
+
+    fn count(conn: &Connection, table: &str) -> i64 {
+        conn.query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_data_folder_from_every_older_world_opens_after_a_backup_and_keeps_its_rows() {
+        let latest = MIGRATIONS.last().unwrap().version;
+        for from in 1..latest {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join(crate::rules::DB_FILE);
+            let seeded = {
+                private_file(&path).unwrap();
+                let conn = Connection::open(&path).unwrap();
+                let upto: Vec<Migration> = MIGRATIONS
+                    .iter()
+                    .filter(|m| m.version <= from)
+                    .map(|m| Migration {
+                        version: m.version,
+                        sql: m.sql,
+                    })
+                    .collect();
+                migrate(&conn, None, &upto).unwrap();
+                seed(&conn, 3)
+            };
+            assert!(
+                seeded.len() * 2 >= user_tables(&Connection::open(&path).unwrap()).len(),
+                "v{from}: most tables take seed rows: {seeded:?}"
+            );
+            let conn = open(&path).unwrap_or_else(|e| panic!("a v{from} world opens in this version: {e}"));
+            assert_eq!(version(&conn).unwrap(), latest, "v{from} reaches the latest schema");
+            let kept = backups(&path);
+            assert_eq!(kept.len(), 1, "v{from}: one backup is taken before the upgrade");
+            let old = Connection::open(&kept[0]).unwrap();
+            assert_eq!(version(&old).unwrap(), from, "the backup is the v{from} database as it was");
+            for (table, rows) in &seeded {
+                assert_eq!(count(&old, table), *rows, "v{from}: the backup keeps {table}");
+                assert_eq!(count(&conn, table), *rows, "v{from}: the upgrade keeps every row of {table}");
+            }
+        }
+    }
 }

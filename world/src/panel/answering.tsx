@@ -17,7 +17,7 @@ import { cn } from "../ui/utils";
 import { controls, type PermissionRule, type Permissions, type Specter, type SpecterBook } from "./controls-api";
 import { useControlWords, type ControlWords } from "./controls-words";
 import { usePanel } from "./hooks";
-import { problemOf, sayProblem } from "./library-api";
+import { problemText } from "./problem";
 
 export const RULES_PAGE = 8;
 
@@ -77,7 +77,7 @@ export function SpecterPicker({ value, onChange }: { value: string | null; onCha
     setError(null);
     controls.specters().then(
       (found) => on && setBook(found),
-      (err) => on && setError(sayProblem(problemOf(err), lang)),
+      (err) => on && setError(problemText(lang, err)),
     );
     return () => {
       on = false;
@@ -89,7 +89,7 @@ export function SpecterPicker({ value, onChange }: { value: string | null; onCha
     <div className="space-y-5">
       <Field title={w.specter.title} description={w.specter.body}>
         {error ? (
-          <LoadError compact title={w.specter.failed} detail={error} onRetry={() => setRound((n) => n + 1)} />
+          <LoadError compact title={w.specter.failed} hint={error} onRetry={() => setRound((n) => n + 1)} />
         ) : book === null ? (
           <Delayed>
             <ListSkeleton rows={3} lines={2} lead />
@@ -238,7 +238,7 @@ export function PermissionRules() {
     setError(null);
     controls.permissions().then(
       (found) => on && setData(found),
-      (err) => on && setError(sayProblem(problemOf(err), lang)),
+      (err) => on && setError(problemText(lang, err)),
     );
     return () => {
       on = false;
@@ -252,7 +252,7 @@ export function PermissionRules() {
           {w.readOnly}
         </Note>
         {error ? (
-          <LoadError compact title={w.failed} detail={error} onRetry={() => setRound((n) => n + 1)} />
+          <LoadError compact title={w.failed} hint={error} onRetry={() => setRound((n) => n + 1)} />
         ) : data === null ? (
           <Delayed>
             <ListSkeleton rows={3} lines={1} />
