@@ -12,6 +12,7 @@ use crate::life::{self, EXERCISE, EXERCISES, LEISURE, LIFE};
 use crate::path::{along, distance, length};
 use crate::protocol::{Body, JobKind, Point, ScreenMessage};
 use crate::robots::AGENT_STATUS;
+use crate::rules::chores::CHORE_FIXTURES;
 use crate::rules::{AGENT, RULES};
 use crate::store::{self, JobRow, NewJob};
 use crate::testkit::fake::FakeApproval;
@@ -752,9 +753,12 @@ fn the_screen_can_never_send_an_approval_to_the_world() {
 fn corridor_pastimes_take_every_copy_the_layout_file_has() {
     let file: Value = serde_json::from_str(crate::layout::SOURCE).unwrap();
     let corridor: Vec<&Value> = file["items"].as_array().unwrap().iter().filter(|i| i["room"] == "koridor").collect();
-    let kinds: BTreeSet<&str> = corridor.iter().map(|i| i["item"].as_str().unwrap()).collect();
+    let chores: BTreeSet<&str> = CHORE_FIXTURES.into_iter().collect();
+    let fixtures: BTreeSet<&str> = corridor.iter().map(|i| i["item"].as_str().unwrap()).filter(|k| chores.contains(k)).collect();
+    assert_eq!(fixtures, BTreeSet::from(["cleaning_closet", "trash_chute"]), "the corridor's chore fixtures");
+    let kinds: BTreeSet<&str> = corridor.iter().map(|i| i["item"].as_str().unwrap()).filter(|k| !chores.contains(k)).collect();
     let pastimes: BTreeSet<&str> = LEISURE.iter().map(|(_, item)| *item).collect();
-    assert!(kinds.is_subset(&pastimes), "every corridor item is a pastime: {kinds:?}");
+    assert!(kinds.is_subset(&pastimes), "every other corridor item is a pastime: {kinds:?}");
     let mut many = 0;
     for kind in &kinds {
         let in_file: Vec<&str> = corridor.iter().filter(|i| i["item"] == *kind).map(|i| i["id"].as_str().unwrap()).collect();
