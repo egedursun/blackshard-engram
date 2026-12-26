@@ -583,7 +583,7 @@ impl Stage {
         None
     }
 
-    fn wander_path(&mut self, here: Point, pleasant: bool, reach: f64, now: i64) -> Option<(Vec<Point>, &'static Item)> {
+    fn wander_path(&mut self, here: Point, pleasant: bool, reach: f64, tries: usize, now: i64) -> Option<(Vec<Point>, &'static Item)> {
         let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
         let open = |st: &Self, i: &&'static Item| {
             let p = point(i.stand);
@@ -605,7 +605,7 @@ impl Stage {
         far.truncate(FAR_POOL);
         let pools = if pleasant { [nice, near, far] } else { [near, far, Vec::new()] };
         for mut pool in pools {
-            for _ in 0..TRIES {
+            for _ in 0..tries {
                 if pool.is_empty() {
                     break;
                 }
@@ -692,7 +692,7 @@ impl Stage {
             "stay" => return if tired { Err(Miss::Tired) } else { Ok(Plan::Stay) },
             "wander" => {
                 let pleasant = tired && self.faced(here);
-                let (path, item) = self.wander_path(here, pleasant, reach, now).ok_or(Miss::NoRoute)?;
+                let (path, item) = self.wander_path(here, pleasant, reach, TRIES, now).ok_or(Miss::NoRoute)?;
                 return Ok(Plan::Walk(path, None, None, Some(item)));
             }
             _ => {}
@@ -847,7 +847,8 @@ impl Stage {
 
     fn walk_off(&mut self, here: Point, faced: bool, now: i64, out: &mut Out) {
         let reach = self.reach(here);
-        let near = match self.wander_path(here, false, reach, now) {
+        let tries = if faced { TRIES } else { usize::MAX };
+        let near = match self.wander_path(here, false, reach, tries, now) {
             Some((path, item)) => Some((path, Some(item))),
             None => self.step_out(here).map(|path| (path, None)),
         };
@@ -867,7 +868,7 @@ impl Stage {
             }
         }
         if reach.is_finite() {
-            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, now) {
+            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, TRIES, now) {
                 self.life.widened += 1;
                 self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
                 self.beat_walk(path, now, out);
@@ -2842,7 +2843,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0xcb7c_9591_a4c9_71e1;
+    const SEEDED_DAY: u64 = 0x11d5_338a_8271_49fa;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -3395,6 +3396,36 @@ mod tests {
                     assert!(
                         walk.is_some_and(|w| w <= due),
                         "{at} the agent was left facing away and walked off at {walk:?}, not by {due}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn left_facing_away_at_the_last_stop_of_any_activity_the_agent_walks_off_at_the_first_try() {
+        for kind in life::kinds() {
+            for copy in life::spots_of(kind.name, None) {
+                let Some(end) = life::stops(kind.name, copy).last().copied() else {
+                    continue;
+                };
+                let facing = crate::body::heading_of(point(copy.stand), point(copy.look));
+                if !house().grid.is_free(end) || facing.is_some_and(|f| faces_room(end, f, &RULES)) {
+                    continue;
+                }
+                for seed in 0..8 {
+                    let mut st = stage(quiet());
+                    st.life.rng = life::Seeded::new(seed, 1);
+                    let a = st.actors.get_mut(AGENT).unwrap();
+                    a.at = end;
+                    a.facing = facing;
+                    let mut out = Out::default();
+                    st.walk_off(end, false, 60_000, &mut out);
+                    assert!(
+                        out.events.iter().any(|e| matches!(e, ServerEvent::ActorMove(m) if m.actor == AGENT)),
+                        "{} at {} with seed {seed}: left facing away at {end:?}, the agent found no way out",
+                        kind.name,
+                        copy.id
                     );
                 }
             }
