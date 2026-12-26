@@ -416,6 +416,13 @@ fn record_json(r: &ActivityRecord) -> Value {
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
         let db = self.db();
+        let chores: Vec<_> = writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(row) => crate::chores::event_of(row),
+                _ => None,
+            })
+            .collect();
         let saved = db.unchecked_transaction().and_then(|tx| {
             for write in &writes {
                 match write {
@@ -426,15 +433,30 @@ impl App {
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
                 }?;
             }
-            tx.commit()
+            let view = crate::chores::apply(&tx, world, &chores, self.chores_now())?;
+            tx.commit()?;
+            Ok(view)
         });
-        if saved.is_err() {
-            self.metrics.store_failed("life_write");
-            self.note(
-                "life_write_failed",
-                &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
-            );
+        drop(db);
+        match saved {
+            Ok(Some(view)) => self.emit(world, crate::protocol::ServerEvent::Chores(view)),
+            Ok(None) => {}
+            Err(_) => {
+                self.metrics.store_failed("life_write");
+                self.note(
+                    "life_write_failed",
+                    &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
+                );
+            }
         }
+    }
+
+    pub fn chores_now(&self) -> i64 {
+        now_ms() + self.clock_skew.load(Ordering::SeqCst)
+    }
+
+    pub fn chores_of(&self, world: i64) -> crate::protocol::ChoresView {
+        crate::chores::load(&self.db(), world).map(|s| crate::chores::view(&s)).unwrap_or_default()
     }
 
     pub fn life_settings_of(&self, world: i64) -> LifeSettings {
@@ -597,6 +619,9 @@ impl App {
             seen.drunk = self.stored_drunk(world, self.held_life_clock().unwrap_or(now) + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
         }
+        seen.chores = crate::chores::load(&self.db(), world)
+            .map(|s| crate::chores::due(&s, self.chores_now()))
+            .unwrap_or_default();
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
     }
 

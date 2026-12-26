@@ -32,7 +32,7 @@ describe("the animation code loads after the scene starts", () => {
     expect(movesReady()).toBe(false);
     expect(hasMove("think")).toBe(false);
     const before = ids.map((id) => groupOf(id));
-    const shown = (g: string | null) => (g === "tool" || g === "activity" || g === "idle_time" || g === "general" ? g : null);
+    const shown = (g: string | null) => (g === "tool" || g === "activity" || g === "idle_time" || g === "chore" || g === "general" ? g : null);
     expect(before.map(shown)).toEqual(after.map(shown));
   });
 

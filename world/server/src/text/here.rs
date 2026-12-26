@@ -169,7 +169,11 @@ pub const DOING: [(&str, &str, &str); 71] = [
     ("aquarium", "akvaryumdaki balıkları besliyorum", "I am feeding the fish in the aquarium"),
     ("swing", "asılı koltukta sallanıyorum", "I am swinging in the hanging chair"),
     ("telescope", "teleskopla uzaya bakıyorum", "I am looking through the telescope"),
-    ("laundry", "dönen çamaşırları izliyorum", "I am watching the laundry spin"),
+    (
+        "laundry",
+        "çamaşır makinesinde çamaşır yıkıyorum",
+        "I am washing the laundry in the washing machine",
+    ),
     ("chess", "satranç oynuyorum", "I am playing chess"),
     (
         "board_game",

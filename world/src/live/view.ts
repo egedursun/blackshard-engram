@@ -32,7 +32,7 @@ export function stateOf(animation: string | null, walking: boolean, open: boolea
   const named = STATE[animation];
   if (named) return named;
   const group = groupOf(animation);
-  if (group === "tool" || group === "activity" || group === "idle_time") return "working";
+  if (group === "tool" || group === "activity" || group === "idle_time" || group === "chore") return "working";
   return "idle";
 }
 

@@ -890,12 +890,15 @@ impl Stage {
                 return;
             }
         }
-        if reach.is_finite() {
-            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, TRIES, now) {
-                self.life.widened += 1;
-                self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
-                self.beat_walk(path, now, out);
-            }
+        let wider = if reach.is_finite() {
+            self.wander_path(here, false, f64::INFINITY, TRIES, now)
+        } else {
+            None
+        };
+        if let Some((path, item)) = wider.or_else(|| self.wander_path(here, true, f64::INFINITY, TRIES, now)) {
+            self.life.widened += 1;
+            self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
+            self.beat_walk(path, now, out);
         }
     }
 
@@ -969,7 +972,11 @@ impl Stage {
         LifeRow {
             id: act.id,
             world_id: self.life.world,
-            kind: if act.kind.class == Class::Leisure { "leisure" } else { "life" },
+            kind: match act.kind.class {
+                Class::Leisure => "leisure",
+                Class::Chore => "chore",
+                Class::Need(_) => "life",
+            },
             activity: act.kind.name,
             variant: act.variant,
             item: life::item_of(act.kind.name, act.variant),
@@ -999,7 +1006,7 @@ impl Stage {
             Phase::Walking { arrive } => {
                 let value = match act.kind.class {
                     Class::Need(n) => self.life_values(arrive)[n],
-                    Class::Leisure => 0.0,
+                    Class::Leisure | Class::Chore => 0.0,
                 };
                 (None, Some(arrive + self.duration_from(act.kind, act.planned_ms, value)))
             }
@@ -1182,7 +1189,7 @@ impl Stage {
         let Some(mut act) = self.life.running.take() else { return };
         let value = match act.kind.class {
             Class::Need(n) => values[n],
-            Class::Leisure => 0.0,
+            Class::Leisure | Class::Chore => 0.0,
         };
         let end = at + self.duration_from(act.kind, act.planned_ms, value);
         act.phase = Phase::Running { start: at, end };
@@ -1273,7 +1280,7 @@ impl Stage {
         match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_some() => Some((values[n] - act.begin_value).max(0.0)),
             Class::Need(_) => Some(0.0),
-            Class::Leisure => None,
+            Class::Leisure | Class::Chore => None,
         }
     }
 
@@ -1389,7 +1396,7 @@ impl Stage {
                 self.drank(&act, now);
                 let gained = match act.kind.class {
                     Class::Need(n) => Some(self.meet_need(&act, n, end - start, values[n])),
-                    Class::Leisure => None,
+                    Class::Leisure | Class::Chore => None,
                 };
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
                 if let Some(a) = self.actors.get_mut(AGENT) {
@@ -1919,7 +1926,7 @@ impl Stage {
                 Phase::Walking { arrive } => {
                     let v = match act.kind.class {
                         Class::Need(n) => values[n],
-                        Class::Leisure => 0.0,
+                        Class::Leisure | Class::Chore => 0.0,
                     };
                     arrive + self.duration_from(act.kind, act.planned_ms, v)
                 }
@@ -1951,7 +1958,7 @@ impl Stage {
             t += walk_ms(pos, stops[0]);
             let v = match act.kind.class {
                 Class::Need(n) => values[n],
-                Class::Leisure => 0.0,
+                Class::Leisure | Class::Chore => 0.0,
             };
             let end = t + self.duration_from(act.kind, act.planned_ms, v);
             found.push((act.id, Some(end)));
@@ -3271,7 +3278,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x3bb5_a604_fc84_ec2b;
+    const SEEDED_DAY: u64 = 0x6890_9225_4cf9_965f;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
