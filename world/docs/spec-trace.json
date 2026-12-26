@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:765",
+     "at": "server/src/text.rs:767",
      "has": "pub enum Lang"
     }
    ],
@@ -4824,7 +4824,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:387",
+     "at": "server/src/text.rs:389",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4871,7 +4871,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:389",
+     "at": "server/src/text.rs:391",
      "has": "(\"Tokum\""
     }
    ],
@@ -4888,7 +4888,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:395",
+     "at": "server/src/text.rs:397",
      "has": "(\"Susamadım\""
     },
     {
@@ -4911,7 +4911,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:401",
+     "at": "server/src/text.rs:403",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4934,7 +4934,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:407",
+     "at": "server/src/text.rs:409",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4958,7 +4958,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:413",
+     "at": "server/src/text.rs:415",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4981,7 +4981,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:419",
+     "at": "server/src/text.rs:421",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -5004,7 +5004,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:425",
+     "at": "server/src/text.rs:427",
      "has": "(\"Zindeyim\""
     },
     {
@@ -8511,7 +8511,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:291",
+     "at": "server/src/text.rs:292",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8553,7 +8553,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:297",
+     "at": "server/src/text.rs:298",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -9075,7 +9075,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:290",
+     "at": "server/src/text.rs:291",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9097,7 +9097,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:859",
+     "at": "server/src/text.rs:861",
      "has": "pub fn wake_words"
     }
    ],
@@ -9607,7 +9607,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:816",
+     "at": "server/src/text.rs:818",
      "has": "pub fn memory_words"
     }
    ],
@@ -9934,7 +9934,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:345",
+     "at": "server/src/text.rs:346",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -10052,7 +10052,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:299",
+     "at": "server/src/text.rs:300",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10283,7 +10283,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:317",
+     "at": "server/src/text.rs:318",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10360,7 +10360,7 @@
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:300",
+     "at": "server/src/text.rs:301",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -17229,7 +17229,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:387",
+     "at": "server/src/text.rs:389",
      "has": "pub const NEED_LABELS"
     },
     {
