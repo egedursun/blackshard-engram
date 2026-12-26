@@ -100,22 +100,37 @@ impl Player {
 #[serde(rename_all = "snake_case")]
 pub enum GameStatus {
     Offered,
+    Ready,
     Playing,
     Paused,
     Over,
     Declined,
     Withdrawn,
+    Discarded,
 }
 
 impl GameStatus {
+    pub const ALL: [GameStatus; 8] = [
+        GameStatus::Offered,
+        GameStatus::Ready,
+        GameStatus::Playing,
+        GameStatus::Paused,
+        GameStatus::Over,
+        GameStatus::Declined,
+        GameStatus::Withdrawn,
+        GameStatus::Discarded,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             GameStatus::Offered => "offered",
+            GameStatus::Ready => "ready",
             GameStatus::Playing => "playing",
             GameStatus::Paused => "paused",
             GameStatus::Over => "over",
             GameStatus::Declined => "declined",
             GameStatus::Withdrawn => "withdrawn",
+            GameStatus::Discarded => "discarded",
         }
     }
 
@@ -186,6 +201,8 @@ pub struct Game {
     pub told: bool,
     #[serde(default)]
     pub moved_at: Option<i64>,
+    #[serde(default)]
+    pub options: GameOptions,
 }
 
 impl Game {
@@ -219,6 +236,7 @@ impl Game {
             ended_at: None,
             told: false,
             moved_at: None,
+            options: GameOptions::default(),
         }
     }
 
@@ -292,7 +310,25 @@ impl Game {
     }
 
     pub fn turn(&self) -> Option<Player> {
-        (self.status == GameStatus::Playing).then(|| self.player_of(self.to_move()))
+        matches!(self.status, GameStatus::Playing | GameStatus::Ready).then(|| self.player_of(self.to_move()))
+    }
+
+    pub fn start_if_moved(&mut self, now: i64) -> bool {
+        if self.status != GameStatus::Ready || self.ply() == 0 {
+            return false;
+        }
+        self.status = GameStatus::Playing;
+        self.created_at = now;
+        true
+    }
+
+    pub fn discard(&mut self, now: i64) {
+        self.status = GameStatus::Discarded;
+        self.outcome = None;
+        self.pause = None;
+        self.told = true;
+        self.ended_at = Some(now);
+        self.updated_at = now;
     }
 
     pub fn ply(&self) -> usize {
@@ -611,6 +647,7 @@ pub struct GameView {
     pub stalled: bool,
     pub pause: Option<Pause>,
     pub outcome: Option<Outcome>,
+    pub options: GameOptions,
     pub score: Score,
     pub chess: Option<ChessView>,
     pub dama: Option<DamaView>,
@@ -626,6 +663,7 @@ pub struct GameView {
 pub struct OfferView {
     pub offer_id: i64,
     pub kind: GameKind,
+    pub options: GameOptions,
     pub created_at: i64,
 }
 
@@ -640,10 +678,36 @@ pub struct GameStart {
     pub kind: GameKind,
     #[serde(default)]
     #[ts(optional)]
+    pub options: Option<GameOptions>,
+    #[serde(default)]
+    #[ts(optional)]
     pub color: Option<Color>,
     #[serde(default)]
     #[ts(optional)]
     pub conversation_id: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct GameOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub start: Option<u32>,
+}
+
+impl GameOptions {
+    pub fn is_empty(&self) -> bool {
+        self.start.is_none()
+    }
+
+    pub fn check(self, kind: GameKind) -> Result<GameOptions, GameWords> {
+        if let Some(start) = self.start {
+            if kind != GameKind::Darts || !crate::rules::minigames::DART_STARTS.contains(&start) {
+                return Err(GameWords::BadOptions);
+            }
+        }
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, TS)]
@@ -690,4 +754,24 @@ pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     GameStart::export_all(config).map_err(|e| e.to_string())?;
     GameMove::export_all(config).map_err(|e| e.to_string())?;
     GamePane::export_all(config).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_are_checked_per_kind() {
+        let darts = GameOptions { start: Some(501) };
+        assert_eq!(darts.check(GameKind::Darts), Ok(darts));
+        assert_eq!(GameOptions { start: Some(301) }.check(GameKind::Darts), Ok(GameOptions { start: Some(301) }));
+        assert_eq!(GameOptions { start: Some(401) }.check(GameKind::Darts), Err(GameWords::BadOptions));
+        assert_eq!(darts.check(GameKind::Chess), Err(GameWords::BadOptions));
+        assert_eq!(GameOptions::default().check(GameKind::Pool), Ok(GameOptions::default()));
+        assert!(
+            serde_json::from_value::<GameOptions>(serde_json::json!({ "size": 9 })).is_err(),
+            "an unknown option is refused"
+        );
+        assert_eq!(serde_json::to_value(GameOptions::default()).unwrap(), serde_json::json!({}));
+    }
 }

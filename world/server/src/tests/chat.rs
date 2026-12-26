@@ -472,6 +472,28 @@ async fn each_conversation_has_its_own_speaker_and_a_game_keeps_whom_it_was_star
     )
     .await;
     assert_eq!(status, 200, "{started}");
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![FakeTool {
+            name: crate::minigames::TOOL.into(),
+            input: json!({ "action": "move", "move": "e7e5" }),
+            result: String::new(),
+        }],
+        ..Turn::default()
+    });
+    let (status, moved) = call(
+        &sc.w,
+        &sc.cookie,
+        reqwest::Method::POST,
+        "/api/game/move",
+        Some(json!({ "from": 12, "to": 28 })),
+    )
+    .await;
+    assert_eq!(status, 200, "{moved}");
+    eventually("the game is under way", || {
+        sc.w.app.game_pane(world).game.and_then(|g| g.chess).is_some_and(|c| c.moves == ["e4", "e5"])
+    })
+    .await;
 
     let second = ask(&mut sc, "Selam, ben Kumsal.", None).await;
     let kumsal = second["event"]["conversation_id"].as_i64().unwrap();

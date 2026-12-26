@@ -10945,7 +10945,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:506",
+     "at": "server/src/db.rs:510",
      "has": "pub fn now_ms"
     }
    ],
@@ -10962,11 +10962,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:800",
+     "at": "server/src/db.rs:804",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:816",
+     "at": "server/src/db.rs:820",
      "has": "pub fn pack_messages"
     },
     {
@@ -11293,7 +11293,7 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:656",
+     "at": "server/src/db.rs:660",
      "has": "pub fn migrate"
     },
     {
@@ -11301,7 +11301,7 @@
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:678",
+     "at": "server/src/db.rs:682",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
@@ -11378,11 +11378,11 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:786",
+     "at": "server/src/db.rs:790",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:797",
+     "at": "server/src/db.rs:801",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
@@ -11956,11 +11956,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:510",
+     "at": "server/src/db.rs:514",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:520",
+     "at": "server/src/db.rs:524",
      "has": "pub fn private_file"
     }
    ],
