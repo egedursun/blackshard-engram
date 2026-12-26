@@ -39,7 +39,7 @@ pub const ROOMS: [Room; 18] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 82] = [
+pub const ITEMS: [(&str, &str, &str); 83] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -112,6 +112,7 @@ pub const ITEMS: [(&str, &str, &str); 82] = [
     ("treadmill", "koşu bandı", "treadmill"),
     ("tv", "televizyon", "television"),
     ("typewriter", "daktilo", "typewriter"),
+    ("vanity", "makyaj masası", "vanity table"),
     ("violin", "keman sehpası", "violin stand"),
     ("wardrobe", "gardırop", "wardrobe"),
     ("washbasin", "aynalı lavabo", "mirrored washbasin"),
@@ -124,7 +125,7 @@ pub const ITEMS: [(&str, &str, &str); 82] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 59] = [
+pub const DOING: [(&str, &str, &str); 70] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -197,6 +198,17 @@ pub const DOING: [(&str, &str, &str); 59] = [
         "I am making Turkish coffee on hot sand and drinking it",
     ),
     ("ice_cream", "terasta dondurma yiyorum", "I am having ice cream on the terrace"),
+    ("face_wash", "lavaboda yüzümü yıkıyorum", "I am washing my face at the washbasin"),
+    ("shave", "lavaboda tıraş oluyorum", "I am shaving at the washbasin"),
+    ("beard_trim", "lavaboda sakalımı düzeltiyorum", "I am trimming my beard at the washbasin"),
+    ("hair_comb", "aynanın karşısında saçımı tarıyorum", "I am combing my hair at the mirror"),
+    ("hair_dry", "saçımı fönle kurutuyorum", "I am drying my hair with the hair dryer"),
+    ("face_mask", "yüzüme maske yapıyorum", "I am putting on a face mask"),
+    ("cream", "yüzüme krem sürüyorum", "I am putting cream on my face"),
+    ("makeup", "makyaj masasında makyaj yapıyorum", "I am doing my makeup at the vanity table"),
+    ("nail_clip", "tırnaklarımı kesiyorum", "I am clipping my nails"),
+    ("nail_polish", "tırnaklarıma oje sürüyorum", "I am painting my nails"),
+    ("perfume", "parfüm sıkıyorum", "I am putting on perfume"),
     ("video_game", "konsolda oyun oynuyorum", "I am playing a game on the console"),
     ("pool", "bilardo oynuyorum", "I am playing pool"),
     ("darts", "dart atıyorum", "I am playing darts"),

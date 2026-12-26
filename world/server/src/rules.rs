@@ -464,7 +464,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 48] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 59] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -506,6 +506,17 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 48] = [
     ("tea", [2, 6, 6, 5]),
     ("turkish_coffee", [1, 7, 4, 2]),
     ("ice_cream", [0, 2, 6, 3]),
+    ("face_wash", [0, 6, 3, 5]),
+    ("shave", [0, 6, 2, 1]),
+    ("beard_trim", [0, 3, 3, 2]),
+    ("hair_comb", [0, 6, 3, 3]),
+    ("hair_dry", [0, 5, 2, 3]),
+    ("face_mask", [0, 1, 3, 5]),
+    ("cream", [1, 5, 2, 5]),
+    ("makeup", [0, 6, 3, 4]),
+    ("nail_clip", [0, 2, 4, 3]),
+    ("nail_polish", [0, 2, 4, 4]),
+    ("perfume", [0, 6, 2, 5]),
     ("video_game", [1, 1, 4, 6]),
     ("pool", [0, 1, 4, 6]),
     ("darts", [0, 1, 3, 5]),
@@ -530,6 +541,22 @@ pub const CAMERA_HEADING: f64 = std::f64::consts::FRAC_PI_4;
 pub const WINDOW_IN_MM: [u64; 3] = [900, 1_200, 1_500];
 pub const GLAZING: [&str; 1] = ["glass_wall"];
 pub const NAP_SEATS: [&str; 5] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
+pub const CARE_KINDS: [&str; 11] = [
+    "face_wash",
+    "shave",
+    "beard_trim",
+    "hair_comb",
+    "hair_dry",
+    "face_mask",
+    "cream",
+    "makeup",
+    "nail_clip",
+    "nail_polish",
+    "perfume",
+];
+pub const FACIAL_HAIR_KINDS: [&str; 2] = ["shave", "beard_trim"];
+pub const CARE_MS_MIN: u64 = 3 * 60 * 1000;
+pub const CARE_MS_MAX: u64 = 10 * 60 * 1000;
 pub const WOKEN_BY_A_JOB: [&str; 2] = ["sleep", "nap"];
 pub const HERE_ROBOTS_LISTED: usize = 8;
 pub const BEAT_PLAN_GRIDS: usize = 8;
@@ -576,7 +603,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 48] = [
+pub const LEISURE_MS: [(&str, u64); 59] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -618,6 +645,17 @@ pub const LEISURE_MS: [(&str, u64); 48] = [
     ("tea", 2 * 60 * 1000),
     ("turkish_coffee", 2 * 60 * 1000),
     ("ice_cream", 60 * 1000),
+    ("face_wash", 3 * 60 * 1000),
+    ("shave", 6 * 60 * 1000),
+    ("beard_trim", 5 * 60 * 1000),
+    ("hair_comb", 3 * 60 * 1000),
+    ("hair_dry", 5 * 60 * 1000),
+    ("face_mask", 10 * 60 * 1000),
+    ("cream", 3 * 60 * 1000),
+    ("makeup", 8 * 60 * 1000),
+    ("nail_clip", 4 * 60 * 1000),
+    ("nail_polish", 9 * 60 * 1000),
+    ("perfume", 3 * 60 * 1000),
     ("video_game", GAME_MS),
     ("pool", GAME_MS),
     ("darts", GAME_MS),
@@ -897,6 +935,7 @@ const _: () = {
     assert!(RULES.face_clear_mm > 0 && RULES.face_wait_ms < RULES.beat_gap_min_ms);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
+    assert!(CARE_MS_MIN <= CARE_MS_MAX);
     assert!(RULES.upstream_json_bytes > 0 && RULES.file_idle_ms > 0 && RULES.cli_call_ms > RULES.cli_probe_ms);
     assert!(
         RULES.world_files_bytes > RULES.attachments_total_bytes as i64 && RULES.backup_every_ms > 0 && RULES.hook_job_silent_ms > RULES.liveness_dead_ms as i64

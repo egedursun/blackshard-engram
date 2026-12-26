@@ -132,6 +132,7 @@ pub struct Life {
     pub drunk: crate::drunk::Drunk,
     pub long_at: Option<i64>,
     pub books: Vec<Shelved>,
+    pub bearded: bool,
     pub opponent: Option<String>,
     pub seen: bool,
     pub ways: Option<Field>,
@@ -1661,12 +1662,12 @@ impl Stage {
         }
         let here = self.actors.get(AGENT).map(|a| a.position(now));
         let long_ok = self.life.long_at.is_none_or(|at| now - at >= rules.leisure_long_gap_ms);
-        let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, &rules, here, long_ok)
-            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, &rules, here, long_ok));
+        let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, self.life.bearded, &rules, here, long_ok)
+            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, self.life.bearded, &rules, here, long_ok));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
             None => (
-                life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len()), long_ok),
+                life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len()), self.life.bearded, long_ok),
                 None,
             ),
         };
@@ -2799,7 +2800,7 @@ mod tests {
         let mut rng = life::Seeded::new(rules.life_seed, 3);
         for hour in [2, 9, 15, 21] {
             for _ in 0..500 {
-                let (name, _) = life::pick_pastime(&mut rng, &life::Recent::default(), hour, &rules, None, false).unwrap();
+                let (name, _) = life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, false).unwrap();
                 assert!(!life::is_long(name, &rules), "{name} picked inside the hour");
             }
         }
@@ -2917,7 +2918,7 @@ mod tests {
         let count = |hour: u32, name: &str| {
             let mut rng = life::Seeded::new(rules.life_seed, 1);
             (0..3000)
-                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, &rules, None, true).map(|p| p.0) == Some(name))
+                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, true).map(|p| p.0) == Some(name))
                 .count()
         };
         assert!(count(8, "coffee") > count(2, "coffee") * 3, "coffee belongs to the morning");
@@ -3066,7 +3067,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x0c4b_9d84_9240_f332;
+    const SEEDED_DAY: u64 = 0xaf82_8773_c2ff_187a;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

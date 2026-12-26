@@ -75,8 +75,8 @@ describe("the status card", () => {
     await settle();
     const card = document.querySelector("[data-status-card]")!.getAttribute("aria-label");
     const chat = r.$('li[data-id="1"]')!.textContent!;
-    expect(card).toBe("Ajan");
-    expect(chat).toContain("Ajan");
+    expect(card).toBe("Engram");
+    expect(chat).toContain("Engram");
   });
 });
 
@@ -90,7 +90,7 @@ describe("a message the agent writes on its own", () => {
     r.push({ type: "message", ...msg({ message_id: 90, conversation_id: 9, seq: 1, text: "Günaydın! Bugün limana mı gidiyoruz?" }) });
     await settle();
     const toast = document.querySelector("[data-toast]")!;
-    expect(toast.textContent).toContain("Ajan sana kendiliğinden yazdı");
+    expect(toast.textContent).toContain("Engram sana kendiliğinden yazdı");
     expect(toast.textContent).toContain("Günaydın!");
     expect(r.c.state.conversations.find((x) => x.conversation_id === 9)?.unread).toBe(true);
     const row = document.querySelector('[data-conversation="9"]');
