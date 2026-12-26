@@ -6,6 +6,7 @@ use super::{Next, Out, Stage};
 use crate::activity::LifeRow;
 use crate::anims::{self, IDLE, POCKETS, THINK};
 use crate::books::{self, Asked, Reading, Shelved};
+use crate::games::{self, Played};
 use crate::layout::{house, point, Item, Rect};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
@@ -55,6 +56,7 @@ pub struct Act {
     pub begin_value: f64,
     pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
+    pub game: Option<Played>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -63,6 +65,7 @@ pub struct Request {
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
     pub book: Option<Asked>,
+    pub game: Option<games::Asked>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -123,6 +126,8 @@ pub struct Life {
     pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
     pub books: Vec<Shelved>,
+    pub opponent: Option<String>,
+    pub seen: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -927,6 +932,9 @@ impl Stage {
                 r["channel"] = serde_json::json!(s.channel);
                 r["program"] = serde_json::json!(s.program);
             }
+            if let Some(g) = &act.game {
+                r["game"] = serde_json::to_value(g).unwrap_or_default();
+            }
             r.to_string()
         });
         LifeRow {
@@ -952,7 +960,7 @@ impl Stage {
             input: act.input.clone(),
             result,
             book: act.book.as_ref().map(Reading::stored),
-            shown: act.show.as_ref().map(crate::tv::Show::stored),
+            shown: act.game.as_ref().map(Played::stored).or_else(|| act.show.as_ref().map(crate::tv::Show::stored)),
         }
     }
 
@@ -1108,6 +1116,17 @@ impl Stage {
             self.place(AGENT, stand, now, out);
             now
         };
+        self.life.seen = hold;
+        let arrive = match self.opponent_out(&act, copy, now, hold, out) {
+            Some(ready) => {
+                act.variant = Some(crate::rules::games::DUEL);
+                if let Some(g) = act.game.as_mut() {
+                    g.robot = true;
+                }
+                arrive.max(ready)
+            }
+            None => arrive,
+        };
         act.phase = Phase::Walking { arrive };
         act.begun_at = Some(now);
         self.tell(&act, LifeStatus::Walking, now, None, None, out);
@@ -1147,6 +1166,17 @@ impl Stage {
         if act.kind.name == life::TV {
             act.show = act.variant.and_then(|p| crate::tv::show_of(p, &self.life.tv_news, at));
         }
+        if act.variant == Some(crate::rules::games::DUEL) && !self.opponent_ready() {
+            act.variant = None;
+            if let Some(g) = act.game.as_mut() {
+                g.robot = false;
+            }
+        }
+        let screen = (act.kind.name == crate::rules::games::VIDEO_GAME)
+            .then_some(act.variant)
+            .flatten()
+            .map(games::screen);
+        let shown = act.show.clone().or(screen);
         let anim = life::anim_of(act.kind.name, act.variant);
         let timing = anims::timing(&anim);
         let board = (act.kind.name == life::BOARD_GAME).then(|| self.life.board.clone()).flatten();
@@ -1171,7 +1201,7 @@ impl Stage {
                 failed: false,
                 tool: false,
                 told: false,
-                tv: act.show.clone(),
+                tv: shown.clone(),
                 book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
                 board: board.clone(),
             });
@@ -1192,10 +1222,15 @@ impl Stage {
             first_cycle_ms: end - at,
             people: None,
             lit: None,
-            tv: act.show.as_ref().map(crate::protocol::TvView::from),
+            tv: shown.as_ref().map(crate::protocol::TvView::from),
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             board,
         }));
+        if act.variant == Some(crate::rules::games::DUEL) {
+            if let Some(copy) = act.copy {
+                self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, out);
+            }
+        }
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         self.life.running = Some(act);
     }
@@ -1213,6 +1248,10 @@ impl Stage {
         let mut values = self.life_values(end);
         let Some(mut act) = self.life.running.take() else { return };
         self.drank(&act, end);
+        if let Some(g) = act.game.as_mut() {
+            g.score = games::draw(g, &mut self.life.rng);
+        }
+        self.opponent_home(end, out);
         let read_at = self.lnow(end);
         if let Some(r) = act.book.as_mut() {
             if let Some(s) = books::advance(&mut self.life.books, &r.book, read_at) {
@@ -1274,12 +1313,13 @@ impl Stage {
         out.life.push(LifeWrite::Leftover { id: act.id, reason: why });
     }
 
-    fn life_cut(&mut self, now: i64, by: Option<&str>, reason: Reason, out: &mut Out) {
+    pub(super) fn life_cut(&mut self, now: i64, by: Option<&str>, reason: Reason, out: &mut Out) {
         self.rebase(now);
         let values = self.life_values(now);
         let Some(act) = self.life.running.take() else { return };
         self.life.awaited_by = None;
         self.life.drain_after = false;
+        self.opponent_home(now, out);
         match act.phase {
             Phase::Running { .. } => {
                 self.drank(&act, now);
@@ -1402,7 +1442,9 @@ impl Stage {
     }
 
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
-        let spanned = life::span_ms(kind.name).and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
+        let spanned = life::span_ms(kind.name)
+            .filter(|_| minutes.is_none())
+            .and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
         let id = self.life_id();
         let variant = if kind.name == life::MUSIC {
             life::music_pick(variant, id.wrapping_add(now))
@@ -1444,7 +1486,31 @@ impl Stage {
             begin_value: 0.0,
             book: None,
             show: None,
+            game: None,
         }
+    }
+
+    fn choose_game(&mut self, act: &mut Act, asked: Option<&games::Asked>) {
+        if !games::is_game(act.kind.name) {
+            return;
+        }
+        let video = act.kind.name == crate::rules::games::VIDEO_GAME;
+        let title = asked.and_then(|a| a.title.clone()).filter(|_| video);
+        let genre = match asked.and_then(|a| a.genre) {
+            Some(g) if video => Some(g),
+            _ if video => games::pick_genre(&mut self.life.rng),
+            _ => None,
+        };
+        if video {
+            act.variant = genre;
+            let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+            input["game"] = serde_json::json!({ "genre": genre });
+            if let Some(t) = &title {
+                input["game"]["title"] = serde_json::json!(t);
+            }
+            act.input = input.to_string();
+        }
+        act.game = Some(Played::new(act.kind.name, genre, title));
     }
 
     fn choose_book(&self, act: &mut Act, asked: Option<&Asked>, now: i64) {
@@ -1509,6 +1575,7 @@ impl Stage {
         act.engine = true;
         act.copy = spot;
         self.choose_book(&mut act, None, now);
+        self.choose_game(&mut act, None);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -1625,6 +1692,7 @@ impl Stage {
             hold,
         } = *ask;
         self.life_progress(now, out);
+        self.life.seen = hold;
         let mut stopped = false;
         if stop {
             stopped = self.life.running.is_some() || !self.life.queue.is_empty();
@@ -1643,6 +1711,7 @@ impl Stage {
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
+            self.choose_game(&mut act, r.game.as_ref());
             if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
                 input[life::variant_key(r.kind.name)] = serde_json::json!(act.variant);
@@ -1752,6 +1821,7 @@ impl Stage {
         let rules = self.rules;
         self.life.needs.rebase(needs_at, &rates, &rules);
         self.life.open = false;
+        self.life.seen = walk;
         self.life_cut(now, None, Reason::Closed, out);
         self.life_cancel_queue(now, Reason::Closed, false, out);
         self.life.drain_after = false;
@@ -1832,6 +1902,7 @@ impl Stage {
         self.life.skew = t.skew;
         self.life.offset_ms = t.offset_ms;
         let lnow = t.now + t.skew;
+        self.life.seen = t.hold;
         if let Some(last) = self.life.last_tick {
             if lnow - last > self.rules.clock_gap_ms && self.life.open {
                 self.life_close(t.now, last, false, out);
@@ -1904,6 +1975,10 @@ mod board;
 mod drunk;
 
 #[cfg(test)]
+#[path = "life_games.rs"]
+mod played;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::anims::{LOOK_AROUND, STRETCH, YAWN};
@@ -1945,6 +2020,7 @@ mod tests {
                 variant,
                 minutes,
                 book: None,
+                game: None,
             },
             now,
             &mut out,
@@ -2082,6 +2158,7 @@ mod tests {
                 variant: None,
                 minutes: Some(60),
                 book: None,
+                game: None,
             },
             40_000,
             &mut out,
@@ -2115,6 +2192,7 @@ mod tests {
                         variant,
                         minutes: Some(1),
                         book: None,
+                        game: None,
                     },
                     0,
                     &mut asked,
@@ -2162,6 +2240,7 @@ mod tests {
                 variant: None,
                 minutes: Some(60),
                 book: None,
+                game: None,
             },
             0,
             &mut out,
@@ -2279,6 +2358,7 @@ mod tests {
                     variant: asked,
                     minutes: None,
                     book: None,
+                    game: None,
                 },
                 0,
                 &mut out,
@@ -2680,7 +2760,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x2411_ff54_b546_e320;
+    const SEEDED_DAY: u64 = 0x2ed3_50de_2404_dbaa;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -3278,6 +3358,7 @@ mod tests {
                 variant: Some("haber"),
                 minutes: None,
                 book: None,
+                game: None,
             },
             1_000,
             &mut out,
@@ -3314,6 +3395,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                game: None,
             },
             1_000,
             &mut out,
@@ -3585,6 +3667,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                game: None,
             },
             from,
             &mut out,
@@ -3646,6 +3729,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                game: None,
             },
             400_500,
             &mut out,
@@ -3709,6 +3793,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                game: None,
             },
             0,
             &mut out,
@@ -3747,6 +3832,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                game: None,
             },
             0,
             &mut out,

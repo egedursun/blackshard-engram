@@ -13,9 +13,9 @@ use crate::log::Field;
 use crate::note::Said;
 use crate::protocol::{JobKind, MessageStatus, MessageView, Role, ServerEvent};
 use crate::request::Sent;
-use crate::rules::games::{CONTEXT_MESSAGES, ORIGIN, TICK_MS, TOLD_RESULTS, TURN_ASKS};
+use crate::rules::minigames::{CONTEXT_MESSAGES, ORIGIN, TICK_MS, TOLD_RESULTS, TURN_ASKS};
 use crate::store::JobRow;
-use crate::text::games::{game_words, GameWords};
+use crate::text::minigames::{game_words, GameWords};
 use crate::text::{Code, Lang};
 
 pub enum Moved {
@@ -303,7 +303,7 @@ impl App {
                 Err(reason) => {
                     g.tries += 1;
                     g.tried = Some(Tried {
-                        text: text.chars().take(crate::rules::games::MOVE_CHARS).collect(),
+                        text: text.chars().take(crate::rules::minigames::MOVE_CHARS).collect(),
                         reason: facts::reason_code(reason),
                     });
                     refused = Some(reason);

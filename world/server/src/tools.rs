@@ -167,7 +167,7 @@ pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, 
     if let Some(anim) = phone_of(name) {
         return known(Rule::InPlace { anim: anim.to_string() });
     }
-    if [crate::living::LIVE, crate::living::ACTIVITY, crate::games::TOOL].contains(&name) {
+    if [crate::living::LIVE, crate::living::ACTIVITY, crate::minigames::TOOL].contains(&name) {
         return known(Rule::Continue);
     }
     if PHONE_TOOLS.contains(&name) || agent_in_place(name) || name == PARENT_MESSAGE {
