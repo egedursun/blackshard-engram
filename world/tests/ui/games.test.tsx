@@ -21,6 +21,8 @@ function chess(over: Partial<GameView> = {}): GameView {
     draw: null,
     declined: null,
     can_offer_draw: true,
+    level: null,
+    level_from: null,
     pause: null,
     outcome: null,
     score: { owner: 2, engram: 1, draws: 0 },

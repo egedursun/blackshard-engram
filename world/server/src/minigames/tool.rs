@@ -4,9 +4,9 @@ use rmcp::model::{CallToolResult, ContentBlock as Content, Tool};
 use serde_json::{json, Map, Value};
 
 use super::facts::{self, Named};
+use super::level::Level;
 use super::play::Moved;
 use super::skill::Aim;
-use super::level::Level;
 use super::{store, DrawVerb, GameKind, PauseBy, Player, TOOL};
 use crate::app::App;
 use crate::protocol::{Body, JobKind};

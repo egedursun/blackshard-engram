@@ -93,6 +93,8 @@ export type { ItemState } from "./ItemState";
 export type { JobKind } from "./JobKind";
 export type { JobView } from "./JobView";
 export type { Language } from "./Language";
+export type { Level } from "./Level";
+export type { LevelFrom } from "./LevelFrom";
 export type { LifeLimits } from "./LifeLimits";
 export type { LifeStatus } from "./LifeStatus";
 export type { Limits } from "./Limits";

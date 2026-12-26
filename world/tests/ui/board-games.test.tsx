@@ -38,6 +38,8 @@ function base(over: Partial<GameView> = {}): GameView {
     draw: null,
     declined: null,
     can_offer_draw: true,
+    level: null,
+    level_from: null,
     pause: null,
     outcome: null,
     score: { owner: 2, engram: 1, draws: 0 },
@@ -413,5 +415,27 @@ describe("board games: the end and the picker", () => {
     await settle(2);
     expect(r.$("[data-result]")!.textContent).toContain("Anlaşmalı beraberlik");
     expect(await seriousViolations(r.$("[data-game-pane]")!)).toEqual([]);
+  });
+});
+
+describe("board games: the engram's own level", () => {
+  it("shows the level the engram stated, says where it came from, and shows nothing when none is set", async () => {
+    const { r } = await open("tr", { game: chess({ level: "intermediate", level_from: "engram" }, HISTORY, AFTER_NF3), offer: null });
+    expect(r.$('[data-seat="engram"] [data-level-chip]')!.textContent).toContain("Orta");
+    expect(r.$("[data-level-line]")!.textContent).toBe("Deniz bu oyunda Orta seviyede oynuyor");
+    act(() => r.push({ type: "game", game: chess({ level: "master", level_from: "earlier" }, HISTORY, AFTER_NF3), offer: null }));
+    await settle(2);
+    expect(r.$("[data-level-line]")!.textContent).toBe("Deniz bu oyunda Usta seviyede oynuyor (önceki oyundan)");
+    act(() => r.push({ type: "game", game: chess({}, HISTORY, AFTER_NF3), offer: null }));
+    await settle(2);
+    expect(r.$("[data-level-chip]")).toBeNull();
+    expect(r.$("[data-level-line]")).toBeNull();
+    expect(await seriousViolations(r.$("[data-game-pane]")!)).toEqual([]);
+  });
+
+  it("speaks the level in English", async () => {
+    const { r } = await open("en", { game: chess({ level: "casual", level_from: "engram" }, HISTORY, AFTER_NF3), offer: null });
+    expect(r.$("[data-level-line]")!.textContent).toBe("Deniz is playing at Casual level in this game");
+    expect(r.$('[data-seat="engram"] [data-level-chip]')!.getAttribute("title")).toBe("Level: Casual");
   });
 });

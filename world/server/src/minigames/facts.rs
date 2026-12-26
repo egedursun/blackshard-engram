@@ -659,6 +659,32 @@ mod tests {
     }
 
     #[test]
+    fn the_level_is_a_plain_fact_on_every_turn_once_stated_and_absent_before() {
+        let mut g = Game::fresh(GameKind::Chess, Color::White, Player::Owner, 0);
+        let none = turn_text(&g, &Score::default(), &named(Lang::Tr));
+        assert!(!none.contains("seviye"), "{none}");
+        g.set_level(crate::minigames::level::Level::Advanced, crate::minigames::level::LevelFrom::Engram)
+            .unwrap();
+        let tr = turn_text(&g, &Score::default(), &named(Lang::Tr));
+        assert!(tr.contains("Bu oyun için belirttiğin seviye: İleri."), "{tr}");
+        assert_eq!(
+            g.set_level(crate::minigames::level::Level::Master, crate::minigames::level::LevelFrom::Engram),
+            Err(crate::minigames::level::Level::Advanced)
+        );
+        let mut d = Game::fresh(GameKind::Dama, Color::White, Player::Owner, 0);
+        d.set_level(crate::minigames::level::Level::Beginner, crate::minigames::level::LevelFrom::Earlier)
+            .unwrap();
+        let en = turn_text(&d, &Score::default(), &named(Lang::En));
+        assert!(
+            en.contains("The level for this game: Beginner (from the previous game of Turkish draughts)."),
+            "{en}"
+        );
+        for advice in ["play like", "should", "gibi oyna", "olmalı"] {
+            assert!(!tr.contains(advice) && !en.contains(advice), "{advice}");
+        }
+    }
+
+    #[test]
     fn the_legal_list_names_every_move_in_the_games_own_notation() {
         let g = Game::fresh(GameKind::Chess, Color::Black, Player::Owner, 0);
         let all = legal_texts(&g);

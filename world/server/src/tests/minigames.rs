@@ -58,6 +58,18 @@ fn mover(text: &str) -> FakeTool {
     }
 }
 
+fn start_turn(sc: &Scene) {
+    sc.fake.game_turn(Turn::default());
+}
+
+async fn past_start(sc: &Scene) {
+    let world = sc.world;
+    eventually("the start turn", || {
+        !games_asked(sc).is_empty() && sc.w.app.game_pane(world).game.is_some_and(|g| !g.thinking)
+    })
+    .await;
+}
+
 async fn open() -> Scene {
     let sc = scene(paced(10)).await;
     calm(&sc).await;
@@ -717,8 +729,10 @@ async fn the_owner_plays_tavla_hop_by_hop_or_along_a_chain_and_the_turn_ends_onl
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_engram_states_its_level_once_at_the_start_turn_it_is_kept_and_told_back_and_the_next_game_starts_from_it() {
+async fn the_engram_states_its_level_once_in_its_first_turn_it_is_kept_and_told_back_and_the_next_game_starts_from_it() {
     let sc = open().await;
+    let world = sc.world;
+    let app = &sc.w.app;
     let started = Arc::new(Notify::new());
     let hold = Arc::new(Notify::new());
     sc.fake.game_turn(Turn {
@@ -728,10 +742,11 @@ async fn the_engram_states_its_level_once_at_the_start_turn_it_is_kept_and_told_
         ..Turn::default()
     });
     post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
     started.notified().await;
     let (body, job) = games_asked(&sc)[0].clone();
     let facts = prompt(&body);
-    assert!(facts.contains("ile satranç oyunu başladı."), "the start turn comes before the owner's first move:\n{facts}");
+    assert!(facts.contains("ile satranç oyunu başladı."), "the engram's first turn says the game started:\n{facts}");
     assert!(!facts.contains("seviye"), "no level line before one is stated:\n{facts}");
     let tool = crate::minigames::tool::tool(crate::text::Lang::Tr);
     let schema = serde_json::Value::Object((*tool.input_schema).clone()).to_string();
@@ -751,21 +766,20 @@ async fn the_engram_states_its_level_once_at_the_start_turn_it_is_kept_and_told_
     let (failed, said) = game(json!({ "action": "level", "level": "intermediate" })).await;
     assert!(!failed, "{said}");
     assert_eq!(said["level"], "Bu oyun için seviyen kaydedildi: Orta.");
-    let (failed, again) = game(json!({ "action": "level", "level": "master" })).await;
-    assert!(failed);
-    assert_eq!(again, json!("Bu oyun için seviye zaten belirtildi: Orta."));
+    let (failed, again) = game(json!({ "action": "move", "move": "e5", "level": "master" })).await;
+    assert!(!failed, "{again}");
+    assert_eq!(again["level"], "Bu oyun için seviye zaten belirtildi: Orta.");
     hold.notify_one();
     let now = pane(&sc).await;
     assert_eq!(now["game"]["level"], "intermediate");
     assert_eq!(now["game"]["level_from"], "engram");
-    assert_eq!(now["game"]["turn"], "owner");
-    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
-    eventually("the move turn", || games_asked(&sc).len() >= 2).await;
+    post(&sc, "/api/game/move", json!({ "from": 11, "to": 27 })).await;
+    eventually("the next move turn", || games_asked(&sc).len() >= 2).await;
     let facts = prompt(&games_asked(&sc)[1].0);
     assert!(facts.contains("Bu oyun için belirttiğin seviye: Orta."), "{facts}");
     assert!(!facts.contains("oyunu başladı"), "{facts}");
     post(&sc, "/api/game/resign", json!({})).await;
-    let logged = sc.w.activity(sc.world);
+    let logged = sc.w.activity(world);
     let row = logged.iter().find(|r| r.name == "game_chess").expect("the game is logged");
     let result = row.result.clone().unwrap_or_default();
     assert!(result.contains("\"level\":\"intermediate\""), "{result}");
@@ -773,23 +787,23 @@ async fn the_engram_states_its_level_once_at_the_start_turn_it_is_kept_and_told_
     eventually("the end turn", || games_asked(&sc).len() >= 3).await;
     let asked = games_asked(&sc).len();
     post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
-    eventually("the second game's start turn", || games_asked(&sc).len() == asked + 1).await;
-    let world = sc.world;
-    let app = &sc.w.app;
-    eventually("the earlier level is carried over", || app.game_pane(world).game.is_some_and(|g| g.level_from.is_some())).await;
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    eventually("the earlier level is carried over after the first turn", || app.game_pane(world).game.is_some_and(|g| g.level_from.is_some())).await;
     let second = pane(&sc).await;
     assert_eq!(second["game"]["level"], "intermediate");
     assert_eq!(second["game"]["level_from"], "earlier");
-    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
-    eventually("its move turn", || games_asked(&sc).len() == asked + 2).await;
+    eventually("the engram is asked again", || games_asked(&sc).len() >= asked + 2).await;
     let facts = prompt(&games_asked(&sc)[asked + 1].0);
     assert!(facts.contains("Bu oyun için seviye: Orta (önceki satranç oyunundan)."), "{facts}");
     post(&sc, "/api/game/resign", json!({})).await;
 
-    eventually("the end turn", || games_asked(&sc).len() == asked + 3).await;
+    let a3 = crate::minigames::chess::parse_square("a3").unwrap();
+    let a4 = crate::minigames::chess::parse_square("a4").unwrap();
     post(&sc, "/api/game", json!({ "kind": "dama", "color": "white" })).await;
-    eventually("the dama start turn", || games_asked(&sc).len() == asked + 4).await;
-    eventually("the start turn is done", || app.game_pane(world).game.is_some_and(|g| !g.thinking)).await;
-    let dama = pane(&sc).await;
-    assert!(dama["game"]["level"].is_null(), "no earlier dama game, so no level");
+    post(&sc, "/api/game/move", json!({ "path": [a3, a4] })).await;
+    eventually("the engram's first dama turn is done", || {
+        app.game_pane(world).game.is_some_and(|g| g.kind == crate::minigames::GameKind::Dama && !g.thinking && g.stalled)
+    })
+    .await;
+    assert!(pane(&sc).await["game"]["level"].is_null(), "no earlier dama game, so no level");
 }

@@ -67,7 +67,8 @@ pub fn leveled(kind: GameKind) -> bool {
 }
 
 pub fn earlier(conn: &Connection, world: i64, kind: GameKind, before: i64) -> Sql<Option<Level>> {
-    let mut stmt = conn.prepare("SELECT state FROM games WHERE world_id = ?1 AND kind = ?2 AND id < ?3 AND status IN ('playing', 'paused', 'over') ORDER BY id DESC")?;
+    let mut stmt =
+        conn.prepare("SELECT state FROM games WHERE world_id = ?1 AND kind = ?2 AND id < ?3 AND status IN ('playing', 'paused', 'over') ORDER BY id DESC")?;
     let rows = stmt.query_map(params![world, kind.as_str(), before], |r| r.get::<_, String>(0))?;
     for row in rows {
         let Ok(state) = row else { continue };

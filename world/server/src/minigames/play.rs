@@ -152,9 +152,6 @@ impl App {
         store::insert(&self.db(), &mut game).map_err(|_| Code::Storage)?;
         drop(held);
         self.note("game_start", &[("world", Field::Num(world)), ("kind", Field::Word(start.kind.as_str()))]);
-        if super::level::leveled(start.kind) {
-            lock(&self.games.waking).insert(world);
-        }
         self.game_emit(world);
         self.game_stage(world);
         self.game_next(world);
@@ -198,9 +195,6 @@ impl App {
         store::save(&self.db(), &offer).map_err(|_| Code::Storage)?;
         drop(held);
         self.note("game_offer", &[("world", Field::Num(world)), ("accepted", Field::Num(i64::from(accept)))]);
-        if accept && super::level::leveled(offer.kind) {
-            lock(&self.games.waking).insert(world);
-        }
         self.game_emit(world);
         self.game_stage(world);
         self.game_next(world);
@@ -473,8 +467,11 @@ impl App {
         let (person, lang) = self.game_named(world);
         let score = self.game_score(world, game.kind);
         let text = facts::turn_text(&game, &score, &Named { person: &person, lang });
-        if !game.level_done && game.ply() == 0 && super::level::leveled(game.kind) {
-            let started = fill(lang.pick(game_words(GameWords::Started)), &[("person", &person), ("game", facts::game_name(&game, lang))]);
+        if !game.level_done && super::level::leveled(game.kind) && game.turn() == Some(Player::Engram) {
+            let started = fill(
+                lang.pick(game_words(GameWords::Started)),
+                &[("person", &person), ("game", facts::game_name(&game, lang))],
+            );
             return Some(format!("{started}\n{text}"));
         }
         if resumed && game.status == GameStatus::Playing && game.draw.is_none() {
