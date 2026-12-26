@@ -283,7 +283,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
         f.view = "aim";
         f.fov = BOW_INPUT.drawFov;
         f.aim = inp.sentTo;
-        f.draw = Math.max(0.6, 1 - t * 0.8);
+        f.draw = t < BOW_INPUT.afterLoose ? 1 : 0;
         f.nocked = false;
         if (!reduced && t < 0.93) {
           flyingRef.current.to = inp.sentTo;
@@ -352,7 +352,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       f.view = "aim";
       f.fov = BOW_INPUT.drawFov;
       f.aim = [shot.aim_x, shot.aim_y];
-      f.draw = Math.max(0.6, 1 - t * 0.8);
+      f.draw = p.preset !== null && t < BOW_INPUT.afterLoose ? 1 : 0;
       f.nocked = false;
       f.archer = null;
     } else {

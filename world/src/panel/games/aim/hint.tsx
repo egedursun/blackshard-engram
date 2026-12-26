@@ -66,9 +66,9 @@ export function Meter({ label, sweet, fill, zone }: { label: string; sweet: [num
   return (
     <div data-meter className="pointer-events-none absolute inset-x-6 bottom-14 flex items-center gap-2">
       <span className="text-[11px] font-semibold text-white/85">{label}</span>
-      <span ref={zone} data-zone="low" className="relative h-2.5 flex-1 overflow-hidden bg-white/15 ring-1 ring-white/20">
-        <span className="absolute inset-y-0 bg-success/45" style={{ left: `${sweet[0] * 100}%`, width: `${(sweet[1] - sweet[0]) * 100}%` }} />
-        <span ref={fill} className="absolute inset-y-0 left-0 w-0 bg-white/85" />
+      <span ref={zone} data-zone="low" className="group relative h-2.5 flex-1 overflow-hidden bg-white/15 ring-1 ring-white/20">
+        <span className="absolute inset-y-0 bg-success/45" style={{ left: `${Math.min(sweet[0], 0.96) * 100}%`, width: `${Math.max(sweet[1] - sweet[0], 0.04) * 100}%` }} />
+        <span ref={fill} className="absolute inset-y-0 left-0 w-0 bg-white/85 transition-colors duration-100 group-data-[zone=high]:bg-warning group-data-[zone=sweet]:bg-success" />
       </span>
     </div>
   );

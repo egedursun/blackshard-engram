@@ -83,7 +83,7 @@ export const BOW_INPUT = {
   keyStep: 1.5,
   aimFov: 5,
   drawFov: 4.4,
-  chase: 0.5,
+  afterLoose: 0.3,
   wait: 2500,
 };
 
