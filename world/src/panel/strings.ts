@@ -68,6 +68,8 @@ export const STRINGS = {
   hooksUnknown: { tr: "BlackShard'ın ilk haberi bekleniyor", en: "Waiting for BlackShard's first report" },
   offlineShort: { tr: "Cevap yok", en: "Not answering" },
   hooksUnknownShort: { tr: "Haber bekleniyor", en: "Awaiting a report" },
+  hooksSetupShort: { tr: "Adımlar kapalı", en: "Steps are off" },
+  hooksReconnectShort: { tr: "Adımlar gelmiyor", en: "No steps arriving" },
   socketOpen: { tr: "Sunucuya bağlı", en: "Connected to the server" },
   socketConnecting: { tr: "Sunucuya bağlanıyor…", en: "Connecting to the server…" },
   socketClosed: { tr: "Sunucuyla bağlantı koptu, yeniden deneniyor", en: "Lost the server, trying again" },

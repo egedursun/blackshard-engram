@@ -193,7 +193,7 @@ describe("the chat panel", () => {
     const r = await rig();
     r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "setup", warning: text("hooks_setup", "Kancalar kapalı.") } }));
     expect(r.$("[data-warning]")!.textContent).toBe("Kancalar kapalı.");
-    expect(r.$("[data-status] .sr-only")!.textContent).toBe("Bağlı · Ev");
+    expect(r.$("[data-status] .sr-only")!.textContent).toBe("Kancalar kapalı. · Ev");
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     try {
       r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null });

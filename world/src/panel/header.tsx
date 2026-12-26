@@ -11,6 +11,7 @@ import { cn } from "../ui/utils";
 import { useHeaderFold } from "../ui/header-fold";
 import { useController, usePanel, useTr } from "./hooks";
 import { nameOf } from "./engram";
+import { say } from "./strings";
 
 type Tone = "ok" | "warn" | "bad" | "idle";
 
@@ -26,6 +27,7 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
   const phase = usePanel((p) => p.state.phase);
   const socket = usePanel((p) => p.state.socket);
   const connection = usePanel((p) => p.state.connection);
+  const lang = usePanel((p) => p.ui.lang);
   if (phase !== "open")
     return (
       <p ref={textRef} className="truncate text-[11.5px] leading-tight text-muted-foreground">
@@ -36,9 +38,11 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
   const shortKey = socket === "open" ? "socketOpenShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
   const alive = connection?.alive ?? false;
   const hooks = connection?.hooks ?? "unknown";
+  const trouble = hooks === "setup" || hooks === "reconnect" ? hooks : null;
+  const troubleFull = trouble && (connection?.warning ? say(lang, connection.warning) : tr(trouble === "setup" ? "stepHooks" : "stepHooksReconnect"));
   const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : !alive ? "bad" : hooks === "linked" ? "ok" : "warn";
-  const state = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknownShort") : tr("online")) : tr("offlineShort")) : tr(shortKey);
-  const full = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr("offline")) : tr(socketKey);
+  const state = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknownShort") : trouble ? tr(trouble === "setup" ? "hooksSetupShort" : "hooksReconnectShort") : tr("online")) : tr("offlineShort")) : tr(shortKey);
+  const full = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknown") : (troubleFull ?? tr("online"))) : tr("offline")) : tr(socketKey);
   return (
     <Tip content={connection ? tr("statusTip", { conn: connection.name, state: full }) : full} align="start" className="min-w-0 max-w-full">
       <p ref={textRef} data-status role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-[11.5px] leading-tight text-muted-foreground">
