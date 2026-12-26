@@ -103,6 +103,8 @@ export const PARK = {
   gym: { bar: 2.3, dip: 1.25, gap: 0.27, beam: 0.35 },
 };
 
+export const PLAJ_PROPS = { stone: [0.09, 0.02, 0.065], splash: { sides: 8, h: 0.45, t: 0.22, spout: 0.3, rise: 1.2 } };
+
 export const PLAJ = {
   panel: {
     base: 0.3,
@@ -120,6 +122,7 @@ export const PLAJ = {
     moon: { x: 0.26, y: 2.9, row: 0.12, rows: [0.16, 0.24, 0.28, 0.3, 0.3, 0.28, 0.24, 0.16], shade: 0.18, craters: [[-0.1, 0.3], [0.02, 0.55], [-0.16, 0.6]] },
     glints: { sun: 5, moon: 4, noon: 4 },
   },
+  skip: { x: -0.25, z: 0.13, top: 0.84, h: 0.16, w: 0.26, d: 0.24, leg: 0.04, shelf: 0.3, stones: 6 },
   lagoon: { level: 0.22, floor: 0.04, shelf: [0.12, 0.18, 0.27], step: 0.42, rim: 0.32, rocks: 10, stones: 7 },
   pool: { coping: 0.3, top: 0.14, level: 0.09, rope: 0.24, float: 0.07, flags: 5, flag: 1.8, ladder: 0.9 },
   block: { h: 0.72, top: 0.12, tilt: 0.12 },
@@ -174,7 +177,8 @@ export const KAMP = {
     sparks: 10,
   },
   chair: { seat: 0.42, back: 0.5, arm: 0.62, leg: 0.03 },
-  stump: { h: 0.38, w: 0.42 },
+  stump: { h: 0.38, w: 0.42, sticks: [0.16, 0.09], stickIn: 0.05, stickLean: 0.12 },
+  roast: { len: 0.9, grip: 0.08, fork: 0.07, piece: 0.045 },
   grill: { h: 0.7, box: 0.22, legs: 0.06, bars: 7 },
   stand: { h: 0.8, leg: 0.05, jerry: [0.36, 0.42, 0.24] },
   tent: { ridge: 1.35, peg: 0.12, inset: 0.15, wall: 6, door: 0.9, cloth: 0.04 },
@@ -183,7 +187,7 @@ export const KAMP = {
   lake: { rim: 0.42, wall: 0.4, step: 0.35, drop: 0.12, level: 0.3, floor: 0.04, reeds: 6, rocks: 8 },
   jetty: { w: 1.2, len: 2.6 },
   canoe: { len: 2.2, w: 0.55, h: 0.3 },
-  scope: { leg: 0.04, tube: 0.9, tilt: 0.6, mount: 1.05 },
+  scope: { leg: 0.04, tube: 0.9, tilt: 0.6, mount: 1.32, lift: 0.12, diag: 0.08, eye: 0.06, back: 0.04, lean: 0.45, knob: 0.11 },
   pine: { tiers: 4, tier: 0.75, step: 0.62, base: 0.7, shrink: 0.2, trunk: 0.18 },
   lantern: { post: 1.9, glow: 1.6, light: [0.16, 0.24] },
   tuft: { blades: 0.32, bush: 0.26 },

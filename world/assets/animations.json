@@ -195,6 +195,9 @@
     {"id": "fishing", "group": "idle_time", "item": "balik tutma yeri", "enter": 2.4, "loop": 12, "exit": 2.4, "held": "fishing_rod"},
     {"id": "beach_lounger", "group": "idle_time", "item": "plaj sezlongu", "enter": 3, "loop": 10, "exit": 3.6, "held": null, "stops": ["plaj sezlongu.alt"]},
     {"id": "park_lounger", "group": "idle_time", "item": "park sezlongu", "enter": 3, "loop": 10, "exit": 3.6, "held": null, "stops": ["park sezlongu.alt"]},
-    {"id": "star_lounger", "group": "idle_time", "item": "yildiz sezlongu", "enter": 3, "loop": 10, "exit": 3.6, "held": null, "stops": ["yildiz sezlongu.alt"]}
+    {"id": "star_lounger", "group": "idle_time", "item": "yildiz sezlongu", "enter": 3, "loop": 10, "exit": 3.6, "held": null, "stops": ["yildiz sezlongu.alt"]},
+    {"id": "camp_telescope", "group": "idle_time", "item": "kamp teleskobu", "enter": 1.6, "loop": 10, "exit": 1.4, "held": null},
+    {"id": "marshmallow", "group": "idle_time", "item": "marshmallow yeri", "enter": 6.4, "loop": 13, "exit": 5.6, "held": "roast_stick", "stops": ["marshmallow yeri", "marshmallow yeri.alt", "marshmallow yeri"]},
+    {"id": "stone_skip", "group": "idle_time", "item": "tas sektirme", "enter": 1.2, "loop": 11, "exit": 1.2, "held": "skip_stone"}
   ]
 }

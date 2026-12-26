@@ -100,6 +100,15 @@ function campChair(s: Size): THREE.Group {
   return g;
 }
 
+export function marshPiece(i: number): [number, number, number] {
+  return [0.08 + (i % 2) * 0.06, KAMP.stump.h + 0.035, 0.04 + Math.floor(i / 2) * 0.06];
+}
+
+export function marshStick(k: number): { base: [number, number, number]; lean: number } {
+  const S = KAMP.stump;
+  return { base: [S.sticks[k], S.h, S.w / 2 - S.stickIn], lean: S.stickLean };
+}
+
 function marshSpot(s: Size): THREE.Group {
   const g = new THREE.Group();
   const S = KAMP.stump;
@@ -107,8 +116,12 @@ function marshSpot(s: Size): THREE.Group {
   put(g, G.bev(S.w, S.h, S.w, 0.03), stump(), [0, S.h / 2, 0], { name: "marsh.stump" });
   put(g, G.box(S.w - 0.06, 0.012, S.w - 0.06), logEnd(), [0, S.h + 0.006, 0], { name: "marsh.ring" });
   put(g, G.bev(0.2, 0.12, 0.14, 0.01), mat(K.paper, { rough: 0.7 }), [-0.06, S.h + 0.07, -0.06], { name: "marsh.bag" });
-  for (let i = 0; i < 4; i++) put(g, G.bev(0.045, 0.045, 0.045, 0.006), mat(K.marsh, { rough: 0.8 }), [0.08 + (i % 2) * 0.06, S.h + 0.035, 0.04 + Math.floor(i / 2) * 0.06], { name: "marsh.piece" });
-  for (const k of [0, 1]) put(g, G.box(0.02, 0.02, S.w * 1.2), wood(), [0.1 - k * 0.2, S.h + 0.03 + k * 0.02, 0], { name: "marsh.stick", rot: [0, 0.6 - k * 1.2, 0] });
+  for (let i = 0; i < 4; i++) put(g, G.bev(0.045, 0.045, 0.045, 0.006), mat(K.marsh, { rough: 0.8 }), marshPiece(i), { name: "marsh.piece" });
+  for (const k of [0, 1]) {
+    const m = marshStick(k);
+    const len = KAMP.roast.len;
+    put(g, G.box(0.02, len, 0.02), wood(), [m.base[0], m.base[1] + (len / 2) * Math.cos(m.lean), m.base[2] + (len / 2) * Math.sin(m.lean)], { name: "marsh.stick", rot: [m.lean, 0, 0] });
+  }
   return g;
 }
 
@@ -258,6 +271,20 @@ function lake(s: Size): THREE.Group {
   return g;
 }
 
+export function scopeParts(): { back: [number, number, number]; eye: [number, number, number]; knob: [number, number, number]; tip: [number, number, number] } {
+  const S = KAMP.scope;
+  const rise = (S.tube / 2) * Math.sin(S.tilt);
+  const run = (S.tube / 2) * Math.cos(S.tilt);
+  const y = S.mount + S.lift;
+  const back: [number, number, number] = [0, y - rise, run];
+  return {
+    back,
+    eye: [0, back[1] + S.diag + S.eye, back[2] + S.back],
+    knob: [S.knob, back[1] - 0.03, back[2] - 0.04],
+    tip: [0, y + rise, -run],
+  };
+}
+
 function telescope(s: Size): THREE.Group {
   const g = new THREE.Group();
   const S = KAMP.scope;
@@ -270,11 +297,13 @@ function telescope(s: Size): THREE.Group {
   }
   put(g, G.bev(0.12, 0.1, 0.12, 0.01), steel(), [0, S.mount, 0], { name: "scope.mount" });
   const tube = mat(K.tube, { rough: 0.35, metal: 0.3 });
-  const rise = (S.tube / 2) * Math.sin(S.tilt);
-  const run = (S.tube / 2) * Math.cos(S.tilt);
-  put(g, G.bev(0.14, 0.14, S.tube, 0.02), tube, [0, S.mount + 0.12, 0], { name: "scope.tube", rot: [S.tilt, 0, 0] });
-  put(g, G.box(0.1, 0.1, 0.02), mat(K.lens, { rough: 0.1 }), [0, S.mount + 0.12 + rise, -run - 0.01], { name: "scope.lens", rot: [S.tilt, 0, 0] });
-  put(g, G.bev(0.05, 0.05, 0.1, 0.008), steel(), [0, S.mount + 0.12 - rise, run], { name: "scope.eye", rot: [S.tilt, 0, 0] });
+  const P = scopeParts();
+  put(g, G.bev(0.14, 0.14, S.tube, 0.02), tube, [0, S.mount + S.lift, 0], { name: "scope.tube", rot: [S.tilt, 0, 0] });
+  put(g, G.box(0.1, 0.1, 0.02), mat(K.lens, { rough: 0.1 }), [0, P.tip[1], P.tip[2] - 0.01], { name: "scope.lens", rot: [S.tilt, 0, 0] });
+  put(g, G.bev(0.07, S.diag + 0.04, 0.07, 0.008), steel(), [0, P.back[1] + S.diag / 2, P.back[2] + S.back / 2], { name: "scope.diag", rot: [-S.lean, 0, 0] });
+  put(g, G.bev(0.045, S.eye, 0.045, 0.008), steel(), [0, P.back[1] + S.diag + S.eye / 2, P.back[2] + S.back], { name: "scope.eye", rot: [-S.lean, 0, 0] });
+  put(g, G.bev(0.05, 0.05, 0.05, 0.008), steel(), P.knob, { name: "scope.knob" });
+  put(g, G.box(S.knob - 0.07, 0.02, 0.02), steel(), [(S.knob + 0.07) / 2, P.knob[1], P.knob[2]], { name: "scope.knob" });
   return g;
 }
 
@@ -486,7 +515,6 @@ const RAW: Record<string, ModelSpec> = {
   "cim tutami": { build: tuft, front: "south", variants: 2 },
   "kamp atesi": { build: firePit, front: "south" },
   "kamp golu": { build: lake, front: "south" },
-  "teleskop": { build: telescope, front: "south" },
   "cam agaci": { build: pine, front: "south", variants: 2 },
   egrelti: { build: fern, front: "south", variants: 2 },
   kaya: { build: boulder, front: "south", variants: 2 },
@@ -513,4 +541,5 @@ export const ITEMS: Record<string, ModelSpec> = {
   "cadir kurma yeri": { build: pitchSpot },
   "balik tutma yeri": { build: fishSpot },
   "yildiz sezlongu": { build: lounger, variants: 2 },
+  "kamp teleskobu": { build: telescope },
 };

@@ -439,7 +439,7 @@ pub const SEGMENT_PROBE_CELLS: f64 = 4.0;
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 45] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 48] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -485,6 +485,9 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 45] = [
     ("gallery_bench", [1, 5, 6, 4]),
     ("sculpture_view", [1, 5, 5, 3]),
     ("cafe", [1, 7, 5, 4]),
+    ("camp_telescope", [3, 0, 1, 5]),
+    ("marshmallow", [2, 0, 2, 6]),
+    ("stone_skip", [0, 4, 5, 3]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -543,7 +546,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 45] = [
+pub const LEISURE_MS: [(&str, u64); 48] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -589,6 +592,9 @@ pub const LEISURE_MS: [(&str, u64); 45] = [
     ("gallery_bench", 60 * 1000),
     ("sculpture_view", 30 * 1000),
     ("cafe", 60 * 1000),
+    ("camp_telescope", 60 * 1000),
+    ("marshmallow", 90 * 1000),
+    ("stone_skip", 60 * 1000),
 ];
 
 pub const LEISURE_SPAN_MS: [(&str, u64, u64); 2] = [("cigarette", 3 * 60 * 1000, 5 * 60 * 1000), ("cigar", 10 * 60 * 1000, 20 * 60 * 1000)];

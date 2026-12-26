@@ -6,6 +6,9 @@ import type { Ctx, FxUpdate, Kit, Live, MoveDef } from "./types";
 import { campfire, galleryBench, parkBench, sunsetBench } from "./station/seats";
 import { fishFx, fishing, sculptureView } from "./station/spots";
 import { beachLounger, parkLounger, starLounger } from "./station/lounger";
+import { campTelescope } from "./station/scope";
+import { marshFx, marshmallow } from "./station/roast";
+import { skipFx, stoneSkip } from "./station/skip";
 
 export const STATION_SIT = {
   loop: 6,
@@ -52,4 +55,7 @@ export const KITS: Kit[] = [
   { kind: "plaj sezlongu", moves: [beachLounger] },
   { kind: "park sezlongu", moves: [parkLounger] },
   { kind: "yildiz sezlongu", moves: [starLounger] },
+  { kind: "kamp teleskobu", moves: [campTelescope] },
+  { kind: "marshmallow yeri", moves: [marshmallow], fx: marshFx },
+  { kind: "tas sektirme", moves: [stoneSkip], fx: skipFx },
 ];

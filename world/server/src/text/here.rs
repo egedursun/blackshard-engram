@@ -140,7 +140,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 52] = [
+pub const DOING: [(&str, &str, &str); 55] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -217,6 +217,17 @@ pub const DOING: [(&str, &str, &str); 52] = [
         "I am studying a sculpture in the sculpture garden",
     ),
     ("cafe", "kafede bir masada oturuyorum", "I am sitting at a table in the café"),
+    (
+        "camp_telescope",
+        "kamp terasında teleskopla gökyüzüne bakıyorum",
+        "I am looking at the sky through the telescope on the camp terrace",
+    ),
+    (
+        "marshmallow",
+        "kamp ateşinde marshmallow kızartıyorum",
+        "I am roasting marshmallows at the campfire",
+    ),
+    ("stone_skip", "lagünde taş sektiriyorum", "I am skipping stones on the lagoon"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

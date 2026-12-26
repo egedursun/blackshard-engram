@@ -165,6 +165,9 @@ export const EXTRA_IDS: EkbLine[] = [
   { id: "beach_lounger", group: "idle_time", item: "plaj sezlongu", section: "B.1" },
   { id: "park_lounger", group: "idle_time", item: "park sezlongu", section: "B.1" },
   { id: "star_lounger", group: "idle_time", item: "yildiz sezlongu", section: "B.1" },
+  { id: "camp_telescope", group: "idle_time", item: "kamp teleskobu", section: "B.1" },
+  { id: "marshmallow", group: "idle_time", item: "marshmallow yeri", section: "B.1" },
+  { id: "stone_skip", group: "idle_time", item: "tas sektirme", section: "B.1" },
 ];
 
 export const CONTINUES = ["result_page"];
@@ -186,4 +189,5 @@ export const MULTI_STOP: Record<string, string[]> = {
   beach_lounger: ["plaj sezlongu.alt"],
   park_lounger: ["park sezlongu.alt"],
   star_lounger: ["yildiz sezlongu.alt"],
+  marshmallow: ["marshmallow yeri", "marshmallow yeri.alt", "marshmallow yeri"],
 };

@@ -9,6 +9,7 @@ import { CIGAR } from "../../src/anim/kits/terrace/cigar";
 import { CIGARETTE } from "../../src/anim/kits/terrace/cigarette";
 import { drinkSip } from "../../src/anim/kits/terrace/drink";
 import { iceSip } from "../../src/anim/kits/terrace/icecream";
+import { ROAST } from "../../src/anim/kits/station/roast";
 import { contactSuite, full, within, type Case } from "./contact";
 
 const CASES: Case[] = [
@@ -27,6 +28,7 @@ const CASES: Case[] = [
   { id: "tea", prop: "tea_glass", shape: "vessel", anchor: ["mouth"], hand: "R", window: full(drinkSip()) },
   { id: "turkish_coffee", prop: "coffee_cup", shape: "vessel", anchor: ["mouth"], hand: "R", window: full(drinkSip()) },
   { id: "ice_cream", prop: "ice_cream_cone", shape: "ball", anchor: ["mouth"], hand: "L", window: full(iceSip()) },
+  { id: "marshmallow", prop: "marshmallow_toasted", shape: "ball", anchor: ["mouth"], hand: "L", window: [ROAST.bite[0] + 0.05, ROAST.bite[1] - 0.05] },
 ];
 
 contactSuite(CASES);

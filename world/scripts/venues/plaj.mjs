@@ -42,7 +42,7 @@ export function plaj(v, at, gates) {
   const lagoon = [R.panel[1], R.lagoon, R.shore, H - R.lagoon];
   deco("lagun", lagoon, "east");
   deco("lagun iskelesi", [4.8, 14.6, R.shore, 15.8], "east");
-  item("tas sektirme", "taş sektirme yeri", [8.3, 10.6, 8.9, 11.4], "east");
+  item("tas sektirme", "taş sektirme yeri", [8.3, 6.0, 8.9, 6.8], "east");
   item("gun batimi banki", "gün batımı bankı", [9.5, 16.8, 10.0, 18.8], "west");
   item("gun batimi banki", "gün batımı bankı", [9.5, 23.6, 10.0, 25.6], "west");
   deco("kum tepesi", [1.0, 0.7, 5.6, 4.2]);

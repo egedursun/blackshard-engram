@@ -11,6 +11,7 @@ const R = {
   tent: [2.6, 2.2],
   tentY: 2.6,
   chair: 0.7,
+  roast: [0.56, 0.15],
   lounger: [0.7, 1.9],
   edge: { w: 0.22, seg: 0.34, gap: 0.04 },
   decal: { cell: 1.7, skip: 0.25, min: 0.45, max: 2.4, names: ["igne ortusu", "yosun", "kuru yaprak"] },
@@ -52,10 +53,17 @@ export function kamp(v, at, gates) {
     const d = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] }[face];
     const half = d[0] ? (bb[2] - bb[0]) / 2 : (bb[3] - bb[1]) / 2;
     const stand = [cx + d[0] * (half + reach), cy + d[1] * (half + reach)].map(r3);
-    out.items.push({ id: `${kind}_${n[kind]}`, item: kind, room: v.id, name, box: bb, stand, look: [cx, cy].map(r3), pose: stand, pose_look: [cx, cy].map(r3) });
+    const it = { id: `${kind}_${n[kind]}`, item: kind, room: v.id, name, box: bb, stand, look: [cx, cy].map(r3), pose: stand, pose_look: [cx, cy].map(r3) };
+    out.items.push(it);
     const lx = (b[0] + b[2]) / 2 + d[0] * (half + reach);
     const ly = (b[1] + b[3]) / 2 + d[1] * (half + reach);
     used.push(b, [lx - 0.5, ly - 0.5, lx + 0.5, ly + 0.5]);
+    return it;
+  };
+  const roast = (it, p, fireBox) => {
+    const s = at([p[0], p[1], p[0], p[1]]).slice(0, 2).map(r3);
+    const f = at(fireBox);
+    it.alt = { stand: s, pose: s, look: [(f[0] + f[2]) / 2, (f[1] + f[3]) / 2].map(r3) };
   };
   const gate = (side) => gates.find((g) => g.side === side).box;
   const gx = (gate("south")[0] + gate("south")[2]) / 2 - v.box[0];
@@ -93,8 +101,9 @@ export function kamp(v, at, gates) {
   item("kamp sandalyesi", "kamp sandalyesi", [fire[2] + 1.5, 12.15, fire[2] + 1.5 + c, 12.15 + c], "west");
   item("kamp sandalyesi", "kamp sandalyesi", [fire[0] - 2.0, 10.0, fire[0] - 2.0 + c, 10.0 + c], "east");
   item("kamp sandalyesi", "kamp sandalyesi", [fire[2] + 1.3, 10.0, fire[2] + 1.3 + c, 10.0 + c], "west");
-  item("marshmallow yeri", "marshmallow yeri", [fire[0] - 1.5, 13.7, fire[0] - 0.9, 14.3], "south");
-  item("marshmallow yeri", "marshmallow yeri", [fire[2] + 0.9, 13.7, fire[2] + 1.5, 14.3], "south");
+  const M = R.roast;
+  roast(item("marshmallow yeri", "marshmallow yeri", [fire[0] - 1.5, 13.7, fire[0] - 0.9, 14.3], "south"), [fire[0] - M[0], fire[3] - M[1]], fire);
+  roast(item("marshmallow yeri", "marshmallow yeri", [fire[2] + 0.9, 13.7, fire[2] + 1.5, 14.3], "south"), [fire[2] + M[0], fire[3] - M[1]], fire);
   deco("kutuk bank", [P[0] + 0.5, 14.9, P[0] + 2.1, 15.35]);
   deco("kutuk bank", [P[2] - 2.1, 14.9, P[2] - 0.5, 15.35]);
   deco("odun yigini", [P[0] + 0.3, P[1] + 0.3, P[0] + 1.7, P[1] + 1.0]);
@@ -110,7 +119,7 @@ export function kamp(v, at, gates) {
   item("balik tutma yeri", "balık tutma yeri", [R.lake[0] + 1.8, R.lake[3] + 0.05, R.lake[0] + 2.6, R.lake[3] + 0.65], "south");
   const [lw, ld] = R.lounger;
   for (const x of R.loungers) item("yildiz sezlongu", "yıldız şezlongu", [x, R.deck[1] + 2.0, x + lw, R.deck[1] + 2.0 + ld], "north");
-  deco("teleskop", [R.deck[2] - 1.3, R.deck[1] + 2.3, R.deck[2] - 0.5, R.deck[1] + 3.1]);
+  item("kamp teleskobu", "kamp teleskobu", [R.deck[2] - 1.3, R.deck[3] - 1.1, R.deck[2] - 0.5, R.deck[3] - 0.3], "west");
   deco("kamp panosu", [R.deck[2] - 3.0, gy - T - 0.5, R.deck[2] - 1.8, gy - T - 0.1]);
 
   const K = R.kitchen;

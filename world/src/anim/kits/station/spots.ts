@@ -1,5 +1,5 @@
 import type { Vec3 } from "../../../character/pose";
-import { fade } from "../../../fx/glow";
+import { cloneMaterials, fade } from "../../../fx/glow";
 import { forwardOf } from "../../../layout";
 import { GALERI, KAMP } from "../../../station/rules";
 import type { Frame } from "../../frame";
@@ -267,6 +267,7 @@ export function rodShown(st: Pick<FxState, "move" | "phase" | "t" | "stopped" | 
 
 export function fishFx(live: Live) {
   const parts = [live.part("fish.rod"), live.part("fish.line")].filter((p): p is NonNullable<typeof p> => !!p);
+  for (const p of parts) cloneMaterials(p);
   return (st: FxState) => {
     const o = rodShown(st);
     for (const p of parts) fade(p, o);

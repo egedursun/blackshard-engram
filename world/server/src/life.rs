@@ -30,7 +30,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 45] = [
+pub const LEISURE: [(&str, &str); 48] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -76,13 +76,16 @@ pub const LEISURE: [(&str, &str); 45] = [
     ("gallery_bench", "galeri banki"),
     ("sculpture_view", "sergi noktasi"),
     ("cafe", "kafe masasi"),
+    ("camp_telescope", "kamp teleskobu"),
+    ("marshmallow", "marshmallow yeri"),
+    ("stone_skip", "tas sektirme"),
 ];
 
 pub const ANIMS: [(&str, &str); 1] = [("cafe", "kafe_sit")];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
-pub const STOPS: [(&str, &[(&str, bool)]); 11] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 12] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
     ("read.bed", &[("bed", true)]),
@@ -94,6 +97,10 @@ pub const STOPS: [(&str, &[(&str, bool)]); 11] = [
     ("park_lounger", &[("park sezlongu", true)]),
     ("beach_lounger", &[("plaj sezlongu", true)]),
     ("star_lounger", &[("yildiz sezlongu", true)]),
+    (
+        "marshmallow",
+        &[("marshmallow yeri", false), ("marshmallow yeri", true), ("marshmallow yeri", false)],
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -809,7 +816,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 53);
+        assert_eq!(all.len(), 56);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -906,6 +913,10 @@ mod tests {
         }
         let fishing = house().copies_of("balik tutma yeri").next().unwrap();
         assert_eq!(stops("fishing", fishing), vec![point(fishing.stand)]);
+        for copy in house().copies_of("marshmallow yeri") {
+            let roast = point(copy.alt.as_ref().unwrap().stand);
+            assert_eq!(stops("marshmallow", copy), vec![point(copy.stand), roast, point(copy.stand)], "{}", copy.id);
+        }
     }
 
     #[test]

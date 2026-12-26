@@ -131,13 +131,21 @@ function lagoon(s: Size): THREE.Group {
   return g;
 }
 
+export function skipCrate(): { x: number; z: number; top: number } {
+  const C = PLAJ.skip;
+  return { x: C.x, z: C.z, top: C.top };
+}
+
 function skipSpot(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = Math.min(s.w, s.d);
-  put(g, G.bev(w * 0.8, 0.28, w * 0.5, 0.01), wood(), [0, 0.14, -s.d / 2 + w * 0.3], { name: "skip.crate" });
+  const C = PLAJ.skip;
   put(g, G.bev(s.w - 0.02, 0.02, s.d - 0.02, 0.004), sandDeep(), [0, 0.01, 0], { name: "skip.pad" });
-  for (let i = 0; i < 6; i++) put(g, G.bev(0.14, 0.03, 0.1, 0.008), rock(i), [(hash(i * 3) - 0.5) * w * 0.5, 0.3 + i * 0.03, -s.d / 2 + w * 0.3 + (hash(i * 5) - 0.5) * 0.1], { name: "skip.stone", rot: [0, hash(i) * 2, 0] });
-  for (let i = 0; i < 5; i++) put(g, G.bev(0.15, 0.03, 0.11, 0.008), rock(i + 1), [(hash(i * 7 + 1) - 0.5) * w * 0.7, 0.03 + (i % 2) * 0.03, s.d / 2 - 0.2 - hash(i * 9) * 0.2], { name: "skip.stone", rot: [0, hash(i + 3) * 2, 0] });
+  put(g, G.bev(C.w, C.h, C.d, 0.01), wood(), [C.x, C.top - C.h / 2, C.z], { name: "skip.crate" });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) put(g, G.box(C.leg, C.top - C.h, C.leg), woodDeep(), [C.x + x * (C.w / 2 - C.leg), (C.top - C.h) / 2, C.z + z * (C.d / 2 - C.leg)], { name: "skip.leg" });
+  put(g, G.box(C.w - 0.04, 0.02, C.d - 0.04), woodDeep(), [C.x, C.shelf, C.z], { name: "skip.shelf" });
+  for (let i = 0; i < C.stones; i++) put(g, G.bev(0.12, 0.025, 0.085, 0.008), rock(i), [C.x + ((i % 3) - 1) * 0.07, C.top + 0.013 + Math.floor(i / 3) * 0.022, C.z + (Math.floor(i / 3) - 0.5) * 0.08 + (hash(i * 5) - 0.5) * 0.03], { name: "skip.stone", rot: [0, (hash(i) - 0.5) * 0.8, 0] });
+  for (let i = 0; i < 5; i++) put(g, G.bev(0.15, 0.03, 0.11, 0.008), rock(i + 1), [(hash(i * 7 + 1) - 0.5) * w * 0.7 + 0.1, 0.03 + (i % 2) * 0.03, -s.d / 2 + 0.12 + hash(i * 9) * 0.12], { name: "skip.stone", rot: [0, hash(i + 3) * 2, 0] });
   put(g, G.bev(0.05, 0.9, 0.05, 0.006), woodDeep(), [w * 0.42, 0.45, -s.d / 2 + 0.08], { name: "skip.post" });
   put(g, G.bev(0.34, 0.2, 0.03, 0.006), mat(T.park.sign, { rough: 0.4 }), [w * 0.42, 0.88, -s.d / 2 + 0.11], { name: "skip.sign" });
   for (let i = 0; i < 3; i++) put(g, G.box(0.05, 0.03, 0.005), mat(K.horizon, { rough: 0.5 }), [w * 0.42 - 0.1 + i * 0.1, 0.88 - i * 0.03, -s.d / 2 + 0.128], { name: "skip.mark" });
