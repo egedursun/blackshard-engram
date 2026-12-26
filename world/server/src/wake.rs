@@ -394,7 +394,10 @@ impl App {
                                 ("chars", Field::Num(text.chars().count() as i64)),
                             ],
                         );
-                        let _ = crate::store::keep_quiet(&self.db(), world, Some(&asked.job), crate::store::QUIET_WAKE, &text);
+                        self.kept(
+                            "quiet_wake",
+                            crate::store::keep_quiet(&self.db(), world, Some(&asked.job), crate::store::QUIET_WAKE, &text),
+                        );
                     } else {
                         self.deliver(world, &text, ORIGIN_WAKE, Some(&asked.job));
                     }

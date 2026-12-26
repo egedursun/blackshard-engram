@@ -768,7 +768,7 @@ impl App {
             match response.status().as_u16() {
                 200 => {}
                 404 => {
-                    let _ = forget(&self.db(), world, &row.chat_id);
+                    self.kept("engram_chat_forget", forget(&self.db(), world, &row.chat_id));
                     self.note("engram_chat_gone", &[("world", Field::Num(world))]);
                     break Read::Gone;
                 }
@@ -798,7 +798,7 @@ impl App {
                     }
                     after = after.max(seq);
                 }
-                let _ = set_seq(&db, world, &row.chat_id, after);
+                self.kept("engram_chat_seq", set_seq(&db, world, &row.chat_id, after));
             }
             let more = page.get("more").and_then(Value::as_bool).unwrap_or(false);
             if streaming || !more || list.is_empty() {

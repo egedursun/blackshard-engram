@@ -26,6 +26,7 @@ mod restart;
 mod screen;
 mod setup;
 mod slowloris;
+mod stored;
 mod stream;
 
 use serde_json::{json, Value};

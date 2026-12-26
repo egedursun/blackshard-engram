@@ -506,7 +506,7 @@ impl App {
             self.settle(Some(world), &world_job).await;
         }
         let world_now = self.world_of_job(&world_job).unwrap_or(world);
-        let _ = self.finish_job(world_now, &world_job, status, None, true);
+        self.kept("job_end", self.finish_job(world_now, &world_job, status, None, true));
         self.take_pending(&world_job);
         if let Streamed::Refused { status, code, .. } = &streamed {
             if *status == reqwest::StatusCode::UNAUTHORIZED {

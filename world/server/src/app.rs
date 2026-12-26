@@ -287,6 +287,14 @@ impl App {
         log::write(self.log.as_ref(), event, fields);
     }
 
+    pub fn kept<T, E>(&self, site: &'static str, done: Result<T, E>) -> Option<T> {
+        if done.is_err() {
+            self.metrics.store_failed(site);
+            self.note("store_failed", &[("site", Field::Word(site))]);
+        }
+        done.ok()
+    }
+
     pub fn add_connection(self: &Arc<Self>, name: &str, base_url: &str) -> Result<(i64, String), Code> {
         let token = secret();
         let hash = digest(&token);
@@ -1033,7 +1041,7 @@ impl App {
     pub fn invalidate_key_for(&self, key_row: i64, reason: Code) {
         let world = {
             let db = self.db();
-            let _ = store::invalidate_key(&db, key_row);
+            self.kept("key_invalidate", store::invalidate_key(&db, key_row));
             store::key(&db, key_row).ok().flatten().map(|k| k.world_id)
         };
         self.note("key_invalid", &[("key_row", Field::Num(key_row))]);
@@ -1231,7 +1239,7 @@ impl App {
     pub fn close_orphans(self: &Arc<Self>, connection_id: i64) {
         let orphans = store::running_on(&self.db(), connection_id).unwrap_or_default();
         for job in orphans.into_iter().filter(|j| self.pending(&j.id).is_none()) {
-            let _ = self.finish_job(job.world_id, &job.id, "error", None, true);
+            self.kept("job_end", self.finish_job(job.world_id, &job.id, "error", None, true));
             self.note("job_orphaned", &[("job", Field::Id(&job.id))]);
         }
     }
@@ -1304,8 +1312,8 @@ impl App {
     pub fn prune_events(&self) -> usize {
         let before = now_ms() - self.rules.hook_events_keep_ms;
         let db = self.db();
-        let _ = crate::robots::prune_reads(&db, before);
-        store::prune_events(&db, before).unwrap_or(0)
+        self.kept("prune_reads", crate::robots::prune_reads(&db, before));
+        self.kept("prune_events", store::prune_events(&db, before)).unwrap_or(0)
     }
 }
 

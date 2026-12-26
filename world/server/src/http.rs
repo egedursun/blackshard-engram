@@ -163,7 +163,7 @@ async fn login(
         Err(code) => return failure(code),
     };
     if let Some(zone) = asked.time_zone.as_deref().and_then(crate::continuity::parse_zone) {
-        let _ = crate::continuity::save_time_zone(&app.db(), session.world_id, zone);
+        app.kept("time_zone", crate::continuity::save_time_zone(&app.db(), session.world_id, zone));
         app.emit_calendar(session.world_id);
     }
     let answer = LoginAnswer {
