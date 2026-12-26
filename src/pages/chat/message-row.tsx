@@ -16,6 +16,7 @@ import { AgentRunCard } from "@/components/chat/agent-run";
 import { InspectFrame } from "@/components/chat/collective/inspect-frame";
 import { ContactFrame } from "@/components/chat/collective/contact-frame";
 import { RoomFrame } from "@/components/chat/collective/room-frame";
+import { ReplyNotice, type NoticeTarget } from "@/components/chat/collective/reply-notice";
 import { SearchFrame } from "@/components/chat/collective/search-frame";
 import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferSlot, OfferStateNote, ReplyOffer, messageAnchor } from "@/components/chat/collective/offers";
 import { DrawingCard } from "@/components/chat/drawing-card";
@@ -82,6 +83,10 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
   }
   if (origin?.kind === "collective_offer") {
     return <OfferStateNote messageId={message.id} name={people?.get(origin.peer)?.name || origin.name} state={origin.state} cause={origin.cause} />;
+  }
+  if (origin?.kind === "collective_reply" && origin.pane) {
+    const target: NoticeTarget = origin.pane === "room" && origin.room ? { kind: "room", sessionId: message.sessionId, room: origin.room } : { kind: "contact", sessionId: message.sessionId, peer: origin.peer, conversation: origin.conversation };
+    return <ReplyNotice id={message.id} peer={origin.peer} name={origin.name} person={people?.get(origin.peer)} at={message.createdAt} target={target} />;
   }
   if (origin?.kind === "collective" || origin?.kind === "collective_reply") {
     const peer = origin.kind === "collective" ? origin.from : origin.peer;

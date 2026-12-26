@@ -12,7 +12,7 @@ use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::path::{along, distance, length, segment_to_rect, to_segment, Field};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
-use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM};
+use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM, WOKEN_BY_A_JOB};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum After {
@@ -46,6 +46,7 @@ pub struct Act {
     pub forced: bool,
     pub engine: bool,
     pub after: After,
+    pub job_gone: bool,
     pub seq: u64,
     pub copy: Option<&'static Item>,
     pub stops: Vec<Point>,
@@ -56,6 +57,7 @@ pub struct Act {
     pub begin_value: f64,
     pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
+    pub wear: Option<Box<crate::wardrobe::Look>>,
     pub game: Option<Played>,
 }
 
@@ -65,6 +67,7 @@ pub struct Request {
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
     pub book: Option<Asked>,
+    pub wear: Option<Box<crate::wardrobe::Look>>,
     pub game: Option<games::Asked>,
 }
 
@@ -76,6 +79,7 @@ pub struct Outcome {
     pub after: After,
     pub expected_end: Option<i64>,
     pub book: Option<Reading>,
+    pub opponent: Option<Option<usize>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +88,7 @@ pub enum LifeWrite {
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
+    Look(Box<crate::wardrobe::Look>),
 }
 
 #[derive(Default)]
@@ -96,7 +101,6 @@ pub struct Life {
     pub running: Option<Act>,
     pub queue: VecDeque<Act>,
     pub free_at: i64,
-    pub drain_after: bool,
     pub awaited_by: Option<String>,
     pub leisure_at: Option<i64>,
     pub last_leisure: Option<&'static str>,
@@ -585,7 +589,7 @@ impl Stage {
         None
     }
 
-    fn wander_path(&mut self, here: Point, pleasant: bool, reach: f64, now: i64) -> Option<(Vec<Point>, &'static Item)> {
+    fn wander_path(&mut self, here: Point, pleasant: bool, reach: f64, tries: usize, now: i64) -> Option<(Vec<Point>, &'static Item)> {
         let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
         let open = |st: &Self, i: &&'static Item| {
             let p = point(i.stand);
@@ -607,7 +611,7 @@ impl Stage {
         far.truncate(FAR_POOL);
         let pools = if pleasant { [nice, near, far] } else { [near, far, Vec::new()] };
         for mut pool in pools {
-            for _ in 0..TRIES {
+            for _ in 0..tries {
                 if pool.is_empty() {
                     break;
                 }
@@ -701,7 +705,7 @@ impl Stage {
             "stay" => return if tired { Err(Miss::Tired) } else { Ok(Plan::Stay) },
             "wander" => {
                 let pleasant = tired && self.faced(here);
-                let (path, item) = self.wander_path(here, pleasant, reach, now).ok_or(Miss::NoRoute)?;
+                let (path, item) = self.wander_path(here, pleasant, reach, TRIES, now).ok_or(Miss::NoRoute)?;
                 return Ok(Plan::Walk(path, None, None, Some(item)));
             }
             _ => {}
@@ -856,7 +860,8 @@ impl Stage {
 
     fn walk_off(&mut self, here: Point, faced: bool, now: i64, out: &mut Out) {
         let reach = self.reach(here);
-        let near = match self.wander_path(here, false, reach, now) {
+        let tries = if faced { TRIES } else { usize::MAX };
+        let near = match self.wander_path(here, false, reach, tries, now) {
             Some((path, item)) => Some((path, Some(item))),
             None => self.step_out(here).map(|path| (path, None)),
         };
@@ -876,7 +881,7 @@ impl Stage {
             }
         }
         if reach.is_finite() {
-            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, now) {
+            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, TRIES, now) {
                 self.life.widened += 1;
                 self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
                 self.beat_walk(path, now, out);
@@ -1273,6 +1278,9 @@ impl Stage {
                 out.life.push(LifeWrite::Book(Box::new(s)));
             }
         }
+        if let Some(look) = act.wear.take() {
+            out.life.push(LifeWrite::Look(look));
+        }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
                 let before = values[n];
@@ -1292,10 +1300,6 @@ impl Stage {
         self.rest_beats();
         self.tell_ended(&act, LifeStatus::Done, end, self.life.free_at, gained, None, out);
         self.write_needs(end, out);
-        if self.life.drain_after {
-            self.life.drain_after = false;
-            self.life_cancel_queue(end, Reason::Cut, true, out);
-        }
         self.life.awaited_by = None;
         if self.life.queue.is_empty() {
             self.life.leisure_at = Some(self.life.free_at + self.gap_ms());
@@ -1320,6 +1324,7 @@ impl Stage {
         }
         let why = match (reason, act.phase) {
             (Reason::Stopped, _) => return,
+            (_, Phase::Running { .. }) if matches!(act.kind.class, Class::Need(_)) => return,
             (Reason::Closed, _) => "closed",
             (Reason::Cut, Phase::Running { .. }) => "cut",
             (Reason::Cut, _) => "cancelled",
@@ -1327,17 +1332,33 @@ impl Stage {
         out.life.push(LifeWrite::Leftover { id: act.id, reason: why });
     }
 
+    fn meet_need(&mut self, act: &Act, n: usize, planned: i64, now_value: f64) -> f64 {
+        let full = self.rules.need_full as f64;
+        let (from, to) = match life::gain_ms(act.kind.name, &self.rules) {
+            Some(whole) => (
+                act.begin_value,
+                act.begin_value + planned as f64 * full / needs::paced(whole, &self.rules).max(1.0),
+            ),
+            None => (now_value, full),
+        };
+        let to = to.min(full).max(now_value);
+        self.life.needs.values[n] = to;
+        to - from
+    }
+
     pub(super) fn life_cut(&mut self, now: i64, by: Option<&str>, reason: Reason, out: &mut Out) {
         self.rebase(now);
         let values = self.life_values(now);
         let Some(act) = self.life.running.take() else { return };
         self.life.awaited_by = None;
-        self.life.drain_after = false;
         self.opponent_home(now, out);
         match act.phase {
-            Phase::Running { .. } => {
+            Phase::Running { start, end } => {
                 self.drank(&act, now);
-                let gained = self.gained_now(&act, &values);
+                let gained = match act.kind.class {
+                    Class::Need(n) => Some(self.meet_need(&act, n, end - start, values[n])),
+                    Class::Leisure => None,
+                };
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
                 if let Some(a) = self.actors.get_mut(AGENT) {
                     a.at = Self::stop_at(&act, now);
@@ -1364,13 +1385,9 @@ impl Stage {
         out.kicks.push(AGENT.to_string());
     }
 
-    fn life_cancel_queue(&mut self, now: i64, reason: Reason, keep_waiting_for_body: bool, out: &mut Out) {
+    fn life_cancel_queue(&mut self, now: i64, reason: Reason, out: &mut Out) {
         let all: Vec<Act> = self.life.queue.drain(..).collect();
         for act in all {
-            if keep_waiting_for_body && act.after == After::BodyFree {
-                self.life.queue.push_back(act);
-                continue;
-            }
             self.tell(&act, LifeStatus::Cancelled, now, None, None, out);
             self.leftover(&act, reason, out);
         }
@@ -1389,7 +1406,6 @@ impl Stage {
             let mine = act.by_job.as_deref() == Some(job.as_str());
             if act.engine || (!mine && !act.kind.short) {
                 self.life_cut(now, Some(&job), Reason::Cut, out);
-                self.life_cancel_queue(now, Reason::Cut, true, out);
             } else if !mine || act.seq < seq {
                 return Some(match act.phase {
                     Phase::Walking { arrive } => Next::Sleep(arrive, wake),
@@ -1426,7 +1442,7 @@ impl Stage {
         }
         let Some(front) = self.life.queue.front() else { return false };
         let ok = match front.after {
-            After::Now | After::BodyFree => holder.is_none() || holder == front.by_job.as_deref(),
+            After::Now | After::BodyFree => self.free_for(front, holder),
             After::JobEnds => false,
         };
         if !ok || !self.agent_free(now, front.seq) {
@@ -1435,6 +1451,21 @@ impl Stage {
         let Some(act) = self.life.queue.pop_front() else { return false };
         self.life_start(act, now, hold, out);
         true
+    }
+
+    fn free_for(&self, act: &Act, holder: Option<&str>) -> bool {
+        if holder.is_none() || holder == act.by_job.as_deref() {
+            return true;
+        }
+        act.job_gone
+            && match self.actors.get(AGENT).and_then(|a| a.steps.front()) {
+                None => true,
+                Some(step) => self
+                    .life
+                    .queue
+                    .iter()
+                    .any(|q| q.by_job.as_deref() == Some(step.job.as_str()) && q.seq < step.seq && q.after == After::Now),
+            }
     }
 
     fn forced_need(&self, now: i64) -> Option<usize> {
@@ -1476,7 +1507,7 @@ impl Stage {
             self.tv_program(variant)
         } else {
             if let Some(v) = variant {
-                input[life::variant_key(kind.name)] = serde_json::json!(v);
+                input[crate::choices::key(kind.name).unwrap_or_else(|| life::variant_key(kind.name))] = serde_json::json!(v);
             }
             variant
         };
@@ -1490,6 +1521,7 @@ impl Stage {
             forced: false,
             engine: false,
             after: After::Now,
+            job_gone: false,
             seq: self.next_seq(),
             copy: None,
             stops: Vec::new(),
@@ -1500,6 +1532,7 @@ impl Stage {
             begin_value: 0.0,
             book: None,
             show: None,
+            wear: None,
             game: None,
         }
     }
@@ -1541,6 +1574,16 @@ impl Stage {
         act.book = Some(Reading::of(book));
     }
 
+    fn choose_look(&self, act: &mut Act, look: Option<&crate::wardrobe::Look>) {
+        let Some(look) = look.filter(|_| act.kind.name == life::WARDROBE) else {
+            return;
+        };
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input["wear"] = serde_json::json!(crate::wardrobe::describe(look, crate::text::Lang::En).worn);
+        act.input = input.to_string();
+        act.wear = Some(Box::new(look.clone()));
+    }
+
     fn shelf_point(&self, r: &Reading) -> Option<u8> {
         self.life
             .books
@@ -1550,22 +1593,24 @@ impl Stage {
     }
 
     fn variant_at(&self, kind: Kind, spot: &Item, now: i64) -> Option<&'static str> {
-        let here: Vec<(&'static str, u64)> = crate::choices::weighted(kind.name)
+        let hour = self.hour_at(now);
+        let here: Vec<(&'static str, u64)> = crate::choices::weighted_at(kind.name, hour)
             .into_iter()
             .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
             .collect();
         life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
     }
 
-    fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
-        self.life.rng.weighted(&crate::choices::weighted(kind.name))
+    fn random_variant(&mut self, kind: Kind, now: i64) -> Option<&'static str> {
+        let hour = self.hour_at(now);
+        self.life.rng.weighted(&crate::choices::weighted_at(kind.name, hour))
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
         let Some(kind) = life::kinds().find(|k| k.class == Class::Need(need)) else {
             return;
         };
-        let variant = self.random_variant(kind);
+        let variant = self.random_variant(kind, now);
         let full = life::gain_ms(kind.name, &self.rules);
         let mut act = self.new_act(kind, variant, None, now);
         if let Some(full) = full {
@@ -1666,24 +1711,15 @@ impl Stage {
         self.life_progress(now, out);
         self.life.leisure_at = None;
         self.beat_cut(now, out);
-        let Some(act) = self.life.running.as_ref() else {
-            let all: Vec<Act> = self.life.queue.drain(..).collect();
-            for act in all {
-                if act.after == After::BodyFree || act.by_job.as_deref() == Some(job) {
-                    self.life.queue.push_back(act);
-                } else {
-                    self.tell(&act, LifeStatus::Cancelled, now, None, None, out);
-                    self.leftover(&act, Reason::Cut, out);
-                }
-            }
-            return;
-        };
+        let Some(act) = self.life.running.as_ref() else { return };
         if act.by_job.as_deref() == Some(job) {
             return;
         }
-        if act.engine || !act.kind.short {
+        if act.engine || WOKEN_BY_A_JOB.contains(&act.kind.name) {
             self.life_cut(now, Some(job), Reason::Cut, out);
-            self.life_cancel_queue(now, Reason::Cut, true, out);
+            return;
+        }
+        if !act.kind.short {
             return;
         }
         let free = match act.phase {
@@ -1691,7 +1727,6 @@ impl Stage {
             Phase::Running { end, .. } => end,
             Phase::Planned => now,
         } + self.exit_of(act, false);
-        self.life.drain_after = true;
         self.life.awaited_by = Some(job.to_string());
         self.settles.insert(job.to_string(), free);
     }
@@ -1700,8 +1735,9 @@ impl Stage {
         if !self.life.loaded {
             return;
         }
-        for act in self.life.queue.iter_mut() {
-            if act.after == After::JobEnds && act.by_job.as_deref() == Some(job) {
+        for act in self.life.queue.iter_mut().filter(|a| a.by_job.as_deref() == Some(job)) {
+            act.job_gone = true;
+            if act.after == After::JobEnds {
                 act.after = After::BodyFree;
             }
         }
@@ -1728,7 +1764,7 @@ impl Stage {
         if stop {
             stopped = self.life.running.is_some() || !self.life.queue.is_empty();
             self.life_cut(now, None, Reason::Stopped, out);
-            self.life_cancel_queue(now, Reason::Stopped, false, out);
+            self.life_cancel_queue(now, Reason::Stopped, out);
         }
         if self.life.running.as_ref().is_some_and(|a| a.engine) && !asked.is_empty() {
             self.life_cut(now, None, Reason::Cut, out);
@@ -1738,10 +1774,11 @@ impl Stage {
         for r in asked {
             let variant = match r.variant {
                 Some(v) => Some(v),
-                None => self.random_variant(r.kind),
+                None => self.random_variant(r.kind, now),
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
+            self.choose_look(&mut act, r.wear.as_deref());
             self.choose_game(&mut act, r.game.as_ref());
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
@@ -1764,12 +1801,19 @@ impl Stage {
         }
         self.life_begin(now, holder, hold, out);
         let ends = self.estimate(now, holder, hold);
+        let opponent = self.life.opponent.as_ref().and_then(|aid| self.actors.get(aid)).and_then(|a| a.dock);
         let outcomes = ids
             .into_iter()
             .map(|(id, kind, after, book)| Outcome {
                 id,
                 kind,
                 started: self.life.running.as_ref().is_some_and(|a| a.id == id),
+                opponent: self
+                    .life
+                    .running
+                    .as_ref()
+                    .filter(|a| a.id == id && games::is_duel(a.kind.name))
+                    .map(|_| opponent),
                 after,
                 expected_end: ends.iter().find(|(i, _)| *i == id).and_then(|(_, e)| *e),
                 book,
@@ -1810,7 +1854,7 @@ impl Stage {
         for act in &self.life.queue {
             let free = match act.after {
                 After::JobEnds => false,
-                After::Now | After::BodyFree => holder.is_none() || holder == act.by_job.as_deref(),
+                After::Now | After::BodyFree => self.free_for(act, holder),
             };
             known = known && free;
             if !known {
@@ -1849,8 +1893,7 @@ impl Stage {
         self.life.open = false;
         self.life.seen = walk;
         self.life_cut(now, None, Reason::Closed, out);
-        self.life_cancel_queue(now, Reason::Closed, false, out);
-        self.life.drain_after = false;
+        self.life_cancel_queue(now, Reason::Closed, out);
         self.life.awaited_by = None;
         self.life.leisure_at = None;
         self.rest_beats();
@@ -1943,7 +1986,9 @@ impl Stage {
         }
         if self.life.open {
             for act in self.life.queue.iter_mut() {
-                if act.after == After::JobEnds && act.by_job.as_ref().is_none_or(|j| !t.running_jobs.contains(j)) {
+                let gone = act.by_job.as_ref().is_none_or(|j| !t.running_jobs.contains(j));
+                act.job_gone = act.job_gone || gone;
+                if act.after == After::JobEnds && gone {
                     act.after = After::BodyFree;
                 }
             }
@@ -2047,6 +2092,7 @@ mod tests {
                 variant,
                 minutes,
                 book: None,
+                wear: None,
                 game: None,
             },
             now,
@@ -2185,6 +2231,7 @@ mod tests {
                 variant: None,
                 minutes: Some(60),
                 book: None,
+                wear: None,
                 game: None,
             },
             40_000,
@@ -2219,6 +2266,7 @@ mod tests {
                         variant,
                         minutes: Some(1),
                         book: None,
+                        wear: None,
                         game: None,
                     },
                     0,
@@ -2254,7 +2302,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cut_sleep_keeps_its_gain_and_a_cut_meal_changes_nothing() {
+    fn a_started_need_counts_in_full_when_cut_and_one_cut_on_the_way_gives_nothing() {
         let mut st = stage(quiet());
         let mut out = Out::default();
         st.life_set_need(2, 40.0, 0, &mut out);
@@ -2265,8 +2313,9 @@ mod tests {
             Request {
                 kind,
                 variant: None,
-                minutes: Some(60),
+                minutes: Some(30),
                 book: None,
+                wear: None,
                 game: None,
             },
             0,
@@ -2274,9 +2323,12 @@ mod tests {
         );
         st.life_job_gone("j1", 0);
         run(&mut st, 0, 0, 1, None);
-        assert!(matches!(st.life.running.as_ref().unwrap().phase, Phase::Running { .. }));
+        let Some(Phase::Running { start, end }) = st.life.running.as_ref().map(|a| a.phase) else {
+            panic!("the sleep runs")
+        };
+        assert_eq!(end - start, 30 * 60_000);
         let mut out = Out::default();
-        st.life_job_came("j2", 20 * 60_000, &mut out);
+        st.life_job_came("j2", start + 60_000, &mut out);
         let cut = out
             .life
             .iter()
@@ -2285,30 +2337,75 @@ mod tests {
                 _ => None,
             })
             .unwrap();
-        assert_eq!(cut.gained.map(f64::round), Some(33.0));
-        assert!((cut.gained.unwrap() - 100.0 / 3.0).abs() < 1e-6, "{:?}", cut.gained);
-        let late = cut.ended_at.unwrap() - 20 * 60_000;
+        assert!(
+            (cut.gained.unwrap() - 50.0).abs() < 1e-6,
+            "a woken sleep gains its whole 30 minutes: {:?}",
+            cut.gained
+        );
+        assert!((st.life_values(start + 60_000)[2] - 90.0).abs() < 1e-6);
+        let late = cut.ended_at.unwrap() - (start + 60_000);
         assert!(
             (0..=crate::rules::RULES.exit_cut_ms as i64).contains(&late),
             "the sleep ends within the quick exit of the job coming: {late} ms"
         );
         assert!(st.life.running.is_none(), "nothing of the sleep is left running");
         assert_eq!(cut.cut_by.as_deref(), Some("j2"));
-        assert!(out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { reason: "cut", .. })));
+        assert!(
+            !out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { .. })),
+            "a met need leaves nothing unfinished"
+        );
         let mut st = stage(quiet());
         let mut out = Out::default();
         st.life_set_need(0, 30.0, 0, &mut out);
         ask(&mut st, "j1", "eat", None, 0);
-        run(&mut st, 0, 60_000, 1_000, Some("j1"));
-        let before = st.life_values(60_000)[0];
+        run(&mut st, 0, 10_000, 1_000, Some("j1"));
+        assert!(st.life.running.as_ref().is_some_and(|a| matches!(a.phase, Phase::Running { .. })));
+        let before = st.life_values(10_000)[0];
         let mut out = Out::default();
-        st.life_job_came("j2", 60_000, &mut out);
+        st.life_cut(10_000, Some("j2"), Reason::Cut, &mut out);
         assert!(st.life.running.is_none());
-        assert!((st.life_values(60_000)[0] - before).abs() < 1e-9);
+        assert!((st.life_values(10_000)[0] - 100.0).abs() < 1e-9, "a cut meal fills hunger");
+        let cut = out
+            .life
+            .iter()
+            .find_map(|w| match w {
+                LifeWrite::Row(r) if r.status == LifeStatus::Cut => Some(r.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert!((cut.gained.unwrap() - (100.0 - before)).abs() < 1e-9);
+        let mut st = stage(quiet());
+        let mut out = Out::default();
+        st.life_set_need(0, 30.0, 0, &mut out);
+        let asked = [Request {
+            kind: life::kind("eat").unwrap(),
+            variant: None,
+            minutes: None,
+            book: None,
+            wear: None,
+            game: None,
+        }];
+        let walk = Ask {
+            job: "j1",
+            source: "chat",
+            embodied: true,
+            asked: &asked,
+            stop: false,
+            holder: Some("j1"),
+            hold: true,
+        };
+        st.actors.get_mut(AGENT).unwrap().at = crate::protocol::Point { x: 30.0, y: 3.0 };
+        st.life_request(&walk, 0, &mut out);
+        assert!(matches!(st.life.running.as_ref().unwrap().phase, Phase::Walking { .. }));
+        let before = st.life_values(500)[0];
+        let mut out = Out::default();
+        st.life_cut(500, Some("j2"), Reason::Cut, &mut out);
+        assert_eq!(states(&out.events), [("eat".to_string(), LifeStatus::Cancelled)]);
+        assert!((st.life_values(500)[0] - before).abs() < 1e-9, "a meal cut on the way gives nothing");
     }
 
     #[test]
-    fn another_job_waits_for_a_short_activity_and_then_the_queue_is_cancelled() {
+    fn another_job_waits_for_a_short_activity_and_then_the_queue_goes_on() {
         let mut st = stage(quiet());
         ask(&mut st, "j1", "shower", None, 0);
         ask(&mut st, "j1", "coffee", None, 0);
@@ -2322,11 +2419,122 @@ mod tests {
             Some(60_000 + exit),
             "the other job's answer waits for the shower and its exit"
         );
-        let events = run(&mut st, 10_000, 61_000, 1_000, Some("j2"));
+        let events = run(&mut st, 10_000, 61_000 + exit + 1_000, 1_000, Some("j2"));
+        let told = states(&events);
         assert_eq!(
-            states(&events),
-            [("shower".to_string(), LifeStatus::Done), ("coffee".to_string(), LifeStatus::Cancelled)]
+            told[..2],
+            [("shower".to_string(), LifeStatus::Done), ("coffee".to_string(), LifeStatus::Walking)]
         );
+        assert!(!told.iter().any(|(_, s)| *s == LifeStatus::Cancelled), "{told:?}");
+    }
+
+    type Cutter = fn(&mut Stage, i64, &mut Out);
+
+    fn done_order(events: &[ServerEvent]) -> Vec<String> {
+        states(events).into_iter().filter(|(_, s)| *s == LifeStatus::Done).map(|(a, _)| a).collect()
+    }
+
+    fn hungry(st: &mut Stage) {
+        let mut out = Out::default();
+        for need in ["thirst", "hunger", "oral"] {
+            st.life_set_need(needs::index(need).unwrap(), 20.0, 0, &mut out);
+        }
+    }
+
+    fn cut_or_cancelled(events: &[ServerEvent]) -> Vec<(String, LifeStatus)> {
+        states(events)
+            .into_iter()
+            .filter(|(_, s)| matches!(s, LifeStatus::Cut | LifeStatus::Cancelled))
+            .collect()
+    }
+
+    #[test]
+    fn a_chat_turn_arriving_mid_pastime_leaves_the_pastime_and_the_queue_untouched() {
+        let mut st = stage(quiet());
+        hungry(&mut st);
+        ask(&mut st, "j1", "darts", Some(5), 0);
+        for name in ["drink", "eat", "brush"] {
+            ask(&mut st, "j1", name, None, 0);
+        }
+        run(&mut st, 0, 10_000, 1_000, Some("j1"));
+        assert!(st
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "darts" && matches!(a.phase, Phase::Running { .. })));
+        let mut out = Out::default();
+        st.life_job_came("j2", 10_000, &mut out);
+        assert!(cut_or_cancelled(&out.events).is_empty(), "{:?}", states(&out.events));
+        assert!(out.life.iter().all(|w| !matches!(w, LifeWrite::Leftover { .. })));
+        assert!(st
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "darts" && a.by_job.as_deref() == Some("j1")));
+        let queued: Vec<&str> = st.life.queue.iter().map(|a| a.kind.name).collect();
+        assert_eq!(queued, ["drink", "eat", "brush"]);
+        let events = run(&mut st, 10_000, 60 * 60_000, 1_000, Some("j2"));
+        assert!(cut_or_cancelled(&events).is_empty(), "{:?}", states(&events));
+        assert_eq!(done_order(&events), ["darts", "drink", "eat", "brush"]);
+    }
+
+    #[test]
+    fn a_cut_that_is_not_a_stop_keeps_the_queue_and_runs_it_in_order_and_only_a_stop_empties_it() {
+        let cuts: [(&str, Cutter); 3] = [
+            ("a cut", |st, now, out| st.life_cut(now, Some("j2"), Reason::Cut, out)),
+            ("a wake from a nap", |st, now, out| st.life_job_came("j2", now, out)),
+            ("another job's body step", |st, now, out| {
+                let seq = st.next_seq();
+                st.actors.get_mut(AGENT).unwrap().steps.push_back(crate::body::Step {
+                    job: "j2".into(),
+                    call_id: "c2".into(),
+                    seq,
+                    target: crate::body::Target::InPlace { anim: THINK.into() },
+                    reply: None,
+                    phase: crate::body::Phase::Waiting,
+                });
+                st.life_gate(now, out);
+                st.actors.get_mut(AGENT).unwrap().steps.clear();
+            }),
+        ];
+        for (why, cut) in cuts {
+            let mut st = stage(quiet());
+            hungry(&mut st);
+            let first = if why == "a wake from a nap" { "nap" } else { "pinball" };
+            ask(&mut st, "j1", first, Some(5), 0);
+            for name in ["drink", "eat", "brush"] {
+                ask(&mut st, "j1", name, None, 0);
+            }
+            run(&mut st, 0, 10_000, 1_000, Some("j1"));
+            assert!(st.life.running.as_ref().is_some_and(|a| a.kind.name == first), "{why}");
+            let mut out = Out::default();
+            cut(&mut st, 10_000, &mut out);
+            assert_eq!(cut_or_cancelled(&out.events), [(first.to_string(), LifeStatus::Cut)], "{why}");
+            let events = run(&mut st, 10_000, 60 * 60_000, 1_000, Some("j2"));
+            assert!(cut_or_cancelled(&events).is_empty(), "{why}: {:?}", states(&events));
+            assert_eq!(done_order(&events), ["drink", "eat", "brush"], "{why}");
+        }
+        let mut st = stage(quiet());
+        hungry(&mut st);
+        ask(&mut st, "j1", "pinball", Some(5), 0);
+        ask(&mut st, "j1", "drink", None, 0);
+        run(&mut st, 0, 10_000, 1_000, Some("j1"));
+        let mut out = Out::default();
+        let ask = Ask {
+            job: "j1",
+            source: "chat",
+            embodied: true,
+            asked: &[],
+            stop: true,
+            holder: Some("j1"),
+            hold: false,
+        };
+        st.life_request(&ask, 10_000, &mut out);
+        assert_eq!(
+            cut_or_cancelled(&out.events),
+            [("pinball".to_string(), LifeStatus::Cut), ("drink".to_string(), LifeStatus::Cancelled)]
+        );
+        assert!(st.life.queue.is_empty());
     }
 
     #[test]
@@ -2385,6 +2593,7 @@ mod tests {
                     variant: asked,
                     minutes: None,
                     book: None,
+                    wear: None,
                     game: None,
                 },
                 0,
@@ -2744,7 +2953,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(leftovers, ["closed", "closed"]);
+        assert_eq!(leftovers, ["closed"], "the started meal is met, the queued shower is left over");
         assert!(!st.life.open && st.life.running.is_none() && st.life.queue.is_empty());
         assert!(out.events.iter().any(|e| matches!(e, ServerEvent::AnimationStart(a) if a.animation == CRYO_IN)));
         let frozen = st.life_values(31_000);
@@ -2829,7 +3038,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x30a8_aea0_accd_ae09;
+    const SEEDED_DAY: u64 = 0x11d5_338a_8271_49fa;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -3389,6 +3598,36 @@ mod tests {
     }
 
     #[test]
+    fn left_facing_away_at_the_last_stop_of_any_activity_the_agent_walks_off_at_the_first_try() {
+        for kind in life::kinds() {
+            for copy in life::spots_of(kind.name, None) {
+                let Some(end) = life::stops(kind.name, copy).last().copied() else {
+                    continue;
+                };
+                let facing = crate::body::heading_of(point(copy.stand), point(copy.look));
+                if !house().grid.is_free(end) || facing.is_some_and(|f| faces_room(end, f, &RULES)) {
+                    continue;
+                }
+                for seed in 0..8 {
+                    let mut st = stage(quiet());
+                    st.life.rng = life::Seeded::new(seed, 1);
+                    let a = st.actors.get_mut(AGENT).unwrap();
+                    a.at = end;
+                    a.facing = facing;
+                    let mut out = Out::default();
+                    st.walk_off(end, false, 60_000, &mut out);
+                    assert!(
+                        out.events.iter().any(|e| matches!(e, ServerEvent::ActorMove(m) if m.actor == AGENT)),
+                        "{} at {} with seed {seed}: left facing away at {end:?}, the agent found no way out",
+                        kind.name,
+                        copy.id
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_tired_agent_facing_the_room_with_no_move_left_but_staying_walks_off_instead_of_standing_on() {
         let mut st = stage(quiet());
         st.life.settings.forced_below = 0;
@@ -3443,6 +3682,7 @@ mod tests {
                 variant: Some("haber"),
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             1_000,
@@ -3480,6 +3720,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             1_000,
@@ -3752,6 +3993,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                wear: None,
                 game: None,
             },
             from,
@@ -3766,6 +4008,92 @@ mod tests {
             t += 500;
         }
         writes
+    }
+
+    fn dressing(st: &mut Stage, job: &str, wear: Option<crate::wardrobe::Look>, from: i64, to: i64, cut_at: Option<i64>) -> Vec<LifeWrite> {
+        let mut out = Out::default();
+        let kind = life::kind(life::WARDROBE).unwrap();
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book: None,
+                game: None,
+                wear: wear.map(Box::new),
+            },
+            from,
+            &mut out,
+        );
+        let mut writes = out.life;
+        let mut t = from;
+        while t <= to {
+            let mut out = Out::default();
+            if cut_at.is_some_and(|c| t >= c) {
+                st.life_request(
+                    &Ask {
+                        job,
+                        source: "chat",
+                        embodied: true,
+                        asked: &[],
+                        stop: true,
+                        holder: Some(job),
+                        hold: false,
+                    },
+                    t,
+                    &mut out,
+                );
+                writes.extend(out.life);
+                break;
+            }
+            st.life_tick(&tick(t, Some(job)), &mut out);
+            writes.extend(out.life);
+            t += 500;
+        }
+        writes
+    }
+
+    fn looks_of(writes: &[LifeWrite]) -> Vec<crate::wardrobe::Look> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Look(l) => Some((**l).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_wardrobe_puts_the_chosen_look_on_when_dressing_ends_and_not_before_or_when_cut() {
+        let mut st = still();
+        let mut hoodie = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        hoodie.top = Some(crate::wardrobe::Worn {
+            piece: "hoodie".into(),
+            colour: Some("grey".into()),
+            pattern: "plain".into(),
+            tone: None,
+        });
+        let writes = dressing(&mut st, "j1", Some(hoodie.clone()), 1_000, 400_000, None);
+        assert_eq!(looks_of(&writes), vec![hoodie.clone()]);
+        let done: Vec<LifeRow> = writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == life::WARDROBE && r.status == LifeStatus::Done => Some((**r).clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(done.len(), 1);
+        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+        assert_eq!(
+            input["wear"],
+            serde_json::json!(["grey hoodie", "green jacket", "navy trousers", "brown trainers"])
+        );
+        let cut = dressing(&mut st, "j2", Some(hoodie), 500_000, 900_000, Some(510_000));
+        assert!(looks_of(&cut).is_empty(), "a dressing cut short changes nothing");
+        let plain = dressing(&mut st, "j3", None, 1_000_000, 1_400_000, None);
+        assert!(looks_of(&plain).is_empty(), "a wardrobe visit with nothing chosen changes nothing");
     }
 
     fn still() -> Stage {
@@ -3814,6 +4142,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             400_500,
@@ -3827,6 +4156,8 @@ mod tests {
         );
         let mut out = Out::default();
         st.life_job_came("c", 460_000, &mut out);
+        assert!(read_rows(&out.life, LifeStatus::Cut).is_empty(), "a job arriving leaves the reading going");
+        st.life_cut(460_000, Some("c"), Reason::Cut, &mut out);
         let cut = read_rows(&out.life, LifeStatus::Cut);
         assert_eq!(cut.len(), 1);
         let r = Reading::parse(cut[0].book.as_deref().unwrap()).unwrap();
@@ -3859,6 +4190,60 @@ mod tests {
         assert!(act.book.is_none());
     }
 
+    fn meal_run(hour: i64, meal: Option<&'static str>) -> (Option<&'static str>, Vec<ServerEvent>, f64) {
+        let mut st = stage(quiet());
+        st.life.offset_ms = hour * 3_600_000;
+        let mut out = Out::default();
+        st.life_set_need(0, 40.0, 0, &mut out);
+        let kind = life::kind("eat").unwrap();
+        let r = Request {
+            kind,
+            variant: meal,
+            minutes: None,
+            book: None,
+            game: None,
+            wear: None,
+        };
+        let o = request(&mut st, "j1", r, 0, &mut out).remove(0);
+        assert!(o.started);
+        assert_eq!(o.expected_end, Some(120_000));
+        let picked = st.life.running.as_ref().and_then(|a| a.variant);
+        let events = run(&mut st, 0, 121_000, 1_000, Some("j1"));
+        (picked, events, st.life_values(120_000)[0])
+    }
+
+    #[test]
+    fn an_eat_without_a_meal_gets_a_dish_for_the_local_hour_and_every_dish_fills_hunger_like_a_plain_meal() {
+        use crate::rules::meals::{meal_of, Course};
+        for (hour, want) in [
+            (6, Course::Breakfast),
+            (10, Course::Breakfast),
+            (12, Course::Main),
+            (19, Course::Main),
+            (23, Course::Main),
+            (3, Course::Main),
+        ] {
+            for _ in 0..4 {
+                let (picked, events, hunger) = meal_run(hour, None);
+                let m = meal_of(picked.expect("a dish")).unwrap();
+                assert_eq!(m.course, want, "{hour}: {}", m.id);
+                assert_eq!(hunger.round(), 100.0, "{}", m.id);
+                let anim = events.iter().find_map(|e| match e {
+                    ServerEvent::ActivityState(a) => Some(a.animation.clone()),
+                    _ => None,
+                });
+                assert_eq!(anim, Some(format!("eat.{}", m.id)));
+                assert_eq!(anims::timing(&format!("eat.{}", m.id)), anims::timing("eat"), "{}", m.id);
+            }
+        }
+        for id in ["ramen", "cheesecake", "omelette", "hamburger"] {
+            let (picked, events, hunger) = meal_run(3, Some(id));
+            assert_eq!(picked, Some(id));
+            assert_eq!(hunger.round(), 100.0, "{id}");
+            assert_eq!(states(&events), [("eat".to_string(), LifeStatus::Done)]);
+        }
+    }
+
     fn read_start(at: &str, genre: Option<&'static str>) -> AnimationStart {
         let mut st = still();
         if let Some(a) = st.actors.get_mut(AGENT) {
@@ -3878,6 +4263,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                wear: None,
                 game: None,
             },
             0,
@@ -3917,6 +4303,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             0,
@@ -3980,7 +4367,7 @@ mod tests {
                 for (beat, _) in BEAT_WEIGHTS {
                     let _ = st.plan_beat(beat, here, tired, 1_000);
                 }
-                let _ = st.wander_path(here, true, f64::INFINITY, 1_000);
+                let _ = st.wander_path(here, true, f64::INFINITY, TRIES, 1_000);
                 let _ = st.window_spot(here, f64::INFINITY, 1_000);
             }
             let searched = crate::path::SEARCHED.with(|c| c.get()) - before;

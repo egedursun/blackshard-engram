@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, block, mat, put } from "../kit";
+import { C, FLUSH, G, M, block, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { BRAND, TONES } from "../../scene/theme";
 import { hinged } from "../access-rules";
@@ -139,7 +139,7 @@ function shower(s: Size): THREE.Group {
     block(g, t, gh, s.d - 2 * p, glass, [sx * (hw - p / 2), gy, 0], { name: "shower.glass" });
     block(g, ft, bandH, s.d - 2 * p, frost, [sx * (hw - fz), band0, 0], { name: "shower.frost" });
   }
-  block(g, 0.02, gh, 0.03, M.chrome(), [0.05, gy, hd - p / 2], { name: "shower.doorframe" });
+  block(g, 0.02, gh - FLUSH, 0.03, M.chrome(), [0.05, gy, hd - p / 2], { name: "shower.doorframe" });
   block(g, 0.022, 0.5, 0.022, M.chrome(), [0.12, 0.85, hd - p / 2 + 0.018], { name: "shower.handle" });
   const colX = -hw + p + 0.08;
   const colZ = -hd + p + 0.08;
@@ -213,8 +213,8 @@ function toilet(s: Size): THREE.Group {
   for (const sx of [-1, 1]) block(g, side, gh, t, frost, [sx * (doorW / 2 + side / 2), gy, hd - p / 2], { name: "wc.wall" });
   block(g, doorW, WC_HEADER, t + 0.01, shell, [0, CABIN_H - WC_HEADER, hd - p / 2], { name: "wc.header" });
   const door = mat(TONES.bath.door, { rough: 0.5, opacity: WC_GLASS.door });
-  block(g, doorW - 0.04, CABIN_H - 0.36, 0.03, door, [0, gy, hd - p / 2], { r: 0.01, name: "wc.door" });
-  for (const sx of [-1, 1]) block(g, 0.03, CABIN_H - 0.36, 0.034, shell, [sx * (doorW / 2 - 0.035), gy, hd - p / 2], { name: "wc.doorframe" });
+  block(g, doorW - 0.04 - 2 * FLUSH, CABIN_H - 0.36, 0.03, door, [0, gy, hd - p / 2], { r: 0.01, name: "wc.door" });
+  for (const sx of [-1, 1]) block(g, 0.03, CABIN_H - 0.36 + FLUSH, 0.034, shell, [sx * (doorW / 2 - 0.035), gy, hd - p / 2], { name: "wc.doorframe" });
   block(g, 0.02, 0.2, 0.03, M.chrome(), [doorW / 2 - 0.1, 0.95, hd - p / 2 + 0.03], { name: "wc.handle" });
   const plateY = CABIN_H - 0.15;
   const plate = mat(C.white, { rough: 0.3 });
@@ -255,8 +255,8 @@ function toilet(s: Size): THREE.Group {
 function washingMachine(s: Size): THREE.Group {
   const g = new THREE.Group();
   const shell = M.shell();
-  block(g, s.w - 0.02, WASHER_H - 0.03, s.d - 0.012, shell, [0, 0.03, -0.006], { name: "washer.body" });
-  block(g, s.w - 0.012, 0.022, s.d - 0.004, mat(TONES.bath.stone, { rough: 0.3 }), [0, WASHER_H - 0.022, -0.002], { name: "washer.top" });
+  block(g, s.w - 0.02, WASHER_H - 0.03 - FLUSH, s.d - 0.012, shell, [0, 0.03, -0.006], { name: "washer.body" });
+  block(g, s.w - 0.012, 0.022, s.d - 0.004 - FLUSH, mat(TONES.bath.stone, { rough: 0.3 }), [0, WASHER_H - 0.022, -0.002 + FLUSH / 2], { name: "washer.top" });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.04, 0.03, 0.04, M.dark(), [sx * (s.w / 2 - 0.06), 0, sz * (s.d / 2 - 0.06)], { name: "washer.foot" });
   const fz = s.d / 2;
   block(g, s.w - 0.04, 0.006, 0.004, M.trim(), [0, WASHER_H - 0.2, fz + 0.0015], { sharp: true, name: "washer.seam" });
@@ -273,12 +273,12 @@ function washingMachine(s: Size): THREE.Group {
   const face = fz - 0.012;
   put(g, G.cyl(0.215, 0.215, 0.006, 40), M.trim(), [0, dy, face + 0.003], { rot: [Math.PI / 2, 0, 0], name: "washer.gasket" });
   put(g, G.cyl(0.19, 0.19, 0.004, 40), mat(TONES.bath.drum, { rough: 0.35 }), [0, dy, face + 0.008], { rot: [Math.PI / 2, 0, 0], name: "washer.drum" });
-  for (const [x, y, r, col] of [
+  const laundry: [number, number, number, string][] = [
     [-0.05, -0.08, 0.06, TONES.bath.towels[2]],
     [0.06, -0.1, 0.05, C.violet],
     [0.01, -0.03, 0.045, TONES.bath.towels[0]],
-  ] as [number, number, number, string][])
-    put(g, G.circle(r, 20), mat(col, { rough: 0.9 }), [x, dy + y, face + 0.014], { name: "washer.laundry" });
+  ];
+  laundry.forEach(([x, y, r, col], k) => put(g, G.circle(r, 20), mat(col, { rough: 0.9 }), [x, dy + y, face + 0.014 + k * FLUSH], { name: "washer.laundry" }));
   put(g, G.cyl(0.172, 0.172, 0.006, 40), mat(TONES.bath.drumGlass, { rough: 0.05, opacity: 0.32 }), [0, dy, face + 0.024], { rot: [Math.PI / 2, 0, 0], name: "washer.glass" });
   put(g, G.torus(0.19, 0.024, 40), M.chrome(), [0, dy, face + 0.026], { name: "washer.ring" });
   block(g, 0.04, 0.08, 0.02, M.trim(), [0.215, dy - 0.04, face + 0.02], { name: "washer.latch" });
@@ -291,14 +291,14 @@ function bathtub(s: Size): THREE.Group {
   const wt = 0.07;
   const h = TUB_H - TUB_PLINTH - 0.024;
   block(g, s.w - 0.1, TUB_PLINTH, s.d - 0.1, M.trim(), [0, 0, 0], { name: "tub.plinth" });
-  block(g, s.w - 0.14, 0.01, 0.012, M.glow(C.glowSoft, 0.9), [0, 0.02, s.d / 2 - 0.056], { name: "glow.tub" });
+  block(g, s.w - 0.14, 0.01, 0.012, M.glow(C.glowSoft, 0.9), [0, 0.02, s.d / 2 - 0.056 + FLUSH], { name: "glow.tub" });
   for (const sz of [-1, 1]) block(g, s.w, h, wt, white, [0, TUB_PLINTH, sz * (s.d / 2 - wt / 2)], { name: "tub.shell" });
   for (const sx of [-1, 1]) block(g, wt, h, s.d - 2 * wt + 0.004, white, [sx * (s.w / 2 - wt / 2), TUB_PLINTH, 0], { name: "tub.shell" });
   const rimW = wt + 0.02;
   for (const sz of [-1, 1]) block(g, s.w + 0.006, 0.024, rimW, white, [0, TUB_H - 0.024, sz * (s.d / 2 - rimW / 2 + 0.003)], { name: "tub.rim" });
   for (const sx of [-1, 1]) block(g, rimW, 0.024, s.d - 2 * rimW + 0.012, white, [sx * (s.w / 2 - rimW / 2 + 0.003), TUB_H - 0.024, 0], { name: "tub.rim" });
   block(g, s.w - 2 * wt + 0.004, 0.08, s.d - 2 * wt + 0.004, white, [0, TUB_PLINTH, 0], { name: "tub.floor" });
-  put(g, G.bev(0.05, 0.44, s.d - 2 * wt - 0.004), white, [-s.w / 2 + wt + 0.13, TUB_PLINTH + 0.27, 0], { rot: [0, 0, 0.55], name: "tub.slope" });
+  put(g, G.bev(0.05, 0.44, s.d - 2 * wt - 0.004 - 2 * FLUSH), white, [-s.w / 2 + wt + 0.13, TUB_PLINTH + 0.27, 0], { rot: [0, 0, 0.55], name: "tub.slope" });
   block(g, s.w - 2 * wt - 0.004, 0.01, s.d - 2 * wt - 0.004, mat(T.water, { rough: 0.05, opacity: 0.45 }), [0, TUB_H - 0.15, 0], { sharp: true, name: "tub.water" });
   const chrome = M.chrome();
   const tz = -s.d / 2 + 0.04;
@@ -323,10 +323,10 @@ function towels(s: Size): THREE.Group {
   block(g, s.w - 0.04, 0.06, s.d - 0.06, M.dark(), [0, 0, -0.02], { name: "towel.plinth" });
   block(g, s.w, t, s.d, shell, [0, 0.06, 0], { name: "towel.bottom" });
   block(g, s.w, t, s.d, shell, [0, h - t, 0], { r: 0.008, name: "towel.top" });
-  block(g, s.w, h - 0.06, 0.016, M.panel(), [0, 0.06, -s.d / 2 + 0.008], { name: "towel.back" });
+  block(g, s.w - 2 * t - 2 * FLUSH, h - 0.06 - 2 * t, 0.016, M.panel(), [0, 0.06 + t, -s.d / 2 + 0.008 + 2 * FLUSH], { name: "towel.back" });
   for (const sx of [-1, 1]) block(g, t, h - 0.06, s.d, shell, [sx * (s.w / 2 - t / 2), 0.06, 0], { name: "towel.side" });
-  block(g, s.w - 2 * t, doorH - 0.06, 0.016, M.panel(), [0, 0.07, s.d / 2 - 0.008], { r: 0.006, name: "towel.door" });
-  block(g, 0.16, 0.012, 0.012, M.chrome(), [0, doorH - 0.05, s.d / 2 - 0.004], { name: "towel.pull" });
+  block(g, s.w - 2 * t, doorH - 0.06, 0.016, M.panel(), [0, 0.07, s.d / 2 - 0.008 + FLUSH], { r: 0.006, name: "towel.door" });
+  block(g, 0.16, 0.012, 0.012, M.chrome(), [0, doorH - 0.05, s.d / 2 - 0.004 + FLUSH], { name: "towel.pull" });
   block(g, s.w - 2 * t, t, s.d - 0.02, shell, [0, doorH, -0.01], { name: "towel.shelf" });
   const shelves = 2;
   const span = (h - t - doorH - t) / shelves;

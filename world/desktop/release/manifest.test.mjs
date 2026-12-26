@@ -71,6 +71,37 @@ test("release notes come from the World changelog and explain Windows SmartScree
   assert.match(WINDOWS_NOTE, /SmartScreen/);
 });
 
+test("a Keep a Changelog file gives the cut version's section, never [Unreleased] or the link references", () => {
+  const log = [
+    "# Engram World changelog",
+    "",
+    "## [Unreleased]",
+    "",
+    "### Added",
+    "- Not out yet.",
+    "",
+    "## [0.0.2] - 2026-12-30",
+    "",
+    "### Added",
+    "- Music.",
+    "",
+    "### Fixed",
+    "- A fix.",
+    "",
+    "## [0.0.1] - 2026-12-24",
+    "",
+    "- First.",
+    "",
+    "[Unreleased]: https://github.com/egedursun/blackshard-engram/compare/world-v0.0.2...HEAD",
+    "[0.0.2]: https://github.com/egedursun/blackshard-engram/compare/world-v0.0.1...world-v0.0.2",
+    "[0.0.1]: https://github.com/egedursun/blackshard-engram/releases/tag/world-v0.0.1",
+    "",
+  ].join("\n");
+  assert.equal(changelogSection(log, "0.0.2"), "### Added\n- Music.\n\n### Fixed\n- A fix.");
+  assert.equal(changelogSection(log, "0.0.1"), "- First.");
+  assert.throws(() => releaseNotes(log, "0.0.3"), /no section/);
+});
+
 test("World releases live under world- tags, never BlackShard's latest", () => {
   assert.equal(tagFor("0.2.0"), "world-v0.2.0");
   assert.equal(LATEST_TAG, "world-latest");
