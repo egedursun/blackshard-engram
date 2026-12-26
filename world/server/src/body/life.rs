@@ -125,6 +125,7 @@ pub struct Life {
     pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
     pub books: Vec<Shelved>,
+    pub bearded: bool,
     pub opponent: Option<String>,
     pub seen: bool,
 }
@@ -1560,11 +1561,14 @@ impl Stage {
         for item in house().raw.items.iter().filter(|i| !self.may_visit(point(i.stand), Some(i), now)) {
             avoid.spots.push_back(item.id.clone());
         }
-        let picked =
-            life::pick_pastime(&mut self.life.rng, &avoid, hour, &rules).or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, &rules));
+        let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, self.life.bearded, &rules)
+            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, self.life.bearded, &rules));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
-            None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
+            None => (
+                life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len()), self.life.bearded),
+                None,
+            ),
         };
         let Some(kind) = life::kind(name) else { return };
         let mut act = self.new_act(kind, None, None, now);
@@ -2604,7 +2608,7 @@ mod tests {
         let count = |hour: u32, name: &str| {
             let mut rng = life::Seeded::new(rules.life_seed, 1);
             (0..3000)
-                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, &rules).map(|p| p.0) == Some(name))
+                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules).map(|p| p.0) == Some(name))
                 .count()
         };
         assert!(count(8, "coffee") > count(2, "coffee") * 3, "coffee belongs to the morning");
@@ -2753,7 +2757,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x2ed3_50de_2404_dbaa;
+    const SEEDED_DAY: u64 = 0x47e0_cbc6_2e60_5cda;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

@@ -295,6 +295,10 @@ pub fn validate(look: &Look) -> Result<(), Fault> {
     Ok(())
 }
 
+pub fn has_facial_hair(look: &Look) -> bool {
+    look.beard.style != NO_BEARD
+}
+
 pub fn drawable(look: &Look) -> bool {
     let styled = |h: &Hair, all: &'static [Style]| style(&h.style, all).is_some_and(|s| s.modelled);
     let drawn = |w: &Worn| {

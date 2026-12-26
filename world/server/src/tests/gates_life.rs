@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 42] = [
+const PASTIMES: [(&str, &str, u64); 53] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -58,6 +58,17 @@ const PASTIMES: [(&str, &str, u64); 42] = [
     ("tea", "samovar", 120),
     ("turkish_coffee", "sand_stove", 120),
     ("ice_cream", "ice_cream_counter", 60),
+    ("face_wash", "washbasin", 180),
+    ("shave", "washbasin", 360),
+    ("beard_trim", "washbasin", 300),
+    ("hair_comb", "washbasin", 180),
+    ("hair_dry", "washbasin", 300),
+    ("face_mask", "washbasin", 600),
+    ("cream", "washbasin", 180),
+    ("makeup", "vanity", 480),
+    ("nail_clip", "vanity", 240),
+    ("nail_polish", "vanity", 540),
+    ("perfume", "vanity", 180),
     ("video_game", "game_console", 600),
     ("pool", "pool_table", 600),
     ("darts", "dartboard", 600),
@@ -349,11 +360,27 @@ fn the_open_and_closed_world_timings_keep_their_spec_values() {
     assert_eq!((RULES.leisure_gap_min_ms, RULES.leisure_gap_max_ms), (60_000, 180_000));
 }
 
+fn apart_by_item(all: &[(&'static str, &'static str, u64)]) -> Vec<(&'static str, &'static str, u64)> {
+    let mut left = all.to_vec();
+    let mut out: Vec<(&'static str, &'static str, u64)> = Vec::new();
+    while !left.is_empty() {
+        let last = out.last().map(|p| p.1);
+        let same = |p: &(&str, &str, u64)| Some(p.1) == last;
+        let most = |p: &(&str, &str, u64)| left.iter().filter(|q| q.1 == p.1).count();
+        let i = (0..left.len())
+            .filter(|&i| !same(&left[i]))
+            .max_by_key(|&i| (most(&left[i]), usize::MAX - i))
+            .unwrap_or(0);
+        out.push(left.remove(i));
+    }
+    out
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival() {
     let sim = Sim::new(RULES).await;
     let mut t = sim.t;
-    for (kind, item, secs) in PASTIMES {
+    for (kind, item, secs) in apart_by_item(&PASTIMES) {
         t = sim.free_at().max(t) + 1;
         sim.step(t, Some("j"), true, &[]);
         let id = sim.ask(t, "j", true, Some("j"), true, &[req(kind)], false)[0].id;
@@ -864,6 +891,7 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cance
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
     let far = PASTIMES
         .iter()
+        .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
         .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
         .filter(|(_, d)| d.is_finite())
         .max_by(|a, b| a.1.total_cmp(&b.1))

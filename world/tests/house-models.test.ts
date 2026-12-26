@@ -32,10 +32,10 @@ describe("model coverage (spec 16)", () => {
     expect(missingDecor).toEqual([]);
   });
 
-  it("places all 175 items and every obstacle that is not a wall partition", () => {
+  it("places all 176 items and every obstacle that is not a wall partition", () => {
     const ps = placements();
     expect(ps.filter((p) => p.source === "item")).toHaveLength(house.items.length);
-    expect(house.items).toHaveLength(175);
+    expect(house.items).toHaveLength(176);
     expect(ps.filter((p) => p.source === "obstacle")).toHaveLength(house.obstacles.filter((o) => !PARTITIONS[o.name]).length);
     for (const b of builtAll().filter(pick)) expect(worldBox(b.root).isEmpty(), b.p.id).toBe(false);
   });
