@@ -2584,7 +2584,8 @@
     "server/src/tests/gates_body.rs::corridor_pastimes_take_every_copy_the_layout_file_has"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition",
+    "tests/house-models.test.ts::places all 176 items and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -14521,7 +14522,8 @@
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition",
+    "tests/house-models.test.ts::places all 176 items and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -14627,7 +14629,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_and_the_south_extension"
+    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_the_south_extension_and_into_the_bar"
    ],
    "vitest": [],
    "status": "OK"
@@ -18044,7 +18046,7 @@
    "text": "Setting lower and upper bounds follow section 17.",
    "impl": [
     {
-     "at": "server/src/living.rs:277",
+     "at": "server/src/living.rs:281",
      "has": "if let (Some(lo), Some(hi)) ="
     },
     {
