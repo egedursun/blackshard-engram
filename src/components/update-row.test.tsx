@@ -99,6 +99,10 @@ describe("updates row", () => {
       expect(await screen.findByText(t.updates.row.organization)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: new RegExp(t.updates.row.check) })).toBeEnabled();
       own.unmount();
+      const managed = show(status({ managed: "organization", selfUpdate: false, page: null }));
+      expect(await screen.findByText(`${t.updates.row.organization} ${t.updates.row.manualManaged}`)).toBeInTheDocument();
+      expect(screen.queryByText(new RegExp(t.updates.row.manual))).not.toBeInTheDocument();
+      managed.unmount();
       const wrong = show(status({ phase: "failed", managed: "organization", failure: "address", asked: true }));
       expect(await screen.findByText(t.updates.failures.address)).toBeInTheDocument();
       wrong.unmount();

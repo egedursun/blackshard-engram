@@ -47,6 +47,7 @@ export const updates: Messages["updates"] = {
     ready: (version: string) => `BlackShard ${version} is ready.`,
     available: (version: string) => `BlackShard ${version} has been released.`,
     manual: "This installation can't update itself; when a new version is out it points you to the download page.",
+    manualManaged: "This installation can't update itself; ask your IT team for the new version.",
     off: "Your organisation manages updates; this computer doesn't check by itself.",
     organization: "Updates come from the address your organisation set.",
     unconfigured: "This build has no update address; developer builds don't update themselves.",
