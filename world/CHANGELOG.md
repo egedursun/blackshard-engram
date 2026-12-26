@@ -10,6 +10,9 @@ Each release of the Engram World desktop app has a section here; the release wor
 ### Changed
 - The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
+### Fixed
+- Left facing a wall after an activity, such as putting a book back on the shelf or finishing at the dining table, the engram now walks off at once instead of standing there for a few seconds.
+
 ## 0.0.1
 
 - The first Engram World desktop app: the world server and this computer's screen in one window, a menu bar icon that keeps the server running, and updates from the World feed.
