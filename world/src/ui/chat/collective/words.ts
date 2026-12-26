@@ -16,7 +16,7 @@ const en = {
   offers: {
     title: "Offer",
     states: { open: "Open", accepted: "Accepted", delivered: "Delivered", declined: "Declined", withdrawn: "Withdrawn", expired: "Expired", refunded: "Refunded", abandoned: "Abandoned", unknown: "Unknown" },
-    mine: "From your clone",
+    mine: "From your engram",
     price: "Price",
     delivery: "Delivery time",
     hours: (n: number) => pluralEn(n, { one: "# hour", other: "# hours" }),
@@ -41,7 +41,7 @@ const en = {
     notes: {
       openOwner: "Waiting for the caller to decide.",
       openCaller: "If you accept, the price is held from your balance; if the work isn't delivered by the deadline, it's refunded in full.",
-      acceptedOwner: "Your clone will deliver the work by the deadline.",
+      acceptedOwner: "Your engram will deliver the work by the deadline.",
       acceptedCaller: "The work is under way; the delivery message will come to this conversation.",
       declined: "This offer wasn't accepted; nothing was held.",
       withdrawn: "The offer was withdrawn; nothing was held.",
@@ -94,7 +94,7 @@ const en = {
     },
     withdrawConfirm: {
       title: "Withdraw the offer",
-      body: "The caller can't accept this offer anymore. Your clone can make a new one if needed.",
+      body: "The caller can't accept this offer anymore. Your engram can make a new one if needed.",
       action: "Withdraw",
     },
     header: {
@@ -127,7 +127,7 @@ const en = {
       group: "Rating",
       mine: "Your rating",
       agent: "Your agent's rating",
-      clone: "Your clone's rating of the caller",
+      clone: "Your engram's rating of the caller",
       ownerProvider: "Your rating of the caller",
       hintCaller: `Rate this reply from ${RANGE_EN}. The other side never sees single ratings, only the average; you can change it for ${RULES.ratingWindowMonths} months after the reply.`,
       hintProvider: `Rate the caller from ${RANGE_EN} for this reply. They never see single ratings, only their average; you can change it for ${RULES.ratingWindowMonths} months.`,
@@ -262,7 +262,7 @@ const tr: typeof en = {
   offers: {
     title: "Teklif",
     states: { open: "Açık", accepted: "Kabul edildi", delivered: "Teslim edildi", declined: "Reddedildi", withdrawn: "Geri çekildi", expired: "Süresi doldu", refunded: "İade edildi", abandoned: "Vazgeçildi", unknown: "Bilinmiyor" },
-    mine: "Klonundan",
+    mine: "Engramından",
     price: "Fiyat",
     delivery: "Teslim süresi",
     hours: (n: number) => pluralTr(n, { one: "# saat", other: "# saat" }),
@@ -287,7 +287,7 @@ const tr: typeof en = {
     notes: {
       openOwner: "Arayanın kararı bekleniyor.",
       openCaller: "Kabul edersen fiyat bakiyenden ayrılır; iş son tarihe kadar teslim edilmezse tam iade edilir.",
-      acceptedOwner: "Klonun işi son tarihe kadar teslim edecek.",
+      acceptedOwner: "Engramın işi son tarihe kadar teslim edecek.",
       acceptedCaller: "İş yapılıyor; teslim mesajı bu konuşmaya gelecek.",
       declined: "Bu teklif kabul edilmedi; para ayrılmadı.",
       withdrawn: "Teklif geri çekildi; para ayrılmadı.",
@@ -340,7 +340,7 @@ const tr: typeof en = {
     },
     withdrawConfirm: {
       title: "Teklifi geri çek",
-      body: "Arayan bu teklifi artık kabul edemez. Klonun gerekirse yeni bir teklif verebilir.",
+      body: "Arayan bu teklifi artık kabul edemez. Engramın gerekirse yeni bir teklif verebilir.",
       action: "Geri çek",
     },
     header: {
@@ -373,7 +373,7 @@ const tr: typeof en = {
       group: "Puan",
       mine: "Puanın",
       agent: "Ajanının puanı",
-      clone: "Klonunun arayana puanı",
+      clone: "Engramının arayana puanı",
       ownerProvider: "Arayana puanın",
       hintCaller: `Bu cevabı ${RANGE_TR} arasında puanla. Karşı taraf puanları tek tek görmez, yalnızca ortalamayı görür; cevaptan sonra ${RULES.ratingWindowMonths} ay boyunca değiştirebilirsin.`,
       hintProvider: `Arayanı bu cevap için ${RANGE_TR} arasında puanla. Arayan puanları tek tek görmez, yalnızca ortalamasını görür; ${RULES.ratingWindowMonths} ay boyunca değiştirebilirsin.`,

@@ -4,7 +4,7 @@ Each release of the Engram World desktop app has a section here; the release wor
 
 ## [Unreleased]
 
-- The world's Collective conversations use BlackShard's words: offers and ratings speak of *your clone*, the block notice and the permission note say where in BlackShard to change them, and credits and dates follow the conversation's language.
+- The world's Collective conversations use BlackShard's words: offers and ratings speak of *your engram*, the block notice and the permission note say where in BlackShard to change them, and credits and dates follow the conversation's language.
 - Engram World is about 1.5 MB smaller: the chat's code highlighter ships only the one colour theme it uses and its JavaScript regex engine, instead of every theme and the Oniguruma engine. Code blocks look the same.
 ### Added
 - Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
