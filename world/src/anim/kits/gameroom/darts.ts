@@ -7,8 +7,8 @@ import { ANKLE } from "../../ik";
 import { leanBody } from "../../stance";
 import { spot } from "../../spots";
 import { at, clamp01, easedSpeed, pathOf, smooth, spotOf, standing, walkAlong } from "../kit";
-import { fadeHeld, lookTo, reachTo, seg, step } from "../private/util";
-import { pivot } from "../salon/common";
+import { FADE, fadeHeld, lookTo, reachTo, seg, step } from "../private/util";
+import { stepPath, stepTo } from "./steps";
 import { pinPalm } from "./hands";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot, Stopped } from "../types";
 
@@ -24,7 +24,7 @@ export const DARTS = {
   glance: 0.6,
   apart: 0.03,
   walk: 1.5,
-  pivot: 0.6,
+  pivot: 0.9,
   settle: 0.45,
   pull: 1.5,
   closer: 0.06,
@@ -308,7 +308,11 @@ function flying(g: Geo, t: number, cycle: number): Held[] {
     const land = stuckPose(g.s, landing(cycle, k));
     const fl = flight(rel, land.at);
     const u = t - start;
-    if (u >= fl.time) continue;
+    if (u >= fl.time + FADE.span) continue;
+    if (u >= fl.time) {
+      out.push({ ...dartHeld(k, f, land.at, land.quat, null), opacity: 1 - (u - fl.time) / FADE.span });
+      continue;
+    }
     const s = fl.at(u);
     const aimQ = aimQuat(s.v);
     const q = u > fl.time * 0.7 ? aimQ.clone().slerp(land.quat, smooth((u - fl.time * 0.7) / (fl.time * 0.3))) : aimQ;
@@ -390,12 +394,12 @@ function loopFrame(g: Geo, t: number, cycle: number): Frame {
   if (t < WALK_END) return walkTo(g.line, g.board, t - LOOK_END, C.walk, t, g.look, 0);
   if (t < PULL_END) return pullFrame(g, t, t - WALK_END, cycle);
   if (t < BACK_TURN) {
-    const f = pivot(standing(g.board.x, g.board.y, g.look, t), g.look, g.look + Math.PI, (t - PULL_END) / C.pivot);
+    const f = stepPath([{ ...g.board, heading: g.look }, { ...g.board, heading: g.look + Math.PI }], (t - PULL_END) / C.pivot, (o) => standing(o.x, o.y, o.heading, t));
     return holdSpare(f, 3, 0);
   }
   if (t < BACK_WALK) return walkTo(g.board, g.line, t - BACK_TURN, C.walk, t, g.look + Math.PI, 3);
   if (t < FACE_END) {
-    const f = pivot(standing(g.line.x, g.line.y, g.look + Math.PI, t), g.look + Math.PI, g.throwH + Math.PI * 2, (t - BACK_WALK) / C.pivot);
+    const f = stepPath([{ ...g.line, heading: g.look + Math.PI }, { ...g.line, heading: g.throwH + Math.PI * 2 }], (t - BACK_WALK) / C.pivot, (o) => standing(o.x, o.y, o.heading, t));
     return holdSpare(f, 3, 0);
   }
   if (t < SET_END) {
@@ -403,16 +407,15 @@ function loopFrame(g: Geo, t: number, cycle: number): Frame {
     holdSpare(a, 3, 0);
     const b = throwing(g, t, 0, 0, cycle);
     b.held = b.held.filter((h) => h.hand !== null);
-    return step(a, b, (t - FACE_END) / C.settle);
+    return stepTo(a, b, (t - FACE_END) / C.settle);
   }
   if (t < THROW_END) {
     const k = Math.min(2, Math.floor((t - SET_END) / C.throw));
     const f = throwing(g, t, k, t - SET_END - k * C.throw, cycle);
-    f.held.push(...flying(g, t, cycle));
     return f;
   }
-  const f = step(throwing(g, t, 2, C.throw, cycle), rest(g, t), (t - THROW_END) / C.after);
-  f.held = flying(g, t, cycle);
+  const f = stepTo(throwing(g, t, 2, C.throw, cycle), rest(g, t), (t - THROW_END) / C.after);
+  f.held = [];
   return f;
 }
 
@@ -445,11 +448,22 @@ function exitFrame(g: Geo, t: number, info: Info): Frame {
   return step(from, standing(goal.x, goal.y, from.heading, t), k);
 }
 
-function dartsFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+function dartsBody(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = geo(ctx);
   if (phase === "enter") return enterFrame(g, t);
   if (phase === "loop") return loopFrame(g, t, info.cycle);
   return exitFrame(g, t, info);
+}
+
+const fadedBody = fadeHeld(dartsBody);
+
+function dartsFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const f = fadedBody(ctx, phase, t, info);
+  if (phase !== "loop") return f;
+  const air = flying(geo(ctx), t, info.cycle);
+  const kinds = new Set(air.map((h) => h.kind));
+  f.held = [...f.held.filter((h) => !(h.hand === "R" && kinds.has(h.kind))), ...air];
+  return f;
 }
 
 export type BoardDart = { k: number; spot: [number, number]; shown: boolean };
@@ -504,7 +518,7 @@ export const DARTS_KITS: Kit[] = [
         facing: "free",
         exitBlend: 0.4,
         allow: [{ body: /^hand\.R$/, part: /^dart\.(tip|barrel|shaft|flight)$/ }],
-        frame: fadeHeld(dartsFrame),
+        frame: dartsFrame,
       },
     ],
     fx: dartsFx,
