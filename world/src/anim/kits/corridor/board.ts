@@ -16,6 +16,7 @@ export const BOARD = {
   checker: { r: 0.0115, h: 0.006, step: 0.022, shown: 5 },
   disc: { r: 0.015, h: 0.007 },
   off: { x: 0.24 },
+  pool: 32,
   demo: [
     [4, 6],
     [4, 4],
@@ -188,8 +189,8 @@ export function boardFx(live: Live) {
   const root = new THREE.Group();
   root.name = "board.root";
   live.root.add(root);
-  const white = M.white();
-  const ink = M.ink();
+  const white = M.white().clone();
+  const ink = M.ink().clone();
   const slab = new THREE.Group();
   slab.name = "board.slab";
   put(slab, G.box(BOARD.slab.w, BOARD.slab.h, BOARD.slab.d), M.dark(), [0, CHESS_TOP + BOARD.slab.lift + BOARD.slab.h / 2, BOARD.shift], { name: "board.slab" });
@@ -225,6 +226,13 @@ export function boardFx(live: Live) {
   grid.visible = false;
   root.add(grid);
   const pieces: Pool = { meshes: [], used: 0 };
+  for (let i = 0; i < BOARD.pool; i++) {
+    const m = new THREE.Mesh(G.cyl(BOARD.checker.r, BOARD.checker.r, BOARD.checker.h, 20), white);
+    m.visible = false;
+    m.frustumCulled = false;
+    pieces.meshes.push(m);
+    root.add(m);
+  }
   const shared: Record<string, THREE.BufferGeometry> = {};
   const geo = (key: string, make: () => THREE.BufferGeometry) => (shared[key] ??= make());
   const model = live.parts("chess.piece");

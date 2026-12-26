@@ -99,6 +99,7 @@ describe("the board game sitting at the chess table", () => {
     const before = fxAt(at + 0.05);
     expect(before.board?.view.moved?.to).toBe(36);
     expect(pieces().length).toBe(32);
+    expect(pieces().every((m) => ((m as THREE.Mesh).material as THREE.MeshStandardMaterial).opacity === 1)).toBe(true);
     expect(live.parts("chess.piece").every((p) => !p.visible)).toBe(true);
     const near = (sq: number) => {
       const p = cellAt(s, tableSquare(sq, "black"), 0);
