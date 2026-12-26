@@ -52,6 +52,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
                         "exercise": { "type": "string", "enum": exercises },
                         "channel": { "type": "string", "enum": crate::tv::ids() },
+                        "wear": crate::wardrobe::wear_schema(),
                         "book": {
                             "type": "object",
                             "properties": {
@@ -187,9 +188,27 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             Some(v) if name == life::READ && !v.is_null() => Some(asked_book(v)?),
             _ => None,
         };
-        asked.push(Request { kind, variant, minutes, book });
+        asked.push(Request {
+            kind,
+            variant,
+            minutes,
+            book,
+            wear: None,
+        });
     }
     Ok((asked, stop))
+}
+
+pub fn parse_wear(args: &Value) -> Result<Vec<Option<crate::wardrobe::Wear>>, Code> {
+    let list = args.get("activities").and_then(Value::as_array).cloned().unwrap_or_default();
+    list.iter()
+        .map(|item| match item.get("wear") {
+            Some(v) if item.get("type").and_then(Value::as_str) == Some(life::WARDROBE) && !v.is_null() => {
+                crate::wardrobe::asked_wear(v).map(Some).ok_or(Code::LiveBadInput)
+            }
+            _ => Ok(None),
+        })
+        .collect()
 }
 
 fn asked_book(v: &Value) -> Result<crate::books::Asked, Code> {
@@ -357,6 +376,7 @@ impl App {
                 LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
                 LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
                 LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
+                LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
             };
             if done.is_err() {
                 self.note("life_write_failed", &[("world", Field::Num(world))]);
@@ -618,8 +638,9 @@ impl App {
         if !self.is_open(job.world_id) {
             return Err(Code::WorldNotOpen);
         }
-        let (asked, stop) = parse_requests(args, &self.rules)?;
+        let (mut asked, stop) = parse_requests(args, &self.rules)?;
         let world = job.world_id;
+        self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);
         let hold = self.holding(world);
         let (holder, _) = self.holder_of(world);
@@ -639,9 +660,10 @@ impl App {
             let (o, s) = st.life_request(&ask, now, out);
             (o, s, st.life_values(now))
         });
-        let rows: Vec<Value> = outcomes.iter().map(|o| self.outcome_json(o, &asked)).collect();
+        let lang = self.lang(connection_id);
+        let rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
         let (tr, en) = needs::sentences(&values, &self.rules);
-        let told = match self.lang(connection_id) {
+        let told = match lang {
             Lang::Tr => tr,
             Lang::En => en,
         };
@@ -653,8 +675,28 @@ impl App {
         })))
     }
 
-    fn outcome_json(&self, o: &Outcome, asked: &[Request]) -> Value {
-        let _ = asked;
+    fn dress_requests(&self, world: i64, asked: &mut [Request], wears: &[Option<crate::wardrobe::Wear>]) -> Result<(), Code> {
+        if !asked.iter().any(|r| r.kind.name == life::WARDROBE) {
+            return Ok(());
+        }
+        let mut look = self.look_of(world);
+        let mut rng = life::Seeded::slot(self.rules.life_seed, world, now_ms());
+        let mut roll = |n: usize| rng.below(n);
+        for (r, w) in asked.iter_mut().zip(wears.iter().chain(std::iter::repeat(&None))) {
+            if r.kind.name != life::WARDROBE {
+                continue;
+            }
+            let next = match w {
+                Some(w) => crate::wardrobe::wear(&look, w, &mut roll).map_err(|_| Code::LiveWear)?,
+                None => crate::wardrobe::choose_for(&look, &mut roll),
+            };
+            r.wear = Some(Box::new(next.clone()));
+            look = next;
+        }
+        Ok(())
+    }
+
+    fn outcome_json(&self, o: &Outcome, asked: &Request, lang: Lang) -> Value {
         let mut row = json!({
             "id": o.id,
             "type": o.kind.name,
@@ -666,6 +708,9 @@ impl App {
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
+        }
+        if let Some(look) = &asked.wear {
+            row["wear"] = json!(crate::wardrobe::describe(look, lang).worn);
         }
         row
     }

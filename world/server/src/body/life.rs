@@ -55,6 +55,7 @@ pub struct Act {
     pub begin_value: f64,
     pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
+    pub wear: Option<Box<crate::wardrobe::Look>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -63,6 +64,7 @@ pub struct Request {
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
     pub book: Option<Asked>,
+    pub wear: Option<Box<crate::wardrobe::Look>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +83,7 @@ pub enum LifeWrite {
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
+    Look(Box<crate::wardrobe::Look>),
 }
 
 #[derive(Default)]
@@ -1216,6 +1219,9 @@ impl Stage {
                 out.life.push(LifeWrite::Book(Box::new(s)));
             }
         }
+        if let Some(look) = act.wear.take() {
+            out.life.push(LifeWrite::Look(look));
+        }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
                 let before = values[n];
@@ -1440,6 +1446,7 @@ impl Stage {
             begin_value: 0.0,
             book: None,
             show: None,
+            wear: None,
         }
     }
 
@@ -1455,6 +1462,16 @@ impl Stage {
         input["book"] = crate::living::book_json(&book, None);
         act.input = input.to_string();
         act.book = Some(Reading::of(book));
+    }
+
+    fn choose_look(&self, act: &mut Act, look: Option<&crate::wardrobe::Look>) {
+        let Some(look) = look.filter(|_| act.kind.name == life::WARDROBE) else {
+            return;
+        };
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input["wear"] = serde_json::json!(crate::wardrobe::describe(look, crate::text::Lang::En).worn);
+        act.input = input.to_string();
+        act.wear = Some(Box::new(look.clone()));
     }
 
     fn shelf_point(&self, r: &Reading) -> Option<u8> {
@@ -1639,6 +1656,7 @@ impl Stage {
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
+            self.choose_look(&mut act, r.wear.as_deref());
             if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
                 input[life::variant_key(r.kind.name)] = serde_json::json!(act.variant);
@@ -1938,6 +1956,7 @@ mod tests {
                 variant,
                 minutes,
                 book: None,
+                wear: None,
             },
             now,
             &mut out,
@@ -2075,6 +2094,7 @@ mod tests {
                 variant: None,
                 minutes: Some(60),
                 book: None,
+                wear: None,
             },
             40_000,
             &mut out,
@@ -2108,6 +2128,7 @@ mod tests {
                         variant,
                         minutes: Some(1),
                         book: None,
+                        wear: None,
                     },
                     0,
                     &mut asked,
@@ -2155,6 +2176,7 @@ mod tests {
                 variant: None,
                 minutes: Some(60),
                 book: None,
+                wear: None,
             },
             0,
             &mut out,
@@ -2272,6 +2294,7 @@ mod tests {
                     variant: asked,
                     minutes: None,
                     book: None,
+                    wear: None,
                 },
                 0,
                 &mut out,
@@ -3271,6 +3294,7 @@ mod tests {
                 variant: Some("haber"),
                 minutes: None,
                 book: None,
+                wear: None,
             },
             1_000,
             &mut out,
@@ -3307,6 +3331,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
             },
             1_000,
             &mut out,
@@ -3578,6 +3603,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                wear: None,
             },
             from,
             &mut out,
@@ -3591,6 +3617,91 @@ mod tests {
             t += 500;
         }
         writes
+    }
+
+    fn dressing(st: &mut Stage, job: &str, wear: Option<crate::wardrobe::Look>, from: i64, to: i64, cut_at: Option<i64>) -> Vec<LifeWrite> {
+        let mut out = Out::default();
+        let kind = life::kind(life::WARDROBE).unwrap();
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book: None,
+                wear: wear.map(Box::new),
+            },
+            from,
+            &mut out,
+        );
+        let mut writes = out.life;
+        let mut t = from;
+        while t <= to {
+            let mut out = Out::default();
+            if cut_at.is_some_and(|c| t >= c) {
+                st.life_request(
+                    &Ask {
+                        job,
+                        source: "chat",
+                        embodied: true,
+                        asked: &[],
+                        stop: true,
+                        holder: Some(job),
+                        hold: false,
+                    },
+                    t,
+                    &mut out,
+                );
+                writes.extend(out.life);
+                break;
+            }
+            st.life_tick(&tick(t, Some(job)), &mut out);
+            writes.extend(out.life);
+            t += 500;
+        }
+        writes
+    }
+
+    fn looks_of(writes: &[LifeWrite]) -> Vec<crate::wardrobe::Look> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Look(l) => Some((**l).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_wardrobe_puts_the_chosen_look_on_when_dressing_ends_and_not_before_or_when_cut() {
+        let mut st = still();
+        let mut hoodie = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        hoodie.top = Some(crate::wardrobe::Worn {
+            piece: "hoodie".into(),
+            colour: Some("grey".into()),
+            pattern: "plain".into(),
+            tone: None,
+        });
+        let writes = dressing(&mut st, "j1", Some(hoodie.clone()), 1_000, 400_000, None);
+        assert_eq!(looks_of(&writes), vec![hoodie.clone()]);
+        let done: Vec<LifeRow> = writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == life::WARDROBE && r.status == LifeStatus::Done => Some((**r).clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(done.len(), 1);
+        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+        assert_eq!(
+            input["wear"],
+            serde_json::json!(["grey hoodie", "green jacket", "navy trousers", "brown trainers"])
+        );
+        let cut = dressing(&mut st, "j2", Some(hoodie), 500_000, 900_000, Some(510_000));
+        assert!(looks_of(&cut).is_empty(), "a dressing cut short changes nothing");
+        let plain = dressing(&mut st, "j3", None, 1_000_000, 1_400_000, None);
+        assert!(looks_of(&plain).is_empty(), "a wardrobe visit with nothing chosen changes nothing");
     }
 
     fn still() -> Stage {
@@ -3639,6 +3750,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
             },
             400_500,
             &mut out,
@@ -3702,6 +3814,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                wear: None,
             },
             0,
             &mut out,
@@ -3740,6 +3853,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
             },
             0,
             &mut out,
