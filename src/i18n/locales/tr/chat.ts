@@ -156,7 +156,7 @@ export const chat = {
     editTitle: (provider: string) => `${provider} bağlantısını düzenle`,
     connectTitle: (provider: string) => `${provider} bağla`,
     localHint: "Kendi bilgisayarında ya da ağında çalışan model sunucusu.",
-    keyHint: "Anahtar bu kullanıcıya özel, şifrelenmiş olarak saklanır.",
+    keyHint: "Anahtar bu profile özel, şifrelenmiş olarak saklanır.",
     serverUrl: "Sunucu adresi",
     apiKey: "API anahtarı",
     apiKeyOptional: "API anahtarı (isteğe bağlı)",
@@ -264,7 +264,7 @@ export const chat = {
       defaultBody: "Bugünkü sohbet: her şeyi bilir, araçların senin ayarlarınla çalışır.",
       noCard: "Kartı henüz yazılmadı",
       noCardHint: "Kartı Collective'deki Specter'lar sekmesinden yazılır.",
-      noEngrave: "Ana Engrave yazılınca Specter'larını burada deneyebilirsin. Şimdilik yalnızca Varsayılan seçilebilir.",
+      noEngrave: "Ana Engrav kartı yazılınca Specter'larını burada deneyebilirsin. Şimdilik yalnızca Varsayılan seçilebilir.",
       whileOn: (name: string) => `${name} seçiliyken`,
       memory: "Yalnızca bu Specter'ın alanlarını ve görebildiği kayıtları bilir. Kendin anlattıkların ona görünmez.",
       toolsOff: "Çalışma alanı kapalı: kabuk ve dosyalar, ekran, görevler, tetikleyiciler, yardımcılar, ses dinleme ve dış sunucular kapalı. Araç ayarlarında soluk görünürler; ayarların değişmez.",
@@ -315,7 +315,7 @@ export const chat = {
     noTools: "Araçsız",
     noToolsTitle: "Araç kullanamaz",
     subscriptions: "Abonelikler",
-    subscriptionsHint: "Dijital ikizin, aboneliğinle resmi uygulamalar üzerinden konuşur. Giriş sağlayıcının kendi sayfasında yapılır; BlackShard parolanı ya da oturum bilgini görmez. Abonelik girişleri bu bilgisayardaki tüm kullanıcılar için ortaktır.",
+    subscriptionsHint: "Dijital ikizin, aboneliğinle resmi uygulamalar üzerinden konuşur. Giriş sağlayıcının kendi sayfasında yapılır; BlackShard parolanı ya da oturum bilgini görmez. Abonelik girişleri bu bilgisayardaki tüm profiller için ortaktır.",
     claudeCard: {
       plan: "Claude aboneliği",
       description: "Claude Pro ya da Max aboneliğinle bağlan.",
@@ -337,7 +337,7 @@ export const chat = {
       extraUnlimited: (used: string) => `kullandıkça öde sınırsız (${used} harcandı)`,
     },
     apiConnections: "API bağlantıları",
-    apiConnectionsHint: "Anahtarlar yalnızca bu kullanıcıya aittir; şifrenle kilitlenir ve başka kullanıcılar göremez.",
+    apiConnectionsHint: "Anahtarlar yalnızca bu profile aittir; şifrenle kilitlenir ve başka profiller göremez.",
     provider: "Sağlayıcı",
     providerHint: "Dijital ikizin hangi bağlantı üzerinden konuşacağı.",
     providerHints: {
@@ -1362,7 +1362,7 @@ export const chat = {
       },
       memory: {
         name: "Ajan hafızası",
-        description: "Hafızası oluşturulduktan sonra yaşadıkları: konuşmalarının özetleri ve kendi seçip kaydettiği anılar. Engram'dan ayrı tutulur, onu asla değiştirmez.",
+        description: "Hafızası oluşturulduktan sonra yaşadıkları: konuşmalarının özetleri ve kendi seçip kaydettiği anılar. Engramdan ayrı tutulur, onu asla değiştirmez.",
         tools: {
           received_search: { title: "Gönderilenlerde arama", note: "İnsanların gönderdiği kayıtlarda, dosya adlarında, eski notlarında ve Collective kişilerinde anahtar kelimeyle arar." },
           received_list: { title: "Gönderilenlere göz atma", note: "Gönderilenleri en yeniden eskiye listeler; tarihe, türe ve kişiye göre süzebilir." },
@@ -1579,7 +1579,7 @@ export const chat = {
     builtinTitle: "Yerleşik araçlar",
     builtinHint: "Dijital ikizinin hafızasının yanında kullanabildiği araçlar. Değişiklikler hemen uygulanır.",
     servicesTitle: "Bağlı servisler",
-    servicesHint: "MCP destekleyen herhangi bir servisi ya da programı bağlayabilirsin. Bağlantılar ve anahtarlar yalnızca bu kullanıcıya aittir.",
+    servicesHint: "MCP destekleyen herhangi bir servisi ya da programı bağlayabilirsin. Bağlantılar ve anahtarlar yalnızca bu profile aittir.",
     emptyTitle: "Henüz bağlı servis yok",
     emptyBody: "Notion, GitHub, takvimin ya da bilgisayarındaki dosyalar gibi MCP sunucusu olan her şeyi bağlayabilirsin.",
     addService: "Servis ekle",

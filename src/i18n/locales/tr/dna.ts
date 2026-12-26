@@ -48,7 +48,7 @@ export const dna = {
     sexes: { male: "Erkek", female: "Kadın" },
     data: {
       title: "DNA verileri",
-      body: (size: string) => `İnceleme için indirilen başvuru verileri (${size}); bütün kullanıcılar ortak kullanır.`,
+      body: (size: string) => `İnceleme için indirilen başvuru verileri (${size}); bütün profiller ortak kullanır.`,
       remove: "Verileri kaldır",
       confirmTitle: "DNA verileri kaldırılsın mı?",
       confirmBody: (size: string) => `Başvuru verileri (${size}) ve DNA motoru bu bilgisayardan silinir. Dosyaların ve sonuçların kalır; klonun onları okumaya devam eder. Yeni bir dosya incelemek için veriler yeniden iner.`,

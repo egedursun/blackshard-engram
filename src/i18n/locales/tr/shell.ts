@@ -20,7 +20,7 @@ export const shell = {
   skipToContent: "İçeriğe geç",
   engram: {
     label: "Engram",
-    hint: "Bu sayfalar Engram'ını oluşturur: dijital ikizin seni buradaki kayıtlardan tanır, doldurdukça sana daha çok benzer. Tıklayınca beynini gösterir.",
+    hint: "Bu sayfalar engramını oluşturur: dijital ikizin seni buradaki kayıtlardan tanır, doldurdukça sana daha çok benzer. Tıklayınca beynini gösterir.",
     filled: (p: string) => `${p} dolu`,
     scrollUp: "Yukarıdaki sayfalar",
     scrollDown: "Aşağıdaki sayfalar",

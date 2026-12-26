@@ -17,7 +17,7 @@ export const updates = {
     failedTitle: "Güncelleme kurulamadı",
   },
   jobs: {
-    engrave: "Engrave",
+    engrave: "Engrav",
     download: "Bir model indirmesi",
     clone: "Bir klon üretimi",
     import: "Bir içe aktarma",

@@ -2,8 +2,8 @@ import type { Messages } from "../tr";
 
 export const account: Messages["account"] = {
   title: "Account",
-  description: "This user's details, password and session.",
-  localData: "This user's data is stored on this device, in its own database.",
+  description: "This profile's details, password and session.",
+  localData: "This profile's data is stored on this device, in its own database.",
   identity: {
     show: "Show the ID",
     title: "Profile ID",
@@ -84,17 +84,17 @@ export const account: Messages["account"] = {
     },
     confirm: {
       title: "Remove your profile photo?",
-      body: "The photo is permanently deleted from this user and your avatar goes back to your initial. A face clone you made from it is not affected. This can't be undone.",
+      body: "The photo is permanently deleted from this profile and your avatar goes back to your initial. A face clone you made from it is not affected. This can't be undone.",
       cancel: "Cancel",
       confirm: "Remove",
     },
   },
   password: {
     title: "Password",
-    description: "Used to sign in to this user, delete it and unlock its API keys.",
+    description: "Used to sign in to this profile, delete it and unlock its API keys.",
     label: "Sign-in password",
     updated: "Updated",
-    notStored: "Your password is never stored. It only unlocks this user.",
+    notStored: "Your password is never stored. It only unlocks this profile.",
     change: "Change password",
     current: "Current password",
     currentHint: "Confirms that you are the one making the change.",
@@ -203,7 +203,7 @@ export const account: Messages["account"] = {
   danger: {
     title: "Danger zone",
     description:
-      "Deleting this user permanently removes all recordings, transcripts, memories, writings, photos, video and audio attachments, chats, the voice and face clones and API keys from this computer. This can't be undone.",
-    deleteUser: "Delete user",
+      "Deleting this profile permanently removes all recordings, transcripts, memories, writings, photos, video and audio attachments, chats, the voice and face clones and API keys from this computer. This can't be undone.",
+    deleteUser: "Delete profile",
   },
 };
