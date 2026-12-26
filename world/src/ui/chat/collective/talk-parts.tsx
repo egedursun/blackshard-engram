@@ -56,7 +56,13 @@ export function ReceivedFiles({ message, files, autoPlay = false }: { message: n
 
 export function CollectiveNote({ kind, state, cause, text, name }: { kind: string; state: string; cause: string | null; text: string; name: string }) {
   const w = useWords();
-  if (kind === "offer" || kind === "decision") return <OfferStateNote name={name} state={state} cause={cause} />;
+  if (kind === "offer" || kind === "decision") {
+    return (
+      <ul className="list-none">
+        <OfferStateNote name={name} state={state} cause={cause} />
+      </ul>
+    );
+  }
   if (kind === "dropped") {
     return (
       <div data-notice="dropped" className="flex justify-center">

@@ -11989,7 +11989,7 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown.tsx:198",
+     "at": "src/ui/chat/markdown.tsx:215",
      "has": "export const Markdown"
     },
     {
@@ -24453,7 +24453,7 @@
    "text": "The offer card shows spec, price, delivery time, validity and state; accepting asks first with price, deadline and the no-refund rule, and the buttons close once pressed.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/offers.tsx:169",
+     "at": "src/ui/chat/collective/offers.tsx:186",
      "has": "export function AcceptDialog("
     },
     {
@@ -24477,7 +24477,7 @@
    "text": "Mirrored engram replies can be rated like in BlackShard's chat.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/rating.tsx:100",
+     "at": "src/ui/chat/collective/rating.tsx:103",
      "has": "export function RatingPicker("
     }
    ],
@@ -24494,7 +24494,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:200",
+     "at": "src/ui/chat/collective/contact-frame.tsx:213",
      "has": "{owner && <BlockButton"
     }
    ],

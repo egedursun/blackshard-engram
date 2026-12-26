@@ -8,6 +8,7 @@ import { HOUR_MS, MICRO_PER_CREDIT, RULES } from "@/lib/rules.generated";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Markdown } from "@/components/chat/markdown";
+import { shortId } from "./shared";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -250,7 +251,7 @@ function Fact({ label, value, tone, hint }: { label: string; value: string; tone
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={cn("truncate text-[13px] font-medium text-foreground tabular-nums", tone === "success" && "text-success", tone === "warning" && "text-warning")}>{value}</dd>
+      <dd className={cn("text-[13px] font-medium [overflow-wrap:anywhere] text-foreground tabular-nums", tone === "success" && "text-success", tone === "warning" && "text-warning")}>{value}</dd>
       {hint && <dd className="text-[11px] leading-4 text-muted-foreground">{hint}</dd>}
     </div>
   );
@@ -268,7 +269,7 @@ export function AcceptDialog({ offer, open, onOpenChange, onAccepted }: { offer:
     }
   }, [open, action.clear]);
   const price = credits(offer.priceMicro);
-  const name = offer.peerName || offer.peer.slice(0, 12);
+  const name = offer.peerName || shortId(offer.peer);
   const accept = () =>
     void action.run(async () => {
       const done = await api.collectiveOfferAccept(offer.id);
@@ -347,7 +348,7 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
   const [accepting, setAccepting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const decline = useAction();
-  const name = offer.peerName || offer.peer.slice(0, 12);
+  const name = offer.peerName || shortId(offer.peer);
   const price = credits(offer.priceMicro);
   const by = acted(offer);
   const facts: { label: string; value: string; tone?: "success" | "warning"; hint?: string }[] = [
@@ -367,7 +368,7 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block text-[13.5px] font-semibold text-foreground">{O.title}</span>
-          <span className="block truncate text-[11.5px] text-muted-foreground">{owner ? O.mine : name}</span>
+          <span className="block text-[11.5px] [overflow-wrap:anywhere] text-muted-foreground">{owner ? O.mine : name}</span>
         </span>
         <StateBadge state={offer.state} />
       </header>
@@ -486,10 +487,10 @@ function Pill({ tone, icon: Icon, children, onClick, title }: { tone: "violet" |
   const body = (
     <>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </>
   );
-  const cls = cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone]);
+  const cls = cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone]);
   return onClick ? (
     <button type="button" onClick={onClick} title={title} className={cn(cls, "cursor-pointer outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:px-4")}>
       {body}
