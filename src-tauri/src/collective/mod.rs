@@ -390,7 +390,7 @@ pub fn request<R: tauri::Runtime>(app: &tauri::AppHandle<R>, profile: &str) {
     let profile = profile.to_string();
     tauri::async_runtime::spawn(async move {
         loop {
-            sync::run_logged(&app, &profile).await;
+            crate::kept::step("collective_sync", &profile, sync::run_logged(&app, &profile)).await;
             let mut runs = runs();
             let again = runs.active.get(&profile).copied().unwrap_or(false) && !runs.cancelled.contains(&profile);
             if again {
@@ -421,22 +421,26 @@ pub fn spawn_scheduler<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
             let Some(state) = app.try_state::<AppState>() else { continue };
             let now = crate::commands::now_ms();
             for runtime in state.open_runtimes() {
-                let profile = runtime.data.profile_id.clone();
-                let local = load(&state, &profile);
-                turns::resume(&app, &runtime.data);
-                if local.started {
-                    online::ensure(&app, &profile);
-                    if !local.dropped_pending.is_empty() || runtime.data.conn().ok().and_then(|c| offers::pending_deliveries(&c).ok()).is_some_and(|d| !d.is_empty()) {
-                        incoming::kick(&app, std::sync::Arc::clone(&runtime.data));
+                let scope = runtime.data.profile_id.clone();
+                crate::kept::step("collective_schedule", &scope, async {
+                    let profile = runtime.data.profile_id.clone();
+                    let local = load(&state, &profile);
+                    turns::resume(&app, &runtime.data);
+                    if local.started {
+                        online::ensure(&app, &profile);
+                        if !local.dropped_pending.is_empty() || runtime.data.conn().ok().and_then(|c| offers::pending_deliveries(&c).ok()).is_some_and(|d| !d.is_empty()) {
+                            incoming::kick(&app, std::sync::Arc::clone(&runtime.data));
+                        }
+                        if !offers::synced_once(&profile) || runtime.data.conn().is_ok_and(|c| offers::any_live(&c)) {
+                            offers::kick(&app, std::sync::Arc::clone(&runtime.data));
+                        }
                     }
-                    if !offers::synced_once(&profile) || runtime.data.conn().is_ok_and(|c| offers::any_live(&c)) {
-                        offers::kick(&app, std::sync::Arc::clone(&runtime.data));
+                    let due = local.started && (local.interrupted || local.last_sync_at.is_none_or(|at| now - at >= SYNC_EVERY_MS));
+                    if (due || sync::password_waiting(&state, &profile)) && !running(&profile) {
+                        request(&app, &profile);
                     }
-                }
-                let due = local.started && (local.interrupted || local.last_sync_at.is_none_or(|at| now - at >= SYNC_EVERY_MS));
-                if (due || sync::password_waiting(&state, &profile)) && !running(&profile) {
-                    request(&app, &profile);
-                }
+                })
+                .await;
             }
         }
     });

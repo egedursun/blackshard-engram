@@ -278,6 +278,7 @@
   "db": {
     "newer_data": "This user's data was saved by a newer version of BlackShard. Update BlackShard to open it.",
     "migration_inconsistent": "The database update found inconsistent data.",
+    "migration_steps": "The database update steps shipped with this BlackShard are out of order, so nothing was changed. Update BlackShard and try again.",
     "changed_during_transcription": "The recording changed while it was being transcribed, so the new text wasn't saved. You can transcribe it again.",
     "answer_needs_transcript": "Transcribe this answer before editing it.",
     "too_many_photos": "You can add up to {max} photos.",
@@ -380,6 +381,10 @@
     "stopped": "The search engine stopped (exit: {status}).\n{log}",
     "unhealthy_status": "The search engine didn't become healthy ({status}).\n{log}",
     "unhealthy": "The search engine didn't become healthy: {error}"
+  },
+  "task": {
+    "panicked": "This stopped because of an unexpected error in BlackShard. You can try it again.",
+    "panicked_detail": "a background task stopped unexpectedly"
   },
   "error": {
     "db": "Database error: {detail}",

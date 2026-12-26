@@ -278,6 +278,7 @@
   "db": {
     "newer_data": "Bu kullanıcının verileri BlackShard'ın daha yeni bir sürümüyle kaydedilmiş. Açmak için BlackShard'ı güncelle.",
     "migration_inconsistent": "Veritabanı güncellemesinde tutarsızlık bulundu.",
+    "migration_steps": "Bu BlackShard ile gelen veritabanı güncelleme adımlarının sırası bozuk, bu yüzden hiçbir şey değiştirilmedi. BlackShard'ı güncelle ve tekrar dene.",
     "changed_during_transcription": "Kayıt dönüştürme sırasında değişti; yeni metin kaydedilmedi. İstersen tekrar dönüştür.",
     "answer_needs_transcript": "Düzenlemeden önce bu cevap metne dönüştürülmelidir.",
     "too_many_photos": "En fazla {max} fotoğraf eklenebilir.",
@@ -380,6 +381,10 @@
     "stopped": "Arama altyapısı durdu (çıkış: {status}).\n{log}",
     "unhealthy_status": "Arama altyapısı sağlıklı duruma gelmedi ({status}).\n{log}",
     "unhealthy": "Arama altyapısı sağlıklı duruma gelmedi: {error}"
+  },
+  "task": {
+    "panicked": "Bu, BlackShard'daki beklenmeyen bir hata yüzünden durdu. Yeniden deneyebilirsin.",
+    "panicked_detail": "bir arka plan işi beklenmedik biçimde durdu"
   },
   "error": {
     "db": "Veritabanı hatası: {detail}",
