@@ -61,7 +61,7 @@ impl Place {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
     Port(String),
     Privileged(u16),
@@ -69,6 +69,36 @@ pub enum Failure {
     Listen(String),
     Storage(String),
     Keychain(String),
+    Newer { found: i64, known: i64 },
+    DiskFull,
+    Denied(PathBuf),
+    Damaged(PathBuf),
+}
+
+const DISK_FULL: &[i32] = if cfg!(windows) { &[39, 112] } else { &[28] };
+
+fn io_storage(error: &std::io::Error, data: &std::path::Path) -> Option<Failure> {
+    use std::io::ErrorKind;
+    if error.kind() == ErrorKind::StorageFull || error.raw_os_error().is_some_and(|code| DISK_FULL.contains(&code)) {
+        return Some(Failure::DiskFull);
+    }
+    matches!(error.kind(), ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem).then(|| Failure::Denied(data.to_path_buf()))
+}
+
+pub fn storage(error: &db::DbError, data: &std::path::Path) -> Failure {
+    use rusqlite::ErrorCode;
+    let known = match error {
+        db::DbError::Newer { found, known } => Some(Failure::Newer { found: *found, known: *known }),
+        db::DbError::Io(e) => io_storage(e, data),
+        db::DbError::Sql(rusqlite::Error::SqliteFailure(failure, _)) => match failure.code {
+            ErrorCode::DiskFull => Some(Failure::DiskFull),
+            ErrorCode::ReadOnly | ErrorCode::PermissionDenied | ErrorCode::CannotOpen => Some(Failure::Denied(data.to_path_buf())),
+            ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase => Some(Failure::Damaged(data.to_path_buf())),
+            _ => None,
+        },
+        db::DbError::Sql(_) => None,
+    };
+    known.unwrap_or_else(|| Failure::Storage(error.to_string()))
 }
 
 pub struct Server {
@@ -101,7 +131,7 @@ impl Server {
                 _ => Failure::Listen(e.to_string()),
             })?;
         let addr = listener.local_addr().map_err(|e| Failure::Listen(e.to_string()))?;
-        let conn = db::open(&place.data.join(DB_FILE)).map_err(|e| Failure::Storage(e.to_string()))?;
+        let conn = db::open(&place.data.join(DB_FILE)).map_err(|e| storage(&e, &place.data))?;
         let app = App::new(conn, vault, place.rules(addr.port()), log).map_err(Failure::Keychain)?;
         let kept = Arc::clone(&app);
         let (stop, stopped) = oneshot::channel::<()>();

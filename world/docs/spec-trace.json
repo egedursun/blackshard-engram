@@ -460,7 +460,7 @@
      "has": "async fn main"
     },
     {
-     "at": "desktop/src/server.rs:89",
+     "at": "desktop/src/server.rs:119",
      "has": "pub fn start"
     }
    ],
@@ -1516,7 +1516,7 @@
      "has": "tauri ="
     },
     {
-     "at": "desktop/src/shell.rs:441",
+     "at": "desktop/src/shell.rs:445",
      "has": "pub fn launch"
     },
     {
@@ -1542,11 +1542,11 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:902",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:646",
+     "at": "desktop/src/shell.rs:650",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:902",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:924",
+     "at": "desktop/src/shell.rs:946",
      "has": "pub fn stop"
     }
    ],
@@ -11550,7 +11550,7 @@
      "has": "let entry"
     },
     {
-     "at": "desktop/src/bridge.rs:434",
+     "at": "desktop/src/bridge.rs:440",
      "has": "fn screen_key_store"
     },
     {
@@ -11839,7 +11839,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "desktop/src/server.rs:96",
+     "at": "desktop/src/server.rs:126",
      "has": "let host"
     }
    ],
@@ -15000,7 +15000,7 @@
      "has": "let host"
     },
     {
-     "at": "desktop/src/server.rs:96",
+     "at": "desktop/src/server.rs:126",
      "has": "let host"
     }
    ],
@@ -17871,7 +17871,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:902",
      "has": "pub fn on_event"
     }
    ],

@@ -8,6 +8,7 @@ pub const QUIT: &str = "quit";
 pub const ABOUT: &str = "about";
 pub const LOGS: &str = "logs";
 pub const STATUS: &str = "status";
+pub const CHECK: &str = "check_updates";
 
 pub struct StatusItem<R: Runtime>(pub std::sync::Mutex<MenuItem<R>>);
 
@@ -25,6 +26,7 @@ pub fn tray<R: Runtime>(app: &AppHandle<R>, lang: Lang, status: &str) -> tauri::
     let open = MenuItem::with_id(app, OPEN, lang.open(), true, None::<&str>)?;
     let state = MenuItem::with_id(app, STATUS, status, false, None::<&str>)?;
     let about = MenuItem::with_id(app, ABOUT, lang.about(), true, None::<&str>)?;
+    let check = MenuItem::with_id(app, CHECK, lang.update_check(), true, None::<&str>)?;
     let logs = MenuItem::with_id(app, LOGS, lang.open_logs(), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, lang.quit(), true, None::<&str>)?;
     let menu = Menu::with_items(
@@ -34,6 +36,7 @@ pub fn tray<R: Runtime>(app: &AppHandle<R>, lang: Lang, status: &str) -> tauri::
             &state,
             &PredefinedMenuItem::separator(app)?,
             &about,
+            &check,
             &logs,
             &PredefinedMenuItem::separator(app)?,
             &quit,
@@ -53,6 +56,7 @@ pub fn app<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R>>
         true,
         &[
             &MenuItem::with_id(app, ABOUT, lang.about(), true, None::<&str>)?,
+            &MenuItem::with_id(app, CHECK, lang.update_check(), true, None::<&str>)?,
             &MenuItem::with_id(app, LOGS, lang.open_logs(), true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, Some(w.services))?,

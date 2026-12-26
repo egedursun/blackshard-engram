@@ -282,6 +282,10 @@ pub fn note<R: Runtime>(app: &AppHandle<R>, event: &str) {
     log_line(app, logs::line(event));
 }
 
+pub fn note_with<R: Runtime>(app: &AppHandle<R>, event: &str, fields: &[(&str, serde_json::Value)]) {
+    log_line(app, logs::line_with(event, fields));
+}
+
 pub fn log_line<R: Runtime>(app: &AppHandle<R>, line: String) {
     match app.try_state::<Screen>() {
         Some(screen) => screen.log.line(line),
@@ -677,6 +681,7 @@ pub fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
         QUIT => request_quit(app),
         ABOUT => about(app, Lang::current()),
         LOGS => show_logs(app),
+        menu::CHECK => crate::updater::check_now(app),
         _ => {}
     }
 }
@@ -781,9 +786,13 @@ fn close_note<R: Runtime>(app: &AppHandle<R>) {
 
 fn fallback_menu<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
     let about = MenuItem::with_id(app, ABOUT, lang.about(), true, None::<&str>)?;
+    let check = MenuItem::with_id(app, menu::CHECK, lang.update_check(), true, None::<&str>)?;
     let logs = MenuItem::with_id(app, LOGS, lang.open_logs(), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, lang.quit(), true, Some("CmdOrCtrl+Q"))?;
-    app.set_menu(Menu::with_items(app, &[&Submenu::with_items(app, TITLE, true, &[&about, &logs, &quit])?])?)?;
+    app.set_menu(Menu::with_items(
+        app,
+        &[&Submenu::with_items(app, TITLE, true, &[&about, &check, &logs, &quit])?],
+    )?)?;
     Ok(())
 }
 
@@ -795,17 +804,30 @@ pub fn failure_event(failure: &Failure) -> &'static str {
         Failure::Listen(_) => "start_failed_listen",
         Failure::Storage(_) => "start_failed_storage",
         Failure::Keychain(_) => "start_failed_keychain",
+        Failure::Newer { .. } => "start_failed_newer_data",
+        Failure::DiskFull => "start_failed_disk_full",
+        Failure::Denied(_) => "start_failed_data_denied",
+        Failure::Damaged(_) => "start_failed_data_damaged",
+    }
+}
+
+pub fn failure_detail(failure: &Failure) -> Option<&str> {
+    match failure {
+        Failure::Listen(detail) | Failure::Storage(detail) | Failure::Keychain(detail) => Some(detail),
+        _ => None,
     }
 }
 
 fn refuse<R: Runtime>(app: &AppHandle<R>, lang: Lang, failure: &Failure) {
-    let message = lang.failure(failure);
-    eprintln!("{message}");
     let data = app
         .try_state::<Screen>()
         .map(|s| s.data.clone())
         .unwrap_or_else(engram_world_server::db::data_dir);
-    FileLog::new(&data).line(logs::line(failure_event(failure)));
+    let log = FileLog::new(&data);
+    let message = lang.refusal(failure, log.path());
+    eprintln!("{message}");
+    let fields: Vec<(&str, serde_json::Value)> = failure_detail(failure).map(|d| ("detail", d.into())).into_iter().collect();
+    log.line(logs::line_with(failure_event(failure), &fields));
     let handle = app.clone();
     app.dialog()
         .message(message)

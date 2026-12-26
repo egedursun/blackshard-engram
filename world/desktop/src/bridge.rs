@@ -412,6 +412,12 @@ impl Bridge {
         }
     }
 
+    pub fn tell_if_allowed(&self, title: &str, body: &str) {
+        if self.bell.permission().may_send() {
+            let _ = self.bell.show(title, &plain(body), None);
+        }
+    }
+
     pub fn permit(&self) -> Permission {
         if !self.asked.swap(true, Ordering::SeqCst) {
             return self.bell.request();

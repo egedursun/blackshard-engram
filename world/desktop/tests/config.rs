@@ -50,7 +50,10 @@ fn the_tray_and_errors_follow_the_system_language() {
     for lang in [Lang::Tr, Lang::En] {
         let busy = lang.failure(&Failure::Busy(7740));
         assert!(busy.contains("7740") && busy.contains(PORT_ENV));
-        assert!(lang.failure(&Failure::Storage("disk full".into())).contains("disk full"));
+        assert!(
+            !lang.failure(&Failure::Storage("disk full".into())).contains("disk full"),
+            "raw errors stay in the log"
+        );
     }
 }
 
@@ -89,6 +92,10 @@ fn the_shell_speaks_both_languages_everywhere() {
             Failure::Listen("e".into()),
             Failure::Storage("e".into()),
             Failure::Keychain("e".into()),
+            Failure::Newer { found: 9, known: 8 },
+            Failure::DiskFull,
+            Failure::Denied("/d".into()),
+            Failure::Damaged("/d".into()),
         ] {
             assert!(!lang.headline(&failure).is_empty());
             assert_ne!(lang.headline(&failure), "Engram World");
