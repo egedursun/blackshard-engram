@@ -17,6 +17,7 @@ const chuteSpot = () => copiesOf("trash_chute")[0];
 export const TRASH_PATH = {
   ease: 1.6,
   via: [
+    { x: 5.2, y: 13.25 },
     { x: 4.3, y: 12.9 },
     { x: 4.25, y: 11.4 },
     { x: 10.75, y: 11.4 },

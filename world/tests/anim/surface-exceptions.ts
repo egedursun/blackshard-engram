@@ -1,4 +1,5 @@
 export const SURFACE_EXCEPTIONS: Record<string, string> = {
+  ironing_board_1: "The ironing board stands in the laundry corner against the bedroom's south wall, between the nightstand and the cryo pod, and is worked on its top, which the camera sees from above; the character irons and folds from the north side facing the camera, with the right hand on the iron, while the south side would put the board against the wall.",
   kitchen_sink_1: "The sink is built into the kitchen's east counter run between the corner and the hob, so it can only face west; the character washes and wets the sponge from the west side, turned toward the camera, with the dish stack, the rack and the sponge on the counter in view.",
   bed_1: "The bed's headboard stands against the south wall between its two nightstands, so its foot cannot turn toward the camera; the sleeper lies on the camera-side half, on their side, facing the camera.",
   shower_1: "The shower cabin sits in the bathroom's south-east corner against both near walls, so its door can only open to the north; the bather turns inside to face the camera behind the frosted glass.",

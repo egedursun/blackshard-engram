@@ -48,11 +48,11 @@ function bag(tied: boolean): PropBuild {
     const o = g(tied ? "trash_bag_tied" : "trash_bag");
     const B = KITCHEN_PROP.bag;
     const skin = mat(T.bag, { rough: 0.55 });
-    put(o, G.sphere(B.r, 20, 14), skin, [0, -B.neck - B.h / 2 + 0.02, 0], { scale: [1, B.h / (2 * B.r), 0.92], name: "prop.bag" });
+    put(o, G.bev(B.r * 2, B.h, B.r * 1.84, B.r * 0.5), skin, [0, -B.neck - B.h / 2 + 0.02, 0], { name: "prop.bag" });
     put(o, G.cyl(0.02, B.r * 0.55, B.neck + 0.02, 14), skin, [0, -B.neck / 2 - 0.01, 0], { name: "prop.neck" });
     if (tied) {
-      put(o, G.sphere(B.knot, 10, 8), skin, [0, 0.005, 0], { name: "prop.knot" });
-      for (const s of [-1, 1]) put(o, G.capsule(0.009, 0.04), skin, [s * 0.025, 0.02, 0], { rot: [0, 0, s * 0.9], name: "prop.ear" });
+      put(o, G.bev(B.knot * 2, B.knot * 2, B.knot * 2), skin, [0, 0.005, 0], { name: "prop.knot" });
+      for (const s of [-1, 1]) put(o, G.bev(0.018, 0.058, 0.018), skin, [s * 0.025, 0.02, 0], { rot: [0, 0, s * 0.9], name: "prop.ear" });
     } else put(o, G.torus(0.035, 0.008, 16), skin, [0, 0.005, 0], { rot: [Math.PI / 2, 0, 0], name: "prop.mouth" });
     return o;
   };

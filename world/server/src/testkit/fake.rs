@@ -1040,7 +1040,8 @@ impl Fake {
             .route("/v1/questions/{id}/answer", post(answer_question))
             .with_state(Arc::clone(&inner))
             .merge(mcp)
-            .layer(from_fn_with_state(Arc::clone(&inner), services));
+            .layer(from_fn_with_state(Arc::clone(&inner), services))
+            .layer(axum::extract::DefaultBodyLimit::max(crate::rules::RULES.request_body_bytes));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         *inner.base.lock().unwrap() = format!("http://{addr}");

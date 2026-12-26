@@ -154,6 +154,7 @@ pub type View = (Vec<ActorView>, Vec<ItemState>, Vec<ApprovalView>, Vec<crate::p
 
 impl Bodies {
     pub fn guard(&self) -> MutexGuard<'_, HashMap<i64, Stage>> {
+        crate::app::order::took_stages();
         lock(&self.stages)
     }
 }
@@ -1284,12 +1285,12 @@ impl App {
     }
 
     pub(crate) fn with_stage<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Stage, &mut Out) -> R) -> R {
-        if !lock(&self.body.stages).contains_key(&world) {
+        if !self.body.guard().contains_key(&world) {
             let settings = self.settings_of(world);
-            lock(&self.body.stages).entry(world).or_insert_with(|| Stage::new(self.rules, settings));
+            self.body.guard().entry(world).or_insert_with(|| Stage::new(self.rules, settings));
         }
         let mut out = Out::default();
-        let mut stages = lock(&self.body.stages);
+        let mut stages = self.body.guard();
         let stage = stages.entry(world).or_insert_with(|| Stage::new(self.rules, Settings::defaults(&self.rules)));
         let result = f(stage, &mut out);
         let writes = std::mem::take(&mut out.life);
@@ -1315,7 +1316,10 @@ impl App {
                 } else {
                     actor.driving = true;
                     let app = Arc::clone(self);
-                    crate::app::spawn_off(async move { app.drive(world, aid).await });
+                    let kept = aid.clone();
+                    crate::app::spawn_kept(self, crate::rules::TASK_DRIVE, async move { app.drive(world, aid).await }, move |app| {
+                        app.drive_panicked(world, &kept)
+                    });
                 }
             }
         }
@@ -1326,8 +1330,20 @@ impl App {
         result
     }
 
+    fn drive_panicked(self: &Arc<Self>, world: i64, aid: &str) {
+        self.note(
+            "actor_drive_lost",
+            &[("world", crate::log::Field::Num(world)), ("actor", crate::log::Field::Id(aid))],
+        );
+        self.with_stage(world, |st, _| {
+            if let Some(a) = st.actors.get_mut(aid) {
+                a.driving = false;
+            }
+        });
+    }
+
     fn has_stage(&self, world: i64) -> bool {
-        lock(&self.body.stages).contains_key(&world)
+        self.body.guard().contains_key(&world)
     }
 
     pub fn holding(&self, world: i64) -> bool {
@@ -1777,11 +1793,7 @@ impl App {
     }
 
     pub fn settled_at(&self, job: &str) -> i64 {
-        lock(&self.body.stages)
-            .values()
-            .filter_map(|st| st.settles.get(job).copied())
-            .max()
-            .unwrap_or(0)
+        self.body.guard().values().filter_map(|st| st.settles.get(job).copied()).max().unwrap_or(0)
     }
 
     pub async fn settle(&self, world: Option<i64>, job: &str) {
@@ -1795,7 +1807,7 @@ impl App {
     }
 
     pub fn life_worlds(&self) -> Vec<i64> {
-        let mut all: Vec<i64> = lock(&self.body.stages).keys().copied().collect();
+        let mut all: Vec<i64> = self.body.guard().keys().copied().collect();
         all.extend(self.screened_worlds());
         all.sort();
         all.dedup();
@@ -1803,17 +1815,17 @@ impl App {
     }
 
     pub fn body_view(&self, world: i64) -> View {
-        view_in(&lock(&self.body.stages), world)
+        view_in(&self.body.guard(), world)
     }
 
     pub fn actor_position(&self, world: i64, actor: &str) -> Option<Point> {
-        let stages = lock(&self.body.stages);
+        let stages = self.body.guard();
         let now = now_ms();
         stages.get(&world)?.actors.get(actor).map(|a| a.position(now))
     }
 
     pub fn owners(&self, world: i64, kind: &str) -> Vec<Option<String>> {
-        let stages = lock(&self.body.stages);
+        let stages = self.body.guard();
         stages
             .get(&world)
             .map(|st| st.copies.iter().filter(|c| c.kind == kind).map(|c| c.owner.clone()).collect())
@@ -1821,7 +1833,7 @@ impl App {
     }
 
     pub fn body_jobs(&self) -> Vec<(i64, String, Option<String>)> {
-        let stages = lock(&self.body.stages);
+        let stages = self.body.guard();
         stages
             .iter()
             .flat_map(|(w, st)| st.actors.iter().map(move |(id, a)| (*w, id.clone(), a.job.clone())))

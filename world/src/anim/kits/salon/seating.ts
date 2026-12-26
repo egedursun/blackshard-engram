@@ -9,8 +9,10 @@ import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../fac
 import { CORE_PROPS } from "../../../fx/props/core";
 import { fk, jointPoint } from "../../ik";
 import { nudge, seatFeet } from "../../stance";
-import { add3, body, bump, held, lerp3, spotOf, vec, type Seat } from "../kit";
+import { add3, body, bump, held, lerp3, seated, spotOf, vec, type Seat } from "../kit";
 import { chairNow, deskFrame, DESK_SIT, placeChair, type ChairPlan } from "../seat";
+import { smooth } from "../../sequence";
+import { angleLerp } from "../../path";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Origin, Phase, Spot } from "../types";
 import { fadeIn, grip, own, seatedOn, show, sitDown, sm, standAt, standUp } from "./common";
@@ -70,6 +72,8 @@ export const FRUIT = {
   reachLean: 0.6,
   over: 0.06,
   swivel: 0.8,
+  settle: 0.66,
+  unwind: 0.4,
   face: 1,
   grip: { tip: [0, CORE_PROPS.fruit.r, -CORE_PROPS.fruit.r], axis: [0, 0, -1], up: [0, 1, 0], grip: [0, CORE_PROPS.fruit.r, 0] } as Grip,
   mouth: { point: "mouth", axis: [0, 0, -1], up: [0, 1, 0] } as Aim,
@@ -279,21 +283,43 @@ function fruitSeat(s: Spot): { x: number; y: number } {
   return { x: s.pose.x + n.x * FRUIT.work, y: s.pose.y + n.y * FRUIT.work };
 }
 
+function fruitOut(s: Spot): number {
+  return s.poseLook - FRUIT.settle;
+}
+
 function fruitSpot(s: Spot): Spot {
   const c = fruitSeat(s);
-  const f = forwardOf(s.poseLook);
+  const f = forwardOf(fruitOut(s));
   return { ...s, pose: { x: c.x + f.x * FRUIT.rise, y: c.y + f.y * FRUIT.rise } };
 }
 
 function fruitPlan(s: Spot): ChairPlan {
   const e = extrasOf(s.place)[FRUIT.extra];
-  const heading = s.poseLook;
+  const heading = fruitOut(s);
   const c = fruitSeat(s);
   const f = forwardOf(heading);
   const n = forwardOf(s.look);
   const seat: Origin = { x: c.x, y: c.y, heading };
+  const work: Origin = { x: c.x, y: c.y, heading: s.poseLook };
   const side: Origin = { x: c.x + f.x * FRUIT.side.fwd - n.x * FRUIT.side.back, y: c.y + f.y * FRUIT.side.fwd - n.y * FRUIT.side.back, heading };
-  return { tucked: { x: e.x, y: e.z, heading: e.yaw }, out: seat, work: seat, side, height: BAR_SEAT_HEIGHT, cutSide: 1, cutWide: FRUIT.cutWide };
+  return { tucked: { x: e.x, y: e.z, heading: e.yaw }, out: seat, work, side, height: BAR_SEAT_HEIGHT, cutSide: 1, cutWide: FRUIT.cutWide };
+}
+
+function unwindEnd(): number {
+  return FRUIT.exit * DESK_SIT.leave.rise * FRUIT.unwind;
+}
+
+function unwound(p: ChairPlan, t: number): Origin {
+  return { ...p.work, heading: angleLerp(p.work.heading, p.out.heading, smooth(t / unwindEnd())) };
+}
+
+function outPlan(p: ChairPlan): ChairPlan {
+  return { ...p, work: { ...p.work, heading: p.out.heading } };
+}
+
+function afterUnwind(t: number): number {
+  const u = unwindEnd();
+  return ((t - u) / (FRUIT.exit - u)) * FRUIT.exit;
 }
 
 function bowlPoint(s: Spot): Vec3 {
@@ -337,7 +363,8 @@ function fruitWork(f: Frame, t: number): Frame {
 function fruitFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const plan = fruitPlan(s);
-  const f = deskFrame(fruitSpot(s), plan, phase, t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
+  const leaving = phase === "exit" && !info.cut;
+  const f = leaving && t < unwindEnd() ? fruitWork(seated({ ...unwound(plan, t), height: plan.height }, 0), 0) : leaving ? deskFrame(fruitSpot(s), outPlan(plan), phase, afterUnwind(t), FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt)) : deskFrame(fruitSpot(s), plan, phase, t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
   if (phase === "enter") {
     const k = t / FRUIT.enter;
     const sit = DESK_SIT.steps.sit;
@@ -389,7 +416,7 @@ export function fruitSwivel(t: number): number {
   const sit = DESK_SIT.steps.sit;
   const q = (t / FRUIT.enter - sit) / (1 - sit);
   if (q <= 0 || q >= 1) return 0;
-  return FRUIT.swivel * sm(q, 0.12, 0.32) * (1 - sm(q, 0.52, 0.9));
+  return FRUIT.swivel * sm(q, 0.12, 0.32) - (FRUIT.swivel - FRUIT.settle) * sm(q, 0.52, 0.9) - FRUIT.settle * smooth(q);
 }
 
 function fruitRestL(f: Frame): Vec3 {
@@ -420,8 +447,10 @@ export function islandFx(live: Live) {
   const taken = fruits[4] ?? null;
   if (taken) own([taken]);
   return (st: FxState) => {
-    const c = chairNow(plan, st, FRUIT.enter, FRUIT.exit);
-    placeChair(live, FRUIT.extra, st.move === "fruit" && st.phase === "enter" ? { ...c, heading: c.heading + fruitSwivel(st.t) } : c);
+    const fruiting = st.move === "fruit";
+    const leaving = fruiting && st.phase === "exit" && !st.cut;
+    const c = leaving ? (st.t < unwindEnd() ? unwound(plan, st.t) : chairNow(outPlan(plan), { ...st, t: afterUnwind(st.t) }, FRUIT.enter, FRUIT.exit)) : chairNow(plan, st, FRUIT.enter, FRUIT.exit);
+    placeChair(live, FRUIT.extra, fruiting && st.phase === "enter" ? { ...c, heading: c.heading + fruitSwivel(st.t) } : c);
     if (!taken) return;
     const active = st.move === "fruit";
     const o = !active || st.phase === "idle" ? 1 : st.phase === "enter" ? 1 - fadeIn(st.t, fruitTake()) : st.phase === "exit" && st.cut ? (st.stopped?.phase === "enter" && st.stopped.t < fruitTake() ? 1 : sm(st.k, 0.7, 1)) : 0;

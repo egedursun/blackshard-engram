@@ -20,7 +20,72 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+pub struct Db<'a> {
+    guard: MutexGuard<'a, Connection>,
+}
+
+impl std::ops::Deref for Db<'_> {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        &self.guard
+    }
+}
+
+impl std::ops::DerefMut for Db<'_> {
+    fn deref_mut(&mut self) -> &mut Connection {
+        &mut self.guard
+    }
+}
+
+impl Drop for Db<'_> {
+    fn drop(&mut self) {
+        order::left_db();
+    }
+}
+
+pub mod order {
+    #[cfg(test)]
+    thread_local! {
+        static DB_HELD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+
+    pub fn took_db() {
+        #[cfg(test)]
+        DB_HELD.with(|held| {
+            assert_eq!(held.get(), 0, "the database lock is taken again on a thread that holds it");
+            held.set(held.get() + 1);
+        });
+    }
+
+    pub fn left_db() {
+        #[cfg(test)]
+        DB_HELD.with(|held| held.set(held.get().saturating_sub(1)));
+    }
+
+    pub fn took_stages() {
+        #[cfg(test)]
+        DB_HELD.with(|held| assert_eq!(held.get(), 0, "the stages lock is taken while the database lock is held"));
+    }
+}
+
 pub use crate::offwork::{off_worker, spawn_off};
+
+pub fn spawn_kept<F, A>(app: &Arc<App>, task: &'static str, work: F, after: A)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+    A: FnOnce(&Arc<App>) + Send + 'static,
+{
+    use futures_util::FutureExt;
+    let app = Arc::clone(app);
+    spawn_off(async move {
+        if std::panic::AssertUnwindSafe(work).catch_unwind().await.is_err() {
+            app.metrics.panicked(task);
+            app.note("task_panicked", &[("task", Field::Word(task))]);
+            after(&app);
+        }
+    });
+}
 
 struct Facts {
     row: Option<store::WorldRow>,
@@ -156,6 +221,8 @@ pub struct App {
     pub data_dir: std::path::PathBuf,
     pub life_ids: Arc<AtomicI64>,
     pub clock_skew: AtomicI64,
+    #[cfg(test)]
+    pub fail_ticks: Mutex<Option<(&'static str, usize)>>,
     pub profiles: crate::profile::Profiles,
     pub memory: crate::memory::Memory,
     pub wakes: crate::wake::Wakes,
@@ -164,6 +231,7 @@ pub struct App {
     tls: AtomicBool,
     pub setup: crate::setup::SetupState,
     pub nowhere: crate::hooks::Nowhere,
+    pub listeners: crate::hooks::Listeners,
     pub metrics: crate::metrics::Metrics,
     pub waiting: crate::waiting::Waiting,
     pub mirror: crate::mirror::Mirror,
@@ -238,6 +306,8 @@ impl App {
             data_dir,
             life_ids: Arc::new(AtomicI64::new(life_ids)),
             clock_skew: AtomicI64::new(0),
+            #[cfg(test)]
+            fail_ticks: Mutex::new(None),
             profiles,
             memory: crate::memory::Memory::default(),
             wakes: crate::wake::Wakes::default(),
@@ -246,6 +316,7 @@ impl App {
             tls: AtomicBool::new(false),
             setup: crate::setup::SetupState::default(),
             nowhere: crate::hooks::Nowhere::default(),
+            listeners: crate::hooks::Listeners::default(),
             metrics: crate::metrics::Metrics::default(),
             waiting: crate::waiting::Waiting::default(),
             mirror: crate::mirror::Mirror::default(),
@@ -265,8 +336,9 @@ impl App {
         &self.admin
     }
 
-    pub fn db(&self) -> MutexGuard<'_, Connection> {
-        lock(&self.db)
+    pub fn db(&self) -> Db<'_> {
+        order::took_db();
+        Db { guard: lock(&self.db) }
     }
 
     pub async fn blocking<T: Send + 'static>(self: &Arc<Self>, work: impl FnOnce(&Arc<App>) -> T + Send + 'static) -> T {
@@ -284,6 +356,25 @@ impl App {
 
     pub fn note(&self, event: &'static str, fields: &[(&'static str, Field)]) {
         log::write(self.log.as_ref(), event, fields);
+    }
+
+    pub fn steady<T>(&self, task: &'static str, step: impl FnOnce() -> T) -> Option<T> {
+        #[cfg(test)]
+        let step = || {
+            let failing = {
+                let mut fail = lock(&self.fail_ticks);
+                let hit = fail.as_mut().filter(|(t, n)| *t == task && *n > 0).map(|(_, n)| *n -= 1).is_some();
+                hit
+            };
+            assert!(!failing, "a tick made to fail");
+            step()
+        };
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(step));
+        if done.is_err() {
+            self.metrics.panicked(task);
+            self.note("task_panicked", &[("task", Field::Word(task))]);
+        }
+        done.ok()
     }
 
     pub fn add_connection(self: &Arc<Self>, name: &str, base_url: &str) -> Result<(i64, String), Code> {
@@ -493,28 +584,23 @@ impl App {
     pub fn new_session(&self, session: Session) -> String {
         let token = secret();
         self.prune_sessions();
-        lock(&self.sessions).insert(token.clone(), session);
-        lock(&self.seen).insert(token.clone(), Instant::now());
+        let mut sessions = lock(&self.sessions);
+        let mut seen = lock(&self.seen);
+        sessions.insert(token.clone(), session);
+        seen.insert(token.clone(), Instant::now());
         token
     }
 
     pub fn prune_sessions(&self) -> usize {
         let idle = Duration::from_millis(self.rules.session_idle_ms);
-        let gone: Vec<String> = {
-            let mut seen = lock(&self.seen);
-            let gone: Vec<String> = seen.iter().filter(|(_, t)| t.elapsed() >= idle).map(|(k, _)| k.clone()).collect();
-            for token in &gone {
-                seen.remove(token);
-            }
-            let sessions = lock(&self.sessions);
-            seen.retain(|token, _| sessions.contains_key(token));
-            gone
-        };
         let mut sessions = lock(&self.sessions);
+        let mut seen = lock(&self.seen);
+        let gone: Vec<String> = seen.iter().filter(|(_, t)| t.elapsed() >= idle).map(|(k, _)| k.clone()).collect();
         for token in &gone {
+            seen.remove(token);
             sessions.remove(token);
         }
-        let seen = lock(&self.seen);
+        seen.retain(|token, _| sessions.contains_key(token));
         sessions.retain(|token, _| seen.contains_key(token));
         gone.len()
     }

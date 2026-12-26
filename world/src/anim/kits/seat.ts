@@ -176,6 +176,6 @@ export function placeChair(live: Live, extra: number, at: Origin): void {
 export { body };
 
 export function chairNow(plan: ChairPlan, st: FxState, enter: number, exit: number): Origin {
-  if (st.phase === "idle") return plan.tucked;
+  if (st.phase === "idle" || !st.move) return plan.tucked;
   return chairAt(plan, st.phase, st.t, enter, exit, { cut: st.cut, stopped: st.stopped });
 }

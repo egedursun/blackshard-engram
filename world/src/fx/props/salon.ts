@@ -120,8 +120,8 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.box(q.t - 0.006, q.h - 0.01, q.w - 0.008), mat(C.paper, { rough: 0.8 }), [0, 0, 0.005]);
     return o;
   },
-  page: () => {
-    const o = g("page");
+  book_page: () => {
+    const o = g("book_page");
     const q = SALON_PROPS.page;
     put(o, G.box(q.w - 0.01, 0.003, q.h - 0.014), mat(C.paper, { rough: 0.8 }), [(q.w - 0.01) / 2, 0, 0]);
     return o;

@@ -74,7 +74,7 @@ const PRINCIPLES = ["local", "yours", "lasting"];
 const FREE_POINTS = ["account", "subscription", "tier", "ads"];
 const FACTS = ["people", "years", "file", "free"];
 const PLATFORMS = ["mac", "windows", "linux"];
-const NAV = ["story", "keeps", "app", "connect", "free", "interview", "memento", "collective", "faq"];
+const NAV = ["story", "app", "free", "memento", "collective", "faq"];
 const MEMENTO_POINTS = [["drive", "usb"], ["box", "box"], ["heirloom", "gem"]];
 const INTERVIEW_POINTS = [["interviewer", "experiences"], ["qa", "search"], ["private", "lock"]];
 const ORDER_FIELDS = [
@@ -139,6 +139,33 @@ function languageMenu(d, languages, place) {
   </div>`;
 }
 
+function fitTopbar() {
+  var bar = document.querySelector("[data-topbar]");
+  var row = bar && bar.querySelector(".topbar-in");
+  if (!row) return;
+  var brand = row.querySelector(".brand");
+  var end = row.querySelector(".topbar-end");
+  var levels = [[false, false], [true, false], [true, true]];
+  function fits() {
+    var style = getComputedStyle(row);
+    var left = row.getBoundingClientRect().left + row.clientLeft;
+    return brand.getBoundingClientRect().left >= left + parseFloat(style.paddingLeft) - 0.5 && end.getBoundingClientRect().right <= left + row.clientWidth - parseFloat(style.paddingRight) + 0.5;
+  }
+  function fit() {
+    var wasCompact = bar.classList.contains("compact");
+    for (var i = 0; i < levels.length; i++) {
+      bar.classList.toggle("compact", levels[i][0]);
+      bar.classList.toggle("tight", levels[i][1]);
+      if (fits()) break;
+    }
+    if (bar.classList.contains("compact") !== wasCompact) bar.dispatchEvent(new Event("topbarmode"));
+  }
+  fit();
+  if ("ResizeObserver" in window) new ResizeObserver(fit).observe(row);
+  else window.addEventListener("resize", fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+}
+
 function header(d, languages) {
   return `<header class="topbar" data-topbar>
     <div class="wrap">
@@ -164,7 +191,8 @@ function header(d, languages) {
         <a class="btn btn-primary" href="#download">${icon("download")}<span>${esc(d.nav.download)}</span></a>
       </div>
     </div>
-  </header>`;
+  </header>
+  <script>(${fitTopbar})()</script>`;
 }
 
 function hero(d) {

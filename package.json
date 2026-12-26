@@ -33,7 +33,8 @@
     "tauri": "tauri",
     "docs:api": "node scripts/generate-openapi.mjs",
     "site:build": "node scripts/site/build.mjs",
-    "site:check-overflow": "node scripts/site/build.mjs && node scripts/site/check-overflow.mjs"
+    "site:check-overflow": "node scripts/site/build.mjs && node scripts/site/check-overflow.mjs",
+    "site:check-topbar": "node scripts/site/build.mjs && node scripts/site/check-topbar.mjs"
   },
   "dependencies": {
     "@chainsafe/libp2p-noise": "17.0.0",

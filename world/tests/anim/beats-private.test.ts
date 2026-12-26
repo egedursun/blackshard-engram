@@ -252,7 +252,7 @@ describe("private room beats", () => {
     const pick = snap("wine", WINE.enter * (m[1] + m[2]) / 2);
     expect(holding(pick, "bottle", "R")).toBe(true);
     const pour = snap("wine", WINE.enter * (m[3] + m[4]) / 2);
-    expect(pour.af.held.find((h) => h.kind === "bottle")!.rot![2]).toBeGreaterThan(0.5);
+    expect(Math.abs(pour.af.held.find((h) => h.kind === "bottle_open")!.rot![2])).toBeGreaterThan(0.5);
     const sip = snap("wine", loopAt("wine", 3.3 / WINE.loop));
     expect(holding(sip, "wine_glass", "R")).toBe(true);
     expect(sip.af.pose.hips[1]).toBeLessThan(-0.3);

@@ -163,7 +163,7 @@ export function bookHalf(look: BookLook, name = "book_half"): THREE.Group {
   return o;
 }
 
-export function loosePage(look: BookLook, name = "page"): THREE.Group {
+export function loosePage(look: BookLook, name = "book_page"): THREE.Group {
   const o = group(name);
   const q = pageOf(look.size);
   put(o, G.box(q.w - 0.01, 0.003, q.h - 0.014), mat(C.paper, { rough: 0.8 }), [(q.w - 0.01) / 2, 0, 0], { name: "prop.page" });
@@ -175,6 +175,6 @@ export const PROPS: Record<string, PropBuild> = Object.fromEntries([
   ...Object.entries(BOOK_LOOKS).flatMap(([genre, look]) => [
     [`book.${genre}`, () => closedBook(look, `book.${genre}`)],
     [`book_half.${genre}`, () => bookHalf(look, `book_half.${genre}`)],
-    [`page.${genre}`, () => loosePage(look, `page.${genre}`)],
+    [`book_page.${genre}`, () => loosePage(look, `book_page.${genre}`)],
   ]),
 ]);
