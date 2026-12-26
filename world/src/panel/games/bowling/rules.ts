@@ -102,10 +102,11 @@ export const APPROACH = {
 };
 
 export const THROW = {
-  fill: 1.3,
-  band: [0.45, 0.7] as [number, number],
+  fill: 1.2,
+  over: 0.9,
   window: 60,
-  msPerMiss: 400,
+  msPerOver: 1500,
+  speed: [5.4, 8.9] as [number, number],
   hooks: [0, 0.45, 0.8] as [number, number, number],
   lay: [3, 33] as [number, number],
   offset: 6,

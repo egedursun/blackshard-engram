@@ -18,9 +18,6 @@ export type BowlWords = {
   pins: (n: number) => string;
   miss: string;
   left: (pins: string) => string;
-  clean: string;
-  early: string;
-  late: string;
   you: string;
   total: string;
   sheet: string;
@@ -33,13 +30,12 @@ export type BowlWords = {
   leftHand: string;
   summary: (strikes: number, spares: number, opens: number) => string;
   waiting: (name: string) => string;
-  howTo: string;
-  gotIt: string;
   space: string;
-  hintMove: string;
-  hintAim: string;
-  hintHook: string;
-  hintRoll: string;
+  coachMove: string;
+  coachAim: string;
+  coachRoll: string;
+  tooHard: string;
+  speedOf: (kmh: number) => string;
 };
 
 const tr: BowlWords = {
@@ -49,7 +45,7 @@ const tr: BowlWords = {
   roll: "Yuvarla",
   rolling: "Top yolda",
   power: "Güç",
-  aiming: "Yeşilde bırak",
+  aiming: "Bırakınca atarsın",
   letGo: "Bırak!",
   replay: "Son atışı tekrar izle",
   skip: "Geç",
@@ -62,13 +58,10 @@ const tr: BowlWords = {
   pins: (n) => `${n} lobut`,
   miss: "Hiç lobut düşmedi",
   left: (p) => `Kalan: ${p}`,
-  clean: "temiz bırakış",
-  early: "erken bıraktın",
-  late: "geç bıraktın",
   you: "Sen",
   total: "Toplam",
   sheet: "Skor kartı",
-  help: "Topu yana sürükle ya da ← →: yer. Şeritte bir yere sürükle ya da A D: nişan. H: kavis. Yuvarla'yı (ya da Boşluk'u) basılı tut, güç çubuğu yeşildeyken bırak.",
+  help: "Topu yana sürükle ya da ← →: yer. Şeritte bir yere sürükle ya da A D: nişan. H: kavis. Yuvarla'yı (ya da Boşluk'u) basılı tut: güç dolar; ne kadar tutarsan top o kadar hızlı gider, sarı bölgede çizgi kayar. Bırakınca atarsın.",
   keys: "Klavye: ← → topun yeri, A D nişan, H kavis, Boşluk basılı tut ve bırak: yuvarla; atış sürerken Boşluk ya da Enter hızlandırır.",
   hook: "Kavis",
   hooks: ["düz", "kavis", "güçlü"],
@@ -77,13 +70,12 @@ const tr: BowlWords = {
   leftHand: "Sol",
   summary: (s, p, o) => `${s} strike · ${p} spare · ${o} açık`,
   waiting: (n) => `${n} düşünüyor…`,
-  howTo: "Nasıl oynanır",
-  gotIt: "Anladım",
   space: "Boşluk",
-  hintMove: "Topu yana sürükle: yer",
-  hintAim: "Şeride sürükle: nişan",
-  hintHook: "Kavis",
-  hintRoll: "Yuvarla'yı basılı tut, yeşilde bırak",
+  coachMove: "Topu sürükle: yer",
+  coachAim: "Şeride tıkla: nişan",
+  coachRoll: "Yuvarla'yı basılı tut: güç, bırak: at",
+  tooHard: "çok sert, çizgi kaydı",
+  speedOf: (n) => `${n} km/sa`,
 };
 
 const en: BowlWords = {
@@ -93,7 +85,7 @@ const en: BowlWords = {
   roll: "Roll",
   rolling: "Ball on the lane",
   power: "Power",
-  aiming: "Release in the green",
+  aiming: "Release to throw",
   letGo: "Let go!",
   replay: "Replay the last ball",
   skip: "Skip",
@@ -106,13 +98,10 @@ const en: BowlWords = {
   pins: (n) => (n === 1 ? "1 pin" : `${n} pins`),
   miss: "No pins down",
   left: (p) => `Left: ${p}`,
-  clean: "clean release",
-  early: "released early",
-  late: "released late",
   you: "You",
   total: "Total",
   sheet: "Score sheet",
-  help: "Drag the ball sideways or ← →: position. Drag on the lane or A D: aim. H: hook. Hold Roll (or Space) and let go while the power bar is in the green.",
+  help: "Drag the ball sideways or ← →: position. Drag on the lane or A D: aim. H: hook. Hold Roll (or Space): power builds; the longer you hold, the faster the ball, and in the amber zone the line slips. Release to throw.",
   keys: "Keyboard: ← → ball position, A D aim, H hook, hold and release Space to roll; while a ball plays, Space or Enter speeds it up.",
   hook: "Hook",
   hooks: ["straight", "hook", "big"],
@@ -121,13 +110,12 @@ const en: BowlWords = {
   leftHand: "Left",
   summary: (s, p, o) => `${s} ${s === 1 ? "strike" : "strikes"} · ${p} ${p === 1 ? "spare" : "spares"} · ${o} open`,
   waiting: (n) => `${n} is thinking…`,
-  howTo: "How to play",
-  gotIt: "Got it",
   space: "Space",
-  hintMove: "Drag the ball sideways: position",
-  hintAim: "Drag on the lane: aim",
-  hintHook: "Hook",
-  hintRoll: "Hold Roll, let go in the green",
+  coachMove: "Drag the ball: position",
+  coachAim: "Click the lane: aim",
+  coachRoll: "Hold Roll: power, release: throw",
+  tooHard: "too hard, the line slipped",
+  speedOf: (n) => `${n} km/h`,
 };
 
 export const BOWL_WORDS: Record<"tr" | "en", BowlWords> = { tr, en };
