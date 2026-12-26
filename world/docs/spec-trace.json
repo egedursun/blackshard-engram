@@ -1952,15 +1952,15 @@
    "text": "The same tool again on the same item continues the running animation instead of restarting it.",
    "impl": [
     {
-     "at": "server/src/body.rs:946",
+     "at": "server/src/body.rs:967",
      "has": "let grouped"
     },
     {
-     "at": "server/src/body.rs:958",
+     "at": "server/src/body.rs:979",
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:459",
+     "at": "src/anim/actor.ts:501",
      "has": "const same"
     }
    ],
@@ -2014,11 +2014,11 @@
    "text": "A different tool on the same item plays the new tool's animation.",
    "impl": [
     {
-     "at": "server/src/body.rs:909",
+     "at": "server/src/body.rs:930",
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:459",
+     "at": "src/anim/actor.ts:501",
      "has": "const same"
     }
    ],
@@ -3002,11 +3002,11 @@
    "text": "A lock lights above the item while waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1487",
+     "at": "server/src/body.rs:1516",
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/world.ts:240",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -7046,7 +7046,7 @@
    "text": "Activity and pastime animations have enter, loop (until the time is up) and exit.",
    "impl": [
     {
-     "at": "src/anim/kits/types.ts:56",
+     "at": "src/anim/kits/types.ts:61",
      "has": "enter:"
     },
     {
@@ -7054,7 +7054,7 @@
      "has": "\"id\": \"eat\""
     },
     {
-     "at": "server/src/body/life.rs:1147",
+     "at": "server/src/body/life.rs:1167",
      "has": "fn life_arrive"
     }
    ],
@@ -12246,11 +12246,11 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:349",
+     "at": "server/src/protocol.rs:451",
      "has": "pub struct ItemState"
     },
     {
-     "at": "server/src/body.rs:1303",
+     "at": "server/src/body.rs:1329",
      "has": "out.events.push("
     },
     {
@@ -12258,7 +12258,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:240",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13260,7 +13260,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:528",
+     "at": "src/character/rig.ts:544",
      "has": "export function buildRig"
     },
     {
@@ -14667,19 +14667,19 @@
    "text": "A robot shows its job title above it.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:183",
+     "at": "server/src/body/robots.rs:182",
      "has": "actor.title ="
     },
     {
-     "at": "server/src/body.rs:417",
+     "at": "server/src/body.rs:430",
      "has": "title:"
     },
     {
-     "at": "src/fx/title.ts:39",
+     "at": "src/fx/title.ts:78",
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:182",
+     "at": "src/world.ts:186",
      "has": "b.title.set("
     }
    ],
@@ -14698,7 +14698,7 @@
    "text": "The item in use lights up.",
    "impl": [
     {
-     "at": "server/src/body.rs:514",
+     "at": "server/src/body.rs:529",
      "has": "self.copies[c].lit = tool;"
     },
     {
@@ -14706,7 +14706,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:240",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14729,11 +14729,11 @@
    "text": "A lock mark shows on the item waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1487",
+     "at": "server/src/body.rs:1516",
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/world.ts:240",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14761,15 +14761,15 @@
    "text": "A queue number shows over each waiting character.",
    "impl": [
     {
-     "at": "server/src/body.rs:398",
+     "at": "server/src/body.rs:411",
      "has": "queue:"
     },
     {
-     "at": "src/fx/marks.ts:159",
+     "at": "src/fx/marks.ts:331",
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:217",
+     "at": "src/world.ts:222",
      "has": "const n"
     },
     {
@@ -16306,15 +16306,15 @@
    "text": "Five identical searches in a row on one item produce one walk and one uninterrupted animation.",
    "impl": [
     {
-     "at": "server/src/body.rs:920",
+     "at": "server/src/body.rs:941",
      "has": "fn advance"
     },
     {
-     "at": "server/src/body.rs:436",
+     "at": "server/src/body.rs:450",
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:459",
+     "at": "src/anim/actor.ts:501",
      "has": "const same"
     }
    ],
@@ -18350,7 +18350,7 @@
    "text": "Markers (robot title, lit item, lock, queue number), OS notifications and the chat title follow 16.3 and 16.4.",
    "impl": [
     {
-     "at": "server/src/body.rs:382",
+     "at": "server/src/body.rs:395",
      "has": "fn item_state"
     },
     {
@@ -18358,15 +18358,15 @@
      "has": "pub fn title_of"
     },
     {
-     "at": "src/fx/title.ts:39",
+     "at": "src/fx/title.ts:78",
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:240",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:217",
+     "at": "src/world.ts:222",
      "has": "const n"
     }
    ],
@@ -18448,11 +18448,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:261",
+     "at": "src/anim/actor.ts:277",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:592",
+     "at": "src/anim/actor.ts:634",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18726,7 +18726,7 @@
    "text": "Approval: a lock lights above, waves at the camera.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:7",
+     "at": "src/anim/ekb.ts:11",
      "has": "const general"
     },
     {
@@ -18738,11 +18738,11 @@
      "has": "id: \"approval\","
     },
     {
-     "at": "src/anim/actor.ts:607",
+     "at": "src/anim/actor.ts:649",
      "has": "const lock"
     },
     {
-     "at": "src/fx/marks.ts:418",
+     "at": "src/fx/marks.ts:630",
      "has": "export function markLayer"
     },
     {
@@ -18771,7 +18771,7 @@
    "text": "Error: scratches the head, the item flashes red briefly.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:7",
+     "at": "src/anim/ekb.ts:11",
      "has": "const general"
     },
     {
@@ -18783,7 +18783,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:606",
+     "at": "src/anim/actor.ts:648",
      "has": "const flash"
     }
    ],
@@ -19742,7 +19742,7 @@
    "text": "Indoor garden: sits on the bench, looks at the trees, takes a deep breath.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:56",
+     "at": "src/anim/ekb.ts:60",
      "has": "[\"garden\", \"garden_bench\"],"
     },
     {
@@ -19871,7 +19871,7 @@
    "text": "Window seat: sits, watches space, follows a passing light with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:60",
+     "at": "src/anim/ekb.ts:64",
      "has": "[\"window_seat\", \"window_seat\"],"
     },
     {
@@ -19904,7 +19904,7 @@
    "text": "Corridor bench: sits, ties a shoe, gets up and goes on.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:61",
+     "at": "src/anim/ekb.ts:65",
      "has": "[\"bench\", \"bench\"],"
     },
     {
@@ -20416,11 +20416,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:261",
+     "at": "src/anim/actor.ts:277",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:475",
+     "at": "src/anim/actor.ts:517",
      "has": "const ctx"
     },
     {
@@ -21101,11 +21101,11 @@
    "text": "received_search: turns the dial, capsules pass through the tube, the right one stops.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:94",
+     "at": "src/anim/ekb.ts:103",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:107",
+     "at": "assets/animations.json:112",
      "has": "\"id\": \"received_search\""
     },
     {
@@ -21134,11 +21134,11 @@
    "text": "received_list: places capsules in slots from newest to oldest.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:94",
+     "at": "src/anim/ekb.ts:103",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:108",
+     "at": "assets/animations.json:113",
      "has": "\"id\": \"received_list\""
     },
     {
@@ -21167,11 +21167,11 @@
    "text": "received_read: twists the capsule cap open, takes out the content and inspects it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:94",
+     "at": "src/anim/ekb.ts:103",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:109",
+     "at": "assets/animations.json:114",
      "has": "\"id\": \"received_read\""
     },
     {
@@ -21199,11 +21199,11 @@
    "text": "file_send: the user's file comes down the tube in a capsule and the agent takes it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:94",
+     "at": "src/anim/ekb.ts:103",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:110",
+     "at": "assets/animations.json:115",
      "has": "\"id\": \"file_send\""
     },
     {
@@ -22042,11 +22042,11 @@
    "text": "artifact_create at the whiteboard: draws boxes and arrows, fills them with short text.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:100",
+     "at": "src/anim/ekb.ts:109",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:133",
+     "at": "assets/animations.json:138",
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
@@ -22105,11 +22105,11 @@
    "text": "artifact_view at the whiteboard: points at the items in turn with a capped marker.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:100",
+     "at": "src/anim/ekb.ts:109",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:135",
+     "at": "assets/animations.json:140",
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
@@ -22168,11 +22168,11 @@
    "text": "artifact_str_replace at the whiteboard: strikes the old text in red, it fades, new text is written beside.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:100",
+     "at": "src/anim/ekb.ts:109",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:137",
+     "at": "assets/animations.json:142",
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
@@ -22231,11 +22231,11 @@
    "text": "artifact_insert at the whiteboard: writes the new item on a card and sticks it in with a magnet.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:100",
+     "at": "src/anim/ekb.ts:109",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:139",
+     "at": "assets/animations.json:144",
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
@@ -22293,11 +22293,11 @@
    "text": "artifact_list at the whiteboard: rotates the board, an older writing shows on each turn.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:100",
+     "at": "src/anim/ekb.ts:109",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:141",
+     "at": "assets/animations.json:146",
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
@@ -22357,11 +22357,11 @@
    "text": "artifact_export at the whiteboard: steps back and photographs the board, flash fires, a card comes out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:100",
+     "at": "src/anim/ekb.ts:109",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:143",
+     "at": "assets/animations.json:148",
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
