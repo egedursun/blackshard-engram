@@ -433,11 +433,17 @@ async fn archery_bowling_and_pool_each_take_an_aimed_shot_and_show_it() {
     post(&sc, "/api/game/resign", json!({})).await;
     let (_, begun) = post(&sc, "/api/game", json!({ "kind": "bowling", "color": "white" })).await;
     assert_eq!(begun["game"]["bowling"]["pins"].as_array().unwrap().len(), 10);
-    let (status, shot) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.1, "y": 0.05, "power": 0.7, "spin": 0.2 } })).await;
+    let (status, shot) = post(
+        &sc,
+        "/api/game/move",
+        json!({ "aim": { "x": 22.0, "y": 10.0, "power": 0.55, "spin": 0.5, "stroke": { "timing": 10.0 } } }),
+    )
+    .await;
     assert_eq!(status, 200, "{shot}");
     let b = &shot["game"]["bowling"];
     assert_eq!(b["last"]["by"], "owner");
-    assert!(b["last"]["path"].as_array().unwrap().len() > 10);
+    assert!(b["last"]["ball"].as_array().unwrap().len() > 40);
+    assert!(!b["last"]["pins"].as_array().unwrap().is_empty());
     assert_eq!(
         b["owner"]["frames"][0][0].as_u64().unwrap() as usize,
         b["last"]["down"].as_array().unwrap().len()

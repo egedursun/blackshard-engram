@@ -29,7 +29,10 @@ pub fn tool(lang: Lang) -> Tool {
                     "x": { "type": "number" },
                     "y": { "type": "number" },
                     "power": { "type": "number", "minimum": 0, "maximum": 1 },
-                    "spin": { "type": "number", "minimum": -1, "maximum": 1 }
+                    "spin": { "type": "number", "minimum": -1, "maximum": 1 },
+                    "top": { "type": "number", "minimum": -1, "maximum": 1 },
+                    "cue": { "type": "object", "properties": { "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["x", "y"] },
+                    "pocket": { "type": "integer", "minimum": 1, "maximum": 6 }
                 },
                 "required": ["x", "y", "power"]
             },
@@ -128,7 +131,15 @@ impl App {
                     power,
                     spin: num("spin").unwrap_or(0.0),
                 };
-                match self.game_engram_shoot(world, aim, target) {
+                let field = |k: &str| args.get("aim").and_then(|a| a.get(k));
+                let more = super::skill::More {
+                    top: num("top").unwrap_or(0.0),
+                    cue: field("cue").and_then(|c| Some((c.get("x")?.as_f64()?, c.get("y")?.as_f64()?))),
+                    pocket: field("pocket").and_then(Value::as_u64).and_then(|p| u8::try_from(p).ok()),
+                    stroke: None,
+                    left: None,
+                };
+                match self.game_engram_shoot(world, aim, more, target) {
                     Ok(Moved::Played(shot)) => {
                         let mut out = json!({ "shot": fill(&words(lang, GameWords::Shot), &[("shot", &shot)]) });
                         if let Some(facts) = self.game_after_move(world, lang) {
