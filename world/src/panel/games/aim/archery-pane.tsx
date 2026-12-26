@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FastForward } from "lucide-react";
 import type { ArcheryView, ArrowView, GameView } from "../../../protocol";
 import { lookFor } from "../../../character/outfit";
 import { character } from "../../../settings/character";
@@ -9,11 +10,12 @@ import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
 import { createArcheryScene, type ArcheryScene, type BowFrame, type Season, type Tone } from "./archery-scene";
+import { FirstHint, Meter, useFirstHint } from "./hint";
 import { bowRoutine, ease, hashOf, stepAt, type Routine } from "./routine";
-import { AIM_BUDGET, BOW_INPUT, BOW_SWAY, RESULT_MS, WIND_STEP } from "./rules";
+import { AIM_BUDGET, BOW_INPUT, BOW_SWAY, RESULT_MS, ROUTINE, WIND_STEP } from "./rules";
 import { publishShown } from "./shown";
 import { ambience, cue, preloadArchery } from "./sounds";
-import { makeSway } from "./sway";
+import { amplitude, makeSway } from "./sway";
 import { windAt } from "./wind";
 import { num, useAimWords, type AimWords } from "./words";
 
@@ -64,16 +66,22 @@ export function cardOf(view: ArcheryView, shots: Shot[], shown: number): Card {
   return card;
 }
 
-type Play = { shot: Shot; routine: Routine | null; t0: number; replay: boolean };
+type Play = { shot: Shot; routine: Routine | null; t0: number; replay: boolean; preset: number | null; cued: Set<string> };
 
-type Input = { phase: "idle" | "draw" | "anchored" | "keys"; pressedAt: number; anchorAt: number; startY: number; anchorY: number; lastX: number; lastY: number; draw: number; aim: [number, number]; samples: { t: number; x: number; y: number }[]; keys: Set<string> };
+type Input = { phase: "idle" | "draw" | "sent"; px: number; py: number; has: boolean; target: [number, number]; aim: [number, number]; pressedAt: number; fullAt: number; draw: number; last: number; sentAt: number; sentTo: [number, number]; sentPower: number };
 
-const FRESH: Input = { phase: "idle", pressedAt: 0, anchorAt: 0, startY: 0, anchorY: 0, lastX: 0, lastY: 0, draw: 0, aim: [0, 0], samples: [], keys: new Set() };
+const CHIP = "inline-flex items-center gap-1.5 bg-black/65 px-2 py-1 text-[11px] text-white ring-1 ring-white/15";
 
-const CHIP = "inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-2 py-1 text-[11px] text-white ring-1 ring-white/10 backdrop-blur-sm";
+const REACH = 75;
+
+const FRESH: Input = { phase: "idle", px: 0, py: 0, has: false, target: [0, 0], aim: [0, 0], pressedAt: 0, fullAt: 0, draw: 0, last: 0, sentAt: 0, sentTo: [0, 0], sentPower: 1 };
 
 function arrowLabel(a: ArrowView): string {
   return a.points === 0 ? "M" : a.inner ? "X" : String(a.points);
+}
+
+export function drawAt(held: number): number {
+  return ease(Math.min(1, held / BOW_INPUT.drawTime));
 }
 
 export function ArcheryPane({ game, view, name }: { game: GameView; view: ArcheryView; name: string }) {
@@ -85,41 +93,61 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const shots = useMemo(() => shotsOf(view), [view]);
   const total = shots.length;
   const [shown, setShown] = useState(total);
+  const [callout, setCallout] = useState<{ text: string; sub: string; tone: Tone; key: number } | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [watching, setWatching] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const hint = useFirstHint("archery");
   const shownRef = useRef(total);
   const queue = useRef<Play[]>([]);
   const playing = useRef<Play | null>(null);
-  const input = useRef<Input>({ ...FRESH, keys: new Set() });
+  const input = useRef<Input>({ ...FRESH, target: [0, 0], aim: [0, 0], sentTo: [0, 0] });
   const scene = useRef<ArcheryScene | null>(null);
   const receivedAt = useRef(performance.now());
-  const hud = useRef<{ draw: HTMLElement | null; hold: HTMLElement | null; holdNeedle: HTMLElement | null; wind: HTMLElement | null; live: HTMLElement | null }>({ draw: null, hold: null, holdNeedle: null, wind: null, live: null });
-  const [, setTick] = useState(0);
-  const [pop, setPop] = useState<{ text: string; sub: string; tone: Tone } | null>(null);
-  const [banner, setBanner] = useState<string | null>(null);
-  const windDir = useRef(Math.round(((view.wind.from + 180) % 360) / WIND_STEP) * WIND_STEP);
-  const [toward, setToward] = useState(windDir.current);
+  const meterFill = useRef<HTMLElement | null>(null);
+  const meterZone = useRef<HTMLElement | null>(null);
+  const ring = useRef<HTMLElement | null>(null);
+  const windText = useRef<HTMLElement | null>(null);
+  const liveText = useRef<HTMLParagraphElement | null>(null);
+  const canvasEl = useRef<HTMLCanvasElement | null>(null);
+  const stuck = useRef<BowFrame["stuck"]>([]);
+  const timers = useRef<number[]>([]);
+  const shownWind = useRef("");
   const live = game.status === "playing" || game.status === "ready";
   const yourTurn = live && game.turn === "owner";
-  const mine = yourTurn && !playing.current;
+  const toward = Math.round(((view.wind.from + 180) % 360) / WIND_STEP) * WIND_STEP;
   const sway = useMemo(() => makeSway(game.game_id * 104729 + total, BOW_SWAY.cm, BOW_SWAY.cap, { settle: BOW_SWAY.settle, steady: BOW_SWAY.steady, grow: BOW_SWAY.grow, sag: BOW_SWAY.sag, sagFrom: BOW_SWAY.sagFrom }), [game.game_id, total]);
   const look = useMemo(() => lookFor(character.get()), []);
   const sound = useRef<ReturnType<typeof ambience> | null>(null);
-  const { canvas, host } = useSkillHost({ name: "archery", budget: AIM_BUDGET.archery, shadows: true }, (h) => {
+  const { canvas, host } = useSkillHost({ name: "archery", budget: AIM_BUDGET.archery, shadows: false }, (h) => {
     scene.current = createArcheryScene(h, look, { mine: h.tokens.mine, theirs: h.tokens.theirs }, season);
     return () => {
       scene.current?.dispose();
       scene.current = null;
     };
   });
+  const frame = useRef<BowFrame>({ view: "aim", draw: 0, aim: [0, 0], nocked: true, stuck: [], flying: null, archer: null, wind: { speed: 0, from: 0 }, time: 0, still: false });
+  const flyingRef = useRef<NonNullable<BowFrame["flying"]>>({ to: [0, 0], s: 0, tone: "mine", from: "owner" });
+  const archerRef = useRef<NonNullable<BowFrame["archer"]>>({ raise: 0, draw: 0, nocked: true });
+  const stepRef = useRef<(now: number) => boolean>(() => false);
+  const tick = useMemo(() => (_dt: number, now: number) => stepRef.current(now), []);
+  const wake = () => host?.animate(tick);
+
   useEffect(() => {
     receivedAt.current = performance.now();
   }, [view.wind]);
-  const windNow = (now: number) => windAt(view.wind, (view.wind.elapsed + (now - receivedAt.current)) / 1000);
-  const frame = useRef<BowFrame>({ view: "rest", draw: 0, aim: [0, 0], nocked: true, stuck: [], flying: null, archer: null, wind: { speed: 0, from: 0 }, time: 0, still: false });
+
+  const later = (ms: number, f: () => void) => {
+    timers.current.push(window.setTimeout(f, ms));
+  };
 
   useEffect(() => {
     preloadArchery();
     sound.current = ambience();
+    const t = timers.current;
     return () => {
+      for (const id of t) window.clearTimeout(id);
       sound.current?.stop();
       sound.current = null;
       publishShown(null);
@@ -131,332 +159,397 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     publishShown({ kind: "archery", values: [card.totals[0], card.totals[1]] });
   }, [card.totals[0], card.totals[1]]);
 
-  const currentSet = () => {
-    const s = shots[shownRef.current - 1];
-    return s ? s.set : 0;
+  const restick = (upto: number) => {
+    const last = shots[upto - 1];
+    stuck.current = last ? shots.slice(0, upto).filter((s) => s.set === last.set && s.off === last.off).map((s) => ({ x: s.x, y: s.y, tone: (s.by === "owner" ? "mine" : "theirs") as Tone })) : [];
   };
 
-  const stuckFor = (upto: number) => {
-    const last = shots[upto - 1];
-    if (!last) return [];
-    return shots
-      .slice(0, upto)
-      .filter((s) => s.set === last.set && s.off === last.off)
-      .map((s) => ({ x: s.x, y: s.y, tone: (s.by === "owner" ? "mine" : "theirs") as Tone }));
+  const reveal = (shot: Shot, instant: boolean) => {
+    if (shownRef.current > shot.index) return;
+    shownRef.current = shot.index + 1;
+    setShown(shownRef.current);
+    restick(shownRef.current);
+    if (instant) return;
+    cue("hit", { gain: 0.6 });
+    setCallout({ text: arrowLabel(shot), sub: shot.off ? w.shootOff : fillIn(w.setN, { n: shot.set + 1 }), tone: shot.by === "owner" ? "mine" : "theirs", key: shot.index });
+    later(RESULT_MS.archery + 400, () => setCallout((c) => (c && c.key === shot.index ? null : c)));
+    if (liveText.current) liveText.current.textContent = fillIn(w.liveArrow, { who: shot.by === "owner" ? w.you : name, points: shot.points, x: shot.inner ? " X" : "" });
+    const set = view.sets[shot.set];
+    if (!shot.off && set) {
+      const after = shots.slice(0, shownRef.current).filter((s) => !s.off && s.set === shot.set);
+      if (after.length === view.arrows * 2 && set.points) {
+        setBanner(set.points[0] > set.points[1] ? w.setWon : set.points[0] < set.points[1] ? fillIn(w.setLost, { name }) : w.setTied);
+        later(RESULT_MS.card, () => setBanner(null));
+      }
+    }
+  };
+
+  const startNext = (now: number) => {
+    const next = queue.current.shift();
+    if (!next) return;
+    next.t0 = next.preset ?? now;
+    const flight = Math.max(0.3, next.shot.flight || 0.93);
+    if (host?.reduced) next.t0 = now - ((next.routine?.release ?? 0) + flight) * 1000;
+    playing.current = next;
+    setWatching(next.shot.by === "engram");
+  };
+
+  const skip = () => {
+    const all = [...(playing.current && !playing.current.replay ? [playing.current] : []), ...queue.current];
+    playing.current = null;
+    queue.current = [];
+    for (const p of all) reveal(p.shot, true);
+    setWatching(false);
+    setCallout(null);
+    wake();
   };
 
   useEffect(() => {
-    if (total < shownRef.current || !host) {
+    if (total < shownRef.current) {
       shownRef.current = total;
+      queue.current = [];
+      playing.current = null;
       setShown(total);
+      restick(total);
+      setWatching(false);
+      wake();
       return;
     }
-    for (let i = shownRef.current + queue.current.length + (playing.current && !playing.current.replay ? 1 : 0); i < total; i++) {
+    const have = shownRef.current + queue.current.length + (playing.current && !playing.current.replay ? 1 : 0);
+    for (let i = have; i < total; i++) {
       const s = shots[i];
-      queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, i), s.flight || 0.93) : null, t0: 0, replay: false });
+      const preset = s.by === "owner" && input.current.phase === "sent" ? input.current.sentAt : null;
+      if (preset !== null) input.current.phase = "idle";
+      queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, i), s.flight || 0.93) : null, t0: 0, replay: false, preset, cued: new Set() });
     }
-    if (queue.current.length && !playing.current) startNext();
-    else host?.request();
-  }, [total, shots, host]);
+    while (queue.current.length > ROUTINE.behind) {
+      const q = queue.current.shift();
+      if (q) reveal(q.shot, true);
+    }
+    restick(shownRef.current);
+    wake();
+  }, [total, host]);
 
-  const startNext = () => {
-    const next = queue.current.shift();
-    if (!next || !host) return;
-    playing.current = next;
-    next.t0 = performance.now();
-    setTick((t) => t + 1);
-    if (next.shot.by === "owner") cue("loose");
-    host.animate((_dt, now) => step(now));
+  useEffect(() => {
+    wake();
+  }, [live, game.turn, host]);
+
+  const once = (p: Play, key: string, f: () => void) => {
+    if (p.cued.has(key)) return;
+    p.cued.add(key);
+    f();
   };
 
-  const reveal = (p: Play) => {
-    if (p.replay || shownRef.current > p.shot.index) return;
-    shownRef.current = p.shot.index + 1;
-    setShown(shownRef.current);
-    cue("hit", { gain: 0.6 });
-    setPop({ text: arrowLabel(p.shot), sub: p.shot.off ? w.shootOff : fillIn(w.setN, { n: p.shot.set + 1 }), tone: p.shot.by === "owner" ? "mine" : "theirs" });
-    if (hud.current.live) hud.current.live.textContent = fillIn(w.liveArrow, { who: p.shot.by === "owner" ? w.you : name, points: p.shot.points, x: p.shot.inner ? " X" : "" });
-    const set = view.sets[p.shot.set];
-    if (!p.shot.off && set) {
-      const after = shots.slice(0, shownRef.current).filter((s) => !s.off && s.set === p.shot.set);
-      if (after.length === view.arrows * 2 && set.points) setBanner(set.points[0] > set.points[1] ? w.setWon : set.points[0] < set.points[1] ? fillIn(w.setLost, { name }) : w.setTied);
-    }
+  const pointTarget = (inp: Input) => {
+    const el = canvasEl.current;
+    if (!el || !inp.has) return;
+    const r = el.getBoundingClientRect();
+    const scale = REACH / Math.max(1, r.width / 2);
+    inp.target[0] = Math.max(-89, Math.min(89, (inp.px - r.left - r.width / 2) * scale));
+    inp.target[1] = Math.max(-89, Math.min(89, -(inp.py - r.top - r.height / 2) * scale));
   };
 
-  const step = (now: number): boolean => {
+  stepRef.current = (now: number): boolean => {
     const s = scene.current;
     if (!s) return false;
     const f = frame.current;
+    const inp = input.current;
     const reduced = host?.reduced ?? false;
-    const wn = windNow(now);
-    f.wind = { speed: wn.speed, from: wn.from };
+    const dt = inp.last ? Math.min(0.05, (now - inp.last) / 1000) : 0;
+    inp.last = now;
+    const wn = windAt(view.wind, (view.wind.elapsed + (now - receivedAt.current)) / 1000);
+    f.wind.speed = wn.speed;
+    f.wind.from = wn.from;
     f.time = now / 1000;
     f.still = reduced;
-    if (hud.current.wind) hud.current.wind.textContent = `${num(wn.speed, lang)} m/s`;
-    const toward = Math.round(((wn.from + 180) % 360) / WIND_STEP) * WIND_STEP;
-    if (toward !== windDir.current) {
-      windDir.current = toward;
-      setToward(toward);
+    f.stuck = stuck.current;
+    f.flying = null;
+    f.fov = undefined;
+    const shownSpeed = num(wn.speed, lang);
+    if (windText.current && shownWind.current !== shownSpeed) {
+      shownWind.current = shownSpeed;
+      windText.current.textContent = view.wind.speed < 0.05 ? w.calm : `${shownSpeed} m/s`;
     }
     sound.current?.set(wn.speed);
     const p = playing.current;
     if (!p) {
-      ownerFrame(now);
+      if (queue.current.length) {
+        startNext(now);
+        return stepRef.current(now);
+      }
+      f.archer = null;
+      if (inp.phase === "sent") {
+        const t = (now - inp.sentAt) / 1000;
+        f.view = "aim";
+        f.fov = BOW_INPUT.drawFov;
+        f.aim = inp.sentTo;
+        f.draw = Math.max(0.6, 1 - t * 0.8);
+        f.nocked = false;
+        if (!reduced && t < 0.93) {
+          flyingRef.current.to = inp.sentTo;
+          flyingRef.current.s = t / 0.93;
+          flyingRef.current.tone = "mine";
+          flyingRef.current.from = "owner";
+          f.flying = flyingRef.current;
+        }
+        if (now - inp.sentAt > BOW_INPUT.wait) inp.phase = "idle";
+        s.draw(f);
+        return true;
+      }
+      if (yourTurn) {
+        pointTarget(inp);
+        const k = 1 - Math.exp(-dt * BOW_INPUT.follow);
+        inp.aim[0] += (inp.target[0] - inp.aim[0]) * k;
+        inp.aim[1] += (inp.target[1] - inp.aim[1]) * k;
+        if (inp.phase === "draw") {
+          inp.draw = drawAt((now - inp.pressedAt) / 1000);
+          if (inp.draw >= BOW_INPUT.full && !inp.fullAt) {
+            inp.fullAt = now;
+            cue("clicker");
+          }
+        }
+        const hold = inp.fullAt ? (now - inp.fullAt) / 1000 : 0;
+        const [sx, sy] = inp.draw > 0.2 ? sway(now / 1000, hold) : [0, 0];
+        const amp = inp.draw > 0.2 ? amplitude(hold, { settle: BOW_SWAY.settle, steady: BOW_SWAY.steady, grow: BOW_SWAY.grow }) : 1;
+        f.view = "aim";
+        f.draw = inp.draw;
+        f.fov = BOW_INPUT.aimFov + (BOW_INPUT.drawFov - BOW_INPUT.aimFov) * inp.draw;
+        f.aim = [inp.aim[0] + sx * inp.draw, inp.aim[1] + sy * inp.draw];
+        f.nocked = true;
+        if (meterFill.current) meterFill.current.style.width = `${(inp.draw * 100).toFixed(1)}%`;
+        if (meterZone.current) {
+          const zone = inp.draw >= BOW_INPUT.full ? "sweet" : inp.draw >= BOW_INPUT.letDown ? "high" : "low";
+          if (meterZone.current.dataset.zone !== zone) meterZone.current.dataset.zone = zone;
+        }
+        if (ring.current) ring.current.style.width = `${Math.round(Math.min(64, 14 + 10 * amp * Math.max(0.3, inp.draw)))}px`;
+        s.draw(f);
+        return true;
+      }
+      const last = shots[shownRef.current - 1];
+      f.nocked = false;
+      if (!live && last) {
+        f.view = "close";
+        f.focus = [last.x, last.y];
+        s.draw(f);
+        return false;
+      }
+      f.view = live ? "engram" : "close";
+      f.focus = [0, 0];
+      archerRef.current.raise = 0.15;
+      archerRef.current.draw = 0;
+      archerRef.current.nocked = true;
+      f.archer = live ? archerRef.current : null;
       s.draw(f);
-      return yourTurn && !reduced;
+      return live && !reduced;
     }
     const t = (now - p.t0) / 1000;
     const shot = p.shot;
     const tone: Tone = shot.by === "owner" ? "mine" : "theirs";
-    f.stuck = stuckFor(p.replay ? shot.index : shownRef.current);
     const beat = (reduced ? RESULT_MS.reduced : RESULT_MS.archery) / 1000;
     const flight = Math.max(0.3, shot.flight || 0.93);
+    let release = 0;
     if (!p.routine) {
-      f.archer = null;
+      f.view = "aim";
+      f.fov = BOW_INPUT.drawFov;
+      f.aim = [shot.aim_x, shot.aim_y];
+      f.draw = Math.max(0.6, 1 - t * 0.8);
       f.nocked = false;
-      if (t < flight) {
-        f.view = reduced ? "rest" : "chase";
-        f.flying = reduced ? null : { to: [shot.x, shot.y], s: t / flight, tone, from: "owner" };
-        if (!reduced && t > flight * 0.25 && t - 1 / 60 <= flight * 0.25) cue("whoosh");
-      } else {
-        f.view = "close";
-        f.focus = [shot.x, shot.y];
-        f.flying = null;
-        reveal(p);
-        if (!f.stuck.some((x) => x.x === shot.x && x.y === shot.y)) f.stuck = [...f.stuck, { x: shot.x, y: shot.y, tone }];
-      }
-      if (t >= flight + beat) return advance();
-      s.draw(f);
-      return true;
-    }
-    const r = p.routine;
-    const at = stepAt(r, t);
-    const raise = at.name === "nock" ? 0 : at.name === "raise" ? ease(at.k) : 1;
-    const draw = at.name === "nock" || at.name === "raise" ? 0 : at.name === "draw" ? ease(at.k) : at.name === "hold" ? 1 : 0;
-    if (at.name === "nock" && t < 1 / 30) cue("nock");
-    if (at.name === "draw" && at.k < 0.05) cue("draw", { gain: 0.45 });
-    if (at.name === "loose" && at.k < 0.5) cue("loose");
-    f.archer = { raise, draw, nocked: at.name !== "flight" && at.name !== "beat" && at.name !== "loose" };
-    f.nocked = false;
-    if (at.name === "flight") {
-      const k = (t - r.release) / flight;
-      f.view = reduced ? "engram" : k < 0.12 ? "engram" : "chase";
-      f.flying = reduced ? null : { to: [shot.x, shot.y], s: Math.min(1, k), tone, from: "engram" };
-    } else if (at.name === "beat") {
-      f.view = "close";
-      f.focus = [shot.x, shot.y];
-      f.flying = null;
-      reveal(p);
-      if (!f.stuck.some((x) => x.x === shot.x && x.y === shot.y)) f.stuck = [...f.stuck, { x: shot.x, y: shot.y, tone }];
+      f.archer = null;
     } else {
-      f.view = "engram";
-      f.flying = null;
+      const r = p.routine;
+      release = r.release;
+      const at = stepAt(r, t);
+      const raise = at.name === "nock" ? 0 : at.name === "raise" ? ease(at.k) : 1;
+      const draw = at.name === "nock" || at.name === "raise" ? 0 : at.name === "draw" ? ease(at.k) : at.name === "hold" ? 1 : 0;
+      if (at.name === "nock") once(p, "nock", () => cue("nock"));
+      if (at.name === "draw") once(p, "draw", () => cue("draw", { gain: 0.45 }));
+      if (t >= r.release) once(p, "loose", () => cue("loose"));
+      archerRef.current.raise = raise;
+      archerRef.current.draw = draw;
+      archerRef.current.nocked = t < r.release;
+      f.archer = archerRef.current;
+      f.nocked = false;
+      f.view = t < r.release ? "engram" : "close";
+      f.focus = [0, 0];
     }
-    if (t >= r.total) return advance();
+    const ft = t - release;
+    if (ft >= 0 && ft < flight && !reduced) {
+      if (ft > flight * 0.25) once(p, "whoosh", () => cue("whoosh"));
+      flyingRef.current.to = [shot.x, shot.y];
+      flyingRef.current.s = ft / flight;
+      flyingRef.current.tone = tone;
+      flyingRef.current.from = shot.by;
+      f.flying = flyingRef.current;
+    }
+    if (ft >= flight && !p.replay) reveal(shot, false);
+    if (ft >= flight && p.replay && !stuck.current.some((x) => x.x === shot.x && x.y === shot.y)) f.stuck = [...stuck.current, { x: shot.x, y: shot.y, tone }];
+    if (ft >= flight + beat) {
+      playing.current = null;
+      if (queue.current.length) startNext(now);
+      else setWatching(false);
+      return stepRef.current(now);
+    }
     s.draw(f);
     return true;
   };
 
-  const advance = (): boolean => {
-    const p = playing.current;
-    playing.current = null;
-    if (p) reveal(p);
-    setPop(null);
-    setTimeout(() => setBanner(null), 1400);
-    setTick((t) => t + 1);
-    if (queue.current.length) {
-      startNext();
-      return false;
-    }
-    input.current = { ...FRESH, aim: input.current.aim, keys: new Set() };
-    return true;
+  const canShoot = () => yourTurn && !playing.current && !queue.current.length && input.current.phase === "idle" && !busy;
+
+  const startDraw = () => {
+    const inp = input.current;
+    inp.phase = "draw";
+    inp.pressedAt = performance.now();
+    inp.fullAt = 0;
+    inp.draw = 0;
+    cue("draw", { gain: 0.5 });
+    setDrawing(true);
+    setNote(null);
+    wake();
   };
 
-  const ownerFrame = (now: number) => {
-    const f = frame.current;
+  const letDown = () => {
     const inp = input.current;
-    f.flying = null;
-    f.stuck = stuckFor(shownRef.current);
-    if (!yourTurn) {
-      const last = shots[shownRef.current - 1];
-      if (!live && last) {
-        f.view = "close";
-        f.focus = [last.x, last.y];
-        f.archer = null;
-        f.nocked = false;
-        return;
-      }
-      f.view = live ? "engram" : "rest";
-      f.archer = live ? { raise: 0.15, draw: 0, nocked: true } : null;
-      f.nocked = false;
+    if (inp.phase !== "draw") return;
+    inp.phase = "idle";
+    inp.draw = 0;
+    inp.fullAt = 0;
+    setDrawing(false);
+    setNote(w.letDown);
+    later(1200, () => setNote(null));
+    wake();
+  };
+
+  const loose = () => {
+    const inp = input.current;
+    if (inp.phase !== "draw") return;
+    const now = performance.now();
+    inp.draw = Math.max(inp.draw, drawAt((now - inp.pressedAt) / 1000));
+    if (inp.draw < BOW_INPUT.letDown) {
+      letDown();
       return;
     }
-    f.archer = null;
-    f.nocked = true;
-    const hold = inp.phase === "anchored" || (inp.phase === "keys" && inp.draw >= 1) ? (now - inp.anchorAt) / 1000 : 0;
-    if (inp.phase === "keys") {
-      inp.draw = Math.min(1, (now - inp.pressedAt) / 1000 / BOW_INPUT.keyDraw);
-      if (inp.draw >= 1 && inp.anchorAt === 0) {
-        inp.anchorAt = now;
-        cue("clicker");
-      }
-    }
-    const [sx, sy] = inp.draw > 0.2 ? sway(now / 1000, hold) : [0, 0];
-    const k = ease(inp.draw);
-    f.view = inp.draw > 0.02 ? "aim" : "rest";
-    f.draw = inp.draw;
-    f.aim = [(inp.aim[0] + sx) * k, -40 + (inp.aim[1] + sy + 40) * k];
-    if (hud.current.draw) hud.current.draw.style.width = `${Math.round(inp.draw * 100)}%`;
-    if (hud.current.hold) hud.current.hold.textContent = `${num(hold, lang)} s`;
-    if (hud.current.holdNeedle) hud.current.holdNeedle.style.width = `${Math.min(100, (hold / (BOW_SWAY.steady + BOW_SWAY.grow)) * 100)}%`;
-  };
-
-  const loose = (pluckX: number, pluckY: number) => {
-    const inp = input.current;
-    const now = performance.now();
-    const hold = inp.anchorAt ? (now - inp.anchorAt) / 1000 : 0;
+    if (inp.draw >= BOW_INPUT.full && !inp.fullAt) inp.fullAt = inp.pressedAt + BOW_INPUT.drawTime * 1000;
+    const hold = inp.fullAt ? (now - inp.fullAt) / 1000 : 0;
     const [sx, sy] = sway(now / 1000, hold);
-    const power = inp.draw >= BOW_INPUT.anchor ? 1 : inp.draw;
-    const x = inp.aim[0] + sx + pluckX;
-    const y = inp.aim[1] + sy + pluckY;
-    input.current = { ...FRESH, aim: inp.aim, keys: new Set() };
-    void store.shoot({ x: Math.max(-89, Math.min(89, x)), y: Math.max(-89, Math.min(89, y)), power: Math.max(0, Math.min(1, power)) });
-  };
-
-  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!mine || busy) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const now = performance.now();
-    input.current = { ...input.current, phase: "draw", pressedAt: now, anchorAt: 0, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, draw: 0, samples: [{ t: now, x: e.clientX, y: e.clientY }] };
-    cue("draw", { gain: 0.5 });
-    host?.animate((_dt, n) => step(n));
+    const power = inp.draw >= BOW_INPUT.full ? 1 : inp.draw;
+    const x = Math.max(-89, Math.min(89, inp.aim[0] + sx * inp.draw));
+    const y = Math.max(-89, Math.min(89, inp.aim[1] + sy * inp.draw));
+    inp.phase = "sent";
+    inp.sentAt = now;
+    inp.sentTo = [x, y];
+    inp.sentPower = power;
+    inp.draw = 0;
+    inp.fullAt = 0;
+    setDrawing(false);
+    if (power < 1) {
+      setNote(w.weak);
+      later(1200, () => setNote(null));
+    }
+    if (hint.open) hint.done();
+    cue("loose");
+    wake();
+    void store.shoot({ x, y, power }).then((ok) => {
+      if (!ok && input.current.phase === "sent") input.current.phase = "idle";
+    });
   };
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const inp = input.current;
-    if (inp.phase !== "draw" && inp.phase !== "anchored") return;
-    const now = performance.now();
-    inp.samples.push({ t: now, x: e.clientX, y: e.clientY });
-    while (inp.samples.length > 2 && now - inp.samples[0].t > 300) inp.samples.shift();
-    const h = e.currentTarget.getBoundingClientRect().height || 1;
-    if (inp.phase === "draw") {
-      const u = Math.max(0, (e.clientY - inp.startY) / (h * BOW_INPUT.drawPx));
-      inp.draw = Math.min(1, 1 - Math.pow(Math.max(0, 1 - u), BOW_INPUT.curve));
-      if (inp.draw >= BOW_INPUT.anchor) {
-        inp.phase = "anchored";
-        inp.draw = 1;
-        inp.anchorAt = now;
-        inp.anchorY = e.clientY;
-        cue("clicker");
-      }
-    } else {
-      const cmPerPx = BOW_INPUT.gain * 1.6;
-      inp.aim = [inp.aim[0] + (e.clientX - inp.lastX) * cmPerPx, inp.aim[1] - (e.clientY - inp.lastY) * cmPerPx];
-      const lift = inp.anchorY - e.clientY - 60;
-      inp.draw = lift > 0 ? Math.max(BOW_INPUT.letDown, 1 - (lift / (h * BOW_INPUT.drawPx)) * BOW_INPUT.creep) : 1;
-    }
-    inp.lastX = e.clientX;
-    inp.lastY = e.clientY;
+    inp.px = e.clientX;
+    inp.py = e.clientY;
+    inp.has = true;
+    if (yourTurn) wake();
   };
 
-  const onUp = () => {
-    const inp = input.current;
-    if (inp.phase !== "draw" && inp.phase !== "anchored") return;
-    if (inp.draw < BOW_INPUT.letDown) {
-      input.current = { ...FRESH, aim: inp.aim, keys: new Set() };
-      host?.request();
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) {
+      letDown();
       return;
     }
-    const now = performance.now();
-    const recent = inp.samples.filter((s) => now - s.t <= 80);
-    let px = 0;
-    let py = 0;
-    if (recent.length >= 2) {
-      const a = recent[0];
-      const b = recent[recent.length - 1];
-      const dt = Math.max(0.016, (b.t - a.t) / 1000);
-      px = ((b.x - a.x) / dt) * BOW_INPUT.pluck;
-      py = (-(b.y - a.y) / dt) * BOW_INPUT.pluck * 0.5;
-    }
-    loose(px, py);
+    if (!canShoot()) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const inp = input.current;
+    inp.px = e.clientX;
+    inp.py = e.clientY;
+    inp.has = true;
+    startDraw();
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (!mine) return;
+    if (e.key === "Enter" && watching) {
+      e.preventDefault();
+      skip();
+      return;
+    }
+    if (!yourTurn) return;
     const inp = input.current;
-    const stepCm = e.shiftKey ? BOW_INPUT.keyStep * 3 : BOW_INPUT.keyStep;
-    const moves: Record<string, [number, number]> = { ArrowLeft: [-stepCm, 0], ArrowRight: [stepCm, 0], ArrowUp: [0, stepCm], ArrowDown: [0, -stepCm] };
+    const step = e.shiftKey ? BOW_INPUT.keyStep : BOW_INPUT.keyStep * 3;
+    const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
     if (moves[e.key]) {
       e.preventDefault();
-      inp.keys.add(e.key);
-      inp.aim = [inp.aim[0] + moves[e.key][0], inp.aim[1] + moves[e.key][1]];
-      host?.animate((_dt, n) => step(n));
+      inp.has = false;
+      inp.target[0] = Math.max(-89, Math.min(89, inp.target[0] + moves[e.key][0]));
+      inp.target[1] = Math.max(-89, Math.min(89, inp.target[1] + moves[e.key][1]));
+      wake();
       return;
     }
     if (e.key === "Escape") {
-      input.current = { ...FRESH, aim: inp.aim, keys: new Set() };
-      host?.request();
+      letDown();
       return;
     }
-    if ((e.key === " " || e.key === "Enter") && !e.repeat && inp.phase === "idle" && !busy) {
+    if (e.key === " " && !e.repeat && canShoot()) {
       e.preventDefault();
-      input.current = { ...inp, phase: "keys", pressedAt: performance.now(), anchorAt: 0, draw: 0 };
-      cue("draw", { gain: 0.5 });
-      host?.animate((_dt, n) => step(n));
+      startDraw();
     }
   };
 
   const onKeyUp = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    const inp = input.current;
-    if (e.key.startsWith("Arrow")) inp.keys.delete(e.key);
-    if ((e.key === " " || e.key === "Enter") && inp.phase === "keys") {
+    if (e.key === " ") {
       e.preventDefault();
-      inp.draw = Math.max(inp.draw, Math.min(1, (performance.now() - inp.pressedAt) / 1000 / BOW_INPUT.keyDraw));
-      if (inp.draw < BOW_INPUT.letDown) {
-        input.current = { ...FRESH, aim: inp.aim, keys: new Set() };
-        return;
-      }
-      const lx = inp.keys.has("ArrowLeft") ? -BOW_INPUT.keyPluck : inp.keys.has("ArrowRight") ? BOW_INPUT.keyPluck : 0;
-      const ly = inp.keys.has("ArrowDown") ? -BOW_INPUT.keyPluck : inp.keys.has("ArrowUp") ? BOW_INPUT.keyPluck : 0;
-      loose(lx, ly);
+      loose();
     }
   };
 
-  useEffect(() => {
-    if (!host) return;
-    host.animate((_dt, n) => step(n));
-  }, [host, mine, live]);
-
   const replay = () => {
     const s = shots[shots.length - 1];
-    if (!s || playing.current) return;
-    queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, s.index), s.flight || 0.93) : null, t0: 0, replay: true });
-    startNext();
+    if (!s || playing.current || queue.current.length) return;
+    queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, s.index), s.flight || 0.93) : null, t0: 0, replay: true, preset: null, cued: new Set() });
+    wake();
   };
 
   const over = game.status === "over";
   const winner = game.outcome?.winner ?? null;
-  const setNo = Math.min(view.sets.length, currentSet() + 1);
+  const lastShown = shots[shown - 1];
+  const setIndex = lastShown ? lastShown.set : 0;
+  const setNo = Math.min(view.sets.length, setIndex + 1);
   const shownSet = card.sets[card.sets.length - 1];
-  const turnOf = playing.current ? playing.current.shot.by : (game.turn ?? "owner");
+  const turnOf = watching ? "engram" : (game.turn ?? "owner");
   const arrowNo = shownSet ? Math.min(view.arrows, shownSet[turnOf].length + 1) : 1;
-  const wn = windNow(performance.now());
+  const aiming = yourTurn && !watching;
+  const setArrows = (who: "owner" | "engram") => (card.off ? card.off[who] : (shownSet?.[who] ?? []));
   return (
-    <div data-skill="archery" data-playing={playing.current ? "yes" : "no"} className="space-y-3">
+    <div data-skill="archery" data-playing={watching ? "yes" : "no"} className="space-y-3">
       <div className="relative overflow-hidden rounded-xl ring-1 ring-border">
         <canvas
-          ref={canvas}
+          ref={(el) => {
+            canvasEl.current = el;
+            canvas(el);
+          }}
           tabIndex={0}
           aria-label={w.bowCanvas}
           data-skill-canvas="archery"
-          className="block h-[340px] w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onPointerDown={onDown}
+          className={cn("block h-[360px] w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring", aiming && "cursor-none")}
           onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={() => (input.current = { ...FRESH, aim: input.current.aim, keys: new Set() })}
+          onPointerDown={onDown}
+          onPointerUp={loose}
+          onPointerCancel={letDown}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
         />
+        <div className="pointer-events-none absolute top-2.5 left-2.5" data-set-chip>
+          <span className={cn(CHIP, "px-2.5 py-1.5 text-xs font-semibold")}>{card.off ? w.shootOff : `${fillIn(w.setN, { n: setNo })} · ${fillIn(w.arrowOf, { n: arrowNo, of: view.arrows })}`}</span>
+        </div>
         <div className="pointer-events-none absolute top-2.5 right-2.5" data-wind>
           <span className={CHIP}>
             <span className="text-white/70">{w.wind}</span>
@@ -464,50 +557,76 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
               ↑
             </span>
             <b ref={(el) => {
-                  hud.current.wind = el;
-                }} className="tabular-nums">{view.wind.speed < 0.05 ? w.calm : `${num(wn.speed, lang)} m/s`}</b>
-            <span className="text-white/70">{w.gust} ±{Math.round(view.wind.gust * 100)}%</span>
+                windText.current = el;
+              }} className="tabular-nums">
+              {view.wind.speed < 0.05 ? w.calm : `${num(view.wind.speed, lang)} m/s`}
+            </b>
+            <span className="text-white/70">
+              {w.gust} ±{Math.round(view.wind.gust * 100)}%
+            </span>
           </span>
         </div>
-        {yourTurn && !playing.current && (
-          <div className="pointer-events-none absolute top-2.5 left-2.5 grid gap-1.5">
-            <span className={CHIP}>
-              <span className="text-white/70">{w.draw}</span>
-              <span className="relative h-1.5 w-20 overflow-hidden rounded-full bg-white/15">
-                <i ref={(el) => {
-                  hud.current.draw = el;
-                }} className="absolute inset-y-0 left-0 w-0 rounded-full bg-success" />
-              </span>
-            </span>
-            <span className={CHIP}>
-              <span className="text-white/70">{w.holdBow}</span>
-              <span className="relative h-1.5 w-20 rounded-full bg-white/15">
-                <span className="absolute inset-y-0 bg-success/40" style={{ left: `${(BOW_SWAY.settle[1] / (BOW_SWAY.steady + BOW_SWAY.grow)) * 100}%`, width: `${((BOW_SWAY.steady - BOW_SWAY.settle[1]) / (BOW_SWAY.steady + BOW_SWAY.grow)) * 100}%` }} />
-                <span ref={(el) => {
-                  hud.current.holdNeedle = el;
-                }} className="absolute inset-y-0 left-0" style={{ width: "0%" }}>
-                  <span className="absolute -top-0.5 right-0 h-2.5 w-0.5 translate-x-1/2 rounded bg-white" />
-                </span>
-              </span>
-              <b ref={(el) => {
-                  hud.current.hold = el;
-                }} className="tabular-nums">0 s</b>
-            </span>
+        {aiming && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <span ref={(el) => {
+                ring.current = el;
+              }} data-sight className="aspect-square w-[18px] rotate-45 ring-2 ring-dart-flight/90" />
           </div>
         )}
-        {pop && (
-          <div data-pop className={cn("pointer-events-none absolute top-2.5 left-3.5 text-3xl font-extrabold tracking-tight drop-shadow", pop.tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")}>
-            {pop.text}
-            <small className="block text-[11px] font-semibold tracking-wide text-white/80 uppercase">{pop.sub}</small>
+        {callout && (
+          <div key={callout.key} data-pop className={cn("pointer-events-none absolute inset-x-0 top-12 animate-result-in text-center drop-shadow motion-reduce:animate-none", callout.tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")}>
+            <span className="text-5xl font-extrabold tracking-tight">{callout.text}</span>
+            <small className="block text-[11px] font-semibold tracking-wide text-white/85 uppercase">{callout.sub}</small>
           </div>
         )}
-        {banner && <div data-banner className="pointer-events-none absolute inset-x-0 top-1/3 mx-auto w-fit rounded-xl bg-black/65 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/10">{banner}</div>}
-        <div className={cn("pointer-events-none absolute inset-x-2.5 bottom-2.5 flex justify-center", !live && !playing.current && "hidden")}>
-          <span className={cn(CHIP, (playing.current ? playing.current.shot.by === "engram" : !yourTurn) && "text-dart-flight-them")}>{playing.current ? (playing.current.shot.by === "engram" ? `${name} ${w.drawing}` : fillIn(w.flight, { s: num(playing.current.shot.flight || 0.93, lang, 2) })) : yourTurn ? w.bowHint : live ? `${name} ${w.aiming}` : ""}</span>
+        {banner && <div data-banner className="pointer-events-none absolute inset-x-10 top-1/3 bg-black/75 px-4 py-2.5 text-center text-lg font-extrabold text-white ring-1 ring-white/20">{banner}</div>}
+        {note && <div className="pointer-events-none absolute inset-x-0 top-1/2 mt-8 flex justify-center"><span className={cn(CHIP, "text-warning")}>{note}</span></div>}
+        {aiming && <Meter label={w.draw} sweet={[BOW_INPUT.full, 1]} fill={(el) => {
+              meterFill.current = el;
+            }} zone={(el) => {
+              meterZone.current = el;
+            }} />}
+        <div data-set-arrows className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-center gap-3">
+          {(["owner", "engram"] as const).map((who) => (
+            <span key={who} className="flex items-center gap-1">
+              <span className={cn("size-2.5", who === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
+              {Array.from({ length: card.off ? 1 : view.arrows }, (_, i) => {
+                const a = setArrows(who)[i];
+                return (
+                  <span key={i} className={cn("min-w-8 px-1.5 py-0.5 text-center font-mono text-sm font-semibold ring-1", a ? (who === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15")}>
+                    {a ? arrowLabel(a) : "·"}
+                  </span>
+                );
+              })}
+            </span>
+          ))}
+          <span className={cn(CHIP, "text-xs")}>
+            {w.setScore} <b className="text-dart-flight tabular-nums">{card.points[0]}</b>–<b className="text-dart-flight-them tabular-nums">{card.points[1]}</b>
+          </span>
         </div>
-        <p ref={(el) => {
-                  hud.current.live = el;
-                }} aria-live="polite" className="sr-only" />
+        {!yourTurn && live && game.thinking && !watching && (
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 flex justify-center">
+            <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
+          </div>
+        )}
+        {watching && (
+          <Button size="sm" variant="secondary" className="absolute right-2.5 bottom-12" onClick={skip} aria-label={fillIn(w.skipLabel, { name })} data-action="skip">
+            <FastForward aria-hidden="true" />
+            {w.skip}
+          </Button>
+        )}
+        {aiming && !drawing && hint.open && (
+          <FirstHint
+            w={w}
+            onDone={hint.done}
+            rows={[
+              { title: w.hintAim, how: w.hintAimHow, key: "← →", icon: "move" },
+              { title: w.hintDraw, how: w.hintDrawHow, key: "Space", icon: "hold" },
+              { title: w.hintLoose, how: w.hintLooseHow, key: "Space", icon: "release" },
+            ]}
+          />
+        )}
+        <p ref={liveText} aria-live="polite" className="sr-only" />
       </div>
       {over && winner && <p data-result-detail className="text-xs text-muted-foreground">{fillIn(winner === "owner" ? w.wonMatch : w.lostMatch, { name, a: Math.max(card.points[0], card.points[1]), b: Math.min(card.points[0], card.points[1]) })}</p>}
       <div className="flex items-center justify-between text-[10.5px]">
@@ -516,7 +635,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       </div>
       <SetTable card={card} w={w} name={name} arrows={view.arrows} />
       <div className="flex gap-2">
-        <Button variant="secondary" className="flex-1" disabled={!shots.length || !!playing.current} onClick={replay} data-action="replay">
+        <Button variant="secondary" className="flex-1" disabled={!shots.length || watching} onClick={replay} data-action="replay">
           ↺ {w.replayArrow}
         </Button>
       </div>

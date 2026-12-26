@@ -21,7 +21,7 @@ export type DartsFrame = {
   focus?: [number, number];
   hand: { from: "aim" | "cocked" | "pushed"; to: "aim" | "cocked" | "pushed"; k: number } | null;
   holding: boolean;
-  reticle: { x: number; y: number; tone: Tone } | null;
+  reticle: { x: number; y: number; tone: Tone; scale?: number } | null;
   stuck: { x: number; y: number; tone: Tone; dir?: [number, number, number] }[];
   flying: Flying | null;
   thrower: { back: number; forward: number; holding: boolean } | null;
@@ -186,70 +186,83 @@ export function createDartsScene(host: SkillHost, look: Look, tones: { mine: str
   const v = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
   const into = new THREE.Vector3(0, 0, -1);
-  const look3 = (eye: [number, number, number] | THREE.Vector3, at: [number, number, number] | THREE.Vector3, fov: number) => {
-    const e = Array.isArray(eye) ? new THREE.Vector3(...eye) : eye;
-    const a = Array.isArray(at) ? new THREE.Vector3(...at) : at;
-    camera.position.copy(e);
-    camera.fov = fov;
-    camera.near = 0.02;
-    camera.far = 30;
-    camera.updateProjectionMatrix();
-    camera.lookAt(a);
+  const eyeV = new THREE.Vector3();
+  const atV = new THREE.Vector3();
+  const dirV = new THREE.Vector3();
+  const tipV = new THREE.Vector3();
+  const boardV = new THREE.Vector3(0, D.bull, 0);
+  const pushOffset = new THREE.Vector3(...D.push.offset);
+  const lens = { fov: 0 };
+  const look3 = (eye: THREE.Vector3, at: THREE.Vector3, fov: number) => {
+    camera.position.copy(eye);
+    if (lens.fov !== fov) {
+      lens.fov = fov;
+      camera.fov = fov;
+      camera.near = 0.02;
+      camera.far = 30;
+      camera.updateProjectionMatrix();
+    }
+    camera.lookAt(at);
   };
   const tone = (t: Tone) => (t === "mine" ? mine : theirs);
   const place = (i: number, at: THREE.Vector3, dir: THREE.Vector3, t: Tone) => {
-    q.setFromUnitVectors(into, dir.clone().normalize());
+    q.setFromUnitVectors(into, dirV.copy(dir).normalize());
     m4.compose(at, q, one);
     pool.set(i, m4, tone(t));
   };
+  const released: [number, number, number] = [0, 0, 0];
   return {
     release() {
       if (thrower.rig.root.visible) {
         const g = thrower.grip();
-        return [g.at.x, g.at.y, g.at.z];
+        released[0] = g.at.x;
+        released[1] = g.at.y;
+        released[2] = g.at.z;
+        return released;
       }
       holder.updateMatrixWorld(true);
-      const p = holder.getWorldPosition(new THREE.Vector3());
-      return [p.x, p.y, p.z];
+      holder.getWorldPosition(v);
+      released[0] = v.x;
+      released[1] = v.y;
+      released[2] = v.z;
+      return released;
     },
     draw(f) {
       const engramView = f.view === "engram" || f.view === "push";
       thrower.rig.root.visible = engramView;
       holder.visible = f.view === "owner" && f.hand !== null;
-      if (f.view === "owner") look3(D.eye, [0, D.bull - 0.02, 0], D.fov);
-      else if (f.view === "engram") look3(D.over.eye, D.over.look, D.over.fov);
+      if (f.view === "owner") look3(eyeV.set(...D.eye), atV.set(0, D.bull - 0.02, 0), D.fov);
+      else if (f.view === "engram") look3(eyeV.set(...D.over.eye), atV.set(...D.over.look), D.over.fov);
       else if (f.view === "push") {
         const g = thrower.grip();
-        const eye = g.at.clone().add(new THREE.Vector3(...D.push.offset));
-        const board = new THREE.Vector3(0, D.bull, 0);
-        look3(eye, g.at.clone().lerp(board, D.push.ahead), D.push.fov);
+        eyeV.copy(g.at).add(pushOffset);
+        look3(eyeV, atV.copy(g.at).lerp(boardV, D.push.ahead), D.push.fov);
       } else {
         const [fx, fy] = f.focus ?? [0, 0];
-        look3([fx / 1000 + 0.05, D.bull + fy / 1000 + 0.03, D.land.back], [fx / 1000, D.bull + fy / 1000, 0], D.land.fov);
+        look3(eyeV.set(fx / 1000 + 0.05, D.bull + fy / 1000 + 0.03, D.land.back), atV.set(fx / 1000, D.bull + fy / 1000, 0), D.land.fov);
       }
       if (f.hand && holder.visible) {
         const a = POSES[f.hand.from];
         const c = POSES[f.hand.to];
         const k = f.hand.k;
         const squash = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(D.handFov / 2));
-        const pos = a.pos.map((x, i) => x + (c.pos[i] - x) * k);
-        const rot = a.rot.map((x, i) => x + (c.rot[i] - x) * k);
-        holder.position.set(pos[0] * squash, pos[1] * squash, pos[2]);
+        holder.position.set((a.pos[0] + (c.pos[0] - a.pos[0]) * k) * squash, (a.pos[1] + (c.pos[1] - a.pos[1]) * k) * squash, a.pos[2] + (c.pos[2] - a.pos[2]) * k);
         holder.scale.set(squash, squash, 1);
-        hand.rotation.set(rot[0], rot[1], rot[2]);
+        hand.rotation.set(a.rot[0] + (c.rot[0] - a.rot[0]) * k, a.rot[1] + (c.rot[1] - a.rot[1]) * k, a.rot[2] + (c.rot[2] - a.rot[2]) * k);
       }
-      for (const [t, m] of Object.entries(marks)) m.visible = !!f.reticle && f.reticle.tone === t;
+      marks.mine.visible = !!f.reticle && f.reticle.tone === "mine";
+      marks.theirs.visible = !!f.reticle && f.reticle.tone === "theirs";
       if (f.reticle) {
         const m = marks[f.reticle.tone];
         m.position.set(f.reticle.x / 1000, f.reticle.y / 1000, 0.004);
-        m.scale.setScalar(f.view === "owner" ? 1 : D.reticle.engram);
+        m.scale.setScalar((f.view === "owner" ? 1 : D.reticle.engram) * (f.reticle.scale ?? 1));
       }
       if (f.thrower && engramView) thrower.set(f.thrower.back, f.thrower.forward);
       let slot = 0;
       if (holder.visible && f.holding) {
         holder.updateMatrixWorld(true);
         hand.updateMatrixWorld(true);
-        pool.set(slot, hand.matrixWorld.clone(), mine);
+        pool.set(slot, hand.matrixWorld, mine);
       } else if (engramView && f.thrower?.holding) {
         const g = thrower.grip();
         place(slot, g.at, g.dir, "theirs");
@@ -261,16 +274,16 @@ export function createDartsScene(host: SkillHost, look: Look, tones: { mine: str
           pool.set(slot + i, null);
           continue;
         }
-        const dir = new THREE.Vector3(...(s.dir ?? [0, -0.12, -1])).normalize();
-        const tip = new THREE.Vector3(s.x / 1000, D.bull + s.y / 1000, 0);
-        place(slot + i, tip.addScaledVector(dir, -(front - 0.012)), dir, s.tone);
+        const d = s.dir;
+        dirV.set(d ? d[0] : 0, d ? d[1] : -0.12, d ? d[2] : -1).normalize();
+        tipV.set(s.x / 1000, D.bull + s.y / 1000, 0).addScaledVector(dirV, -(front - 0.012));
+        place(slot + i, tipV, dirV, s.tone);
       }
       slot += 4;
       if (f.flying) {
         const { x0, v: vel, t } = f.flying;
-        v.set(x0[0] + vel[0] * t, x0[1] + vel[1] * t - 4.905 * t * t, x0[2] + vel[2] * t);
-        const dir = new THREE.Vector3(vel[0], vel[1] - 9.81 * t, vel[2]);
-        place(slot, v.clone(), dir, f.flying.tone);
+        tipV.set(x0[0] + vel[0] * t, x0[1] + vel[1] * t - 4.905 * t * t, x0[2] + vel[2] * t);
+        place(slot, tipV, v.set(vel[0], vel[1] - 9.81 * t, vel[2]), f.flying.tone);
       } else pool.set(slot, null);
     },
     dispose() {

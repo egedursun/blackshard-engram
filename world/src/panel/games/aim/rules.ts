@@ -13,7 +13,7 @@ export const DART_SCENE = {
   numbers: [0.182, 0.214] as [number, number],
   backboard: 0.74,
   eye: [0.035, 1.67, 2.24] as [number, number, number],
-  fov: 25,
+  fov: 19,
   handFov: 52,
   hand: { pos: [0.09, -0.085, -0.36] as [number, number, number], rot: [0.04, 0.05, 0] as [number, number, number] },
   cocked: { pos: [0.1, -0.05, -0.25] as [number, number, number], rot: [0.3, 0.07, 0.05] as [number, number, number] },
@@ -27,17 +27,14 @@ export const DART_SCENE = {
 };
 
 export const DART_INPUT = {
-  gain: 0.35,
-  touchLift: 60,
-  drawPx: 24,
-  drawMs: 150,
-  flickMs: 80,
-  tempo: { ideal: 2.6, band: 0.22, k: 1.1 },
-  lateral: 0.55,
   keyStep: 4,
   keyCoarse: 16,
-  pulse: 1.1,
-  minSpeed: 0.6,
+  cycle: 1.1,
+  sweet: [0.42, 0.58] as [number, number],
+  flight: 0.34,
+  natural: 6,
+  speed: [3, 9] as [number, number],
+  wait: 2500,
 };
 
 export const SWAY = {
@@ -79,24 +76,25 @@ export const BOW_SCENE = {
 export const WIND_STEP = 5;
 
 export const BOW_INPUT = {
-  drawPx: 0.34,
-  curve: 1.6,
-  anchor: 0.985,
+  drawTime: 0.8,
+  full: 0.98,
   letDown: 0.3,
-  gain: 0.15,
-  creep: 0.5,
-  pluck: 0.006,
-  keyDraw: 1.1,
+  follow: 14,
   keyStep: 1.5,
-  keyPluck: 6,
+  aimFov: 5,
+  drawFov: 4.4,
+  chase: 0.5,
+  wait: 2500,
 };
 
 export const ROUTINE = {
-  min: 1.5,
-  max: 4,
-  darts: { settle: [0.45, 0.75], aim: [0.6, 1.2], pause: [0.2, 0.6], draw: [0.18, 0.28], push: [0.1, 0.1], beat: [0.7, 1.0] } as Record<string, [number, number]>,
-  archery: { nock: [0.4, 0.7], raise: [0.4, 0.7], draw: [0.6, 0.9], hold: [0.7, 1.5], loose: [0.05, 0.05], beat: [0.9, 1.2] } as Record<string, [number, number]>,
-  pushIn: 0.6,
+  min: 0.8,
+  max: 2.2,
+  darts: { settle: [0.2, 0.35], aim: [0.35, 0.65], pause: [0.1, 0.3], draw: [0.15, 0.2], push: [0.1, 0.1], beat: [0.45, 0.55] } as Record<string, [number, number]>,
+  follow: { aim: [0.35, 0.55], pause: [0.1, 0.2], beat: [0.45, 0.55] } as Record<string, [number, number]>,
+  archery: { nock: [0.25, 0.35], raise: [0.3, 0.4], draw: [0.45, 0.6], hold: [0.4, 0.8], loose: [0.05, 0.05], beat: [0.6, 0.7] } as Record<string, [number, number]>,
+  pushIn: 0.3,
+  behind: 3,
 };
 
-export const RESULT_MS = { darts: 900, archery: 1100, reduced: 450 };
+export const RESULT_MS = { darts: 500, archery: 650, reduced: 300, card: 1100 };

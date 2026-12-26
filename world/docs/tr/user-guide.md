@@ -157,7 +157,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
 - İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
-- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Dart ve okçuluk panelde 3B oynanır: nişan alır, gerer ya da geri çekip bırakırsın; senin ve engramın her atışında bir insanın doğal el hatası vardır.
+- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Dart ve okçuluk panelde 3B oynanır: fareyi gezdirerek nişan alır, basılı tutarak gücü doldurur ya da yayı gerer ve bırakırsın; senin ve engramın her atışında bir insanın doğal el hatası vardır. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
 - Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
 
 <p align="center">

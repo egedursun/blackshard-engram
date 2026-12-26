@@ -27,6 +27,7 @@ export type BowFrame = {
   wind: { speed: number; from: number };
   time: number;
   still: boolean;
+  fov?: number;
 };
 
 export type ArcheryScene = { draw(f: BowFrame): void; dispose(): void; faceAt(x: number, y: number): THREE.Vector3 };
@@ -252,20 +253,41 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
   const one = new THREE.Vector3(1, 1, 1);
   const into = new THREE.Vector3(0, 0, -1);
   const tone = (t: Tone) => (t === "mine" ? mine : theirs);
+  const dirN = new THREE.Vector3();
   const place = (i: number, nockAt: THREE.Vector3, dir: THREE.Vector3, t: Tone) => {
-    q.setFromUnitVectors(into, dir.clone().normalize());
+    q.setFromUnitVectors(into, dirN.copy(dir).normalize());
     m4.compose(nockAt, q, one);
     pool.set(i, m4, tone(t));
   };
-  const look3 = (from: THREE.Vector3 | [number, number, number], at: THREE.Vector3 | [number, number, number], fov: number) => {
-    camera.position.copy(Array.isArray(from) ? new THREE.Vector3(...from) : from);
-    camera.fov = fov;
-    camera.near = 0.02;
-    camera.far = B.far;
-    camera.updateProjectionMatrix();
-    camera.lookAt(Array.isArray(at) ? new THREE.Vector3(...at) : at);
+  const lens = { fov: 0 };
+  const look3 = (from: THREE.Vector3, at: THREE.Vector3, fov: number) => {
+    camera.position.copy(from);
+    if (lens.fov !== fov) {
+      lens.fov = fov;
+      camera.fov = fov;
+      camera.near = 0.02;
+      camera.far = B.far;
+      camera.updateProjectionMatrix();
+    }
+    camera.lookAt(at);
   };
-  let launch = eye.clone();
+  const centre = new THREE.Vector3(0, B.centre, -B.distance);
+  const faceInto = (out: THREE.Vector3, x: number, y: number) => out.set(x / 100, y / 100, 0.01).applyEuler(tilt).add(centre);
+  const launch = eye.clone();
+  const eyeDown = new THREE.Vector3(0, -0.09, 0);
+  const overEye = new THREE.Vector3(...B.over.eye);
+  const overLook = new THREE.Vector3(...B.over.look);
+  const chaseUp = new THREE.Vector3(B.chase.side, B.chase.up, 0);
+  const lookAt = new THREE.Vector3();
+  const camAt = new THREE.Vector3();
+  const nockV = new THREE.Vector3();
+  const restV = new THREE.Vector3();
+  const hit = new THREE.Vector3();
+  const stuckDir = new THREE.Vector3();
+  const end = new THREE.Vector3();
+  const pos = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const back = new THREE.Vector3();
   return {
     faceAt,
     draw(f) {
@@ -274,28 +296,29 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
       holder.visible = f.view === "rest" || f.view === "aim";
       if (f.view === "rest" || f.view === "aim") {
         const k = THREE.MathUtils.smoothstep(f.draw, 0, 1);
-        const fov = B.wideFov + (B.aimFov - B.wideFov) * k;
-        const target = f.view === "aim" ? faceAt(f.aim[0], f.aim[1]) : faceAt(0, -40);
-        look3(eye, target, fov);
+        const fov = f.fov ?? B.wideFov + (B.aimFov - B.wideFov) * k;
+        if (f.view === "aim") faceInto(lookAt, f.aim[0], f.aim[1]);
+        else faceInto(lookAt, 0, -40);
+        look3(eye, lookAt, fov);
         viewBow.set(f.draw);
         holder.quaternion.copy(restQ).slerp(anchorQ, k);
         holder.position.copy(restP).lerp(anchorP, k);
-        launch = eye.clone().add(new THREE.Vector3(0, -0.09, 0));
-      } else if (f.view === "engram") look3(B.over.eye, B.over.look, B.over.fov);
+        launch.copy(eye).add(eyeDown);
+      } else if (f.view === "engram") look3(overEye, overLook, B.over.fov);
       else if (f.view === "close") {
-        const c = faceAt(...(f.focus ?? [0, 0]));
-        look3([c.x + B.close.side, c.y + B.close.up, c.z + B.close.distance], c, B.close.fov);
+        faceInto(lookAt, ...(f.focus ?? [0, 0]));
+        look3(camAt.set(lookAt.x + B.close.side, lookAt.y + B.close.up, lookAt.z + B.close.distance), lookAt, B.close.fov);
       }
       if (f.archer) {
         archer.set(f.archer.raise, f.archer.draw);
-        launch = archer.arrowWorld().from;
+        launch.copy(archer.arrowWorld().from);
       }
       let slot = 0;
       if (holder.visible && f.nocked) {
         holder.updateMatrixWorld(true);
-        const n = viewBow.group.localToWorld(viewBow.nock());
-        const rr = viewBow.group.localToWorld(viewBow.rest.clone());
-        place(slot, n, rr.sub(n), "mine");
+        viewBow.group.localToWorld(nockV.copy(viewBow.nock()));
+        viewBow.group.localToWorld(restV.copy(viewBow.rest));
+        place(slot, nockV, restV.sub(nockV), "mine");
       } else if (archer.rig.root.visible && f.archer?.nocked) {
         const a = archer.arrowWorld();
         place(slot, a.from, a.dir, "theirs");
@@ -307,30 +330,29 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
           pool.set(slot + i, null);
           continue;
         }
-        const hit = faceAt(s.x, s.y);
-        const dir = new THREE.Vector3(0.01 * ((i % 3) - 1), -0.07, -1).normalize();
-        place(slot + i, hit.clone().addScaledVector(dir, -0.66), dir, s.tone);
+        faceInto(hit, s.x, s.y);
+        stuckDir.set(0.01 * ((i % 3) - 1), -0.07, -1).normalize();
+        place(slot + i, hit.addScaledVector(stuckDir, -0.66), stuckDir, s.tone);
       }
       slot += 7;
       if (f.flying) {
-        const end = faceAt(...f.flying.to);
+        faceInto(end, ...f.flying.to);
         const s = f.flying.s;
         const apex = 1.06;
-        const p = launch.clone().lerp(end, s);
-        p.y += apex * 4 * s * (1 - s);
-        const dir = end.clone().sub(launch).normalize();
-        dir.y += apex * 4 * (1 - 2 * s) / B.distance;
-        place(slot, p.clone().addScaledVector(dir.clone().normalize(), -0.72), dir, f.flying.tone);
+        pos.copy(launch).lerp(end, s);
+        pos.y += apex * 4 * s * (1 - s);
+        dir.copy(end).sub(launch).normalize();
+        dir.y += (apex * 4 * (1 - 2 * s)) / B.distance;
+        dir.normalize();
+        place(slot, back.copy(pos).addScaledVector(dir, -0.72), dir, f.flying.tone);
         if (f.view === "chase") {
-          const d = dir.clone().normalize();
-          const cam = p.clone().addScaledVector(d, -0.72 - B.chase.back).add(new THREE.Vector3(B.chase.side, B.chase.up, 0));
-          look3(cam, faceAt(0, 0), B.chase.fov);
+          camAt.copy(pos).addScaledVector(dir, -0.72 - B.chase.back).add(chaseUp);
+          look3(camAt, faceInto(lookAt, 0, 0), B.chase.fov);
         }
       } else pool.set(slot, null);
-      const wind = f.still ? { speed: f.wind.speed, from: f.wind.from } : f.wind;
-      fl.step(wind.speed, wind.from, f.still ? 0 : f.time);
+      fl.step(f.wind.speed, f.wind.from, f.still ? 0 : f.time);
       dr.mesh.visible = !f.still;
-      if (!f.still) dr.step(wind.speed, wind.from, f.time);
+      if (!f.still) dr.step(f.wind.speed, f.wind.from, f.time);
     },
     dispose() {
       scene.remove(archer.rig.root);

@@ -2,14 +2,14 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { lookFor } from "../../src/character/outfit";
 import { createArcheryScene, type BowFrame } from "../../src/panel/games/aim/archery-scene";
-import { cardOf, shotsOf } from "../../src/panel/games/aim/archery-pane";
+import { cardOf, drawAt, shotsOf } from "../../src/panel/games/aim/archery-pane";
 import { checkout } from "../../src/panel/games/aim/checkout";
 import { createDartsScene, type DartsFrame } from "../../src/panel/games/aim/darts-scene";
-import { historyOf, shownState } from "../../src/panel/games/aim/darts-pane";
+import { flightOf, historyOf, meterAt, shownState } from "../../src/panel/games/aim/darts-pane";
 import { dartLength } from "../../src/panel/games/aim/props/dart";
 import { arrowLength } from "../../src/panel/games/aim/props/arrow";
 import { bowRoutine, dartsRoutine, hashOf } from "../../src/panel/games/aim/routine";
-import { AIM_BUDGET, ROUTINE, SWAY } from "../../src/panel/games/aim/rules";
+import { AIM_BUDGET, BOW_INPUT, DART_INPUT, ROUTINE, SWAY } from "../../src/panel/games/aim/rules";
 import { amplitude, makeSway } from "../../src/panel/games/aim/sway";
 import { windAt } from "../../src/panel/games/aim/wind";
 import type { ArcheryView, ArrowView, DartView, DartsView, GameView, WindView } from "../../src/protocol";
@@ -80,7 +80,7 @@ function dart(over: Partial<DartView>): DartView {
 }
 
 describe("darts and archery: routines, rules and the score sheets", () => {
-  it("plays the engram's pre-shot routine for one and a half to four seconds, varied and repeatable", () => {
+  it("plays the engram's pre-shot routine briskly, within the routine bounds, varied and repeatable", () => {
     const darts = Array.from({ length: 40 }, (_, i) => dartsRoutine(hashOf(7, i), 0.34));
     const bows = Array.from({ length: 40 }, (_, i) => bowRoutine(hashOf(7, i), 0.93));
     for (const r of [...darts, ...bows]) {
@@ -101,6 +101,23 @@ describe("darts and archery: routines, rules and the score sheets", () => {
     expect(checkout(32, 1)).toEqual(["D16"]);
     for (const bogey of [169, 168, 166, 165, 163, 162, 159]) expect(checkout(bogey, 3)).toBeNull();
     expect(checkout(101, 1)).toBeNull();
+  });
+
+  it("runs the darts power meter up and down without ever firing on its own, and draws the bow to full in under a second", () => {
+    expect(meterAt(0)).toBe(0);
+    expect(meterAt(DART_INPUT.cycle / 2)).toBeCloseTo(0.5, 5);
+    expect(meterAt(DART_INPUT.cycle)).toBeCloseTo(1, 5);
+    expect(meterAt(DART_INPUT.cycle * 1.5)).toBeCloseTo(0.5, 5);
+    expect(meterAt(DART_INPUT.cycle * 2)).toBeCloseTo(0, 5);
+    for (let t = 0; t < 10; t += 0.07) expect(meterAt(t)).toBeGreaterThanOrEqual(0);
+    const green = Array.from({ length: 1100 }, (_, i) => meterAt(i / 1000)).filter((v) => v >= DART_INPUT.sweet[0] && v <= DART_INPUT.sweet[1]).length;
+    expect(green).toBeGreaterThan(150);
+    expect(flightOf(0.5)).toBeCloseTo(DART_INPUT.flight, 5);
+    expect(flightOf(1)).toBeLessThan(flightOf(0));
+    expect(drawAt(0)).toBe(0);
+    expect(drawAt(BOW_INPUT.drawTime)).toBeGreaterThanOrEqual(BOW_INPUT.full);
+    expect(BOW_INPUT.drawTime).toBeLessThan(1);
+    expect(drawAt(BOW_INPUT.drawTime / 4)).toBeLessThan(BOW_INPUT.letDown);
   });
 
   it("sways little in the steady window and more and more after a long hold", () => {

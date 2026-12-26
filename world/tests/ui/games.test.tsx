@@ -217,7 +217,7 @@ describe("the game pane", () => {
     expect(point(12).getAttribute("aria-label")).toBe("12. nokta, Deniz: 5 pul");
   });
 
-  it("throws darts in Turkish: the 3D oche, the visit, points left and a keyboard throw against the tempo", async () => {
+  it("throws darts in Turkish: the 3D oche, the visit, points left and a keyboard throw released in the power meter's green band", async () => {
     const view: GameView = { ...chess(), kind: "darts", chess: null, darts: dartsView({ left: [241, 301], darts: [1, 0], visit: [dart({ x: 0, y: 103, points: 60, ring: "triple", number: 20 })] }) };
     const { r, games } = await open("tr", { game: view, offer: null });
     await vi.waitFor(() => expect(r.$('[data-skill="darts"]')).not.toBeNull());
@@ -231,8 +231,12 @@ describe("the game pane", () => {
     const canvas = r.$('[data-skill-canvas="darts"]') as HTMLCanvasElement;
     expect(canvas.getAttribute("aria-label")).toContain("Dart tahtası");
     fireEvent.keyDown(canvas, { key: "ArrowUp" });
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(2000);
     fireEvent.keyDown(canvas, { key: " " });
+    now.mockReturnValue(2550);
     fireEvent.keyUp(canvas, { key: " " });
+    now.mockRestore();
     await settle();
     expect(games.move).toHaveBeenCalledTimes(1);
     const aim = (vi.mocked(games.move).mock.calls[0] as unknown as [{ aim: { x: number; y: number; power: number } }])[0].aim;

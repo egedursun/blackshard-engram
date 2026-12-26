@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { FastForward } from "lucide-react";
 import type { DartView, DartsView, GameView } from "../../../protocol";
 import { lookFor } from "../../../character/outfit";
 import { character } from "../../../settings/character";
@@ -10,14 +11,15 @@ import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
 import { checkout } from "./checkout";
 import { createDartsScene, type DartsFrame, type DartsScene, type Tone } from "./darts-scene";
-import { dartsRoutine, ease, hashOf, stepAt, type Routine } from "./routine";
+import { FirstHint, Meter, useFirstHint } from "./hint";
+import { dartsRoutine, ease, followRoutine, hashOf, stepAt, type Routine } from "./routine";
 import { AIM_BUDGET, DART_INPUT, DART_SCENE, DART_SWAY, RESULT_MS, ROUTINE, SWAY } from "./rules";
 import { cueDart, preloadDarts } from "./sounds";
 import { publishShown } from "./shown";
-import { makeSway } from "./sway";
+import { amplitude, makeSway } from "./sway";
 import { num, useAimWords, type AimWords } from "./words";
 
-type Thrown = DartView & { by: "owner" | "engram"; visit: number; bust: boolean; index: number; last: boolean };
+type Thrown = DartView & { by: "owner" | "engram"; visit: number; bust: boolean; index: number; last: boolean; slot: number };
 
 type Visit = { by: "owner" | "engram"; hits: DartView[]; bust: boolean; done: boolean };
 
@@ -25,7 +27,7 @@ export function historyOf(game: GameView, view: DartsView): { visits: Visit[]; d
   const visits: Visit[] = view.visits.map((v) => ({ by: v.by, hits: v.hits, bust: v.bust, done: true }));
   if (view.visit.length) visits.push({ by: game.turn ?? "owner", hits: view.visit, bust: false, done: false });
   const darts: Thrown[] = [];
-  visits.forEach((v, vi) => v.hits.forEach((h, k) => darts.push({ ...h, by: v.by, visit: vi, bust: v.bust, index: darts.length, last: k === v.hits.length - 1 && v.done })));
+  visits.forEach((v, vi) => v.hits.forEach((h, k) => darts.push({ ...h, by: v.by, visit: vi, bust: v.bust, index: darts.length, last: k === v.hits.length - 1 && v.done, slot: k })));
   return { visits, darts };
 }
 
@@ -49,30 +51,40 @@ export function shownState(view: DartsView, visits: Visit[], shown: number): { l
   return { left, current, currentHits };
 }
 
-function label(h: DartView, w: AimWords): string {
+export function label(h: DartView, w: AimWords): string {
   if (h.ring === "bull") return "Bull";
   if (h.ring === "outer_bull") return "25";
   if (h.ring === "miss") return w.miss;
   return `${h.ring === "triple" ? "T" : h.ring === "double" ? "D" : "S"}${h.number}`;
 }
 
-type Play = { dart: Thrown; routine: Routine | null; t0: number; replay: boolean };
+export function meterAt(held: number): number {
+  const u = (held / DART_INPUT.cycle) % 2;
+  return u <= 1 ? u : 2 - u;
+}
 
-type Input = {
-  phase: "idle" | "press" | "draw" | "keys";
-  pressedAt: number;
-  startY: number;
-  lastX: number;
-  lastY: number;
-  samples: { t: number; x: number; y: number }[];
-  aim: [number, number];
-  pointer: "mouse" | "touch" | "pen" | null;
-  pushAt: number;
-};
+export function flightOf(power: number): number {
+  const speed = DART_INPUT.speed[0] + (DART_INPUT.speed[1] - DART_INPUT.speed[0]) * power;
+  return (DART_INPUT.flight * DART_INPUT.natural) / speed;
+}
 
-const CHIP = "inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-2 py-1 text-[11px] text-white ring-1 ring-white/10 backdrop-blur-sm";
+type Play = { dart: Thrown; routine: Routine | null; t0: number; replay: boolean; first: boolean; preset: number | null };
 
-const FRESH: Input = { phase: "idle", pressedAt: 0, startY: 0, lastX: 0, lastY: 0, samples: [], aim: [0, 103], pointer: null, pushAt: 0 };
+type Input = { phase: "idle" | "charge" | "sent"; px: number; py: number; moved: boolean; aim: [number, number]; pressedAt: number; sentAt: number; sentTo: [number, number]; sentPower: number };
+
+const CHIP = "inline-flex items-center gap-1.5 bg-black/65 px-2 py-1 text-[11px] text-white ring-1 ring-white/15";
+
+const LAUNCH: [number, number, number] = [DART_SCENE.eye[0] + DART_SCENE.hand.pos[0], DART_SCENE.eye[1] + DART_SCENE.hand.pos[1], DART_SCENE.eye[2] + DART_SCENE.hand.pos[2]];
+
+const FRESH: Input = { phase: "idle", px: 0, py: 0, moved: false, aim: [0, 103], pressedAt: 0, sentAt: 0, sentTo: [0, 0], sentPower: 0.5 };
+
+function aimVelocity(out: [number, number, number], to: [number, number], flight: number): [number, number, number] {
+  const t = Math.max(0.12, flight);
+  out[0] = (to[0] / 1000 - LAUNCH[0]) / t;
+  out[1] = (DART_SCENE.bull + to[1] / 1000 - LAUNCH[1] + 4.905 * t * t) / t;
+  out[2] = (0 - LAUNCH[2]) / t;
+  return out;
+}
 
 export function DartsPane({ game, view, name }: { game: GameView; view: DartsView; name: string }) {
   const { w, lang } = useAimWords();
@@ -81,20 +93,31 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   const { visits, darts } = useMemo(() => historyOf(game, view), [game, view]);
   const total = darts.length;
   const [shown, setShown] = useState(total);
+  const [callout, setCallout] = useState<{ text: string; sub: string; tone: Tone; key: number } | null>(null);
+  const [bust, setBust] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const [active, setActive] = useState<number | null>(null);
+  const [charging, setCharging] = useState(false);
+  const hint = useFirstHint("darts");
   const shownRef = useRef(total);
   const queue = useRef<Play[]>([]);
   const playing = useRef<Play | null>(null);
-  const input = useRef<Input>({ ...FRESH });
+  const input = useRef<Input>({ ...FRESH, aim: [...FRESH.aim] });
   const scene = useRef<DartsScene | null>(null);
-  const hud = useRef<{ hold: HTMLElement | null; holdBar: HTMLElement | null; tempo: HTMLElement | null; live: HTMLElement | null; pop: HTMLElement | null }>({ hold: null, holdBar: null, tempo: null, live: null, pop: null });
-  const [phase, setPhase] = useState<"idle" | "aim" | "engram" | "push" | "land">("idle");
-  const [pop, setPop] = useState<{ text: string; sub: string; tone: Tone } | null>(null);
+  const meterFill = useRef<HTMLElement | null>(null);
+  const meterZone = useRef<HTMLElement | null>(null);
+  const liveText = useRef<HTMLParagraphElement | null>(null);
   const status = game.status;
   const live = status === "playing" || status === "ready";
-  const mine = live && game.turn === "owner" && phase !== "engram" && phase !== "push" && !playing.current;
+  const yourTurn = live && game.turn === "owner";
   const seed = game.game_id * 7919;
   const sway = useMemo(() => makeSway(seed + total, DART_SWAY.mm, DART_SWAY.cap, { settle: SWAY.settle, steady: SWAY.steady, grow: SWAY.grow }), [seed, total]);
   const look = useMemo(() => lookFor(character.get()), []);
+  const ray = useMemo(() => ({ caster: new THREE.Raycaster(), ndc: new THREE.Vector2(), plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit: new THREE.Vector3() }), []);
+  const vel = useRef<[number, number, number]>([0, 0, 0]);
+  const stuck = useRef<DartsFrame["stuck"]>([]);
+  const canvasEl = useRef<HTMLCanvasElement | null>(null);
+  const timers = useRef<number[]>([]);
   const { canvas, host } = useSkillHost({ name: "darts", budget: AIM_BUDGET.darts, shadows: false }, (h) => {
     scene.current = createDartsScene(h, look, { mine: h.tokens.mine, theirs: h.tokens.theirs });
     return () => {
@@ -103,421 +126,446 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     };
   });
   const frame = useRef<DartsFrame>({ view: "owner", hand: { from: "aim", to: "aim", k: 0 }, holding: true, reticle: null, stuck: [], flying: null, thrower: null });
+  const flying = useRef({ x0: LAUNCH, v: vel.current, t: 0, tone: "mine" as Tone });
+  const stepRef = useRef<(now: number) => boolean>(() => false);
+  const tick = useMemo(() => (_dt: number, now: number) => stepRef.current(now), []);
+  const wake = () => host?.animate(tick);
+
+  const later = (ms: number, f: () => void) => {
+    timers.current.push(window.setTimeout(f, ms));
+  };
+
+  const restick = (upto: number) => {
+    const s = shownState(view, visits, upto);
+    const tone: Tone = s.current?.by === "owner" ? "mine" : "theirs";
+    stuck.current = s.current ? s.currentHits.map((h) => ({ x: h.x, y: h.y, tone })) : [];
+  };
+
+  const reveal = (d: Thrown, instant: boolean) => {
+    if (shownRef.current > d.index) return;
+    shownRef.current = d.index + 1;
+    setShown(shownRef.current);
+    restick(shownRef.current);
+    if (instant) return;
+    cueDart(d);
+    setCallout({ text: label(d, w), sub: d.points ? String(d.points) : "", tone: d.by === "owner" ? "mine" : "theirs", key: d.index });
+    later(RESULT_MS.darts + 250, () => setCallout((c) => (c && c.key === d.index ? null : c)));
+    if (d.last && d.bust) {
+      setBust(true);
+      later(RESULT_MS.card, () => setBust(false));
+    }
+    if (liveText.current) liveText.current.textContent = fillIn(w.liveDart, { who: d.by === "owner" ? w.you : name, hit: label(d, w), points: d.points, left: "" });
+  };
+
+  const startNext = (now: number) => {
+    const next = queue.current.shift();
+    if (!next) return;
+    next.t0 = next.preset ?? now;
+    if (next.routine && host?.reduced) next.t0 = now - next.routine.release * 1000 - Math.max(0.12, next.dart.flight || DART_INPUT.flight) * 1000;
+    playing.current = next;
+    if (next.dart.by === "owner") input.current.phase = "idle";
+    setWatching(next.dart.by === "engram");
+    setActive(next.replay ? null : next.dart.visit);
+  };
+
+  const skip = () => {
+    const all = [...(playing.current && !playing.current.replay ? [playing.current] : []), ...queue.current];
+    playing.current = null;
+    queue.current = [];
+    for (const p of all) reveal(p.dart, true);
+    setWatching(false);
+    setActive(null);
+    setCallout(null);
+    wake();
+  };
 
   useEffect(() => {
-    if (total < shownRef.current || !host) {
+    if (total < shownRef.current) {
       shownRef.current = total;
+      queue.current = [];
+      playing.current = null;
       setShown(total);
+      restick(total);
+      setWatching(false);
+      wake();
       return;
     }
-    for (let i = shownRef.current + queue.current.length + (playing.current && !playing.current.replay ? 1 : 0); i < total; i++) {
+    const have = shownRef.current + queue.current.length + (playing.current && !playing.current.replay ? 1 : 0);
+    for (let i = have; i < total; i++) {
       const d = darts[i];
-      const routine = d.by === "engram" ? dartsRoutine(hashOf(game.game_id, i), d.flight || 0.34) : null;
-      queue.current.push({ dart: d, routine, t0: 0, replay: false });
+      const first = d.slot === 0;
+      const flight = d.flight || DART_INPUT.flight;
+      const routine = d.by === "engram" ? (first ? dartsRoutine(hashOf(game.game_id, i), flight) : followRoutine(hashOf(game.game_id, i), flight)) : null;
+      const preset = d.by === "owner" && input.current.phase === "sent" ? input.current.sentAt : null;
+      if (preset !== null) input.current.phase = "idle";
+      queue.current.push({ dart: d, routine, t0: 0, replay: false, first, preset });
     }
-    host?.request();
-    if (queue.current.length && !playing.current) startNext();
-  }, [total, darts, host]);
-
-  const stuckFor = (upto: number) => {
-    const s = shownState(view, visits, upto);
-    if (!s.current || (s.current.done && s.currentHits.length === s.current.hits.length && !playing.current)) return [];
-    return s.currentHits.map((h) => ({ x: h.x, y: h.y, tone: (s.current!.by === "owner" ? "mine" : "theirs") as Tone }));
-  };
-
-  const startNext = () => {
-    const next = queue.current.shift();
-    if (!next || !host) return;
-    playing.current = next;
-    next.t0 = performance.now();
-    setPhase(next.dart.by === "engram" ? "engram" : "aim");
-    host.animate((_dt, now) => step(now));
-  };
-
-  const velocity = (from: [number, number, number], d: DartView): [number, number, number] => {
-    const t = Math.max(0.12, d.flight || 0.34);
-    const to = [d.x / 1000, DART_SCENE.bull + d.y / 1000, 0];
-    return [(to[0] - from[0]) / t, (to[1] - from[1] + 4.905 * t * t) / t, (to[2] - from[2]) / t];
-  };
-
-  const finish = (p: Play) => {
-    if (!p.replay) {
-      shownRef.current = Math.max(shownRef.current, p.dart.index + 1);
-      setShown(shownRef.current);
+    while (queue.current.length > ROUTINE.behind) {
+      const q = queue.current.shift();
+      if (q) reveal(q.dart, true);
     }
-    setPop({ text: label(p.dart, w), sub: p.dart.points ? String(p.dart.points) : "", tone: p.dart.by === "owner" ? "mine" : "theirs" });
-    if (hud.current.live) hud.current.live.textContent = fillIn(w.liveDart, { who: p.dart.by === "owner" ? w.you : name, hit: label(p.dart, w), points: p.dart.points, left: "" });
+    restick(shownRef.current);
+    wake();
+  }, [total, host]);
+
+  useEffect(() => {
+    restick(shownRef.current);
+    wake();
+  }, [status, game.turn, host]);
+
+  useEffect(() => {
+    preloadDarts();
+    const t = timers.current;
+    return () => {
+      for (const id of t) window.clearTimeout(id);
+      publishShown(null);
+    };
+  }, []);
+
+  const pointAim = (inp: Input) => {
+    const el = canvasEl.current;
+    if (!el || !host || !inp.moved) return;
+    inp.moved = false;
+    const r = el.getBoundingClientRect();
+    ray.ndc.set(((inp.px - r.left) / Math.max(1, r.width)) * 2 - 1, -((inp.py - r.top) / Math.max(1, r.height)) * 2 + 1);
+    ray.caster.setFromCamera(ray.ndc, host.camera);
+    if (!ray.caster.ray.intersectPlane(ray.plane, ray.hit)) return;
+    inp.aim[0] = THREE.MathUtils.clamp(ray.hit.x * 1000, -240, 240);
+    inp.aim[1] = THREE.MathUtils.clamp((ray.hit.y - DART_SCENE.bull) * 1000, -240, 240);
   };
 
-  const step = (now: number): boolean => {
-    const p = playing.current;
+  stepRef.current = (now: number): boolean => {
     const s = scene.current;
     if (!s) return false;
     const f = frame.current;
+    const inp = input.current;
+    const p = playing.current;
+    f.stuck = stuck.current;
+    f.flying = null;
     if (!p) {
-      const inp = input.current;
-      ownerFrame(now);
+      if (queue.current.length) {
+        startNext(now);
+        return stepRef.current(now);
+      }
+      f.thrower = null;
+      if (inp.phase === "sent") {
+        const t = (now - inp.sentAt) / 1000;
+        const flight = flightOf(inp.sentPower);
+        f.view = "owner";
+        f.reticle = null;
+        f.hand = { from: "cocked", to: "pushed", k: Math.min(1, t / 0.12) };
+        f.holding = false;
+        if (t < flight && !host?.reduced) {
+          flying.current.t = t;
+          flying.current.tone = "mine";
+          aimVelocity(vel.current, inp.sentTo, flight);
+          f.flying = flying.current;
+        }
+        if (now - inp.sentAt > DART_INPUT.wait) inp.phase = "idle";
+        s.draw(f);
+        return true;
+      }
+      if (yourTurn) {
+        pointAim(inp);
+        const held = inp.phase === "charge" ? (now - inp.pressedAt) / 1000 : SWAY.start;
+        const [sx, sy] = sway(now / 1000, held);
+        const amp = amplitude(held, { settle: SWAY.settle, steady: SWAY.steady, grow: SWAY.grow });
+        f.view = "owner";
+        f.reticle = { x: inp.aim[0] + sx, y: inp.aim[1] + sy, tone: "mine", scale: Math.min(2.2, 0.7 + 0.3 * amp) };
+        const v = inp.phase === "charge" ? meterAt(held) : 0;
+        f.hand = { from: "aim", to: "cocked", k: inp.phase === "charge" ? Math.min(1, held / 0.25) : 0 };
+        f.holding = true;
+        if (meterFill.current) meterFill.current.style.width = `${(v * 100).toFixed(1)}%`;
+        if (meterZone.current) {
+          const zone = inp.phase !== "charge" ? "low" : v >= DART_INPUT.sweet[0] && v <= DART_INPUT.sweet[1] ? "sweet" : v > DART_INPUT.sweet[1] ? "high" : "low";
+          if (meterZone.current.dataset.zone !== zone) meterZone.current.dataset.zone = zone;
+        }
+        s.draw(f);
+        return true;
+      }
+      f.reticle = null;
+      f.hand = null;
+      if (live && game.turn === "engram") {
+        f.view = "engram";
+        f.thrower = { back: 0, forward: 0, holding: true };
+      } else f.view = "owner";
       s.draw(f);
-      return inp.phase !== "idle" || mine;
+      return false;
     }
     const reduced = host?.reduced ?? false;
     const t = (now - p.t0) / 1000;
     const d = p.dart;
     const tone: Tone = d.by === "owner" ? "mine" : "theirs";
-    f.stuck = p.replay ? stuckFor(d.index) : stuckFor(shownRef.current);
-    if (d.by === "owner" || !p.routine) {
-      const flight = Math.max(0.12, d.flight || 0.34);
-      const beat = (reduced ? RESULT_MS.reduced : RESULT_MS.darts) / 1000;
-      f.view = t < flight ? "owner" : "land";
-      f.focus = [d.x, d.y];
+    const flight = Math.max(0.12, d.flight || DART_INPUT.flight);
+    const beat = (reduced ? RESULT_MS.reduced : RESULT_MS.darts) / 1000;
+    let landAt = flight;
+    if (!p.routine) {
+      f.view = "owner";
       f.thrower = null;
       f.reticle = null;
       f.hand = { from: "pushed", to: "aim", k: Math.min(1, t / 0.4) };
       f.holding = false;
-      if (t < flight && !reduced) {
-        const from = s.release();
-        f.flying = { x0: from, v: velocity(from, d), t, tone };
+    } else {
+      const r = p.routine;
+      const at = stepAt(r, t);
+      landAt = r.release + flight;
+      const prev = darts[d.index - 1];
+      const [ax, ay] = prev && prev.by === "engram" && prev.visit === d.visit ? [prev.aim_x, prev.aim_y] : [0, 60];
+      if (p.first && t < r.release) {
+        f.view = at.name === "push" && !reduced ? "push" : "engram";
+        const back = at.name === "draw" ? ease(at.k) : at.name === "push" ? 1 - ease(at.k) : 0;
+        const forward = at.name === "push" ? ease(at.k) : 0;
+        f.thrower = { back, forward, holding: true };
+        f.reticle = null;
       } else {
-        f.flying = null;
-        if (!f.stuck.some((x) => x.x === d.x && x.y === d.y)) f.stuck = [...f.stuck, { x: d.x, y: d.y, tone }];
+        f.view = "owner";
+        f.thrower = null;
+        const aimK = at.name === "aim" ? ease(at.k) : at.name === "settle" ? 0 : 1;
+        const [sx, sy] = sway(t, 1);
+        f.reticle = t < r.release ? { x: ax + (d.aim_x - ax) * aimK + sx * 0.5, y: ay + (d.aim_y - ay) * aimK + sy * 0.5, tone: "theirs", scale: 0.8 } : null;
       }
-      if (t >= flight && !p.replay && shownRef.current <= d.index) {
-        cueDart(d);
-        finish(p);
-      }
-      if (t >= flight + beat) return advance();
-      s.draw(f);
-      return true;
+      f.hand = null;
+      f.holding = false;
     }
-    const r = p.routine;
-    const at = stepAt(r, t);
-    f.view = at.name === "beat" ? "land" : at.name === "aim" && t - r.steps[1].from < ROUTINE.pushIn ? "push" : "engram";
-    if (reduced && f.view === "push") f.view = "engram";
-    f.focus = [d.x, d.y];
-    f.hand = null;
-    const prev = darts[d.index - 1];
-    const [ax, ay] = prev && prev.by === "engram" ? [prev.aim_x, prev.aim_y] : [0, 60];
-    const aimK = at.name === "settle" ? 0 : at.name === "aim" ? ease(at.k) : 1;
-    const over = at.name === "aim" ? Math.sin(at.k * Math.PI) * 6 : 0;
-    const swayNow = sway(t, 1);
-    f.reticle = at.name === "flight" || at.name === "beat" ? null : { x: ax + (d.aim_x - ax) * aimK + over + swayNow[0] * 0.5, y: ay + (d.aim_y - ay) * aimK + swayNow[1] * 0.5, tone: "theirs" };
-    const back = at.name === "draw" ? ease(at.k) : at.name === "push" ? 1 - ease(at.k) : 0;
-    const forward = at.name === "push" ? ease(at.k) : at.name === "flight" ? 1 - ease(at.k) * 0.5 : 0;
-    f.thrower = { back, forward, holding: at.name !== "flight" && at.name !== "beat" };
-    if (at.name === "flight" && !reduced) {
-      const from = s.release();
-      const ft = t - r.release;
-      f.flying = { x0: from, v: velocity(from, d), t: ft, tone };
-    } else f.flying = null;
-    if (at.name === "beat") {
-      if (!f.stuck.some((x) => x.x === d.x && x.y === d.y)) f.stuck = [...f.stuck, { x: d.x, y: d.y, tone }];
-      if (!p.replay && shownRef.current <= d.index) {
-        cueDart(d);
-        finish(p);
-      }
+    const ft = p.routine ? t - p.routine.release : t;
+    if (ft >= 0 && ft < flight && !reduced) {
+      flying.current.t = ft;
+      flying.current.tone = tone;
+      aimVelocity(vel.current, [d.x, d.y], flight);
+      f.flying = flying.current;
     }
-    if (t >= r.total) return advance();
+    if (t >= landAt && !p.replay) reveal(d, false);
+    if (t >= landAt && p.replay && !stuck.current.some((x) => x.x === d.x && x.y === d.y)) f.stuck = [...stuck.current, { x: d.x, y: d.y, tone }];
+    if (t >= landAt + beat) {
+      playing.current = null;
+      if (queue.current.length) startNext(now);
+      else {
+        setWatching(false);
+        setActive(null);
+        restick(shownRef.current);
+      }
+      return stepRef.current(now);
+    }
     s.draw(f);
     return true;
   };
 
-  const advance = (): boolean => {
-    const p = playing.current;
-    playing.current = null;
-    setPop(null);
-    if (p && !p.replay) {
-      shownRef.current = Math.max(shownRef.current, p.dart.index + 1);
-      setShown(shownRef.current);
-    }
-    if (queue.current.length) {
-      startNext();
-      return false;
-    }
-    setPhase(game.turn === "owner" ? "aim" : "engram");
-    input.current = { ...FRESH, aim: input.current.aim };
-    host?.request();
-    return mine;
-  };
+  const canThrow = () => yourTurn && !playing.current && !queue.current.length && input.current.phase === "idle" && !busy;
 
-  const ownerFrame = (now: number) => {
-    const f = frame.current;
+  const startCharge = () => {
     const inp = input.current;
-    const yourTurn = live && game.turn === "owner";
-    f.flying = null;
-    f.stuck = stuckFor(shownRef.current);
-    if (!yourTurn) {
-      const last = darts[shownRef.current - 1];
-      if (!live && last) {
-        f.view = "land";
-        f.focus = [last.x, last.y];
-        f.hand = null;
-        f.reticle = null;
-        f.thrower = null;
-        const v = visits[last.visit];
-        f.stuck = v ? v.hits.map((h) => ({ x: h.x, y: h.y, tone: (v.by === "owner" ? "mine" : "theirs") as Tone })) : [];
-        return;
-      }
-      f.view = "engram";
-      f.hand = null;
-      f.reticle = null;
-      f.thrower = { back: 0, forward: 0, holding: true };
-      return;
-    }
-    f.view = "owner";
-    f.thrower = null;
-    const hold = inp.phase === "idle" ? 0 : (now - inp.pressedAt) / 1000;
-    const [sx, sy] = inp.phase === "idle" ? sway(now / 1000, SWAY.start) : sway(now / 1000, hold);
-    f.reticle = { x: inp.aim[0] + sx, y: inp.aim[1] + sy, tone: "mine" };
-    const cock = inp.phase === "draw" ? Math.min(1, Math.max(0, (inp.lastY - inp.startY) / (DART_INPUT.drawPx * 3))) : inp.phase === "keys" ? Math.min(1, hold / 0.35) : 0;
-    f.hand = { from: "aim", to: "cocked", k: cock };
-    f.holding = true;
-    if (hud.current.holdBar) {
-      const share = Math.min(1, hold / (SWAY.steady + SWAY.grow * 1.5));
-      hud.current.holdBar.style.width = `${share * 100}%`;
-      hud.current.holdBar.dataset.level = hold > SWAY.steady + SWAY.grow ? "high" : hold > SWAY.steady ? "mid" : "low";
-    }
-    if (hud.current.hold) hud.current.hold.textContent = `${num(hold, lang)} s`;
-    if (hud.current.tempo && inp.phase === "keys") {
-      const e = ((((now - inp.pressedAt) / 1000) % DART_INPUT.pulse) / DART_INPUT.pulse) * 100;
-      hud.current.tempo.style.width = `${e}%`;
-    }
+    inp.phase = "charge";
+    inp.pressedAt = performance.now();
+    setCharging(true);
+    wake();
   };
 
-  const boardPoint = (cx: number, cy: number, el: HTMLCanvasElement): [number, number] | null => {
-    if (!host) return null;
-    const r = el.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(ndc, host.camera);
-    const hit = new THREE.Vector3();
-    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit)) return null;
-    return [THREE.MathUtils.clamp(hit.x * 1000, -240, 240), THREE.MathUtils.clamp((hit.y - DART_SCENE.bull) * 1000, -240, 240)];
-  };
-
-  const loop = () => host?.animate((_dt, now) => step(now));
-
-  const throwNow = (power: number, lateral: number) => {
+  const release = () => {
     const inp = input.current;
-    const hold = (performance.now() - inp.pressedAt) / 1000;
-    const [sx, sy] = sway(performance.now() / 1000, hold);
-    const x = inp.aim[0] + sx + lateral;
-    const y = inp.aim[1] + sy;
-    input.current = { ...FRESH, aim: inp.aim };
-    frame.current.hand = { from: "cocked", to: "pushed", k: 1 };
-    void store.shoot({ x: THREE.MathUtils.clamp(x, -240, 240), y: THREE.MathUtils.clamp(y, -240, 240), power: THREE.MathUtils.clamp(power, 0, 1) });
+    if (inp.phase !== "charge") return;
+    const now = performance.now();
+    const held = (now - inp.pressedAt) / 1000;
+    const power = meterAt(held);
+    const [sx, sy] = sway(now / 1000, held);
+    const x = THREE.MathUtils.clamp(inp.aim[0] + sx, -240, 240);
+    const y = THREE.MathUtils.clamp(inp.aim[1] + sy, -240, 240);
+    inp.phase = "sent";
+    inp.sentAt = now;
+    inp.sentTo = [x, y];
+    inp.sentPower = power;
+    setCharging(false);
+    if (hint.open) hint.done();
+    wake();
+    void store.shoot({ x, y, power }).then((ok) => {
+      if (!ok && input.current.phase === "sent") input.current.phase = "idle";
+    });
   };
 
-  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!mine || busy) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+  const cancel = () => {
     const inp = input.current;
-    const touch = e.pointerType !== "mouse";
-    if (touch) {
-      const p = boardPoint(e.clientX, e.clientY - DART_INPUT.touchLift, e.currentTarget);
-      if (p) inp.aim = p;
-    }
-    input.current = { ...inp, phase: "press", pressedAt: performance.now(), startY: e.clientY, lastX: e.clientX, lastY: e.clientY, samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }], pointer: e.pointerType as Input["pointer"] };
-    loop();
+    if (inp.phase === "charge") inp.phase = "idle";
+    setCharging(false);
+    wake();
   };
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!mine) return;
     const inp = input.current;
-    if (inp.phase === "idle") {
-      if (e.pointerType === "mouse") {
-        const p = boardPoint(e.clientX, e.clientY, e.currentTarget);
-        if (p) inp.aim = p;
-        host?.request();
-        loop();
-      }
-      return;
-    }
-    const now = performance.now();
-    inp.samples.push({ t: now, x: e.clientX, y: e.clientY });
-    while (inp.samples.length > 2 && now - inp.samples[0].t > 400) inp.samples.shift();
-    if (inp.phase === "press") {
-      const recent = inp.samples.filter((s) => now - s.t < DART_INPUT.drawMs);
-      if (e.clientY - inp.startY > DART_INPUT.drawPx && recent.length && e.clientY - recent[0].y > DART_INPUT.drawPx * 0.6) {
-        inp.phase = "draw";
-      } else {
-        const r = e.currentTarget.getBoundingClientRect();
-        const mmPerPx = 480 / r.height;
-        inp.aim = [inp.aim[0] + (e.clientX - inp.lastX) * mmPerPx * DART_INPUT.gain, inp.aim[1] - (e.clientY - inp.lastY) * mmPerPx * DART_INPUT.gain];
-      }
-    }
-    if (inp.phase === "draw") inp.startY = Math.min(inp.startY, inp.startY);
-    inp.lastX = e.clientX;
-    inp.lastY = e.clientY;
+    inp.px = e.clientX;
+    inp.py = e.clientY;
+    inp.moved = true;
+    if (yourTurn) wake();
   };
 
-  const onUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) {
+      cancel();
+      return;
+    }
+    if (!canThrow()) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     const inp = input.current;
-    if (inp.phase !== "draw" && inp.phase !== "press") return;
-    const now = performance.now();
-    const recent = inp.samples.filter((s) => now - s.t <= DART_INPUT.flickMs);
-    const h = e.currentTarget.getBoundingClientRect().height || 1;
-    if (inp.phase !== "draw" || recent.length < 2) {
-      input.current = { ...FRESH, aim: inp.aim };
-      host?.request();
-      return;
-    }
-    const a = recent[0];
-    const b = recent[recent.length - 1];
-    const dt = Math.max(0.016, (b.t - a.t) / 1000);
-    const up = (a.y - b.y) / h / dt;
-    if (up < DART_INPUT.minSpeed) {
-      input.current = { ...FRESH, aim: inp.aim };
-      host?.request();
-      return;
-    }
-    const tempo = up / DART_INPUT.tempo.ideal - 1;
-    const side = (b.x - a.x) / Math.max(1, a.y - b.y);
-    throwNow(0.5 + tempo * DART_INPUT.tempo.band * 0.38, side * DART_INPUT.lateral * 100);
+    inp.px = e.clientX;
+    inp.py = e.clientY;
+    inp.moved = true;
+    startCharge();
   };
+
+  const onUp = () => release();
 
   const onKey = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (!mine) return;
+    if (e.key === "Enter" && watching) {
+      e.preventDefault();
+      skip();
+      return;
+    }
+    if (!yourTurn) return;
     const inp = input.current;
-    const step = e.shiftKey ? DART_INPUT.keyCoarse : DART_INPUT.keyStep;
+    const step = e.shiftKey ? DART_INPUT.keyStep : DART_INPUT.keyCoarse;
     const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
     if (moves[e.key]) {
       e.preventDefault();
-      inp.aim = [inp.aim[0] + moves[e.key][0], inp.aim[1] + moves[e.key][1]];
-      loop();
+      inp.aim[0] = THREE.MathUtils.clamp(inp.aim[0] + moves[e.key][0], -240, 240);
+      inp.aim[1] = THREE.MathUtils.clamp(inp.aim[1] + moves[e.key][1], -240, 240);
+      inp.moved = false;
+      wake();
       return;
     }
     if (e.key === "Escape") {
-      input.current = { ...FRESH, aim: inp.aim };
-      host?.request();
+      cancel();
       return;
     }
-    if ((e.key === " " || e.key === "Enter") && e.type === "keydown" && !e.repeat && inp.phase === "idle" && !busy) {
+    if (e.key === " " && !e.repeat && canThrow()) {
       e.preventDefault();
-      input.current = { ...inp, phase: "keys", pressedAt: performance.now() };
-      loop();
+      startCharge();
     }
   };
 
   const onKeyUp = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    const inp = input.current;
-    if ((e.key === " " || e.key === "Enter") && inp.phase === "keys") {
+    if (e.key === " ") {
       e.preventDefault();
-      const held = (performance.now() - inp.pressedAt) / 1000;
-      const err = (held % DART_INPUT.pulse) / DART_INPUT.pulse - 0.5;
-      throwNow(0.5 + err * 0.2, 0);
+      release();
     }
   };
 
-  useEffect(() => preloadDarts(), []);
-
-  useEffect(() => {
-    if (!host) return;
-    loop();
-  }, [host, mine, status]);
-
   const replay = () => {
     const d = darts[darts.length - 1];
-    if (!d || playing.current) return;
-    const routine = d.by === "engram" ? dartsRoutine(hashOf(game.game_id, d.index), d.flight || 0.34) : null;
-    queue.current.push({ dart: d, routine, t0: 0, replay: true });
-    startNext();
+    if (!d || playing.current || queue.current.length) return;
+    const routine = d.by === "engram" ? followRoutine(hashOf(game.game_id, d.index), d.flight || DART_INPUT.flight) : null;
+    queue.current.push({ dart: d, routine, t0: 0, replay: true, first: false, preset: null });
+    wake();
   };
 
   const st = shownState(view, visits, shown);
   useEffect(() => {
     publishShown({ kind: "darts", values: [st.left.owner, st.left.engram] });
   }, [st.left.owner, st.left.engram]);
-  useEffect(() => () => publishShown(null), []);
   const ownerAvg = view.averages[0] ?? 0;
   const engramAvg = view.averages[1] ?? 0;
-  const yourTurn = live && game.turn === "owner";
-  const settled = !!st.current?.done && st.currentHits.length === st.current.hits.length && !playing.current;
-  const visitHits = st.current && !settled ? st.currentHits : [];
-  const visitBy = settled ? (game.turn ?? "owner") : (st.current?.by ?? "owner");
-  const route = yourTurn && st.current?.by !== "engram" ? checkout(st.left.owner, 3 - (st.current && !st.current.done && st.current.by === "owner" ? st.currentHits.length : 0)) : null;
+  const activeVisit = active !== null ? visits[active] : null;
+  const shownBefore = active !== null ? darts.filter((d) => d.visit < active).length : 0;
+  const visitHits = activeVisit ? activeVisit.hits.slice(0, Math.max(0, shown - shownBefore)) : st.currentHits;
+  const visitBy: "owner" | "engram" = activeVisit ? activeVisit.by : (st.current?.by ?? game.turn ?? "owner");
+  const thrower: "owner" | "engram" = activeVisit ? activeVisit.by : live ? (game.turn ?? "owner") : visitBy;
+  const route = yourTurn && !watching && st.current?.by !== "engram" ? checkout(st.left.owner, 3 - (st.current && !st.current.done && st.current.by === "owner" ? st.currentHits.length : 0)) : null;
   const over = status === "over";
   const winner = game.outcome?.winner ?? null;
   const lastVisit = visits.filter((v) => v.done).slice(-1)[0];
+  const aiming = yourTurn && !watching;
   return (
-    <div data-skill="darts" data-playing={playing.current ? "yes" : "no"} className="space-y-3">
+    <div data-skill="darts" data-playing={watching ? "yes" : "no"} className="space-y-3">
       <div className="relative overflow-hidden rounded-xl ring-1 ring-border">
         <canvas
-          ref={canvas}
+          ref={(el) => {
+            canvasEl.current = el;
+            canvas(el);
+          }}
           tabIndex={0}
           aria-label={w.dartsCanvas}
           data-skill-canvas="darts"
-          className="block h-[340px] w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onPointerDown={onDown}
+          className={cn("block h-[360px] w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring", aiming && "cursor-none")}
           onPointerMove={onMove}
+          onPointerDown={onDown}
           onPointerUp={onUp}
-          onPointerCancel={() => (input.current = { ...FRESH, aim: input.current.aim })}
+          onPointerCancel={cancel}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
         />
-        {yourTurn && !playing.current && (
-          <div className="pointer-events-none absolute top-2.5 left-2.5 grid gap-1.5">
-            <span className={CHIP}>
-              <span className="text-muted-foreground">{w.hold}</span>
-              <span className="relative h-1.5 w-20 overflow-hidden rounded-full bg-white/15">
-                <i ref={(el) => {
-                  hud.current.holdBar = el;
-                }} data-level="low" className="absolute inset-y-0 left-0 w-0 rounded-full bg-success data-[level=high]:bg-destructive data-[level=mid]:bg-warning" />
-              </span>
-              <b ref={(el) => {
-                  hud.current.hold = el;
-                }} className="tabular-nums">0 s</b>
-            </span>
-            <span className={CHIP}>
-              <span className="text-muted-foreground">{w.tempo}</span>
-              <span className="relative h-1.5 w-20 rounded-full bg-white/15">
-                <span className="absolute inset-y-0 left-[40%] w-[20%] bg-success/40" />
-                <span ref={(el) => {
-                  hud.current.tempo = el;
-                }} className="absolute inset-y-0 left-0" style={{ width: "50%" }}>
-                  <span className="absolute -top-0.5 right-0 h-2.5 w-0.5 translate-x-1/2 rounded bg-white" />
-                </span>
-              </span>
-            </span>
-          </div>
-        )}
-        {pop && (
-          <div className={cn("pointer-events-none absolute top-2.5 left-3.5 text-2xl font-extrabold tracking-tight drop-shadow", pop.tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")} data-pop>
-            {pop.text}
-            {pop.sub && <small className="block text-[11px] font-semibold text-muted-foreground">{pop.sub}</small>}
-          </div>
-        )}
-        <div className={cn("pointer-events-none absolute inset-x-2.5 bottom-2.5 flex justify-center", !live && "hidden")}>
-          <span className={cn(CHIP, !yourTurn && "text-dart-flight-them")}>{yourTurn ? `${w.dartsHint}` : live ? `${name} ${playing.current ? w.throwing : w.aiming}` : ""}</span>
+        <div data-darts-score className="pointer-events-none absolute top-2.5 left-2.5">
+          <span className={cn(CHIP, "gap-2 px-2.5 py-1.5")}>
+            <span className={cn("size-2.5 shrink-0", thrower === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
+            <span className="text-white/80">{thrower === "owner" ? w.you : name}</span>
+            <span className="text-white/60">{w.left}</span>
+            <b className="text-xl leading-none font-bold tabular-nums">{thrower === "owner" ? st.left.owner : st.left.engram}</b>
+          </span>
         </div>
-        <p ref={(el) => {
-                  hud.current.live = el;
-                }} aria-live="polite" className="sr-only" />
+        {route && route.length > 0 && (
+          <div className="pointer-events-none absolute top-2.5 right-2.5" data-checkout>
+            <span className={CHIP}>
+              <span className="text-white/70">{w.checkout}</span>
+              <b className="font-mono">{route.join(" · ")}</b>
+            </span>
+          </div>
+        )}
+        {callout && (
+          <div key={callout.key} data-pop className={cn("pointer-events-none absolute top-1/3 right-4 animate-result-in text-right drop-shadow motion-reduce:animate-none", callout.tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")}>
+            <span className="block text-4xl leading-none font-extrabold tracking-tight">{callout.text}</span>
+            {callout.sub && <span className="mt-1 block text-xl font-bold text-white/90 tabular-nums">{callout.sub}</span>}
+          </div>
+        )}
+        {bust && (
+          <div data-bust className="pointer-events-none absolute inset-x-10 top-1/3 bg-black/75 px-4 py-2.5 text-center ring-1 ring-warning/60">
+            <p className="text-xl font-extrabold text-warning">{w.bustTitle}</p>
+            <p className="text-xs text-white/80">{w.bustSub}</p>
+          </div>
+        )}
+        {aiming && <Meter label={w.power} sweet={DART_INPUT.sweet} fill={(el) => {
+              meterFill.current = el;
+            }} zone={(el) => {
+              meterZone.current = el;
+            }} />}
+        <div data-visit className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-center gap-1.5">
+          {[0, 1, 2].map((i) => {
+            const h = visitHits[i];
+            return (
+              <span key={i} data-slot={i} className={cn("min-w-20 px-2 py-1 text-center font-mono text-sm font-semibold ring-1", h ? (visitBy === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15", h && i === visitHits.length - 1 && "outline-2 outline-offset-1 outline-warning/70")}>
+                {h ? `${label(h, w)} · ${h.points}` : "–"}
+              </span>
+            );
+          })}
+        </div>
+        {!yourTurn && live && game.thinking && !watching && (
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 flex justify-center">
+            <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
+          </div>
+        )}
+        {watching && (
+          <Button size="sm" variant="secondary" className="absolute right-2.5 bottom-12" onClick={skip} aria-label={fillIn(w.skipLabel, { name })} data-action="skip">
+            <FastForward aria-hidden="true" />
+            {w.skip}
+          </Button>
+        )}
+        {aiming && !charging && hint.open && (
+          <FirstHint
+            w={w}
+            onDone={hint.done}
+            rows={[
+              { title: w.hintAim, how: w.hintAimHow, key: "← →", icon: "move" },
+              { title: w.hintCharge, how: w.hintChargeHow, key: "Space", icon: "hold" },
+              { title: w.hintThrow, how: w.hintThrowHow, key: "Space", icon: "release" },
+            ]}
+          />
+        )}
+        <p ref={liveText} aria-live="polite" className="sr-only" />
       </div>
       {over && lastVisit && !lastVisit.bust && winner && (
         <p data-result-detail className="text-xs text-muted-foreground">
-          {fillIn(winner === "owner" ? w.checkedOut : w.checkedOutThem, { name, left: lastVisit.hits.reduce((s, h) => s + h.points, 0), darts: lastVisit.hits.map((h) => label(h, w)).join(" · "), avg: num(winner === "owner" ? ownerAvg : engramAvg, lang) })}
+          {fillIn(winner === "owner" ? w.checkedOut : w.checkedOutThem, { name, left: lastVisit.hits.reduce((s, h) => s + h.points, 0), darts: lastVisit.hits.filter((h) => h.ring !== "miss").map((h) => label(h, w)).join(" · "), avg: num(winner === "owner" ? ownerAvg : engramAvg, lang) })}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-1.5" data-visit>
-        <span className="mr-1 text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{w.visit}</span>
-        {[0, 1, 2].map((i) => {
-          const h = visitHits[i];
-          return (
-            <span key={i} data-slot={i} className={cn("min-w-16 rounded-lg px-2 py-1 text-center font-mono text-xs ring-1", h ? (visitBy === "owner" ? "bg-dart-flight/12 ring-dart-flight/45" : "bg-dart-flight-them/12 ring-dart-flight-them/45") : "bg-accent text-muted-foreground ring-border", h && i === visitHits.length - 1 && "outline-2 outline-offset-1 outline-warning/70")}>
-              {h ? `${label(h, w)} · ${h.points}` : "–"}
-            </span>
-          );
-        })}
-        {st.current?.done && st.current.bust && !settled && <span className="text-xs font-semibold text-warning">{w.bust}</span>}
-        {route !== null && !over && (
-          <span data-checkout className="ml-auto text-[11px] text-muted-foreground">
-            {w.checkout}: <b className="font-mono text-foreground">{route.join(" · ")}</b>
-          </span>
-        )}
-      </div>
       <VisitTable view={view} name={name} w={w} shown={shown} avg={[`${num(ownerAvg, lang)} · ${view.darts[0]}`, `${num(engramAvg, lang)} · ${view.darts[1]}`]} />
       <div className="flex gap-2">
-        <Button variant="secondary" className="flex-1" disabled={!darts.length || !!playing.current} onClick={replay} data-action="replay">
+        <Button variant="secondary" className="flex-1" disabled={!darts.length || watching} onClick={replay} data-action="replay">
           ↺ {w.replay}
         </Button>
       </div>

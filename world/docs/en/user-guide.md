@@ -157,7 +157,7 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.
 - Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met.
-- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. Darts and pool are played at the game room's dartboard and pool table. Darts and archery are 3D views in the pane: you aim, draw or pull back and let go, and every throw and arrow, yours and the engram's, carries a person's natural hand error.
+- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. Darts and pool are played at the game room's dartboard and pool table. Darts and archery are 3D views in the pane: move the mouse to aim, hold to charge the throw or draw the bow, and release; every throw and arrow, yours and the engram's, carries a person's natural hand error. The engram's turn can be skipped with Skip or Enter.
 - Finished games go into the activity log, and the engram remembers them.
 
 <p align="center">

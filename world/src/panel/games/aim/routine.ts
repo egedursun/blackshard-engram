@@ -38,6 +38,10 @@ export function dartsRoutine(seed: number, flight: number): Routine {
   return build(ROUTINE.darts, ["settle", "aim", "pause", "draw", "push", "flight", "beat"], seed, flight, "push");
 }
 
+export function followRoutine(seed: number, flight: number): Routine {
+  return build(ROUTINE.follow, ["aim", "pause", "flight", "beat"], seed, flight, "pause");
+}
+
 export function bowRoutine(seed: number, flight: number): Routine {
   return build(ROUTINE.archery, ["nock", "raise", "draw", "hold", "loose", "flight", "beat"], seed, flight, "loose");
 }
