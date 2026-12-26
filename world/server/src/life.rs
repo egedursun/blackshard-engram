@@ -32,7 +32,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 35] = [
+pub const LEISURE: [(&str, &str); 40] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -63,6 +63,11 @@ pub const LEISURE: [(&str, &str); 35] = [
     ("console", "console"),
     ("planter", "planter"),
     ("tv", "tv"),
+    ("guitar", "guitar"),
+    ("violin", "violin"),
+    ("piano", "piano"),
+    ("harp", "harp"),
+    ("flute", "flute"),
     ("cigarette", "ashtray_stand"),
     ("cigar", "cigar_chair"),
     ("tea", "samovar"),
@@ -897,7 +902,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 43);
+        assert_eq!(all.len(), 48);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);

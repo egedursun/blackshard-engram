@@ -257,7 +257,7 @@ export const ROOMS: { key: RoomKey; items: string[] }[] = [
   { key: "bath", items: ["washbasin", "shower", "toilet", "washing_machine"] },
   { key: "gym", items: ["pull_up_bar", "weight_bench", "jump_rope", "punch_bag", "treadmill"] },
   { key: "robots", items: ["robot_station", "robot_bay"] },
-  { key: "music", items: [] },
+  { key: "music", items: ["piano", "harp", "guitar", "violin", "flute"] },
   { key: "terrace", items: ["ashtray_stand", "cigar_chair", "samovar", "sand_stove", "ice_cream_counter"] },
   { key: "game", items: [] },
   { key: "cinema", items: [] },

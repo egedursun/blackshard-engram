@@ -927,7 +927,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            43
+            48
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

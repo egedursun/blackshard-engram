@@ -38,7 +38,7 @@ pub const ROOMS: [Room; 17] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 68] = [
+pub const ITEMS: [(&str, &str, &str); 73] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -55,12 +55,15 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("dna_helix", "DNA sarmalı", "DNA helix"),
     ("drawing_table", "eğimli çizim masası", "drafting table"),
     ("editing_desk", "kurgu masası", "editing desk"),
+    ("flute", "flüt rafı", "flute shelf"),
     ("fridge", "buzdolabı", "fridge"),
     ("gallery", "tablo galerisi", "picture gallery"),
     ("garden_bench", "iç bahçe bankı", "garden bench"),
     ("glass_wall", "cam duvar", "glass wall"),
+    ("guitar", "gitar ve sandalye", "guitar and chair"),
     ("hacker_station", "hacker istasyonu", "hacker station"),
     ("hanging_chair", "asılı koltuk", "hanging chair"),
+    ("harp", "arp", "harp"),
     ("hologram", "hologram kaidesi", "hologram pedestal"),
     ("ice_cream_counter", "dondurma tezgahı", "gelato counter"),
     ("jump_rope", "ip atlama alanı", "jump rope area"),
@@ -75,6 +78,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
+    ("piano", "kuyruklu piyano", "grand piano"),
     ("planet_model", "gezegen maketi", "planet model"),
     ("plant_wall", "bitki duvarı", "plant wall"),
     ("planter", "saksılık", "planter"),
@@ -99,6 +103,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("treadmill", "koşu bandı", "treadmill"),
     ("tv", "televizyon", "television"),
     ("typewriter", "daktilo", "typewriter"),
+    ("violin", "keman sehpası", "violin stand"),
     ("wardrobe", "gardırop", "wardrobe"),
     ("washbasin", "aynalı lavabo", "mirrored washbasin"),
     ("washing_machine", "çamaşır makinesi", "washing machine"),
@@ -109,7 +114,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 42] = [
+pub const DOING: [(&str, &str, &str); 47] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -151,6 +156,11 @@ pub const DOING: [(&str, &str, &str); 42] = [
     ("console", "konsoldaki çiçekleri düzeltiyorum", "I am tidying the flowers on the console"),
     ("planter", "saksıları suluyorum", "I am watering the planters"),
     ("tv", "salonda televizyon izliyorum", "I am watching TV in the living room"),
+    ("guitar", "gitar çalıyorum", "I am playing the guitar"),
+    ("violin", "keman çalıyorum", "I am playing the violin"),
+    ("piano", "piyano çalıyorum", "I am playing the piano"),
+    ("harp", "arp çalıyorum", "I am playing the harp"),
+    ("flute", "flüt çalıyorum", "I am playing the flute"),
     ("cigarette", "terasta sigara içiyorum", "I am smoking a cigarette on the terrace"),
     ("cigar", "terasta puro içiyorum", "I am smoking a cigar on the terrace"),
     ("tea", "semaverden çay içiyorum", "I am having tea from the samovar"),

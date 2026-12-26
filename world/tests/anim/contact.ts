@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { ActorFrame } from "../../src/anim/actor";
 import { applyPose } from "../../src/character/pose";
-import { buildRig } from "../../src/character/rig";
+import { BLOCK, buildRig } from "../../src/character/rig";
+import { VIOLIN_MOVE } from "../../src/anim/kits/music/violin";
 import { lookFor, type BodyType } from "../../src/character/outfit";
 import { buildProp } from "../../src/fx/props";
 import { heldMatrix, palmWorld } from "../../src/fx/held";
@@ -10,14 +11,14 @@ import { HELD_REACH } from "./beat";
 import { move } from "../../src/anim/moves";
 import { FPS, bodiesFor, itemsFor, runFor } from "./harness";
 
-const CONTACT = 0.025;
-const AIM = { stick: 45, vessel: 60, pad: 30, ball: 180 };
+export const CONTACT = 0.025;
+const AIM = { stick: 45, vessel: 60, pad: 30, ball: 180, rest: 45, lip: 30 };
 const D = 180 / Math.PI;
 const OUTSIDE = 0.3;
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
 export type Shape = keyof typeof AIM;
-export type Anchor = "mouth" | "ear.L" | "ear.R";
+export type Anchor = "mouth" | "ear.L" | "ear.R" | "chin";
 export type Window = [number, number];
 export type Case = { id: string; prop: string; shape: Shape; anchor: Anchor[]; hand: "L" | "R" | null; window: Window };
 
@@ -78,6 +79,13 @@ function endOf(c: Case, anchor: Anchor, local: THREE.Vector3): End {
     const end = center.clone().addScaledVector(axis, along.clone().sub(center).dot(axis));
     return { tip: end, axis };
   }
+  if (c.shape === "rest" || c.shape === "lip") {
+    const part = onlyOne(c.prop, c.shape === "rest" ? "prop.chinrest" : "prop.lip");
+    const b = part.box;
+    const top = c.shape === "rest" ? new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z) : new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2);
+    const axis = c.shape === "rest" ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    return { tip: top.applyMatrix4(part.m), axis: axis.transformDirection(part.m) };
+  }
   if (c.shape === "ball") {
     const ball = onlyOne(c.prop, "prop.tip");
     const center = centerOf(ball);
@@ -107,7 +115,7 @@ type Face = { rig: ReturnType<typeof buildRig>; mouth: THREE.Mesh; ears: THREE.M
 
 const faces = new Map<BodyType, Face>();
 
-function faceOf(body: BodyType): Face {
+export function faceOf(body: BodyType): Face {
   let f = faces.get(body);
   if (f) return f;
   const rig = buildRig(lookFor(body));
@@ -132,6 +140,14 @@ function probe(face: Face, af: ActorFrame, at: Anchor): Probe {
   applyPose(rig, af.pose);
   rig.root.updateMatrixWorld(true);
   const head = rig.joints.head.matrixWorld;
+  if (at === "chin") {
+    const H = BLOCK.head;
+    const into = new THREE.Vector3(0, 1, 0).transformDirection(head);
+    const start = new THREE.Vector3(VIOLIN_MOVE.chin[0], H.y - H.h / 2 - OUTSIDE, VIOLIN_MOVE.chin[2]).applyMatrix4(head);
+    const hit = new THREE.Raycaster(start, into, 0, OUTSIDE * 2).intersectObject(rig.joints.head, true)[0];
+    if (!hit) throw new Error("no surface under the chin");
+    return { anchor: hit.point.clone(), into };
+  }
   if (at === "mouth") {
     const anchor = new THREE.Vector3().setFromMatrixPosition(face.mouth.matrixWorld);
     return { anchor, into: new THREE.Vector3(0, 0, -1).transformDirection(head) };
@@ -168,7 +184,8 @@ function measure(c: Case, item: string | null, body: BodyType): Sample[] {
       const p = probe(face, af, at);
       const end = endOf(c, at, p.anchor.clone().applyMatrix4(inv));
       const tip = end.tip.clone().applyMatrix4(mx);
-      const aim = end.axis ? end.axis.clone().transformDirection(mx).angleTo(p.into) * D : 0;
+      const angle = end.axis ? end.axis.clone().transformDirection(mx).angleTo(p.into) * D : 0;
+      const aim = c.shape === "lip" ? Math.abs(90 - angle) : angle;
       const held = c.hand ? palmWorld(af, c.hand).distanceTo(new THREE.Vector3().setFromMatrixPosition(mx)) : 0;
       out.push({ t: lt, d: tip.distanceTo(p.anchor), aim, held, missing: false });
     }

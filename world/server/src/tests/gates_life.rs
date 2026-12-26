@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 35] = [
+const PASTIMES: [(&str, &str, u64); 40] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -53,6 +53,11 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("console", "console", 20),
     ("planter", "planter", 30),
     ("tv", "tv", 120),
+    ("guitar", "guitar", 60),
+    ("violin", "violin", 60),
+    ("piano", "piano", 90),
+    ("harp", "harp", 75),
+    ("flute", "flute", 45),
     ("cigarette", "ashtray_stand", 240),
     ("cigar", "cigar_chair", 900),
     ("tea", "samovar", 120),
@@ -295,7 +300,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect();
     assert_eq!(
         bare,
-        ["hobi", "muzik", "oyun", "sinema"],
+        ["hobi", "oyun", "sinema"],
         "only the rooms still waiting for their items have no stand point"
     );
     for kind in kinds {
