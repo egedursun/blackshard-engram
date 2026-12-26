@@ -35,7 +35,7 @@ export const memories: Messages["memories"] = {
     approximate: "Approximate time",
     noBirthTitle: "No date of birth set",
     noBirthDescription: "Memories can be recorded for any day from your date of birth until today.",
-    noBirthBody: "This user has no date of birth yet. Add it on the Account page, then you can record memories.",
+    noBirthBody: "This profile has no date of birth yet. Add it on the Account page, then you can record memories.",
     goToAccount: "Go to Account",
   },
   entry: {

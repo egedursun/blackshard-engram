@@ -292,7 +292,7 @@ export const overview = {
   },
   agentMemory: {
     title: "Ajan hafızası",
-    description: "Dijital ikizinin hafızası oluşturulduktan sonra yaşadıkları: konuşma özetleri, kendi kaydettiği anılar, ona gönderilen dosyalar ve senin için yazdıkları. Engram'dan ayrı tutulur, onu değiştirmez.",
+    description: "Dijital ikizinin hafızası oluşturulduktan sonra yaşadıkları: konuşma özetleri, kendi kaydettiği anılar, ona gönderilen dosyalar ve senin için yazdıkları. Engramdan ayrı tutulur, onu değiştirmez.",
     empty: "Dijital ikizin konuştukça hatırladıkları burada birikir.",
     off: "Ajan hafızası kapalı; sohbet ayarlarındaki Araçlar sekmesinden açabilirsin.",
     summaries: "Sohbet özeti",

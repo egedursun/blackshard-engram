@@ -1,7 +1,7 @@
 export const account = {
   title: "Hesap",
-  description: "Bu kullanıcının bilgileri, şifresi ve oturum yönetimi.",
-  localData: "Kullanıcı verisi bu cihazda, ayrı bir veritabanında tutulur.",
+  description: "Bu profilin bilgileri, şifresi ve oturum yönetimi.",
+  localData: "Profil verisi bu cihazda, ayrı bir veritabanında tutulur.",
   identity: {
     show: "Kimliği göster",
     title: "Profil kimliği",
@@ -24,8 +24,8 @@ export const account = {
   },
   photo: {
     label: "Profil fotoğrafı",
-    hintEmpty: "Vesikalık tarzı bir fotoğraf ekle. Uygulamada avatarın olur, Engram'ına dahil edilir ve yüz klonu için de seçilebilir.",
-    hint: "Uygulamada avatarın olarak görünür ve Engram'ına dahil edilir.",
+    hintEmpty: "Vesikalık tarzı bir fotoğraf ekle. Uygulamada avatarın olur, engramına dahil edilir ve yüz klonu için de seçilebilir.",
+    hint: "Uygulamada avatarın olarak görünür ve engramına dahil edilir.",
     add: "Ekle",
     change: "Değiştir",
     crop: "Kırp",
@@ -82,17 +82,17 @@ export const account = {
     },
     confirm: {
       title: "Profil fotoğrafı kaldırılsın mı?",
-      body: "Fotoğraf bu kullanıcıdan kalıcı olarak silinir ve avatarın yeniden baş harfine döner. Bu fotoğraftan oluşturduğun yüz klonu etkilenmez. Bu işlem geri alınamaz.",
+      body: "Fotoğraf bu profilden kalıcı olarak silinir ve avatarın yeniden baş harfine döner. Bu fotoğraftan oluşturduğun yüz klonu etkilenmez. Bu işlem geri alınamaz.",
       cancel: "Vazgeç",
       confirm: "Kaldır",
     },
   },
   password: {
     title: "Şifre",
-    description: "Bu kullanıcıya giriş yapmak, kullanıcıyı silmek ve API anahtarlarının kilidini açmak için kullanılır.",
+    description: "Bu profile giriş yapmak, profili silmek ve API anahtarlarının kilidini açmak için kullanılır.",
     label: "Giriş şifresi",
     updated: "Güncellendi",
-    notStored: "Şifren hiçbir yere kaydedilmez; yalnızca bu kullanıcının kilidini açar.",
+    notStored: "Şifren hiçbir yere kaydedilmez; yalnızca bu profilin kilidini açar.",
     change: "Şifreyi değiştir",
     current: "Mevcut şifre",
     currentHint: "Değişikliği yapanın sen olduğunu doğrular.",
@@ -161,7 +161,7 @@ export const account = {
   },
   cleanup: {
     title: "Verileri sil",
-    description: "Dijital ikizinin Engram'dan sonra biriktirdiklerini türüne göre ya da hepsini birden sil. Engram'ın, ayarların ve bağlantıların silinmez.",
+    description: "Dijital ikizinin engramdan sonra biriktirdiklerini türüne göre ya da hepsini birden sil. Engramın, ayarların ve bağlantıların silinmez.",
     rows: {
       memory: { title: "Klondan sonraki hafıza", note: "Klondan sonra tuttuğu anılar, notlar, anekdotlar, kişilerde değişenler ve yaşantılar ile eski notları. Sohbetler, yapıtlar ve Arşiv'deki dosyalar kalır." },
       sent: { title: "Gönderilenler", note: "Arşiv'deki gönderilen belgeler, görseller, ses kayıtları, videolar, paketler ve diğer dosyalar; dinlenenlerin dökümleriyle." },
@@ -192,13 +192,13 @@ export const account = {
       artifacts: { title: "Bütün yapıtlar silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${s.artifacts ?? 0} yapıt sürüm geçmişiyle birlikte, ${s.drawings ?? 0} çizim ve ${s.songs ?? 0} şarkı kalıcı olarak silinecek. Geri alınamaz.`, action: "Yapıtları sil" },
       tasks: { title: "Bütün görevler silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${s.tasks ?? 0} görev notlarıyla birlikte kalıcı olarak silinecek. Geri alınamaz.`, action: "Görevleri sil" },
       triggers: { title: "Bütün tetikleyiciler silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${s.triggers ?? 0} tetikleyici kalıcı olarak silinecek. Geri alınamaz.`, action: "Tetikleyicileri sil" },
-      all: { title: "Engram dışındaki her şey silinsin mi?", body: () => "Dijital ikizinin Engram'dan sonra biriktirdiği her şey kalıcı olarak silinecek. Geri alınamaz.", action: "Hepsini sil" },
+      all: { title: "Engram dışındaki her şey silinsin mi?", body: () => "Dijital ikizinin engramdan sonra biriktirdiği her şey kalıcı olarak silinecek. Geri alınamaz.", action: "Hepsini sil" },
     },
   },
   danger: {
     title: "Tehlikeli bölge",
     description:
-      "Kullanıcıyı silmek; tüm ses kayıtlarını, metinleri, anıları, yazıları, fotoğrafları, video ve ses eklerini, sohbetleri, ses ve yüz klonunu ve API anahtarlarını bu bilgisayardan kalıcı olarak siler. Geri alınamaz.",
-    deleteUser: "Kullanıcıyı sil",
+      "Profili silmek; tüm ses kayıtlarını, metinleri, anıları, yazıları, fotoğrafları, video ve ses eklerini, sohbetleri, ses ve yüz klonunu ve API anahtarlarını bu bilgisayardan kalıcı olarak siler. Geri alınamaz.",
+    deleteUser: "Profili sil",
   },
 };
