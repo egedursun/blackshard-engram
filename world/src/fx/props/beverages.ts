@@ -5,6 +5,7 @@ import { drink as barDrink } from "../../items/drinks";
 import { CORE } from "./core";
 import { TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const DRINK_TONES = TONES.drinks;
 
@@ -499,3 +500,5 @@ export const PROPS: Record<string, PropBuild> = {
   "bev.matcha.bowl": bowl,
   "bev.whisk": whisk,
 };
+
+addProps(PROPS);

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BENCH_BAR } from "../../items/private/gym";
 import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
@@ -59,3 +60,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

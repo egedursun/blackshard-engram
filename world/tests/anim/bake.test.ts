@@ -9,7 +9,7 @@ import { bakeMoves } from "./bake";
 import { staged } from "./view";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const file = join(root, "src", "anim", "fit-bake.json");
+const file = join(root, "src", "anim", "kits", "fit-bake.json");
 const baking = process.env.npm_lifecycle_event === "bake" || !!process.env.BAKE_PART;
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 

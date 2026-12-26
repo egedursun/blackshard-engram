@@ -57,6 +57,7 @@ pub fn form(boundary: &str, mime: &str, audio: &[u8], lang: Option<&str>) -> Vec
 pub fn refusal(status: u16, body: &Value) -> Code {
     let code = body["error"]["code"].as_str().unwrap_or("");
     match (status, code) {
+        _ if crate::blackshard::signed_out(status, body) => Code::BlackshardLocked,
         (_, "speech_model_missing") => Code::SpeechModelMissing,
         (_, "audio_too_large") | (413, _) => Code::AudioTooLong,
         (404 | 405, _) => Code::TranscribeUnsupported,
@@ -92,7 +93,7 @@ pub async fn transcribe(
         .unwrap_or_else(|| "audio/webm".to_string());
     let lang = asked.lang.filter(|l| l == "tr" || l == "en");
     let Some(reach) = app.reach(&session) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let boundary = format!("world-{}", uuid::Uuid::new_v4().simple());
     let sent = app
@@ -137,5 +138,6 @@ mod tests {
         assert_eq!(refusal(405, &Value::Null), Code::TranscribeUnsupported);
         assert_eq!(refusal(413, &err("audio_too_large")), Code::AudioTooLong);
         assert_eq!(refusal(400, &err("invalid_audio")), Code::TranscribeFailed);
+        assert_eq!(refusal(503, &err("signed_out")), Code::BlackshardLocked);
     }
 }

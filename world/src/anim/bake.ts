@@ -1,4 +1,3 @@
-import table from "./fit-bake.json";
 import type { BodyType, Build } from "../character/outfit";
 import type { Bend, Hold } from "./fit";
 
@@ -10,13 +9,23 @@ export type Curve = { n: number; ch: Channels };
 
 export type Table = { scale: number; moves: Record<string, { n: number; at: Record<string, Channels> }> };
 
-const SHIPPED = table as Table;
+let shipped: Table = { scale: 1, moves: {} };
+let version = 0;
+
+export function useBake(t: Table): void {
+  shipped = t;
+  version++;
+}
+
+export function bakeVersion(): number {
+  return version;
+}
 
 export const ARM = ["L", "R"] as const;
 
 export const LEG = ["kL", "kR"] as const;
 
-export function curvesFor(body: BodyType, build: Build = "medium", from: Table = SHIPPED): Map<string, Curve> {
+export function curvesFor(body: BodyType, build: Build = "medium", from: Table = shipped): Map<string, Curve> {
   const out = new Map<string, Curve>();
   const key = `${body}:${build}`;
   for (const [id, m] of Object.entries(from.moves)) {
