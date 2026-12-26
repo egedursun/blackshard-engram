@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { STRINGS } from "../../src/panel/strings";
+import { inWorld } from "../collective-terms";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -49,18 +50,21 @@ describe("World uses BlackShard's words for the same things", () => {
 });
 
 describe("World's Collective words stay word for word with BlackShard's", () => {
-  it("every Collective string that names the clone is BlackShard's own string, in both languages", () => {
+  it("every Collective string that names the clone is BlackShard's own string, with the clone called the engram, in both languages", () => {
     const source = readFileSync(SHARED_WITH_BLACKSHARD[0], "utf8");
     const half = { en: source.slice(source.indexOf("const en = {"), source.indexOf("const tr: typeof en = {")), tr: source.slice(source.indexOf("const tr: typeof en = {"), source.indexOf("export const COLLECTIVE_WORDS")) };
-    const locales = (lang: string) => {
+    const locales = (lang: "tr" | "en") => {
       const dir = join(root, "..", "src", "i18n", "locales", lang);
-      return readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+      const text = readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+      return inWorld(text, lang);
     };
     for (const lang of ["tr", "en"] as const) {
       const theirs = locales(lang);
-      const named = [...half[lang].matchAll(/"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2]).filter((l) => /ajan|agent/i.test(l));
+      const strings = [...half[lang].matchAll(/"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2]);
+      const named = strings.filter((l) => /engram|ajan|agent|klon|clone/i.test(l));
       expect(named.length, lang).toBeGreaterThan(5);
       expect(named.filter((l) => !theirs.includes(l)), lang).toEqual([]);
+      expect(strings.filter((l) => /(?<![\p{L}])(ajan|klon)|\b(the|your) (agent|clone)\b/iu.test(l)), lang).toEqual([]);
     }
   });
 });

@@ -292,7 +292,8 @@ describe("minors. nothing is cut off", () => {
     r.push(snapshot({ world: { world_id: 1, name: "", open: false, reason: text("world_closed_unreachable", "BlackShard cevap vermiyor, evren kapalı.") }, connection: { connection_id: 7, name: "E2E", alive: false, blackshard: "unreachable", hooks: "linked", warning: null, engram: null } }));
     await settle();
     const status = r.$("[data-status]")!;
-    expect(status.querySelector('[aria-hidden="true"].truncate, span[aria-hidden="true"]:nth-child(2)')!.textContent).toBe("Ulaşılamıyor");
+    expect(status.querySelector("[data-status-state]")!.textContent).toBe("Ulaşılamıyor");
+    expect(status.querySelector("[data-status-state]")!.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(status.querySelector(".sr-only")!.textContent).toBe("BlackShard kapalı ya da ulaşılamıyor · E2E");
     for (const lang of ["tr", "en"] as const) for (const key of ["bsRestartingShort", "bsUnreachableShort", "bsLockedShort", "bsSetupShort"] as const) expect([...t(lang, key)].length).toBeLessThanOrEqual(14);
   });
