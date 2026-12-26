@@ -21,8 +21,7 @@ pub const TITLE_CHARS: usize = 80;
 pub const TABLE_TENNIS_TO: u32 = 11;
 pub const FOOSBALL_TO: u32 = 10;
 pub const POOL_BALLS: u32 = 7;
-pub const SERVES: (u32, u32) = (30, 60);
-pub const SERVES_LANDED_PERMILLE: u32 = 600;
+pub const BOUNCES: (u32, u32) = (200, 900);
 pub const POTTED: (u32, u32) = (10, 40);
 pub const SHOTS: (u32, u32) = (5, 30);
 

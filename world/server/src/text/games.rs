@@ -17,8 +17,8 @@ pub const PASTIMES: [(&str, Form, Words); 17] = [
         "table_tennis",
         Form::Practice,
         (
-            "Masa tenisinde tek başıma servis çalıştım; {b} servisten {a} tanesi masaya düştü.",
-            "I practised table tennis serves on my own and landed {a} of {b} on the table.",
+            "Masa tenisinde tek başıma topu raketle sektirdim ve {a} kez düşürmeden vurdum.",
+            "I practised keeping the table tennis ball up on my paddle on my own and hit it {a} times.",
         ),
     ),
     (

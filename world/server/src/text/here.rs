@@ -65,7 +65,7 @@ pub const ITEMS: [(&str, &str, &str); 75] = [
     ("ice_cream_counter", "dondurma tezgahı", "gelato counter"),
     ("game_console", "oyun konsolu", "game console"),
     ("pool_table", "bilardo masası", "pool table"),
-    ("ping_pong_table", "masa tenisi masası", "table tennis table"),
+    ("ping_pong_table", "masa tenisi", "table tennis table"),
     ("foosball_table", "langırt", "foosball table"),
     ("dartboard", "dart tahtası", "dartboard"),
     ("arcade_cabinet", "arcade makinesi", "arcade cabinet"),

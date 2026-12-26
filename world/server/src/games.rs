@@ -214,11 +214,7 @@ pub fn draw(p: &Played, rng: &mut Seeded) -> Option<Score> {
             let left = within(rng, (1, rules::POOL_BALLS));
             score(if won(rng) { Form::Beat } else { Form::Lost }, left, 0)
         }
-        (rules::TABLE_TENNIS, false) => {
-            let of = within(rng, rules::SERVES);
-            let landed = within(rng, (of * rules::SERVES_LANDED_PERMILLE / 1000, of));
-            score(Form::Practice, landed, of)
-        }
+        (rules::TABLE_TENNIS, false) => score(Form::Practice, within(rng, rules::BOUNCES), 0),
         (rules::FOOSBALL, false) => score(Form::Practice, within(rng, rules::SHOTS), 0),
         (rules::POOL, false) => score(Form::Practice, within(rng, rules::POTTED), 0),
         (rules::DARTS, _) => match form_of(rng, &rules::DARTS_FORMS) {
@@ -382,10 +378,7 @@ mod tests {
             for s in scores(&played(kind, None, false)) {
                 assert_eq!(s.form, Form::Practice, "{kind}");
                 match kind {
-                    rules::TABLE_TENNIS => assert!(
-                        (30..=60).contains(&s.b) && s.a <= s.b && s.a >= s.b * rules::SERVES_LANDED_PERMILLE / 1000,
-                        "{s:?}"
-                    ),
+                    rules::TABLE_TENNIS => assert!((200..=900).contains(&s.a), "{s:?}"),
                     rules::FOOSBALL => assert!((5..=30).contains(&s.a), "{s:?}"),
                     _ => assert!((10..=40).contains(&s.a), "{s:?}"),
                 }
@@ -479,8 +472,8 @@ mod tests {
             "I practised pool on my own and potted 24 balls."
         );
         assert_eq!(
-            line("table_tennis", None, None, Form::Practice, 31, 40).0,
-            "Masa tenisinde tek başıma servis çalıştım; 40 servisten 31 tanesi masaya düştü."
+            line("table_tennis", None, None, Form::Practice, 431, 0).0,
+            "Masa tenisinde tek başıma topu raketle sektirdim ve 431 kez düşürmeden vurdum."
         );
         assert_eq!(
             line("darts", None, None, Form::Max, 0, 0),
