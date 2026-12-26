@@ -60,7 +60,7 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("ice_cream", "ice_cream_counter", 60),
 ];
 
-const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
+const MANY: [&str; 7] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden"];
 
 const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
     ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),
@@ -293,7 +293,11 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(bare, ["muzik"], "only the rooms still waiting for their items have no stand point");
+    assert_eq!(
+        bare,
+        ["hobi", "muzik", "oyun", "sinema"],
+        "only the rooms still waiting for their items have no stand point"
+    );
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use crate::app::App;
 use crate::blackshard::{self, Probe};
 use crate::protocol::BlackShardState;
+use crate::rules::{TASK_BACKUP, TASK_LIVENESS, TASK_PRUNE_EVENTS, TASK_PRUNE_LEAKS, TASK_SILENT_JOBS, TASK_SWEEP};
 use crate::text::Code;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -52,15 +53,21 @@ pub fn watch(app: Arc<App>, connection_id: i64) {
         while let Some(link) = app.link(connection_id) {
             let started = Instant::now();
             let before = app.blackshard_state(&link);
-            match blackshard::models(&app.http, &link.base_url, None, every).await {
-                Probe::Answered(status) => app.answered(connection_id, status.as_u16()),
-                Probe::Silent => app.missed(connection_id),
-            }
-            app.check_alive(connection_id);
-            let after = app.link(connection_id).map(|l| app.blackshard_state(&l)).unwrap_or(before);
-            if after != before {
-                app.blackshard_moved(connection_id, before, after);
-            }
+            let probe = blackshard::models(&app.http, &link.base_url, None, every).await;
+            let after = app
+                .steady(TASK_LIVENESS, || {
+                    match probe {
+                        Probe::Answered(status) => app.answered(connection_id, status.as_u16()),
+                        Probe::Silent => app.missed(connection_id),
+                    }
+                    app.check_alive(connection_id);
+                    let after = app.link(connection_id).map(|l| app.blackshard_state(&l)).unwrap_or(before);
+                    if after != before {
+                        app.blackshard_moved(connection_id, before, after);
+                    }
+                    after
+                })
+                .unwrap_or(before);
             tokio::time::sleep(cadence(after, every, retry).saturating_sub(started.elapsed())).await;
         }
     });
@@ -71,7 +78,7 @@ pub fn sweep(app: Arc<App>) {
         let every = Duration::from_millis(app.rules.body_sweep_every_ms);
         loop {
             tokio::time::sleep(every).await;
-            app.body_sweep();
+            app.steady(TASK_SWEEP, || app.body_sweep());
         }
     });
 }
@@ -80,10 +87,10 @@ pub fn maintain(app: Arc<App>) {
     crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.hook_events_prune_every_ms);
         loop {
-            app.prune_events();
-            app.prune_leaks();
-            app.close_silent_jobs();
-            app.backup_daily();
+            app.steady(TASK_PRUNE_EVENTS, || app.prune_events());
+            app.steady(TASK_PRUNE_LEAKS, || app.prune_leaks());
+            app.steady(TASK_SILENT_JOBS, || app.close_silent_jobs());
+            app.steady(TASK_BACKUP, || app.backup_daily());
             tokio::time::sleep(every).await;
         }
     });

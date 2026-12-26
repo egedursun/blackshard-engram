@@ -99,6 +99,8 @@ export const STRINGS = {
   tooMany: { tr: "Bir mesajda en fazla {n} dosya olabilir.", en: "A message can carry at most {n} files." },
   tooLarge: { tr: "Dosyaların toplamı {n} MB'ı geçemez.", en: "The files can't add up to more than {n} MB." },
   uploadFailed: { tr: "Dosya yüklenemedi.", en: "The file could not be uploaded." },
+  imageAsFile: { tr: "Bu görsel açılamadı; dosya olarak eklendi.", en: "This image couldn't be opened, so it was attached as a file." },
+  dropUnreadable: { tr: "Bırakılan öğe okunamadı. Dosyayı bir klasörden sürükle ya da ataç düğmesiyle seç.", en: "The dropped item couldn't be read. Drag the file from a folder or pick it with the paper clip button." },
   language: { tr: "English", en: "Türkçe" },
   languageLabel: { tr: "Dili değiştir", en: "Change language" },
   loginTitle: { tr: "Engram World'e gir", en: "Sign in to Engram World" },

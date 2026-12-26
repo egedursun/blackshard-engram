@@ -5,6 +5,7 @@ import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { IconButton, JumpToLatest, OlderButton } from "../ui/chat/controls";
 import { MediaProvider } from "../ui/chat/media";
+import { filesOf } from "../ui/chat/files";
 import { ArtifactSourceProvider, type ArtifactSource } from "../ui/chat/artifact";
 import { AskProvider, SelectionAsk } from "../ui/chat/selection-ask";
 import { artifactUrl } from "./client";
@@ -461,9 +462,15 @@ export function Conversation({ docked, listOpen, onToggleList, inert = false }: 
       }}
       onDrop={(e) => {
         setDrag(0);
-        if (!e.dataTransfer?.files.length) return;
+        const files = filesOf(e.dataTransfer);
+        if (!files.length) {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          c.toast({ tone: "error", title: tr("dropUnreadable") });
+          return;
+        }
         e.preventDefault();
-        void c.attach([...e.dataTransfer.files]);
+        void c.attach(files);
         c.focusComposer();
       }}
     >
