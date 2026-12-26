@@ -261,6 +261,21 @@ pub fn mirror_all(data: &crate::user_data::UserData, conn: &Connection) -> AppRe
     Ok(())
 }
 
+pub fn set_key(conn: &Connection, id: &str, key: Option<&str>) -> AppResult<()> {
+    conn.execute("UPDATE artifacts SET key_id = ?2 WHERE id = ?1", params![id, key])?;
+    Ok(())
+}
+
+pub fn key_of(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    Ok(conn.query_row("SELECT key_id FROM artifacts WHERE id = ?1", params![id.trim().to_ascii_lowercase()], |r| r.get::<_, Option<String>>(0)).optional()?.flatten())
+}
+
+pub fn made_by(conn: &Connection, key: &str) -> AppResult<std::collections::HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT id FROM artifacts WHERE key_id = ?1")?;
+    let rows = stmt.query_map(params![key], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Artifact>> {
     Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM artifacts WHERE id = ?1"), params![id.trim().to_ascii_lowercase()], map).optional()?)
 }
@@ -503,7 +518,7 @@ pub fn list(conn: &Connection, viewer: Option<&Viewer>, filter: &Filter) -> AppR
     let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM artifacts WHERE {clause}"), params_from_iter(args.iter()), |r| r.get(0))?;
     let mut page = args.clone();
     page.push(Sql::Integer(i64::try_from(limit).unwrap_or(-1)));
-    page.push(Sql::Integer(filter.offset as i64));
+    page.push(Sql::Integer(i64::try_from(filter.offset).unwrap_or(i64::MAX)));
     let sql = format!("SELECT {COLUMNS} FROM artifacts WHERE {clause} ORDER BY updated_at DESC, id LIMIT ?{} OFFSET ?{}", page.len() - 1, page.len());
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params_from_iter(page.iter()), map)?.collect::<Result<Vec<_>, _>>()?;

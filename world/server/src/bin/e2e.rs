@@ -136,6 +136,8 @@ struct TurnSpec {
     stream_chars: Option<usize>,
     #[serde(default)]
     stream_ms: u64,
+    #[serde(default)]
+    game: bool,
 }
 
 #[derive(Deserialize)]
@@ -246,7 +248,7 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
             c.fake.keep_file(&made.name, &made.mime, bytes);
         }
     }
-    c.fake.turn(Turn {
+    let made = Turn {
         answer: spec.answer,
         tools: tools_of(spec.tools),
         approvals: spec
@@ -270,7 +272,12 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
         holds: spec.holds.into_iter().map(|h| (h.tool, c.gate(&h.gate))).collect(),
         stream: spec.stream_chars.map(|n| (n, spec.stream_ms)),
         ..Turn::default()
-    });
+    };
+    if spec.game {
+        c.fake.game_turn(made);
+    } else {
+        c.fake.turn(made);
+    }
     Json(json!({ "queued": true })).into_response()
 }
 
@@ -463,6 +470,18 @@ async fn silence(State(c): State<Control>, Query(q): Query<HashMap<String, Strin
     Json(json!({ "silent": on })).into_response()
 }
 
+async fn blackshard(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let connection = c.info["connection_id"].as_i64().unwrap_or_default();
+    let state = q.get("state").map(String::as_str).unwrap_or("ready");
+    c.fake.lock_profile(state == "locked");
+    c.fake.silence_models(state == "silent");
+    match state {
+        "setup" => c.app.missed_hooks(connection),
+        _ => c.app.hook_contact(connection, true),
+    }
+    Json(json!({ "state": state })).into_response()
+}
+
 async fn clock(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
     if let Some(at) = q.get("at").and_then(|v| v.parse::<i64>().ok()) {
         c.app.advance_clock(at - c.app.calendar_now());
@@ -528,6 +547,8 @@ fn rules() -> Rules {
         screen_grace_ms: 1_500,
         liveness_every_ms: 1_000,
         liveness_dead_ms: 6_000,
+        liveness_retry_ms: 500,
+        restart_grace_ms: 12_000,
         login_check_ms: 5_000,
         pace_permille: 500,
         ..RULES
@@ -549,6 +570,7 @@ async fn main() {
     fake.set_photo(Some(Fake::portrait()), 1);
     let (connection_id, token) = app.add_connection("E2E", &fake.base_url).expect("connection");
     let key = fake.key("e2e-key", Some("person-e2e"));
+    let free_keys: Vec<String> = ["e2e-free-tr", "e2e-free-en"].iter().map(|id| fake.key(id, None)).collect();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("world port");
     let (addr, _served) = http::serve_until(Arc::clone(&app), listener, screen_router(screen), std::future::pending())
         .await
@@ -563,6 +585,7 @@ async fn main() {
         "blackshard": fake.base_url,
         "connection_id": connection_id,
         "key": key,
+        "free_keys": free_keys,
         "data": data,
     });
     let control = Control {
@@ -581,6 +604,7 @@ async fn main() {
         .route("/calls", get(calls))
         .route("/logs", get(logs))
         .route("/silence", post(silence))
+        .route("/blackshard", post(blackshard))
         .route("/clock", post(clock))
         .route("/calendar", get(calendar))
         .route("/approvals-old", post(approvals_old))

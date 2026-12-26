@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GEAR_TONES, gamePad } from "../../items/gameroom-gear";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const PROPS: Record<string, PropBuild> = {
   game_pad: () => {
@@ -10,3 +11,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

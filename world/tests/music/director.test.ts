@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { AudioEngine, type AudioHost } from "../../src/audio/engine";
 import { FOCUS, MIX, MUSIC_KEY } from "../../src/audio/rules";
 import { ambientTracks, musicUrl } from "../../src/music/catalogue";
-import { AmbientDirector, duckOf, pickAmbient } from "../../src/music/director";
+import { AmbientDirector, ambientPool, duckOf, pickAmbient, type Rotation } from "../../src/music/director";
+import type { DayPart } from "../../src/protocol/DayPart";
+import type { Season } from "../../src/protocol/Season";
 import { AMBIENT } from "../../src/music/rules";
 import { FakeContext, fakeHost, type FakeGain } from "../audio/fake";
 import { FakeClock, FakeMedia, flush, makeMedia } from "./fakes";
@@ -28,21 +30,48 @@ beforeEach(() => {
 });
 
 describe("ambient music by time of day", () => {
-  it("picks a track tagged for the part of the day, prefers the season, and never repeats the last one", () => {
+  it("plays from the exact part and season when it holds enough tracks, and widens step by step when it does not", () => {
     const tracks = ambientTracks();
     for (const part of PARTS)
-      for (const season of SEASONS)
-        for (const r of [0, 0.3, 0.6, 0.99]) {
-          const t = pickAmbient(tracks, { part, season }, null, () => r)!;
-          expect(t.ambient!.parts, `${part} ${season}`).toContain(part);
-          const seasonal = tracks.filter((x) => x.ambient!.parts.includes(part) && x.ambient!.seasons.includes(season));
-          if (seasonal.length) expect(t.ambient!.seasons).toContain(season);
-        }
-    for (const part of PARTS) {
-      const pool = tracks.filter((t) => t.ambient!.parts.includes(part));
-      const first = pickAmbient(tracks, { part, season: "summer" }, null, () => 0)!;
-      if (pool.filter((t) => t.ambient!.seasons.includes("summer")).length > 1) expect(pickAmbient(tracks, { part, season: "summer" }, first.id, () => 0)!.id).not.toBe(first.id);
-    }
+      for (const season of SEASONS) {
+        const pool = ambientPool(tracks, { part, season });
+        expect(pool.length, `${part} ${season}`).toBeGreaterThanOrEqual(AMBIENT.minPool);
+        for (const t of pool) expect(t.ambient!.parts, `${part} ${season}`).toContain(part);
+        for (const t of pool) expect(t.ambient!.seasons, `${part} ${season}`).toContain(season);
+      }
+    const made = (id: string, parts: DayPart[], seasons: Season[]) => ({ ...tracks[0], id, ambient: { parts, seasons } });
+    const lone = [made("only", ["noon"], ["winter"]), ...Array.from({ length: 5 }, (_, i) => made(`noon-${i}`, ["noon"], ["summer"]))];
+    const near = [...lone, ...Array.from({ length: 6 }, (_, i) => made(`morning-${i}`, ["morning"], ["winter"]))];
+    const far = [...lone, made("night", ["night"], ["winter"])];
+    expect(ambientPool(lone, { part: "noon", season: "winter" })).toEqual(lone);
+    expect(ambientPool(near, { part: "noon", season: "winter" }).map((t) => t.id)).toEqual(near.map((t) => t.id));
+    expect(ambientPool([...lone, ...Array.from({ length: 4 }, (_, i) => made(`more-${i}`, ["noon"], ["autumn"]))], { part: "noon", season: "winter" })).toHaveLength(10);
+    expect(ambientPool(far, { part: "noon", season: "winter" })).toEqual(far);
+  });
+
+  it("shuffles the pool without repeating any of the last eight, across every reshuffle, in every slot", () => {
+    const tracks = ambientTracks();
+    let n = 0;
+    const random = () => ((n = (n * 1103515245 + 12345) % 2147483648) / 2147483648);
+    for (const part of PARTS)
+      for (const season of SEASONS) {
+        const rotation: Rotation = { bag: [], recent: [] };
+        const played = Array.from({ length: 200 }, () => pickAmbient(tracks, { part, season }, rotation, random)!.id);
+        for (let i = 1; i < played.length; i++) expect(played.slice(Math.max(0, i - AMBIENT.recent), i), `${part} ${season} ${i}`).not.toContain(played[i]);
+        expect(new Set(played.slice(0, ambientPool(tracks, { part, season }).length)).size).toBe(ambientPool(tracks, { part, season }).length);
+      }
+  });
+
+  it("still rotates when the exact slot holds a single track, and plays a lone track rather than nothing", () => {
+    const base = ambientTracks()[0];
+    const made = (id: string, seasons: Season[]) => ({ ...base, id, ambient: { parts: ["noon"] as DayPart[], seasons } });
+    const tracks = [made("only", ["winter"]), ...Array.from({ length: 11 }, (_, i) => made(`summer-${i}`, ["summer"]))];
+    const rotation: Rotation = { bag: [], recent: [] };
+    const played = Array.from({ length: 36 }, () => pickAmbient(tracks, { part: "noon", season: "winter" }, rotation, Math.random)!.id);
+    expect(new Set(played).size).toBe(12);
+    for (let i = 1; i < played.length; i++) expect(played[i]).not.toBe(played[i - 1]);
+    const alone: Rotation = { bag: [], recent: [] };
+    expect([0, 1, 2].map(() => pickAmbient([base], { part: "night", season: "summer" }, alone, Math.random)?.id)).toEqual([base.id, base.id, base.id]);
   });
 
   it("starts softly a little after opening with a track for now, and moves to the new part of the day with a cross-fade", () => {

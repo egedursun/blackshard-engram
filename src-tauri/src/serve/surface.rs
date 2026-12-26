@@ -34,7 +34,10 @@ impl From<crate::error::AppError> for Refusal {
     fn from(e: crate::error::AppError) -> Self {
         match e {
             crate::error::AppError::Validation(m) => Refusal::new(400, "invalid_request", m),
-            other => Refusal::new(500, "internal", other.to_string()),
+            other => {
+                crate::logs::line("serve_internal", &[("kind", other.code().into())]);
+                Refusal::new(500, "internal", crate::t!("core.serve.internal_error"))
+            }
         }
     }
 }
@@ -114,6 +117,16 @@ impl Access {
         found.dedup();
         found.retain(|s| self.owns_work(conn, s));
         found
+    }
+
+    pub fn owns_task(&self, conn: &rusqlite::Connection, task: &crate::agent::tasks::Task) -> bool {
+        let made = self.key.as_deref().is_some_and(|key| crate::agent::tasks::key_of(conn, &task.id).ok().flatten().as_deref() == Some(key));
+        made || task.session_id.as_deref().is_some_and(|s| self.owns_work(conn, s))
+    }
+
+    pub fn owns_artifact(&self, conn: &rusqlite::Connection, artifact: &crate::agent::artifacts::Artifact) -> bool {
+        let made = self.key.as_deref().is_some_and(|key| crate::agent::artifacts::key_of(conn, &artifact.id).ok().flatten().as_deref() == Some(key));
+        made || artifact.session_id.as_deref().is_some_and(|s| self.owns_work(conn, s))
     }
 
     pub fn owns_engram_chat(&self, conn: &rusqlite::Connection, session: &str) -> bool {
@@ -229,6 +242,16 @@ fn number(args: &Value, key: &str) -> Option<u64> {
     args.get(key).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())))
 }
 
+pub(crate) fn offset(args: &Value) -> Done<usize> {
+    if args.get("offset").is_none_or(Value::is_null) {
+        return Ok(0);
+    }
+    match number(args, "offset").filter(|n| i64::try_from(*n).is_ok()) {
+        Some(n) => Ok(n as usize),
+        None => Err(Refusal::new(400, "invalid_request", crate::t!("core.serve.surface.offset_invalid"))),
+    }
+}
+
 fn text<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())
 }
@@ -289,7 +312,7 @@ pub fn chats(access: &Access, args: &Value) -> Done<Value> {
         "all" => None,
         _ => return Err(Refusal::new(400, "invalid_parameter", crate::t!("core.serve.surface.bad_tab"))),
     };
-    let offset = number(args, "offset").unwrap_or(0) as usize;
+    let offset = offset(args)?;
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, MAX_LIST as u64) as usize;
     let query = text(args, "query");
     let conn = access.data.conn()?;
@@ -307,7 +330,7 @@ pub fn chats(access: &Access, args: &Value) -> Done<Value> {
         let mine: Vec<chats::Session> = all.into_iter().filter(|s| access.sees_session(&conn, &s.id)).collect();
         let total = mine.len();
         let items: Vec<chats::Session> = mine.into_iter().skip(offset).take(limit).collect();
-        let shown = offset + items.len();
+        let shown = offset.saturating_add(items.len());
         (items, total, (shown < total).then_some(shown))
     };
     Ok(json!({ "conversations": items, "total": total, "next_offset": next }))
@@ -469,17 +492,17 @@ pub fn approvals<R: Runtime>(app: &AppHandle<R>, access: &Access, args: &Value) 
     let conn = access.data.conn()?;
     let pending: Vec<_> = hub.approvals().pending().into_iter().filter(|r| access.sees_session(&conn, &r.session_id)).collect();
     drop(conn);
-    let (page, next) = page_of(pending, args);
+    let (page, next) = page_of(pending, args)?;
     Ok(json!({ "approvals": page, "next_offset": next, "note": crate::t!("core.serve.surface.approvals_note") }))
 }
 
-fn page_of<T>(all: Vec<T>, args: &Value) -> (Vec<T>, Option<usize>) {
-    let offset = number(args, "offset").unwrap_or(0) as usize;
+fn page_of<T>(all: Vec<T>, args: &Value) -> Done<(Vec<T>, Option<usize>)> {
+    let offset = offset(args)?;
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, MAX_LIST as u64) as usize;
     let total = all.len();
     let page: Vec<T> = all.into_iter().skip(offset).take(limit).collect();
-    let shown = offset + page.len();
-    (page, (shown < total).then_some(shown))
+    let shown = offset.saturating_add(page.len());
+    Ok((page, (shown < total).then_some(shown)))
 }
 
 pub fn questions<R: Runtime>(app: &AppHandle<R>, access: &Access, args: &Value) -> Done<Value> {
@@ -498,7 +521,7 @@ pub fn questions<R: Runtime>(app: &AppHandle<R>, access: &Access, args: &Value) 
         })
         .collect();
     drop(conn);
-    let (page, next) = page_of(pending, args);
+    let (page, next) = page_of(pending, args)?;
     Ok(json!({ "questions": page, "next_offset": next }))
 }
 
@@ -521,7 +544,7 @@ pub fn answer<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str, args: &
 }
 
 pub fn proactive(access: &Access, args: &Value) -> Done<Value> {
-    let offset = number(args, "offset").unwrap_or(0) as usize;
+    let offset = offset(args)?;
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, PAGE) as usize;
     let view = crate::agent::proactive::view(&access.data)?;
     let mut page = crate::agent::proactive::runs(&access.data, offset, limit)?;
@@ -564,12 +587,12 @@ fn owned(mut item: Value, own: bool) -> Value {
 pub const KINDS: [&str; 10] = ["chats", "tasks", "triggers", "artifacts", "drawings", "songs", "archive", "approvals", "questions", "proactive"];
 
 pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, args: &Value) -> Done<Value> {
-    let offset = number(args, "offset").unwrap_or(0) as usize;
+    let offset = offset(args)?;
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, MAX_LIST as u64) as usize;
     let paged = |items: Vec<Value>| -> Value {
         let total = items.len();
         let page: Vec<Value> = items.into_iter().skip(offset).take(limit).collect();
-        let shown = offset + page.len();
+        let shown = offset.saturating_add(page.len());
         json!({ "kind": kind, "items": page, "total": total, "next_offset": (shown < total).then_some(shown) })
     };
     let viewer = &access.viewer;
@@ -578,7 +601,19 @@ pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, a
         "chats" => chats(access, &json!({ "tab": args.get("tab").cloned().unwrap_or(json!("all")), "offset": offset, "limit": limit, "query": args.get("query") }))?,
         "tasks" => {
             let conn = conn()?;
-            paged(crate::agent::tasks::list(&conn, Some(viewer), &crate::agent::tasks::Filter::default())?.iter().map(|t| owned(json!(t), t.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect())
+            let made = match access.key.as_deref() {
+                Some(key) => crate::agent::tasks::made_by(&conn, key)?,
+                None => Default::default(),
+            };
+            paged(
+                crate::agent::tasks::list(&conn, None, &crate::agent::tasks::Filter::default())?
+                    .iter()
+                    .filter_map(|t| {
+                        let own = made.contains(&t.id) || t.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s));
+                        (own || crate::agent::tasks::visible_to(viewer, t)).then(|| owned(json!(t), own))
+                    })
+                    .collect(),
+            )
         }
         "triggers" => paged(crate::agent::triggers::list(&*conn()?, Some(viewer))?.iter().map(|t| { let mut v = json!(t); v.as_object_mut().map(|o| o.remove("token")); v }).collect()),
         "artifacts" => {
@@ -587,8 +622,12 @@ pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, a
             } else {
                 let conn = conn()?;
                 let (items, total) = crate::agent::artifacts::list(&conn, Some(viewer), &crate::agent::artifacts::Filter { query: None, from: None, to: None, limit: Some(limit), offset })?;
-                let shown = offset + items.len();
-                let items: Vec<Value> = items.iter().map(|a| owned(json!(a), a.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect();
+                let shown = offset.saturating_add(items.len());
+                let made = match access.key.as_deref() {
+                    Some(key) => crate::agent::artifacts::made_by(&conn, key)?,
+                    None => Default::default(),
+                };
+                let items: Vec<Value> = items.iter().map(|a| owned(json!(a), made.contains(&a.id) || a.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect();
                 json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })
             }
         }

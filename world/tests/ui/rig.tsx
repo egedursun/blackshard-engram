@@ -7,8 +7,8 @@ import { mountPanel, type Mounted } from "../../src/panel/index";
 import { mounted as mounted_ } from "./setup";
 import type { ConversationView, EngramView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
 
-export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000, preview: null, unread: false, engram: false };
-export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000, preview: null, unread: false, engram: false };
+export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000, preview: null, unread: false, engram: false, speaker: null, speaker_source: null };
+export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000, preview: null, unread: false, engram: false, speaker: null, speaker_source: null };
 
 export function msg(over: Partial<MessageView>): MessageView {
   return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, usage: null, took_ms: null, origin: null, origin_title: null, robots: null, collective: null, ...over };
@@ -62,6 +62,7 @@ export function quietBackground(): void {
       const url = new URL(String(input), "http://world.test");
       const path = url.pathname;
       if (path === "/api/background/wait") return json({ cursor: "0", changed: false, tasks: false });
+      if (path === "/api/game") return json({ game: null, offer: null });
       if (path === "/api/made" && url.searchParams.get("kind") === "tasks") return before === NATIVE_FETCH ? json({ kind: "tasks", items: [], total: 0, next_offset: null }) : before(input, init);
       if (path.startsWith("/api/shells/") || path.startsWith("/api/helpers/")) return new Response(JSON.stringify({ error: null }), { status: 404, headers: { "content-type": "application/json" } });
       return before(input, init);
@@ -107,6 +108,12 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     logout: vi.fn(async () => undefined),
     conversations: vi.fn(async () => ({ conversations, total: conversations.length, next_offset: null, unread: conversations.filter((x) => x.unread).length })),
     rename: vi.fn(async (id: number, title: string) => ({ ...C1, conversation_id: id, title })),
+    createConversation: vi.fn(async () => ({ ...C1, conversation_id: 50, title: "", updated_at: Date.now() })),
+    setSpeaker: vi.fn(async (id: number, speaker: string | null) => {
+      const name = speaker?.trim().replace(/\s+/g, " ") || null;
+      const known = conversations.find((x) => x.conversation_id === id) ?? { ...C1, conversation_id: id, title: "" };
+      return { ...known, speaker: name, speaker_source: name ? ("person" as const) : null };
+    }),
     remove: vi.fn(async () => undefined),
     working: vi.fn(async () => []),
     messages: vi.fn(async () => ({ messages: opts.messages ?? [], total: (opts.messages ?? []).length, next_offset: null })),
@@ -205,7 +212,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "", open: true, reason: null },
-    connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
+    connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [],
     items: [],
@@ -217,7 +224,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
 }
 
 export function named(name: string) {
-  return { connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
+  return { connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
 }
 
 export { ApiError };

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { G, put, shared, type V3 } from "../kit";
+import * as Facet from "../facet";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -13,7 +14,7 @@ export function strut(parent: THREE.Object3D, a: V3, b: V3, r: number, material:
 }
 
 export function halfShell(r: number, h: number, front: boolean): THREE.BufferGeometry {
-  return shared(`half:${r}:${h}:${front}`, () => new THREE.CylinderGeometry(r, r, h, 28, 1, true, front ? -Math.PI / 2 : Math.PI / 2, Math.PI));
+  return shared(`half:${r}:${h}:${front}`, () => Facet.cylinder(r, r, h, 28, 1, true, front ? -Math.PI / 2 : Math.PI / 2, Math.PI));
 }
 
 export function beam(parent: THREE.Object3D, a: V3, b: V3, w: number, t: number, material: THREE.Material, name = "beam", up: V3 = [0, 0, 1]): THREE.Mesh {

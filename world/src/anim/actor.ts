@@ -1,18 +1,26 @@
 import type { Point } from "../layout";
+import type { Staged } from "./kits/types";
 import type { TvView } from "../protocol/TvView";
 import type { BookView } from "../protocol/BookView";
-import type { BodyType } from "../character/outfit";
+import type { DressView } from "../protocol/DressView";
+import type { Look as Dressed } from "../protocol/Look";
+import { standBack, type BodyType, type Build } from "../character/outfit";
 import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
+import { fitFor, type Bend, type Fit } from "./fit";
+import { BAKE, bakeVersion, bendAt, curvesFor, type Curve } from "./bake";
 import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
 import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
-import { playAt, playEnd, type Play } from "./play";
+import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
+import { beatsPut } from "./dress";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
+import { findPath, lineClear } from "./planner";
+import { houseGrid, snapToFree } from "../nav";
 import { standBody } from "./stance";
 
 export const SEGMENT_BLEND = 0.3;
@@ -26,12 +34,12 @@ export const TURN_MIN = 0.02;
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
 
-export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; move: string | null; items: ItemFx[]; frame: Frame };
+export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; move: string | null; items: ItemFx[]; frame: Frame; worn?: Dressed | null };
 
 type Segment =
   | { kind: "idle"; t0: number; origin: Origin }
@@ -71,11 +79,11 @@ export function restFx(time: number, robot = false): FxState {
   return { move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time, robot };
 }
 
-export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: Spot | null, robot: boolean): Ctx {
+export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: Spot | null, robot: boolean, back = 0): Ctx {
   const own = item && item !== IN_PLACE ? spot(item) : null;
   const s = m.item === null || m.item === IN_PLACE ? own ?? last : own;
   const stops = s ? (m.stops?.length ? m.stops.map((k) => (k.replace(/\.alt$/, "") === s.kind ? s : nearestOf(k.replace(/\.alt$/, ""), s.stand))) : [s]) : [];
-  return { move: m.id, copy: 0, spot: s, stops, origin, robot };
+  return { move: m.id, copy: 0, spot: s, stops, origin, robot, back };
 }
 
 export const POSTURE_GAP = 0.15;
@@ -136,7 +144,18 @@ function plan(seg: Walk): { path: ReturnType<typeof pathOf>; speed: Speed; at(k:
   return { path, speed: kept ? kept.speed : trapezoidSpeed(total, path.length, least), at: (k) => (kept ? kept.at(k) : trapezoid(k, total, path.length, least)) * path.length };
 }
 
-export const JOIN = { near: 0.6, within: 3 };
+export const JOIN = { near: 0.6, within: 3, on: 0.02, reach: 1.2 };
+
+function bridge(p: Point, q: Point): Point[] {
+  const g = houseGrid();
+  if (lineClear(g, p, q)) return [p, q];
+  const a = snapToFree(g, p, JOIN.reach);
+  const b = snapToFree(g, q, JOIN.reach);
+  const way = a && b ? findPath(g, a, b) : null;
+  if (!way) return [p, q];
+  const out = [p, ...way.slice(0, -1), q];
+  return out.filter((x, i) => i === 0 || Math.hypot(x.x - out[i - 1].x, x.y - out[i - 1].y) > 1e-6);
+}
 
 function joined(p: Point, pts: Point[]): Point[] {
   let best = { d: Infinity, i: 0 };
@@ -152,7 +171,9 @@ function joined(p: Point, pts: Point[]): Point[] {
     if (d < best.d) best = { d, i };
     run += len;
   }
-  return [p, ...pts.slice(best.d < JOIN.near ? best.i + 1 : 1)];
+  const rest = pts.slice(best.d < JOIN.near ? best.i + 1 : 1);
+  if (!rest.length || best.d < JOIN.on) return [p, ...rest];
+  return [...bridge(p, rest[0]), ...rest.slice(1)];
 }
 
 export const PIVOT = { slack: 0.35, least: 0.6, early: 0.5 };
@@ -256,18 +277,63 @@ function turnFeet(from: Frame, out: Frame, target: Frame, dt: number, lead: 0 | 
   return { ...out, feet };
 }
 
-export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType };
+export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType; build?: Build; curves?: Map<string, Curve> };
 
 export class Actor {
   readonly robot: boolean;
   readonly body: BodyType;
   private events: ActorEvent[] = [];
   private origin: Origin;
+  private fit: Fit | null = null;
+  private back = 0;
+  private curves = new Map<string, Curve>();
+  private curvesAt = -1;
+  private build: Build | undefined;
+  private fitBody: BodyType = "male";
+  private fixed: Map<string, Curve> | null;
 
   constructor(opts: ActorOptions = {}) {
     this.robot = !!opts.robot;
     this.body = opts.body ?? "male";
     this.origin = opts.start ?? { x: 0, y: 0, heading: 0 };
+    this.fixed = opts.curves ?? null;
+    this.fitTo(this.body, opts.build);
+  }
+
+  fitTo(body: BodyType, build?: Build): void {
+    this.fit = this.robot ? null : fitFor(body, build);
+    this.back = this.robot ? 0 : standBack(body, build);
+    this.fitBody = body;
+    this.build = build;
+    this.curves = this.robot ? new Map() : this.fixed ?? curvesFor(body, build);
+    this.curvesAt = bakeVersion();
+  }
+
+  private bendOf(entry: { seg: Segment; from: Frame | null }, t: number): { bend: Bend; w: number } | null {
+    const { seg, from } = entry;
+    if (seg.kind !== "play") return null;
+    const m = seg.play.move;
+    if (!this.robot && !this.fixed && this.curvesAt !== bakeVersion()) {
+      this.curves = curvesFor(this.fitBody, this.build);
+      this.curvesAt = bakeVersion();
+    }
+    const c = this.curves.get(m.id);
+    if (!c) return null;
+    const pf = playAt(seg.play, t);
+    const ramp = (tt: number) => (m.enter >= BAKE.ramp ? smooth(Math.min(1, Math.max(0, (tt - m.enter + BAKE.ramp) / BAKE.ramp))) : m.enter > 0 ? smooth(Math.min(1, tt / m.enter)) : 1);
+    let ct = 0;
+    let w = 1;
+    if (pf.phase === "done") return null;
+    if (pf.phase === "enter") w = ramp(pf.t);
+    else if (pf.phase === "loop") ct = pf.t;
+    else {
+      const st = pf.stopped;
+      if (st?.phase === "loop") ct = st.t;
+      else w = ramp(st?.t ?? 0);
+      w *= 1 - smooth(Math.min(1, pf.k / (m.exitBlend ?? EXIT_BLEND)));
+    }
+    if (from && from.opacity >= 1 && t - seg.t0 < SEGMENT_BLEND) w *= smooth((t - seg.t0) / SEGMENT_BLEND);
+    return w > 0 ? { bend: bendAt(c, ct, m.loop), w } : null;
   }
 
   push(e: ActorEvent): void {
@@ -298,6 +364,7 @@ export class Actor {
 
   private forget(): void {
     this.memo.clear();
+    this.joins.clear();
     this.turns.clear();
     this.carries.clear();
     this.pivots.clear();
@@ -308,10 +375,20 @@ export class Actor {
   }
 
   private memo = new Map<number, Frame>();
+  private joins = new Map<number, Point[]>();
   private turns = new Map<number, Turn>();
   private carries = new Map<number, Replan | null>();
   private pivots = new Map<number, { seg: Extract<Segment, { kind: "turn" }>; from: Frame } | null>();
   private fold: Fold | null = null;
+
+  private join(key: number, at: Frame, pts: Point[]): Point[] {
+    let kept = this.joins.get(key);
+    if (!kept) {
+      kept = joined({ x: at.x, y: at.y }, pts);
+      this.joins.set(key, kept);
+    }
+    return kept;
+  }
 
   folded(): number {
     return this.fold?.count ?? 0;
@@ -383,7 +460,7 @@ export class Actor {
           this.memo.set(i, from);
         }
         const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
-        const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: e.teleport ? [{ x: from.x, y: from.y }, ...pts.slice(1)] : joined({ x: from.x, y: from.y }, pts), teleport: !!e.teleport, carry: null, brisk };
+        const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: e.teleport ? [{ x: from.x, y: from.y }, ...pts.slice(1)] : this.join(i, from, pts), teleport: !!e.teleport, carry: null, brisk };
         let r: Replan | null = null;
         if (prev.kind === "walk") {
           const c = this.carries.get(i);
@@ -397,7 +474,7 @@ export class Actor {
               after = this.rawFrame(segs[segs.length - 1], r.finish - CARRY.edge);
               this.memo.set(-1 - i, after);
             }
-            segs.push({ seg: { ...walk, t0: r.finish, points: joined({ x: after.x, y: after.y }, pts) }, from: after });
+            segs.push({ seg: { ...walk, t0: r.finish, points: this.join(-1 - i, after, pts) }, from: after });
           }
         } else if (r?.stop && r.halt) {
           segs.push({ seg: r.stop, from });
@@ -408,7 +485,7 @@ export class Actor {
             after = this.rawFrame(segs[segs.length - 1], r.stop.t1 - CARRY.edge);
             this.memo.set(-1 - i, after);
           }
-          segs.push({ seg: { ...walk, t0: r.stop.t1, points: joined({ x: after.x, y: after.y }, pts), brisk: r.stop.kind === "turn" }, from: after });
+          segs.push({ seg: { ...walk, t0: r.stop.t1, points: this.join(-1 - i, after, pts), brisk: r.stop.kind === "turn" }, from: after });
         } else {
           walk.carry = r?.carry ?? null;
           segs.push({ seg: walk, from });
@@ -418,6 +495,11 @@ export class Actor {
         const brief = segs[segs.length - 1].seg;
         if (segs.length > 1 && brief.kind === "play" && brief.play.move.group === "general" && !KEPT.includes(brief.play.move.id) && e.start - brief.t0 < COALESCE && (brief.play.stop === null || brief.play.stop - brief.t0 < COALESCE)) segs.pop();
         const prev = segs[segs.length - 1].seg;
+        if (e.board && prev.kind === "play" && prev.play.move.id === e.animation && prev.play.stop === null) {
+          const board = e.board;
+          segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, board, ctx: { ...prev.play.ctx, board } } };
+          continue;
+        }
         const m = move(e.animation);
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = handoffOf(m.id);
@@ -435,10 +517,10 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot), book: e.book ?? null };
+        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, started: t0 };
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null };
+        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         let turn = this.turns.get(i);
         if (turn === undefined) {
           turn = fresh ? { by: 0, lead: 0 } : turnOf(from, playAt(play, t0).frame);
@@ -551,7 +633,7 @@ export class Actor {
     const { segs } = this.segments(t);
     const cur = segs[segs.length - 1];
     const f = this.frameOf(cur, t);
-    const s = solve(f);
+    const s = solve(f, this.fit, this.bendOf(cur, t));
     if (this.robot && f.eyes === undefined) s.eyes = segs.length > 1 ? 1 : 0;
     const items: ItemFx[] = [];
     const borrowed = new Map<string, ItemFx>();
@@ -587,6 +669,9 @@ export class Actor {
         lit: general ? 0 : i === segs.length - 1 ? pf.lit : 0,
         seats: seg.play.seats ?? null,
         tv: seg.play.tv ?? null,
+        board: seg.play.board ?? null,
+        dress: seg.play.ctx.dress ?? null,
+        started: seg.play.start,
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,
@@ -606,6 +691,16 @@ export class Actor {
       phase = pf.phase;
       id = cur.seg.play.move.id;
     }
-    return { ...s, phase, move: id, items, frame: f };
+    return { ...s, phase, move: id, items, frame: f, worn: wornAt(segs, t) };
   }
+}
+
+function wornAt(segs: Entry[], t: number): Dressed | null {
+  for (let i = segs.length - 1; i >= 1; i--) {
+    const seg = segs[i].seg;
+    if (seg.kind !== "play" || !seg.play.ctx.dress?.beats.length) continue;
+    const put = beatsPut(seg.play, t);
+    if (put > 0) return seg.play.ctx.dress.beats[put - 1].look;
+  }
+  return null;
 }

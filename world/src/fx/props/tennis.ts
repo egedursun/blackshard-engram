@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { G, mat, put } from "../../items/kit";
 import { GAMEROOM_GEAR, GEAR_TONES } from "../../items/gameroom-gear";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 const T = GAMEROOM_GEAR.table;
 
@@ -21,3 +22,5 @@ export const PROPS: Record<string, PropBuild> = {
   paddle_red: paddle("paddle_red", GEAR_TONES.rubberRed),
   paddle_black: paddle("paddle_black", GEAR_TONES.rubberBlack),
 };
+
+addProps(PROPS);

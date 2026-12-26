@@ -9,6 +9,9 @@ use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 
+use crate::pack::Pack;
+use crate::rules::MUSIC_STATE;
+
 const RESERVED: [&str; 4] = ["/api/", "/ws", "/mcp", "/health"];
 pub const PAGE: &str = "/index.html";
 pub const MUSIC: &str = "/music/";
@@ -73,18 +76,18 @@ pub fn policy(addr: SocketAddr) -> String {
     .join("; ")
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct Media {
-    pub music: Option<PathBuf>,
+    pub music: Option<Arc<Pack>>,
     pub sfx: Option<PathBuf>,
 }
 
 impl Media {
-    fn shelf(&self, path: &str) -> Option<(&'static str, Option<&Path>)> {
+    fn file(&self, path: &str) -> Option<Option<PathBuf>> {
         if path.starts_with(MUSIC) {
-            Some((MUSIC, self.music.as_deref()))
+            Some(self.music.as_deref().and_then(|p| music_file(p, path)))
         } else if path.starts_with(SFX) {
-            Some((SFX, self.sfx.as_deref()))
+            Some(self.sfx.as_deref().and_then(|d| sfx_file(d, path)))
         } else {
             None
         }
@@ -100,27 +103,34 @@ pub fn router(assets: impl Assets, addr: SocketAddr, media: Media) -> Router {
         let policy = Arc::clone(&policy);
         let media = Arc::clone(&media);
         async move {
-            if let Some((prefix, dir)) = media.shelf(uri.path()) {
+            if let (Some(pack), MUSIC_STATE) = (media.music.as_ref(), uri.path()) {
+                return ([(CONTENT_TYPE, "application/json"), (CACHE_CONTROL, "no-store")], pack.state()).into_response();
+            }
+            if let Some(file) = media.file(uri.path()) {
                 let range = headers.get(RANGE).and_then(|v| v.to_str().ok());
-                return media_answer(dir, prefix, &method, uri.path(), range);
+                return media_answer(file, &method, range);
             }
             serve(assets.as_ref(), &policy, &method, uri.path())
         }
     })
 }
 
-pub fn music_file(dir: &Path, path: &str) -> Option<PathBuf> {
-    media_file(dir, MUSIC, path)
-}
-
-pub fn media_file(dir: &Path, prefix: &str, path: &str) -> Option<PathBuf> {
+fn media_stem<'a>(prefix: &str, path: &'a str) -> Option<&'a str> {
     let name = path.strip_prefix(prefix)?;
     let stem = name.strip_suffix(".opus")?;
     let plain = !stem.is_empty()
         && name.len() <= MUSIC_NAME_MAX
         && !stem.starts_with('-')
         && stem.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-    plain.then(|| dir.join(name)).filter(|p| p.is_file())
+    plain.then_some(stem)
+}
+
+pub fn music_file(pack: &Pack, path: &str) -> Option<PathBuf> {
+    media_stem(MUSIC, path).and_then(|stem| pack.file(stem))
+}
+
+pub fn sfx_file(dir: &Path, path: &str) -> Option<PathBuf> {
+    media_stem(SFX, path).map(|stem| dir.join(format!("{stem}.opus"))).filter(|p| p.is_file())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -152,11 +162,11 @@ pub fn byte_range(header: Option<&str>, len: u64) -> Ranged {
     }
 }
 
-fn media_answer(dir: Option<&Path>, prefix: &str, method: &Method, path: &str, range: Option<&str>) -> Response {
+fn media_answer(file: Option<PathBuf>, method: &Method, range: Option<&str>) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    let Some(file) = dir.and_then(|d| media_file(d, prefix, path)) else {
+    let Some(file) = file else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Ok(mut f) = std::fs::File::open(&file) else {

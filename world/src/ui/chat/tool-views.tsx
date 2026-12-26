@@ -194,8 +194,8 @@ export function ToolDetails({ step }: { step: TraceStepLike }) {
       {queries.length > 0 && (
         <ul data-queries className="flex flex-wrap gap-1.5">
           {queries.map((q) => (
-            <li key={q} className="line-clamp-2 max-w-full rounded-md bg-accent/60 px-2 py-0.5 text-[11.5px] text-foreground/80 [overflow-wrap:anywhere]" title={q}>
-              {q}
+            <li key={q} className="max-w-full rounded-md bg-accent/60 px-2 py-0.5" title={q}>
+              <span className="line-clamp-2 text-[11.5px] text-foreground/80 [overflow-wrap:anywhere]">{q}</span>
             </li>
           ))}
         </ul>

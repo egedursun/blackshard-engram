@@ -14,7 +14,7 @@ use crate::app::App;
 use crate::body::{robot_actor, Reply};
 use crate::log::Field;
 use crate::mapping::{self, Who, WireJob};
-use crate::protocol::{ApprovalState, Body, JobKind, ServerEvent};
+use crate::protocol::{ApprovalScope, ApprovalState, Body, JobKind, ServerEvent};
 use crate::rules::{AGENT, META_JOB, NOWHERE_KEPT};
 use crate::store::{self, JobRow, NewActivity, NewJob};
 use crate::text::{say, Code, Lang};
@@ -398,6 +398,7 @@ impl App {
                             db.commit()?;
                         }
                         self.contact_ended(job, &part.name, status, result, since);
+                        self.learn_speaker(job, &part.name, status, result);
                         let images = crate::pictures::read(part.images.as_ref().or(args.get("images")));
                         crate::pictures::keep(&self.db(), &job.id, call_id, &images)?;
                         if crate::asking::is_ask(&part.name) {
@@ -431,6 +432,12 @@ impl App {
                             .pointer("/approval/suggestion")
                             .filter(|v| v.is_string())
                             .and_then(|v| bounded(v, self.rules.approval_value_chars).as_str().map(str::to_string)),
+                        scope: args.pointer("/approval/scope").and_then(Value::as_str).and_then(ApprovalScope::parse),
+                        cwd: args
+                            .pointer("/approval/cwd")
+                            .filter(|v| v.is_string())
+                            .and_then(|v| bounded(v, self.rules.approval_value_chars).as_str().map(str::to_string)),
+                        lang: self.lang(connection_id),
                     };
                     self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, asked);
                     if let (ApprovalState::Denied, Some(call_id)) = (state, part.call_id.as_deref()) {
@@ -718,6 +725,7 @@ impl ServerHandler for Mcp {
             .unwrap_or_default();
         let mut all = tools();
         all.extend(crate::living::tools(&self.app.rules, lang));
+        all.push(crate::minigames::tool::tool(lang));
         Ok(ListToolsResult::with_all_items(all))
     }
 

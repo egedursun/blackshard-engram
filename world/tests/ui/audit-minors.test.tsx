@@ -178,8 +178,8 @@ describe("7. the guide", () => {
 });
 
 describe("8. naming", () => {
-  it("uses the engram's name or “ajan”/“your agent”, also in the key person note", async () => {
-    const r = await rig({ conversations: [], settings: { speaker: null, key_person: true } });
+  it("uses the engram's name or “engram”/“your engram”, also in the key person note", async () => {
+    const r = await rig({ conversations: [], settings: { key_person: true } });
     r.push(snapshot(named("Deniz")));
     await waitFor(() => expect(r.c.ui.keyPerson).toBe(true));
     expect(r.$("[data-key-person-hint]")!.textContent).toContain("Deniz bu anahtarı kullananı");
@@ -354,7 +354,7 @@ describe("18. parity minors", () => {
     expect(avatarSeed(4, 7)).toBe("engram-world-4");
     expect(avatarSeed(null, 7)).toBe("engram-world-c7");
     const r = await rig({ conversations: [] });
-    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { name: "Deniz", birth_date: null, photo: "/api/engram/photo" } } }));
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: { name: "Deniz", birth_date: null, photo: "/api/engram/photo" } } }));
     await settle();
     act(() => fireEvent.click(screen.getAllByRole("button", { name: "Büyüt: Deniz" })[0]));
     expect(document.querySelector("[data-engram-lightbox] img")!.getAttribute("src")).toBe("/api/engram/photo");

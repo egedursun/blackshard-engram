@@ -6,6 +6,8 @@ import type { Placement } from "../../items/spec";
 import type { Frame, Solved } from "../frame";
 import type { TvView } from "../../protocol/TvView";
 import type { BookView } from "../../protocol/BookView";
+import type { BoardView } from "../../protocol/BoardView";
+import type { DressView } from "../../protocol/DressView";
 
 export type Group = "general" | "tool" | "activity" | "idle_time" | "robot";
 export type Phase = "enter" | "loop" | "exit";
@@ -29,6 +31,8 @@ export type Spot = {
 
 export type Origin = { x: number; y: number; heading: number };
 
+export type Staged = { view: BoardView; at: number | null; shift?: number };
+
 export type Ctx = {
   move: string;
   copy: number;
@@ -36,7 +40,11 @@ export type Ctx = {
   stops: Spot[];
   origin: Origin;
   robot: boolean;
+  back?: number;
   book?: BookView | null;
+  board?: Staged | null;
+  dress?: DressView | null;
+  started?: number;
 };
 
 export type Stopped = { phase: Phase; t: number };
@@ -74,6 +82,9 @@ export type Seats = { people: number; lit: number[] };
 export type FxState = {
   seats?: Seats | null;
   tv?: TvView | null;
+  board?: Staged | null;
+  dress?: DressView | null;
+  started?: number;
   move: string | null;
   phase: Phase | "idle";
   t: number;

@@ -19,6 +19,9 @@ import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
 import type { CalendarView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
+import { gardenParam, restingGarden } from "./garden/catalog";
+import { GARDEN_REFRESH_MS, gardenLayer, gardenNow, greenhouseIn } from "./garden/layer";
+import type { GreenhouseView } from "./protocol/GreenhouseView";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
@@ -102,6 +105,8 @@ const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
+const garden = gardenLayer();
+stage.scene.add(garden.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
 const daylight = new Daylight(calendarParam(window.location.search) ?? RESTING);
@@ -166,7 +171,7 @@ character.subscribe(() => {
   loop.wake();
 });
 
-const world = opts.demo || live ? buildWorld(items) : null;
+const world = opts.demo || live ? buildWorld(items, { reducedMotion: opts.reducedMotion }) : null;
 if (world) stage.scene.add(world.group);
 type Warm = { primer: Primer; finish: () => void };
 let warm: Warm | null = null;
@@ -188,9 +193,11 @@ function warmUp(robots: () => void): Warm {
     t.group.visible = true;
     return t.group;
   };
-  const makers = [warmMarks, () => warmCapsule(BRAND.cyan), title, ...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
+  const later = () => [...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
   const add = (o: THREE.Object3D) => under.add(o);
-  void assemble(makers, add, pause)
+  void assemble([warmMarks, () => warmCapsule(BRAND.cyan), title], add, pause)
+    .then(() => moves.catch(() => null))
+    .then(() => assemble(later(), add, pause))
     .then(() => moves)
     .then((t) => litCopies(t.MOVES, add, pause))
     .catch(() => {})
@@ -220,6 +227,23 @@ if (opts.demo && world)
   });
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
+let gardenView: GreenhouseView | null = null;
+const gardenStill = gardenParam(window.location.search);
+const gardenShow = () => garden.set(live ? gardenNow(gardenView, bus.clock.now()) : (gardenStill ?? restingGarden()));
+gardenShow();
+bus.on((batch) => {
+  for (const env of batch) {
+    const g = live ? greenhouseIn(env) : null;
+    if (!g) continue;
+    gardenView = g;
+    gardenShow();
+    loop.wake();
+  }
+});
+if (live) setInterval(() => {
+  gardenShow();
+  loop.wake();
+}, GARDEN_REFRESH_MS);
 let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
 bus.on((batch) => {
   for (const env of batch) {

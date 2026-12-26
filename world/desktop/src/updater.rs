@@ -24,6 +24,7 @@ pub enum Trouble {
     Unsigned,
     Missing,
     Install,
+    Disk,
     Other,
 }
 
@@ -34,14 +35,22 @@ impl Trouble {
             Trouble::Unsigned => "unsigned",
             Trouble::Missing => "missing",
             Trouble::Install => "install",
+            Trouble::Disk => "disk",
             Trouble::Other => "other",
         }
     }
 }
 
+const DISK_FULL: &[i32] = if cfg!(windows) { &[39, 112] } else { &[28] };
+
+pub fn disk_full(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::StorageFull || error.raw_os_error().is_some_and(|code| DISK_FULL.contains(&code))
+}
+
 pub fn trouble(error: &tauri_plugin_updater::Error) -> Trouble {
     use tauri_plugin_updater::Error as E;
     match error {
+        E::Io(e) if disk_full(e) => Trouble::Disk,
         E::Reqwest(_) | E::Network(_) | E::Http(_) => Trouble::Offline,
         E::Minisign(_) | E::Base64(_) | E::SignatureUtf8(_) | E::SignedVersionMismatch { .. } | E::MissingSignedVersion => Trouble::Unsigned,
         E::ReleaseNotFound | E::TargetNotFound(_) | E::TargetsNotFound(_) | E::UnsupportedArch | E::UnsupportedOs => Trouble::Missing,
@@ -283,7 +292,7 @@ async fn deliver<R: Runtime>(app: &AppHandle<R>, lang: Lang, update: Update, ask
 async fn ask<R: Runtime>(app: &AppHandle<R>, lang: Lang, update: &Update) -> bool {
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
-        .message(lang.update_body(&update.version, &update.current_version))
+        .message(lang.update_body(&update.version, &update.current_version, update.body.as_deref()))
         .title(lang.update_title())
         .kind(MessageDialogKind::Info)
         .buttons(MessageDialogButtons::OkCancelCustom(lang.update_install().into(), lang.update_later().into()))

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import { BRAND } from "../../scene/theme";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const REVIEW_PROPS = {
   capsuleR: 0.048,
@@ -74,3 +75,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

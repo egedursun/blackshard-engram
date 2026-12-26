@@ -362,8 +362,8 @@ async fn a_worlds_chat_settings_ride_on_every_request_and_only_when_chosen() {
     let body = sc.fake.chats().last().cloned().unwrap().0;
     assert_eq!(
         body["blackshard"],
-        json!({ "context_tokens": 1_000_000 }),
-        "the context is the world's own; the rest stays BlackShard's"
+        json!({ "context_tokens": 1_000_000, "speaker": null }),
+        "the context is the world's own; the rest stays BlackShard's, and before the world knows whose key it is nobody is named"
     );
     let (status, prefs) = call(&sc, Method::GET, "/api/answering", None).await;
     assert_eq!(status, 200);
@@ -414,7 +414,7 @@ async fn a_waiting_approval_is_answered_from_the_world_with_blackshards_choices_
         answer: "Testler geçti".into(),
         tools: vec![FakeTool {
             name: "shell_run".into(),
-            input: json!({ "command": "npm test -- --run" }),
+            input: json!({ "command": "npm test -- --run", "cwd": "/Users/deniz/proje" }),
             result: json!({ "output": "ok", "exit_code": 0 }).to_string(),
         }],
         approvals: vec![FakeApproval {
@@ -434,6 +434,12 @@ async fn a_waiting_approval_is_answered_from_the_world_with_blackshards_choices_
         .expect("the approval carries BlackShard's id")
         .to_string();
     assert_eq!(waiting["event"]["suggestion"], "npm test *", "and the rule Always would save");
+    assert_eq!(
+        waiting["event"]["scope"], "shell",
+        "BlackShard's scope travels so the card names the same thing"
+    );
+    assert_eq!(waiting["event"]["cwd"], "/Users/deniz/proje", "and the folder the command runs in");
+    assert_eq!(waiting["event"]["lang"], "tr", "and the language BlackShard wrote the request in");
     let decide = |id: Value, choice: &str| json!({ "id": id, "choice": choice });
     let path = "/api/approvals/decide";
     assert_eq!(call(&sc, Method::POST, path, Some(decide(json!(id), "sometimes"))).await.0, 400);

@@ -633,6 +633,184 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn each_conversation_on_one_key_keeps_its_own_speaker_and_the_key_learns_only_from_requests_without_one() {
+        let s = Served::new("surface-speakers").await;
+        let data = s.t.data();
+        {
+            let mut settings = crate::chat::load_settings(&data).unwrap();
+            settings.provider = crate::chat::Provider::Api;
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&data, settings).unwrap();
+        }
+        let named = |id: &str, name: &str| MockModel::tool(id, crate::agent::tools::SPEAKER, json!({ "name": name }));
+        let model = MockModel::start(&s.profile(), vec![named("s1", "Valencio"), MockModel::text(&["Memnun oldum Valencio."]), MockModel::text(&["Merhaba."]), MockModel::text(&["Hamle sende."]), MockModel::text(&["Tamam."]), named("s2", "Mert"), MockModel::text(&["Selam Mert."]), MockModel::text(&["Yine selam."]), MockModel::text(&["Selam."])], "Tamam.").await;
+        let key = s.key_id();
+        let ask = |blackshard: Value, user: Option<&str>, text: &str| {
+            let mut body = json!({ "model": "blackshard", "messages": [{ "role": "user", "content": text }] });
+            if !blackshard.is_null() {
+                body["blackshard"] = blackshard;
+            }
+            if let Some(user) = user {
+                body["user"] = json!(user);
+            }
+            s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send()
+        };
+        let seen = || model.requests.lock().unwrap().last().cloned().unwrap_or_default().to_string();
+        let asked = || model.requests.lock().unwrap().len();
+        let unknown = crate::t!("ai.agent.prompt.talking_unknown");
+        let key_speaker = || crate::serve::store::key_speaker(&data.conn().unwrap(), &key).unwrap();
+
+        let first = ask(json!({ "speaker": null }), None, "Merhaba, ben Valencio. Satranç oynayalım mı?").await.unwrap();
+        assert_eq!(first.status(), 200, "{}", first.text().await.unwrap());
+        assert_eq!(key_speaker(), None, "a name learned in one conversation never becomes the key's");
+
+        let second = ask(json!({ "speaker": null }), None, "Selam, ben Kumsal.").await.unwrap();
+        assert_eq!(second.status(), 200);
+        let prompt = seen();
+        assert!(!prompt.contains("Valencio"), "a new conversation on the same key starts with nobody named: {prompt}");
+        assert!(prompt.contains(&unknown), "and the clone is told, as in the app's own chat, that it doesn't know who it is talking with yet: {prompt}");
+
+        let back = ask(json!({ "speaker": "Valencio" }), None, "Hamlemi yaptım.").await.unwrap();
+        assert_eq!(back.status(), 200);
+        let prompt = seen();
+        assert!(prompt.contains("Valencio") && !prompt.contains(&unknown), "the first conversation keeps the name its engram learned");
+
+        let owner = ask(json!({ "speaker": "Valencio" }), Some("Kumsal"), "Benim.").await.unwrap();
+        assert_eq!(owner.status(), 200);
+        let prompt = seen();
+        assert!(prompt.contains("Kumsal") && !prompt.contains("Valencio"), "a name the person set themselves wins over a learned one: {prompt}");
+        assert_eq!(key_speaker(), None);
+
+        let wrong = ask(json!({ "speaker": 7 }), None, "x").await.unwrap();
+        assert_eq!(wrong.status(), 400, "a speaker is a name or null");
+
+        let before = asked();
+        let plain = ask(Value::Null, None, "Ben Mert.").await.unwrap();
+        assert_eq!(plain.status(), 200);
+        let first_call = model.requests.lock().unwrap()[before].to_string();
+        assert!(!first_call.contains(&unknown), "a client without conversations of its own gets no such line: {first_call}");
+        assert_eq!(key_speaker().as_deref(), Some("Mert"), "a client that doesn't name its conversations still has the key remember who uses it");
+        let again = ask(Value::Null, None, "Ben yine geldim.").await.unwrap();
+        assert_eq!(again.status(), 200);
+        assert!(seen().contains("Mert"));
+        let fresh = ask(json!({ "speaker": null }), None, "Merhaba.").await.unwrap();
+        assert_eq!(fresh.status(), 200);
+        assert!(!seen().contains("Mert"), "nor does the key's name reach a conversation that names its own");
+
+        let conn = data.conn().unwrap();
+        let ayse = crate::people::create(&conn, &crate::people::PersonInput { name: "Ayşe Kaya".into(), ..crate::people::PersonInput::default() }, "manual", 1).unwrap();
+        crate::serve::store::set_key_person(&conn, &key, Some(&ayse)).unwrap();
+        let work = crate::serve::store::work_session(&conn, &key, None, 2).unwrap();
+        drop(conn);
+        for (blackshard, user) in [(json!({ "speaker": null }), None), (json!({ "speaker": "Valencio" }), None), (Value::Null, Some("Kumsal"))] {
+            let answer = ask(blackshard, user, "Merhaba.").await.unwrap();
+            assert_eq!(answer.status(), 200);
+            assert_eq!(crate::agent::person::of_session(&data.conn().unwrap(), &work).unwrap().as_deref(), Some(ayse.as_str()), "a key the owner gave to a person stays that person in every conversation");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_key_whose_app_names_its_conversations_drops_an_old_name_and_lists_every_task_its_requests_made() {
+        let s = Served::new("surface-speaker-lists").await;
+        let data = s.t.data();
+        {
+            let mut settings = crate::chat::load_settings(&data).unwrap();
+            settings.provider = crate::chat::Provider::Api;
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&data, settings).unwrap();
+        }
+        let key = s.key_id();
+        let mehmet = {
+            let conn = data.conn().unwrap();
+            crate::serve::store::set_key_speaker(&conn, &key, Some("Valencio")).unwrap();
+            let app_chat = crate::chat::store::create_session(&conn, "Uygulamadaki sohbet", 1).unwrap().id;
+            let author = crate::agent::Author { source: crate::agent::Source::Chat, session: Some(app_chat), speaker: Some("Mehmet".into()) };
+            crate::agent::tasks::create(&conn, &author, &crate::agent::tasks::NewTask { title: "Mehmet'in görevi", details: "", due: None, status: None }, 2).unwrap().id
+        };
+        let task = |id: &str, title: &str| MockModel::tool(id, crate::agent::tasks::CREATE, json!({ "title": title }));
+        let _model = MockModel::start(&s.profile(), vec![task("v", "Valencio'nun görevi"), MockModel::text(&["Tamam Valencio."]), task("k", "Kumsal'ın görevi"), MockModel::text(&["Tamam Kumsal."]), task("n", "İsimsiz görev"), MockModel::text(&["Tamam."])], "Tamam.").await;
+        let ask = |blackshard: Value, user: Option<&str>| {
+            let mut body = json!({ "model": "blackshard", "messages": [{ "role": "user", "content": "Bir görev yaz." }], "blackshard": blackshard });
+            if let Some(user) = user {
+                body["user"] = json!(user);
+            }
+            s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send()
+        };
+        assert_eq!(s.get("/v1/collective/settings").await.0, 403, "a key that carries a name is someone else's");
+
+        assert_eq!(ask(json!({ "speaker": "Valencio" }), None).await.unwrap().status(), 200);
+        assert_eq!(crate::serve::store::key_speaker(&data.conn().unwrap(), &key).unwrap(), None, "an app that names each conversation itself leaves no name on its key, so a name from before stops applying to everything else the key asks");
+        assert_eq!(ask(json!({ "speaker": null }), Some("Kumsal")).await.unwrap().status(), 200);
+        assert_eq!(ask(json!({ "speaker": null }), None).await.unwrap().status(), 200);
+        assert_eq!(s.get("/v1/collective/settings").await.0, 200, "the key is the owner's own connection again");
+
+        let listed = |page: &Value| -> Vec<(String, bool)> {
+            let mut all: Vec<(String, bool)> = page["items"].as_array().unwrap().iter().map(|t| (t["title"].as_str().unwrap().to_string(), t["own"].as_bool().unwrap())).collect();
+            all.sort();
+            all
+        };
+        let made = vec![("Kumsal'ın görevi".to_string(), true), ("Valencio'nun görevi".to_string(), true), ("İsimsiz görev".to_string(), true)];
+        let (status, page) = s.get("/v1/state/tasks").await;
+        assert_eq!(status, 200, "{page}");
+        assert_eq!(listed(&page), made, "every task the key's requests made is listed as its own, whoever each conversation was with, and a task someone made in the app is not: {page}");
+        let kumsal = page["items"].as_array().unwrap().iter().find(|t| t["title"] == "Kumsal'ın görevi").unwrap()["id"].as_str().unwrap().to_string();
+        let (status, done) = s.post(&format!("/v1/tasks/{kumsal}/status"), json!({ "status": "done" })).await;
+        assert_eq!(status, 200, "the key changes a task its own request made: {done}");
+        assert_eq!(s.post(&format!("/v1/tasks/{mehmet}/status"), json!({ "status": "done" })).await.0, 404);
+
+        let conn = data.conn().unwrap();
+        let ayse = crate::people::create(&conn, &crate::people::PersonInput { name: "Ayşe Kaya".into(), ..crate::people::PersonInput::default() }, "manual", 3).unwrap();
+        crate::serve::store::set_key_person(&conn, &key, Some(&ayse)).unwrap();
+        drop(conn);
+        assert_eq!(s.get("/v1/collective/settings").await.0, 403, "a key the owner gave to a person stays that person's");
+        let (_, page) = s.get("/v1/state/tasks").await;
+        assert_eq!(listed(&page), made, "and still sees only its own tasks and nobody else's: {page}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_artifact_an_api_request_writes_belongs_to_that_requests_key() {
+        let s = Served::new("surface-artifact-key").await;
+        let data = s.t.data();
+        {
+            let mut settings = crate::chat::load_settings(&data).unwrap();
+            settings.provider = crate::chat::Provider::Api;
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&data, settings).unwrap();
+        }
+        let (other, in_app) = {
+            let conn = data.conn().unwrap();
+            let other = crate::serve::store::create_key(&conn, "Başka istemci", crate::serve::store::KeyLimits { rate_limit: None, expires_at: None }, 1).unwrap().secret;
+            let app_chat = crate::chat::store::create_session(&conn, "Uygulamadaki sohbet", 1).unwrap().id;
+            let author = crate::agent::Author { source: crate::agent::Source::Chat, session: Some(app_chat), speaker: None };
+            let in_app = crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "document", language: None, title: "Uygulamadaki mektup", content: "# Mektup" }, None, 2).unwrap().id;
+            (other, in_app)
+        };
+        let write = MockModel::tool("a", crate::agent::artifact_tools::CREATE, json!({ "title": "Kumsal'ın mektubu", "kind": "document", "content": "# Merhaba" }));
+        let _model = MockModel::start(&s.profile(), vec![write, MockModel::text(&["Yazdım."])], "Tamam.").await;
+        let body = json!({ "model": "blackshard", "messages": [{ "role": "user", "content": "Bir mektup yaz." }], "user": "Kumsal", "blackshard": { "speaker": null } });
+        let answer = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send().await.unwrap();
+        assert_eq!(answer.status(), 200);
+
+        let (status, page) = s.get("/v1/state/artifacts").await;
+        assert_eq!(status, 200, "{page}");
+        let own = |title: &str| page["items"].as_array().unwrap().iter().find(|a| a["title"] == title).map(|a| (a["id"].as_str().unwrap().to_string(), a["own"].clone()));
+        let (mine, flag) = own("Kumsal'ın mektubu").expect("the artifact the request wrote is listed");
+        assert_eq!(flag, json!(true), "the artifact a request wrote is that key's own: {page}");
+        assert_eq!(own("Uygulamadaki mektup").map(|o| o.1), Some(json!(false)), "one written in the app is not");
+
+        let save = json!({ "content": "# Merhaba\nyeni satır" });
+        let (status, saved) = s.post(&format!("/v1/artifacts/{mine}"), save.clone()).await;
+        assert_eq!(status, 200, "the key saves a new version of what its request wrote: {saved}");
+        assert_eq!(crate::agent::artifacts::get_any(&data.conn().unwrap(), &mine).unwrap().unwrap().version, 2);
+        assert_eq!(s.post(&format!("/v1/artifacts/{in_app}"), save.clone()).await.0, 404, "nor what was written in the app");
+        let theirs = s.http.post(format!("{}/v1/artifacts/{mine}", s.base)).bearer_auth(&other).json(&save).send().await.unwrap();
+        assert_eq!(theirs.status(), 404, "another key never changes it");
+        let deleted = s.http.delete(format!("{}/v1/artifacts/{mine}", s.base)).bearer_auth(&s.secret).send().await.unwrap();
+        assert_eq!(deleted.status(), 200, "and the key may delete it");
+        assert!(crate::agent::artifacts::get_any(&data.conn().unwrap(), &mine).unwrap().is_none());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn collective_conversations_stay_out_of_every_surface() {
         let s = Served::new("surface-mcp-job").await;
         let data = s.t.data();
@@ -4427,5 +4605,62 @@ mod integration {
         assert_eq!(fetch(None, format!("{url}?sig={}", "0".repeat(32))).await.0, 404, "a signature never opens a tool image");
         assert_eq!(fetch(Some(mert.secret.clone()), url.replace(".png", ".jpg")).await.0, 404);
         job.unwrap().finish("", crate::chat::engine::End::Completed, None).await;
+    }
+
+    async fn head_only(base: &str, request: &str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut socket = tokio::net::TcpStream::connect(base.trim_start_matches("http://")).await.unwrap();
+        socket.write_all(request.as_bytes()).await.unwrap();
+        let mut got = vec![0u8; 512];
+        let n = tokio::time::timeout(Duration::from_secs(30), socket.read(&mut got)).await.expect("the answer comes while the body is still being sent").unwrap();
+        String::from_utf8_lossy(&got[..n]).lines().next().unwrap_or_default().to_string()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn bad_input_gets_a_clear_code_and_no_body_is_read_before_the_key_or_token_is_known() {
+        let s = Served::new("surface-limits").await;
+        let host = s.base.trim_start_matches("http://").to_string();
+        for (path, key) in [("/v1/chat/completions", ""), ("/v1/conversations", ""), ("/mcp", ""), ("/v1/chat/completions", "Authorization: Bearer bsk_wrong\r\n"), (&*format!("/hooks/{}", "a".repeat(64)), "")] {
+            let request = format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\n{key}Content-Length: 60000000\r\n\r\n{{\"messages\": [");
+            let status = head_only(&s.base, &request).await;
+            let wanted = if path.starts_with("/hooks/") { "404" } else { "401" };
+            assert!(status.contains(wanted), "{path}: answered {status:?} before the 60 MB body arrived");
+        }
+        let get = |query: &'static str| {
+            let (http, base, secret) = (s.http.clone(), s.base.clone(), s.secret.clone());
+            async move {
+                let r = http.get(format!("{base}/v1/conversations?{query}")).bearer_auth(secret).send().await.expect("the server answers instead of dropping the connection");
+                (r.status().as_u16(), r.json::<Value>().await.unwrap())
+            }
+        };
+        for query in ["offset=18446744073709551615", "offset=9223372036854775808", "offset=-1", "offset=bir"] {
+            let (status, body) = get(query).await;
+            assert_eq!((status, body["error"]["code"].as_str()), (400, Some("invalid_request")), "{query}: {body}");
+            assert_eq!(body["error"]["message"], crate::t!("core.serve.surface.offset_invalid"));
+        }
+        assert_eq!(get("offset=9223372036854775807").await.0, 200, "the largest offset SQLite takes is a valid, empty page");
+        let long = "a".repeat(crate::rules::LOCAL.message_chars as usize + 1);
+        let posted = s.http.post(format!("{}/v1/conversations", s.base)).bearer_auth(&s.secret).json(&json!({ "text": long, "wait": false })).send().await.unwrap();
+        assert_eq!(posted.status().as_u16(), 413);
+        assert_eq!(posted.json::<Value>().await.unwrap()["error"]["code"], "message_too_long");
+        let half = "a".repeat(crate::rules::LOCAL.message_chars as usize / 2 + 1);
+        let completion = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "messages": [{ "role": "user", "content": half }, { "role": "assistant", "content": "tamam" }, { "role": "user", "content": half }] })).send().await.unwrap();
+        assert_eq!(completion.status().as_u16(), 413, "the limit counts every message of the request");
+        assert_eq!(completion.json::<Value>().await.unwrap()["error"]["code"], "message_too_long");
+        let speech = s.http.post(format!("{}/v1/audio/speech", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "input": "a".repeat(crate::rules::LOCAL.speech_input_chars as usize + 1) })).send().await.unwrap();
+        assert_eq!(speech.status().as_u16(), 413);
+        assert_eq!(speech.json::<Value>().await.unwrap()["error"]["code"], "input_too_long");
+        let refused = crate::commands::chat::send_via(s.t.handle(), &s.t.state(), s.t.data(), "a".repeat(32), "a".repeat(crate::rules::LOCAL.message_chars as usize + 1), Vec::new(), None, None, crate::chat::Via::App).await.err().map(|e| e.to_string());
+        assert_eq!(refused, Some(crate::t!("core.commands.chat.message_too_long")), "the desktop path has the same limit");
+    }
+
+    #[test]
+    fn an_internal_failure_answers_a_plain_message_and_never_the_storage_detail() {
+        let refused = crate::serve::surface::Refusal::from(crate::error::AppError::Db(rusqlite::Error::InvalidColumnName("gizli_sutun".into())));
+        assert_eq!((refused.status, refused.code), (500, "internal"));
+        assert_eq!(refused.message, crate::t!("core.serve.internal_error"));
+        assert!(!refused.message.contains("gizli_sutun"));
+        let invalid = crate::serve::surface::Refusal::from(crate::error::AppError::Validation("açık neden".into()));
+        assert_eq!((invalid.status, invalid.message.as_str()), (400, "açık neden"), "a reason meant for the client still reaches it");
     }
 }

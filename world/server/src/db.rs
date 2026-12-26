@@ -260,6 +260,17 @@ const SCHEMA_SPEAKER: &str = "
 ALTER TABLE worlds ADD COLUMN speaker TEXT;
 ";
 
+const SCHEMA_SPEAKERS: &str = "
+ALTER TABLE conversations ADD COLUMN speaker TEXT;
+ALTER TABLE conversations ADD COLUMN speaker_source TEXT;
+UPDATE conversations SET speaker = (SELECT w.speaker FROM worlds w WHERE w.id = conversations.world_id), speaker_source = 'person'
+WHERE id IN (
+    SELECT (SELECT c.id FROM conversations c WHERE c.world_id = w.id AND c.deleted_at IS NULL ORDER BY c.updated_at DESC, c.id DESC LIMIT 1)
+    FROM worlds w WHERE w.speaker IS NOT NULL AND trim(w.speaker) <> ''
+);
+ALTER TABLE worlds DROP COLUMN speaker;
+";
+
 const SCHEMA_LINKS: &str = "
 ALTER TABLE connections ADD COLUMN hooks_linked INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE connections ADD COLUMN mcp_seen INTEGER NOT NULL DEFAULT 0;
@@ -359,6 +370,25 @@ CREATE TABLE books (
 );
 ";
 
+const SCHEMA_GREENHOUSE: &str = "
+ALTER TABLE life_activities ADD COLUMN tended TEXT;
+CREATE TABLE plants (
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    plant TEXT NOT NULL,
+    stage INTEGER NOT NULL,
+    watered_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, plant)
+);
+CREATE TABLE plant_picks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    place TEXT NOT NULL,
+    plant TEXT NOT NULL,
+    picked_at INTEGER NOT NULL
+);
+CREATE INDEX plant_picks_world ON plant_picks (world_id, place, id);
+";
+
 const SCHEMA_TV: &str = "
 ALTER TABLE life_activities ADD COLUMN shown TEXT;
 ";
@@ -417,6 +447,22 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 18,
         sql: SCHEMA_BOOKS,
+    },
+    Migration {
+        version: 19,
+        sql: SCHEMA_GREENHOUSE,
+    },
+    Migration {
+        version: 20,
+        sql: crate::minigames::store::SCHEMA,
+    },
+    Migration {
+        version: 21,
+        sql: crate::minigames::store::DISCARD_UNSTARTED,
+    },
+    Migration {
+        version: 22,
+        sql: SCHEMA_SPEAKERS,
     },
 ];
 
@@ -825,6 +871,8 @@ mod tests {
             "engram_rooms",
             "world_looks",
             "books",
+            "plants",
+            "plant_picks",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))
@@ -992,6 +1040,42 @@ mod tests {
         let expected: Vec<i64> = (1..=MIGRATIONS.len() as i64).collect();
         assert_eq!(versions, expected, "two migrations share a number or one is missing");
         assert!(no_twin_steps(MIGRATIONS).is_ok());
+    }
+
+    #[test]
+    fn a_worlds_one_speaker_moves_to_its_latest_conversation_only_and_the_world_column_goes() {
+        let conn = Connection::open_in_memory().unwrap();
+        let before = MIGRATIONS.iter().position(|m| m.sql == SCHEMA_SPEAKERS).unwrap();
+        migrate(&conn, None, &MIGRATIONS[..before]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO connections (id, name, base_url, mcp_token_hash, created_at) VALUES (1, 'c', 'http://x', 'h', 1);
+             INSERT INTO worlds (id, connection_id, name, created_at, speaker) VALUES (1, 1, '', 1, 'Kumsal'), (2, 1, '', 1, NULL);
+             INSERT INTO conversations (id, world_id, title, created_at, updated_at) VALUES (1, 1, 'a', 1, 10), (2, 1, 'b', 2, 30), (3, 1, 'c', 3, 50), (4, 2, 'd', 4, 60);
+             UPDATE conversations SET deleted_at = 70 WHERE id = 3;",
+        )
+        .unwrap();
+        migrate(&conn, None, MIGRATIONS).unwrap();
+        let speakers: Vec<(i64, Option<String>, Option<String>)> = conn
+            .prepare("SELECT id, speaker, speaker_source FROM conversations ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            speakers,
+            vec![
+                (1, None, None),
+                (2, Some("Kumsal".into()), Some("person".into())),
+                (3, None, None),
+                (4, None, None)
+            ],
+            "only the latest open conversation of that world gets the name"
+        );
+        let gone: i64 = conn
+            .query_row("SELECT count(*) FROM pragma_table_info('worlds') WHERE name = 'speaker'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(gone, 0);
     }
 
     fn table_count(conn: &Connection, names: &[&str]) -> i64 {
@@ -1218,5 +1302,110 @@ mod tests {
         let packed = pack(&text);
         assert!(packed.len() < text.len());
         assert_eq!(unpack(&packed), text);
+    }
+
+    fn user_tables(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name")
+            .unwrap();
+        let names: Vec<String> = stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        names
+            .into_iter()
+            .filter(|name| name != crate::rules::STEPS_TABLE && !names_shadow(conn, name))
+            .collect()
+    }
+
+    fn names_shadow(conn: &Connection, name: &str) -> bool {
+        let virtuals: Vec<String> = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL%'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        virtuals.iter().any(|v| name.starts_with(&format!("{v}_")))
+    }
+
+    fn seed(conn: &Connection, rows: i64) -> Vec<(String, i64)> {
+        conn.execute_batch("PRAGMA foreign_keys = OFF;").unwrap();
+        let mut seeded = Vec::new();
+        for table in user_tables(conn) {
+            let columns: Vec<(String, String)> = conn
+                .prepare(&format!("PRAGMA table_info(\"{table}\")"))
+                .unwrap()
+                .query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            let names = columns.iter().map(|(n, _)| format!("\"{n}\"")).collect::<Vec<_>>().join(", ");
+            let mut inserted = 0;
+            for row in 1..=rows {
+                let values = columns
+                    .iter()
+                    .map(|(name, kind)| {
+                        let kind = kind.to_ascii_uppercase();
+                        if kind.contains("INT") || kind.contains("REAL") {
+                            row.to_string()
+                        } else if kind.contains("BLOB") {
+                            "zeroblob(4)".to_string()
+                        } else if name.contains("json") || name.ends_with("_ids") || name == "data" || name == "args" {
+                            "'{}'".to_string()
+                        } else {
+                            format!("'{name} {row}'")
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if conn.execute(&format!("INSERT INTO \"{table}\" ({names}) VALUES ({values})"), []).is_ok() {
+                    inserted += 1;
+                }
+            }
+            if inserted > 0 {
+                seeded.push((table, inserted));
+            }
+        }
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        seeded
+    }
+
+    fn count(conn: &Connection, table: &str) -> i64 {
+        conn.query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_data_folder_from_every_older_world_opens_after_a_backup_and_keeps_its_rows() {
+        let latest = MIGRATIONS.last().unwrap().version;
+        for from in 1..latest {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join(crate::rules::DB_FILE);
+            let seeded = {
+                private_file(&path).unwrap();
+                let conn = Connection::open(&path).unwrap();
+                let upto: Vec<Migration> = MIGRATIONS
+                    .iter()
+                    .filter(|m| m.version <= from)
+                    .map(|m| Migration {
+                        version: m.version,
+                        sql: m.sql,
+                    })
+                    .collect();
+                migrate(&conn, None, &upto).unwrap();
+                seed(&conn, 3)
+            };
+            assert!(
+                seeded.len() * 2 >= user_tables(&Connection::open(&path).unwrap()).len(),
+                "v{from}: most tables take seed rows: {seeded:?}"
+            );
+            let conn = open(&path).unwrap_or_else(|e| panic!("a v{from} world opens in this version: {e}"));
+            assert_eq!(version(&conn).unwrap(), latest, "v{from} reaches the latest schema");
+            let kept = backups(&path);
+            assert_eq!(kept.len(), 1, "v{from}: one backup is taken before the upgrade");
+            let old = Connection::open(&kept[0]).unwrap();
+            assert_eq!(version(&old).unwrap(), from, "the backup is the v{from} database as it was");
+            for (table, rows) in &seeded {
+                assert_eq!(count(&old, table), *rows, "v{from}: the backup keeps {table}");
+                assert_eq!(count(&conn, table), *rows, "v{from}: the upgrade keeps every row of {table}");
+            }
+        }
     }
 }

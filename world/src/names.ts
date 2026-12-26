@@ -1,5 +1,19 @@
+import { COLD, CORNER_WINES, HOT } from "./items/beverages";
+import { drink as barDrink } from "./items/drinks";
+import { SERVED } from "./items/meals";
+import { DRINKS } from "./items/drinks";
+import { SNACKS } from "./items/snacks";
+
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
+
+function upper(text: string, lang: NameLang): string {
+  return text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
+export function variantNames(kind: string, head: Name, list: readonly { id: string; tr: string; en: string }[]): Record<string, Name> {
+  return Object.fromEntries(list.map((v) => [`${kind}.${v.id}`, { tr: `${head.tr} · ${upper(v.tr, "tr")}`, en: `${head.en} · ${upper(v.en, "en")}` }]));
+}
 
 export const ITEMS: Record<string, Name> = {
   aquarium: { tr: "Akvaryum", en: "Aquarium" },
@@ -16,13 +30,17 @@ export const ITEMS: Record<string, Name> = {
   dna_helix: { tr: "DNA sarmalı", en: "DNA helix" },
   drawing_table: { tr: "Eğimli çizim masası", en: "Drafting table" },
   editing_desk: { tr: "Kurgu masası", en: "Editing desk" },
+  flute: { tr: "Flüt rafı", en: "Flute shelf" },
   fridge: { tr: "Buzdolabı", en: "Fridge" },
   gallery: { tr: "Tablo galerisi", en: "Picture gallery" },
   garden_bench: { tr: "İç bahçe bankı", en: "Garden bench" },
   glass_wall: { tr: "Cam duvar", en: "Glass wall" },
+  guitar: { tr: "Gitar ve sandalye", en: "Guitar and chair" },
   hacker_station: { tr: "Hacker istasyonu", en: "Hacker station" },
   hanging_chair: { tr: "Asılı koltuk", en: "Hanging chair" },
+  harp: { tr: "Arp", en: "Harp" },
   hologram: { tr: "Hologram kaidesi", en: "Hologram pedestal" },
+  in_place: { tr: "Olduğu yer", en: "Where it stands" },
   jump_rope: { tr: "İp atlama alanı", en: "Jump rope area" },
   kanban: { tr: "Kanban panosu", en: "Kanban board" },
   kitchen_island: { tr: "Mutfak adası", en: "Kitchen island" },
@@ -35,6 +53,9 @@ export const ITEMS: Record<string, Name> = {
   obsidian_table: { tr: "Obsidyen sekizgen masa", en: "Obsidian octagonal table" },
   orb_bench: { tr: "Anı küresi tezgâhı", en: "Memory orb bench" },
   orb_cabinet: { tr: "Anı küresi dolabı", en: "Memory orb cabinet" },
+  phone: { tr: "Cep telefonu", en: "Phone" },
+  piano: { tr: "Kuyruklu piyano", en: "Grand piano" },
+  pantry: { tr: "Kiler dolabı", en: "Pantry" },
   planet_model: { tr: "Gezegen maketi", en: "Planet model" },
   plant_wall: { tr: "Bitki duvarı", en: "Plant wall" },
   planter: { tr: "Saksılık", en: "Planter" },
@@ -69,6 +90,8 @@ export const ITEMS: Record<string, Name> = {
   treadmill: { tr: "Koşu bandı", en: "Treadmill" },
   tv: { tr: "Televizyon", en: "Television" },
   typewriter: { tr: "Daktilo", en: "Typewriter" },
+  vanity: { tr: "Makyaj masası", en: "Vanity table" },
+  violin: { tr: "Keman sehpası", en: "Violin stand" },
   wardrobe: { tr: "Gardırop", en: "Wardrobe" },
   washbasin: { tr: "Aynalı lavabo", en: "Mirrored washbasin" },
   washing_machine: { tr: "Çamaşır makinesi", en: "Washing machine" },
@@ -77,8 +100,7 @@ export const ITEMS: Record<string, Name> = {
   whiteboard: { tr: "Beyaz tahta", en: "Whiteboard" },
   window_seat: { tr: "Seyir koltuğu", en: "Window seat" },
   wine_corner: { tr: "Şarap köşesi", en: "Wine corner" },
-  in_place: { tr: "Olduğu yer", en: "Where it stands" },
-  phone: { tr: "Cep telefonu", en: "Phone" },
+  bar_counter: { tr: "Bar tezgahı", en: "Bar counter" },
 };
 
 export const NEEDS: Record<string, Name> = {
@@ -107,9 +129,9 @@ export const ACTIVITIES: Record<string, Name> = {
   yawn: { tr: "Uykulu esneme", en: "Yawning" },
   look_around: { tr: "Etrafa bakınma", en: "Looking around" },
   hands_in_pockets: { tr: "Eller cepte", en: "Hands in pockets" },
-  "sit_brief.bench": { tr: "Kısa oturma · Koridor bankı", en: "Brief sit · Bench" },
-  "sit_brief.sofa": { tr: "Kısa oturma · Köşe koltuk", en: "Brief sit · Sofa" },
-  "sit_brief.window_seat": { tr: "Kısa oturma · Pencere koltuğu", en: "Brief sit · Window seat" },
+  "sit_brief.bench": { tr: "Kısa oturma · Koridor bankı", en: "Brief sit · Corridor bench" },
+  "sit_brief.sofa": { tr: "Kısa oturma · Köşe koltuk", en: "Brief sit · Corner sofa" },
+  "sit_brief.window_seat": { tr: "Kısa oturma · Seyir koltuğu", en: "Brief sit · Window seat" },
   eat: { tr: "Yemek", en: "Meal" },
   drink: { tr: "Su", en: "Water" },
   sleep: { tr: "Uyku", en: "Sleep" },
@@ -136,6 +158,7 @@ export const ACTIVITIES: Record<string, Name> = {
   handheld: { tr: "El konsolu", en: "Handheld game" },
   read: { tr: "Kitap okuma", en: "Reading" },
   wine: { tr: "Şarap", en: "Wine" },
+  bar: { tr: "Bar", en: "Bar" },
   wardrobe: { tr: "Gardırop", en: "Wardrobe" },
   mirror: { tr: "Ayna", en: "Mirror" },
   aquarium: { tr: "Akvaryum", en: "Aquarium" },
@@ -143,6 +166,16 @@ export const ACTIVITIES: Record<string, Name> = {
   telescope: { tr: "Teleskop", en: "Telescope" },
   laundry: { tr: "Çamaşır izleme", en: "Watching the laundry" },
   chess: { tr: "Satranç", en: "Chess" },
+  game_chess: { tr: "Seninle satranç", en: "Chess with you" },
+  board_game: { tr: "Seninle satranç masasında", en: "At the chess table with you" },
+  darts_game: { tr: "Seninle dart tahtasında", en: "At the dartboard with you" },
+  pool_game: { tr: "Seninle bilardo masasında", en: "At the pool table with you" },
+  game_dama: { tr: "Seninle dama", en: "Turkish draughts with you" },
+  game_tavla: { tr: "Seninle tavla", en: "Backgammon with you" },
+  game_darts: { tr: "Seninle dart", en: "Darts with you" },
+  game_pool: { tr: "Seninle bilardo", en: "Pool with you" },
+  game_bowling: { tr: "Seninle bowling", en: "Bowling with you" },
+  game_archery: { tr: "Seninle okçuluk", en: "Archery with you" },
   planet: { tr: "Gezegen maketi", en: "Planet model" },
   gallery: { tr: "Tablo galerisi", en: "Picture gallery" },
   garden: { tr: "İç bahçe", en: "Garden" },
@@ -155,17 +188,33 @@ export const ACTIVITIES: Record<string, Name> = {
   planter: { tr: "Saksılık sulama", en: "Watering the planter" },
   nap: { tr: "Kestirme", en: "Nap" },
   "read.bed": { tr: "Kitap okuma · Yatak", en: "Reading · Bed" },
-  "nap.sofa": { tr: "Kestirme · Köşe koltuk", en: "Nap · Sofa" },
+  "nap.sofa": { tr: "Kestirme · Köşe koltuk", en: "Nap · Corner sofa" },
   "nap.armchair": { tr: "Kestirme · Tekli koltuk", en: "Nap · Armchair" },
   "nap.swivel_chair": { tr: "Kestirme · Döner koltuk", en: "Nap · Swivel chair" },
   "nap.hanging_chair": { tr: "Kestirme · Asılı koltuk", en: "Nap · Hanging chair" },
   "nap.window_seat": { tr: "Kestirme · Seyir koltuğu", en: "Nap · Window seat" },
   tv: { tr: "Televizyon izleme", en: "Watching TV" },
+  guitar: { tr: "Gitar", en: "Guitar" },
+  violin: { tr: "Keman", en: "Violin" },
+  piano: { tr: "Piyano", en: "Piano" },
+  harp: { tr: "Arp", en: "Harp" },
+  flute: { tr: "Flüt", en: "Flute" },
   cigarette: { tr: "Sigara", en: "Cigarette" },
   cigar: { tr: "Puro", en: "Cigar" },
   tea: { tr: "Çay", en: "Tea" },
   turkish_coffee: { tr: "Türk kahvesi", en: "Turkish coffee" },
   ice_cream: { tr: "Dondurma", en: "Ice cream" },
+  face_wash: { tr: "Yüz yıkama", en: "Face wash" },
+  shave: { tr: "Tıraş", en: "Shave" },
+  beard_trim: { tr: "Sakal düzeltme", en: "Beard trim" },
+  hair_comb: { tr: "Saç tarama", en: "Hair combing" },
+  hair_dry: { tr: "Saç kurutma", en: "Hair drying" },
+  face_mask: { tr: "Yüz maskesi", en: "Face mask" },
+  cream: { tr: "Krem sürme", en: "Face cream" },
+  makeup: { tr: "Makyaj", en: "Makeup" },
+  nail_clip: { tr: "Tırnak kesme", en: "Nail clipping" },
+  nail_polish: { tr: "Oje sürme", en: "Nail polish" },
+  perfume: { tr: "Parfüm", en: "Perfume" },
   video_game: { tr: "Konsolda oyun", en: "Console game" },
   arcade: { tr: "Arcade oyunu", en: "Arcade game" },
   pinball: { tr: "Pinball", en: "Pinball" },
@@ -183,6 +232,13 @@ export const ACTIVITIES: Record<string, Name> = {
   robot_lift_up: { tr: "Asansörle çıkış", en: "Up the lift" },
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },
   robot_lift_down: { tr: "Depoya iniş", en: "Down to storage" },
+  ...variantNames("snack", { tr: "Atıştırma", en: "Snack" }, SNACKS.filter((s) => s.menu === "snack")),
+  ...variantNames("fruit", { tr: "Meyve", en: "Fruit" }, SNACKS.filter((s) => s.menu === "fruit")),
+  ...variantNames("drink", { tr: "İçecek", en: "Drink" }, COLD),
+  ...variantNames("coffee", { tr: "Kahve", en: "Coffee" }, HOT),
+  ...variantNames("wine", { tr: "Şarap", en: "Wine" }, CORNER_WINES.map((id) => barDrink(id)!)),
+  ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
+  ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 
 export const TOOLS: Record<string, Name> = {
@@ -245,6 +301,7 @@ export const TOOLS: Record<string, Name> = {
   proactive_update: { tr: "Uyanma ayarı", en: "Wake setting" },
   chat_history: { tr: "Sohbet geçmişi", en: "Chat history" },
   wake_settings: { tr: "Uyanma ayarları", en: "Wake settings" },
+  game: { tr: "Oyunda hamle", en: "A move in a game" },
   live: { tr: "Evrende yaşama", en: "Living in the world" },
   activity: { tr: "Etkinlik kaydı", en: "Activity record" },
   task_create: { tr: "Görev oluşturma", en: "Create a task" },
@@ -303,7 +360,7 @@ export function baseId(id: string): string {
   return SURFACES.includes(id.slice(dot + 1)) && TOOLS[head] ? head : id;
 }
 
-export const WORLD_TOOLS = ["live", "activity", "chat_history", "wake_settings"];
+export const WORLD_TOOLS = ["live", "activity", "chat_history", "wake_settings", "game"];
 
 export function worldTool(id: string): string | null {
   const bare = id.slice(id.lastIndexOf("__") + (id.includes("__") ? 2 : 0));

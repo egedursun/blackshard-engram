@@ -10,6 +10,7 @@ import { angleGap } from "../../src/items/place";
 import { ISO } from "../../src/scene/camera";
 import { spot } from "../../src/anim/spots";
 import { runFor, staticSolids } from "./harness";
+import type { DressView } from "../../src/protocol/DressView";
 
 export const QUALITY = {
   fps: 10,
@@ -23,6 +24,8 @@ export const QUALITY = {
   seam: 0.035,
   settle: 0.1,
   rising: 0.3,
+  footStep: 0.01,
+  footStill: 0.1,
 };
 
 export type Quality = { limits: string[]; squats: string[]; facing: number; occluded: number; frames: number; seam: number };
@@ -33,8 +36,8 @@ function supported(pelvis: THREE.Vector3, tops: THREE.Box3[]): boolean {
   return tops.some((b) => pelvis.x >= b.min.x - 0.05 && pelvis.x <= b.max.x + 0.05 && pelvis.z >= b.min.z - 0.05 && pelvis.z <= b.max.z + 0.05 && b.max.y <= pelvis.y + 0.02 && b.max.y >= pelvis.y - QUALITY.seatGap);
 }
 
-export function quality(m: MoveDef, item: string | null, body: BodyType): Quality {
-  const run = runFor(m, item, { body, loops: 2 });
+export function quality(m: MoveDef, item: string | null, body: BodyType, dress: DressView | null = null): Quality {
+  const run = runFor(m, item, { body, loops: Math.max(2, dress?.beats.length ?? 0), dress });
   const rig = buildRig(lookFor(body));
   const scene = new THREE.Group();
   scene.add(rig.root);
@@ -76,9 +79,14 @@ export function quality(m: MoveDef, item: string | null, body: BodyType): Qualit
     const standing = af.pose.hips[1] > QUALITY.standing && !moving;
     const curl = j.spine[0] + j.chest[0];
     if (standing && curl > QUALITY.curl && !out.limits.some((x) => x.startsWith("curl"))) out.limits.push(`curl ${(curl * D).toFixed(0)}° at ${t.toFixed(1)}`);
+    const before = run.actor.at(t - QUALITY.footStep).frame.feet;
+    const after = run.actor.at(t + QUALITY.footStep).frame.feet;
     for (const side of ["L", "R"] as const) {
       const foot = af.frame.feet[side];
-      const planted = foot && foot.p[1] < 0.075;
+      const a = before[side];
+      const b = after[side];
+      const still = !!a && !!b && Math.abs(b.p[1] - a.p[1]) / (2 * QUALITY.footStep) < QUALITY.footStill;
+      const planted = foot && foot.p[1] < 0.075 && still;
       const knee = j[`shin.${side}`][0];
       if (standing && planted && knee > QUALITY.knee && !out.limits.some((x) => x.startsWith("knee"))) out.limits.push(`knee ${(knee * D).toFixed(0)}° standing at ${t.toFixed(1)}`);
     }

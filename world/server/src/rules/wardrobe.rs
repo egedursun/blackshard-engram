@@ -129,6 +129,7 @@ pub const TSHIRT: &str = "tshirt";
 pub const TROUSERS: &str = "trousers";
 pub const TRAINERS: &str = "trainers";
 pub const NO_SOCKS: &str = "no_socks";
+pub const BAREFOOT: &str = "barefoot";
 
 pub const COLOURS: [Swatch; 12] = [
     Swatch {
@@ -450,12 +451,12 @@ pub const PIECES: [Piece; 39] = [
     piece("dress", "elbise", "dress", Slot::OnePiece, true, true, Modelled::No),
     piece("jumpsuit", "tulum", "jumpsuit", Slot::OnePiece, true, true, Modelled::No),
     piece("bathrobe", "bornoz", "bathrobe", Slot::OnePiece, true, true, Modelled::No),
-    piece(TSHIRT, "tişört", "T-shirt", Slot::Top, true, true, Modelled::UnderOuter),
-    piece("long_sleeve", "uzun kollu", "long-sleeved top", Slot::Top, true, true, Modelled::No),
-    piece("shirt", "gömlek", "shirt", Slot::Top, true, true, Modelled::No),
-    piece("sweater", "kazak", "sweater", Slot::Top, true, true, Modelled::No),
-    piece("hoodie", "kapüşonlu", "hoodie", Slot::Top, true, true, Modelled::No),
-    piece("tank_top", "atlet", "tank top", Slot::Top, true, true, Modelled::No),
+    piece(TSHIRT, "tişört", "T-shirt", Slot::Top, true, true, Modelled::Yes),
+    piece("long_sleeve", "uzun kollu", "long-sleeved top", Slot::Top, true, true, Modelled::Yes),
+    piece("shirt", "gömlek", "shirt", Slot::Top, true, true, Modelled::Yes),
+    piece("sweater", "kazak", "sweater", Slot::Top, true, true, Modelled::Yes),
+    piece("hoodie", "kapüşonlu", "hoodie", Slot::Top, true, true, Modelled::Yes),
+    piece("tank_top", "atlet", "tank top", Slot::Top, true, true, Modelled::Yes),
     piece(JACKET, "ceket", "jacket", Slot::Outer, true, true, Modelled::Yes),
     piece("jeans", "kot", "jeans", Slot::Bottom, true, true, Modelled::No),
     piece(TROUSERS, "kumaş pantolon", "trousers", Slot::Bottom, true, true, Modelled::Yes),
@@ -469,7 +470,7 @@ pub const PIECES: [Piece; 39] = [
     piece("heels", "topuklu", "heels", Slot::Shoes, true, false, Modelled::No),
     piece("sandals", "sandalet", "sandals", Slot::Shoes, true, false, Modelled::No),
     piece("slippers", "terlik", "slippers", Slot::Shoes, true, false, Modelled::No),
-    piece("barefoot", "çıplak ayak", "bare feet", Slot::Shoes, false, false, Modelled::No),
+    piece(BAREFOOT, "çıplak ayak", "bare feet", Slot::Shoes, false, false, Modelled::No),
     piece(NO_SOCKS, "çorapsız", "no socks", Slot::Socks, false, false, Modelled::Yes),
     piece("short_socks", "kısa çorap", "short socks", Slot::Socks, true, false, Modelled::No),
     piece("long_socks", "uzun çorap", "long socks", Slot::Socks, true, false, Modelled::No),
@@ -548,15 +549,15 @@ pub const SLIM: [Delta; 9] = [
 ];
 
 pub const LARGE: [Delta; 9] = [
-    delta("neck", 1.1, 1.1),
-    delta("chest", 1.04, 1.08),
-    delta("waist", 1.03, 1.06),
-    delta("hips", 1.04, 1.08),
+    delta("neck", 1.12, 1.12),
+    delta("chest", 1.12, 1.16),
+    delta("waist", 1.2, 1.24),
+    delta("hips", 1.12, 1.14),
     delta("shoulder", 1.1, 1.1),
-    delta("upperArm", 1.1, 1.06),
-    delta("forearm", 1.06, 1.0),
-    delta("thigh", 1.08, 1.04),
-    delta("shin", 1.06, 1.04),
+    delta("upperArm", 1.16, 1.16),
+    delta("forearm", 1.12, 1.12),
+    delta("thigh", 1.16, 1.16),
+    delta("shin", 1.1, 1.1),
 ];
 
 pub const BUILDS: [Build; 3] = [
@@ -671,3 +672,18 @@ pub const TRAINER_SOLE: &str = "#eef1f5";
 pub const LIGHTER_PERMILLE: u32 = 120;
 pub const DEEPER_PERMILLE: u32 = 160;
 pub const STUBBLE_PERMILLE: u32 = 300;
+pub const STAND_BACK_PERMILLE: u32 = 1000;
+pub const BELLY_OUT_PERMILLE: u32 = 500;
+pub const BELLY_WIDTH_PERMILLE: u32 = 880;
+pub const BELLY_HEIGHT_PERMILLE: u32 = 800;
+pub const BELLY_DROP_PERMILLE: u32 = 100;
+pub const BELLY_SINK_PERMILLE: u32 = 150;
+pub const ARM_BULK_PERMILLE: u32 = 900;
+
+pub const HAIR: &str = "hair";
+pub const BEARD: &str = "beard";
+pub const DRESS_ANIM: &str = "wardrobe";
+pub const DRESS_ORDER: [&str; 11] = ["one_piece", "top", "outer", "bottom", "socks", "shoes", HAIR, BEARD, "extra", "head", "eyewear"];
+pub const DRESS_SWAP_PERMILLE: i64 = 560;
+pub const BROWSE_BEATS: i64 = 2;
+pub const DRESSING: &str = "dressing";

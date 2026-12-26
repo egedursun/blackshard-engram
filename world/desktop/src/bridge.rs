@@ -30,6 +30,7 @@ pub const COMMANDS: &[&str] = &[
     "screen_open_link",
     "screen_language",
     "screen_autostart",
+    "screen_blackshard_front",
 ];
 pub const CAPABILITY: &str = "screen";
 pub use engram_world_server::rules::{ADMIN_FILE, ADMIN_HEADER};
@@ -534,6 +535,16 @@ fn screen_autostart<R: Runtime>(app: AppHandle<R>, bridge: State<'_, Bridge>, re
 }
 
 #[tauri::command]
+fn screen_blackshard_front<R: Runtime>(app: AppHandle<R>, connection: i64) -> bool {
+    let base = app
+        .try_state::<crate::server::Running>()
+        .and_then(|r| r.app())
+        .and_then(|a| a.link(connection))
+        .map(|l| l.base_url);
+    base.is_some_and(|base| crate::front::bring(&base))
+}
+
+#[tauri::command]
 fn screen_open_link<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
     let target = openable(&url).ok_or_else(|| "refused".to_string())?;
     app.opener().open_url(target.as_str(), None::<&str>).map_err(|e| e.to_string())
@@ -551,7 +562,8 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         screen_key_status,
         screen_open_link,
         screen_language,
-        screen_autostart
+        screen_autostart,
+        screen_blackshard_front
     ]
 }
 

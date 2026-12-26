@@ -1,6 +1,6 @@
 use super::life::Phase;
 use super::{asleep_agent, Actor, Stage};
-use crate::here::{Doing, Robot, RobotDoing, Seen};
+use crate::here::{Doing, Fleet, Opponent, Robot, RobotDoing, Seen, Waiting};
 use crate::layout::house;
 use crate::protocol::Point;
 use crate::rules::AGENT;
@@ -32,6 +32,30 @@ impl Stage {
             title: a.title.clone(),
             at: a.position(now),
             doing,
+            bay: a.dock,
+            job: a.job.is_some() && a.back.is_none(),
+        }
+    }
+
+    fn fleet(&self) -> Fleet {
+        let opponent = self.life.opponent.as_ref().and_then(|aid| self.actors.get(aid)).and_then(|a| {
+            Some(Opponent {
+                bay: a.dock?,
+                item: self.life.running.as_ref().and_then(|r| r.copy).map(|c| c.id.as_str())?,
+                seated: a.playing.as_ref().is_some_and(|p| p.seat.is_some()),
+            })
+        });
+        Fleet {
+            bays: self.docks.len(),
+            idle: self.docks.iter().filter(|d| d.occupied).count(),
+            opponent,
+        }
+    }
+
+    fn waiting(&self) -> Waiting {
+        Waiting {
+            ahead: self.life.running.as_ref().map(|a| (a.kind.name, a.variant)),
+            queue: self.life.queue.iter().map(|a| (a.kind.name, a.variant)).collect(),
         }
     }
 
@@ -45,7 +69,11 @@ impl Stage {
         robots.sort_by(|a, b| a.0.cmp(b.0));
         let robots: Vec<Robot> = robots.into_iter().map(|(_, r)| r).collect();
         let Some(agent) = self.actors.get(AGENT) else {
-            return Seen { robots, ..asleep(now) };
+            return Seen {
+                robots,
+                fleet: self.fleet(),
+                ..asleep(now)
+            };
         };
         let at = agent.position(now);
         let act = self.life.running.as_ref();
@@ -55,7 +83,18 @@ impl Stage {
             let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
             (Doing::Walking { to: Some(to) }, goal)
         } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
-            (Doing::Life(a.kind.name), act_item)
+            let food = a.variant.filter(|v| {
+                crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some())
+            });
+            let sip = a.variant.filter(|v| crate::text::here::doing_named(a.kind.name, v).is_some());
+            let dressing = a.wear.as_ref().is_some_and(|d| !d.beats.is_empty());
+            let doing = match (food, sip) {
+                _ if dressing => Doing::Life(crate::rules::wardrobe::DRESSING),
+                (Some(f), _) => Doing::Eating(f),
+                (None, Some(v)) => Doing::Drinking(a.kind.name, v),
+                (None, None) => Doing::Life(a.kind.name),
+            };
+            (doing, act_item)
         } else if playing.is_some_and(|p| p.id == crate::life::CRYO_IN) {
             (Doing::Cryo, house().copies_of(crate::rules::AGENT_HOME).next().map(|i| i.id.as_str()))
         } else if let Some(seat) = playing.and_then(|p| p.seat) {
@@ -72,6 +111,8 @@ impl Stage {
             robots,
             drunk: self.drunk_level(now),
             books: self.life.books.clone(),
+            fleet: self.fleet(),
+            waiting: self.waiting(),
         }
     }
 }
@@ -85,6 +126,17 @@ pub fn asleep(now: i64) -> Seen {
         robots: Vec::new(),
         drunk: 0,
         books: Vec::new(),
+        fleet: docked(),
+        waiting: Waiting::default(),
+    }
+}
+
+fn docked() -> Fleet {
+    let bays = house().copies_of(crate::rules::ROBOT_HOME).count();
+    Fleet {
+        bays,
+        idle: bays,
+        opponent: None,
     }
 }
 
@@ -139,7 +191,7 @@ mod tests {
             &crate::calendar::calendar_at(1_000, None),
             &RULES,
         );
-        assert_eq!(lines.tr.iter().rev().nth(3).unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
+        assert!(lines.tr.iter().any(|l| l == "Odadaki robotlar: “Raporları derle”: yürüyor."), "{:?}", lines.tr);
         assert_eq!(st.seen(20_000).robots[1].doing, RobotDoing::Standing);
     }
 

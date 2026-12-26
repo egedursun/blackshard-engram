@@ -155,7 +155,7 @@ pub async fn task_status<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &s
     {
         let conn = access.data.conn()?;
         let task = crate::agent::tasks::get_any(&conn, id)?.ok_or_else(missing)?;
-        if !task.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)) {
+        if !access.owns_task(&conn, &task) {
             return Err(missing());
         }
     }
@@ -260,7 +260,7 @@ fn own_artifact(access: &Access, id: &str) -> Done<()> {
         return Err(missing());
     }
     let artifact = crate::agent::artifacts::get_any(&conn, id)?.ok_or_else(missing)?;
-    if artifact.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)) {
+    if access.owns_artifact(&conn, &artifact) {
         Ok(())
     } else {
         Err(missing())
@@ -297,7 +297,7 @@ pub async fn artifact_delete<R: Runtime>(app: &AppHandle<R>, access: &Access, id
 }
 
 pub fn made(access: &Access, args: &Value) -> Done<Value> {
-    let offset = number(args, "offset").unwrap_or(0) as usize;
+    let offset = super::surface::offset(args)?;
     let limit = number(args, "limit").unwrap_or(super::surface::PAGE).clamp(1, super::surface::MAX_LIST as u64) as usize;
     let conn = access.data.conn()?;
     let mine: Vec<Value> = crate::tools::computer::made::all(&conn)?
@@ -324,7 +324,7 @@ pub fn made(access: &Access, args: &Value) -> Done<Value> {
         .collect();
     let total = mine.len();
     let items: Vec<Value> = mine.into_iter().skip(offset).take(limit).collect();
-    let shown = offset + items.len();
+    let shown = offset.saturating_add(items.len());
     Ok(json!({ "items": items, "total": total, "next_offset": (shown < total).then_some(shown) }))
 }
 

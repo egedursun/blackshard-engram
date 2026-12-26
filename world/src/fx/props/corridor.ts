@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const CAN = { body: 0.11, height: 0.15, top: -0.05, handle: 0.05, spout: [0, -0.04, 0.21] as [number, number, number] };
 export const PIECE = { r: 0.014, h: 0.05 };
@@ -14,6 +15,12 @@ function g(name: string): THREE.Group {
 function piece(color: () => THREE.MeshStandardMaterial): THREE.Group {
   const o = g("chess_piece");
   put(o, G.lathe("prop.chess.piece", [[0, 0], [PIECE.r, 0], [PIECE.r, 0.005], [0.008, 0.012], [0.006, 0.036], [0.01, 0.042], [0.007, PIECE.h], [0, PIECE.h + 0.004]], 16), color(), [0, -0.02, 0]);
+  return o;
+}
+
+function disc(name: string, color: () => THREE.MeshStandardMaterial, r: number, h: number): THREE.Group {
+  const o = g(`${name}_piece`);
+  put(o, G.cyl(r, r, h, 20), color(), [0, -0.02 + h / 2, 0]);
   return o;
 }
 
@@ -34,4 +41,10 @@ export const PROPS: Record<string, PropBuild> = {
   },
   chess_white: () => piece(M.white),
   chess_black: () => piece(M.ink),
+  dama_white: () => disc("dama", M.white, 0.015, 0.007),
+  dama_black: () => disc("dama", M.ink, 0.015, 0.007),
+  checker_white: () => disc("checker", M.white, 0.0115, 0.006),
+  checker_black: () => disc("checker", M.ink, 0.0115, 0.006),
 };
+
+addProps(PROPS);
