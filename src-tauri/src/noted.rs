@@ -47,6 +47,7 @@ pub fn failed(site: &'static str, kind: &str) {
     crate::logs::line("store_failed", &[("site", site.into()), ("kind", kind.into())]);
 }
 
+#[cfg(test)]
 pub fn failures() -> u64 {
     FAILURES.load(Ordering::SeqCst)
 }
