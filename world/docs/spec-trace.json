@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:752",
+     "at": "src/panel/strings.ts:754",
      "has": "approvalWaitOne:"
     }
    ],
@@ -8214,7 +8214,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:172",
+     "at": "src/panel/strings.ts:174",
      "has": "deleteBody:"
     },
     {
@@ -16177,7 +16177,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:455",
+     "at": "src/panel/strings.ts:457",
      "has": "stepPersonMore:"
     }
    ],
@@ -24593,7 +24593,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:173",
+     "at": "src/panel/strings.ts:175",
      "has": "deleteEngram:"
     }
    ],

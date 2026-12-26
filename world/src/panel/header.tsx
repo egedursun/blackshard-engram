@@ -13,7 +13,7 @@ import { useHeaderFold } from "../ui/header-fold";
 import { useController, usePanel, useTr } from "./hooks";
 import { nameOf } from "./engram";
 import { say } from "./strings";
-import { blackshardOf, COPY } from "./blackshard";
+import { blackshardOf, COPY, stepsOf } from "./blackshard";
 
 type Tone = "ok" | "warn" | "bad" | "idle";
 
@@ -41,7 +41,7 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
   const shortKey = socket === "open" ? "socketOpenShort" : netOff ? "socketNetOffShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
   const hooks = connection?.hooks ?? "unknown";
   const blackshard = blackshardOf(connection);
-  const copy = blackshard === "ready" ? null : COPY[blackshard];
+  const copy = blackshard === "ready" || stepsOf(connection) ? null : COPY[blackshard];
   const trouble = hooks === "setup" || hooks === "reconnect" ? hooks : null;
   const troubleFull = trouble && (connection?.warning ? say(lang, connection.warning) : tr(trouble === "setup" ? "stepHooks" : "stepHooksReconnect"));
   const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : copy ? copy.tone : hooks === "linked" ? "ok" : "warn";

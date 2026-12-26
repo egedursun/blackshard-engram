@@ -525,7 +525,7 @@ function eatenOf(r: Pick<ActivityRecord, "name" | "input">): Snack | null {
   return s && s.menu === head ? s : null;
 }
 
-function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
+function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null }, lang: Lang): string {
   const poured = pouredLine(r, lang);
   if (poured) return poured;
   const eaten = eatenOf(r);
@@ -535,7 +535,8 @@ function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string 
   if (meal) return meal;
   const variant = tail ?? variantOf(r.input);
   const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;
-  const found = lineOf(table, head, variant) ?? lineOf(LIFE_LINES, head, variant) ?? table[head] ?? LIFE_LINES[head];
+  const seat = r.item ? (house.items.find((i) => i.id === r.item)?.item ?? null) : null;
+  const found = lineOf(table, head, variant) ?? lineOf(LIFE_LINES, head, variant) ?? lineOf(table, head, seat) ?? lineOf(LIFE_LINES, head, seat) ?? table[head] ?? LIFE_LINES[head];
   return found ? found[lang] : (LIFE_LINES[r.name]?.[lang] ?? fill(OTHER, lang, null));
 }
 
@@ -590,7 +591,7 @@ function shownOf(r: Pick<ActivityRecord, "name"> & Shown, lang: Lang): string | 
   return x ? shorten(x) : null;
 }
 
-export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null }, lang: Lang): string {
+export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null; item?: string | null }, lang: Lang): string {
   const isTool = r.kind === "tool" && !LIFE_LINES[r.name];
   const base = isTool ? toolLine(r, lang) : lifeLine(r, lang);
   const book = isTool ? null : bookOf(r, lang);
