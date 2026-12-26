@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 
-import type { AimIn, GameKind, GamePane, ServerEnvelope, Text } from "../../protocol";
+import type { AimIn, GameKind, GameOptions, GamePane, ServerEnvelope, Text } from "../../protocol";
 import { GameError, gameApi, type GameApi, type GameVerb } from "./api";
 import { cuesFor, type GameCue } from "./cues";
 
@@ -150,8 +150,8 @@ export class GameStore {
     }
   }
 
-  start(kind: GameKind, color: "white" | "black" | null, conversation: number | null): Promise<boolean> {
-    return this.run(() => this.api.start({ kind, ...(color ? { color } : {}), ...(conversation !== null ? { conversation_id: conversation } : {}) })).then((ok) => {
+  start(kind: GameKind, color: "white" | "black" | null, conversation: number | null, options?: GameOptions): Promise<boolean> {
+    return this.run(() => this.api.start({ kind, ...(color ? { color } : {}), ...(conversation !== null ? { conversation_id: conversation } : {}), ...(options ? { options } : {}) })).then((ok) => {
       if (ok) this.set({ picking: null });
       return ok;
     });

@@ -1,27 +1,20 @@
-import { Suspense, createContext, lazy, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Coachmark, Needs, NEED_ORDER, StatusCard, type NeedMeter } from "../ui/status-card";
 import { needName } from "../names";
 import { phraseOf, robotsLine, robotsWaitLine, STATES } from "../presence/phrases";
-import { EMPTY, PresenceStore, type Presence } from "../presence/store";
+import type { Presence } from "../presence/store";
+import { usePresence } from "./presence-context";
 import { useController, usePanel, useTr } from "./hooks";
 import type { Lang } from "./strings";
 import { aboutEngram, useEngram } from "./engram";
-import { useLookPortrait } from "./portrait";
 import { SeasonChip, dayOf } from "../ui/season-chip";
 import type { CalendarView } from "../protocol";
 
 export const COACH_KEY = "engram-world-coach-seen";
 const ChoresSlot = lazy(() => import("./chores").then((m) => ({ default: m.ChoresSlot })));
 const WAITING_TOOLS = new Set(["agent_wait", "agent_status"]);
-
-export const PresenceContext = createContext<PresenceStore | null>(null);
-
-export function usePresence(): Presence {
-  const store = useContext(PresenceContext);
-  return useSyncExternalStore(store?.subscribe ?? (() => () => {}), store?.get ?? (() => EMPTY));
-}
 
 export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" | "closed" = "open"): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean; asking?: boolean } {
   if (socket === "closed") return { text: STATES.offline[lang], tone: "quiet" };
@@ -98,7 +91,6 @@ export function StatusLayer() {
   const presence = usePresence();
   const coach = useCoach();
   const engram = useEngram();
-  const portrait = useLookPortrait();
   if (phase !== "open") return null;
   const doing = doingOf(presence, lang, socket);
   const meters = metersOf(presence, lang);
@@ -114,7 +106,7 @@ export function StatusLayer() {
       <div data-status-slot className="pointer-events-none fixed top-4 left-4 z-[5] flex flex-col items-start gap-2">
         <StatusCard
           name={name}
-          photo={portrait ?? engram?.photo}
+          photo={engram?.photo}
           about={engram ? aboutEngram(engram, lang) : undefined}
           doing={doing.text}
           tone={doing.tone}

@@ -2,4 +2,4 @@
 import type { ArrowView } from "./ArrowView";
 import type { Player } from "./Player";
 
-export type ArcheryEnd = { by: Player, arrows: Array<ArrowView>, };
+export type LastArrow = { by: Player, arrow: ArrowView, };

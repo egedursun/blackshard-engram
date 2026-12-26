@@ -149,15 +149,15 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 | Chess | Classic rules: checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient material. |
 | Turkish draughts (dama) | Straight moves, compulsory and longest captures. |
 | Backgammon (tavla) | World rolls the dice; a gammon is two points. |
-| Darts | 301, three darts a visit, finishing on exactly zero; a bust resets the visit. |
+| Darts | 301 or 501 at the real 2.37 m oche, three darts a visit; the last dart must land in a double or the inner bull, and going below zero, leaving 1 or reaching zero any other way is a bust that resets the visit. |
 | Pool | 8-ball with groups and fouls. |
 | Bowling | 10 frames, strikes and spares. |
-| Archery | 9 metres, 4 ends of 3 arrows; a tie goes to whoever has more inner tens. |
+| Archery | 50 metres on the World Archery set system: sets of 3 arrows, 2 set points for a set won and 1 each for a tied set, first to 6; at 5–5 one arrow each decides, the closer to the centre winning. The wind changes every set. |
 
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.
 - Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met.
-- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table.
+- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table. Darts and archery are 3D views in the pane: move the mouse to aim, hold to charge the throw or draw the bow, and release; every throw and arrow, yours and the engram's, carries a person's natural hand error. The engram's turn can be skipped with Skip or Enter.
 - Finished games go into the activity log, and the engram remembers them.
 
 <p align="center">
