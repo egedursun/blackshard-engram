@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:200",
+     "at": "src/panel/message-row.tsx:201",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -4261,7 +4261,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:240",
+     "at": "src/panel/message-row.tsx:241",
      "has": "robotsReported"
     }
    ],
@@ -7509,11 +7509,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:409",
+     "at": "src/panel/conversation.tsx:412",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:404",
+     "at": "src/panel/conversation.tsx:407",
      "has": "function Warning"
     }
    ],
@@ -7891,7 +7891,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:451",
+     "at": "src/panel/conversation.tsx:454",
      "has": "export function Conversation"
     },
     {
@@ -7899,7 +7899,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:350",
+     "at": "src/panel/conversation.tsx:353",
      "has": "function Queue"
     },
     {
@@ -8770,7 +8770,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:69",
+     "at": "src/panel/message-row.tsx:70",
      "has": "function ErrorNote"
     }
    ],
@@ -13588,14 +13588,34 @@
     {
      "at": "server/src/prefs.rs:138",
      "has": "pub sound: bool,"
+    },
+    {
+     "at": "src/panel/sound.ts:107",
+     "has": "(p) => (sounds.enabled = p.sound),"
+    },
+    {
+     "at": "src/panel/games/skill3d/sound.ts:35",
+     "has": "return catalogue !== null && sounds.enabled;"
+    },
+    {
+     "at": "src/panel/mix.tsx:77",
+     "has": "engine.setMaster(v)"
+    },
+    {
+     "at": "src/audio/engine.ts:315",
+     "has": "setMaster(value: number): void {"
     }
    ],
    "rust": [
     "server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "The sound preference is stored and toggled, but the screen plays no sound for it to mute."
+   "vitest": [
+    "tests/sfx/director.test.ts::goes silent when the master slider is turned to zero, every sound effect category included",
+    "tests/sfx/director.test.ts::routes every category's sources through its own bus, which only that category's slider moves",
+    "tests/ui/skill3d-sound.test.tsx::plays a known cue through the world mix once it is loaded, and respects the sound setting",
+    "tests/ui/game-sounds.test.tsx::loads the cues once a game is on, then plays each moment's sounds through the world mix"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.1-01",
@@ -15370,7 +15390,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:404",
+     "at": "src/panel/conversation.tsx:407",
      "has": "function Warning"
     }
    ],
@@ -24875,11 +24895,6 @@
    "id": "R16-16",
    "owner": "manual",
    "note": "Frame time is measured by hand on a mid-range laptop (a CI frame budget is not reliable): see docs/manual-checks.md#r16-16."
-  },
-  {
-   "id": "R16-19",
-   "owner": "world-live",
-   "note": "The sound preference is stored and toggled, and the live screen is server driven, but it plays no sound yet, so there is nothing to mute."
   },
   {
    "id": "R16.2-34",

@@ -19,6 +19,7 @@ import { KeyPersonNote, SpeakerField, SpeakerPending } from "../ui/chat/speaker-
 import { useUi } from "../ui/i18n";
 import { Delayed, ListSkeleton, ValueSkeleton } from "../ui/skeleton";
 import { EngramAvatar } from "../ui/engram-avatar";
+import { useLookPortrait } from "./portrait";
 import { cn } from "../ui/utils";
 import { useNarrow } from "../ui/use-narrow";
 import { Composer } from "./composer";
@@ -122,6 +123,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const S = ui.speaker;
   const unread = usePanel((p) => p.state.unread);
   const engram = useEngram();
+  const portrait = useLookPortrait();
   const engramName = usePanel(nameOf);
   const avatarName = engramName || "Engram";
   const shown = title || tr("fresh");
@@ -156,7 +158,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         <TitleEdit key={renaming} id={renaming} title={shown} />
       ) : (
         <>
-          <EngramAvatar name={avatarName} photo={engram?.photo} enlarge={ui.media.enlarge(avatarName)} className="ml-1 size-8 rounded-full text-[12px]" />
+          <EngramAvatar name={avatarName} photo={portrait ?? engram?.photo} enlarge={ui.media.enlarge(avatarName)} className="ml-1 size-8 rounded-full text-[12px]" />
           <div className="min-w-0 flex-1 pl-1" onDoubleClick={() => selected !== null && c.startRename(selected)}>
             <h2 data-conversation-title title={shown} className="truncate text-[14px] leading-5 font-semibold tracking-[-0.005em] text-foreground">
               {shown}
@@ -193,6 +195,7 @@ function Fresh() {
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const engram = useEngram();
+  const portrait = useLookPortrait();
   const name = usePanel(nameOf);
   const ui = useUi();
   const speaker = usePanel((p) => p.speakerOf(p.state.selected)?.name ?? null);
@@ -201,7 +204,7 @@ function Fresh() {
     <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[10vh] text-center">
       <span className="relative grid size-20 place-items-center">
         <span className="absolute inset-0 rounded-[22px] bg-gradient-to-br from-brand-violet/45 to-brand-cyan/35 blur-xl" />
-        <EngramAvatar name={name || "Engram"} photo={engram?.photo} enlarge={ui.media.enlarge(name || "Engram")} className="relative size-20 rounded-[22px] text-[26px]" />
+        <EngramAvatar name={name || "Engram"} photo={portrait ?? engram?.photo} enlarge={ui.media.enlarge(name || "Engram")} className="relative size-20 rounded-[22px] text-[26px]" />
       </span>
       <h2 data-fresh-greeting className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">
         {name ? (

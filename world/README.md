@@ -98,7 +98,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 **Also included**
 
 - **Books and TV.** 91 Turkish and world classics in 23 genres that keep their place, and 17 TV channels with named programmes; the news shows headlines from the engram's own world.
-- **Music and sound.** 175 freely licensed tracks: 161 for the living room's music player across 20 genres and 14 for a quiet background score that follows the day and the season. 184 freely licensed sound effects for footsteps, robots, water, machines, ambience and everyday life, timed to the moves. Sound follows the camera and is muffled through walls, with a mix of nine sliders.
+- **Music and sound.** 175 freely licensed tracks: 161 for the living room's music player across 20 genres and 14 for a quiet background score that follows the day and the season. 184 freely licensed sound effects for footsteps, robots, water, machines, ambience and everyday life, timed to the moves, and the games pane's own for board-game moves, pool and bowling. Sound follows the camera and is muffled through walls, with a mix of nine sliders.
 - **Clothes.** The engram dresses itself at the wardrobe: one of six tops, alone or under a jacket, in 12 colours. Its body follows the profile's gender, or Male or Female in Settings.
 - **Seasons and the time of day.** One calendar for the local date, the season and the time of day. The light follows the hour, plants and the garden follow the season, and the planet outside shows its day or night side.
 - **Robots.** Helpers BlackShard starts leave the ten bays of the robot room, use the same items, and send their reports back in a green capsule.
