@@ -10,7 +10,7 @@ const WORLD = "../src/ui/chat/collective/";
 type Pair = { blackshard: [string, string]; world: [string, string]; extra?: Record<string, string> };
 
 const PAIRS: Pair[] = [
-  { blackshard: [`${BS}components/chat/collective/contact-frame.tsx`, "ContactFrame"], world: [`${WORLD}contact-frame.tsx`, "ContactFrame"], extra: { "basis-full": "World says when the conversation couldn't be loaded, under the frame, with a retry" } },
+  { blackshard: [`${BS}components/chat/collective/contact-frame.tsx`, "ContactFrame"], world: [`${WORLD}contact-frame.tsx`, "ContactFrame"] },
   { blackshard: [`${BS}components/chat/collective/transcript-dialog.tsx`, "TranscriptDialog"], world: [`${WORLD}contact-frame.tsx`, "ContactDialog"], },
   { blackshard: [`${BS}components/chat/collective/offers.tsx`, "StateBadge"], world: [`${WORLD}offers.tsx`, "StateBadge"] },
   { blackshard: [`${BS}components/chat/collective/offers.tsx`, "Spec"], world: [`${WORLD}offers.tsx`, "Spec"] },
@@ -26,7 +26,7 @@ const PAIRS: Pair[] = [
   { blackshard: [`${BS}components/chat/collective/rating.tsx`, "RatingStrip"], world: [`${WORLD}rating.tsx`, "RatingStrip"] },
   { blackshard: [`${BS}pages/chat/talk/talk-parts.tsx`, "DeliveryNote"], world: [`${WORLD}talk-parts.tsx`, "DeliveryNote"] },
   { blackshard: [`${BS}pages/chat/talk/talk-parts.tsx`, "PeerBubble"], world: [`${WORLD}talk-parts.tsx`, "PeerBubble"] },
-  { blackshard: [`${BS}pages/chat/talk/talk-parts.tsx`, "BlockButton"], world: [`${WORLD}report.tsx`, "BlockButton"], extra: { "order-last basis-full justify-end": "World says when lifting a block failed, with a retry" } },
+  { blackshard: [`${BS}pages/chat/talk/talk-parts.tsx`, "BlockButton"], world: [`${WORLD}report.tsx`, "BlockButton"] },
   { blackshard: [`${BS}pages/chat/talk/report-dialog.tsx`, "Labelled"], world: [`${WORLD}report.tsx`, "Labelled"] },
   {
     blackshard: [`${BS}pages/chat/talk/report-dialog.tsx`, "ReportButton"],

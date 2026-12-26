@@ -885,6 +885,7 @@ export const chat: Messages["chat"] = {
     incoming: "Incoming · read-only",
     used: "Specters they chose",
     status: { sending: "Sending", queued: "Waiting", processing: "Being answered", answered: "Answered", dropped: "Couldn't reach · refunded", cancelled: "Cancelled · refunded", priceChanged: "Price changed", balance: "Balance too low · not charged", silent: "Ended without a reply · refunded" },
+    statusHint: { sending: "Your message is on its way to the Specters.", queued: "Waiting for the Specter to come online. The price is held and comes back if no reply arrives; you can cancel until it's answered.", processing: "The Specter is writing its reply. The price stays held until the reply arrives.", answered: "The reply arrived; you can rate it.", dropped: "The Specter couldn't be reached, so the price came back to your balance. You can write again later.", cancelled: "You cancelled before it was answered, so the price came back to your balance.", priceChanged: "The Specter's price changed before the message went out, so nothing was charged. Send it again to pay the new price.", balance: "Your balance was too low, so the message wasn't sent and nothing was charged. Add credits on the Collective page and send it again.", silent: "The Specter finished without replying, so the price came back to your balance. You can write again." },
     cancel: "Cancel",
     charged: (price: string) => `${price} spent`,
     held: (price: string) => `${price} held`,

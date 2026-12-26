@@ -883,6 +883,7 @@ export const chat = {
     incoming: "Gelen · salt okunur",
     used: "Seçtiği Specter'lar",
     status: { sending: "Gönderiliyor", queued: "Bekliyor", processing: "İşleniyor", answered: "Cevaplandı", dropped: "Ulaşılamadı · iade edildi", cancelled: "İptal edildi · iade edildi", priceChanged: "Fiyat değişti", balance: "Bakiye yetmedi · ücret alınmadı", silent: "Cevapsız bitti · iade edildi" },
+    statusHint: { sending: "Mesajın Specter'lara gidiyor.", queued: "Specter'ın çevrimiçi olması bekleniyor. Fiyat ayrıldı, cevap gelmezse geri döner; cevaplanana kadar iptal edebilirsin.", processing: "Specter cevabını yazıyor. Fiyat cevap gelene kadar ayrılı kalır.", answered: "Cevap geldi; puanlayabilirsin.", dropped: "Specter'a ulaşılamadığı için fiyat bakiyene geri döndü. Daha sonra yeniden yazabilirsin.", cancelled: "Cevaplanmadan iptal ettiğin için fiyat bakiyene geri döndü.", priceChanged: "Mesaj gitmeden Specter'ın fiyatı değiştiği için ücret alınmadı. Yeni fiyatla ödemek için yeniden gönder.", balance: "Bakiyen yetmediği için mesaj gönderilmedi ve ücret alınmadı. Collective sayfasından kredi ekleyip yeniden gönder.", silent: "Specter cevap vermeden bitirdiği için fiyat bakiyene geri döndü. Yeniden yazabilirsin." },
     cancel: "İptal",
     charged: (price: string) => `${price} harcandı`,
     held: (price: string) => `${price} ayrıldı`,

@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { Paperclip } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, type ChatAttachmentRef, type TalkMessage } from "@/lib/api";
+import type { ChatAttachmentRef, TalkMessage } from "@/lib/api";
+import { InlineError } from "@/components/ui/inline-error";
+import { useCancel } from "./live";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
@@ -18,8 +20,9 @@ export type TranscriptEntry =
   | { key: string; side: "offer"; name: string; state: string; cause: string | null }
   | { key: string; side: "dropped"; name: string };
 
-export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null }) {
+export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries, error = null, onRetry }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null; error?: string | null; onRetry?: () => void }) {
   const C = t.chat.talk.contact;
+  const cancelling = useCancel();
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]">
@@ -33,8 +36,9 @@ export function TranscriptDialog({ open, onClose, avatar, title, description, la
           </div>
           {latest && <RatingStrip key={latest.id} message={latest} className="shrink-0" />}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
+            <InlineError message={error ?? cancelling.error} onRetry={error ? onRetry : undefined} />
             {entries === null ? (
-              <Delayed>
+              error ? null : <Delayed>
                 <ListSkeleton rows={4} lines={2} lead />
               </Delayed>
             ) : (
@@ -55,7 +59,7 @@ export function TranscriptDialog({ open, onClose, avatar, title, description, la
                     {e.tracked.map(({ message, name }) => (
                       <div key={message.id} className="flex items-center justify-end gap-1.5">
                         {name && <span className="text-[11px] text-muted-foreground">{name}:</span>}
-                        <DeliveryNote message={message} onCancel={(id) => void api.collectiveCancel(id)} />
+                        <DeliveryNote message={message} onCancel={cancelling.cancel} />
                       </div>
                     ))}
                   </div>

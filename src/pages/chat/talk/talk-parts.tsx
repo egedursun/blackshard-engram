@@ -9,11 +9,13 @@ import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
+import { ConfirmAction } from "@/components/ui/confirm-action";
+import { InlineError } from "@/components/ui/inline-error";
+import { useAction } from "@/lib/use-action";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { RecordingPlayer } from "@/components/recording-player";
 import { AttachmentCard, ChatAudio, ChatImage, ChatVideo } from "@/components/chat/chat-media";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CopyId, describeSpecter, specterTitle } from "@/components/chat/collective/shared";
 import { PersonPicker } from "@/components/chat/collective/person-picker";
 import { formatScore } from "@/components/chat/collective/rating";
@@ -108,34 +110,16 @@ export function ThreadTitle({ kind, person, peer, online, sub, badge, avatar, ti
 export function BlockButton({ name, blocked, onBlock, className }: { name: string; blocked: boolean; onBlock: (blocked: boolean) => Promise<void>; className?: string }) {
   const T = t.chat.talk;
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const run = async (next: boolean) => {
-    setBusy(true);
-    try {
-      await onBlock(next);
-    } finally {
-      setBusy(false);
-      setAsking(false);
-    }
-  };
+  const lifting = useAction();
+  const unblock = () => void lifting.run(() => onBlock(false));
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} aria-label={blocked ? T.unblock : T.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px] max-md:w-8 max-md:px-0", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive", className)}>
-        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-4 md:size-3.5" />}
+      <Button type="button" variant="ghost" size="sm" data-block disabled={lifting.busy} onClick={() => (blocked ? unblock() : setAsking(true))} aria-label={blocked ? T.unblock : T.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px] max-md:w-8 max-md:px-0", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive", className)}>
+        {lifting.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-4 md:size-3.5" />}
         <span className="max-md:sr-only">{blocked ? T.unblock : T.block}</span>
       </Button>
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{T.blockTitle(name)}</AlertDialogTitle>
-            <AlertDialogDescription>{T.blockBody}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void run(true)}>{T.block}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <InlineError message={lifting.error} onRetry={unblock} className="order-last basis-full justify-end" />
+      <ConfirmAction open={asking} copy={{ title: T.blockTitle(name), body: T.blockBody, action: T.block, cancel: t.common.cancel, content: { "data-block-dialog": true }, confirm: { "data-block-confirm": true } }} run={() => onBlock(true)} onClose={() => setAsking(false)} />
     </>
   );
 }
@@ -247,15 +231,22 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
   const T = t.chat.talk;
   const priceChanged = message.reason === "price_changed";
   const silent = message.state === "answered" && message.reason === "silent";
-  const label = priceChanged ? T.status.priceChanged : message.reason === "balance" ? T.status.balance : silent ? T.status.silent : T.status[message.state];
+  const balance = message.reason === "balance";
+  const label = priceChanged ? T.status.priceChanged : balance ? T.status.balance : silent ? T.status.silent : T.status[message.state];
+  const hint = priceChanged ? T.statusHint.priceChanged : balance ? T.statusHint.balance : silent ? T.statusHint.silent : T.statusHint[message.state];
   const Icon = priceChanged ? Tag : ICON[message.state];
   const spinning = message.state === "sending" || message.state === "processing";
-  const tone = message.state === "dropped" || priceChanged ? "text-warning" : message.state === "answered" && !silent ? "text-muted-foreground" : "text-muted-foreground";
+  const tone = message.state === "dropped" || priceChanged || balance ? "text-warning" : "text-muted-foreground";
   const money = message.state === "answered" && message.chargedMicro !== null && message.chargedMicro > 0 ? T.charged(t.collective.credits(formatCredits(message.chargedMicro))) : message.state === "queued" || message.state === "processing" ? T.held(t.collective.credits(formatCredits(message.heldMicro))) : null;
   return (
     <div className={cn("flex items-center justify-end gap-1.5 pr-1 text-[11px]", tone)}>
       <Icon className={cn("size-3", spinning && "animate-spin motion-reduce:animate-none")} />
-      <span>{label}</span>
+      <Tip content={hint}>
+        <span tabIndex={0} className="cursor-default rounded outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {label}
+          <span className="sr-only"> · {hint}</span>
+        </span>
+      </Tip>
       {money && <span className="text-muted-foreground/80 tabular-nums">· {money}</span>}
       {message.state === "queued" && (
         <button type="button" onClick={() => onCancel(message.id)} className="ml-1 cursor-pointer rounded px-1 font-medium text-foreground/80 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
