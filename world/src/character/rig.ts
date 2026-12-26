@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { clothe } from "./clothes";
 import { OUTFITS, PROPORTIONS, lookFor, proportionsFor, type Ahead, type BeardStyle, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
 
 export const JOINTS = [
@@ -616,6 +617,8 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
       o.receiveShadow = true;
     }
   });
+
+  if (O.dress) clothe({ joints: j, dress: O.dress, mat, materials });
 
   if (opts.merged) mergeIntoSkin(root, joints, new Set([...pupils, ...brows]), look);
 

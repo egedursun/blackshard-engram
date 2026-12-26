@@ -42,6 +42,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
 import { formatUsd } from "./credit-chip";
 import { LoadError } from "@/components/ui/load-error";
+import { InlineError } from "@/components/ui/inline-error";
 
 const QUOTE_DELAY_MS = 350;
 const POLL_MS = 2500;
@@ -372,13 +373,15 @@ export function EarningsSection({
           <h4 className="text-[12.5px] font-medium text-foreground">
             {E.history}
           </h4>
-          {error && <p className="text-[12.5px] text-destructive">{error}</p>}
-          <History
-            payouts={payouts}
-            page={page}
-            onPage={setPage}
-            loading={loading}
-          />
+          {error && <LoadError compact title={t.collective.loadFailed.payouts} detail={error} onRetry={() => void load(page)} className="py-4" />}
+          {(payouts || !error) && (
+            <History
+              payouts={payouts}
+              page={page}
+              onPage={setPage}
+              loading={loading}
+            />
+          )}
         </div>
       </div>
       <WithdrawDialog
@@ -926,12 +929,8 @@ export function WithdrawDialog({
             </div>
           </div>
           <div className="mt-6">
-            {error && step.kind === "loading" && <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={() => void load()} className="py-4" />}
-            {error && step.kind !== "loading" && (
-              <p role="alert" className="text-[12.5px] text-destructive">
-                {error}
-              </p>
-            )}
+            {error && step.kind === "loading" && <LoadError compact title={t.collective.loadFailed.payouts} detail={error} onRetry={() => void load()} className="py-4" />}
+            {error && step.kind !== "loading" && <InlineError message={t.collective.loadFailed.payouts} onRetry={() => void load()} />}
             {step.kind === "loading" && !error && (
               <Delayed>
                 <PanelSkeleton lines={2} />

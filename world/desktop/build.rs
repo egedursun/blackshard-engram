@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "screen_open_link",
     "screen_language",
     "screen_autostart",
+    "screen_blackshard_front",
 ];
 
 fn main() {
