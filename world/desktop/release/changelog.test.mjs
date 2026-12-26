@@ -14,7 +14,7 @@ test("app, server, desktop and asset files are user-facing; tests, fixtures and 
   for (const file of ["world/src/panel/info.tsx", "world/server/src/chat.rs", "world/desktop/src/words.rs", "world/assets/music.json", "world/layout/ev-yerlesimi.json", "world/index.html", "world/desktop/tauri.conf.json", "world/desktop/icons/icon.svg"]) {
     assert.equal(userFacing(file), true, file);
   }
-  for (const file of ["world/tests/bar.test.ts", "world/server/src/tests/chat.rs", "world/server/src/testkit/mod.rs", "world/src/ui/x.test.tsx", "world/e2e/world.ts", "world/docs/spec-trace.md", "world/README.md", "world/CHANGELOG.md", "world/desktop/release/manifest.mjs", "world/desktop/tests/bridge.rs", "src/App.tsx", ".github/workflows/world-ci.yml"]) {
+  for (const file of ["world/tests/bar.test.ts", "world/server/src/tests/chat.rs", "world/server/src/testkit/mod.rs", "world/server/src/bin/e2e.rs", "world/src/ui/x.test.tsx", "world/e2e/world.ts", "world/docs/spec-trace.md", "world/README.md", "world/CHANGELOG.md", "world/desktop/release/manifest.mjs", "world/desktop/tests/bridge.rs", "src/App.tsx", ".github/workflows/world-ci.yml"]) {
     assert.equal(userFacing(file), false, file);
   }
 });

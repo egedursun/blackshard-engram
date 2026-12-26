@@ -21,7 +21,7 @@ const USER_FACING = [
   /^world\/desktop\/Info\.plist$/,
 ];
 
-const NEVER = [/\/tests?\//, /\/testkit\//, /\/fixtures\//, /\.(test|spec)\.[cm]?[jt]sx?$/, /(^|\/)tests?\.rs$/, /_tests?\.rs$/];
+const NEVER = [/\/tests?\//, /\/e2e(\.rs|\/)/, /\/testkit\//, /\/fixtures\//, /\.(test|spec)\.[cm]?[jt]sx?$/, /(^|\/)tests?\.rs$/, /_tests?\.rs$/];
 
 export function userFacing(file) {
   const path = file.replace(/\\/g, "/");
