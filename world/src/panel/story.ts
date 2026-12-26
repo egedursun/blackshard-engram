@@ -535,7 +535,7 @@ function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string;
   if (meal) return meal;
   const variant = tail ?? variantOf(r.input);
   const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;
-  const seat = r.item ? (house.items.find((i) => i.id === r.item)?.item ?? null) : null;
+  const seat = r.item ? (house.items.find((i) => i.item === r.item || i.id === r.item)?.item ?? null) : null;
   const found = lineOf(table, head, variant) ?? lineOf(LIFE_LINES, head, variant) ?? lineOf(table, head, seat) ?? lineOf(LIFE_LINES, head, seat) ?? table[head] ?? LIFE_LINES[head];
   return found ? found[lang] : (LIFE_LINES[r.name]?.[lang] ?? fill(OTHER, lang, null));
 }

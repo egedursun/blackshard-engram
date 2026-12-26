@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AudioEngine, type AudioHost } from "../../src/audio/engine";
-import { percentOf, pollPack, type Poll } from "../../src/audio/pack";
+import { packOf, percentOf, pollPack, type PackState, type Poll } from "../../src/audio/pack";
 import { PACK } from "../../src/audio/rules";
 import { startMusic } from "../../src/music/start";
 import { musicPath } from "../../vite.config";
@@ -13,6 +13,8 @@ describe("the music pack state", () => {
     expect(percentOf({ ready: false, percent: 42 })).toBe(42);
     for (const other of [null, { ready: true, percent: 100 }, "<!doctype html>", { ready: false }, 404]) expect(percentOf(other)).toBeNull();
     expect(musicPath(PACK.route)).toBeNull();
+    expect(packOf({ ready: false, percent: 42, bytes: 193_000_000, total: 460_000_000 })).toEqual({ percent: 42, bytes: 193_000_000, total: 460_000_000 });
+    expect(packOf({ ready: false, percent: 42 })).toEqual({ percent: 42, bytes: null, total: null });
   });
 
   it("asks again while the music downloads, keeps waiting quietly when the server is out of reach, and stops once ready", async () => {
@@ -20,7 +22,7 @@ describe("the music pack state", () => {
     const timers: (() => void)[] = [];
     const seen: (number | null)[] = [];
     pollPack(
-      (p) => seen.push(p),
+      (p) => seen.push(p?.percent ?? null),
       () => {
         const a = answers.shift();
         return a instanceof Error ? Promise.reject(a) : Promise.resolve(a);
@@ -39,11 +41,11 @@ describe("the music pack state", () => {
 
   it("keeps the ambient score and the music player silent until the music is in", async () => {
     const engine = new AudioEngine(fakeHost().host as unknown as AudioHost);
-    let report: (percent: number | null) => void = () => undefined;
+    let report: (state: PackState | null) => void = () => undefined;
     let stopped = false;
     const poll: Poll = (on) => {
       report = on;
-      on(10);
+      on({ percent: 10, bytes: null, total: null });
       return () => void (stopped = true);
     };
     const music = startMusic(engine, { part: "morning", season: "winter" }, poll);
