@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import { FACET, ROUND_SMALL, ROUND_SMALL_MAX } from "../src/items/blocky-rules";
 import { BLOB, BLOB_TYPES, MIN_BEVELLED } from "./blocky";
 import { builtAll } from "./models";
+import { KITS as CHORE_KITS } from "../src/anim/kits/chores";
+import { copiesOf } from "../src/anim/spots";
+import { buildProp } from "../src/fx/props";
+import { FLOOR_PROPS } from "../src/fx/props/chores/floor";
+import { KITCHEN_PROPS } from "../src/fx/props/chores/kitchen";
+import { LINEN_PROPS } from "../src/fx/props/chores/linen";
+import { buildLive } from "../src/fx/live";
+import { ITEMS as CHORE_ITEMS } from "../src/items/chores";
 
 const token = (parts: string[]) => new RegExp(`(^|\\.)(${parts.join("|")})s?(\\.|$)`);
 export const ROUND_PARTS = token(ROUND_SMALL.map((r) => r.part));
@@ -97,5 +105,46 @@ describe("blocky style", () => {
 
   it("takes every material from the shared material kit", () => {
     expect([...new Set(all.flatMap((c) => c.foreign))]).toEqual([]);
+  });
+});
+
+const BLOCKY = /^(box|bev|pl|facet):/;
+const BLOCK_TYPES = new Set(["BoxGeometry", "PlaneGeometry"]);
+
+function roundIn(root: THREE.Object3D, where: string): string[] {
+  const out: string[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry;
+    const label = `${where}/${m.name || "mesh"} ${g.name || g.type}`;
+    if (!BLOCKY.test(g.name) && !BLOCK_TYPES.has(g.type)) {
+      out.push(label);
+      return;
+    }
+    if (!g.name.startsWith("facet:")) return;
+    if (Number(g.name.split(":")[1]) > FACET.sides) out.push(`${label} has more than ${FACET.sides} sides`);
+    const n = g.getAttribute("normal");
+    const at = (i: number) => new THREE.Vector3().fromBufferAttribute(n, i);
+    const flat = !g.index && !!n && Array.from({ length: n.count / 3 }, (_, t) => t * 3).every((i) => at(i).distanceTo(at(i + 1)) < 1e-4 && at(i).distanceTo(at(i + 2)) < 1e-4);
+    if (!flat) out.push(`${label} is not flat shaded`);
+  });
+  return out;
+}
+
+describe("chores are blocky, with no round-part exceptions", () => {
+  it("builds every chore item, held prop and move overlay from blocks and flat-shaded facets of at most eight sides", () => {
+    const found: string[] = [];
+    for (const b of builtAll()) if (b.p.kind in CHORE_ITEMS) for (const root of [b.root, ...b.extras]) found.push(...roundIn(root, b.p.id));
+    for (const kind of Object.keys({ ...FLOOR_PROPS, ...KITCHEN_PROPS, ...LINEN_PROPS })) found.push(...roundIn(buildProp(kind), kind));
+    for (const kit of CHORE_KITS) {
+      if (!kit.fx) continue;
+      for (const s of copiesOf(kit.kind)) {
+        const live = buildLive(s.place);
+        kit.fx(live);
+        found.push(...roundIn(live.overlay, `${s.id} overlay`));
+      }
+    }
+    expect(found).toEqual([]);
   });
 });

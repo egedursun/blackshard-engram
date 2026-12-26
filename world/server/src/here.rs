@@ -641,7 +641,7 @@ pub(crate) mod tests {
             [
                 "Şu an ayakta duruyorum.",
                 "Yatak odasındayım. Yanımda: gardırop.",
-                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), makyaj masası (live: makeup, nail_clip, nail_polish, perfume), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep, read), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
+                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), makyaj masası (live: makeup, nail_clip, nail_polish, perfume), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep, make_bed, read), şarap köşesi (live: wine), ütü masası (live: fold, iron), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
@@ -653,7 +653,7 @@ pub(crate) mod tests {
             [
                 "Right now I am standing.",
                 "I am in the bedroom. Next to me: wardrobe.",
-                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), vanity table (live: makeup, nail_clip, nail_polish, perfume), aquarium (live: aquarium), cryo pod, bed (live: sleep, read), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing, nap).",
+                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), vanity table (live: makeup, nail_clip, nail_polish, perfume), aquarium (live: aquarium), cryo pod, bed (live: sleep, make_bed, read), wine corner (live: wine), ironing board (live: fold, iron), telescope (live: telescope), hanging chair (live: swing, nap).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
@@ -670,7 +670,7 @@ pub(crate) mod tests {
             [
                 "Şu an duş alıyorum.",
                 "Banyodayım. Yanımda: ışık ve buhar kabini.",
-                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
+                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), çamaşır sepeti (live: clean_bathroom), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
@@ -682,7 +682,7 @@ pub(crate) mod tests {
             [
                 "Right now I am taking a shower.",
                 "I am in the bathroom. Next to me: light and steam cabin.",
-                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), toilet cabin (live: toilet), washing machine (live: laundry).",
+                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), laundry basket (live: clean_bathroom), toilet cabin (live: toilet), washing machine (live: laundry).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
@@ -1376,7 +1376,14 @@ pub(crate) mod tests {
             };
             let shown_tr = line.split("tr: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
             let shown_en = line.split("en: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
-            assert_eq!((lower(shown_tr), lower(shown_en)), (tr.to_string(), en.to_string()), "{kind}");
+            let lower_en = |t: &str| {
+                let mut c = t.chars();
+                match c.next() {
+                    Some(f) if !t.starts_with("DNA") => format!("{}{}", f.to_lowercase(), c.as_str()),
+                    _ => t.to_string(),
+                }
+            };
+            assert_eq!((lower(shown_tr), lower_en(shown_en)), (tr.to_string(), en.to_string()), "{kind}");
         }
         for name in house().raw.rooms.keys() {
             assert_ne!(room(name).id, CORRIDOR, "{name}");

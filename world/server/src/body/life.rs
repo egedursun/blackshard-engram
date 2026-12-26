@@ -12,6 +12,7 @@ use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::path::{along, distance, length, segment_to_rect, to_segment, Field};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
+use crate::rules::chores::CHORE_FIXTURES;
 use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM, WOKEN_BY_A_JOB};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -603,7 +604,7 @@ impl Stage {
         let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
         let open = |st: &Self, i: &&'static Item| {
             let p = point(i.stand);
-            distance(p, here) > least && st.may_visit(p, Some(i), now)
+            distance(p, here) > least && !CHORE_FIXTURES.contains(&i.item.as_str()) && st.may_visit(p, Some(i), now)
         };
         let nice: Vec<&'static Item> = crate::rules::PLEASANT_SPOTS
             .iter()
@@ -3281,7 +3282,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x6890_9225_4cf9_965f;
+    const SEEDED_DAY: u64 = 0xd883_96b8_5b7a_731a;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -4706,6 +4707,23 @@ mod tests {
         let mut events = out.events;
         events.extend(run(&mut st, 0, 30_000, 250, Some("c")));
         assert!(events.iter().all(|e| !matches!(e, ServerEvent::AnimationStart(a) if a.book.is_some())));
+    }
+
+    #[test]
+    fn an_idle_stroll_never_ends_at_a_chore_fixture() {
+        let rules = RULES;
+        let mut st = Stage::new(rules, Settings::defaults(&rules));
+        st.life_load(2, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&rules), None, 0);
+        let mut ends = 0;
+        for from in &house().raw.items {
+            for _ in 0..4 {
+                if let Some((_, item)) = st.wander_path(point(from.stand), false, f64::INFINITY, TRIES, 0) {
+                    ends += 1;
+                    assert!(!CHORE_FIXTURES.contains(&item.item.as_str()), "a stroll from {} ends at {}", from.id, item.id);
+                }
+            }
+        }
+        assert!(ends > 100, "only {ends} strolls found a spot");
     }
 
     static TOLD: AtomicI64 = AtomicI64::new(0);

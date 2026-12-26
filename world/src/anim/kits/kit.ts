@@ -1,6 +1,6 @@
 import { STRIDE, type Pose, type Vec3 } from "../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../layout";
-import { blend, clonePose, frame, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
+import { blend, clonePose, frame, toRoot, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
 import { angleLerp, makePath, sample, type Path } from "../path";
 import { smooth } from "../sequence";
 import { phaseMap, runArms, trackGait, type Carry, type PhaseMap, type Speed, type Track } from "../gait";
@@ -131,6 +131,29 @@ export function stepBetween(a: Frame, b: Frame, k: number): Frame {
   const amount = Math.min(1, dist / 0.35) * Math.abs(lift);
   const foot = f.feet[side];
   if (foot) foot.p = [foot.p[0], foot.p[1] + 0.07 * amount, foot.p[2] + 0.06 * amount];
+  return f;
+}
+
+export const PLANT = { lift: 0.07, still: 0.02 };
+
+export function plantedStep(a: Frame, b: Frame, k: number): Frame {
+  const q = clamp01(k);
+  const f = blend(a, b, smooth(q));
+  if (Math.hypot(b.x - a.x, b.y - a.y) < PLANT.still) return f;
+  const lead = toRoot(a, [b.x, 0, b.y])[0] >= 0 ? "L" : "R";
+  const feet = { ...f.feet };
+  for (const [side, from] of [[lead, 0], [lead === "L" ? "R" : "L", 0.5]] as const) {
+    const fa = a.feet[side];
+    const fb = b.feet[side];
+    if (!fa || !fb) continue;
+    const wa = toWorld(a, fa.p);
+    const wb = toWorld(b, fb.p);
+    const u = clamp01((q - from) * 2);
+    const s = smooth(u);
+    const w: Vec3 = [wa[0] + (wb[0] - wa[0]) * s, wa[1] + (wb[1] - wa[1]) * s + PLANT.lift * Math.sin(Math.PI * u), wa[2] + (wb[2] - wa[2]) * s];
+    feet[side] = { ...(feet[side] ?? fa), p: toRoot(f, w) };
+  }
+  f.feet = feet;
   return f;
 }
 

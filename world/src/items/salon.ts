@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { house, overlaps, type Box, type HouseObstacle } from "../house";
+import { house, inside, overlaps, type Box, type HouseObstacle } from "../house";
 import { BAR_SEAT_HEIGHT, DINING_BACK, STAND_CLEAR, diningChair, stool } from "./furniture";
 import { C, FLUSH, G, M, blooms, block, foliage, group, layered, mat, planterPot, put, type V3 } from "./kit";
 import { localSize, obstacleYaw, toLocal } from "./place";
@@ -139,27 +139,29 @@ function localSpan(p: Pick<Placement, "x" | "z" | "yaw">, b: Box): [number, numb
   return [Math.min(...xs), Math.max(...xs)];
 }
 
+export const COUNTER_BAY: Record<string, number> = { trash_bin: 0.08 };
+
+export const SPOUT = { r: 0.011, path: [[0, 0], [0.2, 0], [0.28, 0.06], [0.25, 0.16], [0.2, 0.18]] as [number, number][] };
+
 export const KITCHEN_FIXTURES: { kind: "sink" | "hob"; at: [number, number] }[] = [
   { kind: "sink", at: [9.66, 13.7] },
   { kind: "hob", at: [9.66, 14.8] },
 ];
 
-function sink(g: THREE.Object3D, x: number, d: number): void {
+export function sink(g: THREE.Object3D, x: number, d: number): void {
   const steel = M.chrome();
   const basin = M.steel();
   block(g, 0.56, 0.006, 0.44, steel, [x, COUNTER_H, 0.01], { name: "sink.rim", r: 0.04 });
   block(g, 0.48, 0.004, 0.36, basin, [x, COUNTER_H + 0.006, 0.01], { name: "sink.basin", r: 0.04 });
-  put(g, G.cyl(0.03, 0.03, 0.003, 20), M.dark(), [x, COUNTER_H + 0.0105, 0.01], { name: "sink.drain" });
+  put(g, G.facet(0.03, 0.03, 0.003), M.dark(), [x, COUNTER_H + 0.0105, 0.01], { name: "sink.drain" });
   const back = -d / 2 + 0.06;
-  put(g, G.cyl(0.024, 0.028, 0.03, 18), M.chrome(), [x, COUNTER_H + 0.015, back], { name: "sink.faucet" });
-  put(g, G.tube("salon.faucet", [
-    [0, 0, 0],
-    [0, 0.2, 0],
-    [0, 0.28, 0.06],
-    [0, 0.25, 0.16],
-    [0, 0.2, 0.18],
-  ], 0.011, 24), M.chrome(), [x, COUNTER_H + 0.03, back], { name: "sink.spout" });
-  put(g, G.cyl(0.008, 0.008, 0.06, 10), M.chrome(), [x + 0.06, COUNTER_H + 0.06, back], { name: "sink.lever", rot: [0, 0, -0.6] });
+  put(g, G.facet(0.024, 0.028, 0.03), M.chrome(), [x, COUNTER_H + 0.015, back], { name: "sink.faucet" });
+  SPOUT.path.slice(1).forEach(([y1, z1], k) => {
+    const [y0, z0] = SPOUT.path[k];
+    const len = Math.hypot(y1 - y0, z1 - z0) + SPOUT.r;
+    put(g, G.facet(SPOUT.r, SPOUT.r, len), M.chrome(), [x, COUNTER_H + 0.03 + (y0 + y1) / 2, back + (z0 + z1) / 2], { rot: [Math.atan2(z1 - z0, y1 - y0), 0, 0], name: "sink.spout" });
+  });
+  put(g, G.facet(0.008, 0.008, 0.06), M.chrome(), [x + 0.06, COUNTER_H + 0.06, back], { name: "sink.lever", rot: [0, 0, -0.6] });
 }
 
 function hob(g: THREE.Object3D, x: number): void {
@@ -181,9 +183,14 @@ function counter(s: { w: number; d: number }): THREE.Group {
   const gaps: [number, number][] = [];
   const fixtures: { kind: "sink" | "hob"; x: number }[] = [];
   if (found) {
-    for (const i of house.items) if (overlaps(i.box, found.o.box)) gaps.push(localSpan(found.p, i.box));
+    for (const i of house.items)
+      if (overlaps(i.box, found.o.box)) {
+        const [a, b] = localSpan(found.p, i.box);
+        const bay = COUNTER_BAY[i.item] ?? 0;
+        gaps.push([a - bay, b + bay]);
+      }
     for (const f of KITCHEN_FIXTURES)
-      if (f.at[0] >= found.o.box[0] && f.at[0] <= found.o.box[2] && f.at[1] >= found.o.box[1] && f.at[1] <= found.o.box[3]) fixtures.push({ kind: f.kind, x: toLocal(found.p, f.at[0], f.at[1])[0] });
+      if (f.at[0] >= found.o.box[0] && f.at[0] <= found.o.box[2] && f.at[1] >= found.o.box[1] && f.at[1] <= found.o.box[3] && !house.items.some((i) => inside(f.at[0], f.at[1], i.box))) fixtures.push({ kind: f.kind, x: toLocal(found.p, f.at[0], f.at[1])[0] });
   }
   gaps.sort((a, b) => a[0] - b[0]);
   let cursor = -s.w / 2;
@@ -200,7 +207,7 @@ function counter(s: { w: number; d: number }): THREE.Group {
   return g;
 }
 
-function baseCabinet(g: THREE.Object3D, w: number, d: number): void {
+export function baseCabinet(g: THREE.Object3D, w: number, d: number): void {
   cabinetRun(g, -w / 2, w / 2, d, 1);
 }
 
