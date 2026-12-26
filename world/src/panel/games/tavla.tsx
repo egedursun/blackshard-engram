@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { GameView, HopView, TavlaView } from "../../protocol";
 import { BOARD } from "../../ui/board-rules";
+import { DiceButton } from "../../ui/board-controls";
 import { Button } from "../../ui/button";
 import { applyHop, BAR, Die, flip, OFF, TavlaBoard, type PointMark, type Sides, type TavlaMotion, type TavlaStep } from "../../ui/tavla-board";
-import { cn } from "../../ui/utils";
 import { shadeOf, useFresh, useName, useWords } from "./common";
 import { useGame, useGameStore } from "./store";
 import { fillIn } from "./words";
@@ -146,18 +146,11 @@ export function TavlaBoardView({ game, view }: { game: GameView; view: TavlaView
       />
       <div className="flex min-h-12 flex-wrap items-center gap-3">
         {liveDice.length > 0 ? (
-          <button
-            type="button"
-            data-dice
-            aria-label={confirmable ? `${w.dice}: ${w.confirmMove}` : w.dice}
-            aria-disabled={!confirmable || undefined}
-            onClick={() => confirmable && void store.act("confirm")}
-            className={cn("flex items-center gap-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]", confirmable ? "cursor-pointer" : "cursor-default")}
-          >
+          <DiceButton enabled={confirmable} label={confirmable ? `${w.dice}: ${w.confirmMove}` : w.dice} onClick={() => void store.act("confirm")}>
             {liveDice.map((d, i) => (
               <Die key={`${view.dice?.join("-")}-${game.created_at}-${i}-${frames.length}`} value={d} used={used[i]} rolling className={liveDice.length > 2 ? "size-8" : undefined} />
             ))}
-          </button>
+          </DiceButton>
         ) : (
           lastDice.length > 0 && (
             <span data-dice-last className="flex items-center gap-1.5" aria-label={`${w.dice}: ${lastDice.join("-")}`}>

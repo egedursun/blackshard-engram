@@ -13,6 +13,9 @@ Each release of the Engram World desktop app has a section here; the release wor
 
 ### Changed
 - Picking a game no longer creates one. The board is set up and the game starts with the first move or throw, by you or by the engram when it opens. Closing the pane or going back before that leaves no game behind, and nothing reopens later. Games that were left without a single move no longer count in the score.
+- The world's Collective conversations look like BlackShard's: the contact frame shows the offer a contact brought, the transcript keeps line breaks and BlackShard's sender line, delivery state and offer notes, a delivered offer links to the message that delivered it, and the rating, report and block controls use BlackShard's layout. Long names and amounts wrap instead of being cut off, and a person without a name shows as their shortened BlackShard ID.
+- The world's Collective conversations use BlackShard's words: offers and ratings speak of *your engram*, the block notice and the permission note say where in BlackShard to change them, and credits and dates follow the conversation's language.
+- Engram World is about 1.5 MB smaller: the chat's code highlighter ships only the one colour theme it uses and its JavaScript regex engine, instead of every theme and the Oniguruma engine. Code blocks look the same.
 - The world's approval card matches BlackShard's: **Always allow** says in plain words what it allows (*Always allow “git log” commands*, *Always allow reading files in “Documents”*), and a request to use an app, write to a paid Specter or accept an offer shows its own title, the price that is held and what comes back.
 - The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 - Each delivery state of a Collective message in the world explains what happened and what to do, as in BlackShard.
@@ -21,9 +24,12 @@ Each release of the Engram World desktop app has a section here; the release wor
 - Engram World is about 1.5 MB smaller: the chat's code highlighter ships only the one colour theme it uses and its JavaScript regex engine, instead of every theme and the Oniguruma engine. Code blocks look the same.
 
 ### Fixed
+- The sign-in screen says when the connection's BlackShard profile is signed out, naming the engram when it knows it, instead of "BlackShard can't be reached". It shows that it is waiting and signs you in by itself, with the key you entered or the one the app keeps, as soon as you sign in to that profile in BlackShard; on the Mac it can bring BlackShard forward. "Can't be reached" now means only that nothing answers at the address: an API that is off, a server that isn't BlackShard, a world with no valid key left and BlackShard's other answers each get their own message at sign-in, when a connection moves to a new address and in the panel's tools.
 - Left facing a wall after an activity, such as putting a book back on the shelf or finishing at the dining table, the engram now walks off at once instead of standing there for a few seconds.
 
 ### Fixed
+- In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
+- Each delivery state of a Collective message in the world explains what happened and what to do, as in BlackShard.
 - The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
 - Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
 

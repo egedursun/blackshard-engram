@@ -281,12 +281,22 @@ async fn the_engram_offers_a_game_the_owner_answers_and_the_result_goes_to_the_l
         .world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "e5" }), &chat)
         .await;
     assert!(!failed);
+    eventually("the engram's turn after f3 is asked", || !games_asked(&sc).is_empty()).await;
+    let asked = Arc::new(Notify::new());
+    let held = Arc::new(Notify::new());
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        started: Some(asked.clone()),
+        hold: Some(held.clone()),
+        ..Turn::default()
+    });
     post(&sc, "/api/game/move", json!({ "from": sq("g2"), "to": sq("g4") })).await;
-    eventually("the engram's turn after g4 is asked before it mates", || games_asked(&sc).len() >= 2).await;
+    asked.notified().await;
     let (failed, mate) = sc
         .fake
         .world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "Qh4#" }), &chat)
         .await;
+    held.notify_one();
     assert!(!failed, "{mate}");
     assert!(mate["state"].as_str().unwrap().contains("Oyunu sen kazandın (şah mat)."), "{mate}");
     let over = pane(&sc).await;

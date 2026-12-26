@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, BowArrow, ChevronDown, CircleDot, Crown, Dices, Disc3, Flag, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
+import { ArrowLeft, BowArrow, CircleDot, Crown, Dices, Disc3, Flag, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
 
 import type { GameKind, GameView } from "../../protocol";
+import { MoreBelow } from "../../ui/board-controls";
 import { Button } from "../../ui/button";
 import { ConfirmAction, type ConfirmCopy } from "../../ui/confirm-action";
 import { ChessPiece, type ChessKind } from "../../ui/game-pieces";
@@ -456,15 +457,7 @@ function Scroller({ children, label, moreLabel, top }: { children: ReactNode; la
         <div aria-hidden="true" data-fade="bottom" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-popover to-transparent transition-opacity duration-200", edges.bottom ? "opacity-100" : "opacity-0")} />
       </div>
       {edges.bottom && (
-        <button
-          type="button"
-          data-more-below
-          onClick={() => ref.current?.scrollBy?.({ top: ref.current.clientHeight * 0.8, behavior: "smooth" })}
-          className="flex h-6 shrink-0 items-center justify-center gap-1 border-t border-border/40 text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]"
-        >
-          <ChevronDown className="size-3.5" aria-hidden="true" />
-          {moreLabel}
-        </button>
+        <MoreBelow onClick={() => ref.current?.scrollBy?.({ top: ref.current.clientHeight * 0.8, behavior: "smooth" })}>{moreLabel}</MoreBelow>
       )}
     </div>
   );

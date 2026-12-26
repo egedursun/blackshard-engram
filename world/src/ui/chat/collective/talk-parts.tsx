@@ -1,10 +1,11 @@
-import { CircleCheck, CircleSlash, Clock3, Loader2, Tag } from "lucide-react";
+import { CircleCheck, CircleSlash, Clock3, Info, Loader2, Tag } from "lucide-react";
 
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
 import { FileStack } from "../media";
 import { Tip } from "../../tip";
 import { Markdown } from "../markdown";
+import { Clock } from "../clock";
 import { OfferStateNote, Pill } from "./offers";
 import { engramFileUrl, type TalkMessage } from "./api";
 import { formatCredits, useWords } from "./shared";
@@ -62,7 +63,27 @@ export function ReceivedFiles({ message, files, autoPlay = false }: { message: n
   return <FileStack side="received" label={w.world.files} autoPlay={autoPlay} files={files.map((f, i) => ({ key: `e${message}-${i}`, url: engramFileUrl(message, i), name: f.name, size: f.size, mime: f.mime, note: w.world.fileNote }))} />;
 }
 
-export function CollectiveNote({ kind, state, cause, text, name }: { kind: string; state: string; cause: string | null; text: string; name: string }) {
+export function TypedMessage({ text, at }: { text: string; at?: number }) {
+  const w = useWords();
+  return (
+    <div data-typed className="group flex flex-col items-end gap-1.5">
+      <p className="text-right text-[11px] text-muted-foreground">
+        {w.world.typed}
+        {at !== undefined && (
+          <>
+            {" · "}
+            <Clock at={at} />
+          </>
+        )}
+      </p>
+      <div className="max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-brand-violet/[0.2] to-brand-violet/[0.1] px-4 py-2.5 text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
+        <Markdown text={text} breaks className="text-[14.5px] leading-[1.65] text-foreground" />
+      </div>
+    </div>
+  );
+}
+
+export function CollectiveNote({ kind, state, cause, text, name, at }: { kind: string; state: string; cause: string | null; text: string; name: string; at?: number }) {
   const w = useWords();
   if (kind === "offer" || kind === "decision") {
     return (
@@ -80,12 +101,22 @@ export function CollectiveNote({ kind, state, cause, text, name }: { kind: strin
       </div>
     );
   }
+  if (kind === "typed") return <TypedMessage text={text} at={at} />;
+  if (kind === "notice") {
+    return (
+      <div data-notice="notice" role="status" className="flex justify-center">
+        <span className="flex max-w-[92%] items-start gap-2 rounded-2xl bg-warning/[0.08] px-3.5 py-2 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-warning/25">
+          <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{text || w.world.notice}</span>
+        </span>
+      </div>
+    );
+  }
   return (
-    <div data-notice={kind || "notice"} role="status" className="flex justify-center">
-      <span className="flex max-w-[92%] items-start gap-2 rounded-2xl bg-warning/[0.08] px-3.5 py-2 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-warning/25">
-        <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
-        <span className="min-w-0 [overflow-wrap:anywhere]">{text || w.world.notice}</span>
-      </span>
+    <div data-notice={kind || "note"} role="status" className="flex justify-center">
+      <Pill tone="muted" icon={Info}>
+        {text || w.world.notice}
+      </Pill>
     </div>
   );
 }

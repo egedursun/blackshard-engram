@@ -2,6 +2,7 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Radio } from "luc
 import { useEffect, useRef } from "react";
 
 import type { GameView } from "../../protocol";
+import { InlineAction, PlyButton } from "../../ui/board-controls";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/utils";
 import { useName, useWords } from "./common";
@@ -34,17 +35,9 @@ function Ply({ e, on, label }: { e: Entry; on: boolean; label: string }) {
     else if (top + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + el.offsetHeight - box.clientHeight;
   }, [on]);
   return (
-    <button
-      ref={ref}
-      type="button"
-      data-ply={e.ply}
-      aria-current={on ? "step" : undefined}
-      aria-label={label}
-      onClick={() => store.see(e.ply)}
-      className={cn("min-w-0 px-1.5 py-0.5 text-left font-mono text-xs break-words whitespace-normal tabular-nums outline-none hover:bg-accent focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]", on ? "bg-brand-violet/25 text-foreground" : "text-foreground/85")}
-    >
+    <PlyButton ref={ref} ply={e.ply} on={on} label={label} onClick={() => store.see(e.ply)}>
       {e.text}
-    </button>
+    </PlyButton>
   );
 }
 
@@ -142,9 +135,9 @@ export function ReviewBanner() {
       <span className="min-w-0 flex-1 leading-snug">
         {review === 0 ? w.reviewStart : fillIn(w.reviewing, { n: review })} · {w.reviewNote}
       </span>
-      <button type="button" onClick={() => store.see(null)} className="shrink-0 text-brand-lavender underline underline-offset-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]" data-action="banner-live">
+      <InlineAction onClick={() => store.see(null)} action="banner-live">
         {w.live}
-      </button>
+      </InlineAction>
     </div>
   );
 }
