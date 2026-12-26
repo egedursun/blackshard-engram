@@ -12,6 +12,7 @@ import { spot } from "../anim/spots";
 import type { Spot } from "../anim/kits/types";
 import type { ItemFx } from "../anim/actor";
 import { aheadHits, aheadMove, dressingHits, flowing, watcherFor } from "./ahead";
+import { CHORE_CUES, CHORE_EDGES, CHORE_FLOWS, edgeHit, type Edge } from "./chores";
 import { hitsFor, timedFor, type Hit } from "./games";
 import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
 
@@ -38,7 +39,7 @@ export function variantCues(move: string): Cue[] | null {
 
 export function cuesFor(move: string | null): Cue[] {
   if (!move) return [];
-  const own = MOVE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move);
+  const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move);
   if (own) return own;
   const item = items.get(move);
   return item ? ITEM_CUES[item] ?? [] : [];
@@ -59,7 +60,9 @@ export function cueSounds(): string[] {
   for (const c of [...Object.values(BAR_TAGS), BAR.sip, BAR.put, ...Object.values(BEVERAGE_TAGS), BEVERAGE.sip, BEVERAGE.put.cold, BEVERAGE.put.hot, WATCH.cue, WATCH.clack, WATCH.dart]) for (const s of c.sounds) out.add(s);
   for (const i of Object.values(INSTRUMENTS)) for (const s of i.samples) out.add(s);
   for (const c of [DRESSING_SOUNDS.take, DRESSING_SOUNDS.hang, DRESSING_SOUNDS.swap, DRESSING_SOUNDS.comb]) for (const s of c.sounds) out.add(s);
-  for (const f of Object.values(FLOWS)) out.add(f.sound);
+  for (const f of [...Object.values(FLOWS), ...Object.values(CHORE_FLOWS)]) out.add(f.sound);
+  for (const c of Object.values(CHORE_CUES).flat()) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
+  for (const e of Object.values(CHORE_EDGES).flat()) for (const s of e.sounds) out.add(s);
   return [...out].sort();
 }
 
@@ -151,12 +154,24 @@ export class Player {
     readonly random: () => number,
   ) {}
 
+  private time = 0;
+
+  tick(now: number): void {
+    this.time = now;
+  }
+
   once(sound: string, at: Point | null, level: number, rate?: number, dur?: number): boolean {
     const buffer = this.bank.ready(sound);
-    if (!buffer) {
-      void this.bank.load(sound);
-      return this.bank.failed(sound) || !soundById(sound);
-    }
+    if (buffer) return this.sound(sound, buffer, at, level, rate, dur);
+    if (this.bank.failed(sound) || !soundById(sound)) return true;
+    const asked = this.time;
+    void this.bank.load(sound).then((b) => {
+      if (b && this.time - asked <= SFX.lateSeconds) this.sound(sound, b, at, level, rate, dur);
+    });
+    return true;
+  }
+
+  private sound(sound: string, buffer: AudioBuffer, at: Point | null, level: number, rate?: number, dur?: number): boolean {
     const made = this.start(sound, buffer, at, false, rate);
     if (!made) return true;
     made.source.setScale(level * trimOf(sound), 0);
@@ -214,7 +229,6 @@ type Track = {
   since: number;
   seen: number;
   fired: Set<Once>;
-  late: Map<Once, number>;
   next: Map<Every, number>;
   beds: Map<Bed, Loop>;
   feet: Partial<Record<"L" | "R", FootState>>;
@@ -225,6 +239,7 @@ type Track = {
   beat: Map<Beats, number>;
   watched: number[][][];
   flow: Loop | null;
+  edges: Map<Edge, number>;
 };
 
 const PHASES: readonly string[] = ["enter", "loop", "exit"];
@@ -277,6 +292,7 @@ export class SfxDirector {
   }
 
   frame(actors: Seen[], doors: number[], now: number): void {
+    this.player.tick(now);
     if (!this.started) this.start();
     this.ducking();
     this.zoned();
@@ -330,12 +346,14 @@ export class SfxDirector {
   private actor(a: Seen, now: number): void {
     let t = this.tracks.get(a.name);
     if (!t) {
-      t = { move: a.move, phase: a.phase, since: now, seen: now, fired: new Set(), late: new Map(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null, beat: new Map(), watched: [], flow: null };
+      t = { move: a.move, phase: a.phase, since: now, seen: now, fired: new Set(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null, beat: new Map(), watched: [], flow: null, edges: new Map() };
       this.tracks.set(a.name, t);
+      this.prime(a.move);
     }
     const dt = now - t.seen;
     t.seen = now;
     if (a.move !== t.move) {
+      this.prime(a.move);
       for (const l of t.beds.values()) l.stop();
       t.beds.clear();
       t.next.clear();
@@ -343,14 +361,13 @@ export class SfxDirector {
       t.phase = a.phase;
       t.since = now;
       t.fired.clear();
-      t.late.clear();
       t.beat.clear();
       t.watched = [];
+      t.edges.clear();
     } else if (a.phase !== t.phase) {
       t.phase = a.phase;
       t.since = now;
       t.fired.clear();
-      t.late.clear();
       t.beat.clear();
     }
     const at: Point = { x: a.x, z: a.y };
@@ -370,6 +387,7 @@ export class SfxDirector {
       }
     for (const c of wanted) if (!t.beds.has(c)) t.beds.set(c, this.player.loop(c.sound, at, c.gain, c.fade, this.duck));
     this.flow(a, t, at);
+    this.edged(a, t, at);
     if (a.robot && phase && now >= t.servoAt) {
       this.player.once(this.pick(ROBOT.servos, t), at, ROBOT.servoGain * this.duck);
       t.servoAt = now + this.gap(ROBOT.servoGap);
@@ -379,12 +397,23 @@ export class SfxDirector {
   }
 
   private flow(a: Seen, t: Track, at: Point): void {
-    const f = a.move ? FLOWS[a.move] : undefined;
+    const f = a.move ? (FLOWS[a.move] ?? CHORE_FLOWS[a.move]) : undefined;
     const on = !!f && !!flowing(a.move, a.play?.fx ?? null);
     if (on && !t.flow) t.flow = this.player.loop(f!.sound, at, f!.gain, f!.fade, this.duck);
     else if (!on && t.flow) {
       t.flow.stop();
       t.flow = null;
+    }
+  }
+
+  private edged(a: Seen, t: Track, at: Point): void {
+    const edges = a.move ? CHORE_EDGES[a.move] : undefined;
+    const fx = a.play?.fx;
+    if (!edges || !fx || fx.move !== a.move) return;
+    for (const e of edges) {
+      const now = e.read(fx);
+      if (edgeHit(e, t.edges.get(e), now)) this.cue({ sounds: e.sounds, layer: [], gain: e.gain }, t, at);
+      t.edges.set(e, now);
     }
   }
 
@@ -419,6 +448,17 @@ export class SfxDirector {
       if (c.span > 0) this.player.span(c.sounds[0], at, c.gain * this.duck, c.span);
       else this.cue({ sounds: c.sounds, layer: c.layer, gain: c.gain }, t, at);
     }
+  }
+
+  private prime(move: string | null): void {
+    if (!move) return;
+    const ids = new Set<string>();
+    for (const c of cuesFor(move)) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) ids.add(s);
+    for (const ph of PHASES) for (const h of aheadHits(move, ph as When) ?? []) for (const s of [...h.sounds, ...h.layer]) ids.add(s);
+    const f = FLOWS[move] ?? CHORE_FLOWS[move];
+    if (f) ids.add(f.sound);
+    for (const e of CHORE_EDGES[move] ?? []) for (const id of e.sounds) ids.add(id);
+    for (const id of ids) void this.player.bank.load(id);
   }
 
   private play(h: Hit, t: Track, at: Point): void {
@@ -479,15 +519,13 @@ export class SfxDirector {
 
   private onceCue(t: Track, c: Once, phase: When, at: Point, now: number): void {
     if (c.when !== phase || t.fired.has(c) || now - t.since < c.at) return;
-    const first = t.late.get(c) ?? now;
-    t.late.set(c, first);
-    if (this.cue(c, t, at) || now - first > SFX.lateSeconds) t.fired.add(c);
+    t.fired.add(c);
+    this.cue(c, t, at);
   }
 
-  private cue(c: Pick<Once, "sounds" | "layer" | "gain">, t: Track, at: Point): boolean {
-    const played = this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck);
-    if (played) for (const l of c.layer) this.player.once(l, at, c.gain * this.duck);
-    return played;
+  private cue(c: Pick<Once, "sounds" | "layer" | "gain">, t: Track, at: Point): void {
+    this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck);
+    for (const l of c.layer) this.player.once(l, at, c.gain * this.duck);
   }
 
   private everyCue(t: Track, c: Every, phase: When, at: Point, now: number): void {
@@ -495,7 +533,8 @@ export class SfxDirector {
     const due = t.next.get(c) ?? t.since + c.first;
     if (!t.next.has(c)) t.next.set(c, due);
     if (now < due) return;
-    if (this.cue(c, t, at) || now - due > SFX.lateSeconds) t.next.set(c, now + this.gap(c.gap));
+    this.cue(c, t, at);
+    t.next.set(c, now + this.gap(c.gap));
   }
 
   private steps(a: Seen, t: Track, dt: number, now: number): void {

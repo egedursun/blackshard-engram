@@ -330,7 +330,7 @@ pub fn dressed(look: &Look, shortcut: &str, colour: &str) -> Result<Look, Fault>
     out.top = None;
     out.outer = None;
     out.bottom = None;
-    out.extras.retain(|e| !s.pieces.contains(&e.piece.as_str()));
+    out.extras.retain(|e| !SHORTCUTS.iter().any(|t| t.pieces.contains(&e.piece.as_str())));
     for id in s.pieces {
         let p = piece(id).ok_or(Fault::Shortcut)?;
         let w = Worn {
@@ -1458,6 +1458,10 @@ mod tests {
         );
         let again = dressed(&suit, "suit", "black").unwrap();
         assert_eq!(again.extras.len(), 1, "the tie is not doubled");
+        for next in ["pyjamas", "tank_shorts", "tshirt_jeans", "hoodie_joggers", "shirt_trousers"] {
+            let after = dressed(&suit, next, "blue").unwrap();
+            assert!(after.extras.iter().all(|e| e.piece != "tie"), "{next} after the suit leaves the suit's tie off");
+        }
         let casual = dressed(&suit, "tshirt_jeans", "blue").unwrap();
         assert_eq!(
             (
