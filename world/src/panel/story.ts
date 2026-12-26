@@ -512,3 +512,5 @@ export function dayLabel(at: number, now: number, lang: Lang): string {
 export function timeOf(ms: number, lang: Lang, seconds = false): string {
   return new Date(ms).toLocaleTimeString(lang === "tr" ? "tr-TR" : "en-GB", seconds ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
 }
+
+export const TOLD_KINDS: ReadonlySet<string> = new Set(Object.keys(LIFE_LINES));

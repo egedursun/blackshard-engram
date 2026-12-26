@@ -78,7 +78,7 @@ import { cn } from "../ui/utils";
 import { useUi } from "../ui/i18n";
 import { ACTIVITIES, ITEMS, itemName, TOOLS } from "../names";
 import { blank, PAGE, pageLabel, pretty, queryOf, span, type Filters } from "../life/format";
-import { byDay, dayLabel, deepText, effectOf, roomOf, storyOf, timeOf } from "./story";
+import { byDay, dayLabel, deepText, effectOf, roomOf, storyOf, timeOf, TOLD_KINDS } from "./story";
 import { label, options, say, type Lang } from "../life/words";
 import { ApiError } from "./client";
 import { useController, useNow, usePanel } from "./hooks";
@@ -562,7 +562,7 @@ const byName = (a: { label: string }, b: { label: string }) => a.label.localeCom
 export function namesFor(kind: string, lang: Lang): { value: string; label: string }[] {
   const tools = Object.entries(TOOLS).map(([id, n]) => ({ value: id, label: n[lang] }));
   const acts = Object.entries(ACTIVITIES)
-    .filter(([id]) => !id.includes(".") && !id.startsWith("robot_"))
+    .filter(([id]) => TOLD_KINDS.has(id) && !id.includes(".") && !id.startsWith("robot_"))
     .map(([id, n]) => ({ value: id, label: n[lang] }));
   return (kind === "tool" ? tools : kind ? acts : [...tools, ...acts]).sort(byName);
 }

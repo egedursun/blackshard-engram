@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { house } from "../src/house";
 import { playerTracks } from "../src/music/catalogue";
 import { ACTIVITIES, ITEMS, TOOLS } from "../src/names";
+import { namesFor } from "../src/panel/activity";
 import { argOf, byDay, dayLabel, effectOf, placeOf, ROOMS, roomOf, storyOf } from "../src/panel/story";
 import { CHANNELS } from "../src/tv/channels";
 
@@ -199,5 +200,12 @@ describe("every kind World logs is told as a sentence", () => {
       if (!item || !ITEMS[item] || id.startsWith("exercise.")) continue;
       for (const lang of ["tr", "en"] as const) expect(name[lang], id).toMatch(new RegExp(` · ${ITEMS[item][lang]}$`));
     }
+  });
+
+  it("offers in the name filter only the needs and pastimes the log can hold, every one of them", () => {
+    const logged = [...firsts(LIFE_RS, "LIFE"), ...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED")];
+    const offered = namesFor("leisure", "en").map((o) => o.value);
+    expect(offered.filter((v) => !logged.includes(v) && v !== CONSTS.CRYO_IN && v !== CONSTS.CRYO_OUT)).toEqual([]);
+    expect(logged.filter((v) => !offered.includes(v))).toEqual([]);
   });
 });

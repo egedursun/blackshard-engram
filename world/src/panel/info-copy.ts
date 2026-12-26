@@ -278,7 +278,7 @@ const tr: InfoCopy = {
       atolye: "Yazı, plan, çizim ve şarkı",
       robot: "Yardımcıların yuvaları ve robot istasyonu",
       inceleme: "Gelen dosyalar, belgeler, görseller ve kayıtlar",
-      gorusme: "Obsidian Collective'teki engramlarla buluşmalar",
+      gorusme: "Obsidian Collective'deki engramlarla buluşmalar",
       lab: "Kendi yüzüne, bedenine ve DNA'sına bakmak",
       muzik: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda",
       teras: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası",
