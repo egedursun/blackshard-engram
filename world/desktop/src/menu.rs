@@ -8,6 +8,7 @@ pub const QUIT: &str = "quit";
 pub const ABOUT: &str = "about";
 pub const LOGS: &str = "logs";
 pub const STATUS: &str = "status";
+pub const UPDATES: &str = "updates";
 
 pub struct StatusItem<R: Runtime>(pub std::sync::Mutex<MenuItem<R>>);
 
@@ -21,24 +22,41 @@ impl<R: Runtime> StatusItem<R> {
     }
 }
 
+pub const SEPARATOR: &str = "";
+pub const TRAY: &[&str] = &[OPEN, STATUS, SEPARATOR, ABOUT, UPDATES, LOGS, SEPARATOR, QUIT];
+pub const APP_ITEMS: &[&str] = &[ABOUT, UPDATES, LOGS, QUIT];
+pub const ACTIONS: &[&str] = &[OPEN, QUIT, ABOUT, LOGS, UPDATES];
+
+pub fn text(lang: Lang, id: &str, status: &str) -> String {
+    match id {
+        OPEN => lang.open().into(),
+        STATUS => status.into(),
+        ABOUT => lang.about().into(),
+        UPDATES => lang.check_updates().into(),
+        LOGS => lang.open_logs().into(),
+        QUIT => lang.quit().into(),
+        _ => String::new(),
+    }
+}
+
 pub fn tray<R: Runtime>(app: &AppHandle<R>, lang: Lang, status: &str) -> tauri::Result<(Menu<R>, MenuItem<R>)> {
-    let open = MenuItem::with_id(app, OPEN, lang.open(), true, None::<&str>)?;
-    let state = MenuItem::with_id(app, STATUS, status, false, None::<&str>)?;
-    let about = MenuItem::with_id(app, ABOUT, lang.about(), true, None::<&str>)?;
-    let logs = MenuItem::with_id(app, LOGS, lang.open_logs(), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, QUIT, lang.quit(), true, None::<&str>)?;
-    let menu = Menu::with_items(
-        app,
-        &[
-            &open,
-            &state,
-            &PredefinedMenuItem::separator(app)?,
-            &about,
-            &logs,
-            &PredefinedMenuItem::separator(app)?,
-            &quit,
-        ],
-    )?;
+    let menu = Menu::new(app)?;
+    let mut state = None;
+    for id in TRAY {
+        if *id == SEPARATOR {
+            menu.append(&PredefinedMenuItem::separator(app)?)?;
+            continue;
+        }
+        let item = MenuItem::with_id(app, *id, text(lang, id, status), *id != STATUS, None::<&str>)?;
+        menu.append(&item)?;
+        if *id == STATUS {
+            state = Some(item);
+        }
+    }
+    let state = match state {
+        Some(state) => state,
+        None => MenuItem::with_id(app, STATUS, status, false, None::<&str>)?,
+    };
     Ok((menu, state))
 }
 
@@ -52,8 +70,9 @@ pub fn app<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R>>
         name,
         true,
         &[
-            &MenuItem::with_id(app, ABOUT, lang.about(), true, None::<&str>)?,
-            &MenuItem::with_id(app, LOGS, lang.open_logs(), true, None::<&str>)?,
+            &MenuItem::with_id(app, ABOUT, text(lang, ABOUT, ""), true, None::<&str>)?,
+            &MenuItem::with_id(app, UPDATES, text(lang, UPDATES, ""), true, None::<&str>)?,
+            &MenuItem::with_id(app, LOGS, text(lang, LOGS, ""), true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, Some(w.services))?,
             &PredefinedMenuItem::separator(app)?,
@@ -88,6 +107,8 @@ pub fn app<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R>>
             &PredefinedMenuItem::maximize(app, Some(w.zoom))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::close_window(app, Some(w.close_window))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::bring_all_to_front(app, Some(w.bring_all_to_front))?,
         ],
     )?;
     Menu::with_items(app, &[&main, &edit, &view, &window])

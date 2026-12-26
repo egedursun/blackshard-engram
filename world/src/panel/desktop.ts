@@ -10,8 +10,16 @@ export const OPEN_EVENT = "engram-open";
 export const OPEN_PARAM = "conversation";
 export const WORDS = {
   permissionOff: {
-    tr: { title: "Bildirimler kapalı", body: "Engram World'ün bildirimleri sistem ayarlarında kapalı. Görmek için Sistem Ayarları › Bildirimler'den aç." },
-    en: { title: "Notifications are off", body: "Engram World's notifications are turned off in the system settings. Turn them on in System Settings › Notifications to see them." },
+    tr: { title: "Bildirimler kapalı", body: "Engram World'ün bildirimleri sistem ayarlarında kapalı. Görmek için Sistem Ayarları › Bildirimler › Engram World'den aç." },
+    en: { title: "Notifications are off", body: "Engram World's notifications are turned off in the system settings. Turn them on in System Settings › Notifications › Engram World to see them." },
+  },
+  permissionOffWindows: {
+    tr: { title: "Bildirimler kapalı", body: "Engram World'ün bildirimleri Windows ayarlarında kapalı. Görmek için Ayarlar › Sistem › Bildirimler'den Engram World'ü aç." },
+    en: { title: "Notifications are off", body: "Engram World's notifications are turned off in the Windows settings. Turn on Engram World in Settings › System › Notifications to see them." },
+  },
+  permissionOffLinux: {
+    tr: { title: "Bildirimler kapalı", body: "Bu masaüstünde bildirimleri gösterecek bir hizmet bulunamadı ya da bildirimler kapalı. Masaüstünün bildirim ayarlarını aç ve Engram World'e izin ver." },
+    en: { title: "Notifications are off", body: "This desktop has no notification service running, or its notifications are turned off. Open your desktop's notification settings and allow Engram World." },
   },
   keyNotKept: {
     tr: { title: "Anahtar saklanamadı", body: "API anahtarı anahtar deposuna yazılamadı. Bir dahaki açılışta yeniden girmen gerekecek." },
@@ -154,6 +162,18 @@ export function openRequests(win: Window, onOpen: (conversation: number) => void
   };
   win.addEventListener(OPEN_EVENT, listener);
   return () => win.removeEventListener(OPEN_EVENT, listener);
+}
+
+export type Platform = "mac" | "windows" | "linux";
+
+export function platformOf(agent: string): Platform {
+  if (/windows/i.test(agent)) return "windows";
+  if (/linux|x11|wayland/i.test(agent) && !/android/i.test(agent)) return "linux";
+  return "mac";
+}
+
+export function permissionWords(platform: Platform): keyof typeof WORDS {
+  return platform === "windows" ? "permissionOffWindows" : platform === "linux" ? "permissionOffLinux" : "permissionOff";
 }
 
 export function words(lang: Lang, key: keyof typeof WORDS): { title: string; body: string } {
