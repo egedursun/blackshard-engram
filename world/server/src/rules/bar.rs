@@ -1,5 +1,7 @@
 use serde_json::{json, Value};
 
+pub const DRINK_KEY: &str = "drink";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Glass {
     Pint,

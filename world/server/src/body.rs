@@ -80,6 +80,7 @@ struct Playing {
     told: bool,
     tv: Option<crate::tv::Show>,
     book: Option<crate::protocol::BookView>,
+    board: Option<crate::protocol::BoardView>,
 }
 
 enum Target {
@@ -141,6 +142,7 @@ pub struct Stage {
     approvals: HashMap<String, ApprovalView>,
     seats: HashMap<String, crate::mirror::Seats>,
     seq: u64,
+    clock: Option<fn() -> i64>,
     pub(crate) life: life::Life,
 }
 
@@ -153,6 +155,7 @@ pub type View = (Vec<ActorView>, Vec<ItemState>, Vec<ApprovalView>, Vec<crate::p
 
 impl Bodies {
     pub fn guard(&self) -> MutexGuard<'_, HashMap<i64, Stage>> {
+        crate::app::order::took_stages();
         lock(&self.stages)
     }
 }
@@ -190,6 +193,7 @@ pub fn asleep_agent(now: i64) -> ActorView {
             lit: None,
             tv: None,
             book: None,
+            board: None,
         }),
         title: None,
     }
@@ -366,8 +370,18 @@ impl Stage {
             approvals: HashMap::new(),
             seats: HashMap::new(),
             seq: 0,
+            clock: None,
             life: life::Life::default(),
         }
+    }
+
+    fn clocked(mut self) -> Stage {
+        self.clock = Some(crate::db::now_ms);
+        self
+    }
+
+    fn told(&self, now: i64) -> i64 {
+        self.clock.map_or(now, |clock| now.max(clock()))
     }
 
     fn scaled(&self, ms: i64) -> i64 {
@@ -429,6 +443,7 @@ impl Stage {
             lit: seats.map(|s| s.lit.clone()),
             tv: p.tv.as_ref().map(crate::protocol::TvView::from),
             book: p.book.clone(),
+            board: p.board.clone(),
         }
     }
 
@@ -492,6 +507,7 @@ impl Stage {
             told: false,
             tv: None,
             book: None,
+            board: None,
         };
         actor.playing = Some(playing.clone());
         if let Some(old) = old {
@@ -621,6 +637,7 @@ impl Stage {
     }
 
     fn walk(&mut self, aid: &str, path: Vec<Point>, now: i64, out: &mut Out) -> i64 {
+        let now = self.told(now);
         let teleport = self.settings.walk_mode == WalkMode::Teleport;
         let metres = length(&path);
         let moving = if metres < 1e-6 {
@@ -705,6 +722,11 @@ impl Stage {
 
     fn route(&self, from: Point, to: Point) -> Vec<Point> {
         house().grid.route(from, to).unwrap_or_else(|| vec![from, to])
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_clock(&mut self, clock: fn() -> i64) {
+        self.clock = Some(clock);
     }
 
     fn free_copies(&self, kind: &str) -> Vec<usize> {
@@ -1283,13 +1305,15 @@ impl App {
     }
 
     pub(crate) fn with_stage<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Stage, &mut Out) -> R) -> R {
-        if !lock(&self.body.stages).contains_key(&world) {
+        if !self.body.guard().contains_key(&world) {
             let settings = self.settings_of(world);
-            lock(&self.body.stages).entry(world).or_insert_with(|| Stage::new(self.rules, settings));
+            self.body.guard().entry(world).or_insert_with(|| Stage::new(self.rules, settings).clocked());
         }
         let mut out = Out::default();
-        let mut stages = lock(&self.body.stages);
-        let stage = stages.entry(world).or_insert_with(|| Stage::new(self.rules, Settings::defaults(&self.rules)));
+        let mut stages = self.body.guard();
+        let stage = stages
+            .entry(world)
+            .or_insert_with(|| Stage::new(self.rules, Settings::defaults(&self.rules)).clocked());
         let result = f(stage, &mut out);
         let writes = std::mem::take(&mut out.life);
         if !writes.is_empty() {
@@ -1314,7 +1338,10 @@ impl App {
                 } else {
                     actor.driving = true;
                     let app = Arc::clone(self);
-                    crate::app::spawn_off(async move { app.drive(world, aid).await });
+                    let kept = aid.clone();
+                    crate::app::spawn_kept(self, crate::rules::TASK_DRIVE, async move { app.drive(world, aid).await }, move |app| {
+                        app.drive_panicked(world, &kept)
+                    });
                 }
             }
         }
@@ -1325,8 +1352,20 @@ impl App {
         result
     }
 
-    fn has_stage(&self, world: i64) -> bool {
-        lock(&self.body.stages).contains_key(&world)
+    fn drive_panicked(self: &Arc<Self>, world: i64, aid: &str) {
+        self.note(
+            "actor_drive_lost",
+            &[("world", crate::log::Field::Num(world)), ("actor", crate::log::Field::Id(aid))],
+        );
+        self.with_stage(world, |st, _| {
+            if let Some(a) = st.actors.get_mut(aid) {
+                a.driving = false;
+            }
+        });
+    }
+
+    pub(crate) fn has_stage(&self, world: i64) -> bool {
+        self.body.guard().contains_key(&world)
     }
 
     pub fn holding(&self, world: i64) -> bool {
@@ -1487,6 +1526,7 @@ impl App {
                         lit: None,
                         tv: None,
                         book: None,
+                        board: None,
                     }));
                 }
                 ApprovalState::Allowed => {
@@ -1535,6 +1575,7 @@ impl App {
                     lit: None,
                     tv: None,
                     book: None,
+                    board: None,
                 }));
             } else {
                 let held = st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id);
@@ -1776,11 +1817,7 @@ impl App {
     }
 
     pub fn settled_at(&self, job: &str) -> i64 {
-        lock(&self.body.stages)
-            .values()
-            .filter_map(|st| st.settles.get(job).copied())
-            .max()
-            .unwrap_or(0)
+        self.body.guard().values().filter_map(|st| st.settles.get(job).copied()).max().unwrap_or(0)
     }
 
     pub async fn settle(&self, world: Option<i64>, job: &str) {
@@ -1794,7 +1831,7 @@ impl App {
     }
 
     pub fn life_worlds(&self) -> Vec<i64> {
-        let mut all: Vec<i64> = lock(&self.body.stages).keys().copied().collect();
+        let mut all: Vec<i64> = self.body.guard().keys().copied().collect();
         all.extend(self.screened_worlds());
         all.sort();
         all.dedup();
@@ -1802,17 +1839,17 @@ impl App {
     }
 
     pub fn body_view(&self, world: i64) -> View {
-        view_in(&lock(&self.body.stages), world)
+        view_in(&self.body.guard(), world)
     }
 
     pub fn actor_position(&self, world: i64, actor: &str) -> Option<Point> {
-        let stages = lock(&self.body.stages);
+        let stages = self.body.guard();
         let now = now_ms();
         stages.get(&world)?.actors.get(actor).map(|a| a.position(now))
     }
 
     pub fn owners(&self, world: i64, kind: &str) -> Vec<Option<String>> {
-        let stages = lock(&self.body.stages);
+        let stages = self.body.guard();
         stages
             .get(&world)
             .map(|st| st.copies.iter().filter(|c| c.kind == kind).map(|c| c.owner.clone()).collect())
@@ -1820,7 +1857,7 @@ impl App {
     }
 
     pub fn body_jobs(&self) -> Vec<(i64, String, Option<String>)> {
-        let stages = lock(&self.body.stages);
+        let stages = self.body.guard();
         stages
             .iter()
             .flat_map(|(w, st)| st.actors.iter().map(move |(id, a)| (*w, id.clone(), a.job.clone())))
@@ -1847,8 +1884,9 @@ impl App {
                 let dead: Vec<(String, Option<String>)> = st
                     .actors
                     .iter()
-                    .filter(|(_, a)| {
+                    .filter(|(id, a)| {
                         a.back.is_none()
+                            && st.life.opponent.as_deref() != Some(id.as_str())
                             && !a.job.as_ref().is_some_and(|j| living.contains(j))
                             && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
                     })

@@ -253,13 +253,18 @@ export const ROOMS: { key: RoomKey; items: string[] }[] = [
   { key: "lab", items: ["scan_cabin", "dna_helix"] },
   { key: "meeting", items: ["obsidian_table"] },
   { key: "salon", items: ["synthesizer_food", "dining_table", "coffee_machine", "fridge", "kitchen_island", "sofa", "swivel_chair", "coffee_table", "music_player", "glass_wall", "plant_wall", "armchair", "bookshelf", "tv"] },
-  { key: "bedroom", items: ["bed", "cryo_pod", "wine_corner", "wardrobe", "mirror", "aquarium", "hanging_chair", "telescope"] },
+  { key: "bedroom", items: ["bed", "cryo_pod", "wine_corner", "wardrobe", "mirror", "aquarium", "hanging_chair", "telescope", "vanity"] },
   { key: "bath", items: ["washbasin", "shower", "toilet", "washing_machine"] },
   { key: "gym", items: ["pull_up_bar", "weight_bench", "jump_rope", "punch_bag", "treadmill"] },
   { key: "robots", items: ["robot_station", "robot_bay"] },
-  { key: "music", items: [] },
+  { key: "music", items: ["piano", "harp", "guitar", "violin", "flute"] },
   { key: "terrace", items: ["ashtray_stand", "cigar_chair", "samovar", "sand_stove", "ice_cream_counter"] },
+  { key: "bar", items: ["bar_counter"] },
+  { key: "game", items: ["game_console", "pool_table", "ping_pong_table", "foosball_table", "dartboard", "arcade_cabinet", "pinball_machine"] },
+  { key: "cinema", items: [] },
+  { key: "hobby", items: [] },
 ];
+export const PLACES: { key: RoomKey; items: string[] }[] = [{ key: "garden", items: ["garden_bench"] }];
 const TIPS: { key: TipKey; icon: LucideIcon }[] = [
   { key: "around", icon: Mouse },
   { key: "teleport", icon: Zap },
@@ -381,7 +386,7 @@ function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
       <section className="space-y-7">
         <SectionTitle kicker={g.roomsSection.kicker} title={g.roomsSection.title} body={g.roomsSection.body} />
         <div data-rooms className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ROOMS.map((room) => (
+          {[...ROOMS, ...PLACES].map((room) => (
             <div key={room.key} data-room={room.key} className={cn("rounded-2xl bg-card/40 p-4 ring-1 ring-inset ring-border/70", room.key === "salon" && "lg:col-span-2")}>
               <p className="text-[14px] font-semibold text-foreground">{g.rooms[room.key].name}</p>
               <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{g.rooms[room.key].body}</p>

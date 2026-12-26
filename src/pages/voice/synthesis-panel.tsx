@@ -72,8 +72,7 @@ export function SynthesisPanel({ canSynthesize, modelReady }: { canSynthesize: b
             type="button"
             onClick={() => updateText(example)}
             disabled={disabled}
-            title={example}
-            className="max-w-full cursor-pointer truncate rounded-full px-3 py-1 text-[12px] text-foreground/80 ring-1 ring-inset ring-border outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
+            className="max-w-full cursor-pointer rounded-2xl px-3 py-1 text-left text-[12px] leading-5 text-foreground/80 ring-1 ring-inset ring-border outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
           >
             {example}
           </button>

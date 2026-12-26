@@ -1,19 +1,21 @@
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
 
-use crate::app::App;
-use crate::protocol::{Refusal, ScreenMessage, ServerEvent};
+use crate::app::{lock, App};
+use crate::log::Field;
+use crate::protocol::{Refusal, ScreenMessage, SentView, ServerEvent};
+use crate::rules::TASK_SCREEN;
 use crate::store;
 use crate::text::{text, Code};
 
 pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, mut rx: mpsc::Receiver<String>) {
     let (mut sink, mut stream) = socket.split();
     if let Some(session) = app.session(&token) {
-        app.life_tick_world(session.world_id);
+        app.steady(TASK_SCREEN, || app.life_tick_world(session.world_id));
     }
     let catcher = Arc::clone(&app);
     let every = Duration::from_millis(app.rules.screen_ping_ms);
@@ -40,7 +42,7 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, m
     let (doer, said) = (Arc::clone(&app), token.clone());
     let doing = crate::app::spawn_off(async move {
         while let Some(one) = asked.recv().await {
-            doer.on_screen(&said, screen, one);
+            doer.steady(TASK_SCREEN, || doer.on_screen(&said, screen, one));
         }
     });
     let idle = Duration::from_millis(app.rules.screen_idle_ms);
@@ -54,21 +56,45 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, m
             }
         };
         match message {
-            Message::Text(line) => {
-                if let Ok(one) = serde_json::from_str::<ScreenMessage>(line.as_str()) {
+            Message::Text(line) => match serde_json::from_str::<ScreenMessage>(line.as_str()) {
+                Ok(one) => {
                     if work.send(one).await.is_err() {
                         break;
                     }
                 }
-            }
+                Err(_) => {
+                    app.note("screen_bad_frame", &[("bytes", crate::log::Field::Num(line.len() as i64))]);
+                    app.tell(
+                        screen,
+                        ServerEvent::Refused(Refusal {
+                            error: text(Code::BadRequest),
+                            nonce: None,
+                        }),
+                    );
+                }
+            },
             Message::Close(_) => break,
             _ => {}
         }
     }
     drop(work);
     let _ = doing.await;
-    app.screen_left(screen);
+    app.steady(TASK_SCREEN, || app.screen_left(screen));
     writer.abort();
+}
+
+struct Outgoing {
+    text: String,
+    conversation_id: Option<i64>,
+    attachments: Option<Vec<i64>>,
+    nonce: Option<String>,
+    now: bool,
+}
+
+enum Claim {
+    Fresh,
+    Going,
+    Done(i64, i64),
 }
 
 impl App {
@@ -91,12 +117,34 @@ impl App {
                 text,
                 conversation_id,
                 attachments,
-            } => self.send_from(token, screen, &text, conversation_id, attachments, false),
+                nonce,
+            } => self.send_from(
+                token,
+                screen,
+                Outgoing {
+                    text,
+                    conversation_id,
+                    attachments,
+                    nonce,
+                    now: false,
+                },
+            ),
             ScreenMessage::SendNow {
                 text,
                 conversation_id,
                 attachments,
-            } => self.send_from(token, screen, &text, conversation_id, attachments, true),
+                nonce,
+            } => self.send_from(
+                token,
+                screen,
+                Outgoing {
+                    text,
+                    conversation_id,
+                    attachments,
+                    nonce,
+                    now: true,
+                },
+            ),
             ScreenMessage::Stop { conversation_id } => {
                 if let Some(session) = self.session(token) {
                     self.stop(session.world_id, conversation_id);
@@ -104,6 +152,17 @@ impl App {
             }
             ScreenMessage::ConversationOpen { conversation_id } => {
                 if let Some(session) = self.session(token) {
+                    let owner = store::conversation(&self.db(), conversation_id).ok().flatten().map(|(world, _)| world);
+                    if owner != Some(session.world_id) {
+                        self.tell(
+                            screen,
+                            ServerEvent::Refused(Refusal {
+                                error: text(Code::UnknownConversation),
+                                nonce: None,
+                            }),
+                        );
+                        return;
+                    }
                     self.conversation_open(screen, session.world_id, conversation_id);
                     self.mirror_conversation(conversation_id);
                 }
@@ -113,11 +172,30 @@ impl App {
                     self.read(session.world_id, conversation_id);
                 }
             }
+            ScreenMessage::ImageFailed { attachment_id, status, stalled } => {
+                if let Some(session) = self.session(token) {
+                    self.image_failed(session.world_id, attachment_id, status, stalled);
+                }
+            }
         }
     }
 }
 
 impl App {
+    pub fn image_failed(&self, world: i64, attachment: i64, status: Option<u16>, stalled: bool) {
+        let known = crate::messages::attachment_file(&self.db(), world, attachment).ok().flatten().is_some();
+        self.note(
+            "chat_image_failed",
+            &[
+                ("world", Field::Num(world)),
+                ("attachment", Field::Num(attachment)),
+                ("status", Field::Num(status.map(i64::from).unwrap_or(0))),
+                ("stalled", Field::Num(stalled as i64)),
+                ("known", Field::Num(known as i64)),
+            ],
+        );
+    }
+
     pub fn read(&self, world: i64, conversation: i64) {
         let view = {
             let db = self.db();
@@ -134,13 +212,73 @@ impl App {
         }
     }
 
-    fn send_from(self: &Arc<Self>, token: &str, screen: u64, said: &str, conversation_id: Option<i64>, attachments: Option<Vec<i64>>, now: bool) {
-        let result = match self.session(token) {
-            Some(session) => self.send(&session, said, conversation_id, &attachments.unwrap_or_default(), now).map(|_| ()),
-            None => Err(Code::NotSignedIn),
+    fn send_from(self: &Arc<Self>, token: &str, screen: u64, asked: Outgoing) {
+        let nonce = asked.nonce.filter(|n| !n.is_empty() && n.len() <= self.rules.send_nonce_chars);
+        let Some(session) = self.session(token) else {
+            self.tell(
+                screen,
+                ServerEvent::Refused(Refusal {
+                    error: text(Code::NotSignedIn),
+                    nonce,
+                }),
+            );
+            return;
         };
-        if let Err(code) = result {
-            self.tell(screen, ServerEvent::Refused(Refusal { error: text(code) }));
+        let world = session.world_id;
+        if let Some(n) = &nonce {
+            match self.claim_send(world, n) {
+                Claim::Fresh => {}
+                Claim::Going => return,
+                Claim::Done(conversation_id, message_id) => {
+                    self.tell(
+                        screen,
+                        ServerEvent::Sent(SentView {
+                            nonce: n.clone(),
+                            conversation_id,
+                            message_id,
+                        }),
+                    );
+                    return;
+                }
+            }
         }
+        match self.send(&session, &asked.text, asked.conversation_id, &asked.attachments.unwrap_or_default(), asked.now) {
+            Ok(sent) => {
+                if let Some(nonce) = nonce {
+                    lock(&self.sends).insert((world, nonce.clone()), (Instant::now(), Some((sent.conversation_id, sent.message_id))));
+                    self.emit(
+                        world,
+                        ServerEvent::Sent(SentView {
+                            nonce,
+                            conversation_id: sent.conversation_id,
+                            message_id: sent.message_id,
+                        }),
+                    );
+                }
+            }
+            Err(code) => {
+                if let Some(n) = &nonce {
+                    lock(&self.sends).remove(&(world, n.clone()));
+                }
+                self.tell(screen, ServerEvent::Refused(Refusal { error: text(code), nonce }));
+            }
+        }
+    }
+
+    fn claim_send(&self, world: i64, nonce: &str) -> Claim {
+        let keep = Duration::from_millis(self.rules.send_nonce_ms);
+        let mut sends = lock(&self.sends);
+        sends.retain(|_, (at, _)| at.elapsed() < keep);
+        if let Some((_, done)) = sends.get(&(world, nonce.to_string())) {
+            return done.map_or(Claim::Going, |(c, m)| Claim::Done(c, m));
+        }
+        while sends.len() >= self.rules.send_nonces_max {
+            let Some(oldest) = sends.iter().min_by_key(|(_, (at, _))| *at).map(|(k, _)| k.clone()) else {
+                break;
+            };
+            sends.remove(&oldest);
+        }
+        sends.insert((world, nonce.to_string()), (Instant::now(), None));
+        Claim::Fresh
     }
 }

@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { house, overlaps, type Box, type HouseObstacle } from "../house";
 import { BAR_SEAT_HEIGHT, DINING_BACK, STAND_CLEAR, diningChair, stool } from "./furniture";
-import { C, G, M, blooms, block, foliage, group, mat, planterPot, put, type V3 } from "./kit";
+import { C, FLUSH, G, M, blooms, block, foliage, group, layered, mat, planterPot, put, type V3 } from "./kit";
 import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
 import { TONES } from "../scene/theme";
 import { GLASS_PANEL, band } from "./command/parts";
+import { OPEN_FRONT, hinged } from "./access-rules";
 
 export const COUNTER_H = 0.9;
 export const COUNTER_TOP = 0.04;
@@ -17,6 +18,8 @@ export const SOFA_BACK_T = 0.2;
 export const SOFA_ARM_T = 0.18;
 export const SOFA_ARM_H = 0.6;
 export const TABLE_H = 0.74;
+export const TURNTABLE_SPIN = -3.5;
+export const TURNTABLE = { x: -0.17, z: -0.01, r: 0.14, top: 0.668 };
 export const LOUNGE_TABLE_H = 0.4;
 export const CHAIR_OUT = 0.26;
 export const STOOL_OUT = -0.02;
@@ -231,7 +234,7 @@ function coffeeMachine(s: { w: number; d: number }): THREE.Group {
   put(g, G.plane(0.2, 0.07), P.screen(), [0, y + 0.27, 0.0761], { name: "screen.coffee" });
   for (let k = 0; k < 3; k++) put(g, G.bev(0.024, 0.012, 0.006, 0.002), (k === 1 ? M.glow(SALON.bloom[1], 1.1) : P.glow()), [-0.05 + k * 0.05, y + 0.2, 0.077], { name: "coffee.button" });
   block(g, 0.13, 0.11, 0.13, GLASS_PANEL(), [0.07, y + 0.406, -0.15], { name: "coffee.hopper" });
-  block(g, 0.134, 0.005, 0.134, M.glow(C.glow, 1.2), [0.07, y + 0.511, -0.15], { name: "glow.hopper", sharp: true });
+  block(g, 0.134, 0.005, 0.134, M.glow(C.glow, 1.2), [0.07, y + 0.511 + FLUSH, -0.15], { name: "glow.hopper", sharp: true });
   block(g, 0.11, 0.09, 0.11, M.dark(), [0.07, y + 0.408, -0.15], { name: "coffee.beans" });
   block(g, 0.136, 0.016, 0.136, body, [0.07, y + 0.516, -0.15], { name: "coffee.lid" });
   return g;
@@ -283,7 +286,7 @@ function foodSynth(s: { w: number; d: number }): THREE.Group {
   const gx = w / 2 - 0.16;
   const gz = front - 0.06;
   put(g, G.cyl(0.05, 0.05, 0.008, 24), cavity, [gx, y + 0.084, gz], { name: "synth.coaster" });
-  put(g, band(0.046, 0.004, 0.008, 24), edge, [gx, y + 0.089, gz], { name: "glow.coaster" });
+  put(g, band(0.046 - FLUSH, 0.004, 0.008, 24), edge, [gx, y + 0.089, gz], { name: "glow.coaster" });
   put(g, G.lathe("salon.synth.glass", [
     [0, 0],
     [0.034, 0],
@@ -394,12 +397,31 @@ function island(s: { w: number; d: number }): THREE.Group {
     [-0.04, 0.12, -0.02, 0.042],
   ];
   fruit.forEach(([x, y, z, r], k) => put(g, G.sphere(r, 16, 12), P.fruit(k), [bx + x, COUNTER_H + y, fz + z], { name: "island.fruit" }));
+  bowlDressing(g, bx, fz);
   block(g, 0.34, 0.018, 0.24, M.wood(), [-0.45, COUNTER_H, -0.08], { name: "island.board" });
   block(g, 0.05, 0.018, 0.03, M.wood(), [-0.645, COUNTER_H, -0.08], { name: "island.board" });
   const herb = group(g, [-0.85, COUNTER_H, -0.12], 0, "island.herb");
   const soil = planterPot(herb, 0.11, 0.1, 0.11, P.pot(), { name: "island.pot" });
   foliage(herb, [0, soil, 0], 0.13, 4);
   return g;
+}
+
+export const BOWL_DRESSING = { banana: { r: 0.016, len: 0.11, x: -0.06, y: 0.115, z: 0.07 }, grapes: { r: 0.016, x: 0.085, y: 0.105, z: -0.045 } };
+
+function bowlDressing(g: THREE.Object3D, bx: number, fz: number): void {
+  const B = BOWL_DRESSING.banana;
+  const yellow = mat(SALON.banana, { rough: 0.5 });
+  for (let k = 0; k < 3; k++) put(g, G.capsule(B.r, B.len), yellow, [bx + B.x + k * 0.012, COUNTER_H + B.y + k * 0.008, fz + B.z - k * 0.022], { rot: [Math.PI / 2 - 0.25, 0.5 + k * 0.18, 0.35], name: "island.fruit" });
+  put(g, G.cyl(0.006, 0.007, 0.03, 8), mat(SALON.stem, { rough: 0.7 }), [bx + B.x - 0.03, COUNTER_H + B.y + 0.03, fz + B.z + 0.04], { rot: [0.6, 0, 0.5], name: "island.fruit" });
+  const R = BOWL_DRESSING.grapes;
+  const grape = mat(SALON.grape, { rough: 0.3 });
+  const rows = [3, 3, 2, 1];
+  rows.forEach((n, row) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + row;
+      put(g, G.sphere(R.r, 10, 8), grape, [bx + R.x + Math.cos(a) * 0.018 * (n / 3), COUNTER_H + R.y - row * 0.014, fz + R.z + Math.sin(a) * 0.018 * (n / 3) + row * 0.012], { name: "island.fruit" });
+    }
+  });
 }
 
 function islandExtras(p: Placement): Extra[] {
@@ -560,7 +582,7 @@ function coffeeTable(s: { w: number; d: number }): THREE.Group {
   const lx = tw / 2 - 0.05;
   const lz = td / 2 - 0.05;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.bev(0.035, LOUNGE_TABLE_H - top, 0.035, 0.005), frame, [sx * lx, (LOUNGE_TABLE_H - top) / 2, sz * lz], { name: "ctable.leg" });
-  block(g, 2 * lx + 0.035, 0.022, 2 * lz + 0.035, M.wood(), [0, 0.08, 0], { name: "ctable.shelf" });
+  block(g, 2 * lx + 0.035 - 2 * FLUSH, 0.022, 2 * lz + 0.035 - 2 * FLUSH, M.wood(), [0, 0.08, 0], { name: "ctable.shelf" });
   block(g, 0.3, 0.03, 0.22, P.book(3), [-0.12, 0.102, 0.08], { name: "ctable.book" });
   block(g, 0.27, 0.025, 0.2, P.book(5), [-0.12, 0.1335, 0.08], { name: "ctable.book", rot: [0, 0.1, 0] });
   block(g, 0.11, 0.01, 0.11, M.trim(), [PUZZLE_AT.x, LOUNGE_TABLE_H + 0.0015, PUZZLE_AT.z], { name: "puzzle.tray" });
@@ -664,7 +686,7 @@ function musicPlayer(s: { w: number; d: number }): THREE.Group {
   block(g, cw / 2 - 0.03, 0.02, s.d - 0.04, shell, [cw / 4, legs + inner / 2 - 0.01, -0.02], { name: "console.shelf" });
   block(g, cw, 0.025, s.d - 0.02, M.wood(), [0, ch - 0.005, -0.01], { name: "console.top" });
   const fz = s.d / 2 - 0.02;
-  block(g, cw * 0.5 - 0.035, ch - legs - 0.035, 0.012, M.wood(), [cw * 0.25, legs + 0.03, fz - 0.006], { name: "console.door" });
+  block(g, cw * 0.5 - 0.035, ch - legs - 0.035, 0.012, M.wood(), [cw * 0.25, legs + 0.03, fz - 0.006 + FLUSH], { name: "console.door" });
   block(g, 0.12, 0.012, 0.012, M.chrome(), [0.06 + 0.07, legs + inner - 0.08, fz + 0.002 - 0.004], { name: "console.pull" });
   const rec = [0, 1, 2, 3, 4, 5, 0, 2];
   rec.forEach((c, k) => {
@@ -674,9 +696,9 @@ function musicPlayer(s: { w: number; d: number }): THREE.Group {
   });
   const ty = ch + 0.02;
   block(g, 0.44, 0.07, 0.34, M.shell(), [-0.12, ty, -0.01], { name: "turntable.plinth" });
-  put(g, G.cyl(0.145, 0.145, 0.014, 32), M.chrome(), [-0.17, ty + 0.077, -0.01], { name: "turntable.platter" });
-  put(g, G.cyl(0.14, 0.14, 0.004, 32), M.ink(), [-0.17, ty + 0.086, -0.01], { name: "turntable.record", shadow: false }).userData.spin = 3.5;
-  put(g, G.cyl(0.045, 0.045, 0.002, 24), P.accent(), [-0.17, ty + 0.089, -0.01], { name: "turntable.label" });
+  put(g, G.cyl(TURNTABLE.r + 0.005, TURNTABLE.r + 0.005, 0.014, 32), M.chrome(), [TURNTABLE.x, ty + 0.077, TURNTABLE.z], { name: "turntable.platter" });
+  put(g, G.cyl(TURNTABLE.r, TURNTABLE.r, 0.004, 32), M.ink(), [TURNTABLE.x, ty + 0.086, TURNTABLE.z], { name: "turntable.record", shadow: false }).userData.spin = TURNTABLE_SPIN;
+  put(g, G.cyl(0.045, 0.045, 0.002, 24), P.accent(), [TURNTABLE.x, ty + 0.089, TURNTABLE.z], { name: "turntable.label" });
   put(g, G.cyl(0.012, 0.012, 0.03, 10), M.chrome(), [0.04, ty + 0.085, -0.12], { name: "turntable.pivot" });
   put(g, G.cyl(0.004, 0.004, 0.22, 8), M.chrome(), [-0.04, ty + 0.098, -0.06], { rot: [Math.PI / 2, 0, -0.9], name: "turntable.arm" });
   put(g, G.cyl(0.02, 0.02, 0.016, 16), M.dark(), [0.04, ty + 0.077, 0.1], { name: "turntable.knob" });
@@ -703,10 +725,10 @@ function glassWall(s: { w: number; d: number }): THREE.Group {
   for (let k = 0; k < panes; k++) {
     const a = -s.w / 2 + (s.w * k) / panes + post / 2;
     const b = -s.w / 2 + (s.w * (k + 1)) / panes - post / 2;
-    put(g, G.box(b - a, GLASS_WALL_H - 0.14, 0.012), glass, [(a + b) / 2, GLASS_WALL_H / 2, 0], { name: "glasswall.pane", shadow: false });
+    put(g, G.box(b - a, GLASS_WALL_H - 0.14 - 2 * FLUSH, 0.012), glass, [(a + b) / 2, GLASS_WALL_H / 2, 0], { name: "glasswall.pane", shadow: false });
   }
-  block(g, s.w - 0.1, 0.008, 0.004, P.glow(), [0, 0.05, fd / 2 - 0.002], { name: "glow.sill" });
-  block(g, s.w - 0.1, 0.008, 0.004, P.glow(), [0, GLASS_WALL_H - 0.05, fd / 2 - 0.002], { name: "glow.head" });
+  block(g, s.w - 0.1, 0.008, 0.004, P.glow(), [0, 0.05, fd / 2 - 0.002 + FLUSH], { name: "glow.sill" });
+  block(g, s.w - 0.1, 0.008, 0.004, P.glow(), [0, GLASS_WALL_H - 0.05, fd / 2 - 0.002 + FLUSH], { name: "glow.head" });
   return g;
 }
 
@@ -732,7 +754,7 @@ function plantWall(s: { w: number; d: number; glass: boolean }): THREE.Group {
   const matZ = -0.035;
   const front = 0.09;
   const rear = backZ + 0.0125 + 0.004;
-  block(g, x1 - x0, y1 - y0, 0.02, M.leafDeep(), [0, y0, matZ], { name: "plantwall.mat", sharp: true });
+  block(g, x1 - x0 - 2 * FLUSH, y1 - y0 - FLUSH, 0.02, M.leafDeep(), [0, y0, matZ], { name: "plantwall.mat", sharp: true });
   const bays = Math.max(1, Math.round((x1 - x0) / 0.8));
   const bw = (x1 - x0) / bays;
   for (let k = 1; k < bays; k++) block(g, 0.03, y1 - y0, front - rear, white, [x0 + k * bw, y0, (front + rear) / 2], { name: "plantwall.mullion" });
@@ -755,8 +777,16 @@ function plantWall(s: { w: number; d: number; glass: boolean }): THREE.Group {
     const rows = Math.max(1, Math.round((y1 - 0.02 - y0) / cell));
     const cw = (bx1 - bx0) / cols;
     const ch = (y1 - 0.02 - y0) / rows;
+    const span = (c: number, size: number, t: number): [number, number] => {
+      const a = layered(c - size / 2, t, tones.length);
+      const b = layered(c + size / 2, t, tones.length);
+      return [(a + b) / 2, b - a];
+    };
     const add = (t: number, x: number, y: number, z: number, w: number, h: number, dz: number) => {
-      m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, 0, 0)), sc.set(w, h, dz));
+      const [px, pw] = span(x, w, t);
+      const [py, ph] = span(y, h * 0.86, t);
+      const [pz, pd] = span(z, dz, t);
+      m4.compose(v.set(px, py, pz), q.setFromEuler(e.set(0, 0, 0)), sc.set(pw, ph / 0.86, pd));
       meshes[t].setMatrixAt(counts[t]++, m4);
     };
     const ry = y1 - 0.02;
@@ -819,7 +849,7 @@ function bookshelf(s: { w: number; d: number; glass: boolean }): THREE.Group {
     block(g, side, k === bays ? lowH : SHELF_H, s.d, white, [x, 0, 0], { name: "shelf.side" });
   }
   block(g, inner, 0.08, s.d - 0.02, white, [0, 0, 0.01 - 0.01], { name: "shelf.plinth" });
-  block(g, inner, 0.05, s.d - 0.1, P.frame(), [0, 0, -0.03], { name: "shelf.kick", sharp: true });
+  block(g, inner - 2 * FLUSH, 0.05, s.d - 0.1, P.frame(), [0, 0, -0.03], { name: "shelf.kick", sharp: true });
   const split = -s.w / 2 + low * (bay + side) + side;
   const tallW = split + s.w / 2;
   block(g, tallW, board, s.d, white, [-s.w / 2 + tallW / 2, SHELF_H - board, 0], { name: "shelf.top" });
@@ -918,7 +948,7 @@ function floorLamp(s: { w: number; d: number }): THREE.Group {
   const sh = Math.min(0.34, r * 1.8);
   const sy = LAMP_H - 0.3;
   put(g, G.bev(r * 1.5, 0.03, r * 1.5, 0.008), frame, [0, 0.015, 0], { name: "lamp.base" });
-  put(g, G.bev(0.024, sy - 0.03, 0.024, 0.004), M.chrome(), [0, 0.03 + (sy - 0.03) / 2, 0], { name: "lamp.pole" });
+  put(g, G.bev(0.024, sy - FLUSH - 0.03, 0.024, 0.004), M.chrome(), [0, 0.03 + (sy - FLUSH - 0.03) / 2, 0], { name: "lamp.pole" });
   put(g, G.bev(sh, 0.3, sh, 0.03), P.shade(), [0, sy + 0.15, 0], { name: "lamp.shade" });
   put(g, G.bev(sh + 0.008, 0.014, sh + 0.008, 0.005), M.chrome(), [0, sy + 0.004, 0], { name: "lamp.rim" });
   put(g, G.bev(sh * 0.5, 0.01, sh * 0.5, 0.004), M.glow(C.warm, 1.4), [0, sy - 0.004, 0], { name: "glow.lamp.diffuser" });
@@ -961,9 +991,9 @@ function sideTable(s: { w: number; d: number; variant: number }): THREE.Group {
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  synthesizer_food: { build: (s) => foodSynth(s) },
+  synthesizer_food: { build: (s) => foodSynth(s), access: OPEN_FRONT },
   coffee_machine: { build: (s) => coffeeMachine(s) },
-  fridge: { build: (s) => fridge(s) },
+  fridge: { build: (s) => fridge(s), access: hinged(1) },
   kitchen_island: { build: (s) => island(s), extras: islandExtras },
   dining_table: { build: (s) => diningTable(s), extras: diningExtras },
   sofa: { build: (s) => sofa(s) },
@@ -973,7 +1003,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   glass_wall: { build: (s) => glassWall(s) },
   plant_wall: { build: (s) => plantWall(s), board: true },
   armchair: { build: (s) => armchair(s), facing: "exact" },
-  bookshelf: { build: (s) => bookshelf(s), board: true },
+  bookshelf: { build: (s) => bookshelf(s), board: true, access: OPEN_FRONT },
 };
 
 export const DECOR: Record<string, ModelSpec> = {

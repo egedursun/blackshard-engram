@@ -207,6 +207,8 @@ struct Inner {
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
+    locked: AtomicBool,
+    agent: Mutex<Option<String>>,
     failing_events: Mutex<usize>,
     lost_files: AtomicBool,
     openai_off: AtomicBool,
@@ -229,6 +231,7 @@ struct Inner {
     photo_reads: AtomicUsize,
     summary_turns: Mutex<VecDeque<Turn>>,
     wake_turns: Mutex<VecDeque<Turn>>,
+    game_turns: Mutex<VecDeque<Turn>>,
     asked: Mutex<Vec<(String, Value, Value)>>,
     helpers: Mutex<HashMap<(String, i64), Helper>>,
     helper_change: Notify,
@@ -861,6 +864,19 @@ async fn keyed(State(inner): State<Arc<Inner>>, request: axum::extract::Request,
 }
 
 async fn services(State(inner): State<Arc<Inner>>, request: axum::extract::Request, next: Next) -> Response {
+    let agent = request
+        .headers()
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    *inner.agent.lock().unwrap() = agent;
+    if inner.locked.load(Ordering::SeqCst) {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": { "message": "No one is signed in to this profile.", "type": "server_error", "param": null, "code": "unavailable" } })),
+        )
+            .into_response();
+    }
     let path = request.uri().path();
     let off = (path.starts_with("/v1/") && inner.openai_off.load(Ordering::SeqCst)) || (path == crate::rules::MCP_PATH && inner.mcp_off.load(Ordering::SeqCst));
     if off {
@@ -899,6 +915,10 @@ async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(b
         "wake" => {
             inner.asked.lock().unwrap().push((kind.clone(), body, job.clone()));
             inner.wake_turns.lock().unwrap().pop_front().unwrap_or_default()
+        }
+        "game" => {
+            inner.asked.lock().unwrap().push((kind.clone(), body, job.clone()));
+            inner.game_turns.lock().unwrap().pop_front().unwrap_or_default()
         }
         _ => {
             inner.chats.lock().unwrap().push((body, job.clone()));
@@ -962,6 +982,8 @@ impl Fake {
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
+            locked: AtomicBool::new(false),
+            agent: Mutex::new(None),
             failing_events: Mutex::new(0),
             lost_files: AtomicBool::new(false),
             openai_off: AtomicBool::new(false),
@@ -984,6 +1006,7 @@ impl Fake {
             photo_reads: AtomicUsize::new(0),
             summary_turns: Mutex::new(VecDeque::new()),
             wake_turns: Mutex::new(VecDeque::new()),
+            game_turns: Mutex::new(VecDeque::new()),
             asked: Mutex::new(Vec::new()),
             helpers: Mutex::new(HashMap::new()),
             helper_change: Notify::new(),
@@ -1040,7 +1063,8 @@ impl Fake {
             .route("/v1/questions/{id}/answer", post(answer_question))
             .with_state(Arc::clone(&inner))
             .merge(mcp)
-            .layer(from_fn_with_state(Arc::clone(&inner), services));
+            .layer(from_fn_with_state(Arc::clone(&inner), services))
+            .layer(axum::extract::DefaultBodyLimit::max(crate::rules::RULES.request_body_bytes));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         *inner.base.lock().unwrap() = format!("http://{addr}");
@@ -1217,6 +1241,14 @@ impl Fake {
         *self.inner.failing_events.lock().unwrap() = times;
     }
 
+    pub fn lock_profile(&self, locked: bool) {
+        self.inner.locked.store(locked, Ordering::SeqCst);
+    }
+
+    pub fn last_agent(&self) -> Option<String> {
+        self.inner.agent.lock().unwrap().clone()
+    }
+
     pub fn silence_models(&self, silent: bool) {
         self.inner.silent_models.store(silent, Ordering::SeqCst);
     }
@@ -1262,6 +1294,10 @@ impl Fake {
 
     pub fn wake_turn(&self, turn: Turn) {
         self.inner.wake_turns.lock().unwrap().push_back(turn);
+    }
+
+    pub fn game_turn(&self, turn: Turn) {
+        self.inner.game_turns.lock().unwrap().push_back(turn);
     }
 
     pub fn asked(&self, kind: &str) -> Vec<(Value, Value)> {

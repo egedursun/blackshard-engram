@@ -1,15 +1,13 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { FACET, ROUND_SMALL, ROUND_SMALL_MAX } from "../src/items/blocky-rules";
+import { BLOB, BLOB_TYPES, MIN_BEVELLED } from "./blocky";
 import { builtAll } from "./models";
 
 const token = (parts: string[]) => new RegExp(`(^|\\.)(${parts.join("|")})s?(\\.|$)`);
 export const ROUND_PARTS = token(ROUND_SMALL.map((r) => r.part));
 const LARGE_PARTS = token(ROUND_SMALL.filter((r) => r.large).map((r) => r.part));
 const TAU = Math.PI * 2;
-const BLOB = /^(sph|hemi|ico|cap):/;
-const BLOB_TYPES = new Set(["SphereGeometry", "CapsuleGeometry", "IcosahedronGeometry", "DodecahedronGeometry", "OctahedronGeometry"]);
-export const MIN_BEVELLED = 0.25;
 
 type Census = { kind: string; meshes: number; bevelled: number; blobs: string[]; foreign: string[]; smooth: string[]; arches: string[]; large: string[] };
 

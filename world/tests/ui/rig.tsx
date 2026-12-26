@@ -62,6 +62,7 @@ export function quietBackground(): void {
       const url = new URL(String(input), "http://world.test");
       const path = url.pathname;
       if (path === "/api/background/wait") return json({ cursor: "0", changed: false, tasks: false });
+      if (path === "/api/game") return json({ game: null, offer: null });
       if (path === "/api/made" && url.searchParams.get("kind") === "tasks") return before === NATIVE_FETCH ? json({ kind: "tasks", items: [], total: 0, next_offset: null }) : before(input, init);
       if (path.startsWith("/api/shells/") || path.startsWith("/api/helpers/")) return new Response(JSON.stringify({ error: null }), { status: 404, headers: { "content-type": "application/json" } });
       return before(input, init);
@@ -74,11 +75,15 @@ export async function rig(opts: Options = {}): Promise<Rig> {
   const sent: unknown[] = [];
   let onEnvelope: (e: { seq: number; server_time: number; event: ServerEvent }) => void = () => {};
   let onState: (s: SocketState) => void = () => {};
+  let socket: SocketState = "connecting";
   const dial: Dial = (env, state) => {
     onEnvelope = env;
-    onState = state;
-    state("open");
-    return { send: (m) => sent.push(m), close: () => {} };
+    onState = (s) => {
+      socket = s;
+      state(s);
+    };
+    onState("open");
+    return { send: (m) => (sent.push(m), socket === "open"), close: () => {} };
   };
   const conversations = opts.conversations ?? [C1, C2];
   let uploads = 100;
@@ -201,7 +206,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "", open: true, reason: null },
-    connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
+    connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [],
     items: [],
@@ -213,7 +218,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
 }
 
 export function named(name: string) {
-  return { connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
+  return { connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
 }
 
 export { ApiError };

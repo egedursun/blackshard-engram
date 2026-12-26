@@ -31,6 +31,28 @@ pub fn is_image(mime: &str) -> bool {
     matches!(mime, "image/jpeg" | "image/png" | "image/webp" | "image/gif")
 }
 
+pub fn sniffed_image(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+        Some("image/png")
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+pub fn uploaded_mime(declared: &str, bytes: &[u8]) -> String {
+    match sniffed_image(bytes) {
+        Some(found) => found.to_string(),
+        None if is_image(declared) => "application/octet-stream".to_string(),
+        None => declared.to_string(),
+    }
+}
+
 pub fn audio_format(mime: &str) -> Option<&'static str> {
     let base = mime.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     Some(match base.as_str() {
@@ -160,6 +182,19 @@ mod tests {
             blackshard(Some(&chosen), Some(400_000)),
             json!({ "context_tokens": 400_000, "max_turns": 12, "query_count": 3, "retrieval_size": 20, "association": false, "association_size": 2, "specter": "expert" })
         );
+    }
+
+    #[test]
+    fn an_uploaded_image_is_typed_by_its_bytes_not_by_what_the_browser_said() {
+        let png = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0];
+        assert_eq!(uploaded_mime("", &png), "image/png");
+        assert_eq!(uploaded_mime("application/octet-stream", &png), "image/png");
+        assert_eq!(uploaded_mime("image/heic", &[0xff, 0xd8, 0xff, 0xe0]), "image/jpeg");
+        assert_eq!(uploaded_mime("image/png", b"GIF89a.."), "image/gif");
+        assert_eq!(uploaded_mime("", b"RIFF\0\0\0\0WEBPVP8 "), "image/webp");
+        assert_eq!(uploaded_mime("image/png", b"not a picture"), "application/octet-stream");
+        assert_eq!(uploaded_mime("image/heic", b"\0\0\0\x18ftypheic"), "image/heic");
+        assert_eq!(uploaded_mime("application/pdf", b"%PDF-1.7"), "application/pdf");
     }
 
     #[test]

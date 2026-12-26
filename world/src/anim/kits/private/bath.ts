@@ -13,6 +13,7 @@ import { headingOf } from "../../path";
 import { crouchBody, nudge } from "../../stance";
 import { CAMERA_HEADING, SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
+import { BASIN_MOVES, basinFx } from "../care/basin";
 import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
 import * as Facet from "../../../items/facet";
 
@@ -731,8 +732,15 @@ export const BATH_KITS: Kit[] = [
   { kind: "washing_machine", moves: [{ id: "laundry", group: "idle_time", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", face: 1, frame: laundryFrame }], fx: laundryFx },
   {
     kind: "washbasin",
-    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: BRUSH.face, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
-    fx: brushFx,
+    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: BRUSH.face, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }, ...BASIN_MOVES],
+    fx: (live) => {
+      const brush = brushFx(live);
+      const care = basinFx(live);
+      return (st) => {
+        brush(st);
+        care(st);
+      };
+    },
   },
   {
     kind: "shower",
