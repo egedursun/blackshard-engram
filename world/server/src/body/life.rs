@@ -3964,11 +3964,12 @@ mod tests {
     }
 
     #[test]
-    fn planning_every_idle_beat_from_a_spot_searches_at_most_one_grid() {
+    fn planning_every_idle_beat_from_a_spot_touches_a_bounded_number_of_grids() {
         let rules = RULES;
         let _ = window_points();
         let grid = &house().grid;
         let cells = grid.cols * grid.rows;
+        let mut worst = 0;
         for id in ["cryo_pod_1", "sofa_1", "bar_counter_1", "arcade_cabinet_2", "pantry_1"] {
             let mut st = stage(rules);
             let here = point(house().item(id).unwrap().stand);
@@ -3983,11 +3984,12 @@ mod tests {
                 let _ = st.window_spot(here, f64::INFINITY, 1_000);
             }
             let searched = crate::path::SEARCHED.with(|c| c.get()) - before;
-            assert!(
-                searched <= crate::rules::BEAT_PLAN_GRIDS * cells,
-                "{id}: planning searched {searched} cells, more than {} grids of {cells}",
-                crate::rules::BEAT_PLAN_GRIDS
-            );
+            worst = worst.max(searched);
         }
+        assert!(
+            worst <= crate::rules::BEAT_PLAN_GRIDS * cells,
+            "planning touched {worst} cells, more than {} grids of {cells}",
+            crate::rules::BEAT_PLAN_GRIDS
+        );
     }
 }

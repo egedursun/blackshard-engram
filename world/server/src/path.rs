@@ -35,6 +35,70 @@ pub struct Field {
     closed: Vec<bool>,
     heap: BinaryHeap<Reverse<(u32, usize)>>,
     started: bool,
+    scratch: Scratch,
+}
+
+struct Scratch {
+    stamp: u32,
+    seen: Vec<u32>,
+    done: Vec<u32>,
+    cost: Vec<u32>,
+    prev: Vec<u32>,
+}
+
+impl Scratch {
+    fn new() -> Scratch {
+        Scratch {
+            stamp: 0,
+            seen: Vec::new(),
+            done: Vec::new(),
+            cost: Vec::new(),
+            prev: Vec::new(),
+        }
+    }
+
+    fn begin(&mut self, n: usize) {
+        if self.seen.len() != n || self.stamp == u32::MAX {
+            #[cfg(test)]
+            searched(n);
+            self.seen = vec![0; n];
+            self.done = vec![0; n];
+            self.cost = vec![u32::MAX; n];
+            self.prev = vec![u32::MAX; n];
+            self.stamp = 0;
+        }
+        self.stamp += 1;
+    }
+
+    fn cost(&self, c: usize) -> u32 {
+        if self.seen[c] == self.stamp {
+            self.cost[c]
+        } else {
+            u32::MAX
+        }
+    }
+
+    fn prev(&self, c: usize) -> u32 {
+        if self.seen[c] == self.stamp {
+            self.prev[c]
+        } else {
+            u32::MAX
+        }
+    }
+
+    fn set(&mut self, c: usize, cost: u32, prev: u32) {
+        self.seen[c] = self.stamp;
+        self.cost[c] = cost;
+        self.prev[c] = prev;
+    }
+
+    fn closed(&self, c: usize) -> bool {
+        self.done[c] == self.stamp
+    }
+
+    fn close(&mut self, c: usize) {
+        self.done[c] = self.stamp;
+    }
 }
 
 impl Field {
@@ -370,30 +434,31 @@ impl Grid {
     }
 
     fn search(&self, start: usize, goals: &[usize]) -> Option<(usize, Vec<usize>)> {
+        self.search_in(&mut Scratch::new(), start, goals)
+    }
+
+    fn search_in(&self, sc: &mut Scratch, start: usize, goals: &[usize]) -> Option<(usize, Vec<usize>)> {
         if !self.walkable(start) || goals.is_empty() {
             return None;
         }
         let single = (goals.len() == 1).then(|| goals[0]);
         let h = |c: usize| single.map(|g| self.octile(c, g)).unwrap_or(0);
-        let n = self.cols * self.rows;
-        let mut cost = vec![u32::MAX; n];
-        let mut prev = vec![u32::MAX; n];
-        let mut closed = vec![false; n];
+        sc.begin(self.cols * self.rows);
         let mut heap = BinaryHeap::new();
-        cost[start] = 0;
+        sc.set(start, 0, u32::MAX);
         heap.push(Reverse((h(start), start)));
         while let Some(Reverse((_, c))) = heap.pop() {
-            if closed[c] {
+            if sc.closed(c) {
                 continue;
             }
-            closed[c] = true;
+            sc.close(c);
             #[cfg(test)]
             searched(1);
             if let Some(found) = goals.iter().position(|g| *g == c) {
                 let mut cells = vec![c];
                 let mut at = c;
-                while prev[at] != u32::MAX {
-                    at = prev[at] as usize;
+                while sc.prev(at) != u32::MAX {
+                    at = sc.prev(at) as usize;
                     cells.push(at);
                 }
                 cells.reverse();
@@ -404,13 +469,12 @@ impl Grid {
                     continue;
                 }
                 let Some(m) = self.neighbour(c, k) else { continue };
-                if closed[m] {
+                if sc.closed(m) {
                     continue;
                 }
-                let next = cost[c] + if k < 4 { 1000 } else { 1414 };
-                if next < cost[m] {
-                    cost[m] = next;
-                    prev[m] = c as u32;
+                let next = sc.cost(c) + if k < 4 { 1000 } else { 1414 };
+                if next < sc.cost(m) {
+                    sc.set(m, next, c as u32);
                     heap.push(Reverse((next + h(m), m)));
                 }
             }
@@ -467,6 +531,7 @@ impl Grid {
             closed: Vec::new(),
             heap: BinaryHeap::new(),
             started: false,
+            scratch: Scratch::new(),
         }
     }
 
@@ -475,6 +540,8 @@ impl Grid {
             f.started = true;
             let start = self.anchor(f.from)?;
             let n = self.cols * self.rows;
+            #[cfg(test)]
+            searched(n);
             f.cost = vec![u32::MAX; n];
             f.prev = vec![u32::MAX; n];
             f.closed = vec![false; n];
@@ -521,16 +588,11 @@ impl Grid {
         cells
     }
 
-    fn settled(&self, f: &mut Field, goal: usize) -> bool {
-        f.closed.get(goal).is_some_and(|c| *c) || self.grow(f, |c| c == goal).is_some()
-    }
-
     pub fn route_in(&self, f: &mut Field, to: Point) -> Option<Vec<Point>> {
         let g = self.anchor(to)?;
-        if !self.settled(f, g) {
-            return None;
-        }
-        Some(self.assemble(f.from, &Self::trace(f, g), to))
+        let s = self.anchor(f.from)?;
+        let (_, cells) = self.search_in(&mut f.scratch, s, &[g])?;
+        Some(self.assemble(f.from, &cells, to))
     }
 
     pub fn nearest_in(&self, f: &mut Field, targets: &[Point]) -> Option<(usize, Vec<Point>)> {
@@ -538,11 +600,17 @@ impl Grid {
         if snapped.is_empty() {
             return None;
         }
+        if snapped.len() == 1 {
+            let (k, g) = snapped[0];
+            let s = self.anchor(f.from)?;
+            let (_, cells) = self.search_in(&mut f.scratch, s, &[g])?;
+            return Some((k, self.assemble(f.from, &cells, targets[k])));
+        }
         let done = |f: &Field| {
             snapped
                 .iter()
                 .filter(|(_, c)| f.closed.get(*c).is_some_and(|d| *d))
-                .min_by_key(|(k, c)| (f.cost[*c], *k))
+                .min_by_key(|(k, c)| (f.cost[*c], *c, *k))
                 .copied()
         };
         let found = match done(f) {
