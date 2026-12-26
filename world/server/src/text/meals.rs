@@ -12,7 +12,7 @@ pub const ALL: [MealWords; 3] = [MealWords::Ate, MealWords::Noun, MealWords::Eat
 pub fn meal_words(words: MealWords) -> (&'static str, &'static str) {
     match words {
         MealWords::Ate => ("yemek masasında {tr} yedim", "had {en_a} at the dining table"),
-        MealWords::Noun => ("{tr} yemek", "my {en}"),
+        MealWords::Noun => ("{tr}", "my {en}"),
         MealWords::Eating => ("yemek masasında {tr} yiyorum", "I am having {en_a} at the dining table"),
     }
 }
@@ -64,7 +64,7 @@ mod tests {
             ]
         );
         let cut = note_lines(&since(vec![told("cut", false, "hamburger"), told("cancelled", false, "pizza")]), &RULES);
-        assert_eq!(cut.tr, ["Yemek masasında hamburger yedim.", "Sıradaki pizza yemek iptal oldu."]);
+        assert_eq!(cut.tr, ["Yemek masasında hamburger yedim.", "Sıradaki pizza iptal oldu."]);
         assert_eq!(cut.en, ["I had a hamburger at the dining table.", "My pizza in the queue was cancelled."]);
         let job = note_lines(
             &NoteFacts {
@@ -77,7 +77,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(job.tr, ["Yemek yedim; bu iş o sırada geldi.", "Yarım kalan: sushi yemek (evren kapandı)."]);
+        assert_eq!(job.tr, ["Yemek yedim; bu iş o sırada geldi.", "Yarım kalan: sushi (evren kapandı)."]);
         let mash = note_lines(
             &NoteFacts {
                 interrupted: Some(told("cut", false, "mashed_potatoes")),
@@ -102,7 +102,7 @@ mod tests {
         for m in served() {
             let lines = note_lines(&since(vec![told("done", false, m.id), told("cancelled", false, m.id)]), &RULES);
             assert_eq!(lines.tr[0], format!("Yemek masasında {} yedim.", m.tr), "{}", m.id);
-            assert_eq!(lines.tr[1], format!("Sıradaki {} yemek iptal oldu.", m.tr), "{}", m.id);
+            assert_eq!(lines.tr[1], format!("Sıradaki {} iptal oldu.", m.tr), "{}", m.id);
             assert_eq!(
                 note_lines(&since(vec![told("cut", false, m.id)]), &RULES).tr,
                 [lines.tr[0].clone()],

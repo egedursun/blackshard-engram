@@ -19,10 +19,12 @@ import { KeyPersonNote, SpeakerField, SpeakerPending } from "../ui/chat/speaker-
 import { useUi } from "../ui/i18n";
 import { Delayed, ListSkeleton, ValueSkeleton } from "../ui/skeleton";
 import { EngramAvatar } from "../ui/engram-avatar";
+import { useLookPortrait } from "./portrait";
 import { cn } from "../ui/utils";
 import { useNarrow } from "../ui/use-narrow";
 import { Composer } from "./composer";
 import type { Row } from "./controller";
+import type { SpeakerSource } from "../protocol";
 import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
@@ -76,12 +78,18 @@ function TitleEdit({ id, title }: { id: number; title: string }) {
   );
 }
 
+function useSpeaker(): { name: string; source: SpeakerSource } | null {
+  const name = usePanel((p) => (p.ui.keyPerson ? null : (p.speakerOf(p.state.selected)?.name ?? null)));
+  const source = usePanel((p) => p.speakerOf(p.state.selected)?.source ?? "agent");
+  return useMemo(() => (name ? { name, source } : null), [name, source]);
+}
+
 function Subline({ count }: { count: number }) {
   const c = useController();
   const tr = useTr();
   const S = useUi().speaker;
   const lang = usePanel((p) => p.ui.lang);
-  const speaker = usePanel((p) => (p.ui.keyPerson ? null : p.ui.speaker));
+  const speaker = useSpeaker();
   const updated = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.updated_at ?? null);
   const loading = usePanel((p) => p.ui.loadingMessages && p.state.selected !== null);
   const failed = usePanel((p) => p.ui.messagesFailed && p.state.selected !== null);
@@ -91,9 +99,9 @@ function Subline({ count }: { count: number }) {
       {count === 0 && loading ? <ValueSkeleton className="w-16" /> : count === 0 && failed ? <ErrorValue /> : messages}
       {updated !== null && count > 0 && <span> · {tr("updated", { when: relative(lang, updated, c.now()) })}</span>}
       {speaker && (
-        <span data-speaker title={S.byUser(speaker)}>
+        <span data-speaker data-speaker-source={speaker.source} title={speaker.source === "agent" ? S.byAgent(speaker.name) : S.byUser(speaker.name)}>
           {" · "}
-          <UserRound className="mb-px inline size-3 text-brand-lavender" aria-hidden="true" /> {speaker}
+          <UserRound className={cn("mb-px inline size-3", speaker.source === "agent" ? "text-muted-foreground/70" : "text-brand-lavender")} aria-hidden="true" /> {speaker.name}
         </span>
       )}
     </p>
@@ -107,13 +115,15 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const title = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.title ?? "");
   const count = usePanel((p) => p.messageIds().length);
   const renaming = usePanel((p) => p.ui.renaming);
-  const speaker = usePanel((p) => (p.ui.keyPerson ? null : p.ui.speaker));
+  const speaker = useSpeaker();
   const keyPerson = usePanel((p) => p.ui.keyPerson);
+  const engramChat = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.engram === true);
   const editingSpeaker = usePanel((p) => p.ui.editingSpeaker && !p.ui.keyPerson);
   const ui = useUi();
   const S = ui.speaker;
   const unread = usePanel((p) => p.state.unread);
   const engram = useEngram();
+  const portrait = useLookPortrait();
   const engramName = usePanel(nameOf);
   const avatarName = engramName || "Engram";
   const shown = title || tr("fresh");
@@ -126,10 +136,10 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         ? []
         : [
             { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(selected) },
-            ...(keyPerson ? [] : [{ icon: UserRound, label: speaker ? S.byUser(speaker) : S.button, onSelect: () => c.editSpeaker(true) }]),
+            ...(keyPerson || engramChat ? [] : [{ icon: UserRound, label: speaker ? (speaker.source === "agent" ? S.byAgent(speaker.name) : S.byUser(speaker.name)) : S.button, onSelect: () => c.editSpeaker(true) }]),
             { icon: Trash2, label: tr("remove"), danger: true, onSelect: () => c.askRemove(selected) },
           ],
-    [c, selected, tr, speaker, keyPerson, S],
+    [c, selected, tr, speaker, keyPerson, engramChat, S],
   );
   const narrowMenu = useMemo(() => [{ icon: ListChecks, label: tr("tasksTitle"), onSelect: () => setMade("tasks") }, { icon: Library, label: tr("libraryButton"), onSelect: () => setMade("library") }, ...menu], [menu, tr]);
   return (
@@ -143,12 +153,12 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         </span>
       )}
       {editingSpeaker ? (
-        <SpeakerField speaker={speaker} name={engramName} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
+        <SpeakerField speaker={speaker?.name ?? null} name={engramName} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
       ) : renaming !== null && renaming === selected ? (
         <TitleEdit key={renaming} id={renaming} title={shown} />
       ) : (
         <>
-          <EngramAvatar name={avatarName} photo={engram?.photo} enlarge={ui.media.enlarge(avatarName)} className="ml-1 size-8 rounded-full text-[12px]" />
+          <EngramAvatar name={avatarName} photo={portrait ?? engram?.photo} enlarge={ui.media.enlarge(avatarName)} className="ml-1 size-8 rounded-full text-[12px]" />
           <div className="min-w-0 flex-1 pl-1" onDoubleClick={() => selected !== null && c.startRename(selected)}>
             <h2 data-conversation-title title={shown} className="truncate text-[14px] leading-5 font-semibold tracking-[-0.005em] text-foreground">
               {shown}
@@ -185,15 +195,16 @@ function Fresh() {
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const engram = useEngram();
+  const portrait = useLookPortrait();
   const name = usePanel(nameOf);
   const ui = useUi();
-  const speaker = usePanel((p) => p.ui.speaker);
+  const speaker = usePanel((p) => p.speakerOf(p.state.selected)?.name ?? null);
   const keyPerson = usePanel((p) => p.ui.keyPerson);
   return (
     <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[10vh] text-center">
       <span className="relative grid size-20 place-items-center">
         <span className="absolute inset-0 rounded-[22px] bg-gradient-to-br from-brand-violet/45 to-brand-cyan/35 blur-xl" />
-        <EngramAvatar name={name || "Engram"} photo={engram?.photo} enlarge={ui.media.enlarge(name || "Engram")} className="relative size-20 rounded-[22px] text-[26px]" />
+        <EngramAvatar name={name || "Engram"} photo={portrait ?? engram?.photo} enlarge={ui.media.enlarge(name || "Engram")} className="relative size-20 rounded-[22px] text-[26px]" />
       </span>
       <h2 data-fresh-greeting className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">
         {name ? (
@@ -255,6 +266,7 @@ function Messages() {
   const selected = usePanel((p) => p.state.selected);
   const older = usePanel((p) => p.state.olderOffset !== null);
   const loading = usePanel((p) => p.ui.loadingMessages);
+  const unwritten = usePanel((p) => p.state.selected !== null && !p.ui.messagesFailed && p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.preview === null);
   const restoring = usePanel((p) => !p.ui.listReady && !p.ui.listError && p.state.selected === null && !p.state.waitingFresh && !p.state.query);
   const live = usePanel((p) => p.state.chat.answering !== null || p.ui.sending);
   const lastRole = usePanel((p) => {
@@ -317,7 +329,7 @@ function Messages() {
                 <ListSkeleton rows={4} lines={2} lead className="py-6" />
               </Delayed>
             </div>
-          ) : selected === null && ids.length === 0 ? (
+          ) : (selected === null || unwritten) && ids.length === 0 ? (
             <Fresh />
           ) : (
             <AskProvider value={ask}>

@@ -1,7 +1,7 @@
 
 export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 
-export const CROUCH = new Set(["laundry", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up"]);
+export const CROUCH = new Set(["trash", "laundry", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up"]);
 
 const LIST: [string, string][] = [
 ];

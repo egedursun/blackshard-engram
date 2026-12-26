@@ -37,7 +37,7 @@ export const STARTUP_JS_MAX = 2.75 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|chores|chores[\\/]\w+|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -153,10 +153,22 @@ export const MUSIC_ROUTE = "/music/";
 
 export const MUSIC_DIR = fileURLToPath(new URL("./assets/music/", import.meta.url));
 
+export const SFX_ROUTE = "/sfx/";
+
+export const SFX_DIR = fileURLToPath(new URL("./assets/sfx/", import.meta.url));
+
 export function musicPath(url: string | undefined, dir = MUSIC_DIR): string | null {
+  return mediaPath(MUSIC_ROUTE, url, dir);
+}
+
+export function sfxPath(url: string | undefined, dir = SFX_DIR): string | null {
+  return mediaPath(SFX_ROUTE, url, dir);
+}
+
+export function mediaPath(route: string, url: string | undefined, dir: string): string | null {
   const path = (url ?? "").split("?")[0];
-  if (!path.startsWith(MUSIC_ROUTE)) return null;
-  const name = path.slice(MUSIC_ROUTE.length);
+  if (!path.startsWith(route)) return null;
+  const name = path.slice(route.length);
   if (!/^[a-z0-9][a-z0-9-]{0,90}\.opus$/.test(name)) return null;
   const file = join(dir, name);
   try {
@@ -176,9 +188,17 @@ export function byteRange(header: string | undefined, size: number): [number, nu
 }
 
 export function musicMiddleware(dir = MUSIC_DIR): Connect.NextHandleFunction {
+  return mediaMiddleware(MUSIC_ROUTE, dir);
+}
+
+export function sfxMiddleware(dir = SFX_DIR): Connect.NextHandleFunction {
+  return mediaMiddleware(SFX_ROUTE, dir);
+}
+
+export function mediaMiddleware(route: string, dir: string): Connect.NextHandleFunction {
   return (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
-    if (!(req.url ?? "").startsWith(MUSIC_ROUTE)) return next();
-    const file = musicPath(req.url, dir);
+    if (!(req.url ?? "").startsWith(route)) return next();
+    const file = mediaPath(route, req.url, dir);
     if (!file || (req.method !== "GET" && req.method !== "HEAD")) {
       res.statusCode = 404;
       return res.end();
@@ -201,14 +221,16 @@ export function musicMiddleware(dir = MUSIC_DIR): Connect.NextHandleFunction {
   };
 }
 
-export function musicFiles(dir = MUSIC_DIR): Plugin {
+export function musicFiles(dir = MUSIC_DIR, sfx = SFX_DIR): Plugin {
   return {
     name: "engram-world-music",
     configureServer(server) {
       server.middlewares.use(musicMiddleware(dir));
+      server.middlewares.use(sfxMiddleware(sfx));
     },
     configurePreviewServer(server) {
       server.middlewares.use(musicMiddleware(dir));
+      server.middlewares.use(sfxMiddleware(sfx));
     },
   };
 }
@@ -241,8 +263,9 @@ export default defineConfig({
             { name: "markdown", test: /node_modules[\\/](react-markdown|remark-[\w-]+|micromark[\w-]*|mdast-[\w-]+|hast-[\w-]+|unist-[\w-]+|unified|vfile[\w-]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|decode-named-character-reference|character-entities[\w-]*|ccount|escape-string-regexp|markdown-table|longest-streak|zwitch|html-url-attributes|estree-util-is-identifier-name|trim-lines|inline-style-parser|style-to-[\w-]+)[\\/]/, priority: 20 },
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
-            { name: "scene", test: /[\\/]src[\\/](anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
-            { name: "words", test: /[\\/]src[\\/]panel[\\/](strings|field-words)\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
+            { name: "dishes", test: LAZY[2], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
+            { name: "scene", test: /[\\/]src[\\/](?!scene[\\/][\w-]+-canvas\.ts$)(anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
+            { name: "words", test: /[\\/]src[\\/](panel[\\/](strings|field-words)|ui[\\/]chat[\\/](tool-words|collective[\\/]words))\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
           ],
         },
       },

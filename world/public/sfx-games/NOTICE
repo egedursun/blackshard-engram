@@ -1,0 +1,18 @@
+Engram World skill game sound effects
+
+Every file in this folder is a recording released under Creative Commons Zero 1.0
+Universal (https://creativecommons.org/publicdomain/zero/1.0/). Credit is not required;
+it is given here with thanks. The changes made to each file are listed in
+src/panel/games/skill3d/sounds.json.
+
+- pool-cushion.opus: "pool-ball-bounce-off-rail.wav" by mccarthy@bedmas.com, https://freesound.org/people/mccarthy@bedmas.com/sounds/42364/
+- pool-pocket.opus: "B_1 pool ball falling.wav" by Yarmonics (recorded by Stuart Bowditch), https://freesound.org/people/Yarmonics/sounds/441857/
+- bowling-strike.opus: "B_2 Bowling ball striking pins.wav" by Yarmonics (recorded by Stuart Bowditch), https://freesound.org/people/Yarmonics/sounds/441856/
+- bowling-pins.opus: "Bowling Ball Hits Pins, Once" by CHallSmith, https://freesound.org/people/CHallSmith/sounds/870830/
+- bowling-sweep.opus: "Bowling room machine mechanism from behind, pinsetter, ball machine, music next door" by felix.blume, https://freesound.org/people/felix.blume/sounds/684420/
+- bowling-roll.opus: "SPRTInd-Int_BowlingBall_Zus_OwSfx_Loop" by ZusIsKing, https://freesound.org/people/ZusIsKing/sounds/766870/
+- arrow-hit.opus: "arrow_.hits_target.wav" by cyoung510, https://freesound.org/people/cyoung510/sounds/521242/
+- arrow-nock.opus: "CompoundBow_CloseTarget.wav" by MHockett, https://freesound.org/people/MHockett/sounds/249160/
+- arrow-whoosh.opus: "S27-05 Five arrows whoosh by.wav" by craigsmith, https://freesound.org/people/craigsmith/sounds/675821/
+- bow-draw.opus: "Bow Drawn" by Paveroux, https://freesound.org/people/Paveroux/sounds/490556/
+- bow-release.opus: "OWI_Bow string thwang.wav" by matthewHoldenSound, https://freesound.org/people/matthewHoldenSound/sounds/542559/

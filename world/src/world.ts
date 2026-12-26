@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { Actor, ActorFrame, ItemFx } from "./anim/actor";
 import type { Live } from "./anim/kits/types";
 import { applyPose } from "./character/pose";
-import { lookFor, type BodyType } from "./character/outfit";
+import { buildOf, lookFor, outfitOf, type BodyType } from "./character/outfit";
+import type { Look as Dressed } from "./protocol";
 import { buildRig, type Rig } from "./character/rig";
 import { buildRobotRig, type RobotRig } from "./character/robot";
 import { capsuleLayer, type Flight } from "./fx/capsule";
@@ -40,7 +41,15 @@ export function veil(rig: Rig | RobotRig, k: number): void {
   }
 }
 
-type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; title: TitleLayer; last: ActorFrame | null; look: BodyType | null };
+type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; title: TitleLayer; last: ActorFrame | null; look: BodyType | null; worn: Dressed | null; drawn: string };
+
+function dressedLook(body: BodyType, worn: Dressed | null) {
+  return worn ? lookFor(body, outfitOf(worn, body), buildOf(worn)) : lookFor(body);
+}
+
+function drawnKey(body: BodyType, worn: Dressed | null): string {
+  return JSON.stringify([body, dressedLook(body, worn)]);
+}
 
 export type Cues = { items: Map<string, { lit: boolean; lock: boolean }>; queue: Map<string, number>; titles: Map<string, string> };
 
@@ -111,6 +120,18 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
   };
 
   let look: BodyType | null = null;
+  const redraw = (b: Body, always: boolean) => {
+    const body = (b.worn?.body as BodyType | null | undefined) ?? b.look ?? b.actor.body;
+    const key = drawnKey(body, b.worn);
+    if (!always && key === b.drawn) return;
+    b.drawn = key;
+    group.remove(b.rig.root);
+    const worn = dressedLook(body, b.worn);
+    b.actor.fitTo(worn.body, worn.build);
+    b.rig = buildRig(worn, { merged: true });
+    b.marks.setHead(b.rig.headTop);
+    group.add(b.rig.root);
+  };
   const world: World = {
     group,
     bodies,
@@ -118,13 +139,15 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
     flights,
     add(name, actor) {
       world.remove(name);
-      const rig = actor.robot ? robotRig() : buildRig(lookFor(look ?? actor.body), { merged: true });
+      const worn = lookFor(look ?? actor.body);
+      if (!actor.robot) actor.fitTo(worn.body, worn.build);
+      const rig = actor.robot ? robotRig() : buildRig(worn, { merged: true });
       const held = heldLayer();
       const marks = markLayer({ reducedMotion: options.reducedMotion });
       marks.setHead(rig.headTop);
       const title = titleLayer();
       group.add(rig.root, held.group, marks.group, title.group);
-      const b: Body = { name, actor, rig, held, marks, title, last: null, look };
+      const b: Body = { name, actor, rig, held, marks, title, last: null, look, worn: null, drawn: actor.robot ? "" : drawnKey(look ?? actor.body, null) };
       bodies.set(name, b);
       return b;
     },
@@ -203,10 +226,8 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
       for (const b of bodies.values()) {
         if (b.actor.robot) continue;
         b.look = body;
-        group.remove(b.rig.root);
-        b.rig = buildRig(lookFor(body), { merged: true });
-        b.marks.setHead(b.rig.headTop);
-        group.add(b.rig.root);
+        b.worn = null;
+        redraw(b, true);
       }
     },
     update(t, cues) {
@@ -215,6 +236,10 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
       const users = new Map<string, Body>();
       for (const b of bodies.values()) {
         let af = b.actor.at(t);
+        if (!b.actor.robot && af.worn && af.worn !== b.worn) {
+          b.worn = af.worn;
+          redraw(b, false);
+        }
         const n = cues?.queue.get(b.name);
         if (n !== undefined && af.marks.some((m) => m.kind === "queue")) af = { ...af, marks: af.marks.map((m) => (m.kind === "queue" ? { ...m, n } : m)) };
         b.last = af;

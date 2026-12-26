@@ -1,25 +1,21 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Coachmark, Needs, NEED_ORDER, StatusCard, type NeedMeter } from "../ui/status-card";
 import { needName } from "../names";
 import { phraseOf, robotsLine, robotsWaitLine, STATES } from "../presence/phrases";
-import { EMPTY, PresenceStore, type Presence } from "../presence/store";
+import type { Presence } from "../presence/store";
+import { usePresence } from "./presence-context";
 import { useController, usePanel, useTr } from "./hooks";
 import type { Lang } from "./strings";
 import { aboutEngram, useEngram } from "./engram";
+import { useLookPortrait } from "./portrait";
 import { SeasonChip, dayOf } from "../ui/season-chip";
 import type { CalendarView } from "../protocol";
 
 export const COACH_KEY = "engram-world-coach-seen";
+const ChoresSlot = lazy(() => import("./chores").then((m) => ({ default: m.ChoresSlot })));
 const WAITING_TOOLS = new Set(["agent_wait", "agent_status"]);
-
-export const PresenceContext = createContext<PresenceStore | null>(null);
-
-export function usePresence(): Presence {
-  const store = useContext(PresenceContext);
-  return useSyncExternalStore(store?.subscribe ?? (() => () => {}), store?.get ?? (() => EMPTY));
-}
 
 export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" | "closed" = "open"): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean; asking?: boolean } {
   if (socket === "closed") return { text: STATES.offline[lang], tone: "quiet" };
@@ -29,6 +25,7 @@ export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" |
   if (p.animation === "answer_wait") return { text: STATES.asking[lang], tone: "waiting", asking: true };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
   if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
+  if (p.dressing && p.animation === "wardrobe") return { text: (p.restyle ? STATES.restyling : STATES.dressing)[lang], tone: "busy" };
   const phrase = phraseOf(p.animation, lang);
   if (phrase) return { text: phrase, tone: p.animation === "sleep" ? "quiet" : "busy" };
   if (p.answering) return { text: STATES.writing[lang], tone: "busy" };
@@ -95,23 +92,37 @@ export function StatusLayer() {
   const presence = usePresence();
   const coach = useCoach();
   const engram = useEngram();
+  const portrait = useLookPortrait();
   if (phase !== "open") return null;
   const doing = doingOf(presence, lang, socket);
   const meters = metersOf(presence, lang);
+  const needs = meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null;
+  const chores = presence.chores ? (
+    <Suspense fallback={null}>
+      <ChoresSlot chores={presence.chores} lang={lang} />
+    </Suspense>
+  ) : null;
   const name = engram?.name?.trim() || tr("agent");
   return createPortal(
     <>
       <div data-status-slot className="pointer-events-none fixed top-4 left-4 z-[5] flex flex-col items-start gap-2">
         <StatusCard
           name={name}
-          photo={engram?.photo}
+          photo={portrait ?? engram?.photo}
           about={engram ? aboutEngram(engram, lang) : undefined}
           doing={doing.text}
           tone={doing.tone}
           waitingIcon={doing.robots ? "bot" : doing.asking ? "question" : "lock"}
           robots={presence.robots.length && !doing.robots ? robotsLine(presence.robots.length, lang) : null}
           robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
-          needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}
+          needs={
+            needs || chores ? (
+              <div data-life-row className="flex items-start gap-1">
+                {needs && <div className="min-w-0 flex-1">{needs}</div>}
+                {chores}
+              </div>
+            ) : null
+          }
         />
       </div>
       {presence.calendar && (

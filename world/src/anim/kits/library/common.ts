@@ -5,10 +5,10 @@ import { toLocal } from "../../../items/place";
 import type { Placement } from "../../../items/spec";
 import { rightOf } from "../../../layout";
 import { clonePose, type Frame, type Hand } from "../../frame";
-import { nudge } from "../../stance";
-import { atStand, blend, CAMERA_HEADING, easedSpeed, smooth, standing, stepBetween, walkTrack } from "../kit";
-import { phaseMap, type Track } from "../../gait";
-import { mix } from "../../../character/pose";
+import { STANCE, nudge } from "../../stance";
+import { ANKLE } from "../../ik";
+import { atStand, blend, CAMERA_HEADING, smooth, standing, stepBetween } from "../kit";
+import type { Track } from "../../gait";
 import type { Allow, Ctx, FxState, Info, MoveDef, Phase, Spot } from "../types";
 
 export const WORK = {
@@ -135,6 +135,8 @@ export function hash(n: number): number {
 
 export const CROUCH_BACK = 0.35;
 
+export const SIDESTEP = { step: 0.24, lead: 0.5, lift: 0.045 };
+
 export function crouch(f: Frame, depth: number): Frame {
   const h = f.body.hips;
   f.body = { ...f.body, hips: [h[0], h[1] - depth, h[2] - depth * CROUCH_BACK] };
@@ -163,7 +165,7 @@ export function hinge(f: Frame, amount: number): Frame {
 
 export type Glide = { length: number; at(k: number): { x: number; y: number }; heading(k: number): number };
 
-export function glide(g: Glide, q: number, seconds: number, t: number, calm = 0.18): Frame {
+export function glide(g: Glide, q: number, _seconds: number, t: number): Frame {
   const len = Math.max(1e-4, g.length);
   const track: Track = {
     length: len,
@@ -174,11 +176,40 @@ export function glide(g: Glide, q: number, seconds: number, t: number, calm = 0.
       return { x: p.x, y: p.y, heading: g.heading(k) };
     },
   };
-  const k = Math.min(1, Math.max(0, q));
-  const d = len * smooth(k);
-  const f = walkTrack(track, d, t, phaseMap(len, 0, easedSpeed(len, seconds)));
-  const p = track.at(d);
-  const rest = standing(p.x, p.y, p.heading, t);
-  f.body = mix(rest.body, f.body, smooth(Math.min(k, 1 - k) / calm));
+  return sidestep(track, q, t);
+}
+
+export function sidestep(track: Track, q: number, t: number): Frame {
+  const S = SIDESTEP;
+  const len = Math.max(1e-4, track.length);
+  const d = len * smooth(Math.min(1, Math.max(0, q)));
+  const root = track.at(d);
+  const f = standing(root.x, root.y, root.heading, t);
+  const a = track.at(0);
+  const b = track.at(len);
+  const lx = (b.x - a.x) * Math.cos(a.heading) - (b.y - a.y) * Math.sin(a.heading);
+  const lead = lx >= 0 ? "L" : "R";
+  const n = Math.max(1, Math.ceil(len / S.step));
+  const u = (d / len) * n;
+  const j = Math.min(n - 1, Math.floor(u));
+  const phi = u - j;
+  const c0 = (j * len) / n;
+  const c1 = ((j + 1) * len) / n;
+  const c = Math.cos(root.heading);
+  const sn = Math.sin(root.heading);
+  for (const side of ["L", "R"] as const) {
+    const sx = side === "L" ? 1 : -1;
+    const k = side === lead ? Math.min(1, phi / S.lead) : Math.max(0, (phi - S.lead) / (1 - S.lead));
+    const at = track.at(c0 + (c1 - c0) * smooth(k));
+    const ca = Math.cos(at.heading);
+    const sa = Math.sin(at.heading);
+    const wx = at.x + sx * STANCE.footX * ca + STANCE.footZ * sa;
+    const wz = at.y - sx * STANCE.footX * sa + STANCE.footZ * ca;
+    const dx = wx - root.x;
+    const dz = wz - root.y;
+    const lift = k > 0 && k < 1 ? S.lift * Math.sin(Math.PI * k) : 0;
+    f.feet[side] = { p: [dx * c - dz * sn, ANKLE + lift, dx * sn + dz * c], knee: [sx * 0.12, 0, 1], yaw: at.heading - root.heading };
+  }
+  f.planted = true;
   return f;
 }

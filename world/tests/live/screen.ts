@@ -65,6 +65,7 @@ export function snapshotOf(actors: ActorView[]): ServerEvent {
     chat: { answering: null, queued: [] },
     limits: { attachments_max: 3, attachments_total_bytes: 1000 },
     calendar: NOON,
+    chores: { chores: [] },
   } as ServerEvent;
 }
 

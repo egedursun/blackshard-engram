@@ -172,7 +172,11 @@ impl App {
                     self.read(session.world_id, conversation_id);
                 }
             }
-            ScreenMessage::ImageFailed { attachment_id, status, stalled } => {
+            ScreenMessage::ImageFailed {
+                attachment_id,
+                status,
+                stalled,
+            } => {
                 if let Some(session) = self.session(token) {
                     self.image_failed(session.world_id, attachment_id, status, stalled);
                 }

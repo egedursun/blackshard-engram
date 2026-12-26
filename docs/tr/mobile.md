@@ -1,8 +1,34 @@
+<div align="center">
+
+<img src="../../design/logo/icon-1024.png" alt="BlackShard logosu" width="128" height="128" />
+
 # BlackShard Mobile
 
-Türkçe · [English](../en/mobile.md)
+**Telefonundaki BlackShard.**<br />
+*Uygulamanın tamamı cebinde; verilerin ve bütün iş bilgisayarında kalır.*
+
+[![Lisans: Apache 2.0](https://img.shields.io/badge/lisans-Apache%202.0-8b6cff.svg)](../../LICENSE)
+[![Platformlar](https://img.shields.io/badge/platformlar-iPhone%20%7C%20iPad%20%7C%20Android%20%28PWA%29-22d3ee.svg)](#telefonuna-kurmak)
+[![Kurulum](https://img.shields.io/badge/kurulum-web%20sitesinden%2C%20ma%C4%9Faza%20yok-f472b6.svg)](#nedir)
+[![Bağlantı](https://img.shields.io/badge/ba%C4%9Flant%C4%B1-u%C3%A7tan%20uca%20%C5%9Fifreli-24c8db.svg)](#güvenlik)
+[![Yerel öncelikli](https://img.shields.io/badge/veriler-bilgisayar%C4%B1nda%20kal%C4%B1r-34d399.svg)](#nedir)
+[![Diller](https://img.shields.io/badge/diller-English%20%7C%20T%C3%BCrk%C3%A7e-a78bfa.svg)](../../README.md#languages)
+[![BlackShard'ın parçası](https://img.shields.io/badge/BlackShard%27%C4%B1n-par%C3%A7as%C4%B1-5b3fd6.svg)](../../README.md)
+
+[BlackShard](../../README.md) · [Kurulum](#telefonuna-kurmak) · [Eşleştirme](#eşleştirme) · [Güvenlik](#güvenlik) · [Sorun giderme](#sorun-giderme) · [English](../en/mobile.md)
+
+</div>
 
 BlackShard Mobile, telefonundaki BlackShard'dır. BlackShard arayüzünün tamamını gösteren ve her işlemi bilgisayarındaki BlackShard uygulamasına gönderen bir web uygulamasıdır (PWA). Verilerin, modeller ve bütün iş bilgisayarda kalır; telefon yalnızca sonucu gösterir. Bu sayfa kurulumu, eşleştirmeyi, telefonda neyin çalıştığını, bildirimleri, güvenliği, sürümleri ve lisansı, sınırları ve bağlanmadığında ne yapacağını anlatır.
+
+<p align="center">
+  <img src="../screenshots/mobile/tr/overview.jpg" alt="Telefonda Genel bakış sayfası" width="24%" />
+  <img src="../screenshots/mobile/tr/chat.jpg" alt="Telefonda bir sohbet" width="24%" />
+  <img src="../screenshots/mobile/tr/pairing.jpg" alt="Telefon uygulamasının eşleştirme kodunu okutmaya hazır ilk ekranı" width="24%" />
+  <img src="../screenshots/mobile/tr/notifications.jpg" alt="Telefonda bildirim ayarları" width="24%" />
+</p>
+
+> Ekran görüntüleri, iPhone boyutunda bir ekranda kurgusal bir örnek kullanıcıyı, Elif Aksoy'u gösterir. Arayüzü telefon uygulaması gibi yerleştiren ve yerleşik örnek verilerle cevap veren geliştirme önizlemesinden alındılar; gerçek bir profil kullanılmadı. İçlerindeki her görsel BlackShard'ın kendisinden gelir.
 
 ## Nedir
 
@@ -139,3 +165,4 @@ Telefon uygulaması üzerinde çalışmak için (tarayıcı önizlemesi, telefon
 - [Obsidian Collective](collective.md#mobil-bağlantılar)
 - [Mimari](architecture.md)
 - [Güncellemeler](updates.md)
+- [Engram World](../../world/README.md), engramının evi: dijital ikizine bir beden ve bir ev ([kullanım rehberi](../../world/docs/tr/user-guide.md))

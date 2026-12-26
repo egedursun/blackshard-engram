@@ -12,10 +12,10 @@ type Pair = { tr: string; en: string };
 
 const pairs = {
   activityTitle: { tr: "Etkinlik kaydı", en: "Activity log" },
-  activityBody: { tr: "Ajanın kullandığı araçlar, karşıladığı ihtiyaçlar ve oyalanmaları.", en: "The tools your agent used, the needs it met and its pastimes." },
+  activityBody: { tr: "Engramının kullandığı araçlar, karşıladığı ihtiyaçlar ve oyalanmaları.", en: "The tools your engram used, the needs it met and its pastimes." },
   none: { tr: "Henüz kayıt yok", en: "Nothing logged yet" },
   records: { tr: "kayıt", en: "records" },
-  noneBody: { tr: "Ajan bir araç kullandığında ya da bir ihtiyacını karşıladığında burada görünür.", en: "When the agent uses a tool or meets a need, it shows up here." },
+  noneBody: { tr: "Engramın bir araç kullandığında ya da bir ihtiyacını karşıladığında burada görünür.", en: "When your engram uses a tool or meets a need, it shows up here." },
   noMatch: { tr: "Bu filtrelerle kayıt yok", en: "No records match these filters" },
   pickTitle: { tr: "Bir kayıt seç", en: "Pick a record" },
   listFailed: { tr: "Kayıt yüklenemedi", en: "Couldn't load the log" },
@@ -68,7 +68,8 @@ const pairs = {
   },
   removed: { tr: "kayıt silindi", en: "records deleted" },
   signedOut: { tr: "Oturum açık değil. Bağlantıyı seçip anahtarınla gir.", en: "You are not signed in. Pick the connection and sign in with your key." },
-  failed: { tr: "Sunucuya ulaşılamadı.", en: "The server could not be reached." },
+  failed: { tr: "Evren sunucusuna ulaşılamadı. Uygulamanın açık olduğuna bak, sonra yeniden dene.", en: "The World server could not be reached. Check that the app is running, then try again." },
+  recordFailed: { tr: "Kayıt açılamadı", en: "Couldn't open the record" },
   life: { tr: "Yaşam", en: "Life" },
   need: { tr: "İhtiyaç", en: "Need" },
   needs: { tr: "İhtiyaçlar", en: "Needs" },
@@ -98,6 +99,7 @@ const pairs = {
   effectNeed: { tr: "{need} ihtiyacını karşıladı", en: "Met its {need} need" },
   effectGained: { tr: "+{n} puan", en: "+{n} points" },
   effectNone: { tr: "Hiçbir ihtiyacı etkilemez, yalnızca keyif için.", en: "It touches no need; it's just for pleasure." },
+  effectChore: { tr: "Hiçbir ihtiyacı etkilemez; yapılınca bekleyen ev işlerinden düşer.", en: "It touches no need; once done it comes off the chores waiting." },
   effectCut: { tr: "Yarıda kesildi, ihtiyaç değişmedi.", en: "Cut short; the need didn't change." },
   inPlace: { tr: "Olduğu yerde", en: "Where it stood" },
   sinceStart: { tr: "{n} önce başladı", en: "Started {n} ago" },
@@ -127,9 +129,10 @@ const choices: Record<string, Record<string, Pair>> = {
     tool: { tr: "Araç", en: "Tool" },
     life: { tr: "İhtiyaç", en: "Need" },
     leisure: { tr: "Oyalanma", en: "Pastime" },
+    chore: { tr: "Ev işi", en: "Chore" },
   },
   actor: {
-    agent: { tr: "Ajan", en: "Agent" },
+    agent: { tr: "Engram", en: "Engram" },
     robot: { tr: "Robot", en: "Robot" },
   },
   source: {
