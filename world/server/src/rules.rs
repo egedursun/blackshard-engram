@@ -485,9 +485,9 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 48] = [
     ("gallery_bench", [1, 5, 6, 4]),
     ("sculpture_view", [1, 5, 5, 3]),
     ("cafe", [1, 7, 5, 4]),
-    ("camp_telescope", [3, 0, 1, 5]),
-    ("marshmallow", [2, 0, 2, 6]),
-    ("stone_skip", [0, 4, 5, 3]),
+    ("camp_telescope", [9, 0, 1, 6]),
+    ("marshmallow", [4, 0, 2, 9]),
+    ("stone_skip", [0, 5, 7, 4]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [

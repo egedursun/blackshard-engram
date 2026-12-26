@@ -103,7 +103,7 @@ export const PARK = {
   gym: { bar: 2.3, dip: 1.25, gap: 0.27, beam: 0.35 },
 };
 
-export const PLAJ_PROPS = { stone: [0.09, 0.02, 0.065], splash: { sides: 8, h: 0.45, t: 0.22, spout: 0.3, rise: 1.2 } };
+export const PLAJ_PROPS = { stone: [0.14, 0.035, 0.1], splash: { sides: 8, h: 0.3, t: 0.26, spout: 0.26, rise: 1.0, ripple: 0.05, band: 0.2 } };
 
 export const PLAJ = {
   panel: {

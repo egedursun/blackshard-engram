@@ -41,7 +41,8 @@ export const CAMP_SCOPE = {
   eye: [-0.035, 0.075, -0.02] as Vec3,
   tube: 0.05,
   sky: { up: 6, out: 4 },
-  aim: [-0.2, 1.92, 0.18] as Vec3,
+  aim: [-0.44, 1.92, 0.17] as Vec3,
+  turn: (30 * Math.PI) / 180,
   aside: 3.0,
   height: 1.3,
   twist: 0.5,
@@ -117,14 +118,17 @@ function scopeLoop(s: Spot, t: number): Frame {
   const fit = fitOf(s);
   const k = scopeView(t);
   const up = num(t, C.tall);
-  const f = bent(posed(fit.at, t), C.stoop + (fit.lean - C.stoop) * k + (C.upright - C.stoop) * up);
+  const toward = Math.sign(Math.atan2(Math.sin(CAMERA_HEADING - fit.at.heading), Math.cos(CAMERA_HEADING - fit.at.heading))) || 1;
+  const turned = origin(fit.at.x, fit.at.y, fit.at.heading + toward * C.turn);
+  const base = up > 0 ? plantStep(posed(fit.at, t), posed(turned, t), up) : posed(fit.at, t);
+  const f = bent(base, C.stoop + (fit.lean - C.stoop) * k + (C.upright - C.stoop) * up);
   const twist = bump(t, C.focus[0], C.focus[1], 0.4) * Math.sin(((t - C.focus[0]) / (C.focus[1] - C.focus[0])) * Math.PI * 4) * C.twist;
   reachTo(f, "L", tubeOf(s), 1 - up, { elbow: [1, -1, -0.3], wrist: [0.2, 0, -0.3] });
   reachTo(f, "R", knobOf(s), 1, { elbow: [-1, -1, -0.3], wrist: [0, 0, 0.3], twist });
   const point = bump(t, C.point[0], C.point[1], 1.0);
   if (point > 0) {
     const r = f.hands.R!;
-    f.hands.R = { ...r, p: lerp3(r.p, body(f, C.aim), point), elbow: lerp3(r.elbow ?? [-1, -1, -0.3], [-1, -0.3, 0], point), wrist: [0, 0, 0.3 * (1 - point)], twist: (r.twist ?? 0) * (1 - point) };
+    f.hands.R = { ...r, p: lerp3(r.p, body(f, C.aim), point), elbow: lerp3(r.elbow ?? [-1, -1, -0.3], [-0.7, -1, 0], point), wrist: [0, 0, 0.3 * (1 - point)], twist: (r.twist ?? 0) * (1 - point) };
   }
   const sky = skyOf(s);
   const P = scopeParts();

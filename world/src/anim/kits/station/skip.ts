@@ -1,5 +1,6 @@
 import type { Vec3 } from "../../../character/pose";
 import { cloneMaterials, fade } from "../../../fx/glow";
+import { stationObstacles } from "../../../items/catalog";
 import { forwardOf } from "../../../layout";
 import { skipCrate } from "../../../station/plaj";
 import { PLAJ } from "../../../station/rules";
@@ -46,7 +47,10 @@ export const SKIP = {
     [0.6, 0.2, 0.05],
     [0.42, 0.17, 0.03],
   ] as [number, number, number][],
-  splash: { grow: 0.55, size: [0.44, 0.36, 0.3, 0.26, 0.4], fade: 0.85 },
+  splash: { grow: 0.5, size: [0.42, 0.36, 0.32, 0.28, 0.4], fade: 0.6, tail: 0.3 },
+  ripple: { life: 1.2, from: 0.9, to: 2.6, opacity: 1, lift: 0.01, margin: 0.15, tail: 0.5 },
+  surface: 0.03,
+  drops: { n: 6, up: 2.4, out: 1.2, g: 9.8, fade: 0.12, size: 0.07, at: 0.9 },
   spin: 22,
   aside: 3.0,
   height: 1.3,
@@ -151,7 +155,14 @@ function releasePoint(g: Geo): Vec3 {
   return body(f, C.throwAt);
 }
 
-type Hop = { at: Vec3; t: number };
+type Hop = { at: Vec3; t: number; room: number };
+
+function roomAt(p: Vec3): number {
+  const inset = PLAJ.lagoon.rim + SKIP.ripple.margin;
+  const pool = stationObstacles().find((o) => o.name === "lagun" && p[0] > o.box[0] && p[0] < o.box[2] && p[2] > o.box[1] && p[2] < o.box[3]);
+  if (!pool) return 0;
+  return Math.max(0, Math.min(p[0] - pool.box[0], pool.box[2] - p[0], p[2] - pool.box[1], pool.box[3] - p[2]) - inset);
+}
 
 const flights = new Map<string, Hop[]>();
 
@@ -161,13 +172,14 @@ function hopsOf(g: Geo): Hop[] {
   const C = SKIP;
   const fw = forwardOf(g.aim);
   const p0 = releasePoint(g);
-  const out: Hop[] = [{ at: p0, t: C.release }];
+  const out: Hop[] = [{ at: p0, t: C.release, room: 0 }];
   let d = 0;
   let t = C.release;
   for (const [len, dt] of C.hops) {
     d += len;
     t += dt;
-    out.push({ at: [p0[0] + fw.x * d, PLAJ.lagoon.level, p0[2] + fw.y * d], t });
+    const at: Vec3 = [p0[0] + fw.x * d, PLAJ.lagoon.level + C.surface, p0[2] + fw.y * d];
+    out.push({ at, t, room: roomAt(at) });
   }
   flights.set(g.s.id, out);
   return out;
@@ -188,11 +200,30 @@ function flight(g: Geo, t: number): Held[] {
     }
     const age = t - b.t;
     if (i === hops.length - 1 && age >= 0 && age < C.sink) out.push(held("skip_stone", null, 1 - age / C.sink, { at: [b.at[0], b.at[1] - 0.04 * (age / C.sink), b.at[2]], rot: [0, t * C.spin, 0] }));
-    if (age >= 0 && age < C.splash.grow / C.splash.fade + 0.2) {
+    if (age < 0) continue;
+    const size = C.splash.size[i - 1];
+    const fadeIn = Math.min(1, age / C.appear);
+    if (age < C.splash.grow / C.splash.fade + 0.2) {
       const k = Math.min(1, age / C.splash.grow);
-      const o = Math.max(0, 1 - age / (C.splash.grow / C.splash.fade)) * Math.min(1, age / C.appear);
-      if (o > 0.001) out.push(held("skip_splash", null, o, { at: b.at, scale: C.splash.size[i - 1] * (0.25 + 0.75 * Math.sqrt(k)) }));
+      const o = Math.min(1, Math.max(0, (C.splash.grow / C.splash.fade - age) / C.splash.tail)) * fadeIn;
+      if (o > 0.001) out.push(held("skip_splash", null, o, { at: b.at, scale: size * (0.25 + 0.75 * Math.sqrt(k)) }));
     }
+    const R = C.ripple;
+    if (age < R.life) {
+      const o = R.opacity * Math.min(1, (R.life - age) / R.tail) * fadeIn;
+      if (o > 0.001) out.push(held("skip_ripple", null, o, { at: [b.at[0], b.at[1] + R.lift, b.at[2]], scale: Math.min(b.room, size * (R.from + (R.to - R.from) * Math.sqrt(age / R.life))) }));
+    }
+    const D = C.drops;
+    const k = size / C.splash.size[0];
+    const life = (2 * D.up * k) / D.g;
+    if (age < life)
+      for (let n = 0; n < D.n; n++) {
+        const a = (n / D.n) * Math.PI * 2 + i;
+        const r = D.out * k * age;
+        const y = D.up * k * age - 0.5 * D.g * age * age;
+        const o = fadeIn * Math.min(1, (life - age) / D.fade);
+        if (o > 0.001) out.push(held("skip_drop", null, o, { at: [b.at[0] + Math.sin(a) * (size * D.at + r), b.at[1] + y, b.at[2] + Math.cos(a) * (size * D.at + r)], rot: [age * 6, a, 0], scale: D.size * (0.7 + 0.3 * k) }));
+      }
   }
   return out;
 }

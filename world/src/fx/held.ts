@@ -7,7 +7,7 @@ import { buildProp } from "./props";
 
 export const PALM_SIDE = 0.035;
 export const PALM_DOWN = 0.01;
-export const HELD_NO_SHADOW = /capsule|holo|orb|glow|splash/;
+export const HELD_NO_SHADOW = /capsule|holo|orb|glow|splash|ripple|skip_drop/;
 
 export function palmWorld(s: Solved, side: "L" | "R"): THREE.Vector3 {
   const local = new THREE.Vector3(side === "L" ? -PALM_SIDE : PALM_SIDE, -PALM - PALM_DOWN, 0.01).applyMatrix4(s.skeleton[`hand.${side}`]);

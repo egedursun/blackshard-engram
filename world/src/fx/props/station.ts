@@ -31,19 +31,35 @@ export const PROPS: Record<string, PropBuild> = {
   skip_stone: () => {
     const o = g("skip_stone");
     const P = PLAJ_PROPS.stone;
-    put(o, G.bev(P[0], P[1], P[2], 0.007), mat(T.plaj.skipStone, { rough: 0.6 }), [0, 0, 0]);
+    put(o, G.bev(P[0], P[1], P[2], 0.008), mat(T.plaj.skipStone, { rough: 0.6 }), [0, 0, 0]);
+    put(o, G.bev(P[0] * 0.7, 0.006, P[2] * 0.66, 0.002), mat(T.plaj.skipFacet, { rough: 0.5 }), [0, P[1] / 2 + 0.002, 0]);
     return o;
   },
   skip_splash: () => {
     const o = g("skip_splash");
     const S = PLAJ_PROPS.splash;
-    const m = mat(T.plaj.splash, { rough: 0.3, opacity: 0.95, glow: 0.2 });
+    const m = mat(T.plaj.splash, { rough: 0.3, glow: 0.6 });
     for (let i = 0; i < S.sides; i++) {
       const a = (i / S.sides) * Math.PI * 2;
       const seg = 2 * Math.tan(Math.PI / S.sides);
       put(o, G.box(seg, S.h, S.t), m, [Math.sin(a), S.h / 2, Math.cos(a)], { rot: [0, a, 0] });
     }
     put(o, G.box(S.spout, S.rise, S.spout), m, [0, S.rise / 2, 0]);
+    return o;
+  },
+  skip_ripple: () => {
+    const o = g("skip_ripple");
+    const S = PLAJ_PROPS.splash;
+    const m = mat(T.plaj.splash, { rough: 0.3, glow: 1.0 });
+    for (let i = 0; i < S.sides; i++) {
+      const a = (i / S.sides) * Math.PI * 2;
+      put(o, G.box(2 * Math.tan(Math.PI / S.sides), S.ripple, S.band), m, [Math.sin(a), S.ripple / 2, Math.cos(a)], { rot: [0, a, 0] });
+    }
+    return o;
+  },
+  skip_drop: () => {
+    const o = g("skip_drop");
+    put(o, G.box(1, 1, 1), mat(T.plaj.splash, { rough: 0.3, glow: 0.6 }), [0, 0, 0]);
     return o;
   },
   fishing_rod: () => {
