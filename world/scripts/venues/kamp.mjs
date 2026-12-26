@@ -13,7 +13,7 @@ const R = {
   chair: 0.7,
   lounger: [0.7, 1.9],
   edge: { w: 0.22, seg: 0.34, gap: 0.04 },
-  decal: { cell: 1.7, skip: 0.3, min: 0.7, names: ["igne ortusu", "yosun", "kuru yaprak"] },
+  decal: { cell: 1.7, skip: 0.25, min: 0.45, max: 2.4, names: ["igne ortusu", "yosun", "kuru yaprak"] },
   loungers: [20.0, 21.4, 22.8, 24.2],
   wild: [
     { cell: 2.3, gap: 0.5, jitter: 0.8, kinds: [["cam agaci", 1.5, 1.5, 0.86], ["devrik kutuk", 1.6, 0.5, 0.07], ["kaya", 0.9, 0.7, 0.07]] },
@@ -187,17 +187,20 @@ export function kamp(v, at, gates) {
       }
   });
   const D = R.decal;
+  const decals = [];
   for (let j = 0; R.inset + (j + 1) * D.cell <= H - R.rail; j++)
     for (let i = 0; R.inset + (i + 1) * D.cell <= W - R.rail; i++) {
       const seed = i * 53 + j * 29 + 7;
       if (hash(seed) < D.skip) continue;
       const x0 = R.inset + i * D.cell;
       const y0 = R.inset + j * D.cell;
-      const w = D.min + hash(seed + 1) * (D.cell - D.min - 0.05);
-      const d = D.min + hash(seed + 2) * (D.cell - D.min - 0.05);
-      const b = [x0 + hash(seed + 3) * (D.cell - w), y0 + hash(seed + 4) * (D.cell - d)];
+      const w = D.min + Math.pow(hash(seed + 1), 1.6) * (D.max - D.min);
+      const d = D.min + Math.pow(hash(seed + 2), 1.6) * (D.max - D.min);
+      const b = [x0 + (hash(seed + 3) - 0.3) * D.cell, y0 + (hash(seed + 4) - 0.3) * D.cell];
       const box = [b[0], b[1], b[0] + w, b[1] + d].map(r3);
-      if (used.some((q) => overlaps(box, q))) continue;
+      if (box[0] < R.inset || box[1] < R.inset || box[2] > W - R.rail || box[3] > H - R.rail) continue;
+      if (used.some((q) => overlaps(box, q)) || decals.some((q) => overlaps(box, q))) continue;
+      decals.push(box);
       out.details.push({ name: D.names[Math.floor(hash(seed + 5) * D.names.length)], box: at(box) });
     }
   return out;

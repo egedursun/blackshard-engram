@@ -50,14 +50,21 @@ function firePit(s: Size): THREE.Group {
   const L = F.log;
   for (const z of [-0.18, 0.18]) put(g, G.bev(w * 0.5, L, L, 0.01), log(), [0, F.ash + L / 2, z], { name: "fire.log" });
   for (const x of [-0.18, 0.18]) put(g, G.bev(L, L, w * 0.5, 0.01), log(), [x, F.ash + L * 1.5, 0], { name: "fire.log" });
-  const tones = [K.ember, K.flame, K.flame, K.flameCore];
-  let y = F.ash + L * 2;
-  F.flame.forEach((f, i) => {
-    const h = f * F.rise;
-    put(g, G.box(f, h, f), glow(tones[i]), [0, y + h / 2, 0], { name: "glow.fire.flame", rot: [0, (i % 2) * 0.785, 0] }).userData.spin = F.spin[i];
-    y += h * 0.92;
+  const base = F.ash + L * 2 - 0.02;
+  const tones = [K.ember, K.flame, K.flameCore];
+  F.tongues.forEach(([tx, tz, th, tw], t) => {
+    let y = base;
+    let size = tw;
+    for (let k = 0; k < tones.length; k++) {
+      const h = th * F.share[k];
+      const shift = k * F.lean;
+      put(g, G.box(size, h, size), glow(tones[k]), [tx * (1 - shift), y + h / 2, tz * (1 - shift)], { name: "glow.fire.flame", rot: [0, 0.4 * t + (k % 2) * 0.785, 0] }).userData.spin = F.spin[(t + k) % F.spin.length];
+      y += h * 0.9;
+      size *= F.taper;
+    }
   });
   put(g, G.box(w * 0.42, 0.04, w * 0.42), glow(K.ember), [0, F.ash + 0.02, 0], { name: "glow.fire.ember" });
+  put(g, G.box(w * 0.2, 0.03, w * 0.2), glow(K.flame), [0, F.ash + 0.055, 0], { name: "glow.fire.core" });
   for (let i = 0; i < F.sparks; i++) {
     const a = (i / F.sparks) * Math.PI * 2 + hash(i) * 0.4;
     const r = w * (0.18 + 0.12 * hash(i + 3));
@@ -448,11 +455,19 @@ function infoBoard(s: Size): THREE.Group {
 
 function stumpDecor(s: Size): THREE.Group {
   const g = new THREE.Group();
+  const U = KAMP.stumpDecor;
   litter(g, s, "litter.pad");
-  const w = Math.min(s.w, s.d) - 0.12;
-  put(g, G.bev(w, 0.26 + 0.1 * s.variant, w, 0.03), stump(), [0, (0.26 + 0.1 * s.variant) / 2 + 0.02, 0], { name: "stump.body" });
-  put(g, G.box(w - 0.06, 0.012, w - 0.06), logEnd(), [0, 0.28 + 0.1 * s.variant + 0.006, 0], { name: "stump.ring" });
-  put(g, G.bev(0.12, 0.03, w * 0.4, 0.008), mat(T.turfDeep, { rough: 0.9 }), [-w * 0.3, 0.06, w * 0.3], { name: "stump.moss" });
+  const w = Math.min(s.w, s.d) * U.w;
+  const h = U.h + U.vary * s.variant;
+  const bark = mat(T.bark, { rough: 0.9 });
+  put(g, G.bev(w, h, w, 0.02), bark, [0, 0.02 + h / 2, 0], { name: "stump.body" });
+  put(g, G.box(w - 0.04, 0.012, w - 0.04), logEnd(), [0, 0.02 + h + 0.006, 0], { name: "stump.ring" });
+  put(g, G.box(w * 0.45, 0.014, w * 0.45), stump(), [0, 0.02 + h + 0.008, 0], { name: "stump.core" });
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2 + 0.4 * s.variant;
+    const r = w / 2 + U.root / 2 - 0.02;
+    put(g, G.bev(U.root, U.root * 0.6, w * 0.3, 0.01), bark, [Math.cos(a) * r, 0.02 + U.root * 0.3, Math.sin(a) * r], { name: "stump.root", rot: [0, -a, 0] });
+  }
   return g;
 }
 

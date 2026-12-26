@@ -153,7 +153,26 @@ export const SERVICE = {
 export const STATION_LIMITS = { open: 3.0, scan: 0.25, squareness: 1.3, nightSky: 0.35, viewCone: 60, headClearance: 2.1 };
 
 export const KAMP = {
-  fire: { ash: 0.03, stone: [0.3, 0.2, 0.26], ring: 0.18, log: 0.11, flame: [0.62, 0.46, 0.3, 0.16], rise: 0.85, spin: [0.7, -1.1, 1.5, -1.9], sparks: 10 },
+  fire: {
+    ash: 0.03,
+    stone: [0.3, 0.2, 0.26],
+    ring: 0.18,
+    log: 0.11,
+    tongues: [
+      [0, 0, 0.9, 0.26],
+      [0.24, 0.1, 0.62, 0.2],
+      [-0.22, 0.14, 0.55, 0.18],
+      [0.1, -0.24, 0.6, 0.18],
+      [-0.18, -0.2, 0.48, 0.16],
+      [0.26, -0.14, 0.4, 0.14],
+      [-0.28, 0, 0.42, 0.14],
+    ],
+    share: [0.42, 0.36, 0.3],
+    taper: 0.66,
+    lean: 0.22,
+    spin: [0.7, -1.1, 1.5, -1.9, 1.2],
+    sparks: 10,
+  },
   chair: { seat: 0.42, back: 0.5, arm: 0.62, leg: 0.03 },
   stump: { h: 0.38, w: 0.42 },
   grill: { h: 0.7, box: 0.22, legs: 0.06, bars: 7 },
@@ -168,6 +187,7 @@ export const KAMP = {
   pine: { tiers: 4, tier: 0.75, step: 0.62, base: 0.7, shrink: 0.2, trunk: 0.18 },
   lantern: { post: 1.9, glow: 1.6, light: [0.16, 0.24] },
   tuft: { blades: 0.32, bush: 0.26 },
+  stumpDecor: { w: 0.62, h: 0.16, vary: 0.06, root: 0.1 },
   log: { side: 0.16 },
   shed: { roof: 1.95, post: 0.1 },
   hammock: { post: 1.4, sag: [0.62, 0.52, 0.46, 0.52, 0.62] },
