@@ -12,7 +12,7 @@ import { spotOf, stepBetween } from "../../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../../types";
 import { bow } from "../../salon/common";
 import { clamp01, fadeHeld, lookTo, pt, seg, smooth, stand } from "../../private/util";
-import { hump, local, mix, reachTo, seamed, shown } from "./common";
+import { glance, hump, local, mix, reachTo, seamed, shown } from "./common";
 
 export const BOARD_WORK = {
   inward: 0.3,
@@ -24,6 +24,7 @@ export const BOARD_WORK = {
   hang: { y: 1.22, out: 0.34, spread: 0.2, shake: 0.03, rate: 3 },
   ready: { side: 0.17, y: 0.98, out: 0.24 },
   palm: 0.03,
+  stage: { face: 1.2, upright: 1 },
 };
 
 export const FOLD = {
@@ -48,6 +49,7 @@ export const IRON = {
   wobble: 0.04,
   smooth: { x: -0.18, z: 0.08, sweep: 0.03 },
   lift: 0.07,
+  look: [0.4, 0.62],
 };
 
 const W = BOARD_WORK;
@@ -138,7 +140,7 @@ function foldLoop(g: Geo, t: number): Frame {
     const mid = mix(pileTop, hangAt, k, 0.05);
     reachTo(f, "L", mix([pileTop[0] - 0.05, pileTop[1] + W.palm, pileTop[2]], hangL, k, 0.05), 1, { elbow: [1, -0.6, -0.2] });
     reachTo(f, "R", mix([pileTop[0] + 0.05, pileTop[1] + W.palm, pileTop[2]], hangR, k, 0.05), 1, { elbow: [-1, -0.6, -0.2] });
-    const swap = smooth(clamp01((k - 0.35) / 0.3));
+    const swap = smooth(clamp01((k - 0.15) / 0.7));
     f.held = [shown("shirt_crumpled", mid, [0, g.yaw - f.heading, 0], 1 - swap), shown("shirt_hang", [mid[0], mid[1] + 0.02, mid[2]], [0, 0, 0], swap)].filter((h) => h.opacity > 0.001);
     return f;
   }
@@ -155,7 +157,7 @@ function foldLoop(g: Geo, t: number): Frame {
     reachTo(f, "L", mix(hangL, farL, k, 0.05), 1, { elbow: [1, -0.6, -0.2] });
     reachTo(f, "R", mix(hangR, farR, k, 0.05), 1, { elbow: [-1, -0.6, -0.2] });
     const top = mix(hangAt, [center[0], center[1] + S.z, center[2] - S.z / 2], k);
-    const fade = 1 - smooth(clamp01((k - 0.7) / 0.3));
+    const fade = 1 - smooth(clamp01((k - 0.5) / 0.5));
     if (fade > 0.001) f.held = [shown("shirt_hang", top, [-1.2 * smooth(k), 0, 0], fade)];
     return f;
   }
@@ -196,7 +198,7 @@ function foldLoop(g: Geo, t: number): Frame {
   }
   handOn(f, "L", mix([stackTop[0] - 0.08, stackTop[1] + LINEN.folded.h * 0.5, stackTop[2]], [rL[0], rL[1] - W.palm, rL[2]], k, 0.03));
   handOn(f, "R", mix([stackTop[0] + 0.08, stackTop[1] + LINEN.folded.h * 0.5, stackTop[2]], [rR[0], rR[1] - W.palm, rR[2]], k, 0.03));
-  return f;
+  return glance(f, hump(k, 0.15, 1));
 }
 
 function readyFrame(g: Geo, t: number, k: number): Frame {
@@ -265,7 +267,7 @@ function ironLoop(g: Geo, t: number): Frame {
   const sweep = Math.sin((t / IRON.loop) * Math.PI * 2 * IRON.strokes) * sm.sweep;
   handOn(f, "L", ironOn(g, IRON.center + sm.x + sweep, sm.z));
   lookTo(f, at, 0.7);
-  return f;
+  return glance(f, hump(t / IRON.loop, IRON.look[0], IRON.look[1]));
 }
 
 function restAt(g: Geo): Vec3 {
@@ -417,8 +419,8 @@ export const BOARD_KITS: Kit[] = [
   {
     kind: "ironing_board",
     moves: [
-      { id: "fold", group: "chore", item: "ironing_board", held: "shirt_folded", enter: FOLD.enter, loop: FOLD.loop, exit: FOLD.exit, facing: "pose", allow, frame: fadeHeld(foldFrame) },
-      { id: "iron", group: "chore", item: "ironing_board", held: "iron", enter: IRON.enter, loop: IRON.loop, exit: IRON.exit, facing: "pose", allow, frame: fadeHeld(ironFrame) },
+      { id: "fold", group: "chore", item: "ironing_board", held: "shirt_folded", enter: FOLD.enter, loop: FOLD.loop, exit: FOLD.exit, facing: "pose", ...W.stage, allow, frame: fadeHeld(foldFrame) },
+      { id: "iron", group: "chore", item: "ironing_board", held: "iron", enter: IRON.enter, loop: IRON.loop, exit: IRON.exit, facing: "pose", ...W.stage, allow, frame: fadeHeld(ironFrame) },
     ],
     fx: boardFx,
   },

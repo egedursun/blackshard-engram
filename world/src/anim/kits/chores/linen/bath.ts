@@ -8,12 +8,12 @@ import { copiesOf, nearestOf, walkRoute } from "../../../spots";
 import { roomBox } from "../../../../house";
 import { route } from "../../../../nav";
 import { easedWalk, pathOf, walkSeconds } from "../../kit";
-import { crouchBody } from "../../../stance";
+import { crouchBody, plantedFeet } from "../../../stance";
 import { spotOf } from "../../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../../types";
-import { bow } from "../../salon/common";
+import { bow, pivot } from "../../salon/common";
 import { clamp01, fadeHeld, lookTo, pt, seg, smooth, stand, step } from "../../private/util";
-import { COMMON, cutStand, hinge, hump, local, mix, reachTo, seamed, settled, shown } from "./common";
+import { COMMON, cutStand, hinge, hump, local, mix, reachTo, rounded, seamed, settled, shown } from "./common";
 
 export const SCRUB = {
   reachIn: 0.12,
@@ -31,9 +31,11 @@ export const SCRUB = {
   clear: 0.03,
   loop: 6.4,
   loopMarks: [0, 0.4, 2.8, 3.4, 5.4, 6.4],
-  squirts: 3,
+  squirts: 2,
+  stepLift: 0.06,
+  turnBack: 0.15,
   exitBlend: 0.05,
-  marks: { stepIn: 0.7, grab: 0.8, lift: 0.6, turn: 0.6, raise: 0.6, spray: 1.5, swap: 0.9, place: 0.9, stepOut: 0.6 },
+  marks: { stepIn: 0.7, grab: 0.8, lift: 0.6, turn: 0.6, pivot: 0.8, raise: 0.6, spray: 1.5, swap: 0.9, place: 0.9, stepOut: 0.6 },
 };
 
 const C = SCRUB;
@@ -99,19 +101,30 @@ function around(sh: Spot, from: Point, to: Point): Point[] {
   return [...r1, ...r2.slice(1)];
 }
 
-function scrubPath(b: Spot, sh: Spot): Point[] {
-  return [...walkRoute(b.stand, sh.stand), ...around(sh, sh.stand, scrubSide(sh).at).slice(1)];
+function turnAt(sh: Spot): Point {
+  const c = { x: (sh.box[0] + sh.box[2]) / 2, y: (sh.box[1] + sh.box[3]) / 2 };
+  const d = Math.hypot(sh.stand.x - c.x, sh.stand.y - c.y);
+  return pt(sh.stand.x + ((sh.stand.x - c.x) / d) * C.turnBack, sh.stand.y + ((sh.stand.y - c.y) / d) * C.turnBack);
+}
+
+function toShower(b: Spot, sh: Spot): Point[] {
+  return rounded(walkRoute(b.stand, turnAt(sh)));
+}
+
+function scrubPath(sh: Spot): Point[] {
+  return rounded(around(sh, turnAt(sh), scrubSide(sh).at));
 }
 
 function backPath(b: Spot, sh: Spot): Point[] {
   const c = corner(sh, scrubSide(sh).at);
-  return [...walkRoute(scrubSide(sh).at, c), ...walkRoute(c, b.stand).slice(1)];
+  return rounded([...walkRoute(scrubSide(sh).at, c), ...walkRoute(c, b.stand).slice(1)]);
 }
 
-const WALK = walkSeconds(scrubPath(basketOf(), showerOf(basketOf().stand))) * COMMON.ease;
+const TO = walkSeconds(toShower(basketOf(), showerOf(basketOf().stand))) * COMMON.ease;
+const WALK = walkSeconds(scrubPath(showerOf(basketOf().stand))) * COMMON.ease;
 const BACK = walkSeconds(backPath(basketOf(), showerOf(basketOf().stand))) * COMMON.ease;
 const M = C.marks;
-const ENTER_SPANS = [M.stepIn, M.grab, M.lift, M.turn, WALK, M.raise, M.spray, M.swap];
+const ENTER_SPANS = [M.stepIn, M.grab, M.lift, M.turn, TO, M.pivot, WALK, M.raise, M.spray, M.swap];
 const ENTER_MARKS = ENTER_SPANS.reduce<number[]>((a, d) => [...a, a[a.length - 1] + d], [0]);
 const EXIT_SPANS = [M.swap, M.turn, BACK, M.stepIn, M.place, M.stepOut];
 const EXIT_MARKS = EXIT_SPANS.reduce<number[]>((a, d) => [...a, a[a.length - 1] + d], [0]);
@@ -120,7 +133,7 @@ export const CLEAN_ENTER = ENTER_MARKS[ENTER_MARKS.length - 1];
 export const CLEAN_EXIT = EXIT_MARKS[EXIT_MARKS.length - 1];
 export const CLEAN_MARKS = { enter: ENTER_MARKS, exit: EXIT_MARKS, walk: WALK };
 
-type Geo = { b: Spot; sh: Spot; inAt: Point; at: Point; face: number; gap: number; spray: Vec3; brush: Vec3; caddy: number; there: Point[]; back: Point[] };
+type Geo = { b: Spot; sh: Spot; inAt: Point; at: Point; face: number; gap: number; spray: Vec3; brush: Vec3; caddy: number; to: Point[]; there: Point[]; back: Point[] };
 
 function geo(ctx: Ctx): Geo {
   const b = spotOf(ctx);
@@ -134,7 +147,7 @@ function geo(ctx: Ctx): Geo {
   const brush = b.model(cx, top, z + BASKET.brush.z);
   const inAt = inPoint(b);
   const caddy = headingOf((spray[0] + brush[0]) / 2 - inAt.x, (spray[2] + brush[2]) / 2 - inAt.y);
-  return { b, sh, inAt, at: side.at, face, gap: C.gap, spray, brush, caddy, there: scrubPath(b, sh), back: backPath(b, sh) };
+  return { b, sh, inAt, at: side.at, face, gap: C.gap, spray, brush, caddy, to: toShower(b, sh), there: scrubPath(sh), back: backPath(b, sh) };
 }
 
 function sprayHeld(palm: Vec3, aim = 0, opacity = 1): Frame["held"][number] {
@@ -220,9 +233,24 @@ function spraying(g: Geo, t: number, k: number, raise: boolean): Frame {
   const nozzle = LINEN.spray.nozzle;
   const fw = { x: Math.sin(f.heading), y: Math.cos(f.heading) };
   const tip: Vec3 = [p[0] + fw.x * nozzle[2], p[1] - LINEN.spray.grip[1] + nozzle[1], p[2] + fw.y * nozzle[2]];
-  const mist = hump(q, 0.15, 0.85);
+  const mist = hump(q, 0.1, 0.9);
   if (mist > 0.01) f.held.push(shown("spray_mist", tip, [-0.3, 0, 0], mist * 0.9, 0.6 + 0.4 * mist));
   return f;
+}
+
+function stepFeet(f: Frame, k: number, away: boolean, shift: number): void {
+  const L = C.lower;
+  const feet = plantedFeet();
+  const first = smooth(clamp01(k * 2));
+  const second = smooth(clamp01((k - 0.5) * 2));
+  const lead = away ? -L.back * first : -L.back * (1 - first);
+  const trail = away ? -L.back * second : -L.back * (1 - second);
+  const lift = (q: number) => C.stepLift * Math.sin(Math.PI * q);
+  const R = feet.R!;
+  const Lf = feet.L!;
+  R.p = [R.p[0], R.p[1] + lift(clamp01(k * 2)) * (k < 0.5 ? 1 : 0), R.p[2] + lead + shift];
+  Lf.p = [Lf.p[0], Lf.p[1] + lift(clamp01((k - 0.5) * 2)) * (k >= 0.5 ? 1 : 0), Lf.p[2] + trail + shift];
+  f.feet = { L: Lf, R };
 }
 
 export function scrubLoop(g: Geo, t: number): Frame {
@@ -233,6 +261,7 @@ export function scrubLoop(g: Geo, t: number): Frame {
   const crouch = i === 2 ? smooth(k) : i === 3 ? 1 : i === 4 ? 1 - smooth(k) : 0;
   const back = L.back * crouch;
   const f = atShower(g, t, L.crouch * crouch, L.bow * crouch, back);
+  if (i === 2 || i === 4) stepFeet(f, k, i === 2, back);
   const [rR, rL] = restPalms(f);
   const circle = (q: number, turns: number, r: number, side: number, y: number): Vec3 => {
     const a = q * Math.PI * 2 * turns;
@@ -288,18 +317,30 @@ function enterFrame(g: Geo, t: number): Frame {
     return reachShelf(g, f, 1 - smooth(k), true);
   }
   if (i === 3) {
-    const w = easedWalk(pathOf(g.there), 0, WALK, t, g.face);
+    const w = easedWalk(pathOf(g.to), 0, TO, t);
     const f = step(stand(g.b.stand, g.b.look, t), stand(g.b.stand, w.heading, t), k);
     const [rR, rL] = restPalms(f);
     return holdPair(f, rR, rL);
   }
   if (i === 4) {
+    const f = easedWalk(pathOf(g.to), k, TO, t);
+    const [rR, rL] = restPalms(f);
+    return holdPair(f, rR, rL);
+  }
+  if (i === 5) {
+    const from = easedWalk(pathOf(g.to), 1, TO, t).heading;
+    const to = easedWalk(pathOf(g.there), 0, WALK, t, g.face).heading;
+    const f = pivot(stand(turnAt(g.sh), from, t), from, to, k);
+    const [rR, rL] = restPalms(f);
+    return holdPair(f, rR, rL);
+  }
+  if (i === 6) {
     const f = easedWalk(pathOf(g.there), k, WALK, t, g.face);
     const [rR, rL] = restPalms(f);
     return holdPair(f, rR, rL);
   }
-  if (i === 5) return spraying(g, t, k, true);
-  if (i === 6) return spraying(g, t, k, false);
+  if (i === 7) return spraying(g, t, k, true);
+  if (i === 8) return spraying(g, t, k, false);
   const f = atShower(g, t);
   const [, rL] = restPalms(f);
   return swapTools(f, k, aimPoint(f), rL, true, 0.3);
@@ -339,7 +380,7 @@ function exitFrame(g: Geo, t: number, info: Info): Frame {
 function cleanFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = geo(ctx);
   if (phase === "loop") return seamed((u) => scrubLoop(g, u), C.loopMarks)(t);
-  if (phase === "enter") return seamed((u) => enterFrame(g, u), ENTER_MARKS.filter((_, i) => i !== 4 && i !== 5 && i !== 6 && i !== 7))(t);
+  if (phase === "enter") return seamed((u) => enterFrame(g, u), ENTER_MARKS.filter((_, i) => i < 4 || i > 9))(t);
   if (info.cut && info.from) return settled(info, cutStand(info, [], t), t / CLEAN_EXIT);
   return seamed((u) => exitFrame(g, u, info), EXIT_MARKS.filter((_, i) => i !== 2 && i !== 3))(t);
 }

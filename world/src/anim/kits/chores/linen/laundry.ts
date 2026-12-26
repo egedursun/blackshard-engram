@@ -12,7 +12,7 @@ import { spotOf } from "../../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../../types";
 import { bow } from "../../salon/common";
 import { clamp01, fadeHeld, lookTo, near, partsNamed, pt, seg, smooth, stand, step, toCam } from "../../private/util";
-import { COMMON, cutStand, hump, local, mix, reachTo, routeSeconds, seamed, shown, walkBetween } from "./common";
+import { COMMON, cutStand, glance, hump, local, mix, reachTo, routeSeconds, seamed, shown, walkBetween } from "./common";
 
 const DRUM = { y: 0.38, hinge: 0.214, inset: 0.012, glass: 0.026, latch: [0.429, 0.019] as [number, number], push: [0.43, 0.04] as [number, number], button: [0.02, WASHER_H - 0.165, 0.004] as Vec3, mouth: 0.07 };
 
@@ -24,7 +24,10 @@ export const LAUNDRY = {
   roll: 0.16,
   nod: 0.12,
   drum: DRUM.y,
-  stage: 0.7,
+  stage: 0.9,
+  watch: 0.3,
+  look: [0.55, 0.85],
+  view: { face: 2 },
   basketIn: 0.2,
   dipBow: 2.3,
   dipCrouch: 0.45,
@@ -112,7 +115,8 @@ export function laundryWork(ctx: Ctx, t: number): Frame {
   const a = (t / C.loop) * C.turns * Math.PI * 2;
   nudge(f.body, "head", C.nod * Math.cos(a), 0, C.roll * Math.sin(a));
   nudge(f.body, "neck", 0, 0.06 * Math.sin(a), 0.05 * Math.sin(a));
-  lookTo(f, g.w.model(0, DRUM.y, g.face), 0.5);
+  lookTo(f, g.w.model(0, DRUM.y, g.face), C.watch);
+  glance(f, hump(t / C.loop, C.look[0], C.look[1]));
   reachTo(f, "L", near(f, -0.15, 0.32, 0.56), 1, { elbow: [1, -0.6, -0.2], wrist: [0.8, 0, 0] });
   reachTo(f, "R", near(f, 0.15, 0.32, 0.56), 1, { elbow: [-1, -0.6, -0.2], wrist: [0.8, 0, 0] });
   return f;
@@ -333,7 +337,7 @@ export const LAUNDRY_KITS: Kit[] = [
         exit: C.exit,
         stops: ["laundry_basket", "washing_machine"],
         facing: "item",
-        face: 1,
+        ...C.view,
         allow,
         startAt: (s: Spot) => {
           const b = nearestOf("laundry_basket", s.stand);
