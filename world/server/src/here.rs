@@ -532,7 +532,7 @@ mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, oyun odası, sinema odası, hobi odası.",
                 map_text(Lang::Tr),
             ]
         );
@@ -545,7 +545,7 @@ mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace.",
+                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, game room, cinema room, hobby room.",
                 map_text(Lang::En),
             ]
         );
