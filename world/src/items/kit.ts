@@ -202,12 +202,12 @@ export const G = {
   ico: (r: number, _detail = 1) => shared(`ico:${r3(r)}`, () => Facet.gem(r)),
   torus: (r: number, tube: number, seg = 32, arc = Math.PI * 2) => shared(`tor:${r3(r)}:${r3(tube)}:${Facet.facets(seg, arc)}:${r3(arc)}`, () => Facet.band(r, tube, seg, arc)),
   capsule: (r: number, len: number) => shared(`cap:${r3(r)}:${r3(len)}`, () => Facet.capsule(r, len)),
-  facet: (rt: number, rb: number, h: number, sides: number = FACET.sides, open = false) =>
+  facet: (rt: number, rb: number, h: number, sides: number = FACET.sides, open = false): THREE.BufferGeometry =>
     shared(`facet:${Facet.facets(sides)}:${r3(rt)}:${r3(rb)}:${r3(h)}:${open}`, () => Facet.cylinder(rt, rb, h, sides, 1, open)),
-  facetDisc: (r: number, sides: number = FACET.sides) => shared(`facet:${Facet.facets(sides)}:disc:${r3(r)}`, () => Facet.flatten(Facet.disc(r, sides))),
-  facetRing: (r: number, t: number, h: number, sides: number = FACET.sides, arc = 1) =>
+  facetDisc: (r: number, sides: number = FACET.sides): THREE.BufferGeometry => shared(`facet:${Facet.facets(sides)}:disc:${r3(r)}`, () => Facet.flatten(Facet.disc(r, sides))),
+  facetRing: (r: number, t: number, h: number, sides: number = FACET.sides, arc = 1): THREE.BufferGeometry =>
     shared(`facet:${Facet.facets(sides)}:ring:${r3(r)}:${r3(t)}:${r3(h)}:${r3(arc)}`, () => Facet.flatten(ring(r, t, h, Facet.facets(sides), arc))),
-  facetPrism: (key: string, points: [number, number][], depth: number) =>
+  facetPrism: (key: string, points: [number, number][], depth: number): THREE.BufferGeometry =>
     shared(`facet:poly:${key}:${r3(depth)}`, () => {
       const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false, curveSegments: FACET.curve });
       g.translate(0, 0, -depth / 2);

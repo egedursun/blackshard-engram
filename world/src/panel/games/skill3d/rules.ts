@@ -13,6 +13,7 @@ export const SOUND = {
   route: "/sfx-games/",
   gain: 1,
   ramp: 0.08,
+  late: 0.5,
 };
 
 export const RIG_SHADOW = { skip: /^body\.(eye|brow|mouth|ear|cuff|chest\.panel|sole|knee|elbow|top\.inner)/ };

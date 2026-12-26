@@ -1,5 +1,6 @@
 import type { ItemFx } from "../anim/actor";
 import { basinWater } from "../anim/kits/care/basin";
+import { CHORE_EDGES, CHORE_FLOWS } from "./chores";
 import { SIP, shapeBeats as beverageBeats } from "../anim/kits/drinks/moves";
 import { beatOf, browseAt, WARDROBE } from "../anim/kits/private/room";
 import { DRESSING } from "../anim/dress";
@@ -195,12 +196,14 @@ export function dressingHits(fx: Pick<ItemFx, "dress">, cycle: number): Hit[] {
 }
 
 export function aheadMove(move: string): boolean {
-  return aheadHits(move, "loop") !== null || watcherFor(move) !== null || flowing(move, null) !== null;
+  return aheadHits(move, "loop") !== null || watcherFor(move) !== null || flowing(move, null) !== null || CHORE_EDGES[move] !== undefined;
 }
 
 export function flowing(move: string | null, fx: ItemFx | null): boolean | null {
-  if (!move || !FLOWS[move]) return null;
-  return !!fx && fx.move === move && basinWater(fx);
+  if (!move) return null;
+  const chore = CHORE_FLOWS[move];
+  if (!FLOWS[move] && !chore) return null;
+  return !!fx && fx.move === move && (chore ? chore.on(fx) : basinWater(fx));
 }
 
 export type Watcher = (s: Spot, fx: ItemFx, past: number[][][]) => { read: number[][]; hits: { sounds: string[]; gain: number }[] };

@@ -36,8 +36,10 @@ export const SFX_RULES = {
 };
 
 export const SFX = {
-  decodedSeconds: 240,
+  decodedSeconds: 600,
   lateSeconds: 0.5,
+  warmWait: 2,
+  warmGap: 0.05,
   voiceDuck: 0.55,
   duckSeconds: 0.6,
   bedFloor: 0.02,
@@ -190,7 +192,6 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   aquarium: [every("fish-food", [5, 8], 0.28, 1.5)],
   swing: [bed("swing-creak", 0.24, ["loop"], 0.8)],
   telescope: [every("telescope-motor", [5, 9], 0.26, 1.2)],
-  laundry: [once("button", "enter", 1, 0.3), bed("washer-loop", 0.34, ["loop", "exit"], 1.6)],
   chess: [every("chess-piece", [3, 6], 0.32, 1.4)],
   garden: [sitHard, rise],
   window_seat: [once("cushion-sit", "enter", 2.4, 0.4), rise],
@@ -276,17 +277,6 @@ export const AHEAD: Record<string, Ahead> = {
   nail_clip: { enter: 5.4, loop: 6, exit: 4.8, cues: [sit, beats("nail-clip", 6, [0.58, 1.58, 2.58, 3.58, 4.58], 0.3)] },
   nail_polish: { enter: 6.8, loop: 8, exit: 5.2, cues: [sit, once("polish-bottle", "enter", 4.5, 0.26), beats("polish-bottle", 8, [2.2, 4.25], 0.14), once("polish-bottle", "exit", 1.25, 0.26)] },
   perfume: { enter: 5.4, loop: 6, exit: 4.8, cues: [sit, beats("perfume-spray", 6, [0.66, 1.86, 3.04], 0.3)] },
-  dishes: { enter: 2.2, loop: 6.4, exit: 2.8, cues: [beats("dish-clink", 6.4, [0.9, 5.8], 0.3), beats("sponge-scrub", 6.4, [2.3], 0.3), beats("tap-loop", 6.4, [4.4], 0.26, [], 0.6)] },
-  wipe_table: { enter: 8.271, loop: 5.6, exit: 8.271, cues: [beats("cloth-wipe", 5.6, [0, 0.8, 1.6, 2.4, 3.2, 4.0, 4.8], 0.26)] },
-  make_bed: { enter: 11.796, loop: 6, exit: 12.602, cues: [beats("sheets", 6, [0.8, 2.6], 0.3), beats("pillow", 6, [4.6, 4.9, 5.2], 0.24)] },
-  fold: { enter: 1.2, loop: 6.4, exit: 1.1, cues: [beats("cloth", 6.4, [0.6, 1.8, 3.2, 4.5], 0.24)] },
-  iron: { enter: 2.4, loop: 4.4, exit: 2.1, cues: [beats("iron-glide", 4.4, [0.1, 2.3], 0.26), beats("iron-steam", 4.4, [0.05], 0.18)] },
-  trash: { enter: 32.033, loop: 3, exit: 1.8, cues: [once("trash-bag", "enter", 1.5, 0.3), beats("trash-bag", 3, [0.5], 0.24), beats("bin-lid", 3, [1.75], 0.3)] },
-  sweep: { enter: 22.952, loop: 3.2, exit: 22.952, cues: [beats("broom", 3.2, [0.15, 1.75], 0.3)] },
-  dust: { enter: 21.798, loop: 7.8, exit: 21.798, cues: [every("cloth-wipe", [1.2, 2], 0.2, 0.5)] },
-  mop: { enter: 27.193, loop: 6.8, exit: 27.193, cues: [beats("mop", 6.8, [0.2, 1.4, 2.6, 3.8], 0.3), beats("bucket", 6.8, [4.9], 0.3)] },
-  clean_bathroom: { enter: 10.331, loop: 6.4, exit: 5.855, cues: [once("spray-bottle", "enter", 3.3, 0.3), once("spray-bottle", "enter", 3.8, 0.3), once("spray-bottle", "enter", 4.3, 0.3), beats("scrub-brush", 6.4, [0.5, 1.7, 3.5, 4.5], 0.3)] },
-  windows: { enter: 24.736, loop: 3.2, exit: 24.736, cues: [beats("squeegee", 3.2, [0.05, 1.65], 0.3)] },
   board_game: { enter: 4.4, loop: 4, exit: 2.6, cues: [beats("chess-piece", 4, [1.6], 0.3)] },
 };
 

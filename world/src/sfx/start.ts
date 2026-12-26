@@ -6,6 +6,8 @@ import { calendarIn } from "../live/calendar";
 import type { ServerEnvelope } from "../protocol";
 import type { DayPart } from "../protocol/DayPart";
 import { SoundBank } from "./bank";
+import { SFX_CATALOGUE } from "./catalogue";
+import { SFX } from "./rules";
 import { Player, SfxDirector, type Later, type Seen } from "./director";
 
 export type Sfx = {
@@ -34,8 +36,15 @@ export function seenOf(name: string, f: ActorFrame): Seen {
 
 const later: Later = (run, ms) => void setTimeout(run, ms);
 
+type IdleHost = { requestIdleCallback?: (run: () => void, o?: { timeout: number }) => number };
+
+export function whenIdle(host: IdleHost = globalThis as IdleHost): (run: () => void) => void {
+  return (run) => (host.requestIdleCallback ? host.requestIdleCallback(run, { timeout: SFX.warmWait * 1000 }) : setTimeout(run, SFX.warmGap * 1000));
+}
+
 export function startSfx(engine: AudioEngine, part: DayPart, bank = new SoundBank(() => engine.context())): Sfx {
   const director = new SfxDirector(new Player(engine, bank, later, Math.random), part);
+  bank.warm(SFX_CATALOGUE.sounds.map((s) => s.id), whenIdle());
   return {
     director,
     bank,

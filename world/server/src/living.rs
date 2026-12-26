@@ -48,6 +48,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "type": "object",
                     "properties": {
                         "type": { "type": "string", "enum": types },
+                        "robot": { "type": "boolean" },
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
                         "channel": { "type": "string", "enum": crate::tv::ids() },
                         "wear": crate::wardrobe::wear_schema(),
@@ -177,6 +178,12 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
     for item in &list {
         let name = item.get("type").and_then(Value::as_str).ok_or(Code::LiveBadInput)?;
         let mut kind = life::kind(name).filter(|k| !life::is_staged(k.name)).ok_or(Code::LiveBadInput)?;
+        if robot_of(item)? {
+            if !life::is_chore(name) {
+                return Err(Code::LiveBadInput);
+            }
+            continue;
+        }
         let minutes = match (item.get("minutes"), life::minutes_range(name, rules)) {
             (None | Some(Value::Null), _) => None,
             (Some(m), Some((lo, hi))) => {
@@ -219,12 +226,33 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
     Ok((asked, stop))
 }
 
+fn robot_of(item: &Value) -> Result<bool, Code> {
+    match item.get("robot") {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(Code::LiveBadInput),
+    }
+}
+
 pub fn parse_now(args: &Value) -> Result<bool, Code> {
     match args.get("now") {
         None | Some(Value::Null) => Ok(false),
         Some(Value::Bool(b)) => Ok(*b),
         Some(_) => Err(Code::LiveBadInput),
     }
+}
+
+pub fn robot_chores(args: &Value) -> Vec<life::Kind> {
+    args.get("activities")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter(|item| robot_of(item) == Ok(true))
+                .filter_map(|item| item.get("type").and_then(Value::as_str).and_then(life::kind))
+                .filter(|k| life::is_chore(k.name))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub fn allowed(asked: &[Request], bearded: bool) -> Result<(), Code> {
@@ -238,6 +266,7 @@ pub fn allowed(asked: &[Request], bearded: bool) -> Result<(), Code> {
 pub fn parse_wear(args: &Value) -> Result<Vec<Option<crate::wardrobe::Wear>>, Code> {
     let list = args.get("activities").and_then(Value::as_array).cloned().unwrap_or_default();
     list.iter()
+        .filter(|item| robot_of(item) != Ok(true))
         .map(|item| match item.get("wear") {
             Some(v) if item.get("type").and_then(Value::as_str) == Some(life::WARDROBE) && !v.is_null() => {
                 crate::wardrobe::asked_wear(v).map(Some).ok_or(Code::LiveBadInput)
@@ -420,6 +449,11 @@ impl App {
             .iter()
             .filter_map(|w| match w {
                 LifeWrite::Row(row) => crate::chores::event_of(row),
+                LifeWrite::Chore(kind) => Some(crate::chores::Event {
+                    activity: kind,
+                    happened: true,
+                    done: true,
+                }),
                 _ => None,
             })
             .collect();
@@ -431,6 +465,7 @@ impl App {
                     LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
                     LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
+                    LifeWrite::Chore(_) => Ok(()),
                 }?;
             }
             let view = crate::chores::apply(&tx, world, &chores, self.chores_now())?;
@@ -739,6 +774,7 @@ impl App {
             return Err(Code::WorldNotOpen);
         }
         let (mut asked, stop) = parse_requests(args, &self.rules)?;
+        let robots = robot_chores(args);
         let first = parse_now(args)?;
         let world = job.world_id;
         allowed(&asked, self.bearded(world))?;
@@ -748,8 +784,11 @@ impl App {
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;
         let source = job.kind.as_str();
-        let (outcomes, stopped, cut, values) = self.with_stage(world, |st, out| {
+        let (outcomes, stopped, cut, values, sent) = self.with_stage(world, |st, out| {
             let now = now_ms();
+            if st.idle_robots(now) < robots.len() {
+                return Err(Code::LiveNoRobot);
+            }
             let ask = Ask {
                 job: &job.id,
                 source,
@@ -761,10 +800,15 @@ impl App {
                 hold,
             };
             let (o, s, c) = st.life_request(&ask, now, out);
-            (o, s, c, st.life_values(now))
-        });
+            let sent: Vec<&'static str> = robots.iter().filter_map(|k| st.robot_chore(*k, now, hold, out).map(|_| k.name)).collect();
+            Ok((o, s, c, st.life_values(now), sent))
+        })?;
         let lang = self.lang(connection_id);
-        let rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
+        let mut rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
+        rows.extend(
+            sent.iter()
+                .map(|k| json!({ "type": k, "affects": life::affects(k), "robot": true, "started": true })),
+        );
         let (tr, en) = needs::sentences(&values, &self.rules);
         let told = match lang {
             Lang::Tr => tr,
