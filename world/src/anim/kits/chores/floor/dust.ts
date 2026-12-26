@@ -1,7 +1,7 @@
 import { CLOSET } from "../../../../items/chores";
-import { clamp01 } from "../../kit";
+import { clamp01, plantedStep } from "../../kit";
 import { bow, crouchTo, facingTo, standAt } from "../../salon/common";
-import { smooth, step } from "../../private/util";
+import { smooth } from "../../private/util";
 import type { Spot } from "../../types";
 import { norm, sub3, type Tool } from "./common";
 import type { Root, Work } from "./tooled";
@@ -78,10 +78,16 @@ export const dustWork: Work = {
     const s = stageOf(t);
     const a = rootAt(spot, s.index);
     const b = rootAt(spot, (s.index + 1) % DUST.levels.length);
-    const f = step(standAt(a, a.heading, t), standAt(b, b.heading, t), s.moving);
     const h = s.level + (s.next - s.level) * s.k;
     const low = lowness(h);
+    const from = standAt(a, a.heading, t);
+    const to = standAt(b, b.heading, t);
+    if (lowness(s.level) > 0) from.feet = crouchTo(standAt(a, a.heading, t), 1).feet;
+    if (lowness(s.next) > 0) to.feet = crouchTo(standAt(b, b.heading, t), 1).feet;
+    const f = plantedStep(from, to, s.moving);
+    const feet = f.feet;
     if (low > 0) crouchTo(f, low * DUST.low.crouch);
+    f.feet = feet;
     bow(f, DUST.bow + low * DUST.low.bow);
     f.body.joints.spine[1] += 0.08 * s.wipe * (1 - s.moving);
     return f;
