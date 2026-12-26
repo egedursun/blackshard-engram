@@ -16,6 +16,8 @@ function view(over: Partial<GameView>): GameView {
     draw: null,
     declined: null,
     can_offer_draw: true,
+    level: null,
+    level_from: null,
     pause: null,
     outcome: null,
     score: { owner: 0, engram: 0, draws: 0 },
