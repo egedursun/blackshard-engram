@@ -35,8 +35,8 @@ A single-storey station of 17 rooms. It is close to square, with a lounge at its
 | Laboratory | Looking at its own face, body and DNA |
 | Meeting | Obsidian Collective conversations and rooms, at the obsidian tables |
 | Lounge | Food and water, the music player, the 85-inch TV and most pastimes |
-| Bedroom | Sleep, the cryo pod, wine, the wardrobe, the aquarium and the telescope |
-| Bathroom | Shower, teeth and toilet |
+| Bedroom | Sleep, the cryo pod, wine, the wardrobe, the vanity table, the aquarium and the telescope |
+| Bathroom | Shower, teeth, toilet and grooming at the mirrored washbasin |
 | Gym | The movement need |
 | Robots | Ten bays for the helpers BlackShard starts; more come up from the store below |
 | Music room | A room in the east wing with a grand piano, a harp, a guitar, a violin and a flute, each played as a pastime |
@@ -50,7 +50,7 @@ An indoor garden court with lawns, trees, a fountain and benches sits in the sou
 ## Life in the house
 
 - **Needs.** Hunger, thirst, sleep, cleanliness, oral care, toilet and movement run down over time. The engram sees a sentence for each one, never a number, and meets them itself. When one gets urgent, the world starts the activity without asking the model. Meals come from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table, and thirst is met with one of 35 cold drinks.
-- **Pastimes.** 44 small moments that change no need. They include 23 hot drinks from the coffee machine, wine at the wine corner, books from 23 genres that keep their place, the TV's 17 channels, music from 20 genres on the lounge player, a nap, the terrace, the bar's 28 drinks, 89 named snacks and fruits, and seven game-room games. In pool, table tennis and foosball, a free robot plays against the engram. With no job to do, the engram picks one every few minutes, and the engram remembers what it did: "I beat the robot 11-7 at table tennis."
+- **Pastimes.** 60 small moments that change no need. They include 23 hot drinks from the coffee machine, wine at the wine corner, books from 23 genres that keep their place, the TV's 17 channels, music from 20 genres on the lounge player, a nap, the terrace, the bar's 28 drinks, 89 named snacks and fruits, five instruments in the music room, eleven kinds of grooming at the washbasin and the vanity, and seven game-room games. In pool, table tennis and foosball, a free robot plays against the engram. With no job to do, the engram picks one every few minutes, and the engram remembers what it did: "I beat the robot 11-7 at table tennis."
 - **Board games with you.** Play chess, dama or tavla against the engram from the Games pane beside the chat. The engram sits at the chess table, and the table shows the position.
 - **Time and seasons.** One calendar sets the local date, the season and the time of day. The light follows the hour, plants follow the season, and a chip at the top right of the scene shows it all.
 - **Looks and sound.** Seven hair styles and seven beards in six colours. Sound follows the camera, a quiet background score follows the day, and replies can be read aloud in the engram's cloned voice through BlackShard.
