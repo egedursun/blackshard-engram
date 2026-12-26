@@ -46,10 +46,6 @@ impl Pack {
         Pack::new(dir, engram_world_server::music::SOURCE)
     }
 
-    pub fn dir(&self) -> &Path {
-        &self.dir
-    }
-
     fn have(&self, t: &Track) -> PathBuf {
         self.dir.join(format!("{}.opus", t.sha256))
     }
@@ -162,7 +158,6 @@ pub fn client() -> Option<reqwest::Client> {
 
 pub async fn keep_fetching(pack: Arc<Pack>, http: reqwest::Client, base: Url, log: Arc<dyn Sink>) {
     if pack.ready() {
-        pack.prune();
         return;
     }
     let mut told = false;

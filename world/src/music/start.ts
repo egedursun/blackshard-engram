@@ -1,5 +1,5 @@
 import type { AudioEngine } from "../audio/engine";
-import { musicPack, type MusicPack } from "../audio/pack";
+import { pollPack, type Poll } from "../audio/pack";
 import { calendarIn } from "../live/calendar";
 import type { AgentModel } from "../live/view";
 import type { ServerEnvelope } from "../protocol";
@@ -14,14 +14,14 @@ export type Music = {
   dispose(): void;
 };
 
-export function startMusic(engine: AudioEngine, at: Moment, pack: MusicPack = musicPack()): Music {
+export function startMusic(engine: AudioEngine, at: Moment, poll: Poll = pollPack): Music {
   const ambient = new AmbientDirector(engine, () => new Audio(), at);
   const player = new MusicPlayer(engine, () => new Audio());
-  const begin = () => {
-    if (pack.ready()) ambient.start();
-  };
-  const unsubscribe = pack.subscribe(begin);
-  begin();
+  let ready = false;
+  const stop = poll((percent) => {
+    ready = percent === null;
+    if (ready) ambient.start();
+  });
   return {
     ambient,
     player,
@@ -30,7 +30,7 @@ export function startMusic(engine: AudioEngine, at: Moment, pack: MusicPack = mu
         const c = calendarIn(env);
         if (c) ambient.setCalendar(c);
         const e = env.event;
-        if (!pack.ready()) continue;
+        if (!ready) continue;
         if (e.type === "activity_state") player.activity(e);
         else if (e.type === "snapshot") player.activity(e.activity);
       }
@@ -39,7 +39,7 @@ export function startMusic(engine: AudioEngine, at: Moment, pack: MusicPack = mu
       player.agent(agent);
     },
     dispose() {
-      unsubscribe();
+      stop();
       ambient.dispose();
       player.dispose();
     },

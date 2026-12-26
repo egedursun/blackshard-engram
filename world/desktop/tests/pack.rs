@@ -111,7 +111,7 @@ async fn every_track_is_fetched_checked_and_stored_under_its_hash() {
     assert_eq!(pack.percent(), 100);
     let mut want = vec![format!("{}.opus", common::sha(&a)), format!("{}.opus", common::sha(&b))];
     want.sort();
-    assert_eq!(names(pack.dir()), want);
+    assert_eq!(names(dir.path().join("music").as_path()), want);
     assert_eq!(std::fs::read(pack.file("pop-b").unwrap()).unwrap(), b);
     assert_eq!(pack.file("missing"), None);
 }
@@ -153,8 +153,8 @@ async fn a_host_that_ignores_the_range_starts_the_file_again_instead_of_appendin
     );
     let dir = tempfile::tempdir().unwrap();
     let pack = Pack::new(dir.path().join("music"), &manifest(&tracks));
-    std::fs::create_dir_all(pack.dir()).unwrap();
-    std::fs::write(pack.dir().join(format!("{}.part", common::sha(&a))), &a[..700]).unwrap();
+    std::fs::create_dir_all(dir.path().join("music").as_path()).unwrap();
+    std::fs::write(dir.path().join("music").as_path().join(format!("{}.part", common::sha(&a))), &a[..700]).unwrap();
     assert_eq!(pack.fetch(&client().unwrap(), &server.base).await, Ok(()));
     assert_eq!(std::fs::read(pack.file("jazz-a").unwrap()).unwrap(), a);
 }
@@ -169,7 +169,7 @@ async fn a_file_that_does_not_match_its_hash_is_thrown_away_and_never_served() {
     let dir = tempfile::tempdir().unwrap();
     let pack = Pack::new(dir.path().join("music"), &manifest(&tracks));
     assert_eq!(pack.fetch(&client().unwrap(), &server.base).await, Err(Miss::Corrupt));
-    assert!(names(pack.dir()).is_empty());
+    assert!(names(dir.path().join("music").as_path()).is_empty());
     assert!(!pack.ready());
 }
 
@@ -185,7 +185,7 @@ async fn a_new_manifest_fetches_only_changed_tracks_and_drops_the_old_ones_after
     let http = client().unwrap();
     let first = Pack::new(dir.path().join("music"), &manifest(&old));
     assert_eq!(first.fetch(&http, &server.base).await, Ok(()));
-    std::fs::write(first.dir().join("stale.part"), b"x").unwrap();
+    std::fs::write(dir.path().join("music").as_path().join("stale.part"), b"x").unwrap();
     server.asked.lock().unwrap().clear();
     let second = Pack::new(dir.path().join("music"), &manifest(&new));
     assert_eq!(second.fetch(&http, &server.base).await, Ok(()));
@@ -193,7 +193,7 @@ async fn a_new_manifest_fetches_only_changed_tracks_and_drops_the_old_ones_after
     assert_eq!(asked, vec![format!("{}.opus", common::sha(&c))]);
     let mut want = vec![format!("{}.opus", common::sha(&a)), format!("{}.opus", common::sha(&c))];
     want.sort();
-    assert_eq!(names(second.dir()), want);
+    assert_eq!(names(dir.path().join("music").as_path()), want);
 }
 
 struct Lines(Mutex<Vec<String>>);
@@ -220,7 +220,7 @@ async fn offline_it_says_so_once_in_the_log_and_waits_quietly() {
     let lines = log.0.lock().unwrap().clone();
     assert_eq!(lines.len(), 1);
     assert!(lines[0].contains("music_waiting"));
-    assert!(names(pack.dir()).is_empty());
+    assert!(names(dir.path().join("music").as_path()).is_empty());
     assert!(!pack.ready());
 }
 

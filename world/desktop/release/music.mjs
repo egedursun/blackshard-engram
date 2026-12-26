@@ -38,17 +38,7 @@ export function main(args = process.argv.slice(2), gh = (a) => execFileSync("gh"
   try {
     present = gh(["release", "view", tag, "--json", "assets", "--jq", ".assets[].name"]).split("\n").filter(Boolean);
   } catch {
-    gh([
-      "release",
-      "create",
-      tag,
-      "--prerelease",
-      "--latest=false",
-      "--title",
-      "Engram World music",
-      "--notes",
-      "The Engram World app downloads its music from this release, one file per track, named by its sha256.",
-    ]);
+    gh(["release", "create", tag, "--prerelease", "--latest=false", "--title", "Engram World music", "--notes", "The Engram World app downloads its music from this release, one file per track, named by its sha256."]);
   }
   const upload = missing(files, present);
   if (upload.length === 0) return [];
