@@ -5,7 +5,7 @@ import { toWorld, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { clamp01, num } from "../kit";
 import type { Ctx, FxState, Info, MoveDef, Phase } from "../types";
-import { GH_MOVE, arc3, blendHeld, carryOf, enterFrame, exitFrame, hold, leanBody, leanFor, lerp3, posed, propOf, setHand, soilAt, stationOf, type Grab, type Hand, type Station } from "./common";
+import { GH_MOVE, arc3, gripAlpha, carryOf, enterFrame, exitFrame, hold, leanBody, leanFor, lerp3, posed, propOf, setHand, soilAt, stationOf, type Grab, type Hand, type Station } from "./common";
 
 export const PLANT_WORK: Record<string, { mid: number; pick: number; spread: number; front: number }> = {
   domates: { mid: 0.45, pick: 0.45, spread: 0.42, front: 0.3 },
@@ -238,6 +238,7 @@ const PICKS: [number, number][] = [[0.05, 0.0], [0.5, 0.12], [0.28, -0.06]];
 
 export function filled(t: number, cycle: number, seg: number, drop: number): number {
   if (cycle > 0) return 3;
+  if (t < 0) return 0;
   return Math.min(3, Math.floor(t / seg) + (t % seg >= drop ? 1 : 0));
 }
 
@@ -257,10 +258,15 @@ function harvestLoop(st: Station, t: number, cycle: number): Frame {
   const { f } = leaned(st, t, [{ side: "R", p: rp, w: 1 }, { side: "L", p: trugAt, w: 1 }]);
   setHand(f, "R", rp, 1, { wrist: [0.4, 0, -0.2] });
   setHand(f, "L", trugAt, 1, { wrist: [0, 0, 0.1] });
-  const n = filled(t, cycle, L.seg, L.drop[1] - 0.05);
+  const at = L.drop[1] - GH_MOVE.fade;
   const id = produceOf(st);
-  f.held = [hold(n ? `gh_trug.${id}.${n}` : "gh_trug", "L", trugAt, [0, Math.PI / 2, 0])];
-  if (u >= L.take && u < L.drop[1] - 0.05 && !(cycle === 0 && n >= 3 && i === 2 && u >= L.drop[1])) f.held.push(hold(`gh_produce.${id}`, "R", rp, [0, 0, 0]));
+  const trug = (k: number) => (k ? `gh_trug.${id}.${k}` : "gh_trug");
+  const now = filled(t, cycle, L.seg, at);
+  const before = filled(t - GH_MOVE.fade, cycle, L.seg, at);
+  const mix = clamp01((u - at) / GH_MOVE.fade);
+  f.held = now !== before ? [hold(trug(before), "L", trugAt, [0, Math.PI / 2, 0], 1 - mix), hold(trug(now), "L", trugAt, [0, Math.PI / 2, 0], mix)] : [hold(trug(now), "L", trugAt, [0, Math.PI / 2, 0])];
+  const inHand = Math.min(clamp01((u - L.take) / GH_MOVE.fade), clamp01((L.drop[1] - u) / GH_MOVE.fade));
+  if (inHand > 0) f.held.push(hold(`gh_produce.${id}`, "R", rp, [0, 0, 0], inHand));
   f.look = { p: u < L.drop[0] ? fruit : into, w: 0.8 };
   return f;
 }
@@ -279,10 +285,14 @@ function flowersLoop(st: Station, t: number, cycle: number): Frame {
   let lp = bunch;
   let rp = restR;
   let n = cycle > 0 ? 3 : 0;
+  let mixIn = 0;
   let look = bunch;
   if (t < 3 * L.seg) {
     const { i, u } = cycleAt(t, L.seg, 3);
-    if (cycle === 0) n = i + (u >= L.snip ? 1 : 0);
+    if (cycle === 0) {
+      n = i;
+      mixIn = clamp01((u - L.snip) / GH_MOVE.fade);
+    }
     const [fx, fy] = FLOWER_SPOTS[i];
     const head = frontAt(st, fx, w.pick + fy, 0.01);
     const grip: Vec3 = [head[0], head[1] - L.below, head[2]];
@@ -295,6 +305,7 @@ function flowersLoop(st: Station, t: number, cycle: number): Frame {
     rp = lerp3(restR, shears, cutK);
     look = u < L.back[0] ? head : bunch;
   } else {
+    n = 3;
     const a = Math.sin(clamp01((t - L.admire[0]) / (L.admire[1] - L.admire[0])) * Math.PI);
     lp = [bunch[0], bunch[1] + 0.06 * a, bunch[2]];
     look = [bunch[0], bunch[1] + 0.25, bunch[2]];
@@ -303,7 +314,8 @@ function flowersLoop(st: Station, t: number, cycle: number): Frame {
   setHand(f, "L", lp, 1, { wrist: [0, 0, 0.1] });
   setHand(f, "R", rp, 1, { wrist: [0, 0, -0.1] });
   f.held = [hold("gh_shears", "R", rp, [0.3, 0, 0])];
-  if (n > 0) f.held.push(hold(`gh_bouquet.${id}.${Math.min(3, n)}`, "L", lp, [0, 0, 0]));
+  if (n > 0) f.held.push(hold(`gh_bouquet.${id}.${Math.min(3, n)}`, "L", lp, [0, 0, 0], n >= 3 ? 1 : 1 - mixIn));
+  if (mixIn > 0 && n < 3) f.held.push(hold(`gh_bouquet.${id}.${n + 1}`, "L", lp, [0, 0, 0], mixIn));
   f.look = { p: look, w: 0.8 };
   return f;
 }
@@ -332,16 +344,16 @@ const LOOPS: Record<string, { loop: number; frame: (st: Station, t: number, cycl
   pick_flowers: { loop: W.flowers.loop, frame: flowersLoop },
 };
 
+export const LET_GO = 0.4;
+
 function exitStart(id: string, st: Station, from: Frame | null, t: number): Frame {
-  const work = LOOPS[id].frame(st, 0, 0);
-  const f = from ?? work;
-  if (id === "harvest" || id === "pick_flowers") {
-    const keep = GARDEN_GRABS[id].map((g) => propOf(g.tool));
-    const fresh = { ...f, held: f.held.filter((h) => keep.includes(h.kind) || h.kind === "gh_trug") };
-    if (id === "harvest") fresh.held = f.held.filter((h) => h.kind.startsWith("gh_trug")).map((h) => ({ ...h, kind: "gh_trug" }));
-    return blendHeld(f, fresh, smooth(clamp01(t / 0.4)));
-  }
-  return f;
+  const f = from ?? LOOPS[id].frame(st, 0, 0);
+  const keep = GARDEN_GRABS[id].map((g) => propOf(g.tool));
+  const k = smooth(clamp01(t / LET_GO));
+  const held = f.held.filter((h) => keep.includes(h.kind));
+  const extra = f.held.filter((h) => !keep.includes(h.kind)).map((h) => ({ ...h, opacity: h.opacity * (1 - k) }));
+  const trug = id === "harvest" && !held.some((h) => h.kind === "gh_trug") ? f.held.filter((h) => h.kind.startsWith("gh_trug.")).slice(0, 1).map((h) => ({ ...h, kind: "gh_trug", opacity: k })) : [];
+  return { ...f, held: [...held, ...trug, ...extra].filter((h) => h.opacity > 0.001) };
 }
 
 function gardenFrame(id: string) {
@@ -353,8 +365,7 @@ function gardenFrame(id: string) {
     if (phase === "enter") return enterFrame(st, t, grabs, (u) => L.frame(st, u, 0));
     if (info.cut) {
       const from = info.from ?? L.frame(st, 0, 0);
-      const keep = [...grabs.map((g) => propOf(g.tool)), "gh_trug"];
-      const f = exitFrame(st, t, grabs, { ...from, held: from.held.filter((h) => keep.some((k) => h.kind.startsWith(k)) || h.kind.startsWith("gh_bouquet")) }, true);
+      const f = exitFrame(st, t, grabs, from, true);
       for (const h of f.held) if (h.hand && f.hands[h.hand]) h.at = f.hands[h.hand]!.p;
       return f;
     }
@@ -376,7 +387,7 @@ export function gardenMove(id: string): MoveDef {
     allow: [
       { body: /^(hand|forearm)\.[LR]$/, part: /^gh_tool\./ },
       { body: /^hand\.[LR]$/, part: /^gh_(rack\.(shelf|crock)|bed\.rim)$/ },
-      { body: /^(hand|forearm)\.[LR]$/, part: /^gh_(bed\.(soil|mulch|label)|pot\.(soil|body))$/ },
+      { body: /^(hand|forearm)\.[LR]$/, part: /^gh_(soil|bed\.(mulch|label)|pot\.body)$/ },
     ],
     frame: gardenFrame(id),
   };
@@ -391,12 +402,12 @@ export function toolsOut(st: FxState): Map<string, number> {
   const T = GH_MOVE.take;
   const walk = GH_MOVE.exit - T.out;
   let gone = 0;
-  if (st.phase === "enter") gone = st.t >= T.grip ? 1 : 0;
+  if (st.phase === "enter") gone = gripAlpha(st.t);
   else if (st.phase === "loop") gone = 1;
   else if (st.cut) {
-    const was = st.stopped ? st.stopped.phase !== "enter" || st.stopped.t >= T.grip : true;
-    gone = was ? 1 - smooth(clamp01(st.t / GH_MOVE.exit)) : 0;
-  } else gone = st.t < walk + T.out - T.grip ? 1 : 0;
+    const was = st.stopped ? (st.stopped.phase === "enter" ? gripAlpha(st.stopped.t) : 1) : 1;
+    gone = was * (1 - smooth(clamp01(st.t / GH_MOVE.exit)));
+  } else gone = st.t < walk ? 1 : gripAlpha(T.out - (st.t - walk));
   for (const g of GARDEN_GRABS[id]) out.set(g.tool, gone);
   return out;
 }

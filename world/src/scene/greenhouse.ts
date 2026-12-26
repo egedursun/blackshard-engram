@@ -25,6 +25,7 @@ export const SHELL = {
   vents: [0.3, 0.7] as [number, number],
   ventLift: 0.32,
   finial: { every: 2.0, r: 0.035, h: 0.16 },
+  facet: { side: 4, turn: Math.PI / 4, corner: Math.SQRT2, leaf: [4, 2] as [number, number] },
   path: { w: 1.6, brick: [0.2, 0.1] as [number, number], joint: 0.008, edge: 0.06, lip: 0.012, y: 0.004 },
   gravel: { y: 0.002, inset: 0.02, stones: 260, r: [0.012, 0.03] as [number, number] },
   vines: { every: 1.2, leaves: 70, leaf: 0.055, spread: 0.32, top: [1.9, 2.5] as [number, number] },
@@ -53,6 +54,7 @@ function tinted(g: THREE.BufferGeometry, color: string): THREE.BufferGeometry {
   const c = new THREE.Color(color);
   const out = g.index ? g.toNonIndexed() : g;
   out.deleteAttribute("uv");
+  out.computeVertexNormals();
   const n = out.getAttribute("position").count;
   out.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3));
   return out;
@@ -160,10 +162,11 @@ function roof(r: HouseRoom, frame: THREE.BufferGeometry[], glass: THREE.BufferGe
     glass.push(g);
   }
   for (let x = x0 + S.finial.every / 2; x < x1; x += S.finial.every) {
-    const f = new THREE.ConeGeometry(S.finial.r, S.finial.h, 8);
+    const f = new THREE.ConeGeometry(S.finial.r * S.facet.corner, S.finial.h, S.facet.side);
+    f.rotateY(S.facet.turn);
     f.translate(x, S.ridge + 0.06 + S.finial.h / 2, mid);
     frame.push(f);
-    const s = new THREE.SphereGeometry(S.finial.r * 0.8, 8, 6);
+    const s = new THREE.BoxGeometry(S.finial.r * 1.4, S.finial.r * 1.4, S.finial.r * 1.4);
     s.translate(x, S.ridge + 0.06 + S.finial.h, mid);
     frame.push(s);
   }
@@ -249,30 +252,34 @@ function baskets(r: HouseRoom, frame: THREE.BufferGeometry[]): { pots: THREE.Buf
     const z = r.y + r.h * v;
     const top = roofY(r, z) - 0.05;
     const y = SHELL.eave - S.drop;
-    for (let c = 0; c < 3; c++) {
-      const a = (c / 3) * Math.PI * 2;
-      frame.push(between(new THREE.Vector3(x, top, z), new THREE.Vector3(x + Math.cos(a) * S.r * 0.9, y + 0.12, z + Math.sin(a) * S.r * 0.9), S.chain, S.chain));
+    const F = SHELL.facet;
+    for (let c = 0; c < 4; c++) {
+      const a = (c / 4) * Math.PI * 2 + F.turn;
+      frame.push(between(new THREE.Vector3(x, top, z), new THREE.Vector3(x + Math.cos(a) * S.r * F.corner * 0.95, y + 0.12, z + Math.sin(a) * S.r * F.corner * 0.95), S.chain, S.chain));
     }
-    const bowl = new THREE.SphereGeometry(S.r, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-    bowl.translate(x, y + 0.12, z);
+    const bowl = new THREE.CylinderGeometry(S.r * F.corner, S.r * 0.55 * F.corner, S.r * 0.8, F.side, 1);
+    bowl.rotateY(F.turn);
+    bowl.translate(x, y + 0.12 - S.r * 0.4, z);
     pots.push(bowl);
-    const rim = new THREE.TorusGeometry(S.r, 0.012, 6, 20);
-    rim.rotateX(Math.PI / 2);
-    rim.translate(x, y + 0.12, z);
-    pots.push(rim);
+    const bar = 0.024;
+    for (const sd of [-1, 1]) {
+      pots.push(new THREE.BoxGeometry(2 * S.r + bar, bar, bar).translate(x, y + 0.12, z + sd * S.r));
+      pots.push(new THREE.BoxGeometry(bar, bar, 2 * S.r - bar).translate(x + sd * S.r, y + 0.12, z));
+    }
     for (let k = 0; k < 18; k++) {
       const a = (k / 18) * Math.PI * 2 + n;
       const hang = 0.12 + 0.28 * Math.abs(Math.sin(k * 1.7 + n));
       for (let s = 0; s < 4; s++) {
         const f = s / 3;
-        const leaf = new THREE.SphereGeometry(0.035, 6, 4);
+        const leaf = new THREE.SphereGeometry(0.035, SHELL.facet.leaf[0], SHELL.facet.leaf[1]);
         leaf.scale(1, 0.35, 0.7);
         leaf.translate(x + Math.cos(a) * (S.r * (0.85 + 0.15 * f)), y + 0.13 - hang * f, z + Math.sin(a) * (S.r * (0.85 + 0.15 * f)));
         leaves.push(tinted(leaf, (k + s) % 3 ? T.leaf : T.leafDeep));
       }
     }
     for (let k = 0; k < 6; k++) {
-      const blob = new THREE.IcosahedronGeometry(0.07, 0);
+      const blob = new THREE.BoxGeometry(0.1, 0.088, 0.1);
+      blob.rotateY(Math.round(k * 1.7) * 0.13);
       blob.translate(x + Math.cos(k) * 0.07, y + 0.15, z + Math.sin(k) * 0.07);
       leaves.push(tinted(blob, k % 2 ? T.leafLight : T.leaf));
     }
@@ -307,14 +314,14 @@ function climbers(r: HouseRoom, openings: Opening[]): THREE.BufferGeometry {
           const x = run.side === "top" ? u + sway : r.x + half + a * 0.05;
           const z = run.side === "top" ? r.y + half + a * 0.05 : u + sway;
           const size = C.leaf * (0.7 + 0.6 * b);
-          const leaf = new THREE.SphereGeometry(size, 6, 4);
+          const leaf = new THREE.SphereGeometry(size, SHELL.facet.leaf[0], SHELL.facet.leaf[1]);
           leaf.scale(1, 0.3, 0.72);
           leaf.rotateX((a - 0.5) * 1.2);
           leaf.rotateY(b * 6.28);
           leaf.translate(x, y, z);
           out.push(tinted(leaf, (s + k) % 4 === 0 ? T.leafLight : (s + k) % 3 ? T.leaf : T.leafDeep));
           if (s % 11 === 5) {
-            const bloom = new THREE.IcosahedronGeometry(size * 0.38, 0);
+            const bloom = new THREE.BoxGeometry(size * 0.6, size * 0.6, size * 0.6);
             bloom.translate(x + 0.02, y + 0.02, z + 0.02);
             out.push(tinted(bloom, T.blossom));
           }

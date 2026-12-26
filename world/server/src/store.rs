@@ -420,7 +420,7 @@ pub fn running_jobs(conn: &Connection, world_id: i64) -> Sql<Vec<JobRow>> {
 
 pub fn end_job(conn: &Connection, id: &str, status: &str, final_text: Option<&str>) -> Sql<bool> {
     let changed = conn.execute(
-        "UPDATE jobs SET status = ?2, final_text = coalesce(?3, final_text), ended_at = coalesce(ended_at, ?4), embodied = 'none' WHERE id = ?1",
+        "UPDATE jobs SET status = CASE WHEN status = 'running' THEN ?2 ELSE status END, final_text = coalesce(?3, final_text), ended_at = coalesce(ended_at, ?4), embodied = 'none' WHERE id = ?1",
         params![id, status, final_text.filter(|t| !t.is_empty()).map(pack), now_ms()],
     )?;
     Ok(changed == 1)

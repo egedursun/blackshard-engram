@@ -1,12 +1,15 @@
 import * as THREE from "three";
-import { PLANTS, type PlantInfo } from "../garden/catalog";
+import { PLANTS, plantInfo, type PlantInfo } from "../garden/catalog";
 import { TONES } from "../scene/theme";
 import { G, blades, block, foliage, mat, put, type V3 } from "./kit";
+import { FACET, prism, ring, rod, squareLathe, squarePot, stepHandle, voxel } from "./facets";
 import type { ModelSpec, Size } from "./spec";
 import { buildProp } from "../fx/props";
 import { GH_PROPS } from "../fx/props/greenhouse";
 
 export const GREENHOUSE_TONES = TONES.greenhouse;
+
+export const GH_SOIL = "gh_soil";
 
 const T = GREENHOUSE_TONES;
 
@@ -30,6 +33,8 @@ export const GH = {
     kaktus: { kind: "plinth", plinth: 0.52, side: 0.44, r: 0.21, base: 0.17, h: 0.12 },
   } as Record<string, { kind: "floor" | "plinth"; r: number; base: number; h: number; lift?: number; plinth?: number; side?: number }>,
   soilBelow: 0.03,
+  potStation: 1.6,
+  deck: { h: 0.04, slats: 7, inset: 0.08 },
   decor: {
     can: { r: 0.068, h: 0.15, spout: 0.19 },
     shears: { len: 0.17 },
@@ -76,8 +81,8 @@ const P = {
   chalk: () => mat(T.chalk, { rough: 0.8 }),
 };
 
-export function stationPlant(variant: number): PlantInfo {
-  return PLANTS[((variant % PLANTS.length) + PLANTS.length) % PLANTS.length];
+export function stationPlant(id: string): PlantInfo {
+  return plantInfo(id) ?? PLANTS[0];
 }
 
 export function stationSpan(w: number): { bedX: number; bedLen: number; rackX: number } {
@@ -91,8 +96,8 @@ export function potTop(id: string): number {
   return (p.kind === "floor" ? (p.lift ?? 0) : (p.plinth ?? 0)) + p.h - GH.soilBelow;
 }
 
-export function stationGeo(variant: number, w: number, d: number): StationGeo {
-  const plant = stationPlant(variant);
+export function stationGeo(id: string, w: number, d: number): StationGeo {
+  const plant = stationPlant(id);
   const span = stationSpan(w);
   const bedX = span.bedX;
   const rackX = span.rackX;
@@ -142,13 +147,13 @@ export function staticCan(name: string, spoutDir: number): THREE.Group {
   g.name = name;
   const C = GH.decor.can;
   const body = P.copper();
-  put(g, G.cyl(C.r * 0.92, C.r, C.h, 24), body, [0, C.h / 2, 0], { name });
-  put(g, G.cyl(C.r * 0.94, C.r * 0.94, 0.012, 24), P.brass(), [0, C.h - 0.006, 0], { name });
-  put(g, G.cyl(C.r * 1.01, C.r * 1.01, 0.014, 24), P.copperDeep(), [0, 0.02, 0], { name });
-  put(g, G.torus(0.06, 0.008, 16, Math.PI), P.brass(), [-spoutDir * 0.02, C.h, 0], { rot: [0, 0, 0], name });
+  block(g, C.r * 1.9, C.h, C.r * 1.5, body, [0, 0, 0], { name });
+  block(g, C.r * 1.9 + 0.004, 0.014, C.r * 1.5 + 0.004, P.copperDeep(), [0, 0, 0], { name });
+  block(g, C.r * 1.8, 0.012, C.r * 1.4, P.brass(), [0, C.h - 0.006, 0], { name });
+  stepHandle(g, 0.05, 0.055, 0.012, P.brass(), [-spoutDir * 0.02, C.h, 0], name);
   const len = C.spout;
-  put(g, G.cyl(0.008, 0.013, len, 10), body, [spoutDir * (C.r + len * 0.38), C.h * 0.62, 0], { rot: [0, 0, -spoutDir * 0.95], name });
-  put(g, G.cyl(0.022, 0.011, 0.024, 12), P.brass(), [spoutDir * (C.r + len * 0.78), C.h * 0.86, 0], { rot: [0, 0, -spoutDir * 0.95], name });
+  put(g, prism(0.008, 0.012, len), body, [spoutDir * (C.r + len * 0.38), C.h * 0.62, 0], { rot: [0, 0, -spoutDir * 0.95], name });
+  put(g, prism(0.02, 0.011, 0.024), P.brass(), [spoutDir * (C.r + len * 0.78), C.h * 0.86, 0], { rot: [0, 0, -spoutDir * 0.95], name });
   return g;
 }
 
@@ -156,8 +161,7 @@ export function staticShears(name: string): THREE.Group {
   const g = new THREE.Group();
   g.name = name;
   const S = GH.decor.shears;
-  put(g, G.torus(0.018, 0.005, 10), P.cedarDeep(), [-0.014, -0.02, 0], { name });
-  put(g, G.torus(0.018, 0.005, 10), P.cedarDeep(), [0.014, -0.02, 0], { name });
+  for (const sx of [-1, 1]) ring(g, 0.016, 0.008, 0.008, P.cedarDeep(), [sx * 0.016, -0.02, 0], name, [Math.PI / 2, 0, 0]);
   block(g, 0.012, S.len * 0.45, 0.006, P.steel(), [-0.006, -0.04 - S.len * 0.45, 0], { rot: [0, 0, -0.08], name });
   block(g, 0.012, S.len * 0.45, 0.006, P.steel(), [0.006, -0.04 - S.len * 0.45, 0.004], { rot: [0, 0, 0.08], name });
   return g;
@@ -166,10 +170,11 @@ export function staticShears(name: string): THREE.Group {
 export function staticTrowel(name: string): THREE.Group {
   const g = new THREE.Group();
   g.name = name;
-  put(g, G.cyl(0.013, 0.015, 0.11, 12), P.cedarDeep(), [0, -0.075, 0], { name });
-  put(g, G.cyl(0.005, 0.005, 0.03, 8), P.steelDeep(), [0, -0.145, 0], { name });
-  put(g, G.sphere(0.05, 16, 10), P.steel(), [0, -0.19, 0.006], { scale: [0.9, 1.25, 0.22], name });
-  put(g, G.torus(0.01, 0.003, 8), P.brass(), [0, -0.012, 0], { name });
+  block(g, 0.026, 0.11, 0.026, P.cedarDeep(), [0, -0.13, 0], { name });
+  block(g, 0.01, 0.03, 0.01, P.steelDeep(), [0, -0.16, 0], { name });
+  block(g, 0.08, 0.07, 0.012, P.steel(), [0, -0.23, 0.006], { name });
+  voxel(g, [0.057, 0.057, 0.012], P.steel(), [0, -0.235, 0.006], name, [0, 0, Math.PI / 4]);
+  ring(g, 0.013, 0.006, 0.008, P.brass(), [0, -0.016, 0], name);
   return g;
 }
 
@@ -177,19 +182,19 @@ export function staticTrug(name: string, fill?: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   g.name = name;
   const R = GH.decor.trug;
-  block(g, R.w, R.h, R.d, P.wicker(), [0, 0, 0], { r: 0.02, name });
+  block(g, R.w, R.h, R.d, P.wicker(), [0, 0, 0], { name });
   block(g, R.w * 0.86, 0.006, R.d * 0.8, P.wickerDeep(), [0, R.h - 0.012, 0], { sharp: true, name });
-  put(g, G.torus(R.w * 0.42, 0.006, 20, Math.PI), P.cedarDeep(), [0, R.h, 0], { name });
-  if (fill) for (let k = 0; k < 3; k++) put(g, G.sphere(0.024, 12, 8), fill, [(k - 1) * 0.045, R.h - 0.002, (k % 2) * 0.02 - 0.01], { name });
+  stepHandle(g, R.w * 0.42, R.w * 0.42, 0.012, P.cedarDeep(), [0, R.h, 0], name);
+  if (fill) for (let k = 0; k < 3; k++) voxel(g, [0.044, 0.04, 0.044], fill, [(k - 1) * 0.045, R.h + 0.012, (k % 2) * 0.02 - 0.01], name, [0, k * 0.4, 0]);
   return g;
 }
 
 export function staticPot(name: string, r = GH.decor.pot.r, h = GH.decor.pot.h): THREE.Group {
   const g = new THREE.Group();
   g.name = name;
-  put(g, G.cyl(r, r * 0.74, h, 22, true), P.terracotta(), [0, h / 2, 0], { name });
-  put(g, G.cyl(r * 0.74, r * 0.74, 0.008, 18), P.terracottaDeep(), [0, 0.004, 0], { name });
-  put(g, G.torus(r, 0.008, 22), P.terracottaDeep(), [0, h, 0], { rot: [Math.PI / 2, 0, 0], name });
+  squarePot(g, r, r * 0.74, h, P.terracotta(), [0, 0, 0], name, true);
+  block(g, r * 1.48, 0.008, r * 1.48, P.terracottaDeep(), [0, 0, 0], { sharp: true, name });
+  ring(g, r, 0.016, 0.016, P.terracottaDeep(), [0, h + 0.004, 0], name);
   return g;
 }
 
@@ -211,7 +216,7 @@ function plankBed(g: THREE.Group, x: number, len: number, depth: number): void {
   block(g, len + 0.02, B.cap, B.capW, P.cedarLight(), [x, capY, -depth / 2 + B.capW / 2 - 0.01], { name: "gh_bed.rim" });
   block(g, B.capW, B.cap, depth - 2 * B.capW + 0.04, P.cedarLight(), [x - len / 2 + B.capW / 2 - 0.01, capY, 0], { name: "gh_bed.rim" });
   block(g, B.capW, B.cap, depth - 2 * B.capW + 0.04, P.cedarLight(), [x + len / 2 - B.capW / 2 + 0.01, capY, 0], { name: "gh_bed.rim" });
-  block(g, len - 0.07, B.h - B.soilDrop - 0.02, depth - 0.07, P.soil(), [x, 0.02, 0], { sharp: true, name: "gh_bed.soil" });
+  block(g, len - 0.07, B.h - B.soilDrop - 0.02, depth - 0.07, P.soil(), [x, 0.02, 0], { sharp: true, name: GH_SOIL });
   for (let k = 0; k < 7; k++) {
     const u = ((k * 0.37) % 1) - 0.5;
     const v = ((k * 0.61) % 1) - 0.5;
@@ -219,11 +224,12 @@ function plankBed(g: THREE.Group, x: number, len: number, depth: number): void {
   }
 }
 
-function label(g: THREE.Group, x: number, z: number, tone: string): void {
+function label(g: THREE.Group, x: number, z: number): void {
   const L = GH.label;
   put(g, G.box(0.012, L.stake, 0.008), P.cedarDeep(), [x, GH.bed.h - GH.bed.soilDrop + L.stake / 2 - 0.04, z], { name: "gh_bed.label" });
   block(g, L.w, L.h * 0.55, 0.012, P.slate(), [x, GH.bed.h - GH.bed.soilDrop + L.stake - 0.05, z + 0.004], { rot: [-0.25, 0, 0], name: "gh_bed.label" });
-  block(g, L.w * 0.7, 0.012, 0.004, mat(tone, { rough: 0.6 }), [x, GH.bed.h - GH.bed.soilDrop + L.stake - 0.035, z + 0.012], { sharp: true, rot: [-0.25, 0, 0], name: "gh_bed.label" });
+  const stripe = block(g, L.w * 0.7, 0.012, 0.004, mat(T.chalk, { rough: 0.6 }), [x, GH.bed.h - GH.bed.soilDrop + L.stake - 0.035, z + 0.012], { sharp: true, rot: [-0.25, 0, 0], name: "gh_bed.label" });
+  stripe.userData.tints = PLANTS.map((p) => LABEL_TONE[p.id] ?? T.leaf);
 }
 
 const LABEL_TONE: Record<string, string> = {
@@ -241,20 +247,20 @@ const LABEL_TONE: Record<string, string> = {
   kaktus: T.cactusFlower,
 };
 
-function potStation(g: THREE.Group, id: string, x: number): void {
+export function potModel(id: string): THREE.Group {
+  const g = new THREE.Group();
+  const x = 0;
   const p = GH.pots[id];
-  if (!p) return;
+  if (!p) return g;
   if (p.kind === "floor") {
     const lift = p.lift ?? 0;
-    put(g, G.cyl(p.base + 0.03, p.base + 0.03, 0.025, 28), P.iron(), [x, lift - 0.0125 - 0.01, 0], { name: "gh_pot.trolley" });
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-      put(g, G.sphere(0.018, 10, 8), P.iron(), [x + Math.cos(a) * p.base * 0.9, 0.018, Math.sin(a) * p.base * 0.9], { name: "gh_pot.caster" });
-    }
-    put(g, G.lathe(`gh.pot.${id}`, [[0, 0], [p.base, 0], [p.base + 0.01, 0.02], [p.r - 0.02, p.h - 0.05], [p.r, p.h - 0.05], [p.r, p.h], [p.r - 0.025, p.h], [p.r - 0.03, p.h - 0.04], [0, p.h - 0.04]], 36), P.terracotta(), [x, lift, 0], { name: "gh_pot.body" });
-    put(g, G.torus(p.r - 0.005, 0.012, 36), P.terracottaDeep(), [x, lift + p.h - 0.06, 0], { rot: [Math.PI / 2, 0, 0], name: "gh_pot.band" });
-    put(g, G.cyl(p.r - 0.03, p.r - 0.03, 0.01, 30), P.soil(), [x, lift + p.h - GH.soilBelow - 0.005, 0], { name: "gh_pot.soil" });
-    return;
+    const side = 2 * (p.base + 0.03);
+    block(g, side, 0.025, side, P.iron(), [x, lift - 0.035, 0], { name: "gh_pot.trolley" });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) voxel(g, [0.034, 0.034, 0.034], P.iron(), [x + sx * p.base * 0.64, 0.018, sz * p.base * 0.64], "gh_pot.caster");
+    squareLathe(g, `gh.pot.${id}`, [[0, 0], [p.base, 0], [p.base + 0.01, 0.02], [p.r - 0.02, p.h - 0.05], [p.r, p.h - 0.05], [p.r, p.h], [p.r - 0.025, p.h], [p.r - 0.03, p.h - 0.04], [0, p.h - 0.04]], P.terracotta(), [x, lift, 0], "gh_pot.body");
+    ring(g, p.r - 0.012, 0.024, 0.024, P.terracottaDeep(), [x, lift + p.h - 0.06 + 0.012, 0], "gh_pot.band");
+    block(g, 2 * (p.r - 0.03), 0.01, 2 * (p.r - 0.03), P.soil(), [x, lift + p.h - GH.soilBelow - 0.01, 0], { sharp: true, name: GH_SOIL });
+    return g;
   }
   const plinth = p.plinth ?? 0;
   const side = p.side ?? 0.36;
@@ -262,8 +268,9 @@ function potStation(g: THREE.Group, id: string, x: number): void {
   block(g, side + 0.03, 0.03, side + 0.03, P.cedarDeep(), [x, 0, 0], { name: "gh_pot.plinth" });
   block(g, side + 0.03, 0.025, side + 0.03, P.cedarLight(), [x, plinth - 0.025, 0], { name: "gh_pot.plinth" });
   const glaze = id === "gul" ? P.glaze() : id === "orkide" ? P.ink() : P.sage();
-  put(g, G.lathe(`gh.pot.${id}`, [[0, 0], [p.base, 0], [p.base + 0.008, 0.012], [p.r - 0.01, p.h - 0.02], [p.r, p.h], [p.r - 0.018, p.h], [p.r - 0.022, p.h - 0.02], [0, p.h - 0.02]], 32), glaze, [x, plinth, 0], { name: "gh_pot.body" });
-  put(g, G.cyl(p.r - 0.022, p.r - 0.022, 0.01, 28), P.soil(), [x, plinth + p.h - GH.soilBelow - 0.005, 0], { name: "gh_pot.soil" });
+  squareLathe(g, `gh.pot.${id}`, [[0, 0], [p.base, 0], [p.base + 0.008, 0.012], [p.r - 0.01, p.h - 0.02], [p.r, p.h], [p.r - 0.018, p.h], [p.r - 0.022, p.h - 0.02], [0, p.h - 0.02]], glaze, [x, plinth, 0], "gh_pot.body");
+  block(g, 2 * (p.r - 0.022), 0.01, 2 * (p.r - 0.022), P.soil(), [x, plinth + p.h - GH.soilBelow - 0.01, 0], { sharp: true, name: GH_SOIL });
+  return g;
 }
 
 function rack(g: THREE.Group, geo: StationGeo): void {
@@ -274,14 +281,14 @@ function rack(g: THREE.Group, geo: StationGeo): void {
   for (const y of R.shelves) {
     for (let k = 0; k < 4; k++) block(g, R.w - 0.01, R.slat, (R.d - 0.02) / 4 - 0.006, P.cedarLight(), [x, y, z - R.d / 2 + 0.01 + ((R.d - 0.02) / 4) * (k + 0.5)], { name: "gh_rack.shelf" });
   }
-  for (const sx of [-1, 1]) put(g, G.sphere(0.016, 10, 8), P.brass(), [x + sx * (R.w / 2 - R.post / 2), R.h + 0.008, z - R.d / 2 + R.post / 2], { name: "gh_rack.finial" });
+  for (const sx of [-1, 1]) voxel(g, [0.028, 0.028, 0.028], P.brass(), [x + sx * (R.w / 2 - R.post / 2), R.h + 0.014, z - R.d / 2 + R.post / 2], "gh_rack.finial");
   block(g, R.w - 0.03, 0.05, 0.015, P.cedar(), [x, R.h, z - R.d / 2 + 0.008], { name: "gh_rack.gallery" });
   const cx = x + GH.crock.x;
   const cz = z + GH.crock.z;
   const mid = R.shelves[R.shelves.length - 1] + R.slat;
-  put(g, G.cyl(GH.crock.r, GH.crock.r * 0.9, GH.crock.h, 20, true), P.terracotta(), [cx, mid + GH.crock.h / 2, cz], { name: "gh_rack.crock" });
-  put(g, G.cyl(GH.crock.r * 0.9, GH.crock.r * 0.9, 0.006, 16), P.terracottaDeep(), [cx, mid + 0.003, cz], { name: "gh_rack.crock" });
-  put(g, G.torus(GH.crock.r, 0.006, 20), P.terracottaDeep(), [cx, mid + GH.crock.h, cz], { rot: [Math.PI / 2, 0, 0], name: "gh_rack.crock" });
+  squarePot(g, GH.crock.r, GH.crock.r * 0.9, GH.crock.h, P.terracotta(), [cx, mid, cz], "gh_rack.crock", true);
+  block(g, GH.crock.r * 1.8, 0.006, GH.crock.r * 1.8, P.terracottaDeep(), [cx, mid, cz], { sharp: true, name: "gh_rack.crock" });
+  ring(g, GH.crock.r, 0.012, 0.012, P.terracottaDeep(), [cx, mid + GH.crock.h + 0.006, cz], "gh_rack.crock");
   for (const t of TOOLS) {
     const r = toolRest(geo, t);
     const o = buildProp(TOOL_PROP[t]);
@@ -301,13 +308,21 @@ function rack(g: THREE.Group, geo: StationGeo): void {
 
 }
 
+function deck(g: THREE.Group, x: number, len: number, depth: number): void {
+  const D = GH.deck;
+  const slat = depth / D.slats;
+  for (let k = 0; k < D.slats; k++) block(g, len, D.h, slat - 0.012, k % 2 ? P.cedar() : P.cedarLight(), [x, 0, -depth / 2 + slat * (k + 0.5)], { name: "gh_pot.deck" });
+  for (const sz of [-1, 1]) block(g, len, D.h * 0.5, 0.03, P.cedarDeep(), [x, 0, sz * (depth / 2 - 0.015)], { name: "gh_pot.deck" });
+}
+
 function plantBed(s: Size): THREE.Group {
   const g = new THREE.Group();
-  const geo = stationGeo(s.variant, s.w, s.d);
-  if (geo.plant.station === "bed") {
+  const pot = s.w <= GH.potStation;
+  const geo = stationGeo(pot ? "limon" : "domates", s.w, s.d);
+  if (!pot) {
     plankBed(g, geo.bedX, geo.bedLen, geo.depth);
-    label(g, geo.bedX - (geo.bedLen / 2 - GH.label.inset), GH.label.z * (geo.depth / 0.89), LABEL_TONE[geo.plant.id] ?? T.leaf);
-  } else potStation(g, geo.plant.id, geo.bedX);
+    label(g, geo.bedX - (geo.bedLen / 2 - GH.label.inset), GH.label.z * (geo.depth / 0.89));
+  } else deck(g, geo.bedX, geo.bedLen, s.d - GH.deck.inset);
   rack(g, geo);
   return g;
 }
@@ -338,7 +353,8 @@ function pottingBench(s: Size): THREE.Group {
   }
   const sack = new THREE.Group();
   sack.position.set(-w * 0.25, 0.205, 0.02);
-  put(sack, G.sphere(0.16, 18, 12), P.burlap(), [0, 0.1, 0], { scale: [1.3, 0.75, 0.9], name: "gh_bench.sack" });
+  block(sack, 0.4, 0.2, 0.28, P.burlap(), [0, 0, 0], { name: "gh_bench.sack" });
+  block(sack, 0.3, 0.05, 0.22, P.burlapDeep(), [0.03, 0.2, 0], { rot: [0, 0.12, 0], name: "gh_bench.sack" });
   g.add(sack);
   for (let k = 0; k < 3; k++) {
     const pot = staticPot("gh_bench.pot", 0.07, 0.1);
@@ -382,7 +398,7 @@ function toolCabinet(s: Size): THREE.Group {
   block(g, w + 0.03, 0.035, d + 0.03, P.cedarLight(), [0, h, 0], { name: "gh_cabinet.top" });
   for (const sx of [-1, 1]) {
     block(g, w / 2 - 0.03, h - 0.18, 0.014, P.sage(), [sx * (w / 4), 0.11, d / 2], { name: "gh_cabinet.door" });
-    put(g, G.cyl(0.008, 0.008, 0.1, 8), P.brass(), [sx * 0.05, h * 0.55, d / 2 + 0.02], { name: "gh_cabinet.pull" });
+    block(g, 0.016, 0.1, 0.016, P.brass(), [sx * 0.05, h * 0.55 - 0.05, d / 2 + 0.02], { name: "gh_cabinet.pull" });
   }
   const can = staticCan("gh_cabinet.can", 1);
   can.position.set(-w * 0.3, h + 0.035, 0);
@@ -400,33 +416,41 @@ function toolCabinet(s: Size): THREE.Group {
 
 function gardenTap(s: Size): THREE.Group {
   const g = new THREE.Group();
+  block(g, s.w - 0.02, 0.02, s.d - 0.02, mat(T.slate, { rough: 0.8 }), [0, 0, 0], { name: "gh_tap.mat" });
   const back = -s.d / 2 + 0.05;
-  block(g, 0.08, 1.05, 0.08, P.cedarDeep(), [s.w * 0.25, 0, back], { name: "gh_tap.post" });
-  put(g, G.cyl(0.015, 0.015, 0.12, 10), P.brass(), [s.w * 0.25, 0.86, back + 0.09], { rot: [Math.PI / 2, 0, 0], name: "gh_tap.pipe" });
-  put(g, G.cyl(0.02, 0.02, 0.05, 10), P.brass(), [s.w * 0.25, 0.83, back + 0.15], { name: "gh_tap.spout" });
-  put(g, G.torus(0.03, 0.006, 12), P.brass(), [s.w * 0.25, 0.92, back + 0.13], { rot: [Math.PI / 2, 0, 0], name: "gh_tap.handle" });
+  const tx = s.w * 0.25;
+  block(g, 0.08, 1.05, 0.08, P.cedarDeep(), [tx, 0, back], { name: "gh_tap.post" });
+  block(g, 0.03, 0.03, 0.12, P.brass(), [tx, 0.845, back + 0.09], { name: "gh_tap.pipe" });
+  block(g, 0.036, 0.05, 0.036, P.brass(), [tx, 0.805, back + 0.15], { name: "gh_tap.spout" });
+  block(g, 0.07, 0.012, 0.014, P.brass(), [tx, 0.9, back + 0.13], { name: "gh_tap.handle" });
+  block(g, 0.014, 0.012, 0.07, P.brass(), [tx, 0.9, back + 0.13], { name: "gh_tap.handle" });
+  block(g, 0.014, 0.03, 0.014, P.brass(), [tx, 0.87, back + 0.13], { name: "gh_tap.handle" });
   const reel = new THREE.Group();
   reel.position.set(-s.w * 0.12, 0, 0);
   for (const sx of [-1, 1]) block(reel, 0.03, 0.5, 0.26, P.iron(), [sx * 0.14, 0, 0], { name: "gh_tap.reel" });
-  put(reel, G.cyl(0.11, 0.11, 0.25, 24), P.hose(), [0, 0.32, 0], { rot: [0, 0, Math.PI / 2], name: "gh_tap.hose" });
-  for (let k = 0; k < 5; k++) put(reel, G.torus(0.115, 0.012, 24), P.hose(), [-0.1 + k * 0.05, 0.32, 0], { rot: [0, Math.PI / 2, 0], name: "gh_tap.hose" });
-  put(reel, G.torus(0.04, 0.005, 10), P.brass(), [0.15, 0.32, 0], { rot: [0, Math.PI / 2, 0], name: "gh_tap.crank" });
+  put(reel, prism(0.105, 0.105, 0.25), P.hose(), [0, 0.32, 0], { rot: [0, 0, Math.PI / 2], name: "gh_tap.hose" });
+  for (let k = 0; k < 5; k++) ring(reel, 0.11, 0.022, 0.022, P.hose(), [-0.1 + k * 0.05, 0.32, 0], "gh_tap.hose", [0, 0, Math.PI / 2]);
+  ring(reel, 0.035, 0.01, 0.01, P.brass(), [0.15, 0.32, 0], "gh_tap.crank", [0, 0, Math.PI / 2]);
   g.add(reel);
-  put(g, G.tube("gh.tap.hose", [[-s.w * 0.12, 0.25, 0.08], [-s.w * 0.02, 0.06, 0.14], [s.w * 0.12, 0.03, 0.1], [s.w * 0.25, 0.4, back + 0.06], [s.w * 0.25, 0.8, back + 0.15]], 0.012, 36), P.hose(), [0, 0, 0], { name: "gh_tap.hose" });
-  put(g, G.cyl(0.09, 0.08, 0.04, 20), P.steelDeep(), [s.w * 0.25, 0.02, back + 0.15], { name: "gh_tap.drain" });
+  const run: V3[] = [[-s.w * 0.12, 0.22, 0.12], [-s.w * 0.12, 0.012, 0.16], [tx, 0.012, 0.16], [tx, 0.012, back + 0.06], [tx, 0.78, back + 0.06], [tx, 0.78, back + 0.15]];
+  for (let k = 1; k < run.length; k++) rod(g, run[k - 1], run[k], 0.024, P.hose(), "gh_tap.hose");
+  block(g, 0.17, 0.04, 0.17, P.steelDeep(), [tx, 0, back + 0.15], { name: "gh_tap.drain" });
   return g;
 }
 
 function soilSacks(s: Size): THREE.Group {
   const g = new THREE.Group();
+  const pallet = 0.08;
+  for (let k = 0; k < 3; k++) block(g, s.w - 0.02, 0.025, (s.d - 0.06) / 3, P.cedarLight(), [0, pallet - 0.025, -s.d / 2 + 0.01 + ((s.d - 0.02) / 3) * (k + 0.5)], { name: "gh_sack.pallet" });
+  for (const sx of [-1, 0, 1]) block(g, 0.08, pallet - 0.025, s.d - 0.02, P.cedarDeep(), [sx * (s.w / 2 - 0.05), 0, 0], { name: "gh_sack.pallet" });
   for (let k = 0; k < 2; k++) {
     const x = (k - 0.5) * s.w * 0.45;
-    put(g, G.sphere(0.2, 18, 12), k ? P.burlapDeep() : P.burlap(), [x, 0.16, 0], { scale: [0.85, 0.85, 0.75], name: "gh_sack.body" });
-    put(g, G.cyl(0.05, 0.08, 0.08, 14), k ? P.burlap() : P.burlapDeep(), [x, 0.34, 0], { name: "gh_sack.neck" });
-    put(g, G.torus(0.052, 0.008, 12), mat(T.twine, { rough: 0.9 }), [x, 0.33, 0], { rot: [Math.PI / 2, 0, 0], name: "gh_sack.tie" });
+    block(g, 0.34, 0.3, 0.28, k ? P.burlapDeep() : P.burlap(), [x, pallet, 0], { rot: [0, (k - 0.5) * 0.2, 0], name: "gh_sack.body" });
+    block(g, 0.2, 0.07, 0.16, k ? P.burlap() : P.burlapDeep(), [x, pallet + 0.3, 0], { rot: [0, (k - 0.5) * 0.2, 0], name: "gh_sack.neck" });
+    ring(g, 0.07, 0.014, 0.016, mat(T.twine, { rough: 0.9 }), [x, pallet + 0.335, 0], "gh_sack.tie", [0, (k - 0.5) * 0.2, 0]);
   }
   const scoop = staticTrowel("gh_sack.trowel");
-  scoop.position.set(0.02, 0.42, 0.05);
+  scoop.position.set(0.02, pallet + 0.43, 0.05);
   scoop.rotation.set(0.9, 0, 0.3);
   g.add(scoop);
   return g;
@@ -435,12 +459,13 @@ function soilSacks(s: Size): THREE.Group {
 function wallRack(s: Size): THREE.Group {
   const g = new THREE.Group();
   const back = -s.d / 2 + 0.03;
+  block(g, s.w - 0.02, 0.06, s.d - 0.02, P.cedarDeep(), [0, 0, 0], { name: "gh_wallrack.tray" });
   block(g, s.w, 0.9, 0.025, P.cedarLight(), [0, 0.5, back], { name: "gh_wallrack.board" });
-  for (const y of [0.62, 1.22]) put(g, G.cyl(0.008, 0.008, s.w - 0.06, 8), P.brass(), [0, y, back + 0.03], { rot: [0, 0, Math.PI / 2], name: "gh_wallrack.rail" });
+  for (const y of [0.62, 1.22]) block(g, s.w - 0.06, 0.016, 0.016, P.brass(), [0, y - 0.008, back + 0.03], { name: "gh_wallrack.rail" });
   const tool = (x: number, len: number, head: (h: THREE.Group) => void) => {
     const h = new THREE.Group();
     h.position.set(x, 1.3, back + 0.06);
-    put(h, G.cyl(0.013, 0.013, len, 10), P.cedarDeep(), [0, -len / 2, 0], { name: "gh_wallrack.handle" });
+    block(h, 0.026, len, 0.026, P.cedarDeep(), [0, -len, 0], { name: "gh_wallrack.handle" });
     head(h);
     g.add(h);
     return h;
@@ -449,7 +474,7 @@ function wallRack(s: Size): THREE.Group {
     block(h, 0.2, 0.025, 0.02, P.steelDeep(), [0, -1.02, 0], { name: "gh_wallrack.rake" });
     for (let k = 0; k < 7; k++) block(h, 0.008, 0.05, 0.008, P.steelDeep(), [-0.09 + k * 0.03, -1.07, 0], { sharp: true, name: "gh_wallrack.rake" });
   });
-  tool(-s.w * 0.06, 0.92, (h) => block(h, 0.15, 0.2, 0.02, P.steel(), [0, -1.12, 0], { r: 0.02, name: "gh_wallrack.spade" }));
+  tool(-s.w * 0.06, 0.92, (h) => block(h, 0.15, 0.2, 0.02, P.steel(), [0, -1.12, 0], { name: "gh_wallrack.spade" }));
   tool(s.w * 0.2, 0.96, (h) => block(h, 0.13, 0.08, 0.02, P.steelDeep(), [0, -1.04, 0.02], { rot: [0.6, 0, 0], name: "gh_wallrack.hoe" }));
   const sh = staticShears("gh_wallrack.shears");
   sh.position.set(s.w * 0.38, 1.2, back + 0.05);
@@ -462,17 +487,18 @@ function wallRack(s: Size): THREE.Group {
 
 function potStack(s: Size): THREE.Group {
   const g = new THREE.Group();
+  block(g, s.w - 0.02, 0.03, s.d - 0.02, mat(T.gravel, { rough: 0.9 }), [0, 0, 0], { name: "gh_stack.tray" });
   const spots: [number, number, number, number][] = [
-    [-0.12, 0, 0.12, 0.17],
-    [-0.12, 0.05, 0.12, 0.17],
-    [-0.12, 0.1, 0.12, 0.17],
-    [0.14, 0, 0.1, 0.14],
-    [0.14, 0.04, 0.1, 0.14],
-    [0.02, 0.0, 0.07, 0.1],
+    [-0.13, 0, 0.11, 0.15],
+    [-0.13, 0.045, 0.11, 0.15],
+    [-0.13, 0.09, 0.11, 0.15],
+    [0.13, 0, 0.1, 0.13],
+    [0.13, 0.04, 0.1, 0.13],
+    [0.0, 0.0, 0.06, 0.09],
   ];
   for (const [x, y, r, h] of spots) {
     const p = staticPot("gh_stack.pot", r, h);
-    p.position.set(x * (s.w / 0.6), y, (y * 2 - 0.02) * (s.d / 0.4));
+    p.position.set(x * (s.w / 0.6), y + 0.03, x === 0 ? s.d * 0.2 : 0);
     g.add(p);
   }
   return g;
@@ -480,30 +506,39 @@ function potStack(s: Size): THREE.Group {
 
 function pond(s: Size): THREE.Group {
   const g = new THREE.Group();
-  const r = Math.min(s.w, s.d) / 2 - 0.02;
-  put(g, G.cyl(r, r + 0.02, 0.36, 40), mat(T.gravel, { rough: 0.85 }), [0, 0.18, 0], { name: "gh_pond.wall" });
-  put(g, G.torus(r - 0.035, 0.045, 40), mat(T.chalk, { rough: 0.7 }), [0, 0.37, 0], { rot: [Math.PI / 2, 0, 0], name: "gh_pond.rim" });
-  put(g, G.cyl(r - 0.06, r - 0.06, 0.01, 40), mat(T.water, { rough: 0.08, metal: 0.1, opacity: 0.85 }), [0, 0.33, 0], { name: "gh_pond.water" });
-  put(g, G.cyl(0.07, 0.1, 0.32, 20), mat(T.chalk, { rough: 0.6 }), [0, 0.5, 0], { name: "gh_pond.column" });
-  put(g, G.lathe("gh.pond.urn", [[0, 0], [0.06, 0], [0.13, 0.06], [0.15, 0.12], [0.14, 0.13], [0, 0.11]], 28), mat(T.chalk, { rough: 0.6 }), [0, 0.66, 0], { name: "gh_pond.urn" });
-  put(g, G.cyl(0.12, 0.12, 0.008, 24), mat(T.water, { rough: 0.08, opacity: 0.85 }), [0, 0.775, 0], { name: "gh_pond.water" });
+  const half = Math.min(s.w, s.d) / 2 - 0.02;
+  const stone = mat(T.gravel, { rough: 0.85 });
+  const chalk = mat(T.chalk, { rough: 0.7 });
+  const water = mat(T.water, { rough: 0.08, metal: 0.1, opacity: 0.85 });
+  block(g, 2 * half, 0.1, 2 * half, stone, [0, 0, 0], { name: "gh_pond.wall" });
+  ring(g, half - 0.05, 0.1, 0.24, stone, [0, 0.34, 0], "gh_pond.wall");
+  ring(g, half - 0.05, 0.14, 0.035, chalk, [0, 0.375, 0], "gh_pond.rim");
+  block(g, 2 * (half - 0.1), 0.2, 2 * (half - 0.1), mat(T.soilDeep, { rough: 0.9 }), [0, 0.1, 0], { name: "gh_pond.wall" });
+  block(g, 2 * (half - 0.1), 0.01, 2 * (half - 0.1), water, [0, 0.31, 0], { sharp: true, name: "gh_pond.water" });
+  block(g, 0.24, 0.1, 0.24, chalk, [0, 0.3, 0], { name: "gh_pond.column" });
+  block(g, 0.15, 0.24, 0.15, chalk, [0, 0.4, 0], { name: "gh_pond.column" });
+  block(g, 0.22, 0.04, 0.22, chalk, [0, 0.64, 0], { name: "gh_pond.urn" });
+  block(g, 0.32, 0.04, 0.32, chalk, [0, 0.68, 0], { name: "gh_pond.urn" });
+  ring(g, 0.145, 0.03, 0.06, chalk, [0, 0.78, 0], "gh_pond.urn");
+  block(g, 0.26, 0.008, 0.26, water, [0, 0.764, 0], { sharp: true, name: "gh_pond.water" });
   for (let k = 0; k < 5; k++) {
     const a = k * 1.3 + 0.4;
-    const d = r * (0.45 + 0.25 * ((k * 0.37) % 1));
-    put(g, G.cyl(0.06, 0.06, 0.006, 16), mat(T.leafDeep, { rough: 0.6 }), [Math.cos(a) * d, 0.34, Math.sin(a) * d], { name: "gh_pond.pad" });
-    if (k % 2 === 0) put(g, G.sphere(0.025, 10, 8), mat(k ? T.tulipPink : T.blossom, { rough: 0.5 }), [Math.cos(a) * d, 0.355, Math.sin(a) * d], { scale: [1, 0.6, 1], name: "gh_pond.lily" });
+    const d = (half - 0.1) * (0.45 + 0.25 * ((k * 0.37) % 1));
+    const at: V3 = [Math.cos(a) * d, 0.32, Math.sin(a) * d];
+    block(g, 0.1, 0.006, 0.1, mat(T.leafDeep, { rough: 0.6 }), at, { sharp: true, rot: [0, a, 0], name: "gh_pond.pad" });
+    if (k % 2 === 0) voxel(g, [0.04, 0.026, 0.04], mat(k ? T.tulipPink : T.blossom, { rough: 0.5 }), [at[0], at[1] + 0.02, at[2]], "gh_pond.lily", [0, a + FACET.turn, 0]);
   }
   return g;
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  plant_bed: { build: plantBed, variants: PLANTS.length },
+  plant_bed: { build: plantBed },
 };
 
 export const DECOR: Record<string, ModelSpec> = {
-  "saksi tezgahi": { build: pottingBench, front: "north" },
-  "fide rafi": { build: stagingShelf, front: "north" },
-  "alet dolabi": { build: toolCabinet, front: "north" },
+  "saksi tezgahi": { build: pottingBench, front: "south" },
+  "fide rafi": { build: stagingShelf, front: "south" },
+  "alet dolabi": { build: toolCabinet, front: "south" },
   "bahce muslugu": { build: gardenTap, front: "wall" },
   "toprak cuvali": { build: soilSacks, front: "wall" },
   "alet askisi": { build: wallRack, front: "wall" },

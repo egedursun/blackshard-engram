@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { fade } from "../../fx/glow";
 import { heldMatrix } from "../../fx/held";
 import { GH_PROPS } from "../../fx/props/greenhouse";
+import { plantAt } from "../../garden/catalog";
 import { TOOLS, stationGeo } from "../../items/greenhouse";
 import { TONES } from "../../scene/theme";
 import { GARDEN_MOVES, GH_LOOPS, pruneSnips, repotScoop, sowSeeding, toolsOut, waterTilt } from "./greenhouse/moves";
@@ -25,10 +26,10 @@ function pool(live: Live, n: number, geo: THREE.BufferGeometry, color: string, n
 
 function gardenFx(live: Live) {
   const parts = new Map(TOOLS.map((t) => [t, live.parts(`gh_tool.${t}`).filter((o) => o.name === `gh_tool.${t}` && o.parent?.name !== `gh_tool.${t}`)]));
-  const drops = pool(live, GARDEN_FX.drops, new THREE.SphereGeometry(0.008, 6, 4), T.water, "fx.water", 0.85);
+  const drops = pool(live, GARDEN_FX.drops, new THREE.BoxGeometry(0.011, 0.016, 0.011), T.water, "fx.water", 0.85);
   for (const d of drops) d.scale.set(1, 2.6, 1);
   const bits = pool(live, GARDEN_FX.bits, new THREE.BoxGeometry(0.014, 0.003, 0.01), T.leaf, "fx.clip");
-  const soilY = stationGeo(live.place.variant, live.place.w, live.place.d).soil.y;
+  const soilY = stationGeo(plantAt(live.id)?.id ?? "", live.place.w, live.place.d).soil.y;
   const spout = new THREE.Vector3();
   const v = new THREE.Vector3();
   return (st: FxState) => {
@@ -94,3 +95,5 @@ function gardenFx(live: Live) {
 }
 
 export const GREENHOUSE_KITS: Kit[] = [{ kind: "plant_bed", moves: GARDEN_MOVES, fx: gardenFx }];
+
+export const KITS: Kit[] = GREENHOUSE_KITS;

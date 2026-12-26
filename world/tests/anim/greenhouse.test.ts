@@ -35,7 +35,7 @@ const PROP_TOUCH = 0.004;
 const SURFACE = (100 * Math.PI) / 180;
 const ACCESS = 0.8;
 const ACCESS_PIECES = ["saksi tezgahi", "fide rafi", "alet dolabi", "bahce muslugu", "alet askisi"];
-const SOFT = /^gh_(tool\.|bed\.(soil|mulch)|pot\.soil)/;
+const SOFT = /^gh_(tool\.|soil|bed\.mulch)/;
 const HOUR = 3_600_000;
 const HOLDER = /^prop\.gh_(shears|trowel)\/gh_rack\.crock$|^prop\.gh_trowel\/gh_pot\.body$/;
 
@@ -113,9 +113,10 @@ describe("greenhouse display", () => {
     expect(layer.stats().meshes).toBeLessThanOrEqual(2);
     layer.group.traverse((o) => expect((o as THREE.Light).isLight).toBeFalsy());
     const parts = gardenParts(state);
-    expect(parts.length).toBe(PLANTS.length + 2);
+    const pots = PLANTS.filter((p) => p.station === "pot").length;
+    expect(parts.length).toBe(PLANTS.length + pots + 2);
     const empty = gardenParts({ ...state, vase: [] });
-    expect(empty.length).toBe(PLANTS.length + 1);
+    expect(empty.length).toBe(PLANTS.length + pots + 1);
     const before = layer.stats().key;
     layer.set(state);
     expect(layer.stats().key).toBe(before);
@@ -126,7 +127,7 @@ describe("greenhouse display", () => {
   it("puts each plant on its own station in station order", () => {
     const copies = itemPlacements().filter((p) => p.kind === "plant_bed");
     expect(copies.map((c) => c.id)).toEqual(PLANTS.map((p) => p.item));
-    for (const c of copies) expect(stationGeo(c.variant, c.w, c.d).plant.id).toBe(plantAt(c.id)!.id);
+    for (const c of copies) expect(stationGeo(plantAt(c.id)!.id, c.w, c.d).soil.y).toBeGreaterThan(0.4);
   });
 });
 
@@ -158,7 +159,7 @@ describe("greenhouse room kit", () => {
       ...house.walls.map((w) => ({ name: "wall", box: w.box })),
     ];
     for (const o of greenhouseDecor().filter((x) => ACCESS_PIECES.includes(x.name))) {
-      const yaw = o.name === "bahce muslugu" ? -Math.PI / 2 : o.name === "alet askisi" ? 0 : Math.PI;
+      const yaw = o.name === "bahce muslugu" || o.name === "alet askisi" ? Math.PI / 2 : 0;
       const nx = Math.round(Math.sin(yaw));
       const nz = Math.round(Math.cos(yaw));
       const b = o.box;
@@ -168,13 +169,13 @@ describe("greenhouse room kit", () => {
     }
     for (const s of STATIONS) {
       const i = house.items.find((x) => x.id === s.id)!;
-      const zone: Box = [i.box[0], i.box[1] - ACCESS, i.box[2], i.box[1]];
+      const zone: Box = [i.box[0], i.box[3], i.box[2], i.box[3] + ACCESS];
       expect(blockers.filter((x) => x.name !== s.id && overlaps(x.box, zone, -0.005)).map((x) => x.name), s.id).toEqual([]);
     }
   });
 
-  it("puts every station so the engram works facing the camera", () => {
-    for (const s of copiesOf("plant_bed")) expect(angleGap(s.poseLook, CAMERA_HEADING), s.id).toBeLessThanOrEqual(SURFACE);
+  it("turns every station's working face toward the camera", () => {
+    for (const s of copiesOf("plant_bed")) expect(angleGap(s.place.yaw, CAMERA_HEADING), s.id).toBeLessThanOrEqual(SURFACE);
   });
 
   it("builds a glass shell with a gabled roof in a handful of draws and no lights", () => {
@@ -243,15 +244,15 @@ describe("greenhouse moves", () => {
       expect([...hits].map(([k, t]) => `${k} at ${t.toFixed(2)}`)).toEqual([]);
     });
 
-    it(`${m.id} cut exits stay where the engram stood and the tool goes back to the cart`, () => {
+    it(`${m.id} cut exits step back to the cart and the tool goes back on it`, () => {
       const item = itemsFor(m)[0];
       const problems: string[] = [];
       const tools = GARDEN_GRABS[m.id].map((g) => g.tool);
       for (const at of [m.enter * 0.8, m.enter + m.loop * 0.5]) {
         const run = runFor(m, item, { stop: at, cut: true });
-        const here = run.actor.at(at);
+        const stand = copiesOf("plant_bed").find((s) => s.id === item)!.stand;
         const got = run.actor.at(at + cutSeconds(m) + 0.02);
-        if (Math.hypot(got.x - here.x, got.y - here.y) > PLACE) problems.push(`cut ${at.toFixed(2)} moved ${Math.hypot(got.x - here.x, got.y - here.y).toFixed(2)} m`);
+        if (Math.hypot(got.x - stand.x, got.y - stand.y) > PLACE) problems.push(`cut ${at.toFixed(2)} ends ${Math.hypot(got.x - stand.x, got.y - stand.y).toFixed(2)} m from the cart`);
         const later = run.actor.at(at + cutSeconds(m) + 0.6);
         if (Math.hypot(later.x - got.x, later.y - got.y) > 0.01) problems.push(`cut ${at.toFixed(2)} still moves after the exit`);
         const st = got.items.find((x) => x.id === item);

@@ -17,10 +17,12 @@ export const GH_MOVE = {
   enter: 3.6,
   exit: 4.0,
   exitBlend: 0.08,
+  fade: 0.15,
+  cutSettle: 0.35,
   settle: 0.8,
   step: 0.34,
   closer: 0.2,
-  closerPot: 0.32,
+  closerPot: 0.25,
   liftOut: 0.18,
   turnAfter: 0.35,
   outAt: 0.65,
@@ -67,8 +69,8 @@ const cache = new Map<string, Station>();
 export function stationOf(s: Spot): Station {
   const hit = cache.get(s.id);
   if (hit && hit.s === s) return hit;
-  const geo = stationGeo(s.place.variant, s.place.w, s.place.d);
-  const plant = plantAt(s.id) ?? geo.plant;
+  const geo = stationGeo(plantAt(s.id)?.id ?? "", s.place.w, s.place.d);
+  const plant = geo.plant;
   const pose = origin(s.pose.x, s.pose.y, s.poseLook);
   const fwd = { x: Math.sin(s.poseLook), y: Math.cos(s.poseLook) };
   const st: Station = {
@@ -218,10 +220,15 @@ export function propOf(tool: ToolName): string {
 
 export type TakeState = { held: boolean; k: number };
 
-export function takeAt(t: number): { reach: number; grip: boolean; carry: number } {
+export function gripAlpha(t: number): number {
+  const T = GH_MOVE.take;
+  return clamp01((t - T.grip) / GH_MOVE.fade);
+}
+
+export function takeAt(t: number): { reach: number; grip: boolean; carry: number; alpha: number } {
   const T = GH_MOVE.take;
   const reach = t < T.reach[0] ? 0 : t < T.reach[1] ? smooth((t - T.reach[0]) / (T.reach[1] - T.reach[0])) : 1;
-  return { reach, grip: t >= T.grip, carry: t < T.grip ? 0 : smooth(clamp01((t - T.grip) / (T.out - T.grip))) };
+  return { reach, grip: t >= T.grip, carry: t < T.grip ? 0 : smooth(clamp01((t - T.grip) / (T.out - T.grip))), alpha: gripAlpha(t) };
 }
 
 export function atRack(st: Station, t: number, grabs: Grab[], putting: boolean): Frame {
@@ -258,7 +265,7 @@ export function atRack(st: Station, t: number, grabs: Grab[], putting: boolean):
       const k = ph.carry;
       const p = k < A ? lerp3(rest, up, smooth(k / A)) : k < B ? lerp3(up, out, smooth((k - A) / (B - A))) : arc3(out, carry, (k - B) / (1 - B), 0.02);
       setHand(f, g.hand, p);
-      f.held.push(hold(propOf(g.tool), g.hand, p, rotLerp(r.rot, GH_MOVE.carryRot[g.tool], clamp01((ph.carry - GH_MOVE.turnAfter) / (1 - GH_MOVE.turnAfter)))));
+      f.held.push(hold(propOf(g.tool), g.hand, p, rotLerp(r.rot, GH_MOVE.carryRot[g.tool], clamp01((ph.carry - GH_MOVE.turnAfter) / (1 - GH_MOVE.turnAfter))), ph.alpha));
     }
     f.look = { p: rest, w: 0.75 * (1 - ph.carry) };
   }
@@ -302,10 +309,10 @@ export function exitFrame(st: Station, t: number, grabs: Grab[], from: Frame, cu
 
 export function cutFrame(st: Station, t: number, grabs: Grab[], from: Frame): Frame {
   const k = clamp01(t / GH_MOVE.exit);
-  const rest = posed(origin(from.x, from.y, from.heading), t);
-  const f = blend(from, rest, smooth(k));
-  f.held = from.held.filter((h) => grabs.some((g) => propOf(g.tool) === h.kind)).map((h) => ({ ...h, opacity: h.opacity * (1 - smooth(k)) }));
-  void st;
+  const back = shuffle(origin(from.x, from.y, from.heading), st.stand, smooth(k), t);
+  const f = blend(from, back, smooth(clamp01(k / GH_MOVE.cutSettle)));
+  f.held = from.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth(k)) }));
+  void grabs;
   return f;
 }
 

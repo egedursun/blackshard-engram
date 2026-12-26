@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import { house } from "../house";
 import { itemPlacements, matrixOf } from "../items/catalog";
-import { stationGeo } from "../items/greenhouse";
+import { potModel, stationGeo } from "../items/greenhouse";
 import type { Placement } from "../items/spec";
 import type { GreenhouseView } from "../protocol/GreenhouseView";
 import type { ServerEnvelope } from "../protocol";
 import { TONES } from "../scene/theme";
-import { BASKET_SLOTS, PLANTS, STATION_ITEM, VASE_SLOTS, gardenOf, plantInfo, type GardenState } from "./catalog";
+import { BASKET_SLOTS, PLANTS, STATION_ITEM, VASE_SLOTS, gardenOf, plantAt, plantInfo, type GardenState } from "./catalog";
 import { Builder, mergeParts, plantParts, type Part } from "./plants";
 
 const T = TONES.greenhouse;
@@ -14,7 +14,7 @@ const T = TONES.greenhouse;
 export const DISPLAY = {
   vase: { item: "dining_table_1", y: 0.74 + 0.003 + 0.205, neck: 0.03, reach: 0.11, height: [0.26, 0.38] as [number, number] },
   basket: { item: "coffee_machine_1", along: 0.82, out: 0.02, y: 0.9 + 0.04, w: 0.34, d: 0.24, h: 0.1, fill: 0.05 },
-  rough: { matte: 0.74, gloss: 0.34 },
+  rough: { matte: 0.74, gloss: 0.34, split: 0.5 },
 };
 
 export const GARDEN_REFRESH_MS = 30_000;
@@ -106,9 +106,13 @@ function basketParts(list: string[]): Part[] {
   const B = DISPLAY.basket;
   const b = new Builder(3, 0, 9);
   const rimY = B.h;
-  for (let k = 0; k < 14; k++) {
-    const a = (k / 14) * Math.PI * 2;
-    b.rib([Math.cos(a) * B.w * 0.47, 0, Math.sin(a) * B.d * 0.47], 0.007, B.h, k % 2 ? T.wicker : T.wickerDeep);
+  const ribs = 16;
+  for (let k = 0; k < ribs; k++) {
+    const t = (k / ribs) * 4;
+    const side = Math.floor(t);
+    const f = (t - side) * 2 - 1;
+    const [u, v] = [[f, -1], [1, f], [-f, 1], [-1, -f]][side];
+    b.rib([u * B.w * 0.47, 0, v * B.d * 0.47], 0.007, B.h, k % 2 ? T.wicker : T.wickerDeep);
   }
   for (let r = 0; r < 4; r++) b.hoop([0, 0.015 + r * (B.h / 4), 0], [Math.PI / 2, 0, 0], [B.w * 0.48, B.d * 0.48, r === 3 ? 0.3 : 0.2], r % 2 ? T.wicker : T.wickerDeep);
   b.disc([0, 0.006, 0], 1, 0.012, T.wickerDeep);
@@ -135,10 +139,31 @@ export function vaseAt(places: Map<string, Placement>): THREE.Matrix4 | null {
   return new THREE.Matrix4().makeTranslation(p.x, DISPLAY.vase.y, p.z);
 }
 
-export function stationAt(p: Placement): { m: THREE.Matrix4; bed: { rx: number; rz: number } } {
-  const g = stationGeo(p.variant, p.w, p.d);
-  const m = matrixOf(p.x, p.z, p.yaw).multiply(new THREE.Matrix4().makeTranslation(g.soil.x, g.soil.y, g.soil.z));
-  return { m, bed: { rx: g.soil.rx, rz: g.soil.rz } };
+export function stationAt(p: Placement): { m: THREE.Matrix4; base: THREE.Matrix4; bed: { rx: number; rz: number } } {
+  const g = stationGeo(plantAt(p.id)?.id ?? "", p.w, p.d);
+  const base = matrixOf(p.x, p.z, p.yaw).multiply(new THREE.Matrix4().makeTranslation(g.soil.x, 0, g.soil.z));
+  const m = base.clone().multiply(new THREE.Matrix4().makeTranslation(0, g.soil.y, 0));
+  return { m, base, bed: { rx: g.soil.rx, rz: g.soil.rz } };
+}
+
+const solids = new Map<string, Part[]>();
+
+export function modelParts(key: string, make: () => THREE.Object3D): Part[] {
+  const hit = solids.get(key);
+  if (hit) return hit;
+  const root = make();
+  root.updateMatrixWorld(true);
+  const out: Part[] = [];
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    if (geo.getAttribute("uv")) geo.deleteAttribute("uv");
+    out.push({ geo, m: mesh.matrixWorld.clone(), color: mat.color.clone(), gloss: mat.roughness < DISPLAY.rough.split });
+  });
+  solids.set(key, out);
+  return out;
 }
 
 export function gardenParts(state: GardenState, places: Map<string, Placement> = placementMap()): { parts: Part[]; at: THREE.Matrix4 }[] {
@@ -147,8 +172,9 @@ export function gardenParts(state: GardenState, places: Map<string, Placement> =
     const info = plantInfo(s.id);
     const p = info ? places.get(info.item) : undefined;
     if (!info || !p) continue;
-    const { m, bed } = stationAt(p);
+    const { m, base, bed } = stationAt(p);
     out.push({ parts: plantParts(s.id, s.stage, s.wilt, bed, PLANTS.indexOf(info)), at: m });
+    if (info.station === "pot") out.push({ parts: modelParts(`pot:${s.id}`, () => potModel(s.id)), at: base });
   }
   const vase = vaseAt(places);
   if (vase && state.vase.length) out.push({ parts: vaseParts(state.vase.slice(-VASE_SLOTS)), at: vase });

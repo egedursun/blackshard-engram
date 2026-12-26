@@ -18,10 +18,10 @@ const POT = { w: 1.5, d: 1.0 };
 const STAND_GAP = 0.45;
 const POSE_GAP = 0.42;
 
-const NORTH_A = 1.55;
-const NORTH_B = 3.75;
-const SOUTH_B = 8.25;
-const SOUTH_A = 10.45;
+const NORTH_A = 0.85;
+const NORTH_B = 3.45;
+const SOUTH_B = 7.5;
+const SOUTH_A = 10.1;
 const COL_1 = 1.55;
 const COL_2 = 3.95;
 
@@ -29,7 +29,7 @@ const flip = (v: number) => GREENHOUSE_SIZE - v;
 
 function bed(n: number, at: Pair, kind = BED): Station {
   const span = stationSpan(kind.w);
-  return { id: `plant_bed_${n}`, item: "plant_bed", name: "sera yatağı", at, facing: "north", w: kind.w, d: kind.d, tool: span.rackX, work: span.bedX };
+  return { id: `plant_bed_${n}`, item: "plant_bed", name: "sera yatağı", at, facing: "south", w: kind.w, d: kind.d, tool: span.rackX, work: span.bedX };
 }
 
 export const STATIONS: Station[] = [
@@ -50,14 +50,14 @@ export const STATIONS: Station[] = [
 export const BENCH = { at: [COL_2, SOUTH_A] as Pair, w: 1.6, d: 0.42, facing: "south" as Facing };
 
 export const DECOR: Decor[] = [
-  { name: "saksi tezgahi", at: [COL_2, NORTH_B], w: 2.0, d: 0.95, facing: "north" },
-  { name: "fide rafi", at: [flip(COL_2), NORTH_B], w: 2.0, d: 0.7, facing: "north" },
-  { name: "alet dolabi", at: [flip(COL_2), SOUTH_A], w: 1.4, d: 0.6, facing: "north" },
+  { name: "saksi tezgahi", at: [COL_2, NORTH_B], w: 2.0, d: 0.95, facing: "south" },
+  { name: "fide rafi", at: [flip(COL_2), NORTH_B], w: 2.0, d: 0.7, facing: "south" },
+  { name: "alet dolabi", at: [flip(COL_2), SOUTH_A], w: 1.4, d: 0.6, facing: "south" },
   { name: "sera havuzu", at: [6, 6], w: 1.1, d: 1.1, facing: "south" },
-  { name: "bahce muslugu", at: [flip(0.25), 2.65], w: 0.8, d: 0.4, facing: "west" },
-  { name: "alet askisi", at: [11.1, 0.13], w: 1.0, d: 0.2, facing: "south" },
-  { name: "toprak cuvali", at: [flip(0.25), 9.35], w: 0.8, d: 0.4, facing: "west" },
-  { name: "saksi yigini", at: [flip(0.25), 7.3], w: 0.6, d: 0.4, facing: "west" },
+  { name: "bahce muslugu", at: [0.25, 2.15], w: 0.8, d: 0.4, facing: "east" },
+  { name: "alet askisi", at: [0.2, 8.8], w: 1.0, d: 0.2, facing: "east" },
+  { name: "toprak cuvali", at: [flip(0.25), 8.8], w: 0.8, d: 0.4, facing: "west" },
+  { name: "saksi yigini", at: [flip(0.25), 11.2], w: 0.6, d: 0.4, facing: "west" },
   { name: "cicek kasasi", at: [1.55, 11.75], w: 2.2, d: 0.4, facing: "north" },
   { name: "cicek kasasi", at: [8.05, 11.75], w: 1.5, d: 0.4, facing: "north" },
   { name: "cicek kasasi", at: [10.45, 11.75], w: 2.2, d: 0.4, facing: "north" },

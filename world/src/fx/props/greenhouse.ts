@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { G, block, mat, put } from "../../items/kit";
+import { FACET, prism, pyramid, ring, squarePot, stepHandle, voxel } from "../../items/facets";
 import { TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
 
@@ -48,16 +49,16 @@ function can(): THREE.Group {
   const C = GH_PROPS.can;
   const body = P.copper();
   const top = -C.grip;
-  put(o, G.cyl(C.r * 0.92, C.r, C.h, 24), body, [0, top - C.h / 2, -0.01]);
-  put(o, G.cyl(C.r * 0.94, C.r * 0.94, 0.012, 24), P.brass(), [0, top - 0.006, -0.01]);
-  put(o, G.cyl(C.r * 1.01, C.r * 1.01, 0.014, 24), P.copperDeep(), [0, top - C.h + 0.007, -0.01]);
-  put(o, G.torus(0.055, 0.008, 16, Math.PI), P.brass(), [0, top, -0.01], { rot: [0, Math.PI / 2, 0], name: "prop.handle" });
+  block(o, C.r * 1.9, C.h, C.r * 1.5, body, [0, top - C.h, -0.01]);
+  block(o, C.r * 1.8, 0.012, C.r * 1.4, P.brass(), [0, top - 0.012, -0.01]);
+  block(o, C.r * 1.9 + 0.004, 0.014, C.r * 1.5 + 0.004, P.copperDeep(), [0, top - C.h, -0.01]);
+  stepHandle(o, 0.05, 0.035, 0.014, P.brass(), [0, top, -0.01], "prop.handle", [0, Math.PI / 2, 0]);
   const base: [number, number, number] = [0, top - C.h * 0.7, C.r * 0.6];
   const dx = C.spout[1] - base[1];
   const dz = C.spout[2] - base[2];
   const len = Math.hypot(dx, dz);
-  put(o, G.cyl(0.008, 0.013, len, 10), body, [0, (base[1] + C.spout[1]) / 2, (base[2] + C.spout[2]) / 2], { rot: [Math.atan2(dz, dx), 0, 0], name: "prop.tip" });
-  put(o, G.cyl(C.rose, 0.011, 0.026, 14), P.brass(), C.spout, { rot: [Math.atan2(dz, dx), 0, 0], name: "prop.tip" });
+  put(o, prism(0.008, 0.012, len), body, [0, (base[1] + C.spout[1]) / 2, (base[2] + C.spout[2]) / 2], { rot: [Math.atan2(dz, dx), 0, 0], name: "prop.tip" });
+  put(o, prism(C.rose, 0.011, 0.026), P.brass(), C.spout, { rot: [Math.atan2(dz, dx), 0, 0], name: "prop.tip" });
   return o;
 }
 
@@ -65,9 +66,9 @@ function shears(open: boolean): THREE.Group {
   const o = g(open ? "gh_shears_open" : "gh_shears");
   const S = GH_PROPS.shears;
   const a = open ? S.open : 0.03;
-  put(o, G.cyl(0.011, 0.012, 0.09, 10), P.wood(), [-0.012, 0, -0.02], { rot: [Math.PI / 2, -a, 0], name: "prop.handle" });
-  put(o, G.cyl(0.011, 0.012, 0.09, 10), mat(T.hose, { rough: 0.5 }), [0.012, -0.012, -0.02], { rot: [Math.PI / 2, a, 0], name: "prop.handle" });
-  put(o, G.cyl(0.006, 0.006, 0.02, 10), P.brass(), [0, -0.006, 0.03], { rot: [0, 0, Math.PI / 2] });
+  put(o, G.bev(0.022, 0.09, 0.022), P.wood(), [-0.012, 0, -0.02], { rot: [Math.PI / 2, -a, 0], name: "prop.handle" });
+  put(o, G.bev(0.022, 0.09, 0.022), mat(T.hose, { rough: 0.5 }), [0.012, -0.012, -0.02], { rot: [Math.PI / 2, a, 0], name: "prop.handle" });
+  put(o, G.bev(0.02, 0.012, 0.012), P.brass(), [0, -0.006, 0.03]);
   block(o, 0.008, 0.004, S.blade, P.steel(), [-0.004 - Math.sin(a) * 0.03, -0.004, 0.03 + S.blade / 2 - 0.01], { rot: [0, a, 0], name: "prop.tip" });
   block(o, 0.008, 0.004, S.blade, P.steel(), [0.004 + Math.sin(a) * 0.03, -0.01, 0.03 + S.blade / 2 - 0.01], { rot: [0, -a, 0], name: "prop.tip" });
   return o;
@@ -76,37 +77,47 @@ function shears(open: boolean): THREE.Group {
 function trowel(): THREE.Group {
   const o = g("gh_trowel");
   const W = GH_PROPS.trowel;
-  put(o, G.cyl(0.014, 0.016, W.handle, 12), P.wood(), [0, 0, 0.0], { rot: [Math.PI / 2, 0, 0], name: "prop.handle" });
-  put(o, G.torus(0.01, 0.003, 8), P.brass(), [0, 0, -W.handle / 2 - 0.006], { name: "prop.handle" });
-  put(o, G.cyl(0.005, 0.005, 0.04, 8), P.steel(), [0, -0.006, W.handle / 2 + 0.018], { rot: [Math.PI / 2 + 0.3, 0, 0] });
-  put(o, G.sphere(0.05, 16, 10), P.steel(), [0, -0.018, W.handle / 2 + 0.04 + W.blade * 0.42], { scale: [0.85, 0.2, 1.3], name: "prop.tip" });
+  put(o, G.bev(0.028, W.handle, 0.028), P.wood(), [0, 0, 0.0], { rot: [Math.PI / 2, 0, 0], name: "prop.handle" });
+  ring(o, 0.013, 0.006, 0.008, P.brass(), [0, 0, -W.handle / 2 - 0.006], "prop.handle", [Math.PI / 2, 0, 0]);
+  put(o, G.bev(0.01, 0.04, 0.01), P.steel(), [0, -0.006, W.handle / 2 + 0.018], { rot: [Math.PI / 2 + 0.3, 0, 0] });
+  const blade = W.handle / 2 + 0.04 + W.blade * 0.42;
+  put(o, G.bev(0.085, 0.012, W.blade * 0.7), P.steel(), [0, -0.018, blade - W.blade * 0.12], { name: "prop.tip" });
+  put(o, G.bev(0.06, 0.012, 0.06), P.steel(), [0, -0.018, blade + W.blade * 0.22], { rot: [0, FACET.turn, 0], name: "prop.tip" });
   return o;
+}
+
+function leafSlab(o: THREE.Group, size: number, m: THREE.Material, at: [number, number, number], rot: [number, number, number]): void {
+  const leaf = new THREE.Group();
+  leaf.position.set(...at);
+  leaf.rotation.set(...rot);
+  put(leaf, G.bev(size, 0.006, size), m, [0, 0, 0], { rot: [0, FACET.turn, 0], name: "prop.produce" });
+  o.add(leaf);
 }
 
 function produceMesh(o: THREE.Group, id: string, at: [number, number, number], k = 0): void {
   const [x, y, z] = at;
   if (id === "domates") {
-    put(o, G.sphere(0.032, 14, 10), mat(T.tomato, { rough: 0.3 }), [x, y, z], { scale: [1, 0.86, 1], name: "prop.produce" });
-    put(o, G.cone(0.013, 0.01, 8), P.leafDeep(), [x, y + 0.03, z], { name: "prop.produce" });
+    voxel(o, [0.058, 0.05, 0.058], mat(T.tomato, { rough: 0.3 }), [x, y, z], "prop.produce", [0, k * 0.4, 0]);
+    put(o, pyramid(0.012, 0.012), P.leafDeep(), [x, y + 0.03, z], { name: "prop.produce" });
   } else if (id === "cilek") {
-    put(o, G.cone(0.016, 0.036, 10), mat(T.strawberry, { rough: 0.35 }), [x, y, z], { rot: [Math.PI, 0, 0], name: "prop.produce" });
-    put(o, G.cyl(0.016, 0.012, 0.006, 8), P.leafDeep(), [x, y + 0.02, z], { name: "prop.produce" });
+    put(o, pyramid(0.015, 0.036), mat(T.strawberry, { rough: 0.35 }), [x, y, z], { rot: [Math.PI, 0, 0], name: "prop.produce" });
+    put(o, prism(0.014, 0.011, 0.006), P.leafDeep(), [x, y + 0.02, z], { name: "prop.produce" });
   } else if (id === "biber") {
-    put(o, G.cone(0.022, 0.1, 12), mat(T.pepper, { rough: 0.3 }), [x, y, z + 0.02], { rot: [-Math.PI / 2 + 0.2 * k, 0, 0], name: "prop.produce" });
-    put(o, G.cyl(0.004, 0.004, 0.025, 6), P.stem(), [x, y, z - 0.035], { rot: [Math.PI / 2, 0, 0], name: "prop.produce" });
+    put(o, pyramid(0.018, 0.1), mat(T.pepper, { rough: 0.3 }), [x, y, z + 0.02], { rot: [-Math.PI / 2 + 0.2 * k, 0, 0], name: "prop.produce" });
+    block(o, 0.008, 0.008, 0.025, P.stem(), [x, y - 0.004, z - 0.035], { name: "prop.produce" });
   } else if (id === "marul") {
-    for (let p = 0; p < 7; p++) {
-      const a = (p / 7) * Math.PI * 2;
-      put(o, G.sphere(0.045, 10, 6), mat(p % 2 ? T.lettuce : T.lettuceDeep, { rough: 0.7 }), [x + Math.sin(a) * 0.03, y + 0.02, z + Math.cos(a) * 0.03], { scale: [1, 0.55, 1], rot: [0.5, a, 0], name: "prop.produce" });
+    for (let p = 0; p < 6; p++) {
+      const a = (p / 6) * Math.PI * 2;
+      leafSlab(o, 0.06, mat(p % 2 ? T.lettuce : T.lettuceDeep, { rough: 0.7 }), [x + Math.sin(a) * 0.03, y + 0.02, z + Math.cos(a) * 0.03], [0.5, a, 0]);
     }
-    put(o, G.sphere(0.04, 10, 6), mat(T.lettuce, { rough: 0.7 }), [x, y + 0.04, z], { name: "prop.produce" });
+    voxel(o, [0.05, 0.045, 0.05], mat(T.lettuce, { rough: 0.7 }), [x, y + 0.035, z], "prop.produce");
   } else if (id === "nane" || id === "feslegen") {
     const tone = mat(id === "nane" ? T.mint : T.basil, { rough: 0.6 });
-    put(o, G.cyl(0.003, 0.003, GH_PROPS.sprig, 6), P.stem(), [x, y + GH_PROPS.sprig / 2 - 0.02, z], { name: "prop.produce" });
-    for (let p = 0; p < 6; p++) put(o, G.sphere(0.018, 8, 5), tone, [x + (p % 2 ? 0.012 : -0.012), y + 0.0 + p * 0.012, z], { scale: [1, 0.3, 0.7], rot: [0, 0, p % 2 ? 0.5 : -0.5], name: "prop.produce" });
+    block(o, 0.006, GH_PROPS.sprig, 0.006, P.stem(), [x, y - 0.02, z], { name: "prop.produce" });
+    for (let p = 0; p < 6; p++) leafSlab(o, 0.024, tone, [x + (p % 2 ? 0.012 : -0.012), y + p * 0.012, z], [0, 0, p % 2 ? 0.5 : -0.5]);
   } else if (id === "limon") {
-    put(o, G.sphere(0.03, 14, 10), mat(T.lemon, { rough: 0.35 }), [x, y, z], { scale: [1, 0.85, 1.3], name: "prop.produce" });
-    put(o, G.sphere(0.022, 8, 5), P.leafDeep(), [x, y + 0.02, z - 0.035], { scale: [0.6, 0.25, 1], name: "prop.produce" });
+    voxel(o, [0.058, 0.05, 0.075], mat(T.lemon, { rough: 0.35 }), [x, y, z], "prop.produce");
+    leafSlab(o, 0.03, P.leafDeep(), [x, y + 0.03, z - 0.035], [0.3, 0, 0]);
   }
 }
 
@@ -123,8 +134,8 @@ function trug(fill: string | null, n: number): () => THREE.Group {
     const o = g(fill ? `gh_trug.${fill}.${n}` : "gh_trug");
     const R = GH_PROPS.trug;
     const bottom = -R.hang - R.h;
-    put(o, G.torus(R.w * 0.42, 0.007, 20, Math.PI), P.wood(), [0, -R.hang, 0], { rot: [0, Math.PI / 2, 0], scale: [1, R.hang / (R.w * 0.42), 1], name: "prop.handle" });
-    block(o, R.d, R.h, R.w, P.wicker(), [0, bottom, 0], { r: 0.02 });
+    stepHandle(o, R.w * 0.42, R.hang + 0.007, 0.014, P.wood(), [0, -R.hang, 0], "prop.handle", [0, Math.PI / 2, 0]);
+    block(o, R.d, R.h, R.w, P.wicker(), [0, bottom, 0]);
     block(o, R.d * 0.86, 0.006, R.w * 0.86, P.wickerDeep(), [0, bottom + R.h - 0.01, 0], { sharp: true });
     if (fill) {
       const spots: [number, number, number][] = [[0, bottom + R.h + 0.0, -0.06], [0.02, bottom + R.h + 0.005, 0.0], [-0.02, bottom + R.h + 0.0, 0.06]];
@@ -137,10 +148,10 @@ function trug(fill: string | null, n: number): () => THREE.Group {
 function pot(): THREE.Group {
   const o = g("gh_pot");
   const R = GH_PROPS.pot;
-  put(o, G.cyl(R.r, R.r * 0.74, R.h, 22, true), P.terracotta(), [0, -R.h / 2 - 0.01, 0.06]);
-  put(o, G.cyl(R.r * 0.74, R.r * 0.74, 0.008, 18), P.terracottaDeep(), [0, -R.h - 0.006, 0.06]);
-  put(o, G.torus(R.r, 0.009, 22), P.terracottaDeep(), [0, -0.01, 0.06], { rot: [Math.PI / 2, 0, 0], name: "prop.handle" });
-  put(o, G.cyl(R.r * 0.9, R.r * 0.9, 0.006, 18), P.soil(), [0, -0.03, 0.06]);
+  squarePot(o, R.r, R.r * 0.74, R.h, P.terracotta(), [0, -R.h - 0.01, 0.06], "", true);
+  block(o, R.r * 1.48, 0.008, R.r * 1.48, P.terracottaDeep(), [0, -R.h - 0.01, 0.06], { sharp: true });
+  ring(o, R.r, 0.018, 0.018, P.terracottaDeep(), [0, -0.01, 0.06], "prop.handle");
+  block(o, R.r * 1.8, 0.006, R.r * 1.8, P.soil(), [0, -0.033, 0.06], { sharp: true });
   return o;
 }
 
@@ -156,21 +167,22 @@ function seeds(): THREE.Group {
 function stemMesh(o: THREE.Group, id: string, x: number, lean: number): void {
   const len = id === "aycicegi" ? 0.36 : 0.3;
   const top: [number, number, number] = [x + Math.sin(lean) * len, Math.cos(lean) * len, 0.02];
-  put(o, G.cyl(0.003, 0.003, len, 6), P.stem(), [x + top[0] / 2 - x / 2, top[1] / 2, 0.02], { rot: [0, 0, -lean] });
-  put(o, G.sphere(0.02, 8, 5), P.leaf(), [x + (top[0] - x) * 0.4 + 0.012, top[1] * 0.4, 0.02], { scale: [0.6, 0.25, 1.2], rot: [0, 0, -0.6] });
-  const head = (m: THREE.Material, r: number, sc: [number, number, number]) => put(o, G.sphere(r, 12, 8), m, top, { scale: sc, name: "prop.tip" });
+  put(o, G.bev(0.006, len, 0.006), P.stem(), [x + top[0] / 2 - x / 2, top[1] / 2, 0.02], { rot: [0, 0, -lean] });
+  leafSlab(o, 0.034, P.leaf(), [x + (top[0] - x) * 0.4 + 0.012, top[1] * 0.4, 0.02], [0, 0, -0.6]);
+  const head = (m: THREE.Material, size: [number, number, number]) => voxel(o, size, m, top, "prop.tip");
   if (id === "gul") {
-    head(mat(T.rose, { rough: 0.4 }), 0.026, [1, 0.85, 1]);
-    put(o, G.torus(0.02, 0.008, 8, 16), mat(T.roseDeep, { rough: 0.4 }), [top[0], top[1] + 0.006, top[2]], { rot: [Math.PI / 2, 0, 0] });
+    head(mat(T.rose, { rough: 0.4 }), [0.046, 0.042, 0.046]);
+    ring(o, 0.022, 0.012, 0.014, mat(T.roseDeep, { rough: 0.4 }), [top[0], top[1] + 0.012, top[2]], "prop.tip", [0, FACET.turn, 0]);
   } else if (id === "lale") {
     const colors = [T.tulipRed, T.tulipYellow, T.tulipPink];
-    head(mat(colors[Math.abs(Math.round(x * 100)) % colors.length], { rough: 0.35 }), 0.022, [1, 1.35, 1]);
+    head(mat(colors[Math.abs(Math.round(x * 100)) % colors.length], { rough: 0.35 }), [0.04, 0.056, 0.04]);
   } else if (id === "orkide") {
-    for (let f = 0; f < 3; f++) put(o, G.sphere(0.02, 10, 6), mat(T.orchid, { rough: 0.4 }), [top[0] + f * 0.025, top[1] - f * 0.03, top[2]], { scale: [1, 0.8, 0.3], name: "prop.tip" });
-    put(o, G.sphere(0.009, 8, 5), mat(T.orchidLip, { rough: 0.4 }), [top[0], top[1] - 0.006, top[2] + 0.008]);
+    for (let f = 0; f < 3; f++) voxel(o, [0.036, 0.03, 0.01], mat(T.orchid, { rough: 0.4 }), [top[0] + f * 0.025, top[1] - f * 0.03, top[2]], "prop.tip", [0, 0, FACET.turn]);
+    voxel(o, [0.014, 0.012, 0.012], mat(T.orchidLip, { rough: 0.4 }), [top[0], top[1] - 0.006, top[2] + 0.008], "");
   } else if (id === "aycicegi") {
-    put(o, G.cyl(0.035, 0.035, 0.014, 18), mat(T.sunDisc, { rough: 0.7 }), top, { rot: [Math.PI / 2 - 0.4, 0, 0], name: "prop.tip" });
-    put(o, G.torus(0.048, 0.016, 6, 18), mat(T.sunPetal, { rough: 0.5 }), top, { rot: [Math.PI / 2 - 0.4, 0, 0], scale: [1, 1, 0.3] });
+    const face: [number, number, number] = [Math.PI / 2 - 0.4, 0, 0];
+    put(o, G.bev(0.06, 0.014, 0.06), mat(T.sunDisc, { rough: 0.7 }), top, { rot: face, name: "prop.tip" });
+    ring(o, 0.044, 0.026, 0.008, mat(T.sunPetal, { rough: 0.5 }), top, "", face);
   }
 }
 
@@ -178,7 +190,7 @@ function bouquet(id: string, n: number): () => THREE.Group {
   return () => {
     const o = g(`gh_bouquet.${id}.${n}`);
     for (let k = 0; k < n; k++) stemMesh(o, id, (k - (n - 1) / 2) * 0.016, (k - (n - 1) / 2) * 0.18);
-    put(o, G.cyl(0.016, 0.012, 0.03, 10), mat(T.twine, { rough: 0.9 }), [0, 0.02, 0.02], { name: "prop.handle" });
+    put(o, prism(0.016, 0.012, 0.03), mat(T.twine, { rough: 0.9 }), [0, 0.02, 0.02], { name: "prop.handle" });
     return o;
   };
 }

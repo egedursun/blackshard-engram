@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { G } from "../items/kit";
 import { TONES } from "../scene/theme";
 import { plantInfo, TOP } from "./catalog";
 
@@ -6,7 +8,7 @@ const T = TONES.greenhouse;
 
 export const GROWTH = [0.22, 0.52, 0.86, 1];
 export const WILT = { droop: [0, 0.55, 1], sag: 0.12, tilt: 0.85, fallen: 4 };
-export const DETAIL = { leaf: [8, 4], ball: [10, 7], stem: 6 };
+export const DETAIL = { side: 4, turn: Math.PI / 4, corner: Math.SQRT2, leaf: [4, 2] as [number, number], fruit: 0.3, hoop: 0.12, arch: 0.08, step: [0.65, 0.85] as [number, number] };
 
 export type Bed = { rx: number; rz: number };
 
@@ -19,21 +21,57 @@ const geos = new Map<string, THREE.BufferGeometry>();
 function geo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
   let g = geos.get(key);
   if (!g) {
-    g = make().toNonIndexed();
+    const made = make();
+    g = made.index ? made.toNonIndexed() : made;
     g.deleteAttribute("uv");
+    g.computeVertexNormals();
     geos.set(key, g);
   }
   return g;
 }
 
+function prism(top: number, bottom: number, h: number): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(top * DETAIL.corner, bottom * DETAIL.corner, h, DETAIL.side, 1).rotateY(DETAIL.turn);
+}
+
+function bars(list: [number, number, number, number, number, number][]): THREE.BufferGeometry {
+  return mergeGeometries(list.map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed()), false)!;
+}
+
+function squareHoop(): THREE.BufferGeometry {
+  const t = DETAIL.hoop;
+  return bars([
+    [2 + t, t, t, 0, 1, 0],
+    [2 + t, t, t, 0, -1, 0],
+    [t, 2 - t, t, 1, 0, 0],
+    [t, 2 - t, t, -1, 0, 0],
+  ]);
+}
+
+function steppedArch(): THREE.BufferGeometry {
+  const t = DETAIL.arch;
+  const [a, b] = DETAIL.step;
+  const top = Math.max(t, 1 - b);
+  const inner = 1 - t;
+  const stepLo = a - t;
+  const stepH = 1 - top - stepLo + t;
+  return bars([
+    [t, a, t, 1, a / 2, 0],
+    [t, a, t, -1, a / 2, 0],
+    [t, stepH, t, inner, stepLo + stepH / 2, 0],
+    [t, stepH, t, -inner, stepLo + stepH / 2, 0],
+    [2 * inner + t, top, t, 0, 1 - top / 2, 0],
+  ]);
+}
+
 const LEAF = () => geo("leaf", () => new THREE.SphereGeometry(1, DETAIL.leaf[0], DETAIL.leaf[1]));
-const BALL = () => geo("ball", () => new THREE.SphereGeometry(1, DETAIL.ball[0], DETAIL.ball[1]));
-const ROD = () => geo("rod", () => new THREE.CylinderGeometry(1, 1, 1, DETAIL.stem, 1).translate(0, 0.5, 0));
-const CONE = () => geo("cone", () => new THREE.ConeGeometry(1, 1, 10, 1).translate(0, 0.5, 0));
-const DISC = () => geo("disc", () => new THREE.CylinderGeometry(1, 1, 1, 18, 1));
-const RIB = () => geo("rib", () => new THREE.CylinderGeometry(1, 1, 1, 12, 1).translate(0, 0.5, 0));
-const HOOP = () => geo("hoop", () => new THREE.TorusGeometry(1, 0.06, 6, 28));
-const ARCH = () => geo("arch", () => new THREE.TorusGeometry(1, 0.04, 6, 24, Math.PI));
+const BALL = () => geo("ball", () => G.bev(2, 2, 2, DETAIL.fruit).clone());
+const ROD = () => geo("rod", () => prism(1, 1, 1).translate(0, 0.5, 0));
+const CONE = () => geo("cone", () => new THREE.ConeGeometry(DETAIL.corner, 1, DETAIL.side, 1).rotateY(DETAIL.turn).translate(0, 0.5, 0));
+const DISC = () => geo("disc", () => prism(1, 1, 1));
+const RIB = () => geo("rib", () => prism(1, 1, 1).translate(0, 0.5, 0));
+const HOOP = () => geo("hoop", squareHoop);
+const ARCH = () => geo("arch", steppedArch);
 
 function hash(n: number): number {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
