@@ -23,6 +23,7 @@ mod parity;
 mod perf;
 mod protocol;
 mod rebinding;
+mod recovery;
 mod restart;
 mod screen;
 mod setup;

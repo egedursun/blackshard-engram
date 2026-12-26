@@ -7,13 +7,14 @@ use tokio::sync::mpsc;
 
 use crate::app::App;
 use crate::protocol::{Refusal, ScreenMessage, ServerEvent};
+use crate::rules::TASK_SCREEN;
 use crate::store;
 use crate::text::{text, Code};
 
 pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, mut rx: mpsc::Receiver<String>) {
     let (mut sink, mut stream) = socket.split();
     if let Some(session) = app.session(&token) {
-        app.life_tick_world(session.world_id);
+        app.steady(TASK_SCREEN, || app.life_tick_world(session.world_id));
     }
     let catcher = Arc::clone(&app);
     let every = Duration::from_millis(app.rules.screen_ping_ms);
@@ -40,7 +41,7 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, m
     let (doer, said) = (Arc::clone(&app), token.clone());
     let doing = crate::app::spawn_off(async move {
         while let Some(one) = asked.recv().await {
-            doer.on_screen(&said, screen, one);
+            doer.steady(TASK_SCREEN, || doer.on_screen(&said, screen, one));
         }
     });
     let idle = Duration::from_millis(app.rules.screen_idle_ms);
@@ -71,7 +72,7 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, m
     }
     drop(work);
     let _ = doing.await;
-    app.screen_left(screen);
+    app.steady(TASK_SCREEN, || app.screen_left(screen));
     writer.abort();
 }
 
