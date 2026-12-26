@@ -70,10 +70,10 @@ export function ErrorValue({ className }: { className?: string }) {
   );
 }
 
-export function PanelError({ title, detail, onRetry, className }: { title: string; detail?: string | null; onRetry: () => void; className?: string }) {
+export function PanelError({ title, hint, detail, onRetry, className }: { title: string; hint?: string; detail?: string | null; onRetry: () => void; className?: string }) {
   return (
     <div data-panel-error className={cn("grid min-h-[420px] place-items-center rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70", className)}>
-      <LoadError title={title} detail={detail} onRetry={onRetry} />
+      <LoadError title={title} hint={hint} detail={detail} onRetry={onRetry} />
     </div>
   );
 }

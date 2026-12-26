@@ -19,7 +19,7 @@ use crate::blackshard;
 use crate::protocol::HookState;
 use crate::rules::{
     ADMIN_FILE, ADMIN_HEADER, API_SUFFIXES, BLOCKER_NO_MODEL, EXPIRED_KEY_CODE, INVALID_KEY_CODE, KEY_CHECK_EVERY_MS, MCP_PATH, MCP_REFUSALS_KEPT,
-    MCP_REFUSED_RECENT_MS, MOVE_KEYS_MAX, NOT_FOUND_CODE,
+    MCP_REFUSED_RECENT_MS, MOVE_KEYS_MAX, NOT_FOUND_CODE, SIGNED_OUT_STATUS,
 };
 use crate::store;
 use crate::vault::{digest, same, secret};
@@ -625,7 +625,7 @@ pub fn api_check(listed: Option<&blackshard::Listed>, keyed: bool) -> ApiCheck {
         401 | 403 if keyed => ApiCheck::OtherProfile,
         401 | 403 | 429 => ApiCheck::On,
         404 if code == Some(NOT_FOUND_CODE) => ApiCheck::OpenaiOff,
-        503 => ApiCheck::SignedOut,
+        SIGNED_OUT_STATUS => ApiCheck::SignedOut,
         _ => ApiCheck::WrongAddress,
     }
 }

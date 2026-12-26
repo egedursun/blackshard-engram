@@ -57,7 +57,7 @@ export class Bus {
   readonly dial: Dial = (onEnvelope, onState) => {
     this.panel = { onEnvelope, onState };
     this.open();
-    return { send: (m) => this.send(m), close: () => this.close() };
+    return { send: (m) => this.send(m), close: () => this.close(), retry: () => this.wire?.retry?.() };
   };
 
   open(): void {
@@ -94,16 +94,16 @@ export class Bus {
     this.tellVisibility();
   }
 
-  send(m: ScreenMessage): void {
+  send(m: ScreenMessage): boolean {
     if (m.type === "visibility") {
       this.tellVisibility();
-      return;
+      return true;
     }
     if (m.type === "snapshot") {
       this.askSnapshot();
-      return;
+      return true;
     }
-    this.wire?.send(m);
+    return this.wire?.send(m) ?? false;
   }
 
   receive(env: ServerEnvelope): void {
