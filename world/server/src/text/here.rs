@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 14] = [
+pub const ROOMS: [Room; 17] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -32,6 +32,9 @@ pub const ROOMS: [Room; 14] = [
     place("lab", ("Laboratuvardayım.", "I am in the lab."), ("laboratuvar", "lab")),
     place("muzik", ("Müzik odasındayım.", "I am in the music room."), ("müzik odası", "music room")),
     place("teras", ("Terastayım.", "I am in the glass-domed terrace."), ("teras", "terrace")),
+    place("oyun", ("Oyun odasındayım.", "I am in the game room."), ("oyun odası", "game room")),
+    place("sinema", ("Sinema odasındayım.", "I am in the cinema room."), ("sinema odası", "cinema room")),
+    place("hobi", ("Hobi odasındayım.", "I am in the hobby room."), ("hobi odası", "hobby room")),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
@@ -198,6 +201,9 @@ pub enum HereWords {
     RobotApproval,
     RobotStanding,
     RobotUnnamed,
+    HouseMap,
+    MapRoom,
+    Neighbours,
 }
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -229,6 +235,9 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotApproval => ("onay bekliyor", "waiting for approval"),
         HereWords::RobotStanding => ("duruyor", "standing"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
+        HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
+        HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
+        HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),
     }
 }
 

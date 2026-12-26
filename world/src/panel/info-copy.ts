@@ -2,7 +2,7 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace";
+export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "game" | "cinema" | "hobby" | "garden";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -79,6 +79,7 @@ export type InfoCopy = {
     stack: { title: string; body: string; rows: [string, string][] };
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
+    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string };
   };
 };
 
@@ -125,7 +126,7 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "13", label: "oda, kütüphaneden terasa" },
+      rooms: { value: "16", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
       pastimes: { value: "41", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
@@ -266,7 +267,7 @@ const tr: InfoCopy = {
     roomsSection: {
       kicker: "Ev",
       title: "On üç oda, tek istasyon",
-      body: "Yaklaşık 54 x 31 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+      body: "Yaklaşık 54 x 50 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
     },
     rooms: {
       library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
@@ -282,6 +283,10 @@ const tr: InfoCopy = {
       robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
       music: { name: "Müzik odası", body: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi" },
       terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
+      game: { name: "Oyun odası", body: "Güney kanadında, iç bahçenin yanında neon ışıklı oyun salonu" },
+      cinema: { name: "Sinema odası", body: "Güney kanadında, büyük ekranlı ve kademeli koltuklu sinema" },
+      hobby: { name: "Hobi odası", body: "Güney kanadında el işlerine, yogaya ve meditasyona ayrılmış oda" },
+      garden: { name: "İç bahçe", body: "Güney kanadında çimenleri, ağaçları, çeşmesi ve bankları olan iç bahçe" },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -363,6 +368,7 @@ const tr: InfoCopy = {
     },
     developer: { title: "Geliştirici", role: "BlackShard'ın ve Engram World'ün yaratıcısı", website: "Web sitesi", contact: "İletişim", repository: "Depo" },
     notices: { title: "Apache 2.0 notları", body: "Lisansın istediği NOTICE metinleri, depodaki hâliyle.", ui: "Arayüz kiti", server: "Evren sunucusu", show: "Metni göster", hide: "Metni gizle" },
+    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça" },
   },
 };
 
@@ -409,7 +415,7 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "13", label: "rooms, from the library to the terrace" },
+      rooms: { value: "16", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
       pastimes: { value: "41", label: "pastimes that touch no need" },
@@ -550,7 +556,7 @@ const en: InfoCopy = {
     roomsSection: {
       kicker: "The house",
       title: "Thirteen rooms, one station",
-      body: "A single-storey space station of about 54 by 31 metres. Room by room, with the items the engram uses there.",
+      body: "A single-storey space station of about 54 by 50 metres. Room by room, with the items the engram uses there.",
     },
     rooms: {
       library: { name: "Library", body: "Searching memory, saving memories and people" },
@@ -566,6 +572,10 @@ const en: InfoCopy = {
       robots: { name: "Robots", body: "The helpers' bays and the robot station" },
       music: { name: "Music room", body: "Piano, harp, guitar, violin and flute, and a listening corner" },
       terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
+      game: { name: "Game room", body: "A neon-lit game room in the south wing, next to the indoor garden" },
+      cinema: { name: "Cinema room", body: "A cinema in the south wing with a big screen and tiered seats" },
+      hobby: { name: "Hobby room", body: "A room in the south wing for crafts, yoga and meditation" },
+      garden: { name: "Indoor garden", body: "An indoor garden in the south wing with lawns, trees, a fountain and benches" },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
@@ -647,6 +657,7 @@ const en: InfoCopy = {
     },
     developer: { title: "Developer", role: "Creator of BlackShard and Engram World", website: "Website", contact: "Contact", repository: "Repository" },
     notices: { title: "Apache 2.0 notices", body: "The NOTICE texts the licence asks for, as they are in the repository.", ui: "Interface kit", server: "World server", show: "Show the text", hide: "Hide the text" },
+    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks" },
   },
 };
 

@@ -8,6 +8,7 @@ import { bow } from "../salon/common";
 import type { FxState, Kit, Live } from "../types";
 import { fadeHeld, lookTo, reachTo, seg, smooth, stand } from "../private/util";
 import { holdAt, hump, liftFoot, mix3 } from "./common";
+import { flowOf, heldSpout, pourStream } from "../../../fx/pour";
 import { DRINKING, baseOn, carrySaucer, carrying, drinkEnter, drinkExit, drinkFrame, drinkPhases, restPalms, vesselHold, type DrinkGeo, type DrinkSpec } from "./drink";
 
 const S = TERRACE_ITEMS.samovar;
@@ -33,6 +34,10 @@ export const TEA = {
   lips: { point: "mouth", axis: [0, 0.7, -0.7], up: [0, 0, -1] } as Aim,
   potTip: [0, pot.h * 0.45 + 0.018, pot.r + 0.045] as Vec3,
   potGrip: [0, pot.h * 0.5, -pot.r - 0.035] as Vec3,
+  flow: [0.6, 0.9] as [number, number],
+  inGlass: 0.6,
+  brewTone: "#7a2e12",
+  waterTone: "#c9e8f2",
   elbowR: [-0.9, -0.6, -0.1] as Vec3,
 };
 
@@ -166,11 +171,22 @@ function teaFx(live: Live) {
   const set = live.part("samovar.mine");
   const potParts = ["samovar.pot", "samovar.potband", "samovar.potspout"].map((n) => live.part(n)).filter((x): x is THREE.Object3D => !!x);
   const knob = live.parts("samovar.knob")[0] ?? null;
+  const spoutPart = live.part("samovar.spout");
+  live.root.updateMatrixWorld(true);
+  const box = spoutPart ? new THREE.Box3().setFromObject(spoutPart) : null;
+  const tap = box ? new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2) : null;
+  const fromPot = pourStream(live, "fx.tea.stream", C.brewTone);
+  const fromTap = pourStream(live, "fx.samovar.stream", C.waterTone);
   return (st: FxState) => {
     const v = teaShown(st);
     if (set) set.visible = v.setDown;
     for (const o of potParts) o.visible = v.potDown;
     if (knob) knob.rotation.z = 1.2 * v.tap;
+    const tea = st.move === "tea";
+    const glassAt = tea ? heldSpout(st.actor, /^tea_glass/, [0, glass.h * C.inGlass, 0]) : null;
+    const spout = tea ? heldSpout(st.actor, "demlik", C.potTip) : null;
+    fromPot.set(spout && glassAt ? spout.at : null, glassAt?.at.y ?? 0, spout ? flowOf(spout.tilt, C.flow[0], C.flow[1]) : 0);
+    fromTap.set(glassAt ? tap : null, glassAt?.at.y ?? 0, v.tap);
   };
 }
 

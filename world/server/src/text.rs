@@ -80,6 +80,7 @@ pub enum Code {
     TlsFiles,
     KeychainLost,
     DatabaseNewer,
+    DatabaseSteps,
     WorldFilesFull,
     HooksVersion,
     KeyExpired,
@@ -337,6 +338,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::WorldFilesFull => ("Bu evrende saklanan dosyalar {limit} sınırına ulaştı. Yer açmak için artık gerekmeyen sohbetleri sil; dosyaları da onlarla birlikte silinir.", "The files kept in this world have reached the {limit} limit. To free space, delete conversations you no longer need; their files go with them."),
         Code::DatabaseNewer => ("Bu veritabanı Engram World'ün daha yeni bir sürümüyle yazılmış (şema {found}, bu sürüm {known} biliyor). Kayıtları bozmamak için açılmadı. Engram World'ü güncelle ya da veri klasöründeki world.db'nin yedeğini (world.db.v*.bak) kullan.", "This database was written by a newer Engram World (schema {found}; this version knows {known}). It was not opened so its records stay intact. Update Engram World, or use a backup of world.db (world.db.v*.bak) in the data folder."),
+        Code::DatabaseSteps => ("Bu Engram World sürümünde iki veritabanı adımı aynı numarayı taşıyor ({version}). Kayıtlarını korumak için veritabanına dokunulmadı. Engram World'ü güncelle.", "This Engram World build has two database steps with the same number ({version}). The database was not touched, so your records stay intact. Update Engram World."),
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
         Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
         Code::HooksVersion => ("BlackShard kanca protokolü {theirs} ile, Engram World {ours} ile konuşuyor. Protokoller uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelle.", "BlackShard speaks hook protocol {theirs}, Engram World speaks {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
@@ -557,6 +559,73 @@ pub const NAP_PLACES: [(&str, (&str, &str)); 5] = [
 
 pub fn nap_place(seat: Option<&str>) -> (&'static str, &'static str) {
     NAP_PLACES.iter().find(|(k, _)| Some(*k) == seat).map_or(NAP_PLACES[0].1, |(_, words)| *words)
+}
+
+pub const MUSIC_GENRES: [(&str, (&str, &str)); 20] = [
+    ("pop", ("pop", "pop")),
+    ("rock", ("rock", "rock")),
+    ("metal", ("metal", "metal")),
+    ("punk", ("punk", "punk")),
+    ("jazz", ("caz", "jazz")),
+    ("blues", ("blues", "blues")),
+    ("soul", ("soul", "soul")),
+    ("funk", ("funk", "funk")),
+    ("disco", ("disko", "disco")),
+    ("rnb", ("R&B", "R&B")),
+    ("hiphop", ("hip hop", "hip hop")),
+    ("electronic", ("elektronik müzik", "electronic music")),
+    ("house", ("house", "house")),
+    ("lofi", ("lo-fi", "lo-fi")),
+    ("ambient", ("ambient", "ambient")),
+    ("classical", ("klasik müzik", "classical music")),
+    ("country", ("country", "country")),
+    ("folk", ("folk", "folk")),
+    ("reggae", ("reggae", "reggae")),
+    ("latin", ("Latin müzik", "Latin music")),
+];
+
+pub const MUSIC_PAST: (&str, &str) = (
+    "salonda {genre} dinledim: {title}, {artist}",
+    "listened to {genre} in the salon: {title}, {artist}",
+);
+
+pub const MUSIC_NOUN: (&str, &str) = ("salonda çalan {title}", "the {title} playing in the salon");
+
+pub const MUSIC_HEAD: (&str, &str) = (
+    "Salondaki müzik çalarda olan parçalar, türüne göre (parça — sanatçı):",
+    "The tracks on the salon's music player, by genre (track — artist):",
+);
+
+pub const MUSIC_GENRE_HINT: (&str, &str) = (
+    "music için katalogdaki türlerden biri. track da genre da yoksa evren bir parça seçer.",
+    "For music, one of the catalogue's genres. With neither track nor genre, the world picks a track.",
+);
+
+pub const MUSIC_ANY: (&str, &str) = ("müzik", "music");
+
+pub fn music_genre(id: &str) -> (&'static str, &'static str) {
+    MUSIC_GENRES.iter().find(|(g, _)| *g == id).map_or(MUSIC_ANY, |(_, w)| *w)
+}
+
+pub fn music_words(genre: &str, title: &str, artist: &str) -> ((String, String), (String, String)) {
+    let (gt, ge) = music_genre(genre);
+    let fill = |t: &str, g: &str| t.replace("{genre}", g).replace("{title}", title).replace("{artist}", artist);
+    (
+        (fill(MUSIC_PAST.0, gt), fill(MUSIC_PAST.1, ge)),
+        (fill(MUSIC_NOUN.0, gt), fill(MUSIC_NOUN.1, ge)),
+    )
+}
+
+pub fn music_catalogue(lang: Lang) -> String {
+    let head = lang.pick(MUSIC_HEAD);
+    let parts: Vec<String> = crate::music::genres()
+        .map(|g| {
+            let name = lang.pick(music_genre(g));
+            let tracks: Vec<String> = crate::music::of_genre(g).iter().map(|t| format!("{} — {}", t.title, t.artist)).collect();
+            format!("{name}: {}", tracks.join("; "))
+        })
+        .collect();
+    format!("{head} {}", parts.join(" | "))
 }
 
 pub const LEFT_HALF: [(&str, (&str, &str)); 1] = [("cigar", ("puroyu yarıda bıraktım", "left the cigar half smoked"))];
@@ -800,7 +869,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 91] = [
+    const ALL: [Code; 92] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -868,6 +937,7 @@ mod tests {
         Code::TlsFiles,
         Code::KeychainLost,
         Code::DatabaseNewer,
+        Code::DatabaseSteps,
         Code::WorldFilesFull,
         Code::HooksVersion,
         Code::KeyExpired,
@@ -1146,6 +1216,14 @@ mod tests {
         for (seat, (tr, en)) in NAP_PLACES {
             all.push((format!("NAP_PLACES {seat}"), tr, en));
         }
+        for (genre, (tr, en)) in MUSIC_GENRES {
+            all.push((format!("MUSIC_GENRES {genre}"), tr, en));
+        }
+        all.push(("MUSIC_ANY".into(), MUSIC_ANY.0, MUSIC_ANY.1));
+        all.push(("MUSIC_PAST".into(), MUSIC_PAST.0, MUSIC_PAST.1));
+        all.push(("MUSIC_NOUN".into(), MUSIC_NOUN.0, MUSIC_NOUN.1));
+        all.push(("MUSIC_HEAD".into(), MUSIC_HEAD.0, MUSIC_HEAD.1));
+        all.push(("MUSIC_GENRE_HINT".into(), MUSIC_GENRE_HINT.0, MUSIC_GENRE_HINT.1));
         for w in [
             MemoryWords::System,
             MemoryWords::Input,
