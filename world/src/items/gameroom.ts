@@ -207,21 +207,21 @@ function highTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   const H = D.high;
   const metal = mat(A.frame, { rough: 0.4, metal: 0.4 });
-  put(g, G.cyl(H.foot, H.foot, 0.03, 24), metal, [0, 0.015, 0], { name: "high.foot" });
-  put(g, G.cyl(H.stem, H.stem, H.h - 0.05, 16), chrome(), [0, (H.h - 0.05) / 2, 0], { name: "high.stem" });
-  put(g, G.cyl(H.top / 2, H.top / 2, 0.04, 32), wood(), [0, H.h - 0.02, 0], { name: "high.top" });
+  put(g, G.bev(H.foot * 2, 0.03, H.foot * 2), metal, [0, 0.015, 0], { name: "high.foot" });
+  put(g, G.bev(H.stem * 2, H.h - 0.05, H.stem * 2), chrome(), [0, (H.h - 0.05) / 2, 0], { name: "high.stem" });
+  put(g, G.bev(H.top / 2 * 2, 0.04, H.top / 2 * 2), wood(), [0, H.h - 0.02, 0], { name: "high.top" });
   put(g, G.torus(H.top / 2 - 0.01, 0.008, 32), neon(A.cyan), [0, H.h - 0.04, 0], { name: "glow.high", rot: [Math.PI / 2, 0, 0] });
   const r = Math.min(s.w, s.d) / 2 - H.seat;
   for (let k = 0; k < H.stools; k++) {
     const a = (k * Math.PI * 2) / H.stools;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    put(g, G.cyl(0.11, 0.11, 0.02, 18), metal, [x, 0.01, z], { name: "stool.foot" });
-    put(g, G.cyl(0.025, 0.025, H.stool - 0.05, 12), chrome(), [x, (H.stool - 0.05) / 2, z], { name: "stool.stem" });
-    put(g, G.cyl(H.seat, H.seat * 0.9, 0.07, 20), mat(k % 2 ? A.pink : A.violet, { rough: 0.7 }), [x, H.stool - 0.02, z], { name: "stool.seat" });
+    put(g, G.bev(0.11 * 2, 0.02, 0.11 * 2), metal, [x, 0.01, z], { name: "stool.foot" });
+    put(g, G.bev(0.025 * 2, H.stool - 0.05, 0.025 * 2), chrome(), [x, (H.stool - 0.05) / 2, z], { name: "stool.stem" });
+    put(g, G.bev(Math.max(H.seat, H.seat * 0.9) * 2, 0.07, Math.max(H.seat, H.seat * 0.9) * 2), mat(k % 2 ? A.pink : A.violet, { rough: 0.7 }), [x, H.stool - 0.02, z], { name: "stool.seat" });
     put(g, G.torus(0.12, 0.01, 20), chrome(), [x, 0.3, z], { name: "stool.ring", rot: [Math.PI / 2, 0, 0] });
   }
-  A.cans.slice(0, 2).forEach((c, k) => put(g, G.cyl(0.033, 0.033, 0.12, 14), mat(c, { rough: 0.3, metal: 0.4 }), [-0.08 + k * 0.15, H.h + 0.06, 0.05], { name: "high.can" }));
+  A.cans.slice(0, 2).forEach((c, k) => put(g, G.bev(0.033 * 2, 0.12, 0.033 * 2), mat(c, { rough: 0.3, metal: 0.4 }), [-0.08 + k * 0.15, H.h + 0.06, 0.05], { name: "high.can" }));
   return g;
 }
 

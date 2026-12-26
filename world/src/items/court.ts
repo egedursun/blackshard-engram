@@ -113,11 +113,11 @@ function fountain(s: Size): THREE.Group {
   put(g, G.cyl(r - F.rim, r - F.rim, 0.02, 40), waterDeep(), [0, F.water - 0.03, 0], { name: "fountain.floor" });
   put(g, G.cyl(r - F.rim, r - F.rim, 0.012, 40), water(), [0, F.water, 0], { name: "fountain.water" });
   put(g, G.torus(F.ring, 0.012, 40), mat(T.water, { rough: 0.1, glow: 0.5, opacity: 0.7 }), [0, F.water + 0.01, 0], { name: "fountain.ripple", rot: [Math.PI / 2, 0, 0] });
-  put(g, G.cyl(F.stem * 0.8, F.stem, F.bowlAt, 20), stoneDeep(), [0, F.bowlAt / 2, 0], { name: "fountain.stem" });
+  put(g, G.bev(Math.max(F.stem * 0.8, F.stem) * 2, F.bowlAt, Math.max(F.stem * 0.8, F.stem) * 2), stoneDeep(), [0, F.bowlAt / 2, 0], { name: "fountain.stem" });
   put(g, G.lathe("court.bowl", [[0, 0], [F.bowl * 0.45, 0], [F.bowl, 0.09], [F.bowl, 0.11], [F.bowl - 0.03, 0.11], [F.bowl * 0.4, 0.035], [0, 0.035]], 32), curb(), [0, F.bowlAt, 0], { name: "fountain.bowl" });
   put(g, G.cyl(F.bowl - 0.04, F.bowl - 0.04, 0.01, 28), water(), [0, F.bowlAt + 0.095, 0], { name: "fountain.bowlwater" });
-  put(g, G.cyl(F.spout * 0.6, F.spout, F.top - F.bowlAt - 0.1, 14), stoneDeep(), [0, F.bowlAt + 0.1 + (F.top - F.bowlAt - 0.1) / 2, 0], { name: "fountain.spout" });
-  put(g, G.sphere(F.spout * 1.1, 14, 10), mat(T.water, { rough: 0.05, glow: 0.6, opacity: 0.8 }), [0, F.top + 0.02, 0], { name: "fountain.jet" });
+  put(g, G.bev(Math.max(F.spout * 0.6, F.spout) * 2, F.top - F.bowlAt - 0.1, Math.max(F.spout * 0.6, F.spout) * 2), stoneDeep(), [0, F.bowlAt + 0.1 + (F.top - F.bowlAt - 0.1) / 2, 0], { name: "fountain.spout" });
+  put(g, G.bev(F.spout * 1.1 * 2, F.spout * 1.1 * 2, F.spout * 1.1 * 2), mat(T.water, { rough: 0.05, glow: 0.6, opacity: 0.8 }), [0, F.top + 0.02, 0], { name: "fountain.jet" });
   return g;
 }
 
