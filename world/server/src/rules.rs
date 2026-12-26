@@ -665,6 +665,7 @@ pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
 pub const KEPT_BACKUPS: usize = 3;
+pub const STEPS_TABLE: &str = "schema_steps";
 pub const TASK_LIFE: &str = "life_clock";
 pub const TASK_WAKE: &str = "wake_clock";
 pub const TASK_LIVENESS: &str = "liveness";

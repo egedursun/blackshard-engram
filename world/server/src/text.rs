@@ -80,6 +80,7 @@ pub enum Code {
     TlsFiles,
     KeychainLost,
     DatabaseNewer,
+    DatabaseSteps,
     WorldFilesFull,
     HooksVersion,
     KeyExpired,
@@ -337,6 +338,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::WorldFilesFull => ("Bu evrende saklanan dosyalar {limit} sınırına ulaştı. Yer açmak için artık gerekmeyen sohbetleri sil; dosyaları da onlarla birlikte silinir.", "The files kept in this world have reached the {limit} limit. To free space, delete conversations you no longer need; their files go with them."),
         Code::DatabaseNewer => ("Bu veritabanı Engram World'ün daha yeni bir sürümüyle yazılmış (şema {found}, bu sürüm {known} biliyor). Kayıtları bozmamak için açılmadı. Engram World'ü güncelle ya da veri klasöründeki world.db'nin yedeğini (world.db.v*.bak) kullan.", "This database was written by a newer Engram World (schema {found}; this version knows {known}). It was not opened so its records stay intact. Update Engram World, or use a backup of world.db (world.db.v*.bak) in the data folder."),
+        Code::DatabaseSteps => ("Bu Engram World sürümünde iki veritabanı adımı aynı numarayı taşıyor ({version}). Kayıtlarını korumak için veritabanına dokunulmadı. Engram World'ü güncelle.", "This Engram World build has two database steps with the same number ({version}). The database was not touched, so your records stay intact. Update Engram World."),
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
         Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
         Code::HooksVersion => ("BlackShard kanca protokolü {theirs} ile, Engram World {ours} ile konuşuyor. Protokoller uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelle.", "BlackShard speaks hook protocol {theirs}, Engram World speaks {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
@@ -869,7 +871,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 91] = [
+    const ALL: [Code; 92] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -937,6 +939,7 @@ mod tests {
         Code::TlsFiles,
         Code::KeychainLost,
         Code::DatabaseNewer,
+        Code::DatabaseSteps,
         Code::WorldFilesFull,
         Code::HooksVersion,
         Code::KeyExpired,
