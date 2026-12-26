@@ -11,6 +11,7 @@ import { route } from "../../../../nav";
 import { easedWalk, pathOf, spotOf, stepBetween, walkSeconds } from "../../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../../types";
 import { pivot } from "../../salon/common";
+import { crouchBody } from "../../../stance";
 import { clamp01, lookTo, pt, seg, smooth, stand, step } from "../../private/util";
 import { COMMON, cutStand, glance, hinge, hump, mix, reachTo, rounded, seamed, settled } from "./common";
 
@@ -20,11 +21,12 @@ export const MAKE_BED = {
   spread: 0.2,
   bend: 3.0,
   tall: 2.6,
+  knees: 0.26,
   hinge: { hips: 0.35, spine: 0.08, chest: 0.04, head: -0.15, back: 0.03 },
   top: MATTRESS_TOP + 0.04,
   hand: 0.03,
-  pull: { lift: 0.1, along: 0.26, back: 0.05, roll: 0.035 },
-  straighten: { far: 0.16, near: 0.04, lift: 0.03 },
+  pull: { lift: 0.1, along: 0.26, back: 0.05, roll: 0.035, fold: 0.12, crease: 0.012 },
+  straighten: { far: 0.16, near: 0.04 },
   smooth: { from: 0.18, to: -0.18, press: 0.012 },
   out: 0.3,
   pillow: { z: 0.27, toward: 0.25, up: 0.16, squash: 0.18, pulses: 3, spread: 0.11, back: 0, gap: 0.28, bend: 0.85 },
@@ -176,8 +178,8 @@ function rest(f: Frame): [Vec3, Vec3] {
   return [at(-0.2), at(0.2)];
 }
 
-function bent(at: Point, heading: number, t: number, k: number, depth = B.bend): Frame {
-  return hinge(stand(at, heading, t), depth * k, B.hinge);
+function bent(at: Point, heading: number, t: number, k: number, depth = B.bend, knees = 0): Frame {
+  return hinge(stand(at, heading, t, 0, knees > 0 ? crouchBody(knees * k, 0) : undefined), depth * k, B.hinge);
 }
 
 function eastPoint(g: Geo, dz: number, inset = 0, up = 0): Vec3 {
@@ -248,7 +250,7 @@ export function loopRaw(g: Geo, t: number): Frame {
   const nearC = westPoint(g, 0, T.near);
   const along = (dz: number, inset: number, up = 0) => westPoint(g, dz, inset, up);
   if (i === 0) {
-    const f = bent(g.west, h, t, smooth(k), B.tall);
+    const f = bent(g.west, h, t, smooth(k), B.tall, B.knees);
     const [rl, rr] = rest(f);
     const [l, r] = pair(farC, h, B.spread);
     hands(f, mix(rl, l, k, 0.06), mix(rr, r, k, 0.06), smooth(clamp01(k / 0.4)));
@@ -256,23 +258,23 @@ export function loopRaw(g: Geo, t: number): Frame {
     return f;
   }
   if (i === 1) {
-    const f = bent(g.west, h, t, 1, B.tall);
-    const c = mix(farC, nearC, k, T.lift);
+    const f = bent(g.west, h, t, 1, B.tall, B.knees);
+    const c = mix(farC, nearC, k);
     const [l, r] = pair(c, h, B.spread);
     hands(f, l, r);
     lookTo(f, c, 0.6);
     return f;
   }
   if (i === 2) {
-    const f = bent(g.west, h, t, 1, B.tall);
-    const c = mix(nearC, along(M.from, T.far * 0.7), k, 0.04);
-    const [l, r] = pair(c, h, B.spread * 0.6);
+    const f = bent(g.west, h, t, 1, B.tall, B.knees);
+    const c = mix(nearC, along(M.from, T.far * 0.7), k);
+    const [l, r] = pair(c, h, B.spread * (1 - 0.4 * smooth(k)));
     hands(f, l, r);
     lookTo(f, c, 0.6);
     return glance(f, hump(k, 0.1, 0.9));
   }
   if (i === 3 || i === 4) {
-    const f = bent(g.west, h, t, 1, B.tall);
+    const f = bent(g.west, h, t, 1, B.tall, B.knees);
     const q = i === 3 ? k : 1 - k;
     const dz = M.from + (M.to - M.from) * smooth(q);
     const press = -M.press * hump(k, 0.1, 0.9);
@@ -283,14 +285,14 @@ export function loopRaw(g: Geo, t: number): Frame {
     return f;
   }
   if (i === 5) {
-    const f = bent(g.west, h, t, 1, B.tall);
+    const f = bent(g.west, h, t, 1, B.tall, B.knees);
     const c = along(M.from, T.far * 0.7);
     const [l, r] = pair(c, h, B.spread * 0.6 + (B.out - B.spread * 0.6) * smooth(k));
     hands(f, l, r);
     lookTo(f, c, 0.6);
     return glance(f, hump(k, 0.2, 1));
   }
-  const f = bent(g.west, h, t, 1 - smooth(k), B.tall);
+  const f = bent(g.west, h, t, 1 - smooth(k), B.tall, B.knees);
   const [rl, rr] = rest(f);
   const [l, r] = pair(along(M.from, T.far * 0.7), h, B.out);
   hands(f, mix(l, rl, k, 0.04), mix(r, rr, k, 0.04), 1 - smooth(clamp01((k - 0.6) / 0.4)));
@@ -371,14 +373,12 @@ export function bedSheet(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "k" 
 }
 
 export function makeBedFx(live: Live): (st: FxState) => void {
-  const place = live.place;
   const s = spot(live.id);
   const g = geoOf(s);
   const T = TONES.bedroom;
   const duvet = mat(T.duvet, { rough: 0.9 });
-  const w = place.w - 0.06;
   const P = B.pull;
-  const roll = put(live.overlay, G.cyl(P.roll, P.roll, w, 16), duvet, [0, MATTRESS_TOP + 0.06, g.sz], { rot: [0, 0, Math.PI / 2], name: "fx.bed.roll" });
+  const roll = put(live.overlay, G.bev(P.fold, P.roll * 2, 2 * B.spread + P.fold, P.crease), duvet, [g.side * g.edge, B.top - P.roll, g.sz], { name: "fx.bed.roll" });
   roll.visible = false;
   const pillows: { m: THREE.Object3D; base: THREE.Vector3 }[] = [];
   live.root.traverse((o) => {
@@ -387,7 +387,7 @@ export function makeBedFx(live: Live): (st: FxState) => void {
   return (st: FxState) => {
     const v = bedSheet(st);
     roll.visible = v.lift > 0.02;
-    if (roll.visible) roll.position.set(0, MATTRESS_TOP + 0.04 + P.roll * v.lift + P.lift * 0.5 * v.lift, g.sz - P.along * v.along);
+    if (roll.visible) roll.position.set(g.side * (g.edge - P.back * v.along), B.top + P.lift * v.lift - P.roll, g.sz - P.along * v.along);
     for (const p of pillows) p.m.scale.set(p.base.x * (1 + 0.06 * v.squash), p.base.y * (1 - B.pillow.squash * v.squash), p.base.z);
   };
 }

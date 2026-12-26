@@ -1,8 +1,9 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { BOARD } from "../../src/items/chores";
 import { MATTRESS_TOP } from "../../src/items/private/bedroom";
 import { IRON } from "../../src/anim/kits/chores/linen/board";
-import { MAKE_MARKS, MAKE_ROUTES } from "../../src/anim/kits/chores/linen/bed";
+import { MAKE_BED, MAKE_MARKS, MAKE_ROUTES } from "../../src/anim/kits/chores/linen/bed";
 import { CLEAN_MARKS, toolsHeld } from "../../src/anim/kits/chores/linen/bath";
 import { LAUNDRY_MARKS, laundryShown } from "../../src/anim/kits/chores/linen/laundry";
 import { BOARD_WORK } from "../../src/anim/kits/chores/linen/board";
@@ -14,10 +15,17 @@ import { runFor } from "./harness";
 
 const BODIES = ["male", "female"] as const;
 const LIFT = 0.25;
+const CONTACT = 0.01;
+const BEDDING = /^(bed\.(duvet|throw)|fx\.bed\.roll)$/;
 const STOP = 0.6;
 
 function inside(p: { x: number; y: number }, b: number[]): boolean {
   return p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3];
+}
+
+function drawn(o: THREE.Object3D): boolean {
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
+  return true;
 }
 
 function fromBox(b: [number, number, number, number], p: { x: number; y: number }): number {
@@ -92,7 +100,7 @@ describe("linen chores", () => {
     expect(Math.hypot(last.x - b.stand.x, last.y - b.stand.y)).toBeLessThan(0.05);
   });
 
-  it("makes the bed standing beside it, with the hands on the duvet and the pillows, never on the mattress", () => {
+  it("makes the bed standing beside it, with the palms on the duvet while pulling and smoothing and on the pillows, never on the mattress", () => {
     const m = move("make_bed");
     const bed = copiesOf("bed")[0];
     const box = bed.box;
@@ -100,7 +108,10 @@ describe("linen chores", () => {
     const top = MATTRESS_TOP;
     const E = MAKE_MARKS.enter;
     const X = MAKE_MARKS.exit;
-    const working = [E[4] + 0.1, E[4] + 0.6, E[5] - 0.1, m.enter + 1.2, m.enter + 2.2, m.enter + 3.2, m.enter + 4.2, m.enter + 5.0];
+    const L = MAKE_BED.marks;
+    const working: number[] = [];
+    for (let t = E[3]; t <= E[5]; t += 0.05) working.push(t);
+    for (let t = m.enter + L[1]; t <= m.enter + L[6]; t += 0.05) working.push(t);
     const plumping = [X[4] + 0.2, X[4] + 0.9, X[5] - 0.2];
     for (const body of BODIES) {
       const run = runFor(m, bed.id, { body, loops: 1 });
@@ -110,7 +121,21 @@ describe("linen chores", () => {
         expect(a.pose.hips[1], `${body} stands at ${t.toFixed(1)}`).toBeGreaterThan(-0.12);
         expect(inside({ x: a.x, y: a.y }, box), `${body} stays off the bed at ${t.toFixed(1)}`).toBe(false);
       }
-      for (const t of [...working, ...plumping.map((u) => m.enter + m.loop + u)]) {
+      for (const t of working) {
+        const s = snap("make_bed", t, { body, stop: m.enter + m.loop });
+        const boxes: THREE.Box3[] = [];
+        s.live!.root.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh && BEDDING.test(o.name) && drawn(o)) boxes.push(new THREE.Box3().setFromObject(o));
+        });
+        for (const side of ["L", "R"] as const) {
+          const h = s.af.frame.hands[side]!;
+          const palm = new THREE.Vector3(h.p[0], h.p[1] + (s.af.frame.rootY ?? 0) - MAKE_BED.hand, h.p[2]);
+          const gap = Math.min(...boxes.map((b) => b.distanceToPoint(palm)));
+          expect(gap, `${body} ${side} palm touches the bedding at ${t.toFixed(2)}`).toBeLessThanOrEqual(CONTACT);
+          expect(over(h.p), `${body} ${side} over the bed at ${t.toFixed(2)}`).toBe(true);
+        }
+      }
+      for (const t of plumping.map((u) => m.enter + m.loop + u)) {
         const s = snap("make_bed", t, { body, stop: m.enter + m.loop });
         for (const side of ["L", "R"] as const) {
           const h = s.af.frame.hands[side]!;
