@@ -769,10 +769,22 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     }
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
-    let sent = Instant::now();
     let answer = ask(&sc, &job, json!({ "activities": [{ "type": "shower" }, { "type": "coffee" }] })).await;
-    let shower_ms = 60_000 * sc.w.app.rules.life_pace_permille / 1000;
-    assert!(sent.elapsed() < Duration::from_millis(shower_ms / 2), "live does not wait for the shower");
+    let shower =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .find(|a| a.name == "shower")
+            .expect("the shower is recorded");
+    assert!(
+        shower.status != "done"
+            && !sc
+                .s
+                .seen
+                .iter()
+                .any(|v| v["event"]["type"] == "activity_state" && v["event"]["activity"] == "shower" && v["event"]["status"] == "done"),
+        "live does not wait for the shower: {}",
+        shower.status
+    );
     let (first, second) = (&answer["activities"][0], &answer["activities"][1]);
     assert_eq!((first["started"].clone(), first["queued"].clone()), (json!(true), json!(false)));
     assert_eq!((second["started"].clone(), second["queued"].clone()), (json!(false), json!(true)));
