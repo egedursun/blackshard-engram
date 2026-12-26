@@ -5,8 +5,6 @@ export type PoolWords = {
   drawing: string;
   rolling: string;
   lining: string;
-  routine: string;
-  steps: [string, string, string, string, string];
   spin: string;
   spinCentre: string;
   spinTop: string;
@@ -17,13 +15,15 @@ export type PoolWords = {
   view3d: string;
   viewTop: string;
   replay: string;
-  follow: string;
+  skip: string;
   you: string;
   solids: string;
   stripes: string;
+  solidsShort: string;
+  stripesShort: string;
+  left: (n: number) => string;
   open: string;
   potted: string;
-  last: string;
   lastYou: string;
   lastThem: string;
   nothing: string;
@@ -34,35 +34,42 @@ export type PoolWords = {
   hand: string;
   handKitchen: string;
   handHelp: string;
-  place: string;
-  call: string;
   callHelp: string;
-  pocket: (n: number) => string;
   called: (n: number) => string;
-  strokeNow: string;
-  strokeSpeed: string;
-  report: (quality: string, power: number, off: number) => string;
-  smooth: string;
-  jerky: string;
-  hard: string;
-  crooked: string;
+  power: string;
+  powerHint: string;
   help: string;
   keys: string;
   log: string;
-  breakShot: string;
-  rules: string;
   waiting: string;
+  howTo: string;
+  gotIt: string;
+  space: string;
+  hintAim: string;
+  hintShoot: string;
+  hintSpin: string;
+  hintView: string;
+  hintHand: string;
+  inBalls: (balls: string) => string;
+  againYou: string;
+  againThem: string;
+  nowThem: string;
+  nowYou: string;
+  missYou: string;
+  missThem: string;
+  foulYou: (reason: string) => string;
+  foulThem: (reason: string) => string;
+  yours: (group: string) => string;
+  eight: string;
 };
 
 const tr: PoolWords = {
   table: "Bilardo masası",
-  yourShot: "Sıra sende · nişan al",
+  yourShot: "Sıra sende",
   yourTop: "Sıra sende · üstten",
-  drawing: "Geri çekiyorsun",
+  drawing: "Bırakınca vurursun",
   rolling: "Toplar yuvarlanıyor",
-  lining: "{name} nişan alıyor…",
-  routine: "Ön hazırlık",
-  steps: ["yürü", "yerleş", "nişan", "prova", "vuruş"],
+  lining: "{name} nişan alıyor",
   spin: "Falso",
   spinCentre: "orta",
   spinTop: "üst",
@@ -73,17 +80,19 @@ const tr: PoolWords = {
   view3d: "Istakanın arkasından",
   viewTop: "Üstten",
   replay: "Son vuruşu tekrar izle",
-  follow: "Takip",
+  skip: "Geç",
   you: "Sen",
   solids: "Düz (1–7)",
   stripes: "Çizgili (9–15)",
+  solidsShort: "Düz",
+  stripesShort: "Çizgili",
+  left: (n) => `${n} kaldı`,
   open: "Masa açık: gruplar ilk kurallı sokuşta belirlenir.",
   potted: "sokulanlar",
-  last: "Son vuruş",
   lastYou: "Son vuruş (sen)",
   lastThem: "Son vuruş ({name})",
   nothing: "hiçbir top girmedi",
-  hit: "{ball}'e değdi",
+  hit: "ilk değen top: {ball}",
   firstNone: "hiçbir topa değmedi",
   foul: {
     scratch: "beyaz cebe girdi",
@@ -92,38 +101,45 @@ const tr: PoolWords = {
     no_rail: "temastan sonra hiçbir top banda gitmedi",
   },
   foulChip: "Faul",
-  hand: "Faul · elinde top",
-  handKitchen: "Elinde top · baş çizgisinin gerisi",
-  handHelp: "Beyazı masada boş bir yere sürükle, sonra nişan al. Klavye: ok tuşları beyazı taşır, Enter yerleştirir.",
-  place: "Beyazı yerleştir",
-  call: "8 için cep söyle",
+  hand: "Elinde top · beyazı sürükle",
+  handKitchen: "Elinde top · baş çizgisinin gerisine koy",
+  handHelp: "Beyazı tutup istediğin yere sürükle, sonra nişan al. Klavye: Alt + ok tuşları beyazı taşır.",
   callHelp: "Grubunu bitirdin: 8'i sokacağın cebe dokun ya da 1–6 tuşlarına bas.",
-  pocket: (n) => `${n}. cep`,
   called: (n) => `Söylenen cep: ${n}`,
-  strokeNow: "Vuruş hızı · şimdi it",
-  strokeSpeed: "Vuruş hızı",
-  report: (q, p, o) => `Vuruş: ${q} · güç %${Math.round(p * 100)} · sapma ${o.toFixed(1).replace(".", ",")}°`,
-  smooth: "düzgün",
-  jerky: "kesik",
-  hard: "sert",
-  crooked: "yamuk",
-  help: "Yana sürükle: nişan (Shift ile ince). Aşağı çekip it: vuruş; itiş hızın gücü belirler, yamuk ya da kesik itiş sapma ekler. Falso: topun yüzüne dokun ya da W A S D. T: üstten görünüm.",
-  keys: "Klavye: ← → nişan, Boşluk basılı tut ve bırak: vuruş, W A S D falso, T görünüm.",
+  power: "Güç",
+  powerHint: "Sarı bölgede vuruş sertleşir, isabet düşer",
+  help: "Yana sürükle: nişan (Shift ile ince). Aşağı çek ve bırak: vuruş; ne kadar çekersen o kadar sert. Boşluk'u basılı tutup bırakmak da vurur. W A S D falso, T üstten görünüm.",
+  keys: "Klavye: ← → nişan, Shift ile ince; Boşluk basılı tut, bırakınca vur; Esc vazgeç; W A S D falso; T görünüm; Boşluk ya da Enter vuruşu hızlandırır.",
   log: "Vuruş geçmişi",
-  breakShot: "açış",
-  rules: "Kurallar",
   waiting: "{name} düşünüyor…",
+  howTo: "Nasıl oynanır",
+  gotIt: "Anladım",
+  space: "Boşluk",
+  hintAim: "Yana sürükle: nişan al",
+  hintShoot: "Aşağı çek, bırak: vur",
+  hintSpin: "Falso",
+  hintView: "Üstten görünüm",
+  hintHand: "Elinde topken beyazı tutup sürükle",
+  inBalls: (b) => `${b} girdi`,
+  againYou: "yine sende",
+  againThem: "{name} devam ediyor",
+  nowThem: "şimdi {name} oynuyor",
+  nowYou: "sıra sende",
+  missYou: "Giren yok",
+  missThem: "{name} sokamadı",
+  foulYou: (r) => `Faul: ${r}`,
+  foulThem: (r) => `{name} faul yaptı: ${r}`,
+  yours: (g) => `${g} toplar senin`,
+  eight: "8 girdi",
 };
 
 const en: PoolWords = {
   table: "Pool table",
-  yourShot: "Your shot · aim",
+  yourShot: "Your shot",
   yourTop: "Your shot · top view",
-  drawing: "Drawing back",
+  drawing: "Release to strike",
   rolling: "Balls rolling",
-  lining: "{name} is lining up…",
-  routine: "Pre-shot routine",
-  steps: ["walk", "settle", "aim", "feather", "stroke"],
+  lining: "{name} is lining up",
   spin: "Spin",
   spinCentre: "centre",
   spinTop: "top",
@@ -134,17 +150,19 @@ const en: PoolWords = {
   view3d: "Behind the cue",
   viewTop: "Top view",
   replay: "Replay the last shot",
-  follow: "Follow",
+  skip: "Skip",
   you: "You",
   solids: "Solids (1–7)",
   stripes: "Stripes (9–15)",
+  solidsShort: "Solids",
+  stripesShort: "Stripes",
+  left: (n) => `${n} left`,
   open: "The table is open: the groups are set by the first legal pot.",
   potted: "potted",
-  last: "Last shot",
   lastYou: "Last shot (you)",
   lastThem: "Last shot ({name})",
   nothing: "nothing potted",
-  hit: "hit the {ball}",
+  hit: "first hit: {ball}",
   firstNone: "hit nothing",
   foul: {
     scratch: "the cue ball went in",
@@ -153,27 +171,36 @@ const en: PoolWords = {
     no_rail: "no ball reached a cushion after contact",
   },
   foulChip: "Foul",
-  hand: "Foul · ball in hand",
-  handKitchen: "Ball in hand · behind the head string",
-  handHelp: "Drag the cue ball anywhere free on the table, then aim. Keyboard: the arrow keys move it, Enter places it.",
-  place: "Place the cue ball",
-  call: "Call a pocket for the 8",
+  hand: "Ball in hand · drag the cue ball",
+  handKitchen: "Ball in hand · place it behind the head string",
+  handHelp: "Grab the cue ball and drag it anywhere free, then aim. Keyboard: Alt + the arrow keys move it.",
   callHelp: "Your group is cleared: tap the pocket for the 8 or press 1–6.",
-  pocket: (n) => `Pocket ${n}`,
   called: (n) => `Called pocket: ${n}`,
-  strokeNow: "Stroke speed · now push",
-  strokeSpeed: "Stroke speed",
-  report: (q, p, o) => `Stroke: ${q} · power ${Math.round(p * 100)}% · off ${o.toFixed(1)}°`,
-  smooth: "smooth",
-  jerky: "jerky",
-  hard: "forced",
-  crooked: "crooked",
-  help: "Drag sideways to aim (Shift for fine). Pull down, then push: the stroke; your push speed sets the power, and a crooked or jerky push adds error. Spin: tap the ball face or W A S D. T: top view.",
-  keys: "Keyboard: ← → aim, hold and release Space to strike, W A S D spin, T view.",
+  power: "Power",
+  powerHint: "In the amber zone the shot gets harder and less accurate",
+  help: "Drag sideways to aim (Shift for fine). Pull down and release to strike: the further you pull, the harder the shot. Holding and releasing Space strikes too. W A S D spin, T top view.",
+  keys: "Keyboard: ← → aim, Shift for fine; hold Space and release to strike; Esc cancels; W A S D spin; T view; Space or Enter speeds up a shot.",
   log: "Shot history",
-  breakShot: "break",
-  rules: "Rules",
   waiting: "{name} is thinking…",
+  howTo: "How to play",
+  gotIt: "Got it",
+  space: "Space",
+  hintAim: "Drag sideways to aim",
+  hintShoot: "Pull down, release to strike",
+  hintSpin: "Spin",
+  hintView: "Top view",
+  hintHand: "With ball in hand, grab the cue ball and drag it",
+  inBalls: (b) => `${b} in`,
+  againYou: "shoot again",
+  againThem: "{name} keeps going",
+  nowThem: "{name} is up",
+  nowYou: "your shot",
+  missYou: "Nothing in",
+  missThem: "{name} missed",
+  foulYou: (r) => `Foul: ${r}`,
+  foulThem: (r) => `{name} fouled: ${r}`,
+  yours: (g) => `${g} are yours`,
+  eight: "The 8 is in",
 };
 
 export const POOL_WORDS: Record<"tr" | "en", PoolWords> = { tr, en };

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { FrameLoop } from "../src/scene/loop";
+import { FrameLoop, YIELD } from "../src/scene/loop";
 import { WINDOW_EVENT, watchVisibility } from "../src/live/visibility";
 
 function rig() {
@@ -97,5 +97,60 @@ describe("the scene does no frame work while it cannot be seen", () => {
     expect(main).not.toMatch(/requestAnimationFrame\(render\)/);
     expect(main).toMatch(/watchVisibility\(document, \(v\) => loop\.setShown\(v\)\)/);
     expect(main.match(/loop\.next\(\)/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("the house yields the frame to a 3D game pane", () => {
+  it("drops to a slow timed frame while the pane is open, holds while its canvas animates and comes back at full rate when it closes", () => {
+    const asked: (() => void)[] = [];
+    const waits: { f: () => void; ms: number }[] = [];
+    let ticks = 0;
+    const loop: FrameLoop = new FrameLoop(
+      (f) => asked.push(f),
+      () => {
+        ticks++;
+        loop.next();
+      },
+      () => {},
+      (f, ms) => {
+        waits.push({ f, ms });
+        return waits.length;
+      },
+      () => {},
+    );
+    const run = (n: number) => {
+      for (let i = 0; i < n && asked.length; i++) asked.shift()!();
+    };
+    loop.next();
+    run(5);
+    expect(ticks).toBe(5);
+    loop.setYield("cap");
+    run(5);
+    expect(ticks).toBe(6);
+    expect(asked).toHaveLength(0);
+    expect(waits.at(-1)?.ms).toBeGreaterThanOrEqual(YIELD.capMs);
+    loop.wake();
+    expect(asked).toHaveLength(0);
+    loop.setYield("hold");
+    waits.at(-1)!.f();
+    run(5);
+    expect(ticks).toBe(7);
+    expect(asked).toHaveLength(0);
+    expect(loop.resting).toBe(true);
+    loop.setYield("cap");
+    expect(asked).toHaveLength(1);
+    loop.setYield("none");
+    run(3);
+    expect(ticks).toBe(10);
+    run(10);
+    expect(ticks).toBe(20);
+    expect(loop.yielding).toBe("none");
+  });
+
+  it("is told by the game canvas when it opens, animates and closes", () => {
+    const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
+    expect(main).toContain("GAME_CANVAS_EVENT");
+    const host = readFileSync(join(__dirname, "..", "src", "panel", "games", "skill3d", "host.ts"), "utf8");
+    expect(host).toContain("GAME_CANVAS_EVENT");
   });
 });
