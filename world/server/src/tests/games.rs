@@ -345,5 +345,7 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
     );
     let listed = crate::living::tools(&crate::rules::RULES, crate::text::Lang::Tr);
     let live = listed.iter().find(|t| t.name == crate::living::LIVE).unwrap();
-    assert!(!serde_json::Value::Object((*live.input_schema).clone()).to_string().contains(crate::life::BOARD_GAME));
+    assert!(!serde_json::Value::Object((*live.input_schema).clone())
+        .to_string()
+        .contains(crate::life::BOARD_GAME));
 }
