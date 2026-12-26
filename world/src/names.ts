@@ -1,3 +1,6 @@
+import { COLD, CORNER_WINES, HOT } from "./items/beverages";
+import { drink as barDrink } from "./items/drinks";
+import { SERVED } from "./items/meals";
 import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
 
@@ -209,6 +212,10 @@ export const ACTIVITIES: Record<string, Name> = {
   robot_lift_down: { tr: "Depoya iniş", en: "Down to storage" },
   ...variantNames("snack", { tr: "Atıştırma", en: "Snack" }, SNACKS.filter((s) => s.menu === "snack")),
   ...variantNames("fruit", { tr: "Meyve", en: "Fruit" }, SNACKS.filter((s) => s.menu === "fruit")),
+  ...variantNames("drink", { tr: "İçecek", en: "Drink" }, COLD),
+  ...variantNames("coffee", { tr: "Kahve", en: "Coffee" }, HOT),
+  ...variantNames("wine", { tr: "Şarap", en: "Wine" }, CORNER_WINES.map((id) => barDrink(id)!)),
+  ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 

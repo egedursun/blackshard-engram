@@ -274,7 +274,7 @@ impl App {
             return Err(Code::BadRequest);
         }
         let asked = session.clone();
-        let reach = self.blocking(move |app| app.reach(&asked)).await.ok_or(Code::Unreachable)?;
+        let reach = self.blocking(move |app| app.reach(&asked)).await.ok_or(Code::WorldClosedNoKey)?;
         let url = format!("{}{QUESTIONS}/{}/answer", reach.base_url.trim_end_matches('/'), urlencoding(id));
         let sent = self
             .http
@@ -286,11 +286,12 @@ impl App {
             .await
             .map_err(|_| Code::Unreachable)?;
         let status = sent.status().as_u16();
+        let body = crate::blackshard::json_of(sent, self.rules.upstream_json_bytes).await.unwrap_or(Value::Null);
         let outcome = match status {
             200..=299 => Ok(QuestionState::Answered),
             404 | 409 | 410 => Err(Code::QuestionGone),
             400 | 422 => Err(Code::AnswerRefused),
-            _ => Err(Code::Unreachable),
+            _ => Err(crate::controls::refused(status, &body)),
         };
         self.note("question_answer", &[("job", Field::Id(&view.job_id)), ("status", Field::Num(status as i64))]);
         let settled = match outcome {

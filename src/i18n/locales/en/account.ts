@@ -2,8 +2,8 @@ import type { Messages } from "../tr";
 
 export const account: Messages["account"] = {
   title: "Account",
-  description: "This user's details, password and session.",
-  localData: "This user's data is stored on this device, in its own database.",
+  description: "This profile's details, password and session.",
+  localData: "This profile's data is stored on this device, in its own database.",
   identity: {
     show: "Show the ID",
     title: "Profile ID",
@@ -84,17 +84,17 @@ export const account: Messages["account"] = {
     },
     confirm: {
       title: "Remove your profile photo?",
-      body: "The photo is permanently deleted from this user and your avatar goes back to your initial. A face clone you made from it is not affected. This can't be undone.",
+      body: "The photo is permanently deleted from this profile and your avatar goes back to your initial. A face clone you made from it is not affected. This can't be undone.",
       cancel: "Cancel",
       confirm: "Remove",
     },
   },
   password: {
     title: "Password",
-    description: "Used to sign in to this user, delete it and unlock its API keys.",
+    description: "Used to sign in to this profile, delete it and unlock its API keys.",
     label: "Sign-in password",
     updated: "Updated",
-    notStored: "Your password is never stored. It only unlocks this user.",
+    notStored: "Your password is never stored. It only unlocks this profile.",
     change: "Change password",
     current: "Current password",
     currentHint: "Confirms that you are the one making the change.",
@@ -126,6 +126,24 @@ export const account: Messages["account"] = {
   notifications: {
     title: "Notifications",
     description: "Choose when your digital clone sends a system notification. Notifications arrive while BlackShard is running and this profile is on screen; while it runs in the background they aren't shown and are counted on the profiles screen instead; on macOS they must also be allowed in System Settings → Notifications.",
+    descriptionPhone: "Choose when your digital clone notifies you. This phone gets a notification when it writes first and when it waits for your approval or answer; the computer has to be on and online with this profile open on it.",
+    phone: {
+      title: "On this phone",
+      on: "On. With the two switches below on, this phone tells you when your clone writes first and when it waits for your approval or answer.",
+      off: "Off. Allow notifications so this phone tells you when your clone writes first and when it waits for your approval or answer.",
+      allow: "Allow notifications",
+      asking: "Asking…",
+      failed: "Notifications are allowed, but this phone couldn't register with your computer. Try again when the connection is back.",
+      retry: "Try again",
+      denied: (path: string) => `Notifications are off for BlackShard, and the browser won't ask again. Turn them on here: ${path}. Then come back to this page.`,
+      paths: {
+        ios: "Settings → Notifications → BlackShard → Allow Notifications",
+        androidApp: "Touch and hold the BlackShard icon → App info → Notifications",
+        android: (host: string) => `Chrome's ⋮ menu → Settings → Site settings → Notifications → ${host} → Allow`,
+        other: (host: string) => `The browser's site settings for ${host}`,
+      },
+      unsupported: "This browser can't receive notifications from BlackShard.",
+    },
     kinds: {
       waiting: { title: "When it needs your approval or answer", note: "When it asks permission for a command, file or app, or asks you a question with choices." },
       triggers: { title: "When a trigger runs", note: "When a trigger you set up answers, fails or is skipped because it was busy." },
@@ -203,7 +221,7 @@ export const account: Messages["account"] = {
   danger: {
     title: "Danger zone",
     description:
-      "Deleting this user permanently removes all recordings, transcripts, memories, writings, photos, video and audio attachments, chats, the voice and face clones and API keys from this computer. This can't be undone.",
-    deleteUser: "Delete user",
+      "Deleting this profile permanently removes all recordings, transcripts, memories, writings, photos, video and audio attachments, chats, the voice and face clones and API keys from this computer. This can't be undone.",
+    deleteUser: "Delete profile",
   },
 };

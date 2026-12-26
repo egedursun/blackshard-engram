@@ -64,20 +64,7 @@ function Tile({ item }: { item: ArchiveItem }) {
   const [failed, setFailed] = useState(false);
   const src = item.thumb ? fileUrl(item.thumb) : item.path ? fileUrl(item.path) : "";
   const Icon = itemIcon(item);
-
-  let fill;
-  if ((item.kind === "image" || item.kind === "drawing") && src && !failed) fill = <ImageFill src={src} onFail={() => setFailed(true)} />;
-  else if (item.kind === "video" && src) fill = <VideoFill src={src} fallback={Film} />;
-  else if (item.kind === "svg" && item.svg)
-    fill = (
-      <span className="grid size-full place-items-center bg-white p-5">
-        <img src={svgUrl(item.svg)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
-      </span>
-    );
-  else if (item.head) fill = <TextFill text={item.head} mono={item.category === "code"} />;
-  else if (item.excerpt && !item.heard && (item.kind === "document" || item.kind === "code" || item.kind === "file")) fill = <TextFill text={item.excerpt} mono={item.kind === "code"} />;
-  else fill = <IconFill icon={Icon} tone={item.kind === "audio" || item.kind === "song" ? "audio" : item.side === "made" ? "made" : "sent"} caption={extensionOf(item.title)} />;
-
+  const corner = badge(item);
   const status =
     item.heard === "pending" ? (
       <TileStatus icon={Loader2} tone="progress" spin>
@@ -93,8 +80,21 @@ function Tile({ item }: { item: ArchiveItem }) {
       </TileStatus>
     ) : null;
 
+  let fill;
+  if ((item.kind === "image" || item.kind === "drawing") && src && !failed) fill = <ImageFill src={src} onFail={() => setFailed(true)} />;
+  else if (item.kind === "video" && src) fill = <VideoFill src={src} fallback={Film} />;
+  else if (item.kind === "svg" && item.svg)
+    fill = (
+      <span className="grid size-full place-items-center bg-white p-5">
+        <img src={svgUrl(item.svg)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
+      </span>
+    );
+  else if (item.head) fill = <TextFill text={item.head} mono={item.category === "code"} />;
+  else if (item.excerpt && !item.heard && (item.kind === "document" || item.kind === "code" || item.kind === "file")) fill = <TextFill text={item.excerpt} mono={item.kind === "code"} />;
+  else fill = <IconFill icon={Icon} tone={item.kind === "audio" || item.kind === "song" ? "audio" : item.side === "made" ? "made" : "sent"} caption={corner || status ? null : extensionOf(item.title)} />;
+
   return (
-    <TileFrame badge={badge(item)} status={status}>
+    <TileFrame badge={corner} status={status}>
       {fill}
     </TileFrame>
   );

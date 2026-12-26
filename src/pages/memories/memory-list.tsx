@@ -51,9 +51,9 @@ const MemoryRow = memo(function MemoryRow({ memory, weekday, birthDate, active, 
           {draft && <DraftBadge className="-my-1 ml-auto shrink-0" />}
         </span>
         {preview && (
-          <span className={cn("flex items-center gap-1.5 text-[13px] leading-5", recordedOnly ? "text-warning" : active ? "text-foreground/85" : "text-muted-foreground")}>
-            {recordedOnly && <Mic className="size-3.5 shrink-0" aria-hidden="true" />}
-            <span className="min-w-0 truncate" title={preview || undefined}>{preview}</span>
+          <span className={cn("flex items-start gap-1.5 text-[13px] leading-5", recordedOnly ? "text-warning" : active ? "text-foreground/85" : "text-muted-foreground")}>
+            {recordedOnly && <Mic className="mt-[3px] size-3.5 shrink-0" aria-hidden="true" />}
+            <span className={cn("min-w-0", !recordedOnly && "truncate")} title={recordedOnly ? undefined : preview || undefined}>{preview}</span>
           </span>
         )}
       </button>
