@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { Box, Grid2x2, RotateCcw } from "lucide-react";
+import { Eye, RotateCcw, Square } from "lucide-react";
 import type { GameView } from "../../../protocol";
 import type { PoolView } from "../../../protocol/PoolView";
 import type { PoolShotView } from "../../../protocol/PoolShotView";
@@ -392,10 +392,10 @@ export default function PoolPane({ game, view, name }: Props) {
         <div className="absolute top-2 right-2 flex gap-1">
           <span className="inline-flex overflow-hidden rounded-lg bg-black/55 ring-1 ring-white/10 backdrop-blur">
             <button type="button" aria-label={w.view3d} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("grid h-7 w-8 place-items-center", mode === "behind" && "bg-white/15")}>
-              <Box className="size-3.5" />
+              <Eye className="size-3.5" />
             </button>
             <button type="button" aria-label={w.viewTop} aria-pressed={mode === "top"} onClick={() => setMode("top")} className={cn("grid h-7 w-8 place-items-center", mode === "top" && "bg-white/15")}>
-              <Grid2x2 className="size-3.5" />
+              <Square className="size-3.5" />
             </button>
           </span>
           <button type="button" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="grid h-7 w-8 place-items-center rounded-lg bg-black/55 ring-1 ring-white/10 backdrop-blur disabled:opacity-40">

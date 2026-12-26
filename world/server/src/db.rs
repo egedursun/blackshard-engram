@@ -445,6 +445,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 20,
         sql: crate::minigames::store::SCHEMA,
     },
+    Migration {
+        version: 21,
+        sql: crate::minigames::store::DISCARD_UNSTARTED,
+    },
 ];
 
 #[derive(Debug)]

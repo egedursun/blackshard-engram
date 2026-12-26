@@ -17,6 +17,7 @@ pub const TOLD_RESULTS: usize = 5;
 pub const ORIGIN: &str = "game";
 pub const STAGE_MS: u64 = 4 * 60 * 60 * 1000;
 pub const DART_START: u32 = 301;
+pub const DART_STARTS: [u32; 2] = [301, 501];
 pub const DART_DARTS: usize = 3;
 pub const DART_BULL_MM: f64 = 6.35;
 pub const DART_OUTER_BULL_MM: f64 = 15.9;

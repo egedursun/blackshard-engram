@@ -14,6 +14,12 @@ use crate::http::{failure, signed_in};
 use crate::text::Code;
 
 #[derive(Deserialize)]
+struct Discard {
+    #[serde(default)]
+    game_id: Option<i64>,
+}
+
+#[derive(Deserialize)]
 struct Answer {
     #[serde(default)]
     conversation_id: Option<i64>,
@@ -23,6 +29,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/game", get(pane).post(start))
         .route("/api/game/move", post(owner_move))
+        .route("/api/game/discard", post(discard))
         .route("/api/game/{verb}", post(act))
         .route("/api/game/offers/{id}/{verb}", post(answer))
 }
@@ -62,6 +69,15 @@ async fn owner_move(State(app): State<Arc<App>>, headers: HeaderMap, body: Resul
     };
     let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
     run(app, move |a| a.game_owner_move(world, &asked)).await
+}
+
+async fn discard(State(app): State<Arc<App>>, headers: HeaderMap, body: Option<Json<Discard>>) -> Response {
+    let world = match world_of(&app, &headers) {
+        Ok(w) => w,
+        Err(r) => return r,
+    };
+    let only = body.and_then(|Json(d)| d.game_id);
+    run(app, move |a| Ok(a.game_discard(world, only))).await
 }
 
 async fn act(State(app): State<Arc<App>>, headers: HeaderMap, Path(verb): Path<String>) -> Response {

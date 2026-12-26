@@ -64,12 +64,39 @@ fn one(conn: &Connection, sql: &str, world: i64) -> Sql<Option<Game>> {
     Ok(state.and_then(read))
 }
 
+pub const DISCARD_UNSTARTED: &str = "
+UPDATE games SET status = 'discarded', winner = NULL, points = 0, told = 1,
+    state = json_set(state, '$.status', 'discarded', '$.outcome', json('null'), '$.pause', json('null'), '$.told', json('true'))
+WHERE status IN ('playing', 'paused', 'over') AND (
+    (kind IN ('chess', 'dama', 'tavla') AND json_array_length(state, '$.board.moves') = 0)
+    OR (kind = 'darts' AND json_array_length(state, '$.board.visits') = 0 AND json_array_length(state, '$.board.visit') = 0)
+    OR (kind = 'pool' AND json_extract(state, '$.board.shots') = 0)
+    OR (kind = 'bowling' AND json_array_length(state, '$.board.cards[0].frames') = 0 AND json_array_length(state, '$.board.cards[1].frames') = 0)
+    OR (kind = 'archery' AND json_array_length(state, '$.board.ends') = 0 AND json_array_length(state, '$.board.end') = 0)
+);
+";
+
 pub fn live(conn: &Connection, world: i64) -> Sql<Option<Game>> {
     one(
         conn,
         "SELECT state FROM games WHERE world_id = ?1 AND status IN ('playing', 'paused') ORDER BY id DESC LIMIT 1",
         world,
     )
+}
+
+pub fn ready(conn: &Connection, world: i64) -> Sql<Option<Game>> {
+    one(
+        conn,
+        "SELECT state FROM games WHERE world_id = ?1 AND status = 'ready' ORDER BY id DESC LIMIT 1",
+        world,
+    )
+}
+
+pub fn current(conn: &Connection, world: i64) -> Sql<Option<Game>> {
+    match live(conn, world)? {
+        Some(g) => Ok(Some(g)),
+        None => ready(conn, world),
+    }
 }
 
 pub fn offer(conn: &Connection, world: i64) -> Sql<Option<Game>> {
@@ -138,16 +165,89 @@ pub fn mark_told(conn: &Connection, games: &[Game]) -> Sql<()> {
 
 pub fn status_of(conn: &Connection, id: i64) -> Sql<Option<GameStatus>> {
     let found: Option<String> = conn.query_row("SELECT status FROM games WHERE id = ?1", [id], |r| r.get(0)).optional()?;
-    Ok(found.and_then(|s| {
-        [
-            GameStatus::Offered,
-            GameStatus::Playing,
-            GameStatus::Paused,
-            GameStatus::Over,
-            GameStatus::Declined,
-            GameStatus::Withdrawn,
-        ]
-        .into_iter()
-        .find(|g| g.as_str() == s)
-    }))
+    Ok(found.and_then(|s| GameStatus::ALL.into_iter().find(|g| g.as_str() == s)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::{migrate, Migration, MIGRATIONS};
+    use crate::minigames::chess::Color;
+    use crate::minigames::skill::Aim;
+
+    fn saved(conn: &Connection, mut game: Game) -> i64 {
+        game.world = 1;
+        insert(conn, &mut game).unwrap()
+    }
+
+    #[test]
+    fn the_migration_discards_every_game_that_never_had_a_move_and_they_stop_counting() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = OFF;").unwrap();
+        let before: Vec<Migration> = MIGRATIONS
+            .iter()
+            .filter(|m| m.version < 21)
+            .map(|m| Migration {
+                version: m.version,
+                sql: m.sql,
+            })
+            .collect();
+        migrate(&conn, None, &before).unwrap();
+        let mut idle = Game::fresh(GameKind::Chess, Color::White, Player::Owner, 1);
+        idle.status = GameStatus::Playing;
+        let idle = saved(&conn, idle);
+        let mut early = Game::fresh(GameKind::Chess, Color::White, Player::Owner, 2);
+        early.status = GameStatus::Playing;
+        early.resign(Player::Owner, 3);
+        let early = saved(&conn, early);
+        let mut played = Game::fresh(GameKind::Chess, Color::White, Player::Owner, 4);
+        played.status = GameStatus::Playing;
+        played.play("e4").unwrap();
+        played.resign(Player::Engram, 5);
+        let played = saved(&conn, played);
+        let mut pool = Game::fresh(GameKind::Pool, Color::White, Player::Owner, 6);
+        pool.status = GameStatus::Paused;
+        let pool = saved(&conn, pool);
+        let mut darts = Game::fresh(GameKind::Darts, Color::White, Player::Owner, 7);
+        darts.status = GameStatus::Playing;
+        darts
+            .shoot(
+                Aim {
+                    x: 0.0,
+                    y: 0.0,
+                    power: 0.65,
+                    spin: 0.0,
+                },
+                crate::minigames::skill::More::default(),
+                None,
+            )
+            .unwrap();
+        let darts = saved(&conn, darts);
+        let mut offer = Game::fresh(GameKind::Tavla, Color::White, Player::Engram, 8);
+        offer.status = GameStatus::Offered;
+        let offer = saved(&conn, offer);
+        assert_eq!(score(&conn, 1, GameKind::Chess).unwrap(), Score { owner: 1, engram: 1, draws: 0 });
+        migrate(&conn, None, MIGRATIONS).unwrap();
+        let status = |id: i64| status_of(&conn, id).unwrap().unwrap();
+        assert_eq!(status(idle), GameStatus::Discarded);
+        assert_eq!(status(early), GameStatus::Discarded, "a resignation before any move gives nobody a point");
+        assert_eq!(status(played), GameStatus::Over);
+        assert_eq!(status(pool), GameStatus::Discarded);
+        assert_eq!(status(darts), GameStatus::Playing);
+        assert_eq!(status(offer), GameStatus::Offered);
+        let read = by_id(&conn, 1, early).unwrap().unwrap();
+        assert_eq!(
+            (read.status, read.outcome, read.told),
+            (GameStatus::Discarded, None, true),
+            "the stored state agrees with the column"
+        );
+        assert_eq!(score(&conn, 1, GameKind::Chess).unwrap(), Score { owner: 1, engram: 0, draws: 0 });
+        assert_eq!(played_count(&conn, 1, GameKind::Chess), 1);
+        assert!(live(&conn, 1).unwrap().is_some_and(|g| g.id == darts));
+        assert!(untold(&conn, 1, 10).unwrap().iter().all(|g| g.id == played));
+    }
+
+    fn played_count(conn: &Connection, world: i64, kind: GameKind) -> i64 {
+        played(conn, world, kind).unwrap()
+    }
 }

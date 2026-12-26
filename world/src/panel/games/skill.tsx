@@ -18,7 +18,7 @@ function percent(v: number): string {
 
 function Controls({ game, w, kind, children, onShoot, playing }: { game: GameView; w: GameWords; kind: string; children: ReactNode; onShoot: () => void; playing: boolean }) {
   const busy = useGame((s) => s.busy);
-  const mine = game.turn === "owner" && game.status === "playing";
+  const mine = game.turn === "owner" && (game.status === "playing" || game.status === "ready");
   if (!mine) return null;
   return (
     <div data-skill-controls className="mt-3 space-y-2.5 rounded-xl bg-background/40 p-3 ring-1 ring-border/70">
