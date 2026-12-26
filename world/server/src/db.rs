@@ -457,7 +457,7 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: crate::minigames::store::SCHEMA,
     },
     Migration {
-        version: 21,
+        version: 22,
         sql: SCHEMA_SPEAKERS,
     },
 ];
