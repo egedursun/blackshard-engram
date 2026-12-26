@@ -14517,7 +14517,7 @@
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places all 167 items and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
