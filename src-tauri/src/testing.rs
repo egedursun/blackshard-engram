@@ -9,6 +9,16 @@ pub const PROFILE: &str = "0123456789abcdef0123456789abcdef";
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+pub fn within_one_day<T>(mut work: impl FnMut() -> T) -> T {
+    loop {
+        let day = (chrono::Local::now().date_naive(), chrono::Utc::now().date_naive());
+        let done = work();
+        if (chrono::Local::now().date_naive(), chrono::Utc::now().date_naive()) == day {
+            return done;
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct TempDir {
     path: PathBuf,
