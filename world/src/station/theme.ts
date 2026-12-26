@@ -216,6 +216,9 @@ export const STATION_TONES = {
     basin: "#3d5a4f",
     rod: "#c49a6a",
     line: "#e9eef4",
+    grip: "#7a5634",
+    reel: "#3c4654",
+    float: ["#e0483c", "#f4f1ea"],
     tackle: "#2f7f6a",
     details: {
       "kamp patikasi": "#b39770",

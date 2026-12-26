@@ -179,7 +179,7 @@ export const KAMP = {
   stand: { h: 0.8, leg: 0.05, jerry: [0.36, 0.42, 0.24] },
   tent: { ridge: 1.35, peg: 0.12, inset: 0.15, wall: 6, door: 0.9, cloth: 0.04 },
   bag: { w: 0.7, h: 0.12, len: 1.5 },
-  rod: { len: 1.7, tilt: 0.28 },
+  rod: { len: 1.7, tilt: 0.28, butt: 0.3 },
   lake: { rim: 0.42, wall: 0.4, step: 0.35, drop: 0.12, level: 0.3, floor: 0.04, reeds: 6, rocks: 8 },
   jetty: { w: 1.2, len: 2.6 },
   canoe: { len: 2.2, w: 0.55, h: 0.3 },
@@ -215,6 +215,15 @@ export const GALERI = {
   lattice: { cells: 2, bar: 0.05, size: 0.8 },
   figure: { leg: 0.62, torso: 0.5, lean: 0.16 },
 };
+
+export const STATION_SEATS: Record<string, { height: number; z: number; front: number; feet: number; turn: boolean; edge: number }> = {
+  "park banki": { height: 0.47, z: 0.03, front: 0.34, feet: 0.46, turn: true, edge: 0.16 },
+  "gun batimi banki": { height: 0.48, z: 0.02, front: 0.34, feet: 0.5, turn: true, edge: 0.27 },
+  "galeri banki": { height: 0.48, z: 0.02, front: 0.34, feet: 0.5, turn: true, edge: 0.27 },
+  "kamp sandalyesi": { height: 0.46, z: 0.03, front: 0.36, feet: 0.44, turn: false, edge: 0 },
+};
+
+export const VIEW_HEIGHTS: Record<string, number> = { "yapay ufuk": 2.2, "park goleti": 0.2, "kamp atesi": 0.45, "kamp golu": 0.2, lagun: 0.2, "galeri panosu": 1.3, "anit heykel": 1.7, heykel: 1.3, "kule heykel": 1.4, "kafes heykel": 1.2, "figur heykel": 1.4 };
 
 export const STATION_VIEWS: { seats: Record<string, string[]>; spots: Record<string, string[]> } = {
   seats: { "gun batimi banki": ["yapay ufuk"], "park banki": ["park goleti"], "plaj sezlongu": ["yapay ufuk"], "kamp sandalyesi": ["kamp atesi"], "yildiz sezlongu": ["kamp golu"], "galeri banki": ["galeri panosu", "anit heykel"] },

@@ -3,7 +3,7 @@ use std::collections::{BinaryHeap, VecDeque};
 
 use crate::layout::Rect;
 use crate::protocol::Point;
-use crate::rules::RULES;
+use crate::rules::{RULES, SEGMENT_PROBE_CELLS};
 
 const DIRS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 const EPS: f64 = 1e-9;
@@ -229,6 +229,17 @@ impl Grid {
     }
 
     pub fn segment_clear(&self, a: Point, b: Point) -> bool {
+        let n = (distance(a, b) / (self.step * SEGMENT_PROBE_CELLS)).ceil() as usize;
+        for k in 1..n {
+            let t = k as f64 / n as f64;
+            let p = Point {
+                x: a.x + (b.x - a.x) * t,
+                y: a.y + (b.y - a.y) * t,
+            };
+            if self.clearance(p) < self.radius - EPS {
+                return false;
+            }
+        }
         self.segment_clearance(a, b) >= self.radius - EPS
     }
 

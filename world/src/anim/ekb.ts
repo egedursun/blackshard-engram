@@ -156,6 +156,15 @@ export const EXTRA_IDS: EkbLine[] = [
   { id: "kafe_sit", group: "activity", item: "kafe masasi", section: "B.1" },
   { id: "terrace_sit", group: "activity", item: "teras masasi", section: "B.1" },
   { id: "restaurant_sit", group: "activity", item: "restoran masasi", section: "B.1" },
+  { id: "park_bench", group: "idle_time", item: "park banki", section: "B.1" },
+  { id: "sunset_bench", group: "idle_time", item: "gun batimi banki", section: "B.1" },
+  { id: "gallery_bench", group: "idle_time", item: "galeri banki", section: "B.1" },
+  { id: "campfire", group: "idle_time", item: "kamp sandalyesi", section: "B.1" },
+  { id: "sculpture_view", group: "idle_time", item: "sergi noktasi", section: "B.1" },
+  { id: "fishing", group: "idle_time", item: "balik tutma yeri", section: "B.1" },
+  { id: "beach_lounger", group: "idle_time", item: "plaj sezlongu", section: "B.1" },
+  { id: "park_lounger", group: "idle_time", item: "park sezlongu", section: "B.1" },
+  { id: "star_lounger", group: "idle_time", item: "yildiz sezlongu", section: "B.1" },
 ];
 
 export const CONTINUES = ["result_page"];
@@ -174,4 +183,7 @@ export const MULTI_STOP: Record<string, string[]> = {
   tea: ["samovar", "samovar.alt", "samovar"],
   turkish_coffee: ["sand_stove", "sand_stove.alt", "sand_stove"],
   ice_cream: ["ice_cream_counter", "ice_cream_counter.alt"],
+  beach_lounger: ["plaj sezlongu.alt"],
+  park_lounger: ["park sezlongu.alt"],
+  star_lounger: ["yildiz sezlongu.alt"],
 };

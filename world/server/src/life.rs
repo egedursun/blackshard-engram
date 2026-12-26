@@ -30,7 +30,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 35] = [
+pub const LEISURE: [(&str, &str); 45] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -66,11 +66,23 @@ pub const LEISURE: [(&str, &str); 35] = [
     ("tea", "samovar"),
     ("turkish_coffee", "sand_stove"),
     ("ice_cream", "ice_cream_counter"),
+    ("park_bench", "park banki"),
+    ("park_lounger", "park sezlongu"),
+    ("sunset_bench", "gun batimi banki"),
+    ("beach_lounger", "plaj sezlongu"),
+    ("campfire", "kamp sandalyesi"),
+    ("fishing", "balik tutma yeri"),
+    ("star_lounger", "yildiz sezlongu"),
+    ("gallery_bench", "galeri banki"),
+    ("sculpture_view", "sergi noktasi"),
+    ("cafe", "kafe masasi"),
 ];
+
+pub const ANIMS: [(&str, &str); 1] = [("cafe", "kafe_sit")];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
-pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 11] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
     ("read.bed", &[("bed", true)]),
@@ -79,6 +91,9 @@ pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
     ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
     ("turkish_coffee", &[("sand_stove", false), ("sand_stove", true), ("sand_stove", false)]),
     ("ice_cream", &[("ice_cream_counter", false), ("ice_cream_counter", true)]),
+    ("park_lounger", &[("park sezlongu", true)]),
+    ("beach_lounger", &[("plaj sezlongu", true)]),
+    ("star_lounger", &[("yildiz sezlongu", true)]),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,7 +175,7 @@ pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
         Some(v) if name == EXERCISE || name == NAP => format!("{name}.{v}"),
         Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
-        _ => name.to_string(),
+        _ => ANIMS.iter().find(|(k, _)| *k == name).map_or_else(|| name.to_string(), |(_, a)| a.to_string()),
     }
 }
 
@@ -364,7 +379,8 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
 }
 
 pub fn copies(item: &str) -> Vec<&'static Item> {
-    house().raw.items.iter().filter(|i| i.item == item).collect()
+    let h = house();
+    h.raw.items.iter().chain(h.station.items.iter()).filter(|i| i.item == item).collect()
 }
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
@@ -793,7 +809,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 43);
+        assert_eq!(all.len(), 53);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -879,6 +895,27 @@ mod tests {
         assert_eq!(stops("ice_cream", ice), vec![point(ice.stand), point(ice.alt.as_ref().unwrap().stand)]);
         let bench = house().copies_of("bench").nth(3).unwrap();
         assert_eq!(stops("bench", bench), vec![point(bench.stand)]);
+        for (kind, item) in [
+            ("beach_lounger", "plaj sezlongu"),
+            ("park_lounger", "park sezlongu"),
+            ("star_lounger", "yildiz sezlongu"),
+        ] {
+            for copy in house().copies_of(item) {
+                assert_eq!(stops(kind, copy), vec![point(copy.alt.as_ref().unwrap().stand)], "{}", copy.id);
+            }
+        }
+        let fishing = house().copies_of("balik tutma yeri").next().unwrap();
+        assert_eq!(stops("fishing", fishing), vec![point(fishing.stand)]);
+    }
+
+    #[test]
+    fn the_station_pastimes_run_on_station_items_and_the_cafe_sits_at_a_table() {
+        for (name, item) in LEISURE.iter().skip(35) {
+            assert!(house().copies_of(item).next().is_some(), "{name}: {item}");
+            assert!(copies(item).iter().all(|c| house().on_station(point(c.stand))), "{name}");
+        }
+        assert_eq!(anim_of("cafe", None), "kafe_sit");
+        assert_eq!(anim_of("fishing", None), "fishing");
     }
 
     #[test]

@@ -176,8 +176,8 @@ export function park(v, at, gates) {
   item("piknik ortusu", "piknik örtüsü", pk(6.4, 2.9, 8.4, 4.5), "south");
   item("piknik ortusu", "piknik örtüsü", pk(0.9, 6.4, 2.9, 8.0), "north");
   item("cim", "çimenlik", pk(2.5, 8.9, 4.5, 9.9), "east");
-  item("park sezlongu", "şezlong", pk(6.2, 6.3, 6.9, 8.2), "south");
-  item("park sezlongu", "şezlong", pk(7.3, 6.3, 8.0, 8.2), "south");
+  item("park sezlongu", "şezlong", pk(5.7, 6.3, 6.4, 8.2), "south");
+  item("park sezlongu", "şezlong", pk(7.1, 6.3, 7.8, 8.2), "south");
   const stones = (a0, b0, a1, b1) => {
     const along = a1 - a0 >= b1 - b0;
     const len = along ? a1 - a0 : b1 - b0;

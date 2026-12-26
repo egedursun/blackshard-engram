@@ -52,15 +52,15 @@ export function plaj(v, at, gates) {
   deco("palmiye", [6.0, H - 3.8, 7.4, H - 2.4]);
   deco("palmiye", [7.7, H - 2.1, 9.1, H - 0.7]);
 
-  for (const y of [0.9, 3.9, 6.9, 9.9]) shade(10.5, y);
+  for (const y of [1.2, 4.2, 7.2, 10.2]) shade(10.5, y);
   deco("palmiye", [10.6, 13.6, 12.0, 15.0]);
   deco("kum tepesi", [10.4, 15.2, 12.6, 16.6]);
   item("kumdan kale", "kumdan kale", [10.8, 17.4, 12.0, 18.6], "south");
   item("plaj havlusu", "plaj havlusu", [10.6, 19.6, 12.5, 20.5], "west");
   item("plaj havlusu", "plaj havlusu", [10.6, 21.0, 12.5, 21.9], "west");
   deco("plaj semsiyesi", [11.2, 22.3, 11.9, 23.0]);
-  item("plaj havlusu", "plaj havlusu", [10.6, 23.4, 12.5, 24.3], "east");
-  item("plaj havlusu", "plaj havlusu", [10.6, 24.8, 12.5, 25.7], "east");
+  item("plaj havlusu", "plaj havlusu", [10.6, 23.15, 12.5, 24.05], "east");
+  item("plaj havlusu", "plaj havlusu", [10.6, 24.4, 12.5, 25.3], "east");
   shade(10.5, 26.0);
   deco("kum tepesi", [7.6, H - 4.4, 9.6, H - 2.3]);
   deco("palmiye", [10.6, H - 1.75, 12.0, H - 0.35]);
@@ -94,7 +94,7 @@ export function plaj(v, at, gates) {
   deco("palmiye", [25.6, 0.6, 27.0, 2.0]);
   deco("cankurtaran kulesi", [23.1, ey[1] + 0.9, 24.5, ey[1] + 2.3], "west");
   deco("palmiye", [25.6, ey[1] + 0.9, 27.0, ey[1] + 2.3]);
-  for (const y of [21.0, 25.0, 28.4]) shade(23.3, y);
+  for (const y of [20.6, 24.6, 27.6]) shade(23.3, y);
   deco("plaj bar masasi", [24.4, 7.5, 25.8, 8.3]);
   deco("palmiye", [25.7, 21.6, W - 0.4, 23.0]);
   deco("palmiye", [25.7, 25.8, W - 0.4, 27.2]);

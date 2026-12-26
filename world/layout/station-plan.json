@@ -7,6 +7,7 @@
  "paving": 2.6,
  "gate": 2.4,
  "venue_edge": 0.3,
+ "lounge": { "kinds": ["plaj sezlongu", "park sezlongu", "yildiz sezlongu"], "hip": 0.12, "gap": 0.3, "clear": 0.4, "camera": [0.7071, 0.7071] },
  "bridge": { "between": ["kutuphane", "komuta"], "door": 1.4, "width": 2.4, "rail": 0.1 },
  "hull": { "wall": 0.2 },
  "north": [

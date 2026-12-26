@@ -186,6 +186,15 @@
     {"id": "codex", "group": "tool", "item": "hacker_station", "turn": 2.5, "enter": 2.6, "exit": 2.6, "held": null},
     {"id": "kafe_sit", "group": "activity", "item": "kafe masasi", "enter": 2.6, "loop": 6, "exit": 2.6, "held": null},
     {"id": "terrace_sit", "group": "activity", "item": "teras masasi", "enter": 2.6, "loop": 6, "exit": 2.6, "held": null},
-    {"id": "restaurant_sit", "group": "activity", "item": "restoran masasi", "enter": 2.6, "loop": 6, "exit": 2.6, "held": null}
+    {"id": "restaurant_sit", "group": "activity", "item": "restoran masasi", "enter": 2.6, "loop": 6, "exit": 2.6, "held": null},
+    {"id": "park_bench", "group": "idle_time", "item": "park banki", "enter": 2.2, "loop": 9, "exit": 2.2, "held": null},
+    {"id": "sunset_bench", "group": "idle_time", "item": "gun batimi banki", "enter": 2.2, "loop": 9, "exit": 2.2, "held": null},
+    {"id": "gallery_bench", "group": "idle_time", "item": "galeri banki", "enter": 2.2, "loop": 9, "exit": 2.2, "held": null},
+    {"id": "campfire", "group": "idle_time", "item": "kamp sandalyesi", "enter": 2.2, "loop": 8, "exit": 2.2, "held": null},
+    {"id": "sculpture_view", "group": "idle_time", "item": "sergi noktasi", "enter": 0.8, "loop": 10, "exit": 1, "held": null},
+    {"id": "fishing", "group": "idle_time", "item": "balik tutma yeri", "enter": 2.4, "loop": 12, "exit": 2.4, "held": "fishing_rod"},
+    {"id": "beach_lounger", "group": "idle_time", "item": "plaj sezlongu", "enter": 3, "loop": 10, "exit": 3.6, "held": null, "stops": ["plaj sezlongu.alt"]},
+    {"id": "park_lounger", "group": "idle_time", "item": "park sezlongu", "enter": 3, "loop": 10, "exit": 3.6, "held": null, "stops": ["park sezlongu.alt"]},
+    {"id": "star_lounger", "group": "idle_time", "item": "yildiz sezlongu", "enter": 3, "loop": 10, "exit": 3.6, "held": null, "stops": ["yildiz sezlongu.alt"]}
   ]
 }

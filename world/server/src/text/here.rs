@@ -36,12 +36,36 @@ pub const ROOMS: [Room; 23] = [
     place("oyun", ("Oyun odasındayım.", "I am in the game room."), ("oyun odası", "game room")),
     place("sinema", ("Sinema odasındayım.", "I am in the cinema room."), ("sinema odası", "cinema room")),
     place("hobi", ("Hobi odasındayım.", "I am in the hobby room."), ("hobi odası", "hobby room")),
-    place("kafe", ("İstasyonda, kafe sokaktayım.", "I am in the station, on the café street."), ("kafe sokak", "café street")),
-    place("park", ("İstasyonda, kubbe parktayım.", "I am in the station, in the dome park."), ("kubbe park", "dome park")),
-    place("kamp", ("İstasyonda, kamp kubbesindeyim.", "I am in the station, in the camp dome."), ("kamp kubbesi", "camp dome")),
-    place("plaj", ("İstasyonda, yapay plajdayım.", "I am in the station, on the artificial beach."), ("yapay plaj", "artificial beach")),
-    place("galeri", ("İstasyonda, heykel bahçesindeyim.", "I am in the station, in the sculpture garden."), ("heykel bahçesi", "sculpture garden")),
-    place(STATION, ("İstasyonda, bir yoldayım.", "I am in the station, on a path."), ("istasyon yolu", "station path")),
+    place(
+        "kafe",
+        ("İstasyonda, kafe sokaktayım.", "I am in the station, on the café street."),
+        ("kafe sokak", "café street"),
+    ),
+    place(
+        "park",
+        ("İstasyonda, kubbe parktayım.", "I am in the station, in the dome park."),
+        ("kubbe park", "dome park"),
+    ),
+    place(
+        "kamp",
+        ("İstasyonda, kamp kubbesindeyim.", "I am in the station, in the camp dome."),
+        ("kamp kubbesi", "camp dome"),
+    ),
+    place(
+        "plaj",
+        ("İstasyonda, yapay plajdayım.", "I am in the station, on the artificial beach."),
+        ("yapay plaj", "artificial beach"),
+    ),
+    place(
+        "galeri",
+        ("İstasyonda, heykel bahçesindeyim.", "I am in the station, in the sculpture garden."),
+        ("heykel bahçesi", "sculpture garden"),
+    ),
+    place(
+        STATION,
+        ("İstasyonda, bir yoldayım.", "I am in the station, on a path."),
+        ("istasyon yolu", "station path"),
+    ),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
@@ -116,7 +140,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 42] = [
+pub const DOING: [(&str, &str, &str); 52] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -167,6 +191,32 @@ pub const DOING: [(&str, &str, &str); 42] = [
         "I am making Turkish coffee on hot sand and drinking it",
     ),
     ("ice_cream", "terasta dondurma yiyorum", "I am having ice cream on the terrace"),
+    (
+        "park_bench",
+        "parkta bankta oturup göleti izliyorum",
+        "I am sitting on a park bench watching the pond",
+    ),
+    ("park_lounger", "parkta şezlongda uzanıyorum", "I am lying on a lounger in the park"),
+    ("sunset_bench", "plajda gün batımını izliyorum", "I am watching the sunset on the beach"),
+    ("beach_lounger", "plajda şezlongda güneşleniyorum", "I am sunbathing on a beach lounger"),
+    ("campfire", "kamp ateşinin başında ısınıyorum", "I am warming up by the campfire"),
+    ("fishing", "kamp gölünde balık tutuyorum", "I am fishing in the camp lake"),
+    (
+        "star_lounger",
+        "kampta şezlongda yıldızları izliyorum",
+        "I am watching the stars from a lounger at the camp",
+    ),
+    (
+        "gallery_bench",
+        "galeride bankta oturup sergiyi izliyorum",
+        "I am sitting on a gallery bench taking in the exhibition",
+    ),
+    (
+        "sculpture_view",
+        "sergi bahçesinde bir heykeli inceliyorum",
+        "I am studying a sculpture in the sculpture garden",
+    ),
+    ("cafe", "kafede bir masada oturuyorum", "I am sitting at a table in the café"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

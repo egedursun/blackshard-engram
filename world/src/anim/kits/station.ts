@@ -3,6 +3,9 @@ import { body, spotOf } from "./kit";
 import { deskChair, deskMove, type DeskOpts } from "./review/common";
 import { spot } from "../spots";
 import type { Ctx, FxUpdate, Kit, Live, MoveDef } from "./types";
+import { campfire, galleryBench, parkBench, sunsetBench } from "./station/seats";
+import { fishFx, fishing, sculptureView } from "./station/spots";
+import { beachLounger, parkLounger, starLounger } from "./station/lounger";
 
 export const STATION_SIT = {
   loop: 6,
@@ -40,4 +43,13 @@ export const KITS: Kit[] = [
   { kind: "kafe masasi", moves: [sit("kafe_sit", "kafe masasi")], fx: chairFx },
   { kind: "teras masasi", moves: [sit("terrace_sit", "teras masasi")], fx: chairFx },
   { kind: "restoran masasi", moves: [sit("restaurant_sit", "restoran masasi")], fx: chairFx },
+  { kind: "park banki", moves: [parkBench] },
+  { kind: "gun batimi banki", moves: [sunsetBench] },
+  { kind: "galeri banki", moves: [galleryBench] },
+  { kind: "kamp sandalyesi", moves: [campfire] },
+  { kind: "sergi noktasi", moves: [sculptureView] },
+  { kind: "balik tutma yeri", moves: [fishing], fx: fishFx },
+  { kind: "plaj sezlongu", moves: [beachLounger] },
+  { kind: "park sezlongu", moves: [parkLounger] },
+  { kind: "yildiz sezlongu", moves: [starLounger] },
 ];

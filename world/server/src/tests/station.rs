@@ -5,12 +5,18 @@ use crate::protocol::Point;
 use crate::text::here::STATION;
 
 fn centre(r: Rect) -> Point {
-    Point { x: (r[0] + r[2]) / 2.0, y: (r[1] + r[3]) / 2.0 }
+    Point {
+        x: (r[0] + r[2]) / 2.0,
+        y: (r[1] + r[3]) / 2.0,
+    }
 }
 
 fn indoors() -> Point {
     let door = house().station.airlock.door;
-    Point { x: (door[0] + door[2]) / 2.0, y: door[3] + 1.0 }
+    Point {
+        x: (door[0] + door[2]) / 2.0,
+        y: door[3] + 1.0,
+    }
 }
 
 fn crosses_door(path: &[Point], door: Rect) -> bool {
@@ -49,7 +55,10 @@ fn every_venue_gate_is_walked_to_from_the_house_through_the_airlock() {
                 _ => (1.0, 0.0),
             };
             let toward = Point { x: at.x + dx, y: at.y + dy };
-            let path = h.grid.route(start, toward).unwrap_or_else(|| panic!("{id}: no route from the house to its gate at {at:?}"));
+            let path = h
+                .grid
+                .route(start, toward)
+                .unwrap_or_else(|| panic!("{id}: no route from the house to its gate at {at:?}"));
             assert!(crosses_door(&path, door), "{id}: the walk leaves through the airlock");
             assert!(length(&path) < 80.0, "{id}: a {:.1} m walk stays short", length(&path));
             assert_eq!(region(toward), id, "{id}: the gate leads into the venue");
@@ -68,7 +77,13 @@ fn station_paths_and_the_bridge_read_as_the_station_and_the_house_keeps_its_room
     }
     assert_eq!(region(centre(h.station.airlock.bridge)), STATION);
     let salon = &h.raw.rooms["salon"];
-    assert_eq!(region(Point { x: salon.x + salon.w / 2.0, y: salon.y + salon.h / 2.0 }), "salon");
+    assert_eq!(
+        region(Point {
+            x: salon.x + salon.w / 2.0,
+            y: salon.y + salon.h / 2.0
+        }),
+        "salon"
+    );
 }
 
 #[test]

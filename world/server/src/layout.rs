@@ -213,11 +213,11 @@ pub fn house() -> &'static House {
 
 impl House {
     pub fn copies_of<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = &'a Item> + 'a {
-        self.raw.items.iter().filter(move |i| i.item == kind)
+        self.raw.items.iter().chain(self.station.items.iter()).filter(move |i| i.item == kind)
     }
 
     pub fn item(&self, id: &str) -> Option<&Item> {
-        self.raw.items.iter().find(|i| i.id == id)
+        self.raw.items.iter().chain(self.station.items.iter()).find(|i| i.id == id)
     }
 
     pub fn venue_at(&self, p: Point) -> Option<&Venue> {
@@ -225,6 +225,10 @@ impl House {
     }
 
     pub fn on_station(&self, p: Point) -> bool {
-        self.station.deck.iter().chain(std::iter::once(&self.station.airlock.bridge)).any(|r| inside(p, *r))
+        self.station
+            .deck
+            .iter()
+            .chain(std::iter::once(&self.station.airlock.bridge))
+            .any(|r| inside(p, *r))
     }
 }

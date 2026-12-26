@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 35] = [
+const PASTIMES: [(&str, &str, u64); 45] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -58,9 +58,36 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("tea", "samovar", 120),
     ("turkish_coffee", "sand_stove", 120),
     ("ice_cream", "ice_cream_counter", 60),
+    ("park_bench", "park banki", 60),
+    ("park_lounger", "park sezlongu", 60),
+    ("sunset_bench", "gun batimi banki", 60),
+    ("beach_lounger", "plaj sezlongu", 90),
+    ("campfire", "kamp sandalyesi", 90),
+    ("fishing", "balik tutma yeri", 120),
+    ("star_lounger", "yildiz sezlongu", 90),
+    ("gallery_bench", "galeri banki", 60),
+    ("sculpture_view", "sergi noktasi", 30),
+    ("cafe", "kafe masasi", 60),
 ];
 
-const MANY: [&str; 7] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden"];
+const MANY: [&str; 16] = [
+    "showcase",
+    "gallery",
+    "window_seat",
+    "bench",
+    "console",
+    "planter",
+    "garden",
+    "park_bench",
+    "park_lounger",
+    "sunset_bench",
+    "beach_lounger",
+    "campfire",
+    "star_lounger",
+    "gallery_bench",
+    "sculpture_view",
+    "cafe",
+];
 
 const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
     ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),

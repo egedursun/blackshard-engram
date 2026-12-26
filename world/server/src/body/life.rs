@@ -2316,7 +2316,7 @@ mod tests {
     }
 
     fn room_of(item: &str) -> String {
-        house().raw.items.iter().find(|i| i.id == item).map(|i| i.room.clone()).unwrap_or_default()
+        house().item(item).map(|i| i.room.clone()).unwrap_or_default()
     }
 
     fn room_at(p: Point) -> String {

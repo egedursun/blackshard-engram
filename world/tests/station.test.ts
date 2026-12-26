@@ -94,6 +94,10 @@ describe("the station plan", () => {
       const end = snapToFree(g, { x, y }, reach);
       expect(end, `${i.id} has no free cell beside its stand`).not.toBeNull();
       expect(findPath(g, start, end!), `${i.id} cannot be walked to`).not.toBeNull();
+      if (!i.alt) continue;
+      const side = snapToFree(g, { x: i.alt.stand[0], y: i.alt.stand[1] }, step);
+      expect(side, `${i.id} has no free cell beside its side stand`).not.toBeNull();
+      expect(findPath(g, start, side!), `${i.id} side stand cannot be walked to`).not.toBeNull();
     }
   });
 
