@@ -66,12 +66,12 @@ describe("who is writing", () => {
     expect(r.$("[data-speaker]")!.textContent).toContain("Deniz");
     expect(r.$("[data-speaker]")!.getAttribute("title")).toBe("Deniz · sen belirledin");
     expect(r.$('[data-conversation="1"] [data-row-speaker]')!.textContent).toContain("Deniz");
-    expect(r.$('[data-conversation="2"] [data-row-speaker]')!.getAttribute("title")).toBe("Valencio · ajanın konuşmadan çıkardı");
+    expect(r.$('[data-conversation="2"] [data-row-speaker]')!.getAttribute("title")).toBe("Valencio · engramın konuşmadan çıkardı");
     await act(() => r.c.select(2));
     await settle();
     expect(r.$("[data-speaker]")!.textContent).toContain("Valencio");
     expect(r.$("[data-speaker]")!.getAttribute("data-speaker-source")).toBe("agent");
-    fireEvent.click(await menuFor("Valencio · ajanın konuşmadan çıkardı"));
+    fireEvent.click(await menuFor("Valencio · engramın konuşmadan çıkardı"));
     await settle();
     const field = screen.getByRole("textbox", { name: "Yazanın adı soyadı" }) as HTMLInputElement;
     expect(field.value).toBe("Valencio");
@@ -80,7 +80,7 @@ describe("who is writing", () => {
     await settle();
     expect(r.$("[data-speaker-field]")).toBeNull();
     expect(r.api.setSpeaker).not.toHaveBeenCalled();
-    fireEvent.click(await menuFor("Valencio · ajanın konuşmadan çıkardı"));
+    fireEvent.click(await menuFor("Valencio · engramın konuşmadan çıkardı"));
     await settle();
     fireEvent.change(screen.getByRole("textbox", { name: "Yazanın adı soyadı" }), { target: { value: "Kumsal" } });
     fireEvent.submit(r.$("[data-speaker-field]")!);

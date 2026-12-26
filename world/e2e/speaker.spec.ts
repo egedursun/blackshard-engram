@@ -7,8 +7,8 @@ import { t } from "../src/panel/strings";
 import { Control, info } from "./world";
 
 const WORDS = {
-  tr: { ask: "Kimsin?", remembered: "Kumsal olarak hatırlanacak", byUser: "Kumsal · sen belirledin", byAgent: "Valencio · ajanın konuşmadan çıkardı", button: "Yazanın adı" },
-  en: { ask: "Who are you?", remembered: "Will be remembered as Kumsal", byUser: "Kumsal · set by you", byAgent: "Valencio · your agent worked it out from the conversation", button: "Name of the person writing" },
+  tr: { ask: "Kimsin?", remembered: "Kumsal olarak hatırlanacak", byUser: "Kumsal · sen belirledin", byAgent: "Valencio · engramın konuşmadan çıkardı", button: "Yazanın adı" },
+  en: { ask: "Who are you?", remembered: "Will be remembered as Kumsal", byUser: "Kumsal · set by you", byAgent: "Valencio · your engram worked it out from the conversation", button: "Name of the person writing" },
 } as const;
 
 const shots = process.env.ENGRAM_WORLD_SHOTS;
