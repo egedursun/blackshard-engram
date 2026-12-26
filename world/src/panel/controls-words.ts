@@ -207,7 +207,7 @@ const tr = (agent: string, named: boolean): Words => ({
     defaultBody: "Bugünkü sohbet: her şeyi bilir, araçların senin ayarlarınla çalışır.",
     noCard: "Kartı henüz yazılmadı",
     noCardHint: "Kartı BlackShard'da, Collective'deki Specter'lar sekmesinden yazılır.",
-    noEngrave: "Ana Engrave yazılınca Specter'larını burada deneyebilirsin. Şimdilik yalnızca Varsayılan seçilebilir.",
+    noEngrave: "Ana Engrav kartı yazılınca Specter'larını burada deneyebilirsin. Şimdilik yalnızca Varsayılan seçilebilir.",
     whileOn: (name: string) => `${name} seçiliyken`,
     memory: "Yalnızca bu Specter'ın alanlarını ve görebildiği kayıtları bilir. Kendin anlattıkların ona görünmez.",
     toolsOff: "Çalışma alanı kapalı: kabuk ve dosyalar, ekran, görevler, tetikleyiciler, yardımcılar, ses dinleme ve dış sunucular kapalı.",
