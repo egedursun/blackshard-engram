@@ -79,7 +79,7 @@ function cued(base: ItemFx, other: ItemFx): ItemFx {
   return { ...base, flash: Math.max(base.flash, other.flash), lock: Math.max(base.lock, other.lock), lit: Math.max(base.lit, other.lit) };
 }
 
-export function buildWorld(hider: Hider | null): World {
+export function buildWorld(hider: Hider | null, options: { reducedMotion?: boolean } = {}): World {
   const group = new THREE.Group();
   group.name = "world.live";
   const bodies = new Map<string, Body>();
@@ -127,6 +127,7 @@ export function buildWorld(hider: Hider | null): World {
     b.drawn = key;
     group.remove(b.rig.root);
     b.rig = buildRig(dressedLook(body, b.worn), { merged: true });
+    b.marks.setHead(b.rig.headTop);
     group.add(b.rig.root);
   };
   const world: World = {
@@ -138,7 +139,8 @@ export function buildWorld(hider: Hider | null): World {
       world.remove(name);
       const rig = actor.robot ? robotRig() : buildRig(lookFor(look ?? actor.body), { merged: true });
       const held = heldLayer();
-      const marks = markLayer();
+      const marks = markLayer({ reducedMotion: options.reducedMotion });
+      marks.setHead(rig.headTop);
       const title = titleLayer();
       group.add(rig.root, held.group, marks.group, title.group);
       const b: Body = { name, actor, rig, held, marks, title, last: null, look, worn: null, drawn: actor.robot ? "" : drawnKey(look ?? actor.body, null) };
@@ -188,7 +190,10 @@ export function buildWorld(hider: Hider | null): World {
     },
     frameMarks(view) {
       setFxView(view);
-      for (const b of bodies.values()) b.marks.frame(view);
+      for (const b of bodies.values()) {
+        b.marks.frame(view);
+        b.title.clear(b.marks.top());
+      }
       capsules.frame(view);
     },
     remove(name) {
@@ -245,6 +250,7 @@ export function buildWorld(hider: Hider | null): World {
         b.marks.update(af, t);
         b.title.set(b.actor.robot ? (cues?.titles.get(b.name) ?? null) : null);
         b.title.update(af);
+        b.title.clear(b.marks.top());
         for (const i of af.items) {
           const prev = fx.get(i.id);
           if (!prev || driving(i) > driving(prev)) {

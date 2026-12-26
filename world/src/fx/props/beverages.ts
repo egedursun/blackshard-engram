@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, mat, put } from "../../items/kit";
+import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import { BEVERAGES, CORNER_WINES, VESSELS, type Poured, type Vessel } from "../../items/beverages";
 import { drink as barDrink } from "../../items/drinks";
 import { CORE } from "./core";
@@ -181,7 +181,7 @@ function top(o: THREE.Group, v: Vessel, b: Poured, level: number): void {
       put(o, G.cyl(r, r, 0.012, 20), mat(T.foam, { rough: 0.85 }), [0, y + 0.004, 0], { name: "prop.top" });
       break;
     case "crema":
-      put(o, G.cyl(r, r, 0.003, 20), mat(T.crema, { rough: 0.6 }), [0, y + 0.001, 0], { name: "prop.top" });
+      put(o, G.cyl(r, r, 0.003, 20), mat(T.crema, { rough: 0.6 }), [0, y + 0.003 / 2, 0], { name: "prop.top" });
       break;
     case "art":
       put(o, G.cyl(r, r, 0.004, 20), mat(T.foam, { rough: 0.7 }), [0, y + 0.002, 0], { name: "prop.top" });
@@ -208,7 +208,7 @@ function garnish(o: THREE.Group, v: Vessel, b: Poured): void {
   const rimX = d.rim * 0.92;
   const slice = (tone: string) => {
     put(o, G.cyl(0.02, 0.02, 0.005, 18), mat(tone, { rough: 0.5 }), [rimX, d.h - 0.01, 0], { rot: [0, 0, Math.PI / 2], name: "prop.garnish" });
-    put(o, G.cyl(0.016, 0.016, 0.0055, 18), mat(T.pith, { rough: 0.6 }), [rimX, d.h - 0.01, 0], { rot: [0, 0, Math.PI / 2], name: "prop.garnish" });
+    put(o, G.cyl(0.016, 0.016, 0.005 + 2 * FLUSH, 18), mat(T.pith, { rough: 0.6 }), [rimX, d.h - 0.01, 0], { rot: [0, 0, Math.PI / 2], name: "prop.garnish" });
   };
   switch (b.garnish) {
     case "lemon":
@@ -258,7 +258,7 @@ export function vesselProp(v: Vessel, b: Poured | null, level: number, name: str
   const d = VESSEL[v];
   body(o, v, b, !d.straw);
   if (b && level > 0.01) {
-    put(o, G.lathe(`bev.fill.${v}.${level.toFixed(2)}`, fillShape(v, Math.min(1, level) * d.fill), 22), mat(b.colour, { rough: 0.2, opacity: d.glass ? 0.92 : 1 }), [0, 0, 0], { name: "prop.fill" });
+    put(o, G.lathe(`bev.fill.${v}.${level.toFixed(2)}`, fillShape(v, Math.min(1, level) * d.fill), 24), mat(b.colour, { rough: 0.2, opacity: d.glass ? 0.92 : 1 }), [0, 0, 0], { name: "prop.fill" });
     if (b.ice) ice(o, v, Math.min(1, level) * d.fill);
     if (level >= 0.999) top(o, v, b, d.fill);
   }

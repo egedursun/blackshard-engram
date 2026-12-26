@@ -64,8 +64,8 @@ mod tests {
             ]
         );
         let cut = note_lines(&since(vec![told("cut", false, "hamburger"), told("cancelled", false, "pizza")]), &RULES);
-        assert_eq!(cut.tr, ["Hamburger yemek yarıda kaldı.", "Sıradaki pizza yemek iptal oldu."]);
-        assert_eq!(cut.en, ["My hamburger was cut short.", "My pizza in the queue was cancelled."]);
+        assert_eq!(cut.tr, ["Yemek masasında hamburger yedim.", "Sıradaki pizza yemek iptal oldu."]);
+        assert_eq!(cut.en, ["I had a hamburger at the dining table.", "My pizza in the queue was cancelled."]);
         let job = note_lines(
             &NoteFacts {
                 interrupted: Some(told("cut", false, "patates_puresi")),
@@ -77,7 +77,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(job.tr, ["Bu iş gelince yemek yarıda kaldı.", "Yarım kalan: sushi yemek (evren kapandı)."]);
+        assert_eq!(job.tr, ["Yemek yedim; bu iş o sırada geldi.", "Yarım kalan: sushi yemek (evren kapandı)."]);
         let mash = note_lines(
             &NoteFacts {
                 interrupted: Some(told("cut", false, "mashed_potatoes")),
@@ -85,8 +85,8 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(mash.tr, ["Bu iş gelince patates püresi yemek yarıda kaldı."]);
-        assert_eq!(mash.en, ["This job cut my mashed potatoes short."]);
+        assert_eq!(mash.tr, ["Yemek masasında patates püresi yedim; bu iş o sırada geldi."]);
+        assert_eq!(mash.en, ["I had mashed potatoes at the dining table; this job came in meanwhile."]);
         let plain = note_lines(
             &since(vec![Told {
                 variant: None,
@@ -100,16 +100,15 @@ mod tests {
     #[test]
     fn every_dish_reads_as_a_whole_turkish_sentence_with_no_case_ending_to_get_wrong() {
         for m in served() {
-            let lines = note_lines(&since(vec![told("done", false, m.id), told("cut", false, m.id)]), &RULES);
+            let lines = note_lines(&since(vec![told("done", false, m.id), told("cancelled", false, m.id)]), &RULES);
             assert_eq!(lines.tr[0], format!("Yemek masasında {} yedim.", m.tr), "{}", m.id);
-            let mut first = m.tr.chars();
-            let head: String = match first.next() {
-                Some('i') => "İ".to_string(),
-                Some('ı') => "I".to_string(),
-                Some(c) => c.to_uppercase().collect(),
-                None => String::new(),
-            };
-            assert_eq!(lines.tr[1], format!("{head}{} yemek yarıda kaldı.", first.as_str()), "{}", m.id);
+            assert_eq!(lines.tr[1], format!("Sıradaki {} yemek iptal oldu.", m.tr), "{}", m.id);
+            assert_eq!(
+                note_lines(&since(vec![told("cut", false, m.id)]), &RULES).tr,
+                [lines.tr[0].clone()],
+                "a started meal that is cut is told as eaten: {}",
+                m.id
+            );
             assert_eq!(lines.en[0], format!("I had {} at the dining table.", m.en_a), "{}", m.id);
             assert!(m.tr.chars().all(|c| c.is_alphabetic() || c == ' '), "{}", m.id);
             assert!(!m.tr.contains("  ") && m.tr.trim() == m.tr, "{}", m.id);

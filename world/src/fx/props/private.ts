@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { BENCH_BAR } from "../../items/private/gym";
-import { C, G, M, mat, put } from "../../items/kit";
+import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
@@ -42,9 +43,9 @@ export const PROPS: Record<string, PropBuild> = {
     const cloth = mat("#9fb7d9", { rough: 0.9 });
     put(o, G.box(0.36, 0.5, 0.05), cloth, [0, -0.3, 0], { name: "prop.cloth" });
     for (const sx of [-1, 1]) put(o, G.box(0.08, 0.42, 0.05), cloth, [sx * 0.21, -0.27, 0], { rot: [0, 0, sx * 0.12], name: "prop.cloth" });
-    put(o, G.box(0.36, 0.02, 0.02), mat(C.wood, { rough: 0.6 }), [0, -0.05, 0]);
+    put(o, G.box(0.36 + 2 * FLUSH, 0.02, 0.02), mat(C.wood, { rough: 0.6 }), [0, -0.05, 0]);
     put(o, G.torus(0.025, 0.004, 12, Math.PI), M.steel(), [0, -0.02, 0]);
-    put(o, G.box(0.1, 0.1, 0.052), mat("#7f97b9", { rough: 0.9 }), [0, -0.1, 0]);
+    put(o, G.box(0.1, 0.1, 0.052), mat("#7f97b9", { rough: 0.9 }), [0, -0.1 - FLUSH, 0]);
     return o;
   },
   trousers: () => {
@@ -59,7 +60,7 @@ export const PROPS: Record<string, PropBuild> = {
     const leather = mat("#d9dee6", { rough: 0.7 });
     for (const sx of [-1, 1]) {
       put(o, G.box(0.1, 0.07, 0.24), leather, [sx * 0.07, -0.03, 0], { name: "prop.cloth" });
-      put(o, G.box(0.1, 0.018, 0.245), mat("#eef1f5", { rough: 0.6 }), [sx * 0.07, -0.072, 0]);
+      put(o, G.box(0.1 + 2 * FLUSH, 0.018, 0.245), mat("#eef1f5", { rough: 0.6 }), [sx * 0.07, -0.072, 0]);
     }
     return o;
   },
@@ -75,3 +76,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

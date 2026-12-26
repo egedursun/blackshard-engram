@@ -143,6 +143,7 @@ pub struct Stage {
     approvals: HashMap<String, ApprovalView>,
     seats: HashMap<String, crate::mirror::Seats>,
     seq: u64,
+    clock: Option<fn() -> i64>,
     pub(crate) life: life::Life,
 }
 
@@ -371,8 +372,18 @@ impl Stage {
             approvals: HashMap::new(),
             seats: HashMap::new(),
             seq: 0,
+            clock: None,
             life: life::Life::default(),
         }
+    }
+
+    fn clocked(mut self) -> Stage {
+        self.clock = Some(crate::db::now_ms);
+        self
+    }
+
+    fn told(&self, now: i64) -> i64 {
+        self.clock.map_or(now, |clock| now.max(clock()))
     }
 
     fn scaled(&self, ms: i64) -> i64 {
@@ -630,6 +641,7 @@ impl Stage {
     }
 
     fn walk(&mut self, aid: &str, path: Vec<Point>, now: i64, out: &mut Out) -> i64 {
+        let now = self.told(now);
         let teleport = self.settings.walk_mode == WalkMode::Teleport;
         let metres = length(&path);
         let moving = if metres < 1e-6 {
@@ -714,6 +726,11 @@ impl Stage {
 
     fn route(&self, from: Point, to: Point) -> Vec<Point> {
         house().grid.route(from, to).unwrap_or_else(|| vec![from, to])
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_clock(&mut self, clock: fn() -> i64) {
+        self.clock = Some(clock);
     }
 
     fn free_copies(&self, kind: &str) -> Vec<usize> {
@@ -1297,11 +1314,13 @@ impl App {
     pub(crate) fn with_stage<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Stage, &mut Out) -> R) -> R {
         if !self.body.guard().contains_key(&world) {
             let settings = self.settings_of(world);
-            self.body.guard().entry(world).or_insert_with(|| Stage::new(self.rules, settings));
+            self.body.guard().entry(world).or_insert_with(|| Stage::new(self.rules, settings).clocked());
         }
         let mut out = Out::default();
         let mut stages = self.body.guard();
-        let stage = stages.entry(world).or_insert_with(|| Stage::new(self.rules, Settings::defaults(&self.rules)));
+        let stage = stages
+            .entry(world)
+            .or_insert_with(|| Stage::new(self.rules, Settings::defaults(&self.rules)).clocked());
         let result = f(stage, &mut out);
         let writes = std::mem::take(&mut out.life);
         if !writes.is_empty() {
