@@ -136,7 +136,10 @@ mod tests {
         let check = &frames[13];
         assert_eq!(check.check, Some(6));
         assert_eq!(check.captured.as_deref(), Some("p"));
-        assert_eq!(frames.last().unwrap().cells, c.position().board.iter().map(|x| crate::minigames::facts::chess_cell(*x)).collect::<Vec<_>>());
+        assert_eq!(
+            frames.last().unwrap().cells,
+            c.position().board.iter().map(|x| crate::minigames::facts::chess_cell(*x)).collect::<Vec<_>>()
+        );
         assert_eq!(chess_start()[4], "wk");
     }
 
@@ -144,22 +147,23 @@ mod tests {
     fn dama_frames_carry_each_jumped_square_in_order_and_tavla_frames_the_position_after_each_turn() {
         let mut g = Game::fresh(GameKind::Dama, Color::Black, Player::Owner, 0);
         if let Board::Dama(d) = &mut g.board {
-            for m in ["a3-a4", "a6-a5", "b3-b4"] {
+            for m in ["a3-a4", "a6-a5"] {
                 d.play(m).unwrap();
             }
         }
         let Board::Dama(d) = &g.board else { unreachable!() };
         let next = d.legal();
-        assert!(next.iter().all(|s| !s.taken.is_empty()), "black must take");
+        assert!(next.iter().all(|s| !s.taken.is_empty()), "white must take");
         let mut d2 = d.clone();
         d2.apply(&next[0]);
         let frames = dama_frames(&g, &d2);
-        assert_eq!(frames.len(), 4);
+        assert_eq!(frames.len(), 3);
         assert_eq!(frames[0].by, Player::Engram);
-        assert_eq!(frames[3].by, Player::Owner);
-        assert_eq!(frames[3].taken, next[0].taken);
-        assert_eq!(frames[3].path, next[0].path);
-        assert!(frames[3].taken.iter().all(|t| frames[3].cells[*t as usize].is_empty()));
+        assert_eq!(frames[1].by, Player::Owner);
+        assert_eq!(frames[2].by, Player::Engram);
+        assert_eq!(frames[2].taken, next[0].taken);
+        assert_eq!(frames[2].path, next[0].path);
+        assert!(frames[2].taken.iter().all(|t| frames[2].cells[*t as usize].is_empty()));
         assert_eq!(dama_start().iter().filter(|c| !c.is_empty()).count(), 32);
 
         let mut t = Game::fresh(GameKind::Tavla, Color::White, Player::Owner, 0);

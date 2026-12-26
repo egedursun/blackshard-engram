@@ -288,9 +288,10 @@ async fn the_engram_offers_a_game_the_owner_answers_and_the_result_goes_to_the_l
         logged.iter().any(|r| r.name == "game_chess" && r.status == "done"),
         "the result is in the activity log"
     );
-    let told = sc.w.app.game_note(sc.world, true);
-    assert!(told.iter().any(|l| l.contains("satranç oynadım ve kazandım (şah mat).")), "{told:?}");
-    assert!(sc.w.app.game_note(sc.world, true).is_empty(), "a result is told once");
+    assert!(
+        sc.w.app.game_note(sc.world, true).is_empty(),
+        "its own mating move told it the result in the tool reply, so no later turn repeats it"
+    );
     let (failed, _) = sc
         .fake
         .world_tool(crate::minigames::TOOL, json!({ "action": "offer", "game": "tavla" }), &chat)
@@ -541,11 +542,18 @@ async fn when_the_owner_resigns_or_mates_the_engram_gets_an_immediate_turn_with_
     assert_eq!(status, 200, "{over}");
     eventually("the engram's turn after the resignation", || games_asked(&sc).len() == 1).await;
     let facts = prompt(&games_asked(&sc)[0].0);
-    for part in ["ile satranç oynuyorsun.", "Oyunu sen kazandın (oyunu bırakma).", "Tahta (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"] {
+    for part in [
+        "ile satranç oynuyorsun.",
+        "Oyunu sen kazandın (oyunu bırakma).",
+        "Tahta (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    ] {
         assert!(facts.contains(part), "{part} missing from:\n{facts}");
     }
     assert!(!facts.contains("Hamle sırası"), "a finished game has no move to make:\n{facts}");
-    assert!(sc.w.app.game_note(sc.world, true).is_empty(), "the end turn told the result, so the next chat does not repeat it");
+    assert!(
+        sc.w.app.game_note(sc.world, true).is_empty(),
+        "the end turn told the result, so the next chat does not repeat it"
+    );
 
     sc.fake.game_turn(Turn {
         answer: String::new(),
@@ -570,11 +578,17 @@ async fn when_the_owner_resigns_or_mates_the_engram_gets_an_immediate_turn_with_
     assert_eq!(mated["game"]["outcome"]["end"], "checkmate");
     eventually("the engram's turn after the mate", || games_asked(&sc).len() == 4).await;
     let facts = prompt(&games_asked(&sc)[3].0);
-    for part in ["son hamlesinde Qh4# oynadı.", "kazandı (şah mat).", "Tahta (FEN): rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"] {
+    for part in [
+        "son hamlesinde Qh4# oynadı.",
+        "kazandı (şah mat).",
+        "Tahta (FEN): rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+    ] {
         assert!(facts.contains(part), "{part} missing from:\n{facts}");
     }
     sc.s.until("the final position on the screen", |v| {
-        v["event"]["type"] == "game" && v["event"]["game"]["status"] == "over" && v["event"]["game"]["chess"]["history"].as_array().is_some_and(|h| h.len() == 4)
+        v["event"]["type"] == "game"
+            && v["event"]["game"]["status"] == "over"
+            && v["event"]["game"]["chess"]["history"].as_array().is_some_and(|h| h.len() == 4)
     })
     .await;
 }
@@ -602,10 +616,16 @@ async fn a_draw_is_offered_both_ways_and_the_engram_answers_on_its_own_turn() {
     for advice in ["kabul etmelisin", "should", "öneri"] {
         assert!(!facts.contains(advice), "the facts carry no steering: {advice}");
     }
-    let (failed, said) = sc.fake.world_tool(crate::minigames::TOOL, json!({ "action": "draw", "answer": "decline" }), &job).await;
+    let (failed, said) = sc
+        .fake
+        .world_tool(crate::minigames::TOOL, json!({ "action": "draw", "answer": "decline" }), &job)
+        .await;
     assert!(!failed, "{said}");
     assert!(said["state"].as_str().unwrap().contains("beraberlik teklifini kabul etmedin."), "{said}");
-    let (failed, again) = sc.fake.world_tool(crate::minigames::TOOL, json!({ "action": "draw", "answer": "accept" }), &job).await;
+    let (failed, again) = sc
+        .fake
+        .world_tool(crate::minigames::TOOL, json!({ "action": "draw", "answer": "accept" }), &job)
+        .await;
     assert!(failed);
     assert_eq!(again, json!("Şu an beraberlik teklif edilemez ya da cevaplanamaz."));
     hold.notify_one();
@@ -613,7 +633,11 @@ async fn a_draw_is_offered_both_ways_and_the_engram_answers_on_its_own_turn() {
     assert_eq!(now["game"]["declined"], "engram");
     assert!(now["game"]["draw"].is_null());
     let (status, refused) = post(&sc, "/api/game/draw", json!({})).await;
-    assert_eq!((status, refused["error"]["code"].clone()), (409, json!("game_draw")), "an offer again waits a few moves");
+    assert_eq!(
+        (status, refused["error"]["code"].clone()),
+        (409, json!("game_draw")),
+        "an offer again waits a few moves"
+    );
 
     let started = Arc::new(Notify::new());
     let hold = Arc::new(Notify::new());
@@ -626,9 +650,15 @@ async fn a_draw_is_offered_both_ways_and_the_engram_answers_on_its_own_turn() {
     post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
     started.notified().await;
     let (_, job) = games_asked(&sc).last().cloned().unwrap();
-    let (failed, said) = sc.fake.world_tool(crate::minigames::TOOL, json!({ "action": "draw", "answer": "offer" }), &job).await;
+    let (failed, said) = sc
+        .fake
+        .world_tool(crate::minigames::TOOL, json!({ "action": "draw", "answer": "offer" }), &job)
+        .await;
     assert!(!failed, "{said}");
-    let (failed, _) = sc.fake.world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "e5" }), &job).await;
+    let (failed, _) = sc
+        .fake
+        .world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "e5" }), &job)
+        .await;
     assert!(!failed);
     hold.notify_one();
     let asked = games_asked(&sc).len();
@@ -662,7 +692,9 @@ async fn the_owner_plays_tavla_hop_by_hop_or_along_a_chain_and_the_turn_ends_onl
     let chains = t["chains"].as_array().unwrap();
     assert!(!hops.is_empty());
     let chain = chains.first().expect("a non-double opening can always move one checker with both dice");
-    let path: Vec<Value> = std::iter::once(chain["from"].clone()).chain(chain["hops"].as_array().unwrap().iter().map(|h| h["to"].clone())).collect();
+    let path: Vec<Value> = std::iter::once(chain["from"].clone())
+        .chain(chain["hops"].as_array().unwrap().iter().map(|h| h["to"].clone()))
+        .collect();
     let (status, moved) = post(&sc, "/api/game/move", json!({ "path": path })).await;
     assert_eq!(status, 200, "{moved}");
     assert_eq!(moved["game"]["turn"], "owner", "the play waits for the confirm");

@@ -1,5 +1,7 @@
 use super::chess::{self, Color};
-use super::{dama, tavla, Board, ChessMove, ChessView, DamaMove, DamaView, Game, TavlaChain, GameStatus, GameView, HopView, PauseBy, Player, Score, TavlaLast, TavlaView};
+use super::{
+    dama, tavla, Board, ChessMove, ChessView, DamaMove, DamaView, Game, GameStatus, GameView, HopView, PauseBy, Player, Score, TavlaChain, TavlaLast, TavlaView,
+};
 use crate::rules::minigames::{LISTED_MOVES, RECENT_MOVES};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Lang};
