@@ -329,6 +329,9 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub board: Option<BoardView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub dress: Option<crate::wardrobe::DressView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -657,6 +660,12 @@ pub struct ActivityView {
     pub ends_at: Option<i64>,
     pub gained: Option<f64>,
     pub at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub dressing: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub restyle: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -753,6 +762,37 @@ pub struct ConversationView {
     pub preview: Option<PreviewView>,
     pub unread: bool,
     pub engram: bool,
+    pub speaker: Option<String>,
+    pub speaker_source: Option<SpeakerSource>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeakerSource {
+    Person,
+    Agent,
+}
+
+impl SpeakerSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SpeakerSource::Person => "person",
+            SpeakerSource::Agent => "agent",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<SpeakerSource> {
+        match raw {
+            "person" => Some(SpeakerSource::Person),
+            "agent" => Some(SpeakerSource::Agent),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct SpeakerPatch {
+    pub speaker: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -1186,8 +1226,6 @@ pub struct PersonSettings {
     #[ts(optional)]
     pub database_bytes: Option<i64>,
     #[ts(optional)]
-    pub speaker: Option<String>,
-    #[ts(optional)]
     pub key_person: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -1199,9 +1237,6 @@ pub struct SettingsPatch {
     #[serde(default)]
     #[ts(optional)]
     pub show_app_chats: Option<bool>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub speaker: Option<String>,
     #[serde(default)]
     #[ts(optional)]
     pub walk_mode: Option<WalkMode>,
@@ -1407,6 +1442,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     MessagePage::export_all(&config).map_err(|e| e.to_string())?;
     ConversationPatch::export_all(&config).map_err(|e| e.to_string())?;
     NewConversation::export_all(&config).map_err(|e| e.to_string())?;
+    SpeakerPatch::export_all(&config).map_err(|e| e.to_string())?;
     AttachmentView::export_all(&config).map_err(|e| e.to_string())?;
     ActivityPage::export_all(&config).map_err(|e| e.to_string())?;
     ActivityQuery::export_all(&config).map_err(|e| e.to_string())?;

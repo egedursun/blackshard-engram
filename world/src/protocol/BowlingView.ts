@@ -2,4 +2,4 @@
 import type { CardView } from "./CardView";
 import type { RollView } from "./RollView";
 
-export type BowlingView = { owner: CardView, engram: CardView, standing: Array<boolean>, pins: Array<Array<number>>, last: RollView | null, lane: number, width: number, };
+export type BowlingView = { owner: CardView, engram: CardView, standing: Array<boolean>, pins: Array<Array<number>>, last: RollView | null, frame: number, ball: number, lane: number, width: number, arrows: number, oil: number, };

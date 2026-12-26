@@ -59,9 +59,14 @@ impl App {
         Arc::clone(lock(&self.games.locks).entry(world).or_default())
     }
 
-    pub fn game_named(&self, world: i64) -> (String, Lang) {
-        let lang = self.lang_of_world(world);
-        (self.person_label(world, lang).0, lang)
+    pub fn game_named(&self, game: &Game) -> (String, Lang) {
+        let lang = self.lang_of_world(game.world);
+        let person = game
+            .with
+            .clone()
+            .or_else(|| self.speaker_in(game.conversation))
+            .unwrap_or_else(|| self.person_label(game.world, lang).0);
+        (person, lang)
     }
 
     pub fn game_score(&self, world: i64, kind: GameKind) -> super::Score {
@@ -157,6 +162,7 @@ impl App {
         game.options = options;
         game.world = world;
         game.conversation = self.game_conversation(world, start.conversation_id);
+        game.with = self.speaker_in(game.conversation);
         store::insert(&self.db(), &mut game).map_err(|_| Code::Storage)?;
         drop(held);
         self.note("game_start", &[("world", Field::Num(world)), ("kind", Field::Word(start.kind.as_str()))]);
@@ -220,6 +226,7 @@ impl App {
             game.id = offer.id;
             game.world = world;
             game.conversation = offer.conversation.or_else(|| self.game_conversation(world, conversation));
+            game.with = offer.with.clone().or_else(|| self.speaker_in(game.conversation));
             offer = game;
         } else {
             offer.status = GameStatus::Declined;
@@ -262,18 +269,8 @@ impl App {
                     Ok(())
                 }
                 _ => {
-                    let aim = mv.aim.ok_or(Code::BadRequest)?;
-                    g.shoot(
-                        super::skill::Aim {
-                            x: aim.x,
-                            y: aim.y,
-                            power: aim.power,
-                            spin: aim.spin.unwrap_or(0.0),
-                        },
-                        mv.text.as_deref(),
-                    )
-                    .map(|_| g.stamp(now_ms()))
-                    .map_err(|_| Code::BadRequest)
+                    let (aim, more) = mv.aim.ok_or(Code::BadRequest)?.split();
+                    g.shoot(aim, more, mv.text.as_deref()).map(|_| g.stamp(now_ms())).map_err(|_| Code::BadRequest)
                 }
             }
         })?;
@@ -426,7 +423,7 @@ impl App {
         })
     }
 
-    pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, target: Option<&str>) -> Result<Moved, Code> {
+    pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, more: super::skill::More, target: Option<&str>) -> Result<Moved, Code> {
         let lang = self.lang_of_world(world);
         self.game_alter_as(world, Some(Player::Engram), |g, _| {
             if g.status == GameStatus::Paused {
@@ -438,7 +435,7 @@ impl App {
             if !g.kind.skill() {
                 return Ok(Moved::Refused(GameWords::BadAim));
             }
-            match g.shoot(aim, target) {
+            match g.shoot(aim, more, target) {
                 Ok(_) => {
                     g.stamp(now_ms());
                     g.moved_at = Some(now_ms());
@@ -499,6 +496,7 @@ impl App {
         offer.options = options;
         offer.world = world;
         offer.conversation = conversation;
+        offer.with = self.speaker_in(conversation);
         if let Some(l) = level {
             let _ = offer.set_level(l, LevelFrom::Engram);
         }
@@ -514,7 +512,7 @@ impl App {
             .ok()
             .flatten()
             .filter(|g| g.status != GameStatus::Ready || g.turn() == Some(Player::Engram))?;
-        let (person, lang) = self.game_named(world);
+        let (person, lang) = self.game_named(&game);
         let score = self.game_score(world, game.kind);
         let text = facts::turn_text(&game, &score, &Named { person: &person, lang });
         if !game.level_done && super::level::leveled(game.kind) && game.turn() == Some(Player::Engram) {
@@ -532,28 +530,29 @@ impl App {
     }
 
     pub fn game_note(&self, world: i64, live_too: bool) -> Vec<String> {
-        let (person, lang) = self.game_named(world);
-        let n = Named { person: &person, lang };
-        let db = self.db();
-        let mut lines = Vec::new();
-        let untold = store::untold(&db, world, TOLD_RESULTS).unwrap_or_default();
-        for g in &untold {
-            lines.push(facts::note_line(g, &n));
-        }
-        let _ = store::mark_told(&db, &untold);
-        let current = if live_too {
-            [store::live(&db, world).ok().flatten(), store::offer(&db, world).ok().flatten()]
-        } else {
-            [None, None]
+        let (untold, current) = {
+            let db = self.db();
+            let untold = store::untold(&db, world, TOLD_RESULTS).unwrap_or_default();
+            let _ = store::mark_told(&db, &untold);
+            let current = if live_too {
+                [store::live(&db, world).ok().flatten(), store::offer(&db, world).ok().flatten()]
+            } else {
+                [None, None]
+            };
+            (untold, current)
         };
-        for g in current.into_iter().flatten() {
-            lines.push(facts::note_line(&g, &n));
-        }
-        lines
+        untold
+            .iter()
+            .chain(current.iter().flatten())
+            .map(|g| {
+                let (person, lang) = self.game_named(g);
+                facts::note_line(g, &Named { person: &person, lang })
+            })
+            .collect()
     }
 
     fn game_over(self: &Arc<Self>, game: &Game) {
-        let (person, lang) = self.game_named(game.world);
+        let (person, lang) = self.game_named(game);
         let n = Named { person: &person, lang };
         let words = |l: Lang| facts::note_line(game, &Named { person: &person, lang: l });
         let input = json!({ "game": game.kind.as_str(), "with": person });
@@ -703,7 +702,7 @@ impl App {
     async fn game_turn_end(self: Arc<Self>, world: i64, id: i64) {
         let found = store::by_id(&self.db(), world, id).ok().flatten();
         if let Some(mut game) = found.filter(|g| g.status == GameStatus::Over) {
-            let (person, lang) = self.game_named(world);
+            let (person, lang) = self.game_named(&game);
             let score = self.game_score(world, game.kind);
             let facts = facts::turn_text(&game, &score, &Named { person: &person, lang });
             game.told = true;

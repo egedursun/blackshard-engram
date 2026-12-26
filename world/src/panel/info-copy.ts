@@ -12,6 +12,28 @@ type Titled = { title: string; body: string };
 type Section = { kicker: string; title: string; body?: string };
 type Fact = { value: string; label: string };
 
+export type PlanCopy = {
+  label: string;
+  idleTitle: string;
+  idleBody: string;
+  open: string;
+  stats: Record<"rooms" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
+  purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
+  size: string;
+  area: string;
+  between: string;
+  here: string;
+  needs: string;
+  pastimes: string;
+  tools: string;
+  more: string;
+  moreOne: string;
+  items: string;
+  emptyTitle: string;
+  emptyBody: string;
+  scale: string;
+};
+
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
 
 export type InfoCopy = {
@@ -43,6 +65,7 @@ export type InfoCopy = {
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
     rooms: Record<string, string>;
+    plan: PlanCopy;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -78,7 +101,8 @@ export type InfoCopy = {
     stack: { title: string; body: string; rows: [string, string][] };
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
-    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string };
+    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string; notes: string; noteCount: string };
+    sfx: { title: string; body: string; show: string; hide: string; loading: string; source: string; count: string; groups: Record<"footsteps" | "water" | "machines" | "robots" | "ambience" | "life" | "music", string> };
   };
 };
 
@@ -107,6 +131,8 @@ const TR_FAQ: FaqItem[] = [
   { category: "house", q: "Hamleleri geri sarıp inceleyebilir miyim?", a: "Evet. Hamle listesinde bir hamleye tıkla ya da ok tuşlarını kullan: sol ve sağ bir hamle, Home ya da yukarı ok başlangıç, End ya da aşağı ok son konum. İncelerken tahta kilitlidir ve üstünde İnceleme yazar; Canlıya dön seni oyuna geri getirir. Oyun bittiğinde sonuç, Yeni oyun ve Rövanş en üstte durur; paneli sonra açtığında önce oyun seçici gelir, biten oyunu Oyunu incele ile yeniden açarsın.", tags: "geçmiş hamle listesi incele geri sar canlı yeni oyun rövanş" },
   { category: "house", q: "Engramın oyundaki seviyesi ne demek?", a: "Satrançta, damada ve tavlada her oyun başlarken engram kendi seviyesini bir kez belirtir: Acemi, Amatör, Orta, İleri ya da Usta. World bunu oyunla birlikte saklar, her hamle sırasında engrama bir olgu olarak hatırlatır ve panelde gösterir. Seviye engramın kendi değerlendirmesidir; hamlelerini yine kendisi seçer. Belirtmezse aynı türdeki son oyunun seviyesi geçer; hiç yoksa seviye gösterilmez.", tags: "seviye acemi amatör orta ileri usta engram oyun" },
   { category: "house", q: "Beraberlik teklif edebilir miyim?", a: "Satrançta ve damada evet: başlıktaki el sıkışma düğmesiyle. Kabul edip etmeyeceğine engram kendi sırasında karar verir. Engram da teklif edebilir; teklif açıkken hamle yapmak teklifi reddetmek sayılır. Aynı kişi yeniden teklif etmeden önce iki tarafın toplam on hamlesi geçmelidir. Bir oyun bittiğinde, oyunu bıraktığında ya da beraberlik teklif ettiğinde engram hemen bir tur alır ve son durumu görür.", tags: "beraberlik teklif el sıkışma kabul reddet satranç dama" },
+  { category: "house", q: "Bilardoda nasıl vururum?", a: "Masayı ıstakanın arkasından görürsün; T ya da sağ üstteki düğme üstten görünüme geçer. Yana sürükleyerek nişan alırsın; nişan çizgisi 55 cm'de biter, ilk top o mesafedeyse hayalet top görünür. Aşağı çekip iterek vurursun: itiş hızın gücü belirler, yamuk ya da kesik itiş sapma ekler. Falsoyu topun yüzünden seçersin. Kurallar WPA 8 top: fauldan sonra rakibin elinde top olur, 8 için cep söylenir. Engramın vuruşu da aynı fizikle ve bir insanınki kadar sapmayla hesaplanır; vuruşunu önce yürüyüp nişan alarak, birkaç prova yaparak oynar.", tags: "bilardo istaka vuruş falso nişan elinde top 8 top" },
+  { category: "house", q: "Bowlingde nasıl atarım?", a: "Pisti atanın arkasından görürsün. Ok tuşlarıyla duruş tahtanı, Shift ile oklardaki hedefini seçersin. Topa basılı tutunca yaklaşma başlar: geri çekip ileri savurursun ve ayak kayarken bırakırsın; erken ya da geç bırakmak çizgiyi bozar, bırakırken yana kıvırmak kavis verir. Top yağlı bölümde kayar, kuru bölümde döner; strike çoğunlukla cebe isabetten gelir. Sağ ya da sol elle atmayı el düğmesinden seçersin. Skor kartı X, / ve split işaretleriyle onuncu frame'i de tutar.", tags: "bowling atış yaklaşma kavis ok strike spare skor kartı" },
   { category: "house", q: "Bir oyunu seçmek oyunu başlatır mı?", a: "Hayır. Oyunlar panelinde bir oyun seçip Oyunu başlat'a bastığında tahta kurulur, ama oyun henüz başlamaz: ilk hamle ya da ilk atış başlatır; açılış engramdaysa onun ilk hamlesi. O ana kadar paneli kapatır ya da oyun seçimine dönersen kurulan oyun silinir; skora, geçmişe ve engramın bildiklerine girmez. Hamle yapılmadan bırakılan oyun da kimseye puan yazmaz.", tags: "oyun seç başlat ilk hamle kur kapat skor satranç dart" },
   { category: "people", q: "Birden fazla kişi kullanabilir mi?", a: "Evet. Her kişi kendi BlackShard anahtarıyla girer ve kendi evrenini alır: beden, eşyalar, ihtiyaçlar, kayıtlar ve sohbetler. Evrenler birbirini görmez; etkinlik kaydı ve sohbet geçmişi başkasının kaydını döndürmez. Öteki kişiler aynı ekranı tarayıcıdan açar; başka bir bilgisayardan ulaşmak için gereken ağ ve sertifika sana aittir.", tags: "birden fazla kişi aile paylaşım ayrı evren tarayıcı" },
   { category: "people", q: "“BlackShard sohbetlerimi göster” ne yapar?", a: "BlackShard'da ya da telefonda yaptığın sohbetler de evrende bedenle görünür. Bir bağlantıda bunu tek bir evren açabilir; böylece iki beden aynı işi yapmaz.", tags: "blackshard sohbetlerimi göster telefon uygulama sohbet" },
@@ -290,9 +316,40 @@ const tr: InfoCopy = {
       teras: "Yıldızlara ve gezegene bakan, basamaklı cam köşklü gözlem terası",
       bar: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer",
       oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu",
-      sinema: "Güney sırasında; şimdilik boş",
-      hobi: "Güney sırasında; şimdilik boş",
+      sinema: "Güney sırasında, oyun odasıyla aynı boyda",
+      hobi: "Güney sırasında, iç bahçenin hemen yanında",
       koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
+    },
+    plan: {
+      label: "Evin planı",
+      idleTitle: "Planda gez",
+      idleBody: "Bir odanın üstüne gel ya da Tab ile odalar arasında dolaş. Tıklayınca o odanın kartına inersin.",
+      open: "Kartına git",
+      stats: {
+        rooms: { label: "Oda", caption: "{n} m² oda alanı" },
+        items: { label: "Eşya", caption: "{n} çeşit" },
+        pastimes: { label: "Oyalanma", caption: "{n} yerde" },
+        needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
+      },
+      purposes: {
+        life: { title: "Yaşam", body: "İhtiyaçların karşılandığı odalar" },
+        work: { title: "Çalışma", body: "Araçların kullanıldığı odalar" },
+        leisure: { title: "Keyif", body: "Oyalanmaların geçtiği yerler" },
+        soon: { title: "Yakında", body: "Yeri ve kapısı hazır, içi boş odalar" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Odaların arasında",
+      here: "Burada",
+      needs: "İhtiyaçlar",
+      pastimes: "Oyalanmalar",
+      tools: "İş",
+      more: "{n} araç daha",
+      moreOne: "1 araç daha",
+      items: "Eşyalar",
+      emptyTitle: "Boş, yakında",
+      emptyBody: "Oda yerinde ve kapısı açık; içine henüz eşya konmadı.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -375,7 +432,17 @@ const tr: InfoCopy = {
     },
     developer: { title: "Geliştirici", role: "BlackShard'ın ve Engram World'ün yaratıcısı", website: "Web sitesi", contact: "İletişim", repository: "Depo" },
     notices: { title: "Apache 2.0 notları", body: "Lisansın istediği NOTICE metinleri, depodaki hâliyle.", ui: "Arayüz kiti", server: "Evren sunucusu", show: "Metni göster", hide: "Metni gizle" },
-    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça" },
+    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada. Müzik odasındaki çalgılar her notayı CC0 lisanslı gerçek kayıtlardan çalar; o kayıtlar listenin sonunda.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça", notes: "Çalgı notaları", noteCount: "{n} nota" },
+    sfx: {
+      title: "Ses efekti kredileri",
+      body: "Ayak seslerinden suya, makinelerden ortam sesine kadar evrende duyduğun bütün efektler uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır. Her biri kısaltıldı, tek kanala indirildi, ses düzeyi eşitlendi ve Opus olarak kodlandı; döngüler dikişsiz olacak biçimde birleştirildi. Her sesin adı, yapanı, lisansı ve kaynağı burada.",
+      show: "Listeyi göster",
+      hide: "Listeyi gizle",
+      loading: "Liste yükleniyor…",
+      source: "Kaynak",
+      count: "{n} ses",
+      groups: { footsteps: "Ayak sesleri", water: "Su", machines: "Makineler", robots: "Robotlar", ambience: "Ortam", life: "Ev yaşamı", music: "Enstrüman notaları" },
+    },
   },
 };
 
@@ -404,6 +471,8 @@ const EN_FAQ: FaqItem[] = [
   { category: "house", q: "Can I step back through the moves?", a: "Yes. Click a move in the move list or use the arrow keys: left and right step one move, Home or the up arrow goes to the start, End or the down arrow to the latest position. While you review, the board is locked and says Review; Back to live returns you to the game. When a game ends, the result, New game and Rematch sit at the top; the next time you open the pane the picker comes first, and Review the game opens the finished game again.", tags: "history move list review step back live new game rematch" },
   { category: "house", q: "What does the engram's level in a game mean?", a: "In chess, draughts and backgammon the engram states its own level once as each game starts: Beginner, Casual, Intermediate, Advanced or Master. The World keeps it with the game, repeats it to the engram as a fact on every move, and shows it in the pane. The level is the engram's own view of itself; it still picks its own moves. If it states none, its level from the last game of that kind carries over; if there is none, no level is shown.", tags: "level beginner casual intermediate advanced master engram game" },
   { category: "house", q: "Can I offer a draw?", a: "In chess and draughts, yes: with the handshake button in the header. The engram decides on its own turn whether to accept. The engram can offer one too; making a move while an offer is open declines it. Before the same player offers again, ten moves by both sides together must pass. When a game ends, when you resign or when you offer a draw, the engram gets a turn at once and sees where things stand.", tags: "draw offer handshake accept decline chess draughts" },
+  { category: "house", q: "How do I take a pool shot?", a: "You see the table from behind the cue; T or the button at the top right switches to the top view. Drag sideways to aim; the aim line stops at 55 cm, and a ghost ball shows when the first ball is within it. Pull down and push to strike: your push speed sets the power, and a crooked or jerky push adds error. Pick spin on the ball face. The rules are WPA 8-ball: after a foul the opponent has ball in hand, and you call the pocket for the 8. The engram's shot uses the same physics with a human amount of deviation; it walks up, lines up and takes a few practice strokes first.", tags: "pool cue stroke spin aim ball in hand 8-ball" },
+  { category: "house", q: "How do I bowl?", a: "You see the lane from behind the bowler. The arrow keys set your stance board and Shift sets the target at the arrows. Hold on the ball to start the approach: pull back, swing forward and let go as the slide foot lands; an early or late release spoils the line, and curling sideways at release adds hook. The ball skids in the oil and hooks on the dry back end, and strikes mostly come from pocket hits. The hand button switches between bowling right- or left-handed. The score sheet keeps X, / and split marks, and the tenth frame.", tags: "bowling throw approach hook arrows strike spare score sheet" },
   { category: "house", q: "Does picking a game start it?", a: "No. When you pick a game in the Games pane and press Start the game, the board is set up but the game hasn't begun: the first move or the first throw starts it, or the engram's first move when it opens. Until then, closing the pane or going back to the games removes the set-up game; it doesn't count in the score, the history or what the engram knows. A game abandoned before any move gives nobody a point either.", tags: "game pick start first move set up close score chess darts" },
   { category: "people", q: "Can more than one person use it?", a: "Yes. Each person signs in with their own BlackShard key and gets their own world: body, items, needs, records and conversations. Worlds never see each other; the activity log and chat history never return another person's records. Other people open the same screen in a browser; reaching it from another computer needs a network and certificate you set up.", tags: "more than one person family share separate world browser" },
   { category: "people", q: "What does “Show my BlackShard chats” do?", a: "Chats you have in BlackShard itself or on your phone also show in the world, with the body. Only one world per connection can turn this on, so two bodies never do the same job.", tags: "show my blackshard chats phone app chat" },
@@ -587,9 +656,40 @@ const en: InfoCopy = {
       teras: "An observation terrace under a stepped glass pavilion, looking out on the stars and the planet",
       bar: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool",
       oyun: "A neon-lit game room in the south row, next to the indoor garden",
-      sinema: "In the south row; empty for now",
-      hobi: "In the south row; empty for now",
+      sinema: "In the south row, as big as the game room",
+      hobi: "In the south row, right next to the indoor garden",
       koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
+    },
+    plan: {
+      label: "Floor plan of the house",
+      idleTitle: "Explore the plan",
+      idleBody: "Point at a room or move between the rooms with Tab. Click and you land on that room's card.",
+      open: "Go to its card",
+      stats: {
+        rooms: { label: "Rooms", caption: "{n} m² of rooms" },
+        items: { label: "Items", caption: "{n} kinds" },
+        pastimes: { label: "Pastimes", caption: "in {n} places" },
+        needs: { label: "Needs", caption: "met in {n} rooms" },
+      },
+      purposes: {
+        life: { title: "Living", body: "Rooms where needs are met" },
+        work: { title: "Work", body: "Rooms where tools are used" },
+        leisure: { title: "Leisure", body: "Places where pastimes happen" },
+        soon: { title: "Coming soon", body: "Rooms with walls and a door, and nothing inside yet" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Between the rooms",
+      here: "What happens here",
+      needs: "Needs",
+      pastimes: "Pastimes",
+      tools: "Work",
+      more: "{n} more tools",
+      moreOne: "1 more tool",
+      items: "Items",
+      emptyTitle: "Empty for now",
+      emptyBody: "The room is in place and its door is open; nothing has been put in it yet.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
@@ -672,7 +772,17 @@ const en: InfoCopy = {
     },
     developer: { title: "Developer", role: "Creator of BlackShard and Engram World", website: "Website", contact: "Contact", repository: "Repository" },
     notices: { title: "Apache 2.0 notices", body: "The NOTICE texts the licence asks for, as they are in the repository.", ui: "Interface kit", server: "World server", show: "Show the text", hide: "Hide the text" },
-    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks" },
+    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here. The music room's instruments play every note from real CC0 recordings, listed at the end.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks", notes: "Instrument notes", noteCount: "{n} notes" },
+    sfx: {
+      title: "Sound effect credits",
+      body: "Every effect you hear in the world, from footsteps and water to machines and ambience, ships with the app. All of them are CC0 or CC BY. Each one was trimmed, mixed to mono, levelled and encoded as Opus, and loops were joined so they repeat without a seam. Each sound's title, maker, licence and source are here.",
+      show: "Show the list",
+      hide: "Hide the list",
+      loading: "Loading the list…",
+      source: "Source",
+      count: "{n} sounds",
+      groups: { footsteps: "Footsteps", water: "Water", machines: "Machines", robots: "Robots", ambience: "Ambience", life: "Everyday life", music: "Instrument notes" },
+    },
   },
 };
 

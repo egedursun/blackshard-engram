@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { STRINGS } from "../../src/panel/strings";
+import { inWorld } from "../collective-terms";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -27,10 +28,22 @@ const SHARED_WITH_BLACKSHARD = [join(root, "src", "ui", "chat", "collective", "w
 
 describe("World calls its character the engram everywhere", () => {
   it("never says ajan, the agent or your agent in World's own strings, in either language", () => {
-    const found = [...files(join(root, "src")), join(root, "index.html")].filter((f) => !SHARED_WITH_BLACKSHARD.includes(f)).flatMap((f) =>
+    const found = [...files(join(root, "src")), join(root, "index.html"), join(root, "desktop", "src", "words.rs")].flatMap((f) =>
       (readFileSync(f, "utf8").match(/(?<![\p{L}])ajan\p{L}*|\b(the|your) agent('s)?\b|\bagent's note\b/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`),
     );
     expect(found).toEqual([]);
+  });
+
+  it("never calls the engram an agent or a clone in English, in the screen, the Collective words or the desktop app's notices", () => {
+    const literal = /"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
+    const sources = [...files(join(root, "src")), join(root, "index.html"), join(root, "desktop", "src", "words.rs")];
+    const found = sources.flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(literal)].map((m) => m[1] ?? m[2]).filter((text) => inWorld(text, "en") !== text).map((text) => `${relative(root, f)}: ${text}`),
+    );
+    expect(found).toEqual([]);
+    expect(inWorld("The caller's agent accepted", "en")).toBe("The caller's engram accepted");
+    expect(inWorld("Your clone gave 4; the agent wrote", "en")).toBe("Your engram gave 4; the engram wrote");
+    expect(inWorld("Answers in the voice clone, a body clone and the agents' list", "en")).toBe("Answers in the voice clone, a body clone and the agents' list");
   });
 });
 
@@ -49,18 +62,21 @@ describe("World uses BlackShard's words for the same things", () => {
 });
 
 describe("World's Collective words stay word for word with BlackShard's", () => {
-  it("every Collective string that names the clone is BlackShard's own string, in both languages", () => {
+  it("every Collective string that names the clone is BlackShard's own string, with the clone called the engram, in both languages", () => {
     const source = readFileSync(SHARED_WITH_BLACKSHARD[0], "utf8");
     const half = { en: source.slice(source.indexOf("const en = {"), source.indexOf("const tr: typeof en = {")), tr: source.slice(source.indexOf("const tr: typeof en = {"), source.indexOf("export const COLLECTIVE_WORDS")) };
-    const locales = (lang: string) => {
+    const locales = (lang: "tr" | "en") => {
       const dir = join(root, "..", "src", "i18n", "locales", lang);
-      return readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+      const text = readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+      return inWorld(text, lang);
     };
     for (const lang of ["tr", "en"] as const) {
       const theirs = locales(lang);
-      const named = [...half[lang].matchAll(/"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2]).filter((l) => /ajan|agent/i.test(l));
+      const strings = [...half[lang].matchAll(/"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2]);
+      const named = strings.filter((l) => /engram|ajan|agent|klon|clone/i.test(l));
       expect(named.length, lang).toBeGreaterThan(5);
       expect(named.filter((l) => !theirs.includes(l)), lang).toEqual([]);
+      expect(strings.filter((l) => /(?<![\p{L}])(ajan|klon)|\b(the|your) (agent|clone)\b/iu.test(l)), lang).toEqual([]);
     }
   });
 });

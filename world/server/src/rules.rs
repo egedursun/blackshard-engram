@@ -1,6 +1,7 @@
 pub mod bar;
 pub mod beverages;
 pub mod books;
+pub mod bowling;
 pub mod calendar;
 pub mod chores;
 pub mod games;
@@ -8,6 +9,7 @@ pub mod greenhouse;
 pub mod meals;
 pub mod minigames;
 pub mod music;
+pub mod pool;
 pub mod snacks;
 pub mod tv;
 pub mod wardrobe;
@@ -617,7 +619,7 @@ pub const LEISURE_MS: [(&str, u64); 58] = [
     ("read", 2 * 60 * 1000),
     ("wine", 2 * 60 * 1000),
     ("bar", 4 * 60 * 1000),
-    ("wardrobe", 30 * 1000),
+    ("wardrobe", 9 * 1000),
     ("mirror", 20 * 1000),
     ("aquarium", 45 * 1000),
     ("swing", 60 * 1000),
@@ -846,6 +848,8 @@ pub const BLACKSHARD_PERMISSIONS: &str = "/v1/permissions";
 pub const BLACKSHARD_ARTIFACTS: &str = "/v1/artifacts/";
 pub const TASKS_RESOURCE: &str = "tasks";
 pub const SPEAKER_MAX_CHARS: usize = 80;
+pub const SPEAKER_TOOL: &str = "speaker_set";
+pub const SPEAKER_HEARD: &str = "talking_with";
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
 pub const PROFILE_URI: &str = "blackshard://profile";

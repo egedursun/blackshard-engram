@@ -600,6 +600,7 @@ async fn main() {
     fake.set_photo(Some(Fake::portrait()), 1);
     let (connection_id, token) = app.add_connection("E2E", &fake.base_url).expect("connection");
     let key = fake.key("e2e-key", Some("person-e2e"));
+    let free_keys: Vec<String> = ["e2e-free-tr", "e2e-free-en"].iter().map(|id| fake.key(id, None)).collect();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("world port");
     let (addr, _served) = http::serve_until(Arc::clone(&app), listener, screen_router(screen), std::future::pending())
         .await
@@ -614,6 +615,7 @@ async fn main() {
         "blackshard": fake.base_url,
         "connection_id": connection_id,
         "key": key,
+        "free_keys": free_keys,
         "data": data,
     });
     let control = Control {

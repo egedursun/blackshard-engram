@@ -1,5 +1,7 @@
 export const LEGACY_WEAR = { top: ["tshirt"], outer: ["jacket"], bottom: ["trousers"], shoes: ["trainers"], socks: ["no_socks"] };
 
+export const BARE_FEET = "barefoot";
+
 export type Sleeve = "none" | "short" | "long";
 
 export type Collar = "crew" | "rib" | "shirt" | "hood" | "scoop";
@@ -17,6 +19,19 @@ export const TOPS: Record<string, TopCut> = {
   sweater: { sleeve: "long", collar: "rib", band: "rib", cuff: "rib", placket: false, pocket: "none", strings: false, rough: 0.97 },
   hoodie: { sleeve: "long", collar: "hood", band: "rib", cuff: "rib", placket: false, pocket: "pouch", strings: true, rough: 0.95 },
   tank_top: { sleeve: "none", collar: "scoop", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, rough: 0.9 },
+};
+
+export type Leg = "full" | "tight" | "short" | "skirt";
+
+export type BottomCut = { leg: Leg; hem: "none" | "roll" | "rib"; stripe: boolean; seam: boolean; pockets: boolean; belt: boolean; crease: boolean; cord: boolean; ankle: boolean; rough: number };
+
+export const BOTTOMS: Record<string, BottomCut> = {
+  trousers: { leg: "full", hem: "none", stripe: false, seam: false, pockets: false, belt: true, crease: true, cord: false, ankle: false, rough: 0.86 },
+  jeans: { leg: "full", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, rough: 0.93 },
+  joggers: { leg: "full", hem: "rib", stripe: true, seam: false, pockets: false, belt: false, crease: false, cord: true, ankle: false, rough: 0.96 },
+  shorts: { leg: "short", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, rough: 0.9 },
+  skirt: { leg: "skirt", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: false, rough: 0.86 },
+  leggings: { leg: "tight", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: true, rough: 0.55 },
 };
 
 export const CUT = {
@@ -49,4 +64,19 @@ export const CUT = {
     hem: { low: 0.04, band: 0.014 },
     cuff: { h: 0.03, narrow: 0.004, drop: 0.006 },
   },
+  shorts: 0.5,
+  skirt: { len: 1.22, split: 0.5, seam: 0.004, inset: 0.003, notch: 0.035, tiers: 3, flare: 0.024, back: 0.006, recess: 0.012, part: 0.6, band: 0.014, drop: { near: 0.15, far: 0.195, arm: 0.02, sole: { y: -0.05, heel: -0.07, toe: 0.16 } }, pleat: { w: 0.006, d: 0.002, n: 5 }, waist: { h: 0.026, grow: 0.006 }, bridge: { top: 0.1, d: 0.003, sink: 0.0065, span: 0.3, lap: 0.001, rise: 0.0015, reach: 0.001, give: 0.006, steps: 60, falls: 12 } },
+  roll: { h: 0.036, grow: 0.012, light: 320 },
+  ribHem: { h: 0.034, grow: -0.008, puff: { h: 0.03, grow: 0.006 } },
+  stripe: { w: 0.022, d: 0.002 },
+  seam: { w: 0.006, d: 0.0015 },
+  stitch: "#c9974b",
+  backPocket: { w: 0.066, h: 0.046, d: 0.003, x: 0.5, y: 0.027, edge: 0.005 },
+  frontPocket: { w: 0.006, h: 0.075, d: 0.002, x: 0.3, tilt: 0.6 },
+  belt: { h: 0.018, grow: 0.004, below: 0.002, buckle: { w: 0.03, h: 0.024, d: 0.006 }, loop: { w: 0.01, h: 0.026, d: 0.006, xs: [0.32, 0.8] }, leather: "#3b2a20", metal: "#c8c2b4" },
+  crease: { w: 0.004, d: 0.0015 },
+  cord: { w: 0.008, h: 0.07, d: 0.005, x: 0.03, tip: 0.014 },
+  ankle: 0.06,
+  tight: { thigh: 0.05, knee: 0.054, shin: 0.054 },
+  waistband: { h: 0.034, grow: 0.004 },
 };
