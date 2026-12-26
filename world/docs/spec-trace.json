@@ -460,7 +460,7 @@
      "has": "async fn main"
     },
     {
-     "at": "desktop/src/server.rs:89",
+     "at": "desktop/src/server.rs:99",
      "has": "pub fn start"
     }
    ],
@@ -1536,7 +1536,7 @@
      "has": "tauri ="
     },
     {
-     "at": "desktop/src/shell.rs:441",
+     "at": "desktop/src/shell.rs:445",
      "has": "pub fn launch"
     },
     {
@@ -1558,15 +1558,15 @@
    "text": "Closing the window hides it and the server keeps running behind a tray icon.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:184",
+     "at": "desktop/src/shell.rs:188",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:1009",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:646",
+     "at": "desktop/src/shell.rs:679",
      "has": "fn install_tray"
     }
    ],
@@ -1584,11 +1584,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:1009",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:924",
+     "at": "desktop/src/shell.rs:1053",
      "has": "pub fn stop"
     }
    ],
@@ -11842,27 +11842,27 @@
    "text": "The screen keeps the person's key in the OS keychain in the desktop app, and only for the browser session in a browser.",
    "impl": [
     {
-     "at": "desktop/src/bridge.rs:48",
+     "at": "desktop/src/bridge.rs:49",
      "has": "let entry"
     },
     {
-     "at": "desktop/src/bridge.rs:434",
+     "at": "desktop/src/bridge.rs:465",
      "has": "fn screen_key_store"
     },
     {
-     "at": "src/panel/desktop.ts:57",
+     "at": "src/panel/desktop.ts:65",
      "has": "export function desktopKeys"
     },
     {
-     "at": "src/panel/desktop.ts:70",
+     "at": "src/panel/desktop.ts:78",
      "has": "export function sessionKeys"
     },
     {
-     "at": "src/panel/desktop.ts:216",
+     "at": "src/panel/desktop.ts:236",
      "has": "export function shellFor"
     },
     {
-     "at": "src/panel/desktop.ts:30",
+     "at": "src/panel/desktop.ts:38",
      "has": "export const FORGET_KEY_CODES"
     }
    ],
@@ -12135,7 +12135,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "desktop/src/server.rs:96",
+     "at": "desktop/src/server.rs:106",
      "has": "let host"
     },
     {
@@ -15128,7 +15128,7 @@
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
-     "at": "src/panel/desktop.ts:80",
+     "at": "src/panel/desktop.ts:88",
      "has": "export function desktopNotify"
     },
     {
@@ -15187,7 +15187,7 @@
      "has": "if (n.kind === \"approval\") notify("
     },
     {
-     "at": "src/panel/desktop.ts:80",
+     "at": "src/panel/desktop.ts:88",
      "has": "export function desktopNotify"
     },
     {
@@ -15332,7 +15332,7 @@
      "has": "let host"
     },
     {
-     "at": "desktop/src/server.rs:96",
+     "at": "desktop/src/server.rs:106",
      "has": "let host"
     },
     {
@@ -18339,11 +18339,11 @@
    "text": "Closing the window keeps the server running; quitting the app stops it.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:184",
+     "at": "desktop/src/shell.rs:188",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:1009",
      "has": "pub fn on_event"
     }
    ],
