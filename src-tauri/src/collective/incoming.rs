@@ -253,7 +253,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
         let data = Arc::clone(data);
         tauri::async_runtime::spawn(async move {
             if let Err(e) = crate::kept::run("collective_incoming_turn", &data.profile_id, begin(&app, &data, &incoming)).await {
-                eprintln!("collective incoming {}: {e}", incoming.id);
+                crate::logs::line("collective_incoming_failed", &[("kind", crate::noted::Kind::kind(&e).into())]);
                 if let Some(state) = app.try_state::<AppState>() {
                     if let Ok(me) = Me::of(&state, &data) {
                         let _ = talk::requeue(&me, &incoming.id).await;

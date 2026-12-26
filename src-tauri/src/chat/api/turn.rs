@@ -19,7 +19,7 @@ pub fn transient(status: u16) -> bool {
 
 fn log_failure(model: &str, status: Option<u16>, attempt: usize, message: &str) {
     let status = status.map(|s| s.to_string()).unwrap_or_else(|| "-".into());
-    eprintln!("model call failed: model={model} status={status} attempt={}/{} error_chars={}", attempt + 1, RETRY_WAITS.len() + 1, message.trim().chars().count());
+    crate::logs::line("model_call_failed", &[("model", model.into()), ("status", status.into()), ("attempt", (attempt + 1).into()), ("attempts", (RETRY_WAITS.len() + 1).into()), ("error_chars", message.trim().chars().count().into())]);
 }
 
 const EFFORT_ORDER: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];

@@ -58,7 +58,7 @@ const WORLD_TOOLS = [
   "started_at", "ended_at", "input", "result", "shortened", "summary", "view", "conversation_id", "role", "self_started", "around", "conversations", "messages",
   "summaries", "seq", "first_seq", "last_seq", "origin", "created_at", "updated_at", "files", "enabled", "every", "unit", "quiet_from", "quiet_to", "next_at",
   "event_id", "job", "owner", "key_id", "person_id", "metadata", "helper", "parent_job_id", "decision", "protocol", "state", "final_text", "tool", "call_id",
-  "action", "move", "game", "played", "offer", "over",
+  "action", "move", "game", "played", "offer", "over", "aim", "target", "power", "spin", "x", "y", "shot",
 ];
 
 const KNOWN = [...new Set([...BLACKSHARD_TOOLS, ...MEMORY_RECORDS, ...WORLD_TOOLS])];
