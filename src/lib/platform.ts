@@ -13,6 +13,17 @@ function detect(): Platform {
 
 export const platform: Platform = detect();
 
+export function deviceKind(): string {
+  if (typeof navigator === "undefined") return "Linux";
+  const ua = navigator.userAgent;
+  if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/Android/.test(ua)) return "Android";
+  if (/Mac/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "Windows";
+  return "Linux";
+}
+
 export function shortcutLabel(key: string): string {
   return platform === "macos" ? `⌘${key}` : `Ctrl+${key}`;
 }
