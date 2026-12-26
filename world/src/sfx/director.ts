@@ -27,7 +27,7 @@ export function cuesFor(move: string | null): Cue[] {
 export function cueSounds(): string[] {
   const cues = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES)].flat();
   const out = new Set<string>([...STEPS.wood, ...STEPS.tile, ...STEPS.carpet, ...STEPS.robot, ...ROBOT.servos, DOORS.open, DOORS.close, HOUSE_HUM.sound, OUTDOOR.air.sound]);
-  for (const c of cues) for (const s of c.kind === "bed" ? [c.sound] : c.sounds) out.add(s);
+  for (const c of cues) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const b of [...Object.values(ITEM_BEDS), ...Object.values(ROOM_TONES), ...Object.values(OUTDOOR.parts)]) out.add(b.sound);
   return [...out].sort();
 }
@@ -327,7 +327,13 @@ export class SfxDirector {
     if (c.when !== phase || t.fired.has(c) || now - t.since < c.at) return;
     const first = t.late.get(c) ?? now;
     t.late.set(c, first);
-    if (this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck) || now - first > SFX.lateSeconds) t.fired.add(c);
+    if (this.cue(c, t, at) || now - first > SFX.lateSeconds) t.fired.add(c);
+  }
+
+  private cue(c: Once | Every, t: Track, at: Point): boolean {
+    const played = this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck);
+    if (played) for (const l of c.layer) this.player.once(l, at, c.gain * this.duck);
+    return played;
   }
 
   private everyCue(t: Track, c: Every, phase: When, at: Point, now: number): void {
@@ -335,7 +341,7 @@ export class SfxDirector {
     const due = t.next.get(c) ?? t.since + c.first;
     if (!t.next.has(c)) t.next.set(c, due);
     if (now < due) return;
-    if (this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck) || now - due > SFX.lateSeconds) t.next.set(c, now + this.gap(c.gap));
+    if (this.cue(c, t, at) || now - due > SFX.lateSeconds) t.next.set(c, now + this.gap(c.gap));
   }
 
   private steps(a: Seen, t: Track, dt: number, now: number): void {

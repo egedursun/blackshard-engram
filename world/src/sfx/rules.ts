@@ -2,17 +2,19 @@ import type { DayPart } from "../protocol/DayPart";
 
 export type When = "enter" | "loop" | "exit";
 
-export type Once = { kind: "once"; sounds: string[]; when: When; at: number; gain: number };
+export type Once = { kind: "once"; sounds: string[]; when: When; at: number; gain: number; layer: string[] };
 
-export type Every = { kind: "every"; sounds: string[]; gap: [number, number]; first: number; gain: number };
+export type Every = { kind: "every"; sounds: string[]; gap: [number, number]; first: number; gain: number; layer: string[] };
 
 export type Bed = { kind: "bed"; sound: string; when: When[]; gain: number; fade: number };
 
 export type Cue = Once | Every | Bed;
 
-export const once = (sounds: string | string[], when: When, at: number, gain: number): Once => ({ kind: "once", sounds: typeof sounds === "string" ? [sounds] : sounds, when, at, gain });
+const list = (s: string | string[]): string[] => (typeof s === "string" ? [s] : s);
 
-export const every = (sounds: string | string[], gap: [number, number], gain: number, first = gap[0] / 2): Every => ({ kind: "every", sounds: typeof sounds === "string" ? [sounds] : sounds, gap, first, gain });
+export const once = (sounds: string | string[], when: When, at: number, gain: number, layer: string | string[] = []): Once => ({ kind: "once", sounds: list(sounds), when, at, gain, layer: list(layer) });
+
+export const every = (sounds: string | string[], gap: [number, number], gain: number, first = gap[0] / 2, layer: string | string[] = []): Every => ({ kind: "every", sounds: list(sounds), gap, first, gain, layer: list(layer) });
 
 export const bed = (sound: string, gain: number, when: When[] = ["loop"], fade = 0.8): Bed => ({ kind: "bed", sound, when, gain, fade });
 
@@ -26,6 +28,7 @@ export const SFX_RULES = {
   synthesised: "synthesised",
   totalBytes: 30_000_000,
   idPattern: /^[a-z0-9][a-z0-9-]{0,62}$/,
+  seamDb: 0,
 };
 
 export const SFX = {
@@ -119,7 +122,8 @@ const rise = once("cloth", "exit", 0.1, 0.25);
 const pages = every(pick("page-turn", 3), [6, 11], 0.35, 3);
 const close = once("book-close", "exit", 0.4, 0.35);
 const sips = every("sip", [5, 9], 0.3, 2);
-const chews = every("chew", [5, 9], 0.28, 3);
+const crunch = every("chew-crunch", [5, 9], 0.28, 3);
+const soft = every("chew-soft", [5, 9], 0.3, 3);
 const clinks = every(pick("cutlery", 3), [2.4, 4.6], 0.3, 0.8);
 const keys = bed("keyboard-loop", 0.26);
 const beeps = every(pick("console-beep", 3), [4, 9], 0.2, 1.5);
@@ -132,8 +136,8 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   "sit_brief.bench": [sitHard, rise],
   "sit_brief.sofa": [sitSoft, rise],
   "sit_brief.window_seat": [once("cushion-sit", "enter", 2.4, 0.4), rise],
-  eat: [once("food-synth", "enter", 0.6, 0.45), once("chair-sit", "enter", 10.4, 0.3), clinks, chews, once("cutlery-1", "exit", 0.2, 0.3)],
-  drink: [once("food-synth", "enter", 0.4, 0.45), sips, once("glass-set", "exit", 0.6, 0.35)],
+  eat: [once("food-synth", "enter", 0.6, 0.3), once("chair-sit", "enter", 10.4, 0.3), clinks, soft, once("cutlery-1", "exit", 0.2, 0.3)],
+  drink: [once("food-synth", "enter", 0.4, 0.3), sips, once("glass-set", "exit", 0.6, 0.35)],
   sleep: [once("sheets", "enter", 1.6, 0.35), every("sheets", [24, 40], 0.18, 12), once("sheets", "exit", 0.4, 0.35)],
   shower: [bed("shower-loop", 0.5, ["loop"], 0.6)],
   brush: [bed("tap-loop", 0.22, ["loop"], 0.4), bed("toothbrush", 0.3, ["loop"], 0.3)],
@@ -146,14 +150,14 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   cryo_in: [once("cryo-hiss", "enter", 1.6, 0.4)],
   cryo_out: [once("cryo-hiss", "enter", 0.1, 0.4)],
   coffee: [once("espresso", "enter", 0.8, 0.42), once("cup-set", "enter", 4.2, 0.3), sips, once("cup-set", "exit", 1.6, 0.3)],
-  snack: [once("fridge-open", "enter", 0.6, 0.35), once("fridge-close", "enter", 3.4, 0.35), once("wrapper", "loop", 0.3, 0.3), chews],
-  fruit: [every("bite", [5, 8], 0.32, 1), chews],
+  snack: [once("fridge-open", "enter", 0.6, 0.35), once("fridge-close", "enter", 3.4, 0.35), once("wrapper", "loop", 0.3, 0.3), crunch],
+  fruit: [every("bite", [5, 8], 0.32, 1), crunch],
   lounge: [once("cushion-sit", "enter", 1.8, 0.4), rise],
   spin: [once("chair-sit", "enter", 1.6, 0.35), every("chair-sit", [6, 11], 0.16, 4)],
   puzzle: [every("puzzle", [3, 6], 0.3, 1)],
   music: [once("button", "enter", 1.8, 0.3)],
   plants: [every("spray-bottle", [3, 5], 0.3, 0.8)],
-  handheld: [once("cushion-sit", "enter", 2.2, 0.35), every("handheld-game", [2.8, 5], 0.2, 0.6)],
+  handheld: [once("cushion-sit", "enter", 2.2, 0.35), every("handheld-game", [2.8, 5], 0.2, 0.6, "handheld-press")],
   read: [once("cushion-sit", "enter", 5.2, 0.35), pages, close],
   "read.bed": [once("sheets", "enter", 4.2, 0.3), pages, close],
   wine: [once("pour-glass", "enter", 4.4, 0.38), sips, once("glass-set", "exit", 6.8, 0.32)],
@@ -178,7 +182,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   cigar: [once("cushion-sit", "enter", 3, 0.34), once("lighter", "enter", 9.6, 0.34)],
   tea: [bed("kettle-loop", 0.22, ["enter", "loop"], 1.4), once("pour-cup", "enter", 2.6, 0.36), every("spoon-stir", [9, 14], 0.28, 2), sips, once("glass-set", "exit", 4.6, 0.32)],
   turkish_coffee: [bed("simmer-loop", 0.26, ["enter"], 1.2), once("pour-cup", "enter", 9.6, 0.34), sips, once("cup-set", "exit", 5.2, 0.32)],
-  ice_cream: [once("fridge-open", "enter", 1.4, 0.3), once("scoop", "enter", 3, 0.36), once("fridge-close", "enter", 5.4, 0.3)],
+  ice_cream: [once("fridge-open", "enter", 1.4, 0.3), once("scoop", "enter", 3, 0.36), once("fridge-close", "enter", 5.4, 0.3), every("chew-soft", [7, 12], 0.22, 2.5)],
   agent_wait: [tapPhone],
   agent_stop: [once("button", "loop", 0.4, 0.3)],
   agent_list: [tapPhone],

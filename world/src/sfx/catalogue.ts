@@ -25,6 +25,7 @@ export type Sound = {
   bytes: number;
   lufs: number | null;
   peak: number;
+  seam_db: number | null;
 };
 
 export type SfxCatalogue = { lufs: number; peak: number; bitrate: string; sounds: Sound[] };

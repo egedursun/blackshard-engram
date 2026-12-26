@@ -88,6 +88,17 @@ describe("the sound effect manifest", () => {
     }
   });
 
+  it("joins every loop without a click: the seam is no rougher than the loop's own roughest moments", () => {
+    for (const s of SFX_CATALOGUE.sounds) {
+      if (!s.loop) {
+        expect(s.seam_db, s.id).toBeNull();
+        continue;
+      }
+      expect(typeof s.seam_db, s.id).toBe("number");
+      expect(s.seam_db!, s.id).toBeLessThanOrEqual(SFX_RULES.seamDb);
+    }
+  });
+
   it("stays small next to the music", () => {
     expect(SFX_CATALOGUE.sounds.reduce((a, s) => a + s.bytes, 0)).toBeLessThanOrEqual(SFX_RULES.totalBytes);
   });
@@ -109,8 +120,11 @@ describe("what makes a sound in the world", () => {
     const all: Cue[] = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES)].flat();
     for (const c of all) {
       if (c.kind === "bed") expect(soundById(c.sound)!.loop, c.sound).toBe(true);
-      else for (const s of c.sounds) expect(soundById(s)!.loop, s).toBe(false);
+      else for (const s of [...c.sounds, ...c.layer]) expect(soundById(s)!.loop, s).toBe(false);
     }
+    const eaten = (id: string) => MOVE_CUES[id].flatMap((c) => (c.kind === "bed" ? [c.sound] : c.sounds)).filter((s) => s.startsWith("chew"));
+    for (const id of ["fruit", "snack"]) expect(eaten(id), id).toEqual(["chew-crunch"]);
+    for (const id of ["eat", "ice_cream"]) expect(eaten(id), id).toEqual(["chew-soft"]);
     for (const s of [...STEPS.wood, ...STEPS.tile, ...STEPS.carpet]) expect(soundById(s)!.category, s).toBe("footsteps");
     for (const s of STEPS.robot) expect(soundById(s)!.category, s).toBe("robots");
   });

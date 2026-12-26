@@ -142,6 +142,17 @@ describe("moves and items", () => {
     expect(r.played().filter((id) => id === "toilet-flush")).toHaveLength(1);
   });
 
+  it("layers the handheld's button presses under its bleeps, together and from the same place", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["handheld-game", "handheld-press", "cushion-sit"]);
+    for (let t = 0; t < 20; t += 0.25) r.director.frame([still("agent", 5, 16, "handheld", "loop")], [], t);
+    const bleeps = r.played().filter((id) => id === "handheld-game").length;
+    expect(bleeps).toBeGreaterThanOrEqual(3);
+    expect(r.played().filter((id) => id === "handheld-press").length).toBe(bleeps);
+    const order = r.played().filter((id) => id.startsWith("handheld"));
+    for (let k = 0; k < order.length; k += 2) expect(order.slice(k, k + 2)).toEqual(["handheld-game", "handheld-press"]);
+  });
+
   it("finds a tool move's sounds through the item it uses", () => {
     expect(cuesFor("web_search").length).toBeGreaterThan(0);
     expect(cuesFor("codex")).toEqual(cuesFor("web_search"));

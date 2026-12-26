@@ -23,7 +23,8 @@
       "loop_seconds": 10.0,
       "bytes": 60928,
       "lufs": -20.3,
-      "peak": -2.0
+      "peak": -2.0,
+      "seam_db": -15.67
     },
     {
       "id": "bath-fan",
@@ -39,13 +40,14 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 0.50-11.50 s, made a seamless 10 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap); gain adjusted +0.3 dB after encoding to compensate the codec level change",
+      "changes": "Filtered with ffmpeg \"highpass=f=20,highpass=f=20,atrim=start=0.5,asetpts=PTS-STARTPTS\"; Took 0.00-11.00 s, made a seamless 10 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted +0.3 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 10.0,
       "loop_seconds": 10.0,
-      "bytes": 57292,
+      "bytes": 58230,
       "lufs": -20.0,
-      "peak": -9.9
+      "peak": -10.0,
+      "seam_db": -3.8
     },
     {
       "id": "birds-day",
@@ -67,7 +69,8 @@
       "loop_seconds": 16.0,
       "bytes": 93294,
       "lufs": -20.0,
-      "peak": -4.2
+      "peak": -4.2,
+      "seam_db": -11.98
     },
     {
       "id": "birds-morning",
@@ -89,7 +92,8 @@
       "loop_seconds": 16.0,
       "bytes": 92138,
       "lufs": -20.0,
-      "peak": -3.8
+      "peak": -3.8,
+      "seam_db": -15.0
     },
     {
       "id": "bite",
@@ -111,7 +115,8 @@
       "loop_seconds": null,
       "bytes": 5044,
       "lufs": null,
-      "peak": -4.1
+      "peak": -4.1,
+      "seam_db": null
     },
     {
       "id": "book-close",
@@ -133,7 +138,8 @@
       "loop_seconds": null,
       "bytes": 3454,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "button",
@@ -155,7 +161,8 @@
       "loop_seconds": null,
       "bytes": 4431,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "chair-sit",
@@ -177,7 +184,8 @@
       "loop_seconds": null,
       "bytes": 5623,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "chess-piece",
@@ -199,12 +207,13 @@
       "loop_seconds": null,
       "bytes": 2490,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
-      "id": "chew",
+      "id": "chew-crunch",
       "category": "life",
-      "what": "Soft chewing",
+      "what": "Crunchy chewing (apple), for crisp food",
       "title": "apple-biting-chewing.aif",
       "author": "alienistcog",
       "licence": "CC0 1.0",
@@ -221,7 +230,31 @@
       "loop_seconds": null,
       "bytes": 14260,
       "lufs": -33.0,
-      "peak": -2.3
+      "peak": -2.3,
+      "seam_db": null
+    },
+    {
+      "id": "chew-soft",
+      "category": "life",
+      "what": "Soft chewing (pasta), for soft food",
+      "title": "MASTIGANDO MACARRÃO",
+      "author": "JulioUrbano",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licence_name": "Creative Commons Zero 1.0 Universal",
+      "source": "https://freesound.org/people/JulioUrbano/sounds/429515/",
+      "origin": "https://cdn.freesound.org/previews/429/429515_8680714-hq.ogg",
+      "attribution": false,
+      "checked": "2026-12-26",
+      "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
+      "changes": "Took 8.80-11.30 s, trimmed silence below -50 dBFS, 50 ms fade-in / 300 ms fade-out; transient peaks softly limited (up to 7.8 dB) so the sound can sit near -20 LUFS; mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted -1.4 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps",
+      "loop": false,
+      "seconds": 2.5,
+      "loop_seconds": null,
+      "bytes": 14995,
+      "lufs": -24.1,
+      "peak": -2.2,
+      "seam_db": null
     },
     {
       "id": "cloth",
@@ -243,7 +276,8 @@
       "loop_seconds": null,
       "bytes": 3609,
       "lufs": null,
-      "peak": -3.2
+      "peak": -3.2,
+      "seam_db": null
     },
     {
       "id": "computer-hum",
@@ -265,7 +299,8 @@
       "loop_seconds": 10.0,
       "bytes": 57453,
       "lufs": -20.0,
-      "peak": -4.7
+      "peak": -4.7,
+      "seam_db": -8.72
     },
     {
       "id": "console-beep-1",
@@ -287,7 +322,8 @@
       "loop_seconds": null,
       "bytes": 2221,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "console-beep-2",
@@ -309,7 +345,8 @@
       "loop_seconds": null,
       "bytes": 2710,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "console-beep-3",
@@ -331,7 +368,8 @@
       "loop_seconds": null,
       "bytes": 3832,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "crickets-evening",
@@ -353,7 +391,8 @@
       "loop_seconds": 16.0,
       "bytes": 86009,
       "lufs": -20.0,
-      "peak": -2.5
+      "peak": -2.5,
+      "seam_db": -21.26
     },
     {
       "id": "crickets-night",
@@ -375,7 +414,8 @@
       "loop_seconds": 16.0,
       "bytes": 92090,
       "lufs": -20.0,
-      "peak": -7.8
+      "peak": -7.8,
+      "seam_db": -9.25
     },
     {
       "id": "cryo-hiss",
@@ -397,7 +437,8 @@
       "loop_seconds": null,
       "bytes": 17164,
       "lufs": -20.0,
-      "peak": -5.9
+      "peak": -5.9,
+      "seam_db": null
     },
     {
       "id": "cup-set",
@@ -419,7 +460,8 @@
       "loop_seconds": null,
       "bytes": 2512,
       "lufs": null,
-      "peak": -3.3
+      "peak": -3.3,
+      "seam_db": null
     },
     {
       "id": "cushion-sit",
@@ -441,7 +483,8 @@
       "loop_seconds": null,
       "bytes": 8311,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "cutlery-1",
@@ -463,7 +506,8 @@
       "loop_seconds": null,
       "bytes": 2000,
       "lufs": null,
-      "peak": -3.2
+      "peak": -3.2,
+      "seam_db": null
     },
     {
       "id": "cutlery-2",
@@ -485,7 +529,8 @@
       "loop_seconds": null,
       "bytes": 1500,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "cutlery-3",
@@ -507,7 +552,8 @@
       "loop_seconds": null,
       "bytes": 2687,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "door-close",
@@ -529,7 +575,8 @@
       "loop_seconds": null,
       "bytes": 3390,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "door-open",
@@ -551,7 +598,8 @@
       "loop_seconds": null,
       "bytes": 3340,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "espresso",
@@ -573,7 +621,8 @@
       "loop_seconds": null,
       "bytes": 47134,
       "lufs": -19.9,
-      "peak": -9.0
+      "peak": -9.0,
+      "seam_db": null
     },
     {
       "id": "film-reel",
@@ -595,7 +644,8 @@
       "loop_seconds": null,
       "bytes": 20508,
       "lufs": -19.9,
-      "peak": -5.6
+      "peak": -5.6,
+      "seam_db": null
     },
     {
       "id": "fish-food",
@@ -617,7 +667,8 @@
       "loop_seconds": null,
       "bytes": 8468,
       "lufs": null,
-      "peak": -3.2
+      "peak": -3.2,
+      "seam_db": null
     },
     {
       "id": "food-synth",
@@ -639,7 +690,8 @@
       "loop_seconds": null,
       "bytes": 13613,
       "lufs": -20.0,
-      "peak": -9.1
+      "peak": -9.1,
+      "seam_db": null
     },
     {
       "id": "fountain-loop",
@@ -661,7 +713,8 @@
       "loop_seconds": 10.0,
       "bytes": 57132,
       "lufs": -22.2,
-      "peak": -2.9
+      "peak": -2.9,
+      "seam_db": -12.78
     },
     {
       "id": "fridge-close",
@@ -683,7 +736,8 @@
       "loop_seconds": null,
       "bytes": 3909,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "fridge-hum",
@@ -705,7 +759,8 @@
       "loop_seconds": 10.0,
       "bytes": 60165,
       "lufs": -20.0,
-      "peak": -7.4
+      "peak": -7.4,
+      "seam_db": -1.76
     },
     {
       "id": "fridge-open",
@@ -727,7 +782,8 @@
       "loop_seconds": null,
       "bytes": 6666,
       "lufs": null,
-      "peak": -3.4
+      "peak": -3.4,
+      "seam_db": null
     },
     {
       "id": "glass-set",
@@ -749,7 +805,8 @@
       "loop_seconds": null,
       "bytes": 3701,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "handheld-game",
@@ -771,7 +828,31 @@
       "loop_seconds": null,
       "bytes": 21391,
       "lufs": -20.0,
-      "peak": -5.2
+      "peak": -5.2,
+      "seam_db": null
+    },
+    {
+      "id": "handheld-press",
+      "category": "machines",
+      "what": "Plastic buttons pressed on a small handheld device",
+      "title": "Assorted_Buttons/Swtiches_Handheld_Devices_2005-2016",
+      "author": "SoundsofTheMachine",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licence_name": "Creative Commons Zero 1.0 Universal",
+      "source": "https://freesound.org/people/SoundsofTheMachine/sounds/770410/",
+      "origin": "https://cdn.freesound.org/previews/770/770410_7602203-hq.ogg",
+      "attribution": false,
+      "checked": "2026-12-26",
+      "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
+      "changes": "Took 13.75-16.55 s, trimmed silence below -50 dBFS, 5 ms fade-in / 100 ms fade-out; transient peaks softly limited (up to 6.7 dB) so the sound can sit near -20 LUFS; mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps",
+      "loop": false,
+      "seconds": 2.594,
+      "loop_seconds": null,
+      "bytes": 14871,
+      "lufs": -26.5,
+      "peak": -2.3,
+      "seam_db": null
     },
     {
       "id": "hangers",
@@ -793,7 +874,8 @@
       "loop_seconds": null,
       "bytes": 10694,
       "lufs": -22.1,
-      "peak": -3.4
+      "peak": -3.4,
+      "seam_db": null
     },
     {
       "id": "hologram-hum",
@@ -809,13 +891,14 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 18.50-25.50 s, made a seamless 6 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap); gain adjusted +0.5 dB after encoding to compensate the codec level change",
+      "changes": "Filtered with ffmpeg \"highpass=f=20,highpass=f=20,atrim=start=0.5,asetpts=PTS-STARTPTS\"; Took 18.00-25.00 s, made a seamless 6 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted +0.5 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 6.0,
       "loop_seconds": 6.0,
-      "bytes": 33963,
-      "lufs": -19.9,
-      "peak": -4.6
+      "bytes": 34890,
+      "lufs": -20.0,
+      "peak": -4.8,
+      "seam_db": -18.86
     },
     {
       "id": "house-hum",
@@ -831,13 +914,14 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 35.00-52.00 s, made a seamless 16 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap); gain adjusted +0.6 dB after encoding to compensate the codec level change",
+      "changes": "Filtered with ffmpeg \"highpass=f=20,highpass=f=20,atrim=start=0.5,asetpts=PTS-STARTPTS\"; Took 34.50-51.50 s, made a seamless 16 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted +0.7 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 16.0,
       "loop_seconds": 16.0,
-      "bytes": 91616,
-      "lufs": -20.0,
-      "peak": -5.4
+      "bytes": 92865,
+      "lufs": -19.9,
+      "peak": -5.8,
+      "seam_db": -0.53
     },
     {
       "id": "jump-rope",
@@ -859,7 +943,8 @@
       "loop_seconds": 2.0,
       "bytes": 11937,
       "lufs": -30.8,
-      "peak": -2.5
+      "peak": -2.5,
+      "seam_db": -38.93
     },
     {
       "id": "kettle-loop",
@@ -881,7 +966,8 @@
       "loop_seconds": 8.0,
       "bytes": 45851,
       "lufs": -20.0,
-      "peak": -6.0
+      "peak": -6.0,
+      "seam_db": -2.92
     },
     {
       "id": "keyboard-loop",
@@ -903,7 +989,8 @@
       "loop_seconds": 5.0,
       "bytes": 34857,
       "lufs": -23.0,
-      "peak": -2.6
+      "peak": -2.6,
+      "seam_db": -37.19
     },
     {
       "id": "lighter",
@@ -925,7 +1012,8 @@
       "loop_seconds": null,
       "bytes": 3260,
       "lufs": null,
-      "peak": -1.6
+      "peak": -1.6,
+      "seam_db": null
     },
     {
       "id": "magnet",
@@ -947,7 +1035,8 @@
       "loop_seconds": null,
       "bytes": 1485,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "marker",
@@ -969,7 +1058,8 @@
       "loop_seconds": null,
       "bytes": 17996,
       "lufs": -20.1,
-      "peak": -3.4
+      "peak": -3.4,
+      "seam_db": null
     },
     {
       "id": "outdoor-air",
@@ -991,7 +1081,8 @@
       "loop_seconds": 16.0,
       "bytes": 86108,
       "lufs": -20.2,
-      "peak": -2.4
+      "peak": -2.4,
+      "seam_db": -0.36
     },
     {
       "id": "page-turn-1",
@@ -1013,7 +1104,8 @@
       "loop_seconds": null,
       "bytes": 3714,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "page-turn-2",
@@ -1035,7 +1127,8 @@
       "loop_seconds": null,
       "bytes": 3656,
       "lufs": null,
-      "peak": -3.2
+      "peak": -3.2,
+      "seam_db": null
     },
     {
       "id": "page-turn-3",
@@ -1057,7 +1150,8 @@
       "loop_seconds": null,
       "bytes": 3364,
       "lufs": null,
-      "peak": -2.8
+      "peak": -2.8,
+      "seam_db": null
     },
     {
       "id": "paper",
@@ -1079,7 +1173,8 @@
       "loop_seconds": null,
       "bytes": 7305,
       "lufs": null,
-      "peak": -2.8
+      "peak": -2.8,
+      "seam_db": null
     },
     {
       "id": "paper-out",
@@ -1101,7 +1196,8 @@
       "loop_seconds": null,
       "bytes": 7225,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "pencil",
@@ -1123,7 +1219,8 @@
       "loop_seconds": 4.0,
       "bytes": 25070,
       "lufs": -20.2,
-      "peak": -4.6
+      "peak": -4.6,
+      "seam_db": -17.2
     },
     {
       "id": "plasma-hum",
@@ -1139,13 +1236,14 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 3.50-12.50 s, made a seamless 8 s loop (1 s equal-power crossfade of tail into head); mixed to mono, linear gain -0.7 dB toward -20 LUFS (held back by the -2 dBTP true-peak cap); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
+      "changes": "Filtered with ffmpeg \"highpass=f=20,highpass=f=20,atrim=start=0.5,asetpts=PTS-STARTPTS\"; Took 3.00-12.00 s, made a seamless 8 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 8.0,
       "loop_seconds": 8.0,
-      "bytes": 50199,
-      "lufs": -21.4,
-      "peak": -2.1
+      "bytes": 50614,
+      "lufs": -20.2,
+      "peak": -2.6,
+      "seam_db": -5.41
     },
     {
       "id": "pneumatic-tube",
@@ -1167,7 +1265,8 @@
       "loop_seconds": null,
       "bytes": 13023,
       "lufs": -20.5,
-      "peak": -2.1
+      "peak": -2.1,
+      "seam_db": null
     },
     {
       "id": "pour-cup",
@@ -1189,7 +1288,8 @@
       "loop_seconds": null,
       "bytes": 25055,
       "lufs": -23.7,
-      "peak": -3.6
+      "peak": -3.6,
+      "seam_db": null
     },
     {
       "id": "pour-glass",
@@ -1211,7 +1311,8 @@
       "loop_seconds": null,
       "bytes": 26227,
       "lufs": -25.1,
-      "peak": -3.6
+      "peak": -3.6,
+      "seam_db": null
     },
     {
       "id": "punch-bag",
@@ -1233,7 +1334,8 @@
       "loop_seconds": null,
       "bytes": 1507,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "puzzle",
@@ -1255,7 +1357,8 @@
       "loop_seconds": null,
       "bytes": 8048,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "remote",
@@ -1277,29 +1380,31 @@
       "loop_seconds": null,
       "bytes": 1612,
       "lufs": null,
-      "peak": -3.3
+      "peak": -3.3,
+      "seam_db": null
     },
     {
       "id": "robot-dock",
       "category": "robots",
-      "what": "Robot clamps into a charging dock",
-      "title": "Sci-Fi Mechanical Door",
-      "author": "CheatinSloth",
+      "what": "Robot settling into its dock: a springy mechanical clank",
+      "title": "Clank1.wav",
+      "author": "BMacZero",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "licence_name": "Creative Commons Zero 1.0 Universal",
-      "source": "https://freesound.org/people/CheatinSloth/sounds/739197/",
-      "origin": "https://cdn.freesound.org/previews/739/739197_13230621-hq.ogg",
+      "source": "https://freesound.org/people/BMacZero/sounds/94127/",
+      "origin": "https://cdn.freesound.org/previews/94/94127_1554918-hq.ogg",
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 0.35-2.65 s, trimmed silence below -50 dBFS, 5 ms fade-in / 20 ms fade-out; transient peaks softly limited (up to 3.1 dB) so the sound can sit near -20 LUFS; mixed to mono, linear gain toward -20 LUFS (held back by the -2 dBTP true-peak cap); encoded as Ogg Opus 48 kbps; gain adjusted -0.4 dB after encoding to compensate the codec level change",
+      "changes": "Took 0.00-0.67 s, trimmed silence below -50 dBFS, 5 ms fade-in / 20 ms fade-out; mixed to mono, peak-normalised to -3 dBFS; encoded as Ogg Opus 48 kbps",
       "loop": false,
-      "seconds": 1.813,
+      "seconds": 0.649,
       "loop_seconds": null,
-      "bytes": 10811,
-      "lufs": -20.6,
-      "peak": -2.1
+      "bytes": 3765,
+      "lufs": null,
+      "peak": -3.3,
+      "seam_db": null
     },
     {
       "id": "robot-lift",
@@ -1321,7 +1426,8 @@
       "loop_seconds": null,
       "bytes": 18939,
       "lufs": -20.0,
-      "peak": -7.2
+      "peak": -7.2,
+      "seam_db": null
     },
     {
       "id": "robot-servo-1",
@@ -1343,7 +1449,8 @@
       "loop_seconds": null,
       "bytes": 3494,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "robot-servo-2",
@@ -1365,7 +1472,8 @@
       "loop_seconds": null,
       "bytes": 4096,
       "lufs": null,
-      "peak": -3.2
+      "peak": -3.2,
+      "seam_db": null
     },
     {
       "id": "robot-servo-3",
@@ -1387,7 +1495,8 @@
       "loop_seconds": null,
       "bytes": 4952,
       "lufs": null,
-      "peak": -2.9
+      "peak": -2.9,
+      "seam_db": null
     },
     {
       "id": "robot-servo-4",
@@ -1409,7 +1518,8 @@
       "loop_seconds": null,
       "bytes": 3334,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "robot-step-1",
@@ -1431,7 +1541,8 @@
       "loop_seconds": null,
       "bytes": 896,
       "lufs": null,
-      "peak": -2.8
+      "peak": -2.8,
+      "seam_db": null
     },
     {
       "id": "robot-step-2",
@@ -1453,7 +1564,8 @@
       "loop_seconds": null,
       "bytes": 1374,
       "lufs": null,
-      "peak": -3.3
+      "peak": -3.3,
+      "seam_db": null
     },
     {
       "id": "robot-step-3",
@@ -1475,7 +1587,8 @@
       "loop_seconds": null,
       "bytes": 1287,
       "lufs": null,
-      "peak": -2.9
+      "peak": -2.9,
+      "seam_db": null
     },
     {
       "id": "robot-step-4",
@@ -1497,7 +1610,8 @@
       "loop_seconds": null,
       "bytes": 1793,
       "lufs": null,
-      "peak": -3.2
+      "peak": -3.2,
+      "seam_db": null
     },
     {
       "id": "robot-undock",
@@ -1519,7 +1633,8 @@
       "loop_seconds": null,
       "bytes": 10015,
       "lufs": -22.4,
-      "peak": -2.0
+      "peak": -2.0,
+      "seam_db": null
     },
     {
       "id": "scanner",
@@ -1541,29 +1656,31 @@
       "loop_seconds": null,
       "bytes": 22178,
       "lufs": -19.9,
-      "peak": -5.6
+      "peak": -5.6,
+      "seam_db": null
     },
     {
       "id": "scoop",
       "category": "life",
-      "what": "Ice cream scoop scraping",
-      "title": "scraping scoop.wav",
-      "author": "DrumMajick",
+      "what": "Scoop pulled through a dense, cold mass (cookie dough, standing in for ice cream in a tub)",
+      "title": "CookieDough(Scooped)",
+      "author": "Haydonus",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "licence_name": "Creative Commons Zero 1.0 Universal",
-      "source": "https://freesound.org/people/DrumMajick/sounds/676610/",
-      "origin": "https://cdn.freesound.org/previews/676/676610_11892466-hq.ogg",
+      "source": "https://freesound.org/people/Haydonus/sounds/732392/",
+      "origin": "https://cdn.freesound.org/previews/732/732392_15885835-hq.ogg",
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 2.35-4.00 s, trimmed silence below -50 dBFS, 50 ms fade-in / 250 ms fade-out; transient peaks softly limited (up to 4.6 dB) so the sound can sit near -20 LUFS; mixed to mono, linear gain toward -20 LUFS (held back by the -2 dBTP true-peak cap); encoded as Ogg Opus 48 kbps; gain adjusted -0.3 dB after encoding to compensate the codec level change",
+      "changes": "Took 0.00-2.79 s, trimmed silence below -50 dBFS, 30 ms fade-in / 200 ms fade-out; transient peaks softly limited (up to 4.8 dB) so the sound can sit near -20 LUFS; mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted -1.0 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps",
       "loop": false,
-      "seconds": 1.65,
+      "seconds": 2.786,
       "loop_seconds": null,
-      "bytes": 10712,
-      "lufs": -20.7,
-      "peak": -2.3
+      "bytes": 16117,
+      "lufs": -21.5,
+      "peak": -2.4,
+      "seam_db": null
     },
     {
       "id": "sheets",
@@ -1585,7 +1702,8 @@
       "loop_seconds": null,
       "bytes": 9037,
       "lufs": -20.8,
-      "peak": -2.2
+      "peak": -2.2,
+      "seam_db": null
     },
     {
       "id": "shower-loop",
@@ -1607,7 +1725,8 @@
       "loop_seconds": 8.0,
       "bytes": 45125,
       "lufs": -23.3,
-      "peak": -2.9
+      "peak": -2.9,
+      "seam_db": -7.08
     },
     {
       "id": "simmer-loop",
@@ -1629,7 +1748,8 @@
       "loop_seconds": 6.0,
       "bytes": 34476,
       "lufs": -20.0,
-      "peak": -5.2
+      "peak": -5.2,
+      "seam_db": -4.27
     },
     {
       "id": "sip",
@@ -1651,7 +1771,8 @@
       "loop_seconds": null,
       "bytes": 8331,
       "lufs": null,
-      "peak": -3.3
+      "peak": -3.3,
+      "seam_db": null
     },
     {
       "id": "spoon-stir",
@@ -1673,7 +1794,8 @@
       "loop_seconds": null,
       "bytes": 20122,
       "lufs": -22.0,
-      "peak": -1.8
+      "peak": -1.8,
+      "seam_db": null
     },
     {
       "id": "spray-bottle",
@@ -1695,7 +1817,8 @@
       "loop_seconds": null,
       "bytes": 6620,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "step-carpet-1",
@@ -1717,7 +1840,8 @@
       "loop_seconds": null,
       "bytes": 2703,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "step-carpet-2",
@@ -1739,7 +1863,8 @@
       "loop_seconds": null,
       "bytes": 2752,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "step-carpet-3",
@@ -1761,7 +1886,8 @@
       "loop_seconds": null,
       "bytes": 2772,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "step-carpet-4",
@@ -1783,7 +1909,8 @@
       "loop_seconds": null,
       "bytes": 2715,
       "lufs": null,
-      "peak": -3.3
+      "peak": -3.3,
+      "seam_db": null
     },
     {
       "id": "step-tile-1",
@@ -1805,7 +1932,8 @@
       "loop_seconds": null,
       "bytes": 2643,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "step-tile-2",
@@ -1827,7 +1955,8 @@
       "loop_seconds": null,
       "bytes": 2889,
       "lufs": null,
-      "peak": -2.8
+      "peak": -2.8,
+      "seam_db": null
     },
     {
       "id": "step-tile-3",
@@ -1849,7 +1978,8 @@
       "loop_seconds": null,
       "bytes": 2665,
       "lufs": null,
-      "peak": -3.4
+      "peak": -3.4,
+      "seam_db": null
     },
     {
       "id": "step-tile-4",
@@ -1871,7 +2001,8 @@
       "loop_seconds": null,
       "bytes": 2879,
       "lufs": null,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "step-wood-1",
@@ -1893,7 +2024,8 @@
       "loop_seconds": null,
       "bytes": 938,
       "lufs": null,
-      "peak": -2.9
+      "peak": -2.9,
+      "seam_db": null
     },
     {
       "id": "step-wood-2",
@@ -1915,7 +2047,8 @@
       "loop_seconds": null,
       "bytes": 805,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "step-wood-3",
@@ -1937,7 +2070,8 @@
       "loop_seconds": null,
       "bytes": 2557,
       "lufs": null,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": null
     },
     {
       "id": "step-wood-4",
@@ -1959,7 +2093,8 @@
       "loop_seconds": null,
       "bytes": 889,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "stone",
@@ -1981,7 +2116,8 @@
       "loop_seconds": null,
       "bytes": 1141,
       "lufs": null,
-      "peak": -2.9
+      "peak": -2.9,
+      "seam_db": null
     },
     {
       "id": "swing-creak",
@@ -1997,13 +2133,14 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 30.00-35.18 s, made a seamless 4.78 s loop (0.4 s equal-power crossfade of tail into head); transient peaks softly limited (up to 7.0 dB) so the sound can sit near -20 LUFS; mixed to mono, linear gain -1.1 dB toward -20 LUFS (held back by the -2 dBTP true-peak cap); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
+      "changes": "Filtered with ffmpeg \"highpass=f=20,highpass=f=20,atrim=start=0.5,asetpts=PTS-STARTPTS\"; Took 29.50-34.68 s, made a seamless 4.78 s loop (0.4 s equal-power crossfade of tail into head); transient peaks softly limited (up to 7.0 dB) so the sound can sit near -20 LUFS; loudnorm could not stay linear; applied plain -1.8 dB gain (true peak capped at -2 dBTP); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 4.78,
       "loop_seconds": 4.78,
-      "bytes": 40072,
-      "lufs": -23.8,
-      "peak": -3.5
+      "bytes": 40518,
+      "lufs": -24.5,
+      "peak": -4.1,
+      "seam_db": -2.02
     },
     {
       "id": "switch-click",
@@ -2025,7 +2162,8 @@
       "loop_seconds": null,
       "bytes": 4703,
       "lufs": null,
-      "peak": -3.0
+      "peak": -3.0,
+      "seam_db": null
     },
     {
       "id": "synth-keys",
@@ -2047,7 +2185,8 @@
       "loop_seconds": null,
       "bytes": 36925,
       "lufs": -19.8,
-      "peak": -9.5
+      "peak": -9.5,
+      "seam_db": null
     },
     {
       "id": "tap-loop",
@@ -2069,7 +2208,8 @@
       "loop_seconds": 6.0,
       "bytes": 34286,
       "lufs": -20.0,
-      "peak": -3.7
+      "peak": -3.7,
+      "seam_db": -6.54
     },
     {
       "id": "telescope-motor",
@@ -2091,7 +2231,8 @@
       "loop_seconds": null,
       "bytes": 11516,
       "lufs": -23.6,
-      "peak": -2.7
+      "peak": -2.7,
+      "seam_db": null
     },
     {
       "id": "toilet-flush",
@@ -2113,7 +2254,8 @@
       "loop_seconds": null,
       "bytes": 21247,
       "lufs": -21.9,
-      "peak": -2.3
+      "peak": -2.3,
+      "seam_db": null
     },
     {
       "id": "tone-quiet",
@@ -2129,13 +2271,14 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 23.50-36.50 s, made a seamless 12 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap); gain adjusted +0.5 dB after encoding to compensate the codec level change",
+      "changes": "Filtered with ffmpeg \"highpass=f=20,highpass=f=20,atrim=start=0.5,asetpts=PTS-STARTPTS\"; Took 23.00-36.00 s, made a seamless 12 s loop (1 s equal-power crossfade of tail into head); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted +0.6 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 12.0,
       "loop_seconds": 12.0,
-      "bytes": 67919,
+      "bytes": 68661,
       "lufs": -20.0,
-      "peak": -4.9
+      "peak": -4.3,
+      "seam_db": -3.18
     },
     {
       "id": "tone-tech",
@@ -2157,7 +2300,8 @@
       "loop_seconds": 12.0,
       "bytes": 69031,
       "lufs": -20.0,
-      "peak": -5.0
+      "peak": -5.0,
+      "seam_db": -4.54
     },
     {
       "id": "tone-workshop",
@@ -2179,7 +2323,8 @@
       "loop_seconds": 12.0,
       "bytes": 67785,
       "lufs": -20.0,
-      "peak": -5.5
+      "peak": -5.5,
+      "seam_db": -1.95
     },
     {
       "id": "toothbrush",
@@ -2201,7 +2346,8 @@
       "loop_seconds": 3.0,
       "bytes": 19667,
       "lufs": -20.6,
-      "peak": -3.1
+      "peak": -3.1,
+      "seam_db": -19.06
     },
     {
       "id": "treadmill-loop",
@@ -2223,7 +2369,8 @@
       "loop_seconds": 6.0,
       "bytes": 35083,
       "lufs": -20.0,
-      "peak": -5.0
+      "peak": -5.0,
+      "seam_db": -7.49
     },
     {
       "id": "typewriter-bell",
@@ -2245,7 +2392,8 @@
       "loop_seconds": null,
       "bytes": 17031,
       "lufs": -21.5,
-      "peak": -2.4
+      "peak": -2.4,
+      "seam_db": null
     },
     {
       "id": "typewriter-loop",
@@ -2261,13 +2409,14 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 9.30-14.70 s, made a seamless 5 s loop (0.4 s equal-power crossfade of tail into head); transient peaks softly limited (up to 9.0 dB) so the sound can sit near -20 LUFS; mixed to mono, linear gain -0.4 dB toward -20 LUFS (held back by the -2 dBTP true-peak cap); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap); gain adjusted +0.4 dB after encoding to compensate the codec level change",
+      "changes": "Took 9.55-14.95 s, made a seamless 5 s loop (0.4 s equal-power crossfade of tail into head); transient peaks softly limited (up to 9.0 dB) so the sound can sit near -20 LUFS; loudnorm could not stay linear; applied plain -0.8 dB gain (true peak capped at -2 dBTP); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted +0.4 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 5.0,
       "loop_seconds": 5.0,
-      "bytes": 33602,
-      "lufs": -27.0,
-      "peak": -2.5
+      "bytes": 35318,
+      "lufs": -26.9,
+      "peak": -3.1,
+      "seam_db": -40.34
     },
     {
       "id": "wardrobe",
@@ -2289,7 +2438,8 @@
       "loop_seconds": null,
       "bytes": 9043,
       "lufs": -22.2,
-      "peak": -2.2
+      "peak": -2.2,
+      "seam_db": null
     },
     {
       "id": "washer-loop",
@@ -2305,35 +2455,37 @@
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 0.45-11.45 s, made a seamless 10 s loop (1 s equal-power crossfade of tail into head); transient peaks softly limited (up to 6.7 dB) so the sound can sit near -20 LUFS; mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap); gain adjusted +0.5 dB after encoding to compensate the codec level change",
+      "changes": "Filtered with ffmpeg \"highpass=f=20,highpass=f=20,atrim=start=0.5,asetpts=PTS-STARTPTS\"; Took -0.05-10.95 s, made a seamless 10 s loop (1 s equal-power crossfade of tail into head); transient peaks softly limited (up to 7.3 dB) so the sound can sit near -20 LUFS; mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted +0.3 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps (loop encoded with 100 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
       "loop": true,
       "seconds": 10.0,
       "loop_seconds": 10.0,
-      "bytes": 58204,
-      "lufs": -20.2,
-      "peak": -2.0
+      "bytes": 59015,
+      "lufs": -20.4,
+      "peak": -2.3,
+      "seam_db": -11.47
     },
     {
       "id": "watering-can",
       "category": "water",
-      "what": "Watering can pouring onto plants",
-      "title": "Watering with a Watering Can.mp3",
-      "author": "Bricklover",
+      "what": "Watering can pouring onto a potted plant",
+      "title": "Watering Can in a Potted Plant",
+      "author": "Melon11",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "licence_name": "Creative Commons Zero 1.0 Universal",
-      "source": "https://freesound.org/people/Bricklover/sounds/532890/",
-      "origin": "https://cdn.freesound.org/previews/532/532890_8919922-hq.ogg",
+      "source": "https://freesound.org/people/Melon11/sounds/810382/",
+      "origin": "https://cdn.freesound.org/previews/810/810382_17446223-hq.ogg",
       "attribution": false,
       "checked": "2026-12-26",
       "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-26)",
-      "changes": "Took 0.70-3.90 s, trimmed silence below -50 dBFS, 5 ms fade-in / 400 ms fade-out; transient peaks softly limited (up to 9.0 dB) so the sound can sit near -20 LUFS; mixed to mono, linear gain +0.5 dB toward -20 LUFS (held back by the -2 dBTP true-peak cap); encoded as Ogg Opus 48 kbps",
+      "changes": "Took 2.00-5.40 s, trimmed silence below -50 dBFS, 5 ms fade-in / 300 ms fade-out; transient peaks softly limited (up to 6.4 dB) so the sound can sit near -20 LUFS; loudnorm could not stay linear; applied plain -1.1 dB gain (true peak capped at -2 dBTP); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted -3.4 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps",
       "loop": false,
-      "seconds": 3.089,
+      "seconds": 3.4,
       "loop_seconds": null,
-      "bytes": 19512,
-      "lufs": -21.4,
-      "peak": -2.1
+      "bytes": 20968,
+      "lufs": -26.4,
+      "peak": -2.3,
+      "seam_db": null
     },
     {
       "id": "weights",
@@ -2355,7 +2507,8 @@
       "loop_seconds": null,
       "bytes": 4942,
       "lufs": null,
-      "peak": -2.8
+      "peak": -2.8,
+      "seam_db": null
     },
     {
       "id": "wrapper",
@@ -2377,7 +2530,8 @@
       "loop_seconds": null,
       "bytes": 9410,
       "lufs": -27.2,
-      "peak": -2.2
+      "peak": -2.2,
+      "seam_db": null
     }
   ]
 }
