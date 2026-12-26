@@ -1,6 +1,7 @@
 pub mod bar;
 pub mod books;
 pub mod calendar;
+pub mod games;
 pub mod music;
 pub mod tv;
 pub mod wardrobe;
@@ -448,7 +449,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 42] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -484,6 +485,13 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
     ("tea", [2, 6, 6, 5]),
     ("turkish_coffee", [1, 7, 4, 2]),
     ("ice_cream", [0, 2, 6, 3]),
+    ("video_game", [1, 1, 4, 6]),
+    ("pool", [0, 1, 4, 6]),
+    ("darts", [0, 1, 3, 5]),
+    ("foosball", [0, 1, 3, 5]),
+    ("table_tennis", [0, 1, 4, 4]),
+    ("arcade", [0, 1, 3, 5]),
+    ("pinball", [0, 1, 3, 5]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -542,7 +550,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 35] = [
+pub const LEISURE_MS: [(&str, u64); 42] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -578,9 +586,29 @@ pub const LEISURE_MS: [(&str, u64); 35] = [
     ("tea", 2 * 60 * 1000),
     ("turkish_coffee", 2 * 60 * 1000),
     ("ice_cream", 60 * 1000),
+    ("video_game", GAME_MS),
+    ("pool", GAME_MS),
+    ("darts", GAME_MS),
+    ("foosball", GAME_MS),
+    ("table_tennis", GAME_MS),
+    ("arcade", GAME_MS),
+    ("pinball", GAME_MS),
 ];
 
-pub const LEISURE_SPAN_MS: [(&str, u64, u64); 2] = [("cigarette", 3 * 60 * 1000, 5 * 60 * 1000), ("cigar", 10 * 60 * 1000, 20 * 60 * 1000)];
+const GAME_MS: u64 = games::MINUTES_DEFAULT * 60 * 1000;
+const GAME_SPAN: (u64, u64) = (games::MINUTES_MIN * 60 * 1000, games::MINUTES_MAX * 60 * 1000);
+
+pub const LEISURE_SPAN_MS: [(&str, u64, u64); 9] = [
+    ("cigarette", 3 * 60 * 1000, 5 * 60 * 1000),
+    ("cigar", 10 * 60 * 1000, 20 * 60 * 1000),
+    ("video_game", GAME_SPAN.0, GAME_SPAN.1),
+    ("pool", GAME_SPAN.0, GAME_SPAN.1),
+    ("darts", GAME_SPAN.0, GAME_SPAN.1),
+    ("foosball", GAME_SPAN.0, GAME_SPAN.1),
+    ("table_tennis", GAME_SPAN.0, GAME_SPAN.1),
+    ("arcade", GAME_SPAN.0, GAME_SPAN.1),
+    ("pinball", GAME_SPAN.0, GAME_SPAN.1),
+];
 
 #[derive(Clone, Copy, Debug)]
 pub struct QueryBudget {

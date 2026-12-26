@@ -2,7 +2,7 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace";
+export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "game" | "cinema" | "hobby" | "garden";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -126,10 +126,10 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "13", label: "oda, kütüphaneden terasa" },
+      rooms: { value: "16", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "36", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "43", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -250,7 +250,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 36 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 43 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -267,7 +267,7 @@ const tr: InfoCopy = {
     roomsSection: {
       kicker: "Ev",
       title: "On üç oda, tek istasyon",
-      body: "Yaklaşık 54 x 31 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+      body: "Yaklaşık 54 x 50 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
     },
     rooms: {
       library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
@@ -283,6 +283,10 @@ const tr: InfoCopy = {
       robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
       music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
       terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
+      game: { name: "Oyun odası", body: "Güney kanadında, iç bahçenin yanında neon ışıklı oyun salonu" },
+      cinema: { name: "Sinema odası", body: "Güney kanadında, büyük ekranlı ve kademeli koltuklu sinema" },
+      hobby: { name: "Hobi odası", body: "Güney kanadında el işlerine, yogaya ve meditasyona ayrılmış oda" },
+      garden: { name: "İç bahçe", body: "Güney kanadında çimenleri, ağaçları, çeşmesi ve bankları olan iç bahçe" },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -411,10 +415,10 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "13", label: "rooms, from the library to the terrace" },
+      rooms: { value: "16", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "36", label: "pastimes that touch no need" },
+      pastimes: { value: "43", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -535,7 +539,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope: 36 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope: 43 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -552,7 +556,7 @@ const en: InfoCopy = {
     roomsSection: {
       kicker: "The house",
       title: "Thirteen rooms, one station",
-      body: "A single-storey space station of about 54 by 31 metres. Room by room, with the items the engram uses there.",
+      body: "A single-storey space station of about 54 by 50 metres. Room by room, with the items the engram uses there.",
     },
     rooms: {
       library: { name: "Library", body: "Searching memory, saving memories and people" },
@@ -568,6 +572,10 @@ const en: InfoCopy = {
       robots: { name: "Robots", body: "The helpers' bays and the robot station" },
       music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
       terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
+      game: { name: "Game room", body: "A neon-lit game room in the south wing, next to the indoor garden" },
+      cinema: { name: "Cinema room", body: "A cinema in the south wing with a big screen and tiered seats" },
+      hobby: { name: "Hobby room", body: "A room in the south wing for crafts, yoga and meditation" },
+      garden: { name: "Indoor garden", body: "An indoor garden in the south wing with lawns, trees, a fountain and benches" },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
