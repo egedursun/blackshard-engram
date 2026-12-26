@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:199",
+     "at": "src/panel/message-row.tsx:200",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -4258,7 +4258,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:239",
+     "at": "src/panel/message-row.tsx:240",
      "has": "robotsReported"
     }
    ],
@@ -8746,7 +8746,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:68",
+     "at": "src/panel/message-row.tsx:69",
      "has": "function ErrorNote"
     }
    ],
@@ -13701,7 +13701,7 @@
      "has": "\"room\": \"salon\","
     },
     {
-     "at": "src/items/salon.ts:139",
+     "at": "src/items/salon.ts:141",
      "has": "export const KITCHEN_FIXTURES"
     }
    ],
@@ -19122,7 +19122,7 @@
      "has": "\"id\": \"fruit\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:400",
+     "at": "src/anim/kits/salon/seating.ts:427",
      "has": "id: \"fruit\","
     }
    ],
@@ -19154,7 +19154,7 @@
      "has": "\"id\": \"lounge\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:194",
+     "at": "src/anim/kits/salon/seating.ts:198",
      "has": "id: \"lounge\","
     }
    ],
@@ -19186,7 +19186,7 @@
      "has": "\"id\": \"spin\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:259",
+     "at": "src/anim/kits/salon/seating.ts:263",
      "has": "id: \"spin\","
     }
    ],
@@ -19218,7 +19218,7 @@
      "has": "\"id\": \"puzzle\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:470",
+     "at": "src/anim/kits/salon/living.ts:508",
      "has": "id: \"puzzle\","
     }
    ],
@@ -19250,7 +19250,7 @@
      "has": "\"id\": \"music\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:129",
+     "at": "src/anim/kits/salon/living.ts:166",
      "has": "id: \"music\","
     }
    ],
@@ -19263,7 +19263,7 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
-    "tests/anim/beats-salon.test.ts::music switches the player on and dances small in place"
+    "tests/anim/beats-salon.test.ts::music switches the player on, then dances small at the turntable with a hand on the record, turned three-quarters to the camera"
    ],
    "status": "OK"
   },
@@ -19282,7 +19282,7 @@
      "has": "\"id\": \"stargaze\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:252",
+     "at": "src/anim/kits/salon/living.ts:290",
      "has": "id: \"stargaze\","
     }
    ],
@@ -19315,7 +19315,7 @@
      "has": "\"id\": \"plants\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:353",
+     "at": "src/anim/kits/salon/living.ts:391",
      "has": "id: \"plants\","
     }
    ],
@@ -19347,7 +19347,7 @@
      "has": "\"id\": \"handheld\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:493",
+     "at": "src/anim/kits/salon/seating.ts:522",
      "has": "id: \"handheld\","
     }
    ],
@@ -19831,7 +19831,7 @@
      "has": "\"id\": \"sculpture\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:761",
+     "at": "src/anim/kits/corridor/standing.ts:769",
      "has": "export const sculpture"
     }
    ],
@@ -20139,7 +20139,7 @@
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
@@ -20170,7 +20170,7 @@
      "has": "\"id\": \"exercise.weights\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:719",
+     "at": "src/anim/kits/private/gym.ts:727",
      "has": "id: \"exercise.weights\","
     }
    ],
@@ -20201,7 +20201,7 @@
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
@@ -20232,7 +20232,7 @@
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
@@ -20263,7 +20263,7 @@
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
@@ -24403,7 +24403,7 @@
     "server/src/tests/mirror.rs::a_file_is_fetched_only_when_opened_and_only_for_its_own_world"
    ],
    "vitest": [
-    "tests/ui/collective.test.tsx::a mirrored reply shows the person, the file by name only, the offer card and the rating"
+    "tests/ui/collective.test.tsx::a mirrored reply opens from its notice and shows the person, the file by name only, the offer card and the rating there"
    ],
    "status": "OK"
   },
@@ -24494,7 +24494,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:173",
+     "at": "src/ui/chat/collective/contact-frame.tsx:200",
      "has": "{owner && <BlockButton"
     }
    ],
