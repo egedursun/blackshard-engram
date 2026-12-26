@@ -1,6 +1,7 @@
 use crate::choices;
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
+use crate::path::distance;
 use crate::protocol::Point;
 use crate::rules::music::TRACK_KEY;
 use crate::rules::{games, Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
@@ -368,10 +369,14 @@ impl Recent {
     }
 }
 
-pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules) -> Option<(&'static str, &'static Item)> {
+pub fn is_long(name: &str, rules: &Rules) -> bool {
+    base_ms(name) > rules.leisure_long_ms
+}
+
+pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules, here: Option<Point>, long_ok: bool) -> Option<(&'static str, &'static Item)> {
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
-        if recent.kinds.contains(name) {
+        if recent.kinds.contains(name) || (!long_ok && is_long(name, rules)) {
             continue;
         }
         let base = leisure_weight(name, hour);
@@ -387,7 +392,11 @@ pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules)
         } else {
             1000
         };
-        choices.push(((*name, spot), base * room));
+        let near = here.map_or(1000, |p| {
+            let away = (distance(p, point(spot.stand)) * 1000.0).round() as u64;
+            rules.leisure_near_mm * 1000 / (rules.leisure_near_mm + away)
+        });
+        choices.push(((*name, spot), base * room * near));
     }
     let elsewhere = choices.iter().any(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
     if elsewhere {
@@ -396,8 +405,12 @@ pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules)
     rng.weighted(&choices)
 }
 
-pub fn pick_leisure(last: Option<&str>, roll: usize) -> &'static str {
-    let choices: Vec<&'static str> = LEISURE.iter().map(|(k, _)| *k).filter(|k| Some(*k) != last).collect();
+pub fn pick_leisure(last: Option<&str>, roll: usize, long_ok: bool) -> &'static str {
+    let choices: Vec<&'static str> = LEISURE
+        .iter()
+        .map(|(k, _)| *k)
+        .filter(|k| Some(*k) != last && (long_ok || !is_long(k, &RULES)))
+        .collect();
     choices[roll % choices.len()]
 }
 
@@ -471,7 +484,7 @@ pub fn parse_iso(text: &str) -> Option<i64> {
     let y: i64 = parts.next()?.parse().ok()?;
     let m: i64 = parts.next()?.parse().ok()?;
     let d: i64 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+    if parts.next().is_some() || !(0..=crate::rules::ISO_YEAR_MAX).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
         return None;
     }
     let (clock, offset) = match time.find(['Z', 'z', '+', '-']) {
@@ -490,7 +503,11 @@ pub fn parse_iso(text: &str) -> Option<i64> {
         Some(sign) => {
             let rest = &offset[1..];
             let (oh, om) = rest.split_once(':').unwrap_or((rest.get(..2)?, rest.get(2..).unwrap_or("0")));
-            let total = oh.parse::<i64>().ok()? * 60 + om.parse::<i64>().ok().unwrap_or(0);
+            let (oh, om) = (oh.parse::<i64>().ok()?, om.parse::<i64>().ok().unwrap_or(0));
+            let total = oh * 60 + om;
+            if !(0..=59).contains(&om) || !(0..=crate::rules::ISO_OFFSET_MINUTES_MAX).contains(&total) {
+                return None;
+            }
             if sign == '-' {
                 -total
             } else {
@@ -1298,7 +1315,7 @@ mod tests {
         let mut last = None;
         let mut seen = std::collections::HashSet::new();
         for roll in 0..2000 {
-            let next = pick_leisure(last, random_below(1000) + roll);
+            let next = pick_leisure(last, random_below(1000) + roll, true);
             assert_ne!(Some(next), last);
             seen.insert(next);
             last = Some(next);
@@ -1306,7 +1323,7 @@ mod tests {
         assert_eq!(seen.len(), LEISURE.len(), "every pastime comes up");
         for (name, _) in LEISURE {
             for roll in 0..LEISURE.len() {
-                assert_ne!(pick_leisure(Some(name), roll), name);
+                assert_ne!(pick_leisure(Some(name), roll, true), name);
             }
         }
     }

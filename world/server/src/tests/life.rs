@@ -621,7 +621,7 @@ async fn acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools
     let mut idle = 0;
     let mut t = start;
     while t < start + day {
-        let name = crate::life::pick_leisure(None, idle);
+        let name = crate::life::pick_leisure(None, idle, true);
         seed(&sc, name, "self", false, true, t);
         idle += 1;
         t += 3 * 60_000;
