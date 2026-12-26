@@ -114,7 +114,7 @@ export const MARK = {
     { points: [346, 322, 340, 244, 256, 484], color: GEM.iris },
     { points: [172, 244, 256, 340, 256, 484], color: BRAND.pink },
     { points: [340, 244, 256, 340, 256, 484], color: BRAND.cyan },
-    { points: [340, 244, 412, 256, 344, 290], color: GEM.mist },
+    { points: [340, 244, 412, 256, 344, 290], color: GEM.mist, layer: 1 },
   ],
   view: [88, 16, 336, 480] as [number, number, number, number],
 };
@@ -390,7 +390,7 @@ export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.
 
 export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07 };
 
-export const ROOM_LINE = { inset: 0.03, width: 0.03, height: 0.02, doorGap: 0.12 };
+export const ROOM_LINE = { inset: 0.031, width: 0.03, height: 0.02, doorGap: 0.12 };
 
 export const GLOW = {
   strip: 1.5,

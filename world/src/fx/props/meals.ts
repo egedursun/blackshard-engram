@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, M, mat, put, type V3 } from "../../items/kit";
+import { FLUSH, G, M, mat, put, type V3 } from "../../items/kit";
 import { MEALS, SERVED, type Family, type Meal, type Utensil } from "../../items/meals";
 import type { PropBuild } from "./core";
 
@@ -295,7 +295,7 @@ export function vessel(o: THREE.Object3D, kind: Vessel, tone?: string): Ctx {
     const q = MEAL_PROP.board;
     put(o, G.rbox(q.w, q.h, q.d, 0.006), mat(F.wood, { rough: 0.65 }), [0, q.h / 2, 0], { name: "prop.meal.board" });
     put(o, G.rbox(0.05, q.h * 0.9, 0.04, 0.008), mat(F.wood, { rough: 0.65 }), [q.w / 2 + 0.02, q.h * 0.45, 0], { name: "prop.meal.board.handle" });
-    for (const z of [-0.045, 0, 0.045]) put(o, G.box(q.w - 0.02, 0.0015, 0.002), mat(F.woodDark, { rough: 0.7 }), [0, q.h + 0.0005, z]);
+    for (const z of [-0.045, 0, 0.045]) put(o, G.box(q.w - 0.02, 0.0015, 0.002), mat(F.woodDark, { rough: 0.7 }), [0, q.h + FLUSH - 0.0015 / 2, z]);
     return { o, y: q.floor };
   }
   if (kind === "basket" || kind === "steamer") {
@@ -316,7 +316,7 @@ export function vessel(o: THREE.Object3D, kind: Vessel, tone?: string): Ctx {
       put(o, G.rbox(0.008, q.h, q.d, 0.003), wall, [s * (q.w / 2 - 0.004), q.h / 2, 0], { name: "prop.meal.basket" });
     }
     put(o, G.box(q.w - 0.02, 0.002, q.d - 0.02), mat(F.paper, { rough: 0.85 }), [0, 0.009, 0]);
-    for (const x of [-0.06, -0.02, 0.02, 0.06]) put(o, G.box(0.016, 0.0022, q.d - 0.02), mat(tone2, { rough: 0.85 }), [x, 0.0095, 0]);
+    for (const x of [-0.06, -0.02, 0.02, 0.06]) put(o, G.box(0.016, 0.0022, q.d - 0.02 - 2 * FLUSH), mat(tone2, { rough: 0.85 }), [x, 0.0095, 0]);
     return { o, y: q.floor };
   }
   if (kind === "pan") {
@@ -440,7 +440,7 @@ const LOOKS: Record<string, Look> = {
   hamburger: {
     vessel: "board",
     food: (c) => {
-      put(c.o, G.box(0.13, 0.001, 0.13), food(F.paper, 0.9), [-0.04, c.y + 0.0005, 0], { rot: [0, 0.3, 0] });
+      put(c.o, G.box(0.13, 0.001, 0.13), food(F.paper, 0.9), [-0.04, c.y + 0.0005 + FLUSH, 0], { rot: [0, 0.3, 0] });
       friesSide([0.08, 0, 0])(c);
       slab(c, F.pickle, [0.05, 0, -0.05], 0.03, 0.006, 0.012, 0.5);
     },
@@ -450,7 +450,7 @@ const LOOKS: Record<string, Look> = {
   cheeseburger: {
     vessel: "board",
     food: (c) => {
-      put(c.o, G.box(0.13, 0.001, 0.13), food(F.paper, 0.9), [-0.04, c.y + 0.0005, 0], { rot: [0, -0.2, 0] });
+      put(c.o, G.box(0.13, 0.001, 0.13), food(F.paper, 0.9), [-0.04, c.y + 0.0005 + FLUSH, 0], { rot: [0, -0.2, 0] });
       friesSide([0.08, 0, 0.01], 12)(c);
       disc(c, F.sauce, [0.08, 0, -0.05], 0.016, 0.01);
     },
@@ -797,7 +797,7 @@ const LOOKS: Record<string, Look> = {
       mound(c, F.rice, [0, 0, 0], 0.07, 0.035);
       domeBits(c, F.rice, [0, 0, 0], 0.07, 0.035, 16, 0.055, 0.006, 5);
       domeBits(c, F.peanut, [0, 0, 0], 0.07, 0.035, 6, 0.045, 0.006, 9);
-      domeBits(c, F.herb, [0, 0, 0], 0.07, 0.035, 5, 0.03, 0.005, 19);
+      domeBits(c, F.herb, [0, FLUSH, 0], 0.07, 0.035, 5, 0.03, 0.005, 41);
     },
     bite: F.rice,
   },
@@ -832,7 +832,7 @@ const LOOKS: Record<string, Look> = {
       const r = bowlRadius(0.05);
       put(c.o, G.hemi(r), food(F.saffron), [0, 0.035, 0], { scale: [1, 0.45, 1], name: "prop.food.mound" });
       domeBits(c, F.green, [0, 0.021, 0], r, r * 0.45, 10, 0.055, 0.007, 3);
-      domeBits(c, F.pepper, [0, 0.021, 0], r, r * 0.45, 8, 0.055, 0.007, 7);
+      domeBits(c, F.pepper, [0, 0.021 + FLUSH, 0], r, r * 0.45, 8, 0.055, 0.007, 23);
       domeBits(c, F.yolk, [0, 0.021, 0], r, r * 0.45, 7, 0.05, 0.009, 11);
       domeBits(c, F.shrimp, [0, 0.021, 0], r, r * 0.45, 4, 0.04, 0.012, 15);
     },
@@ -936,7 +936,7 @@ const LOOKS: Record<string, Look> = {
         put(c.o, G.rbox(0.03, 0.003, 0.018, 0.001), food(F.lettuce), [Math.cos(a) * d, c.y + 0.02 + hash(i) * 0.025, Math.sin(a) * d], { rot: [hash(i + 6) - 0.5, a, hash(i + 8) - 0.5] });
       }
       bits(c, F.chicken, [0, 0.045, 0], 5, 0.035, 0.014, 2);
-      bits(c, F.toast, [0, 0.048, 0], 5, 0.04, 0.009, 6);
+      bits(c, F.toast, [0, 0.048 + FLUSH, 0], 5, 0.04, 0.009, 16);
       bits(c, F.cream, [0, 0.05, 0], 6, 0.035, 0.005, 9);
     },
     bite: F.lettuce,
@@ -948,7 +948,7 @@ const LOOKS: Record<string, Look> = {
       bits(c, F.tomato, [0, 0.02, 0], 7, 0.045, 0.014, 2);
       bits(c, F.cucumber, [0, 0.022, 0], 7, 0.045, 0.013, 6);
       bits(c, F.olive, [0, 0.03, 0], 5, 0.04, 0.009, 8);
-      bits(c, F.onion, [0, 0.03, 0], 4, 0.04, 0.009, 11);
+      bits(c, F.onion, [0, 0.03, 0], 4, 0.04, 0.009, 31);
       slab(c, F.feta, [0, 0.035, 0], 0.04, 0.012, 0.03, 0.4);
     },
     bite: F.tomato,
@@ -982,7 +982,7 @@ const LOOKS: Record<string, Look> = {
       const h = soup(c, F.soupChicken);
       bits(c, F.chicken, [0, h - 0.003, 0], 6, 0.04, 0.01, 4);
       bits(c, F.melon, [0, h - 0.003, 0], 6, 0.04, 0.007, 9);
-      strands(c, F.pasta, [0, h - 0.006, 0], 3, 0.03, 4, 0.0022);
+      strands(c, F.pasta, [0, h - 0.006 - FLUSH, 0], 3, 0.03, 4, 0.0022);
       bits(c, F.herb, [0, h, 0], 4, 0.03, 0.005, 2);
     },
     bite: F.soupChicken,
@@ -1267,7 +1267,7 @@ const LOOKS: Record<string, Look> = {
       }
       put(c.o, G.box(0.07, 0.003, 0.07), food(F.cocoa), [0, c.y + y + 0.0015, 0], { rot: [0, 0.3, 0] });
       bits(c, F.chocDark, [0, y + 0.003, 0], 5, 0.025, 0.006, 4);
-      put(c.o, G.rbox(0.014, 0.003, 0.008, 0.001), food(F.herb), [0.012, c.y + y + 0.005, -0.008], { rot: [0, 0.6, 0] });
+      put(c.o, G.rbox(0.014, 0.003, 0.008, 0.001), food(F.herb), [0.012, c.y + y + 0.005 + FLUSH, -0.008], { rot: [0, 0.6, 0] });
       bits(c, F.cocoa, [0, 0, 0], 12, 0.08, 0.004, 9);
     },
     bite: F.mascarpone,
@@ -1329,7 +1329,7 @@ const LOOKS: Record<string, Look> = {
       const h = soup(c, F.dal);
       ring(c, F.cheese, [0, h - 0.002, 0], 0.018, 0.0018);
       bits(c, F.herb, [0, h, 0], 6, 0.035, 0.006, 3);
-      bits(c, F.chili, [0, h, 0], 3, 0.03, 0.006, 8);
+      bits(c, F.chili, [0, h + FLUSH, 0], 3, 0.03, 0.006, 8);
     },
     bite: F.dal,
   },
@@ -1422,7 +1422,7 @@ const LOOKS: Record<string, Look> = {
     food: (c) => {
       const R = MEAL_PROP.pan.r - 0.012;
       put(c.o, G.cyl(R, R, 0.016, 32, false), mat(F.red, { rough: 0.25 }), [0, c.y + 0.008, 0], { name: "prop.fill" });
-      put(c.o, G.cyl(R * 0.55, R * 0.55, 0.0165, 32), mat(F.clear, { rough: 0.25 }), [0, c.y + 0.008, 0], { name: "prop.fill.layer" });
+      put(c.o, G.cyl(R * 0.55, R * 0.55, 0.016 + 2 * FLUSH, 32), mat(F.clear, { rough: 0.25 }), [0, c.y + 0.008, 0], { name: "prop.fill.layer" });
       put(c.o, G.torus(R * 0.55, 0.002, 40), M.chrome(), [0, c.y + 0.018, 0], { rot: [Math.PI / 2, 0, 0] });
       bits(c, F.chili, [0, 0.016, 0], 10, R * 0.95, 0.007, 3);
       bits(c, F.peanut, [0, 0.016, 0], 8, R * 0.95, 0.004, 13);
@@ -1490,7 +1490,7 @@ const LOOKS: Record<string, Look> = {
         put(c.o, G.cyl(0.0135, 0.0135, 0.017, 18), food(F.sushiRice), [x, c.y + 0.016, 0.01], { rot: [Math.PI / 2, 0, 0.3] });
         put(c.o, G.box(0.006, 0.006, 0.0172), food(i % 2 ? F.melon : F.cucumber), [x, c.y + 0.016, 0.01], { rot: [0, 0.3, 0] });
       }
-      put(c.o, G.box(0.05, 0.001, 0.02), food(F.yolk), [0.06, c.y + 0.0005, -0.05]);
+      put(c.o, G.box(0.05, 0.001, 0.02), food(F.yolk), [0.06, c.y + 0.0005 + FLUSH, -0.05]);
       disc(c, F.kimchi, [-0.07, 0, -0.05], 0.016, 0.008);
     },
     bite: F.sushiRice,
@@ -1499,7 +1499,7 @@ const LOOKS: Record<string, Look> = {
     vessel: "plate",
     tone: F.black,
     food: (c) => {
-      for (let i = 0; i < 6; i++) put(c.o, G.rbox(0.05, 0.005, 0.03, 0.002), food(i % 2 ? F.beefDark : F.bacon), [-0.04 + (i % 3) * 0.03, c.y + 0.003 + Math.floor(i / 3) * 0.005, -0.02 + Math.floor(i / 3) * 0.03], { rot: [0, 0.3 * i, 0] });
+      for (let i = 0; i < 6; i++) put(c.o, G.rbox(0.05, 0.005, 0.03, 0.002), food(i % 2 ? F.beefDark : F.bacon), [-0.04 + (i % 3) * 0.03, c.y + 0.003 + Math.floor(i / 3) * 0.005 + (i % 2) * FLUSH, -0.02 + Math.floor(i / 3) * 0.03], { rot: [0, 0.3 * i, 0] });
       for (let i = 0; i < 3; i++) put(c.o, G.rbox(0.05, 0.002, 0.04, 0.001), food(F.lettuce), [0.06, c.y + 0.001 + i * 0.002, 0.03], { rot: [0, i * 0.4, 0] });
       disc(c, F.kimchi, [0.06, 0, -0.05], 0.016, 0.008);
       bits(c, F.seed, [0, 0.012, 0], 6, 0.04, 0.003, 9);
@@ -1524,7 +1524,7 @@ const LOOKS: Record<string, Look> = {
     tone: F.white,
     food: (c) => {
       const h = soup(c, F.clear, 0.048);
-      strands(c, F.rice, [0, h - 0.012, 0], 6, 0.045, 7, 0.0028);
+      strands(c, F.rice, [0, h - 0.012 - FLUSH, 0], 6, 0.045, 7, 0.0028);
       for (let i = 0; i < 4; i++) put(c.o, G.rbox(0.035, 0.003, 0.02, 0.001), food(F.beef), [-0.02 + i * 0.012, c.y + h - 0.001, -0.015 + i * 0.008], { rot: [0, 0.4 * i, 0] });
       bits(c, F.herb, [0.02, h + 0.002, 0.02], 8, 0.02, 0.008, 3);
       put(c.o, G.box(0.028, 0.006, 0.012), food(F.lime), [-0.03, c.y + h + 0.002, 0.03], { rot: [0, 0.4, 0] });
@@ -1730,9 +1730,9 @@ const LOOKS: Record<string, Look> = {
       for (let i = 0; i < 3; i++) put(c.o, G.rbox(0.06, 0.003, 0.035, 0.001), food(F.lettuce), [0.07 - i * 0.01, c.y + 0.002 + i * 0.002, 0.045 - i * 0.03], { rot: [0.1, 0.5 + i * 0.6, 0] });
       mound(c, F.herb, [-0.015, 0, 0], 0.072, 0.03);
       domeBits(c, F.parsley, [-0.015, 0, 0], 0.072, 0.03, 26, 0.064, 0.009, 3);
-      domeBits(c, F.tomato, [-0.015, 0, 0], 0.072, 0.03, 14, 0.06, 0.009, 7);
-      domeBits(c, F.oat, [-0.015, 0, 0], 0.072, 0.03, 20, 0.062, 0.005, 11);
-      domeBits(c, F.onion, [-0.015, 0, 0], 0.072, 0.03, 5, 0.05, 0.007, 17);
+      domeBits(c, F.tomato, [-0.015, FLUSH, 0], 0.072, 0.03, 14, 0.06, 0.009, 41);
+      domeBits(c, F.oat, [-0.015, -FLUSH, 0], 0.072, 0.03, 20, 0.062, 0.005, 11);
+      domeBits(c, F.onion, [-0.015, 2 * FLUSH, 0], 0.072, 0.03, 5, 0.05, 0.007, 17);
       wedge(c, F.lemon, [0.075, 0, -0.04], 0.026, 0.012, 1.4, 2.2);
     },
     bite: F.herb,
@@ -1759,7 +1759,7 @@ const LOOKS: Record<string, Look> = {
       put(c.o, G.capsule(0.018, 0.03), food(F.chicken), [-0.01, c.y + 0.018, 0.0], { rot: [0, 0.5, Math.PI / 2], name: "prop.food.ball" });
       bits(c, F.olive, [0, 0.012, 0], 8, 0.07, 0.009, 7);
       for (let i = 0; i < 4; i++) put(c.o, G.box(0.022, 0.004, 0.012), food(F.lemon), [Math.cos(i * 1.7) * 0.055, c.y + 0.013, Math.sin(i * 1.7) * 0.055], { rot: [0, i, 0] });
-      bits(c, F.melon, [0, 0.012, 0], 6, 0.07, 0.01, 13);
+      bits(c, F.melon, [0, 0.012, 0], 6, 0.07, 0.01, 23);
       bits(c, F.herb, [0, 0.014, 0], 6, 0.06, 0.005, 17);
       const lid = new THREE.Group();
       lid.position.set(-0.03, 0.022, -0.03);
@@ -1986,7 +1986,7 @@ const LOOKS: Record<string, Look> = {
       disc(c, F.paprika, [0, h - 0.001, 0], 0.008, 0.0015);
       bits(c, F.herb, [0.01, h + 0.001, -0.012], 3, 0.006, 0.008, 4);
       put(c.o, G.cyl(0.017, 0.017, 0.005, 18), food(F.lemon), [MEAL_PROP.bowl.r - 0.004, MEAL_PROP.bowl.h + 0.008, 0.0], { rot: [0, 0, Math.PI / 2 - 0.2] });
-      put(c.o, G.cyl(0.013, 0.013, 0.0055, 18), food(F.cream), [MEAL_PROP.bowl.r - 0.004, MEAL_PROP.bowl.h + 0.008, 0.0], { rot: [0, 0, Math.PI / 2 - 0.2] });
+      put(c.o, G.cyl(0.013, 0.013, 0.005 + 2 * FLUSH, 18), food(F.cream), [MEAL_PROP.bowl.r - 0.004, MEAL_PROP.bowl.h + 0.008, 0.0], { rot: [0, 0, Math.PI / 2 - 0.2] });
       bits(c, F.toast, [-0.03, h, 0.02], 4, 0.012, 0.008, 9);
     },
     bite: F.lentilSoup,
@@ -2150,8 +2150,8 @@ function knifeModel(o: THREE.Object3D): void {
   const K = MEAL_PROP.knife;
   const steel = cutlery();
   put(o, G.rbox(0.015, 0.007, K.len - K.blade, 0.003), steel, [0, 0, -K.blade / 2], { name: "prop.handle" });
-  put(o, G.box(0.02, 0.0025, K.blade), steel, [0.0025, 0, (K.len - K.blade) / 2], { name: "prop.blade" });
-  put(o, G.box(0.004, 0.0026, K.blade - 0.006), mat(F.white, { rough: 0.15, metal: 0.2 }), [0.0105, 0, (K.len - K.blade) / 2]);
+  put(o, G.box(0.016, 0.0025, K.blade), steel, [0.0005, 0, (K.len - K.blade) / 2], { name: "prop.blade" });
+  put(o, G.box(0.004, 0.0026, K.blade), mat(F.white, { rough: 0.15, metal: 0.2 }), [0.0105, 0, (K.len - K.blade) / 2]);
 }
 
 function buildTool(m: Meal): THREE.Group {
