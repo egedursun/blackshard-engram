@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ConnectionForm, ProviderPicker } from "@/components/chat/connections/api-connection-form";
 import { WEB_ONLY } from "@/components/chat/links";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
-import { InlineError } from "@/components/ui/inline-error";
+import { LoadError } from "@/components/ui/load-error";
 import { EmptyHint, ErrorNote, Monogram, SuccessNote, WarningNote } from "@/components/chat/shared";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
@@ -158,7 +158,7 @@ export function ApiConnectionsSection({ apis }: { apis: ApiConnections }) {
   return (
     <div className="space-y-3">
       {apis.connections === null && apis.loadError ? (
-        <InlineError message={apis.loadError} onRetry={apis.reload} />
+        <LoadError compact title={t.ui.loadError.section} detail={apis.loadError} onRetry={apis.reload} />
       ) : apis.connections === null ? (
         <Delayed>
           <ListSkeleton rows={2} lines={2} lead className="-mx-3.5" />

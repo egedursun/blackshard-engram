@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/chat/toggle";
-import { InlineError } from "@/components/ui/inline-error";
+import { LoadNotice } from "@/components/ui/load-error";
 
 let known: Set<string> | null = null;
 let loading: Promise<void> | null = null;
@@ -73,11 +73,11 @@ export function SpecterVisibility({ recordKey, item = false, className }: { reco
     <div className={cn("space-y-1", className)}>
       <Toggle checked={hidden ?? false} disabled={hidden === null || busy} onChange={(next) => void change(next)} label={H.label} description={item ? H.item : H.record} />
       {error && (
-        <p role="alert" className="pl-12 text-[11.5px] leading-4 text-destructive">
+        <p role="alert" className="text-[11.5px] leading-4 text-destructive">
           {error}
         </p>
       )}
-      <InlineError message={loadError} onRetry={retry} className="pl-12 text-[11.5px] leading-4" />
+      {loadError && <LoadNotice title={H.loadFailed} detail={loadError} onRetry={retry} />}
     </div>
   );
 }

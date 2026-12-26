@@ -10,7 +10,7 @@ import { serverName } from "@/lib/use-tools";
 import { formatInteger, formatRelative } from "@/lib/format";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
-import { InlineError } from "@/components/ui/inline-error";
+import { SectionLoadError } from "@/components/ui/load-error";
 import { useAction } from "@/lib/use-action";
 
 function ApiLine({ status }: { status: ServeStatus }) {
@@ -93,7 +93,7 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
       }
     >
       <div className="space-y-4">
-        <InlineError message={load.error} onRetry={reload} />
+        <SectionLoadError error={load.error} stale={state !== null} onRetry={reload} className="mb-0" />
         {state && (
         <div className="flex items-center gap-2 text-[13px]">
           {connected ? <CheckCircle2 className="size-4 text-success" /> : <CircleDashed className="size-4 text-muted-foreground" />}

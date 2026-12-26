@@ -617,6 +617,7 @@ export const collective: Messages["collective"] = {
       label: "Keep out of Specters",
       record: "When on, this record and the photos and files attached to it are left out of every Specter except Legacy, whatever their tags.",
       item: "When on, this item is left out of every Specter except Legacy, whatever its tags.",
+      loadFailed: "This setting couldn't be read",
     },
     lookupFailed: "Person not found",
     pauseLink: "Pause Specters",
