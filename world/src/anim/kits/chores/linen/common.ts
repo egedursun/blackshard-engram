@@ -104,11 +104,15 @@ export function reachTo(f: Frame, side: "L" | "R", p: Vec3, w = 1, extra: Partia
 
 export const HINGE = { hips: 0.2, spine: 0.13, chest: 0.07, head: -0.12, back: 0.02 };
 
-export function hinge(f: Frame, k: number): Frame {
-  f.body = { ...f.body, joints: { ...f.body.joints }, hips: [f.body.hips[0], f.body.hips[1], f.body.hips[2] - HINGE.back * k] };
-  for (const [j, v] of [["hips", HINGE.hips], ["spine", HINGE.spine], ["chest", HINGE.chest], ["head", HINGE.head]] as const) {
+export function hinge(f: Frame, k: number, H: typeof HINGE = HINGE): Frame {
+  f.body = { ...f.body, joints: { ...f.body.joints }, hips: [f.body.hips[0], f.body.hips[1], f.body.hips[2] - H.back * k] };
+  for (const [j, v] of [["hips", H.hips], ["spine", H.spine], ["chest", H.chest], ["head", H.head]] as const) {
     const a = f.body.joints[j];
     f.body.joints[j] = [a[0] + v * k, a[1], a[2]];
   }
   return f;
+}
+
+export function settled(info: Info, f: Frame, k: number): Frame {
+  return info.from ? blend(info.from, f, smooth(clamp01(k))) : f;
 }
