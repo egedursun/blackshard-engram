@@ -70,9 +70,9 @@ pub fn app<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R>>
         name,
         true,
         &[
-            &MenuItem::with_id(app, ABOUT, text(lang, ABOUT, ""), true, None::<&str>)?,
-            &MenuItem::with_id(app, UPDATES, text(lang, UPDATES, ""), true, None::<&str>)?,
-            &MenuItem::with_id(app, LOGS, text(lang, LOGS, ""), true, None::<&str>)?,
+            &MenuItem::with_id(app, ABOUT, lang.menu_title(&text(lang, ABOUT, "")), true, None::<&str>)?,
+            &MenuItem::with_id(app, UPDATES, lang.menu_title(&text(lang, UPDATES, "")), true, None::<&str>)?,
+            &MenuItem::with_id(app, LOGS, lang.menu_title(&text(lang, LOGS, "")), true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, Some(w.services))?,
             &PredefinedMenuItem::separator(app)?,

@@ -54,6 +54,28 @@ impl Lang {
         CHOSEN.store(code, Ordering::SeqCst);
     }
 
+    pub fn menu_title(self, text: &str) -> String {
+        let small: &[&str] = match self {
+            Lang::Tr => &["ve", "ile"],
+            Lang::En => &["a", "an", "and", "for", "in", "of", "on", "the", "to"],
+        };
+        text.split(' ')
+            .enumerate()
+            .map(|(i, word)| {
+                if i > 0 && small.contains(&word) {
+                    return word.to_string();
+                }
+                let mut chars = word.chars();
+                match chars.next() {
+                    Some('i') if self == Lang::Tr => format!("İ{}", chars.as_str()),
+                    Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                    None => String::new(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
     pub fn code(self) -> &'static str {
         match self {
             Lang::Tr => "tr",
@@ -300,24 +322,24 @@ impl Lang {
         match self {
             Lang::Tr => MenuWords {
                 services: "Servisler",
-                hide: "Engram World'ü gizle",
-                hide_others: "Diğerlerini gizle",
-                show_all: "Tümünü göster",
-                quit: "Engram World'den çık",
+                hide: "Engram World'ü Gizle",
+                hide_others: "Diğerlerini Gizle",
+                show_all: "Tümünü Göster",
+                quit: "Engram World'den Çık",
                 edit: "Düzen",
-                undo: "Geri al",
+                undo: "Geri Al",
                 redo: "Yinele",
                 cut: "Kes",
                 copy: "Kopyala",
                 paste: "Yapıştır",
-                select_all: "Tümünü seç",
+                select_all: "Tümünü Seç",
                 view: "Görünüm",
-                fullscreen: "Tam ekran",
+                fullscreen: "Tam Ekrana Geç",
                 window: "Pencere",
                 minimize: "Küçült",
                 zoom: "Büyüt",
-                close_window: "Pencereyi kapat",
-                bring_all_to_front: "Tümünü öne getir",
+                close_window: "Pencereyi Kapat",
+                bring_all_to_front: "Tümünü Öne Getir",
             },
             Lang::En => MenuWords {
                 services: "Services",

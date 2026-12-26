@@ -195,6 +195,18 @@ fn the_shell_speaks_both_languages_everywhere() {
     }
     assert_ne!(Lang::Tr.menu(), Lang::En.menu());
     assert_eq!(Lang::Tr.menu().copy, "Kopyala");
+    for word in Lang::Tr.menu().all() {
+        assert!(
+            word.split(' ').all(|w| w.chars().next().is_some_and(|c| !c.is_lowercase())),
+            "{word} follows the macOS Turkish menu case"
+        );
+    }
+    assert_eq!(Lang::Tr.menu_title("Engram World hakkında"), "Engram World Hakkında");
+    assert_eq!(Lang::Tr.menu_title("Güncellemeleri denetle…"), "Güncellemeleri Denetle…");
+    assert_eq!(Lang::Tr.menu_title("iç"), "İç");
+    assert_eq!(Lang::En.menu_title("Show logs"), "Show Logs");
+    assert_eq!(Lang::En.menu_title("Check for Updates…"), "Check for Updates…");
+    assert_eq!(Lang::Tr.menu_title("emoji ve semboller"), "Emoji ve Semboller");
     assert_eq!(Lang::Tr.reveal(true), "Finder'da göster");
     assert_eq!(Lang::Tr.reveal(false), "Klasörde göster");
     assert_eq!(Lang::En.reveal(true), "Show in Finder");
