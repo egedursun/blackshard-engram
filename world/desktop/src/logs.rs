@@ -86,3 +86,16 @@ impl Sink for FileLog {
         }
     }
 }
+
+pub fn panic_line(place: Option<&std::panic::Location<'_>>, thread: Option<&str>) -> String {
+    let at = place.map(|p| format!("{}:{}", p.file(), p.line())).unwrap_or_default();
+    line_with("panic", &[("where", at.into()), ("thread", thread.unwrap_or("unnamed").into())])
+}
+
+pub fn catch_panics(log: std::sync::Arc<FileLog>) {
+    let earlier = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log.line(panic_line(info.location(), std::thread::current().name()));
+        earlier(info);
+    }));
+}

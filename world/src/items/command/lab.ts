@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ASIDE, DESK_HEIGHT, SEAT_HEIGHT, seatExtra } from "../furniture";
-import { C, G, M, blades, block, foliage, group, mat, put, shared } from "../kit";
+import { C, FLUSH, G, M, blades, block, foliage, group, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { arcShell, band, clearGlass, crispLathe, disc, glowMat, hash, many, merged, projectionBack, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
@@ -48,11 +48,11 @@ function scanCabin(s: Size): THREE.Group {
   put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat(TONES.parts.smokedGlass, { rough: 0.2, opacity: 0.5, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" }).userData.boxes = arcProxy(wallR, h, Math.PI / 2, Math.PI);
   many(
     g,
-    G.bev(0.05, h, 0.03, 0.006),
+    G.bev(0.05, h - FLUSH, 0.03, 0.006),
     M.shell(),
     [0.75, 1.0, 1.25].map((t) => {
       const a = Math.PI * t;
-      return { p: [Math.sin(a) * wallR, y, Math.cos(a) * wallR] as [number, number, number], r: [0, a, 0] as [number, number, number] };
+      return { p: [Math.sin(a) * wallR, y - FLUSH / 2, Math.cos(a) * wallR] as [number, number, number], r: [0, a, 0] as [number, number, number] };
     }),
     "cabin.rib",
   );
@@ -144,7 +144,7 @@ function dnaHelix(s: Size): THREE.Group {
   block(con, 0.006, 0.42, 0.004, glowMat(C.violet), [0, 0.1, 0.0235], { name: "glow.console" });
   const head = group(con, [0, 0.62, 0.0]);
   head.rotation.x = -0.4;
-  block(head, 0.3, 0.18, 0.024, clearGlass(), [0, -0.03, 0], { name: "helix.bezel" });
+  block(head, 0.3 - 2 * FLUSH, 0.18 - 2 * FLUSH, 0.024, clearGlass(), [0, -0.03 + FLUSH, 0], { name: "helix.bezel" });
   for (const y of [-0.03, 0.138]) block(head, 0.3, 0.012, 0.026, M.steel(), [0, y, 0], { name: "helix.bezel" });
   put(head, G.plane(0.26, 0.13), screenMat(), [0, 0.06, 0.0135], { name: "screen.dna" });
   const bars: Inst[] = [];
@@ -391,7 +391,7 @@ function obsidianTable(s: Size): THREE.Group {
     const [x0, z0] = polar(r0, a0);
     const [x1, z1] = polar(r1, a1);
     const len = Math.hypot(x1 - x0, z1 - z0);
-    return bar(len + w, w, O.inlay, (x0 + x1) / 2, lay, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0));
+    return bar(len + w, w, O.inlay, (x0 + x1) / 2, lay + FLUSH, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0));
   };
   put(g, merged(`obsidian.glow.ring:${key}`, () =>
     RING(8).flatMap((a) => [
