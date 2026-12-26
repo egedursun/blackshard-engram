@@ -65,6 +65,14 @@ function eventTime(e: ActorEvent): number {
   return e.type === "place" ? e.at : e.type === "animation_stop" ? e.at : e.start;
 }
 
+export function borrows(m: Pick<MoveDef, "item">): boolean {
+  return m.item === null || m.item === IN_PLACE;
+}
+
+export function restFx(time: number, robot = false): FxState {
+  return { move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time, robot };
+}
+
 export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: Spot | null, robot: boolean, back = 0): Ctx {
   const own = item && item !== IN_PLACE ? spot(item) : null;
   const s = m.item === null || m.item === IN_PLACE ? own ?? last : own;
@@ -583,6 +591,7 @@ export class Actor {
     const s = solve(f, this.fit, this.bendOf(cur, t));
     if (this.robot && f.eyes === undefined) s.eyes = segs.length > 1 ? 1 : 0;
     const items: ItemFx[] = [];
+    const borrowed = new Map<string, ItemFx>();
     let phase: ActorFrame["phase"] = "idle";
     let id: string | null = null;
     for (let i = segs.length - 1; i >= 1; i--) {
@@ -596,6 +605,12 @@ export class Actor {
       const general = m.group === "general";
       const flash = m.id === "error" && t - seg.t0 < FLASH_SECONDS ? Math.sin(((t - seg.t0) / FLASH_SECONDS) * Math.PI) : 0;
       const lock = m.id === "approval" && pf.phase !== "done" && (i === segs.length - 1 || (end !== null && t < end)) ? 1 : 0;
+      if (borrows(m)) {
+        const lit = general ? 0 : i === segs.length - 1 ? pf.lit : 0;
+        const prev = borrowed.get(seg.spot.id) ?? { ...restFx(t, this.robot), id: seg.spot.id };
+        borrowed.set(seg.spot.id, { ...prev, flash: Math.max(prev.flash, flash), lock: Math.max(prev.lock, lock), lit: Math.max(prev.lit, lit) });
+        continue;
+      }
       items.push({
         id: seg.spot.id,
         move: general && m.item === null ? null : m.id,
@@ -615,6 +630,11 @@ export class Actor {
         time: t,
         robot: this.robot,
       });
+    }
+    for (const [key, b] of borrowed) {
+      const own = items.findIndex((x) => x.id === key);
+      if (own < 0) items.push(b);
+      else items[own] = { ...items[own], flash: Math.max(items[own].flash, b.flash), lock: Math.max(items[own].lock, b.lock), lit: Math.max(items[own].lit, b.lit) };
     }
     if (cur.seg.kind === "turn" || (cur.seg.kind === "walk" && t < cur.seg.t1)) phase = "walking";
     else if (cur.seg.kind === "walk") phase = "idle";

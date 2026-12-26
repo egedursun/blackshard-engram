@@ -62,6 +62,14 @@ export type World = {
   due(t: number): number;
 };
 
+export function driving(i: ItemFx): number {
+  return i.actor ? 2 : i.move ? 1 : 0;
+}
+
+function cued(base: ItemFx, other: ItemFx): ItemFx {
+  return { ...base, flash: Math.max(base.flash, other.flash), lock: Math.max(base.lock, other.lock), lit: Math.max(base.lit, other.lit) };
+}
+
 export function buildWorld(hider: Hider | null): World {
   const group = new THREE.Group();
   group.name = "world.live";
@@ -222,10 +230,10 @@ export function buildWorld(hider: Hider | null): World {
         b.title.update(af);
         for (const i of af.items) {
           const prev = fx.get(i.id);
-          if (!prev || (i.actor && !prev.actor)) {
-            fx.set(i.id, i);
+          if (!prev || driving(i) > driving(prev)) {
+            fx.set(i.id, prev ? cued(i, prev) : i);
             if (i.actor) users.set(i.id, b);
-          }
+          } else fx.set(i.id, cued(prev, i));
         }
       }
       if (cues)
