@@ -8077,7 +8077,7 @@
    "text": "The server downloads BlackShard's file links, serves them itself and rewrites the links in the text; raw links are never streamed.",
    "impl": [
     {
-     "at": "server/src/chat.rs:996",
+     "at": "server/src/chat.rs:999",
      "has": "async fn keep_files"
     },
     {
@@ -8093,7 +8093,7 @@
      "has": "pub fn unlink"
     },
     {
-     "at": "server/src/chat.rs:992",
+     "at": "server/src/chat.rs:999",
      "has": "async fn keep_files"
     },
     {
@@ -8243,7 +8243,7 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:1051",
+     "at": "server/src/chat.rs:1054",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8255,7 +8255,7 @@
      "has": "pub fn activity_delete"
     },
     {
-     "at": "server/src/chat.rs:1047",
+     "at": "server/src/chat.rs:1054",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8334,7 +8334,7 @@
    "text": "While an answer is produced, new messages queue and are sent one by one after each answer finishes.",
    "impl": [
     {
-     "at": "server/src/chat.rs:895",
+     "at": "server/src/chat.rs:898",
      "has": "let worlds"
     },
     {
@@ -8346,7 +8346,7 @@
      "has": "pub fn pump"
     },
     {
-     "at": "server/src/chat.rs:891",
+     "at": "server/src/chat.rs:898",
      "has": "let worlds"
     }
    ],
@@ -8392,7 +8392,7 @@
    "text": "Stop halts the running job and keeps the text so far as a partial answer (which goes back next time).",
    "impl": [
     {
-     "at": "server/src/chat.rs:938",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     },
     {
@@ -8404,7 +8404,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "server/src/chat.rs:934",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     }
    ],
@@ -8782,19 +8782,19 @@
    "text": "On 401 the key is dropped, requests stop (queued messages wait) and the person is asked for a new key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:980",
+     "at": "server/src/chat.rs:983",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:888",
+     "at": "server/src/chat.rs:891",
      "has": "if let (true, Some(row), Some((code, _, _))) ="
     },
     {
-     "at": "server/src/chat.rs:976",
+     "at": "server/src/chat.rs:983",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:884",
+     "at": "server/src/chat.rs:891",
      "has": "if let (true, Some(row), Some((code, _, _))) ="
     }
    ],
@@ -8838,7 +8838,7 @@
    "text": "A 502/model_error is shown in the panel with a retry button that answers into the same message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:938",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     },
     {
@@ -8846,7 +8846,7 @@
      "has": "function ErrorNote"
     },
     {
-     "at": "server/src/chat.rs:934",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     },
     {
@@ -8927,11 +8927,11 @@
    "text": "A stream broken midway keeps the received text with partial status.",
    "impl": [
     {
-     "at": "server/src/chat.rs:938",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:934",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     }
    ],
@@ -8948,19 +8948,19 @@
    "text": "A step limit arrives as model_error and is told apart by step_limit in hook_job_end; its text is shown without retry.",
    "impl": [
     {
-     "at": "server/src/chat.rs:916",
+     "at": "server/src/chat.rs:919",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:938",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:912",
+     "at": "server/src/chat.rs:919",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:934",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     }
    ],
@@ -9148,11 +9148,11 @@
    "text": "Then leftovers, only in a wake's note, told once.",
    "impl": [
     {
-     "at": "server/src/living.rs:657",
+     "at": "server/src/living.rs:688",
      "has": "let _"
     },
     {
-     "at": "server/src/living.rs:534",
+     "at": "server/src/living.rs:688",
      "has": "let _"
     },
     {
@@ -15678,11 +15678,11 @@
    "text": "If the request ends in an error, no reconnect warning is raised.",
    "impl": [
     {
-     "at": "server/src/chat.rs:938",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:934",
+     "at": "server/src/chat.rs:941",
      "has": "Streamed:"
     }
    ],
@@ -15841,7 +15841,7 @@
     },
     {
      "at": "server/src/memory.rs:509",
-     "has": "let _"
+     "has": "self.kept(\"job_end\", self.finish_job("
     }
    ],
    "rust": [
@@ -24810,7 +24810,7 @@
    "impl": [
     {
      "at": "server/src/mirror.rs:776",
-     "has": "let _ = forget(&self.db(), world, &row.chat_id);"
+     "has": "self.kept(\"engram_chat_forget\", forget(&self.db(), world, &row.chat_id));"
     }
    ],
    "rust": [
