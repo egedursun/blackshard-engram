@@ -440,3 +440,34 @@ describe("board games: the engram's own level", () => {
     expect(r.$('[data-seat="engram"] [data-level-chip]')!.getAttribute("title")).toBe("Level: Casual");
   });
 });
+
+describe("board games: the engram's moves play out", () => {
+  it("flies each tavla checker die by die and glides a chess piece", async () => {
+    const side = Array(26).fill(0);
+    side[24] = 2;
+    side[13] = 5;
+    side[8] = 3;
+    side[6] = 5;
+    const pos = { owner: [...side], engram: [...side] };
+    const base0 = base({ kind: "tavla", turn: "engram", tavla: { ...pos, dice: [2, 4], left: [2, 4], opening: null, hops: [], pending: [], last: null, pips: [167, 167], off: [0, 0], can_roll: false, can_confirm: false, chains: [], start: pos, history: [] } });
+    const { r } = await open("tr", { game: base0, offer: null });
+    const after = { owner: [...side], engram: [...side] };
+    after.engram[24] = 1;
+    after.engram[22] = 1;
+    after.engram[13] = 4;
+    after.engram[9] = 1;
+    const tf: TavlaFrame = { by: "engram", dice: [2, 4], hops: [{ from: 24, to: 22, die: 2, hit: false }, { from: 13, to: 9, die: 4, hit: false }], text: "", after };
+    act(() => r.push({ type: "game", game: base({ kind: "tavla", turn: "owner", tavla: { ...base0.tavla!, ...after, dice: null, left: [], can_roll: true, history: [tf] } }), offer: null }));
+    await settle(1);
+    await vi.waitFor(() => expect(r.$("[data-flying]")).not.toBeNull());
+    await vi.waitFor(() => expect(r.$("[data-flying]")).toBeNull(), { timeout: 3000 });
+    expect(point(3).dataset.marks).toContain("last");
+    expect(point(16).dataset.marks).toContain("last");
+    const knight = frame("engram", "Nf6", "n", 62, 45, moved(START, 62, 45));
+    act(() => r.push({ type: "game", game: chess({ game_id: 2 }, [], START), offer: null }));
+    await settle(2);
+    act(() => r.push({ type: "game", game: chess({ game_id: 2 }, [knight], knight.cells), offer: null }));
+    await settle(1);
+    await vi.waitFor(() => expect(r.$("[data-moving]")).not.toBeNull());
+  });
+});

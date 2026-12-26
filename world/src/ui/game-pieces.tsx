@@ -31,7 +31,7 @@ const SHAPES: Record<ChessKind, string[]> = {
 };
 
 const FACETS: Record<ChessKind, string | null> = {
-  p: "M22.5 9v10.8M17.4 14.4h10.2",
+  p: null,
   r: "M14.8 18.8l.8 1.4M30.2 18.8l-.8 1.4",
   b: "M24.7 13.6l-3.9 5.2",
   n: "M24.6 14.8l1.2 1.2l-1.2 1.2l-1.2-1.2z",

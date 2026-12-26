@@ -422,9 +422,12 @@ function Inset({ layer }: { layer: HTMLElement | null }) {
   return null;
 }
 
-function Scroller({ children, label, moreLabel }: { children: ReactNode; label: string; moreLabel: string }) {
+function Scroller({ children, label, moreLabel, top }: { children: ReactNode; label: string; moreLabel: string; top: string }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+  }, [top]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -564,7 +567,7 @@ export function GamePane() {
             <X aria-hidden="true" />
           </Button>
         </header>
-        <Scroller label={title} moreLabel={w.moreBelow}>
+        <Scroller label={title} moreLabel={w.moreBelow} top={`${screen}-${game?.game_id ?? 0}-${game?.status ?? ""}-${game?.draw?.by ?? ""}`}>
           <Offer />
           {game && showing ? (
             <div data-game={game.kind} data-status={game.status}>

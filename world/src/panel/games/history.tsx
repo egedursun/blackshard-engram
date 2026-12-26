@@ -26,7 +26,12 @@ function Ply({ e, on, label }: { e: Entry; on: boolean; label: string }) {
   const store = useGameStore();
   const ref = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    if (on) ref.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const el = ref.current;
+    const box = el?.closest("[data-move-scroll]") as HTMLElement | null;
+    if (!on || !el || !box) return;
+    const top = el.offsetTop;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (top + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + el.offsetHeight - box.clientHeight;
   }, [on]);
   return (
     <button
@@ -86,7 +91,7 @@ export function MoveList({ game }: { game: GameView }) {
   return (
     <section aria-label={w.moveList} data-move-list className="mt-3">
       <h3 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{w.moves}</h3>
-      <div className="max-h-40 overflow-y-auto pr-1 scrollbar-thin">{body}</div>
+      <div data-move-scroll className="relative max-h-40 overflow-y-auto pr-1 scrollbar-thin">{body}</div>
     </section>
   );
 }
