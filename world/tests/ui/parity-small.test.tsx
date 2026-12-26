@@ -132,7 +132,7 @@ describe("the empty conversation", () => {
     expect(r.$("[data-fresh-greeting]")!.textContent).toBe("Merhaba, ben Deniz");
     expect(r.$$("[data-starter]")).toHaveLength(4);
     act(() => fireEvent.click(r.$$("[data-starter]")[1]));
-    expect(r.sent).toContainEqual({ type: "send", text: "Yarınki işlerimi birlikte planlayalım" });
+    expect(r.sent).toContainEqual({ type: "send", text: "Yarınki işlerimi birlikte planlayalım", nonce: expect.any(String) });
     expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("");
     expect(await seriousViolations()).toEqual([]);
   });

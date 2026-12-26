@@ -51,7 +51,7 @@ struct Talk {
 pub struct Chats {
     talks: Mutex<HashMap<i64, Talk>>,
     halted: Mutex<HashMap<String, Instant>>,
-    shown: Mutex<HashMap<i64, String>>,
+    shown: Mutex<HashMap<i64, (String, usize)>>,
     ended: Mutex<HashMap<String, Arc<Notify>>>,
     pumping: Mutex<()>,
 }
@@ -77,7 +77,7 @@ impl Chats {
     }
 
     pub fn shown(&self, message_id: i64) -> Option<String> {
-        lock(&self.shown).get(&message_id).cloned()
+        lock(&self.shown).get(&message_id).map(|(text, _)| text.clone())
     }
 
     fn waiter(&self, job: &str) -> Arc<Notify> {
@@ -635,10 +635,13 @@ impl App {
             .or_else(|| store::job(&self.db(), world_job).ok().flatten().map(|j| j.world_id))
     }
 
-    fn reveal(&self, world: i64, message_id: i64, piece: &str, event: ServerEvent) {
+    fn reveal(&self, world: i64, mut delta: ChatDelta) {
         let mut shown = lock(&self.chats.shown);
-        shown.entry(message_id).or_default().push_str(piece);
-        self.emit(world, event);
+        let (text, units) = shown.entry(delta.message_id).or_default();
+        delta.at = *units;
+        text.push_str(&delta.text);
+        *units += delta.text.encode_utf16().count();
+        self.emit(world, ServerEvent::ChatDelta(delta));
     }
 
     pub fn conversation_open(&self, screen: u64, world: i64, conversation: i64) {
@@ -656,7 +659,7 @@ impl App {
         };
         let shown = lock(&self.chats.shown);
         if view.status == MessageStatus::Streaming {
-            view.text = shown.get(&message_id).cloned().unwrap_or_default();
+            view.text = shown.get(&message_id).map(|(text, _)| text.clone()).unwrap_or_default();
         }
         self.tell(screen, ServerEvent::Message(view));
     }
@@ -687,8 +690,7 @@ impl App {
                             talked = true;
                             app.body_talk(world, &job);
                         }
-                        let (id, piece) = (delta.message_id, delta.text.clone());
-                        app.reveal(world, id, &piece, ServerEvent::ChatDelta(delta));
+                        app.reveal(world, delta);
                     }
                     other => app.emit(world, other),
                 }
@@ -767,6 +769,7 @@ impl App {
                             message_id,
                             conversation_id: conversation,
                             text: piece,
+                            at: 0,
                         }))));
                     }
                 }

@@ -197,6 +197,8 @@ struct Live {
     last_left: Option<Instant>,
 }
 
+pub type SendSeen = (Instant, Option<(i64, i64)>);
+
 pub struct App {
     pub rules: Rules,
     db: Mutex<Connection>,
@@ -222,6 +224,10 @@ pub struct App {
     pub clock_skew: AtomicI64,
     #[cfg(test)]
     pub fail_ticks: Mutex<Option<(&'static str, usize)>>,
+    #[cfg(test)]
+    pub snapshot_gap: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    pub sends: Mutex<HashMap<(i64, String), SendSeen>>,
+    boot: String,
     pub profiles: crate::profile::Profiles,
     pub memory: crate::memory::Memory,
     pub wakes: crate::wake::Wakes,
@@ -307,6 +313,10 @@ impl App {
             clock_skew: AtomicI64::new(0),
             #[cfg(test)]
             fail_ticks: Mutex::new(None),
+            #[cfg(test)]
+            snapshot_gap: Mutex::new(None),
+            sends: Mutex::new(HashMap::new()),
+            boot: secret(),
             profiles,
             memory: crate::memory::Memory::default(),
             wakes: crate::wake::Wakes::default(),
@@ -589,7 +599,7 @@ impl App {
     }
 
     pub fn new_session(&self, session: Session) -> String {
-        let token = secret();
+        let token = format!("{}.{}", self.boot, secret());
         self.prune_sessions();
         let mut sessions = lock(&self.sessions);
         let mut seen = lock(&self.seen);
@@ -609,6 +619,9 @@ impl App {
         }
         seen.retain(|token, _| sessions.contains_key(token));
         sessions.retain(|token, _| seen.contains_key(token));
+        drop(seen);
+        drop(sessions);
+        self.remember_ended(&gone, Code::SessionExpired);
         gone.len()
     }
 
@@ -622,6 +635,7 @@ impl App {
                     seen.remove(token);
                     drop(seen);
                     lock(&self.sessions).remove(token);
+                    self.remember_ended(&[token.to_string()], Code::SessionExpired);
                     self.note("session_expired", &[]);
                     return None;
                 }
@@ -629,6 +643,11 @@ impl App {
             }
         }
         lock(&self.sessions).get(token).cloned()
+    }
+
+    pub fn lost_reason(&self, token: &str) -> Option<Code> {
+        self.ended_reason(token)
+            .or_else(|| token.split_once('.').filter(|(boot, _)| *boot != self.boot).map(|_| Code::SessionRestarted))
     }
 
     pub fn ended_reason(&self, token: &str) -> Option<Code> {
@@ -915,28 +934,53 @@ impl App {
         }
     }
 
+    fn seq_of(&self, world_id: i64) -> u64 {
+        lock(&self.live).get(&world_id).map_or(0, |e| e.seq)
+    }
+
+    fn read_parts(&self, world_id: i64) -> (u64, Parts) {
+        let seen = self.seq_of(world_id);
+        let parts = self.snapshot_parts(world_id);
+        #[cfg(test)]
+        {
+            let gap = lock(&self.snapshot_gap).take();
+            if let Some(gap) = gap {
+                gap();
+            }
+        }
+        (seen, parts)
+    }
+
     pub fn attach(self: &Arc<Self>, token: &str, tx: Sender<String>) -> Option<u64> {
         let session = self.session(token)?;
-        self.life_ensure(session.world_id);
-        self.mirror_world(session.world_id);
+        let world_id = session.world_id;
+        self.life_ensure(world_id);
+        self.mirror_world(world_id);
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
-        let parts = self.snapshot_parts(session.world_id);
-        let stages = self.body.guard();
-        let body = crate::body::view_in(&stages, session.world_id);
-        let life = crate::body::life_in(&stages, session.world_id);
-        let mut live = lock(&self.live);
-        let entry = live.entry(session.world_id).or_default();
-        entry.screens.push(Screen {
-            id,
-            session: token.to_string(),
-            tx,
-            visible: true,
-            behind: false,
-        });
-        entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, parts, Some(entry), body, life));
-        if let Some(screen) = entry.screens.last() {
-            let _ = screen.tx.try_send(line);
+        for tried in 1.. {
+            let (seen, parts) = self.read_parts(world_id);
+            let stages = self.body.guard();
+            let body = crate::body::view_in(&stages, world_id);
+            let life = crate::body::life_in(&stages, world_id);
+            let mut live = lock(&self.live);
+            let entry = live.entry(world_id).or_default();
+            let moved = entry.seq != seen;
+            if moved && tried < self.rules.snapshot_tries {
+                continue;
+            }
+            entry.screens.push(Screen {
+                id,
+                session: token.to_string(),
+                tx,
+                visible: true,
+                behind: moved,
+            });
+            entry.last_left = None;
+            let line = Self::envelope(entry.seq, self.snapshot(world_id, parts, Some(entry), body, life));
+            if let Some(screen) = entry.screens.last() {
+                let _ = screen.tx.try_send(line);
+            }
+            break;
         }
         Some(id)
     }
@@ -947,10 +991,15 @@ impl App {
             .find(|(_, l)| l.screens.iter().any(|s| s.id == screen_id))
             .map(|(w, _)| *w);
         let Some(world_id) = found else { return };
-        let parts = self.snapshot_parts(world_id);
-        let stages = self.body.guard();
-        let mut live = lock(&self.live);
-        if let Some(entry) = live.get_mut(&world_id) {
+        for tried in 1.. {
+            let (seen, parts) = self.read_parts(world_id);
+            let stages = self.body.guard();
+            let mut live = lock(&self.live);
+            let Some(entry) = live.get_mut(&world_id) else { return };
+            let moved = entry.seq != seen;
+            if moved && tried < self.rules.snapshot_tries {
+                continue;
+            }
             let line = Self::envelope(
                 entry.seq,
                 self.snapshot(
@@ -962,8 +1011,9 @@ impl App {
                 ),
             );
             if let Some(screen) = entry.screens.iter_mut().find(|s| s.id == screen_id) {
-                screen.behind = screen.tx.try_send(line).is_err();
+                screen.behind = screen.tx.try_send(line).is_err() || moved;
             }
+            return;
         }
     }
 
@@ -1039,11 +1089,23 @@ impl App {
         if tokens.is_empty() {
             return;
         }
-        let parts = self.snapshot_parts(to);
-        let stages = self.body.guard();
+        let (stages, mut live, parts, moved) = {
+            let mut tried = 1;
+            loop {
+                let (seen, parts) = self.read_parts(to);
+                let stages = self.body.guard();
+                let live = lock(&self.live);
+                let moved = live.get(&to).map_or(0, |e| e.seq) != seen;
+                if !moved || tried >= self.rules.snapshot_tries {
+                    break (stages, live, parts, moved);
+                }
+                drop(live);
+                drop(stages);
+                tried += 1;
+            }
+        };
         let body = crate::body::view_in(&stages, to);
         let life = crate::body::life_in(&stages, to);
-        let mut live = lock(&self.live);
         let mut moving = Vec::new();
         for (world, entry) in live.iter_mut().filter(|(w, _)| **w != to) {
             let before = entry.screens.len();
@@ -1061,8 +1123,8 @@ impl App {
         entry.screens.extend(moving);
         entry.last_left = None;
         let line = Self::envelope(entry.seq, self.snapshot(to, parts, Some(entry), body, life));
-        for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
-            let _ = screen.tx.try_send(line.clone());
+        for screen in entry.screens.iter_mut().filter(|s| tokens.contains(&s.session)) {
+            screen.behind = screen.tx.try_send(line.clone()).is_err() || moved;
         }
     }
 

@@ -3,6 +3,7 @@ mod audit;
 mod chaos;
 mod chat;
 mod cli;
+mod connection;
 mod continuity;
 mod controls;
 mod engram;
