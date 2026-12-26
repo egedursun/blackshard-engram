@@ -83,7 +83,7 @@ describe("the agent's tasks", () => {
       expect(within(dialog).queryAllByRole("button", { name: /Bitti|İptal/ })).toHaveLength(0);
       expect(r.$$("[data-task] [data-task-mark]")).toHaveLength(2);
       expect(r.$('[data-task="done"] [data-task-mark]')!.className).toContain("bg-success");
-      expect(dialog.textContent).toContain("Ajanın üstlendiği işler.");
+      expect(dialog.textContent).toContain("Engramın üstlendiği işler.");
     } finally {
       globalThis.fetch = original;
     }

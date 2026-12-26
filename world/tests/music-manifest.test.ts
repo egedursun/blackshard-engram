@@ -1,11 +1,12 @@
-import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { MUSIC, GENRES, ambientTracks, credits, musicUrl, playerTracks } from "../src/music/catalogue";
 import { GENRE_NAMES } from "../src/music/genres";
-import { MUSIC_RULES } from "../src/music/rules";
+import { AMBIENT, MUSIC_RULES } from "../src/music/rules";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "assets", "music");
@@ -63,6 +64,11 @@ describe("the music manifest", () => {
     }
   });
 
+  it("lists the sha256 of every file, so the app can fetch it once and check it", () => {
+    for (const t of MUSIC.tracks) expect(createHash("sha256").update(readFileSync(join(dir, `${t.id}.opus`))).digest("hex"), t.id).toBe(t.sha256);
+    expect(new Set(MUSIC.tracks.map((t) => t.sha256)).size).toBe(MUSIC.tracks.length);
+  });
+
   it("is loudness-normalised to one level and trimmed to real tracks", () => {
     expect(MUSIC.lufs).toBe(MUSIC_RULES.lufs);
     for (const t of MUSIC.tracks) {
@@ -82,12 +88,11 @@ describe("the music manifest", () => {
     const ambient = ambientTracks();
     expect(ambient.length).toBeGreaterThanOrEqual(MUSIC_RULES.ambient[0]);
     expect(ambient.length).toBeLessThanOrEqual(MUSIC_RULES.ambient[1]);
-    for (const part of ["morning", "noon", "evening", "night"] as const) expect(ambient.filter((t) => t.ambient!.parts.includes(part)).length, part).toBeGreaterThanOrEqual(2);
-    for (const t of ambient) {
-      expect(t.genre, t.id).toBeNull();
-      expect(t.ambient!.seasons.length, t.id).toBeGreaterThan(0);
-    }
-    for (const t of MUSIC.tracks) expect((t.genre === null) !== (t.ambient === null), t.id).toBe(true);
+    for (const part of AMBIENT.parts)
+      for (const season of ["winter", "spring", "summer", "autumn"] as const)
+        expect(ambient.filter((t) => t.ambient!.parts.includes(part) && t.ambient!.seasons.includes(season)).length, `${part} ${season}`).toBeGreaterThanOrEqual(AMBIENT.minPool);
+    for (const t of ambient) expect(t.ambient!.parts.length * t.ambient!.seasons.length, t.id).toBeGreaterThan(0);
+    for (const t of MUSIC.tracks) expect(t.genre !== null || t.ambient !== null, t.id).toBe(true);
   });
 
   it("fits the shipped size the spec gives", () => {

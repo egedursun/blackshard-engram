@@ -72,6 +72,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "required": ["type"]
                 }
             },
+            "now": { "type": "boolean", "default": false },
             "stop": { "type": "boolean", "default": false }
         }
     });
@@ -216,6 +217,22 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         });
     }
     Ok((asked, stop))
+}
+
+pub fn parse_now(args: &Value) -> Result<bool, Code> {
+    match args.get("now") {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(Code::LiveBadInput),
+    }
+}
+
+pub fn allowed(asked: &[Request], bearded: bool) -> Result<(), Code> {
+    if asked.iter().all(|r| life::offered(r.kind.name, bearded)) {
+        Ok(())
+    } else {
+        Err(Code::LiveBadInput)
+    }
 }
 
 pub fn parse_wear(args: &Value) -> Result<Vec<Option<crate::wardrobe::Wear>>, Code> {
@@ -450,8 +467,10 @@ impl App {
             (settings, stored, drinks, shelf)
         };
         let ids = Arc::clone(&self.life_ids);
+        let bearded = self.bearded(world);
         let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
+            st.life.bearded = bearded;
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
@@ -459,6 +478,10 @@ impl App {
                 st.life_books(shelf);
             }
         });
+    }
+
+    pub fn bearded(&self, world: i64) -> bool {
+        crate::wardrobe::has_facial_hair(&self.look_of(world))
     }
 
     pub(crate) fn holder_of(&self, world: i64) -> (Option<String>, Vec<String>) {
@@ -492,8 +515,10 @@ impl App {
                 }
             }
         }
+        let bearded = self.bearded(world);
         let held = self.held_life_clock();
         self.with_stage(world, |st, out| {
+            st.life.bearded = bearded;
             st.life.held = held;
             st.life_tick(
                 &Tick {
@@ -689,14 +714,16 @@ impl App {
             return Err(Code::WorldNotOpen);
         }
         let (mut asked, stop) = parse_requests(args, &self.rules)?;
+        let first = parse_now(args)?;
         let world = job.world_id;
+        allowed(&asked, self.bearded(world))?;
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);
         let hold = self.holding(world);
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;
         let source = job.kind.as_str();
-        let (outcomes, stopped, values) = self.with_stage(world, |st, out| {
+        let (outcomes, stopped, cut, values) = self.with_stage(world, |st, out| {
             let now = now_ms();
             let ask = Ask {
                 job: &job.id,
@@ -704,11 +731,12 @@ impl App {
                 embodied,
                 asked: &asked,
                 stop,
+                now: first,
                 holder: holder.as_deref(),
                 hold,
             };
-            let (o, s) = st.life_request(&ask, now, out);
-            (o, s, st.life_values(now))
+            let (o, s, c) = st.life_request(&ask, now, out);
+            (o, s, c, st.life_values(now))
         });
         let lang = self.lang(connection_id);
         let rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
@@ -721,6 +749,7 @@ impl App {
         Ok(CallToolResult::structured(json!({
             "activities": rows,
             "stopped": stopped,
+            "cut": cut,
             "needs": sentences,
         })))
     }
@@ -740,7 +769,7 @@ impl App {
                 Some(w) => crate::wardrobe::wear(&look, w, &mut roll).map_err(|_| Code::LiveWear)?,
                 None => crate::wardrobe::choose_for(&look, &mut roll),
             };
-            r.wear = Some(Box::new(next.clone()));
+            r.wear = Some(Box::new(crate::wardrobe::dressing(&look, &next)));
             look = next;
         }
         Ok(())
@@ -755,6 +784,11 @@ impl App {
             "queued": !o.started,
             "expected_end": o.expected_end.map(iso),
             "starts_after_this_job": o.after == After::JobEnds,
+            "queued_behind": o.behind.as_ref().map(|b| json!({
+                "type": b.kind.name,
+                "item": b.item,
+                "expected_end": b.expected_end.map(iso),
+            })),
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
@@ -762,8 +796,14 @@ impl App {
         if let Some(opponent) = o.opponent {
             row["opponent"] = json!(opponent.map(|bay| crate::here::bay_name(bay, Lang::En)));
         }
-        if let Some(look) = &asked.wear {
-            row["wear"] = json!(crate::wardrobe::describe(look, lang).worn);
+        if let Some(d) = &asked.wear {
+            let told = crate::wardrobe::describe(&d.look, lang);
+            row["wear"] = json!(told.worn);
+            row["hair"] = json!(told.hair);
+            row["body"] = json!(told.body);
+            row["skin"] = json!(told.skin);
+            row["eyes"] = json!(told.eyes);
+            row["beard"] = json!(told.beard);
         }
         row
     }
@@ -977,6 +1017,19 @@ mod tests {
     }
 
     #[test]
+    fn shave_and_beard_trim_are_refused_without_facial_hair_with_a_factual_line() {
+        for kind in crate::rules::FACIAL_HAIR_KINDS {
+            let (asked, _) = parse_requests(&json!({ "activities": [{ "type": "coffee" }, { "type": kind }] }), &RULES).unwrap();
+            assert_eq!(allowed(&asked, false), Err(Code::LiveBadInput), "{kind}");
+            assert_eq!(allowed(&asked, true), Ok(()), "{kind}");
+        }
+        let (plain, _) = parse_requests(&json!({ "activities": [{ "type": "face_wash" }, { "type": "makeup" }] }), &RULES).unwrap();
+        assert_eq!(allowed(&plain, false), Ok(()));
+        assert!(say(Code::LiveBadInput, Lang::Tr).contains("shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir."));
+        assert!(say(Code::LiveBadInput, Lang::En).contains("shave and beard_trim only apply when your look has a beard, moustache or stubble."));
+    }
+
+    #[test]
     fn music_takes_a_genre_or_a_catalogue_track_by_name_and_leaves_the_pick_to_the_world_otherwise() {
         let t = crate::music::of_genre("jazz")[0];
         let ok = parse_requests(
@@ -1145,7 +1198,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            51
+            67
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

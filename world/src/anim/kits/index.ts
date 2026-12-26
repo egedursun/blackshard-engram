@@ -1,3 +1,4 @@
+import * as care from "./care";
 import { BAR_KITS } from "./bar";
 import * as command from "./command";
 import * as corridor from "./corridor";
@@ -5,6 +6,7 @@ import * as gameroom from "./gameroom";
 import * as general from "./general";
 import * as library from "./library";
 import * as meeting from "./meeting";
+import * as music from "./music";
 import * as nap from "./nap";
 import * as priv from "./private";
 import { CRYO } from "./private/cryo";
@@ -13,9 +15,27 @@ import * as robots from "./robots";
 import * as salon from "./salon";
 import * as terrace from "./terrace";
 import type { Kit, MoveDef } from "./types";
+import { useBake, type Table } from "../bake";
+import fitBake from "./fit-bake.json";
 import * as workshop from "./workshop";
+import "../../fx/props/bar";
+import "../../fx/props/books";
+import "../../fx/props/command";
+import "../../fx/props/corridor";
+import "../../fx/props/darts-pool";
+import "../../fx/props/gamepad";
+import "../../fx/props/library";
+import "../../fx/props/meeting";
+import "../../fx/props/music";
+import "../../fx/props/private";
+import "../../fx/props/review";
+import "../../fx/props/robots";
+import "../../fx/props/tennis";
+import "../../fx/props/workshop";
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, terrace, gameroom].flatMap((g) => g.KITS).concat(BAR_KITS);
+useBake(fitBake as Table);
+
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care].flatMap((g) => g.KITS).concat(BAR_KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 

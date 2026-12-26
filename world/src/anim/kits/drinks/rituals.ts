@@ -434,8 +434,9 @@ function frothAndPour(k: K, jug: string, from: number): void {
 }
 
 function appearBy(k: K, key: string, kind: string, at: Vec3): void {
-  k.plan.beat({ dur: 0.05 }, () => appear(k, key, kind, at));
-  k.plan.beat({ dur: RITUAL.pace.appear }, () => shown(k, key));
+  appear(k, key, kind, at);
+  k.plan.beats.at(-1)?.props.push({ ...k.plan.scene.get(key)! });
+  k.plan.beat({ dur: 0.05 + RITUAL.pace.appear }, () => shown(k, key));
 }
 
 function hotStart(k: K, extra: [string, string, Vec3][] = []): void {

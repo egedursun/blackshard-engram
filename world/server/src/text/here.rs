@@ -39,7 +39,7 @@ pub const ROOMS: [Room; 18] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 77] = [
+pub const ITEMS: [(&str, &str, &str); 83] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -56,12 +56,15 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("dna_helix", "DNA sarmalı", "DNA helix"),
     ("drawing_table", "eğimli çizim masası", "drafting table"),
     ("editing_desk", "kurgu masası", "editing desk"),
+    ("flute", "flüt rafı", "flute shelf"),
     ("fridge", "buzdolabı", "fridge"),
     ("gallery", "tablo galerisi", "picture gallery"),
     ("garden_bench", "iç bahçe bankı", "garden bench"),
     ("glass_wall", "cam duvar", "glass wall"),
+    ("guitar", "gitar ve sandalye", "guitar and chair"),
     ("hacker_station", "hacker istasyonu", "hacker station"),
     ("hanging_chair", "asılı koltuk", "hanging chair"),
+    ("harp", "arp", "harp"),
     ("hologram", "hologram kaidesi", "hologram pedestal"),
     ("ice_cream_counter", "dondurma tezgahı", "gelato counter"),
     ("game_console", "oyun konsolu", "game console"),
@@ -83,6 +86,7 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
+    ("piano", "kuyruklu piyano", "grand piano"),
     ("pantry", "kiler dolabı", "pantry"),
     ("planet_model", "gezegen maketi", "planet model"),
     ("plant_wall", "bitki duvarı", "plant wall"),
@@ -108,6 +112,8 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("treadmill", "koşu bandı", "treadmill"),
     ("tv", "televizyon", "television"),
     ("typewriter", "daktilo", "typewriter"),
+    ("vanity", "makyaj masası", "vanity table"),
+    ("violin", "keman sehpası", "violin stand"),
     ("wardrobe", "gardırop", "wardrobe"),
     ("washbasin", "aynalı lavabo", "mirrored washbasin"),
     ("washing_machine", "çamaşır makinesi", "washing machine"),
@@ -119,7 +125,7 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 53] = [
+pub const DOING: [(&str, &str, &str); 71] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -149,6 +155,16 @@ pub const DOING: [(&str, &str, &str); 53] = [
         "I am making myself a drink at the bar and drinking it",
     ),
     ("wardrobe", "gardırobu karıştırıyorum", "I am looking through the wardrobe"),
+    (
+        crate::rules::wardrobe::DRESSING,
+        "dolabın başında giyiniyorum",
+        "I am getting dressed at the wardrobe",
+    ),
+    (
+        crate::rules::wardrobe::RESTYLING,
+        "dolabın başında görünüşümü değiştiriyorum",
+        "I am changing how I look at the wardrobe",
+    ),
     ("mirror", "aynada kendime bakıyorum", "I am looking at myself in the mirror"),
     ("aquarium", "akvaryumdaki balıkları besliyorum", "I am feeding the fish in the aquarium"),
     ("swing", "asılı koltukta sallanıyorum", "I am swinging in the hanging chair"),
@@ -173,6 +189,11 @@ pub const DOING: [(&str, &str, &str); 53] = [
     ("console", "konsoldaki çiçekleri düzeltiyorum", "I am tidying the flowers on the console"),
     ("planter", "saksıları suluyorum", "I am watering the planters"),
     ("tv", "salonda televizyon izliyorum", "I am watching TV in the living room"),
+    ("guitar", "gitar çalıyorum", "I am playing the guitar"),
+    ("violin", "keman çalıyorum", "I am playing the violin"),
+    ("piano", "piyano çalıyorum", "I am playing the piano"),
+    ("harp", "arp çalıyorum", "I am playing the harp"),
+    ("flute", "flüt çalıyorum", "I am playing the flute"),
     ("cigarette", "terasta sigara içiyorum", "I am smoking a cigarette on the terrace"),
     ("cigar", "terasta puro içiyorum", "I am smoking a cigar on the terrace"),
     ("tea", "semaverden çay içiyorum", "I am having tea from the samovar"),
@@ -182,6 +203,17 @@ pub const DOING: [(&str, &str, &str); 53] = [
         "I am making Turkish coffee on hot sand and drinking it",
     ),
     ("ice_cream", "terasta dondurma yiyorum", "I am having ice cream on the terrace"),
+    ("face_wash", "lavaboda yüzümü yıkıyorum", "I am washing my face at the washbasin"),
+    ("shave", "lavaboda tıraş oluyorum", "I am shaving at the washbasin"),
+    ("beard_trim", "lavaboda sakalımı düzeltiyorum", "I am trimming my beard at the washbasin"),
+    ("hair_comb", "aynanın karşısında saçımı tarıyorum", "I am combing my hair at the mirror"),
+    ("hair_dry", "saçımı fönle kurutuyorum", "I am drying my hair with the hair dryer"),
+    ("face_mask", "yüzüme maske yapıyorum", "I am putting on a face mask"),
+    ("cream", "yüzüme krem sürüyorum", "I am putting cream on my face"),
+    ("makeup", "makyaj masasında makyaj yapıyorum", "I am doing my makeup at the vanity table"),
+    ("nail_clip", "tırnaklarımı kesiyorum", "I am clipping my nails"),
+    ("nail_polish", "tırnaklarıma oje sürüyorum", "I am painting my nails"),
+    ("perfume", "parfüm sıkıyorum", "I am putting on perfume"),
     ("video_game", "konsolda oyun oynuyorum", "I am playing a game on the console"),
     ("pool", "bilardo oynuyorum", "I am playing pool"),
     ("darts", "dart atıyorum", "I am playing darts"),
@@ -233,9 +265,11 @@ pub enum HereWords {
     HouseMap,
     MapRoom,
     Neighbours,
+    Queue,
+    QueueAfter,
 }
 
-pub const ALL: [HereWords; 37] = [
+pub const ALL: [HereWords; 39] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -273,6 +307,8 @@ pub const ALL: [HereWords; 37] = [
     HereWords::Helpers,
     HereWords::OpponentPlaying,
     HereWords::OpponentComing,
+    HereWords::Queue,
+    HereWords::QueueAfter,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -323,6 +359,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
         HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
         HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),
+        HereWords::Queue => ("Sırada: {queue}.", "Next in my queue: {queue}."),
+        HereWords::QueueAfter => ("Sırada: {queue} ({ahead} bitince).", "Next in my queue: {queue} (after {ahead})."),
     }
 }
 
@@ -359,6 +397,16 @@ pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
     let (_, tr, en) = DOING_NAMED.iter().find(|(k, _, _)| *k == kind)?;
     let (dt, de, da) = crate::life::beverage_words(id)?;
     Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
+}
+
+pub const QUEUED: [(&str, &str, &str); 3] = [
+    ("board_game", "masa oyunu", "a board game"),
+    ("darts_game", "dart oyunu", "a game of darts"),
+    ("pool_game", "bilardo oyunu", "a game of pool"),
+];
+
+pub fn queued_name(kind: &str) -> Option<(&'static str, &'static str)> {
+    QUEUED.iter().find(|(k, _, _)| *k == kind).map(|(_, tr, en)| (*tr, *en))
 }
 
 pub fn doing(kind: &str) -> Option<(&'static str, &'static str)> {

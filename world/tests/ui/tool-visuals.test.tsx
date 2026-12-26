@@ -146,7 +146,7 @@ describe("the computer at work", () => {
     expect(r.$("[data-computer-live]")).toBeNull();
     r.push({ type: "step", ...record({ id: 8, name: "computer", status: "running", ended_at: null, input: JSON.stringify({ action: "left_click", coordinate: [10, 10] }) }) });
     const strip = r.$("[data-computer-live]")!;
-    expect(strip.textContent).toContain("Ajan ekranını kullanıyor");
+    expect(strip.textContent).toContain("Engram ekranını kullanıyor");
     expect(strip.querySelector("[data-computer-action]")!.textContent).toContain("tıklıyor");
     expect(strip.querySelector('[data-computer-frame="none"]')).not.toBeNull();
     expect(await seriousViolations()).toEqual([]);

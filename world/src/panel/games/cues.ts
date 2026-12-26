@@ -1,0 +1,45 @@
+import type { GameView } from "../../protocol";
+
+export type GameCue = "move" | "capture" | "check" | "dice" | "checker" | "hit" | "off" | "draw" | "win" | "loss" | "drawn";
+
+export const GAME_CUE_SOUNDS: Record<GameCue, string> = {
+  move: "chess-piece",
+  capture: "piece-capture",
+  check: "piece-check",
+  dice: "dice-roll",
+  checker: "checker-place",
+  hit: "checker-hit",
+  off: "checker-off",
+  draw: "draw-offer",
+  win: "game-win",
+  loss: "game-loss",
+  drawn: "game-draw",
+};
+
+export function cuesFor(before: GameView | null, after: GameView | null): GameCue[] {
+  if (!after || !before || before.game_id !== after.game_id) return [];
+  const out: GameCue[] = [];
+  if (after.chess && before.chess && after.chess.history.length > before.chess.history.length) {
+    const f = after.chess.history[after.chess.history.length - 1];
+    out.push(f.captured ? "capture" : "move");
+    if (f.check !== null) out.push("check");
+  }
+  if (after.dama && before.dama && after.dama.history.length > before.dama.history.length) {
+    const f = after.dama.history[after.dama.history.length - 1];
+    out.push(f.taken.length > 0 ? "capture" : "move");
+  }
+  if (after.tavla && before.tavla) {
+    const t = after.tavla;
+    const b = before.tavla;
+    const rolled = t.dice !== null && (b.dice === null || t.dice.join() !== b.dice.join()) && t.pending.length === 0;
+    if (rolled) out.push("dice");
+    const last = t.history.length > b.history.length ? t.history[t.history.length - 1] : null;
+    const placed = t.pending.length > b.pending.length ? t.pending.slice(b.pending.length) : last && last.by === "engram" ? last.hops : [];
+    if (placed.some((h) => h.hit)) out.push("hit");
+    if (placed.some((h) => h.to === 0)) out.push("off");
+    if (placed.length > 0 && !placed.some((h) => h.hit || h.to === 0)) out.push("checker");
+  }
+  if (after.draw && !before.draw) out.push("draw");
+  if (after.outcome && !before.outcome) out.push(after.outcome.winner === "owner" ? "win" : after.outcome.winner === "engram" ? "loss" : "drawn");
+  return out;
+}

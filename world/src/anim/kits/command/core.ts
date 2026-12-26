@@ -9,6 +9,7 @@ import { nudge } from "../../stance";
 import { clamp01, hand, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { noise, overlayMesh, stepIn, toModel } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const CORE = {
   enter: 1.0,
@@ -123,7 +124,7 @@ function polygon(n: number, r: number, turn = 0): THREE.Shape {
 }
 
 function logoGeometry(shape: LogoShape, r: number): THREE.BufferGeometry {
-  if (shape === "ring") return new THREE.TorusGeometry(r * 0.8, r * 0.22, 10, 36);
+  if (shape === "ring") return Facet.band(r * 0.8, r * 0.22, 36);
   const s = shape === "triangle" ? polygon(3, r) : shape === "square" ? polygon(4, r, Math.PI / 4) : shape === "diamond" ? polygon(4, r) : shape === "hex" ? polygon(6, r) : star(5, r, r * 0.45);
   const g = new THREE.ExtrudeGeometry(s, { depth: r * 0.35, bevelEnabled: false });
   g.translate(0, 0, -r * 0.175);
@@ -151,7 +152,7 @@ function coreFx(live: Live) {
     logos.set(shape, m);
   }
   const armMat = fxMat("#ffffff", 2.4, 0.85);
-  const segGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+  const segGeo = Facet.cylinder(1, 1, 1, 8, 1, true);
   const arms: THREE.Mesh[][] = [];
   for (let a = 0; a < CORE.arms * 2; a++) {
     const chain: THREE.Mesh[] = [];

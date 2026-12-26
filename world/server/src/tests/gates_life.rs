@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 43] = [
+const PASTIMES: [(&str, &str, u64); 59] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -37,7 +37,7 @@ const PASTIMES: [(&str, &str, u64); 43] = [
     ("read", "bookshelf", 120),
     ("wine", "wine_corner", 120),
     ("bar", "bar_counter", 240),
-    ("wardrobe", "wardrobe", 30),
+    ("wardrobe", "wardrobe", 9),
     ("mirror", "mirror", 20),
     ("aquarium", "aquarium", 45),
     ("swing", "hanging_chair", 60),
@@ -55,11 +55,27 @@ const PASTIMES: [(&str, &str, u64); 43] = [
     ("console", "console", 20),
     ("planter", "planter", 30),
     ("tv", "tv", 120),
+    ("guitar", "guitar", 60),
+    ("violin", "violin", 60),
+    ("piano", "piano", 90),
+    ("harp", "harp", 75),
+    ("flute", "flute", 45),
     ("cigarette", "ashtray_stand", 240),
     ("cigar", "cigar_chair", 900),
     ("tea", "samovar", 120),
     ("turkish_coffee", "sand_stove", 120),
     ("ice_cream", "ice_cream_counter", 60),
+    ("face_wash", "washbasin", 180),
+    ("shave", "washbasin", 360),
+    ("beard_trim", "washbasin", 300),
+    ("hair_comb", "washbasin", 180),
+    ("hair_dry", "washbasin", 300),
+    ("face_mask", "washbasin", 600),
+    ("cream", "washbasin", 180),
+    ("makeup", "vanity", 480),
+    ("nail_clip", "vanity", 240),
+    ("nail_polish", "vanity", 540),
+    ("perfume", "vanity", 180),
     ("video_game", "game_console", 600),
     ("pool", "pool_table", 600),
     ("darts", "dartboard", 600),
@@ -154,6 +170,7 @@ impl Sim {
                 embodied,
                 asked,
                 stop,
+                now: false,
                 holder,
                 hold,
             };
@@ -309,11 +326,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(
-        bare,
-        ["hobi", "muzik", "sinema"],
-        "only the rooms still waiting for their items have no stand point"
-    );
+    assert_eq!(bare, ["hobi", "sinema"], "only the rooms still waiting for their items have no stand point");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");
@@ -352,11 +365,27 @@ fn the_open_and_closed_world_timings_keep_their_spec_values() {
     assert_eq!((RULES.leisure_gap_min_ms, RULES.leisure_gap_max_ms), (60_000, 180_000));
 }
 
+fn apart_by_item(all: &[(&'static str, &'static str, u64)]) -> Vec<(&'static str, &'static str, u64)> {
+    let mut left = all.to_vec();
+    let mut out: Vec<(&'static str, &'static str, u64)> = Vec::new();
+    while !left.is_empty() {
+        let last = out.last().map(|p| p.1);
+        let same = |p: &(&str, &str, u64)| Some(p.1) == last;
+        let most = |p: &(&str, &str, u64)| left.iter().filter(|q| q.1 == p.1).count();
+        let i = (0..left.len())
+            .filter(|&i| !same(&left[i]))
+            .max_by_key(|&i| (most(&left[i]), usize::MAX - i))
+            .unwrap_or(0);
+        out.push(left.remove(i));
+    }
+    out
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival() {
     let sim = Sim::new(RULES).await;
     let mut t = sim.t;
-    for (kind, item, secs) in PASTIMES {
+    for (kind, item, secs) in apart_by_item(&PASTIMES) {
         t = sim.free_at().max(t) + 1;
         sim.step(t, Some("j"), true, &[]);
         let id = sim.ask(t, "j", true, Some("j"), true, &[req(kind)], false)[0].id;
@@ -823,7 +852,16 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
         let keys: BTreeSet<&str> = a.as_object().unwrap().keys().map(String::as_str).collect();
         assert_eq!(
             keys,
-            BTreeSet::from(["id", "type", "affects", "started", "queued", "expected_end", "starts_after_this_job"])
+            BTreeSet::from([
+                "id",
+                "type",
+                "affects",
+                "started",
+                "queued",
+                "expected_end",
+                "starts_after_this_job",
+                "queued_behind"
+            ])
         );
         assert_eq!(numbers_in(a), 1, "only the activity id is a number: {a}");
     }
@@ -878,6 +916,7 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
     let far = PASTIMES
         .iter()
+        .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
         .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
         .filter(|(_, d)| d.is_finite())
         .max_by(|a, b| a.1.total_cmp(&b.1))
@@ -1389,4 +1428,55 @@ async fn wake_settings_works_in_a_robot_report_job() {
     let stored = sc.w.app.wake_settings_of(sc.world);
     assert_eq!((stored.every, stored.unit.as_str()), (3, "hour"));
     sc.fake.job_end(&report, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_switch_with_now_leaves_the_piano_for_the_harp_and_the_note_names_the_queue() {
+    let mut sc = scene(lively(300, 10)).await;
+    patch(&sc, json!({ "forced_below": 0 })).await;
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    ask(&sc, &job, json!({ "activities": [{ "type": "piano" }] })).await;
+    sc.s.until("the piano plays", state("piano", "running")).await;
+    let plain = ask(&sc, &job, json!({ "activities": [{ "type": "harp" }] })).await;
+    let harp = &plain["activities"][0];
+    assert_eq!((harp["started"].clone(), harp["queued"].clone()), (json!(false), json!(true)));
+    assert_eq!(harp["queued_behind"]["type"], "piano");
+    assert_eq!(harp["queued_behind"]["item"], "piano");
+    assert!(harp["queued_behind"]["expected_end"].as_str().is_some_and(|t| t.ends_with('Z')), "{plain}");
+    assert_eq!(plain["cut"], Value::Null);
+    ask(&sc, &job, json!({ "activities": [{ "type": "flute" }] })).await;
+    let switched = ask(&sc, &job, json!({ "now": true, "activities": [{ "type": "harp" }] })).await;
+    assert_eq!((switched["cut"].clone(), switched["stopped"].clone()), (json!("piano"), json!(false)));
+    assert_eq!(switched["activities"][0]["queued_behind"], Value::Null);
+    sc.s.until("the harp plays", state("harp", "running")).await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let next = Fake::job("chat", owner());
+    let note = sc.fake.job_start(&next).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Şu an arp çalıyorum."), "{note}");
+    assert!(note.contains("Sırada: flüt çalmam (arp çalmam bitince)."), "{note}");
+    let db = sc.w.app.db();
+    let rows: Vec<(String, String, Option<i64>, Option<i64>)> = db
+        .prepare("SELECT type, status, started_at, ended_at FROM life_activities WHERE world_id = ?1 ORDER BY id")
+        .unwrap()
+        .query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    drop(db);
+    let piano = rows.iter().rposition(|r| r.0 == "piano").unwrap();
+    let cut_at = rows[piano].3.unwrap();
+    let harp_at = rows.iter().filter(|r| r.0 == "harp").find_map(|r| r.2).unwrap();
+    assert_eq!(rows[piano].1, "cut");
+    assert!(
+        !rows.iter().any(|r| r.0 != "harp" && r.2.is_some_and(|s| s >= cut_at && s < harp_at)),
+        "nothing starts between the piano and the harp: {rows:?}"
+    );
+    let harps: Vec<&str> = rows.iter().filter(|r| r.0 == "harp").map(|r| r.1.as_str()).collect();
+    assert!(
+        harps.len() == 2 && harps[0] == "cancelled" && harps[1] != "cancelled",
+        "the queued harp gave way to the one asked now: {harps:?}"
+    );
+    assert!(leftovers(&sc.w, sc.world).is_empty());
+    sc.fake.job_end(&next, "done", "").await.unwrap();
 }

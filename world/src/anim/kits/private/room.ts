@@ -4,10 +4,16 @@ import { AQUA_TIN, EGG, SCOPE_EP, TANK_BASE, TANK_H, scopeEye, scopeKnob, scopeP
 import { fxMat } from "../../../fx/glow";
 import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
-import { leanBody, nudge, seatBody } from "../../stance";
+import { crouchBody, leanBody, nudge, seatBody } from "../../stance";
+import { DRESSING } from "../../dress";
+import { LAUNDRY } from "./bath";
+import wardrobe from "../../../protocol/wardrobe.json";
+import { BARE_FEET, LEGACY_WEAR } from "../../../character/wear-rules";
+import type { Look as Dressed, Worn } from "../../../protocol";
 import { sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { fadeHeld, plantTurn, clamp01, local, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam } from "./util";
+import * as Facet from "../../../items/facet";
 
 const mix3 = (a: Vec3, b: Vec3, k: number, lift = 0): Vec3 => {
   const q = smooth(clamp01(k));
@@ -16,7 +22,7 @@ const mix3 = (a: Vec3, b: Vec3, k: number, lift = 0): Vec3 => {
 
 export const WARDROBE = {
   enter: 3.4,
-  loop: 5.2,
+  loop: 2.8,
   exit: 3.2,
   slide: 0.56,
   side: -0.88,
@@ -30,10 +36,103 @@ export const WARDROBE = {
   pick: 2,
   colors: ["#9fb7d9", "#d98f7e", "#b3a3c6", "#7fae96", "#e2c58f"],
   enterMarks: [0, 0.18, 0.5, 0.78, 1],
-  loopMarks: [0, 1.5, 2.1, 2.6, 4.0, 4.6, 5.2],
+  loopMarks: [0, 1.6, 2.25, 2.8, 4.3, 4.95, 5.6],
   exitMarks: [0, 0.22, 0.48, 0.8, 1],
   stage: 1.25,
   show: 0.3,
+  beatMarks: [0, 0.4, 0.7, 1.0, 2.25, 2.8],
+  hangMarks: [2.25, 2.55, 2.8],
+  fade: 0.4,
+  squat: 0.15,
+  offMarks: [0, 0.6, 1.9, 2.8],
+  dropMarks: [1.9, 2.45, 2.8],
+  dropAt: [-0.55, 1.37, 0.2],
+  dressAt: [-0.8, 0.86],
+};
+
+export type DressFamily = "over" | "arms" | "legs" | "feet" | "head" | "chin" | "eyes" | "neck";
+
+export const DRESS_FAMILY: Record<string, DressFamily> = {
+  body: "head",
+  build: "head",
+  skin: "head",
+  eyes: "head",
+  one_piece: "over",
+  top: "over",
+  outer: "arms",
+  bottom: "legs",
+  socks: "feet",
+  shoes: "feet",
+  hair: "head",
+  beard: "chin",
+  eyewear: "eyes",
+  head: "head",
+  extra: "neck",
+};
+
+const IDENTITY_SLOTS = { body: true, build: true, skin: true, eyes: true };
+
+export const DRESS_HELD: Partial<Record<DressFamily, string>> = { over: "jacket", arms: "jacket", legs: "trousers", feet: "shoes", eyes: "jacket", neck: "jacket" };
+
+type Key = { L: Vec3; R: Vec3; lean?: number; crouch?: number; shrug?: number; up?: number };
+
+export const DRESS_KEYS: Record<DressFamily, Key[]> = {
+  over: [
+    { L: [-0.12, 0.3, 1.45], R: [0.12, 0.3, 1.45] },
+    { L: [-0.12, 0.16, 1.95], R: [0.12, 0.16, 1.95], up: 1 },
+    { L: [-0.25, 0.1, 1.8], R: [0.25, 0.1, 1.8], up: 1 },
+    { L: [-0.22, 0.22, 1.18], R: [0.22, 0.22, 1.18] },
+    { L: [-0.19, 0.18, 1.02], R: [0.19, 0.18, 1.02] },
+  ],
+  arms: [
+    { L: [-0.12, 0.3, 1.45], R: [0.12, 0.3, 1.45] },
+    { L: [-0.32, 0.02, 1.12], R: [0.32, 0.02, 1.12] },
+    { L: [-0.12, 0.26, 1.4], R: [0.12, 0.26, 1.4], shrug: 1 },
+    { L: [-0.12, 0.2, 1.3], R: [0.12, 0.2, 1.3], shrug: 0.4 },
+    { L: [-0.12, 0.21, 1.18], R: [0.12, 0.21, 1.18] },
+  ],
+  legs: [
+    { L: [-0.12, 0.3, 1.3], R: [0.12, 0.3, 1.3] },
+    { L: [-0.15, 0.34, 0.74], R: [0.15, 0.34, 0.74], crouch: 0.6 },
+    { L: [-0.16, 0.32, 0.8], R: [0.16, 0.32, 0.8], crouch: 0.55 },
+    { L: [-0.19, 0.22, 0.99], R: [0.19, 0.22, 0.99] },
+    { L: [-0.2, 0.18, 1.0], R: [0.2, 0.18, 1.0] },
+  ],
+  feet: [
+    { L: [-0.12, 0.32, 1.2], R: [0.12, 0.32, 1.2] },
+    { L: [-0.14, 0.34, 0.56], R: [0.14, 0.34, 0.56], crouch: 1 },
+    { L: [-0.11, 0.35, 0.57], R: [0.18, 0.34, 0.59], crouch: 1 },
+    { L: [-0.18, 0.34, 0.59], R: [0.11, 0.35, 0.57], crouch: 1 },
+    { L: [-0.2, 0.18, 0.96], R: [0.2, 0.18, 0.96] },
+  ],
+  head: [
+    { L: [-0.27, 0.3, 1.42], R: [0.27, 0.3, 1.42], up: 0.3 },
+    { L: [-0.235, 0.1, 1.76], R: [0.235, 0.1, 1.76], up: 0.6 },
+    { L: [-0.235, -0.02, 1.73], R: [0.235, -0.02, 1.73], up: 0.6 },
+    { L: [-0.235, 0.08, 1.7], R: [0.235, 0.08, 1.7], up: 0.6 },
+    { L: [-0.27, 0.3, 1.42], R: [0.27, 0.3, 1.42], up: 0.3 },
+  ],
+  chin: [
+    { L: [-0.2, 0.15, 0.95], R: [0.12, 0.26, 1.3] },
+    { L: [-0.2, 0.15, 0.95], R: [0.04, 0.25, 1.58] },
+    { L: [-0.2, 0.15, 0.95], R: [0.04, 0.26, 1.5] },
+    { L: [-0.2, 0.15, 0.95], R: [0.05, 0.25, 1.56] },
+    { L: [-0.2, 0.15, 0.95], R: [0.12, 0.26, 1.3] },
+  ],
+  eyes: [
+    { L: [-0.12, 0.3, 1.45], R: [0.12, 0.3, 1.45] },
+    { L: [-0.17, 0.21, 1.68], R: [0.17, 0.21, 1.68] },
+    { L: [-0.2, 0.17, 1.68], R: [0.2, 0.17, 1.68] },
+    { L: [-0.2, 0.15, 1.3], R: [0.2, 0.15, 1.3] },
+    { L: [-0.2, 0.15, 1.0], R: [0.2, 0.15, 1.0] },
+  ],
+  neck: [
+    { L: [-0.12, 0.3, 1.45], R: [0.12, 0.3, 1.45] },
+    { L: [-0.09, 0.24, 1.47], R: [0.09, 0.24, 1.47] },
+    { L: [-0.07, 0.23, 1.42], R: [0.07, 0.23, 1.42] },
+    { L: [-0.1, 0.24, 1.32], R: [0.1, 0.24, 1.32] },
+    { L: [-0.2, 0.17, 1.0], R: [0.2, 0.17, 1.0] },
+  ],
 };
 
 function wardrobeGeo(ctx: Ctx) {
@@ -57,7 +156,218 @@ export function rackShift(t: number): number {
   return 0;
 }
 
-function wardrobeLoop(ctx: Ctx, t: number): Frame {
+export type DressMotion = { family: DressFamily; off: boolean; tint: string | null };
+
+export function beatOf(ctx: Ctx, cycle: number): DressMotion | null {
+  const beats = ctx.dress?.beats ?? [];
+  if (!beats.length) return null;
+  const n = Math.min(cycle, beats.length - 1);
+  const b = beats[n];
+  const slot = b.slots[0] ?? "top";
+  const family = DRESS_FAMILY[slot] ?? "over";
+  const before = n > 0 ? beats[n - 1].look : null;
+  return { family, off: !wornIn(b.look, slot), tint: tintOf(b.look, slot) ?? (before ? tintOf(before, slot) : null) };
+}
+
+function slotWorn(look: Dressed, slot: string): Worn | null {
+  switch (slot) {
+    case "one_piece":
+      return look.one_piece ?? null;
+    case "top":
+      return look.top ?? null;
+    case "outer":
+      return look.outer ?? null;
+    case "bottom":
+      return look.bottom ?? null;
+    case "socks":
+      return look.socks.piece === LEGACY_WEAR.socks[0] ? null : look.socks;
+    case "shoes":
+      return look.shoes.piece === BARE_FEET ? null : look.shoes;
+    case "head":
+      return look.head ?? null;
+    case "eyewear":
+      return look.eyewear ?? null;
+    case "extra":
+      return look.extras[look.extras.length - 1] ?? null;
+    default:
+      return null;
+  }
+}
+
+function wornIn(look: Dressed, slot: string): boolean {
+  if (slot === "hair" || slot === "beard" || slot in IDENTITY_SLOTS) return true;
+  return slotWorn(look, slot) !== null;
+}
+
+function tintOf(look: Dressed, slot: string): string | null {
+  const w = slotWorn(look, slot);
+  if (!w) return null;
+  return w.tone?.main ?? wardrobe.colours.find((c) => c.id === w.colour)?.tone ?? null;
+}
+
+function keyAt(keys: Key[], k: number): Key {
+  const n = keys.length - 1;
+  const x = clamp01(k) * n;
+  const i = Math.min(n - 1, Math.floor(x));
+  const q = smooth(x - i);
+  const a = keys[i];
+  const b = keys[i + 1];
+  const mid = (u: number | undefined, v: number | undefined) => (u ?? 0) + ((v ?? 0) - (u ?? 0)) * q;
+  const at = (p: Vec3, r: Vec3): Vec3 => [p[0] + (r[0] - p[0]) * q, p[1] + (r[1] - p[1]) * q, p[2] + (r[2] - p[2]) * q];
+  return { L: at(a.L, b.L), R: at(a.R, b.R), lean: mid(a.lean, b.lean), crouch: mid(a.crouch, b.crouch), shrug: mid(a.shrug, b.shrug), up: mid(a.up, b.up) };
+}
+
+const ELBOW = { L: [0.4, -1, -0.35] as Vec3, R: [-0.4, -1, -0.3] as Vec3, upL: [1, -0.25, -0.15] as Vec3, upR: [-1, -0.25, -0.15] as Vec3 };
+
+function elbow(side: "L" | "R", up: number): Vec3 {
+  const a = side === "L" ? ELBOW.L : ELBOW.R;
+  const b = side === "L" ? ELBOW.upL : ELBOW.upR;
+  return [a[0] + (b[0] - a[0]) * up, a[1] + (b[1] - a[1]) * up, a[2] + (b[2] - a[2]) * up];
+}
+
+function dressPoint(ctx: Ctx) {
+  const s = spotOf(ctx);
+  const at = s.model(WARDROBE.dressAt[0], 0, WARDROBE.dressAt[1]);
+  return pt(at[0], at[2]);
+}
+
+function posed(ctx: Ctx, t: number, key: Key): Frame {
+  const g = wardrobeGeo(ctx);
+  const heading = toCam(g.s.poseLook, WARDROBE.stage);
+  const p = dressPoint(ctx);
+  const up = stand(p, heading, t);
+  let f = up;
+  const crouch = clamp01(((key.crouch ?? 0) - WARDROBE.squat) / (1 - WARDROBE.squat));
+  if (crouch > 0) {
+    const low = stand(p, heading, t, 0, crouchBody(LAUNDRY.depth, 0.5));
+    low.feet = { L: { p: [0.15, ANKLE, 0.0], knee: [0.35, 0.3, 1] }, R: { p: [-0.15, ANKLE, 0.0], knee: [-0.35, 0.3, 1] } };
+    f = blend(up, low, crouch);
+  }
+  if ((key.lean ?? 0) > 0) f.body = leanBody(f.body, key.lean ?? 0);
+  if ((key.shrug ?? 0) > 0) {
+    nudge(f.body, "chest", -0.08 * (key.shrug ?? 0));
+    nudge(f.body, "spine", 0.04 * (key.shrug ?? 0));
+  }
+  const at = (q: Vec3) => near(f, q[0], q[1], q[2]);
+  reachTo(f, "L", at(key.L), 1, { elbow: elbow("L", key.up ?? 0) });
+  reachTo(f, "R", at(key.R), 1, { elbow: elbow("R", key.up ?? 0) });
+  return f;
+}
+
+function rest(ctx: Ctx, t: number): Frame {
+  const g = wardrobeGeo(ctx);
+  const f = stand(g.work, toCam(g.s.poseLook, WARDROBE.stage), t);
+  reachTo(f, "R", near(f, 0.2, 0.15, 0.95), 1, { elbow: ELBOW.R });
+  reachTo(f, "L", near(f, -0.2, 0.15, 0.95), 1, { elbow: ELBOW.L });
+  return f;
+}
+
+function handL(f: Frame): Vec3 {
+  const p = f.hands.L!.p;
+  return [p[0], p[1] + (f.rootY ?? 0), p[2]];
+}
+
+function dressBeat(ctx: Ctx, t: number, cycle: number, beat: DressMotion): Frame {
+  const keys = DRESS_KEYS[beat.family];
+  const kind = DRESS_HELD[beat.family] ?? null;
+  const tint = beat.tint ? { tint: beat.tint } : {};
+  const q = seg(t, WARDROBE.beatMarks);
+  const pick = cycle % WARDROBE.garments.length;
+  const top = garmentTop(ctx, pick, 0);
+  const grab: Vec3 = [top[0], top[1] - 0.12, top[2]];
+  const between = (f: Frame, opacity: number): Frame => {
+    if (kind && opacity > 0.001) {
+      const L = f.hands.L!.p;
+      const R = f.hands.R!.p;
+      f.held = [{ kind, hand: null, at: [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 + (f.rootY ?? 0), (L[2] + R[2]) / 2], opacity, ...tint }];
+    }
+    return f;
+  };
+  const swapT = DRESSING.swap * WARDROBE.loop;
+  if (beat.off) return undress(ctx, t, keys, kind, tint);
+  const first = keys[0];
+  const last = keys[keys.length - 1];
+  if (q.i <= 2 && !kind) {
+    const k = (t - WARDROBE.beatMarks[0]) / (WARDROBE.beatMarks[3] - WARDROBE.beatMarks[0]);
+    const f = step(rest(ctx, t), posed(ctx, t, first), k);
+    lookTo(f, [f.x, 1.2, f.y], 0.3);
+    return f;
+  }
+  if (q.i <= 1) {
+    const f = rest(ctx, t);
+    const reachIn = q.i === 0 ? smooth(q.k) : 1;
+    nudge(f.body, "spine", 0.16 * reachIn);
+    nudge(f.body, "chest", 0.1 * reachIn);
+    const l = q.i === 0 ? mix3(handL(f), grab, q.k, 0.04) : mix3(grab, top, q.k);
+    reachTo(f, "L", l, 1, { elbow: ELBOW.L });
+    if (q.i === 1) f.held = [{ kind: kind!, hand: "L", opacity: 1, ...tint }];
+    lookTo(f, grab, 0.5);
+    return f;
+  }
+  if (q.i === 2) {
+    const from = rest(ctx, t);
+    nudge(from.body, "spine", 0.16 * (1 - smooth(q.k)));
+    nudge(from.body, "chest", 0.1 * (1 - smooth(q.k)));
+    reachTo(from, "L", top, 1, { elbow: ELBOW.L });
+    const to = posed(ctx, t, first);
+    const f = step(from, to, q.k);
+    reachTo(f, "L", mix3(top, handL(to), q.k, 0.05), 1, { elbow: ELBOW.L });
+    f.held = [{ kind: kind!, hand: "L", opacity: 1, ...tint }];
+    lookTo(f, handL(f), 0.4);
+    return f;
+  }
+  if (q.i === 3) {
+    const f = posed(ctx, t, keyAt(keys, q.k));
+    const swap = (swapT - WARDROBE.beatMarks[3]) / (WARDROBE.beatMarks[4] - WARDROBE.beatMarks[3]);
+    between(f, 1 - smooth(q.k / swap));
+    lookTo(f, beat.family === "head" || beat.family === "chin" || beat.family === "eyes" ? [f.x, 1.2, f.y] : handL(f), 0.4);
+    return f;
+  }
+  return step(posed(ctx, t, last), rest(ctx, t), q.k);
+}
+
+function undress(ctx: Ctx, t: number, keys: Key[], kind: string | null, tint: { tint?: string }): Frame {
+  const q = seg(t, WARDROBE.offMarks);
+  const swap = (DRESSING.swap * WARDROBE.loop - WARDROBE.offMarks[1]) / (WARDROBE.offMarks[2] - WARDROBE.offMarks[1]);
+  const drop = spotOf(ctx).model(WARDROBE.dropAt[0], WARDROBE.dropAt[1], WARDROBE.dropAt[2]);
+  const carry = (f: Frame, at: Vec3, opacity = 1) => {
+    if (kind) f.held = [{ kind, hand: null, at, opacity, ...tint }];
+    return f;
+  };
+  const mid = (f: Frame): Vec3 => {
+    const L = f.hands.L!.p;
+    const R = f.hands.R!.p;
+    return [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 + (f.rootY ?? 0), (L[2] + R[2]) / 2];
+  };
+  if (q.i === 0) {
+    const f = step(rest(ctx, t), posed(ctx, t, keys[keys.length - 1]), q.k);
+    lookTo(f, [f.x, 1.2, f.y], 0.3);
+    return f;
+  }
+  if (q.i === 1) {
+    const f = posed(ctx, t, keyAt(keys, 1 - q.k));
+    if (q.k > swap) carry(f, mid(f), smooth((q.k - swap) / WARDROBE.fade));
+    lookTo(f, handL(f), 0.4);
+    return f;
+  }
+  const end = posed(ctx, t, keys[0]);
+  if (!kind) return step(end, rest(ctx, t), q.k);
+  const h = seg(t, WARDROBE.dropMarks);
+  if (h.i === 0) {
+    const f = step(end, rest(ctx, t), h.k);
+    const l = mix3(handL(end), drop, h.k, 0.04);
+    reachTo(f, "L", l, 1, { elbow: ELBOW.L });
+    f.held = [{ kind, hand: "L", opacity: 1, ...tint }];
+    lookTo(f, drop, 0.5);
+    return f;
+  }
+  const f = rest(ctx, t);
+  reachTo(f, "L", mix3(drop, handL(f), h.k), 1, { elbow: ELBOW.L });
+  lookTo(f, drop, 0.5 * (1 - h.k));
+  return f;
+}
+
+function browseLoop(ctx: Ctx, t: number): Frame {
   const g = wardrobeGeo(ctx);
   const q = seg(t, WARDROBE.loopMarks);
   const show = q.i === 3 ? Math.sin(Math.PI * q.k) : 0;
@@ -108,6 +418,17 @@ function wardrobeLoop(ctx: Ctx, t: number): Frame {
   return f;
 }
 
+export function browseAt(cycle: number, t: number): number {
+  return (cycle % DRESSING.browse) * WARDROBE.loop + t;
+}
+
+function wardrobeLoop(ctx: Ctx, t: number, cycle = 0): Frame {
+  const beat = beatOf(ctx, cycle);
+  if (beat && cycle < (ctx.dress?.beats.length ?? 0)) return dressBeat(ctx, t, cycle, beat);
+  if (beat) return rest(ctx, t);
+  return browseLoop(ctx, browseAt(cycle, t));
+}
+
 export function wardrobeDoor(st: FxState): number {
   if (st.move !== "wardrobe" || st.phase === "idle") return 0;
   if (st.phase === "loop") return 1;
@@ -121,7 +442,7 @@ export function wardrobeDoor(st: FxState): number {
 
 function wardrobeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = wardrobeGeo(ctx);
-  if (phase === "loop") return wardrobeLoop(ctx, t);
+  if (phase === "loop") return wardrobeLoop(ctx, t, info.cycle);
   const rest = stand(g.s.stand, g.s.look, t);
   const work = stand(g.work, toCam(g.s.poseLook, WARDROBE.stage), t);
   const atDoor = stand(g.door, g.s.poseLook, t);
@@ -162,7 +483,7 @@ function wardrobeFx(live: Live) {
   const rack = new THREE.Group();
   rack.name = "wardrobe.rack";
   live.overlay.add(rack);
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 12), new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.8, roughness: 0.25 }));
+  const rod = new THREE.Mesh(Facet.cylinder(0.012, 0.012, 1.0, 12), new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.8, roughness: 0.25 }));
   rod.rotation.z = Math.PI / 2;
   rod.position.set(-0.55, WARDROBE.rod + 0.03, WARDROBE.hangerZ);
   rod.name = "wardrobe.rod";
@@ -170,7 +491,7 @@ function wardrobeFx(live: Live) {
   const items = WARDROBE.garments.map((x, i) => {
     const gr = new THREE.Group();
     gr.name = "wardrobe.garment";
-    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: "#aeb8c6", metalness: 0.5 }));
+    const hook = new THREE.Mesh(Facet.band(0.03, 0.005, 12, Math.PI), new THREE.MeshStandardMaterial({ color: "#aeb8c6", metalness: 0.5 }));
     hook.position.y = 0.0;
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.36), new THREE.MeshStandardMaterial({ color: "#c9a27e" }));
     bar.position.y = -0.05;
@@ -189,7 +510,24 @@ function wardrobeFx(live: Live) {
     slide.position.x = WARDROBE.slide * open;
     rack.visible = open > 0.02;
     const busy = st.move === "wardrobe" && st.phase === "loop";
-    const q = busy ? seg(st.t, WARDROBE.loopMarks) : null;
+    const beats = st.dress?.beats.length ?? 0;
+    if (beats) {
+      items.forEach((gr, i) => {
+        gr.position.x = WARDROBE.garments[i];
+        gr.rotation.z = 0;
+        let gone = false;
+        for (let n = 0; n < beats && n <= st.cycle; n++) {
+          if (n % WARDROBE.garments.length !== i) continue;
+          const b = st.dress!.beats[n];
+          const family = DRESS_FAMILY[b.slots[0] ?? "top"] ?? "over";
+          if (!DRESS_HELD[family] || !wornIn(b.look, b.slots[0] ?? "top")) continue;
+          if (n < st.cycle || st.phase !== "loop" || st.t >= WARDROBE.beatMarks[1]) gone = true;
+        }
+        gr.visible = !(gone && st.phase !== "enter");
+      });
+      return;
+    }
+    const q = busy ? seg(browseAt(st.cycle, st.t), WARDROBE.loopMarks) : null;
     items.forEach((gr, i) => {
       const push = q && q.i === 0 ? Math.max(0, Math.min(1, q.k * 4 - i)) * 0.06 : 0;
       gr.position.x = WARDROBE.garments[i] + push;
@@ -325,9 +663,9 @@ function aquaFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 function aquaFx(live: Live) {
   const fish = new THREE.Group();
   fish.name = "fx.aquarium.fish";
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), fxMat("#f472b6", 0.6));
+  const body = new THREE.Mesh(Facet.ball(0.048), fxMat("#f472b6", 0.6));
   body.scale.set(1.5, 0.9, 0.55);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.05, 8), fxMat("#f472b6", 0.6));
+  const tail = new THREE.Mesh(Facet.cone(0.034, 0.05, 8), fxMat("#f472b6", 0.6));
   tail.rotation.z = Math.PI / 2;
   tail.position.x = -0.088;
   fish.add(body, tail);

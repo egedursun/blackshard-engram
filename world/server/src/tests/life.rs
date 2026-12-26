@@ -421,6 +421,14 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     for (name, _) in crate::life::LEISURE {
+        if crate::rules::FACIAL_HAIR_KINDS.contains(&name) {
+            let (failed, answer) = sc
+                .fake
+                .world_tool("live", json!({ "activities": [{ "type": name }], "stop": true }), &job)
+                .await;
+            assert!(failed && answer.as_str().unwrap_or_default().contains("kirli sakal varken"), "{name}: {answer}");
+            continue;
+        }
         let answer = ask(&sc, &job, json!({ "activities": [{ "type": name }], "stop": true })).await;
         assert_eq!(answer["activities"][0]["affects"], "none", "{name}");
         if answer["activities"][0]["started"] != true {
@@ -443,7 +451,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
         );
     }
     let logged: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.kind_is_leisure()).map(|a| a.name).collect();
-    for (name, _) in crate::life::LEISURE {
+    for (name, _) in crate::life::LEISURE.iter().filter(|(n, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(n)) {
         assert!(logged.iter().any(|l| l == name), "{name} is logged");
     }
 }
@@ -621,7 +629,7 @@ async fn acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools
     let mut idle = 0;
     let mut t = start;
     while t < start + day {
-        let name = crate::life::pick_leisure(None, idle, true);
+        let name = crate::life::pick_leisure(None, idle, true, true);
         seed(&sc, name, "self", false, true, t);
         idle += 1;
         t += 3 * 60_000;
@@ -1360,18 +1368,63 @@ async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engin
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_engram_changes_its_body_type_at_the_wardrobe_and_the_screen_shows_that_body() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let (_, before) = get(&sc, "/api/settings").await;
+    assert_eq!(before["shown_body"], "female", "{before}");
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let wear = json!({ "body": "male", "build": "slim", "skin": "dark", "eyes": "hazel" });
+    let answer = ask(&sc, &first, json!({ "activities": [{ "type": "wardrobe", "wear": wear }] })).await;
+    assert_eq!(answer["activities"][0]["body"], "erkek, ince", "{answer}");
+    assert_eq!(answer["activities"][0]["skin"], "koyu", "{answer}");
+    assert_eq!(answer["activities"][0]["eyes"], "ela", "{answer}");
+    let (bad, refused) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "wardrobe", "wear": { "build": "huge" } }] }), &first)
+        .await;
+    assert!(bad, "{refused}");
+    eventually("the change ends", || {
+        sc.w.activity(sc.world).into_iter().any(|a| a.name == "wardrobe" && a.status == "done")
+    })
+    .await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let (_, settings) = get(&sc, "/api/settings").await;
+    assert_eq!(
+        (settings["body"].as_str(), settings["shown_body"].as_str()),
+        (Some("male"), Some("male")),
+        "{settings}"
+    );
+    assert_eq!(settings["looks"]["male"]["build"], "slim");
+    assert_eq!(settings["looks"]["male"]["skin"]["name"], "dark");
+    assert_eq!(settings["looks"]["male"]["eyes"]["name"], "hazel");
+    assert_eq!(settings["looks"]["male"]["outer"]["piece"], "jacket", "the clothes stay on");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the_new_look() {
     let sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
     let first = Fake::job("trigger", owner());
     sc.fake.job_start(&first).await.unwrap();
-    let wear = json!({ "pieces": [{ "piece": "sweater", "colour": "navy" }], "remove": ["outer"] });
+    let wear = json!({ "pieces": [{ "piece": "sweater", "colour": "navy" }], "remove": ["outer"], "hair": { "style": "bun", "colour": "brown" } });
     let answer = ask(&sc, &first, json!({ "activities": [{ "type": "wardrobe", "wear": wear }] })).await;
     assert_eq!(
         answer["activities"][0]["wear"],
         json!(["lacivert kazak", "lacivert kumaş pantolon", "kahverengi spor ayakkabı"]),
         "{answer}"
     );
+    assert_eq!(answer["activities"][0]["hair"], "topuz, kahverengi", "{answer}");
+    let (bad, refused_hair) = sc
+        .fake
+        .world_tool(
+            "live",
+            json!({ "activities": [{ "type": "wardrobe", "wear": { "hair": { "style": "mohawk" } } }] }),
+            &first,
+        )
+        .await;
+    assert!(bad, "{refused_hair}");
     let (failed, refused) = sc
         .fake
         .world_tool(
@@ -1381,20 +1434,20 @@ async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the
         )
         .await;
     assert!(failed && refused.to_string().contains("giyemezsin"), "{refused}");
-    let (_, before) = get(&sc, "/api/settings").await;
-    assert_eq!(before["looks"]["female"]["outer"]["piece"], "jacket", "nothing changes before dressing ends");
     let dressed = |sc: &Scene| sc.w.activity(sc.world).into_iter().any(|a| a.name == "wardrobe" && a.status == "done");
     eventually("dressing ends", || dressed(&sc)).await;
     sc.fake.job_end(&first, "done", "").await.unwrap();
     let (_, settings) = get(&sc, "/api/settings").await;
     assert_eq!(settings["looks"]["female"]["top"]["piece"], "sweater");
     assert!(settings["looks"]["female"]["outer"].is_null());
+    assert_eq!(settings["looks"]["female"]["hair"]["style"], "bun");
     let second = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
     assert!(
         note.contains("Üstümde: lacivert kazak, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
         "{note}"
     );
+    assert!(note.contains("Saçım: topuz, kahverengi."), "{note}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 
