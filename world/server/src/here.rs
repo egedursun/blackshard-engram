@@ -289,7 +289,8 @@ fn queue_line(seen: &Seen, lang: Lang) -> Option<String> {
     if queue.is_empty() {
         return None;
     }
-    Some(fill(w(lang, HereWords::Queue), &[("queue", &queue.join(", "))]))
+    let joined = queue.join(lang.pick((", sonra ", ", ")));
+    Some(fill(w(lang, HereWords::Queue), &[("queue", &joined)]))
 }
 
 fn clock(ms: i64, when: &CalendarView) -> String {
@@ -1249,7 +1250,7 @@ pub(crate) mod tests {
         let l = lines(&playing, &male(), &at, &RULES);
         let hhmm = clock(since, &at);
         assert_eq!(hhmm, "11:59");
-        assert_eq!(l.tr[0], "Şu an piyano çalıyorum (başladı 11:59) · Sırada: arp çalmak, flüt çalmak.");
+        assert_eq!(l.tr[0], "Şu an piyano çalıyorum (başladı 11:59) · Sırada: arp çalma, sonra flüt çalma.");
         assert_eq!(
             l.en[0],
             "Right now I am playing the piano (since 11:59) · Next: my harp playing, my flute playing."
@@ -1272,7 +1273,7 @@ pub(crate) mod tests {
             ..bedroom()
         };
         let l = lines(&free, &male(), &at, &RULES);
-        assert_eq!(l.tr[0], "Şu an ayakta duruyorum · Sırada: limonata, bardaki negroni.");
+        assert_eq!(l.tr[0], "Şu an ayakta duruyorum · Sırada: limonata, sonra barda negroni hazırlama.");
         assert_eq!(l.en[0], "Right now I am standing · Next: my lemonade, my negroni at the bar.");
         let walking = Seen {
             waiting: Waiting {
@@ -1282,7 +1283,7 @@ pub(crate) mod tests {
             ..corridor()
         };
         let l = lines(&walking, &male(), &at, &RULES);
-        assert_eq!(l.tr[0], "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop · Sırada: arp çalmak.");
+        assert_eq!(l.tr[0], "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop · Sırada: arp çalma.");
         let none = lines(&bedroom(), &male(), &at, &RULES);
         assert!(!none
             .tr

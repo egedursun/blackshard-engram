@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:446",
+     "at": "src/main.ts:450",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:446",
+     "at": "src/main.ts:450",
      "has": "if (live && world) {"
     },
     {
@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:849",
+     "at": "server/src/text.rs:864",
      "has": "pub enum Lang"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:446",
+     "at": "src/main.ts:450",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:519",
+     "at": "src/main.ts:523",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:446",
+     "at": "src/main.ts:450",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:448",
+     "at": "src/main.ts:452",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -4805,7 +4805,7 @@
      "has": "let (tr, en) ="
     },
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     },
     {
@@ -5679,7 +5679,7 @@
    "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
-     "at": "server/src/life.rs:883",
+     "at": "server/src/life.rs:940",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -8982,7 +8982,7 @@
    "text": "First come the seven needs' sentences, only when the world is open.",
    "impl": [
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     },
     {
@@ -9004,7 +9004,7 @@
    "text": "Then activities since the last job, forced ones and agent-requested pastimes included, with only the last engine pastime.",
    "impl": [
     {
-     "at": "server/src/life.rs:868",
+     "at": "server/src/life.rs:925",
      "has": "for t in told_since(&facts.since) {"
     },
     {
@@ -9048,7 +9048,7 @@
      "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
-     "at": "server/src/life.rs:883",
+     "at": "server/src/life.rs:940",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -9121,7 +9121,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:943",
+     "at": "server/src/text.rs:958",
      "has": "pub fn wake_words"
     }
    ],
@@ -9631,7 +9631,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:900",
+     "at": "server/src/text.rs:915",
      "has": "pub fn memory_words"
     }
    ],
@@ -13183,7 +13183,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:545",
+     "at": "src/main.ts:549",
      "has": "if (controls.follow) {"
     },
     {
@@ -13191,7 +13191,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:459",
+     "at": "src/main.ts:463",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13514,7 +13514,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:585",
+     "at": "src/main.ts:589",
      "has": "const hook"
     }
    ],
@@ -13595,7 +13595,7 @@
     },
     {
      "at": "src/panel/games/skill3d/sound.ts:35",
-     "has": "return catalogue !== null && sounds.enabled;"
+     "has": "return sounds.enabled;"
     },
     {
      "at": "src/panel/mix.tsx:77",
@@ -14325,7 +14325,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:452",
+     "at": "src/main.ts:456",
      "has": "building.update("
     }
    ],
@@ -14524,7 +14524,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:413",
+     "at": "src/main.ts:417",
      "has": "const live"
     },
     {
@@ -14532,7 +14532,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:454",
+     "at": "src/main.ts:458",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17476,7 +17476,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:459",
+     "at": "src/main.ts:463",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17672,7 +17672,7 @@
    "text": "Only the last engine pastime is mentioned in the job note.",
    "impl": [
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     }
    ],
@@ -17690,7 +17690,7 @@
    "text": "Leftover (unfinished) activities are told only once.",
    "impl": [
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     }
    ],
@@ -17867,7 +17867,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:446",
+     "at": "src/main.ts:450",
      "has": "if (live && world) {"
     }
    ],
