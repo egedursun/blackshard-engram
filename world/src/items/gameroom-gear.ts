@@ -54,6 +54,7 @@ export const GAMEROOM_GEAR = {
     wing: 0.016,
     depth: 0.012,
     tilt: 0.18,
+    mount: 0.08,
   },
   media: { height: 0.46, tv: [1.88, 1.06] as [number, number], stand: 0.09, bezel: 0.015, pads: 2 },
   sofa: { seat: 0.44, back: 0.86, arm: 0.62, armW: 0.16, cushion: 0.12 },
@@ -586,7 +587,7 @@ function dartboard(s: Size): THREE.Group {
     stick(dart, [x, d.center + y, face]);
     g.add(dart);
   });
-  put(g, G.bev(s.w, 0.02, s.d, 0.004), mat(T.black, { rough: 0.4 }), [0, d.center - d.surround - 0.02, 0], { name: "dart.cabinet" });
+  put(g, G.bev(s.w, 0.02, d.mount, 0.004), mat(T.black, { rough: 0.4 }), [0, d.center - d.surround - 0.02, back + d.mount / 2], { name: "dart.cabinet" });
   return g;
 }
 
