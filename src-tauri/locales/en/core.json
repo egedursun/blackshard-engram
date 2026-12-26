@@ -381,6 +381,10 @@
     "unhealthy_status": "The search engine didn't become healthy ({status}).\n{log}",
     "unhealthy": "The search engine didn't become healthy: {error}"
   },
+  "task": {
+    "panicked": "This stopped because of an unexpected error in BlackShard. You can try it again.",
+    "panicked_detail": "a background task stopped unexpectedly"
+  },
   "error": {
     "db": "Database error: {detail}",
     "io": "File operation failed: {detail}",

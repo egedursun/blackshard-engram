@@ -653,7 +653,7 @@ impl Runner {
             loop {
                 if let Some(state) = app.try_state::<AppState>() {
                     for runtime in state.open_runtimes() {
-                        crate::i18n::scope(runtime.lang(), tick(&app, &state, &runtime.data)).await;
+                        crate::kept::step("triggers_tick", &runtime.data.profile_id, crate::i18n::scope(runtime.lang(), tick(&app, &state, &runtime.data))).await;
                     }
                     let runner = &state.triggers;
                     tokio::select! {
@@ -1099,6 +1099,29 @@ mod tests {
 
         fn later() -> String {
             (Local::now() + chrono::Duration::days(3)).format("%Y-%m-%d %H:%M").to_string()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_runner_lives_through_a_tick_that_panics_and_still_fires_what_is_due() {
+            let t = crate::testing::TestApp::new("triggers-panic");
+            let _model = crate::testing::MockModel::start(&t.profile, Vec::new(), "Tamam.").await;
+            let data = t.data();
+            let once = create(&data.conn().unwrap(), &new("Bir kez", "at", json!({ "at": later() }), None), crate::commands::now_ms()).unwrap();
+            passed(&data, &once.id);
+            crate::kept::arm("triggers_tick", &t.profile, 2);
+            let before = crate::kept::panics();
+            t.state().triggers.start(t.handle().clone());
+            let fired = {
+                let data = Arc::clone(&data);
+                move || runs(&data.conn().unwrap(), &once.id, 10).unwrap().iter().any(|r| r.status == "done")
+            };
+            for _ in 0..2 {
+                t.state().triggers.wake();
+                crate::testing::wait_until(&t.app, CHANGED_EVENT, || crate::kept::armed("triggers_tick", &t.profile) == 0 || fired()).await;
+            }
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, fired).await;
+            assert_eq!(crate::kept::armed("triggers_tick", &t.profile), 0, "both armed ticks panicked");
+            assert!(crate::kept::panics() >= before + 2, "each panic is counted");
         }
 
         #[tokio::test(flavor = "multi_thread")]

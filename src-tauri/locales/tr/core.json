@@ -381,6 +381,10 @@
     "unhealthy_status": "Arama altyapısı sağlıklı duruma gelmedi ({status}).\n{log}",
     "unhealthy": "Arama altyapısı sağlıklı duruma gelmedi: {error}"
   },
+  "task": {
+    "panicked": "Bu, BlackShard'daki beklenmeyen bir hata yüzünden durdu. Yeniden deneyebilirsin.",
+    "panicked_detail": "bir arka plan işi beklenmedik biçimde durdu"
+  },
   "error": {
     "db": "Veritabanı hatası: {detail}",
     "io": "Dosya işlemi başarısız: {detail}",
