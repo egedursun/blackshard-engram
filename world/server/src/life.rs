@@ -1,8 +1,8 @@
+use crate::choices;
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::path::distance;
 use crate::protocol::Point;
-use crate::rules::bar::DRINK_KEY;
 use crate::rules::music::TRACK_KEY;
 use crate::rules::{games, Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
 use crate::text::{left_half, life_words, music_words, nap_place, phrase_of, LifeWords};
@@ -156,19 +156,11 @@ pub fn is_leisure(name: &str) -> bool {
     kind(name).is_some_and(|k| k.class == Class::Leisure)
 }
 
-pub fn drink(name: &str) -> Option<&'static str> {
-    crate::rules::bar::drink_of(name).map(|d| d.id)
-}
-
-pub fn variant(name: &str) -> Option<&'static str> {
-    EXERCISES.iter().map(|(v, _)| *v).find(|v| *v == name)
-}
-
 pub fn variant_key(name: &str) -> &'static str {
-    match name {
-        MUSIC => TRACK_KEY,
-        BAR => DRINK_KEY,
-        _ => EXERCISE,
+    if name == MUSIC {
+        TRACK_KEY
+    } else {
+        choices::key(name).unwrap_or(EXERCISE)
     }
 }
 
@@ -185,9 +177,11 @@ pub fn music_pick(asked: Option<&str>, seed: i64) -> Option<&'static str> {
 }
 
 pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
+    if let Some(item) = variant.and_then(|v| choices::item_of(name, v)) {
+        return Some(item);
+    }
     if name == EXERCISE {
-        let v = variant?;
-        return EXERCISES.iter().find(|(e, _)| *e == v).map(|(_, item)| *item);
+        return None;
     }
     if name == NAP {
         return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
@@ -206,7 +200,7 @@ pub fn read_spot(variant: Option<&str>) -> Option<&'static str> {
 
 pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
-        Some(v) if name == EXERCISE || name == NAP || name == BAR => format!("{name}.{v}"),
+        Some(v) if name == NAP || choices::moves(name, v) => format!("{name}.{v}"),
         Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
         Some(games::DUEL) if crate::games::is_duel(name) => format!("{name}.{}", games::DUEL),
         _ => name.to_string(),
@@ -655,6 +649,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (_, w) => w,
     };
     let (rt, re) = reason_words(t.reason.as_deref());
+    if let Some(s) = eaten(t) {
+        return Some(snack_line(s, words, (rt, re)));
+    }
     let half = left_half(&t.kind).filter(|_| t.status == "cut");
     let (words, past) = match (words, half) {
         (LifeWords::Cut, Some(h)) => (LifeWords::HalfCut, h),
@@ -677,6 +674,27 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         .replace("{a_drink}", &article(&den))
         .replace("{drink}", &den);
     Some((capital_tr(&tr), capital(&en)))
+}
+
+pub fn eaten(t: &Told) -> Option<&'static crate::rules::snacks::Snack> {
+    let id = choices::named(&t.kind, t.variant.as_deref()?)?;
+    crate::rules::snacks::snack_of(id)
+}
+
+fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::snacks::{said, SnackWords};
+    match words {
+        LifeWords::Cut => said(SnackWords::Left, s),
+        LifeWords::Interrupted => said(SnackWords::LeftForJob, s),
+        _ => {
+            let (pt, pe) = said(SnackWords::Ate, s);
+            let (nt, ne) = said(SnackWords::Noun, s);
+            let (tt, te) = life_words(words);
+            let tr = fill(tt, &pt, &nt, 0, reason.0, "");
+            let en = fill(te, &pe, &ne, 0, reason.1, "");
+            (capital_tr(&tr), capital(&en))
+        }
+    }
 }
 
 fn read_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
@@ -966,6 +984,62 @@ mod tests {
             variant: None,
             shown: None,
             book: None,
+        }
+    }
+
+    #[test]
+    fn a_snack_or_fruit_is_told_by_name_with_its_source_its_move_and_the_accusative_when_left_half_eaten() {
+        let told_as = |kind: &str, status: &str, variant: Option<&str>, words: Option<LifeWords>| {
+            let mut t = told(kind, status, false, false, 30_000);
+            t.variant = variant.map(str::to_string);
+            told_line(&t, words).unwrap()
+        };
+        assert_eq!(
+            told_as("snack", "done", Some("turkish_delight"), None),
+            ("Mutfakta lokum yedim.".to_string(), "I ate Turkish delight in the kitchen.".to_string())
+        );
+        assert_eq!(told_as("fruit", "done", Some("banana"), None).1, "I ate a banana in the kitchen.");
+        assert_eq!(told_as("fruit", "done", Some("apple"), None).1, "I ate an apple in the kitchen.");
+        assert_eq!(
+            told_as("snack", "cut", Some("turkish_delight"), None),
+            (
+                "Mutfakta lokumu yarıda bıraktım.".to_string(),
+                "I left my Turkish delight in the kitchen half-eaten.".to_string()
+            )
+        );
+        assert_eq!(told_as("snack", "cut", Some("yogurt"), None).0, "Mutfakta yoğurdu yarıda bıraktım.");
+        assert_eq!(
+            told_as("fruit", "cut", Some("cherries"), Some(LifeWords::Interrupted)).0,
+            "Bu iş gelince mutfakta kirazı yarıda bıraktım."
+        );
+        assert_eq!(
+            told_as("snack", "cancelled", Some("popcorn"), None).0,
+            "Sıradaki mutfaktaki patlamış mısır iptal oldu."
+        );
+        assert_eq!(
+            told_as("snack", "done", None, None),
+            ("Buzdolabından bir şey atıştırdım.".to_string(), "I had a snack from the fridge.".to_string())
+        );
+        assert_eq!(told_as("snack", "done", Some("banana"), None).0, "Buzdolabından bir şey atıştırdım.");
+        assert_eq!(item_of("snack", Some("potato_chips")), Some(crate::rules::snacks::PANTRY));
+        assert_eq!(item_of("snack", Some("yogurt")), Some("fridge"));
+        assert_eq!(item_of("fruit", Some("banana")), Some("kitchen_island"));
+        assert_eq!(item_of("snack", None), Some("fridge"));
+        assert_eq!(anim_of("snack", Some("yogurt")), "snack.yogurt");
+        assert_eq!(anim_of("snack", Some("banana")), "snack");
+        assert_eq!(anim_of("coffee", Some("yogurt")), "coffee");
+        assert_eq!(base_ms("snack"), 30_000);
+        assert_eq!(base_ms("fruit"), 30_000);
+        assert_eq!(affects("snack"), crate::rules::NONE_AFFECTED);
+        for s in crate::rules::snacks::SNACKS {
+            let kind = s.menu.as_str();
+            let id = anim_of(kind, Some(s.id));
+            let a = crate::anims::get(&id).unwrap_or_else(|| panic!("{id}"));
+            assert_eq!(a.item.as_deref(), item_of(kind, Some(s.id)), "{id}");
+            for status in ["done", "cut", "cancelled"] {
+                let (tr, en) = told_as(kind, status, Some(s.id), None);
+                assert!(tr.contains(if status == "cut" { s.acc } else { s.tr }) && en.contains(s.en), "{tr} / {en}");
+            }
         }
     }
 

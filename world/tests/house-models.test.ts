@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { house } from "../src/house";
@@ -32,10 +35,14 @@ describe("model coverage (spec 16)", () => {
     expect(missingDecor).toEqual([]);
   });
 
-  it("places all 176 items and every obstacle that is not a wall partition", () => {
+  it("places every item the layout declares, kind by kind, and every obstacle that is not a wall partition", () => {
     const ps = placements();
-    expect(ps.filter((p) => p.source === "item")).toHaveLength(house.items.length);
-    expect(house.items).toHaveLength(176);
+    const declared = (JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "layout", "ev-yerlesimi.json"), "utf8")) as { items: { id: string; item: string }[] }).items;
+    const perKind = (kinds: string[]) => kinds.reduce<Record<string, number>>((n, k) => ({ ...n, [k]: (n[k] ?? 0) + 1 }), {});
+    const placed = ps.filter((p) => p.source === "item");
+    expect(declared.length).toBeGreaterThan(0);
+    expect(placed.map((p) => p.id).sort()).toEqual(declared.map((i) => i.id).sort());
+    expect(perKind(placed.map((p) => p.kind))).toEqual(perKind(declared.map((i) => i.item)));
     expect(ps.filter((p) => p.source === "obstacle")).toHaveLength(house.obstacles.filter((o) => !PARTITIONS[o.name]).length);
     for (const b of builtAll().filter(pick)) expect(worldBox(b.root).isEmpty(), b.p.id).toBe(false);
   });

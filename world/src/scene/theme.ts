@@ -445,6 +445,38 @@ export const ITEM = {
 };
 
 export const TONES = {
+  snacks: {
+    salt: "#f6f2ea",
+    butter: "#f4d27a",
+    shell: "#dccba3",
+    seedStripe: "#e8e1d0",
+    pimento: "#d8402f",
+    seed: "#f2ecd6",
+    seedDark: "#1c1714",
+    cream: "#fbf3e4",
+    powder: "#fffdf8",
+    figSeed: "#e9c9a3",
+    pith: "#fbf1d8",
+    foil: "#cfd5db",
+    paper: "#f3ece0",
+    ceramic: "#f7f4ef",
+    film: "#e9f4fb",
+    gold: "#c9a15a",
+    punnet: "#7fae5a",
+    leaf: "#4f8a3a",
+    kiwiCore: "#f3f0c8",
+    papayaCavity: "#e0662b",
+    steel: "#d3d8de",
+    oat: "#efe1bd",
+    ink: "#2a1d16",
+    cherry: "#b3122a",
+    stem: "#6b4a2b",
+    melonRind: "#f3f6e8",
+  },
+  pantry: {
+    glass: "#e6eef2",
+    jar: ["#e8b04a", "#b5562d", "#6f8a3a", "#d9c6a0", "#8c3b2e", "#f0d9a8"],
+  },
   books: {
     teal: "#1f6f78",
     cream: "#efe3c8",
@@ -535,6 +567,9 @@ export const TONES = {
     bloom: [mixHex(BRAND.pink, "#ffffff", 0.35), mixHex(BRAND.lavender, "#ffffff", 0.2), "#ffffff"],
     books: [mixHex(GEM.indigo, "#8f9cb4", 0.4), "#f1ede6", mixHex(BRAND.lavender, "#b8c2d3", 0.5), "#3a4354", "#d9cbb8", mixHex(GEM.tealNight, "#8f9cb4", 0.5), "#e3e8ef", mixHex(BRAND.violet, "#b8c2d3", 0.6), "#f7f4ef", "#c4b4a0"],
     fruit: ["#9cc46a", BRAND.warning, mixHex(DERIVED.red, "#b0485a", 0.5)],
+    banana: "#f3d64a",
+    grape: "#7b2d8b",
+    stem: "#6b4a2b",
     throw: mixHex(BRAND.lavender, "#d9cbb8", 0.55),
     walnut: "#7a5c45",
   },
@@ -900,3 +935,5 @@ export const TONES = {
     ],
   },
 };
+
+export const SNACK_TONES = TONES.snacks;

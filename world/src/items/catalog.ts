@@ -11,6 +11,7 @@ import * as gameroom from "./gameroom";
 import * as gameroomGear from "./gameroom-gear";
 import * as library from "./library";
 import * as muster from "./muster";
+import * as pantry from "./pantry";
 import { placeItem, placeObstacle } from "./place";
 import * as priv from "./private";
 import * as robots from "./robots";
@@ -20,7 +21,7 @@ import * as terrace from "./terrace";
 import * as tv from "./tv";
 import * as workshop from "./workshop";
 
-const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, barroom, court, gameroom, gameroomGear, corridorDecor];
+const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, barroom, court, gameroom, gameroomGear, corridorDecor, pantry];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));

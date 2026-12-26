@@ -1353,6 +1353,34 @@
    "id": "fridge_1"
   },
   {
+   "item": "pantry",
+   "room": "salon",
+   "box": [
+    9.1,
+    15.56,
+    10.0,
+    16.17
+   ],
+   "stand": [
+    9.55,
+    16.5
+   ],
+   "look": [
+    9.82,
+    16.05
+   ],
+   "name": "kiler dolabı",
+   "pose": [
+    9.55,
+    16.5
+   ],
+   "pose_look": [
+    9.8,
+    17.0
+   ],
+   "id": "pantry_1"
+  },
+  {
    "item": "kitchen_island",
    "room": "salon",
    "box": [

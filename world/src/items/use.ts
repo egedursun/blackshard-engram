@@ -59,6 +59,7 @@ export const USE: Record<string, UseSide | null> = {
   obsidian_table: null,
   orb_bench: { face: FRONT, ahead: "bench.pad" },
   orb_cabinet: { face: FRONT, ahead: "cabinet.orb" },
+  pantry: { face: FRONT, ahead: "pantry.door.panel", at: "enter" },
   planet_model: null,
   plant_wall: { face: FRONT, ahead: "plantwall.leaves" },
   planter: null,
