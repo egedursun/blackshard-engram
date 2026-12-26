@@ -7,6 +7,7 @@ import * as greenhouse from "./greenhouse";
 import * as gamepad from "./gamepad";
 import * as dartsPool from "./darts-pool";
 import * as library from "./library";
+import * as meals from "./meals";
 import * as meeting from "./meeting";
 import * as priv from "./private";
 import * as review from "./review";
@@ -17,7 +18,7 @@ import * as tennis from "./tennis";
 import * as terrace from "./terrace";
 import * as workshop from "./workshop";
 
-export const PROP_BUILDS: Record<string, PropBuild> = Object.assign({}, CORE, ...[library, review, command, workshop, meeting, salon, priv, corridor, robots, terrace, bar, books, gamepad, tennis, dartsPool, snacks, greenhouse].map((g) => g.PROPS));
+export const PROP_BUILDS: Record<string, PropBuild> = Object.assign({}, CORE, ...[library, review, command, workshop, meeting, salon, priv, corridor, robots, terrace, bar, books, gamepad, tennis, dartsPool, snacks, greenhouse, meals].map((g) => g.PROPS));
 
 export function hasProp(kind: string): boolean {
   return kind in PROP_BUILDS;

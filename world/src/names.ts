@@ -1,3 +1,4 @@
+import { SERVED } from "./items/meals";
 import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
 
@@ -159,8 +160,14 @@ export const ACTIVITIES: Record<string, Name> = {
   chess: { tr: "Satranç", en: "Chess" },
   game_chess: { tr: "Seninle satranç", en: "Chess with you" },
   board_game: { tr: "Seninle masa oyunu", en: "A board game with you" },
+  darts_game: { tr: "Seninle dart", en: "Darts with you" },
+  pool_game: { tr: "Seninle bilardo", en: "Pool with you" },
   game_dama: { tr: "Seninle dama", en: "Turkish draughts with you" },
   game_tavla: { tr: "Seninle tavla", en: "Backgammon with you" },
+  game_darts: { tr: "Seninle dart", en: "Darts with you" },
+  game_pool: { tr: "Seninle bilardo", en: "Pool with you" },
+  game_bowling: { tr: "Seninle bowling", en: "Bowling with you" },
+  game_archery: { tr: "Seninle okçuluk", en: "Archery with you" },
   planet: { tr: "Gezegen maketi", en: "Planet model" },
   gallery: { tr: "Tablo galerisi", en: "Picture gallery" },
   garden: { tr: "İç bahçe", en: "Garden" },
@@ -203,6 +210,7 @@ export const ACTIVITIES: Record<string, Name> = {
   robot_lift_down: { tr: "Depoya iniş", en: "Down to storage" },
   ...variantNames("snack", { tr: "Atıştırma", en: "Snack" }, SNACKS.filter((s) => s.menu === "snack")),
   ...variantNames("fruit", { tr: "Meyve", en: "Fruit" }, SNACKS.filter((s) => s.menu === "fruit")),
+  ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 

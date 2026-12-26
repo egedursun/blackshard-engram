@@ -1,3 +1,4 @@
+import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
@@ -69,6 +70,10 @@ export function toolGroup(id: string): ToolGroup | null {
   return null;
 }
 
+const firstUpper = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+
+export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.map((m) => [`eat.${m.id}`, { tr: `${firstUpper(m.tr, "tr")} yiyor`, en: `Eating ${m.en_a}` }]));
+
 const EATING: Record<string, Phrase> = Object.fromEntries(
   SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
 );
@@ -128,9 +133,15 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   laundry: { tr: "Çamaşırları izliyor", en: "Watching the laundry spin" },
   chess: { tr: "Satranç oynuyor", en: "Playing chess" },
   board_game: { tr: "Seninle masa oyunu oynuyor", en: "Playing a board game with you" },
+  darts_game: { tr: "Seninle dart oynuyor", en: "Playing darts with you" },
+  pool_game: { tr: "Seninle bilardo oynuyor", en: "Playing pool with you" },
   game_chess: { tr: "Seninle satranç oynuyor", en: "Playing chess with you" },
   game_dama: { tr: "Seninle dama oynuyor", en: "Playing Turkish draughts with you" },
   game_tavla: { tr: "Seninle tavla oynuyor", en: "Playing backgammon with you" },
+  game_darts: { tr: "Seninle dart oynuyor", en: "Playing darts with you" },
+  game_pool: { tr: "Seninle bilardo oynuyor", en: "Playing pool with you" },
+  game_bowling: { tr: "Seninle bowling oynuyor", en: "Bowling with you" },
+  game_archery: { tr: "Seninle ok atıyor", en: "Shooting arrows with you" },
   planet: { tr: "Gezegen maketini inceliyor", en: "Studying the planet model" },
   gallery: { tr: "Tablolara bakıyor", en: "Looking at the paintings" },
   garden: { tr: "İç bahçede geziniyor", en: "Strolling in the garden" },
@@ -171,6 +182,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  ...MEAL_PHRASES,
   ...EATING,
 };
 

@@ -56,6 +56,7 @@ pub struct Act {
     pub begin_value: f64,
     pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
+    pub wear: Option<Box<crate::wardrobe::Look>>,
     pub game: Option<Played>,
 }
 
@@ -65,6 +66,7 @@ pub struct Request {
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
     pub book: Option<Asked>,
+    pub wear: Option<Box<crate::wardrobe::Look>>,
     pub game: Option<games::Asked>,
 }
 
@@ -84,6 +86,7 @@ pub enum LifeWrite {
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
+    Look(Box<crate::wardrobe::Look>),
 }
 
 #[derive(Default)]
@@ -1181,7 +1184,7 @@ impl Stage {
         let shown = act.show.clone().or(screen);
         let anim = life::anim_of(act.kind.name, act.variant);
         let timing = anims::timing(&anim);
-        let board = (act.kind.name == life::BOARD_GAME).then(|| self.life.board.clone()).flatten();
+        let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
         let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
@@ -1260,6 +1263,9 @@ impl Stage {
                 r.to = Some(s.point);
                 out.life.push(LifeWrite::Book(Box::new(s)));
             }
+        }
+        if let Some(look) = act.wear.take() {
+            out.life.push(LifeWrite::Look(look));
         }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
@@ -1464,7 +1470,7 @@ impl Stage {
             self.tv_program(variant)
         } else {
             if let Some(v) = variant {
-                input[life::variant_key(kind.name)] = serde_json::json!(v);
+                input[crate::choices::key(kind.name).unwrap_or_else(|| life::variant_key(kind.name))] = serde_json::json!(v);
             }
             variant
         };
@@ -1488,6 +1494,7 @@ impl Stage {
             begin_value: 0.0,
             book: None,
             show: None,
+            wear: None,
             game: None,
         }
     }
@@ -1529,6 +1536,16 @@ impl Stage {
         act.book = Some(Reading::of(book));
     }
 
+    fn choose_look(&self, act: &mut Act, look: Option<&crate::wardrobe::Look>) {
+        let Some(look) = look.filter(|_| act.kind.name == life::WARDROBE) else {
+            return;
+        };
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input["wear"] = serde_json::json!(crate::wardrobe::describe(look, crate::text::Lang::En).worn);
+        act.input = input.to_string();
+        act.wear = Some(Box::new(look.clone()));
+    }
+
     fn shelf_point(&self, r: &Reading) -> Option<u8> {
         self.life
             .books
@@ -1545,15 +1562,16 @@ impl Stage {
         life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
     }
 
-    fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
-        self.life.rng.weighted(&crate::choices::weighted(kind.name))
+    fn random_variant(&mut self, kind: Kind, now: i64) -> Option<&'static str> {
+        let hour = self.hour_at(now);
+        self.life.rng.weighted(&crate::choices::weighted_at(kind.name, hour))
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
         let Some(kind) = life::kinds().find(|k| k.class == Class::Need(need)) else {
             return;
         };
-        let variant = self.random_variant(kind);
+        let variant = self.random_variant(kind, now);
         let full = life::gain_ms(kind.name, &self.rules);
         let mut act = self.new_act(kind, variant, None, now);
         if let Some(full) = full {
@@ -1726,10 +1744,11 @@ impl Stage {
         for r in asked {
             let variant = match r.variant {
                 Some(v) => Some(v),
-                None => self.random_variant(r.kind),
+                None => self.random_variant(r.kind, now),
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
+            self.choose_look(&mut act, r.wear.as_deref());
             self.choose_game(&mut act, r.game.as_ref());
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
@@ -2035,6 +2054,7 @@ mod tests {
                 variant,
                 minutes,
                 book: None,
+                wear: None,
                 game: None,
             },
             now,
@@ -2173,6 +2193,7 @@ mod tests {
                 variant: None,
                 minutes: Some(60),
                 book: None,
+                wear: None,
                 game: None,
             },
             40_000,
@@ -2207,6 +2228,7 @@ mod tests {
                         variant,
                         minutes: Some(1),
                         book: None,
+                        wear: None,
                         game: None,
                     },
                     0,
@@ -2255,6 +2277,7 @@ mod tests {
                 variant: None,
                 minutes: Some(60),
                 book: None,
+                wear: None,
                 game: None,
             },
             0,
@@ -2373,6 +2396,7 @@ mod tests {
                     variant: asked,
                     minutes: None,
                     book: None,
+                    wear: None,
                     game: None,
                 },
                 0,
@@ -2817,7 +2841,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x30a8_aea0_accd_ae09;
+    const SEEDED_DAY: u64 = 0x66d2_b746_eb8e_e6cb;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -3431,6 +3455,7 @@ mod tests {
                 variant: Some("haber"),
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             1_000,
@@ -3468,6 +3493,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             1_000,
@@ -3740,6 +3766,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                wear: None,
                 game: None,
             },
             from,
@@ -3754,6 +3781,92 @@ mod tests {
             t += 500;
         }
         writes
+    }
+
+    fn dressing(st: &mut Stage, job: &str, wear: Option<crate::wardrobe::Look>, from: i64, to: i64, cut_at: Option<i64>) -> Vec<LifeWrite> {
+        let mut out = Out::default();
+        let kind = life::kind(life::WARDROBE).unwrap();
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book: None,
+                game: None,
+                wear: wear.map(Box::new),
+            },
+            from,
+            &mut out,
+        );
+        let mut writes = out.life;
+        let mut t = from;
+        while t <= to {
+            let mut out = Out::default();
+            if cut_at.is_some_and(|c| t >= c) {
+                st.life_request(
+                    &Ask {
+                        job,
+                        source: "chat",
+                        embodied: true,
+                        asked: &[],
+                        stop: true,
+                        holder: Some(job),
+                        hold: false,
+                    },
+                    t,
+                    &mut out,
+                );
+                writes.extend(out.life);
+                break;
+            }
+            st.life_tick(&tick(t, Some(job)), &mut out);
+            writes.extend(out.life);
+            t += 500;
+        }
+        writes
+    }
+
+    fn looks_of(writes: &[LifeWrite]) -> Vec<crate::wardrobe::Look> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Look(l) => Some((**l).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_wardrobe_puts_the_chosen_look_on_when_dressing_ends_and_not_before_or_when_cut() {
+        let mut st = still();
+        let mut hoodie = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        hoodie.top = Some(crate::wardrobe::Worn {
+            piece: "hoodie".into(),
+            colour: Some("grey".into()),
+            pattern: "plain".into(),
+            tone: None,
+        });
+        let writes = dressing(&mut st, "j1", Some(hoodie.clone()), 1_000, 400_000, None);
+        assert_eq!(looks_of(&writes), vec![hoodie.clone()]);
+        let done: Vec<LifeRow> = writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == life::WARDROBE && r.status == LifeStatus::Done => Some((**r).clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(done.len(), 1);
+        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+        assert_eq!(
+            input["wear"],
+            serde_json::json!(["grey hoodie", "green jacket", "navy trousers", "brown trainers"])
+        );
+        let cut = dressing(&mut st, "j2", Some(hoodie), 500_000, 900_000, Some(510_000));
+        assert!(looks_of(&cut).is_empty(), "a dressing cut short changes nothing");
+        let plain = dressing(&mut st, "j3", None, 1_000_000, 1_400_000, None);
+        assert!(looks_of(&plain).is_empty(), "a wardrobe visit with nothing chosen changes nothing");
     }
 
     fn still() -> Stage {
@@ -3802,6 +3915,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             400_500,
@@ -3847,6 +3961,60 @@ mod tests {
         assert!(act.book.is_none());
     }
 
+    fn meal_run(hour: i64, meal: Option<&'static str>) -> (Option<&'static str>, Vec<ServerEvent>, f64) {
+        let mut st = stage(quiet());
+        st.life.offset_ms = hour * 3_600_000;
+        let mut out = Out::default();
+        st.life_set_need(0, 40.0, 0, &mut out);
+        let kind = life::kind("eat").unwrap();
+        let r = Request {
+            kind,
+            variant: meal,
+            minutes: None,
+            book: None,
+            game: None,
+            wear: None,
+        };
+        let o = request(&mut st, "j1", r, 0, &mut out).remove(0);
+        assert!(o.started);
+        assert_eq!(o.expected_end, Some(120_000));
+        let picked = st.life.running.as_ref().and_then(|a| a.variant);
+        let events = run(&mut st, 0, 121_000, 1_000, Some("j1"));
+        (picked, events, st.life_values(120_000)[0])
+    }
+
+    #[test]
+    fn an_eat_without_a_meal_gets_a_dish_for_the_local_hour_and_every_dish_fills_hunger_like_a_plain_meal() {
+        use crate::rules::meals::{meal_of, Course};
+        for (hour, want) in [
+            (6, Course::Breakfast),
+            (10, Course::Breakfast),
+            (12, Course::Main),
+            (19, Course::Main),
+            (23, Course::Main),
+            (3, Course::Main),
+        ] {
+            for _ in 0..4 {
+                let (picked, events, hunger) = meal_run(hour, None);
+                let m = meal_of(picked.expect("a dish")).unwrap();
+                assert_eq!(m.course, want, "{hour}: {}", m.id);
+                assert_eq!(hunger.round(), 100.0, "{}", m.id);
+                let anim = events.iter().find_map(|e| match e {
+                    ServerEvent::ActivityState(a) => Some(a.animation.clone()),
+                    _ => None,
+                });
+                assert_eq!(anim, Some(format!("eat.{}", m.id)));
+                assert_eq!(anims::timing(&format!("eat.{}", m.id)), anims::timing("eat"), "{}", m.id);
+            }
+        }
+        for id in ["ramen", "cheesecake", "omelette", "hamburger"] {
+            let (picked, events, hunger) = meal_run(3, Some(id));
+            assert_eq!(picked, Some(id));
+            assert_eq!(hunger.round(), 100.0, "{id}");
+            assert_eq!(states(&events), [("eat".to_string(), LifeStatus::Done)]);
+        }
+    }
+
     fn read_start(at: &str, genre: Option<&'static str>) -> AnimationStart {
         let mut st = still();
         if let Some(a) = st.actors.get_mut(AGENT) {
@@ -3866,6 +4034,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book,
+                wear: None,
                 game: None,
             },
             0,
@@ -3905,6 +4074,7 @@ mod tests {
                 variant: None,
                 minutes: None,
                 book: None,
+                wear: None,
                 game: None,
             },
             0,
