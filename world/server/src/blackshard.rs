@@ -352,6 +352,18 @@ pub async fn body_within(response: reqwest::Response, most: usize) -> Option<Vec
     Some(bytes)
 }
 
+pub async fn json_answer(response: reqwest::Response, most: usize) -> Result<Value, crate::text::Code> {
+    let mut stream = response.bytes_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        bytes.extend_from_slice(&chunk.map_err(|_| crate::text::Code::Unreachable)?);
+        if bytes.len() > most {
+            return Err(crate::text::Code::NotBlackshard);
+        }
+    }
+    serde_json::from_slice(&bytes).map_err(|_| crate::text::Code::NotBlackshard)
+}
+
 pub async fn json_of(response: reqwest::Response, most: usize) -> Option<Value> {
     serde_json::from_slice(&body_within(response, most).await?).ok()
 }

@@ -59,11 +59,11 @@ async fn call(app: &App, reach: &Reach, method: Method, path: &str, body: Option
     }
     let response = request.send().await.map_err(|_| Code::Unreachable)?;
     let status = response.status().as_u16();
-    let body = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await;
     if !(200..300).contains(&status) {
+        let body = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await;
         return Err(refused(status, &body.unwrap_or(Value::Null)));
     }
-    body.ok_or(Code::ControlRefused)
+    crate::blackshard::json_answer(response, app.rules.upstream_json_bytes).await
 }
 
 async fn ask(app: &App, reach: &Reach, method: Method, path: &str, body: Option<Value>) -> Result<Value, Code> {

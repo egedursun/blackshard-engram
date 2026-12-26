@@ -250,14 +250,14 @@ async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usiz
         .await
         .map_err(|_| Code::Unreachable)?;
     let status = response.status().as_u16();
-    let page = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await;
     if !(200..300).contains(&status) {
+        let page = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await;
         return Err(crate::controls::refused(status, &page.unwrap_or(Value::Null)));
     }
-    let page = page.ok_or(Code::ControlRefused)?;
+    let page = crate::blackshard::json_answer(response, app.rules.upstream_json_bytes).await?;
     let items = page["items"]
         .as_array()
-        .ok_or(Code::ControlRefused)?
+        .ok_or(Code::NotBlackshard)?
         .iter()
         .filter_map(|v| serde_json::from_value::<Made>(v.clone()).ok())
         .filter(|m| valid_id(&m.id))
