@@ -2,7 +2,7 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "bar";
+export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "game" | "cinema" | "hobby" | "garden" | "bar";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -126,7 +126,7 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "14", label: "oda, kütüphaneden terasa" },
+      rooms: { value: "17", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
       pastimes: { value: "37", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
@@ -267,7 +267,7 @@ const tr: InfoCopy = {
     roomsSection: {
       kicker: "Ev",
       title: "On üç oda, tek istasyon",
-      body: "Yaklaşık 54 x 31 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+      body: "Yaklaşık 54 x 50 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
     },
     rooms: {
       library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
@@ -284,6 +284,10 @@ const tr: InfoCopy = {
       music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
       terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
       bar: { name: "Bar", body: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer" },
+      game: { name: "Oyun odası", body: "Güney kanadında, iç bahçenin yanında neon ışıklı oyun salonu" },
+      cinema: { name: "Sinema odası", body: "Güney kanadında, büyük ekranlı ve kademeli koltuklu sinema" },
+      hobby: { name: "Hobi odası", body: "Güney kanadında el işlerine, yogaya ve meditasyona ayrılmış oda" },
+      garden: { name: "İç bahçe", body: "Güney kanadında çimenleri, ağaçları, çeşmesi ve bankları olan iç bahçe" },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -412,7 +416,7 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "14", label: "rooms, from the library to the terrace" },
+      rooms: { value: "17", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
       pastimes: { value: "37", label: "pastimes that touch no need" },
@@ -553,7 +557,7 @@ const en: InfoCopy = {
     roomsSection: {
       kicker: "The house",
       title: "Thirteen rooms, one station",
-      body: "A single-storey space station of about 54 by 31 metres. Room by room, with the items the engram uses there.",
+      body: "A single-storey space station of about 54 by 50 metres. Room by room, with the items the engram uses there.",
     },
     rooms: {
       library: { name: "Library", body: "Searching memory, saving memories and people" },
@@ -570,6 +574,10 @@ const en: InfoCopy = {
       music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
       terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
       bar: { name: "Bar", body: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool" },
+      game: { name: "Game room", body: "A neon-lit game room in the south wing, next to the indoor garden" },
+      cinema: { name: "Cinema room", body: "A cinema in the south wing with a big screen and tiered seats" },
+      hobby: { name: "Hobby room", body: "A room in the south wing for crafts, yoga and meditation" },
+      garden: { name: "Indoor garden", body: "An indoor garden in the south wing with lawns, trees, a fountain and benches" },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {

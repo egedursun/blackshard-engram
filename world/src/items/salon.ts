@@ -6,6 +6,7 @@ import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
 import { TONES } from "../scene/theme";
 import { GLASS_PANEL, band } from "./command/parts";
+import { OPEN_FRONT, hinged } from "./access-rules";
 
 export const COUNTER_H = 0.9;
 export const COUNTER_TOP = 0.04;
@@ -963,9 +964,9 @@ function sideTable(s: { w: number; d: number; variant: number }): THREE.Group {
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  synthesizer_food: { build: (s) => foodSynth(s) },
+  synthesizer_food: { build: (s) => foodSynth(s), access: OPEN_FRONT },
   coffee_machine: { build: (s) => coffeeMachine(s) },
-  fridge: { build: (s) => fridge(s) },
+  fridge: { build: (s) => fridge(s), access: hinged(1) },
   kitchen_island: { build: (s) => island(s), extras: islandExtras },
   dining_table: { build: (s) => diningTable(s), extras: diningExtras },
   sofa: { build: (s) => sofa(s) },
@@ -975,7 +976,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   glass_wall: { build: (s) => glassWall(s) },
   plant_wall: { build: (s) => plantWall(s), board: true },
   armchair: { build: (s) => armchair(s), facing: "exact" },
-  bookshelf: { build: (s) => bookshelf(s), board: true },
+  bookshelf: { build: (s) => bookshelf(s), board: true, access: OPEN_FRONT },
 };
 
 export const DECOR: Record<string, ModelSpec> = {

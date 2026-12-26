@@ -114,6 +114,9 @@ export const ROOM_DRAWS: Record<string, number> = {
   bar: 165,
   muzik: 112,
   teras: 100,
+  oyun: 112,
+  sinema: 112,
+  hobi: 112,
 };
 
 export const MUSIC_ROUTE = "/music/";

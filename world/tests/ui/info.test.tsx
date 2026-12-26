@@ -5,7 +5,7 @@ import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ITEMS, NEEDS } from "../../src/names";
-import { INFO_TABS, ROOMS, searchFaq } from "../../src/panel/info";
+import { INFO_TABS, PLACES, ROOMS, searchFaq } from "../../src/panel/info";
 import { INFO } from "../../src/panel/info-copy";
 import { shortcutGroups } from "../../src/panel/help";
 import { COACH_KEY } from "../../src/panel/status";
@@ -63,7 +63,7 @@ describe("info window", () => {
     expect(String(Object.keys(NEEDS).length)).toBe(INFO.en.intro.facts.needs.value);
     const count = (name: string) => Number(new RegExp(`pub const ${name}: \\[\\(&str, &str\\); (\\d+)\\]`).exec(life)?.[1] ?? NaN);
     expect(String(count("LEISURE") + count("ASKED"))).toBe(INFO.en.intro.facts.pastimes.value);
-    for (const room of ROOMS) for (const id of room.items) expect(ITEMS[id], id).toBeDefined();
+    for (const room of [...ROOMS, ...PLACES]) for (const id of room.items) expect(ITEMS[id], id).toBeDefined();
   });
 
   it("opens from the header before signing in and shows every tab without serious axe violations", async () => {
@@ -78,12 +78,12 @@ describe("info window", () => {
     }
   });
 
-  it("walks the setup in six cards and lists the fourteen rooms with their items", async () => {
+  it("walks the setup in six cards and lists the seventeen rooms and the indoor garden with their items", async () => {
     await openInfo();
     await tab("guide");
     expect(document.querySelectorAll("[data-guide-card]")).toHaveLength(6);
     expect(document.querySelectorAll("[data-house-card]")).toHaveLength(6);
-    expect(document.querySelectorAll("[data-room]")).toHaveLength(14);
+    expect(document.querySelectorAll("[data-room]")).toHaveLength(18);
     expect(document.querySelector('[data-guide-card="key"]')?.textContent).toContain("Kime ait");
     expect(document.querySelector('[data-room="bedroom"]')?.textContent).toContain(ITEMS.cryo_pod.tr);
   });
