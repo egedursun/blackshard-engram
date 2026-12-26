@@ -209,6 +209,9 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
     if let Some(line) = level_line(game, n) {
         lines.push(line);
     }
+    if let Some(start) = game.options.start {
+        lines.push(p(GameWords::OptionsStart, &[("start", &start.to_string())]));
+    }
     if !game.kind.skill() && game.kind != super::GameKind::Tavla {
         lines.push(p(
             GameWords::Sides,
@@ -502,6 +505,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         level_from: game.level_from,
         pause: game.pause.clone(),
         outcome: game.outcome.clone(),
+        options: game.options,
         score,
         chess: None,
         dama: None,

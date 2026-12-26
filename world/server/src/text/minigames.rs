@@ -152,6 +152,9 @@ pub enum GameWords {
     Toilet,
     Movement,
     Started,
+    BadOptions,
+    OptionsField,
+    OptionsStart,
     Ended,
 }
 
@@ -299,8 +302,8 @@ pub fn game_words(words: GameWords) -> (&'static str, &'static str) {
         NoteDrawn => ("{person} ile {game} oynadım, berabere bitti ({end}).", "I played {game} with {person} and it was a draw ({end})."),
         Played => ("Hamlen yapıldı: {move}.", "Your move was played: {move}."),
         Description => (
-            "Sahiple oynadığın oyun: satranç (chess), dama (dama, Türk daması), tavla (tavla), dart (darts), bilardo (pool), bowling (bowling) ya da okçuluk (archery). action: move masa oyununda hamleni yapar; move alanı satrançta e2e4, e7e8q, Nf3 ya da O-O, damada d3-d4 ya da d4xd6xf6, tavlada 13/7 8/7, bar/22, 6/off ya da 24/18(2) gibi yazılır. state oyunun durumunu verir. offer game alanındaki oyunu sahibe teklif eder; sahip ekranda kabul eder ya da geri çevirir. level bu oyundaki seviyeni level alanıyla bir kez kaydeder; offer ve move da level alabilir. draw satrançta ve damada beraberlik içindir: answer: offer beraberlik teklif eder, accept ya da decline sahibin teklifini kabul eder ya da reddeder; teklif açıkken hamle yapmak teklifi reddetmek sayılır. pause oyunu duraklatır, resume sürdürür, resign oyunu bırakır. shoot beceri oyununda atışını yapar: aim.x, aim.y, aim.power (0–1) ve isteğe bağlı aim.spin (−1–1); dartta aim yerine target (T20, D16, bull) de yazılabilir; alanların anlamı oyunun durumunda yazar. Hamleyi ve atışı kimse senin yerine seçmez; World yalnızca kuralları denetler, geçersiz hamleyi nedeniyle reddeder, tavlada zarları atar ve atışa küçük bir rastgele sapma ekler.",
-            "The game you play with the owner: chess (chess), Turkish draughts (dama), backgammon (tavla), darts (darts), pool (pool), bowling (bowling) or archery (archery). action: move plays your move in a board game; move is written like e2e4, e7e8q, Nf3 or O-O in chess, d3-d4 or d4xd6xf6 in draughts, and 13/7 8/7, bar/22, 6/off or 24/18(2) in backgammon. state gives the game's state. offer offers the owner the game named in game; the owner accepts or declines on the screen. level saves your level in this game, once, from the level field; offer and move can carry level too. draw is for a draw in chess and draughts: answer: offer offers a draw, accept or decline answers the owner's offer; making a move while an offer is open declines it. pause pauses the game, resume resumes it, resign resigns. shoot takes your shot in a skill game: aim.x, aim.y, aim.power (0–1) and optional aim.spin (−1–1); in darts target (T20, D16, bull) can stand in for the aim point; the game's state says what each field means. Nobody picks your move or shot for you; the World only checks the rules, refuses an illegal move with its reason, rolls the dice in backgammon and adds a small random deviation to each shot.",
+            "Sahiple oynadığın oyun: satranç (chess), dama (dama, Türk daması), tavla (tavla), dart (darts), bilardo (pool), bowling (bowling) ya da okçuluk (archery). action: move masa oyununda hamleni yapar; move alanı satrançta e2e4, e7e8q, Nf3 ya da O-O, damada d3-d4 ya da d4xd6xf6, tavlada 13/7 8/7, bar/22, 6/off ya da 24/18(2) gibi yazılır. state oyunun durumunu verir. offer game alanındaki oyunu sahibe teklif eder, isteğe bağlı options alanı oyunun seçeneklerini taşır; sahip ekranda kabul eder ya da geri çevirir. level bu oyundaki seviyeni level alanıyla bir kez kaydeder; offer ve move da level alabilir. draw satrançta ve damada beraberlik içindir: answer: offer beraberlik teklif eder, accept ya da decline sahibin teklifini kabul eder ya da reddeder; teklif açıkken hamle yapmak teklifi reddetmek sayılır. pause oyunu duraklatır, resume sürdürür, resign oyunu bırakır. shoot beceri oyununda atışını yapar: aim.x, aim.y, aim.power (0–1) ve isteğe bağlı aim.spin (−1–1); dartta aim yerine target (T20, D16, bull) de yazılabilir; alanların anlamı oyunun durumunda yazar. Hamleyi ve atışı kimse senin yerine seçmez; World yalnızca kuralları denetler, geçersiz hamleyi nedeniyle reddeder, tavlada zarları atar ve atışa küçük bir rastgele sapma ekler.",
+            "The game you play with the owner: chess (chess), Turkish draughts (dama), backgammon (tavla), darts (darts), pool (pool), bowling (bowling) or archery (archery). action: move plays your move in a board game; move is written like e2e4, e7e8q, Nf3 or O-O in chess, d3-d4 or d4xd6xf6 in draughts, and 13/7 8/7, bar/22, 6/off or 24/18(2) in backgammon. state gives the game's state. offer offers the owner the game named in game, with the optional options field carrying the game's options; the owner accepts or declines on the screen. level saves your level in this game, once, from the level field; offer and move can carry level too. draw is for a draw in chess and draughts: answer: offer offers a draw, accept or decline answers the owner's offer; making a move while an offer is open declines it. pause pauses the game, resume resumes it, resign resigns. shoot takes your shot in a skill game: aim.x, aim.y, aim.power (0–1) and optional aim.spin (−1–1); in darts target (T20, D16, bull) can stand in for the aim point; the game's state says what each field means. Nobody picks your move or shot for you; the World only checks the rules, refuses an illegal move with its reason, rolls the dice in backgammon and adds a small random deviation to each shot.",
         ),
         BadInput => ("Bu istek okunamadı.", "This request could not be read."),
         NoGame => ("Süren bir oyun yok.", "No game is going on."),
@@ -339,6 +342,12 @@ pub fn game_words(words: GameWords) -> (&'static str, &'static str) {
         Oral => ("Ağız temizliği ihtiyacın", "Your need to brush your teeth"),
         Toilet => ("Tuvalet ihtiyacın", "Your need for the toilet"),
         Movement => ("Hareket ihtiyacın", "Your need to move"),
+        BadOptions => ("Bu oyun için bu seçenekler geçerli değil.", "These options are not valid for this game."),
+        OptionsField => (
+            "Oyunun seçenekleri. start: dartta başlangıç puanı, 301 ya da 501; öteki oyunların seçeneği yok.",
+            "The game's options. start: the starting score in darts, 301 or 501; the other games have no options.",
+        ),
+        OptionsStart => ("Seçenek: başlangıç puanı {start}.", "Option: a starting score of {start}."),
         Started => ("{person} ile {game} oyunu başladı.", "A game of {game} with {person} started."),
         Ended => ("{game} oyunu bitti.", "The game of {game} is over."),
     }

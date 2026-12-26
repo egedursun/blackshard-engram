@@ -213,6 +213,8 @@ pub struct Game {
     pub level_from: Option<level::LevelFrom>,
     #[serde(default)]
     pub level_done: bool,
+    #[serde(default)]
+    pub options: GameOptions,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -275,6 +277,7 @@ impl Game {
             level: None,
             level_from: None,
             level_done: false,
+            options: GameOptions::default(),
         }
     }
 
@@ -813,6 +816,7 @@ pub struct GameView {
     pub level_from: Option<level::LevelFrom>,
     pub pause: Option<Pause>,
     pub outcome: Option<Outcome>,
+    pub options: GameOptions,
     pub score: Score,
     pub chess: Option<ChessView>,
     pub dama: Option<DamaView>,
@@ -828,6 +832,7 @@ pub struct GameView {
 pub struct OfferView {
     pub offer_id: i64,
     pub kind: GameKind,
+    pub options: GameOptions,
     pub created_at: i64,
 }
 
@@ -842,10 +847,36 @@ pub struct GameStart {
     pub kind: GameKind,
     #[serde(default)]
     #[ts(optional)]
+    pub options: Option<GameOptions>,
+    #[serde(default)]
+    #[ts(optional)]
     pub color: Option<Color>,
     #[serde(default)]
     #[ts(optional)]
     pub conversation_id: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct GameOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub start: Option<u32>,
+}
+
+impl GameOptions {
+    pub fn is_empty(&self) -> bool {
+        self.start.is_none()
+    }
+
+    pub fn check(self, kind: GameKind) -> Result<GameOptions, GameWords> {
+        if let Some(start) = self.start {
+            if kind != GameKind::Darts || !crate::rules::minigames::DART_STARTS.contains(&start) {
+                return Err(GameWords::BadOptions);
+            }
+        }
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, TS)]
@@ -893,4 +924,24 @@ pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     GameStart::export_all(config).map_err(|e| e.to_string())?;
     GameMove::export_all(config).map_err(|e| e.to_string())?;
     GamePane::export_all(config).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_are_checked_per_kind() {
+        let darts = GameOptions { start: Some(501) };
+        assert_eq!(darts.check(GameKind::Darts), Ok(darts));
+        assert_eq!(GameOptions { start: Some(301) }.check(GameKind::Darts), Ok(GameOptions { start: Some(301) }));
+        assert_eq!(GameOptions { start: Some(401) }.check(GameKind::Darts), Err(GameWords::BadOptions));
+        assert_eq!(darts.check(GameKind::Chess), Err(GameWords::BadOptions));
+        assert_eq!(GameOptions::default().check(GameKind::Pool), Ok(GameOptions::default()));
+        assert!(
+            serde_json::from_value::<GameOptions>(serde_json::json!({ "size": 9 })).is_err(),
+            "an unknown option is refused"
+        );
+        assert_eq!(serde_json::to_value(GameOptions::default()).unwrap(), serde_json::json!({}));
+    }
 }
