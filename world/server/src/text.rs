@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub mod books;
+pub mod bowling;
 pub mod calendar;
 pub mod chores;
 pub mod games;
@@ -9,6 +10,7 @@ pub mod greenhouse;
 pub mod here;
 pub mod meals;
 pub mod minigames;
+pub mod pool;
 pub mod snacks;
 pub mod tv;
 

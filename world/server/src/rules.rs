@@ -1,6 +1,7 @@
 pub mod bar;
 pub mod beverages;
 pub mod books;
+pub mod bowling;
 pub mod calendar;
 pub mod chores;
 pub mod games;
@@ -8,6 +9,7 @@ pub mod greenhouse;
 pub mod meals;
 pub mod minigames;
 pub mod music;
+pub mod pool;
 pub mod snacks;
 pub mod tv;
 pub mod wardrobe;
