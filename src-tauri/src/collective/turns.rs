@@ -52,7 +52,7 @@ fn waiting_in(conn: &rusqlite::Connection, session: &str) -> bool {
 }
 
 fn forget(conn: &rusqlite::Connection, id: i64) {
-    let _ = conn.execute("DELETE FROM collective_deliveries WHERE id = ?1", [id]);
+    crate::noted::kept("collective_delivery_forget", conn.execute("DELETE FROM collective_deliveries WHERE id = ?1", [id]));
 }
 
 #[cfg(test)]
@@ -136,7 +136,7 @@ fn spawn_line<R: Runtime>(app: &AppHandle<R>, tenant: Arc<UserData>, session: St
             match send(&app, &state, Arc::clone(&tenant), session.clone(), next.text.clone(), next.files.clone(), next.origin.clone()).await {
                 Err(_) if state.chat.is_running(&session) => {}
                 Err(e) => {
-                    eprintln!("collective delivery {session}: {e}");
+                    crate::logs::line("collective_delivery_failed", &[("kind", crate::noted::Kind::kind(&e).into())]);
                     if let Ok(conn) = tenant.conn() {
                         forget(&conn, next.id);
                     }

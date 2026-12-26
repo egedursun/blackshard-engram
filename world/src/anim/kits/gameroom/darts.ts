@@ -114,24 +114,26 @@ export function stuckPose(s: Spot, p: [number, number]): { at: Vec3; quat: THREE
   return { at: w, quat: q };
 }
 
-function boardPoint(s: Spot, p: [number, number]): Vec3 {
+export function boardPoint(s: Spot, p: [number, number]): Vec3 {
   return s.model(p[0], D.center + p[1], dartFace(s.place));
 }
 
-function dartHeld(k: number, f: Pick<Frame, "heading">, pos: Vec3, quat: THREE.Quaternion, hand: "L" | "R" | null = "R"): Held {
+export function dartHeld(k: number, f: Pick<Frame, "heading">, pos: Vec3, quat: THREE.Quaternion, hand: "L" | "R" | null = "R"): Held {
   return { kind: `dart.${k}`, hand, opacity: 1, at: pos, rot: bodyRot({ at: pos, quat, grip: pos }, f.heading) };
 }
 
-function aimQuat(dir: THREE.Vector3): THREE.Quaternion {
+export function aimQuat(dir: THREE.Vector3): THREE.Quaternion {
   return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().normalize());
 }
 
-type Geo = { s: Spot; line: { x: number; y: number }; board: { x: number; y: number }; look: number; throwH: number };
+export type Land = (cycle: number, k: number) => [number, number];
 
-function geoOf(s: Spot): Geo {
+export type Geo = { s: Spot; line: { x: number; y: number }; board: { x: number; y: number }; look: number; throwH: number; land: Land };
+
+export function geoOf(s: Spot, land: Land = landing): Geo {
   const alt = s.alt!;
   const f = { x: Math.sin(s.poseLook), y: Math.cos(s.poseLook) };
-  return { s, line: s.pose, board: { x: alt.pose.x + f.x * C.closer, y: alt.pose.y + f.y * C.closer }, look: s.poseLook, throwH: s.poseLook + C.turn };
+  return { s, line: s.pose, board: { x: alt.pose.x + f.x * C.closer, y: alt.pose.y + f.y * C.closer }, look: s.poseLook, throwH: s.poseLook + C.turn, land };
 }
 
 function geo(ctx: Ctx): Geo {
@@ -147,11 +149,11 @@ function stanceFeet(): Partial<Record<"L" | "R", Foot>> {
   };
 }
 
-function rest(g: Geo, t: number): Frame {
+export function rest(g: Geo, t: number): Frame {
   return standing(g.line.x, g.line.y, g.look, t);
 }
 
-function stance(g: Geo, t: number): Frame {
+export function stance(g: Geo, t: number): Frame {
   const f = standing(g.line.x, g.line.y, g.throwH, t);
   f.feet = stanceFeet();
   f.body = leanBody(f.body, C.lean);
@@ -188,7 +190,7 @@ function spareHeld(f: Frame, kinds: number[]): Held[] {
   return kinds.map((k, i) => dartHeld(k, f, [base[0], base[1] + 0.02, base[2]], aimQuat(spareDir(f, (i - (n - 1) / 2) * C.fan)), "L"));
 }
 
-function holdSpare(f: Frame, n: number, from: number, w = n > 0 ? 1 : 0): Frame {
+export function holdSpare(f: Frame, n: number, from: number, w = n > 0 ? 1 : 0): Frame {
   return holdKinds(f, Array.from({ length: Math.max(0, n) }, (_, i) => from + i), w);
 }
 
@@ -200,11 +202,11 @@ function holdKinds(f: Frame, kinds: number[], w = kinds.length > 0 ? 1 : 0): Fra
   return f;
 }
 
-export function pullOrder(cycle: number): number[] {
-  return [0, 1, 2].sort((a, b) => landing(cycle, b)[0] - landing(cycle, a)[0]);
+export function pullOrder(cycle: number, land: Land = landing): number[] {
+  return [0, 1, 2].sort((a, b) => land(cycle, b)[0] - land(cycle, a)[0]);
 }
 
-function flight(release: Vec3, land: Vec3): { time: number; at(u: number): { p: Vec3; v: THREE.Vector3 } } {
+export function flight(release: Vec3, land: Vec3): { time: number; at(u: number): { p: Vec3; v: THREE.Vector3 } } {
   const dx = land[0] - release[0];
   const dz = land[2] - release[2];
   const dist = Math.hypot(dx, dz);
@@ -220,13 +222,13 @@ function flight(release: Vec3, land: Vec3): { time: number; at(u: number): { p: 
   };
 }
 
-function releasePoint(g: Geo, f: Frame, k: number, cycle: number): Vec3 {
-  return plane(f, boardPoint(g.s, landing(cycle, k)), C.release.ahead, C.release.up);
+export function releasePoint(g: Geo, f: Frame, k: number, cycle: number): Vec3 {
+  return plane(f, boardPoint(g.s, g.land(cycle, k)), C.release.ahead, C.release.up);
 }
 
-function throwing(g: Geo, t: number, k: number, u: number, cycle: number): Frame {
+export function throwing(g: Geo, t: number, k: number, u: number, cycle: number): Frame {
   const f = stance(g, t);
-  const spot2 = landing(cycle, k);
+  const spot2 = g.land(cycle, k);
   const target = boardPoint(g.s, spot2);
   const q = seg(u, C.marks);
   const aimP = plane(f, target, C.aim.ahead, C.aim.up);
@@ -305,7 +307,7 @@ function flying(g: Geo, t: number, cycle: number): Held[] {
     if (t < start) continue;
     const f = stance(g, start);
     const rel = releasePoint(g, f, k, cycle);
-    const land = stuckPose(g.s, landing(cycle, k));
+    const land = stuckPose(g.s, g.land(cycle, k));
     const fl = flight(rel, land.at);
     const u = t - start;
     if (u >= fl.time + FADE.span) continue;
@@ -330,16 +332,16 @@ export function throwTimes(s: Spot, cycle: number, k: number): { load: number; r
 function landedAt(g: Geo, k: number, cycle: number): number {
   const start = SET_END + C.throw * k + C.marks[4];
   const f = stance(g, start);
-  return start + flight(releasePoint(g, f, k, cycle), stuckPose(g.s, landing(cycle, k)).at).time;
+  return start + flight(releasePoint(g, f, k, cycle), stuckPose(g.s, g.land(cycle, k)).at).time;
 }
 
 function pullFrame(g: Geo, t: number, u: number, cycle: number): Frame {
   const f = standing(g.board.x, g.board.y, g.look, t);
   const n = Math.min(2, Math.floor(u / C.pull));
-  const k = pullOrder(cycle - 1)[n];
+  const k = pullOrder(cycle - 1, g.land)[n];
   const v = Math.min(C.pull, u - n * C.pull);
   const q = seg(v, C.pullMarks);
-  const pose = stuckPose(g.s, landing(cycle - 1, k));
+  const pose = stuckPose(g.s, g.land(cycle - 1, k));
   const out = new THREE.Vector3(0, 0, -1).applyQuaternion(pose.quat);
   const grip: Vec3 = [pose.at[0] + out.x * C.grab, pose.at[1] + out.y * C.grab, pose.at[2] + out.z * C.grab];
   const pulled: Vec3 = [grip[0] + out.x * C.pullBack, grip[1] + out.y * C.pullBack, grip[2] + out.z * C.pullBack];
@@ -373,9 +375,9 @@ function pullFrame(g: Geo, t: number, u: number, cycle: number): Frame {
   }
   reachTo(f, "R", palm, w, { elbow: lerpV(C.elbowRest, C.elbowPull, up), wrist: C.wrist });
   pinPalm(f, "R");
-  holdKinds(f, pullOrder(cycle - 1).slice(0, inLeft), n === 0 && q.i === 0 ? smooth(q.k) : 1);
+  holdKinds(f, pullOrder(cycle - 1, g.land).slice(0, inLeft), n === 0 && q.i === 0 ? smooth(q.k) : 1);
   if (held) f.held.push(dartHeld(k, f, palm, quat));
-  lookTo(f, boardPoint(g.s, landing(cycle - 1, k)), 0.8);
+  lookTo(f, boardPoint(g.s, g.land(cycle - 1, k)), 0.8);
   return f;
 }
 
@@ -385,7 +387,7 @@ function walkTo(a: { x: number; y: number }, b: { x: number; y: number }, u: num
   return holdSpare(f, darts, 0);
 }
 
-function loopFrame(g: Geo, t: number, cycle: number): Frame {
+export function loopFrame(g: Geo, t: number, cycle: number): Frame {
   if (t < LOOK_END) {
     const f = rest(g, t);
     lookTo(f, boardPoint(g.s, [0, 0]), C.glance * Math.sin((Math.PI * t) / LOOK_END));
@@ -419,7 +421,7 @@ function loopFrame(g: Geo, t: number, cycle: number): Frame {
   return f;
 }
 
-function enterFrame(g: Geo, t: number): Frame {
+export function enterFrame(g: Geo, t: number): Frame {
   const f = rest(g, t);
   lookTo(f, boardPoint(g.s, [0, 0]), C.glance * Math.sin((Math.PI * Math.min(t, C.enter)) / C.enter));
   return f;
@@ -432,7 +434,7 @@ export function dartsStop(st: Stopped | null): "line" | "board" | "walk" {
   return "walk";
 }
 
-function exitFrame(g: Geo, t: number, info: Info): Frame {
+export function exitFrame(g: Geo, t: number, info: Info): Frame {
   const span = info.cut ? Math.min(1, Math.max(0.8, C.exit * 0.6)) : C.exit;
   const k = clamp01(t / C.exit);
   if (!info.cut) return step(info.from ?? rest(g, 0), rest(g, t), k);

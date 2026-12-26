@@ -358,3 +358,176 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
         .to_string()
         .contains(crate::life::BOARD_GAME));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn darts_takes_the_owners_aimed_throws_and_the_engram_throws_its_own_from_facts_only() {
+    let sc = open().await;
+    let started = Arc::new(Notify::new());
+    let hold = Arc::new(Notify::new());
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    let (status, begun) = post(&sc, "/api/game", json!({ "kind": "darts", "color": "white" })).await;
+    assert_eq!(status, 200, "{begun}");
+    assert_eq!(begun["game"]["darts"]["left"], json!([301, 301]));
+    let (status, refused) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 1.5 } })).await;
+    assert_eq!(status, 400, "{refused}");
+    for k in 0..3 {
+        let (status, after) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+        assert_eq!(status, 200, "{after}");
+        if k < 2 {
+            assert_eq!(after["game"]["turn"], "owner");
+            assert_eq!(after["game"]["darts"]["visit"].as_array().unwrap().len(), k + 1);
+        }
+    }
+    let after = pane(&sc).await;
+    assert_eq!(after["game"]["turn"], "engram");
+    assert_eq!(after["game"]["darts"]["last"]["by"], "owner");
+    assert_eq!(after["game"]["darts"]["last"]["hits"].as_array().unwrap().len(), 3);
+    started.notified().await;
+    let (body, job) = games_asked(&sc)[0].clone();
+    let facts = prompt(&body);
+    for part in ["Dart: 301'den sıfıra iner", "Atış sırası sende.", "Kalan puan: sende 301", "son turu:"] {
+        assert!(facts.contains(part), "{part} missing from:\n{facts}");
+    }
+    for advice in ["öneri", "en iyi", "dikkat", "should", "best", "Düşün", "T20'ye"] {
+        assert!(!facts.contains(advice), "the facts carry no steering: {advice}");
+    }
+    let game = |input: Value| {
+        let fake = &sc.fake;
+        let job = job.clone();
+        async move { fake.world_tool(crate::minigames::TOOL, input, &job).await }
+    };
+    let (failed, said) = game(json!({ "action": "move", "move": "T20" })).await;
+    assert!(failed);
+    assert!(said.as_str().unwrap().contains("Bu atış okunamadı"), "{said}");
+    let (failed, said) = game(json!({ "action": "shoot", "aim": { "x": 0.0, "y": 0.0, "power": 7.0 } })).await;
+    assert!(failed);
+    assert!(said.as_str().unwrap().contains("Bu atış okunamadı"), "{said}");
+    for _ in 0..3 {
+        let (failed, shot) = game(json!({ "action": "shoot", "target": "T20", "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+        assert!(!failed, "{shot}");
+        assert!(shot["shot"].as_str().unwrap().starts_with("Atışın yapıldı: "), "{shot}");
+    }
+    let (failed, said) = game(json!({ "action": "shoot", "target": "T20", "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+    assert!(failed);
+    assert_eq!(said, json!("Hamle sırası sende değil."));
+    hold.notify_one();
+    let now = pane(&sc).await;
+    assert_eq!(now["game"]["turn"], "owner");
+    assert_eq!(now["game"]["darts"]["last"]["by"], "engram");
+    assert!(now["game"]["darts"]["left"][1].as_u64().unwrap() < 301, "{now}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn archery_bowling_and_pool_each_take_an_aimed_shot_and_show_it() {
+    let sc = open().await;
+    let (_, begun) = post(&sc, "/api/game", json!({ "kind": "archery", "color": "white" })).await;
+    assert_eq!(begun["game"]["archery"]["of"], 4);
+    let (status, shot) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.8 } })).await;
+    assert_eq!(status, 200, "{shot}");
+    assert_eq!(shot["game"]["archery"]["end"].as_array().unwrap().len(), 1);
+    post(&sc, "/api/game/resign", json!({})).await;
+    let (_, begun) = post(&sc, "/api/game", json!({ "kind": "bowling", "color": "white" })).await;
+    assert_eq!(begun["game"]["bowling"]["pins"].as_array().unwrap().len(), 10);
+    let (status, shot) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.1, "y": 0.05, "power": 0.7, "spin": 0.2 } })).await;
+    assert_eq!(status, 200, "{shot}");
+    let b = &shot["game"]["bowling"];
+    assert_eq!(b["last"]["by"], "owner");
+    assert!(b["last"]["path"].as_array().unwrap().len() > 10);
+    assert_eq!(
+        b["owner"]["frames"][0][0].as_u64().unwrap() as usize,
+        b["last"]["down"].as_array().unwrap().len()
+    );
+    post(&sc, "/api/game/resign", json!({})).await;
+    let (_, begun) = post(&sc, "/api/game", json!({ "kind": "pool", "color": "white" })).await;
+    assert_eq!(begun["game"]["pool"]["balls"].as_array().unwrap().len(), 16);
+    let (status, shot) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
+    assert_eq!(status, 200, "{shot}");
+    let p = &shot["game"]["pool"];
+    assert_eq!(p["shots"], 1);
+    assert_eq!(p["last"]["first"], 1, "the break hits the apex ball: {p}");
+    assert!(p["last"]["frames"].as_array().unwrap().len() > 5);
+    let (status, refused) = post(&sc, "/api/game/move", json!({ "from": 1, "to": 2 })).await;
+    assert!(status == 400 || status == 409, "{refused}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_dart_and_shot_timed() {
+    let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: (0..3)
+            .map(|_| FakeTool {
+                name: crate::minigames::TOOL.into(),
+                input: json!({ "action": "shoot", "target": "T20", "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } }),
+                result: String::new(),
+            })
+            .collect(),
+        ..Turn::default()
+    });
+    post(&sc, "/api/game", json!({ "kind": "darts", "color": "white" })).await;
+    let up =
+        sc.s.until("the engram goes to the dartboard", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::DARTS_GAME
+        })
+        .await;
+    assert!(up["event"]["item"].as_str().unwrap().starts_with("dartboard"), "{up}");
+    assert_eq!(up["event"]["board"]["game"], "darts");
+    let start = up["event"]["start"].clone();
+    for _ in 0..3 {
+        post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+    }
+    let thrown =
+        sc.s.until("its three darts show with their times", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == crate::life::DARTS_GAME
+                && v["event"]["board"]["skill"]["visits"]
+                    .as_array()
+                    .is_some_and(|vs| vs.iter().any(|x| x["engram"] == true && x["darts"].as_array().is_some_and(|d| d.len() == 3)))
+        })
+        .await;
+    assert_eq!(thrown["event"]["start"], start, "the same stand goes on; only the board changes");
+    let visits = thrown["event"]["board"]["skill"]["visits"].as_array().unwrap();
+    let owner = visits.iter().find(|x| x["engram"] == false).unwrap();
+    let engram = visits.iter().find(|x| x["engram"] == true).unwrap();
+    assert_eq!(owner["darts"].as_array().unwrap().len(), 3);
+    assert!(engram["darts"].as_array().unwrap().iter().all(|d| d["at"].as_i64().unwrap() > 0));
+    assert!(engram["from"].as_i64().unwrap() >= owner["darts"][2]["at"].as_i64().unwrap());
+    post(&sc, "/api/game/resign", json!({})).await;
+    sc.s.until("the engram leaves the dartboard", |v| {
+        v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::DARTS_GAME
+    })
+    .await;
+    post(&sc, "/api/game", json!({ "kind": "pool", "color": "white" })).await;
+    sc.s.until("the engram goes to the pool table", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::POOL_GAME
+    })
+    .await;
+    post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
+    let shot =
+        sc.s.until("the break shows with its frames", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == crate::life::POOL_GAME
+                && !v["event"]["board"]["skill"]["pool"]["shot"].is_null()
+        })
+        .await;
+    let pool = &shot["event"]["board"]["skill"]["pool"];
+    assert_eq!(pool["shot"]["engram"], false);
+    assert!(pool["shot"]["at"].as_i64().unwrap() > 0);
+    assert!(pool["shot"]["frames"].as_array().unwrap().len() > 5);
+    assert_eq!(pool["width_mm"], 2240);
+    post(&sc, "/api/game/resign", json!({})).await;
+    post(&sc, "/api/game", json!({ "kind": "bowling", "color": "white" })).await;
+    let since = sc.s.seen.len();
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(
+        sc.s.seen[since..]
+            .iter()
+            .all(|v| !(v["event"]["type"] == "animation_start" && crate::life::is_staged(v["event"]["animation"].as_str().unwrap_or("")))),
+        "bowling has no room yet, so nothing is staged"
+    );
+}

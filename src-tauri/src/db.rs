@@ -1921,7 +1921,7 @@ pub fn migrate(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<Vec<S
         }
         applied?;
         let step = Step { version: *version, late: *version < highest };
-        eprintln!("migration_step version={} {}", step.version, if step.late { "late" } else { "in_order" });
+        crate::logs::line("migration_step", &[("version", step.version.into()), ("order", if step.late { "late" } else { "in_order" }.into())]);
         done.push(step);
         highest = top;
     }

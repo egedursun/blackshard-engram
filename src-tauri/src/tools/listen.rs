@@ -143,7 +143,7 @@ pub fn kick<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            let progressed = work_through(&app).await;
+            let progressed = crate::kept::step("listen", "", work_through(&app)).await.unwrap_or(false);
             RUNNING.store(false, Ordering::SeqCst);
             if !progressed || !has_pending(&app) || RUNNING.swap(true, Ordering::SeqCst) {
                 break;
@@ -202,7 +202,7 @@ async fn ensure_models<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> AppR
             continue;
         }
         inner.speech_transfer.begin();
-        let result = crate::model::download(app.clone(), inner.models_dir.clone(), &inner.speech_transfer).await;
+        let result = crate::kept::run("speech_download", "", crate::model::download(app.clone(), inner.models_dir.clone(), &inner.speech_transfer)).await;
         inner.downloading.store(false, Ordering::SeqCst);
         result?;
     }
