@@ -616,6 +616,7 @@ export const collective = {
       label: "Specter'larda görünmesin",
       record: "Açıkken bu kayıt, ona bağlı fotoğraf ve dosyalarla birlikte Legacy dışındaki bütün Specter'lardan çıkar; etiketlerine bakılmaz.",
       item: "Açıkken bu öğe Legacy dışındaki bütün Specter'lardan çıkar; etiketlerine bakılmaz.",
+      loadFailed: "Bu ayar şu an okunamadı",
     },
     lookupFailed: "Kişi bulunamadı",
     pauseLink: "Specter'ları duraklat",
