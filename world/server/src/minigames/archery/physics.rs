@@ -39,9 +39,19 @@ fn cm(mrad: f64) -> f64 {
 pub fn release(aim_x: f64, aim_y: f64, draw: f64, cross: f64, noise: &Noise, spread: &mut dyn Spread) -> Landing {
     let draw = (draw + spread.normal() * noise.creep).clamp(0.0, 1.0);
     let speed = speed_of(draw);
-    let x = aim_x + spread.normal() * cm(noise.sway_mrad) + spread.normal() * cm(noise.pluck_mrad) + spread.normal() * cm(noise.tremor_mrad) + drift_cm(speed, cross);
+    let x = aim_x
+        + spread.normal() * cm(noise.sway_mrad)
+        + spread.normal() * cm(noise.pluck_mrad)
+        + spread.normal() * cm(noise.tremor_mrad)
+        + drift_cm(speed, cross);
     let y = aim_y + spread.normal() * cm(noise.sway_mrad) + spread.normal() * cm(noise.tremor_mrad) - low_cm(speed);
-    Landing { x, y, t: flight(speed), speed, draw }
+    Landing {
+        x,
+        y,
+        t: flight(speed),
+        speed,
+        draw,
+    }
 }
 
 #[cfg(test)]

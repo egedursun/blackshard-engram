@@ -493,15 +493,10 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
                   hud.current.live = el;
                 }} aria-live="polite" className="sr-only" />
       </div>
-      {over && (
-        <div className="rounded-xl bg-success/10 p-3 ring-1 ring-success/40" data-result>
-          <p className="text-sm font-semibold text-foreground">{winner === "owner" ? w.wonYou : winner === "engram" ? fillIn(w.wonThem, { name }) : w.draw_}</p>
-          {lastVisit && !lastVisit.bust && winner && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {fillIn(winner === "owner" ? w.checkedOut : w.checkedOutThem, { name, left: lastVisit.hits.reduce((s, h) => s + h.points, 0), darts: lastVisit.hits.map((h) => label(h, w)).join(" · "), avg: num(winner === "owner" ? ownerAvg : engramAvg, lang) })}
-            </p>
-          )}
-        </div>
+      {over && lastVisit && !lastVisit.bust && winner && (
+        <p data-result-detail className="text-xs text-muted-foreground">
+          {fillIn(winner === "owner" ? w.checkedOut : w.checkedOutThem, { name, left: lastVisit.hits.reduce((s, h) => s + h.points, 0), darts: lastVisit.hits.map((h) => label(h, w)).join(" · "), avg: num(winner === "owner" ? ownerAvg : engramAvg, lang) })}
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-1.5" data-visit>
         <span className="mr-1 text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{w.visit}</span>
@@ -522,11 +517,6 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
       </div>
       <VisitTable view={view} name={name} w={w} shown={shown} avg={[`${num(ownerAvg, lang)} · ${view.darts[0]}`, `${num(engramAvg, lang)} · ${view.darts[1]}`]} />
       <div className="flex gap-2">
-        {over && (
-          <Button className="flex-1" data-action="new-game" onClick={() => { store.pick(game.kind); document.querySelector("[data-game-picker]")?.scrollIntoView({ behavior: host?.reduced ? "auto" : "smooth" }); }}>
-            {w.newGame}
-          </Button>
-        )}
         <Button variant="secondary" className="flex-1" disabled={!darts.length || !!playing.current} onClick={replay} data-action="replay">
           ↺ {w.replay}
         </Button>

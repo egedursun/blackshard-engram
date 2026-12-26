@@ -43,3 +43,4 @@ pub const POOL_DT: f64 = 0.0005;
 pub const POOL_FRAME_S: f64 = 1.0 / 30.0;
 pub const POOL_SIGMA_DEG: f64 = 0.35;
 pub const STAGE_VISITS: usize = 3;
+pub const DRAW_RETRY_PLIES: u32 = 10;

@@ -509,23 +509,13 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
                   hud.current.live = el;
                 }} aria-live="polite" className="sr-only" />
       </div>
-      {over && (
-        <div className="rounded-xl bg-success/10 p-3 ring-1 ring-success/40" data-result>
-          <p className="text-sm font-semibold text-foreground">{winner === "owner" ? w.wonYou : winner === "engram" ? fillIn(w.wonThem, { name }) : w.draw_}</p>
-          {winner && <p className="mt-0.5 text-xs text-muted-foreground">{fillIn(winner === "owner" ? w.wonMatch : w.lostMatch, { name, a: Math.max(card.points[0], card.points[1]), b: Math.min(card.points[0], card.points[1]) })}</p>}
-        </div>
-      )}
+      {over && winner && <p data-result-detail className="text-xs text-muted-foreground">{fillIn(winner === "owner" ? w.wonMatch : w.lostMatch, { name, a: Math.max(card.points[0], card.points[1]), b: Math.min(card.points[0], card.points[1]) })}</p>}
       <div className="flex items-center justify-between text-[10.5px]">
         <span className="font-semibold tracking-wide text-muted-foreground uppercase">{card.off ? w.shootOff : `${fillIn(w.setN, { n: setNo })} · ${fillIn(w.arrowOf, { n: arrowNo, of: view.arrows })}`}</span>
         <span className="text-muted-foreground">{fillIn(w.firstTo, { n: view.to_win })}</span>
       </div>
       <SetTable card={card} w={w} name={name} arrows={view.arrows} />
       <div className="flex gap-2">
-        {over && (
-          <Button className="flex-1" data-action="new-game" onClick={() => { store.pick(game.kind); document.querySelector("[data-game-picker]")?.scrollIntoView({ behavior: host?.reduced ? "auto" : "smooth" }); }}>
-            {w.newGame}
-          </Button>
-        )}
         <Button variant="secondary" className="flex-1" disabled={!shots.length || !!playing.current} onClick={replay} data-action="replay">
           ↺ {w.replayArrow}
         </Button>

@@ -140,6 +140,7 @@ fn refused(code: Code, lang: Lang) -> CallToolResult {
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.life_tick_ms);
+        tokio::task::spawn_blocking(crate::body::life::warm);
         loop {
             tokio::time::sleep(every).await;
             app.steady(crate::rules::TASK_LIFE, || app.life_tick_all());
@@ -758,6 +759,9 @@ impl App {
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
         }
+        if let Some(opponent) = o.opponent {
+            row["opponent"] = json!(opponent.map(|bay| crate::here::bay_name(bay, Lang::En)));
+        }
         if let Some(look) = &asked.wear {
             row["wear"] = json!(crate::wardrobe::describe(look, lang).worn);
         }
@@ -1141,7 +1145,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            51
+            56
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

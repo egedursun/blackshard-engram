@@ -40,7 +40,11 @@ impl Arrow {
 pub fn score_at(x: f64, y: f64) -> Arrow {
     let r = (x.hypot(y) - ARROW_CM / 2.0).max(0.0);
     let ring = FACE_CM / RINGS as f64;
-    let points = if r >= FACE_CM { 0 } else { RINGS - ((r / ring).floor() as u32).min(RINGS - 1) };
+    let points = if r >= FACE_CM {
+        0
+    } else {
+        RINGS - ((r / ring).floor() as u32).min(RINGS - 1)
+    };
     Arrow {
         x,
         y,
@@ -235,7 +239,11 @@ mod tests {
     }
 
     fn arrow(points: u32, x: f64) -> Arrow {
-        Arrow { points, x, ..score_at(0.0, 0.0) }
+        Arrow {
+            points,
+            x,
+            ..score_at(0.0, 0.0)
+        }
     }
 
     #[test]
@@ -290,9 +298,21 @@ mod tests {
         }
         assert!(a.shot_off());
         assert_eq!(a.turn, 0);
-        a.count(Arrow { points: 10, ..score_at(3.0, 0.0) }, 0);
+        a.count(
+            Arrow {
+                points: 10,
+                ..score_at(3.0, 0.0)
+            },
+            0,
+        );
         assert_eq!(a.winner(), None);
-        a.count(Arrow { points: 10, ..score_at(2.0, 0.0) }, 0);
+        a.count(
+            Arrow {
+                points: 10,
+                ..score_at(2.0, 0.0)
+            },
+            0,
+        );
         assert_eq!(a.winner(), Some(Some(1)));
     }
 
@@ -303,7 +323,19 @@ mod tests {
         let mut points = 0;
         for _ in 0..n {
             let mut a = Archery::with_wind(0, Wind::calm(0));
-            points += a.shoot(Aim { x: 0.0, y: 0.0, power: 1.0, spin: 0.0 }, Player::Engram, &mut rng, 0).points;
+            points += a
+                .shoot(
+                    Aim {
+                        x: 0.0,
+                        y: 0.0,
+                        power: 1.0,
+                        spin: 0.0,
+                    },
+                    Player::Engram,
+                    &mut rng,
+                    0,
+                )
+                .points;
         }
         let mean = points as f64 / n as f64;
         assert!((CALIBRATION_ARROW.0..=CALIBRATION_ARROW.1).contains(&mean), "mean arrow {mean}");
@@ -324,7 +356,19 @@ mod tests {
             let mut s = 0;
             for _ in 0..n {
                 let mut a = Archery::with_wind(0, wind);
-                s += a.shoot(Aim { x: aim_x, y: 0.0, power: 1.0, spin: 0.0 }, Player::Engram, &mut rng, 0).points;
+                s += a
+                    .shoot(
+                        Aim {
+                            x: aim_x,
+                            y: 0.0,
+                            power: 1.0,
+                            spin: 0.0,
+                        },
+                        Player::Engram,
+                        &mut rng,
+                        0,
+                    )
+                    .points;
             }
             s as f64 / n as f64
         };
@@ -337,7 +381,17 @@ mod tests {
         let mut s = 0.0;
         for _ in 0..4000 {
             let mut a = Archery::with_wind(0, Wind::calm(0));
-            let arrow = a.shoot(Aim { x: 0.0, y: 0.0, power: 1.0, spin: 0.0 }, Player::Owner, &mut rng, 0);
+            let arrow = a.shoot(
+                Aim {
+                    x: 0.0,
+                    y: 0.0,
+                    power: 1.0,
+                    spin: 0.0,
+                },
+                Player::Owner,
+                &mut rng,
+                0,
+            );
             s += arrow.dist().powi(2);
         }
         let rms = (s / 4000.0).sqrt();

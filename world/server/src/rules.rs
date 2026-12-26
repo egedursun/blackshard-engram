@@ -466,7 +466,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 43] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 48] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -498,6 +498,11 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 43] = [
     ("console", [2, 4, 5, 4]),
     ("planter", [1, 6, 5, 3]),
     ("tv", [2, 3, 5, 9]),
+    ("guitar", [2, 3, 6, 7]),
+    ("violin", [1, 4, 5, 6]),
+    ("piano", [2, 4, 5, 7]),
+    ("harp", [2, 3, 5, 6]),
+    ("flute", [1, 5, 5, 4]),
     ("cigarette", [2, 2, 3, 4]),
     ("cigar", [2, 0, 1, 6]),
     ("tea", [2, 6, 6, 5]),
@@ -527,6 +532,11 @@ pub const CAMERA_HEADING: f64 = std::f64::consts::FRAC_PI_4;
 pub const WINDOW_IN_MM: [u64; 3] = [900, 1_200, 1_500];
 pub const GLAZING: [&str; 1] = ["glass_wall"];
 pub const NAP_SEATS: [&str; 5] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
+pub const WOKEN_BY_A_JOB: [&str; 2] = ["sleep", "nap"];
+pub const HERE_ROBOTS_LISTED: usize = 8;
+pub const BEAT_PLAN_GRIDS: usize = 8;
+pub const CLEAR_PROBE_MM: u64 = 250;
+
 pub const BEAT_REST_MS: [(&str, u64); 9] = [
     ("stay", 40_000),
     ("wander", 20_000),
@@ -568,7 +578,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 43] = [
+pub const LEISURE_MS: [(&str, u64); 48] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -600,6 +610,11 @@ pub const LEISURE_MS: [(&str, u64); 43] = [
     ("console", 20 * 1000),
     ("planter", 30 * 1000),
     ("tv", 2 * 60 * 1000),
+    ("guitar", 60 * 1000),
+    ("violin", 60 * 1000),
+    ("piano", 90 * 1000),
+    ("harp", 75 * 1000),
+    ("flute", 45 * 1000),
     ("cigarette", 4 * 60 * 1000),
     ("cigar", 15 * 60 * 1000),
     ("tea", 2 * 60 * 1000),

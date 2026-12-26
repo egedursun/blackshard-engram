@@ -70,7 +70,11 @@ pub fn score_at(x: f64, y: f64) -> Hit {
         x,
         y,
         ring,
-        number: if matches!(ring, Ring::Bull | Ring::OuterBull | Ring::Miss) { 0 } else { number },
+        number: if matches!(ring, Ring::Bull | Ring::OuterBull | Ring::Miss) {
+            0
+        } else {
+            number
+        },
         points,
         at: 0,
         thrown: Thrown::default(),
@@ -340,7 +344,16 @@ mod tests {
         let mut doubles = 0;
         for _ in 0..n {
             let mut d = Darts::new(0);
-            let h = d.throw(Aim { x: dx, y: dy, power: 0.5, spin: 0.0 }, Player::Engram, &mut rng);
+            let h = d.throw(
+                Aim {
+                    x: dx,
+                    y: dy,
+                    power: 0.5,
+                    spin: 0.0,
+                },
+                Player::Engram,
+                &mut rng,
+            );
             doubles += usize::from(h.ring == Ring::Double && h.number == 16);
         }
         let rate = doubles as f64 / n as f64;

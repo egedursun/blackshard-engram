@@ -110,8 +110,8 @@ fn last_arrow(a: &Archery) -> Option<(usize, Arrow)> {
     };
     let pools = a.sets.iter().map(|s| &s.arrows).chain(a.shoot_off.iter());
     for arrows in pools {
-        for seat in 0..2 {
-            if let Some(x) = arrows[seat].last() {
+        for (seat, seated) in arrows.iter().enumerate() {
+            if let Some(x) = seated.last() {
                 consider(seat, x);
             }
         }
@@ -242,7 +242,11 @@ pub fn lines(game: &Game, a: &Archery, n: &Named) -> Vec<String> {
     } else if let Some(s) = a.sets.last() {
         out.push(p(
             ArcheryWords::Set,
-            &[("n", &a.sets.len().to_string()), ("mine", &list(&s.arrows[me])), ("theirs", &list(&s.arrows[them]))],
+            &[
+                ("n", &a.sets.len().to_string()),
+                ("mine", &list(&s.arrows[me])),
+                ("theirs", &list(&s.arrows[them])),
+            ],
         ));
     }
     if let Some((seat, arrow)) = last_arrow(a) {

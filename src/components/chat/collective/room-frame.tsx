@@ -87,7 +87,7 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
             </span>
           )}
           {asking && to.length > 0 && <span className="mt-2 block truncate text-[11.5px] text-muted-foreground">{t.chat.talk.room.toLine(to.map(name).join(", "))}</span>}
-          {asking && text && <span className="mt-1 line-clamp-2 rounded-xl bg-brand-violet/[0.08] px-3 py-2 text-[13px] leading-[1.55] whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-brand-violet/20 [overflow-wrap:anywhere]">{text}</span>}
+          {asking && text && <span className="mt-1 block rounded-xl bg-brand-violet/[0.08] px-3 py-2 ring-1 ring-inset ring-brand-violet/20"><span className="line-clamp-2 text-[13px] leading-[1.55] whitespace-pre-wrap text-foreground/90 [overflow-wrap:anywhere]">{text}</span></span>}
         </button>
         {asking && view && (
           <ul className="space-y-0.5 border-t border-border/50 px-3 py-1.5">

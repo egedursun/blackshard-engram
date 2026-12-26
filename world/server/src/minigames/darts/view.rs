@@ -4,7 +4,7 @@ use ts_rs::TS;
 use super::{Darts, Hit, Ring, Visit};
 use crate::minigames::facts::Named;
 use crate::minigames::{Game, Player};
-use crate::rules::darts::{RELEASE_HEIGHT_M, RELEASE_M, BULL_HEIGHT_M, GRAVITY, OCHE_M, SCATTER_MM};
+use crate::rules::darts::{BULL_HEIGHT_M, GRAVITY, OCHE_M, RELEASE_HEIGHT_M, RELEASE_M, SCATTER_MM};
 use crate::text::darts::{dart_words, DartWords};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Lang};
@@ -159,7 +159,10 @@ pub fn lines(game: &Game, raw: &Darts, n: &Named) -> Vec<String> {
     let mut out = vec![
         p(DartWords::Rules, &[("start", &d.start.to_string())]),
         p(DartWords::Mechanics, &[("sx", &SCATTER_MM.0.to_string()), ("sy", &SCATTER_MM.1.to_string())]),
-        p(DartWords::Left, &[("mine", &pending(&d, me).to_string()), ("theirs", &pending(&d, them).to_string())]),
+        p(
+            DartWords::Left,
+            &[("mine", &pending(&d, me).to_string()), ("theirs", &pending(&d, them).to_string())],
+        ),
     ];
     if d.turn == me {
         out.push(p(DartWords::Visit, &[("hits", &list(&d.visit, lang))]));
