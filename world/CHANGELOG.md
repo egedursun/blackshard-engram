@@ -99,6 +99,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Menus taller than the window scroll, the header fits at 1040 px, and Esc never stops a job behind an open panel.
 - Left facing a wall after an activity, such as putting a book back on the shelf or finishing at the dining table, the engram now walks off at once instead of standing there for a few seconds.
 - A photo in chat no longer leaves a blank gap: it shows while loading, falls back to the saved copy, and offers Try again if it can't load. A photo that fails is noted in the world's log by its number and status only, so the cause can be found.
+- Flickering stripes where two surfaces overlapped (planter soil, record sleeves and about 110 other spots) are gone.
 
 ## [0.0.1]
 
