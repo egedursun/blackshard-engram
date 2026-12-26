@@ -398,9 +398,10 @@ describe("an approval is answered from the world with BlackShard's choices", () 
     r.push(waiting);
     const box = r.$("[data-approval]")!;
     expect([...box.querySelectorAll("[data-approval-choice]")].map((b) => b.getAttribute("data-approval-choice"))).toEqual(["always", "deny", "session", "once"]);
-    expect(box.querySelector('[data-approval-choice="always"]')!.textContent).toContain("Her zaman izin ver: npm test *");
-    expect(box.querySelector('[data-approval-choice="always"]')!.getAttribute("title")).toContain("npm test *");
-    expect(box.textContent).toContain("Buradan, BlackShard'dan ya da telefonundan cevap verebilirsin.");
+    expect(box.querySelector('[data-approval-choice="always"]')!.textContent).toBe("“npm test” komutlarına her zaman izin ver");
+    expect(box.querySelector('[data-approval-choice="always"]')!.getAttribute("title")).toBe("npm test ile başlayan komutlar bundan sonra sormadan çalışır. Kuralı BlackShard'da Araçlar ayarlarından kaldırabilirsin.");
+    expect(box.textContent).not.toContain("*");
+    expect(within(box as HTMLElement).getByRole("alertdialog", { name: "Ajan bir komut çalıştırmak istiyor" }).querySelector("[data-approval-cwd]")!.textContent).toBe("Klasör: /Users/deniz/proje");
     act(() => fireEvent.click(within(box as HTMLElement).getByRole("button", { name: "İzin ver" })));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/approvals/decide")).toBe(true));
     expect(calls.find((c) => c.path === "/api/approvals/decide")!.body).toEqual({ id: "ap1", choice: "once" });

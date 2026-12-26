@@ -118,10 +118,12 @@ describe("small things the live audit found", () => {
     expect(head).not.toContain("Çalıştı");
   });
 
-  it("keeps an address on one line with the whole value in its title", () => {
-    render(<ValueRow label="MCP" value="http://127.0.0.1:7740/mcp" nowrap />);
+  it("shows an address whole, wrapping it instead of cutting it, with the whole value in its title", () => {
+    render(<ValueRow label="MCP" value="http://127.0.0.1:7740/mcp" />);
     const code = document.querySelector("code")!;
-    expect(code.className).toContain("whitespace-nowrap");
+    expect(code.className).not.toMatch(/truncate|whitespace-nowrap/);
+    expect(code.className).toContain("[overflow-wrap:anywhere]");
+    expect(code.textContent).toBe("http://127.0.0.1:7740/mcp");
     expect(code.getAttribute("title")).toBe("http://127.0.0.1:7740/mcp");
   });
 

@@ -103,23 +103,23 @@ export function bodyCopy(f: Frame): Frame {
 export function runBody(distance: number, amount: number): Pose {
   const R = P.run;
   const p = calmBody(0);
-  const ph = (distance / R.stride) * Math.PI * 2;
+  const ph = -(distance / R.stride) * Math.PI * 2;
   const s = Math.sin(ph);
   const a = amount;
   nudge(p, "thigh.L", -R.thigh * s * a);
   nudge(p, "thigh.R", R.thigh * s * a);
   nudge(p, "shin.L", (R.shinBase + R.shinLift * Math.max(0, -Math.cos(ph - 0.5))) * a);
   nudge(p, "shin.R", (R.shinBase + R.shinLift * Math.max(0, Math.cos(ph - 0.5))) * a);
-  nudge(p, "foot.L", (0.25 * s - 0.15) * a);
-  nudge(p, "foot.R", (-0.25 * s - 0.15) * a);
+  nudge(p, "foot.L", (-0.25 * s - 0.15) * a);
+  nudge(p, "foot.R", (0.25 * s - 0.15) * a);
   nudge(p, "upperArm.L", R.arm * s * a, 0, 0.12 * a);
   nudge(p, "upperArm.R", -R.arm * s * a, 0, -0.12 * a);
   nudge(p, "forearm.L", R.fore * a);
   nudge(p, "forearm.R", R.fore * a);
   nudge(p, "spine", R.lean * a);
-  nudge(p, "chest", 0.04 * a, -0.14 * s * a);
-  nudge(p, "head", -R.lean * 0.8 * a, 0.05 * s * a);
-  nudge(p, "hips", 0, 0.1 * s * a);
+  nudge(p, "chest", 0.04 * a, 0.14 * s * a);
+  nudge(p, "head", -R.lean * 0.8 * a, -0.05 * s * a);
+  nudge(p, "hips", 0, -0.1 * s * a);
   p.hips = [0, (-0.05 + R.bounce * Math.abs(Math.cos(ph))) * a, 0];
   return p;
 }

@@ -10,6 +10,7 @@ import { spot } from "../../spots";
 import { body, bump, clamp01, held, pathOf, ramp, spotOf, standing, vec, walkAlong, type Keyed } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { along, approachTo, arrow, hinge, ink, penUp, rect, scribble, travel, type Ink, type Seg } from "./common";
+import * as Facet from "../../../items/facet";
 
 const CY = (WHITEBOARD.bottom + WHITEBOARD.top) / 2;
 const FACE = WHITEBOARD.thick / 2 + 0.003;
@@ -53,9 +54,11 @@ function axes(s: Spot) {
   return { o, ax: [x[0] - o[0], x[2] - o[2]] as [number, number], az: [z[0] - o[0], z[2] - o[2]] as [number, number] };
 }
 
-export function workSpot(s: Spot, gap = WB.gap): { x: number; y: number; heading: number } {
+export function workSpot(s: Spot, gap = WB.gap, back = 0): { x: number; y: number; heading: number } {
   const f = forwardOf(s.poseLook);
-  return { x: s.pose.x + f.x * gap, y: s.pose.y + f.y * gap, heading: s.poseLook };
+  const { az } = axes(s);
+  const n = Math.hypot(az[0], az[1]) || 1;
+  return { x: s.pose.x + f.x * gap + (az[0] / n) * back, y: s.pose.y + f.y * gap + (az[1] / n) * back, heading: s.poseLook };
 }
 
 export function turned(x: number, y: number, h: number, turn: number, pivot: number): { x: number; y: number; heading: number } {
@@ -217,16 +220,16 @@ export function listBack(t: number): number {
   return t < L.come[0] ? ramp(t, L.back[0], L.back[1]) : 1 - ramp(t, L.come[0], L.come[1]);
 }
 
-function listSpot(s: Spot): { x: number; y: number; heading: number } {
-  const w = workSpot(s, WB.list.gap);
+function listSpot(s: Spot, back = 0): { x: number; y: number; heading: number } {
+  const w = workSpot(s, WB.list.gap, back);
   return turned(w.x, w.y, w.heading, WB.list.turn, -WB.pivot);
 }
 
-function listBase(s: Spot, t: number): Frame {
+function listBase(s: Spot, t: number, back = 0): Frame {
   const L = WB.list;
   const o = s.model(0, 0, 0);
   const z = s.model(0, 0, 1);
-  const p = listSpot(s);
+  const p = listSpot(s, back);
   const here = { x: p.x, y: p.y };
   const away = { x: here.x + (z[0] - o[0]) * L.step, y: here.y + (z[2] - o[2]) * L.step };
   const h = p.heading;
@@ -250,9 +253,9 @@ function listLoop(s: Spot, f: Frame, t: number): Frame {
   return f;
 }
 
-function exportBase(s: Spot, t: number): Frame {
+function exportBase(s: Spot, t: number, by = 0): Frame {
   const E = WB.export;
-  const w = workSpot(s, E.gap);
+  const w = workSpot(s, E.gap, by);
   const f = forwardOf(w.heading);
   const p = turned(w.x, w.y, w.heading, WB.turn, WB.pivot);
   const back = { x: p.x - f.x * E.step, y: p.y - f.y * E.step };
@@ -298,10 +301,11 @@ function boardMove(id: string, loop: number, fn: LoopFn, held0: string | null): 
     face: WB.face,
     frame(ctx: Ctx, phase: Phase, t: number, info: Info) {
       const s = spotOf(ctx);
-      const w = workSpot(s, id === "artifact_export.whiteboard" ? WB.export.gap : WB.gap);
+      const back = ctx.back ?? 0;
+      const w = workSpot(s, id === "artifact_export.whiteboard" ? WB.export.gap : WB.gap, back);
       const listing = id === "artifact_list.whiteboard";
-      const p = listing ? listSpot(s) : turned(w.x, w.y, w.heading, WB.turn, id === "artifact_insert.whiteboard" ? 0 : WB.pivot);
-      const at = (time: number) => (id === "artifact_export.whiteboard" && phase === "loop" ? exportBase(s, time) : listing && phase === "loop" ? listBase(s, time) : standing(p.x, p.y, p.heading, time));
+      const p = listing ? listSpot(s, back) : turned(w.x, w.y, w.heading, WB.turn, id === "artifact_insert.whiteboard" ? 0 : WB.pivot);
+      const at = (time: number) => (id === "artifact_export.whiteboard" && phase === "loop" ? exportBase(s, time, back) : listing && phase === "loop" ? listBase(s, time, back) : standing(p.x, p.y, p.heading, time));
       return approachTo(ctx, phase, t, info, { enter: WB.enter, exit: WB.exit }, at, (_c, f, lt) => fn(s, f, lt));
     },
   };
@@ -370,7 +374,7 @@ export function whiteboardFx(live: Live) {
   cardFace.name = "fx.card.face";
   const cardInk = ink(CARDTEXT, WB.violet, 0.006);
   cardInk.group.position.set(0, -0.03, 0.002);
-  const magnet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.014, 16), fxMat(WB.pink, 0.5));
+  const magnet = new THREE.Mesh(Facet.cylinder(0.016, 0.016, 0.014, 16), fxMat(WB.pink, 0.5));
   magnet.rotation.x = Math.PI / 2;
   magnet.position.set(-0.01, 0.035, 0.009);
   magnet.name = "fx.magnet";
@@ -380,7 +384,7 @@ export function whiteboardFx(live: Live) {
   const flash = new THREE.Group();
   flash.name = "fx.flash";
   const flashMat = fxMat("#fff3c4", 3, 0.95);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), flashMat);
+  const core = new THREE.Mesh(Facet.ball(0.06), flashMat);
   core.name = "fx.flash.core";
   flash.add(core);
   for (let i = 0; i < 8; i++) {

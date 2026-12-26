@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::text::Text;
+use crate::text::{Lang, Text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -15,6 +15,7 @@ pub enum JobKind {
     Summary,
     BlackshardWake,
     EngramReply,
+    Game,
 }
 
 impl JobKind {
@@ -29,6 +30,7 @@ impl JobKind {
             JobKind::Summary => "summary",
             JobKind::BlackshardWake => "blackshard_wake",
             JobKind::EngramReply => "engram_reply",
+            JobKind::Game => "game",
         }
     }
 
@@ -43,13 +45,14 @@ impl JobKind {
             JobKind::Summary,
             JobKind::BlackshardWake,
             JobKind::EngramReply,
+            JobKind::Game,
         ]
         .into_iter()
         .find(|k| k.as_str() == text)
     }
 
     pub fn world_kind(text: &str) -> Option<JobKind> {
-        JobKind::parse(text).filter(|k| matches!(k, JobKind::Chat | JobKind::Wake | JobKind::Summary | JobKind::RobotReport))
+        JobKind::parse(text).filter(|k| matches!(k, JobKind::Chat | JobKind::Wake | JobKind::Summary | JobKind::RobotReport | JobKind::Game))
     }
 }
 
@@ -86,6 +89,16 @@ pub enum HookState {
     Linked,
     Setup,
     Reconnect,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BlackShardState {
+    Ready,
+    Restarting,
+    Unreachable,
+    Locked,
+    Setup,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
@@ -198,6 +211,7 @@ pub struct ConnectionView {
     pub connection_id: i64,
     pub name: String,
     pub alive: bool,
+    pub blackshard: BlackShardState,
     pub hooks: HookState,
     pub warning: Option<Text>,
     pub engram: Option<EngramView>,
@@ -246,6 +260,33 @@ impl ApprovalState {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalScope {
+    Shell,
+    Read,
+    Write,
+    Screen,
+    App,
+    Pay,
+    Open,
+}
+
+impl ApprovalScope {
+    pub fn parse(text: &str) -> Option<ApprovalScope> {
+        match text {
+            "shell" => Some(ApprovalScope::Shell),
+            "read" => Some(ApprovalScope::Read),
+            "write" => Some(ApprovalScope::Write),
+            "screen" => Some(ApprovalScope::Screen),
+            "app" => Some(ApprovalScope::App),
+            "pay" => Some(ApprovalScope::Pay),
+            "open" => Some(ApprovalScope::Open),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct ActorMove {
     pub actor: String,
@@ -285,6 +326,67 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub book: Option<BookView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub board: Option<BoardView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BoardMove {
+    pub at: i64,
+    pub from: u8,
+    pub to: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BoardView {
+    pub game: String,
+    pub color: String,
+    pub cells: Vec<String>,
+    pub mine: Vec<u8>,
+    pub theirs: Vec<u8>,
+    pub moved: Option<BoardMove>,
+    pub ply: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub skill: Option<SkillStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct SkillStage {
+    pub visits: Vec<VisitStage>,
+    pub pool: Option<PoolStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct VisitStage {
+    pub engram: bool,
+    pub from: i64,
+    pub darts: Vec<DartStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct DartStage {
+    pub x_mm: i32,
+    pub y_mm: i32,
+    pub at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PoolStage {
+    pub width_mm: i32,
+    pub height_mm: i32,
+    pub balls: Vec<[i32; 3]>,
+    pub shot: Option<PoolShotStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PoolShotStage {
+    pub engram: bool,
+    pub at: i64,
+    pub angle_cdeg: i32,
+    pub fps: u32,
+    pub frames: Vec<Vec<i32>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -365,6 +467,9 @@ pub struct ApprovalView {
     pub robot: Option<String>,
     pub approval_id: Option<String>,
     pub suggestion: Option<String>,
+    pub scope: Option<ApprovalScope>,
+    pub cwd: Option<String>,
+    pub lang: Lang,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -559,6 +664,23 @@ pub struct Snapshot {
     pub chat: ChatState,
     pub limits: Limits,
     pub calendar: CalendarView,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub greenhouse: Option<GreenhouseView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlantView {
+    pub id: String,
+    pub stage: u8,
+    pub watered_at: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GreenhouseView {
+    pub plants: Vec<PlantView>,
+    pub vase: Vec<String>,
+    pub basket: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, TS)]
@@ -750,6 +872,16 @@ pub struct MessagesRemoved {
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct Refusal {
     pub error: Text,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub nonce: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SentView {
+    pub nonce: String,
+    pub conversation_id: i64,
+    pub message_id: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -757,6 +889,7 @@ pub struct ChatDelta {
     pub message_id: i64,
     pub conversation_id: i64,
     pub text: String,
+    pub at: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -787,6 +920,9 @@ pub enum ServerEvent {
     Progress(crate::progress::ProgressView),
     Collective(CollectiveChanged),
     Calendar(CalendarView),
+    Game(Box<crate::minigames::GamePane>),
+    Greenhouse(GreenhouseView),
+    Sent(SentView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -810,6 +946,9 @@ pub enum ScreenMessage {
         #[serde(default)]
         #[ts(optional)]
         attachments: Option<Vec<i64>>,
+        #[serde(default)]
+        #[ts(optional)]
+        nonce: Option<String>,
     },
     SendNow {
         text: String,
@@ -819,6 +958,9 @@ pub enum ScreenMessage {
         #[serde(default)]
         #[ts(optional)]
         attachments: Option<Vec<i64>>,
+        #[serde(default)]
+        #[ts(optional)]
+        nonce: Option<String>,
     },
     Stop {
         #[serde(default)]
@@ -830,6 +972,11 @@ pub enum ScreenMessage {
     },
     Read {
         conversation_id: i64,
+    },
+    ImageFailed {
+        attachment_id: i64,
+        status: Option<u16>,
+        stalled: bool,
     },
     Snapshot,
 }
@@ -1257,6 +1404,11 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::speech::export(&config)?;
     crate::wardrobe::export(&config, dir)?;
     crate::rules::bar::export(dir)?;
+    crate::rules::meals::export(dir)?;
+    crate::rules::beverages::export(dir)?;
+    crate::minigames::export(&config)?;
+    crate::rules::greenhouse::export(dir)?;
+    crate::rules::snacks::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

@@ -113,24 +113,24 @@
     {
       "deltas": [
         {
-          "depth": 1.1,
+          "depth": 1.12,
           "part": "neck",
-          "width": 1.1
+          "width": 1.12
         },
         {
-          "depth": 1.08,
+          "depth": 1.16,
           "part": "chest",
-          "width": 1.04
+          "width": 1.12
         },
         {
-          "depth": 1.06,
+          "depth": 1.24,
           "part": "waist",
-          "width": 1.03
+          "width": 1.2
         },
         {
-          "depth": 1.08,
+          "depth": 1.14,
           "part": "hips",
-          "width": 1.04
+          "width": 1.12
         },
         {
           "depth": 1.1,
@@ -138,24 +138,24 @@
           "width": 1.1
         },
         {
-          "depth": 1.06,
+          "depth": 1.16,
           "part": "upperArm",
-          "width": 1.1
+          "width": 1.16
         },
         {
-          "depth": 1.0,
+          "depth": 1.12,
           "part": "forearm",
-          "width": 1.06
+          "width": 1.12
         },
         {
-          "depth": 1.04,
+          "depth": 1.16,
           "part": "thigh",
-          "width": 1.08
+          "width": 1.16
         },
         {
-          "depth": 1.04,
+          "depth": 1.1,
           "part": "shin",
-          "width": 1.06
+          "width": 1.1
         }
       ],
       "en": "large",
@@ -578,7 +578,7 @@
       "coloured": true,
       "en": "T-shirt",
       "id": "tshirt",
-      "modelled": "under_outer",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "tişört"
@@ -587,7 +587,7 @@
       "coloured": true,
       "en": "long-sleeved top",
       "id": "long_sleeve",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "uzun kollu"
@@ -596,7 +596,7 @@
       "coloured": true,
       "en": "shirt",
       "id": "shirt",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "gömlek"
@@ -605,7 +605,7 @@
       "coloured": true,
       "en": "sweater",
       "id": "sweater",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "kazak"
@@ -614,7 +614,7 @@
       "coloured": true,
       "en": "hoodie",
       "id": "hoodie",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "kapüşonlu"
@@ -623,7 +623,7 @@
       "coloured": true,
       "en": "tank top",
       "id": "tank_top",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "top",
       "tr": "atlet"
@@ -900,6 +900,14 @@
     }
   ],
   "render": {
+    "arm_bulk_permille": 900,
+    "belly": {
+      "drop_permille": 100,
+      "height_permille": 800,
+      "out_permille": 500,
+      "sink_permille": 150,
+      "width_permille": 880
+    },
     "deeper_permille": 160,
     "faces": {
       "female": {
@@ -917,6 +925,7 @@
     },
     "jacket_trim": "#ff8a5c",
     "lighter_permille": 120,
+    "stand_back_permille": 1000,
     "stubble_permille": 300,
     "trainer_sole": "#eef1f5"
   },

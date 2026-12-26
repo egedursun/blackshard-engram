@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
@@ -20,7 +21,7 @@ export const PROPS: Record<string, PropBuild> = {
   paper_ball: () => {
     const o = g("paper_ball");
     put(o, G.ico(0.035, 1), mat(C.paper, { rough: 0.85 }), [0, 0.035, 0]);
-    put(o, G.ico(0.022, 0), mat("#e9ecef", { rough: 0.9 }), [0.015, 0.05, 0.01]);
+    put(o, G.ico(0.022, 0), mat("#e9ecef", { rough: 0.9 }), [0.015, 0.05, 0.01], { rot: [0.4, 0.6, 0.2] });
     return o;
   },
 
@@ -45,3 +46,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

@@ -2,9 +2,10 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { faceAt } from "../src/anim/face";
 import { seated } from "../src/anim/kits/kit";
+import { GAME_SCREEN, gameSpot } from "../src/fx/game-show";
 import { SCREEN, ScreenLayer, screenGeometry, screenMaterial, upload } from "../src/fx/screen";
 import { house } from "../src/house";
-import { itemPlacements } from "../src/items/catalog";
+import { itemPlacements, placed } from "../src/items/catalog";
 import { SOFA_SEAT } from "../src/items/salon";
 import { TV, TV_KIND, panelSize, screenLocal } from "../src/items/tv";
 import { buildBuilding, wallPieces } from "../src/scene/building";
@@ -275,5 +276,108 @@ describe("television screen layer", () => {
     l.step(0.2, near(cam));
     expect(l.moving(seen)).toBe(true);
     expect(l.moving(seen)).toBe(false);
+  });
+});
+
+describe("the game room console screen", () => {
+  const consoles = () => itemPlacements().filter((p) => p.kind === GAME_SCREEN.kind);
+  const at = () => new THREE.Vector3(consoles()[0].x, 1, consoles()[0].z);
+  const near = (cam: THREE.OrthographicCamera) => ({ camera: cam, perPx: (cam.right - cam.left) / 1440, hidden: () => false });
+  async function gameLayer(): Promise<{ l: ScreenLayer; calls: () => number }> {
+    let n = 0;
+    const painter: Painter = (r) => {
+      n++;
+      r.clear([40, 200, 120]);
+    };
+    return { l: new ScreenLayer(() => Promise.resolve(painter), gameSpot()), calls: () => n };
+  }
+  const local = () => {
+    const root = placed(consoles()[0]);
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+    root.updateMatrixWorld(true);
+    return root;
+  };
+
+  it("lies on the console's 85 inch picture, the same size, just in front of the dark glass", () => {
+    expect(consoles()).toHaveLength(1);
+    const spot = gameSpot();
+    expect(Math.hypot(spot.w, spot.h) / INCH).toBeGreaterThan(83);
+    expect(Math.hypot(spot.w, spot.h) / INCH).toBeLessThan(86);
+    const glass = new THREE.Box3().setFromObject(local().getObjectByName("tv.screen")!);
+    expect(Math.abs((glass.min.x + glass.max.x) / 2 - spot.at[0])).toBeLessThan(0.005);
+    expect(Math.abs((glass.min.y + glass.max.y) / 2 - spot.at[1])).toBeLessThan(0.005);
+    expect(Math.abs(glass.max.x - glass.min.x - spot.w)).toBeLessThan(0.005);
+    expect(Math.abs(glass.max.y - glass.min.y - spot.h)).toBeLessThan(0.005);
+    expect(Math.abs(glass.max.z - spot.at[2])).toBeLessThan(0.002);
+    const l = new ScreenLayer(() => Promise.resolve(() => undefined), spot);
+    const meshes: THREE.Mesh[] = [];
+    l.group.traverse((o) => o instanceof THREE.Mesh && meshes.push(o));
+    expect(meshes.map((m) => m.name)).toEqual(["fx.game.screen"]);
+    const box = new THREE.Box3().setFromObject(meshes[0]);
+    const c = consoles()[0];
+    const centre = new THREE.Vector3(...spot.at).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw).add(new THREE.Vector3(c.x, 0, c.z));
+    expect(box.getCenter(new THREE.Vector3()).distanceTo(centre)).toBeLessThan(0.01);
+  });
+
+  it("keeps every other part of the console out of the picture's way", () => {
+    const spot = gameSpot();
+    const slab = new THREE.Box3(new THREE.Vector3(-spot.w / 2, spot.at[1] - spot.h / 2, spot.at[2]), new THREE.Vector3(spot.w / 2, spot.at[1] + spot.h / 2, spot.at[2] + 0.06));
+    const hits: string[] = [];
+    local().traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.name === "tv.screen" || o.name === "tv.panel") return;
+      if (new THREE.Box3().setFromObject(o).intersectsBox(slab)) hits.push(o.name);
+    });
+    expect(hits).toEqual([]);
+  });
+
+  it("faces the gaming sofa and the fixed camera", () => {
+    const c = consoles()[0];
+    const front = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+    const item = house.items.find((i) => i.item === GAME_SCREEN.kind)!;
+    const toSeat = new THREE.Vector3(item.pose[0] - c.x, 0, item.pose[1] - c.z).normalize();
+    expect(front.dot(toSeat)).toBeGreaterThan(0.9);
+    expect(front.dot(ISO)).toBeGreaterThan(0.3);
+  });
+
+  it("stays dark and paints nothing while the console is off", async () => {
+    const { l, calls } = await gameLayer();
+    const cam = camera(at(), 8);
+    for (let k = 0; k < 60; k++) l.step(k / 30, near(cam));
+    expect(calls()).toBe(0);
+    expect(l.stats.paints).toBe(0);
+    expect(l.group.getObjectByName("fx.game.screen")!.visible).toBe(false);
+    expect(l.dueMs(2)).toBe(Infinity);
+  });
+
+  it("paints at its own frame rate when on and near, once when far, and nothing when out of view", async () => {
+    const { l, calls } = await gameLayer();
+    l.set({ channel: GAME_SCREEN.channel, program: "racing", since: 0, lines: [], lang: "tr" });
+    await l.ready();
+    const away = camera(new THREE.Vector3(5, 1, 5), 8);
+    for (let k = 0; k < 30; k++) l.step(k / 30, near(away));
+    expect(calls()).toBe(0);
+    const cam = camera(at(), 8);
+    for (let k = 0; k < 60; k++) l.step(1 + k / 60, near(cam));
+    expect(calls()).toBeGreaterThanOrEqual(SCREEN.fps - 1);
+    expect(calls()).toBeLessThanOrEqual(SCREEN.fps + 1);
+    expect(l.group.getObjectByName("fx.game.screen")!.visible).toBe(true);
+    l.set(null);
+    const before = calls();
+    for (let k = 0; k < 30; k++) l.step(3 + k / 30, near(cam));
+    expect(calls()).toBe(before);
+    expect(l.group.getObjectByName("fx.game.screen")!.visible).toBe(false);
+    const far = await gameLayer();
+    far.l.set({ channel: GAME_SCREEN.channel, program: "racing", since: 0, lines: [], lang: "tr" });
+    await far.l.ready();
+    const wide = camera(at(), 60);
+    for (let k = 0; k < 120; k++) far.l.step(k / 30, { camera: wide, perPx: (wide.right - wide.left) / 1440, hidden: () => false });
+    expect(far.calls()).toBe(1);
+  });
+
+  it("leaves the salon screen alone: the salon layer has no panel on the console", () => {
+    const meshes: string[] = [];
+    new ScreenLayer().group.traverse((o) => o instanceof THREE.Mesh && meshes.push(o.name));
+    expect(meshes).toEqual(["fx.tv.screen"]);
   });
 });

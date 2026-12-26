@@ -37,13 +37,14 @@ fn session_of(app: &App, headers: &HeaderMap) -> Result<Session, Response> {
     signed_in(app, headers).map(|(_, s)| s)
 }
 
-fn window(app: &App, offset: Option<usize>, limit: Option<usize>) -> (usize, usize) {
+fn window(app: &App, offset: Option<usize>, limit: Option<usize>) -> Option<(usize, usize)> {
     let limit = limit.unwrap_or(app.rules.page_default).clamp(1, app.rules.page_max);
-    (offset.unwrap_or(0), limit)
+    let offset = offset.unwrap_or(0);
+    (i64::try_from(offset).is_ok()).then_some((offset, limit))
 }
 
 fn next_of(offset: usize, shown: usize, total: i64) -> Option<i64> {
-    let next = (offset + shown) as i64;
+    let next = i64::try_from(offset.checked_add(shown)?).ok()?;
     (shown > 0 && next < total).then_some(next)
 }
 
@@ -67,7 +68,12 @@ pub async fn list(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
         Err(refused) => return refused,
     };
     let Ok(Query(asked)) = query else { return failure(Code::BadRequest) };
-    let (offset, limit) = window(&app, asked.offset, asked.limit);
+    let Some((offset, limit)) = window(&app, asked.offset, asked.limit) else {
+        return failure(Code::BadRequest);
+    };
+    if asked.query.as_deref().is_some_and(|q| !crate::search::query_fits(q)) {
+        return failure(Code::BadRequest);
+    }
     let found = messages::list(
         &app.db(),
         session.world_id,
@@ -159,7 +165,9 @@ pub async fn page(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pat
         return refused;
     }
     let Ok(Query(asked)) = query else { return failure(Code::BadRequest) };
-    let (offset, limit) = window(&app, asked.offset, asked.limit);
+    let Some((offset, limit)) = window(&app, asked.offset, asked.limit) else {
+        return failure(Code::BadRequest);
+    };
     let found = messages::page(&app.db(), id, offset, limit);
     match found {
         Ok((mut list, total)) => {
@@ -243,6 +251,7 @@ pub async fn upload(
         .map(|v| v.split(';').next().unwrap_or("").trim().to_ascii_lowercase())
         .filter(|v| !v.is_empty() && v.contains('/'))
         .unwrap_or_else(|| "application/octet-stream".to_string());
+    let mime = crate::request::uploaded_mime(&mime, &bytes);
     let dir = app.data_dir.join(FILES_DIR);
     let path = dir.join(format!("att-{}", uuid::Uuid::new_v4().simple()));
     if crate::db::private_dir(&dir).is_err() || crate::db::private_file(&path).is_err() || std::fs::write(&path, &bytes).is_err() {

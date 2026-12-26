@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
-import { LOUNGE_TABLE_H, PLANT_HOLDER, PLANT_WALL_H, PUZZLE_AT } from "../../../items/salon";
+import { LOUNGE_TABLE_H, PLANT_HOLDER, PLANT_WALL_H, PUZZLE_AT, TURNTABLE, TURNTABLE_SPIN } from "../../../items/salon";
+import { forwardOf, rightOf } from "../../../layout";
 import { clonePose, dirToWorld, type Frame } from "../../frame";
 import { nudge } from "../../stance";
-import { add3, body, bump, CAMERA_HEADING, held, lerp3, spotOf, wave } from "../kit";
+import { add3, body, bump, CAMERA_HEADING, held, lerp3, spotOf, standing, stepBetween, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { bow, FADE, fadeIn, grip, inStep, own, pivot, posed, show, sm, stepped, turned } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const MUSIC = {
   enter: 2.4,
@@ -22,6 +24,7 @@ export const MUSIC = {
   bounce: 0.004,
   notes: 4,
   noteSize: 1.8,
+  deck: { back: 0.33, aside: 0.3, lean: { spine: 0.2, chest: 0.12, head: -0.1 }, side: 0.18, hover: 0.17, bob: 0.008, twist: { spine: -0.15, chest: -0.25, head: -0.4 } },
 };
 
 export const STARGAZE = {
@@ -75,6 +78,36 @@ export const PUZZLE = {
   ] as [number, number][],
 };
 
+function deckCenter(s: Spot): Vec3 {
+  return s.model(TURNTABLE.x, TURNTABLE.top, TURNTABLE.z);
+}
+
+function musicDeck(s: Spot, t: number): Frame {
+  const c = deckCenter(s);
+  const f = forwardOf(s.poseLook);
+  const r = rightOf(s.poseLook);
+  const D = MUSIC.deck;
+  return standing(c[0] - f.x * D.back + r.x * D.aside, c[2] - f.y * D.back + r.y * D.aside, s.poseLook, t);
+}
+
+function onDeck(s: Spot, f: Frame, t: number): Frame {
+  const D = MUSIC.deck;
+  const c = deckCenter(s);
+  const shoulder = body(f, [D.side, 0, 0]);
+  const dx = shoulder[0] - c[0];
+  const dz = shoulder[2] - c[2];
+  const n = Math.hypot(dx, dz) || 1;
+  const reach = TURNTABLE.r;
+  const beat = (t / MUSIC.beat) * Math.PI * 2;
+  f.body = clonePose(f.body);
+  nudge(f.body, "spine", D.lean.spine, D.twist.spine, 0);
+  nudge(f.body, "chest", D.lean.chest, D.twist.chest, 0);
+  nudge(f.body, "head", D.lean.head, D.twist.head, 0);
+  f.hands.L = grip([c[0] + (dx / n) * reach, c[1] + D.hover + D.bob * Math.abs(Math.sin(beat / 2)), c[2] + (dz / n) * reach], { elbow: [0.9, -1, -0.2], wrist: [0.2, 0, -0.3] });
+  f.look = null;
+  return f;
+}
+
 function musicDance(f: Frame, t: number): Frame {
   const M = MUSIC;
   const beat = (t / M.beat) * Math.PI * 2;
@@ -96,12 +129,16 @@ function musicDance(f: Frame, t: number): Frame {
   return f;
 }
 
-function musicFrame(ctx: Ctx, phase: Phase, t: number): Frame {
+function musicLoop(s: Spot, t: number): Frame {
+  return onDeck(s, musicDance(musicDeck(s, t), t), t);
+}
+
+function musicFrame(ctx: Ctx, phase: Phase, t: number, info?: Info): Frame {
   const s = spotOf(ctx);
   const M = MUSIC;
-  if (phase === "loop") return musicDance(posed(s, s.poseLook, t), t);
+  if (phase === "loop") return musicLoop(s, t);
   if (phase === "enter") {
-    const f = turned(s, s.look, s.poseLook, sm(t, M.turn[0], M.turn[1]), t);
+    const f = stepBetween(posed(s, s.look, t), musicDeck(s, t), sm(t, M.turn[0], M.turn[1]));
     const point = bump(t, 0.2, 1.35, 0.45);
     const snap = bump(t, 0.75, 0.9);
     const knob = s.model(M.knob.x, M.knob.y, M.knob.z);
@@ -110,13 +147,14 @@ function musicFrame(ctx: Ctx, phase: Phase, t: number): Frame {
     f.look = { p: knob, w: 0.7 * point };
     if (t > M.turn[1]) {
       const k = sm(t, M.turn[1], M.enter);
-      const d = musicDance(posed(s, s.poseLook, t), 0);
+      const d = musicLoop(s, 0);
       return k >= 1 ? d : blendFrames(f, d, k);
     }
     return f;
   }
-  const d = musicDance(posed(s, s.poseLook, t), M.loop);
-  return blendFrames(d, posed(s, s.poseLook, t), sm(t, 0, M.exit));
+  const st = info?.stopped;
+  const from = st && st.phase === "enter" ? musicFrame(ctx, "enter", st.t) : musicLoop(s, M.loop);
+  return blendFrames(from, posed(s, s.poseLook, t), sm(t, 0, M.exit));
 }
 
 function blendFrames(a: Frame, b: Frame, k: number): Frame {
@@ -134,6 +172,7 @@ export const music: MoveDef = {
   loop: MUSIC.loop,
   exit: MUSIC.exit,
   facing: "pose",
+  allow: [{ body: /^(hand|forearm)\.L$/, part: /^turntable\.(record|label|platter|plinth)$/ }],
   frame: musicFrame,
 };
 
@@ -154,7 +193,7 @@ export function musicFx(live: Live) {
     const g = new THREE.Group();
     g.name = "fx.note";
     const mat = fxMat(i % 2 ? "#fbbf24" : "#8b6cff", 1.3);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), mat);
+    const head = new THREE.Mesh(Facet.ball(0.022), mat);
     head.scale.set(1.2, 0.85, 0.6);
     const stem = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.08, 0.006), mat);
     stem.position.set(0.022, 0.04, 0);
@@ -167,7 +206,7 @@ export function musicFx(live: Live) {
     return g;
   });
   const w = live.place.w;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 40), fxMat("#59d6e8", 2, 0.8));
+  const ring = new THREE.Mesh(Facet.band(1, 0.03, 40), fxMat("#59d6e8", 2, 0.8));
   ring.name = "fx.ring";
   ring.position.set(MUSIC.knob.x - 0.08, MUSIC.knob.y + 0.06, MUSIC.knob.z);
   live.overlay.add(ring);
@@ -178,7 +217,7 @@ export function musicFx(live: Live) {
     ring.visible = pulse > 0.02;
     ring.scale.setScalar(0.05 + 0.6 * sm(st.t, 0.9, 1.5));
     fade(ring, pulse);
-    for (const r of record) r.rotation.y = on ? st.time * 3.5 : 0;
+    for (const r of record) r.rotation.y = on ? st.time * TURNTABLE_SPIN : 0;
     bars.forEach((b, i) => {
       const h = 0.006 + 0.03 * level * (0.5 + 0.5 * Math.sin(st.time * (5 + i * 1.3) + i));
       b.scale.y = h;
@@ -263,13 +302,13 @@ export const stargaze: MoveDef = {
 };
 
 export function stargazeFx(live: Live) {
-  const fog = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color: "#eaf4ff", roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+  const fog = new THREE.Mesh(Facet.disc(1, 40), new THREE.MeshStandardMaterial({ color: "#eaf4ff", roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
   fog.name = "fx.fog";
   fog.castShadow = false;
   const dots: THREE.Mesh[] = [];
   const dotMat = new THREE.MeshStandardMaterial({ color: "#16202e", roughness: 0.4, transparent: true, opacity: 0.6, depthWrite: false });
   for (let i = 0; i < 60; i++) {
-    const d = new THREE.Mesh(new THREE.CircleGeometry(0.008, 10), dotMat);
+    const d = new THREE.Mesh(Facet.disc(0.008, 10), dotMat);
     d.name = "fx.trace";
     dots.push(d);
   }
@@ -379,8 +418,8 @@ export function plantsFx(live: Live) {
   const P = PLANTS;
   const bottle = new THREE.Group();
   bottle.name = "fx.bottle";
-  const body0 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 18), new THREE.MeshStandardMaterial({ color: "#7fb8ff", roughness: 0.3, transparent: true, opacity: 0.8 }));
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.03, 12), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
+  const body0 = new THREE.Mesh(Facet.cylinder(0.03, 0.03, 0.15, 18), new THREE.MeshStandardMaterial({ color: "#7fb8ff", roughness: 0.3, transparent: true, opacity: 0.8 }));
+  const cap = new THREE.Mesh(Facet.cylinder(0.012, 0.016, 0.03, 12), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
   cap.position.y = 0.09;
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.022, 0.04), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
   head.position.set(0, 0.115, 0.012);
@@ -389,7 +428,7 @@ export function plantsFx(live: Live) {
   bottle.position.set(P.bottle.x, P.bottle.y, P.bottle.z);
   live.overlay.add(bottle);
   const puffs = Array.from({ length: P.puffs }, () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), fxMat("#a5f3fc", 0.9, 0.55));
+    const m = new THREE.Mesh(Facet.ball(0.05), fxMat("#a5f3fc", 0.9, 0.55));
     m.name = "fx.mist";
     m.castShadow = false;
     live.root.add(m);

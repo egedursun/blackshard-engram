@@ -19,7 +19,7 @@ use crate::blackshard;
 use crate::protocol::HookState;
 use crate::rules::{
     ADMIN_FILE, ADMIN_HEADER, API_SUFFIXES, BLOCKER_NO_MODEL, EXPIRED_KEY_CODE, INVALID_KEY_CODE, KEY_CHECK_EVERY_MS, MCP_PATH, MCP_REFUSALS_KEPT,
-    MCP_REFUSED_RECENT_MS, MOVE_KEYS_MAX, NOT_FOUND_CODE,
+    MCP_REFUSED_RECENT_MS, MOVE_KEYS_MAX, NOT_FOUND_CODE, SIGNED_OUT_STATUS,
 };
 use crate::store;
 use crate::vault::{digest, same, secret};
@@ -46,6 +46,9 @@ pub enum SetupCode {
     KeyRefused,
     KeyExpired,
     KeyLimited,
+    SignedOut,
+    ApiOff,
+    WrongAddress,
     Unreachable,
 }
 
@@ -260,9 +263,21 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
             "Yeni adresteki BlackShard anahtarı tanıdı ama anahtarın dakikalık istek sınırı dolu. Bir dakika bekleyip yeniden dene.",
             "The BlackShard at the new address knows the key, but its per-minute request limit is used up. Wait a minute and try again.",
         ),
+        SetupCode::SignedOut => (
+            "Yeni adresteki BlackShard açık ama o profilde oturum kapalı. BlackShard'da o profille giriş yapıp yeniden dene.",
+            "The BlackShard at the new address is open, but that profile is signed out. Sign in to it in BlackShard and try again.",
+        ),
+        SetupCode::ApiOff => (
+            "Yeni adresteki BlackShard cevap veriyor ama API'si kapalı. BlackShard'da Sohbet ayarları → API ve MCP'de OpenAI uyumlu API'yi açıp yeniden dene.",
+            "The BlackShard at the new address answers, but its API is off. Turn on the OpenAI-compatible API in BlackShard under Chat settings → API & MCP and try again.",
+        ),
+        SetupCode::WrongAddress => (
+            "Yeni adresteki sunucu BlackShard gibi cevap vermiyor. BlackShard'daki Sohbet ayarları → API ve MCP'deki “API adresi”ni yapıştır.",
+            "The server at the new address doesn't answer like BlackShard. Paste the “API address” from BlackShard's Chat settings → API & MCP.",
+        ),
         SetupCode::Unreachable => (
-            "Yeni adresteki BlackShard'a ulaşılamıyor.",
-            "The BlackShard at the new address can't be reached.",
+            "Yeni adresteki BlackShard'a ulaşılamıyor: o adreste hiçbir şey cevap vermiyor.",
+            "The BlackShard at the new address can't be reached: nothing answers there.",
         ),
     }
 }
@@ -280,7 +295,8 @@ fn refuse(code: SetupCode) -> Response {
     let status = match code {
         SetupCode::LocalOnly | SetupCode::OriginRefused | SetupCode::AdminRequired | SetupCode::KeyRefused => StatusCode::FORBIDDEN,
         SetupCode::NameMissing | SetupCode::BadAddress | SetupCode::KeyNeeded | SetupCode::KeyExpired => StatusCode::BAD_REQUEST,
-        SetupCode::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
+        SetupCode::Unreachable | SetupCode::SignedOut | SetupCode::ApiOff => StatusCode::SERVICE_UNAVAILABLE,
+        SetupCode::WrongAddress => StatusCode::BAD_GATEWAY,
         SetupCode::KeyLimited => StatusCode::TOO_MANY_REQUESTS,
         SetupCode::NameTaken | SetupCode::ConnectionInUse => StatusCode::CONFLICT,
         SetupCode::UnknownConnection => StatusCode::NOT_FOUND,
@@ -515,6 +531,9 @@ pub async fn prove(http: &reqwest::Client, known: Option<store::KeyRow>, base_ur
         blackshard::Check::Expired => Err(SetupCode::KeyExpired),
         blackshard::Check::Invalid => Err(SetupCode::KeyRefused),
         blackshard::Check::Limited(_) => Err(SetupCode::KeyLimited),
+        blackshard::Check::SignedOut => Err(SetupCode::SignedOut),
+        blackshard::Check::ApiOff => Err(SetupCode::ApiOff),
+        blackshard::Check::Foreign => Err(SetupCode::WrongAddress),
         blackshard::Check::Unreachable => Err(SetupCode::Unreachable),
     }
 }
@@ -559,7 +578,7 @@ pub async fn prove_any(http: &reqwest::Client, tried: Vec<(Option<store::KeyRow>
     for (known, key) in tried {
         match prove(http, known, base_url, &key, wait).await {
             Ok(row) => return Ok(row),
-            Err(SetupCode::Unreachable) => return Err(SetupCode::Unreachable),
+            Err(code @ (SetupCode::Unreachable | SetupCode::SignedOut | SetupCode::ApiOff | SetupCode::WrongAddress)) => return Err(code),
             Err(code) if weight(code) > weight(worst) => worst = code,
             Err(_) => {}
         }
@@ -625,7 +644,7 @@ pub fn api_check(listed: Option<&blackshard::Listed>, keyed: bool) -> ApiCheck {
         401 | 403 if keyed => ApiCheck::OtherProfile,
         401 | 403 | 429 => ApiCheck::On,
         404 if code == Some(NOT_FOUND_CODE) => ApiCheck::OpenaiOff,
-        503 => ApiCheck::SignedOut,
+        SIGNED_OUT_STATUS => ApiCheck::SignedOut,
         _ => ApiCheck::WrongAddress,
     }
 }

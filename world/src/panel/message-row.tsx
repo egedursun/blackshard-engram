@@ -15,7 +15,8 @@ import { useController, usePanel, useTr } from "./hooks";
 import { say, type Key } from "./strings";
 import { AgentWork, SentFiles } from "./work";
 import { CollectiveTicks } from "./collective";
-import { EngramBadge, EngramExtra, EngramFooter, EngramLead, hasFooter, NoticeLine, useEngramReply } from "../ui/chat/collective/engram-message";
+import { NoticeLine } from "../ui/chat/collective/engram-message";
+import { ReplyNotice } from "../ui/chat/collective/reply-notice";
 import { Clock, fullTime } from "../ui/chat/clock";
 import { RewindButton } from "./rewind";
 import { ListenButton } from "../ui/chat/listen-button";
@@ -373,27 +374,14 @@ function AgentMessage({ m, streaming, name: own, photo: ownPhoto, head, tail, au
   );
 }
 
-function EngramReply({ m, name, photo, head, tail }: { m: MessageView; name: string; photo: string | null; head: boolean; tail: boolean }) {
-  const reply = useEngramReply(m);
+function EngramNotice({ m }: { m: MessageView }) {
   const c = useController();
   const { autoSpeak } = useVoice(c);
-  const last = usePanel((p) => p.state.messages[p.state.messages.length - 1]?.message_id === m.message_id);
-  const autoPlay = autoSpeak && last && c.now() - m.created_at < RECEIVED.freshMs;
-  return (
-    <AgentMessage
-      m={m}
-      streaming={m.status === "streaming"}
-      name={name}
-      photo={photo}
-      head={head}
-      tail={tail}
-      author={{ name: reply.name, photo: reply.photo, seed: reply.seed }}
-      badge={<EngramBadge reply={reply} />}
-      lead={<EngramLead reply={reply} />}
-      extra={<EngramExtra reply={reply} autoPlay={autoPlay} />}
-      footer={hasFooter(reply) ? <EngramFooter reply={reply} /> : undefined}
-    />
-  );
+  const messages = usePanel((p) => p.state.messages);
+  const chat = m.collective?.chat_id ?? null;
+  const newest = usePanel((p) => [...p.state.messages].reverse().find((x) => x.role === "engram" && x.collective?.chat_id === chat) ?? null);
+  const autoPlay = autoSpeak && newest && c.now() - newest.created_at < RECEIVED.freshMs ? newest.message_id : null;
+  return <ReplyNotice m={m} messages={messages} autoPlay={autoPlay} />;
 }
 
 export const MessageRow = memo(function MessageRow({ id, head = true, tail = true }: { id: number; head?: boolean; tail?: boolean }) {
@@ -407,7 +395,7 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
       <MediaDateProvider value={m.created_at}>
       {m.role === "engram" ? (
         <CollectiveTicks>
-          <EngramReply m={m} name={name} photo={photo} head={head} tail={tail} />
+          <EngramNotice m={m} />
         </CollectiveTicks>
       ) : m.role === "notice" ? (
         <CollectiveTicks>

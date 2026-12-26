@@ -354,7 +354,7 @@ describe("18. parity minors", () => {
     expect(avatarSeed(4, 7)).toBe("engram-world-4");
     expect(avatarSeed(null, 7)).toBe("engram-world-c7");
     const r = await rig({ conversations: [] });
-    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { name: "Deniz", birth_date: null, photo: "/api/engram/photo" } } }));
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: { name: "Deniz", birth_date: null, photo: "/api/engram/photo" } } }));
     await settle();
     act(() => fireEvent.click(screen.getAllByRole("button", { name: "Büyüt: Deniz" })[0]));
     expect(document.querySelector("[data-engram-lightbox] img")!.getAttribute("src")).toBe("/api/engram/photo");
