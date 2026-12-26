@@ -387,6 +387,10 @@
     "panicked": "This stopped because of an unexpected error in BlackShard. You can try it again.",
     "panicked_detail": "a background task stopped unexpectedly"
   },
+  "logs": {
+    "none_yet": "There is no log yet. BlackShard writes one as soon as something worth noting happens.",
+    "not_shown": "The log folder couldn't be opened."
+  },
   "error": {
     "db": "Database error: {detail}",
     "io": "File operation failed: {detail}",
