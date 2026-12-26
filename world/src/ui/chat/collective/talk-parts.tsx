@@ -3,6 +3,7 @@ import { CircleCheck, CircleSlash, Clock3, Loader2, Tag } from "lucide-react";
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
 import { FileStack } from "../media";
+import { Markdown } from "../markdown";
 import { OfferStateNote, Pill } from "./offers";
 import { engramFileUrl, type TalkMessage } from "./api";
 import { formatCredits, useWords } from "./shared";
@@ -36,6 +37,14 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
           {T.cancel}
         </button>
       )}
+    </div>
+  );
+}
+
+export function PeerBubble({ text, compact = false }: { text: string; compact?: boolean }) {
+  return (
+    <div data-peer-bubble className={cn("w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]", compact ? "px-3.5 py-2" : "px-4 py-2.5")}>
+      <Markdown text={text} className={compact ? "text-[13.5px] leading-[1.6]" : undefined} />
     </div>
   );
 }

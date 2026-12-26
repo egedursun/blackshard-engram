@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { kitOf } from "../anim/moves";
+import { restFx } from "../anim/actor";
+import { hasMove, kitOf, move } from "../anim/moves";
 import type { FxState, FxUpdate, Live } from "../anim/kits/types";
 import { buildModel, extrasOf, placedExtra } from "../items/catalog";
 import type { Placement } from "../items/spec";
@@ -85,8 +86,20 @@ function watching<T>(root: THREE.Object3D, seen: Set<THREE.Object3D>, inner: () 
   }
 }
 
+export function drives(id: string | null, kind: string): boolean {
+  if (!id || !hasMove(id)) return false;
+  const m = move(id);
+  const of = (k: string) => k.replace(/\.alt$/, "") === kind;
+  return (m.item !== null && of(m.item)) || (m.stops ?? []).some(of);
+}
+
+export function stillFor(s: FxState, kind: string): FxState {
+  if (drives(s.move, kind)) return s;
+  return { ...emptyFx(s.time), seats: s.seats, tv: s.tv, lit: s.lit, flash: s.flash, lock: s.lock, robot: s.robot };
+}
+
 export function emptyFx(time = 0): FxState {
-  return { move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time, robot: false };
+  return restFx(time);
 }
 
 export function buildLive(place: Placement): Live {
@@ -192,7 +205,7 @@ export function buildLive(place: Placement): Live {
     const u = (floor.material as THREE.ShaderMaterial).uniforms;
     u.uStrength.value = LIT_FLOOR * lit + 0.55 * s.flash;
     (u.uColor.value as THREE.Color).set(LIT_COLOR).lerp(FLASH_RED, Math.min(1, s.flash));
-    own?.(s);
+    own?.(stillFor(s, place.kind));
   };
   return live;
 }
