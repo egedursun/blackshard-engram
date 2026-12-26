@@ -679,3 +679,11 @@ pub const BELLY_HEIGHT_PERMILLE: u32 = 800;
 pub const BELLY_DROP_PERMILLE: u32 = 100;
 pub const BELLY_SINK_PERMILLE: u32 = 150;
 pub const ARM_BULK_PERMILLE: u32 = 900;
+
+pub const HAIR: &str = "hair";
+pub const BEARD: &str = "beard";
+pub const DRESS_ANIM: &str = "wardrobe";
+pub const DRESS_ORDER: [&str; 11] = ["one_piece", "top", "outer", "bottom", "socks", "shoes", HAIR, BEARD, "extra", "head", "eyewear"];
+pub const DRESS_SWAP_PERMILLE: i64 = 560;
+pub const BROWSE_BEATS: i64 = 2;
+pub const DRESSING: &str = "dressing";

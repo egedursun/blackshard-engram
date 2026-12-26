@@ -36,6 +36,7 @@ import {
   type Solid,
 } from "./harness";
 import { pending } from "./pending";
+import type { DressView } from "../../src/protocol/DressView";
 
 export const CLIP = {
   step: 0.1,
@@ -409,17 +410,19 @@ export function loopPlaces(
   body: BodyType,
   build: Build = "medium",
   curves?: Map<string, Curve>,
+  dress: DressView | null = null,
 ): Place[] {
-  const run = runFor(m, item, { body, build, loops: 1, stop: null, curves });
+  const loops = Math.max(1, dress?.beats.length ?? 1);
+  const run = runFor(m, item, { body, build, loops, stop: null, curves, dress });
   const live = item ? buildLive(spot(item).place) : null;
   const statics = staticSolids(
     areaOf(m, run),
     new Set(live ? live.owners : []),
   );
   const out: Place[] = [];
-  const n = Math.max(1, Math.round(m.loop / CLIP.step));
+  const n = Math.max(1, Math.round((m.loop * loops) / CLIP.step));
   for (let i = 0; i < n; i++) {
-    const t = m.enter + (m.loop * i) / n;
+    const t = m.enter + (m.loop * loops * i) / n;
     const af = run.actor.at(t);
     if (af.phase !== "loop") continue;
     let dyn: Solid[] = [];

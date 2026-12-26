@@ -74,6 +74,8 @@ export type { DockLight } from "./DockLight";
 export type { DockMove } from "./DockMove";
 export type { DockMoveKind } from "./DockMoveKind";
 export type { DrawOffer } from "./DrawOffer";
+export type { DressBeat } from "./DressBeat";
+export type { DressView } from "./DressView";
 export type { Effort } from "./Effort";
 export type { EngramView } from "./EngramView";
 export type { ErrorAnswer } from "./ErrorAnswer";
