@@ -1542,7 +1542,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1021",
+     "at": "desktop/src/shell.rs:1030",
      "has": "pub fn on_event"
     },
     {
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1021",
+     "at": "desktop/src/shell.rs:1030",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1065",
+     "at": "desktop/src/shell.rs:1074",
      "has": "pub fn stop"
     }
    ],
@@ -17887,7 +17887,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1021",
+     "at": "desktop/src/shell.rs:1030",
      "has": "pub fn on_event"
     }
    ],
