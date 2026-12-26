@@ -1154,3 +1154,92 @@ export const TONES = {
 };
 
 export const SNACK_TONES = TONES.snacks;
+
+export const AIM_TONES = {
+  wall: GEM.abyss,
+  wallPanel: "#1c1838",
+  wallTrim: GEM.indigo,
+  floor: "#2b2238",
+  floorA: "#30263f",
+  floorB: "#271f33",
+  mat: "#1d1b27",
+  cabinet: TONES.gear.ink,
+  surround: "#15151d",
+  red: TONES.gear.dartRed,
+  green: TONES.gear.dartGreen,
+  cream: TONES.gear.dartCream,
+  black: TONES.gear.dartBlack,
+  number: "#f2efe6",
+  light: "#fff4e0",
+  grass: "#5f9f6e",
+  grassLight: "#74b07f",
+  lane: "#eef2ea",
+  boss: "#c9b27a",
+  bossDeep: "#a88f58",
+  stand: "#7a5b3c",
+  faceGold: "#f6c33b",
+  faceRed: "#e0403c",
+  faceBlue: "#3aa0dc",
+  faceBlack: "#2a2a33",
+  faceWhite: "#f4f4ef",
+  flag: "#f6c33b",
+  pole: ITEM.steel,
+  skyTop: "#6d8fe0",
+  skyMid: "#a9c6f2",
+  skyLow: "#e7eefb",
+  hillFar: "#8fb5c4",
+  trunk: "#6b4f38",
+  shelter: "#e9edf3",
+  shelterRoof: GEM.indigo,
+  owner: BRAND.cyan,
+  engram: BRAND.pink,
+};
+
+export const DRIFT_TONES = {
+  winter: ["#f4f8ff", "#e6eefb"],
+  spring: ["#fff6e8", "#f3e7ff"],
+  summer: ["#fff2c9", "#f6f1e0"],
+  autumn: ["#d9803a", "#c45a2c", "#e3a94b"],
+} as const;
+
+export const PROP_TONES = {
+  chrome: ITEM.chrome,
+  tungsten: "#8c95a3",
+  tungstenDeep: "#5d6573",
+  shaft: "#2c3346",
+  carbon: "#30343f",
+  pile: ITEM.chrome,
+  nock: "#eef0f4",
+  cockVane: BRAND.warning,
+  riser: "#3b4157",
+  riserFace: "#566079",
+  riserAccent: BRAND.violet,
+  limb: "#2f3444",
+  limbFace: GEM.iris,
+  limbTip: "#e9ecf2",
+  grip: "#3b2f2a",
+  string: "#f1ede2",
+  serving: "#33333d",
+  sight: "#a3abb8",
+  sightDark: "#4a5164",
+  pin: BRAND.cyan,
+  stabiliser: "#323849",
+  weight: ITEM.chrome,
+  rest: "#e8eaef",
+  skin: "#e0b08f",
+  skinShade: "#c9967a",
+  nail: "#f0d2c0",
+  sleeve: "#262c40",
+  cuff: BRAND.cyan,
+};
+
+export const AIM_LIGHT = {
+  sky: "#e8e6ff",
+  ground: "#2a2440",
+  spot: "#fff2dc",
+  key: "#fff1e2",
+};
+
+export const TINTABLE = "#ffffff";
+
+export const BOW_SOFT = { toward: "#8d9db3", amount: 0.2 };

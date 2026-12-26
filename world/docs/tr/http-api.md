@@ -88,7 +88,7 @@ Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard ver
 | Yöntem ve yol | Görevi |
 |---|---|
 | `GET /api/game` | Oyun paneli: varsa süren oyun ve engramın açık teklifi. |
-| `POST /api/game` | Bir oyun başlatır: `{ kind, color?, conversation_id? }`; `kind` şunlardan biridir: `chess`, `dama`, `tavla`, `darts`, `pool`, `bowling`, `archery`. |
+| `POST /api/game` | Bir oyun başlatır: `{ kind, color?, conversation_id?, options? }`; `kind` şunlardan biridir: `chess`, `dama`, `tavla`, `darts`, `pool`, `bowling`, `archery`. `options` oyunun seçeneklerini taşır; şimdilik dartta `{ start: 301 }` ya da `{ start: 501 }`. |
 | `POST /api/game/move` | Senin hamlen ya da atışın: `{ text?, from?, to?, promo?, path?, aim? }`. Kurala aykırı hamle nedeniyle birlikte reddedilir. |
 | `POST /api/game/{verb}` | Süren oyunda `pause`, `resume`, `resign`, `roll` (tavla), `undo` ve `ask` (engrama yeniden sor). |
 | `POST /api/game/offers/{id}/{verb}` | Engramın oyun teklifini kabul eder ya da geri çevirir. |

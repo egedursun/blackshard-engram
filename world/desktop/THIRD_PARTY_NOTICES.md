@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 190 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 195 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1016,10 +1016,15 @@ The app ships 190 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/step-wood-2 | Footstep on a wooden plank floor | footsteps | Footsteps Wood Creaky Slippers | Artem_Zaitsev | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Artem_Zaitsev/sounds/835154/) |
 | sfx/step-wood-3 | Footstep on a wooden plank floor | footsteps | Footsteps Wood Creaky Slippers | Artem_Zaitsev | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Artem_Zaitsev/sounds/835154/) |
 | sfx/step-wood-4 | Footstep on a wooden plank floor | footsteps | Footsteps Wood Creaky Slippers | Artem_Zaitsev | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Artem_Zaitsev/sounds/835154/) |
+| sfx-games/arrow-hit | Arrow hitting a target | life | arrow_.hits_target.wav | cyoung510 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/cyoung510/sounds/521242/) |
+| sfx-games/arrow-nock | Arrow nock clicking onto a bowstring | life | CompoundBow_CloseTarget.wav | MHockett | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/MHockett/sounds/249160/) |
+| sfx-games/arrow-whoosh | Arrow whooshing past | life | S27-05 Five arrows whoosh by.wav | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/craigsmith/sounds/675821/) |
 | sfx/beer-cap | Bottle opener lifting a beer cap, with the hiss | life | Unsealing of a beer bottle | Selector | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Selector/sounds/400923/) |
 | sfx/bin-lid | Kitchen pedal bin lid closing | life | Pedal_dust_bin_opening_closing_lid_plastic_liner_bag.wav | nickmaysoundmusic | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/nickmaysoundmusic/sounds/503568/) |
 | sfx/bite | Crisp apple bite | life | apple-biting-chewing.aif | alienistcog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/alienistcog/sounds/124390/) |
 | sfx/book-close | Book closed | life | Page turns and book close/open | exterminat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/exterminat/sounds/164806/) |
+| sfx-games/bow-draw | Bow being drawn | life | Bow Drawn | Paveroux | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Paveroux/sounds/490556/) |
+| sfx-games/bow-release | Bowstring released (twang) | life | OWI_Bow string thwang.wav | matthewHoldenSound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/matthewHoldenSound/sounds/542559/) |
 | sfx-games/bowling-pins | Bowling ball hitting a few pins | life | Bowling Ball Hits Pins, Once | CHallSmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/CHallSmith/sounds/870830/) |
 | sfx-games/bowling-roll | Bowling ball rolling down the lane (loop) | life | SPRTInd-Int_BowlingBall_Zus_OwSfx_Loop | ZusIsKing | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/ZusIsKing/sounds/766870/) |
 | sfx-games/bowling-strike | Bowling ball striking a full rack | life | B_2 Bowling ball striking pins.wav | Yarmonics (recorded by Stuart Bowditch) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Yarmonics/sounds/441856/) |

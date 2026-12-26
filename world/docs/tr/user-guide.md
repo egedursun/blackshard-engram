@@ -149,15 +149,15 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 | Satranç | Klasik kurallar: şah mat, pat, üç kez tekrar, elli hamle kuralı ve yetersiz taş. |
 | Dama | Türk daması: düz ilerleme, zorunlu ve en uzun alış. |
 | Tavla | Zarları World atar; mars iki puandır. |
-| Dart | 301; turda üç dart, tam sıfırda biter; sıfırın altına inen tur sayılmaz. |
+| Dart | Gerçek 2,37 metrelik oche'den 301 ya da 501, turda üç dart; son dart bir çifte ya da iç boğaya düşmelidir. Sıfırın altına inmek, 1 bırakmak ya da sıfıra başka yoldan inmek turu sayılmaz yapar. |
 | Bilardo | 8 top, gruplar ve fauller. |
 | Bowling | 10 frame, strike ve spare. |
-| Okçuluk | 9 metre, 4 seri × 3 ok; eşitlikte daha çok iç 10 vuran kazanır. |
+| Okçuluk | World Archery set sistemiyle 50 metre: setler 3 oktur, seti kazanan 2, berabere biten sette ikisi de 1 set puanı alır, 6'ya ilk ulaşan kazanır; 5–5'te birer ok atılır ve merkeze yakın olan kazanır. Rüzgâr her sette değişir. |
 
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
 - İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
-- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır.
+- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Dart ve okçuluk panelde 3B oynanır: fareyi gezdirerek nişan alır, basılı tutarak gücü doldurur ya da yayı gerer ve bırakırsın; senin ve engramın her atışında bir insanın doğal el hatası vardır. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
 - Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
 
 <p align="center">

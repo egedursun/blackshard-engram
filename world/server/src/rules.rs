@@ -1,9 +1,11 @@
+pub mod archery;
 pub mod bar;
 pub mod beverages;
 pub mod books;
 pub mod bowling;
 pub mod calendar;
 pub mod chores;
+pub mod darts;
 pub mod games;
 pub mod greenhouse;
 pub mod meals;

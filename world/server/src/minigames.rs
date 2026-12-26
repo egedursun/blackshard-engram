@@ -339,11 +339,15 @@ impl Game {
     pub fn shoot(&mut self, aim: skill::Aim, more: skill::More, target: Option<&str>) -> Result<skill::Landed, GameWords> {
         let aim = skill::clean(self.kind, aim, target).ok_or(GameWords::BadAim)?;
         let engram = self.turn() == Some(Player::Engram);
-        let pull = skill::pull_of(self.kind);
-        let mut spread = skill::Fair { pull: &pull };
+        let mut spread = skill::Fair { pull: &skill::FAIR };
+        let by = self.turn().unwrap_or(Player::Owner);
+        if let Board::Darts(d) = &self.board {
+            let synced = darts::view::effective(self, d);
+            self.board = Board::Darts(synced);
+        }
         let landed = match &mut self.board {
-            Board::Darts(d) => skill::Landed::Dart(d.throw(aim, &mut spread)),
-            Board::Archery(a) => skill::Landed::Arrow(a.shoot(aim, &mut spread)),
+            Board::Darts(d) => skill::Landed::Dart(d.throw(aim, by, &mut spread)),
+            Board::Archery(a) => skill::Landed::Arrow(a.shoot(aim, by, &mut spread, crate::db::now_ms())),
             Board::Bowling(b) => skill::Landed::Ball(Box::new(b.bowl(aim, more, &mut spread, engram))),
             Board::Pool(p) => skill::Landed::Shot(Box::new(p.shoot(aim, more, &mut spread, engram)?)),
             _ => return Err(GameWords::BadAim),
@@ -381,7 +385,7 @@ impl Game {
             Board::Darts(d) => d.visits.iter().map(|v| v.hits.len()).sum::<usize>() + d.visit.len(),
             Board::Pool(p) => p.shots as usize,
             Board::Bowling(b) => b.cards.iter().flat_map(|c| c.frames.iter()).map(Vec::len).sum(),
-            Board::Archery(a) => a.ends.len() * crate::rules::minigames::ARCHERY_ARROWS + a.end.len(),
+            Board::Archery(a) => a.arrows(),
         }
     }
 
@@ -702,52 +706,6 @@ pub struct TavlaFrame {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct DartView {
-    pub x: f64,
-    pub y: f64,
-    pub points: u32,
-    pub ring: String,
-    pub number: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct DartVisit {
-    pub by: Player,
-    pub hits: Vec<DartView>,
-    pub bust: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct DartsView {
-    pub left: Vec<u32>,
-    pub visit: Vec<DartView>,
-    pub last: Option<DartVisit>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct ArrowView {
-    pub x: f64,
-    pub y: f64,
-    pub points: u32,
-    pub inner: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct ArcheryEnd {
-    pub by: Player,
-    pub arrows: Vec<ArrowView>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct ArcheryView {
-    pub totals: Vec<u32>,
-    pub end: Vec<ArrowView>,
-    pub last: Option<ArcheryEnd>,
-    pub ends: u32,
-    pub of: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct GameView {
     pub game_id: i64,
     pub kind: GameKind,
@@ -769,8 +727,8 @@ pub struct GameView {
     pub chess: Option<ChessView>,
     pub dama: Option<DamaView>,
     pub tavla: Option<TavlaView>,
-    pub darts: Option<DartsView>,
-    pub archery: Option<ArcheryView>,
+    pub darts: Option<darts::view::DartsView>,
+    pub archery: Option<archery::view::ArcheryView>,
     pub bowling: Option<bowling::BowlingView>,
     pub pool: Option<pool::PoolView>,
     pub created_at: i64,
