@@ -1,8 +1,12 @@
 import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
 import { mealOfInput } from "../items/meals";
-import { baseId, ITEMS, NEEDS, type Name } from "../names";
 import { snackOf, type Snack } from "../items/snacks";
+import wardrobe from "../protocol/wardrobe.json";
+import { baseId, ITEMS, NEEDS, worldTool, type Name } from "../names";
+import { trackById } from "../music/catalogue";
+import { PLAYER } from "../music/rules";
+import { channel, program } from "../tv/channels";
 import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
 import { beverage } from "../items/beverages";
@@ -16,7 +20,7 @@ export const ROOMS: Record<string, Name> = {
   kutuphane: { tr: "Kütüphane", en: "Library" },
   komuta: { tr: "Komuta", en: "Command room" },
   atolye: { tr: "Atölye", en: "Workshop" },
-  robot: { tr: "Robotlar", en: "Robot room" },
+  robot: { tr: "Robot odası", en: "Robot room" },
   inceleme: { tr: "İnceleme", en: "Review room" },
   gorusme: { tr: "Görüşme", en: "Meeting room" },
   lab: { tr: "Laboratuvar", en: "Lab" },
@@ -110,6 +114,7 @@ const TOOL_LINES: Record<string, Line> = {
   proactive_update: { tr: ["Uyanma zamanını değiştirdi", "Uyanma zamanını değiştirdi"], en: ["Changed when it wakes up", "Changed when it wakes up"] },
   chat_history: { tr: ["Sohbet geçmişinde aradı: “{x}”", "Sohbet geçmişine baktı"], en: ["Searched the chat history for “{x}”", "Looked back through the chat history"], keys: ["query"] },
   wake_settings: { tr: ["Uyanma ayarlarını düzenledi", "Uyanma ayarlarını düzenledi"], en: ["Adjusted its wake settings", "Adjusted its wake settings"] },
+  game: { tr: ["Seninle oynadığı oyunda sırasını oynadı", "Seninle oynadığı oyunda sırasını oynadı"], en: ["Took its turn in the game with you", "Took its turn in the game with you"] },
   task_create: { tr: ["Görev oluşturdu: “{x}”", "Bir görev oluşturdu"], en: ["Created a task: “{x}”", "Created a task"], keys: TITLE },
   task_update: { tr: ["Bir görevi güncelledi: “{x}”", "Bir görevi güncelledi"], en: ["Updated a task: “{x}”", "Updated a task"], keys: ["title", "status"] },
   task_list: { tr: ["Görevlere göz attı", "Görevlere göz attı"], en: ["Looked over the tasks", "Looked over the tasks"] },
@@ -120,7 +125,7 @@ const TOOL_LINES: Record<string, Line> = {
   trigger_delete: { tr: ["Bir tetikleyiciyi sildi", "Bir tetikleyiciyi sildi"], en: ["Removed a trigger", "Removed a trigger"] },
   agent_wait: { tr: ["Robotların raporunu bekledi", "Robotların raporunu bekledi"], en: ["Waited for the robots' report", "Waited for the robots' report"] },
   agent_stop: { tr: ["Bir robotu durdurdu", "Bir robotu durdurdu"], en: ["Stopped a robot", "Stopped a robot"] },
-  parent_message: { tr: ["Ajana ara mesaj gönderdi", "Ajana ara mesaj gönderdi"], en: ["Sent the agent a note", "Sent the agent a note"] },
+  parent_message: { tr: ["Engrama ara mesaj gönderdi", "Engrama ara mesaj gönderdi"], en: ["Sent the engram a note", "Sent the engram a note"] },
   agent_message: { tr: ["Bir robota mesaj gönderdi", "Bir robota mesaj gönderdi"], en: ["Sent a robot a message", "Sent a robot a message"] },
   agent_list: { tr: ["Robotlara baktı", "Robotlara baktı"], en: ["Checked on the robots", "Checked on the robots"] },
   agent_status: { tr: ["Robotların durumuna baktı", "Robotların durumuna baktı"], en: ["Checked the robots' progress", "Checked the robots' progress"] },
@@ -154,6 +159,8 @@ const TOOL_LINES: Record<string, Line> = {
   external_mcp: { tr: ["Dış bir hizmet kullandı", "Dış bir hizmet kullandı"], en: ["Used an outside service", "Used an outside service"] },
   codex: { tr: ["Codex'te çalıştı", "Codex'te çalıştı"], en: ["Worked in Codex", "Worked in Codex"] },
   result_page: { tr: ["Sonuçların sonraki sayfasını okudu", "Sonuçların sonraki sayfasını okudu"], en: ["Read the next page of results", "Read the next page of results"] },
+  live: { tr: ["Evrende ne yapacağını seçti", "Evrende ne yapacağını seçti"], en: ["Chose what to do in the world", "Chose what to do in the world"] },
+  activity: { tr: ["Etkinlik kaydında aradı: “{x}”", "Etkinlik kaydına baktı"], en: ["Searched its activity log for “{x}”", "Looked through its activity log"], keys: ["query", "q", "search"] },
 };
 
 const LIFE_LINES: Record<string, Name> = {
@@ -189,7 +196,18 @@ const LIFE_LINES: Record<string, Name> = {
   aquarium: { tr: "Balıkları besledi", en: "Fed the fish" },
   swing: { tr: "Asılı koltukta sallandı", en: "Swung in the hanging chair" },
   telescope: { tr: "Teleskopla gökyüzüne baktı", en: "Looked through the telescope" },
-  laundry: { tr: "Dönen çamaşırları izledi", en: "Watched the laundry spin" },
+  laundry: { tr: "Çamaşırları yıkadı", en: "Did the laundry" },
+  dishes: { tr: "Bulaşıkları yıkadı", en: "Washed the dishes" },
+  wipe_table: { tr: "Yemek masasını sildi", en: "Wiped the dining table" },
+  make_bed: { tr: "Yatağı topladı", en: "Made the bed" },
+  fold: { tr: "Çamaşırları katladı", en: "Folded the laundry" },
+  iron: { tr: "Çamaşırları ütüledi", en: "Ironed the laundry" },
+  trash: { tr: "Çöpü şuta attı", en: "Took the trash to the chute" },
+  sweep: { tr: "Salonu süpürdü", en: "Swept the living room" },
+  dust: { tr: "Tozları aldı", en: "Dusted the furniture" },
+  mop: { tr: "Yerleri sildi", en: "Mopped the floor" },
+  clean_bathroom: { tr: "Banyoyu temizledi", en: "Cleaned the bathroom" },
+  windows: { tr: "Camları sildi", en: "Cleaned the windows" },
   chess: { tr: "Kendi kendine satranç oynadı", en: "Played chess against itself" },
   game_chess: { tr: "Seninle satranç oynadı", en: "Played chess with you" },
   board_game: { tr: "Seninle oynamak için satranç masasına oturdu", en: "Sat at the chess table to play with you" },
@@ -213,11 +231,27 @@ const LIFE_LINES: Record<string, Name> = {
   planter: { tr: "Saksıları suladı", en: "Watered the planter" },
   nap: { tr: "Kestirdi", en: "Took a nap" },
   tv: { tr: "Televizyon izledi", en: "Watched TV" },
+  guitar: { tr: "Gitar çaldı", en: "Played the guitar" },
+  violin: { tr: "Keman çaldı", en: "Played the violin" },
+  piano: { tr: "Piyano çaldı", en: "Played the piano" },
+  harp: { tr: "Arp çaldı", en: "Played the harp" },
+  flute: { tr: "Flüt çaldı", en: "Played the flute" },
   cigarette: { tr: "Terasta sigara içti", en: "Smoked a cigarette on the terrace" },
   cigar: { tr: "Terasta puro içti", en: "Smoked a cigar on the terrace" },
   tea: { tr: "Semaverden çay içti", en: "Had tea from the samovar" },
   turkish_coffee: { tr: "Kumda Türk kahvesi pişirip içti", en: "Made Turkish coffee on hot sand" },
   ice_cream: { tr: "Terasta dondurma yedi", en: "Had ice cream on the terrace" },
+  face_wash: { tr: "Yüzünü yıkadı", en: "Washed their face" },
+  shave: { tr: "Tıraş oldu", en: "Shaved" },
+  beard_trim: { tr: "Sakalını düzeltti", en: "Trimmed their beard" },
+  hair_comb: { tr: "Saçını taradı", en: "Combed their hair" },
+  hair_dry: { tr: "Saçını fönle kuruttu", en: "Blow-dried their hair" },
+  face_mask: { tr: "Yüzüne maske yaptı", en: "Put on a face mask" },
+  cream: { tr: "Yüzüne krem sürdü", en: "Put cream on their face" },
+  makeup: { tr: "Makyaj yaptı", en: "Did their makeup" },
+  nail_clip: { tr: "Tırnaklarını kesti", en: "Clipped their nails" },
+  nail_polish: { tr: "Tırnaklarına oje sürdü", en: "Painted their nails" },
+  perfume: { tr: "Parfüm sıktı", en: "Put on perfume" },
   video_game: { tr: "Konsolda oyun oynadı", en: "Played a console game" },
   arcade: { tr: "Arcade makinesinde oynadı", en: "Played the arcade cabinet" },
   pinball: { tr: "Pinball oynadı", en: "Played pinball" },
@@ -229,6 +263,12 @@ const LIFE_LINES: Record<string, Name> = {
   robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
   robot_lift_down: { tr: "Depoya indi", en: "Went down to storage" },
+  "read.bed": { tr: "Yatakta kitap okudu", en: "Read a book in bed" },
+  "nap.sofa": { tr: "Köşe koltukta kestirdi", en: "Napped on the corner sofa" },
+  "nap.armchair": { tr: "Tekli koltukta kestirdi", en: "Napped in the armchair" },
+  "nap.swivel_chair": { tr: "Döner koltukta kestirdi", en: "Napped in the swivel chair" },
+  "nap.hanging_chair": { tr: "Asılı koltukta kestirdi", en: "Napped in the hanging chair" },
+  "nap.window_seat": { tr: "Seyir koltuğunda kestirdi", en: "Napped in the window seat" },
 };
 
 const LIFE_NOW: Record<string, Name> = {
@@ -262,7 +302,18 @@ const LIFE_NOW: Record<string, Name> = {
   aquarium: { tr: "Balıkları besliyor", en: "Feeding the fish" },
   swing: { tr: "Asılı koltukta sallanıyor", en: "Swinging in the hanging chair" },
   telescope: { tr: "Teleskopla gökyüzüne bakıyor", en: "Looking through the telescope" },
-  laundry: { tr: "Dönen çamaşırları izliyor", en: "Watching the laundry spin" },
+  laundry: { tr: "Çamaşır yıkıyor", en: "Doing the laundry" },
+  dishes: { tr: "Bulaşık yıkıyor", en: "Washing the dishes" },
+  wipe_table: { tr: "Yemek masasını siliyor", en: "Wiping the dining table" },
+  make_bed: { tr: "Yatağı topluyor", en: "Making the bed" },
+  fold: { tr: "Çamaşır katlıyor", en: "Folding laundry" },
+  iron: { tr: "Ütü yapıyor", en: "Ironing" },
+  trash: { tr: "Çöpü şuta götürüyor", en: "Taking the trash to the chute" },
+  sweep: { tr: "Süpürüyor", en: "Sweeping" },
+  dust: { tr: "Toz alıyor", en: "Dusting" },
+  mop: { tr: "Yer siliyor", en: "Mopping the floor" },
+  clean_bathroom: { tr: "Banyoyu temizliyor", en: "Cleaning the bathroom" },
+  windows: { tr: "Camları siliyor", en: "Cleaning the windows" },
   chess: { tr: "Kendi kendine satranç oynuyor", en: "Playing chess against itself" },
   board_game: { tr: "Satranç masasında seninle oynuyor", en: "Playing with you at the chess table" },
   darts_game: { tr: "Dart tahtasında seninle oynuyor", en: "Playing darts with you" },
@@ -279,11 +330,39 @@ const LIFE_NOW: Record<string, Name> = {
   planter: { tr: "Saksıları suluyor", en: "Watering the planter" },
   nap: { tr: "Kestiriyor", en: "Napping" },
   tv: { tr: "Televizyon izliyor", en: "Watching TV" },
+  guitar: { tr: "Gitar çalıyor", en: "Playing the guitar" },
+  violin: { tr: "Keman çalıyor", en: "Playing the violin" },
+  piano: { tr: "Piyano çalıyor", en: "Playing the piano" },
+  harp: { tr: "Arp çalıyor", en: "Playing the harp" },
+  flute: { tr: "Flüt çalıyor", en: "Playing the flute" },
   cigarette: { tr: "Terasta sigara içiyor", en: "Smoking a cigarette on the terrace" },
   cigar: { tr: "Terasta puro içiyor", en: "Smoking a cigar on the terrace" },
   tea: { tr: "Semaverden çay içiyor", en: "Having tea from the samovar" },
   turkish_coffee: { tr: "Kumda Türk kahvesi pişiriyor", en: "Making Turkish coffee on hot sand" },
   ice_cream: { tr: "Terasta dondurma yiyor", en: "Having ice cream on the terrace" },
+  cryo_in: { tr: "Kriyo kapsülüne giriyor", en: "Going into the cryo pod" },
+  cryo_out: { tr: "Kriyo kapsülünden çıkıyor", en: "Coming out of the cryo pod" },
+  robot_dock_out: { tr: "Yuvasından çıkıyor", en: "Leaving its bay" },
+  robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Coming up the lift" },
+  robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
+  robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  "read.bed": { tr: "Yatakta kitap okuyor", en: "Reading a book in bed" },
+  "nap.sofa": { tr: "Köşe koltukta kestiriyor", en: "Napping on the corner sofa" },
+  "nap.armchair": { tr: "Tekli koltukta kestiriyor", en: "Napping in the armchair" },
+  "nap.swivel_chair": { tr: "Döner koltukta kestiriyor", en: "Napping in the swivel chair" },
+  "nap.hanging_chair": { tr: "Asılı koltukta kestiriyor", en: "Napping in the hanging chair" },
+  "nap.window_seat": { tr: "Seyir koltuğunda kestiriyor", en: "Napping in the window seat" },
+  face_wash: { tr: "Yüzünü yıkıyor", en: "Washing their face" },
+  shave: { tr: "Tıraş oluyor", en: "Shaving" },
+  beard_trim: { tr: "Sakalını düzeltiyor", en: "Trimming their beard" },
+  hair_comb: { tr: "Saçını tarıyor", en: "Combing their hair" },
+  hair_dry: { tr: "Saçını fönle kurutuyor", en: "Blow-drying their hair" },
+  face_mask: { tr: "Yüzüne maske yapıyor", en: "Putting on a face mask" },
+  cream: { tr: "Yüzüne krem sürüyor", en: "Putting cream on their face" },
+  makeup: { tr: "Makyaj yapıyor", en: "Doing their makeup" },
+  nail_clip: { tr: "Tırnaklarını kesiyor", en: "Clipping their nails" },
+  nail_polish: { tr: "Tırnaklarına oje sürüyor", en: "Painting their nails" },
+  perfume: { tr: "Parfüm sıkıyor", en: "Putting on perfume" },
   video_game: { tr: "Konsolda oyun oynuyor", en: "Playing a console game" },
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
@@ -292,6 +371,13 @@ const LIFE_NOW: Record<string, Name> = {
   table_tennis: { tr: "Masa tenisi oynuyor", en: "Playing table tennis" },
   foosball: { tr: "Langırt oynuyor", en: "Playing foosball" },
 };
+
+const BARE_VARIANTS = ["exercise"];
+
+function lineOf(table: Record<string, Name>, head: string, variant: string | null): Name | undefined {
+  if (!variant) return undefined;
+  return table[`${head}.${variant}`] ?? (BARE_VARIANTS.includes(head) ? table[variant] : undefined);
+}
 
 const OTHER: Line = { tr: ["Bir araç kullandı: {x}", "Bir araç kullandı"], en: ["Used a tool: {x}", "Used a tool"] };
 const OUTSIDE: Line = { tr: ["Dış bir hizmet kullandı: {x}", "Dış bir hizmet kullandı"], en: ["Used an outside service: {x}", "Used an outside service"] };
@@ -392,7 +478,7 @@ function toolLine(r: Pick<ActivityRecord, "name" | "input">, lang: Lang): string
     const word = lang === "tr" ? label : `a ${label.toLocaleLowerCase("en-GB")}`;
     return fill(CREATE, lang, argOf(r.input, ["title", "name"]), { k: word });
   }
-  const line = TOOL_LINES[id];
+  const line = TOOL_LINES[id] ?? TOOL_LINES[worldTool(r.name) ?? ""];
   if (line) return fill(line, lang, line.keys ? argOf(r.input, line.keys) : null);
   if (id.startsWith("codex")) return fill(TOOL_LINES.codex, lang, null);
   if (id.includes("__")) {
@@ -462,7 +548,100 @@ function eatenOf(r: Pick<ActivityRecord, "name" | "input">): Snack | null {
   return s && s.menu === head ? s : null;
 }
 
-function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
+export const DRESSED: Record<Lang, { now: string; cut: string; restyle: string; restyleCut: string; on: string; off: string; hair: string; beard: string; body: string; skin: string; eyes: string }> = {
+  tr: { now: "Giyiniyor", cut: "Giyinmeye başladı", restyle: "Görünüşünü değiştiriyor", restyleCut: "Görünüşünü değiştirmeye başladı", on: "Giyindi", off: "Çıkardı", hair: "Saç", beard: "Sakal", body: "Beden", skin: "Ten", eyes: "Göz" },
+  en: { now: "Getting dressed", cut: "Started getting dressed", restyle: "Changing its look", restyleCut: "Started changing its look", on: "Got dressed", off: "Took off", hair: "Hair", beard: "Beard", body: "Body", skin: "Skin", eyes: "Eyes" },
+};
+
+const RESTYLED = new Set(["body", "build", "skin", "eyes", "hair", "beard"]);
+
+type Named = { id: string; tr: string; en: string };
+type Change = { part: string; value: string };
+
+function named(all: Named[], id: unknown, lang: Lang): string | null {
+  const n = all.find((x) => x.id === id);
+  return n ? n[lang] : null;
+}
+
+function changeIn(text: string | null | undefined): Change[] | null {
+  const v = parse(text ?? null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const list = (v as Record<string, unknown>).change;
+  if (!Array.isArray(list)) return null;
+  return list.flatMap((t) => {
+    if (typeof t !== "string" || !t.includes("=")) return [];
+    const at = t.indexOf("=");
+    return [{ part: t.slice(0, at), value: t.slice(at + 1) }];
+  });
+}
+
+function changesOf(r: { input: string | null; result?: string | null }): Change[] {
+  return changeIn(r.result) ?? changeIn(r.input) ?? [];
+}
+
+function wornWords(token: string, lang: Lang): string {
+  const [piece, colour] = token.split("/");
+  const p = named(wardrobe.pieces, piece, lang) ?? piece;
+  const c = colour ? named(wardrobe.colours, colour, lang) : null;
+  return c ? `${c} ${p}` : p;
+}
+
+function styledWords(token: string, styles: Named[], lang: Lang): string | null {
+  const [id, colour] = token.split("/");
+  const style = named(styles, id, lang);
+  if (!style) return null;
+  const c = id === "bald" || id === "none" ? null : named(wardrobe.hair_colours, colour, lang);
+  return c ? `${style}, ${c}` : style;
+}
+
+export function dressedLine(changes: Change[], lang: Lang): string | null {
+  const L = DRESSED[lang];
+  const on: string[] = [];
+  const off: string[] = [];
+  const out: string[] = [];
+  let hair: string | null = null;
+  let beard: string | null = null;
+  let body: string | null = null;
+  let build: string | null = null;
+  let skin: string | null = null;
+  let eyes: string | null = null;
+  for (const c of changes) {
+    if (c.part === "body") body = named(wardrobe.bodies, c.value, lang);
+    else if (c.part === "build") build = named(wardrobe.builds, c.value, lang);
+    else if (c.part === "skin") skin = named(wardrobe.skins, c.value, lang);
+    else if (c.part === "eyes") eyes = named(wardrobe.eyes, c.value, lang);
+    else if (c.part === "hair") hair = styledWords(c.value, wardrobe.hair_styles, lang);
+    else if (c.part === "beard") beard = styledWords(c.value, wardrobe.beards, lang);
+    else {
+      const value = c.value.replace(/^\+/, "");
+      if (value.startsWith("-")) off.push(named(wardrobe.pieces, value.slice(1), lang) ?? value.slice(1));
+      else on.push(wornWords(value, lang));
+    }
+  }
+  const shape = [body, build].filter((x): x is string => !!x);
+  if (shape.length) out.push(`${L.body}: ${shape.join(", ")}`);
+  if (skin) out.push(`${L.skin}: ${skin}`);
+  if (eyes) out.push(`${L.eyes}: ${eyes}`);
+  if (on.length) out.push(`${L.on}: ${on.join(", ")}`);
+  if (off.length) out.push(`${L.off}: ${off.join(", ")}`);
+  if (hair) out.push(`${L.hair}: ${hair}`);
+  if (beard) out.push(`${L.beard}: ${beard}`);
+  return out.length ? out.join(" · ") : null;
+}
+
+function wardrobeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; result?: string | null }, lang: Lang): string | null {
+  if (r.name.split(".")[0] !== "wardrobe") return null;
+  const changes = changesOf(r);
+  if (!changes.length) return null;
+  const restyle = changes.every((c) => RESTYLED.has(c.part));
+  if (r.status === "running" || r.status === "walking") return DRESSED[lang][restyle ? "restyle" : "now"];
+  if (r.status === "cut") return DRESSED[lang][restyle ? "restyleCut" : "cut"];
+  return dressedLine(changes, lang);
+}
+
+function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null; result?: string | null }, lang: Lang): string {
+  const dressed = wardrobeLine(r, lang);
+  if (dressed) return dressed;
   const poured = pouredLine(r, lang);
   if (poured) return poured;
   const eaten = eatenOf(r);
@@ -472,7 +651,8 @@ function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string 
   if (meal) return meal;
   const variant = tail ?? variantOf(r.input);
   const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;
-  const found = (variant && (table[variant] ?? LIFE_LINES[variant])) || table[head] || LIFE_LINES[head];
+  const seat = r.item ? (house.items.find((i) => i.item === r.item || i.id === r.item)?.item ?? null) : null;
+  const found = lineOf(table, head, variant) ?? lineOf(LIFE_LINES, head, variant) ?? lineOf(table, head, seat) ?? lineOf(LIFE_LINES, head, seat) ?? table[head] ?? LIFE_LINES[head];
   return found ? found[lang] : (LIFE_LINES[r.name]?.[lang] ?? fill(OTHER, lang, null));
 }
 
@@ -503,11 +683,37 @@ export function bookOf(r: { input: string | null; result?: string | null }, lang
   return bookIn(r.result, lang) ?? bookIn(r.input, lang);
 }
 
-export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null }, lang: Lang): string {
+type Shown = { input: string | null; result?: string | null };
+
+function fieldOf(text: string | null | undefined, key: string): string | null {
+  const v = parse(text ?? null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const x = (v as Record<string, unknown>)[key];
+  return typeof x === "string" && x ? x : null;
+}
+
+const SHOWN: Record<string, (r: Shown, lang: Lang) => string | null> = {
+  [PLAYER.activity]: (r) => trackById(fieldOf(r.input, PLAYER.trackKey) ?? fieldOf(r.result, PLAYER.trackKey))?.title ?? null,
+  tv: (r, lang) => {
+    const c = channel(fieldOf(r.result, "channel") ?? fieldOf(r.input, "channel") ?? "");
+    const p = program(c, fieldOf(r.result, "program") ?? "");
+    return p?.name[lang] ?? c?.name[lang] ?? null;
+  },
+};
+
+function shownOf(r: Pick<ActivityRecord, "name"> & Shown, lang: Lang): string | null {
+  const read = SHOWN[r.name.split(".")[0]];
+  const x = read ? read(r, lang) : null;
+  return x ? shorten(x) : null;
+}
+
+export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null; item?: string | null }, lang: Lang): string {
   const isTool = r.kind === "tool" && !LIFE_LINES[r.name];
   const base = isTool ? toolLine(r, lang) : lifeLine(r, lang);
   const book = isTool ? null : bookOf(r, lang);
-  const line = book ? (book.point === null ? BOOK_LINE[lang].title : BOOK_LINE[lang].point).replace("{line}", base).replace("{t}", book.title).replace("{p}", String(book.point)) : base;
+  const shown = isTool || book ? null : shownOf(r, lang);
+  const titled = shown ? BOOK_LINE[lang].title.replace("{line}", base).replace("{t}", shown) : base;
+  const line = book ? (book.point === null ? BOOK_LINE[lang].title : BOOK_LINE[lang].point).replace("{line}", base).replace("{t}", book.title).replace("{p}", String(book.point)) : titled;
   return r.actor === "robot" ? `${ROBOT[lang]} ${lowerFirst(line, lang)}` : line;
 }
 
@@ -552,3 +758,5 @@ export function dayLabel(at: number, now: number, lang: Lang): string {
 export function timeOf(ms: number, lang: Lang, seconds = false): string {
   return new Date(ms).toLocaleTimeString(lang === "tr" ? "tr-TR" : "en-GB", seconds ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
 }
+
+export const TOLD_KINDS: ReadonlySet<string> = new Set(Object.keys(LIFE_LINES));

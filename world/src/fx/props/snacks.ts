@@ -3,6 +3,7 @@ import { FLUSH, G, M, mat, put, type V3 } from "../../items/kit";
 import { SNACKS, kindOf, coverOf, type Snack } from "../../items/snacks";
 import { SNACK_TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const SNACK_SIZE = {
   pouch: { w: 0.11, h: 0.15, d: 0.045, strip: 0.024 },
@@ -113,7 +114,7 @@ export function pieceInto(parent: THREE.Object3D, s: Snack, shape: string, p: Pi
       break;
     case "pistachio":
       ball(o, 0.0085, food(T.shell, 0.7), p, [1, 0.72, 1.3]);
-      put(o, G.sphere(0.006, 10, 8), food(P, 0.5), [0, 0.004, -0.002], { scale: [1, 0.6, 1.2] });
+      put(o, G.sphere(0.006, 10, 8), food(P, 0.5), [0, 0.004, -0.002], { rot: [0, Math.PI / 8, 0], scale: [1, 0.6, 1.2] });
       break;
     case "hazelnut":
       ball(o, 0.009, gloss(P), p);
@@ -126,7 +127,7 @@ export function pieceInto(parent: THREE.Object3D, s: Snack, shape: string, p: Pi
     }
     case "seed":
       ball(o, 0.0055, food(P, 0.5), p, [1, 0.45, 1.8]);
-      if (s.id === "sunflower_seeds") put(o, G.box(0.0016, 0.0026, 0.016), food(T.seedStripe), [0, 0.001, 0]);
+      if (s.id === "sunflower_seeds") put(o, G.box(0.0016, 0.0026, 0.016), food(T.seedStripe), [0, 0.0018, 0]);
       break;
     case "pea":
       ball(o, 0.0078, food(P, 0.75), p);
@@ -666,7 +667,7 @@ function treat(s: Snack): THREE.Group {
     }
     case "cotton": {
       put(o, G.ico(0.032, 2), mat(P, { rough: 1 }), [0, 0, -0.1], { name: "prop.tip" });
-      for (let i = 0; i < 5; i++) put(o, G.ico(0.02, 1), mat(lighter(P, 0.25), { rough: 1 }), [Math.cos(i * 1.26) * 0.022, Math.sin(i * 1.26) * 0.022, -0.092]);
+      for (let i = 0; i < 5; i++) put(o, G.ico(0.02, 1), mat(lighter(P, 0.25), { rough: 1 }), [Math.cos(i * 1.26) * 0.022, Math.sin(i * 1.26) * 0.022, -0.092], { rot: [0.3 + i * 0.7, i * 1.1, 0.2] });
       put(o, G.cyl(0.003, 0.003, 0.09, 8), food(A, 0.7), [0, 0, -0.035], { rot: [Math.PI / 2, 0, 0], name: "prop.handle" });
       return o;
     }
@@ -746,8 +747,11 @@ function trapezoid(y0: number, y1: number, w0: number, w1: number, bulge: number
   const sh = new THREE.Shape();
   sh.moveTo(-w0, y0);
   sh.lineTo(-w1, y1);
-  if (bulge > 0) sh.quadraticCurveTo(0, y1 + bulge, w1, y1);
-  else sh.lineTo(w1, y1);
+  if (bulge > 0) {
+    sh.lineTo(-w1 / 2, y1 + bulge / 2);
+    sh.lineTo(w1 / 2, y1 + bulge / 2);
+  }
+  sh.lineTo(w1, y1);
   sh.lineTo(w0, y0);
   sh.lineTo(-w0, y0);
   return sh;
@@ -849,3 +853,5 @@ export const PROPS: Record<string, PropBuild> = Object.fromEntries(
 export function snackProp(o: THREE.Object3D): SnackProp {
   return (o.userData.snack as SnackProp | undefined) ?? { grip: [0, 0, 0], open: [0, 0, 0], span: 0 };
 }
+
+addProps(PROPS);

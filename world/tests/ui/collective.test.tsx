@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MessageView } from "../../src/protocol";
 import { LangContext } from "../../src/ui/i18n";
 import { CollectiveApiContext, type CollectiveApi, type CollectiveState, type OfferView, type TalkMessage } from "../../src/ui/chat/collective/api";
-import { ContactFrame } from "../../src/ui/chat/collective/contact-frame";
+import { ContactFrame, entriesOf } from "../../src/ui/chat/collective/contact-frame";
 import { CollectiveNote } from "../../src/ui/chat/collective/talk-parts";
 import { fullTime } from "../../src/ui/chat/clock";
 import { msg, rig, settle, snapshot } from "./rig";
@@ -407,5 +407,111 @@ describe("The contact frame", () => {
     };
     expect(walk(COLLECTIVE_WORDS.en, COLLECTIVE_WORDS.tr, "")).toEqual([]);
     expect(walk(COLLECTIVE_WORDS.tr, COLLECTIVE_WORDS.en, "")).toEqual([]);
+  });
+});
+
+const MIRROR = Object.values(import.meta.glob<string>("../../server/src/mirror.rs", { query: "?raw", import: "default", eager: true }))[0];
+
+const SERVER_KINDS = [...new Set([...MIRROR.matchAll(/(?:view\.kind = |kind: )"(\w+)"\.into\(\)/g)].map((m) => m[1]))].sort();
+
+type Place = "reply" | "sent" | "typed" | "offer" | "problem";
+
+const PLACES: Record<string, Place> = { reply: "reply", agent: "sent", typed: "typed", offer: "offer", decision: "offer", dropped: "problem", notice: "problem" };
+
+const TYPED = { tr: "iyi geceler aşkım", en: "good night, my love" };
+const BUBBLE = "max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-brand-violet/[0.2] to-brand-violet/[0.1] px-4 py-2.5 text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]";
+
+function kindMessage(kind: string, id: number): MessageView {
+  const base = reply().collective!;
+  const role = kind === "reply" ? "engram" : kind === "agent" ? "agent" : kind === "typed" ? "person" : "notice";
+  return reply({
+    message_id: id,
+    seq: id,
+    role,
+    text: kind === "typed" ? TYPED.tr : `${kind} text`,
+    collective: { ...base, kind, files: [], offer_id: null, state: kind === "offer" || kind === "decision" ? "accepted" : null, sent: kind === "agent" ? [{ text: "Merhaba", message_id: "t1", files: 0 }] : [] },
+  } as Partial<MessageView>);
+}
+
+function warned(el: Element): boolean {
+  return [el, ...el.querySelectorAll("*")].some((n) => String(n.getAttribute("class") ?? "").includes("warning"));
+}
+
+function kindNote(kind: string, lang: "tr" | "en" = "tr") {
+  return render(
+    <LangContext.Provider value={lang}>
+      <CollectiveApiContext.Provider value={fakeApi(stateOf())}>
+        <CollectiveNote kind={kind} state={kind === "offer" || kind === "decision" ? "accepted" : ""} cause={null} text={kind === "typed" ? TYPED[lang] : `${kind} text`} name="Ayşe" at={Date.UTC(2026, 11, 26, 21, 40)} />
+      </CollectiveApiContext.Provider>
+    </LangContext.Provider>,
+  ).container;
+}
+
+describe("Every Collective kind World can receive has its own place, and only a real problem looks like one", () => {
+  it("the kinds the mirror writes are exactly the kinds the UI places", () => {
+    expect(SERVER_KINDS.length).toBeGreaterThan(0);
+    expect(SERVER_KINDS).toEqual(Object.keys(PLACES).sort());
+  });
+
+  it("the contact dialog puts each kind in its place and never turns a reply, a sent line or a typed message into a note", () => {
+    const sides = entriesOf(SERVER_KINDS.map((k, i) => kindMessage(k, i + 1)), CHAT, []).map((e) => [e.side === "note" ? e.kind : e.text === TYPED.tr ? "typed" : e.side === "reply" ? "reply" : "agent", e.side]);
+    expect(Object.fromEntries(sides)).toEqual({ reply: "reply", agent: "sent", typed: "typed", offer: "note", decision: "note", dropped: "note", notice: "note" });
+  });
+
+  for (const lang of ["tr", "en"] as const) {
+    it(`each kind that becomes a note has its own markup, and only a dropped message or a Collective notice is a warning (${lang})`, () => {
+      for (const kind of SERVER_KINDS.filter((k) => PLACES[k] !== "reply" && PLACES[k] !== "sent")) {
+        const view = kindNote(kind, lang);
+        const place = PLACES[kind];
+        if (place === "problem") {
+          expect(warned(view), kind).toBe(true);
+          expect(view.querySelector(`[data-notice="${kind}"] svg`), kind).not.toBeNull();
+        } else {
+          expect(warned(view), kind).toBe(false);
+        }
+        if (place === "offer") expect(view.querySelector("[data-offer-note]"), kind).not.toBeNull();
+        if (place === "typed") {
+          expect(view.querySelector("[data-typed]")!.textContent).toContain(COLLECTIVE_WORDS[lang].world.typed);
+          expect(view.querySelector("[data-typed]")!.textContent).toContain(TYPED[lang]);
+          expect(view.querySelector("svg")).toBeNull();
+          expect(view.querySelector('[role="status"]')).toBeNull();
+        }
+      }
+    });
+
+    it(`a message the owner typed in BlackShard reads as theirs in the contact dialog, with BlackShard's bubble and the label, never as a warning (${lang})`, async () => {
+      const input = JSON.stringify({ to: PEER, specters: ["expert"], message: "Merhaba", price: 1 });
+      const result = JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: CHAT });
+      const typed = { ...kindMessage("typed", 9), text: TYPED[lang], created_at: Date.UTC(2026, 11, 26, 21, 40) };
+      const view = shown(fakeApi(stateOf()), <ContactFrame input={input} result={result} running={false} failed={false} at={1} messages={[reply(), typed]} />, lang);
+      fireEvent.click(await waitFor(() => view.container.querySelector("[data-contact-frame] button") as HTMLElement));
+      const entry = await waitFor(() => document.querySelector('[data-contact-dialog] [data-entry="typed"]') as HTMLElement);
+      expect(entry).not.toBeNull();
+      expect(document.querySelectorAll('[data-contact-dialog] [data-entry="note"]').length).toBe(0);
+      expect(entry.querySelector("p")!.textContent).toContain(COLLECTIVE_WORDS[lang].world.typed);
+      expect(entry.querySelector("time[data-clock]")).not.toBeNull();
+      const bubble = [...entry.querySelectorAll("div")].find((d) => d.className === BUBBLE)!;
+      expect(bubble.textContent).toContain(TYPED[lang]);
+      expect(BLACKSHARD["../../../src/pages/chat/message-row.tsx"]).toContain(`<div className="${BUBBLE}">`);
+      expect(BLACKSHARD["../../../src/pages/chat/message-row.tsx"]).toContain('<Markdown text={text} breaks className="text-[14.5px] leading-[1.65] text-foreground" />');
+      expect(bubble.firstElementChild!.className).toContain("text-[14.5px] leading-[1.65] text-foreground");
+      expect(warned(entry)).toBe(false);
+      expect(entry.querySelector("svg")).toBeNull();
+      view.unmount();
+    });
+  }
+
+  it("in the world chat a typed message is the person's own message, not a notice", async () => {
+    await chat(fakeApi(stateOf()), [kindMessage("typed", 8)]);
+    expect(row(8).getAttribute("data-role")).toBe("person");
+    expect(row(8).textContent).toContain(TYPED.tr);
+    expect(row(8).querySelector("[data-notice]")).toBeNull();
+    expect(warned(row(8))).toBe(false);
+  });
+
+  it("a kind World doesn't know yet shows its text calmly, not as a warning", () => {
+    const view = kindNote("someday");
+    expect(view.textContent).toContain("someday text");
+    expect(warned(view)).toBe(false);
   });
 });

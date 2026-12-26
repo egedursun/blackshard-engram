@@ -59,6 +59,13 @@ describe("World's Collective components are BlackShard's markup", () => {
     });
   }
 
+  it("TypedMessage is BlackShard's own message: the bubble of its UserMessage under the label line of its transcript", () => {
+    const mine = classes(body(source(`${WORLD}talk-parts.tsx`), "TypedMessage"));
+    const theirs = [...classes(source(`${BS}pages/chat/message-row.tsx`)), ...classes(body(source(`${BS}components/chat/collective/transcript-dialog.tsx`), "TranscriptDialog"))];
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.filter((c) => !theirs.includes(c))).toEqual([]);
+  });
+
   it("never cuts a name, an amount or a state short on either side", () => {
     const cut = PAIRS.flatMap(({ blackshard, world }) =>
       [blackshard, world].flatMap(([file, name]) => classes(body(source(file), name)).filter((c) => c.split(/\s+/).some((t) => t === "truncate" || t.endsWith(":truncate"))).map((c) => `${file} ${name}: ${c}`)),

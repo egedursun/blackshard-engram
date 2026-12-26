@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, type ReactNode } from "react";
-import { Hand, Loader2, Sparkles, SquarePen } from "lucide-react";
+import { Hand, Loader2, Sparkles, SquarePen, UserRound } from "lucide-react";
 
 import { cn } from "../utils";
 import { RowMenu, type RowMenuItem } from "../row-menu";
@@ -18,6 +18,7 @@ export const SessionItem = memo(function SessionItem({
   timeIso,
   badge,
   preview,
+  speaker,
   unread = false,
   unreadLabel = "",
   waiting = false,
@@ -37,6 +38,7 @@ export const SessionItem = memo(function SessionItem({
   timeIso: string;
   badge?: string;
   preview?: string;
+  speaker?: { name: string; note: string; learned: boolean };
   unread?: boolean;
   unreadLabel?: string;
   waiting?: boolean;
@@ -86,6 +88,13 @@ export const SessionItem = memo(function SessionItem({
               <span aria-hidden="true">·</span>
               <span className="text-brand-lavender/90">{selfLabel}</span>
             </>
+          )}
+          {speaker && (
+            <span data-row-speaker className="flex min-w-0 items-center gap-1" title={speaker.note}>
+              <span aria-hidden="true">·</span>
+              <UserRound className={cn("size-3 shrink-0", speaker.learned ? "text-muted-foreground/70" : "text-brand-lavender")} aria-hidden="true" />
+              <span className="truncate">{speaker.name}</span>
+            </span>
           )}
           {badge && (
             <span data-badge className="rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">

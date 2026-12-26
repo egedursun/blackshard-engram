@@ -100,9 +100,9 @@ export function StatusCard({ name, photo, about, doing, tone = "calm", waitingIc
         </span>
         <div className="min-w-0 flex-1">
           <div data-engram-line className="flex min-w-0 flex-wrap items-center gap-x-2">
-            <p className="flex max-w-full flex-1 items-baseline gap-1.5" title={about}>
-              <span data-engram-name className="shrink-0 text-[14px] leading-5 font-semibold text-foreground">{name}</span>
-              {about && <span className="min-w-0 truncate text-[11px] leading-5 text-muted-foreground">{about}</span>}
+            <p className="flex max-w-full flex-auto flex-wrap items-baseline gap-x-1.5" title={about ? `${name} · ${about}` : name}>
+              <span data-engram-name className="max-w-full shrink-0 text-[14px] leading-5 font-semibold text-foreground [overflow-wrap:anywhere]">{name}</span>
+              {about && <span data-engram-about className="max-w-full min-w-0 truncate text-[11px] leading-5 text-muted-foreground">{about}</span>}
             </p>
             {robots && (
               <Tip content={robotTitles?.length ? robotTitles.join(" · ") : null} align="end">

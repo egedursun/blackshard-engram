@@ -8,6 +8,7 @@ import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../fac
 import { add3, body, bump, held, lerp3, spotOf, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { bow, FADE, fadeIn, grip, inStep, own, pivot, show, showFace, sm, stepTrack, turned } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const SYNTH = {
   glass: { x: 0.23, z: 0.195 },
@@ -299,7 +300,7 @@ export function synthFx(live: Live) {
   const water = live.parts("synth.water");
   const tap = live.parts("glow.tap");
   const w = live.place.w - 0.02;
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 10), fxMat("#22d3ee", 1.6, 0.9));
+  const stream = new THREE.Mesh(Facet.cylinder(0.009, 0.009, 1, 10), fxMat("#22d3ee", 1.6, 0.9));
   stream.name = "fx.stream";
   stream.position.set(w / 2 - 0.16, 0, live.place.d / 2 - 0.05 - 0.06);
   live.overlay.add(stream);
@@ -382,14 +383,14 @@ export function coffeeFx(live: Live) {
     });
   };
   place("rest");
-  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.033, 0.004, 20), new THREE.MeshStandardMaterial({ color: "#5a3a26", roughness: 0.3 }));
+  const liquid = new THREE.Mesh(Facet.cylinder(0.036, 0.033, 0.004, 20), new THREE.MeshStandardMaterial({ color: "#5a3a26", roughness: 0.3 }));
   liquid.name = "fx.coffee";
   live.overlay.add(liquid);
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 8), new THREE.MeshStandardMaterial({ color: "#6b4226", roughness: 0.3 }));
+  const stream = new THREE.Mesh(Facet.cylinder(0.004, 0.004, 1, 8), new THREE.MeshStandardMaterial({ color: "#6b4226", roughness: 0.3 }));
   stream.name = "fx.coffee.stream";
   live.overlay.add(stream);
   const steam = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), fxMat("#c4b5fd", 0.9, 0.55));
+    const m = new THREE.Mesh(Facet.ball(0.02), fxMat("#c4b5fd", 0.9, 0.55));
     m.name = "fx.steam";
     m.castShadow = false;
     live.overlay.add(m);
