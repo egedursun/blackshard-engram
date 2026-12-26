@@ -1,8 +1,10 @@
+use crate::choices;
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
+use crate::path::distance;
 use crate::protocol::Point;
 use crate::rules::music::TRACK_KEY;
-use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
+use crate::rules::{games, Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
 use crate::text::{left_half, life_words, music_words, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
@@ -12,6 +14,7 @@ pub const MUSIC: &str = "music";
 pub const NAP: &str = "nap";
 pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
+pub const BAR: &str = "bar";
 pub const TV: &str = "tv";
 
 pub const LIFE: [(&str, &str, &str, bool); 7] = [
@@ -32,7 +35,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 35] = [
+pub const LEISURE: [(&str, &str); 43] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -45,6 +48,7 @@ pub const LEISURE: [(&str, &str); 35] = [
     ("handheld", "armchair"),
     ("read", "bookshelf"),
     ("wine", "wine_corner"),
+    ("bar", "bar_counter"),
     ("wardrobe", "wardrobe"),
     ("mirror", "mirror"),
     ("aquarium", "aquarium"),
@@ -68,15 +72,41 @@ pub const LEISURE: [(&str, &str); 35] = [
     ("tea", "samovar"),
     ("turkish_coffee", "sand_stove"),
     ("ice_cream", "ice_cream_counter"),
+    ("video_game", "game_console"),
+    ("pool", "pool_table"),
+    ("darts", "dartboard"),
+    ("foosball", "foosball_table"),
+    ("table_tennis", "ping_pong_table"),
+    ("arcade", "arcade_cabinet"),
+    ("pinball", "pinball_machine"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
-pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
+pub const BOARD_GAME: &str = "board_game";
+
+pub const STAGED: [(&str, &str); 1] = [(BOARD_GAME, "chess_table")];
+
+pub fn is_staged(name: &str) -> bool {
+    STAGED.iter().any(|(k, _)| *k == name)
+}
+
+pub const STOPS: [(&str, &[(&str, bool)]); 9] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
     ("read.bed", &[("bed", true)]),
     ("wine", &[("wine_corner", false), ("wine_corner", true)]),
+    (
+        "bar",
+        &[
+            ("bar_counter", false),
+            ("bar_counter", true),
+            ("bar_counter", true),
+            ("bar_counter", true),
+            ("bar_counter", true),
+            ("bar_counter", true),
+        ],
+    ),
     ("chess", &[("chess_table", false), ("chess_table", true)]),
     ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
     ("turkish_coffee", &[("sand_stove", false), ("sand_stove", true), ("sand_stove", false)]),
@@ -116,7 +146,13 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         item,
         short: false,
     });
-    life.chain(leisure).chain(asked)
+    let staged = STAGED.iter().map(|(name, item)| Kind {
+        name,
+        class: Class::Leisure,
+        item,
+        short: false,
+    });
+    life.chain(leisure).chain(asked).chain(staged)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -134,15 +170,11 @@ pub fn is_leisure(name: &str) -> bool {
     kind(name).is_some_and(|k| k.class == Class::Leisure)
 }
 
-pub fn variant(name: &str) -> Option<&'static str> {
-    EXERCISES.iter().map(|(v, _)| *v).find(|v| *v == name)
-}
-
 pub fn variant_key(name: &str) -> &'static str {
     if name == MUSIC {
         TRACK_KEY
     } else {
-        EXERCISE
+        choices::key(name).unwrap_or(EXERCISE)
     }
 }
 
@@ -159,9 +191,11 @@ pub fn music_pick(asked: Option<&str>, seed: i64) -> Option<&'static str> {
 }
 
 pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
+    if let Some(item) = variant.and_then(|v| choices::item_of(name, v)) {
+        return Some(item);
+    }
     if name == EXERCISE {
-        let v = variant?;
-        return EXERCISES.iter().find(|(e, _)| *e == v).map(|(_, item)| *item);
+        return None;
     }
     if name == NAP {
         return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
@@ -180,15 +214,23 @@ pub fn read_spot(variant: Option<&str>) -> Option<&'static str> {
 
 pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
-        Some(v) if name == EXERCISE || name == NAP => format!("{name}.{v}"),
+        Some(v) if name == NAP || choices::moves(name, v) => format!("{name}.{v}"),
         Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
+        Some(games::DUEL) if crate::games::is_duel(name) => format!("{name}.{}", games::DUEL),
         _ => name.to_string(),
     }
+}
+
+pub fn robot_anim(name: &str) -> String {
+    format!("{name}.{}", games::ROBOT_SIDE)
 }
 
 pub fn base_ms(name: &str) -> u64 {
     if name == NAP {
         return RULES.nap_minutes * 60 * 1000;
+    }
+    if is_staged(name) {
+        return crate::rules::minigames::STAGE_MS;
     }
     LIFE_MS
         .iter()
@@ -211,6 +253,7 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         SLEEP => Some((rules.minutes_min, rules.sleep_minutes_max)),
         EXERCISE => Some((rules.minutes_min, rules.exercise_minutes_max)),
         NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
+        _ if crate::games::is_game(name) => Some((games::MINUTES_MIN, games::MINUTES_MAX)),
         _ => None,
     }
 }
@@ -342,10 +385,14 @@ impl Recent {
     }
 }
 
-pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules) -> Option<(&'static str, &'static Item)> {
+pub fn is_long(name: &str, rules: &Rules) -> bool {
+    base_ms(name) > rules.leisure_long_ms
+}
+
+pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules, here: Option<Point>, long_ok: bool) -> Option<(&'static str, &'static Item)> {
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
-        if recent.kinds.contains(name) {
+        if recent.kinds.contains(name) || (!long_ok && is_long(name, rules)) {
             continue;
         }
         let base = leisure_weight(name, hour);
@@ -361,7 +408,11 @@ pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules)
         } else {
             1000
         };
-        choices.push(((*name, spot), base * room));
+        let near = here.map_or(1000, |p| {
+            let away = (distance(p, point(spot.stand)) * 1000.0).round() as u64;
+            rules.leisure_near_mm * 1000 / (rules.leisure_near_mm + away)
+        });
+        choices.push(((*name, spot), base * room * near));
     }
     let elsewhere = choices.iter().any(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
     if elsewhere {
@@ -370,8 +421,12 @@ pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules)
     rng.weighted(&choices)
 }
 
-pub fn pick_leisure(last: Option<&str>, roll: usize) -> &'static str {
-    let choices: Vec<&'static str> = LEISURE.iter().map(|(k, _)| *k).filter(|k| Some(*k) != last).collect();
+pub fn pick_leisure(last: Option<&str>, roll: usize, long_ok: bool) -> &'static str {
+    let choices: Vec<&'static str> = LEISURE
+        .iter()
+        .map(|(k, _)| *k)
+        .filter(|k| Some(*k) != last && (long_ok || !is_long(k, &RULES)))
+        .collect();
     choices[roll % choices.len()]
 }
 
@@ -445,7 +500,7 @@ pub fn parse_iso(text: &str) -> Option<i64> {
     let y: i64 = parts.next()?.parse().ok()?;
     let m: i64 = parts.next()?.parse().ok()?;
     let d: i64 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+    if parts.next().is_some() || !(0..=crate::rules::ISO_YEAR_MAX).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
         return None;
     }
     let (clock, offset) = match time.find(['Z', 'z', '+', '-']) {
@@ -464,7 +519,11 @@ pub fn parse_iso(text: &str) -> Option<i64> {
         Some(sign) => {
             let rest = &offset[1..];
             let (oh, om) = rest.split_once(':').unwrap_or((rest.get(..2)?, rest.get(2..).unwrap_or("0")));
-            let total = oh.parse::<i64>().ok()? * 60 + om.parse::<i64>().ok().unwrap_or(0);
+            let (oh, om) = (oh.parse::<i64>().ok()?, om.parse::<i64>().ok().unwrap_or(0));
+            let total = oh * 60 + om;
+            if !(0..=59).contains(&om) || !(0..=crate::rules::ISO_OFFSET_MINUTES_MAX).contains(&total) {
+                return None;
+            }
             if sign == '-' {
                 -total
             } else {
@@ -538,6 +597,21 @@ fn reason_words(reason: Option<&str>) -> (&'static str, &'static str) {
     }
 }
 
+fn drink_words(variant: Option<&str>) -> (String, String) {
+    match variant.and_then(crate::rules::bar::drink_of) {
+        Some(d) => (d.tr.to_string(), d.en.to_string()),
+        None => {
+            let (tr, en) = life_words(LifeWords::SomeDrink);
+            (tr.to_string(), en.to_string())
+        }
+    }
+}
+
+fn article(noun: &str) -> String {
+    let an = noun.chars().next().is_some_and(|c| "aeiouAEIOU".contains(c));
+    format!("{} {noun}", if an { "an" } else { "a" })
+}
+
 fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
     if t.kind != TV || t.status != "done" || words.is_some() {
         return None;
@@ -559,8 +633,17 @@ fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Stri
     )
 }
 
+fn played_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if !crate::games::is_game(&t.kind) || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let played = crate::games::Played::parse(t.shown.as_deref()?)?;
+    crate::games::told(&played).map(|line| vec![line])
+}
+
 fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
+        .or_else(|| played_lines(t, words))
         .or_else(|| read_lines(t, words))
         .unwrap_or_else(|| told_line(t, words).into_iter().collect())
 }
@@ -583,6 +666,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (_, w) => w,
     };
     let (rt, re) = reason_words(t.reason.as_deref());
+    if let Some(s) = eaten(t) {
+        return Some(snack_line(s, words, (rt, re)));
+    }
     let half = left_half(&t.kind).filter(|_| t.status == "cut");
     let (words, past) = match (words, half) {
         (LifeWords::Cut, Some(h)) => (LifeWords::HalfCut, h),
@@ -599,9 +685,33 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
         None => (past, p.noun),
     };
-    let tr = fill(tt, past.0, noun.0, minutes, rt, pt);
-    let en = fill(te, past.1, noun.1, minutes, re, pe);
+    let (dtr, den) = drink_words(t.variant.as_deref());
+    let tr = fill(tt, past.0, noun.0, minutes, rt, pt).replace("{drink}", &dtr);
+    let en = fill(te, past.1, noun.1, minutes, re, pe)
+        .replace("{a_drink}", &article(&den))
+        .replace("{drink}", &den);
     Some((capital_tr(&tr), capital(&en)))
+}
+
+pub fn eaten(t: &Told) -> Option<&'static crate::rules::snacks::Snack> {
+    let id = choices::named(&t.kind, t.variant.as_deref()?)?;
+    crate::rules::snacks::snack_of(id)
+}
+
+fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::snacks::{said, SnackWords};
+    match words {
+        LifeWords::Cut => said(SnackWords::Left, s),
+        LifeWords::Interrupted => said(SnackWords::LeftForJob, s),
+        _ => {
+            let (pt, pe) = said(SnackWords::Ate, s);
+            let (nt, ne) = said(SnackWords::Noun, s);
+            let (tt, te) = life_words(words);
+            let tr = fill(tt, &pt, &nt, 0, reason.0, "");
+            let en = fill(te, &pe, &ne, 0, reason.1, "");
+            (capital_tr(&tr), capital(&en))
+        }
+    }
 }
 
 fn read_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
@@ -895,9 +1005,103 @@ mod tests {
     }
 
     #[test]
+    fn a_snack_or_fruit_is_told_by_name_with_its_source_its_move_and_the_accusative_when_left_half_eaten() {
+        let told_as = |kind: &str, status: &str, variant: Option<&str>, words: Option<LifeWords>| {
+            let mut t = told(kind, status, false, false, 30_000);
+            t.variant = variant.map(str::to_string);
+            told_line(&t, words).unwrap()
+        };
+        assert_eq!(
+            told_as("snack", "done", Some("turkish_delight"), None),
+            ("Mutfakta lokum yedim.".to_string(), "I ate Turkish delight in the kitchen.".to_string())
+        );
+        assert_eq!(told_as("fruit", "done", Some("banana"), None).1, "I ate a banana in the kitchen.");
+        assert_eq!(told_as("fruit", "done", Some("apple"), None).1, "I ate an apple in the kitchen.");
+        assert_eq!(
+            told_as("snack", "cut", Some("turkish_delight"), None),
+            (
+                "Mutfakta lokumu yarıda bıraktım.".to_string(),
+                "I left my Turkish delight in the kitchen half-eaten.".to_string()
+            )
+        );
+        assert_eq!(told_as("snack", "cut", Some("yogurt"), None).0, "Mutfakta yoğurdu yarıda bıraktım.");
+        assert_eq!(
+            told_as("fruit", "cut", Some("cherries"), Some(LifeWords::Interrupted)).0,
+            "Bu iş gelince mutfakta kirazı yarıda bıraktım."
+        );
+        assert_eq!(
+            told_as("snack", "cancelled", Some("popcorn"), None).0,
+            "Sıradaki mutfaktaki patlamış mısır iptal oldu."
+        );
+        assert_eq!(
+            told_as("snack", "done", None, None),
+            ("Buzdolabından bir şey atıştırdım.".to_string(), "I had a snack from the fridge.".to_string())
+        );
+        assert_eq!(told_as("snack", "done", Some("banana"), None).0, "Buzdolabından bir şey atıştırdım.");
+        assert_eq!(item_of("snack", Some("potato_chips")), Some(crate::rules::snacks::PANTRY));
+        assert_eq!(item_of("snack", Some("yogurt")), Some("fridge"));
+        assert_eq!(item_of("fruit", Some("banana")), Some("kitchen_island"));
+        assert_eq!(item_of("snack", None), Some("fridge"));
+        assert_eq!(anim_of("snack", Some("yogurt")), "snack.yogurt");
+        assert_eq!(anim_of("snack", Some("banana")), "snack");
+        assert_eq!(anim_of("coffee", Some("yogurt")), "coffee");
+        assert_eq!(base_ms("snack"), 30_000);
+        assert_eq!(base_ms("fruit"), 30_000);
+        assert_eq!(affects("snack"), crate::rules::NONE_AFFECTED);
+        for s in crate::rules::snacks::SNACKS {
+            let kind = s.menu.as_str();
+            let id = anim_of(kind, Some(s.id));
+            let a = crate::anims::get(&id).unwrap_or_else(|| panic!("{id}"));
+            assert_eq!(a.item.as_deref(), item_of(kind, Some(s.id)), "{id}");
+            for status in ["done", "cut", "cancelled"] {
+                let (tr, en) = told_as(kind, status, Some(s.id), None);
+                assert!(tr.contains(if status == "cut" { s.acc } else { s.tr }) && en.contains(s.en), "{tr} / {en}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_bar_plays_one_move_per_drink_and_tells_which_drink_was_made_and_drunk() {
+        assert_eq!(item_of("bar", Some("negroni")), Some("bar_counter"));
+        assert_eq!(anim_of("bar", Some("negroni")), "bar.negroni");
+        assert_eq!(anim_of("wine", Some("negroni")), "wine");
+        assert!(is_leisure("bar") && crate::drunk::is_alcohol("bar"));
+        let made = |variant: Option<&str>| {
+            let mut t = told("bar", "done", false, false, 240_000);
+            t.variant = variant.map(str::to_string);
+            told_line(&t, None).unwrap()
+        };
+        assert_eq!(
+            made(Some("negroni")),
+            (
+                "Barda negroni hazırlayıp içtim.".to_string(),
+                "I made myself a negroni at the bar and drank it.".to_string()
+            )
+        );
+        assert_eq!(made(Some("aperol_spritz")).1, "I made myself an Aperol spritz at the bar and drank it.");
+        assert_eq!(made(Some("pina_colada")).0, "Barda piña colada hazırlayıp içtim.");
+        assert_eq!(
+            made(None),
+            (
+                "Barda bir içki hazırlayıp içtim.".to_string(),
+                "I made myself a drink at the bar and drank it.".to_string()
+            )
+        );
+        let mut cut = told("bar", "cut", false, false, 60_000);
+        cut.variant = Some("whisky".into());
+        assert_eq!(
+            told_line(&cut, None).unwrap(),
+            ("Bardaki viski yarıda kaldı.".to_string(), "My whisky at the bar was cut short.".to_string())
+        );
+        for d in crate::rules::bar::DRINKS {
+            assert!(crate::anims::get(&anim_of("bar", Some(d.id))).is_some(), "{}", d.id);
+        }
+    }
+
+    #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 43);
+        assert_eq!(all.len(), 52);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -1127,7 +1331,7 @@ mod tests {
         let mut last = None;
         let mut seen = std::collections::HashSet::new();
         for roll in 0..2000 {
-            let next = pick_leisure(last, random_below(1000) + roll);
+            let next = pick_leisure(last, random_below(1000) + roll, true);
             assert_ne!(Some(next), last);
             seen.insert(next);
             last = Some(next);
@@ -1135,7 +1339,7 @@ mod tests {
         assert_eq!(seen.len(), LEISURE.len(), "every pastime comes up");
         for (name, _) in LEISURE {
             for roll in 0..LEISURE.len() {
-                assert_ne!(pick_leisure(Some(name), roll), name);
+                assert_ne!(pick_leisure(Some(name), roll, true), name);
             }
         }
     }

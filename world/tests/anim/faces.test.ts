@@ -3,6 +3,7 @@ import { MOVES } from "../../src/anim/kits";
 import { bodiesFor, itemsFor } from "./harness";
 import { ENCLOSED, pending } from "./pending";
 import { FACE_VIEW } from "../../src/scene/face";
+import { FACE_PHASES } from "./face-phases";
 import { VIEW, seen, staged } from "./view";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
@@ -35,4 +36,18 @@ describe("the item a character works never hides the head and torso from the liv
       expect(problems).toEqual([]);
     });
   }
+});
+
+describe("a face turned away for part of a loop is a reasoned phase of one move", () => {
+  it("lists a reason and a real part of the loop for every phase exception", () => {
+    for (const [id, p] of Object.entries(FACE_PHASES)) {
+      const m = MOVES.find((x) => x.id === id);
+      expect(m, id).toBeTruthy();
+      expect(p.reason.length, id).toBeGreaterThan(20);
+      const ts = Array.from({ length: Math.ceil(m!.loop * VIEW.fps) }, (_, i) => i / VIEW.fps);
+      const share = ts.filter((t) => p.during(t)).length / ts.length;
+      expect(share, id).toBeGreaterThan(0);
+      expect(share, id).toBeLessThan(1);
+    }
+  });
 });

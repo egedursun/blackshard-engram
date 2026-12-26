@@ -101,7 +101,7 @@ pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            if pull(&app, &data).await {
+            if crate::kept::step("collective_incoming", &data.profile_id, pull(&app, &data)).await.unwrap_or(false) {
                 wake_next_hour(&app, &data);
             }
             let again = with_desk(&data.profile_id, |d| {
@@ -216,7 +216,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
         let app = app.clone();
         let data = Arc::clone(data);
         tauri::async_runtime::spawn(async move {
-            if run_owner(&app, &data, &turn).await.is_err() {
+            if crate::kept::run("collective_owner_turn", &data.profile_id, run_owner(&app, &data, &turn)).await.is_err() {
                 if let Ok(conn) = data.conn() {
                     let _ = threads::set_state(&conn, &turn.id, "queued", None, crate::commands::now_ms());
                 }
@@ -252,7 +252,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
         let app = app.clone();
         let data = Arc::clone(data);
         tauri::async_runtime::spawn(async move {
-            if let Err(e) = begin(&app, &data, &incoming).await {
+            if let Err(e) = crate::kept::run("collective_incoming_turn", &data.profile_id, begin(&app, &data, &incoming)).await {
                 eprintln!("collective incoming {}: {e}", incoming.id);
                 if let Some(state) = app.try_state::<AppState>() {
                     if let Ok(me) = Me::of(&state, &data) {

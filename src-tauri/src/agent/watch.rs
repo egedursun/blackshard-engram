@@ -83,7 +83,12 @@ impl Watches {
             running.insert(id.clone(), (spec.clone(), token.clone()));
             let (app, data, lang) = (app.clone(), Arc::clone(data), crate::i18n::current());
             tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
-                run(app, data, id, spec, token).await;
+                let profile = data.profile_id.clone();
+                if crate::kept::step("watch", &profile, run(app.clone(), data, id.clone(), spec, token)).await.is_none() {
+                    if let Some(state) = app.try_state::<AppState>() {
+                        state.triggers.watches.finished(&profile, &id);
+                    }
+                }
             }));
         }
     }

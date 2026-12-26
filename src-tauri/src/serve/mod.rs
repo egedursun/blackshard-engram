@@ -17,6 +17,7 @@ pub mod mcp;
 pub mod openai;
 pub mod stdio;
 pub mod store;
+pub mod waiting;
 mod speech;
 mod transcriptions;
 
@@ -88,6 +89,7 @@ struct Running {
     cancel: CancellationToken,
     stats: Arc<Stats>,
     limiter: Arc<Limiter>,
+    waiting: bool,
 }
 
 #[derive(Default)]
@@ -103,6 +105,7 @@ pub struct Server {
     errors: Mutex<HashMap<String, String>>,
     app: OnceLock<AppHandle>,
     gate: tokio::sync::Mutex<()>,
+    knocks: Mutex<HashMap<String, i64>>,
 }
 
 struct Ctx<R: tauri::Runtime = tauri::Wry> {
@@ -197,7 +200,7 @@ impl Server {
 
     pub async fn sync(&self, state: &AppState) -> AppResult<()> {
         let open = state.open_runtimes();
-        let gone: Vec<String> = lock(&self.running).keys().filter(|owner| !open.iter().any(|r| r.data.profile_id == **owner)).cloned().collect();
+        let gone: Vec<String> = lock(&self.running).iter().filter(|(owner, r)| !r.waiting && !open.iter().any(|o| o.data.profile_id == **owner)).map(|(owner, _)| owner.clone()).collect();
         for owner in gone {
             self.stop_profile(&owner);
         }
@@ -208,7 +211,63 @@ impl Server {
                 outcome = result;
             }
         }
+        self.wait_locked(state).await;
         outcome
+    }
+
+    pub async fn wait_locked(&self, state: &AppState) {
+        if let Some(app) = self.app.get().cloned() {
+            self.wait_with(app, state).await;
+        }
+    }
+
+    pub(crate) async fn wait_with<R: tauri::Runtime>(&self, app: AppHandle<R>, state: &AppState) {
+        let _gate = self.gate.lock().await;
+        let open: Vec<String> = state.open_runtimes().iter().map(|r| r.data.profile_id.clone()).collect();
+        for profile in state.list_profiles().unwrap_or_default().into_iter().filter(|p| !open.contains(&p.id)) {
+            if lock(&self.running).contains_key(&profile.id) {
+                continue;
+            }
+            let Some(spot) = waiting::remembered(&state.users_root, &profile.id) else { continue };
+            if self.port_owner(spot.port, &profile.id).is_some() {
+                continue;
+            }
+            let ip = if spot.lan { IpAddr::V4(Ipv4Addr::UNSPECIFIED) } else { IpAddr::V4(Ipv4Addr::LOCALHOST) };
+            let Ok(listener) = waiting::bind(SocketAddr::new(ip, spot.port), true).await else { continue };
+            let router = waiting::routes(app.clone(), profile.id.clone());
+            let (tx, rx) = oneshot::channel::<()>();
+            tauri::async_runtime::spawn(async move {
+                let _ = axum::serve(listener, router).with_graceful_shutdown(async move {
+                    let _ = rx.await;
+                }).await;
+            });
+            let config = Config { enabled: true, port: spot.port, lan: spot.lan, ..Config::default() };
+            lock(&self.running).insert(profile.id, Running { config, shutdown: Some(tx), cancel: CancellationToken::new(), stats: Arc::default(), limiter: Arc::default(), waiting: true });
+        }
+    }
+
+    pub fn knock(&self, owner: &str, headers: &HeaderMap) {
+        if !waiting::from_world(headers) {
+            return;
+        }
+        let fresh = !self.world_waiting(owner);
+        lock(&self.knocks).insert(owner.to_string(), now_ms());
+        let Some(app) = self.app.get().cloned().filter(|_| fresh) else { return };
+        crate::alerts::emit_global(&app, crate::state::PROFILES_EVENT, ());
+        let owner = owner.to_string();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.world_wait_ms() as u64)).await;
+                if !app.state::<AppState>().serve.world_waiting(&owner) {
+                    crate::alerts::emit_global(&app, crate::state::PROFILES_EVENT, ());
+                    break;
+                }
+            }
+        });
+    }
+
+    pub fn world_waiting(&self, owner: &str) -> bool {
+        lock(&self.knocks).get(owner).is_some_and(|at| now_ms() - at < crate::rules::LOCAL.world_wait_ms())
     }
 
     pub async fn sync_profile(&self, state: &AppState, data: &Arc<crate::user_data::UserData>) -> AppResult<()> {
@@ -221,13 +280,17 @@ impl Server {
         let owner = data.profile_id.clone();
         let config = self.config_for(state, data)?;
         let binding = |c: Config| Config { mcp_mode: McpMode::Persona, ..c };
-        let current = lock(&self.running).get(&owner).map(|r| binding(r.config));
+        let was_waiting = lock(&self.running).get(&owner).is_some_and(|r| r.waiting);
+        let current = lock(&self.running).get(&owner).filter(|r| !r.waiting).map(|r| binding(r.config));
         let wanted = config.enabled.then(|| binding(config));
-        if current == wanted {
+        if current == wanted && !was_waiting {
             return Ok(());
         }
         self.stop_profile(&owner);
-        let Some(config) = wanted else { return Ok(()) };
+        let Some(config) = wanted else {
+            waiting::forget(&state.users_root, &owner);
+            return Ok(());
+        };
         if let Some(other) = self.port_owner(config.port, &owner) {
             let message = self.taken_message(state, config.port, &other);
             lock(&self.errors).insert(owner, message.clone());
@@ -235,7 +298,7 @@ impl Server {
             return Err(AppError::Validation(message));
         }
         let ip = if config.lan { IpAddr::V4(Ipv4Addr::UNSPECIFIED) } else { IpAddr::V4(Ipv4Addr::LOCALHOST) };
-        let listener = match tokio::net::TcpListener::bind(SocketAddr::new(ip, config.port)).await {
+        let listener = match waiting::bind(SocketAddr::new(ip, config.port), was_waiting).await {
             Ok(l) => l,
             Err(e) => {
                 let message = if e.kind() == std::io::ErrorKind::AddrInUse { crate::t!("core.serve.port_in_use", port = config.port) } else { crate::t!("core.serve.bind_failed", detail = e) };
@@ -258,21 +321,21 @@ impl Server {
             port: config.port,
             sessions: Arc::default(),
         };
-        let hooks: Router<Ctx<R>> = Router::new().route("/hooks/{token}", post(hook::<R>));
-        let router = routes(hooks, config, ctx);
+        let router = routes(hooks(&ctx), config, ctx);
         let (tx, rx) = oneshot::channel::<()>();
         tauri::async_runtime::spawn(async move {
             let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move {
                 let _ = rx.await;
             }).await;
         });
-        lock(&self.running).insert(owner, Running { config, shutdown: Some(tx), cancel, stats, limiter });
+        waiting::remember(&state.users_root, &owner, config);
+        lock(&self.running).insert(owner, Running { config, shutdown: Some(tx), cancel, stats, limiter, waiting: false });
         self.notify();
         Ok(())
     }
 
     pub fn webhook_base(&self, profile: &str) -> Option<String> {
-        let config = lock(&self.running).get(profile).map(|r| r.config)?;
+        let config = lock(&self.running).get(profile).filter(|r| !r.waiting).map(|r| r.config)?;
         if config.lan {
             if let Some(ip) = lan_ip() {
                 return Some(format!("http://{ip}:{}", config.port));
@@ -345,7 +408,34 @@ fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) 
         let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard::<R>));
         router = router.merge(mcp_router);
     }
-    router.fallback(not_found).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx)
+    router.fallback(not_found).layer(axum::middleware::from_fn_with_state(ctx.clone(), key_first::<R>)).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx)
+}
+
+fn hooks<R: tauri::Runtime>(ctx: &Ctx<R>) -> Router<Ctx<R>> {
+    Router::new().route("/hooks/{token}", post(hook::<R>)).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), hook_first::<R>))
+}
+
+fn carries_body(method: &Method) -> bool {
+    method != Method::GET && method != Method::HEAD && method != Method::OPTIONS
+}
+
+async fn key_first<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if carries_body(request.method()) && request.uri().path().starts_with("/v1/") {
+        if let Err(e) = authorize(&ctx, request.headers(), 0).await {
+            return error_response(&e);
+        }
+    }
+    next.run(request).await
+}
+
+async fn hook_first<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, axum::extract::Path(token): axum::extract::Path<String>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let known = token.len() == 64
+        && token.chars().all(|c| c.is_ascii_hexdigit())
+        && ctx.app.state::<AppState>().runtime(&ctx.owner).is_some_and(|r| r.data.conn().ok().and_then(|c| crate::agent::triggers::by_token(&c, &token).ok().flatten()).is_some_and(|t| t.enabled));
+    if !known {
+        return not_found().await;
+    }
+    next.run(request).await
 }
 
 const MCP_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "::1", "host.docker.internal"];
@@ -367,6 +457,9 @@ fn mcp_cost(body: &[u8]) -> usize {
 
 async fn mcp_guard<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let (mut parts, body) = request.into_parts();
+    if let Err(e) = authorize(&ctx, &parts.headers, 0).await {
+        return error_response(&e);
+    }
     let bytes = if parts.method == Method::POST {
         match axum::body::to_bytes(body, MAX_BODY_BYTES).await {
             Ok(b) => b,
@@ -440,13 +533,30 @@ fn unavailable(message: String) -> RequestError {
     RequestError::new(503, "server_error", "unavailable", message)
 }
 
+fn unavailable_from(e: AppError) -> RequestError {
+    match e {
+        AppError::Validation(m) | AppError::Model(m) => unavailable(m),
+        other => {
+            eprintln!("serve_unavailable kind={}", other.code());
+            unavailable(crate::t!("core.serve.internal_error"))
+        }
+    }
+}
+
+fn signed_out() -> RequestError {
+    unavailable(crate::t!("core.serve.signed_out"))
+}
+
 async fn not_found() -> Response {
     error_response(&RequestError::new(404, "invalid_request_error", "not_found", crate::t!("core.serve.not_found")))
 }
 
 async fn authorize<R: tauri::Runtime>(ctx: &Ctx<R>, headers: &HeaderMap, cost: usize) -> Result<(Arc<crate::user_data::UserData>, String), RequestError> {
     let state = ctx.app.state::<AppState>();
-    let data = state.runtime(&ctx.owner).map(|r| Arc::clone(&r.data)).ok_or_else(|| unavailable(crate::t!("core.serve.signed_out")))?;
+    let data = state.runtime(&ctx.owner).map(|r| Arc::clone(&r.data)).ok_or_else(|| {
+        state.serve.knock(&ctx.owner, headers);
+        signed_out()
+    })?;
     let invalid = || RequestError::new(401, "invalid_request_error", "invalid_api_key", crate::t!("core.serve.invalid_key"));
     let secret = headers
         .get(header::AUTHORIZATION)
@@ -460,8 +570,8 @@ async fn authorize<R: tauri::Runtime>(ctx: &Ctx<R>, headers: &HeaderMap, cost: u
         store::authorize(&conn, &secret, now_ms())
     })
     .await
-    .map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?
-    .map_err(|e| RequestError::new(500, "server_error", "internal", e.to_string()))?;
+    .map_err(internal)?
+    .map_err(internal)?;
     match access {
         Access::Denied => Err(invalid()),
         Access::Expired => Err(RequestError::new(401, "invalid_request_error", "expired_api_key", crate::t!("core.serve.expired_key"))),
@@ -547,8 +657,37 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
     }
 }
 
-fn internal(e: impl std::fmt::Display) -> RequestError {
-    RequestError::new(500, "server_error", "internal", e.to_string())
+trait FailureKind {
+    fn kind(&self) -> &'static str;
+}
+
+impl FailureKind for AppError {
+    fn kind(&self) -> &'static str {
+        self.code()
+    }
+}
+
+impl FailureKind for &AppError {
+    fn kind(&self) -> &'static str {
+        self.code()
+    }
+}
+
+impl FailureKind for std::io::Error {
+    fn kind(&self) -> &'static str {
+        "io"
+    }
+}
+
+impl FailureKind for tauri::Error {
+    fn kind(&self) -> &'static str {
+        "task"
+    }
+}
+
+fn internal(e: impl FailureKind) -> RequestError {
+    eprintln!("serve_internal kind={}", e.kind());
+    RequestError::new(500, "server_error", "internal", crate::t!("core.serve.internal_error"))
 }
 
 fn image_extension(mime: &str) -> &'static str {
@@ -593,7 +732,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     let state = ctx.app.state::<AppState>();
     let metadata = parsed.metadata.clone();
     let options = parsed.options;
-    let mut settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
+    let mut settings = crate::chat::load_settings(&data).map_err(unavailable_from)?;
     if let Some(effort) = &options.effort {
         settings.effort = effort.clone();
     }
@@ -605,7 +744,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     }
     let specter = match options.overrides.specter.as_deref().filter(|s| !s.is_empty()) {
         Some(_) => {
-            let conn = data.conn().map_err(|e| unavailable(e.to_string()))?;
+            let conn = data.conn().map_err(unavailable_from)?;
             let chosen = crate::specters::chat_choice(&conn, &settings).map_err(|e| match e {
                 AppError::Validation(message) => RequestError::invalid("invalid_parameter", message),
                 other => unavailable(other.to_string()),
@@ -614,18 +753,18 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
         }
         None => None,
     };
-    let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(|e| unavailable(e.to_string()))?;
-    let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(|e| unavailable(e.to_string()))?;
+    let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(unavailable_from)?;
+    let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(unavailable_from)?;
     let (speaker, mut keep) = match parsed.user.clone() {
         Some(user) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
         None => {
-            let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(|e| unavailable(e.to_string()))?;
+            let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(unavailable_from)?;
             let cell = crate::agent::SpeakerCell::bound(known.clone(), false, scope, key);
             let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
             (cell, Some(keep))
         }
     };
-    let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
+    let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(unavailable_from)?;
     speaker.set_work(Some(work));
     speaker.set_specters(specter.map(|id| vec![id]));
     speaker.set_asks(options.questions && !options.tools_off);
@@ -635,7 +774,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     let caller = crate::agent::Caller::Api(Arc::clone(&speaker));
     let route = crate::tools::server::route(caller.clone());
     speaker.set_route(Some(route.id().to_string()));
-    let mut backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
+    let mut backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(unavailable_from)?;
     if options.tools_off {
         match &mut backend {
             Backend::Claude { tools_url, .. } | Backend::Codex { tools_url, .. } | Backend::Grok { tools_url, .. } => *tools_url = None,
@@ -646,9 +785,9 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
         }
     }
     let api = matches!(backend, Backend::Api { .. });
-    let viewer = data.conn().and_then(|c| caller.viewer(&c)).map_err(|e| unavailable(e.to_string()))?;
+    let viewer = data.conn().and_then(|c| caller.viewer(&c)).map_err(unavailable_from)?;
     let inner = crate::agent::inner::chat(&data);
-    let prompt = format!("{}{}", crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(|e| unavailable(e.to_string()))?, inner.rules);
+    let prompt = format!("{}{}", crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(unavailable_from)?, inner.rules);
     let recalling = if parsed.asked.trim().is_empty() { parsed.text.clone() } else { parsed.asked.clone() };
     let (recalled, style) = tokio::join!(crate::chat::association::recall(&state.search, &data, &settings, &viewer, &recalling), crate::style::for_caller(&state.search, &data, &caller, None));
     let owner = crate::agent::Owner { source: crate::agent::Source::Api, session: None, speaker: speaker.get() };
@@ -739,7 +878,7 @@ async fn hook<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, axum::extract::Path(
     match crate::agent::triggers::fire_webhook(&ctx.app, &ctx.owner, &token, text).await {
         Ok(true) => json_response(StatusCode::ACCEPTED, &serde_json::json!({ "accepted": true })),
         Ok(false) => not_found().await,
-        Err(e) => error_response(&unavailable(e.to_string())),
+        Err(e) => error_response(&unavailable_from(e)),
     }
 }
 
@@ -1071,7 +1210,7 @@ pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, da
     lock(test_stats()).insert(data.profile_id.clone(), Arc::clone(&stats));
     let ctx = Ctx { app, owner: data.profile_id.clone(), stats, cancel, slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
     let ctx_stop = ctx.cancel.clone();
-    let router = routes(Router::new(), store::Config { enabled: true, ..store::Config::default() }, ctx);
+    let router = routes(hooks(&ctx), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let stop = ctx_stop;
@@ -1387,6 +1526,67 @@ S(('127.0.0.1', port), H).serve_forever()
             assert!(server.port_owner(port, "x").is_none());
             server.stop();
             assert!(server.webhook_base(&p.id).is_none());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_locked_profile_keeps_its_port_saying_signed_out_hears_world_waiting_and_a_sign_in_takes_the_port_back() {
+            let p = testkit::profile("serve-waiting");
+            let app = p.app();
+            let server = Server::default();
+            let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            store::save_config(&p.data.conn().unwrap(), Config { enabled: true, port, ..Config::default() }).unwrap();
+            server.sync_with(Some(app.handle().clone()), &p.state, &p.data).await.unwrap();
+            assert_eq!(waiting::remembered(&p.state.users_root, &p.id), Some(waiting::Spot { port, lan: false }), "the port is remembered outside the locked data");
+            let http = reqwest::Client::new();
+            let models = format!("http://127.0.0.1:{port}/v1/models");
+            let world = |r: reqwest::RequestBuilder| r.header(header::USER_AGENT, format!("{}0.0.1", crate::rules::WORLD_AGENT));
+            p.state.lock_all();
+            let quiet = http.get(&models).send().await.unwrap();
+            assert_eq!(quiet.status(), 503);
+            assert!(!p.state.serve.world_waiting(&p.id), "only Engram World counts as waiting");
+            assert_eq!(world(http.get(&models)).send().await.unwrap().status(), 503, "a locked profile says it is signed out");
+            assert!(p.state.serve.world_waiting(&p.id));
+            server.stop();
+
+            let restarted = Server::default();
+            restarted.wait_with(app.handle().clone(), &p.state).await;
+            assert_eq!(restarted.port_owner(port, "someone-else").as_deref(), Some(p.id.as_str()), "after a restart the locked profile holds its port");
+            assert!(restarted.webhook_base(&p.id).is_none(), "a waiting port takes no webhooks");
+            let locked = world(http.get(&models)).send().await.unwrap();
+            assert_eq!(locked.status(), 503);
+            let body: Value = locked.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "unavailable");
+            assert_eq!(body["error"]["message"], crate::t!("core.serve.signed_out"));
+            let mcp = world(http.post(format!("http://127.0.0.1:{port}/mcp"))).body("{}").send().await.unwrap();
+            assert_eq!(mcp.status(), 503, "the MCP door says the same and gives nothing away");
+
+            p.state.sign_in(&p.id, testkit::PASSWORD, 5).unwrap();
+            let data = p.state.active_data().unwrap();
+            restarted.sync_with(Some(app.handle().clone()), &p.state, &data).await.unwrap();
+            let open = http.get(&models).send().await.unwrap();
+            assert_eq!(open.status(), 401, "after the sign-in the real server answers on the same port");
+            assert_eq!(restarted.webhook_base(&p.id), Some(format!("http://127.0.0.1:{port}")));
+
+            store::save_config(&data.conn().unwrap(), Config { enabled: false, port, ..Config::default() }).unwrap();
+            restarted.sync_with(Some(app.handle().clone()), &p.state, &data).await.unwrap();
+            assert_eq!(waiting::remembered(&p.state.users_root, &p.id), None, "a server turned off is forgotten");
+            p.state.lock_all();
+            restarted.wait_with(app.handle().clone(), &p.state).await;
+            assert!(restarted.port_owner(port, "someone-else").is_none(), "nothing waits for a server that was off");
+            restarted.stop();
+        }
+
+        #[test]
+        fn only_engram_worlds_own_agent_counts_as_world_waiting() {
+            let with = |agent: &str| {
+                let mut headers = HeaderMap::new();
+                headers.insert(header::USER_AGENT, HeaderValue::from_str(agent).unwrap());
+                waiting::from_world(&headers)
+            };
+            assert!(with(&format!("{}1.2.3", crate::rules::WORLD_AGENT)));
+            assert!(!with("curl/8.0"));
+            assert!(!with("my-engram-world/1"));
+            assert!(!waiting::from_world(&HeaderMap::new()));
         }
 
         #[tokio::test(flavor = "multi_thread")]

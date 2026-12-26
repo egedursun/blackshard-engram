@@ -40,7 +40,7 @@ describe("the panel keeps one person's chat apart from the next and in step with
     expect(document.body.textContent).not.toContain("A'nın sırrı");
     type(r, "merhaba");
     enter(r);
-    expect(r.sent.at(-1)).toEqual({ type: "send", text: "merhaba" });
+    expect(r.sent.at(-1)).toEqual({ type: "send", text: "merhaba", nonce: expect.any(String) });
   });
 
   it("does not send while the socket is down and keeps the draft for when it comes back", async () => {
@@ -55,7 +55,7 @@ describe("the panel keeps one person's chat apart from the next and in step with
     expect((r.$('[data-action="send"]') as HTMLButtonElement).disabled).toBe(true);
     r.setSocket("open");
     enter(r);
-    expect(r.sent.at(-1)).toEqual({ type: "send", text: "kaybolmasın", conversation_id: 1 });
+    expect(r.sent.at(-1)).toEqual({ type: "send", text: "kaybolmasın", conversation_id: 1, nonce: expect.any(String) });
     expect(draft(r)).toBe("");
   });
 
@@ -63,8 +63,8 @@ describe("the panel keeps one person's chat apart from the next and in step with
     const r = await rig({ messages: [msg({ message_id: 9, text: "" })] });
     r.push(snapshot());
     await settle();
-    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "Mer" });
-    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "ba" }, 5);
+    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "Mer", at: 0 });
+    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "ba", at: 5 }, 5);
     const lists = r.api.conversations.mock.calls.length;
     const pages = r.api.messages.mock.calls.length;
     r.api.messages.mockResolvedValue({ messages: [msg({ message_id: 9, text: "Merhaba" })], total: 1, next_offset: null });

@@ -184,13 +184,17 @@ async fn the_body_talks_from_the_moment_the_voice_starts_for_as_long_as_it_plays
         1_000,
         "a replay from the middle talks only for what is left"
     );
+    let asked = crate::db::now_ms();
     let (status, _) = call(&sc, reqwest::Method::POST, "/api/voice/stop", Some(json!({}))).await;
     assert_eq!(status, 200);
     let stopped = crate::db::now_ms();
     drain(&mut sc, 500).await;
     let seen = talks(&sc.s.seen[before..]);
     let ended = seen.iter().find(|t| t.0 == "animation_stop").expect("stopping the voice stops the talk").1;
-    assert!(ended - stopped < 300, "the talk stops with the voice: {} ms later", ended - stopped);
+    assert!(
+        asked <= ended && ended <= stopped,
+        "the talk stops inside the stop call: asked {asked}, stopped {ended}, answered {stopped}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
