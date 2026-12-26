@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. In free time it has 44 pastimes, from coffee and a book to the telescope and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 44 pastimes, from one of 23 hot drinks and a book to the telescope and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>
@@ -82,7 +82,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td valign="top">
       <h3>The game room, the bar and the terrace</h3>
-      <p>Console games, pool, darts, foosball, table tennis, arcade cabinets and pinball, with a robot as the opponent where it takes two. A bar with 28 drinks the engram makes itself, 89 named snacks and fruits, and a terrace with tea from the samovar, Turkish coffee on hot sand, ice cream, a cigarette and a cigar.</p>
+      <p>Console games, pool, darts, foosball, table tennis, arcade cabinets and pinball, with a robot as the opponent where it takes two. A bar with 28 drinks the engram makes itself, red, white or rosé at the wine corner, 89 named snacks and fruits, and a terrace with tea from the samovar, Turkish coffee on hot sand, ice cream, a cigarette and a cigar.</p>
     </td>
     <td valign="top">
       <h3>Games with you</h3>
@@ -99,6 +99,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 
 - **Books and TV.** 91 Turkish and world classics in 23 genres that keep their place, and 17 TV channels with named programmes; the news shows headlines from the engram's own world.
 - **Music and sound.** 175 freely licensed tracks: 161 for the living room's music player across 20 genres and 14 for a quiet background score that follows the day and the season. Sound follows the camera and is muffled through walls, with a mix of nine sliders.
+- **Clothes.** The engram dresses itself at the wardrobe: one of six tops, alone or under a jacket, in 12 colours. Its body follows the profile's gender, or Male or Female in Settings.
 - **Seasons and the time of day.** One calendar for the local date, the season and the time of day. The light follows the hour, plants and the garden follow the season, and the planet outside shows its day or night side.
 - **Robots.** Helpers BlackShard starts leave the ten bays of the robot room, use the same items, and send their reports back in a green capsule.
 - **The chat, BlackShard's way.** Questions with choices, going back to an earlier message with its files, a background panel for commands, robots and tasks, dictation, photos of any size, live documents, and replies read aloud in the engram's cloned voice.
@@ -167,7 +168,7 @@ A tray or menu bar icon keeps the server running when the window is closed. On L
 3. **Connection.** Add a connection, give it a name such as *Home profile*, keep BlackShard's address at `http://127.0.0.1:7731` unless you changed it, and click **Copy for BlackShard**.
 4. **BlackShard.** In BlackShard's Chat settings → API & MCP, turn on the server with its OpenAI-compatible API and MCP server. In Tools, choose **Add service**, switch to **Paste JSON**, paste and save. On the new Engram World card, turn on **Report job and tool steps**.
 5. **Sign in.** In API & MCP → Keys, create a key, leave **Keep conversations** off, copy the whole key (it starts with `bsk_`) and sign in to World with it.
-6. **Say hello.** Write to the engram in the panel and watch it walk to the library to search its memory. Open **About Engram World** (ⓘ in the header) for the guide, the FAQ and the shortcuts.
+6. **Say hello.** Write to the engram in the panel and watch it walk to the library to search its memory. The **About** button (ⓘ) in the panel's header opens About Engram World, with the guide, the FAQ and the shortcuts.
 
 ## The desktop app
 

@@ -2,7 +2,7 @@
 
 [Türkçe](../tr/user-guide.md) · English
 
-This guide walks through everything you can see and do in Engram World: the house, the engram's day, the chat, games, looks, music and sound, and settings. For setting World up, start with the [Quick start](../../README.md#quick-start). The app has the same material built in: open **About Engram World** (the ⓘ button in the panel's header) for the introduction, the setup guide, the FAQ and the keyboard shortcuts.
+This guide walks through everything you can see and do in Engram World: the house, the engram's day, the chat, games, looks, music and sound, and settings. For setting World up, start with the [Quick start](../../README.md#quick-start). The app has the same material built in: the **About** button (ⓘ) in the panel's header opens **About Engram World** for the introduction, the setup guide, the FAQ and the keyboard shortcuts.
 
 ## Getting around
 
@@ -11,7 +11,7 @@ The house fills the left of the window and the panel the right.
 - **Drag** to move around, **scroll** to zoom, and **double-click** to follow the engram again.
 - The **card at the top left** shows the engram's name, age and what it is doing, with a meter for each of its seven needs.
 - The **chip at the top right** of the scene shows the local time, the date, the season and the time of day.
-- The panel's **header** has the games pane, the activity log, settings, keyboard shortcuts, About Engram World and the language menu.
+- The panel's **header** has the games pane, the activity log, settings, keyboard shortcuts, the **About** button (ⓘ) for About Engram World, and the language menu.
 
 <p align="center">
   <img src="../screenshots/about.jpg" alt="About Engram World, with the introduction, the guide, the FAQ and the shortcuts" width="100%" />
@@ -62,7 +62,7 @@ If a tool needs your approval, a lock lights over its item and the card in the p
 
 ### Needs
 
-Seven needs run down over time, each at its own pace: hunger (2 hours from full to empty), thirst (1 hour), sleep (8 hours), cleanliness (6 hours), oral care (3 hours), toilet (1 hour) and movement (4 hours). The engram sees a sentence for each, such as "I'm getting hungry", never a number. It meets them itself: it eats at the food synthesizer and the dining table, drinks, sleeps in bed, showers, brushes its teeth, uses the toilet and exercises on one of the gym's five machines.
+Seven needs run down over time, each at its own pace: hunger (2 hours from full to empty), thirst (1 hour), sleep (8 hours), cleanliness (6 hours), oral care (3 hours), toilet (1 hour) and movement (4 hours). The engram sees a sentence for each, such as "I'm getting hungry", never a number. It meets them itself: it eats a meal chosen from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils; it drinks one of 35 cold drinks for thirst; and it sleeps in bed, showers, brushes its teeth, uses the toilet and exercises on one of the gym's five machines.
 
 When a need drops below 10, the world starts the activity on its own, the lowest need first. You can change each pace and this threshold in **Settings › Needs** (0 turns it off).
 
@@ -72,12 +72,13 @@ A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pas
 
 With no work to do, the engram passes the time. Every few minutes (1 to 3 by default) it picks one of 43 pastimes that change no need, weighted by the time of day; you can also ask it for one. Long pastimes come at most once an hour.
 
-- **Around the house:** coffee, lounging on the sofa, a spin on the swivel chair, a puzzle, stargazing, the plants, a handheld game, the wardrobe, the mirror, the aquarium, the hanging chair, the telescope, laundry, the chess table, the planet model, the galleries, the garden, the water wall, the showcases, the sculpture, a window seat, a bench, a console and the planters.
+- **Hot drinks and wine:** one of 23 hot drinks from the coffee machine, or red, white or rosé at the bedroom's wine corner, each made in its own vessel.
+- **Around the house:** lounging on the sofa, a spin on the swivel chair, a puzzle, stargazing, the plants, a handheld game, the wardrobe, the mirror, the aquarium, the hanging chair, the telescope, laundry, the chess table, the planet model, the galleries, the garden, the water wall, the showcases, the sculpture, a window seat, a bench, a console and the planters.
 - **Books:** the engram reads a particular book from 91 Turkish and world classics in 23 genres, each genre with its own cover. A book keeps its place in steps of 20%. It reads at the bookshelf or in bed, whichever is nearer.
 - **TV:** 17 channels with named programmes. The news shows headlines from the engram's own world (robot jobs, Collective rooms, recent activity), and the weather channel shows a forecast. The engram watches from the sofa with the remote and remembers what it saw.
 - **Music:** it puts on a track from the music player in the living room; see [Music and sound](#music-and-sound).
 - **Snacks:** one of 89 named snacks and fruits, each with its own model and way of being eaten, from the fridge, the walnut pantry or the fruit bowl. Snacks change no need.
-- **The bar:** the engram makes one of 28 drinks behind the counter and drinks it on a stool. Wine from the bedroom's wine corner is a pastime too.
+- **The bar:** the engram makes one of 28 drinks behind the counter and drinks it on a stool.
 - **The terrace:** a cigarette, a cigar, tea from the samovar, Turkish coffee made on hot sand, and ice cream.
 - **The game room:** console games, pool, darts, foosball, table tennis, the arcade cabinets and pinball, 5 to 15 minutes each, in the afternoon and evening and never at night. For pool, table tennis and foosball a free robot leaves its dock to play, and every game ends with a fair result the engram remembers: "I beat the robot 11-7 at table tennis."
 - **A nap:** 5 to 30 minutes on the nearest sofa or comfortable seat, only when asked.
@@ -165,7 +166,9 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 
 ## Looks and the wardrobe
 
-The character's body follows the gender in your BlackShard profile. In **Settings › Look, sound and language** you can choose **Male**, **Female** or **From the profile**. The wardrobe and the mirror in the bedroom are among the engram's pastimes.
+The character's body follows the gender in your BlackShard profile. In **Settings › Look, sound and language** you can choose **Male**, **Female** or **From the profile**.
+
+The engram dresses itself at the wardrobe in the bedroom. It wears one of six tops (a T-shirt, a long-sleeve top, a shirt, a sweater, a hoodie or a tank top), alone or under a jacket, with trousers and trainers, in a choice of 12 colours. When it goes to the wardrobe on its own, it picks a look different from the one it has on; it can also ask for particular pieces and colours. A newly coloured piece never repeats a colour it is already wearing. The mirror is one of its pastimes too.
 
 ## Music and sound
 

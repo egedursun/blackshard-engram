@@ -2,7 +2,7 @@
 
 Türkçe · [English](../en/user-guide.md)
 
-Bu rehber Engram World'de görebileceğin ve yapabileceğin her şeyi anlatır: ev, engramın günü, sohbet, oyunlar, görünüm, müzik ve ses, ayarlar. World'ü kurmak için [Hızlı başlangıç](../../README.md#quick-start) ile başla. Aynı içerik uygulamanın içinde de var: tanıtım, kurulum rehberi, SSS ve klavye kısayolları için panelin başlığındaki ⓘ düğmesiyle **Engram World Hakkında**'yı aç.
+Bu rehber Engram World'de görebileceğin ve yapabileceğin her şeyi anlatır: ev, engramın günü, sohbet, oyunlar, görünüm, müzik ve ses, ayarlar. World'ü kurmak için [Hızlı başlangıç](../../README.md#quick-start) ile başla. Aynı içerik uygulamanın içinde de var: tanıtım, kurulum rehberi, SSS ve klavye kısayolları için panelin başlığındaki **Hakkında** düğmesiyle (ⓘ) **Engram World Hakkında**'yı aç.
 
 ## Evde gezinmek
 
@@ -11,7 +11,7 @@ Ev pencerenin solunu, panel sağını kaplar.
 - Gezinmek için **sürükle**, yakınlaştırmak için **kaydır**, engramı yeniden izlemek için **çift tıkla**.
 - **Sol üstteki kart** engramın adını, yaşını ve ne yaptığını, yedi ihtiyacının her biri için bir göstergeyle birlikte gösterir.
 - Sahnenin **sağ üstündeki çip** yerel saati, tarihi, mevsimi ve günün saatini gösterir.
-- Panelin **başlığında** oyun paneli, etkinlik günlüğü, ayarlar, klavye kısayolları, Engram World Hakkında ve dil menüsü bulunur.
+- Panelin **başlığında** oyun paneli, etkinlik günlüğü, ayarlar, klavye kısayolları, Engram World Hakkında'yı açan **Hakkında** düğmesi (ⓘ) ve dil menüsü bulunur.
 
 <p align="center">
   <img src="../screenshots/about.jpg" alt="Engram World Hakkında: tanıtım, rehber ve SSS" width="100%" />
@@ -62,7 +62,7 @@ Bir araç onayını bekliyorsa eşyasının üstünde bir kilit yanar ve panelde
 
 ### İhtiyaçlar
 
-Yedi ihtiyaç, her biri kendi hızında zamanla azalır: açlık (doludan boşa 2 saat), susuzluk (1 saat), uyku (8 saat), temizlik (6 saat), ağız temizliği (3 saat), tuvalet (1 saat) ve hareket (4 saat). Engram her biri için "Acıkmaya başladım" gibi bir cümle görür, sayı görmez. Onları kendisi karşılar: yemek sentezleyicide ve yemek masasında yer, su içer, yatakta uyur, duş alır, dişlerini fırçalar, tuvalete gider ve spor odasının beş aletinden birinde egzersiz yapar.
+Yedi ihtiyaç, her biri kendi hızında zamanla azalır: açlık (doludan boşa 2 saat), susuzluk (1 saat), uyku (8 saat), temizlik (6 saat), ağız temizliği (3 saat), tuvalet (1 saat) ve hareket (4 saat). Engram her biri için "Acıkmaya başladım" gibi bir cümle görür, sayı görmez. Onları kendisi karşılar: günün saatine uyan 123 yemekten birini seçer, yemek sentezleyicide hazırlar ve yemek masasında uygun çatal bıçakla yer; susuzluk için 35 soğuk içecekten birini içer; yatakta uyur, duş alır, dişlerini fırçalar, tuvalete gider ve spor odasının beş aletinden birinde egzersiz yapar.
 
 Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, en düşük ihtiyaçtan başlayarak. Her hızı ve bu eşiği **Ayarlar › İhtiyaçlar**'da değiştirebilirsin (0 kapatır).
 
@@ -72,12 +72,13 @@ Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersiz
 
 Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) hiçbir ihtiyacı değiştirmeyen 43 oyalanmadan birini günün saatine göre ağırlıklandırarak seçer; ondan bir tane de isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
 
-- **Evin içinde:** kahve, kanepede uzanmak, döner sandalyede bir tur, yapboz, yıldızları seyretmek, bitkiler, el konsolu, gardırop, ayna, akvaryum, asma koltuk, teleskop, çamaşır, satranç masası, gezegen modeli, galeriler, bahçe, su duvarı, vitrinler, heykel, pencere oturağı, bank, konsol ve saksılar.
+- **Sıcak içecekler ve şarap:** kahve makinesinden 23 sıcak içecekten biri ya da yatak odasının şarap köşesinde kırmızı, beyaz veya roze; her biri kendi kabında hazırlanır.
+- **Evin içinde:** kanepede uzanmak, döner sandalyede bir tur, yapboz, yıldızları seyretmek, bitkiler, el konsolu, gardırop, ayna, akvaryum, asma koltuk, teleskop, çamaşır, satranç masası, gezegen modeli, galeriler, bahçe, su duvarı, vitrinler, heykel, pencere oturağı, bank, konsol ve saksılar.
 - **Kitaplar:** engram 23 türde, her türün kendi kapağıyla 91 Türk ve dünya klasiğinden belirli bir kitabı okur. Kitap kaldığı yeri yüzde 20'lik adımlarla tutar. Kitaplıkta ya da yatakta, hangisi yakınsa orada okur.
 - **Televizyon:** adlı programlarıyla 17 kanal. Haberler engramın kendi dünyasından başlıklar gösterir (robot işleri, Collective odaları, son etkinlikler), hava durumu kanalı bir tahmin gösterir. Engram kumandayla kanepeden izler ve gördüğünü hatırlar.
 - **Müzik:** salondaki müzik çalardan bir parça açar; bkz. [Müzik ve ses](#müzik-ve-ses).
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
-- **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer. Yatak odasındaki şarap köşesinden şarap da bir oyalanmadır.
+- **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
 - **Oyun odası:** konsol oyunları, bilardo, dart, langırt, masa tenisi, oyun makineleri ve tilt; her biri 5-15 dakika, öğleden sonra ve akşam, gece hiç. Bilardo, masa tenisi ve langırt için boş bir robot bölmesinden çıkıp oynar; her oyun engramın hatırladığı adil bir sonuçla biter: "Masa tenisinde robotu 11-7 yendim."
 - **Şekerleme:** en yakın kanepede ya da rahat bir koltukta 5-30 dakika; yalnızca istenince.
@@ -165,7 +166,9 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 
 ## Görünüm ve gardırop
 
-Karakterin bedeni BlackShard profilindeki cinsiyeti izler. **Ayarlar › Görünüm, ses ve dil**'de **Erkek**, **Kadın** ya da **Profilden** seçebilirsin. Yatak odasındaki gardırop ve ayna, engramın oyalanmaları arasındadır.
+Karakterin bedeni BlackShard profilindeki cinsiyeti izler. **Ayarlar › Görünüm, ses ve dil**'de **Erkek**, **Kadın** ya da **Profilden** seçebilirsin.
+
+Engram yatak odasındaki gardıropta kendisi giyinir. Altı üstten birini (tişört, uzun kollu, gömlek, kazak, kapüşonlu ya da atlet) tek başına ya da bir ceketin altında, pantolon ve spor ayakkabıyla, 12 renkten seçerek giyer. Gardıroba kendiliğinden gittiğinde üstündekinden farklı bir görünüm seçer; belirli parçaları ve renkleri de isteyebilir. Yeni renklenen bir parça, üstündeki renkleri hiç tekrarlamaz. Ayna da oyalanmalarından biridir.
 
 ## Müzik ve ses
 
