@@ -101,7 +101,7 @@ pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            if pull(&app, &data).await {
+            if crate::kept::step("collective_incoming", &data.profile_id, pull(&app, &data)).await.unwrap_or(false) {
                 wake_next_hour(&app, &data);
             }
             let again = with_desk(&data.profile_id, |d| {
@@ -216,7 +216,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
         let app = app.clone();
         let data = Arc::clone(data);
         tauri::async_runtime::spawn(async move {
-            if run_owner(&app, &data, &turn).await.is_err() {
+            if crate::kept::run("collective_owner_turn", &data.profile_id, run_owner(&app, &data, &turn)).await.is_err() {
                 if let Ok(conn) = data.conn() {
                     let _ = threads::set_state(&conn, &turn.id, "queued", None, crate::commands::now_ms());
                 }
@@ -252,7 +252,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
         let app = app.clone();
         let data = Arc::clone(data);
         tauri::async_runtime::spawn(async move {
-            if let Err(e) = begin(&app, &data, &incoming).await {
+            if let Err(e) = crate::kept::run("collective_incoming_turn", &data.profile_id, begin(&app, &data, &incoming)).await {
                 eprintln!("collective incoming {}: {e}", incoming.id);
                 if let Some(state) = app.try_state::<AppState>() {
                     if let Ok(me) = Me::of(&state, &data) {
@@ -535,8 +535,8 @@ pub fn count(data: &UserData, session: &str, tokens: i64) {
     let Ok(conn) = data.conn() else { return };
     if let Ok(Some(thread)) = threads::thread_of_session(&conn, session) {
         if thread.direction == "in" {
-            let _ = threads::add_tokens(&conn, &thread.peer, tokens, crate::commands::now_ms());
-            let _ = threads::add_chain_tokens(&conn, session, tokens);
+            crate::noted::kept("collective_tokens", threads::add_tokens(&conn, &thread.peer, tokens, crate::commands::now_ms()));
+            crate::noted::kept("collective_chain_tokens", threads::add_chain_tokens(&conn, session, tokens));
         }
     }
 }
@@ -570,8 +570,8 @@ async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tr
     if message.status == "error" {
         let _ = talk::requeue(&me, &tracked.id).await;
         if let Ok(conn) = data.conn() {
-            let _ = conn.execute("DELETE FROM chat_messages WHERE session_id = ?1 AND seq IN (?2, ?2 - 1)", params![message.session_id, message.seq]);
-            let _ = threads::set_state(&conn, &tracked.id, "queued", None, now);
+            crate::noted::kept("collective_failed_turn_rows", conn.execute("DELETE FROM chat_messages WHERE session_id = ?1 AND seq IN (?2, ?2 - 1)", params![message.session_id, message.seq]));
+            crate::noted::kept("collective_thread_state", threads::set_state(&conn, &tracked.id, "queued", None, now));
         }
         return;
     }
@@ -615,7 +615,7 @@ async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tr
     let finished = talk::finish(&me, &tracked.id, sent).await;
     if let Ok(conn) = data.conn() {
         let state = if finished.as_ref().is_err_and(|e| talk::code_of(e) != Some(ErrorCode::NotPermitted)) { "processing" } else { "answered" };
-        let _ = threads::set_state(&conn, &tracked.id, state, (!sent).then_some("silent"), now);
+        crate::noted::kept("collective_thread_state", threads::set_state(&conn, &tracked.id, state, (!sent).then_some("silent"), now));
         if sent && finished.is_ok() && threads::add_answered(&conn, &tracked.id, &letter.head.text).is_ok() {
             super::ratings::spawn_judged(app, data, &tracked.id, collective_protocol::ratings::Side::Provider, super::ratings::BY_CLONE);
         }

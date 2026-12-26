@@ -129,6 +129,7 @@
       "grok_no_model": "No model is available for Grok Build.",
       "api_model_first": "Choose an API model in the chat settings first.",
       "empty_message": "You can't send an empty message.",
+      "message_too_long": "This message is too long to send. A message can be at most {rules.message_chars} characters.",
       "too_many_attachments": "You can attach up to 10 files to a message.",
       "session_unreadable": "The chat couldn't be read.",
       "message_not_found": "Message not found.",
@@ -381,6 +382,10 @@
     "stopped": "The search engine stopped (exit: {status}).\n{log}",
     "unhealthy_status": "The search engine didn't become healthy ({status}).\n{log}",
     "unhealthy": "The search engine didn't become healthy: {error}"
+  },
+  "task": {
+    "panicked": "This stopped because of an unexpected error in BlackShard. You can try it again.",
+    "panicked_detail": "a background task stopped unexpectedly"
   },
   "error": {
     "db": "Database error: {detail}",
@@ -754,6 +759,9 @@
     "photo_unreadable": "Couldn't read the photo: {error}"
   },
   "serve": {
+    "message_too_long": "This message is too long. Messages can be at most {rules.message_chars} characters in all.",
+    "speech_input_too_long": "The text to speak is too long. It can be at most {rules.speech_input_chars} characters.",
+    "internal_error": "Something went wrong inside BlackShard while answering. Try again; if it keeps happening, restart BlackShard.",
     "port_range": "Choose a port between 1024 and 65535.",
     "key_name_required": "Give the key a name.",
     "key_name_too_long": "Key names can be at most {max} characters.",
@@ -817,6 +825,7 @@
     "work_title": "{name} · connection",
     "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port.",
     "surface": {
+      "offset_invalid": "The offset must be a whole number from 0 up to 9223372036854775807.",
       "owner_only": "Only the app owner's own key can do this.",
       "conversation_missing": "There is no such conversation, or this key may not see it.",
       "bad_tab": "tab must be own, out, in or all.",

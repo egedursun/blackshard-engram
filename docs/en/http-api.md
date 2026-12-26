@@ -527,12 +527,16 @@ Errors use the OpenAI format:
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | An audio part could not be used. A recording that can't be listened to is not an error: the clone is told so and answers. |
 | 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | A file part could not be used or kept. An image that can't be decoded is kept as a plain file rather than refused. |
 | 400 | `invalid_audio` | A transcription has no `file` part, an empty one, or audio that can't be decoded. |
-| 401 | `invalid_api_key` | The key is missing, wrong or revoked. |
+| 400 | `invalid_request` | A list's `offset` is not a whole number that SQLite can take (0 up to 2^63 − 1). |
+| 401 | `invalid_api_key` | The key is missing, wrong or revoked. A request with a body is answered before its body is read, so a request without a valid key never uploads anything. |
 | 401 | `expired_api_key` | The key's active period has ended. |
 | 403 | | A browser request came from a site other than this computer (MCP). |
 | 429 | `rate_limit_exceeded` | The key's request limit was reached; `Retry-After` says how many seconds to wait. |
 | 404 | `not_found` | Unknown endpoint. |
 | 413 | `audio_too_large` | A transcription's recording is over the [size or length limit](#post-v1audiotranscriptions). |
+| 413 | `message_too_long` | The text of a request is longer than `message_chars` in the central rules: all the messages of a chat completion together, or the text sent to a conversation. The app's own composer has the same limit. |
+| 413 | `input_too_long` | The text of `POST /v1/audio/speech` is longer than `speech_input_chars` in the central rules. |
+| 500 | `internal` | Something failed inside BlackShard. The message says so in plain words and never carries storage or file details; the app's log has the kind of failure. |
 | 404 | `file_not_found` | The drawing, song or piece doesn't exist, the signature doesn't match, or the key's person may not see it. |
 | 502 | `model_error` | The model failed or returned an error. In a stream, the error is sent as a final event before `[DONE]`. |
 | 503 | `unavailable` | The profile is being locked, the memory index is not ready, the model connection is not ready, or the chosen engine (Claude Code, Codex, Grok Build) isn't installed. |

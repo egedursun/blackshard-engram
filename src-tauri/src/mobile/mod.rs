@@ -436,7 +436,7 @@ pub fn notify(profile: &str, title: &str, body: &str, page: &str) {
         for (device, target) in targets {
             if let Ok(push::Sent::Gone) = push::send(&private, &target, &payload, crate::commands::now_ms()).await {
                 if let Some(state) = app().and_then(|app| app.try_state::<AppState>()) {
-                    let _ = update_device(&state, &owner, &device, |d| d.push = None);
+                    crate::noted::kept("mobile_push_gone", update_device(&state, &owner, &device, |d| d.push = None));
                 }
             }
         }
@@ -454,12 +454,10 @@ pub(crate) fn dev_tunnel(_port: u16) -> Option<String> {
 }
 
 fn revoke(state: &AppState, profile: &str, id: &str) {
-    if let Ok(conn) = state.registry_conn() {
-        let _ = crate::profiles::revoke_mobile(&conn, profile, id);
-    }
+    crate::noted::kept("mobile_revoke", state.registry_conn().and_then(|conn| crate::profiles::revoke_mobile(&conn, profile, id)));
     let trusted = inner().lock().nodes.get(profile).is_some_and(|node| node.secrets.lock().devices.iter().any(|d| d.id == id && d.trusted));
     if trusted {
-        let _ = update_device(state, profile, id, |device| device.trusted = false);
+        crate::noted::kept("mobile_untrust", update_device(state, profile, id, |device| device.trusted = false));
     }
 }
 
@@ -477,11 +475,9 @@ pub(crate) fn trust(state: &AppState, profile: &str, peer: &PeerId, trusted: boo
         return;
     }
     claim(state, profile, peer);
-    if let Ok(conn) = state.registry_conn() {
-        let _ = crate::profiles::restore_mobile(&conn, profile, &id);
-    }
+    crate::noted::kept("mobile_restore", state.registry_conn().and_then(|conn| crate::profiles::restore_mobile(&conn, profile, &id)));
     if device_of(profile, peer).is_some_and(|d| !d.trusted) {
-        let _ = update_device(state, profile, &id, |device| device.trusted = true);
+        crate::noted::kept("mobile_trust", update_device(state, profile, &id, |device| device.trusted = true));
     }
 }
 
