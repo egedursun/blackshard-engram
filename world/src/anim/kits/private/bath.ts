@@ -14,6 +14,7 @@ import { crouchBody, nudge } from "../../stance";
 import { CAMERA_HEADING, SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
 import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
+import * as Facet from "../../../items/facet";
 
 export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38, stage: 1.25, side: -0.14, back: -0.14 };
 
@@ -222,7 +223,7 @@ function brushFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 function brushFx(live: Live) {
   const mine = partsNamed(live, "vanity.brush.mine");
   const paste = partsNamed(live, "vanity.paste");
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.2, 10), fxMat("#8fd0ea", 0.6, 0.55));
+  const water = new THREE.Mesh(Facet.cylinder(0.006, 0.01, 0.2, 10), fxMat("#8fd0ea", 0.6, 0.55));
   water.name = "fx.water";
   const top = VANITY_TOP + COUNTER_T;
   water.position.set(0, top + 0.15, -0.09);
@@ -700,7 +701,7 @@ function toiletFx(live: Live) {
     l.parent!.add(g);
     return g;
   });
-  const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 24), fxMat("#8fd0ea", 1.2, 0.8));
+  const swirl = new THREE.Mesh(Facet.band(0.11, 0.012, 24), fxMat("#8fd0ea", 1.2, 0.8));
   swirl.rotation.x = Math.PI / 2;
   swirl.name = "fx.wc.flush";
   swirl.position.set(0, 0.36, -hd + 0.05 + 0.17 + 0.28);

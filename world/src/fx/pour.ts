@@ -3,13 +3,14 @@ import type { Vec3 } from "../character/pose";
 import type { Solved } from "../anim/frame";
 import type { Live } from "../anim/kits/types";
 import { heldMatrix } from "./held";
+import * as Facet from "../items/facet";
 
 export const STREAM = { r: 0.005, sides: 8, rough: 0.3 };
 
 export type Stream = { mesh: THREE.Mesh; set(from: THREE.Vector3 | null, toY: number, k: number): void };
 
 export function pourStream(live: Live, name: string, color: string): Stream {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(STREAM.r, STREAM.r, 1, STREAM.sides), new THREE.MeshStandardMaterial({ color, roughness: STREAM.rough }));
+  const mesh = new THREE.Mesh(Facet.cylinder(STREAM.r, STREAM.r, 1, STREAM.sides), new THREE.MeshStandardMaterial({ color, roughness: STREAM.rough }));
   mesh.name = name;
   mesh.castShadow = false;
   mesh.visible = false;

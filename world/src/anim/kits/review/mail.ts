@@ -11,6 +11,7 @@ import { body, bump, clamp01, held, lerp3, ramp, spotOf, vec } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Kit, Live, Spot } from "../types";
 import { active, instanceVisible, matrices, named, pivot, standMove } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const MAIL_MOVES = {
   dial: { inward: -0.028, side: 0.172, turn: 0.87 },
@@ -397,7 +398,7 @@ function mailFx(live: Live) {
     if (o.name === "tube.capsule" && (o as THREE.InstancedMesh).isInstancedMesh) slotMesh = o as THREE.InstancedMesh;
   });
   const slotBase = slotMesh ? matrices(slotMesh) : [];
-  const capGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.09, 16);
+  const capGeo = Facet.cylinder(0.028, 0.028, 0.09, 16);
   const idleColor = C.glowSoft;
   const slotCaps = Array.from({ length: 8 }, (_, i) => {
     const m = new THREE.Mesh(capGeo, capMat(idleColor, 0.9));
@@ -412,7 +413,7 @@ function mailFx(live: Live) {
   carried.name = "fx.slotcap";
   carried.visible = false;
   live.overlay.add(carried);
-  const ringGeo = new THREE.RingGeometry(0.034, 0.046, 24);
+  const ringGeo = Facet.ring(0.034, 0.046, 24);
   const rings = Array.from({ length: 8 }, (_, i) => {
     const m = new THREE.Mesh(ringGeo, fxMat("#fbbf24", 1.6, 0.9));
     const [x, z] = slotLocal(i);
@@ -423,7 +424,7 @@ function mailFx(live: Live) {
     live.overlay.add(m);
     return m;
   });
-  const pipeGeo = new THREE.CapsuleGeometry(0.045, 0.1, 4, 12);
+  const pipeGeo = Facet.capsule(0.045, 0.1);
   const pipeCaps = Array.from({ length: MAIL_MOVES.pipeCaps }, () => {
     const m = new THREE.Mesh(pipeGeo, fxMat("#34d399", 1.2));
     m.name = "fx.pipecap";
@@ -431,15 +432,15 @@ function mailFx(live: Live) {
     live.overlay.add(m);
     return m;
   });
-  const arrive = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.11, 4, 14), fxMat("#f472b6", 2.2));
+  const arrive = new THREE.Mesh(Facet.capsule(0.05, 0.11), fxMat("#f472b6", 2.2));
   arrive.name = "fx.arrive";
   arrive.visible = false;
   live.overlay.add(arrive);
-  const trail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.012, 0.34, 12), fxMat("#f472b6", 1.6, 0.35));
+  const trail = new THREE.Mesh(Facet.cylinder(0.03, 0.012, 0.34, 12), fxMat("#f472b6", 1.6, 0.35));
   trail.name = "fx.trail";
   trail.visible = false;
   live.overlay.add(trail);
-  const flash = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.008, 8, 32), fxMat("#f472b6", 2.4, 0.9));
+  const flash = new THREE.Mesh(Facet.band(0.13, 0.008, 32), fxMat("#f472b6", 2.4, 0.9));
   flash.rotation.x = Math.PI / 2;
   flash.position.set(MAIL.tubeX, CHAMBER_Y + 0.04, MAIL.tubeZ);
   flash.name = "fx.flash";

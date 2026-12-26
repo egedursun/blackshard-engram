@@ -10,6 +10,7 @@ import { nudge } from "../../stance";
 import { at, bump, num, ramp, smooth, vec } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
 import { camSide, effect, modelPoint, palmLocal, reach, tool } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const DNA = {
   overview: 3.6,
@@ -394,7 +395,7 @@ const rungGeo = new Map<number, THREE.BufferGeometry>();
 function rungGeometry(k: number): THREE.BufferGeometry {
   let g = rungGeo.get(k);
   if (!g) {
-    g = new THREE.CylinderGeometry(0.022, 0.022, HELIX.radius * 2 - 0.03, 10);
+    g = Facet.cylinder(0.022, 0.022, HELIX.radius * 2 - 0.03, 10);
     g.rotateZ(Math.PI / 2);
     g.rotateY(rungAngle(k) - Math.PI / 2);
     g.translate(0, rungY(k), 0);
@@ -408,14 +409,14 @@ function icon(kind: "eye" | "ruler"): THREE.Group {
   g.name = "fx.trait";
   const mat = fxMat(DNA.yellow, 2.4);
   const dark = fxMat("#07070b", 0);
-  const plate = new THREE.Mesh(new THREE.CircleGeometry(0.075, 28), fxMat("#07070b", 0.2, 0.82));
+  const plate = new THREE.Mesh(Facet.disc(0.075, 28), fxMat("#07070b", 0.2, 0.82));
   plate.position.z = -0.004;
   g.add(plate);
   if (kind === "eye") {
-    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.007, 8, 28), mat);
+    const lid = new THREE.Mesh(Facet.band(0.05, 0.007, 28), mat);
     lid.scale.set(1, 0.55, 1);
-    const iris = new THREE.Mesh(new THREE.CircleGeometry(0.019, 18), mat);
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.008, 14), dark);
+    const iris = new THREE.Mesh(Facet.disc(0.019, 18), mat);
+    const pupil = new THREE.Mesh(Facet.disc(0.008, 14), dark);
     pupil.position.z = 0.001;
     g.add(lid, iris, pupil);
   } else {
@@ -460,7 +461,7 @@ function dnaFx(live: Live) {
     return o;
   });
   const bands = Array.from({ length: 3 }, () => {
-    const o = new THREE.Mesh(new THREE.TorusGeometry(HELIX.tubeR + 0.008, 0.012, 8, 48), fxMat(DNA.yellow, 3));
+    const o = new THREE.Mesh(Facet.band(HELIX.tubeR + 0.008, 0.012, 48), fxMat(DNA.yellow, 3));
     o.rotation.x = Math.PI / 2;
     o.name = "fx.band";
     live.overlay.add(o);
@@ -486,12 +487,12 @@ function dnaFx(live: Live) {
   });
   const pipette = new THREE.Group();
   pipette.name = "fx.pipette";
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 10), new THREE.MeshStandardMaterial({ color: "#f472b6", roughness: 0.5 }));
+  const bulb = new THREE.Mesh(Facet.ball(0.024), new THREE.MeshStandardMaterial({ color: "#f472b6", roughness: 0.5 }));
   bulb.position.y = 0.13;
   bulb.scale.set(1, 1.3, 1);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.004, 0.16, 12), new THREE.MeshStandardMaterial({ color: "#e8f8fc", roughness: 0.1, transparent: true, opacity: 0.55 }));
+  const tube = new THREE.Mesh(Facet.cylinder(0.011, 0.004, 0.16, 12), new THREE.MeshStandardMaterial({ color: "#e8f8fc", roughness: 0.1, transparent: true, opacity: 0.55 }));
   tube.position.y = 0.03;
-  const fluid = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.003, 0.09, 10), fxMat(DNA.violet, 1.8));
+  const fluid = new THREE.Mesh(Facet.cylinder(0.008, 0.003, 0.09, 10), fxMat(DNA.violet, 1.8));
   fluid.position.y = -0.0;
   for (const o of [bulb, tube, fluid]) {
     o.name = "fx.pipette";
@@ -499,7 +500,7 @@ function dnaFx(live: Live) {
   }
   pipette.add(bulb, tube, fluid);
   live.overlay.add(pipette);
-  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), fxMat(DNA.violet, 2.6));
+  const drop = new THREE.Mesh(Facet.ball(0.011), fxMat(DNA.violet, 2.6));
   drop.name = "fx.drop";
   live.overlay.add(drop);
   const keys = new THREE.Group();
@@ -519,7 +520,7 @@ function dnaFx(live: Live) {
   keys.add(readout);
   live.overlay.add(keys);
   keys.rotation.x = -DNA.screen.tilt;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 1, 12, 1, true), fxMat(DNA.cyan, 1.4, 0.35));
+  const beam = new THREE.Mesh(Facet.cylinder(0.012, 0.03, 1, 12, 1, true), fxMat(DNA.cyan, 1.4, 0.35));
   beam.name = "fx.keys.beam";
   (beam.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   live.overlay.add(beam);

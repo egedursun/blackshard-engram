@@ -7,6 +7,7 @@ import { nudge } from "../../stance";
 import { add3, body, bump, CAMERA_HEADING, held, lerp3, spotOf, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { bow, FADE, fadeIn, grip, inStep, own, pivot, posed, show, sm, stepped, turned } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const MUSIC = {
   enter: 2.4,
@@ -154,7 +155,7 @@ export function musicFx(live: Live) {
     const g = new THREE.Group();
     g.name = "fx.note";
     const mat = fxMat(i % 2 ? "#fbbf24" : "#8b6cff", 1.3);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), mat);
+    const head = new THREE.Mesh(Facet.ball(0.022), mat);
     head.scale.set(1.2, 0.85, 0.6);
     const stem = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.08, 0.006), mat);
     stem.position.set(0.022, 0.04, 0);
@@ -167,7 +168,7 @@ export function musicFx(live: Live) {
     return g;
   });
   const w = live.place.w;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 40), fxMat("#59d6e8", 2, 0.8));
+  const ring = new THREE.Mesh(Facet.band(1, 0.03, 40), fxMat("#59d6e8", 2, 0.8));
   ring.name = "fx.ring";
   ring.position.set(MUSIC.knob.x - 0.08, MUSIC.knob.y + 0.06, MUSIC.knob.z);
   live.overlay.add(ring);
@@ -263,13 +264,13 @@ export const stargaze: MoveDef = {
 };
 
 export function stargazeFx(live: Live) {
-  const fog = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color: "#eaf4ff", roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+  const fog = new THREE.Mesh(Facet.disc(1, 40), new THREE.MeshStandardMaterial({ color: "#eaf4ff", roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
   fog.name = "fx.fog";
   fog.castShadow = false;
   const dots: THREE.Mesh[] = [];
   const dotMat = new THREE.MeshStandardMaterial({ color: "#16202e", roughness: 0.4, transparent: true, opacity: 0.6, depthWrite: false });
   for (let i = 0; i < 60; i++) {
-    const d = new THREE.Mesh(new THREE.CircleGeometry(0.008, 10), dotMat);
+    const d = new THREE.Mesh(Facet.disc(0.008, 10), dotMat);
     d.name = "fx.trace";
     dots.push(d);
   }
@@ -379,8 +380,8 @@ export function plantsFx(live: Live) {
   const P = PLANTS;
   const bottle = new THREE.Group();
   bottle.name = "fx.bottle";
-  const body0 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 18), new THREE.MeshStandardMaterial({ color: "#7fb8ff", roughness: 0.3, transparent: true, opacity: 0.8 }));
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.03, 12), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
+  const body0 = new THREE.Mesh(Facet.cylinder(0.03, 0.03, 0.15, 18), new THREE.MeshStandardMaterial({ color: "#7fb8ff", roughness: 0.3, transparent: true, opacity: 0.8 }));
+  const cap = new THREE.Mesh(Facet.cylinder(0.012, 0.016, 0.03, 12), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
   cap.position.y = 0.09;
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.022, 0.04), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
   head.position.set(0, 0.115, 0.012);
@@ -389,7 +390,7 @@ export function plantsFx(live: Live) {
   bottle.position.set(P.bottle.x, P.bottle.y, P.bottle.z);
   live.overlay.add(bottle);
   const puffs = Array.from({ length: P.puffs }, () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), fxMat("#a5f3fc", 0.9, 0.55));
+    const m = new THREE.Mesh(Facet.ball(0.05), fxMat("#a5f3fc", 0.9, 0.55));
     m.name = "fx.mist";
     m.castShadow = false;
     live.root.add(m);

@@ -12,6 +12,7 @@ import { body, bump, CAMERA_HEADING, clamp01, num, seated, smooth, spotOf, vec, 
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { local, MOVE, origin, plantStep, posed, reachTo, sitDown, stand } from "./common";
 import { baseExitTime, baseStop } from "../naptime";
+import * as Facet from "../../../items/facet";
 
 export const SEATS = {
   bench: { height: BENCH_SEAT - 0.012 + 0.03, z: 0.06, front: 0.32, feet: 0.44 },
@@ -314,8 +315,8 @@ function windowFx(live: Live) {
   const W = WINDOW_MOVE;
   const star = new THREE.Group();
   star.name = "fx.passing";
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), fxMat("#fff3c4", 3.0));
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.03, 0.6, 8), fxMat("#bfe9ff", 1.6, 0.6));
+  const core = new THREE.Mesh(Facet.ball(0.05), fxMat("#fff3c4", 3.0));
+  const tail = new THREE.Mesh(Facet.cylinder(0.004, 0.03, 0.6, 8), fxMat("#bfe9ff", 1.6, 0.6));
   tail.rotation.z = Math.PI / 2;
   tail.position.x = -0.32;
   core.name = tail.name = "fx.passing";

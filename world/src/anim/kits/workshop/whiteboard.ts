@@ -10,6 +10,7 @@ import { spot } from "../../spots";
 import { body, bump, clamp01, held, pathOf, ramp, spotOf, standing, vec, walkAlong, type Keyed } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { along, approachTo, arrow, hinge, ink, penUp, rect, scribble, travel, type Ink, type Seg } from "./common";
+import * as Facet from "../../../items/facet";
 
 const CY = (WHITEBOARD.bottom + WHITEBOARD.top) / 2;
 const FACE = WHITEBOARD.thick / 2 + 0.003;
@@ -370,7 +371,7 @@ export function whiteboardFx(live: Live) {
   cardFace.name = "fx.card.face";
   const cardInk = ink(CARDTEXT, WB.violet, 0.006);
   cardInk.group.position.set(0, -0.03, 0.002);
-  const magnet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.014, 16), fxMat(WB.pink, 0.5));
+  const magnet = new THREE.Mesh(Facet.cylinder(0.016, 0.016, 0.014, 16), fxMat(WB.pink, 0.5));
   magnet.rotation.x = Math.PI / 2;
   magnet.position.set(-0.01, 0.035, 0.009);
   magnet.name = "fx.magnet";
@@ -380,7 +381,7 @@ export function whiteboardFx(live: Live) {
   const flash = new THREE.Group();
   flash.name = "fx.flash";
   const flashMat = fxMat("#fff3c4", 3, 0.95);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), flashMat);
+  const core = new THREE.Mesh(Facet.ball(0.06), flashMat);
   core.name = "fx.flash.core";
   flash.add(core);
   for (let i = 0; i < 8; i++) {

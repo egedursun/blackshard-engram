@@ -4,6 +4,8 @@ import { houseBounds, type Box } from "../house";
 import { G } from "../items/kit";
 import { materialClass } from "./instancer";
 import { BRAND, DERIVED, ITEM } from "./theme";
+import { FACET } from "../items/blocky-rules";
+import * as Facet from "../items/facet";
 
 export const SITE_FRACTION = 0.052;
 export const LEDGE = 0.55;
@@ -131,17 +133,7 @@ class Kit {
 }
 
 function slab(w: number, d: number, r: number, depth: number): THREE.ExtrudeGeometry {
-  const sh = new THREE.Shape();
-  sh.moveTo(-w / 2 + r, -d / 2);
-  sh.lineTo(w / 2 - r, -d / 2);
-  sh.absarc(w / 2 - r, -d / 2 + r, r, -Math.PI / 2, 0, false);
-  sh.lineTo(w / 2, d / 2 - r);
-  sh.absarc(w / 2 - r, d / 2 - r, r, 0, Math.PI / 2, false);
-  sh.lineTo(-w / 2 + r, d / 2);
-  sh.absarc(-w / 2 + r, d / 2 - r, r, Math.PI / 2, Math.PI, false);
-  sh.lineTo(-w / 2, -d / 2 + r);
-  sh.absarc(-w / 2 + r, -d / 2 + r, r, Math.PI, Math.PI * 1.5, false);
-  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 8 });
+  const g = new THREE.ExtrudeGeometry(Facet.chamferRect(w, d, r * FACET.tangent), { depth, bevelEnabled: false, curveSegments: FACET.curve });
   g.rotateX(-Math.PI / 2);
   return g;
 }
@@ -160,14 +152,14 @@ function outline(points: [number, number, number][]): THREE.Shape {
     const b: [number, number] = [x + ((nx - x) / ln) * r, -(z + ((nz - z) / ln) * r)];
     if (k === 0) sh.moveTo(...a);
     else sh.lineTo(...a);
-    if (r > 0) sh.quadraticCurveTo(x, -z, ...b);
+    if (r > 0) sh.lineTo(...b);
   });
   sh.closePath();
   return sh;
 }
 
 function extrude(shape: THREE.Shape, y0: number, y1: number): THREE.BufferGeometry {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false, curveSegments: 8 });
+  const g = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false, curveSegments: FACET.curve });
   g.rotateX(-Math.PI / 2);
   g.translate(0, y0, 0);
   return g;
@@ -377,12 +369,9 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   const padS = 1.2;
   const padC: [number, number] = right.at(16.4, 0.25 + padS / 2);
   kit.geo("landing pad", "right", padMat, slab(padS, padS, 0.04, 0.04).translate(padC[0], top, padC[1]));
-  const ring = new THREE.Shape();
-  ring.absarc(0, 0, padS * 0.4, 0, Math.PI * 2, false);
-  const hole = new THREE.Path();
-  hole.absarc(0, 0, padS * 0.4 - 0.035, 0, Math.PI * 2, true);
-  ring.holes.push(hole);
-  const ringGeo = new THREE.ExtrudeGeometry(ring, { depth: 0.006, bevelEnabled: false, curveSegments: 40 });
+  const ring = new THREE.Shape(Facet.polygon(padS * 0.4, FACET.sides, Math.PI / FACET.sides));
+  ring.holes.push(new THREE.Path(Facet.polygon(padS * 0.4 - 0.035, FACET.sides, Math.PI / FACET.sides).reverse()));
+  const ringGeo = new THREE.ExtrudeGeometry(ring, { depth: 0.006, bevelEnabled: false, curveSegments: FACET.curve });
   ringGeo.rotateX(-Math.PI / 2);
   kit.geo("pad marking", "right", padMarkMat, ringGeo.translate(padC[0], top + 0.04, padC[1]));
   const hw = padS * 0.14;
@@ -456,7 +445,7 @@ export function buildExterior(reducedMotion: boolean): Exterior {
     const r = (k / 8) * bowlR;
     profile.push(new THREE.Vector2(r, (r * r) / (bowlR * 2.4)));
   }
-  const bowl = new THREE.Mesh(new THREE.LatheGeometry(profile, 28), dishMat);
+  const bowl = new THREE.Mesh(Facet.lathe(profile, 28), dishMat);
   const feed = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.32, 0.025), mastDarkMat);
   feed.position.y = 0.2;
   const tip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), mastMat);

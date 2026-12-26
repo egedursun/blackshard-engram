@@ -8,6 +8,7 @@ import { leanBody, nudge, seatBody } from "../../stance";
 import { sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { fadeHeld, plantTurn, clamp01, local, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam } from "./util";
+import * as Facet from "../../../items/facet";
 
 const mix3 = (a: Vec3, b: Vec3, k: number, lift = 0): Vec3 => {
   const q = smooth(clamp01(k));
@@ -162,7 +163,7 @@ function wardrobeFx(live: Live) {
   const rack = new THREE.Group();
   rack.name = "wardrobe.rack";
   live.overlay.add(rack);
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 12), new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.8, roughness: 0.25 }));
+  const rod = new THREE.Mesh(Facet.cylinder(0.012, 0.012, 1.0, 12), new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.8, roughness: 0.25 }));
   rod.rotation.z = Math.PI / 2;
   rod.position.set(-0.55, WARDROBE.rod + 0.03, WARDROBE.hangerZ);
   rod.name = "wardrobe.rod";
@@ -170,7 +171,7 @@ function wardrobeFx(live: Live) {
   const items = WARDROBE.garments.map((x, i) => {
     const gr = new THREE.Group();
     gr.name = "wardrobe.garment";
-    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: "#aeb8c6", metalness: 0.5 }));
+    const hook = new THREE.Mesh(Facet.band(0.03, 0.005, 12, Math.PI), new THREE.MeshStandardMaterial({ color: "#aeb8c6", metalness: 0.5 }));
     hook.position.y = 0.0;
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.36), new THREE.MeshStandardMaterial({ color: "#c9a27e" }));
     bar.position.y = -0.05;
@@ -325,9 +326,9 @@ function aquaFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 function aquaFx(live: Live) {
   const fish = new THREE.Group();
   fish.name = "fx.aquarium.fish";
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), fxMat("#f472b6", 0.6));
+  const body = new THREE.Mesh(Facet.ball(0.048), fxMat("#f472b6", 0.6));
   body.scale.set(1.5, 0.9, 0.55);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.05, 8), fxMat("#f472b6", 0.6));
+  const tail = new THREE.Mesh(Facet.cone(0.034, 0.05, 8), fxMat("#f472b6", 0.6));
   tail.rotation.z = Math.PI / 2;
   tail.position.x = -0.088;
   fish.add(body, tail);

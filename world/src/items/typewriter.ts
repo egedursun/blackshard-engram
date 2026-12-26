@@ -5,6 +5,7 @@ import { KEY_COLUMNS, KEY_ROWS, LINES_PER_PAGE, SPACE_KEY, STROKES_PER_LINE, lin
 import type { Item } from "../layout";
 import { TONES } from "../scene/theme";
 import { G, mat, shared } from "./kit";
+import * as Facet from "./facet";
 
 export const DESK_HEIGHT = 0.68;
 export const DESK_TOP = 0.035;
@@ -134,13 +135,13 @@ function bodyGeometry(): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(0.19, 0);
   s.lineTo(0.19, 0.02);
-  s.quadraticCurveTo(0.19, 0.03, 0.175, 0.03);
+  s.lineTo(0.175, 0.03);
   s.lineTo(0.0, 0.06);
   s.lineTo(-0.02, 0.062);
-  s.quadraticCurveTo(-0.04, 0.066, -0.045, 0.12);
-  s.quadraticCurveTo(-0.05, 0.142, -0.075, 0.142);
+  s.lineTo(-0.045, 0.12);
+  s.lineTo(-0.075, 0.142);
   s.lineTo(-0.16, 0.142);
-  s.quadraticCurveTo(-0.19, 0.142, -0.19, 0.11);
+  s.lineTo(-0.19, 0.11);
   s.lineTo(-0.19, 0);
   s.lineTo(0.19, 0);
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 1, curveSegments: 6 });
@@ -177,9 +178,9 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
 
   const keyCount = KEY_ROWS * KEY_COLUMNS;
   const capGeo = G.cyl(0.0125, 0.0125, 0.006, 20);
-  const rimGeo = shared("tw.rim", () => new THREE.TorusGeometry(0.0128, 0.0017, 4, 12).rotateX(Math.PI / 2));
+  const rimGeo = shared("tw.rim", () => Facet.band(0.0128, 0.0017, 12).rotateX(Math.PI / 2));
   const leverGeo = shared("tw.lever", () => new THREE.BoxGeometry(0.0034, 0.0018, 1).translate(0, 0, -0.5));
-  const dotGeo = shared("tw.dot", () => new THREE.CircleGeometry(0.0042, 12).rotateX(-Math.PI / 2));
+  const dotGeo = shared("tw.dot", () => Facet.disc(0.0042, 12).rotateX(-Math.PI / 2));
   const caps = new THREE.InstancedMesh(capGeo, keyMat, keyCount);
   caps.name = "typewriter.keys";
   const rims = new THREE.InstancedMesh(rimGeo, rimMat, keyCount);
@@ -229,7 +230,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   const spaceY = spaceBar.position.y;
   for (const sx of [-1, 1]) machine.add(mesh(G.box(0.004, 0.02, 0.004), chrome, sx * 0.09, spaceY - 0.014, 0.188));
 
-  const basket = new THREE.Mesh(shared("tw.basket", () => new THREE.RingGeometry(0.035, 0.105, 24, 1, 0, Math.PI)), std(COLORS.dark, 0.5, { side: THREE.DoubleSide }));
+  const basket = new THREE.Mesh(shared("tw.basket", () => Facet.ring(0.035, 0.105, 24, 1, 0, Math.PI)), std(COLORS.dark, 0.5, { side: THREE.DoubleSide }));
   basket.rotation.x = -1.05;
   basket.position.set(0, 0.112, -0.03);
   machine.add(basket);
@@ -393,7 +394,7 @@ function buildLamp(lampGlow: THREE.MeshStandardMaterial) {
   const head = new THREE.Group();
   head.name = "lamp.head";
   head.position.set(0, 0.385, 0.285);
-  const shadeGeo = shared("tw.shade", () => new THREE.CylinderGeometry(0.03, 0.065, 0.07, 28, 1, true).rotateX(-Math.PI / 2));
+  const shadeGeo = shared("tw.shade", () => Facet.cylinder(0.03, 0.065, 0.07, 28, 1, true).rotateX(-Math.PI / 2));
   const shade = mesh(shadeGeo, std(COLORS.shell, 0.3, { side: THREE.DoubleSide }), 0, 0, 0);
   shade.name = "lamp.shade";
   head.add(shade);
