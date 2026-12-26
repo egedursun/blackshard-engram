@@ -387,6 +387,10 @@
     "panicked": "Bu, BlackShard'daki beklenmeyen bir hata yüzünden durdu. Yeniden deneyebilirsin.",
     "panicked_detail": "bir arka plan işi beklenmedik biçimde durdu"
   },
+  "logs": {
+    "none_yet": "Henüz bir kayıt yok. BlackShard not edilecek bir şey olduğunda hemen yazar.",
+    "not_shown": "Kayıt klasörü açılamadı."
+  },
   "error": {
     "db": "Veritabanı hatası: {detail}",
     "io": "Dosya işlemi başarısız: {detail}",

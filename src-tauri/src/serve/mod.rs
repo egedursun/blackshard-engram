@@ -537,7 +537,7 @@ fn unavailable_from(e: AppError) -> RequestError {
     match e {
         AppError::Validation(m) | AppError::Model(m) => unavailable(m),
         other => {
-            eprintln!("serve_unavailable kind={}", other.code());
+            crate::logs::line("serve_unavailable", &[("kind", other.code().into())]);
             unavailable(crate::t!("core.serve.internal_error"))
         }
     }
@@ -686,7 +686,7 @@ impl FailureKind for tauri::Error {
 }
 
 fn internal(e: impl FailureKind) -> RequestError {
-    eprintln!("serve_internal kind={}", e.kind());
+    crate::logs::line("serve_internal", &[("kind", e.kind().into())]);
     RequestError::new(500, "server_error", "internal", crate::t!("core.serve.internal_error"))
 }
 

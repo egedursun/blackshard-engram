@@ -524,6 +524,7 @@ export const about = {
       free: "Her zaman ücretsiz",
       notes: "Sürüm notları",
       source: "Kaynak kodu",
+      logs: "Kayıtları göster",
     },
     license: {
       title: "Lisans",
