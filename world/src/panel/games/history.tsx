@@ -138,7 +138,7 @@ export function ReviewBanner() {
   const review = useGame((s) => s.review);
   if (review === null) return null;
   return (
-    <div data-review-banner role="status" className="pointer-events-auto absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-popover/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg ring-1 ring-brand-violet/60 backdrop-blur-sm">
+    <div data-review-banner role="status" className="mb-2 flex items-center gap-2 bg-brand-violet/[0.14] px-3 py-1.5 text-xs font-medium text-foreground ring-1 ring-brand-violet/50">
       <span className="min-w-0 flex-1 leading-snug">
         {review === 0 ? w.reviewStart : fillIn(w.reviewing, { n: review })} · {w.reviewNote}
       </span>
