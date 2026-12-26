@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { Box, HouseItem, HouseObstacle } from "../house";
+import type { Access } from "./access-rules";
 
 export type Size = {
   w: number;
@@ -28,6 +29,7 @@ export type ModelSpec = {
   extras?: (p: Placement) => Extra[];
   front?: Front;
   flat?: boolean;
+  access?: Access;
 };
 
 export type Placement = {
