@@ -19,6 +19,7 @@ import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
 import type { CalendarView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
+import { choresIn, choresParam } from "./live/chores";
 import { gardenParam, restingGarden } from "./garden/catalog";
 import { GARDEN_REFRESH_MS, gardenLayer, gardenNow, greenhouseIn } from "./garden/layer";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
@@ -225,6 +226,27 @@ if (opts.demo && world)
     controls.view.target.copy(groundTarget(new THREE.Vector3((d.focus[0] + d.focus[2]) / 2, 0, (d.focus[1] + d.focus[3]) / 2), FOLLOW_HEIGHT));
     if (opts.frozenAt !== null) render();
   });
+const choresFixed = choresParam(window.location.search);
+if (live || choresFixed) {
+  let latest = choresFixed ?? [];
+  let neglect: { set(c: typeof latest, now: number): boolean; tick(now: number): boolean } | null = null;
+  bus.on((batch) => {
+    if (choresFixed) return;
+    for (const env of batch) {
+      const c = choresIn(env);
+      if (!c) continue;
+      latest = c;
+      if (neglect?.set(latest, bus.clock.now())) loop.wake();
+    }
+  });
+  void import("./scene/neglect").then(({ NeglectLayer, NEGLECT }) => {
+    const layer = new NeglectLayer();
+    stage.scene.add(layer.group);
+    neglect = layer;
+    if (layer.set(latest, choresFixed ? 0 : bus.clock.now())) loop.wake();
+    if (!choresFixed) setInterval(() => layer.tick(bus.clock.now()) && loop.wake(), NEGLECT.tick);
+  });
+}
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
 let gardenView: GreenhouseView | null = null;

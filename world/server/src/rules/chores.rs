@@ -89,6 +89,7 @@ pub const CHORE_MS: [(&str, u64); 12] = [
     ("windows", 45 * 1000),
 ];
 
+pub const ROBOT_JOB: &str = "chore";
 pub const CLOSET: &str = "cleaning_closet";
 pub const SINK: &str = "kitchen_sink";
 pub const BIN: &str = "trash_bin";
