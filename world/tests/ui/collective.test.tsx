@@ -351,7 +351,7 @@ describe("The contact frame", () => {
     expect(talk).toContain('"w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]"');
     expect(bubble.className).toContain("w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]");
     expect(entry.querySelector(".space-y-1")!.textContent).toContain("Ayşe");
-    expect(entry.textContent).not.toContain(COLLECTIVE_WORDS.tr.world.network);
+    expect(entry.textContent).not.toContain("Obsidian Collective");
   });
 
   it("a Collective notice and an offer note keep BlackShard's pill and notice framing", async () => {
@@ -388,10 +388,11 @@ describe("The contact frame", () => {
     expect(dialog.querySelector('[data-entry="reply"] time[data-clock]')!.getAttribute("title")).toBe(fullTime("tr", Date.UTC(2026, 11, 24, 9, 0)));
     cleanup();
     const broken = fakeApi(stateOf());
-    (broken.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("Ulaşılamadı"));
+    (broken.state as ReturnType<typeof vi.fn>).mockRejectedValue(new TypeError("Failed to fetch"));
     shown(broken, <ContactFrame input={input} result={JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: "chatayse03" })} running={false} failed={false} at={1} messages={[]} />);
     const failed = await found("[data-contact-frame] [data-collective-error]");
-    expect(failed.textContent).toContain("Ulaşılamadı");
+    expect(failed.textContent).toContain("Evren sunucusuna ulaşılamadı. Bağlantı dönünce yeniden dene.");
+    expect(failed.textContent).not.toContain("Failed to fetch");
     (broken.state as ReturnType<typeof vi.fn>).mockImplementation(async () => stateOf());
     fireEvent.click(within(failed).getByRole("button", { name: /Yeniden dene/ }));
     await waitFor(() => expect(document.querySelector("[data-collective-error]")).toBeNull());

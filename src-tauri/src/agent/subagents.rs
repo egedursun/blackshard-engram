@@ -512,7 +512,7 @@ fn resume<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &
     let start = Start { input, parent: engine, history, steps };
     let (app, data, session) = (app.clone(), Arc::clone(data), view.session_id.clone());
     tokio::spawn(async move {
-        run_one(app, data, Arc::clone(&helper), start).await;
+        kept_run(app, data, Arc::clone(&helper), start).await;
         retire(&lane, &helper);
     });
     Ok(session)
@@ -559,13 +559,29 @@ impl Steps {
     }
 }
 
+async fn kept_run<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, helper: Arc<Live>, start: Start) -> Outcome {
+    let ran = crate::kept::step("helper", &data.profile_id, run_one(app.clone(), Arc::clone(&data), Arc::clone(&helper), start)).await;
+    ran.unwrap_or_else(|| {
+        helper.stopped.cancel();
+        if let Ok(conn) = data.conn() {
+            let _ = conn.execute(
+                "UPDATE agent_helper_runs SET status = 'error', report = ?3, finished_at = ?4 WHERE run_id = ?1 AND idx = ?2",
+                params![helper.run_id, helper.index as i64, crate::kept::text(), crate::commands::now_ms()],
+            );
+        }
+        emit(&app, &data, &helper);
+        Outcome { ok: false, end: crate::chat::engine::End::Error }
+    })
+}
+
 fn save(data: &UserData, helper: &Live, status: &str, steps: &Steps, report: Option<&str>, finished: Option<i64>) {
-    if let Ok(conn) = data.conn() {
-        let _ = conn.execute(
+    let saved = data.conn().and_then(|conn| {
+        Ok(conn.execute(
             "UPDATE agent_helper_runs SET status = ?3, steps = ?4, tool = ?5, blocks = ?6, report = ?7, finished_at = ?8 WHERE run_id = ?1 AND idx = ?2",
             params![helper.run_id, helper.index as i64, status, steps.count as i64, steps.tool, Value::Array(steps.blocks.clone()).to_string(), report, finished],
-        );
-    }
+        )?)
+    });
+    crate::noted::kept("helper_save", saved);
 }
 
 fn emit<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, helper: &Live) {
@@ -799,7 +815,7 @@ fn start<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &
         let (app, data) = (app.clone(), Arc::clone(data));
         let start = Start { input: TurnInput { text: crate::t!("ai.agent.subagent", title = helper.title, prompt = prompt), images: Vec::new(), history: None }, parent: None, history: Vec::new(), steps: Steps::default() };
         handles.push(tokio::spawn(async move {
-            let outcome = run_one(app, data, Arc::clone(&helper), start).await;
+            let outcome = kept_run(app, data, Arc::clone(&helper), start).await;
             #[cfg(test)]
             let retired = finish_window::wait(&helper.session).await;
             retire(&lane, &helper);
@@ -845,7 +861,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             let done = views.iter().all(|h| h.status != "running");
             if done {
                 if let Ok(conn) = ctx.data.conn() {
-                    let _ = take_delivery(&conn, &run_id);
+                    crate::noted::kept("helper_delivery", take_delivery(&conn, &run_id));
                 }
             }
             let told = ctx.data.conn().ok().and_then(|c| messages_of_run(&c, &run_id, true).ok()).unwrap_or_default();
@@ -996,7 +1012,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             };
             let views = ctx.data.conn().ok().and_then(|c| of_run(&c, &run_id).ok()).unwrap_or_default();
             if let Ok(conn) = ctx.data.conn() {
-                let _ = take_delivery(&conn, &run_id);
+                crate::noted::kept("helper_delivery", take_delivery(&conn, &run_id));
             }
             let all_failed = outcomes.iter().all(|o| o.as_ref().map(|o| !o.ok).unwrap_or(true));
             let body = json!({ "run_id": run_id, "reports": reports_json(&views) }).to_string();

@@ -124,6 +124,24 @@ export const account = {
   notifications: {
     title: "Bildirimler",
     description: "Dijital ikizinin hangi durumlarda sistem bildirimi göndereceğini seç. Bildirimler, BlackShard çalışırken ve bu profil ekrandayken gelir; profil arka plandayken gösterilmez, profil ekranında sayı olarak birikir; macOS'ta Sistem Ayarları → Bildirimler'den de izin verilmiş olmalı.",
+    descriptionPhone: "Dijital ikizinin hangi durumlarda bildirim göndereceğini seç. Bu telefona, kendiliğinden yazdığında ve senden onay ya da cevap beklediğinde bildirim gelir; bunun için bilgisayarın açık ve internete bağlı, bu profilin de orada açık olması gerekir.",
+    phone: {
+      title: "Bu telefonda",
+      on: "Açık. Aşağıdaki iki anahtar açıksa klonun kendiliğinden yazdığında ve senden onay ya da cevap beklediğinde bu telefon haber verir.",
+      off: "Kapalı. Klonun kendiliğinden yazdığında ve senden onay ya da cevap beklediğinde bu telefonun haber vermesi için bildirimlere izin ver.",
+      allow: "Bildirimlere izin ver",
+      asking: "Soruluyor…",
+      failed: "Bildirimlere izin verildi ama telefon bilgisayarına kaydolamadı. Bağlantı gelince yeniden dene.",
+      retry: "Yeniden dene",
+      denied: (path: string) => `BlackShard'ın bildirimleri kapalı ve tarayıcı bir daha sormaz. Şuradan aç: ${path}. Sonra bu sayfaya dön.`,
+      paths: {
+        ios: "Ayarlar → Bildirimler → BlackShard → Bildirimlere İzin Ver",
+        androidApp: "BlackShard simgesine basılı tut → Uygulama bilgileri → Bildirimler",
+        android: (host: string) => `Chrome'un ⋮ menüsü → Ayarlar → Site ayarları → Bildirimler → ${host} → İzin ver`,
+        other: (host: string) => `Tarayıcının ${host} için site ayarları`,
+      },
+      unsupported: "Bu tarayıcı BlackShard'dan bildirim alamıyor.",
+    },
     kinds: {
       waiting: { title: "Senden onay ya da cevap beklediğinde", note: "Bir komut, dosya ya da uygulama için izin istediğinde ya da sana seçenekli bir soru sorduğunda." },
       triggers: { title: "Bir tetikleyici çalıştığında", note: "Kurduğun bir tetikleyici cevap verdiğinde, hata aldığında ya da o sırada meşgul olduğu için atlandığında." },

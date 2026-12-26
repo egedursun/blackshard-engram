@@ -45,6 +45,7 @@ export const updates = {
     ready: (version: string) => `BlackShard ${version} hazır.`,
     available: (version: string) => `BlackShard ${version} yayımlandı.`,
     manual: "Bu kurulum kendini güncelleyemiyor; yeni sürüm çıkınca indirme sayfasını gösterir.",
+    manualManaged: "Bu kurulum kendini güncelleyemiyor; yeni sürüm için BT ekibine başvur.",
     off: "Güncellemeleri kurumun yönetiyor; bu bilgisayar kendiliğinden denetlemez.",
     organization: "Güncellemeler kurumunun belirlediği adresten gelir.",
     unconfigured: "Bu derlemede güncelleme adresi yok; geliştirici sürümleri kendiliğinden güncellenmez.",

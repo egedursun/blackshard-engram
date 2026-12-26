@@ -55,6 +55,11 @@ export function LoadNotice({ title, detail, onRetry, onDismiss, className }: { t
   );
 }
 
+export function SectionLoadError({ error, stale, onRetry, className }: { error: string | null | undefined; stale: boolean; onRetry: () => void; className?: string }) {
+  if (!error) return null;
+  return stale ? <LoadNotice title={t.ui.loadError.section} detail={error} onRetry={onRetry} className={cn("mb-3", className)} /> : <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={onRetry} className={className} />;
+}
+
 export function PanelError({ title, detail, onRetry }: { title: string; detail: string; onRetry: () => void }) {
   return (
     <div className="grid min-h-[420px] place-items-center rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70">

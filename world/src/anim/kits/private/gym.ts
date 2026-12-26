@@ -4,7 +4,7 @@ import { BAR_HEIGHT, BAR_Z, BENCH_PAD_Y, RACK_HEIGHT, BAG_LENGTH, BAG_R, BAG_TOP
 import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { calmBody, nudge } from "../../stance";
-import { SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
+import { SIT, easedWalk, facePoint, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
 import { fadeHeld, clamp01, lookTo, lying, near, pt, reachTo, runBody, seg, smooth, stand, step, even, through, cruise } from "./util";
 
@@ -616,6 +616,7 @@ export const TREAD = {
   backOff: 0.3,
   button: { x: -0.24, y: 1.2, z: 0.47 },
   onDeck: 0.12,
+  gaze: { ahead: 3, y: 1.55, w: 0.5 },
 };
 
 function treadGeo(ctx: Ctx) {
@@ -630,7 +631,7 @@ function running(ctx: Ctx, t: number, amount: number): Frame {
   const d = t * TREAD.speed;
   const f = stand(g.s.pose, g.s.poseLook, t, TREAD.deck, runBody(d, amount));
   f.feet = {};
-  lookTo(f, [g.s.pose.x, 1.55, g.s.pose.y + 3], 0.5);
+  lookTo(f, facePoint(g.s.pose, g.s.poseLook, TREAD.gaze.ahead, TREAD.gaze.y), TREAD.gaze.w);
   return f;
 }
 
@@ -680,6 +681,13 @@ function treadFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return step(backFloor, floor, q.k);
 }
 
+export function beltTravel(st: Pick<FxState, "phase" | "t" | "time">): number {
+  if (st.phase !== "exit") return st.time * TREAD.speed;
+  const stop = TREAD.exit * TREAD.exitMarks[1];
+  const t = Math.min(st.t, stop);
+  return (st.time - st.t) * TREAD.speed + TREAD.speed * (t - (t * t) / (2 * stop));
+}
+
 function treadFx(live: Live) {
   const belt = live.part("tread.belt");
   const stripes: THREE.Mesh[] = [];
@@ -695,11 +703,11 @@ function treadFx(live: Live) {
   void belt;
   return (st: FxState) => {
     const on = st.move === "exercise.treadmill" && (st.phase === "loop" || (st.phase === "enter" && st.t / TREAD.enter > TREAD.enterMarks[3]) || (st.phase === "exit" && st.t / TREAD.exit < TREAD.exitMarks[1]));
-    const speed = st.phase === "exit" ? TREAD.speed * (1 - st.t / (TREAD.exit * TREAD.exitMarks[1])) : TREAD.speed;
-    const travel = on ? (st.time * speed) % (deckD / stripes.length) : 0;
+    const span = deckD - 0.08;
+    const travel = on ? beltTravel(st) % span : 0;
     stripes.forEach((m, i) => {
       m.visible = !!on;
-      const z = z0 + ((i * (deckD - 0.08)) / stripes.length + travel) % (deckD - 0.08);
+      const z = z0 + ((((i * span) / stripes.length - travel) % span) + span) % span;
       m.position.set(0, TREAD_DECK + 0.014, z);
     });
   };

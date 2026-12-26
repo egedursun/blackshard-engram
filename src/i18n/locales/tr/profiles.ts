@@ -18,6 +18,7 @@ export const profiles = {
     deleteUser: (name: string) => `${name} profilini sil`,
     running: "Arka planda açık",
     locked: "Kilitli",
+    worldWaiting: "Engram World seni bekliyor",
     unseen: (n: number) => `${n} yeni bildirim`,
   },
   importCard: {

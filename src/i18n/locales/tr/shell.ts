@@ -31,6 +31,8 @@ export const shell = {
     onScreen: "Ekrandaki profil",
     account: "Hesap",
     openProfiles: "Arka planda açık",
+    worldWaiting: "Engram World bekliyor",
+    worldWaitingFor: (names: string) => `Engram World ${names} için bekliyor`,
     switchProfile: "Profil değiştir",
     lock: "Kilitle",
     quit: "BlackShard'dan çık",
