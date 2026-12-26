@@ -39,7 +39,7 @@ pub const ROOMS: [Room; 18] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 77] = [
+pub const ITEMS: [(&str, &str, &str); 82] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -56,12 +56,15 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("dna_helix", "DNA sarmalı", "DNA helix"),
     ("drawing_table", "eğimli çizim masası", "drafting table"),
     ("editing_desk", "kurgu masası", "editing desk"),
+    ("flute", "flüt rafı", "flute shelf"),
     ("fridge", "buzdolabı", "fridge"),
     ("gallery", "tablo galerisi", "picture gallery"),
     ("garden_bench", "iç bahçe bankı", "garden bench"),
     ("glass_wall", "cam duvar", "glass wall"),
+    ("guitar", "gitar ve sandalye", "guitar and chair"),
     ("hacker_station", "hacker istasyonu", "hacker station"),
     ("hanging_chair", "asılı koltuk", "hanging chair"),
+    ("harp", "arp", "harp"),
     ("hologram", "hologram kaidesi", "hologram pedestal"),
     ("ice_cream_counter", "dondurma tezgahı", "gelato counter"),
     ("game_console", "oyun konsolu", "game console"),
@@ -83,6 +86,7 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
+    ("piano", "kuyruklu piyano", "grand piano"),
     ("pantry", "kiler dolabı", "pantry"),
     ("planet_model", "gezegen maketi", "planet model"),
     ("plant_wall", "bitki duvarı", "plant wall"),
@@ -108,6 +112,7 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("treadmill", "koşu bandı", "treadmill"),
     ("tv", "televizyon", "television"),
     ("typewriter", "daktilo", "typewriter"),
+    ("violin", "keman sehpası", "violin stand"),
     ("wardrobe", "gardırop", "wardrobe"),
     ("washbasin", "aynalı lavabo", "mirrored washbasin"),
     ("washing_machine", "çamaşır makinesi", "washing machine"),
@@ -119,7 +124,7 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 53] = [
+pub const DOING: [(&str, &str, &str); 58] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -173,6 +178,11 @@ pub const DOING: [(&str, &str, &str); 53] = [
     ("console", "konsoldaki çiçekleri düzeltiyorum", "I am tidying the flowers on the console"),
     ("planter", "saksıları suluyorum", "I am watering the planters"),
     ("tv", "salonda televizyon izliyorum", "I am watching TV in the living room"),
+    ("guitar", "gitar çalıyorum", "I am playing the guitar"),
+    ("violin", "keman çalıyorum", "I am playing the violin"),
+    ("piano", "piyano çalıyorum", "I am playing the piano"),
+    ("harp", "arp çalıyorum", "I am playing the harp"),
+    ("flute", "flüt çalıyorum", "I am playing the flute"),
     ("cigarette", "terasta sigara içiyorum", "I am smoking a cigarette on the terrace"),
     ("cigar", "terasta puro içiyorum", "I am smoking a cigar on the terrace"),
     ("tea", "semaverden çay içiyorum", "I am having tea from the samovar"),
@@ -221,12 +231,21 @@ pub enum HereWords {
     RobotStanding,
     RobotPlaying,
     RobotUnnamed,
+    RobotBay,
+    Fleet,
+    FleetPlaying,
+    OnJob,
+    OnJobMore,
+    OnJobList,
+    Helpers,
+    OpponentPlaying,
+    OpponentComing,
     HouseMap,
     MapRoom,
     Neighbours,
 }
 
-pub const ALL: [HereWords; 28] = [
+pub const ALL: [HereWords; 37] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -255,6 +274,15 @@ pub const ALL: [HereWords; 28] = [
     HereWords::RobotStanding,
     HereWords::RobotPlaying,
     HereWords::RobotUnnamed,
+    HereWords::RobotBay,
+    HereWords::Fleet,
+    HereWords::FleetPlaying,
+    HereWords::OnJob,
+    HereWords::OnJobMore,
+    HereWords::OnJobList,
+    HereWords::Helpers,
+    HereWords::OpponentPlaying,
+    HereWords::OpponentComing,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -287,6 +315,21 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotStanding => ("duruyor", "standing"),
         HereWords::RobotPlaying => ("{item} başında benimle oynuyor", "playing with me at the {item}"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
+        HereWords::RobotBay => ("Robot {n}", "Robot {n}"),
+        HereWords::Fleet => (
+            "Evdeki robotlar: {bays} robot yuvası; şu an {idle} robot yuvasında boşta, {busy} robot görevde{playing}.",
+            "The robots of the house: {bays} robot bays; right now {idle} idle in their bays and {busy} on a job{playing}.",
+        ),
+        HereWords::FleetPlaying => (", 1 robot da benimle oynuyor", ", and 1 is playing with me"),
+        HereWords::OnJob => ("“{title}” ({room})", "“{title}” ({room})"),
+        HereWords::OnJobMore => ("{count} robot daha", "{count} more"),
+        HereWords::OnJobList => ("Görevdeki robotlar: {robots}.", "Robots on a job: {robots}."),
+        HereWords::Helpers => (
+            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur ve yuvalar boşken yenileri depodan asansörle çıkar.",
+            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, and when the bays are empty new ones come up the lift from storage.",
+        ),
+        HereWords::OpponentPlaying => ("Rakibim: “{robot}”, {item} başında benimle oynuyor.", "My opponent: “{robot}”, playing with me at the {item}."),
+        HereWords::OpponentComing => ("Rakibim: “{robot}”, {item} başına geliyor.", "My opponent: “{robot}”, on the way to the {item}."),
         HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
         HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
         HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),

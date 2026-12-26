@@ -399,8 +399,8 @@ impl Tavla {
         out
     }
 
-    pub fn hop(&mut self, from: u8, to: u8) -> Result<Option<Played>, Refusal> {
-        let dice = self.dice.ok_or(Refusal::NoRoll)?;
+    pub fn hop(&mut self, from: u8, to: u8) -> Result<(), Refusal> {
+        self.dice.ok_or(Refusal::NoRoll)?;
         let found = self.next_hops().into_iter().filter(|h| h.from == from && h.to == to).min_by_key(|h| h.die);
         let Some(hop) = found else {
             let left = self.left();
@@ -415,16 +415,44 @@ impl Tavla {
         }
         self.board = next;
         self.pending.push(hop);
-        let most = plays(self.before.as_ref().unwrap_or(&self.board), self.turn, dice).most;
-        if self.pending.len() < most {
-            return Ok(None);
+        Ok(())
+    }
+
+    pub fn complete(&self) -> bool {
+        let Some(dice) = self.dice else { return false };
+        let most = plays(&self.turn_start(), self.turn, dice).most;
+        most > 0 && self.pending.len() == most
+    }
+
+    pub fn confirm(&mut self) -> Result<Played, Refusal> {
+        let dice = self.dice.ok_or(Refusal::NoRoll)?;
+        if !self.complete() {
+            return Err(Refusal::TooFew);
         }
         let hops = std::mem::take(&mut self.pending);
         self.before = None;
-        Ok(Some(self.finish(self.board.clone(), hops, dice)))
+        Ok(self.finish(self.board.clone(), hops, dice))
     }
 
     pub fn undo(&mut self) {
+        let Some(start) = self.before.clone() else {
+            self.pending.clear();
+            return;
+        };
+        self.pending.pop();
+        let mut board = start;
+        for h in &self.pending {
+            if let Ok((next, _, _)) = board.step(self.turn, h.from, h.die) {
+                board = next;
+            }
+        }
+        self.board = board;
+        if self.pending.is_empty() {
+            self.before = None;
+        }
+    }
+
+    pub fn undo_all(&mut self) {
         if let Some(b) = self.before.take() {
             self.board = b;
         }
@@ -445,7 +473,7 @@ impl Tavla {
 
     pub fn play(&mut self, text: &str) -> Result<Played, Refusal> {
         let dice = self.dice.ok_or(Refusal::NoRoll)?;
-        self.undo();
+        self.undo_all();
         let (next, hops) = read(&self.board, self.turn, dice, text)?;
         Ok(self.finish(next, hops, dice))
     }
@@ -640,14 +668,23 @@ mod tests {
         let first = t.next_hops();
         assert!(first.iter().any(|h| h.from == 24 && h.to == 18));
         assert!(first.iter().all(|h| !(h.from == 13 && h.to == 7 && h.die == 5)));
-        assert_eq!(t.hop(24, 18).unwrap(), None);
+        t.hop(24, 18).unwrap();
         assert_eq!(t.left(), vec![5]);
+        assert!(!t.complete());
+        assert_eq!(t.confirm(), Err(Refusal::TooFew));
         assert!(t.next_hops().iter().any(|h| h.from == 18 && h.to == 13));
         t.undo();
         assert_eq!(t.board, Board::start());
         assert_eq!(t.left(), vec![6, 5]);
         t.hop(24, 18).unwrap();
-        let done = t.hop(18, 13).unwrap().unwrap();
+        t.hop(18, 13).unwrap();
+        assert!(t.complete());
+        assert_eq!(t.turn, Color::White, "the play waits for the owner to confirm it");
+        t.undo();
+        assert_eq!(t.left(), vec![5], "undo takes back only the last hop");
+        assert_eq!(t.pending.len(), 1);
+        t.hop(18, 13).unwrap();
+        let done = t.confirm().unwrap();
         assert_eq!(hops_text(&done.hops), "24/18 18/13");
         assert_eq!(t.turn, Color::Black);
         assert_eq!(t.dice, None);

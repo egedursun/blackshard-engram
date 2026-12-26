@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { C, G, M, mat, put } from "../../items/kit";
+import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const SHEET = { w: 0.205, h: 0.27, card: [0.12, 0.08] as [number, number], photo: [0.09, 0.11] as [number, number] };
 
@@ -22,7 +23,7 @@ export const PROPS: Record<string, PropBuild> = {
     const o = g("page");
     const paper = mat(C.paper, { rough: 0.85, side: THREE.DoubleSide });
     put(o, G.box(SHEET.w, SHEET.h, 0.0015), paper, [0, SHEET.h / 2 - 0.03, 0]);
-    lines(o, SHEET.w - 0.04, SHEET.h - 0.03, 9, "#3a3f4a", 0.0012);
+    lines(o, SHEET.w - 0.04, SHEET.h - 0.03, 9, "#3a3f4a", 0.0012 + FLUSH);
     return o;
   },
   card: () => {
@@ -68,3 +69,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

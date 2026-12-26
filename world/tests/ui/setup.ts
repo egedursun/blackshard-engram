@@ -20,10 +20,16 @@ scope.IntersectionObserver ??= NoopObserver;
 window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
 window.Element.prototype.scrollTo ??= function scrollTo() {};
 
+const offline = (async () => {
+  throw new TypeError("Failed to fetch");
+}) as typeof fetch;
+scope.fetch = offline;
+window.fetch = offline;
+
 export const mounted: { unmount: () => void }[] = [];
 
 beforeAll(async () => {
-  await Promise.all([import("../../src/panel/settings"), import("../../src/panel/activity"), import("../../src/panel/info"), import("../../src/panel/library"), import("../../src/panel/tasks")]);
+  await Promise.all([import("../../src/ui/chat/markdown").then((m) => m.markdownReady), import("../../src/panel/settings"), import("../../src/panel/activity"), import("../../src/panel/info"), import("../../src/panel/library"), import("../../src/panel/tasks")]);
 });
 
 afterEach(() => {
