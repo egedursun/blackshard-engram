@@ -1767,6 +1767,17 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX collective_threads_room ON collective_threads(room) WHERE room IS NOT NULL;
     ",
 ),
+(
+    61,
+    "
+    CREATE TABLE collective_pane_backup (
+        message_id TEXT    PRIMARY KEY,
+        session_id TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        content    TEXT    NOT NULL,
+        at         INTEGER NOT NULL
+    );
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {
@@ -1828,6 +1839,9 @@ pub fn upgrade(conn: &Connection) -> AppResult<()> {
     migrate(conn, MIGRATIONS)?;
     if before < crate::agent::person::BACKFILL_VERSION {
         crate::agent::person::backfill(conn)?;
+    }
+    if before < crate::collective::pane::BACKFILL_VERSION {
+        crate::collective::pane::backfill(conn, crate::commands::now_ms())?;
     }
     Ok(())
 }
@@ -1921,7 +1935,7 @@ pub fn migrate(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<Vec<S
         }
         applied?;
         let step = Step { version: *version, late: *version < highest };
-        eprintln!("migration_step version={} {}", step.version, if step.late { "late" } else { "in_order" });
+        crate::logs::line("migration_step", &[("version", step.version.into()), ("order", if step.late { "late" } else { "in_order" }.into())]);
         done.push(step);
         highest = top;
     }

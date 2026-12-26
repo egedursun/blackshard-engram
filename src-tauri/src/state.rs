@@ -356,7 +356,7 @@ impl Inner {
             profiles::touch_sign_in(&conn, profile_id, now_ms)?;
         }
         if let Ok(conn) = data.conn() {
-            let _ = crate::chat::store::recover_streaming(&conn);
+            crate::noted::kept("chat_recover_streaming", crate::chat::store::recover_streaming(&conn));
         }
         let _ = crate::chat::adopt_legacy(&data);
         let _ = crate::chat::adopt_media(&data);

@@ -114,7 +114,7 @@ export const MARK = {
     { points: [346, 322, 340, 244, 256, 484], color: GEM.iris },
     { points: [172, 244, 256, 340, 256, 484], color: BRAND.pink },
     { points: [340, 244, 256, 340, 256, 484], color: BRAND.cyan },
-    { points: [340, 244, 412, 256, 344, 290], color: GEM.mist },
+    { points: [340, 244, 412, 256, 344, 290], color: GEM.mist, layer: 1 },
   ],
   view: [88, 16, 336, 480] as [number, number, number, number],
 };
@@ -390,7 +390,7 @@ export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.
 
 export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07 };
 
-export const ROOM_LINE = { inset: 0.03, width: 0.03, height: 0.02, doorGap: 0.12 };
+export const ROOM_LINE = { inset: 0.031, width: 0.03, height: 0.02, doorGap: 0.12 };
 
 export const GLOW = {
   strip: 1.5,
@@ -516,6 +516,48 @@ export const TONES = {
     wilt: "#c8b25a",
     brown: "#9a7748",
     water: "#7fc6e8",
+  },
+  drinks: {
+    ice: "#e8f6ff",
+    foam: "#fbf6ea",
+    cream: "#fdf8ef",
+    crema: "#b9824f",
+    pearl: "#2a1a14",
+    lemon: "#f2d64b",
+    lime: "#8cc63f",
+    orange: "#f08a24",
+    pith: "#fbf3d3",
+    mint: "#3f9b4a",
+    leaf: "#5c9b3a",
+    cinnamon: "#8a4a22",
+    celery: "#9cc25a",
+    cherry: "#a3122a",
+    straw: ["#f25f5c", "#f7f3ea", "#3aa3d8"],
+    steel: "#c9ced4",
+    clay: "#b5653a",
+    clayDeep: "#8e4a28",
+    porcelain: "#f6f3ee",
+    stoneware: "#3f4a5a",
+    husk: "#7a5a32",
+    huskDeep: "#4d3820",
+    plastic: "#eef2f5",
+    shaker: "#2b3440",
+    gourd: "#6b4a2a",
+    tab: "#cfd5db",
+    cap: ["#d33a2c", "#2c6fd3", "#f2c94c", "#2f9e57"],
+    label: "#fbfbf7",
+    carton: "#f4f1ea",
+    teapot: "#e9e4da",
+    teapotLid: "#c9a15a",
+    blender: "#2b2f36",
+    jar: "#e6f1f6",
+    milk: "#f7f5ee",
+    shot: "#3a2216",
+    hotWater: "#d9ecf3",
+    matcha: "#7da34a",
+    yerba: "#6f7d34",
+    tea: "#8a3f14",
+    whisk: "#d8c08a",
   },
   snacks: {
     salt: "#f6f2ea",

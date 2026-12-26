@@ -163,6 +163,8 @@ export class PanelController {
   private frame: Frame;
   private nextKey = 1;
   private asked = false;
+  private failedImages = new Set<number>();
+  private unsentImages: ScreenMessage[] = [];
   private told = new Set<number>();
   private announced = new Set<number>();
   private chosen = false;
@@ -319,6 +321,18 @@ export class PanelController {
     if (!this.ui.toasts.some((t) => t.id === id)) return;
     this.patch({ toasts: this.ui.toasts.filter((t) => t.id !== id) });
   };
+
+  imageFailed(attachment_id: number, stalled: boolean): void {
+    if (this.failedImages.has(attachment_id)) return;
+    this.failedImages.add(attachment_id);
+    const asked = this.deps.api.attachmentStatus?.(attachment_id) ?? Promise.resolve(null);
+    void asked
+      .catch(() => null)
+      .then((status) => {
+        const report: ScreenMessage = { type: "image_failed", attachment_id, status, stalled };
+        if (!this.say(report)) this.unsentImages.push(report);
+      });
+  }
 
   private say(message: ScreenMessage): boolean {
     return this.wire?.send(message) ?? false;
@@ -626,6 +640,7 @@ export class PanelController {
     if (s === "open") this.say({ type: "visibility", visible: !this.doc.hidden });
     if (s === "open" && this.state.selected !== null) this.say({ type: "conversation_open", conversation_id: this.state.selected });
     if (s === "open") for (const o of this.outbox.values()) this.say(o.message);
+    if (s === "open") this.unsentImages = this.unsentImages.filter((m) => !this.say(m));
     if (s === "closed" && this.queue.length) this.flush();
     if (s === "closed" && this.state.phase === "open") {
       void this.deps.api.session().then(
