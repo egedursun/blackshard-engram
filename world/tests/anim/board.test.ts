@@ -9,6 +9,7 @@ import { CHESS } from "../../src/anim/kits/corridor/chess";
 import { spot } from "../../src/anim/spots";
 import { palmWorld, heldLayer } from "../../src/fx/held";
 import { buildLive } from "../../src/fx/live";
+import { M } from "../../src/items/kit";
 import type { BoardView } from "../../src/protocol/BoardView";
 import { copiesOf } from "../../src/anim/spots";
 
@@ -100,6 +101,7 @@ describe("the board game sitting at the chess table", () => {
     expect(before.board?.view.moved?.to).toBe(36);
     expect(pieces().length).toBe(32);
     expect(pieces().every((m) => ((m as THREE.Mesh).material as THREE.MeshStandardMaterial).opacity === 1)).toBe(true);
+    expect([M.white().opacity, M.ink().opacity]).toEqual([1, 1]);
     expect(live.parts("chess.piece").every((p) => !p.visible)).toBe(true);
     const near = (sq: number) => {
       const p = cellAt(s, tableSquare(sq, "black"), 0);

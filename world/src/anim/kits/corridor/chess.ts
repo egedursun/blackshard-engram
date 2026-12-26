@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { fade } from "../../../fx/glow";
+import { cloneMaterials, fade } from "../../../fx/glow";
 import { buildProp } from "../../../fx/props";
 import { CHESS_SQUARE, CHESS_TOP } from "../../../items/corridor";
 import { extrasOf } from "../../../items/catalog";
@@ -343,6 +343,7 @@ export function chessFx(live: Live) {
   const white = buildProp("chess_white");
   const black = buildProp("chess_black");
   for (const p of [white, black]) {
+    cloneMaterials(p);
     p.traverse((o) => (o.name = o.name || "fx.piece"));
     p.name = "fx.piece";
     live.root.add(p);
