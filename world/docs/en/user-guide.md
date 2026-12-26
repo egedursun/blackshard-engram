@@ -157,7 +157,7 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.
 - Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met.
-- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. Darts and pool are played at the game room's dartboard and pool table. Darts and archery are 3D views in the pane: move the mouse to aim, hold to charge the throw or draw the bow, and release; every throw and arrow, yours and the engram's, carries a person's natural hand error. The engram's turn can be skipped with Skip or Enter.
+- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table. Darts and archery are 3D views in the pane: move the mouse to aim, hold to charge the throw or draw the bow, and release; every throw and arrow, yours and the engram's, carries a person's natural hand error. The engram's turn can be skipped with Skip or Enter.
 - Finished games go into the activity log, and the engram remembers them.
 
 <p align="center">
@@ -176,7 +176,7 @@ The engram dresses itself at the wardrobe in the bedroom. It wears one of six to
 - **The music player.** World ships 175 freely licensed tracks: 161 for the living room's music player across 20 genres, and 14 calm background tracks. The engram can ask for a genre or a track or let the world choose, and it remembers what it heard. The sound comes from the player and is muffled through walls.
 - **The background score.** A quiet score follows the time of day and the season, and lowers itself under the player and the engram's voice.
 - **Sound follows the camera.** It gets quieter with distance, moves left and right with its place on screen, and is muffled from other rooms.
-- **Sound effects.** 171 freely licensed recordings bring the house to life: footsteps on wood, tiles and rugs, the robots' steps and servos, water, machines, the doors, a room tone that follows the camera, birds or crickets on the terrace by the time of day, and the sounds of every move, from a cup set down to each drink's preparation and a piece of clothing going on. Each one plays through its slider in the mix.
+- **Sound effects.** 184 freely licensed recordings bring the house to life: footsteps on wood, tiles and rugs, the robots' steps and servos, water, machines, the doors, a room tone that follows the camera, birds or crickets on the terrace by the time of day, and the sounds of every move, from a cup set down to each drink's preparation and a piece of clothing going on. Each one plays through its slider in the mix.
 - **The sound mix.** **Settings › Look, sound and language** has an overall level and a slider for each kind of sound (voice, footsteps, water, machines, robots, ambience, everyday life, music and ambient music), and switches for background music and for keeping music playing while the window is in the background.
 - **Credits.** About Engram World lists every track and every sound effect with its author, license and source.
 
