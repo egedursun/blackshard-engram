@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { TERRACE_PROPS, TERRACE_TONES } from "../fx/props/terrace";
-import { C, G, M, blooms, block, foliage, mat, planterPot, put, tree, type V3 } from "./kit";
+import { C, FLUSH, G, M, blooms, block, foliage, mat, planterPot, put, tree, type V3 } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 
 export const TERRACE_ITEMS = {
@@ -87,7 +87,7 @@ function armchair(g: THREE.Group, x: number, w: number, d: number): void {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.05, legH, 0.05, woodDeep(), [x + sx * (w / 2 - 0.07), 0, sz * (d / 2 - 0.08)], { name: "cigar_chair.leg" });
   const front = d / 2 - 0.06;
   const back = -d / 2 + 0.17;
-  block(g, w - 0.04, Q.seat - 0.1 - legH, front - 0.02 - (-d / 2 + 0.02), deep, [x, legH, (front - 0.02 + (-d / 2 + 0.02)) / 2], { name: "cigar_chair.base" });
+  block(g, w - 0.04, Q.seat - 0.1 - legH, front - 0.02 - (-d / 2 + 0.02 + FLUSH), deep, [x, legH, (front - 0.02 + (-d / 2 + 0.02 + FLUSH)) / 2], { name: "cigar_chair.base" });
   block(g, w - 0.3, 0.1, front - back, leather, [x, Q.seat - 0.1, (front + back) / 2], { r: 0.03, name: "cigar_chair.cushion" });
   block(g, w - 0.02, Q.back - legH, 0.17, leather, [x, legH, -d / 2 + 0.085], { r: 0.04, name: "cigar_chair.back" });
   block(g, w - 0.3, 0.38, 0.09, leather, [x, Q.seat, back + 0.045], { r: 0.03, name: "cigar_chair.backcushion" });
@@ -105,15 +105,15 @@ function sideTable(g: THREE.Group, x: number, z: number): void {
   block(g, 0.3, 0.03, 0.3, woodDeep(), [x, 0, z], { name: "cigar_table.base" });
   const top = Q.tableH;
   const crystal = clearGlass();
-  put(g, G.cyl(0.06, 0.054, 0.03, 24), crystal, [x + Q.ashtray[0], top + 0.015, z + Q.ashtray[1]], { name: "cigar_table.ashtray" });
-  put(g, G.cyl(0.044, 0.044, 0.004, 20), mat(T.ash, { rough: 0.95 }), [x + Q.ashtray[0], top + 0.024, z + Q.ashtray[1]], { name: "cigar_table.ash" });
+  put(g, G.cyl(0.06, 0.054, 0.03, 24), crystal, [x + Q.ashtray[0], top + FLUSH + 0.015, z + Q.ashtray[1]], { name: "cigar_table.ashtray" });
+  put(g, G.cyl(0.044, 0.044, 0.004, 20), mat(T.ash, { rough: 0.95 }), [x + Q.ashtray[0], top + FLUSH + 0.024, z + Q.ashtray[1]], { name: "cigar_table.ash" });
   block(g, Q.lid.w, Q.lid.h, Q.lid.d, mat(TONE.walnutDeep, { rough: 0.35 }), [x + Q.humidor[0], top, z + Q.humidor[1]], { rot: [0, Q.lid.turn, 0], name: "cigar_table.humidor" });
   block(g, Q.lid.w + 0.006, 0.012, Q.lid.d + 0.006, mat(TONE.teak, { rough: 0.35 }), [x + Q.humidor[0], top + Q.lid.h, z + Q.humidor[1]], { rot: [0, Q.lid.turn, 0], name: "cigar_table.lid" });
   block(g, TERRACE_PROPS.cutter.w, TERRACE_PROPS.cutter.h, TERRACE_PROPS.cutter.d, mat(T.silver, { rough: 0.25, metal: 0.8 }), [x + Q.cutter[0], top, z + Q.cutter[1]], { rot: [0, -0.4, 0], name: "cigar_table.cutter" });
   block(g, 0.05, 0.016, 0.036, mat(TONE.kilim, { rough: 0.7 }), [x + Q.matches[0], top, z + Q.matches[1]], { rot: [0, 0.6, 0], name: "cigar_table.matches" });
   const tumbler = new THREE.Group();
   tumbler.name = "cigar_table.tumbler";
-  tumbler.position.set(x + Q.glass[0], top, z + Q.glass[1]);
+  tumbler.position.set(x + Q.glass[0], top + FLUSH, z + Q.glass[1]);
   g.add(tumbler);
   const W = TERRACE_PROPS.whisky;
   put(tumbler, G.cyl(W.r, W.r * 0.9, W.h, 20, true), clearGlass(), [0, W.h / 2, 0], { name: "cigar_table.glass" });
@@ -163,7 +163,7 @@ export function teaSet(g: THREE.Group, at: V3, name: string): THREE.Group {
   g.add(holder);
   const sc = TERRACE_PROPS.saucer;
   put(holder, G.cyl(sc.r, sc.r * 0.6, sc.h, 22), mat(T.porcelain, { rough: 0.3 }), [0, sc.h / 2, 0], { name: `${name}.saucer` });
-  put(holder, G.lathe("terrace.teaglass.set", [[0, 0], [q.foot, 0], [q.waist + 0.003, q.h * 0.3], [q.waist, q.h * 0.48], [q.rim - 0.003, q.h * 0.78], [q.rim, q.h]], 18), clearGlass(), [0, sc.h, 0], { name: `${name}.glass` });
+  put(holder, G.lathe("terrace.teaglass.set", [[0, 0], [q.foot, 0], [q.waist + 0.003, q.h * 0.3], [q.waist, q.h * 0.48], [q.rim - 0.003, q.h * 0.78], [q.rim, q.h]], 18), clearGlass(), [0, sc.h + FLUSH, 0], { name: `${name}.glass` });
   return holder;
 }
 
@@ -227,8 +227,8 @@ function iceCounter(s: Size): THREE.Group {
   });
   block(g, s.w - 0.08, 0.014, Q.lid, glass(), [0, Q.h + Q.hood, Q.lidZ], { sharp: true, name: "ice_counter.lid" });
   for (const sx of [-1, 1]) {
-    block(g, 0.008, Q.hood, Q.lid, glass(), [sx * (s.w / 2 - 0.035), Q.h, Q.lidZ], { sharp: true, name: "ice_counter.pane" });
-    for (const sz of [-1, 1]) block(g, 0.014, Q.hood, 0.014, brass(), [sx * (s.w / 2 - 0.035), Q.h, Q.lidZ + sz * (Q.lid / 2 - 0.007)], { name: "ice_counter.post" });
+    block(g, 0.008, Q.hood, Q.lid - 2 * FLUSH, glass(), [sx * (s.w / 2 - 0.035), Q.h, Q.lidZ], { sharp: true, name: "ice_counter.pane" });
+    for (const sz of [-1, 1]) block(g, 0.014, Q.hood + FLUSH, 0.014, brass(), [sx * (s.w / 2 - 0.035), Q.h, Q.lidZ + sz * (Q.lid / 2 - 0.007)], { name: "ice_counter.post" });
   }
   block(g, s.w - 0.08, Q.hood, 0.008, glass(), [0, Q.h, Q.lidZ - Q.lid / 2], { sharp: true, name: "ice_counter.pane" });
   const [cx, cz] = Q.cones;
@@ -335,7 +335,7 @@ function bench(s: Size): THREE.Group {
   block(g, s.w, 0.08, s.d - 0.02, frame, [0, 0, 0.01], { name: "tea_bench.plinth" });
   block(g, s.w - 0.02, B.seat - 0.16, s.d - 0.04, wood(), [0, 0.08, 0.02], { name: "tea_bench.base" });
   block(g, s.w - 0.06, 0.08, s.d - 0.12, mat(TONE.kilim, { rough: 0.8 }), [0, B.seat - 0.08, 0.05], { r: 0.025, name: "tea_bench.cushion" });
-  block(g, s.w - 0.06, 0.01, s.d - 0.1, mat(TONE.kilimGold, { rough: 0.8 }), [0, B.seat - 0.081, 0.05], { sharp: true, name: "tea_bench.border" });
+  block(g, s.w - 0.06, 0.01, s.d - 0.1 - FLUSH, mat(TONE.kilimGold, { rough: 0.8 }), [0, B.seat - 0.081, 0.05 - FLUSH / 2], { sharp: true, name: "tea_bench.border" });
   block(g, s.w, B.back - 0.08, 0.08, wood(), [0, 0.08, -s.d / 2 + 0.04], { name: "tea_bench.back" });
   const n = 3;
   for (let k = 0; k < n; k++) {

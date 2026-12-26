@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, block, mat, put, type V3 } from "./kit";
+import { C, FLUSH, G, M, block, mat, put, type V3 } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 import { TONES } from "../scene/theme";
 
@@ -236,13 +236,13 @@ export function barShelf(s: Size): THREE.Group {
     block(g, 0.012, 0.14, 0.016, P.brass(), [x + (x < 0 ? 1 : -1) * (dw / 2 - 0.05), B.base * 0.52, s.d / 2 + 0.014], { name: "barshelf.pull" });
   }
   block(g, s.w - 0.004, 0.04, s.d - 0.004, P.walnutLight(), [0, B.base, 0], { name: "barshelf.top" });
-  block(g, s.w - 0.004, 0.008, 0.008, P.brass(), [0, B.base + 0.016, s.d / 2 - 0.006], { sharp: true, name: "barshelf.trim" });
+  block(g, s.w - 0.004 - 2 * FLUSH, 0.008, 0.008, P.brass(), [0, B.base + 0.016, s.d / 2 - 0.006 + FLUSH], { sharp: true, name: "barshelf.trim" });
   const sideH = B.side - B.base;
   for (const sx of [-1, 1]) {
     const cx = sx * (B.centre / 2 + (s.w - B.centre) / 4);
     block(g, (s.w - B.centre) / 2 - 0.06, sideH - 0.06, 0.02, P.backlight(), [cx, B.base + 0.04, back], { name: "glow.barshelf" });
-    block(g, 0.05, sideH, s.d * 0.7, P.walnutDeep(), [sx * (s.w / 2 - 0.025), B.base, -s.d * 0.15], { name: "barshelf.side" });
-    block(g, 0.05, sideH + 0.06, s.d * 0.7, P.walnutDeep(), [sx * (B.centre / 2 + 0.025), B.base, -s.d * 0.15], { name: "barshelf.side" });
+    block(g, 0.05, sideH - 0.04, s.d * 0.7, P.walnutDeep(), [sx * (s.w / 2 - 0.025), B.base + 0.04, -s.d * 0.15], { name: "barshelf.side" });
+    block(g, 0.05, sideH + 0.02, s.d * 0.7, P.walnutDeep(), [sx * (B.centre / 2 + 0.025), B.base + 0.04, -s.d * 0.15], { name: "barshelf.side" });
     block(g, (s.w - B.centre) / 2, 0.06, s.d * 0.75, P.walnutDeep(), [cx, B.side, -s.d * 0.13], { name: "barshelf.crown" });
     block(g, (s.w - B.centre) / 2 - 0.04, 0.008, 0.008, P.brass(), [cx, B.side + 0.02, s.d * 0.25], { sharp: true, name: "barshelf.trim" });
     B.tiers.forEach((y, i) => {
@@ -272,9 +272,9 @@ export function barShelf(s: Size): THREE.Group {
     }
     const dx = sx * (s.w / 2 - 0.32);
     for (const [k, h] of [[-0.09, 0.2], [0, 0.26], [0.09, 0.2]] as [number, number][]) {
-      put(g, G.lathe(`bar.decanter.${h}`, [[0, 0], [0.045, 0], [0.05, h * 0.45], [0.02, h * 0.8], [0.016, h], [0, h]], 16), P.glass(), [dx + k, B.base + 0.02, 0.08], { name: "barshelf.decanter" });
-      put(g, G.bev(0.036, 0.03, 0.036), P.glass(), [dx + k, B.base + 0.02 + h + 0.014, 0.08], { rot: [0, Math.PI / 4, 0], name: "barshelf.decanter" });
-      put(g, G.cyl(0.04, 0.045, h * 0.4, 14), P.spirit(), [dx + k, B.base + 0.02 + h * 0.2, 0.08], { name: "barshelf.decanter" });
+      put(g, G.lathe(`bar.decanter.${h}`, [[0, 0], [0.045, 0], [0.05, h * 0.45], [0.02, h * 0.8], [0.016, h], [0, h]], 16), P.glass(), [dx + k, B.base + 0.02 + FLUSH, 0.08], { name: "barshelf.decanter" });
+      put(g, G.bev(0.036, 0.03, 0.036), P.glass(), [dx + k, B.base + 0.02 + FLUSH + h + 0.014, 0.08], { rot: [0, Math.PI / 4, 0], name: "barshelf.decanter" });
+      put(g, G.cyl(0.04, 0.045, h * 0.4, 14), P.spirit(), [dx + k, B.base + 0.02 + FLUSH + h * 0.2, 0.08], { name: "barshelf.decanter" });
     }
     const sconce: V3 = [sx * (s.w / 2 - 0.07), B.sconce, s.d * 0.2 - 0.06];
     block(g, 0.04, 0.16, 0.04, P.brass(), [sconce[0], sconce[1] - 0.08, sconce[2]], { name: "barshelf.sconce" });
@@ -316,7 +316,7 @@ export function barStool(s: Size): THREE.Group {
   const S = BAR.stool;
   block(g, 0.38, 0.03, 0.38, P.base(), [0, 0, 0], { name: "barstool.base" });
   block(g, 0.1, 0.012, 0.1, P.brassDeep(), [0, 0.03, 0], { name: "barstool.base" });
-  block(g, 0.056, S.seat - 0.1, 0.056, P.brass(), [0, 0.03, 0], { name: "barstool.column" });
+  block(g, 0.056, S.seat - 0.1 - FLUSH, 0.056, P.brass(), [0, 0.03, 0], { name: "barstool.column" });
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2;
     put(g, G.bev(0.34, 0.022, 0.022), P.brass(), [Math.cos(a) * S.ringR, S.ring, Math.sin(a) * S.ringR], { rot: [0, Math.PI / 2 - a, 0], name: "barstool.ring" });

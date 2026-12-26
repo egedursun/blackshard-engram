@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, block, mat, put } from "../kit";
+import { C, FLUSH, G, M, block, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { beam, strut } from "./common";
 import { TONES } from "../../scene/theme";
@@ -224,7 +224,7 @@ function dumbbellRack(s: Size): THREE.Group {
   let k = 0;
   for (const t of tiers) {
     put(g, G.bev(s.w - 0.06, 0.03, 0.18), steel, [0, t.y - 0.015, t.z], { rot: [0.2, 0, 0], name: "dumbbell.tray" });
-    for (const sz of [-1, 1]) put(g, G.bev(s.w - 0.06, 0.022, 0.022), frame, [0, t.y + 0.005, t.z + sz * 0.08], { name: "dumbbell.lip" });
+    for (const sz of [-1, 1]) put(g, G.bev(s.w - 0.06 - 2 * FLUSH, 0.022, 0.022), frame, [0, t.y + 0.005, t.z + sz * 0.08], { name: "dumbbell.lip" });
     const span = s.w - 0.2;
     for (let i = 0; i < t.n; i++) {
       const r = t.r0 - i * 0.006;

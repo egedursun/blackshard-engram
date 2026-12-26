@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, mat, put } from "./kit";
+import { C, FLUSH, G, M, mat, put } from "./kit";
 import { toLocal, toWorld } from "./place";
 import type { Extra, Placement } from "./spec";
 
@@ -29,7 +29,7 @@ export function officeChair(tone: string = C.cushion): THREE.Group {
   put(back, G.rbox(0.48, 0.5, 0.04, 0.05), shell, [0, 0.27, 0], { name: "chair.back" });
   put(back, G.rbox(0.42, 0.4, 0.02, 0.04), pad, [0, 0.29, 0.03], { name: "chair.backpad" });
   g.add(back);
-  put(g, G.box(0.05, 0.12, 0.05), dark, [0, SEAT_HEIGHT, -0.215], { name: "chair.spine" });
+  put(g, G.box(0.05, 0.12, 0.05), dark, [0, SEAT_HEIGHT, -0.215 + FLUSH], { name: "chair.spine" });
   for (const sx of [-1, 1]) {
     put(g, G.box(0.03, 0.16, 0.03), dark, [sx * 0.235, SEAT_HEIGHT + 0.05, -0.06], { name: "chair.armpost" });
     put(g, G.rbox(0.05, 0.03, 0.24, 0.012), dark, [sx * 0.235, SEAT_HEIGHT + 0.14, -0.04], { name: "chair.arm" });

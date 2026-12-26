@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, block, group, mat, put } from "./kit";
+import { C, FLUSH, G, M, block, group, mat, put } from "./kit";
 import type { ModelSpec } from "./spec";
 import { TONES } from "../scene/theme";
 import { FRIDGE, fridgeFrame } from "./salon";
@@ -41,7 +41,7 @@ function stocked(parent: THREE.Object3D, id: string, x: number, y: number, z: nu
   const shell = mat(s.accent, { rough: pouch ? 0.32 : 0.45, metal: pouch ? 0.15 : 0 });
   block(o, w, h, d, shell, [0, 0, 0], { name: "pantry.stock" });
   block(o, w * 0.72, h * (pouch ? 0.38 : 0.5), 0.004, mat(s.colour, { rough: 0.5 }), [0, h * (pouch ? 0.3 : 0.25), d / 2], { name: "pantry.stock" });
-  block(o, w + 0.002, pouch ? 0.016 * scale : 0.012 * scale, d + 0.002, mat(s.accent, { rough: 0.3, metal: 0.25 }), [0, h - (pouch ? 0.016 : 0.012) * scale, 0], { name: "pantry.stock" });
+  block(o, w + 0.002, pouch ? 0.016 * scale : 0.012 * scale, d + 0.002, mat(s.accent, { rough: 0.3, metal: 0.25 }), [0, h - (pouch ? 0.016 : 0.012) * scale + FLUSH, 0], { name: "pantry.stock" });
   parent.add(o);
 }
 
@@ -74,7 +74,7 @@ function larder(s: { w: number; d: number }): THREE.Group {
   block(g, w, PANTRY.split, low, wood, [0, 0, lowZ], { name: "pantry.body" });
   block(g, w, 0.03, low + 0.012, wood, [0, PANTRY.split - 0.03, lowZ + 0.006], { name: "pantry.ledge" });
   block(g, w, PANTRY.top, inner, wood, [0, PANTRY.h - PANTRY.top, back + inner / 2], { name: "pantry.top" });
-  block(g, w, top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back" });
+  block(g, w - 2 * PANTRY.wall, top - PANTRY.top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back" });
   for (const sx of [-1, 1]) block(g, PANTRY.wall, top, inner, wood, [sx * (w / 2 - PANTRY.wall / 2), PANTRY.split, back + inner / 2], { name: "pantry.side" });
   const shelf = M.wood();
   const span = w - 2 * PANTRY.wall;
@@ -127,7 +127,7 @@ function openBay(s: { w: number; d: number }): THREE.Group {
     block(g, 0.16, 0.012, 0.016, brass, [0, y + dh / 2 - 0.013, zc + depth / 2 + 0.008], { name: "pantry.pull" });
   }
   const top = PANTRY.h - PANTRY.split;
-  block(g, w, top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back" });
+  block(g, w - 2 * PANTRY.wall, top - PANTRY.top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back" });
   block(g, w, PANTRY.top, depth, wood, [0, PANTRY.h - PANTRY.top, zc], { name: "pantry.top" });
   for (const sx of [-1, 1]) block(g, PANTRY.wall, top, depth, wood, [sx * (w / 2 - PANTRY.wall / 2), PANTRY.split, zc], { name: "pantry.side" });
   const shelf = M.wood();

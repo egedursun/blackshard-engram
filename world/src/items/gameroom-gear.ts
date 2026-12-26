@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TONES } from "../scene/theme";
-import { G, mat, put, shared } from "./kit";
+import { FLUSH, G, mat, put, shared } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { forwardOf, rightOf } from "../layout";
 import { OPEN_FRONT, hinged } from "./access-rules";
@@ -301,7 +301,7 @@ function foosball(s: Size): THREE.Group {
   put(g, G.torus(0.08, 0.003, 24), line, [0, fieldY + 0.007, 0], { name: "foos.circle", rot: [Math.PI / 2, 0, 0] });
   for (const sx of [-1, 1]) {
     put(g, G.box(0.006, 0.002, 0.24), line, [sx * (s.w / 2 - 0.2), fieldY + 0.007, 0], { name: "foos.line", shadow: false });
-    put(g, G.box(0.02, 0.08, 0.18), black(), [sx * (s.w / 2 - 0.06), fieldY + 0.04, 0], { name: "foos.goal" });
+    put(g, G.box(0.02, 0.08, 0.18), black(), [sx * (s.w / 2 - 0.06 - FLUSH), fieldY + 0.04, 0], { name: "foos.goal" });
   }
   for (const r of L.rods) {
     const side = r.team === 0 ? 1 : -1;
@@ -367,7 +367,7 @@ function arcade(s: Size): THREE.Group {
     put(g, geo, side, [sx > 0 ? s.w / 2 : -s.w / 2 + 0.03, 0, back], { name: "arcade.side", rot: [0, -Math.PI / 2, 0] });
     put(g, G.bev(0.004, 0.5, 0.06), glow(T.stripe, 1.4), [sx * (s.w / 2 + 0.002), 1.2, back + bodyD * 0.55], { name: "glow.arcade", rot: [0.5, 0, 0] });
   }
-  put(g, G.bev(s.w - 0.06, a.height - 0.02, 0.04, 0.008), ink(), [0, (a.height - 0.02) / 2, back + 0.02], { name: "arcade.back" });
+  put(g, G.bev(s.w - 0.06, a.height - 0.02, 0.04, 0.008), ink(), [0, (a.height - 0.02) / 2, back + 0.02 + FLUSH], { name: "arcade.back" });
   put(g, G.bev(s.w - 0.06, a.base - 0.05, 0.04, 0.008), side, [0, (a.base - 0.05) / 2, back + s.d - 0.02], { name: "arcade.front" });
   put(g, G.bev(0.2, 0.26, 0.012, 0.004), ink(), [0, 0.45, back + s.d + 0.004], { name: "arcade.coindoor" });
   for (const x of [-0.04, 0.04]) put(g, G.bev(0.025, 0.04, 0.006), glow(T.coin, 1.8), [x, 0.5, back + s.d + 0.012], { name: "glow.coin" });
@@ -388,7 +388,7 @@ function arcade(s: Size): THREE.Group {
   for (let k = 0; k < a.buttons; k++) {
     const [bx, bz] = C.buttons[k];
     put(panel, G.cyl(0.024, 0.024, 0.004, 16), black(), [bx, 0.022, bz], { name: "arcade.ring" });
-    put(panel, G.cyl(C.button, C.button, C.cap, 14), glow(cols[k % cols.length], 1.2), [bx, 0.02 + C.cap / 2, bz], { name: "glow.button" });
+    put(panel, G.cyl(C.button, C.button, C.cap, 14), glow(cols[k % cols.length], 1.2), [bx, 0.02 + FLUSH + C.cap / 2, bz], { name: "glow.button" });
   }
   g.add(panel);
   const screen = new THREE.Group();
@@ -405,7 +405,7 @@ function arcade(s: Size): THREE.Group {
   px(-0.02, 0.16, 0.12, 0.02, T.pixel[3]);
   px(-0.12, -0.04, 0.012, 0.03, T.pixel[0]);
   g.add(screen);
-  put(g, G.bev(s.w - 0.04, a.marquee, 0.1, 0.01), ink(), [0, a.height - a.marquee / 2, back + bodyD], { name: "arcade.marqueebox" });
+  put(g, G.bev(s.w - 0.04, a.marquee - FLUSH, 0.1, 0.01), ink(), [0, a.height - (a.marquee + FLUSH) / 2, back + bodyD], { name: "arcade.marqueebox" });
   put(g, G.bev(s.w - 0.1, a.marquee - 0.05, 0.004), glow(T.marquee, 1.8), [0, a.height - a.marquee / 2, back + bodyD + 0.051], { name: "glow.marquee" });
   for (let k = 0; k < 5; k++) put(g, G.bev(0.04, 0.04, 0.003), glow(T.pixel[k % T.pixel.length], 2), [-0.16 + k * 0.08, a.height - a.marquee / 2, back + bodyD + 0.054], { name: "glow.marqueepixel" });
   for (const sx of [-1, 1]) put(g, G.bev(a.molding, a.height - 0.1, a.molding), glow(T.molding, 1.5), [sx * (s.w / 2 - 0.004), a.height / 2, back + bodyD + 0.035], { name: "glow.molding" });
@@ -699,7 +699,7 @@ function gamingSofa(s: Size): THREE.Group {
   for (const sx of [-1, 1]) {
     put(g, G.bev(f.armW, f.arm - 0.12, s.d, 0.05), deep, [sx * (s.w / 2 - f.armW / 2), 0.12 + (f.arm - 0.12) / 2, 0], { name: "sofa.arm" });
     put(g, G.box(0.006, f.arm - 0.22, 0.03), glow(T.stripe, 1.4), [sx * (s.w / 2 + 0.002), 0.12 + (f.arm - 0.12) / 2, s.d / 2 - 0.12], { name: "glow.sofa" });
-    put(g, G.box(f.armW - 0.04, 0.004, s.d - 0.1), mat(T.sofaStripe, { rough: 0.8 }), [sx * (s.w / 2 - f.armW / 2), f.arm + 0.002, 0], { name: "sofa.stripe" });
+    put(g, G.box(f.armW - 0.04 - 2 * FLUSH, 0.004, s.d - 0.1), mat(T.sofaStripe, { rough: 0.8 }), [sx * (s.w / 2 - f.armW / 2), f.arm + 0.002, 0], { name: "sofa.stripe" });
   }
   put(g, G.bev(0.32, 0.3, 0.12, 0.05), mat(T.pillow, { rough: 0.8 }), [-cw / 2, f.seat + 0.15, -s.d / 2 + 0.33], { name: "sofa.pillow", rot: [-0.2, 0.15, 0] });
   return g;
@@ -724,7 +724,7 @@ function clawMachine(s: Size): THREE.Group {
     put(g, G.bev(0.06 * 2, 0.06 * 2, 0.06 * 2), mat(colors[k % colors.length], { rough: 0.8 }), [x, c.base + 0.07, z], { name: "claw.prize" });
     put(g, G.bev(0.025 * 2, 0.025 * 2, 0.025 * 2), mat(colors[(k + 2) % colors.length], { rough: 0.8 }), [x + 0.03, c.base + 0.14, z - 0.02], { name: "claw.prize" });
   }
-  put(g, G.bev(0.004 * 2, 0.3, 0.004 * 2), chrome(), [0.05, c.base + c.glass - 0.15, -0.05], { name: "claw.wire" });
+  put(g, G.bev(0.004 * 2, 0.3 - FLUSH, 0.004 * 2), chrome(), [0.05, c.base + c.glass - 0.15 - FLUSH / 2, -0.05], { name: "claw.wire" });
   for (let k = 0; k < 3; k++) {
     const a = (k * Math.PI * 2) / 3;
     put(g, G.bev(0.01, 0.08, 0.01), chrome(), [0.05 + Math.cos(a) * 0.03, c.base + c.glass - 0.33, -0.05 + Math.sin(a) * 0.03], { name: "claw.finger", rot: [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4] });
@@ -778,7 +778,7 @@ function trophyShelf(s: Size): THREE.Group {
   for (const sx of [-1, 1]) put(g, G.bev(0.03, t.from + 0.04, 0.03, 0.004), black(), [sx * (s.w / 2 - 0.03), (t.from + 0.04) / 2, back + 0.02], { name: "trophy.post" });
   for (const y of [t.from, t.from + 0.34]) {
     put(g, G.bev(s.w, t.shelf, s.d, 0.006), mat(T.mahogany, { rough: 0.4 }), [0, y, 0], { name: "trophy.shelf" });
-    put(g, G.box(s.w - 0.04, 0.008, 0.006), glow(T.stripe, 1.4), [0, y - 0.004, s.d / 2 - 0.003], { name: "glow.trophy" });
+    put(g, G.box(s.w - 0.04, 0.008, 0.006), glow(T.stripe, 1.4), [0, y - 0.004, s.d / 2 - 0.003 + FLUSH], { name: "glow.trophy" });
   }
   const golds = [T.gold, T.silver, T.bronze];
   for (let k = 0; k < t.cups; k++) {
