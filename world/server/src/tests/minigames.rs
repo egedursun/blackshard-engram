@@ -666,3 +666,73 @@ async fn a_skill_game_starts_with_its_first_throw() {
     assert_eq!(status, 200, "{thrown}");
     assert_eq!(thrown["game"]["status"], "playing");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_carries_its_options_from_the_picker_or_the_offer_into_the_pane_and_the_facts_and_bad_ones_are_refused() {
+    let mut sc = open().await;
+    let (status, set) = post(&sc, "/api/game", json!({ "kind": "darts", "color": "white", "options": { "start": 501 } })).await;
+    assert_eq!(status, 200, "{set}");
+    assert_eq!(set["game"]["options"], json!({ "start": 501 }));
+    let id = set["game"]["game_id"].as_i64().unwrap();
+    post(&sc, "/api/game/discard", json!({ "game_id": id })).await;
+    for bad in [
+        json!({ "kind": "darts", "options": { "start": 401 } }),
+        json!({ "kind": "chess", "options": { "start": 501 } }),
+        json!({ "kind": "darts", "options": { "size": 9 } }),
+    ] {
+        let (status, refused) = post(&sc, "/api/game", bad.clone()).await;
+        assert_eq!(status, 400, "{bad} gives {refused}");
+    }
+    let (_, plain) = post(&sc, "/api/game", json!({ "kind": "chess" })).await;
+    assert_eq!(plain["game"]["options"], json!({}), "a game with no options says so");
+    let id = plain["game"]["game_id"].as_i64().unwrap();
+    post(&sc, "/api/game/discard", json!({ "game_id": id })).await;
+
+    let started = Arc::new(Notify::new());
+    let hold = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: String::new(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "dart?" })).await;
+    started.notified().await;
+    let (_, chat) = sc.fake.chats().last().cloned().unwrap();
+    let (failed, said) = sc
+        .fake
+        .world_tool(
+            crate::minigames::TOOL,
+            json!({ "action": "offer", "game": "chess", "options": { "start": 501 } }),
+            &chat,
+        )
+        .await;
+    assert!(failed);
+    assert_eq!(said, json!("Bu oyun için bu seçenekler geçerli değil."));
+    let (failed, said) = sc
+        .fake
+        .world_tool(
+            crate::minigames::TOOL,
+            json!({ "action": "offer", "game": "darts", "options": { "start": 501 } }),
+            &chat,
+        )
+        .await;
+    assert!(!failed, "{said}");
+    hold.notify_one();
+    let offered = pane(&sc).await;
+    assert_eq!(offered["offer"]["options"], json!({ "start": 501 }));
+    let offer = offered["offer"]["offer_id"].as_i64().unwrap();
+    sc.fake.game_turn(Turn::default());
+    let (_, accepted) = post(&sc, &format!("/api/game/offers/{offer}/accept"), json!({})).await;
+    assert_eq!(accepted["game"]["options"], json!({ "start": 501 }));
+    if accepted["game"]["turn"] == "owner" {
+        post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+        post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+        post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.65 } })).await;
+    }
+    eventually("the engram is asked to throw", || !games_asked(&sc).is_empty()).await;
+    let facts = prompt(&games_asked(&sc)[0].0);
+    assert!(facts.contains("Seçenek: başlangıç puanı 501."), "{facts}");
+    let schema = serde_json::Value::Object((*crate::minigames::tool::tool(crate::text::Lang::En).input_schema).clone()).to_string();
+    assert!(schema.contains("the starting score in darts, 301 or 501"), "{schema}");
+}

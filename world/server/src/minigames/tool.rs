@@ -23,6 +23,14 @@ pub fn tool(lang: Lang) -> Tool {
             "action": { "type": "string", "enum": ACTIONS },
             "move": { "type": "string", "maxLength": MOVE_CHARS },
             "game": { "type": "string", "enum": kinds },
+            "options": {
+                "type": "object",
+                "description": lang.pick(game_words(GameWords::OptionsField)),
+                "properties": {
+                    "start": { "type": "integer", "enum": crate::rules::minigames::DART_STARTS }
+                },
+                "additionalProperties": false
+            },
             "aim": {
                 "type": "object",
                 "properties": {
@@ -145,7 +153,14 @@ impl App {
                     return refusal(lang, GameWords::BadInput);
                 };
                 let conversation = conversation.or_else(|| crate::wake::own_conversation(&self.db(), world, lang).ok());
-                match self.game_offer(world, kind, conversation) {
+                let options = match args.get("options").filter(|v| !v.is_null()) {
+                    Some(v) => match serde_json::from_value::<super::GameOptions>(v.clone()) {
+                        Ok(o) => o,
+                        Err(_) => return refusal(lang, GameWords::BadOptions),
+                    },
+                    None => super::GameOptions::default(),
+                };
+                match self.game_offer(world, kind, conversation, options) {
                     Ok(()) => {
                         let (person, _) = self.game_named(world);
                         let name = lang.pick(game_words(kind.words()));
