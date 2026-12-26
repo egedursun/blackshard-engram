@@ -1,4 +1,5 @@
-use crate::life::{self, Kind, EXERCISE, EXERCISES};
+use crate::life::{self, Kind, BAR, EXERCISE, EXERCISES};
+use crate::rules::bar::{self, DRINK_KEY};
 use crate::rules::beverages;
 use crate::rules::meals;
 use crate::rules::snacks::{self, Menu};
@@ -43,6 +44,10 @@ fn snack_item(id: &str) -> Option<&'static str> {
 
 fn fruit_item(id: &str) -> Option<&'static str> {
     snacks::on_menu(Menu::Fruit, id).map(|s| s.source.item())
+}
+
+fn drink_item(id: &str) -> Option<&'static str> {
+    bar::drink_of(id).map(|_| "bar_counter")
 }
 
 fn even(_: &str) -> u64 {
@@ -132,7 +137,7 @@ pub const ROUTES: [Route; 6] = [
     },
 ];
 
-pub const CHOICES: [Choice; 7] = [
+pub const CHOICES: [Choice; 8] = [
     Choice {
         kind: EXERCISE,
         key: "exercise",
@@ -195,6 +200,14 @@ pub const CHOICES: [Choice; 7] = [
         weight: meals::weight,
         moves: true,
         fits: meals::fits,
+    },
+    Choice {
+        kind: BAR,
+        key: DRINK_KEY,
+        ids: bar_drinks,
+        item: drink_item,
+        weight: even,
+        moves: true,
     },
 ];
 

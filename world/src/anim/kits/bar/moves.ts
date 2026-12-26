@@ -11,7 +11,8 @@ import { easedWalk, pathOf, seated } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { BAR_LIPS, BAR_MOVE, barGeo, geoOf, glassGrip, prepFrame, restHand, sampleAt, standingOn, timeline, type BarGeo, type Beat } from "./common";
 import { prepBeats } from "./rituals";
-import { angleLerp } from "../../path";
+import { angleLerp, sample } from "../../path";
+import { pivot } from "../salon/common";
 import { clamp01, fadeHeld, lookTo, near, reachTo, seg, smooth, stand, step } from "../private/util";
 
 const plans = new Map<string, { beats: Beat[]; prep: number }>();
@@ -152,7 +153,12 @@ function serveFrame(g: BarGeo, d: Drink, prep: number, beats: Beat[], t: number)
     return f;
   }
   if (lt < M.pick + M.walk) {
-    const f = easedWalk(pathOf(g.path), (lt - M.pick) / M.walk, M.walk, t, g.front);
+    const path = pathOf(g.path);
+    const into = sample(path, 0).heading;
+    const f =
+      lt < M.pick + M.turn
+        ? pivot(stand(home.p, home.heading, t), home.heading, into, (lt - M.pick) / M.turn)
+        : easedWalk(path, (lt - M.pick - M.turn) / (M.walk - M.turn), M.walk - M.turn, t, g.front);
     const p = carryPoint(f);
     reachTo(f, "R", p, 1, { elbow: M.elbowR });
     f.held = [inHandHeld(f, d, glassHold(f, d, p))];
@@ -182,7 +188,7 @@ function exitFrame(g: BarGeo, d: Drink, prep: number, beats: Beat[], t: number, 
     const h = from.hands.R;
     if (h && h.w > 1e-3) {
       const a: Vec3 = [h.p[0], h.p[1] + (from.rootY ?? 0), h.p[2]];
-      reachTo(f, "R", mix(a, putAt(g, d), k / 0.7), 1 - smooth(clamp01((k - 0.7) / 0.3)), { elbow: h.elbow ?? M.elbowR });
+      reachTo(f, "R", mix(a, putAt(g, d), k / M.cutPut[0]), 1 - smooth(clamp01((k - M.cutPut[0]) / (M.cutPut[1] - M.cutPut[0]))), { elbow: h.elbow ?? M.elbowR });
     }
     f.held = from.held.map((x) => ({ ...x, opacity: x.opacity * (1 - smooth(k)) }));
     return f;

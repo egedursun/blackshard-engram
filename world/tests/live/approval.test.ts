@@ -34,6 +34,7 @@ function snapshot(actors: ActorView[]): ServerEvent {
       connection_id: 1,
       name: "",
       alive: true,
+      blackshard: "ready",
       hooks: "linked",
       warning: null,
       engram: null,

@@ -5,8 +5,8 @@ import { snackProp } from "../../../fx/props/snacks";
 import { PANTRY, bayOf } from "../../../items/pantry";
 import { SNACKS, coverOf, kindOf, moveId, snackOfMove, type Snack } from "../../../items/snacks";
 import { dirToWorld, type Frame, type Held } from "../../frame";
+import { angleLerp } from "../../path";
 import { bodyRot, inHand, mixHold, placed, toFace, type Aim, type Grip, type Hold } from "../../face";
-import { fadeHeld } from "../private/util";
 import { add3, body, bump, held, lerp3, spotOf } from "../kit";
 import type { Allow, Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { FRIDGE_FIT, SNACK, cabinetEnter, chestHold, doorSlide, type Fit } from "./fridge";
@@ -36,6 +36,8 @@ export const SNACKING = {
   pull: { strip: [-0.09, 0.08, 0.02] as Vec3, lid: [-0.08, 0.09, 0.03] as Vec3, wrap: [-0.05, 0.1, 0.02] as Vec3 },
   strokes: 3,
   handoff: 0.45,
+  fade: 0.2,
+  turnBack: [0.35, 1] as [number, number],
 };
 
 type Src = {
@@ -77,7 +79,11 @@ function cabinet(item: string, take: (s: Spot) => Vec3, allow: Allow[], fit: Fit
     level: SNACKING.standing,
     enterFrame: (s, t, _info, place) => cabinetEnter(door(s), t, take(door(s)), place, fit),
     base: (s, t, _info, work) => work(posed(s, s.poseLook, t), t),
-    exitFrame: (s, t, info, work) => work(posed(s, info.stopped?.phase === "enter" && info.stopped.t < SNACK.t.turn[0] ? s.look : s.poseLook, t), t),
+    exitFrame: (s, t, info, work) => {
+      const atDoor = info.cut && info.stopped?.phase === "enter" && info.stopped.t < SNACK.t.turn[0];
+      const heading = atDoor ? angleLerp(s.look, s.poseLook, sm(t / SNACK.exit, SNACKING.turnBack[0], SNACKING.turnBack[1])) : s.poseLook;
+      return work(posed(s, heading, t), t);
+    },
     restL: standRestL,
     allow,
   };
@@ -267,7 +273,7 @@ function pickLoop(src: Src, f: Frame, s: Snack, t: number): Frame {
   f.hands.L = hand(c.grip, "L");
   f.hands.R = hand(p, "R");
   const out: Held[] = [heldAt(kindOf(s), c, f, 1)];
-  const o = sm(t, B[0] - 0.12, B[0]) * (1 - sm(t, eaten, eaten + 0.14));
+  const o = sm(t, B[0] - SNACKING.fade, B[0]) * (1 - sm(t, eaten, eaten + SNACKING.fade));
   if (o > 0.001) out.push(heldAt(kindOf(s, "piece"), h ?? dip, f, o));
   f.held = out;
   chew(f, t, eaten);
@@ -448,8 +454,8 @@ function snackFrame(src: Src, s: Snack, P: number) {
       g.held = g.held.map((h) => ({ ...h, opacity: h.opacity * fade }));
       if (src.item !== "kitchen_island") {
         const r = sm(k, 0, 1);
-        if (g.hands.R) g.hands.R = hand(lerp3(g.hands.R.p, standRestR(g), r), "R");
-        if (g.hands.L) g.hands.L = hand(lerp3(g.hands.L.p, standRestL(g), r), "L");
+        if (g.hands.R) g.hands.R = { ...hand(lerp3(g.hands.R.p, standRestR(g), r), "R"), w: 1 - r };
+        if (g.hands.L) g.hands.L = { ...hand(lerp3(g.hands.L.p, standRestL(g), r), "L"), w: 1 - r };
       }
       return g;
     });
@@ -471,7 +477,7 @@ export function snackMove(s: Snack): MoveDef {
     face: 1,
     exitBlend: src.exitBlend,
     allow: src.allow,
-    frame: fadeHeld(snackFrame(src, s, P)),
+    frame: snackFrame(src, s, P),
   };
 }
 

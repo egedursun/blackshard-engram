@@ -4,6 +4,7 @@ import { C, G, M, blades, block, blooms, foliage, group, mat, planterPot, put, s
 import { toLocal } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES } from "../scene/theme";
+import { OPEN_FRONT } from "./access-rules";
 
 export const CHESS_TOP = 0.68;
 export const CHESS_SQUARE = 0.058;
@@ -17,7 +18,7 @@ export const SHOWCASE_GLASS = 0.62;
 export const WATER_WALL_TOP = 1.9;
 export const WATER_BASIN = 0.32;
 export const PAINTING = { w: 1.2, h: 0.9, y: 1.18 };
-export const PLANET = { y: 1.15, r: 0.3, ring: 0.5, arc: 0.56, tilt: 0.35 };
+export const PLANET = { y: 1.15, r: 0.3, ring: 0.5, arc: 0.56, tilt: 0.35, turn: -1, drift: 0.45 };
 export const BED_HEIGHT = 0.46;
 
 const P = {
@@ -162,10 +163,10 @@ function buildPlanet(s: Size): THREE.Group {
   put(tilt, G.torus(PLANET.r * 0.93, 0.018, 32), mat(PT.bandDeep, { rough: 0.5 }), [0, -0.11, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.6], name: "planet.band" });
   const spot = shared("planet.spot", () => new THREE.SphereGeometry(0.06, 14, 10).scale(1, 0.6, 0.45).translate(0, 0.02, PLANET.r - 0.012));
   const spotMesh = put(tilt, spot, mat(PT.spot, { rough: 0.5 }), [0, 0, 0], { name: "planet.spot" });
-  spotMesh.userData.spin = 0.45;
+  spotMesh.userData.spin = PLANET.turn * PLANET.drift;
   const spot2 = shared("planet.spot2", () => new THREE.SphereGeometry(0.045, 14, 10).scale(1, 0.55, 0.45).translate(0, -0.06, -(PLANET.r - 0.012)));
   const spotMesh2 = put(tilt, spot2, mat(PT.band, { rough: 0.5 }), [0, 0, 0], { name: "planet.spot" });
-  spotMesh2.userData.spin = 0.45;
+  spotMesh2.userData.spin = PLANET.turn * PLANET.drift;
   const ring = shared("planet.ringdisc", () => new THREE.RingGeometry(PLANET.r + 0.07, PLANET.ring, 48, 1).rotateX(-Math.PI / 2));
   put(tilt, ring, mat(PT.ring, { rough: 0.6, side: THREE.DoubleSide }), [0, 0, 0], { name: "planet.ring" });
   put(tilt, G.torus(PLANET.ring - 0.03, 0.004, 48), M.trim(), [0, 0.002, 0], { rot: [Math.PI / 2, 0, 0], name: "planet.ringline" });
@@ -510,7 +511,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   gallery: { build: buildGallery, board: true, variants: 2 },
   garden_bench: { build: buildGardenBench },
   water_wall: { build: buildWaterWall, board: true },
-  showcase: { build: buildShowcase },
+  showcase: { build: buildShowcase, access: OPEN_FRONT },
   sculpture: { build: buildSculpture },
   window_seat: { build: (s) => buildArmchair(s, 0.78, true, C.cushion) },
   bench: { build: buildBench },

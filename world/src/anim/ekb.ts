@@ -1,5 +1,6 @@
 import { SERVED, mealMove } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
+import { DRINKS } from "../items/drinks";
 import type { Group } from "./kits/types";
 
 export type EkbLine = { id: string; group: Group; item: string | null; section: "B.0" | "B.1" | "B.2" };
@@ -74,6 +75,16 @@ const leisure: [string, string][] = [
   ["tea", "samovar"],
   ["turkish_coffee", "sand_stove"],
   ["ice_cream", "ice_cream_counter"],
+  ["video_game", "game_console"],
+  ["arcade", "arcade_cabinet"],
+  ["pinball", "pinball_machine"],
+  ["darts", "dartboard"],
+  ["pool", "pool_table"],
+  ["pool.duel", "pool_table"],
+  ["table_tennis", "ping_pong_table"],
+  ["table_tennis.duel", "ping_pong_table"],
+  ["foosball", "foosball_table"],
+  ["foosball.duel", "foosball_table"],
 ];
 
 const tools: [string, string][] = [
@@ -136,6 +147,9 @@ const robot: [string, string][] = [
   ["robot_dock_out", "robot_bay"],
   ["robot_lift_up", "robot_bay"],
   ["robot_dock_in", "robot_bay"],
+  ["pool.robot", "pool_table"],
+  ["table_tennis.robot", "ping_pong_table"],
+  ["foosball.robot", "foosball_table"],
   ["robot_lift_down", "robot_bay"],
 ];
 
@@ -155,8 +169,10 @@ export function shipped(l: EkbLine): boolean {
 
 export const EXTRA_IDS: EkbLine[] = [
   { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
+  { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
   ...SNACKS.map((s): EkbLine => ({ id: moveId(s), group: "idle_time", item: s.item, section: "B.1" })),
   ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
+  ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];

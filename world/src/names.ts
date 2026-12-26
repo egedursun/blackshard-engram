@@ -1,4 +1,5 @@
 import { SERVED } from "./items/meals";
+import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
 
 export type Name = { tr: string; en: string };
@@ -55,6 +56,13 @@ export const ITEMS: Record<string, Name> = {
   samovar: { tr: "Semaver", en: "Samovar" },
   sand_stove: { tr: "Kum ocağı", en: "Hot-sand stove" },
   ice_cream_counter: { tr: "Dondurma tezgahı", en: "Gelato counter" },
+  game_console: { tr: "Oyun konsolu", en: "Game console" },
+  pool_table: { tr: "Bilardo masası", en: "Pool table" },
+  ping_pong_table: { tr: "Masa tenisi", en: "Table tennis table" },
+  foosball_table: { tr: "Langırt", en: "Foosball table" },
+  dartboard: { tr: "Dart tahtası", en: "Dartboard" },
+  arcade_cabinet: { tr: "Arcade makinesi", en: "Arcade cabinet" },
+  pinball_machine: { tr: "Pinball makinesi", en: "Pinball machine" },
   plasma_core: { tr: "Plazma çekirdeği", en: "Plasma core" },
   pull_up_bar: { tr: "Barfiks barı", en: "Pull-up bar" },
   punch_bag: { tr: "Kum torbası", en: "Punching bag" },
@@ -82,6 +90,7 @@ export const ITEMS: Record<string, Name> = {
   whiteboard: { tr: "Beyaz tahta", en: "Whiteboard" },
   window_seat: { tr: "Seyir koltuğu", en: "Window seat" },
   wine_corner: { tr: "Şarap köşesi", en: "Wine corner" },
+  bar_counter: { tr: "Bar tezgahı", en: "Bar counter" },
   in_place: { tr: "Olduğu yer", en: "Where it stands" },
   phone: { tr: "Cep telefonu", en: "Phone" },
 };
@@ -141,6 +150,7 @@ export const ACTIVITIES: Record<string, Name> = {
   handheld: { tr: "El konsolu", en: "Handheld game" },
   read: { tr: "Kitap okuma", en: "Reading" },
   wine: { tr: "Şarap", en: "Wine" },
+  bar: { tr: "Bar", en: "Bar" },
   wardrobe: { tr: "Gardırop", en: "Wardrobe" },
   mirror: { tr: "Ayna", en: "Mirror" },
   aquarium: { tr: "Akvaryum", en: "Aquarium" },
@@ -148,6 +158,10 @@ export const ACTIVITIES: Record<string, Name> = {
   telescope: { tr: "Teleskop", en: "Telescope" },
   laundry: { tr: "Çamaşır izleme", en: "Watching the laundry" },
   chess: { tr: "Satranç", en: "Chess" },
+  game_chess: { tr: "Seninle satranç", en: "Chess with you" },
+  board_game: { tr: "Seninle masa oyunu", en: "A board game with you" },
+  game_dama: { tr: "Seninle dama", en: "Turkish draughts with you" },
+  game_tavla: { tr: "Seninle tavla", en: "Backgammon with you" },
   planet: { tr: "Gezegen maketi", en: "Planet model" },
   gallery: { tr: "Tablo galerisi", en: "Picture gallery" },
   garden: { tr: "İç bahçe", en: "Garden" },
@@ -171,6 +185,19 @@ export const ACTIVITIES: Record<string, Name> = {
   tea: { tr: "Çay", en: "Tea" },
   turkish_coffee: { tr: "Türk kahvesi", en: "Turkish coffee" },
   ice_cream: { tr: "Dondurma", en: "Ice cream" },
+  video_game: { tr: "Konsolda oyun", en: "Console game" },
+  arcade: { tr: "Arcade oyunu", en: "Arcade game" },
+  pinball: { tr: "Pinball", en: "Pinball" },
+  darts: { tr: "Dart", en: "Darts" },
+  pool: { tr: "Bilardo", en: "Pool" },
+  "pool.duel": { tr: "Bilardo · Robota karşı", en: "Pool · Against a robot" },
+  "pool.robot": { tr: "Bilardo · Rakip robot", en: "Pool · Robot opponent" },
+  table_tennis: { tr: "Masa tenisi", en: "Table tennis" },
+  "table_tennis.duel": { tr: "Masa tenisi · Robota karşı", en: "Table tennis · Against a robot" },
+  "table_tennis.robot": { tr: "Masa tenisi · Rakip robot", en: "Table tennis · Robot opponent" },
+  foosball: { tr: "Langırt", en: "Foosball" },
+  "foosball.duel": { tr: "Langırt · Robota karşı", en: "Foosball · Against a robot" },
+  "foosball.robot": { tr: "Langırt · Rakip robot", en: "Foosball · Robot opponent" },
   robot_dock_out: { tr: "Yuvadan çıkış", en: "Out of the bay" },
   robot_lift_up: { tr: "Asansörle çıkış", en: "Up the lift" },
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },
@@ -178,6 +205,7 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("snack", { tr: "Atıştırma", en: "Snack" }, SNACKS.filter((s) => s.menu === "snack")),
   ...variantNames("fruit", { tr: "Meyve", en: "Fruit" }, SNACKS.filter((s) => s.menu === "fruit")),
   ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
+  ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 
 export const TOOLS: Record<string, Name> = {
@@ -240,6 +268,7 @@ export const TOOLS: Record<string, Name> = {
   proactive_update: { tr: "Uyanma ayarı", en: "Wake setting" },
   chat_history: { tr: "Sohbet geçmişi", en: "Chat history" },
   wake_settings: { tr: "Uyanma ayarları", en: "Wake settings" },
+  game: { tr: "Masa oyunu", en: "Board game" },
   live: { tr: "Evrende yaşama", en: "Living in the world" },
   activity: { tr: "Etkinlik kaydı", en: "Activity record" },
   task_create: { tr: "Görev oluşturma", en: "Create a task" },
@@ -298,7 +327,7 @@ export function baseId(id: string): string {
   return SURFACES.includes(id.slice(dot + 1)) && TOOLS[head] ? head : id;
 }
 
-export const WORLD_TOOLS = ["live", "activity", "chat_history", "wake_settings"];
+export const WORLD_TOOLS = ["live", "activity", "chat_history", "wake_settings", "game"];
 
 export function worldTool(id: string): string | null {
   const bare = id.slice(id.lastIndexOf("__") + (id.includes("__") ? 2 : 0));

@@ -4,7 +4,6 @@ import type { ModelSpec } from "./spec";
 import { TONES } from "../scene/theme";
 import { FRIDGE, fridgeFrame } from "./salon";
 import { SNACKS } from "./snacks";
-import { packModel, snackProp } from "../fx/props/snacks";
 
 export const PANTRY = { ...FRIDGE, bay: 0.7, fit: { travel: 0.22, step: 0.05, lean: 0.1, shift: 0 }, shown: 0.07, h: 2.12, top: 0.05, rail: 0.62, shelves: [1.58, 1.88], drawers: 3, inset: 0.05, stock: { x: 0.22, y: 0.012, z: 0.2 } };
 
@@ -23,22 +22,26 @@ const OPEN: Stock[][] = [[{ jar: 5, r: 0.04, h: 0.18 }], [{ jar: 1, r: 0.036, h:
 const SHOW_SCALE = 1.2;
 
 function jar(parent: THREE.Object3D, x: number, y: number, z: number, r: number, h: number, fill: string): void {
-  put(parent, G.cyl(r, r, h, 18), mat(T.glass, { rough: 0.05, opacity: 0.4 }), [x, y + h / 2, z], { name: "pantry.stock" });
-  put(parent, G.cyl(r - 0.003, r - 0.003, h * 0.72, 18), mat(fill, { rough: 0.8 }), [x, y + h * 0.36 + 0.002, z], { name: "pantry.stock" });
-  put(parent, G.cyl(r + 0.002, r + 0.002, 0.016, 18), M.wood(), [x, y + h + 0.008, z], { name: "pantry.stock" });
+  const w = r * 1.7;
+  block(parent, w, h, w, mat(T.glass, { rough: 0.05, opacity: 0.4 }), [x, y, z], { name: "pantry.stock" });
+  block(parent, w - 0.006, h * 0.72, w - 0.006, mat(fill, { rough: 0.8 }), [x, y + 0.003, z], { name: "pantry.stock" });
+  block(parent, w + 0.004, 0.018, w + 0.004, M.wood(), [x, y + h, z], { name: "pantry.stock" });
 }
 
 function stocked(parent: THREE.Object3D, id: string, x: number, y: number, z: number, yaw: number, scale: number): void {
   const s = SNACKS.find((n) => n.id === id);
   if (!s) return;
-  const o = packModel(s);
-  const span = snackProp(o).span;
-  o.position.set(x + (span * scale) / 2, y, z);
+  const o = new THREE.Group();
+  o.position.set(x, y, z);
   o.rotation.y = yaw;
-  o.scale.setScalar(scale);
-  o.traverse((c) => {
-    if ((c as THREE.Mesh).isMesh) c.name = "pantry.stock";
-  });
+  const pouch = s.pack === "pouch";
+  const w = (pouch ? 0.11 : 0.13) * scale;
+  const h = (pouch ? 0.15 : 0.05) * scale;
+  const d = (pouch ? 0.045 : 0.09) * scale;
+  const shell = mat(s.accent, { rough: pouch ? 0.32 : 0.45, metal: pouch ? 0.15 : 0 });
+  block(o, w, h, d, shell, [0, 0, 0], { name: "pantry.stock" });
+  block(o, w * 0.72, h * (pouch ? 0.38 : 0.5), 0.004, mat(s.colour, { rough: 0.5 }), [0, h * (pouch ? 0.3 : 0.25), d / 2], { name: "pantry.stock" });
+  block(o, w + 0.002, pouch ? 0.016 * scale : 0.012 * scale, d + 0.002, mat(s.accent, { rough: 0.3, metal: 0.25 }), [0, h - (pouch ? 0.016 : 0.012) * scale, 0], { name: "pantry.stock" });
   parent.add(o);
 }
 
@@ -71,14 +74,14 @@ function larder(s: { w: number; d: number }): THREE.Group {
   block(g, w, PANTRY.split, low, wood, [0, 0, lowZ], { name: "pantry.body" });
   block(g, w, 0.03, low + 0.012, wood, [0, PANTRY.split - 0.03, lowZ + 0.006], { name: "pantry.ledge" });
   block(g, w, PANTRY.top, inner, wood, [0, PANTRY.h - PANTRY.top, back + inner / 2], { name: "pantry.top" });
-  block(g, w, top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back", sharp: true });
+  block(g, w, top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back" });
   for (const sx of [-1, 1]) block(g, PANTRY.wall, top, inner, wood, [sx * (w / 2 - PANTRY.wall / 2), PANTRY.split, back + inner / 2], { name: "pantry.side" });
   const shelf = M.wood();
   const span = w - 2 * PANTRY.wall;
   const deepIn = inner - PANTRY.wall;
-  block(g, span, 0.012, deepIn, shelf, [0, PANTRY.split - 0.006, back + PANTRY.wall + deepIn / 2], { name: "pantry.floor", sharp: true });
+  block(g, span, 0.012, deepIn, shelf, [0, PANTRY.split - 0.006, back + PANTRY.wall + deepIn / 2], { name: "pantry.floor" });
   for (const y of PANTRY.shelves) {
-    block(g, span, 0.016, deepIn - 0.03, shelf, [0, y, back + PANTRY.wall + (deepIn - 0.03) / 2], { name: "pantry.shelf", sharp: true });
+    block(g, span, 0.016, deepIn - 0.03, shelf, [0, y, back + PANTRY.wall + (deepIn - 0.03) / 2], { name: "pantry.shelf" });
     put(g, G.plane(span - 0.06, 0.012), M.glow(C.warm, 1.1), [0, y - 0.004, back + PANTRY.wall + deepIn - 0.05], { rot: [Math.PI / 2, 0, 0], name: "glow.pantry" });
   }
   put(g, G.plane(span - 0.06, 0.012), M.glow(C.warm, 1.1), [0, PANTRY.h - PANTRY.top - 0.006, back + PANTRY.wall + 0.06], { rot: [Math.PI / 2, 0, 0], name: "glow.pantry" });
@@ -90,18 +93,18 @@ function larder(s: { w: number; d: number }): THREE.Group {
     block(g, w - 0.03, dh - 0.012, 0.018, deep, [0, y, lowZ + low / 2], { name: "pantry.drawer" });
     block(g, 0.16, 0.012, 0.016, brass, [0, y + dh / 2 - 0.013, lowZ + low / 2 + 0.008], { name: "pantry.pull" });
   }
-  block(g, w - 0.03, 0.06, 0.012, M.dark(), [0, 0.02, lowZ + low / 2 - 0.02], { name: "pantry.toe", sharp: true });
+  block(g, w - 0.03, 0.06, 0.012, M.dark(), [0, 0.02, lowZ + low / 2 - 0.02], { name: "pantry.toe" });
   const door = group(g, [-w / 2, PANTRY.split, front], 0, "pantry.door");
   const frame = 0.04;
   const glassH = top - 2 * frame;
   block(door, w, frame, PANTRY.door, wood, [w / 2, 0, -PANTRY.door / 2], { name: "pantry.door.panel" });
   block(door, w, frame, PANTRY.door, wood, [w / 2, top - frame, -PANTRY.door / 2], { name: "pantry.door.panel" });
   for (const sx of [0, 1]) block(door, frame, glassH, PANTRY.door, wood, [frame / 2 + sx * (w - frame), frame, -PANTRY.door / 2], { name: "pantry.door.panel" });
-  put(door, G.box(w - 2 * frame, glassH, 0.008), mat(T.glass, { rough: 0.1, opacity: 0.24 }), [w / 2, frame + glassH / 2, -PANTRY.door / 2], { name: "pantry.door.glass" });
+  block(door, w - 2 * frame, glassH, 0.008, mat(T.glass, { rough: 0.1, opacity: 0.24 }), [w / 2, frame, -PANTRY.door / 2], { name: "pantry.door.glass" });
   const hx = w / 2 + PANTRY.handle;
   const y0 = 1.32 - PANTRY.split;
   const y1 = 1.86 - PANTRY.split;
-  put(door, G.cyl(0.012, 0.012, y1 - y0, 12), brass, [hx, (y0 + y1) / 2, s.d / 2 - 0.016 - front], { name: "pantry.handle" });
+  block(door, 0.018, y1 - y0, 0.018, brass, [hx, y0, s.d / 2 - 0.016 - front], { name: "pantry.handle" });
   for (const yy of [y0 + 0.03, y1 - 0.03]) block(door, 0.018, 0.018, 0.03, brass, [hx, yy - 0.009, s.d / 2 - 0.03 - front], { name: "pantry.mount" });
   return g;
 }
@@ -124,16 +127,16 @@ function openBay(s: { w: number; d: number }): THREE.Group {
     block(g, 0.16, 0.012, 0.016, brass, [0, y + dh / 2 - 0.013, zc + depth / 2 + 0.008], { name: "pantry.pull" });
   }
   const top = PANTRY.h - PANTRY.split;
-  block(g, w, top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back", sharp: true });
+  block(g, w, top, PANTRY.wall, M.white(), [0, PANTRY.split, back + PANTRY.wall / 2], { name: "pantry.back" });
   block(g, w, PANTRY.top, depth, wood, [0, PANTRY.h - PANTRY.top, zc], { name: "pantry.top" });
   for (const sx of [-1, 1]) block(g, PANTRY.wall, top, depth, wood, [sx * (w / 2 - PANTRY.wall / 2), PANTRY.split, zc], { name: "pantry.side" });
   const shelf = M.wood();
   for (const y of PANTRY.shelves) {
-    block(g, w - 2 * PANTRY.wall, 0.016, depth - 0.03, shelf, [0, y, back + PANTRY.wall + (depth - 0.03) / 2], { name: "pantry.shelf", sharp: true });
+    block(g, w - 2 * PANTRY.wall, 0.016, depth - 0.03, shelf, [0, y, back + PANTRY.wall + (depth - 0.03) / 2], { name: "pantry.shelf" });
     put(g, G.plane(w - 0.1, 0.012), M.glow(C.warm, 1.1), [0, y - 0.004, back + depth - 0.04], { rot: [Math.PI / 2, 0, 0], name: "glow.pantry" });
   }
   shelves(g, w - 2 * PANTRY.wall, OPEN);
-  block(g, w - 0.03, 0.06, 0.012, M.dark(), [0, 0.02, zc + depth / 2 - 0.02], { name: "pantry.toe", sharp: true });
+  block(g, w - 0.03, 0.06, 0.012, M.dark(), [0, 0.02, zc + depth / 2 - 0.02], { name: "pantry.toe" });
   return g;
 }
 

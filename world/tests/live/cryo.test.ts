@@ -29,7 +29,7 @@ function snapshot(agent: ActorView, open: boolean): ServerEvent {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "", open, reason: null, key_person: false },
-    connection: { connection_id: 1, name: "", alive: true, hooks: "linked", warning: null, engram: null },
+    connection: { connection_id: 1, name: "", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [agent],
     items: [],

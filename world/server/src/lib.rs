@@ -20,6 +20,8 @@ pub mod drunk;
 #[cfg(all(feature = "e2e", not(test)))]
 #[path = "testkit/fake.rs"]
 pub mod fake;
+pub mod games;
+pub mod greenhouse;
 pub mod here;
 pub mod history;
 pub mod hooks;
@@ -35,6 +37,7 @@ pub mod mapping;
 pub mod memory;
 pub mod messages;
 pub mod metrics;
+pub mod minigames;
 pub mod mirror;
 pub mod music;
 pub mod needs;

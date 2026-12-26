@@ -3,6 +3,10 @@ pub mod beverages;
 pub mod books;
 pub mod calendar;
 pub mod meals;
+pub mod games;
+pub mod greenhouse;
+pub mod minigames;
+pub mod music;
 pub mod snacks;
 pub mod music;
 pub mod tv;
@@ -18,6 +22,8 @@ pub struct Rules {
     pub model: &'static str,
     pub liveness_every_ms: u64,
     pub liveness_dead_ms: u64,
+    pub liveness_retry_ms: u64,
+    pub restart_grace_ms: u64,
     pub login_check_ms: u64,
     pub screen_grace_ms: u64,
     pub hook_events_keep_ms: i64,
@@ -25,6 +31,7 @@ pub struct Rules {
     pub login_failures: usize,
     pub login_window_ms: u64,
     pub mcp_keep_alive_ms: u64,
+    pub mcp_notify_ms: u64,
     pub mcp_body_bytes: usize,
     pub api_body_bytes: usize,
     pub title_chars: usize,
@@ -176,6 +183,10 @@ pub struct Rules {
     pub ended_reason_ms: u64,
     pub ended_reasons_max: usize,
     pub screen_queue: usize,
+    pub snapshot_tries: usize,
+    pub send_nonce_ms: u64,
+    pub send_nonces_max: usize,
+    pub send_nonce_chars: usize,
     pub screen_ping_ms: u64,
     pub screen_idle_ms: u64,
     pub screen_message_bytes: usize,
@@ -187,6 +198,9 @@ pub struct Rules {
     pub leisure_rooms_window: usize,
     pub leisure_same_room_permille: u64,
     pub leisure_recent_room_permille: u64,
+    pub leisure_near_mm: u64,
+    pub leisure_long_ms: u64,
+    pub leisure_long_gap_ms: i64,
     pub beat_gap_min_ms: u64,
     pub beat_gap_max_ms: u64,
     pub beat_slot_ms: u64,
@@ -232,6 +246,8 @@ pub const RULES: Rules = Rules {
     model: "blackshard",
     liveness_every_ms: 10_000,
     liveness_dead_ms: 30_000,
+    liveness_retry_ms: 2_000,
+    restart_grace_ms: 90_000,
     login_check_ms: 10_000,
     screen_grace_ms: 30_000,
     hook_events_keep_ms: 24 * 60 * 60 * 1000,
@@ -239,6 +255,7 @@ pub const RULES: Rules = Rules {
     login_failures: 5,
     login_window_ms: 60_000,
     mcp_keep_alive_ms: 15_000,
+    mcp_notify_ms: 5_000,
     mcp_body_bytes: 64 * 1024 * 1024,
     api_body_bytes: 1024 * 1024,
     title_chars: 60,
@@ -390,6 +407,10 @@ pub const RULES: Rules = Rules {
     ended_reason_ms: 10 * 60 * 1000,
     ended_reasons_max: 256,
     screen_queue: 1024,
+    snapshot_tries: 8,
+    send_nonce_ms: 10 * 60 * 1000,
+    send_nonces_max: 4096,
+    send_nonce_chars: 64,
     screen_ping_ms: 20_000,
     screen_idle_ms: 75_000,
     screen_message_bytes: 4 * 1024 * 1024,
@@ -401,6 +422,9 @@ pub const RULES: Rules = Rules {
     leisure_rooms_window: 2,
     leisure_same_room_permille: 40,
     leisure_recent_room_permille: 350,
+    leisure_near_mm: 12_000,
+    leisure_long_ms: 5 * 60 * 1000,
+    leisure_long_gap_ms: 60 * 60 * 1000,
     beat_gap_min_ms: 9_000,
     beat_gap_max_ms: 18_000,
     beat_slot_ms: 5_000,
@@ -441,7 +465,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 43] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -454,6 +478,7 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
     ("handheld", [4, 3, 5, 7]),
     ("read", [5, 5, 5, 7]),
     ("wine", [3, 0, 1, 8]),
+    ("bar", [1, 0, 2, 7]),
     ("wardrobe", [1, 7, 3, 3]),
     ("mirror", [1, 7, 3, 3]),
     ("aquarium", [5, 4, 5, 5]),
@@ -477,6 +502,13 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
     ("tea", [2, 6, 6, 5]),
     ("turkish_coffee", [1, 7, 4, 2]),
     ("ice_cream", [0, 2, 6, 3]),
+    ("video_game", [1, 1, 4, 6]),
+    ("pool", [0, 1, 4, 6]),
+    ("darts", [0, 1, 3, 5]),
+    ("foosball", [0, 1, 3, 5]),
+    ("table_tennis", [0, 1, 4, 4]),
+    ("arcade", [0, 1, 3, 5]),
+    ("pinball", [0, 1, 3, 5]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -535,7 +567,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 35] = [
+pub const LEISURE_MS: [(&str, u64); 43] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -548,6 +580,7 @@ pub const LEISURE_MS: [(&str, u64); 35] = [
     ("handheld", 60 * 1000),
     ("read", 2 * 60 * 1000),
     ("wine", 2 * 60 * 1000),
+    ("bar", 4 * 60 * 1000),
     ("wardrobe", 30 * 1000),
     ("mirror", 20 * 1000),
     ("aquarium", 45 * 1000),
@@ -571,9 +604,29 @@ pub const LEISURE_MS: [(&str, u64); 35] = [
     ("tea", 2 * 60 * 1000),
     ("turkish_coffee", 2 * 60 * 1000),
     ("ice_cream", 60 * 1000),
+    ("video_game", GAME_MS),
+    ("pool", GAME_MS),
+    ("darts", GAME_MS),
+    ("foosball", GAME_MS),
+    ("table_tennis", GAME_MS),
+    ("arcade", GAME_MS),
+    ("pinball", GAME_MS),
 ];
 
-pub const LEISURE_SPAN_MS: [(&str, u64, u64); 2] = [("cigarette", 3 * 60 * 1000, 5 * 60 * 1000), ("cigar", 10 * 60 * 1000, 20 * 60 * 1000)];
+const GAME_MS: u64 = games::MINUTES_DEFAULT * 60 * 1000;
+const GAME_SPAN: (u64, u64) = (games::MINUTES_MIN * 60 * 1000, games::MINUTES_MAX * 60 * 1000);
+
+pub const LEISURE_SPAN_MS: [(&str, u64, u64); 9] = [
+    ("cigarette", 3 * 60 * 1000, 5 * 60 * 1000),
+    ("cigar", 10 * 60 * 1000, 20 * 60 * 1000),
+    ("video_game", GAME_SPAN.0, GAME_SPAN.1),
+    ("pool", GAME_SPAN.0, GAME_SPAN.1),
+    ("darts", GAME_SPAN.0, GAME_SPAN.1),
+    ("foosball", GAME_SPAN.0, GAME_SPAN.1),
+    ("table_tennis", GAME_SPAN.0, GAME_SPAN.1),
+    ("arcade", GAME_SPAN.0, GAME_SPAN.1),
+    ("pinball", GAME_SPAN.0, GAME_SPAN.1),
+];
 
 #[derive(Clone, Copy, Debug)]
 pub struct QueryBudget {
@@ -658,12 +711,35 @@ pub const QUERY_BUDGETS: [QueryBudget; 9] = [
 pub const COOKIE: &str = "engram_world";
 pub const APP_ID: &str = "engram-world";
 pub const MCP_PATH: &str = "/mcp";
+pub const SIGNED_OUT_STATUS: u16 = 503;
+pub const USER_AGENT: &str = concat!("engram-world/", env!("CARGO_PKG_VERSION"));
 pub const KEYCHAIN_SERVICE: &str = "Engram World";
 pub const KEYCHAIN_USER: &str = "master-key";
 pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
 pub const KEPT_BACKUPS: usize = 3;
+pub const SEARCH_CHARS_MAX: usize = 500;
+pub const SEARCH_WORDS_MAX: usize = 32;
+pub const FILTER_NAMES_MAX: usize = 100;
+pub const ISO_YEAR_MAX: i64 = 9999;
+pub const ISO_OFFSET_MINUTES_MAX: i64 = 14 * 60;
+pub const MESSAGE_CHARS_MAX: usize = 200_000;
+pub const API_KEY_CHARS_MAX: usize = 4096;
+pub const STEPS_TABLE: &str = "schema_steps";
+pub const TASK_LIFE: &str = "life_clock";
+pub const TASK_WAKE: &str = "wake_clock";
+pub const TASK_LIVENESS: &str = "liveness";
+pub const TASK_SWEEP: &str = "body_sweep";
+pub const TASK_PRUNE_EVENTS: &str = "prune_events";
+pub const TASK_PRUNE_LEAKS: &str = "prune_leaks";
+pub const TASK_SILENT_JOBS: &str = "silent_jobs";
+pub const TASK_BACKUP: &str = "daily_backup";
+pub const TASK_SCREEN: &str = "screen";
+pub const TASK_CHAT: &str = "chat_answer";
+pub const TASK_DRIVE: &str = "actor_drive";
+pub const TASK_WAKE_RUN: &str = "wake_run";
+pub const TASK_COLLECTIVE: &str = "collective_watch";
 pub const DAILY_BACKUP: &str = "daily.bak";
 pub const AGE_LIMIT: u32 = 150;
 pub const ADMIN_FILE: &str = "admin.token";
@@ -761,6 +837,7 @@ const _: () = {
     assert!(RULES.priority_engram_reply == RULES.priority_chat && RULES.mirror_page > 0 && RULES.mirror_fetch_ms > 0);
     assert!(RULES.collective_fetch_ms < RULES.collective_accept_ms && RULES.engram_file_bytes > RULES.attachments_total_bytes);
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
+    assert!(RULES.liveness_retry_ms < RULES.liveness_every_ms && RULES.restart_grace_ms > RULES.liveness_dead_ms);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
     assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);
     assert!(RULES.walk_speed_max_mms * WALK_PEAK_PERMILLE <= ROOT_FRAME_MM * FRAME_HZ * 1000 && WALK_PEAK_PERMILLE >= 1000);
@@ -768,6 +845,7 @@ const _: () = {
     assert!(RULES.tool_turn_min_ms < RULES.tool_turn_max_ms);
     assert!(RULES.grid_mm > 0 && RULES.actor_radius_mm > RULES.grid_mm);
     assert!(RULES.mcp_keep_alive_ms > 0 && RULES.pace_permille > 0);
+    assert!(RULES.mcp_notify_ms > 0 && RULES.mcp_notify_ms < RULES.mcp_keep_alive_ms);
     assert!(RULES.unavailable_retry_ms[0] < RULES.unavailable_retry_ms[1] && RULES.unavailable_retry_ms[1] < RULES.unavailable_retry_ms[2]);
     assert!(RULES.attachments_total_bytes / 3 * 4 < RULES.request_body_bytes);
     assert!(RULES.page_default <= RULES.page_max && RULES.attachments_max > 0);
@@ -844,10 +922,13 @@ pub fn stride_ms(metres: f64, speed_mms: u64) -> i64 {
     ((seconds * 1000.0 - 1e-6).ceil() as i64).max(WALK_MIN_MS as i64)
 }
 
-pub const ALCOHOL_KINDS: [&str; 2] = ["wine", "cigar"];
+pub const ALCOHOL_KINDS: [&str; 3] = ["wine", "cigar", "bar"];
 pub const DRUNK_STEP_MS: u64 = 15 * 60 * 1000;
 pub const DRUNK_TOP: u64 = 3;
 pub const DRUNK_SLOW_STEP_PERMILLE: u64 = 50;
 pub const DRUNK_RECALL_MS: u64 = 24 * 60 * 60 * 1000;
 
 const _: () = assert!(DRUNK_TOP * DRUNK_SLOW_STEP_PERMILLE < 1000 && DRUNK_TOP * DRUNK_STEP_MS < DRUNK_RECALL_MS);
+
+pub const DOOR_PROBE_MM: u64 = 300;
+pub const HOUSE_MAP_TOKENS: (usize, usize) = (400, 1_000);

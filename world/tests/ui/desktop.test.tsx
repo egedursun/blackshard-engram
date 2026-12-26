@@ -354,6 +354,23 @@ describe("notifications that lead somewhere", () => {
     expect(seen).toEqual([["Ajan yazdı", "Merhaba, bak", 2]]);
   });
 
+  it("say where to turn notifications back on for the computer the app runs on", async () => {
+    const { platformOf, permissionWords, words: say } = await import("../../src/panel/desktop");
+    const agents = [
+      ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)", "mac", "System Settings › Notifications", "Sistem Ayarları › Bildirimler"],
+      ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36 Edg/120.0", "windows", "Settings › System › Notifications", "Ayarlar › Sistem › Bildirimler"],
+      ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)", "linux", "notification settings", "bildirim ayarlarını"],
+    ] as const;
+    for (const [agent, platform, en, tr] of agents) {
+      expect(platformOf(agent)).toBe(platform);
+      const key = permissionWords(platform);
+      expect(say("en", key).body).toContain(en);
+      expect(say("tr", key).body).toContain(tr);
+      expect(say("en", key).body).toContain("Engram World");
+    }
+    expect(say("en", permissionWords("windows")).body).not.toContain("System Settings");
+  });
+
   it("report a denied permission and stay quiet otherwise", async () => {
     const { desktopPermission } = await import("../../src/panel/desktop");
     for (const [state, told] of [["denied", 1], ["granted", 0], ["default", 0], ["unknown", 0]] as const) {

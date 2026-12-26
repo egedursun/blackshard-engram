@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 35] = [
+const PASTIMES: [(&str, &str, u64); 43] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -35,6 +35,7 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("handheld", "armchair", 60),
     ("read", "bookshelf", 120),
     ("wine", "wine_corner", 120),
+    ("bar", "bar_counter", 240),
     ("wardrobe", "wardrobe", 30),
     ("mirror", "mirror", 20),
     ("aquarium", "aquarium", 45),
@@ -58,9 +59,16 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("tea", "samovar", 120),
     ("turkish_coffee", "sand_stove", 120),
     ("ice_cream", "ice_cream_counter", 60),
+    ("video_game", "game_console", 600),
+    ("pool", "pool_table", 600),
+    ("darts", "dartboard", 600),
+    ("foosball", "foosball_table", 600),
+    ("table_tennis", "ping_pong_table", 600),
+    ("arcade", "arcade_cabinet", 600),
+    ("pinball", "pinball_machine", 600),
 ];
 
-const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
+const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
 
 const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
     ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),
@@ -190,6 +198,7 @@ fn req(name: &str) -> Request {
         variant: None,
         minutes: None,
         book: None,
+        game: None,
     }
 }
 
@@ -205,7 +214,12 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
         assert_eq!(LEISURE[n], (*kind, *item), "{kind}");
         assert_eq!(LEISURE_MS[n], (*kind, secs * 1000), "{kind}");
         assert_eq!(life::planned_ms(kind, None, &RULES), secs * 1000, "{kind}");
-        assert_eq!(life::planned_ms(kind, Some(3), &RULES), secs * 1000, "{kind}: minutes mean nothing here");
+        if crate::games::is_game(kind) {
+            assert_eq!(life::minutes_range(kind, &RULES), Some((5, 15)), "{kind}");
+            assert_eq!(life::planned_ms(kind, Some(7), &RULES), 7 * 60 * 1000, "{kind}: the asked minutes");
+        } else {
+            assert_eq!(life::planned_ms(kind, Some(3), &RULES), secs * 1000, "{kind}: minutes mean nothing here");
+        }
         assert_eq!(life::item_of(kind, None), Some(*item), "{kind}");
         assert_eq!(life::affects(kind), "none", "{kind}");
         assert!(life::is_leisure(kind), "{kind}");
@@ -293,7 +307,11 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(bare, ["muzik"], "only the rooms still waiting for their items have no stand point");
+    assert_eq!(
+        bare,
+        ["hobi", "muzik", "sinema"],
+        "only the rooms still waiting for their items have no stand point"
+    );
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");
@@ -765,10 +783,22 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     }
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
-    let sent = Instant::now();
     let answer = ask(&sc, &job, json!({ "activities": [{ "type": "shower" }, { "type": "coffee" }] })).await;
-    let shower_ms = 60_000 * sc.w.app.rules.life_pace_permille / 1000;
-    assert!(sent.elapsed() < Duration::from_millis(shower_ms / 2), "live does not wait for the shower");
+    let shower =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .find(|a| a.name == "shower")
+            .expect("the shower is recorded");
+    assert!(
+        shower.status != "done"
+            && !sc
+                .s
+                .seen
+                .iter()
+                .any(|v| v["event"]["type"] == "activity_state" && v["event"]["activity"] == "shower" && v["event"]["status"] == "done"),
+        "live does not wait for the shower: {}",
+        shower.status
+    );
     let (first, second) = (&answer["activities"][0], &answer["activities"][1]);
     assert_eq!((first["started"].clone(), first["queued"].clone()), (json!(true), json!(false)));
     assert_eq!((second["started"].clone(), second["queued"].clone()), (json!(false), json!(true)));
@@ -1084,7 +1114,7 @@ async fn a_silent_blackshard_closes_its_worlds_only_after_the_dead_time() {
         silent.elapsed()
     );
     assert_eq!(w.app.screens(world).1, 1, "the screen is still open");
-    assert_eq!(w.app.world_state(world).reason.unwrap().code, crate::text::Code::WorldClosedUnreachable);
+    assert_eq!(w.app.world_state(world).reason.unwrap().code, crate::text::Code::WorldClosedRestarting);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -6,6 +6,7 @@ import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
 import { TONES } from "../scene/theme";
 import { GLASS_PANEL, band } from "./command/parts";
+import { OPEN_FRONT, hinged } from "./access-rules";
 
 export const COUNTER_H = 0.9;
 export const COUNTER_TOP = 0.04;
@@ -17,6 +18,8 @@ export const SOFA_BACK_T = 0.2;
 export const SOFA_ARM_T = 0.18;
 export const SOFA_ARM_H = 0.6;
 export const TABLE_H = 0.74;
+export const TURNTABLE_SPIN = -3.5;
+export const TURNTABLE = { x: -0.17, z: -0.01, r: 0.14, top: 0.668 };
 export const LOUNGE_TABLE_H = 0.4;
 export const CHAIR_OUT = 0.26;
 export const STOOL_OUT = -0.02;
@@ -693,9 +696,9 @@ function musicPlayer(s: { w: number; d: number }): THREE.Group {
   });
   const ty = ch + 0.02;
   block(g, 0.44, 0.07, 0.34, M.shell(), [-0.12, ty, -0.01], { name: "turntable.plinth" });
-  put(g, G.cyl(0.145, 0.145, 0.014, 32), M.chrome(), [-0.17, ty + 0.077, -0.01], { name: "turntable.platter" });
-  put(g, G.cyl(0.14, 0.14, 0.004, 32), M.ink(), [-0.17, ty + 0.086, -0.01], { name: "turntable.record", shadow: false }).userData.spin = 3.5;
-  put(g, G.cyl(0.045, 0.045, 0.002, 24), P.accent(), [-0.17, ty + 0.089, -0.01], { name: "turntable.label" });
+  put(g, G.cyl(TURNTABLE.r + 0.005, TURNTABLE.r + 0.005, 0.014, 32), M.chrome(), [TURNTABLE.x, ty + 0.077, TURNTABLE.z], { name: "turntable.platter" });
+  put(g, G.cyl(TURNTABLE.r, TURNTABLE.r, 0.004, 32), M.ink(), [TURNTABLE.x, ty + 0.086, TURNTABLE.z], { name: "turntable.record", shadow: false }).userData.spin = TURNTABLE_SPIN;
+  put(g, G.cyl(0.045, 0.045, 0.002, 24), P.accent(), [TURNTABLE.x, ty + 0.089, TURNTABLE.z], { name: "turntable.label" });
   put(g, G.cyl(0.012, 0.012, 0.03, 10), M.chrome(), [0.04, ty + 0.085, -0.12], { name: "turntable.pivot" });
   put(g, G.cyl(0.004, 0.004, 0.22, 8), M.chrome(), [-0.04, ty + 0.098, -0.06], { rot: [Math.PI / 2, 0, -0.9], name: "turntable.arm" });
   put(g, G.cyl(0.02, 0.02, 0.016, 16), M.dark(), [0.04, ty + 0.077, 0.1], { name: "turntable.knob" });
@@ -980,9 +983,9 @@ function sideTable(s: { w: number; d: number; variant: number }): THREE.Group {
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  synthesizer_food: { build: (s) => foodSynth(s) },
+  synthesizer_food: { build: (s) => foodSynth(s), access: OPEN_FRONT },
   coffee_machine: { build: (s) => coffeeMachine(s) },
-  fridge: { build: (s) => fridge(s) },
+  fridge: { build: (s) => fridge(s), access: hinged(1) },
   kitchen_island: { build: (s) => island(s), extras: islandExtras },
   dining_table: { build: (s) => diningTable(s), extras: diningExtras },
   sofa: { build: (s) => sofa(s) },
@@ -992,7 +995,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   glass_wall: { build: (s) => glassWall(s) },
   plant_wall: { build: (s) => plantWall(s), board: true },
   armchair: { build: (s) => armchair(s), facing: "exact" },
-  bookshelf: { build: (s) => bookshelf(s), board: true },
+  bookshelf: { build: (s) => bookshelf(s), board: true, access: OPEN_FRONT },
 };
 
 export const DECOR: Record<string, ModelSpec> = {
