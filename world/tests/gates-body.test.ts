@@ -52,6 +52,7 @@ describe("rooms and their items (spec 16.1)", () => {
       "glass_wall",
       "kitchen_island",
       "music_player",
+      "pantry",
       "plant_wall",
       "sofa",
       "swivel_chair",

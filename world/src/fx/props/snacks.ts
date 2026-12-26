@@ -849,16 +849,3 @@ export const PROPS: Record<string, PropBuild> = Object.fromEntries(
 export function snackProp(o: THREE.Object3D): SnackProp {
   return (o.userData.snack as SnackProp | undefined) ?? { grip: [0, 0, 0], open: [0, 0, 0], span: 0 };
 }
-
-export function decorPiece(s: Snack, k: number): THREE.Group {
-  const o = new THREE.Group();
-  pieceInto(o, s, s.shape, { tip: false, k });
-  return o;
-}
-
-export function packModel(s: Snack): THREE.Group {
-  const o = mainOf(s);
-  const c = coverFor(s);
-  if (c) o.add(c);
-  return o;
-}
