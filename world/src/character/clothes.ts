@@ -827,11 +827,13 @@ function shoes(t: Tailor, g: Garment, legs: BottomCut | undefined): void {
     }
     if (piece === "heels") {
       const H = K.heels;
+      const heel = t.mat(H.heel, 0.4);
+      t.materials.push(heel);
       skinFoot(t, ft, shoe, ground, H.foot.narrow, H.foot.h, H.foot.short, H.foot.lift);
       put(ft, shoe.w - H.vamp.narrow, H.vamp.h, H.vamp.d, c.main, 0, ground + H.vamp.lift + H.vamp.h / 2, toe - H.vamp.d / 2, "body.shoe", 0.014);
-      put(ft, shoe.w - H.vamp.narrow + 0.002, H.vamp.lift, H.vamp.d, c.deep, 0, ground + H.vamp.lift / 2, toe - H.vamp.d / 2, "body.sole", 0.003);
+      put(ft, shoe.w - H.vamp.narrow + 0.002, H.vamp.lift, H.vamp.d, heel, 0, ground + H.vamp.lift / 2, toe - H.vamp.d / 2, "body.sole", 0.003);
       put(ft, shoe.w - H.cup.narrow, H.cup.h, H.cup.d, c.main, 0, ground + H.cup.lift + H.cup.h / 2, back + H.cup.d / 2, "body.shoe", 0.012);
-      put(ft, H.post.w, H.cup.lift, H.post.d, c.deep, 0, ground + H.cup.lift / 2, back + H.post.at, "body.sole", 0.004);
+      put(ft, H.post.w, H.cup.lift, H.post.d, heel, 0, ground + H.cup.lift / 2, back + H.post.at, "body.sole", 0.004);
       continue;
     }
     if (piece === "sandals") {
