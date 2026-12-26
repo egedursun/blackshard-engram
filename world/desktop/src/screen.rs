@@ -12,6 +12,7 @@ use axum::Router;
 const RESERVED: [&str; 4] = ["/api/", "/ws", "/mcp", "/health"];
 pub const PAGE: &str = "/index.html";
 pub const MUSIC: &str = "/music/";
+pub const SFX: &str = "/sfx/";
 pub const MUSIC_MIME: &str = "audio/ogg";
 pub const MUSIC_NAME_MAX: usize = 96;
 pub const MUSIC_CACHE: &str = "public, max-age=86400";
@@ -72,18 +73,36 @@ pub fn policy(addr: SocketAddr) -> String {
     .join("; ")
 }
 
-pub fn router(assets: impl Assets, addr: SocketAddr, music: Option<PathBuf>) -> Router {
+#[derive(Clone, Debug, Default)]
+pub struct Media {
+    pub music: Option<PathBuf>,
+    pub sfx: Option<PathBuf>,
+}
+
+impl Media {
+    fn shelf(&self, path: &str) -> Option<(&'static str, Option<&Path>)> {
+        if path.starts_with(MUSIC) {
+            Some((MUSIC, self.music.as_deref()))
+        } else if path.starts_with(SFX) {
+            Some((SFX, self.sfx.as_deref()))
+        } else {
+            None
+        }
+    }
+}
+
+pub fn router(assets: impl Assets, addr: SocketAddr, media: Media) -> Router {
     let assets: Arc<dyn Assets> = Arc::new(assets);
     let policy: Arc<str> = policy(addr).into();
-    let music: Arc<Option<PathBuf>> = Arc::new(music);
+    let media: Arc<Media> = Arc::new(media);
     Router::new().fallback(move |method: Method, uri: Uri, headers: HeaderMap| {
         let assets = Arc::clone(&assets);
         let policy = Arc::clone(&policy);
-        let music = Arc::clone(&music);
+        let media = Arc::clone(&media);
         async move {
-            if uri.path().starts_with(MUSIC) {
+            if let Some((prefix, dir)) = media.shelf(uri.path()) {
                 let range = headers.get(RANGE).and_then(|v| v.to_str().ok());
-                return music_answer(music.as_deref(), &method, uri.path(), range);
+                return media_answer(dir, prefix, &method, uri.path(), range);
             }
             serve(assets.as_ref(), &policy, &method, uri.path())
         }
@@ -91,7 +110,11 @@ pub fn router(assets: impl Assets, addr: SocketAddr, music: Option<PathBuf>) -> 
 }
 
 pub fn music_file(dir: &Path, path: &str) -> Option<PathBuf> {
-    let name = path.strip_prefix(MUSIC)?;
+    media_file(dir, MUSIC, path)
+}
+
+pub fn media_file(dir: &Path, prefix: &str, path: &str) -> Option<PathBuf> {
+    let name = path.strip_prefix(prefix)?;
     let stem = name.strip_suffix(".opus")?;
     let plain = !stem.is_empty()
         && name.len() <= MUSIC_NAME_MAX
@@ -129,11 +152,11 @@ pub fn byte_range(header: Option<&str>, len: u64) -> Ranged {
     }
 }
 
-fn music_answer(dir: Option<&Path>, method: &Method, path: &str, range: Option<&str>) -> Response {
+fn media_answer(dir: Option<&Path>, prefix: &str, method: &Method, path: &str, range: Option<&str>) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    let Some(file) = dir.and_then(|d| music_file(d, path)) else {
+    let Some(file) = dir.and_then(|d| media_file(d, prefix, path)) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Ok(mut f) = std::fs::File::open(&file) else {

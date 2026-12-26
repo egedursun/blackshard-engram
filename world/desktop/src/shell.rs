@@ -443,12 +443,15 @@ pub fn launch<R: Runtime>(app: &AppHandle<R>, place: &Place, vault: &dyn Vault) 
     let assets = screen::Bundle::new(app.asset_resolver());
     let log = Arc::new(FileLog::new(&place.data));
     let sink: Arc<dyn Sink> = log.clone();
-    let music = music_dir(app);
+    let media = screen::Media {
+        music: music_dir(app),
+        sfx: sfx_dir(app),
+    };
     let server = Server::start(
         place,
         vault,
         sink,
-        |addr| if dev { axum::Router::new() } else { screen::router(assets, addr, music) },
+        |addr| if dev { axum::Router::new() } else { screen::router(assets, addr, media) },
     )?;
     let served = server.url().parse::<Url>().map_err(|e| Failure::Listen(e.to_string()))?;
     let url = if dev {
@@ -717,6 +720,10 @@ pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
 
 pub fn music_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     app.path().resource_dir().ok().map(|d| d.join("music")).filter(|d| d.is_dir())
+}
+
+pub fn sfx_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    app.path().resource_dir().ok().map(|d| d.join("sfx")).filter(|d| d.is_dir())
 }
 
 pub fn licences_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {

@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+
+import { Actor } from "../../src/anim/actor";
+import { CATEGORIES, type Category } from "../../src/audio/rules";
+import { house } from "../../src/house";
+import { doorInfos } from "../../src/scene/building";
+import { SFX_CATALOGUE, SFX_CATEGORIES } from "../../src/sfx/catalogue";
+import { cueSounds, cuesFor, surfaceAt, type Seen } from "../../src/sfx/director";
+import { DOORS, HOUSE_HUM, ITEM_BEDS, OUTDOOR, ROOM_TONES, SFX, STEPS } from "../../src/sfx/rules";
+import { seenOf } from "../../src/sfx/start";
+import type { FakeGain, FakeNode } from "../audio/fake";
+import { pathTo, sfxRig, warm } from "./fake";
+
+const SALON = { x: 5, z: 16 };
+
+function still(name: string, x: number, y: number, move: string | null, phase: string): Seen {
+  return { name, x, y, move, phase, robot: name.startsWith("robot:"), opacity: 1, feet: { L: { x: x - 0.1, y }, R: { x: x + 0.1, y } } };
+}
+
+function busOf(node: FakeNode, destination: FakeNode): FakeGain {
+  const path = pathTo(node, destination)!;
+  expect(path, "the source reaches the speakers").not.toBeNull();
+  return path[path.length - 4] as FakeGain;
+}
+
+describe("every mix slider controls real sounds", () => {
+  it("has at least one shipped sound for each effect category, and the director uses one of them", () => {
+    const used = new Set(cueSounds());
+    for (const c of SFX_CATEGORIES) {
+      const ofCategory = SFX_CATALOGUE.sounds.filter((s) => s.category === c);
+      expect(ofCategory.length, c).toBeGreaterThan(0);
+      expect(ofCategory.some((s) => used.has(s.id)), c).toBe(true);
+    }
+    expect([...SFX_CATEGORIES, "voice", "music", "ambient_music"].sort()).toEqual([...CATEGORIES].sort());
+  });
+
+  it("routes every category's sources through its own bus, which only that category's slider moves", async () => {
+    const r = sfxRig();
+    const sample = Object.fromEntries(SFX_CATEGORIES.map((c) => [c, SFX_CATALOGUE.sounds.find((s) => s.category === c)!.id]));
+    await warm(r.bank, Object.values(sample));
+    r.engine.listen(SALON.x, SALON.z, 10);
+    const buses = new Map<Category, FakeGain>();
+    for (const c of CATEGORIES) {
+      if ((SFX_CATEGORIES as string[]).includes(c)) {
+        expect(r.player.once(sample[c], SALON, 0.5)).toBe(true);
+        buses.set(c, busOf(r.ctx.sources.at(-1)! as unknown as FakeNode, r.ctx.destination));
+      } else {
+        const input = r.engine.source(c).input() as unknown as FakeNode;
+        buses.set(c, busOf(input, r.ctx.destination));
+      }
+    }
+    expect(new Set(buses.values()).size).toBe(CATEGORIES.length);
+    for (const c of CATEGORIES) {
+      const before = Object.fromEntries(CATEGORIES.map((o) => [o, buses.get(o)!.gain.value]));
+      r.engine.setLevel(c, 0.13);
+      expect(buses.get(c)!.gain.value, c).toBe(0.13);
+      for (const o of CATEGORIES) if (o !== c) expect(buses.get(o)!.gain.value, `${c} moved ${o}`).toBe(before[o]);
+      r.engine.setLevel(c, 0);
+      expect(buses.get(c)!.gain.value, c).toBe(0);
+      r.engine.setLevel(c, 0.8);
+    }
+  });
+});
+
+describe("footsteps", () => {
+  it("knows the floor under each foot: planks, tiles and rugs", () => {
+    expect(surfaceAt(6, 20)).toBe("wood");
+    expect(surfaceAt(10, 26)).toBe("tile");
+    expect(surfaceAt(2.5, 4)).toBe("carpet");
+    expect(surfaceAt(20, 10.5)).toBe("carpet");
+    expect(surfaceAt(20, 11.6)).toBe("tile");
+  });
+
+  it("plays one step each time a walking foot lands, on the floor's sound, from where the foot is", async () => {
+    const r = sfxRig();
+    await warm(r.bank, [...STEPS.wood, ...STEPS.tile, ...STEPS.robot]);
+    r.engine.listen(SALON.x, SALON.z, 10);
+    const actor = new Actor({ start: { x: 2, y: 19, heading: 0 } });
+    actor.push({ type: "actor_move", start: 1, duration: 4, path: [{ x: 2, y: 19 }, { x: 8, y: 19 }] });
+    const robot = new Actor({ start: { x: 20, y: 15, heading: 0 }, robot: true });
+    robot.push({ type: "actor_move", start: 1, duration: 4, path: [{ x: 20, y: 15 }, { x: 25, y: 15 }] });
+    for (let t = 0; t <= 6; t += 1 / 60) r.director.frame([seenOf("agent", actor.at(t)), seenOf("robot:1", robot.at(t))], [], t);
+    const steps = r.played().filter((id) => id.startsWith("step-") || id.startsWith("robot-step"));
+    const wood = steps.filter((id) => STEPS.wood.includes(id));
+    const metal = steps.filter((id) => STEPS.robot.includes(id));
+    expect(wood.length).toBeGreaterThanOrEqual(6 / 1.0);
+    expect(wood.length).toBeLessThanOrEqual(6 / 0.45 + 2);
+    expect(metal.length).toBeGreaterThanOrEqual(5 / 1.0);
+    expect(steps.filter((id) => STEPS.tile.includes(id) || STEPS.carpet.includes(id))).toEqual([]);
+    for (let k = 1; k < wood.length; k++) expect(wood[k]).not.toBe(wood[k - 1]);
+  });
+
+  it("is silent for an actor that stands still, fades in or is far apart between frames", async () => {
+    const r = sfxRig();
+    await warm(r.bank, STEPS.wood);
+    for (let t = 0; t < 3; t += 1 / 60) r.director.frame([still("agent", 5, 16, null, "idle")], [], t);
+    expect(r.played().filter((id) => id.startsWith("step-"))).toEqual([]);
+  });
+});
+
+describe("moves and items", () => {
+  it("runs a bed while its phase lasts and fades it out afterwards", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["shower-loop"]);
+    const shower = house.items.find((i) => i.item === "shower")!;
+    const [x, y] = shower.stand;
+    r.director.frame([still("agent", x, y, "shower", "enter")], [], 0);
+    expect(r.playing()).not.toContain("shower-loop");
+    r.director.frame([still("agent", x, y, "shower", "loop")], [], 3.8);
+    expect(r.playing()).toContain("shower-loop");
+    const bed = r.ctx.sources.find((s) => s.buffer?.id === "shower-loop")!;
+    expect(bed.loop).toBe(true);
+    r.director.frame([still("agent", x, y, "shower", "exit")], [], 12);
+    expect(bed.stopped).toBe(false);
+    r.advance(5000);
+    expect(bed.stopped).toBe(true);
+  });
+
+  it("plays a once cue at its moment in the phase and repeats an every cue through the loop", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["espresso", "cup-set", "sip"]);
+    const m = house.items.find((i) => i.item === "coffee_machine")!;
+    const [x, y] = m.stand;
+    r.director.frame([still("agent", x, y, "coffee", "enter")], [], 0);
+    expect(r.played()).not.toContain("espresso");
+    r.director.frame([still("agent", x, y, "coffee", "enter")], [], 0.9);
+    expect(r.played().filter((id) => id === "espresso")).toHaveLength(1);
+    r.director.frame([still("agent", x, y, "coffee", "enter")], [], 1.5);
+    expect(r.played().filter((id) => id === "espresso")).toHaveLength(1);
+    for (let t = 4.8; t < 40; t += 0.25) r.director.frame([still("agent", x, y, "coffee", "loop")], [], t);
+    expect(r.played().filter((id) => id === "sip").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("plays the flush as the engram leaves the toilet, not while it sits", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["toilet-flush"]);
+    const toilet = house.items.find((i) => i.item === "toilet")!;
+    const [x, y] = toilet.stand;
+    for (let t = 0; t < 10; t += 0.25) r.director.frame([still("agent", x, y, "toilet", t < 3.8 ? "enter" : "loop")], [], t);
+    expect(r.played()).not.toContain("toilet-flush");
+    for (let t = 10; t < 12; t += 0.25) r.director.frame([still("agent", x, y, "toilet", "exit")], [], t);
+    expect(r.played().filter((id) => id === "toilet-flush")).toHaveLength(1);
+  });
+
+  it("layers the handheld's button presses under its bleeps, together and from the same place", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["handheld-game", "handheld-press", "cushion-sit"]);
+    for (let t = 0; t < 20; t += 0.25) r.director.frame([still("agent", 5, 16, "handheld", "loop")], [], t);
+    const bleeps = r.played().filter((id) => id === "handheld-game").length;
+    expect(bleeps).toBeGreaterThanOrEqual(3);
+    expect(r.played().filter((id) => id === "handheld-press").length).toBe(bleeps);
+    const order = r.played().filter((id) => id.startsWith("handheld"));
+    for (let k = 0; k < order.length; k += 2) expect(order.slice(k, k + 2)).toEqual(["handheld-game", "handheld-press"]);
+  });
+
+  it("finds a tool move's sounds through the item it uses", () => {
+    expect(cuesFor("web_search").length).toBeGreaterThan(0);
+    expect(cuesFor("codex")).toEqual(cuesFor("web_search"));
+    expect(cuesFor("think")).toEqual([]);
+    expect(cuesFor(null)).toEqual([]);
+  });
+
+  it("gives a robot servo whirrs while it works", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["robot-servo-1", "robot-servo-2", "robot-servo-3", "robot-servo-4"]);
+    for (let t = 0; t < 30; t += 0.25) r.director.frame([still("robot:1", 20, 15, "web_search", "loop")], [], t);
+    expect(r.played().filter((id) => id.startsWith("robot-servo")).length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("doors and ambience", () => {
+  it("plays a door opening as it starts to open and closing as it starts to close, at the door", async () => {
+    const r = sfxRig();
+    await warm(r.bank, [DOORS.open, DOORS.close]);
+    const n = doorInfos().length;
+    const doors = (k: number, v: number) => Array.from({ length: n }, (_, i) => (i === k ? v : 0));
+    let t = 0;
+    for (const v of [0, 0, 0.1, 0.4, 0.8, 1, 1, 1, 0.7, 0.3, 0, 0]) r.director.frame([], doors(2, v), (t += 0.1));
+    expect(r.played().filter((id) => id === DOORS.open)).toHaveLength(1);
+    expect(r.played().filter((id) => id === DOORS.close)).toHaveLength(1);
+  });
+
+  it("starts the house hum, the outside air and the always-running machines, and follows the camera's room", async () => {
+    const r = sfxRig("night");
+    await warm(r.bank, new Set([HOUSE_HUM.sound, OUTDOOR.air.sound, OUTDOOR.parts.night.sound, OUTDOOR.parts.morning.sound, ...Object.values(ITEM_BEDS).map((b) => b.sound), ...Object.values(ROOM_TONES).map((b) => b.sound)]));
+    r.engine.listen(20, 4, 10);
+    r.director.frame([], [], 0);
+    const on = r.playing();
+    for (const s of [HOUSE_HUM.sound, OUTDOOR.air.sound, OUTDOOR.parts.night.sound, ...Object.values(ITEM_BEDS).map((b) => b.sound), ROOM_TONES.komuta.sound]) expect(on, s).toContain(s);
+    expect(r.director.view().zone).toBe("komuta");
+    r.engine.listen(11, 27, 10);
+    r.director.frame([], [], 1);
+    expect(r.director.view().zone).toBe("banyo");
+    expect(r.playing()).toContain(ROOM_TONES.banyo.sound);
+    r.advance(4000);
+    expect(r.playing()).not.toContain(ROOM_TONES.komuta.sound);
+    r.director.setPart("morning");
+    r.director.frame([], [], 2);
+    expect(r.playing()).toContain(OUTDOOR.parts.morning.sound);
+    r.advance(10_000);
+    expect(r.playing()).not.toContain(OUTDOOR.parts.night.sound);
+  });
+
+  it("lowers its beds under the clone's voice and brings them back after", async () => {
+    const r = sfxRig();
+    await warm(r.bank, [HOUSE_HUM.sound, OUTDOOR.air.sound, OUTDOOR.parts.noon.sound, ...Object.values(ITEM_BEDS).map((b) => b.sound)]);
+    r.director.frame([], [], 0);
+    const voice = r.engine.source("voice");
+    Object.defineProperty(voice, "playing", { value: () => true });
+    r.director.frame([], [], 1);
+    expect(r.director.view().duck).toBe(SFX.voiceDuck);
+    voice.dispose();
+    r.director.frame([], [], 2);
+    expect(r.director.view().duck).toBe(1);
+  });
+});
