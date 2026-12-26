@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BowArrow, CircleDot, Crown, Dices, Disc3, Flag, Pause, Play, RotateCcw, Sparkles, Swords, Target, X } from "lucide-react";
+import { ArrowLeft, BowArrow, CircleDot, Crown, Dices, Disc3, Flag, Pause, Play, RotateCcw, Sparkles, Swords, Target, X } from "lucide-react";
 
 import type { ChessView, DamaView, GameKind, GameView, TavlaView } from "../../protocol";
 import { Button } from "../../ui/button";
@@ -307,6 +307,9 @@ function StatusLine({ game }: { game: GameView }) {
     const end = w.end[o.end] ?? o.end;
     text = `${text} · ${end}${game.kind === "tavla" && o.winner ? ` · ${o.points} ${w.points}` : ""}`;
     tone = "over";
+  } else if (game.status === "ready") {
+    text = game.turn === "engram" ? fillIn(isSkill(game.kind) ? w.readyThemShot : w.readyThem, { name }) : isSkill(game.kind) ? w.readyYouShot : w.readyYou;
+    tone = game.turn === "engram" ? "calm" : "turn";
   } else if (game.status === "paused" && game.pause) {
     const p = game.pause;
     text = p.by === "owner" ? w.pausedOwner : p.by === "engram" ? fillIn(w.pausedEngram, { name }) : fillIn(w.pausedNeed, { name, need: w.need[p.need ?? ""] ?? "" });
@@ -496,7 +499,8 @@ export function GamePane() {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [resigning, setResigning] = useState(false);
   if (!open || phase !== "open") return null;
-  const live = game !== null && (game.status === "playing" || game.status === "paused");
+  const ready = game?.status === "ready";
+  const live = game !== null && (game.status === "playing" || game.status === "paused" || ready);
   const Icon = game ? KIND_ICON[game.kind] : Dices;
   const title = game && live ? w.kind[game.kind] : w.open;
   const needPause = game?.pause?.by === "need";
@@ -505,12 +509,18 @@ export function GamePane() {
       <Inset layer={layer} />
       <aside ref={setLayer} data-game-pane aria-label={title} className="fixed top-4 right-[calc(var(--panel-w)+12px)] bottom-4 z-30 flex w-[min(500px,calc(100%-var(--panel-w)-200px))] min-w-[300px] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl backdrop-blur-xl motion-reduce:animate-none">
         <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
-          <IconTile icon={Icon} className="size-9 rounded-xl" />
+          {ready ? (
+            <Button variant="ghost" size="icon-sm" aria-label={w.backToGames} title={w.backToGames} onClick={() => void store.discard()} disabled={busy} data-action="back-to-games">
+              <ArrowLeft aria-hidden="true" />
+            </Button>
+          ) : (
+            <IconTile icon={Icon} className="size-9 rounded-xl" />
+          )}
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[15px] font-semibold text-foreground">{title}</h2>
             {game && live && <p className="truncate text-xs text-muted-foreground">{w.you} · {name}</p>}
           </div>
-          {game && live && !game.outcome && (
+          {game && live && !ready && !game.outcome && (
             <>
               {game.status === "paused" ? (
                 !needPause && (

@@ -88,7 +88,8 @@ async fn an_endless_blackshard_answer_is_cut_at_the_limit() {
         .send()
         .await
         .unwrap();
-    assert_eq!(answer.status(), 503);
+    assert_eq!(answer.status(), 502, "an answer cut at the limit came from something, so it is not unreachable");
+    assert_eq!(answer.json::<serde_json::Value>().await.unwrap()["error"]["code"], "not_blackshard");
     assert!(began.elapsed() < Duration::from_secs(10));
 }
 

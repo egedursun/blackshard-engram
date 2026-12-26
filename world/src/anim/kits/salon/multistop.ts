@@ -143,8 +143,11 @@ function synthStage(s: Spot, t: number, style: EatStyle): Frame {
   const p = lift > 0 ? lerp3(under, carry, lift) : under;
   f.hands.L = grip(p, { w: Math.max(take, lift > 0 ? 1 : 0), elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
   f.look = { p: plate, w: 0.4 * (1 - lift) };
-  if (style.forms && t >= EAT.plate.form[0] && t < T.take[1]) f.held = [dispensed(style.dish, plate, 0, sm(t, EAT.plate.form[0], EAT.plate.form[1]))];
-  if (t >= T.take[1]) f.held = [held(style.dish, null, style.forms ? 1 : fadeIn(t, T.take[1]), { at: sub3(p, rim(f)) })];
+  if (style.forms && t >= EAT.plate.form[0] && t < T.take[1]) {
+    const d = dispensed(style.dish, plate, 0, sm(t, EAT.plate.form[0], EAT.plate.form[1]));
+    f.held = style.whole(f, plate, d.opacity, d.scale ?? 1);
+  }
+  if (t >= T.take[1]) f.held = style.whole(f, sub3(p, rim(f)), style.forms ? 1 : fadeIn(t, T.take[1]), 1);
   if (t >= T.turn[0]) {
     const turn = sm(t, T.turn[0], T.turn[1]);
     const path = eatPath();
@@ -152,7 +155,7 @@ function synthStage(s: Spot, t: number, style: EatStyle): Frame {
     const h0 = Math.atan2(a.points[1].x - a.points[0].x, a.points[1].y - a.points[0].y);
     f.heading = f.heading + ((((h0 - f.heading + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * turn;
     f.hands.L = grip(carryPoint(f), { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-    f.held = [held(style.dish, null, 1, { at: sub3(carryPoint(f), rim(f)) })];
+    f.held = style.whole(f, sub3(carryPoint(f), rim(f)), 1, 1);
   }
   return f;
 }
@@ -162,7 +165,7 @@ function walkStage(t: number, style: EatStyle): Frame {
   const f = easedWalk(pathOf(path), t / EAT.walk, EAT.walk, t + EAT.synth, tableSpot().look);
   const p = carryPoint(f);
   f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-  f.held = [held(style.dish, null, 1, { at: sub3(p, rim(f)) })];
+  f.held = style.whole(f, sub3(p, rim(f)), 1, 1);
   return f;
 }
 
@@ -185,6 +188,7 @@ function eatWork(f: Frame, t: number, plan: ChairPlan): Frame {
 export type EatStyle = {
   dish: string;
   forms: boolean;
+  whole: (f: Frame, at: Vec3, opacity: number, scale: number) => Held[];
   work: (f: Frame, t: number, plan: ChairPlan) => Frame;
   laid: (f: Frame, plan: ChairPlan, q: number) => Held[];
   leaving: (f: Frame, plan: ChairPlan, gone: number) => Held[];
@@ -193,6 +197,7 @@ export type EatStyle = {
 const EAT_STYLE: EatStyle = {
   dish: "meal",
   forms: false,
+  whole: (_f, at, opacity, scale) => [held("meal", null, opacity, { at, scale })],
   work: eatWork,
   laid: (f, plan, q) => [held("meal", null, 1, { at: tablePlate(plan) }), held("fork", null, sm(q, 0.85, 1), { at: add3(f.hands.R?.p ?? tablePlate(plan), [0, 0.02, 0]) })],
   leaving: (_f, plan, gone) => (gone < 1 ? [held("meal", null, 1 - gone, { at: tablePlate(plan) })] : []),
@@ -221,7 +226,7 @@ export const eatFrameOf = (style: EatStyle) => (ctx: Ctx, phase: Phase, t: numbe
     if (k < sit) {
       const p = carryPoint(f);
       f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-      f.held = [held(style.dish, null, 1, { at: sub3(p, rim(f)) })];
+      f.held = style.whole(f, sub3(p, rim(f)), 1, 1);
     } else {
       const q = (k - sit) / (1 - sit);
       const place = sm(q, 0.55, 0.85);
@@ -230,7 +235,7 @@ export const eatFrameOf = (style: EatStyle) => (ctx: Ctx, phase: Phase, t: numbe
       const p = place < 0.5 ? lerp3(carryPoint(f), over, place * 2) : lerp3(over, down, place * 2 - 1);
       if (place < 1) {
         f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-        f.held = [held(style.dish, null, 1, { at: sub3(p, rim(f)) })];
+        f.held = style.whole(f, sub3(p, rim(f)), 1, 1);
       } else {
         const lw = f.hands.L;
         if (lw) f.hands.L = { ...lw, p: lerp3(down, lw.p, sm(q, 0.85, 1)) };
