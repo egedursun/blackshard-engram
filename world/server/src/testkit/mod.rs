@@ -289,6 +289,10 @@ impl Screen {
         self.ws.send(Message::Text(value.to_string().into())).await.unwrap();
     }
 
+    pub async fn say_text(&mut self, text: &str) {
+        self.ws.send(Message::Text(text.to_string().into())).await.unwrap();
+    }
+
     pub async fn pong_within(&mut self, wait: std::time::Duration) -> bool {
         self.ws.send(Message::Ping(b"ping".to_vec().into())).await.unwrap();
         let deadline = tokio::time::Instant::now() + wait;

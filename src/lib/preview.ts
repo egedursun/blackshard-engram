@@ -1317,7 +1317,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       active = null;
       return undefined;
     case "profile_runtimes":
-      return profiles.map((p) => ({ id: p.id, open: opened.has(p.id), unseen: opened.has(p.id) && p.id !== active?.id ? 3 : 0 }));
+      return profiles.map((p) => ({ id: p.id, open: opened.has(p.id), unseen: opened.has(p.id) && p.id !== active?.id ? 3 : 0, worldWaiting: previewParams().world && !opened.has(p.id) }));
     case "delete_profile":
       await new Promise((r) => setTimeout(r, 450));
       checkPassword(String(args?.profileId), args?.password);

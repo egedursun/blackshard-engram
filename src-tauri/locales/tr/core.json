@@ -129,6 +129,7 @@
       "grok_no_model": "Grok Build için kullanılabilir model bulunamadı.",
       "api_model_first": "Önce sohbet ayarlarından bir API modeli seç.",
       "empty_message": "Boş mesaj gönderilemez.",
+      "message_too_long": "Bu mesaj gönderilemeyecek kadar uzun. Bir mesaj en çok {rules.message_chars} karakter olabilir.",
       "too_many_attachments": "Bir mesaja en fazla 10 ek eklenebilir.",
       "session_unreadable": "Sohbet okunamadı.",
       "message_not_found": "Mesaj bulunamadı.",
@@ -278,6 +279,7 @@
   "db": {
     "newer_data": "Bu kullanıcının verileri BlackShard'ın daha yeni bir sürümüyle kaydedilmiş. Açmak için BlackShard'ı güncelle.",
     "migration_inconsistent": "Veritabanı güncellemesinde tutarsızlık bulundu.",
+    "migration_steps": "Bu BlackShard ile gelen veritabanı güncelleme adımlarının sırası bozuk, bu yüzden hiçbir şey değiştirilmedi. BlackShard'ı güncelle ve tekrar dene.",
     "changed_during_transcription": "Kayıt dönüştürme sırasında değişti; yeni metin kaydedilmedi. İstersen tekrar dönüştür.",
     "answer_needs_transcript": "Düzenlemeden önce bu cevap metne dönüştürülmelidir.",
     "too_many_photos": "En fazla {max} fotoğraf eklenebilir.",
@@ -380,6 +382,14 @@
     "stopped": "Arama altyapısı durdu (çıkış: {status}).\n{log}",
     "unhealthy_status": "Arama altyapısı sağlıklı duruma gelmedi ({status}).\n{log}",
     "unhealthy": "Arama altyapısı sağlıklı duruma gelmedi: {error}"
+  },
+  "task": {
+    "panicked": "Bu, BlackShard'daki beklenmeyen bir hata yüzünden durdu. Yeniden deneyebilirsin.",
+    "panicked_detail": "bir arka plan işi beklenmedik biçimde durdu"
+  },
+  "logs": {
+    "none_yet": "Henüz bir kayıt yok. BlackShard not edilecek bir şey olduğunda hemen yazar.",
+    "not_shown": "Kayıt klasörü açılamadı."
   },
   "error": {
     "db": "Veritabanı hatası: {detail}",
@@ -753,6 +763,9 @@
     "photo_unreadable": "Fotoğraf okunamadı: {error}"
   },
   "serve": {
+    "message_too_long": "Bu mesaj çok uzun. Mesajlar toplamda en çok {rules.message_chars} karakter olabilir.",
+    "speech_input_too_long": "Seslendirilecek metin çok uzun. En çok {rules.speech_input_chars} karakter olabilir.",
+    "internal_error": "BlackShard yanıt verirken içeride bir sorun çıktı. Yeniden dene; sürerse BlackShard'ı yeniden başlat.",
     "port_range": "1024 ile 65535 arasında bir bağlantı noktası seç.",
     "key_name_required": "Anahtara bir ad ver.",
     "key_name_too_long": "Anahtar adı en fazla {max} karakter olabilir.",
@@ -816,6 +829,7 @@
     "work_title": "{name} · bağlantı",
     "port_taken_by_profile": "{port} numaralı bağlantı noktasını {profile} profili kullanıyor. Farklı bir bağlantı noktası seç.",
     "surface": {
+      "offset_invalid": "Offset, 0 ile 9223372036854775807 arasında bir tam sayı olmalı.",
       "owner_only": "Bunu yalnızca uygulama sahibinin kendi anahtarı yapabilir.",
       "conversation_missing": "Böyle bir sohbet yok ya da bu anahtar onu göremiyor.",
       "bad_tab": "tab own, out, in ya da all olmalı.",

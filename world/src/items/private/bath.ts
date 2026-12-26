@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, G, M, block, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { BRAND, TONES } from "../../scene/theme";
+import { hinged } from "../access-rules";
 
 export const VANITY_TOP = 0.82;
 export const COUNTER_T = 0.035;
@@ -350,7 +351,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   washbasin: { build: washbasin, board: true },
   shower: { build: shower },
   toilet: { build: toilet },
-  washing_machine: { build: washingMachine },
+  washing_machine: { build: washingMachine, access: hinged(1) },
 };
 
 export const DECOR: Record<string, ModelSpec> = {

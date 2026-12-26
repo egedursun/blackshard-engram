@@ -298,7 +298,7 @@ pub fn after_turn<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session:
 async fn sweep<R: Runtime>(app: &AppHandle<R>) {
     let Some(state) = app.try_state::<AppState>() else { return };
     for runtime in state.open_runtimes() {
-        crate::i18n::scope(runtime.lang(), sweep_profile(app, &state, &runtime.data)).await;
+        crate::kept::step("summary_sweep", &runtime.data.profile_id, crate::i18n::scope(runtime.lang(), sweep_profile(app, &state, &runtime.data))).await;
     }
 }
 
