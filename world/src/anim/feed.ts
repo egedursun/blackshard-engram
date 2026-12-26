@@ -257,7 +257,7 @@ export class Feed {
       if (halt) return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: 0, path: [q.e.at] };
       return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true, hold: (q.e.hold_ms ?? 0) / 1000 };
     }
-    if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null };
+    if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null, board: q.e.board ? { view: q.e.board, at: q.e.board.moved && q.e.board.moved.at > 0 ? this.sec(q.e.board.moved.at) + lag : null, shift: this.sec(q.e.start) + lag - q.e.start / 1000 } : null };
     return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation, cut: !!q.e.cut };
   }
 

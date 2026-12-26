@@ -89,6 +89,9 @@ pub fn filter_of(q: &HistoryQuery, rules: &Rules) -> Result<Filter, Code> {
         Some("summaries") => View::Summaries,
         Some(_) => return Err(bad),
     };
+    if q.query.as_deref().is_some_and(|t| !crate::search::query_fits(t)) {
+        return Err(bad);
+    }
     let words = q.query.as_deref().map(fold).map(|w| w.trim().to_string()).filter(|w| !w.is_empty());
     let matching = q.query.as_deref().and_then(match_query);
     let order = match q.sort.as_deref().map(str::trim).filter(|s| !s.is_empty()) {

@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { transformWithEsbuild, type Plugin } from "vite";
 
+import { highlightProblems } from "./src/lib/highlight/budget";
+
 const version: string = JSON.parse(readFileSync(path.resolve(__dirname, "package.json"), "utf8")).version;
 const build: string = (() => {
   try {
@@ -75,6 +77,17 @@ function avatarRendererFetch(): Plugin {
   };
 }
 
+export function highlightBudget(): Plugin {
+  return {
+    name: "blackshard-highlight-budget",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const found = highlightProblems(bundle as unknown as Record<string, { type: string }>);
+      if (found.length) this.error(`highlight budget: ${found.join("; ")}`);
+    },
+  };
+}
+
 const host = process.env.TAURI_DEV_HOST;
 
 export const shared = {
@@ -86,7 +99,7 @@ export const shared = {
 };
 
 export default defineConfig({
-  plugins: [avatarRendererFetch(), react(), tailwindcss(), phoneApp({ emit: false })],
+  plugins: [avatarRendererFetch(), react(), tailwindcss(), phoneApp({ emit: false }), highlightBudget()],
   define: { __APP_VERSION__: JSON.stringify(version), __BUILD_ID__: JSON.stringify(build) },
   optimizeDeps: { exclude: ["gaussian-splat-renderer-for-lam"] },
   resolve: {

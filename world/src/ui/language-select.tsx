@@ -6,7 +6,7 @@ import { useFloatingContainer } from "./floating-layer";
 import { LANGUAGES, useLang, useUi, type Lang } from "./i18n";
 import { MenuContent } from "./menu-content";
 
-export function LanguageSelect({ onChange, className, compact, floating, short }: { onChange: (language: Lang) => void; className?: string; compact?: boolean; floating?: boolean; short?: boolean }) {
+export function LanguageSelect({ onChange, disabled, className, compact, floating, short }: { onChange: (language: Lang) => void; disabled?: boolean; className?: string; compact?: boolean; floating?: boolean; short?: boolean }) {
   const lang = useLang();
   const t = useUi();
   const container = useFloatingContainer();
@@ -14,7 +14,7 @@ export function LanguageSelect({ onChange, className, compact, floating, short }
   return (
     <div className={cn("inline-flex flex-col gap-1", className)}>
       <Menu.Root modal={false}>
-        <Menu.Trigger asChild>
+        <Menu.Trigger asChild disabled={disabled}>
           <button
             type="button"
             aria-label={short ? `${current.code.toUpperCase()} · ${t.common.language}: ${current.label}` : `${t.common.language}: ${current.label}`}

@@ -1,0 +1,659 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use rusqlite::{params, Connection};
+use serde_json::{json, Value};
+
+use super::chess::Color;
+use super::facts::{self, Named};
+use super::{store, Board, Game, GameKind, GameMove, GamePane, GameStart, GameStatus, OfferView, Pause, PauseBy, Player, Tried};
+use crate::app::App;
+use crate::db::now_ms;
+use crate::log::Field;
+use crate::note::Said;
+use crate::protocol::{JobKind, MessageStatus, MessageView, Role, ServerEvent};
+use crate::request::Sent;
+use crate::rules::minigames::{CONTEXT_MESSAGES, ORIGIN, TICK_MS, TOLD_RESULTS, TURN_ASKS};
+use crate::store::JobRow;
+use crate::text::minigames::{game_words, GameWords};
+use crate::text::{Code, Lang};
+
+pub enum Moved {
+    Played(String),
+    Refused(GameWords),
+}
+
+fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn clock(app: Arc<App>) {
+    crate::app::spawn_off(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(TICK_MS)).await;
+            app.games_tick();
+        }
+    });
+}
+
+pub fn note(app: &App, job: &JobRow) -> Option<Said> {
+    if !matches!(
+        job.kind,
+        JobKind::Chat | JobKind::RobotReport | JobKind::Wake | JobKind::Game | JobKind::Trigger | JobKind::EngramReply
+    ) {
+        return None;
+    }
+    let lines = app.game_note(job.world_id, job.kind != JobKind::Game);
+    (!lines.is_empty()).then(|| Said::text(lines.join("\n")))
+}
+
+fn live_worlds(conn: &Connection) -> rusqlite::Result<Vec<i64>> {
+    let mut stmt = conn.prepare("SELECT DISTINCT world_id FROM games WHERE status IN ('playing', 'paused')")?;
+    let rows = stmt.query_map([], |r| r.get(0))?;
+    rows.collect()
+}
+
+impl App {
+    fn game_guard(&self, world: i64) -> Arc<std::sync::Mutex<()>> {
+        Arc::clone(lock(&self.games.locks).entry(world).or_default())
+    }
+
+    pub fn game_named(&self, world: i64) -> (String, Lang) {
+        let lang = self.lang_of_world(world);
+        (self.person_label(world, lang).0, lang)
+    }
+
+    pub fn game_score(&self, world: i64, kind: GameKind) -> super::Score {
+        store::score(&self.db(), world, kind).unwrap_or_default()
+    }
+
+    pub fn game_pane(&self, world: i64) -> GamePane {
+        let db = self.db();
+        let game = store::live(&db, world).ok().flatten().or_else(|| store::latest(&db, world).ok().flatten());
+        let offer = store::offer(&db, world).ok().flatten().map(|g| OfferView {
+            offer_id: g.id,
+            kind: g.kind,
+            created_at: g.created_at,
+        });
+        drop(db);
+        let game = game.map(|g| {
+            let score = self.game_score(world, g.kind);
+            let thinking = lock(&self.games.thinking).contains_key(&world);
+            let stalled = g.status == GameStatus::Playing && g.turn() == Some(Player::Engram) && g.asks >= TURN_ASKS && !thinking;
+            facts::view(&g, score, thinking, stalled)
+        });
+        GamePane { game, offer }
+    }
+
+    pub fn game_emit(&self, world: i64) {
+        self.emit(world, ServerEvent::Game(Box::new(self.game_pane(world))));
+    }
+
+    fn game_alter<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Game, i64) -> Result<R, Code>) -> Result<R, Code> {
+        let guard = self.game_guard(world);
+        let held = lock(&guard);
+        let mut game = store::live(&self.db(), world).map_err(|_| Code::Storage)?.ok_or(Code::GameNone)?;
+        let now = now_ms();
+        let out = f(&mut game, now)?;
+        game.updated_at = now;
+        let ended = game.settle(now) || game.status == GameStatus::Over;
+        store::save(&self.db(), &game).map_err(|_| Code::Storage)?;
+        drop(held);
+        if ended {
+            self.game_over(&game);
+        }
+        self.game_emit(world);
+        self.game_stage(world);
+        self.game_next(world);
+        Ok(out)
+    }
+
+    fn game_color(&self, world: i64, kind: GameKind, asked: Option<Color>) -> Color {
+        asked.unwrap_or_else(|| {
+            let played = store::played(&self.db(), world, kind).unwrap_or(0);
+            if played % 2 == 0 {
+                Color::White
+            } else {
+                Color::Black
+            }
+        })
+    }
+
+    fn game_conversation(&self, world: i64, asked: Option<i64>) -> Option<i64> {
+        let lang = self.lang_of_world(world);
+        let db = self.db();
+        asked
+            .filter(|c| crate::store::conversation(&db, *c).ok().flatten().is_some_and(|(w, _)| w == world))
+            .or_else(|| crate::wake::own_conversation(&db, world, lang).ok())
+    }
+
+    pub fn game_start(self: &Arc<Self>, world: i64, start: &GameStart) -> Result<GamePane, Code> {
+        let guard = self.game_guard(world);
+        let held = lock(&guard);
+        if store::live(&self.db(), world).map_err(|_| Code::Storage)?.is_some() {
+            return Err(Code::GameGoing);
+        }
+        self.game_withdraw(world);
+        let color = self.game_color(world, start.kind, start.color);
+        let mut game = Game::fresh(start.kind, color, Player::Owner, now_ms());
+        game.world = world;
+        game.conversation = self.game_conversation(world, start.conversation_id);
+        store::insert(&self.db(), &mut game).map_err(|_| Code::Storage)?;
+        drop(held);
+        self.note("game_start", &[("world", Field::Num(world)), ("kind", Field::Word(start.kind.as_str()))]);
+        self.game_emit(world);
+        self.game_stage(world);
+        self.game_next(world);
+        Ok(self.game_pane(world))
+    }
+
+    fn game_withdraw(&self, world: i64) {
+        let found = store::offer(&self.db(), world);
+        if let Ok(Some(mut offer)) = found {
+            offer.status = GameStatus::Withdrawn;
+            offer.told = true;
+            offer.updated_at = now_ms();
+            let _ = store::save(&self.db(), &offer);
+        }
+    }
+
+    pub fn game_answer(self: &Arc<Self>, world: i64, id: i64, accept: bool, conversation: Option<i64>) -> Result<GamePane, Code> {
+        let guard = self.game_guard(world);
+        let held = lock(&guard);
+        let mut offer = store::offer(&self.db(), world)
+            .map_err(|_| Code::Storage)?
+            .filter(|g| g.id == id)
+            .ok_or(Code::GameOfferGone)?;
+        if accept && store::live(&self.db(), world).map_err(|_| Code::Storage)?.is_some() {
+            return Err(Code::GameGoing);
+        }
+        let now = now_ms();
+        if accept {
+            let mut game = Game::fresh(offer.kind, offer.owner_color, Player::Engram, now);
+            game.id = offer.id;
+            game.world = world;
+            game.conversation = offer.conversation.or_else(|| self.game_conversation(world, conversation));
+            offer = game;
+        } else {
+            offer.status = GameStatus::Declined;
+            offer.ended_at = Some(now);
+        }
+        offer.updated_at = now;
+        store::save(&self.db(), &offer).map_err(|_| Code::Storage)?;
+        drop(held);
+        self.note("game_offer", &[("world", Field::Num(world)), ("accepted", Field::Num(i64::from(accept)))]);
+        self.game_emit(world);
+        self.game_stage(world);
+        self.game_next(world);
+        Ok(self.game_pane(world))
+    }
+
+    pub fn game_owner_move(self: &Arc<Self>, world: i64, mv: &GameMove) -> Result<GamePane, Code> {
+        self.game_alter(world, |g, _| {
+            if g.status == GameStatus::Paused {
+                return Err(Code::GamePaused);
+            }
+            if g.turn() != Some(Player::Owner) {
+                return Err(Code::GameNotYourTurn);
+            }
+            match &mut g.board {
+                Board::Tavla(t) => match (mv.from, mv.to, &mv.text) {
+                    (Some(from), Some(to), _) => t.hop(from, to).map(|_| ()).map_err(|_| Code::GameIllegal),
+                    (_, _, Some(text)) => t.play(text).map(|_| ()).map_err(|_| Code::GameIllegal),
+                    _ => Err(Code::BadRequest),
+                },
+                Board::Chess(_) | Board::Dama(_) => {
+                    let text = match (&mv.text, mv.from, mv.to, &mv.path) {
+                        (Some(t), _, _, _) => t.clone(),
+                        (_, _, _, Some(path)) if g.kind == GameKind::Dama => path.iter().map(|s| super::chess::name(*s)).collect::<Vec<_>>().join("-"),
+                        (_, Some(from), Some(to), _) => format!("{}{}{}", super::chess::name(from), super::chess::name(to), mv.promo.as_deref().unwrap_or("")),
+                        _ => return Err(Code::BadRequest),
+                    };
+                    g.play(&text).map(|_| ()).map_err(|_| Code::GameIllegal)
+                }
+                _ => {
+                    let aim = mv.aim.ok_or(Code::BadRequest)?;
+                    g.shoot(
+                        super::skill::Aim {
+                            x: aim.x,
+                            y: aim.y,
+                            power: aim.power,
+                            spin: aim.spin.unwrap_or(0.0),
+                        },
+                        mv.text.as_deref(),
+                    )
+                    .map(|_| g.stamp(now_ms()))
+                    .map_err(|_| Code::BadRequest)
+                }
+            }
+        })?;
+        Ok(self.game_pane(world))
+    }
+
+    pub fn game_roll(self: &Arc<Self>, world: i64) -> Result<GamePane, Code> {
+        self.game_alter(world, |g, _| {
+            if g.status == GameStatus::Paused {
+                return Err(Code::GamePaused);
+            }
+            if g.turn() != Some(Player::Owner) || !g.needs_roll() {
+                return Err(Code::GameNotYourTurn);
+            }
+            roll_for(g);
+            Ok(())
+        })?;
+        Ok(self.game_pane(world))
+    }
+
+    pub fn game_undo(self: &Arc<Self>, world: i64) -> Result<GamePane, Code> {
+        self.game_alter(world, |g, _| {
+            if let Board::Tavla(t) = &mut g.board {
+                t.undo();
+            }
+            Ok(())
+        })?;
+        Ok(self.game_pane(world))
+    }
+
+    pub fn game_pause(self: &Arc<Self>, world: i64, by: PauseBy, need: Option<String>) -> Result<(), Code> {
+        self.game_alter(world, |g, _| {
+            if g.status != GameStatus::Playing {
+                return Err(Code::GamePaused);
+            }
+            g.status = GameStatus::Paused;
+            g.pause = Some(Pause { by, need });
+            Ok(())
+        })?;
+        self.note("game_pause", &[("world", Field::Num(world))]);
+        Ok(())
+    }
+
+    pub fn game_resume(self: &Arc<Self>, world: i64, by: PauseBy) -> Result<(), Code> {
+        self.game_alter(world, |g, _| {
+            let Some(pause) = &g.pause else { return Err(Code::GameNone) };
+            if pause.by == PauseBy::Need && by != PauseBy::Need {
+                return Err(Code::GameNeedPause);
+            }
+            g.status = GameStatus::Playing;
+            g.pause = None;
+            g.asks = 0;
+            Ok(())
+        })?;
+        self.note("game_resume", &[("world", Field::Num(world))]);
+        Ok(())
+    }
+
+    pub fn game_resign(self: &Arc<Self>, world: i64, by: Player) -> Result<(), Code> {
+        self.game_alter(world, |g, now| {
+            g.resign(by, now);
+            Ok(())
+        })
+    }
+
+    pub fn game_ask_again(self: &Arc<Self>, world: i64) -> Result<GamePane, Code> {
+        self.game_alter(world, |g, _| {
+            g.asks = 0;
+            Ok(())
+        })?;
+        Ok(self.game_pane(world))
+    }
+
+    pub fn game_engram_move(self: &Arc<Self>, world: i64, text: &str) -> Result<Moved, Code> {
+        let mut refused = None;
+        let played = self.game_alter(world, |g, _| {
+            if g.status == GameStatus::Paused {
+                return Err(Code::GamePaused);
+            }
+            if g.turn() != Some(Player::Engram) {
+                return Err(Code::GameNotYourTurn);
+            }
+            match g.play(text) {
+                Ok(played) => {
+                    g.moved_at = Some(now_ms());
+                    g.tries = 0;
+                    g.tried = None;
+                    g.asks = 0;
+                    Ok(Some(played))
+                }
+                Err(reason) => {
+                    g.tries += 1;
+                    g.tried = Some(Tried {
+                        text: text.chars().take(crate::rules::minigames::MOVE_CHARS).collect(),
+                        reason: facts::reason_code(reason),
+                    });
+                    refused = Some(reason);
+                    Ok(None)
+                }
+            }
+        })?;
+        Ok(match (played, refused) {
+            (Some(p), _) => Moved::Played(p),
+            (None, Some(r)) => Moved::Refused(r),
+            (None, None) => Moved::Refused(GameWords::Unreadable),
+        })
+    }
+
+    pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, target: Option<&str>) -> Result<Moved, Code> {
+        let lang = self.lang_of_world(world);
+        self.game_alter(world, |g, _| {
+            if g.status == GameStatus::Paused {
+                return Err(Code::GamePaused);
+            }
+            if g.turn() != Some(Player::Engram) {
+                return Err(Code::GameNotYourTurn);
+            }
+            if !g.kind.skill() {
+                return Ok(Moved::Refused(GameWords::BadAim));
+            }
+            match g.shoot(aim, target) {
+                Ok(_) => {
+                    g.stamp(now_ms());
+                    g.moved_at = Some(now_ms());
+                    g.tries = 0;
+                    g.tried = None;
+                    g.asks = 0;
+                    Ok(Moved::Played(super::skillfacts::shot_text(g, lang)))
+                }
+                Err(reason) => Ok(Moved::Refused(reason)),
+            }
+        })
+    }
+
+    pub fn game_offer(self: &Arc<Self>, world: i64, kind: GameKind, conversation: Option<i64>) -> Result<(), GameWords> {
+        let guard = self.game_guard(world);
+        let held = lock(&guard);
+        let db = self.db();
+        if store::live(&db, world).ok().flatten().is_some() {
+            return Err(GameWords::Going);
+        }
+        if store::offer(&db, world).ok().flatten().is_some() {
+            return Err(GameWords::OfferOpen);
+        }
+        drop(db);
+        let color = self.game_color(world, kind, None);
+        let mut offer = Game::fresh(kind, color, Player::Engram, now_ms());
+        offer.status = GameStatus::Offered;
+        offer.world = world;
+        offer.conversation = conversation;
+        store::insert(&self.db(), &mut offer).map_err(|_| GameWords::BadInput)?;
+        drop(held);
+        self.note("game_offered", &[("world", Field::Num(world)), ("kind", Field::Word(kind.as_str()))]);
+        self.game_emit(world);
+        Ok(())
+    }
+
+    pub fn game_facts(&self, world: i64, resumed: bool) -> Option<String> {
+        let game = store::live(&self.db(), world).ok().flatten()?;
+        let (person, lang) = self.game_named(world);
+        let score = self.game_score(world, game.kind);
+        let text = facts::turn_text(&game, &score, &Named { person: &person, lang });
+        if resumed && game.status == GameStatus::Playing {
+            let back = lang.pick(game_words(GameWords::Resumed));
+            return Some(format!("{back}\n{text}"));
+        }
+        Some(text)
+    }
+
+    pub fn game_note(&self, world: i64, live_too: bool) -> Vec<String> {
+        let (person, lang) = self.game_named(world);
+        let n = Named { person: &person, lang };
+        let db = self.db();
+        let mut lines = Vec::new();
+        let untold = store::untold(&db, world, TOLD_RESULTS).unwrap_or_default();
+        for g in &untold {
+            lines.push(facts::note_line(g, &n));
+        }
+        let _ = store::mark_told(&db, &untold);
+        let current = if live_too {
+            [store::live(&db, world).ok().flatten(), store::offer(&db, world).ok().flatten()]
+        } else {
+            [None, None]
+        };
+        for g in current.into_iter().flatten() {
+            lines.push(facts::note_line(&g, &n));
+        }
+        lines
+    }
+
+    fn game_over(self: &Arc<Self>, game: &Game) {
+        let (person, lang) = self.game_named(game.world);
+        let n = Named { person: &person, lang };
+        let words = |l: Lang| facts::note_line(game, &Named { person: &person, lang: l });
+        let input = json!({ "game": game.kind.as_str(), "with": person });
+        let result = json!({ "tr": words(Lang::Tr), "en": words(Lang::En), "outcome": game.outcome, "moves": game.ply() });
+        let started = game.created_at;
+        let ended = game.ended_at.unwrap_or_else(now_ms);
+        let db = self.db();
+        let logged = db.execute(
+            "INSERT INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, result, status, forced, started_at, ended_at)
+             VALUES (?1, NULL, NULL, 'leisure', ?2, NULL, 'agent', ?3, ?4, ?5, 'done', 0, ?6, ?7)",
+            params![
+                game.world,
+                format!("{}_{}", super::TOOL, game.kind.as_str()),
+                crate::rules::SELF_SOURCE,
+                crate::db::pack(&input.to_string()),
+                crate::db::pack(&result.to_string()),
+                started,
+                ended,
+            ],
+        );
+        if logged.is_ok() {
+            let id = db.last_insert_rowid();
+            let _ = crate::activity::index(
+                &db,
+                id,
+                &format!("{} {}", super::TOOL, facts::game_name(game, lang)),
+                &input.to_string(),
+                &facts::note_line(game, &n),
+            );
+        }
+        drop(db);
+        self.note("game_over", &[("world", Field::Num(game.world)), ("kind", Field::Word(game.kind.as_str()))]);
+    }
+
+    pub fn games_tick(self: &Arc<Self>) {
+        let worlds = live_worlds(&self.db()).unwrap_or_default();
+        for world in worlds {
+            self.game_need_check(world);
+            self.game_stage(world);
+            self.game_next(world);
+        }
+        let staged: Vec<i64> = lock(&self.games.staged).iter().copied().collect();
+        for world in staged {
+            self.game_stage(world);
+        }
+    }
+
+    pub fn game_stage(self: &Arc<Self>, world: i64) {
+        if !self.is_open(world) || !self.has_stage(world) {
+            return;
+        }
+        let live = store::live(&self.db(), world).ok().flatten();
+        let want = live
+            .as_ref()
+            .filter(|g| !g.kind.skill() || matches!(g.kind, GameKind::Darts | GameKind::Pool))
+            .map(facts::board_view);
+        let seated = live.as_ref().is_some_and(|g| !matches!(&g.pause, Some(Pause { by: PauseBy::Need, .. })));
+        if want.is_some() {
+            lock(&self.games.staged).insert(world);
+        } else if !lock(&self.games.staged).remove(&world) {
+            return;
+        }
+        let hold = self.holding(world);
+        let (holder, _) = self.holder_of(world);
+        self.with_stage(world, |st, out| st.board_sync(want, seated, now_ms(), holder.as_deref(), hold, out));
+    }
+
+    fn game_need_check(self: &Arc<Self>, world: i64) {
+        let Ok(Some(game)) = store::live(&self.db(), world) else { return };
+        if !self.is_open(world) {
+            return;
+        }
+        let now = now_ms();
+        let (values, below) = self.with_stage(world, |st, _| (st.life_values(now), st.life.settings.forced_below));
+        let urgent = (below > 0).then(|| crate::needs::lowest_below(&values, below as f64)).flatten();
+        match (game.status, &game.pause) {
+            (GameStatus::Playing, _) => {
+                if let Some(need) = urgent {
+                    let key = crate::needs::KEYS[need].to_string();
+                    lock(&self.games.waking).insert(world);
+                    if self.game_pause(world, PauseBy::Need, Some(key)).is_err() {
+                        lock(&self.games.waking).remove(&world);
+                    }
+                }
+            }
+            (GameStatus::Paused, Some(Pause { by: PauseBy::Need, need })) => {
+                let restored = need
+                    .as_deref()
+                    .and_then(crate::needs::index)
+                    .is_none_or(|i| values[i] >= self.rules.label_mid as f64);
+                if urgent.is_none() && restored {
+                    lock(&self.games.waking).insert(world);
+                    if self.game_resume(world, PauseBy::Need).is_err() {
+                        lock(&self.games.waking).remove(&world);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn game_next(self: &Arc<Self>, world: i64) {
+        let Ok(Some(game)) = store::live(&self.db(), world) else { return };
+        if game.status == GameStatus::Playing && game.turn() == Some(Player::Engram) && game.needs_roll() {
+            let _ = self.game_alter(world, |g, _| {
+                if g.turn() == Some(Player::Engram) && g.needs_roll() {
+                    roll_for(g);
+                }
+                Ok(())
+            });
+            return;
+        }
+        let engram_turn = game.status == GameStatus::Playing && game.turn() == Some(Player::Engram) && game.asks < TURN_ASKS;
+        let waking = lock(&self.games.waking).contains(&world);
+        if engram_turn || waking {
+            self.game_spawn(world);
+        }
+    }
+
+    fn game_spawn(self: &Arc<Self>, world: i64) {
+        if !self.is_open(world) {
+            return;
+        }
+        {
+            let mut thinking = lock(&self.games.thinking);
+            if thinking.contains_key(&world) {
+                return;
+            }
+            thinking.insert(world, String::new());
+        }
+        let woke = lock(&self.games.waking).remove(&world);
+        self.game_emit(world);
+        let app = Arc::clone(self);
+        crate::app::spawn_off(async move {
+            app.game_turn(world, woke).await;
+        });
+    }
+
+    fn game_messages(&self, world: i64, conversation: Option<i64>, facts: &str) -> Vec<Value> {
+        let lang = self.lang_of_world(world);
+        let earlier = match conversation {
+            Some(c) => {
+                let all = crate::store::messages(&self.db(), c).unwrap_or_default();
+                let from = all.len().saturating_sub(CONTEXT_MESSAGES);
+                all[from..].to_vec()
+            }
+            None => Vec::new(),
+        };
+        let asked = MessageView {
+            message_id: 0,
+            conversation_id: conversation.unwrap_or(0),
+            seq: i64::MAX,
+            role: Role::Person,
+            text: facts.to_string(),
+            status: MessageStatus::Done,
+            created_at: now_ms(),
+            attachments: Vec::new(),
+            files: Vec::new(),
+            error: None,
+            job_id: None,
+            origin: None,
+            usage: None,
+            took_ms: None,
+            origin_title: None,
+            collective: None,
+            robots: None,
+        };
+        crate::request::messages(
+            &earlier,
+            None,
+            &Sent {
+                message: &asked,
+                attachments: Vec::new(),
+            },
+            lang,
+        )
+    }
+
+    async fn game_turn(self: Arc<Self>, world: i64, woke: bool) {
+        let before = store::live(&self.db(), world).ok().flatten();
+        let Some(game) = before else {
+            lock(&self.games.thinking).remove(&world);
+            self.game_emit(world);
+            return;
+        };
+        let ply = game.ply();
+        let facts = self.game_facts(world, woke).unwrap_or_default();
+        let messages = self.game_messages(world, game.conversation, &facts);
+        self.note("game_turn", &[("world", Field::Num(world)), ("game", Field::Num(game.id))]);
+        let asked = self.ask_blackshard(world, JobKind::Game, game.conversation, messages, false).await;
+        if let Some(asked) = &asked {
+            if let crate::blackshard::Streamed::Done { text, .. } = &asked.streamed {
+                let text = crate::wake::spoken(text);
+                if let Some(conversation) = game.conversation.filter(|_| !text.is_empty()) {
+                    self.game_say(world, conversation, &text, &asked.job);
+                }
+            }
+        }
+        lock(&self.games.thinking).remove(&world);
+        let guard = self.game_guard(world);
+        let held = lock(&guard);
+        let found = store::live(&self.db(), world);
+        if let Ok(Some(mut now)) = found {
+            if now.id == game.id && now.ply() == ply && now.status == GameStatus::Playing && now.turn() == Some(Player::Engram) {
+                now.asks += 1;
+                let _ = store::save(&self.db(), &now);
+            }
+        }
+        drop(held);
+        self.game_emit(world);
+        self.game_next(world);
+    }
+
+    fn game_say(self: &Arc<Self>, world: i64, conversation: i64, text: &str, job: &str) {
+        let views = {
+            let db = self.db();
+            let Ok(message) = crate::store::add_message(&db, conversation, Role::Agent, text, MessageStatus::Done, Some(job)) else {
+                return;
+            };
+            let _ = db.execute("UPDATE messages SET origin = ?2 WHERE id = ?1", params![message, ORIGIN]);
+            (
+                crate::store::conversation(&db, conversation).ok().flatten().map(|(_, v)| v),
+                crate::store::message(&db, message).ok().flatten(),
+            )
+        };
+        if let Some(view) = views.0 {
+            self.emit(world, ServerEvent::Conversation(view));
+        }
+        if let Some(view) = views.1 {
+            self.emit(world, ServerEvent::Message(view));
+        }
+        self.after_turn(conversation);
+    }
+}
+
+fn roll_for(g: &mut Game) {
+    if let Board::Tavla(t) = &mut g.board {
+        t.roll(super::tavla::roll());
+        t.pass();
+    }
+}

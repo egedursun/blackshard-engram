@@ -14,7 +14,7 @@ fn author(session: Option<&str>, speaker: Option<&str>) -> Author {
 }
 
 fn viewer(speaker: Option<&str>) -> Viewer {
-    Viewer { session: None, speaker: speaker.map(str::to_string), present: false, replies: false , works: false, specters: None }
+    Viewer { session: None, speaker: speaker.map(str::to_string), present: false, replies: false , works: false, own_conversation: false, specters: None }
 }
 
 fn turn(conn: &Connection, session: &str, text: &str, reply: &str, at: i64) -> i64 {
