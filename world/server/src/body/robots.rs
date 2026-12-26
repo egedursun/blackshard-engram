@@ -143,15 +143,14 @@ impl Stage {
     }
 
     pub(crate) fn robot_out(&mut self, aid: &str, job: &str, title: Option<&str>, now: i64, hold: bool, out: &mut Out) -> Option<Leave> {
+        if self.life.opponent.as_deref() == Some(aid) {
+            self.life_cut(now, Some(job), super::life::Reason::Cut, out);
+        }
         if self.actors.get(aid).is_some_and(|a| a.back.is_some()) {
             self.robot_settle(aid, now, out);
         }
         if self.actors.contains_key(aid) {
             return None;
-        }
-        if self.life.opponent.is_some() {
-            self.life_cut(now, Some(job), super::life::Reason::Cut, out);
-            self.opponent_home(now, out);
         }
         let (d, fetched) = self.pick_dock(now)?;
         let start = now.max(self.docks[d].free_at).max(self.lever_at(hold));

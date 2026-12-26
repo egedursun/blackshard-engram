@@ -652,7 +652,15 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let p = phrase_of(&t.kind)?;
     let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
     let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
-    let words = words.unwrap_or(match (t.status.as_str(), t.forced, timed) {
+    let met = t.status == "cut" && kind(&t.kind).is_some_and(|k| matches!(k.class, Class::Need(_)));
+    let status = if met { "met" } else { t.status.as_str() };
+    let words = match words {
+        Some(LifeWords::Interrupted) if met => Some(LifeWords::MetInterrupted),
+        w => w,
+    };
+    let words = words.unwrap_or(match (status, t.forced, timed) {
+        ("met", true, _) => LifeWords::Forced,
+        ("met", false, _) => LifeWords::Done,
         ("done", true, true) => LifeWords::ForcedMinutes,
         ("done", true, false) => LifeWords::Forced,
         ("done", false, true) => LifeWords::Minutes,
@@ -1315,11 +1323,12 @@ mod tests {
                 "Kitap okumak yarıda kaldı.",
                 "Koridor bankında oturdum.",
                 "Sıradaki su içmek iptal oldu.",
-                "Bu iş gelince uyku yarıda kaldı.",
+                "Uyudum; bu iş o sırada geldi.",
                 "Yarım kalan: spor (evren kapandı)."
             ]
         );
         assert_eq!(lines.en[7], "I ate a meal.");
+        assert_eq!(lines.en[11], "I slept; this job came in meanwhile.");
         assert_eq!(lines.en[9], "I sat on a corridor bench.");
         assert_eq!(lines.tr.len(), lines.en.len());
         let closed = note_lines(&NoteFacts::default(), &RULES);
