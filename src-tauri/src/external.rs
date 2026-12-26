@@ -64,9 +64,8 @@ mod tests {
             assert!(begun.elapsed() < std::time::Duration::from_millis(500), "checking costs well under a millisecond: {:?} for 1000", begun.elapsed());
             let held = other.conn().unwrap();
             held.execute_batch("BEGIN IMMEDIATE; INSERT INTO settings (key, value) VALUES ('probe', '1');").unwrap();
-            let during = std::time::Instant::now();
-            assert!(super::super::version(&data).is_some());
-            assert!(during.elapsed() < std::time::Duration::from_millis(100), "an open write elsewhere does not make the check wait");
+            data.conn().unwrap().busy_timeout(std::time::Duration::ZERO).unwrap();
+            assert!(super::super::version(&data).is_some(), "an open write elsewhere does not make the check wait: with no busy wait allowed it still answers");
             held.execute_batch("COMMIT").unwrap();
             drop(held);
             drop(other);

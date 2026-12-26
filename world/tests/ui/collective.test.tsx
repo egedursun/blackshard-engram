@@ -138,25 +138,27 @@ async function chat(api: CollectiveApi, messages: MessageView[], lang: "tr" | "e
   r.push(snapshot());
   await act(() => r.c.select(1));
   await settle();
-  return r;
+  return Object.assign(r, { chat: id });
 }
 
 const row = (id: number) => document.querySelector(`li[data-id="${id}"]`) as HTMLElement;
 
+async function pane(id: number): Promise<HTMLElement> {
+  fireEvent.click(await waitFor(() => row(id).querySelector("[data-reply-open]") as HTMLElement));
+  return found("[data-contact-dialog]");
+}
+
 describe("Collective in the world chat", () => {
-  it("a mirrored reply shows the person, the file by name only, the offer card and the rating", async () => {
+  it("a mirrored reply opens from its notice and shows the person, the file by name only, the offer card and the rating there", async () => {
     const api = fakeApi(stateOf());
     await chat(api, [reply()]);
-    await screen.findByText("Teklif");
-    const head = row(7);
-    expect(head.querySelector("[data-author]")).not.toBeNull();
-    expect(head.textContent).toContain("Ayşe");
-    expect(head.querySelector("[data-collective-badge]")!.textContent).toContain("Obsidian Collective");
-    expect(head.querySelector("[data-collective-badge]")!.textContent).toContain("Expert");
-    expect(screen.getByText("rapor.pdf")).toBeTruthy();
-    expect(head.querySelector('[data-received-file="file"]')).not.toBeNull();
-    expect(screen.getByRole("button", { name: /Kabul et · 3,5 kredi/ })).toBeTruthy();
-    expect(document.querySelector("[data-rating-picker]")).not.toBeNull();
+    const dialog = await pane(7);
+    await within(dialog).findByText("Teklif");
+    expect(dialog.textContent).toContain("Ayşe");
+    expect(within(dialog).getByText("rapor.pdf")).toBeTruthy();
+    expect(dialog.querySelector('[data-received-file="file"]')).not.toBeNull();
+    expect(within(dialog).getByRole("button", { name: /Kabul et · 3,5 kredi/ })).toBeTruthy();
+    expect(dialog.querySelector("[data-rating-strip], [data-rating-picker]")).not.toBeNull();
   });
 
   it("accepting asks first with the price, the deadline and the no-refund rule, and a double press sends one request", async () => {
@@ -168,6 +170,7 @@ describe("Collective in the world chat", () => {
       return offer({ state: "accepted", acceptedBy: "human", acceptedAt: 3, deadlineAt: Date.UTC(2026, 11, 25) });
     });
     await chat(api, [reply()]);
+    await pane(7);
     fireEvent.click(await screen.findByRole("button", { name: /Kabul et · 3,5 kredi/ }));
     const dialog = await found("[data-accept-dialog]");
     expect(dialog.textContent).toContain(COLLECTIVE_WORDS.tr.offers.confirm.rule);
@@ -187,6 +190,7 @@ describe("Collective in the world chat", () => {
   it("declining closes the buttons and the card reads declined", async () => {
     const api = fakeApi(stateOf());
     await chat(api, [reply()], "en");
+    await pane(7);
     fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
     await waitFor(() => expect(document.querySelector('[data-offer-state="declined"]')).not.toBeNull());
     expect(api.calls).toEqual([`decline:${"o".repeat(32)}`]);
@@ -196,7 +200,8 @@ describe("Collective in the world chat", () => {
   it("rating a reply sends the score once", async () => {
     const api = fakeApi(stateOf({ offers: [] }));
     await chat(api, [reply({ collective: { ...reply().collective!, offer_id: null } })]);
-    const star = await found('[data-rating-picker] [data-star="4"]');
+    await pane(7);
+    const star = await found('[data-rating-strip] [data-star="4"], [data-rating-picker] [data-star="4"]');
     fireEvent.click(star);
     await waitFor(() => expect(api.calls).toEqual(["rate:t1:4"]));
   });
@@ -224,68 +229,59 @@ describe("Collective in the world chat", () => {
   });
 });
 
-describe("A Collective engram's reply is the agent's reply row", () => {
+describe("A Collective engram's reply in the chat is a notice that opens its conversation", () => {
   const RICH = "Rapor **hazır**; özet aşağıda.\n\n- Ege kıyısı\n- Bodrum\n\n```ts\nconst toplam = 3;\n```";
   const files = [
     { id: "p".repeat(32), name: "kiyi.png", mime: "image/png", size: 2048 },
     { id: "f".repeat(32), name: "rapor.pdf", mime: "application/pdf", size: 900 },
   ];
 
-  it("renders markdown, a code block, images and attachments the way an agent reply does, with copy, the time tooltip and meta", async () => {
+  for (const lang of ["tr", "en"] as const) {
+    it(`is a compact notice with the person, "replied" and an open action, never a message row (${lang})`, async () => {
+      const api = fakeApi(stateOf({ offers: [] }));
+      const engram = reply({ text: RICH, collective: { ...reply().collective!, offer_id: null, files } });
+      await chat(api, [msg({ message_id: 3, seq: 1, text: "Ayşe'ye sordum." }), engram], lang);
+      const notice = await waitFor(() => row(7).querySelector("[data-reply-notice]") as HTMLElement);
+      expect(notice.textContent).toContain("Ayşe");
+      expect(notice.textContent).toContain(COLLECTIVE_WORDS[lang].talk.replyNotice.replied);
+      expect(within(notice).getByRole("button", { name: new RegExp(COLLECTIVE_WORDS[lang].talk.replyNotice.open) })).toBeTruthy();
+      expect(row(7).querySelector("[data-author]")).toBeNull();
+      expect(row(7).querySelector("[data-selectable]")).toBeNull();
+      expect(row(7).querySelector("[data-received-file]")).toBeNull();
+      expect(row(7).querySelector("[data-offer-slot]")).toBeNull();
+      expect(row(7).textContent).not.toContain("Ege kıyısı");
+      expect(row(3).textContent).toContain("Ayşe'ye sordum.");
+    });
+  }
+
+  it("the conversation it opens renders the reply in markdown with its images and files", async () => {
     const api = fakeApi(stateOf({ offers: [] }));
-    const at = Date.UTC(2026, 11, 24, 9, 0);
-    const engram = reply({ text: RICH, created_at: at, usage: { prompt: 1200, completion: 300, total: 1500 }, took_ms: 4200, collective: { ...reply().collective!, offer_id: null, files } });
-    const agent = msg({ message_id: 3, seq: 1, text: RICH, created_at: at, usage: { prompt: 1200, completion: 300, total: 1500 }, took_ms: 4200 });
-    await chat(api, [agent, engram]);
-    await waitFor(() => expect(row(7).querySelector("[data-rating-picker]")).not.toBeNull());
-    const mine = row(3);
-    const theirs = row(7);
-    const body = (li: HTMLElement) => li.querySelector(".pl-8 > div > [data-selectable]")!;
-    expect(body(theirs).outerHTML).toBe(body(mine).outerHTML);
-    expect(theirs.querySelector("strong")!.textContent).toBe("hazır");
-    expect(theirs.querySelector("pre")!.textContent).toContain("const toplam = 3;");
-    expect(theirs.querySelectorAll("li").length).toBeGreaterThanOrEqual(2);
-    const image = theirs.querySelector('[data-received-file="image"] img') as HTMLImageElement;
-    expect(image.getAttribute("src")).toBe("/api/engram-files/7/0");
-    expect(theirs.querySelector('[data-received-file="file"]')!.textContent).toContain("rapor.pdf");
-    for (const one of [mine, theirs]) {
-      expect(one.querySelector('[role="group"] button[aria-label="Kopyala"]')).not.toBeNull();
-      expect(one.querySelector("time[data-clock]")!.getAttribute("title")).toBe(fullTime("tr", at));
-      expect(one.querySelector("[data-usage]")!.textContent).toBe(mine.querySelector("[data-usage]")!.textContent);
-    }
-    expect(theirs.querySelector('[role="group"]')!.className).toContain("opacity-100");
+    const engram = reply({ text: RICH, collective: { ...reply().collective!, offer_id: null, files } });
+    await chat(api, [engram]);
+    const dialog = await pane(7);
+    const entry = dialog.querySelector('[data-entry="reply"]')!;
+    expect(entry.querySelector("strong")!.textContent).toBe("hazır");
+    expect(entry.querySelector("pre")!.textContent).toContain("const toplam = 3;");
+    expect((entry.querySelector('[data-received-file="image"] img') as HTMLImageElement).getAttribute("src")).toBe("/api/engram-files/7/0");
+    expect(entry.querySelector('[data-received-file="file"]')!.textContent).toContain("rapor.pdf");
   });
 
-  it("shows the error state with a retry the same as an agent reply", async () => {
-    const api = fakeApi(stateOf({ offers: [] }));
-    const error = { error: { code: "model_failed", tr: "Cevap yazılamadı.", en: "Couldn't write a reply." }, detail: null, retry: true, next_try_at: null } as unknown as MessageView["error"];
-    const r = await chat(api, [reply({ status: "error", error, collective: { ...reply().collective!, offer_id: null, files: [] } })]);
-    const box = row(7).querySelector('[data-error="error"]')!;
-    expect(box.textContent).toContain("Cevap yazılamadı.");
-    fireEvent.click(within(box as HTMLElement).getByRole("button", { name: /Yeniden dene/ }));
-    expect(r.api.retry).toHaveBeenCalledWith(7);
-  });
-
-  it("a silent reply reads like the agent's silence with the person's name", async () => {
-    const api = fakeApi(stateOf({ offers: [] }));
-    await chat(api, [reply({ status: "silent", text: "", collective: { ...reply().collective!, offer_id: null, files: [] } })]);
-    expect(row(7).textContent).toContain("Ayşe sessiz kaldı");
-  });
-
-  it("the offer shows that it is loading instead of vanishing", async () => {
+  it("the offer in the conversation shows that it is loading instead of vanishing", async () => {
     const api = fakeApi(stateOf());
     (api.state as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise(() => undefined));
     await chat(api, [reply()]);
-    const slot = row(7).querySelector('[data-offer-slot="loading"]')!;
+    const dialog = await pane(7);
+    const slot = dialog.querySelector('[data-offer-slot="loading"]')!;
     expect(slot.getAttribute("role")).toBe("status");
     expect(slot.textContent).toContain(COLLECTIVE_WORDS.tr.offers.loading);
   });
 
-  it("a failed offer load is visible with a retry", async () => {
+  it("a failed offer load in the conversation is visible with a retry", async () => {
     const kept = stateOf();
     const api = fakeApi(kept);
     (api.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("BlackShard kapalı"));
     await chat(api, [reply()]);
+    await pane(7);
     const failed = await found('[data-offer-error][role="alert"]');
     expect(failed.textContent).toContain("BlackShard kapalı");
     (api.state as ReturnType<typeof vi.fn>).mockImplementation(async () => kept);
@@ -294,24 +290,22 @@ describe("A Collective engram's reply is the agent's reply row", () => {
     expect(document.querySelector("[data-offer-error]")).toBeNull();
   });
 
-  it("a failed load on a reply without an offer is visible with a retry", async () => {
-    const kept = stateOf({ offers: [] });
-    const api = fakeApi(kept);
-    (api.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("Ulaşılamadı"));
-    await chat(api, [reply({ collective: { ...reply().collective!, offer_id: null } })]);
-    const failed = await found("[data-collective-error]");
-    expect(failed.getAttribute("role")).toBe("alert");
-    expect(failed.textContent).toContain("Ulaşılamadı");
-    (api.state as ReturnType<typeof vi.fn>).mockImplementation(async () => kept);
-    fireEvent.click(within(failed).getByRole("button", { name: /Yeniden dene/ }));
-    await waitFor(() => expect(document.querySelector("[data-rating-picker]")).not.toBeNull());
-    expect(document.querySelector("[data-collective-error]")).toBeNull();
-  });
-
-  it("the person's photo comes with the reply, and without one the Collective photo is asked for", async () => {
+  it("the person's photo comes with the notice", async () => {
     const api = fakeApi(stateOf({ offers: [], conversations: [{ ...stateOf().conversations[0], person: { peer: PEER, name: "Ayşe", photo: "QUJD", saved: false, blocked: false, updatedAt: 1 } }] }));
     await chat(api, [reply({ collective: { ...reply().collective!, offer_id: null } })]);
-    await waitFor(() => expect(row(7).querySelector("[data-engram-photo] img")!.getAttribute("src")).toBe("data:image/jpeg;base64,QUJD"));
+    await waitFor(() => expect(row(7).querySelector("[data-reply-notice] [data-engram-photo] img")!.getAttribute("src")).toBe("data:image/jpeg;base64,QUJD"));
+  });
+
+  it("the conversation it opens starts with what the agent asked when the contact is in the chat", async () => {
+    const api = fakeApi(stateOf({ offers: [] }));
+    const input = JSON.stringify({ to: PEER, specters: ["expert"], message: "Ayşe, rapor hazır mı?", price: 1 });
+    const r = await chat(api, [reply({ collective: { ...reply().collective!, offer_id: null, files: [] } })]);
+    const result = JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: r.chat });
+    shown(api, <ContactFrame input={input} result={result} running={false} failed={false} at={1} messages={[]} />);
+    await found("[data-contact-frame]");
+    const dialog = await pane(7);
+    expect(dialog.querySelector('[data-entry="sent"]')!.textContent).toContain("Ayşe, rapor hazır mı?");
+    expect(dialog.querySelector('[data-entry="reply"]')!.textContent).toContain("Bunu yaparım.");
   });
 });
 
@@ -394,10 +388,11 @@ describe("The contact frame", () => {
     expect(dialog.querySelector('[data-entry="reply"] time[data-clock]')!.getAttribute("title")).toBe(fullTime("tr", Date.UTC(2026, 11, 24, 9, 0)));
     cleanup();
     const broken = fakeApi(stateOf());
-    (broken.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("Ulaşılamadı"));
+    (broken.state as ReturnType<typeof vi.fn>).mockRejectedValue(new TypeError("Failed to fetch"));
     shown(broken, <ContactFrame input={input} result={JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: "chatayse03" })} running={false} failed={false} at={1} messages={[]} />);
     const failed = await found("[data-contact-frame] [data-collective-error]");
-    expect(failed.textContent).toContain("Ulaşılamadı");
+    expect(failed.textContent).toContain("Evren sunucusuna ulaşılamadı. Bağlantı dönünce yeniden dene.");
+    expect(failed.textContent).not.toContain("Failed to fetch");
     (broken.state as ReturnType<typeof vi.fn>).mockImplementation(async () => stateOf());
     fireEvent.click(within(failed).getByRole("button", { name: /Yeniden dene/ }));
     await waitFor(() => expect(document.querySelector("[data-collective-error]")).toBeNull());

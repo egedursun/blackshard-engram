@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::Connection;
 
-use crate::rules::{DAILY_BACKUP, DATA_ENV, FILES_DIR, KEPT_BACKUPS, RULES};
+use crate::rules::{DAILY_BACKUP, DATA_ENV, FILES_DIR, KEPT_BACKUPS, RULES, STEPS_TABLE};
 
 pub struct Migration {
     pub version: i64,
@@ -359,6 +359,25 @@ CREATE TABLE books (
 );
 ";
 
+const SCHEMA_GREENHOUSE: &str = "
+ALTER TABLE life_activities ADD COLUMN tended TEXT;
+CREATE TABLE plants (
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    plant TEXT NOT NULL,
+    stage INTEGER NOT NULL,
+    watered_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, plant)
+);
+CREATE TABLE plant_picks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    place TEXT NOT NULL,
+    plant TEXT NOT NULL,
+    picked_at INTEGER NOT NULL
+);
+CREATE INDEX plant_picks_world ON plant_picks (world_id, place, id);
+";
+
 const SCHEMA_TV: &str = "
 ALTER TABLE life_activities ADD COLUMN shown TEXT;
 ";
@@ -418,6 +437,14 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 18,
         sql: SCHEMA_BOOKS,
     },
+    Migration {
+        version: 19,
+        sql: SCHEMA_GREENHOUSE,
+    },
+    Migration {
+        version: 20,
+        sql: crate::minigames::store::SCHEMA,
+    },
 ];
 
 #[derive(Debug)]
@@ -425,6 +452,7 @@ pub enum DbError {
     Io(std::io::Error),
     Sql(rusqlite::Error),
     Newer { found: i64, known: i64 },
+    Steps { version: i64 },
 }
 
 impl std::fmt::Display for DbError {
@@ -436,6 +464,12 @@ impl std::fmt::Display for DbError {
                 let t = crate::text::text(crate::text::Code::DatabaseNewer);
                 let (found, known) = (found.to_string(), known.to_string());
                 let values = [("found", found.as_str()), ("known", known.as_str())];
+                write!(f, "{} / {}", crate::text::fill(&t.en, &values), crate::text::fill(&t.tr, &values))
+            }
+            DbError::Steps { version } => {
+                let t = crate::text::text(crate::text::Code::DatabaseSteps);
+                let version = version.to_string();
+                let values = [("version", version.as_str())];
                 write!(f, "{} / {}", crate::text::fill(&t.en, &values), crate::text::fill(&t.tr, &values))
             }
         }
@@ -514,7 +548,15 @@ pub fn open(path: &Path) -> Result<Connection, DbError> {
     conn.execute_batch(&format!(
         "PRAGMA journal_mode = WAL; PRAGMA synchronous = {WAL_SYNCHRONOUS}; PRAGMA foreign_keys = ON;"
     ))?;
-    migrate(&conn, Some(path), MIGRATIONS)?;
+    let done = migrate(&conn, Some(path), MIGRATIONS)?;
+    for step in &done.ran {
+        let order = if done.late.contains(step) { "late" } else { "in_order" };
+        crate::log::write(
+            &crate::log::Stderr,
+            "migration_step",
+            &[("version", crate::log::Field::Num(*step)), ("order", crate::log::Field::Word(order))],
+        );
+    }
     pack_messages(&conn)?;
     Ok(conn)
 }
@@ -560,18 +602,61 @@ pub fn prune_backups(path: &Path, keep: usize) {
     }
 }
 
-pub fn migrate(conn: &Connection, path: Option<&Path>, migrations: &[Migration]) -> Result<Option<PathBuf>, DbError> {
+#[derive(Debug, Default)]
+pub struct Migrated {
+    pub backup: Option<PathBuf>,
+    pub ran: Vec<i64>,
+    pub late: Vec<i64>,
+}
+
+pub fn no_twin_steps(migrations: &[Migration]) -> Result<(), DbError> {
+    let mut seen = std::collections::BTreeSet::new();
+    match migrations.iter().find(|m| !seen.insert(m.version)) {
+        Some(m) => Err(DbError::Steps { version: m.version }),
+        None => Ok(()),
+    }
+}
+
+fn steps_table(conn: &Connection) -> Result<bool, DbError> {
+    let found: i64 = conn.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1", [STEPS_TABLE], |r| {
+        r.get(0)
+    })?;
+    Ok(found > 0)
+}
+
+pub fn applied_steps(conn: &Connection, migrations: &[Migration]) -> Result<std::collections::BTreeSet<i64>, DbError> {
+    if steps_table(conn)? {
+        let mut stmt = conn.prepare(&format!("SELECT version FROM {STEPS_TABLE}"))?;
+        let found = stmt.query_map([], |r| r.get::<_, i64>(0))?.collect::<rusqlite::Result<_>>()?;
+        return Ok(found);
+    }
     let current = version(conn)?;
-    let known = migrations.last().map_or(0, |m| m.version);
+    let known = migrations.iter().map(|m| m.version).max().unwrap_or(0);
+    if current > known {
+        return Ok((1..=current).collect());
+    }
+    Ok(migrations.iter().map(|m| m.version).filter(|v| *v <= current).collect())
+}
+
+pub fn migrate(conn: &Connection, path: Option<&Path>, migrations: &[Migration]) -> Result<Migrated, DbError> {
+    no_twin_steps(migrations)?;
+    let current = version(conn)?;
+    let applied = applied_steps(conn, migrations)?;
+    let known = migrations.iter().map(|m| m.version).max().unwrap_or(0);
+    if let Some(found) = applied.iter().copied().filter(|v| !migrations.iter().any(|m| m.version == *v)).max() {
+        return Err(DbError::Newer {
+            found: found.max(current),
+            known,
+        });
+    }
     if current > known {
         return Err(DbError::Newer { found: current, known });
     }
-    let pending: Vec<&Migration> = migrations.iter().filter(|m| m.version > current).collect();
-    if pending.is_empty() {
-        return Ok(None);
-    }
+    let mut pending: Vec<&Migration> = migrations.iter().filter(|m| !applied.contains(&m.version)).collect();
+    pending.sort_by_key(|m| m.version);
+    let fresh = current == 0 && applied.is_empty();
     let backup = match path {
-        Some(path) if current > 0 => {
+        Some(path) if !fresh && !pending.is_empty() => {
             let target = backup_path(path, current);
             private_file(&target)?;
             conn.execute("VACUUM INTO ?1", [target.to_string_lossy().to_string()])?;
@@ -580,13 +665,45 @@ pub fn migrate(conn: &Connection, path: Option<&Path>, migrations: &[Migration])
         }
         _ => None,
     };
-    for migration in pending {
-        conn.execute_batch(&format!("BEGIN; {} PRAGMA user_version = {}; COMMIT;", migration.sql, migration.version))
-            .inspect_err(|_| {
-                let _ = conn.execute_batch("ROLLBACK;");
-            })?;
+    if !steps_table(conn)? {
+        let seeded: Vec<String> = applied
+            .iter()
+            .map(|v| format!("INSERT INTO {STEPS_TABLE} (version, applied_at) VALUES ({v}, 0);"))
+            .collect();
+        in_one_step(
+            conn,
+            &format!(
+                "CREATE TABLE {STEPS_TABLE} (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL); {}",
+                seeded.join(" ")
+            ),
+        )?;
     }
-    Ok(backup)
+    let mut done = Migrated { backup, ..Migrated::default() };
+    let mut high = applied.iter().copied().max().unwrap_or(0);
+    for migration in pending {
+        if migration.version < high {
+            done.late.push(migration.version);
+        }
+        high = high.max(migration.version);
+        in_one_step(
+            conn,
+            &format!(
+                "{} INSERT INTO {STEPS_TABLE} (version, applied_at) VALUES ({}, {}); PRAGMA user_version = {high};",
+                migration.sql,
+                migration.version,
+                now_ms()
+            ),
+        )?;
+        done.ran.push(migration.version);
+    }
+    Ok(done)
+}
+
+fn in_one_step(conn: &Connection, sql: &str) -> Result<(), DbError> {
+    conn.execute_batch(&format!("BEGIN; {sql} COMMIT;")).map_err(|e| {
+        let _ = conn.execute_batch("ROLLBACK;");
+        DbError::from(e)
+    })
 }
 
 pub fn pack(text: &str) -> Vec<u8> {
@@ -735,6 +852,8 @@ mod tests {
             "engram_rooms",
             "world_looks",
             "books",
+            "plants",
+            "plant_picks",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))
@@ -788,7 +907,7 @@ mod tests {
                 sql: "UPDATE connections SET note = 'after two';",
             },
         ];
-        let backup = migrate(&conn, Some(&path), &next).unwrap().expect("a backup is taken");
+        let backup = migrate(&conn, Some(&path), &next).unwrap().backup.expect("a backup is taken");
         assert_eq!(version(&conn).unwrap(), 3);
         let note: String = conn.query_row("SELECT note FROM connections", [], |r| r.get(0)).unwrap();
         assert_eq!(note, "after two");
@@ -801,7 +920,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(std::fs::metadata(&backup).unwrap().permissions().mode() & 0o777, 0o600);
         }
-        assert!(migrate(&conn, Some(&path), &next).unwrap().is_none(), "nothing to do twice");
+        assert!(migrate(&conn, Some(&path), &next).unwrap().backup.is_none(), "nothing to do twice");
     }
 
     #[test]
@@ -846,7 +965,7 @@ mod tests {
                 sql: "ALTER TABLE connections ADD COLUMN note TEXT;",
             },
         ];
-        let backup = migrate(&conn, Some(&path), &next).unwrap().unwrap();
+        let backup = migrate(&conn, Some(&path), &next).unwrap().backup.unwrap();
         let kept = backups(&path);
         assert_eq!(kept.len(), KEPT_BACKUPS);
         assert_eq!(kept.last(), Some(&backup), "the new backup is kept");
@@ -879,17 +998,177 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         migrate(&conn, None, MIGRATIONS).unwrap();
         let latest = MIGRATIONS.last().unwrap().version;
-        let broken = [
-            Migration { version: 1, sql: SCHEMA_V1 },
-            Migration {
-                version: latest + 1,
-                sql: "CREATE TABLE x (a); CREATE TABLE x (a);",
-            },
-        ];
-        assert!(migrate(&conn, None, &broken).is_err());
+        let mut broken: Vec<Migration> = MIGRATIONS
+            .iter()
+            .map(|m| Migration {
+                version: m.version,
+                sql: m.sql,
+            })
+            .collect();
+        broken.push(Migration {
+            version: latest + 1,
+            sql: "CREATE TABLE x (a); CREATE TABLE x (a);",
+        });
+        assert!(matches!(migrate(&conn, None, &broken), Err(DbError::Sql(_))));
         assert_eq!(version(&conn).unwrap(), latest);
         let x: i64 = conn.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'x'", [], |r| r.get(0)).unwrap();
         assert_eq!(x, 0);
+    }
+
+    #[test]
+    fn the_shipped_migrations_are_numbered_one_by_one_from_one_with_no_gap_or_twin() {
+        let versions: Vec<i64> = MIGRATIONS.iter().map(|m| m.version).collect();
+        let expected: Vec<i64> = (1..=MIGRATIONS.len() as i64).collect();
+        assert_eq!(versions, expected, "two migrations share a number or one is missing");
+        assert!(no_twin_steps(MIGRATIONS).is_ok());
+    }
+
+    fn table_count(conn: &Connection, names: &[&str]) -> i64 {
+        names
+            .iter()
+            .map(|n| {
+                conn.query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [n], |r| r.get::<_, i64>(0))
+                    .unwrap()
+            })
+            .sum()
+    }
+
+    #[test]
+    fn a_migration_list_with_two_steps_of_one_number_is_refused_before_the_database_is_touched() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        private_file(&path).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        migrate(&conn, Some(&path), &MIGRATIONS[..1]).unwrap();
+        let twin = [
+            Migration { version: 1, sql: SCHEMA_V1 },
+            Migration {
+                version: 2,
+                sql: "CREATE TABLE a (x);",
+            },
+            Migration {
+                version: 2,
+                sql: "CREATE TABLE b (x);",
+            },
+        ];
+        let refused = migrate(&conn, Some(&path), &twin).expect_err("twin steps are refused");
+        assert!(matches!(refused, DbError::Steps { version: 2 }), "{refused}");
+        let said = refused.to_string();
+        assert!(
+            said.contains("same number (2)") && said.contains("numarayı taşıyor (2)") && !said.contains('{'),
+            "{said}"
+        );
+        assert_eq!(version(&conn).unwrap(), 1, "the version stays");
+        assert_eq!(table_count(&conn, &["a", "b"]), 0, "no step ran");
+        assert!(backups(&path).is_empty(), "no backup is taken for a refused list");
+    }
+
+    #[test]
+    fn a_lower_step_that_lands_after_a_higher_one_has_run_is_still_applied_and_reported_late() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        private_file(&path).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        let first = [
+            Migration { version: 1, sql: SCHEMA_V1 },
+            Migration {
+                version: 3,
+                sql: "CREATE TABLE minigames (x);",
+            },
+        ];
+        let done = migrate(&conn, Some(&path), &first).unwrap();
+        assert_eq!((done.ran, done.late), (vec![1, 3], vec![]));
+        assert_eq!(version(&conn).unwrap(), 3);
+        let later = [
+            Migration { version: 1, sql: SCHEMA_V1 },
+            Migration {
+                version: 2,
+                sql: "CREATE TABLE greenhouse (x);",
+            },
+            Migration {
+                version: 3,
+                sql: "CREATE TABLE minigames (x);",
+            },
+        ];
+        let done = migrate(&conn, Some(&path), &later).unwrap();
+        assert_eq!((done.ran, done.late), (vec![2], vec![2]), "the skipped lower step runs, told as late");
+        assert!(done.backup.is_some(), "a backup is taken before the late step");
+        assert_eq!(table_count(&conn, &["greenhouse", "minigames"]), 2);
+        assert_eq!(version(&conn).unwrap(), 3, "the version stays at the highest step");
+        assert_eq!(applied_steps(&conn, &later).unwrap().into_iter().collect::<Vec<_>>(), [1, 2, 3]);
+        let again = migrate(&conn, Some(&path), &later).unwrap();
+        assert!(again.ran.is_empty() && again.backup.is_none(), "nothing to do twice");
+    }
+
+    #[test]
+    fn a_database_that_knows_only_its_user_version_keeps_every_step_up_to_it_and_runs_only_the_new_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        private_file(&path).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        for m in &MIGRATIONS[..3] {
+            conn.execute_batch(&format!("BEGIN; {} PRAGMA user_version = {}; COMMIT;", m.sql, m.version))
+                .unwrap();
+        }
+        assert_eq!(table_count(&conn, &[STEPS_TABLE]), 0, "an old database has no step table");
+        let done = migrate(&conn, Some(&path), &MIGRATIONS[..5]).unwrap();
+        assert_eq!(
+            (done.ran, done.late),
+            (vec![4, 5], vec![]),
+            "the steps the user version covers are not run again"
+        );
+        assert!(done.backup.is_some());
+        assert_eq!(applied_steps(&conn, MIGRATIONS).unwrap().into_iter().collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+        assert_eq!(version(&conn).unwrap(), 5);
+        let up_to_date = Connection::open(dir.path().join("x.db")).unwrap();
+        for m in &MIGRATIONS[..2] {
+            up_to_date
+                .execute_batch(&format!("BEGIN; {} PRAGMA user_version = {}; COMMIT;", m.sql, m.version))
+                .unwrap();
+        }
+        let done = migrate(&up_to_date, None, &MIGRATIONS[..2]).unwrap();
+        assert!(done.ran.is_empty());
+        assert_eq!(
+            applied_steps(&up_to_date, MIGRATIONS).unwrap().into_iter().collect::<Vec<_>>(),
+            [1, 2],
+            "the steps are recorded"
+        );
+    }
+
+    #[test]
+    fn a_database_with_a_step_this_build_does_not_know_is_refused_as_newer_and_left_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        private_file(&path).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        let theirs = [
+            Migration { version: 1, sql: SCHEMA_V1 },
+            Migration {
+                version: 2,
+                sql: "CREATE TABLE a (x);",
+            },
+            Migration {
+                version: 4,
+                sql: "CREATE TABLE d (x);",
+            },
+        ];
+        migrate(&conn, Some(&path), &theirs).unwrap();
+        let before = backups(&path).len();
+        let ours = [
+            Migration { version: 1, sql: SCHEMA_V1 },
+            Migration {
+                version: 2,
+                sql: "CREATE TABLE a (x);",
+            },
+            Migration {
+                version: 3,
+                sql: "CREATE TABLE c (x);",
+            },
+        ];
+        let refused = migrate(&conn, Some(&path), &ours).expect_err("an unknown step is refused");
+        assert!(matches!(refused, DbError::Newer { found: 4, known: 3 }), "{refused}");
+        assert_eq!(table_count(&conn, &["c"]), 0);
+        assert_eq!(backups(&path).len(), before, "no backup is taken of a database we did not migrate");
     }
 
     #[test]
@@ -968,5 +1247,110 @@ mod tests {
         let packed = pack(&text);
         assert!(packed.len() < text.len());
         assert_eq!(unpack(&packed), text);
+    }
+
+    fn user_tables(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name")
+            .unwrap();
+        let names: Vec<String> = stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        names
+            .into_iter()
+            .filter(|name| name != crate::rules::STEPS_TABLE && !names_shadow(conn, name))
+            .collect()
+    }
+
+    fn names_shadow(conn: &Connection, name: &str) -> bool {
+        let virtuals: Vec<String> = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL%'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        virtuals.iter().any(|v| name.starts_with(&format!("{v}_")))
+    }
+
+    fn seed(conn: &Connection, rows: i64) -> Vec<(String, i64)> {
+        conn.execute_batch("PRAGMA foreign_keys = OFF;").unwrap();
+        let mut seeded = Vec::new();
+        for table in user_tables(conn) {
+            let columns: Vec<(String, String)> = conn
+                .prepare(&format!("PRAGMA table_info(\"{table}\")"))
+                .unwrap()
+                .query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            let names = columns.iter().map(|(n, _)| format!("\"{n}\"")).collect::<Vec<_>>().join(", ");
+            let mut inserted = 0;
+            for row in 1..=rows {
+                let values = columns
+                    .iter()
+                    .map(|(name, kind)| {
+                        let kind = kind.to_ascii_uppercase();
+                        if kind.contains("INT") || kind.contains("REAL") {
+                            row.to_string()
+                        } else if kind.contains("BLOB") {
+                            "zeroblob(4)".to_string()
+                        } else if name.contains("json") || name.ends_with("_ids") || name == "data" || name == "args" {
+                            "'{}'".to_string()
+                        } else {
+                            format!("'{name} {row}'")
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if conn.execute(&format!("INSERT INTO \"{table}\" ({names}) VALUES ({values})"), []).is_ok() {
+                    inserted += 1;
+                }
+            }
+            if inserted > 0 {
+                seeded.push((table, inserted));
+            }
+        }
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        seeded
+    }
+
+    fn count(conn: &Connection, table: &str) -> i64 {
+        conn.query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_data_folder_from_every_older_world_opens_after_a_backup_and_keeps_its_rows() {
+        let latest = MIGRATIONS.last().unwrap().version;
+        for from in 1..latest {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join(crate::rules::DB_FILE);
+            let seeded = {
+                private_file(&path).unwrap();
+                let conn = Connection::open(&path).unwrap();
+                let upto: Vec<Migration> = MIGRATIONS
+                    .iter()
+                    .filter(|m| m.version <= from)
+                    .map(|m| Migration {
+                        version: m.version,
+                        sql: m.sql,
+                    })
+                    .collect();
+                migrate(&conn, None, &upto).unwrap();
+                seed(&conn, 3)
+            };
+            assert!(
+                seeded.len() * 2 >= user_tables(&Connection::open(&path).unwrap()).len(),
+                "v{from}: most tables take seed rows: {seeded:?}"
+            );
+            let conn = open(&path).unwrap_or_else(|e| panic!("a v{from} world opens in this version: {e}"));
+            assert_eq!(version(&conn).unwrap(), latest, "v{from} reaches the latest schema");
+            let kept = backups(&path);
+            assert_eq!(kept.len(), 1, "v{from}: one backup is taken before the upgrade");
+            let old = Connection::open(&kept[0]).unwrap();
+            assert_eq!(version(&old).unwrap(), from, "the backup is the v{from} database as it was");
+            for (table, rows) in &seeded {
+                assert_eq!(count(&old, table), *rows, "v{from}: the backup keeps {table}");
+                assert_eq!(count(&conn, table), *rows, "v{from}: the upgrade keeps every row of {table}");
+            }
+        }
     }
 }

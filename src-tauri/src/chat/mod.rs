@@ -288,11 +288,11 @@ impl Chat {
 
     pub fn stop_all(&self) {
         if let Ok(r) = self.running.lock() {
-            for (_, token, _) in r.values() {
+            for (_, token, owner) in r.values() {
                 token.cancel();
+                crate::tools::running::cancel_profile(owner);
             }
         }
-        crate::tools::running::cancel_all();
     }
 
     pub fn stop_profile(&self, profile: &str) {
