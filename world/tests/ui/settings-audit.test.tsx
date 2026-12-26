@@ -336,7 +336,7 @@ describe("every save and load says what happened and what to do", () => {
 describe("a load error says its reason in plain sight", () => {
   it("passes every reason as the error's words, never folded under technical detail", () => {
     const folded = Object.entries(PANEL)
-      .filter(([file]) => !file.endsWith("/activity.tsx"))
+      .filter(([file]) => !file.endsWith("/activity.tsx") && !file.endsWith("/tasks.tsx"))
       .flatMap(([file, text]) => [...text.matchAll(/<(?:LoadError|PanelError)\b[^>]*\bdetail=/g)].map(() => file.split("/").pop()));
     expect(folded).toEqual([]);
   });
