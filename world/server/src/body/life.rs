@@ -931,7 +931,11 @@ impl Stage {
         LifeRow {
             id: act.id,
             world_id: self.life.world,
-            kind: if act.kind.class == Class::Leisure { "leisure" } else { "life" },
+            kind: match act.kind.class {
+                Class::Leisure => "leisure",
+                Class::Chore => "chore",
+                Class::Need(_) => "life",
+            },
             activity: act.kind.name,
             variant: act.variant,
             item: life::item_of(act.kind.name, act.variant),
@@ -961,7 +965,7 @@ impl Stage {
             Phase::Walking { arrive } => {
                 let value = match act.kind.class {
                     Class::Need(n) => self.life_values(arrive)[n],
-                    Class::Leisure => 0.0,
+                    Class::Leisure | Class::Chore => 0.0,
                 };
                 (None, Some(arrive + self.duration_from(act.kind, act.planned_ms, value)))
             }
@@ -1131,7 +1135,7 @@ impl Stage {
         let Some(mut act) = self.life.running.take() else { return };
         let value = match act.kind.class {
             Class::Need(n) => values[n],
-            Class::Leisure => 0.0,
+            Class::Leisure | Class::Chore => 0.0,
         };
         let end = at + self.duration_from(act.kind, act.planned_ms, value);
         act.phase = Phase::Running { start: at, end };
@@ -1200,7 +1204,7 @@ impl Stage {
         match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_some() => Some((values[n] - act.begin_value).max(0.0)),
             Class::Need(_) => Some(0.0),
-            Class::Leisure => None,
+            Class::Leisure | Class::Chore => None,
         }
     }
 
@@ -1697,7 +1701,7 @@ impl Stage {
                 Phase::Walking { arrive } => {
                     let v = match act.kind.class {
                         Class::Need(n) => values[n],
-                        Class::Leisure => 0.0,
+                        Class::Leisure | Class::Chore => 0.0,
                     };
                     arrive + self.duration_from(act.kind, act.planned_ms, v)
                 }
@@ -1729,7 +1733,7 @@ impl Stage {
             t += walk_ms(pos, stops[0]);
             let v = match act.kind.class {
                 Class::Need(n) => values[n],
-                Class::Leisure => 0.0,
+                Class::Leisure | Class::Chore => 0.0,
             };
             let end = t + self.duration_from(act.kind, act.planned_ms, v);
             found.push((act.id, Some(end)));
@@ -2673,7 +2677,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x2411_ff54_b546_e320;
+    const SEEDED_DAY: u64 = 0x7cd2_e5db_0559_8b2f;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

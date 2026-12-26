@@ -1,6 +1,7 @@
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
+use crate::rules::chores::{CHORE_ITEMS, CHORE_MS};
 use crate::rules::music::TRACK_KEY;
 use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
 use crate::text::{left_half, life_words, music_words, nap_place, phrase_of, LifeWords};
@@ -32,7 +33,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 35] = [
+pub const LEISURE: [(&str, &str); 34] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -50,7 +51,6 @@ pub const LEISURE: [(&str, &str); 35] = [
     ("aquarium", "aquarium"),
     ("swing", "hanging_chair"),
     ("telescope", "telescope"),
-    ("laundry", "washing_machine"),
     ("chess", "chess_table"),
     ("planet", "planet_model"),
     ("gallery", "gallery"),
@@ -87,6 +87,7 @@ pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
 pub enum Class {
     Need(usize),
     Leisure,
+    Chore,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,7 +117,13 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         item,
         short: false,
     });
-    life.chain(leisure).chain(asked)
+    let chores = CHORE_ITEMS.iter().map(|(name, item)| Kind {
+        name,
+        class: Class::Chore,
+        item,
+        short: false,
+    });
+    life.chain(leisure).chain(asked).chain(chores)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -132,6 +139,10 @@ pub fn affects(name: &str) -> &'static str {
 
 pub fn is_leisure(name: &str) -> bool {
     kind(name).is_some_and(|k| k.class == Class::Leisure)
+}
+
+pub fn is_chore(name: &str) -> bool {
+    kind(name).is_some_and(|k| k.class == Class::Chore)
 }
 
 pub fn variant(name: &str) -> Option<&'static str> {
@@ -193,6 +204,7 @@ pub fn base_ms(name: &str) -> u64 {
     LIFE_MS
         .iter()
         .chain(LEISURE_MS.iter())
+        .chain(CHORE_MS.iter())
         .find(|(k, _)| *k == name)
         .map(|(_, ms)| *ms)
         .unwrap_or(0)

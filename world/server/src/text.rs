@@ -3,6 +3,7 @@ use ts_rs::TS;
 
 pub mod books;
 pub mod calendar;
+pub mod chores;
 pub mod here;
 pub mod tv;
 
@@ -284,8 +285,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. These change no need. Coffee, wine, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Ev işleri: laundry çamaşır makinesinde çamaşır yıkamaktır. Ev işleri hiçbir ihtiyacı değiştirmez ve World onları kendiliğinden yapmaz. Biten iş bekleyen ev işlerinden düşer. Uyku bu iş bitince başlar.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. These change no need. Coffee, wine, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Chores: laundry is washing the laundry in the washing machine. Chores change no need, and the World never does them on its own. A finished chore comes off the chores waiting. Sleep starts when this job ends.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -410,7 +411,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 43] = [
+pub const PHRASES: [Phrase; 42] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -486,11 +487,6 @@ pub const PHRASES: [Phrase; 43] = [
         "telescope",
         ("teleskopla uzaya baktım", "looked through the telescope"),
         ("teleskop", "the telescope"),
-    ),
-    phrase(
-        "laundry",
-        ("dönen çamaşırları izledim", "watched the laundry spin"),
-        ("çamaşır makinesi", "the washing machine"),
     ),
     phrase("chess", ("satranç oynadım", "played chess"), ("satranç", "my chess game")),
     phrase(
@@ -630,7 +626,7 @@ pub fn left_half(kind: &str) -> Option<(&'static str, &'static str)> {
 }
 
 pub fn phrase_of(kind: &str) -> Option<&'static Phrase> {
-    PHRASES.iter().find(|p| p.kind == kind)
+    PHRASES.iter().chain(chores::CHORE_PHRASES.iter()).find(|p| p.kind == kind)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1021,7 +1017,7 @@ mod tests {
 
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
-        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer."));
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer."));
     }
 
     #[test]
@@ -1183,7 +1179,17 @@ mod tests {
                 all.push((format!("NEED_LABELS[{n}][{b}]"), tr, en));
             }
         }
-        for p in &PHRASES {
+        for c in &chores::CHORE_TEXTS {
+            all.push((format!("chore {} name", c.id), c.name.0, c.name.1));
+            for (n, (tr, en)) in c.seen.iter().enumerate() {
+                all.push((format!("chore {} seen {n}", c.id), tr, en));
+            }
+        }
+        for w in chores::ALL {
+            let (tr, en) = chores::chore_words(w);
+            all.push((format!("ChoreWords::{w:?}"), tr, en));
+        }
+        for p in PHRASES.iter().chain(chores::CHORE_PHRASES.iter()) {
             all.push((format!("{} past", p.kind), p.past.0, p.past.1));
             all.push((format!("{} noun", p.kind), p.noun.0, p.noun.1));
         }

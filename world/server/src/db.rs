@@ -363,6 +363,20 @@ const SCHEMA_TV: &str = "
 ALTER TABLE life_activities ADD COLUMN shown TEXT;
 ";
 
+const SCHEMA_CHORES: &str = "
+CREATE TABLE chores (
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    chore TEXT NOT NULL,
+    tally INTEGER NOT NULL DEFAULT 0,
+    since INTEGER,
+    done_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, chore)
+);
+INSERT INTO chores (world_id, chore, tally, since, done_at)
+SELECT w.id, c.chore, 0, NULL, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)
+FROM worlds w, (SELECT 'sweep' AS chore UNION ALL SELECT 'dust' UNION ALL SELECT 'mop' UNION ALL SELECT 'clean_bathroom' UNION ALL SELECT 'windows') c;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -417,6 +431,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 18,
         sql: SCHEMA_BOOKS,
+    },
+    Migration {
+        version: 21,
+        sql: SCHEMA_CHORES,
     },
 ];
 

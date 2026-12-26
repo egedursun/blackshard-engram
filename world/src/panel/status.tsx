@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, createContext, lazy, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { Coachmark, Needs, NEED_ORDER, StatusCard, type NeedMeter } from "../ui/status-card";
@@ -12,6 +12,7 @@ import { SeasonChip, dayOf } from "../ui/season-chip";
 import type { CalendarView } from "../protocol";
 
 export const COACH_KEY = "engram-world-coach-seen";
+const ChoresSlot = lazy(() => import("./chores").then((m) => ({ default: m.ChoresSlot })));
 const WAITING_TOOLS = new Set(["agent_wait", "agent_status"]);
 
 export const PresenceContext = createContext<PresenceStore | null>(null);
@@ -98,6 +99,12 @@ export function StatusLayer() {
   if (phase !== "open") return null;
   const doing = doingOf(presence, lang, socket);
   const meters = metersOf(presence, lang);
+  const needs = meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null;
+  const chores = presence.chores ? (
+    <Suspense fallback={null}>
+      <ChoresSlot chores={presence.chores} lang={lang} />
+    </Suspense>
+  ) : null;
   const name = engram?.name?.trim() || tr("agent");
   return createPortal(
     <>
@@ -111,7 +118,14 @@ export function StatusLayer() {
           waitingIcon={doing.robots ? "bot" : doing.asking ? "question" : "lock"}
           robots={presence.robots.length && !doing.robots ? robotsLine(presence.robots.length, lang) : null}
           robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
-          needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}
+          needs={
+            needs || chores ? (
+              <div data-life-row className="flex items-start gap-1">
+                {needs && <div className="min-w-0 flex-1">{needs}</div>}
+                {chores}
+              </div>
+            ) : null
+          }
         />
       </div>
       {presence.calendar && (

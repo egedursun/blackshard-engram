@@ -1,6 +1,7 @@
 pub mod bar;
 pub mod books;
 pub mod calendar;
+pub mod chores;
 pub mod music;
 pub mod tv;
 pub mod wardrobe;
@@ -440,7 +441,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 34] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -458,7 +459,6 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
     ("aquarium", [5, 4, 5, 5]),
     ("swing", [3, 4, 6, 6]),
     ("telescope", [9, 1, 2, 7]),
-    ("laundry", [1, 5, 5, 2]),
     ("chess", [3, 4, 6, 6]),
     ("planet", [5, 4, 5, 5]),
     ("gallery", [2, 5, 6, 4]),
@@ -534,7 +534,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 35] = [
+pub const LEISURE_MS: [(&str, u64); 34] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -552,7 +552,6 @@ pub const LEISURE_MS: [(&str, u64); 35] = [
     ("aquarium", 45 * 1000),
     ("swing", 60 * 1000),
     ("telescope", 45 * 1000),
-    ("laundry", 30 * 1000),
     ("chess", 90 * 1000),
     ("planet", 30 * 1000),
     ("gallery", 45 * 1000),

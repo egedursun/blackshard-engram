@@ -98,6 +98,7 @@ const pairs = {
   effectNeed: { tr: "{need} ihtiyacını karşıladı", en: "Met its {need} need" },
   effectGained: { tr: "+{n} puan", en: "+{n} points" },
   effectNone: { tr: "Hiçbir ihtiyacı etkilemez, yalnızca keyif için.", en: "It touches no need; it's just for pleasure." },
+  effectChore: { tr: "Hiçbir ihtiyacı etkilemez; yapılınca bekleyen ev işlerinden düşer.", en: "It touches no need; once done it comes off the chores waiting." },
   effectCut: { tr: "Yarıda kesildi, ihtiyaç değişmedi.", en: "Cut short; the need didn't change." },
   inPlace: { tr: "Olduğu yerde", en: "Where it stood" },
   sinceStart: { tr: "{n} önce başladı", en: "Started {n} ago" },
@@ -127,6 +128,7 @@ const choices: Record<string, Record<string, Pair>> = {
     tool: { tr: "Araç", en: "Tool" },
     life: { tr: "İhtiyaç", en: "Need" },
     leisure: { tr: "Oyalanma", en: "Pastime" },
+    chore: { tr: "Ev işi", en: "Chore" },
   },
   actor: {
     agent: { tr: "Ajan", en: "Agent" },

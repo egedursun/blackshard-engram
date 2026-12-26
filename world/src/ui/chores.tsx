@@ -1,0 +1,115 @@
+import { useId, useState, type KeyboardEvent } from "react";
+import { BrushCleaning } from "lucide-react";
+
+import { BadgeAnchor, NavBadge } from "./nav-badge";
+import { Progress, TONE, type ProgressTone } from "./progress";
+import { cn } from "./utils";
+
+export type ChoreRow = { chore: string; label: string; when: string; due: boolean; stage: number };
+
+export type ChoresWords = { title: string; summary: string; none: string; upcoming: string; stage: (stage: number) => string };
+
+export const STAGE_TOP = 3;
+
+export function choresTone(rows: ChoreRow[]): Exclude<ProgressTone, "brand"> {
+  const due = rows.filter((r) => r.due);
+  if (!due.length) return "ok";
+  return due.some((r) => r.stage >= STAGE_TOP) ? "low" : "mid";
+}
+
+function Stage({ stage, label }: { stage: number; label: string }) {
+  return (
+    <span data-chore-stage={stage} role="img" aria-label={label} className="flex shrink-0 items-center gap-0.5">
+      {Array.from({ length: STAGE_TOP }, (_, i) => (
+        <span key={i} aria-hidden="true" className={cn("size-1.5 rounded-full", i < stage ? (stage >= STAGE_TOP ? "bg-brand-pink" : "bg-warning") : "bg-foreground/15")} />
+      ))}
+    </span>
+  );
+}
+
+export function Chores({ rows, words }: { rows: ChoreRow[]; words: ChoresWords }) {
+  const [pinned, setPinned] = useState(false);
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const open = pinned || hover || focus;
+  const id = useId();
+  const due = rows.filter((r) => r.due);
+  const upcoming = rows.filter((r) => !r.due);
+  const tone = choresTone(rows);
+  const worst = due.reduce((m, r) => Math.max(m, r.stage), 0);
+  const close = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || !open) return;
+    e.stopPropagation();
+    setPinned(false);
+    setHover(false);
+    setFocus(false);
+  };
+  return (
+    <div data-chores={open ? "open" : "closed"} data-count={due.length} className="relative shrink-0" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onKeyDown={close}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={`${words.title}: ${words.summary}`}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        onClick={() => {
+          if (pinned) {
+            setPinned(false);
+            setHover(false);
+            setFocus(false);
+          } else setPinned(true);
+        }}
+        className="flex cursor-pointer flex-col items-center gap-1 rounded-xl p-1 outline-none transition-colors hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <BadgeAnchor>
+          <span className={cn("grid size-[26px] place-items-center rounded-lg ring-1 ring-inset transition-[box-shadow,background-color] duration-500", TONE[tone].tile)}>
+            <BrushCleaning className="size-3.5" aria-hidden="true" />
+          </span>
+          <NavBadge count={due.length} />
+        </BadgeAnchor>
+        <Progress aria-hidden="true" value={(worst / STAGE_TOP) * 100} tone={tone} className="h-1 w-[22px] bg-foreground/10" />
+      </button>
+      <div id={id} role="group" aria-label={words.title} hidden={!open} className="absolute top-full right-0 z-10 w-[272px] pt-1.5">
+        {open && (
+          <div className="animate-result-in rounded-xl bg-popover/95 p-2.5 text-left shadow-[0_24px_48px_-20px_rgb(0_0_0/0.95)] ring-1 ring-inset ring-border backdrop-blur-xl motion-reduce:animate-none">
+            <p className="flex items-baseline justify-between gap-2 px-1 pb-1.5">
+              <span className="text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{words.title}</span>
+              <span className="text-[11.5px] text-foreground/80 tabular-nums">{words.summary}</span>
+            </p>
+            {due.length ? (
+              <ul data-chores-due className="space-y-0.5">
+                {due.map((r) => (
+                  <li key={r.chore} data-chore-row={r.chore} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
+                    <Stage stage={r.stage} label={words.stage(r.stage)} />
+                    <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">{r.label}</span>
+                    <span aria-hidden="true" className="text-muted-foreground">·</span>
+                    <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{r.when}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p data-chores-none className="px-1.5 py-1 text-[12.5px] text-muted-foreground">
+                {words.none}
+              </p>
+            )}
+            {upcoming.length > 0 && (
+              <>
+                <p className="mt-1.5 border-t border-border/60 px-1 pt-2 pb-1 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/80 uppercase">{words.upcoming}</p>
+                <ul data-chores-upcoming className="space-y-0.5 opacity-60">
+                  {upcoming.map((r) => (
+                    <li key={r.chore} data-chore-row={r.chore} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-foreground/80">{r.label}</span>
+                      <span aria-hidden="true" className="text-muted-foreground">·</span>
+                      <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{r.when}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

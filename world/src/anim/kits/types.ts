@@ -7,7 +7,7 @@ import type { Frame, Solved } from "../frame";
 import type { TvView } from "../../protocol/TvView";
 import type { BookView } from "../../protocol/BookView";
 
-export type Group = "general" | "tool" | "activity" | "idle_time" | "robot";
+export type Group = "general" | "tool" | "activity" | "idle_time" | "chore" | "robot";
 export type Phase = "enter" | "loop" | "exit";
 
 export type Spot = {

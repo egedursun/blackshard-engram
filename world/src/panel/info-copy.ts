@@ -129,7 +129,7 @@ const tr: InfoCopy = {
       rooms: { value: "16", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "36", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "35", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -418,7 +418,7 @@ const en: InfoCopy = {
       rooms: { value: "16", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "36", label: "pastimes that touch no need" },
+      pastimes: { value: "35", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {

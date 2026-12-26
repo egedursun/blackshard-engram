@@ -1,0 +1,98 @@
+pub const MINUTE_MS: u64 = 60 * 1000;
+pub const HOUR_MS: u64 = 60 * MINUTE_MS;
+pub const DAY_MS: u64 = 24 * HOUR_MS;
+
+pub const STAGES: u8 = 3;
+pub const FRESH_MS: u64 = MINUTE_MS;
+pub const HOURS_FROM_MS: u64 = HOUR_MS;
+pub const DAYS_FROM_MS: u64 = 2 * DAY_MS;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Comes {
+    After { events: &'static [&'static str], every: u32 },
+    Every(u64),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chore {
+    pub id: &'static str,
+    pub comes: Comes,
+    pub stage_ms: [u64; 2],
+    pub stage_piles: [u32; 2],
+    pub rooms: &'static [&'static str],
+}
+
+const fn after(
+    id: &'static str,
+    events: &'static [&'static str],
+    every: u32,
+    stage_piles: [u32; 2],
+    stage_ms: [u64; 2],
+    rooms: &'static [&'static str],
+) -> Chore {
+    Chore {
+        id,
+        comes: Comes::After { events, every },
+        stage_ms,
+        stage_piles,
+        rooms,
+    }
+}
+
+const fn every(id: &'static str, every: u64, stage_ms: [u64; 2], rooms: &'static [&'static str]) -> Chore {
+    Chore {
+        id,
+        comes: Comes::Every(every),
+        stage_ms,
+        stage_piles: [0, 0],
+        rooms,
+    }
+}
+
+pub const MEALS: &[&str] = &["eat"];
+pub const SLEEPS: &[&str] = &["sleep"];
+pub const SHOWERS: &[&str] = &["shower"];
+pub const WASHES: &[&str] = &["laundry"];
+pub const FOLDS: &[&str] = &["fold"];
+pub const BITES: &[&str] = &["eat", "snack", "fruit"];
+
+pub const SHOWERS_PER_WASH: u32 = 3;
+pub const BITES_PER_BAG: u32 = 4;
+
+pub const CHORES: [Chore; 12] = [
+    after("dishes", MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
+    after("wipe_table", MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
+    after("make_bed", SLEEPS, 1, [0, 0], [6 * HOUR_MS, 18 * HOUR_MS], &["yatak"]),
+    after("laundry", SHOWERS, SHOWERS_PER_WASH, [2, 3], [DAY_MS, 2 * DAY_MS], &["banyo"]),
+    after("fold", WASHES, 1, [0, 0], [DAY_MS, 2 * DAY_MS], &["yatak"]),
+    after("iron", FOLDS, 1, [0, 0], [DAY_MS, 2 * DAY_MS], &["yatak"]),
+    after("trash", BITES, BITES_PER_BAG, [2, 3], [DAY_MS, 2 * DAY_MS], &["salon"]),
+    every("sweep", 2 * DAY_MS, [DAY_MS, 2 * DAY_MS], &["salon", "yatak"]),
+    every("dust", 2 * DAY_MS, [DAY_MS, 2 * DAY_MS], &["salon", "yatak"]),
+    every("mop", 3 * DAY_MS, [DAY_MS, 3 * DAY_MS], &["salon"]),
+    every("clean_bathroom", 3 * DAY_MS, [DAY_MS, 3 * DAY_MS], &["banyo"]),
+    every("windows", 7 * DAY_MS, [2 * DAY_MS, 5 * DAY_MS], &["salon"]),
+];
+
+pub const CHORE_MS: [(&str, u64); 1] = [("laundry", 30 * 1000)];
+
+pub const CHORE_ITEMS: [(&str, &str); 1] = [("laundry", "washing_machine")];
+
+pub fn chore(id: &str) -> Option<&'static Chore> {
+    CHORES.iter().find(|c| c.id == id)
+}
+
+const _: () = {
+    let mut n = 0;
+    while n < CHORES.len() {
+        let c = &CHORES[n];
+        assert!(c.stage_ms[0] < c.stage_ms[1] && !c.rooms.is_empty());
+        assert!(c.stage_piles[0] <= c.stage_piles[1]);
+        match c.comes {
+            Comes::After { events, every } => assert!(every > 0 && !events.is_empty()),
+            Comes::Every(ms) => assert!(ms > 0 && c.stage_piles[1] == 0),
+        }
+        n += 1;
+    }
+    assert!(FRESH_MS < HOURS_FROM_MS && HOURS_FROM_MS < DAYS_FROM_MS && STAGES == 3);
+};

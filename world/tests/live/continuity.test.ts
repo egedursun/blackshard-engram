@@ -38,7 +38,7 @@ function worst(c: Case): { root: number; core: number; at: string } {
   const env = (event: ServerEvent, t: number): ServerEnvelope => ({ seq: 1, server_time: t, event });
   live.apply([
     env(
-      { type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON } as ServerEvent,
+      { type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON, chores: { chores: [] } } as ServerEvent,
       S0,
     ),
   ]);
@@ -110,7 +110,7 @@ describe("an approval right after a tool starts at its copy is seen", () => {
     const orb = spot("orb_cabinet_1");
     const env = (event: ServerEvent, t: number): ServerEnvelope => ({ seq: 1, server_time: t, event });
     const agent: ActorView = { actor: FEED.agent, robot: false, job_id: "j", at: orb.stand, walking: null, animation: null, title: null };
-    live.apply([env({ type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON } as ServerEvent, S0)]);
+    live.apply([env({ type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON, chores: { chores: [] } } as ServerEvent, S0)]);
     const A = S0 + 1000;
     const batches: [number, ServerEvent[]][] = [
       [A, [start("SearchIndexTool", A, orb.id)]],

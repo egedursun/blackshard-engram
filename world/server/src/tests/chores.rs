@@ -1,0 +1,128 @@
+use serde_json::{json, Value};
+
+use super::body::{owner, scene, Scene};
+use crate::rules::chores::{DAY_MS, SHOWERS_PER_WASH};
+use crate::rules::Rules;
+use crate::testkit::{quick, Fake};
+
+fn lively() -> Rules {
+    Rules {
+        pace_permille: 10,
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        ..quick()
+    }
+}
+
+async fn quiet(sc: &Scene) {
+    let answer =
+        sc.w.http
+            .patch(sc.w.url("/api/settings"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&json!({ "leisure": false, "forced_below": 0 }))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(answer.status(), 200);
+}
+
+fn due_in(chores: &Value, at: &Value) -> Vec<String> {
+    let at = at.as_i64().unwrap();
+    chores
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["since"].as_i64().unwrap() <= at)
+        .map(|c| c["chore"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn ids(event: &Value) -> Vec<String> {
+    due_in(&event["event"]["chores"], &event["server_time"])
+}
+
+fn upcoming(event: &Value, chores: &Value) -> Vec<String> {
+    let at = event["server_time"].as_i64().unwrap();
+    chores
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["since"].as_i64().unwrap() > at)
+        .map(|c| c["chore"].as_str().unwrap().to_string())
+        .collect()
+}
+
+async fn did(sc: &mut Scene, kind: &str) {
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": kind }] }), &job).await;
+    assert!(!failed, "{answer}");
+    let done = |v: &Value| v["event"]["type"] == "activity_state" && v["event"]["activity"] == kind && v["event"]["status"] == "done";
+    let before = sc.s.seen.iter().filter(|v| done(v)).count();
+    while sc.s.seen.iter().filter(|v| done(v)).count() == before {
+        sc.s.next().await.unwrap_or_else(|| panic!("{kind} never finished"));
+    }
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+async fn note(sc: &Scene) -> String {
+    let job = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&job).await.unwrap()["note"].as_str().unwrap().to_string();
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    note
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_doing_one_clears_it() {
+    let mut sc = scene(lively()).await;
+    quiet(&sc).await;
+    let first = super::body::events(&sc.s, "snapshot").next().cloned().unwrap();
+    assert_eq!(
+        due_in(&first["event"]["chores"]["chores"], &first["server_time"]),
+        Vec::<String>::new(),
+        "a new home has nothing waiting yet"
+    );
+    assert_eq!(
+        upcoming(&first, &first["event"]["chores"]["chores"]),
+        ["dust", "sweep", "clean_bathroom", "mop", "windows"],
+        "only the timed chores count down"
+    );
+    did(&mut sc, "eat").await;
+    let after = sc.s.until("the chores after the meal", crate::testkit::of_type("chores")).await;
+    assert_eq!(ids(&after), ["dishes", "wipe_table"]);
+    let told = note(&sc).await;
+    assert!(told.contains("Bekleyen ev işleri: bulaşık (yeni), masa silme (yeni)."), "{told}");
+    for _ in 0..SHOWERS_PER_WASH {
+        did(&mut sc, "shower").await;
+    }
+    let washed =
+        sc.s.until("the laundry", |v| v["event"]["type"] == "chores" && ids(v).contains(&"laundry".to_string()))
+            .await;
+    assert_eq!(ids(&washed), ["dishes", "wipe_table", "laundry"]);
+    let told = note(&sc).await;
+    assert!(told.contains("masa silme (yeni), çamaşır yıkama (yeni)."), "{told}");
+    did(&mut sc, "laundry").await;
+    let next =
+        sc.s.until("the fold", |v| v["event"]["type"] == "chores" && ids(v).contains(&"fold".to_string()))
+            .await;
+    assert!(!ids(&next).contains(&"laundry".to_string()), "a done chore comes off the list");
+    let mut late = sc.w.screen(&sc.cookie).await;
+    let snapshot = late.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    assert_eq!(
+        due_in(&snapshot["event"]["chores"]["chores"], &snapshot["server_time"]),
+        ["dishes", "wipe_table", "fold"]
+    );
+    let stored: i64 =
+        sc.w.app
+            .db()
+            .query_row("SELECT count(*) FROM chores WHERE world_id = ?1", [sc.world], |r| r.get(0))
+            .unwrap();
+    assert!(stored >= 4, "the state is kept per world: {stored}");
+    sc.w.app.advance_clock(2 * DAY_MS as i64 + 60_000);
+    let told = note(&sc).await;
+    assert!(
+        told.contains("süpürme (") && told.contains("toz alma ("),
+        "the timed chores come due in real time: {told}"
+    );
+    assert!(told.contains("bulaşık (2 gündür)"), "{told}");
+}

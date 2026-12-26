@@ -727,7 +727,7 @@ function toiletFx(live: Live) {
 const standOn = (part: RegExp) => ({ body: /^foot\./, part });
 
 export const BATH_KITS: Kit[] = [
-  { kind: "washing_machine", moves: [{ id: "laundry", group: "idle_time", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", face: 1, frame: laundryFrame }], fx: laundryFx },
+  { kind: "washing_machine", moves: [{ id: "laundry", group: "chore", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", face: 1, frame: laundryFrame }], fx: laundryFx },
   {
     kind: "washbasin",
     moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: BRUSH.face, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
