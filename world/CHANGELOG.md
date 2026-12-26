@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Text cut to a few lines no longer shows the top of the next line under the last one: the message preview in a Collective contact card and the search queries in a tool step keep their padding on an outer box, so only whole lines show.
 - **Chat photos and media.** Every image you send shows as an image. HEIC, TIFF, AVIF and BMP photos are converted and large photos are scaled down, so a 50 MB phone photo goes through. Dropped and pasted images work in more cases, and one that can't be read says so. Songs, audio and video can be seeked, and a received recording plays by itself only in its own conversation.
 - **Connection.**
   - A message sent as the connection drops is sent again, or put back in the box with a note.
