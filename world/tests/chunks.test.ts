@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import config, { CHUNK_MAX, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import config, { CHUNK_MAX, highlightProblems, LAZY, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import { hasProp } from "../src/fx/props";
+import { SNACKS, kindOf } from "../src/items/snacks";
+import { THEME } from "../src/ui/chat/highlight/protocol";
 
 const ROOT = join(__dirname, "..");
 
@@ -40,5 +43,36 @@ describe("the screen's code is split so no chunk is too big", () => {
     const plugins = (config as unknown as { plugins: { name: string }[] }).plugins.flat();
     expect(plugins.map((p) => p.name)).toContain("engram-world-startup-budget");
     expect(readFileSync(join(ROOT, "src/scene/stage.ts"), "utf8")).toMatch(/renderer\.debug\.checkShaderErrors = import\.meta\.env\.DEV;/);
+  });
+
+  it("ships only the one code colour theme and the JavaScript regex engine the chat highlighter uses", () => {
+    const chunk = (fileName: string, moduleIds: string[]) => ({ type: "chunk", fileName, code: "", imports: [], isEntry: false, moduleIds });
+    const shipped = {
+      "theme.js": chunk("theme.js", [`/w/node_modules/@shikijs/themes/dist/${THEME}.mjs`]),
+      "ts.js": chunk("ts.js", ["/w/node_modules/@shikijs/langs/dist/typescript.mjs"]),
+    };
+    expect(highlightProblems(shipped)).toEqual([]);
+    expect(shippedThemes(shipped)).toEqual([THEME]);
+    const bloated = { ...shipped, "nord.js": chunk("nord.js", ["/w/node_modules/@shikijs/themes/dist/nord.mjs"]), "wasm.js": chunk("wasm.js", ["/w/node_modules/@shikijs/engine-oniguruma/dist/wasm-inlined.mjs"]) };
+    expect(highlightProblems(bloated)).toEqual([`2 code colour themes ship (${[THEME, "nord"].sort().join(", ")}); the chat highlighter uses one`, "wasm.js ships the Oniguruma regex engine; code colouring uses the JavaScript engine"]);
+    const plugins = (config as unknown as { plugins: { name: string }[] }).plugins.flat();
+    expect(plugins.map((p) => p.name)).toContain("engram-world-highlight-budget");
+    const worker = readFileSync(join(ROOT, "src/ui/chat/highlight/worker.ts"), "utf8");
+    expect(worker).not.toMatch(/from "shiki"/);
+    expect(worker).toContain(`from "shiki/themes/${THEME}.mjs"`);
+  });
+
+  it("loads the meal, drink and snack models with the moves, outside the startup JavaScript, and primes them once the moves are in", () => {
+    for (const f of ["meals", "beverages", "snacks"]) {
+      expect(LAZY.some((r) => r.test(`/w/src/fx/props/${f}.ts`)), f).toBe(true);
+      expect(readFileSync(join(ROOT, `src/fx/props/${f}.ts`), "utf8"), f).toMatch(/\naddProps\(PROPS\);\n$/);
+    }
+    expect(readFileSync(join(ROOT, "src/fx/props/index.ts"), "utf8")).not.toMatch(/from "\.\/(meals|beverages|snacks)"/);
+    const groups = (config as unknown as { build: { rolldownOptions: { output: { codeSplitting: { groups: { name: string; test: RegExp; includeDependenciesRecursively?: boolean }[] } } } } }).build.rolldownOptions.output.codeSplitting.groups;
+    const dishes = groups.find((g) => g.name === "dishes")!;
+    expect(dishes.includeDependenciesRecursively).toBe(false);
+    expect(dishes.test.test("/w/src/fx/props/meals.ts")).toBe(true);
+    for (const kind of ["meal.hamburger", "meal.hamburger.piece", "bev.vessel.teacup", "bev.teapot", ...SNACKS.map((x) => kindOf(x))]) expect(hasProp(kind), kind).toBe(true);
+    expect(readFileSync(join(ROOT, "src/main.ts"), "utf8")).toMatch(/\.then\(\(\) => moves\.catch\(\(\) => null\)\)\s+\.then\(\(\) => assemble\(later\(\), add, pause\)\)/);
   });
 });

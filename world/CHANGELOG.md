@@ -49,6 +49,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Drinks.** 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
 - **Documentation.** A production-grade README and documentation in English and Turkish: a user guide, the architecture, the HTTP API and WebSocket protocol, security, updates and releases, and development, with screenshots.
 - **Third-party notices** now credit every music track with its artist, license and source, and About Engram World links to the full notices.
+- **Hair and beards.** All seven hair styles, bald, bun and afro included, and all seven beards, from stubble to a long beard, in six colours. They fit every body and build.
+- **Safer data.** The server makes a daily backup of the world's database and checks it for damage at start. Each world can hold up to 2 GB of files.
+- Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
+- Meals: the engram picks from 123 dishes that suit the time of day, made at the food synthesizer and eaten at the dining table with the right utensils, each dish with its own model.
+- Drinks: 35 cold drinks for thirst, 23 hot drinks at the coffee machine (tea at the samovar, Turkish coffee on hot sand), and red, white or rosé at the wine corner, each made in its own vessel.
+- The engram knows its robots: every note says how many robot bays the house has, how many robots are idle and on a job and where, that the helpers it starts with `agent_run` are these robots, and which robot is its opponent in a duel; `live` names that robot too.
 
 ### Changed
 
@@ -70,6 +76,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - The screen no longer freezes the first time a visual effect is drawn.
 - **What the engram is told** states only facts (where it is, who it is talking with and who sees its answer), never what to do. Its needs read as states, such as "I need the toilet."
 - The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
+- The signs that float over the engram's and the robots' heads (thinking, talking, waiting in line, waiting for approval, asking, an idea, stopping and sleeping) are redrawn as crisp, blocky badges that match the world. They stay readable when you zoom out to the whole house, never cover a robot's task label, and hold still when reduced motion is on. Robot task labels use the same blocky shape.
+- A message to the engram no longer stops what it is doing: a pastime or need it started keeps going while it answers, and its queue stays as it was. Only sleep and a nap wake for a job, and the World's own idle pastimes still give way. A tool that needs the body cuts a long activity, and everything else that was queued then goes on in order; only `stop: true` empties the queue.
+- A need activity that has started counts as done even if it is cut: eating, drinking, a shower, brushing and the toilet meet their need in full, and sleep and exercise give the gain of their whole planned time. One cut on the way there still gives nothing.
+- The world's Collective conversations use BlackShard's words: offers and ratings speak of *your engram*, the block notice and the permission note say where in BlackShard to change them, and credits and dates follow the conversation's language.
+- Engram World is about 1.5 MB smaller: the chat's code highlighter ships only the one colour theme it uses and its JavaScript regex engine, instead of every theme and the Oniguruma engine. Code blocks look the same.
+- Each delivery state of a Collective message in the world explains what happened and what to do, as in BlackShard.
+- The world's Collective conversations look like BlackShard's: the contact frame shows the offer a contact brought, the transcript keeps line breaks and BlackShard's sender line, delivery state and offer notes, a delivered offer links to the message that delivered it, and the rating, report and block controls use BlackShard's layout. Long names and amounts wrap instead of being cut off, and a person without a name shows as their shortened BlackShard ID.
+- The world's approval card matches BlackShard's: **Always allow** says in plain words what it allows (*Always allow “git log” commands*, *Always allow reading files in “Documents”*), and a request to use an app, write to a paid Specter or accept an offer shows its own title, the price that is held and what comes back.
 
 ### Fixed
 
@@ -100,6 +114,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - The engram visibly talks and finishes its shrug before answering.
   - Menus taller than the window scroll, the header fits at 1040 px, and Esc never stops a job behind an open panel.
 - Left facing a wall after an activity, such as putting a book back on the shelf or finishing at the dining table, the engram now walks off at once instead of standing there for a few seconds.
+- A photo in chat no longer leaves a blank gap: it shows while loading, falls back to the saved copy, and offers Try again if it can't load. A photo that fails is noted in the world's log by its number and status only, so the cause can be found.
+- A game-room duel ends only if its own robot leaves; the helpers the engram starts take other robots.
+- Flickering stripes where two surfaces overlapped (planter soil, record sleeves and about 110 other spots) are gone.
+- The engram no longer walks through walls and furniture on the first command after the app starts: idle moves are planned in a few milliseconds instead of up to a second, a walk never starts before the screen hears of it, and a screen that has the engram somewhere else routes it around walls to the new path instead of cutting straight across.
+- The sign-in screen says when the connection's BlackShard profile is signed out, naming the engram when it knows it, instead of "BlackShard can't be reached". It shows that it is waiting and signs you in by itself, with the key you entered or the one the app keeps, as soon as you sign in to that profile in BlackShard; on the Mac it can bring BlackShard forward. "Can't be reached" now means only that nothing answers at the address: an API that is off, a server that isn't BlackShard, a world with no valid key left and BlackShard's other answers each get their own message at sign-in, when a connection moves to a new address and in the panel's tools.
+- In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
+- The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
+- Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
 
 ## [0.0.1]
 

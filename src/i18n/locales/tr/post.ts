@@ -74,7 +74,7 @@ export const post = {
   meta: {
     label: "Nereden geldi",
     sources: { chat: "Sohbetten", api: "API'den", mcp: "MCP'den", collective: "Collective'den", auto: "Sohbetin özeti", migration: "Eski hafızadan", owner: "Senin eklediğin" },
-    actors: { engrave: "Engrave ayırdı", proactive: "Kendiliğinden yazarken", subagent: "Yardımcısı tuttu" },
+    actors: { engrave: "Engrav ayırdı", proactive: "Kendiliğinden yazarken", subagent: "Yardımcısı tuttu" },
     with: (name: string) => `${name} ile`,
     nobody: "Kişiye bağlı değil",
     edited: "Sen düzenledin",
@@ -96,7 +96,7 @@ export const post = {
     title: "Başlık",
     category: "Kategori",
     uncategorized: "Kategorisiz",
-    uncategorizedHint: "Kategorisini ikizin yazarken seçmediyse Engrave seçer.",
+    uncategorizedHint: "Kategorisini ikizin yazarken seçmediyse Engrav seçer.",
     openInArchive: "Arşivde aç",
     openInSnapshot: "Öncesinde aç",
     linked: "Klondan önceki hâli",

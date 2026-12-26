@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::text::Text;
+use crate::text::{Lang, Text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -260,6 +260,33 @@ impl ApprovalState {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalScope {
+    Shell,
+    Read,
+    Write,
+    Screen,
+    App,
+    Pay,
+    Open,
+}
+
+impl ApprovalScope {
+    pub fn parse(text: &str) -> Option<ApprovalScope> {
+        match text {
+            "shell" => Some(ApprovalScope::Shell),
+            "read" => Some(ApprovalScope::Read),
+            "write" => Some(ApprovalScope::Write),
+            "screen" => Some(ApprovalScope::Screen),
+            "app" => Some(ApprovalScope::App),
+            "pay" => Some(ApprovalScope::Pay),
+            "open" => Some(ApprovalScope::Open),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct ActorMove {
     pub actor: String,
@@ -440,6 +467,9 @@ pub struct ApprovalView {
     pub robot: Option<String>,
     pub approval_id: Option<String>,
     pub suggestion: Option<String>,
+    pub scope: Option<ApprovalScope>,
+    pub cwd: Option<String>,
+    pub lang: Lang,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -942,6 +972,11 @@ pub enum ScreenMessage {
     },
     Read {
         conversation_id: i64,
+    },
+    ImageFailed {
+        attachment_id: i64,
+        status: Option<u16>,
+        stalled: bool,
     },
     Snapshot,
 }

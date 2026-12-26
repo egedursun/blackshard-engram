@@ -680,7 +680,15 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     };
     let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
     let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
-    let words = words.unwrap_or(match (t.status.as_str(), t.forced, timed) {
+    let met = t.status == "cut" && kind(&t.kind).is_some_and(|k| matches!(k.class, Class::Need(_)));
+    let status = if met { "met" } else { t.status.as_str() };
+    let words = match words {
+        Some(LifeWords::Interrupted) if met => Some(LifeWords::MetInterrupted),
+        w => w,
+    };
+    let words = words.unwrap_or(match (status, t.forced, timed) {
+        ("met", true, _) => LifeWords::Forced,
+        ("met", false, _) => LifeWords::Done,
         ("done", true, true) => LifeWords::ForcedMinutes,
         ("done", true, false) => LifeWords::Forced,
         ("done", false, true) => LifeWords::Minutes,
@@ -1102,12 +1110,12 @@ mod tests {
         );
         assert_eq!(
             told_as("drink", "grape_juice", "cut", false),
-            ("Üzüm suyu yarıda kaldı.".to_string(), "My grape juice was cut short.".to_string())
+            ("Mutfakta üzüm suyu içtim.".to_string(), "I drank grape juice in the kitchen.".to_string())
         );
         assert_eq!(told_as("coffee", "earl_grey", "cancelled", false).0, "Sıradaki earl grey iptal oldu.");
         let mut t = told("drink", "cut", false, false, 5_000);
         t.variant = Some("ice_tea_yok".into());
-        assert_eq!(told_line(&t, None).unwrap().0, "Su içmek yarıda kaldı.");
+        assert_eq!(told_line(&t, None).unwrap().0, "Su içtim.");
         for b in crate::rules::beverages::COLD {
             let (tr, en) = told_as("drink", b.id, "done", false);
             assert_eq!(tr, format!("Mutfakta {} içtim.", b.tr), "{}", b.id);
@@ -1116,7 +1124,7 @@ mod tests {
             t.variant = Some(b.id.into());
             assert_eq!(
                 told_line(&t, Some(LifeWords::Interrupted)).unwrap().0,
-                format!("Bu iş gelince {} yarıda kaldı.", b.tr)
+                format!("Mutfakta {} içtim; bu iş o sırada geldi.", b.tr)
             );
         }
         for b in crate::rules::beverages::HOT {
@@ -1449,11 +1457,12 @@ mod tests {
                 "Kitap okumak yarıda kaldı.",
                 "Koridor bankında oturdum.",
                 "Sıradaki su içmek iptal oldu.",
-                "Bu iş gelince uyku yarıda kaldı.",
+                "Uyudum; bu iş o sırada geldi.",
                 "Yarım kalan: spor (evren kapandı)."
             ]
         );
         assert_eq!(lines.en[7], "I ate a meal.");
+        assert_eq!(lines.en[11], "I slept; this job came in meanwhile.");
         assert_eq!(lines.en[9], "I sat on a corridor bench.");
         assert_eq!(lines.tr.len(), lines.en.len());
         let closed = note_lines(&NoteFacts::default(), &RULES);

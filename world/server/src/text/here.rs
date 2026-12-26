@@ -221,12 +221,21 @@ pub enum HereWords {
     RobotStanding,
     RobotPlaying,
     RobotUnnamed,
+    RobotBay,
+    Fleet,
+    FleetPlaying,
+    OnJob,
+    OnJobMore,
+    OnJobList,
+    Helpers,
+    OpponentPlaying,
+    OpponentComing,
     HouseMap,
     MapRoom,
     Neighbours,
 }
 
-pub const ALL: [HereWords; 28] = [
+pub const ALL: [HereWords; 37] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -255,6 +264,15 @@ pub const ALL: [HereWords; 28] = [
     HereWords::RobotStanding,
     HereWords::RobotPlaying,
     HereWords::RobotUnnamed,
+    HereWords::RobotBay,
+    HereWords::Fleet,
+    HereWords::FleetPlaying,
+    HereWords::OnJob,
+    HereWords::OnJobMore,
+    HereWords::OnJobList,
+    HereWords::Helpers,
+    HereWords::OpponentPlaying,
+    HereWords::OpponentComing,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -287,6 +305,21 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotStanding => ("duruyor", "standing"),
         HereWords::RobotPlaying => ("{item} başında benimle oynuyor", "playing with me at the {item}"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
+        HereWords::RobotBay => ("Robot {n}", "Robot {n}"),
+        HereWords::Fleet => (
+            "Evdeki robotlar: {bays} robot yuvası; şu an {idle} robot yuvasında boşta, {busy} robot görevde{playing}.",
+            "The robots of the house: {bays} robot bays; right now {idle} idle in their bays and {busy} on a job{playing}.",
+        ),
+        HereWords::FleetPlaying => (", 1 robot da benimle oynuyor", ", and 1 is playing with me"),
+        HereWords::OnJob => ("“{title}” ({room})", "“{title}” ({room})"),
+        HereWords::OnJobMore => ("{count} robot daha", "{count} more"),
+        HereWords::OnJobList => ("Görevdeki robotlar: {robots}.", "Robots on a job: {robots}."),
+        HereWords::Helpers => (
+            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur ve yuvalar boşken yenileri depodan asansörle çıkar.",
+            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, and when the bays are empty new ones come up the lift from storage.",
+        ),
+        HereWords::OpponentPlaying => ("Rakibim: “{robot}”, {item} başında benimle oynuyor.", "My opponent: “{robot}”, playing with me at the {item}."),
+        HereWords::OpponentComing => ("Rakibim: “{robot}”, {item} başına geliyor.", "My opponent: “{robot}”, on the way to the {item}."),
         HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
         HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
         HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),

@@ -167,7 +167,7 @@ A tray or menu bar icon keeps the server running when the window is closed. On L
 2. **Start Engram World.** On first run the setup screen walks through three stages and ticks each step once it is done.
 3. **Connection.** Add a connection, give it a name such as *Home profile*, keep BlackShard's address at `http://127.0.0.1:7731` unless you changed it, and click **Copy for BlackShard**.
 4. **BlackShard.** In BlackShard's Chat settings → API & MCP, turn on the server with its OpenAI-compatible API and MCP server. In Tools, choose **Add service**, switch to **Paste JSON**, paste and save. On the new Engram World card, turn on **Report job and tool steps**.
-5. **Sign in.** In API & MCP → Keys, create a key, leave **Keep conversations** off, copy the whole key (it starts with `bsk_`) and sign in to World with it.
+5. **Sign in.** In API & MCP → Keys, create a key, leave **Keep conversations** off, copy the whole key (it starts with `bsk_`) and sign in to World with it. Next time the app signs you in by itself. If the connection's BlackShard profile is signed out, the sign-in screen says so and lets you in once you sign in to that profile.
 6. **Say hello.** Write to the engram in the panel and watch it walk to the library to search its memory. The **About** button (ⓘ) in the panel's header opens About Engram World, with the guide, the FAQ and the shortcuts.
 
 ## The desktop app
