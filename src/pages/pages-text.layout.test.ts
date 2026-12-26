@@ -178,6 +178,45 @@ describe.each([1040, 1920])("app pages at %ipx", (width) => {
   }, 120_000);
 });
 
+async function failing(page: string, lang: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 1040, height: 900 }, locale: lang === "tr" ? "tr-TR" : "en-US", reducedMotion: "reduce" });
+  await context.addInitScript(() => {
+    const controls = window as unknown as { __failAll?: boolean; __previewFail?: { includes: (cmd: string) => boolean } };
+    controls.__previewFail = { includes: () => controls.__failAll === true };
+  });
+  const tab = await context.newPage();
+  await tab.goto(`${base}?user&page=${page === "account" ? "overview" : "account"}&lang=${lang}`);
+  await tab.waitForSelector("nav");
+  await tab.waitForLoadState("networkidle");
+  await tab.evaluate((next) => {
+    (window as unknown as { __failAll?: boolean }).__failAll = true;
+    window.dispatchEvent(new CustomEvent("blackshard:open-page", { detail: next }));
+  }, page);
+  await tab.waitForTimeout(2500);
+  return tab;
+}
+
+describe("app pages when every call fails", () => {
+  it.each(PAGES.flatMap((page) => ["tr", "en"].map((lang) => [page, lang] as const)))("%s (%s) says what failed instead of showing the bare error", async (page, lang) => {
+    const tab = await failing(page, lang);
+    const bare = await tab.evaluate(() => {
+      const out: string[] = [];
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const el = node.parentElement;
+        if (!el || el.closest("details:not([open])")) continue;
+        const box = el.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0 || getComputedStyle(el).visibility === "hidden") continue;
+        const text = (node.textContent ?? "").trim();
+        if (/^[a-z]+(?:_[a-z0-9]+)+$/.test(text)) out.push(text);
+      }
+      return out;
+    });
+    await tab.context().close();
+    expect(bare).toEqual([]);
+  }, 120_000);
+});
+
 describe("chat settings at 1040px", () => {
   it.each(["tr", "en"])("every tab keeps its labels whole (%s)", async (lang) => {
     const tab = await open("chat", lang, 1040);
