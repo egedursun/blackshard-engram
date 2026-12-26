@@ -683,7 +683,41 @@ pub const ARM_BULK_PERMILLE: u32 = 900;
 pub const HAIR: &str = "hair";
 pub const BEARD: &str = "beard";
 pub const DRESS_ANIM: &str = "wardrobe";
-pub const DRESS_ORDER: [&str; 11] = ["one_piece", "top", "outer", "bottom", "socks", "shoes", HAIR, BEARD, "extra", "head", "eyewear"];
+pub const BODY: &str = "body";
+pub const BUILD: &str = "build";
+pub const SKIN: &str = "skin";
+pub const EYE: &str = "eyes";
+pub const IDENTITY: [&str; 4] = [BODY, BUILD, SKIN, EYE];
+pub const DRESS_ORDER: [&str; 15] = [
+    BODY,
+    BUILD,
+    SKIN,
+    EYE,
+    "one_piece",
+    "top",
+    "outer",
+    "bottom",
+    "socks",
+    "shoes",
+    HAIR,
+    BEARD,
+    "extra",
+    "head",
+    "eyewear",
+];
+pub const BODIES: [Named; 2] = [
+    Named {
+        id: "female",
+        tr: "kadın",
+        en: "female",
+    },
+    Named {
+        id: "male",
+        tr: "erkek",
+        en: "male",
+    },
+];
 pub const DRESS_SWAP_PERMILLE: i64 = 560;
 pub const BROWSE_BEATS: i64 = 2;
 pub const DRESSING: &str = "dressing";
+pub const RESTYLING: &str = "restyling";

@@ -1,0 +1,406 @@
+import type { DayPart } from "../protocol/DayPart";
+
+export type When = "enter" | "loop" | "exit";
+
+export type Once = { kind: "once"; sounds: string[]; when: When; at: number; gain: number; layer: string[] };
+
+export type Every = { kind: "every"; sounds: string[]; gap: [number, number]; first: number; gain: number; layer: string[] };
+
+export type Bed = { kind: "bed"; sound: string; when: When[]; gain: number; fade: number; start: number };
+
+export type Beats = { kind: "beats"; sounds: string[]; times: number[]; len: number; gain: number; layer: string[]; span: number };
+
+export type Cue = Once | Every | Bed | Beats;
+
+const list = (s: string | string[]): string[] => (typeof s === "string" ? [s] : s);
+
+export const once = (sounds: string | string[], when: When, at: number, gain: number, layer: string | string[] = []): Once => ({ kind: "once", sounds: list(sounds), when, at, gain, layer: list(layer) });
+
+export const every = (sounds: string | string[], gap: [number, number], gain: number, first = gap[0] / 2, layer: string | string[] = []): Every => ({ kind: "every", sounds: list(sounds), gap, first, gain, layer: list(layer) });
+
+export const bed = (sound: string, gain: number, when: When[] = ["loop"], fade = 0.8, start = 0): Bed => ({ kind: "bed", sound, when, gain, fade, start });
+
+export const beats = (sounds: string | string[], len: number, times: number[], gain: number, layer: string | string[] = [], span = 0): Beats => ({ kind: "beats", sounds: list(sounds), times, len, gain, layer: list(layer), span });
+
+export const SFX_ROUTE = "/sfx/";
+
+export const SFX_TRIM_MAX = 4;
+
+export const SFX_RULES = {
+  licence: /^(CC0 1\.0|CC BY [34]\.0)$/,
+  hosts: ["freesound.org", "kenney.nl", "opengameart.org", "sonniss.com", "github.com"],
+  synthesised: "synthesised",
+  totalBytes: 30_000_000,
+  idPattern: /^[a-z0-9][a-z0-9-]{0,62}$/,
+  seamDb: 0,
+};
+
+export const SFX = {
+  decodedSeconds: 240,
+  lateSeconds: 0.5,
+  voiceDuck: 0.55,
+  duckSeconds: 0.6,
+  bedFloor: 0.02,
+  restartGap: 0.35,
+  jitter: 0.08,
+  release: 0.12,
+  spanFade: 0.15,
+};
+
+const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${base}-${i + 1}`);
+
+export const STEPS = {
+  moves: ["walk"],
+  wood: pick("step-wood", 4),
+  tile: pick("step-tile", 4),
+  carpet: pick("step-carpet", 4),
+  robot: pick("robot-step", 4),
+  gain: 0.32,
+  robotGain: 0.3,
+  moving: 0.55,
+  planted: 0.12,
+  minGap: 0.22,
+  maxDt: 0.25,
+};
+
+export const SURFACE: Record<"plank" | "tile" | "weave", "wood" | "tile" | "carpet"> = {
+  plank: "wood",
+  tile: "tile",
+  weave: "carpet",
+};
+
+export const ROBOT = {
+  servos: pick("robot-servo", 4),
+  servoGap: [2.5, 6] as [number, number],
+  servoGain: 0.22,
+  stepServo: 0.18,
+};
+
+export const DOORS = {
+  open: "door-open",
+  close: "door-close",
+  gain: 0.4,
+  rising: 1e-3,
+};
+
+export const CAPSULE_SOUND = { sound: "pneumatic-tube", gain: 0.35 };
+
+const play = (sounds: string | string[], gain: number, layer: string | string[] = []) => ({ sounds: typeof sounds === "string" ? [sounds] : sounds, layer: typeof layer === "string" ? [layer] : layer, gain });
+
+export const GAME_SOUNDS = {
+  dart: play("dart-thunk", 0.42),
+  paddle: play("pingpong-hit", 0.36),
+  bounce: play("pingpong-bounce", 0.3),
+  kick: play("foosball-knock", 0.36, "foosball-spin"),
+  flipper: play(["pinball-flipper-1", "pinball-flipper-2"], 0.3),
+  bumper: play("pinball-bumper", 0.3),
+  strike: play(["pool-strike-1", "pool-strike-2"], 0.4),
+  clack: play("pool-clack", 0.34),
+  button: play(["arcade-button-1", "arcade-button-2"], 0.26),
+  tennis: { step: 0.005, clear: 0.04, tail: 1.2 },
+  pool: { step: 1 / 120, span: 6, moved: 0.001 },
+  dedupe: 4000,
+  cache: 64,
+};
+
+export const ITEM_BEDS: Record<string, { sound: string; gain: number }> = {
+  aquarium: { sound: "aquarium-loop", gain: 0.22 },
+  water_wall: { sound: "fountain-loop", gain: 0.3 },
+  fridge: { sound: "fridge-hum", gain: 0.12 },
+};
+
+export const HOUSE_HUM = { sound: "house-hum", gain: 0.1 };
+
+export const ROOM_TONES: Record<string, { sound: string; gain: number }> = {
+  salon: { sound: "tone-quiet", gain: 0.16 },
+  yatak: { sound: "tone-quiet", gain: 0.12 },
+  banyo: { sound: "bath-fan", gain: 0.14 },
+  spor: { sound: "tone-quiet", gain: 0.14 },
+  kutuphane: { sound: "tone-quiet", gain: 0.1 },
+  komuta: { sound: "tone-tech", gain: 0.2 },
+  atolye: { sound: "tone-workshop", gain: 0.16 },
+  robot: { sound: "tone-tech", gain: 0.18 },
+  inceleme: { sound: "tone-tech", gain: 0.14 },
+  gorusme: { sound: "tone-quiet", gain: 0.12 },
+  lab: { sound: "tone-tech", gain: 0.16 },
+  muzik: { sound: "tone-quiet", gain: 0.12 },
+  oyun: { sound: "tone-quiet", gain: 0.14 },
+};
+
+export const ZONE = { fade: 1.5 };
+
+export const OUTDOOR = {
+  room: "teras",
+  air: { sound: "outdoor-air", gain: 0.22 },
+  parts: {
+    morning: { sound: "birds-morning", gain: 0.2 },
+    noon: { sound: "birds-day", gain: 0.16 },
+    evening: { sound: "crickets-evening", gain: 0.16 },
+    night: { sound: "crickets-night", gain: 0.18 },
+  } as Record<DayPart, { sound: string; gain: number }>,
+  fade: 4,
+};
+
+const sitSoft = once("cushion-sit", "enter", 1.4, 0.4);
+const sitHard = once("chair-sit", "enter", 1.4, 0.35);
+const rise = once("cloth", "exit", 0.1, 0.25);
+const pages = every(pick("page-turn", 3), [6, 11], 0.35, 3);
+const close = once("book-close", "exit", 0.4, 0.35);
+const sips = every("sip", [5, 9], 0.3, 2);
+const crunch = every("chew-crunch", [5, 9], 0.28, 3);
+const soft = every("chew-soft", [5, 9], 0.3, 3);
+const clinks = every(pick("cutlery", 3), [2.4, 4.6], 0.3, 0.8);
+const keys = bed("keyboard-loop", 0.26);
+const beeps = every(pick("console-beep", 3), [4, 9], 0.2, 1.5);
+const papers = every("paper", [4, 7], 0.3, 1.2);
+const holo = bed("hologram-hum", 0.18, ["enter", "loop", "exit"], 1.2);
+const tapPhone = every("button", [1.6, 3.4], 0.14, 0.6);
+
+export const MOVE_CUES: Record<string, Cue[]> = {
+  stretch: [once("cloth", "enter", 0.3, 0.25)],
+  "sit_brief.bench": [sitHard, rise],
+  "sit_brief.sofa": [sitSoft, rise],
+  "sit_brief.window_seat": [once("cushion-sit", "enter", 2.4, 0.4), rise],
+  eat: [once("food-synth", "enter", 0.6, 0.3), once("chair-sit", "enter", 10.4, 0.3), clinks, soft, once("cutlery-1", "exit", 0.2, 0.3)],
+  drink: [once("food-synth", "enter", 0.4, 0.3), sips, once("glass-set", "exit", 0.6, 0.35)],
+  sleep: [once("sheets", "enter", 1.6, 0.35), every("sheets", [24, 40], 0.18, 12), once("sheets", "exit", 0.4, 0.35)],
+  shower: [bed("shower-loop", 0.5, ["loop"], 0.6)],
+  brush: [bed("tap-loop", 0.22, ["loop"], 0.4), bed("toothbrush", 0.3, ["loop"], 0.3)],
+  toilet: [once("toilet-flush", "exit", 0.4, 0.4)],
+  "exercise.pull_up": [once("cloth", "enter", 0.6, 0.25), every("cloth", [3, 5], 0.18, 1.5)],
+  "exercise.weights": [once("weights", "enter", 5, 0.35), every("weights", [2.6, 4.2], 0.3, 1.4), once("weights", "exit", 5, 0.35)],
+  "exercise.jump_rope": [bed("jump-rope", 0.32, ["loop"], 0.3)],
+  "exercise.punch_bag": [every("punch-bag", [0.7, 1.3], 0.34, 0.3)],
+  "exercise.treadmill": [bed("treadmill-loop", 0.36, ["enter", "loop", "exit"], 1.4)],
+  cryo_in: [once("cryo-hiss", "enter", 1.6, 0.4)],
+  cryo_out: [once("cryo-hiss", "enter", 0.1, 0.4)],
+  coffee: [once("espresso", "enter", 0.8, 0.42), once("cup-set", "enter", 4.2, 0.3), sips, once("cup-set", "exit", 1.6, 0.3)],
+  snack: [once("fridge-open", "enter", 0.6, 0.35), once("fridge-close", "enter", 3.4, 0.35), once("wrapper", "loop", 0.3, 0.3), crunch],
+  fruit: [every("bite", [5, 8], 0.32, 1), crunch],
+  lounge: [once("cushion-sit", "enter", 1.8, 0.4), rise],
+  spin: [once("chair-sit", "enter", 1.6, 0.35), every("chair-sit", [6, 11], 0.16, 4)],
+  puzzle: [every("puzzle", [3, 6], 0.3, 1)],
+  music: [once("button", "enter", 1.8, 0.3)],
+  plants: [every("spray-bottle", [3, 5], 0.3, 0.8)],
+  handheld: [once("cushion-sit", "enter", 2.2, 0.35), every("handheld-game", [2.8, 5], 0.2, 0.6, "handheld-press")],
+  read: [once("cushion-sit", "enter", 5.2, 0.35), pages, close],
+  "read.bed": [once("sheets", "enter", 4.2, 0.3), pages, close],
+  wine: [once("pour-glass", "enter", 4.4, 0.38), sips, once("glass-set", "exit", 6.8, 0.32)],
+  wardrobe: [once("wardrobe", "enter", 0.83, 0.38), beats("hangers", 2.8, [0.4], 0.3), beats("cloth", 2.8, [1.3], 0.24), once("wardrobe", "exit", 1.74, 0.38)],
+  aquarium: [every("fish-food", [5, 8], 0.28, 1.5)],
+  swing: [bed("swing-creak", 0.24, ["loop"], 0.8)],
+  telescope: [every("telescope-motor", [5, 9], 0.26, 1.2)],
+  laundry: [once("button", "enter", 1, 0.3), bed("washer-loop", 0.34, ["loop", "exit"], 1.6)],
+  chess: [every("chess-piece", [3, 6], 0.32, 1.4)],
+  garden: [sitHard, rise],
+  window_seat: [once("cushion-sit", "enter", 2.4, 0.4), rise],
+  bench: [sitHard, rise],
+  console: [beeps, every("button", [2, 4], 0.18, 1)],
+  planter: [every("watering-can", [5, 8], 0.32, 1)],
+  "nap.sofa": [once("cushion-sit", "enter", 2.6, 0.38), rise],
+  "nap.armchair": [once("cushion-sit", "enter", 2.2, 0.38), rise],
+  "nap.swivel_chair": [once("chair-sit", "enter", 2.2, 0.34), rise],
+  "nap.hanging_chair": [once("cushion-sit", "enter", 2.4, 0.34), rise],
+  "nap.window_seat": [once("cushion-sit", "enter", 3.2, 0.38), rise],
+  tv: [once("cushion-sit", "enter", 3.4, 0.38), once("remote", "enter", 5.6, 0.3), every("remote", [30, 60], 0.24, 20), rise],
+  cigarette: [once("lighter", "enter", 5.4, 0.34)],
+  cigar: [once("cushion-sit", "enter", 3, 0.34), once("lighter", "enter", 9.6, 0.34)],
+  tea: [bed("kettle-loop", 0.22, ["enter", "loop"], 1.4), once("pour-cup", "enter", 2.6, 0.36), every("spoon-stir", [9, 14], 0.28, 2), sips, once("glass-set", "exit", 4.6, 0.32)],
+  turkish_coffee: [bed("simmer-loop", 0.26, ["enter"], 1.2), once("pour-cup", "enter", 9.6, 0.34), sips, once("cup-set", "exit", 5.2, 0.32)],
+  ice_cream: [once("fridge-open", "enter", 1.4, 0.3), once("scoop", "enter", 3, 0.36), once("fridge-close", "enter", 5.4, 0.3), every("chew-soft", [7, 12], 0.22, 2.5)],
+  video_game: [every("handheld-press", [1.2, 2.6], 0.2, 0.8)],
+  arcade: [every("arcade-bleeps", [2.6, 5.5], 0.22, 1.5)],
+  agent_wait: [tapPhone],
+  agent_stop: [once("button", "loop", 0.4, 0.3)],
+  agent_list: [tapPhone],
+  agent_status: [tapPhone],
+  parent_message: [once(CAPSULE_SOUND.sound, "loop", 0.2, 0.3)],
+  agent_message: [once(CAPSULE_SOUND.sound, "loop", 0.2, 0.3)],
+  "artifact_create.typewriter": [bed("typewriter-loop", 0.34, ["loop"], 0.25), every("typewriter-bell", [5, 9], 0.3, 3.15)],
+  "artifact_str_replace.typewriter": [bed("typewriter-loop", 0.32, ["loop"], 0.25), every("typewriter-bell", [6, 10], 0.28, 3)],
+  "artifact_insert.typewriter": [once("paper", "enter", 0.6, 0.3), bed("typewriter-loop", 0.32, ["loop"], 0.25)],
+  "artifact_view.typewriter": [papers],
+  "artifact_list.typewriter": [papers],
+  "artifact_export.typewriter": [once("paper-out", "loop", 0.3, 0.36), papers],
+  "artifact_create.whiteboard": [every("marker", [2.6, 4.4], 0.3, 0.4)],
+  "artifact_str_replace.whiteboard": [every("marker", [2.6, 4.4], 0.3, 0.4)],
+  "artifact_view.whiteboard": [every("marker", [6, 10], 0.18, 3)],
+  "artifact_insert.whiteboard": [every("magnet", [3, 6], 0.3, 0.6), papers],
+  "artifact_list.whiteboard": [papers],
+  "artifact_export.whiteboard": [every("button", [3, 6], 0.24, 0.8)],
+  draw: [bed("pencil", 0.28, ["loop"], 0.4)],
+  compose: [every("synth-keys", [4.5, 8], 0.26, 0.6)],
+  engram_contact: [holo, every("stone", [4, 7], 0.3, 1)],
+  external_mcp: [bed("plasma-hum", 0.28, ["enter", "loop", "exit"], 1.6), beeps],
+  robot_dock_out: [once("robot-undock", "loop", 0, 0.38)],
+  robot_dock_in: [once("robot-dock", "loop", 1.8, 0.38)],
+  robot_lift_up: [once("robot-lift", "loop", 0, 0.34)],
+  robot_lift_down: [once("robot-lift", "loop", 0, 0.34)],
+};
+
+export const FOOD = {
+  families: ["snack", "fruit"],
+  crunch: [
+    "potato_chips", "tortilla_chips", "popcorn", "crackers", "pretzels", "rice_cakes", "peanuts", "almonds", "walnuts", "cashews", "pistachios", "hazelnuts", "mixed_nuts",
+    "sunflower_seeds", "pumpkin_seeds", "roasted_chickpeas", "pickles", "seaweed_snacks", "carrot_sticks", "cucumber_slices", "celery_peanut_butter", "onion_rings", "wafer",
+    "biscuits", "chocolate_chip_cookie", "oat_cookie", "gingerbread", "churros", "hard_candy", "granola_bar", "banana_chips", "apple_chips", "apple", "pear", "watermelon", "coconut",
+  ],
+  soft: [
+    "edamame", "olives", "cheese_cubes", "string_cheese", "beef_jerky", "mozzarella_sticks", "boiled_egg", "chocolate", "dark_chocolate", "chocolate_bar", "macarons", "muffin", "cupcake",
+    "mochi", "marshmallows", "gummy_bears", "lollipop", "caramels", "turkish_delight", "cotton_candy", "pudding", "jelly", "yogurt", "frozen_yogurt", "ice_pop", "protein_bar",
+    "energy_balls", "raisins", "dried_apricots", "dates", "dried_figs", "banana", "orange", "mandarin", "grapes", "strawberries", "blueberries", "raspberries", "cherries", "peach",
+    "apricot", "plum", "kiwi", "pineapple", "mango", "melon", "pomegranate", "fig", "papaya", "passion_fruit", "dragon_fruit", "lychee", "grapefruit",
+  ],
+  crunchy: [once("bite", "loop", 0.3, 0.3), crunch] as Cue[],
+  softly: [soft] as Cue[],
+};
+
+export type Ahead = { enter: number; loop: number; exit: number; cues: Cue[] };
+
+const sit = once("chair-sit", "enter", 1.2, 0.3);
+
+export const AHEAD: Record<string, Ahead> = {
+  face_wash: { enter: 2.8, loop: 6, exit: 2.6, cues: [] },
+  shave: {
+    enter: 7.8,
+    loop: 7,
+    exit: 3.7,
+    cues: [once("foam-can", "enter", 0.7, 0.32), beats("razor", 7, [0.05, 1.45, 3.95, 5.35], 0.3)],
+  },
+  beard_trim: { enter: 3.6, loop: 6, exit: 3.5, cues: [bed("trimmer", 0.28, ["loop"], 0.25)] },
+  hair_comb: { enter: 3, loop: 5, exit: 3.1, cues: [beats("comb", 5, [0.05, 1.5, 2.85], 0.3)] },
+  hair_dry: { enter: 3.6, loop: 6, exit: 3.5, cues: [bed("hair-dryer", 0.3, ["loop"], 0.4)] },
+  face_mask: { enter: 5, loop: 7, exit: 4, cues: [once("jar-open", "enter", 1.6, 0.3), every("cream-rub", [1.8, 2.6], 0.22, 0.4), once("jar-close", "exit", 1.4, 0.3)] },
+  cream: { enter: 4.6, loop: 6, exit: 3.8, cues: [once("jar-open", "enter", 1.47, 0.3), every("cream-rub", [1.8, 2.6], 0.22, 0.4), once("jar-close", "exit", 1.3, 0.3)] },
+  makeup: { enter: 6.4, loop: 8, exit: 5.6, cues: [sit, beats("makeup-brush", 8, [1.1, 2.8, 4.1], 0.24)] },
+  nail_clip: { enter: 5.4, loop: 6, exit: 4.8, cues: [sit, beats("nail-clip", 6, [0.58, 1.58, 2.58, 3.58, 4.58], 0.3)] },
+  nail_polish: { enter: 6.8, loop: 8, exit: 5.2, cues: [sit, once("polish-bottle", "enter", 4.5, 0.26), beats("polish-bottle", 8, [2.2, 4.25], 0.14), once("polish-bottle", "exit", 1.25, 0.26)] },
+  perfume: { enter: 5.4, loop: 6, exit: 4.8, cues: [sit, beats("perfume-spray", 6, [0.66, 1.86, 3.04], 0.3)] },
+  dishes: { enter: 2.2, loop: 6.4, exit: 2.8, cues: [beats("dish-clink", 6.4, [0.9, 5.8], 0.3), beats("sponge-scrub", 6.4, [2.3], 0.3), beats("tap-loop", 6.4, [4.4], 0.26, [], 0.6)] },
+  wipe_table: { enter: 8.271, loop: 5.6, exit: 8.271, cues: [beats("cloth-wipe", 5.6, [0, 0.8, 1.6, 2.4, 3.2, 4.0, 4.8], 0.26)] },
+  make_bed: { enter: 11.796, loop: 6, exit: 12.602, cues: [beats("sheets", 6, [0.8, 2.6], 0.3), beats("pillow", 6, [4.6, 4.9, 5.2], 0.24)] },
+  fold: { enter: 1.2, loop: 6.4, exit: 1.1, cues: [beats("cloth", 6.4, [0.6, 1.8, 3.2, 4.5], 0.24)] },
+  iron: { enter: 2.4, loop: 4.4, exit: 2.1, cues: [beats("iron-glide", 4.4, [0.1, 2.3], 0.26), beats("iron-steam", 4.4, [0.05], 0.18)] },
+  trash: { enter: 32.033, loop: 3, exit: 1.8, cues: [once("trash-bag", "enter", 1.5, 0.3), beats("trash-bag", 3, [0.5], 0.24), beats("bin-lid", 3, [1.75], 0.3)] },
+  sweep: { enter: 22.952, loop: 3.2, exit: 22.952, cues: [beats("broom", 3.2, [0.15, 1.75], 0.3)] },
+  dust: { enter: 21.798, loop: 7.8, exit: 21.798, cues: [every("cloth-wipe", [1.2, 2], 0.2, 0.5)] },
+  mop: { enter: 27.193, loop: 6.8, exit: 27.193, cues: [beats("mop", 6.8, [0.2, 1.4, 2.6, 3.8], 0.3), beats("bucket", 6.8, [4.9], 0.3)] },
+  clean_bathroom: { enter: 10.331, loop: 6.4, exit: 5.855, cues: [once("spray-bottle", "enter", 3.3, 0.3), once("spray-bottle", "enter", 3.8, 0.3), once("spray-bottle", "enter", 4.3, 0.3), beats("scrub-brush", 6.4, [0.5, 1.7, 3.5, 4.5], 0.3)] },
+  windows: { enter: 24.736, loop: 3.2, exit: 24.736, cues: [beats("squeegee", 3.2, [0.05, 1.65], 0.3)] },
+  board_game: { enter: 4.4, loop: 4, exit: 2.6, cues: [beats("chess-piece", 4, [1.6], 0.3)] },
+};
+
+export const FLOWS: Record<string, { sound: string; gain: number; fade: number }> = {
+  face_wash: { sound: "tap-loop", gain: 0.3, fade: 0.25 },
+  shave: { sound: "tap-loop", gain: 0.24, fade: 0.2 },
+};
+
+export const BAR_TAGS: Record<string, { sounds: string[]; gain: number; span: boolean }> = {
+  pour: { sounds: ["pour-glass"], gain: 0.32, span: false },
+  fill: { sounds: ["pour-fizzy"], gain: 0.32, span: false },
+  ice: { sounds: ["ice-glass"], gain: 0.34, span: false },
+  pull: { sounds: ["tap-pull"], gain: 0.3, span: false },
+  release: { sounds: ["tap-pull"], gain: 0.24, span: false },
+  open: { sounds: ["beer-cap"], gain: 0.32, span: false },
+  twist: { sounds: ["cork-twist"], gain: 0.28, span: false },
+  pop: { sounds: ["cork-pop"], gain: 0.34, span: false },
+  shake: { sounds: ["shaker"], gain: 0.32, span: true },
+  stir: { sounds: ["ice-stir"], gain: 0.26, span: true },
+  muddle: { sounds: ["muddle"], gain: 0.3, span: false },
+  blend: { sounds: ["blender"], gain: 0.3, span: true },
+};
+
+export const BAR = { prefix: "bar.", sip: { sounds: ["sip"], gain: 0.3 }, put: { sounds: ["glass-set"], gain: 0.32, at: 1.2 }, quiet: ["garnish", "salt"] };
+
+export type TagCue = { sounds: string[]; gain: number; span: boolean; cut?: boolean; end?: boolean };
+
+export const BEVERAGE_TAGS: Record<string, TagCue> = {
+  dispense: { sounds: ["food-synth"], gain: 0.26, span: false },
+  "hot.dispense": { sounds: ["cup-set"], gain: 0.28, span: false },
+  tap: { sounds: ["pour-glass"], gain: 0.3, span: false, cut: true },
+  pour: { sounds: ["pour-glass"], gain: 0.3, span: false, cut: true },
+  "fizzy.pour": { sounds: ["pour-fizzy"], gain: 0.3, span: false, cut: true },
+  "hot.pour": { sounds: ["pour-cup"], gain: 0.3, span: false, cut: true },
+  water: { sounds: ["pour-cup"], gain: 0.3, span: false, cut: true },
+  ice: { sounds: ["ice-glass"], gain: 0.32, span: false, end: true },
+  twist: { sounds: ["jar-open"], gain: 0.26, span: false },
+  recap: { sounds: ["jar-close"], gain: 0.24, span: false },
+  open: { sounds: ["beer-cap"], gain: 0.28, span: false },
+  "sport.open": { sounds: ["button"], gain: 0.24, span: false },
+  press: { sounds: ["button"], gain: 0.26, span: false },
+  blend: { sounds: ["blender"], gain: 0.28, span: true },
+  shake: { sounds: ["shaker"], gain: 0.28, span: true },
+  shot: { sounds: ["espresso"], gain: 0.34, span: false, cut: true },
+  drip: { sounds: ["espresso"], gain: 0.28, span: false, cut: true },
+  froth: { sounds: ["iron-steam"], gain: 0.2, span: false, cut: true },
+  stir: { sounds: ["spoon-stir"], gain: 0.26, span: false, cut: true },
+  whisk: { sounds: ["spoon-stir"], gain: 0.2, span: false, cut: true },
+};
+
+export const BEVERAGE = {
+  prefixes: ["drink.", "coffee."],
+  fizzy: ["mineral_water", "cola", "diet_cola", "gazoz", "orange_soda", "tonic", "ginger_ale", "kombucha"],
+  quiet: ["straw", "steep"],
+  sip: { sounds: ["sip"], gain: 0.3 },
+  put: { cold: { sounds: ["glass-set"], gain: 0.32 }, hot: { sounds: ["cup-set"], gain: 0.3 } },
+};
+
+export const VARIANTS: Record<string, string> = { eat: "eat", wine: "wine" };
+
+export const INSTRUMENTS: Record<string, { samples: string[]; gain: number; release: number; strum: number }> = {
+  piano: { samples: ["piano-48", "piano-60", "piano-72", "piano-84"], gain: 0.34, release: 0.25, strum: 0 },
+  harp: { samples: ["harp-48", "harp-60", "harp-72"], gain: 0.32, release: 0.6, strum: 0 },
+  guitar: { samples: ["guitar-48", "guitar-60", "guitar-64"], gain: 0.28, release: 0.2, strum: 0.012 },
+  violin: { samples: ["violin-60", "violin-69", "violin-76"], gain: 0.3, release: 0.12, strum: 0 },
+  flute: { samples: ["flute-72", "flute-81"], gain: 0.3, release: 0.1, strum: 0 },
+};
+
+export const SHIFT_MAX = 6;
+
+export const CHORD = { minorRoots: [2, 4, 9], minor: [0, 3, 7], major: [0, 4, 7], octave: 12 };
+
+export const WATCH = { still: 0.0008, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 } };
+
+export const ITEM_CUES: Record<string, Cue[]> = {
+  orb_cabinet: [holo, beeps],
+  orb_bench: [holo, beeps],
+  hologram: [holo, beeps],
+  scan_cabin: [once("scanner", "loop", 0.2, 0.36), every("scanner", [6, 10], 0.3, 6)],
+  light_table: [papers],
+  magnet_board: [every("magnet", [3, 6], 0.3, 0.8)],
+  mail_tube: [once("pneumatic-tube", "loop", 0.2, 0.36), papers],
+  microfilm: [every("film-reel", [4, 7], 0.3, 0.6)],
+  editing_desk: [every("button", [1.6, 3.2], 0.2, 0.4), beeps],
+  dna_helix: [holo, beeps],
+  drawing_table: [papers],
+  synthesizer: [every("synth-keys", [5, 9], 0.22, 1.2), every("button", [2.5, 4.5], 0.16, 0.5)],
+  in_place: [tapPhone],
+  kanban: [every("paper", [3, 5], 0.3, 0.6)],
+  switch_panel: [every("switch-click", [2.5, 4.5], 0.3, 0.5)],
+  robot_station: [keys, beeps],
+  hacker_station: [keys, beeps],
+  obsidian_table: [holo, beeps],
+};
+
+export const SILENT = [
+  "idle",
+  "think",
+  "talk",
+  "queue",
+  "approval",
+  "answer_wait",
+  "error",
+  "denied",
+  "stopped",
+  "engram_reply",
+  "yawn",
+  "look_around",
+  "hands_in_pockets",
+  "stargaze",
+  "mirror",
+  "planet",
+  "gallery",
+  "water_wall",
+  "showcase",
+  "sculpture",
+];

@@ -45,6 +45,28 @@ describe("the activity log names what a dressing changed", () => {
   });
 });
 
+describe("a change of body, build, skin or eyes is told as a change of look", () => {
+  const IDENTITY = [
+    { part: "body", was: null, now: "female" },
+    { part: "build", was: "medium", now: "large" },
+    { part: "skin", was: { name: "light", tone: null }, now: { name: "tan", tone: null } },
+    { part: "eyes", was: { name: "black", tone: null }, now: { name: "green", tone: null } },
+  ];
+
+  it("names the new body, build, skin and eyes in both languages", () => {
+    expect(storyOf(record(IDENTITY, "done"), "tr")).toBe("Beden: kadın, iri · Ten: esmer · Göz: yeşil");
+    expect(storyOf(record(IDENTITY, "done"), "en")).toBe("Body: female, large · Skin: tan · Eyes: green");
+    expect(storyOf(record([IDENTITY[1], ...SWEATER.slice(0, 1)], "done"), "en")).toBe("Body: large · Got dressed: red sweater");
+  });
+
+  it("says it is changing its look while running and started when cut, and getting dressed once clothes change too", () => {
+    expect(storyOf(record(IDENTITY, "running"), "tr")).toBe("Görünüşünü değiştiriyor");
+    expect(storyOf(record(IDENTITY, "running"), "en")).toBe("Changing its look");
+    expect(storyOf(record(IDENTITY, "cut"), "en")).toBe("Started changing its look");
+    expect(storyOf(record([...IDENTITY, SWEATER[0]], "running"), "en")).toBe("Getting dressed");
+  });
+});
+
 describe("the status card says Getting dressed only during a dressing run", () => {
   const ready: Presence = { ...EMPTY, ready: true, open: true };
   const env = (event: ServerEvent): ServerEnvelope => ({ seq: 1, server_time: 1, event });
@@ -63,6 +85,13 @@ describe("the status card says Getting dressed only during a dressing run", () =
   it("while walking to the wardrobe and while dressing, in both languages", () => {
     expect(doingOf(reduce(ready, env(state(true))), "tr").text).toBe("Giyiniyor");
     expect(doingOf(reduce(ready, env(start(true))), "en").text).toBe("Getting dressed");
+  });
+
+  it("and says Changing its look when only the body, skin, eyes, hair or beard change", () => {
+    const restyle: ServerEvent = { type: "animation_start", actor: "agent", animation: "wardrobe", item: "wardrobe_1", start: 1, first_cycle_ms: 1, dress: { beats: [{ slots: ["body"], look: { build: "medium" } as never }, { slots: ["hair"], look: { build: "medium" } as never }] } };
+    expect(doingOf(reduce(ready, env(restyle)), "tr").text).toBe("Görünüşünü değiştiriyor");
+    const walking = { ...(state(true) as object), restyle: true } as ServerEvent;
+    expect(doingOf(reduce(ready, env(walking)), "en").text).toBe("Changing its look");
   });
 
   it("and keeps Picking something to wear for an idle browse", () => {

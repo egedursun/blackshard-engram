@@ -1266,7 +1266,12 @@ async fn each_job_start_note_opens_with_where_the_agent_is_what_it_does_and_what
     let second = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
     let here = note.split("\n\n").nth(1).unwrap_or_default();
-    assert!(here.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\nŞu an duş alıyorum.\n"), "{note}");
+    let (first, rest) = here.split_once('\n').unwrap_or_default();
+    assert!(
+        first.starts_with("Şu an duş alıyorum (başladı ") && first.ends_with(").") && !first.contains('·'),
+        "{note}"
+    );
+    assert!(rest.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\n"), "{note}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 
@@ -1365,6 +1370,41 @@ async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engin
     let tipsy = note(&sc.fake.job_start(&second).await.unwrap());
     assert!(tipsy.contains("\nÇakırkeyfim.\n"), "{tipsy}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_engram_changes_its_body_type_at_the_wardrobe_and_the_screen_shows_that_body() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let (_, before) = get(&sc, "/api/settings").await;
+    assert_eq!(before["shown_body"], "female", "{before}");
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let wear = json!({ "body": "male", "build": "slim", "skin": "dark", "eyes": "hazel" });
+    let answer = ask(&sc, &first, json!({ "activities": [{ "type": "wardrobe", "wear": wear }] })).await;
+    assert_eq!(answer["activities"][0]["body"], "erkek, ince", "{answer}");
+    assert_eq!(answer["activities"][0]["skin"], "koyu", "{answer}");
+    assert_eq!(answer["activities"][0]["eyes"], "ela", "{answer}");
+    let (bad, refused) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "wardrobe", "wear": { "build": "huge" } }] }), &first)
+        .await;
+    assert!(bad, "{refused}");
+    eventually("the change ends", || {
+        sc.w.activity(sc.world).into_iter().any(|a| a.name == "wardrobe" && a.status == "done")
+    })
+    .await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let (_, settings) = get(&sc, "/api/settings").await;
+    assert_eq!(
+        (settings["body"].as_str(), settings["shown_body"].as_str()),
+        (Some("male"), Some("male")),
+        "{settings}"
+    );
+    assert_eq!(settings["looks"]["male"]["build"], "slim");
+    assert_eq!(settings["looks"]["male"]["skin"]["name"], "dark");
+    assert_eq!(settings["looks"]["male"]["eyes"]["name"], "hazel");
+    assert_eq!(settings["looks"]["male"]["outer"]["piece"], "jacket", "the clothes stay on");
 }
 
 #[tokio::test(flavor = "multi_thread")]
