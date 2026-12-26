@@ -23,6 +23,15 @@ describe("World speaks of its agent, not of BlackShard's digital twin", () => {
   });
 });
 
+describe("World calls its character the engram everywhere", () => {
+  it("never says ajan, the agent or your agent in the screen's strings, in either language", () => {
+    const found = [...files(join(root, "src")), join(root, "index.html")].flatMap((f) =>
+      (readFileSync(f, "utf8").match(/(?<![\p{L}])ajan\p{L}*|\b(the|your) agent('s)?\b|\bagent's note\b/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
 describe("World uses BlackShard's words for the same things", () => {
   it("says Etkinlik as BlackShard does, never Aktivite, anywhere in the screen's strings", () => {
     const found = [...files(join(root, "src")), join(root, "index.html")].flatMap((f) => (readFileSync(f, "utf8").match(/aktivite\p{L}*/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`));

@@ -89,7 +89,7 @@ describe("background work above the composer", () => {
     const dialog = r.$("[data-job-dialog]")!;
     expect(dialog.getAttribute("data-job-source")).toBe("seen");
     expect(r.$("[data-job-output]")!.textContent).toBe("görülen çıktı\n");
-    expect(dialog.textContent).toContain("Ajanın okuduğu çıktı");
+    expect(dialog.textContent).toContain("Engramın okuduğu çıktı");
     expect(await seriousViolations(dialog)).toEqual([]);
   });
 
@@ -156,7 +156,7 @@ describe("the agent's own tasks", () => {
     expect(calls.filter((c) => c.path === "/api/tasks/t1/status").at(-1)?.body).toEqual({ status: "open" });
     expect(within(dialog).queryByRole("button", { name: "İptal et: Faturayı öde" })).toBeNull();
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "İptal et: Raporu bitir" })));
-    expect(r.$("[data-confirm-stop=task]")!.textContent).toContain("“Raporu bitir” iptal edilir ve ajan artık bunun için çalışmaz.");
+    expect(r.$("[data-confirm-stop=task]")!.textContent).toContain("“Raporu bitir” iptal edilir ve engram artık bunun için çalışmaz.");
     await act(async () => fireEvent.click(r.$("[data-confirm-stop-action]")!));
     await settle();
     expect(calls.filter((c) => c.path === "/api/tasks/t1/status").at(-1)?.body).toEqual({ status: "cancelled" });

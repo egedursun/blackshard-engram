@@ -53,9 +53,9 @@ describe("the shared panel primitives", () => {
   });
 
   it("shows an empty state with its icon, words and action, small inside lists", () => {
-    const { container } = render(<EmptyState compact data-x icon={ListChecks} title="Henüz görev yok" body="Ajan bir görev üstlendiğinde burada görünür." action={<button type="button">Ekle</button>} />);
+    const { container } = render(<EmptyState compact data-x icon={ListChecks} title="Henüz görev yok" body="Engram bir görev üstlendiğinde burada görünür." action={<button type="button">Ekle</button>} />);
     const root = container.firstElementChild as HTMLElement;
     expect([root.hasAttribute("data-empty"), root.hasAttribute("data-x"), root.getAttribute("role")]).toEqual([true, true, "status"]);
-    expect(root.textContent).toBe("Henüz görev yokAjan bir görev üstlendiğinde burada görünür.Ekle");
+    expect(root.textContent).toBe("Henüz görev yokEngram bir görev üstlendiğinde burada görünür.Ekle");
   });
 });

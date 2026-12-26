@@ -840,17 +840,17 @@ function Activity({ onClose }: { onClose: () => void }) {
       className="fixed top-4 bottom-4 left-4 z-40 flex w-[calc(100%-var(--panel-w)-32px)] max-w-[1280px] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl backdrop-blur-xl motion-reduce:animate-none"
     >
       <FloatingLayerContext.Provider value={layer}>
-        <div data-activity-head className="flex shrink-0 items-start gap-3.5 border-b border-border/70 px-6 pt-5 pb-4">
+        <div data-activity-head className="flex shrink-0 flex-wrap items-start gap-x-3.5 gap-y-3 border-b border-border/70 px-6 pt-5 pb-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
-            <History className="size-[18px]" />
+            <History className="size-[18px]" aria-hidden="true" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[18rem]">
             <h2 id="activity-title" className="text-[17px] font-semibold tracking-tight text-foreground">
               {say("activityTitle", lang)}
             </h2>
             <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{say("activityBody", lang)}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-3 pt-1">
+          <div className="ml-auto flex shrink-0 items-center gap-3 pt-1">
             <div data-idle className="flex items-center gap-2 rounded-lg bg-background/40 py-1.5 pr-2.5 pl-2 ring-1 ring-inset ring-border/60">
               <Toggle checked={filters.idle} onChange={(v) => set({ idle: v })} label={say("idleShow", lang)} />
               {hidden > 0 && (

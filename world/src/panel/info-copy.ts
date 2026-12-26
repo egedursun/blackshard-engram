@@ -2,7 +2,6 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -43,7 +42,7 @@ export type InfoCopy = {
     houseSection: Section;
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
-    rooms: Record<RoomKey, { name: string; body: string }>;
+    rooms: Record<string, string>;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -87,7 +86,7 @@ const TR_FAQ: FaqItem[] = [
   { category: "general", q: "Engram World nedir?", a: "Engram World, engramının evidir: BlackShard'ın yanında çalışan, engramını yaşarken ve çalışırken izlediğin, onunla konuştuğun ayrı bir uygulama. Engram bir araç kullanınca karakteri izometrik bir uzay istasyonunda o aracın eşyasına yürür, araç o an çalışır.", tags: "nedir ne işe yarar engram ev istasyon tanıtım" },
   { category: "general", q: "BlackShard ile ilişkisi ne?", a: "Evren engrama bir beden ve bir ev verir, aklı BlackShard'da kalır. Evren model çalıştırmaz, kişilik ya da asıl hafıza tutmaz, araç onayı vermez, robot ya da tetikleyici yürütmez; bunların hepsi BlackShard'dadır. Evren bedeni, eşyaları, ihtiyaçları, oyalanmaları, etkinlik kaydını, kendi sohbetlerini ve özetlerini, kendiliğinden uyanmayı ekler.", tags: "blackshard fark ilişki model hafıza kişilik onay robot tetikleyici" },
   { category: "general", q: "BlackShard kapalıyken çalışır mı?", a: "Hayır. Cevaplar BlackShard'ın API'sinden gelir. Evren BlackShard'a 10 saniyede bir yoklama yollar; 30 saniye cevap gelmezse o bağlantıdaki evrenler, ekran açık olsa da kapalı sayılır ve panelde nedeni yazar.", tags: "kapalı çevrimdışı bağlantı yok cevap vermiyor yoklama" },
-  { category: "setup", q: "“İş ve araç adımlarını bildir” anahtarı ne işe yarar?", a: "BlackShard her işin ve aracın adımlarını evrene bu izinle bildirir; karakterin yürümesi, aracın varınca çalışması ve evrenin ajana verdiği not buna bağlıdır. Kapalıyken sohbet, ihtiyaçlar, zorunlu etkinlikler ve oyalanmalar çalışır ama araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse izin kendiliğinden kapanır, kartta yeniden aç.", tags: "kanca hook iş araç adımları bildir izin anahtar uyarı" },
+  { category: "setup", q: "“İş ve araç adımlarını bildir” anahtarı ne işe yarar?", a: "BlackShard her işin ve aracın adımlarını evrene bu izinle bildirir; karakterin yürümesi, aracın varınca çalışması ve evrenin engrama verdiği not buna bağlıdır. Kapalıyken sohbet, ihtiyaçlar, zorunlu etkinlikler ve oyalanmalar çalışır ama araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse izin kendiliğinden kapanır, kartta yeniden aç.", tags: "kanca hook iş araç adımları bildir izin anahtar uyarı" },
   { category: "setup", q: "“Kime ait” alanını doldurmam gerekiyor mu?", a: "Kendin için gerekmez, boş kalabilir. Başka biri kendi anahtarıyla girecekse onu “Kime ait”ten seç: engram kiminle konuştuğunu bilir ve aynı kişiye sonradan verilen yeni anahtar da aynı evreni açar. Kimse seçilmezse evren o anahtara bağlı kalır.", tags: "kime ait kişi anahtar sahibi person başka biri" },
   { category: "setup", q: "“Sohbetleri sakla” neden kapalı kalmalı?", a: "Evren kendi sohbetlerini kendisi saklar. Açık olursa aynı sohbetler BlackShard'da ikinci kez saklanır.", tags: "sohbetleri sakla anahtar ayar iki kez" },
   { category: "setup", q: "Gizli başlığı kaybettim, ne yapmalıyım?", a: "Gizli kısım yalnızca bir kez gösterilir. Evren ayarları → Sunucu ve bağlantılar'da yenisini üret. Eskisi hemen geçersiz olur; yenisini BlackShard'daki Engram World kartının “Başlıklar” alanına gir.", tags: "gizli başlık secret kayıp yenile header" },
@@ -266,23 +265,24 @@ const tr: InfoCopy = {
     },
     roomsSection: {
       kicker: "Ev",
-      title: "On üç oda, tek istasyon",
-      body: "Yaklaşık 54 x 31 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+      title: "{n} oda, tek istasyon",
+      body: "Yaklaşık {v} metrelik, tek katlı bir uzay istasyonu. Oda oda ve koridor koridor, engramın orada kullandığı eşyalarla.",
     },
     rooms: {
-      library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
-      review: { name: "İnceleme", body: "Gelen dosyalar, belgeler, görseller ve kayıtlar" },
-      command: { name: "Komuta", body: "Kabuk, web, görevler, tetikleyiciler ve dış servisler" },
-      workshop: { name: "Atölye", body: "Yazı, plan, çizim ve şarkı" },
-      lab: { name: "Laboratuvar", body: "Kendi yüzüne, bedenine ve DNA'sına bakmak" },
-      meeting: { name: "Görüşme", body: "Obsidian Collective'teki engramlarla buluşmalar" },
-      salon: { name: "Salon", body: "Yemek, su ve oyalanmaların çoğu" },
-      bedroom: { name: "Yatak odası", body: "Uyku, kriyo kapsülü ve sakin oyalanmalar" },
-      bath: { name: "Banyo", body: "Duş, diş ve tuvalet" },
-      gym: { name: "Spor odası", body: "Hareket ihtiyacı; burada oyalanma yoktur" },
-      robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
-      music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
-      terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
+      salon: "Yemek, su ve oyalanmaların çoğu",
+      yatak: "Uyku, kriyo kapsülü ve sakin oyalanmalar",
+      banyo: "Duş, diş ve tuvalet",
+      spor: "Hareket ihtiyacı; burada oyalanma yoktur",
+      kutuphane: "Hafızada arama, anı saklama ve kişiler",
+      komuta: "Kabuk, web, görevler, tetikleyiciler ve dış servisler",
+      atolye: "Yazı, plan, çizim ve şarkı",
+      robot: "Yardımcıların yuvaları ve robot istasyonu",
+      inceleme: "Gelen dosyalar, belgeler, görseller ve kayıtlar",
+      gorusme: "Obsidian Collective'teki engramlarla buluşmalar",
+      lab: "Kendi yüzüne, bedenine ve DNA'sına bakmak",
+      muzik: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda",
+      teras: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası",
+      koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -372,7 +372,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "general", q: "What is Engram World?", a: "Engram World is your engram's home: a separate app beside BlackShard where you watch your engram live and work, and talk to it. When the engram uses a tool, its character walks to that tool's item in an isometric space station, and the tool runs on arrival.", tags: "what is it purpose engram home station introduction" },
   { category: "general", q: "How is it related to BlackShard?", a: "The world gives the engram a body and a home; its mind stays in BlackShard. The world runs no model, keeps no persona or real memory, gives no tool approvals and runs no robots or triggers; all of that stays in BlackShard. It adds the body, items, needs, pastimes, the activity log, its own conversations and summaries, and waking on its own.", tags: "blackshard difference relation model memory persona approval robot trigger" },
   { category: "general", q: "Does it work while BlackShard is closed?", a: "No. Answers come from BlackShard's API. The world checks on BlackShard every 10 seconds; after 30 seconds without an answer, the worlds on that connection count as closed even with a screen open, and the panel says why.", tags: "closed offline no connection not answering check" },
-  { category: "setup", q: "What does “Report job and tool steps” do?", a: "With this permission BlackShard reports every job and tool step to the world; the character's walk, the tool running on arrival and the note the world gives the agent all depend on it. While it's off, chat, needs, urgent activities and pastimes still work, but tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again on the card.", tags: "hook report job tool steps permission switch warning" },
+  { category: "setup", q: "What does “Report job and tool steps” do?", a: "With this permission BlackShard reports every job and tool step to the world; the character's walk, the tool running on arrival and the note the world gives the engram all depend on it. While it's off, chat, needs, urgent activities and pastimes still work, but tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again on the card.", tags: "hook report job tool steps permission switch warning" },
   { category: "setup", q: "Do I have to fill in “Belongs to”?", a: "Not for yourself; it can stay empty. If someone else will sign in with their own key, choose them under “Belongs to”: the engram knows who it's talking to, and a new key given to the same person later opens the same world. With nobody chosen, the world stays tied to that key.", tags: "belongs to person key owner someone else" },
   { category: "setup", q: "Why should “Keep conversations” stay off?", a: "The world keeps its own conversations. With it on, the same conversations would be stored a second time in BlackShard.", tags: "keep conversations key setting twice" },
   { category: "setup", q: "I lost the secret header. What now?", a: "The secret part is shown only once. Make a new one in World settings → Server and connections. The old one stops working at once; enter the new one under “Headers” on the Engram World card in BlackShard.", tags: "secret header lost renew" },
@@ -551,23 +551,24 @@ const en: InfoCopy = {
     },
     roomsSection: {
       kicker: "The house",
-      title: "Thirteen rooms, one station",
-      body: "A single-storey space station of about 54 by 31 metres. Room by room, with the items the engram uses there.",
+      title: "{n} rooms, one station",
+      body: "A single-storey space station of about {v} metres. Room by room and corridor by corridor, with the items the engram uses there.",
     },
     rooms: {
-      library: { name: "Library", body: "Searching memory, saving memories and people" },
-      review: { name: "Review", body: "Received files, documents, images and recordings" },
-      command: { name: "Command", body: "Shell, web, tasks, triggers and outside services" },
-      workshop: { name: "Workshop", body: "Writing, plans, drawing and songs" },
-      lab: { name: "Laboratory", body: "Looking at its own face, body and DNA" },
-      meeting: { name: "Meeting", body: "Meetings with engrams on Obsidian Collective" },
-      salon: { name: "Lounge", body: "Food, water and most pastimes" },
-      bedroom: { name: "Bedroom", body: "Sleep, the cryo capsule and quiet pastimes" },
-      bath: { name: "Bathroom", body: "Shower, teeth and toilet" },
-      gym: { name: "Gym", body: "The movement need; there are no pastimes here" },
-      robots: { name: "Robots", body: "The helpers' bays and the robot station" },
-      music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
-      terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
+      salon: "Food, water and most pastimes",
+      yatak: "Sleep, the cryo capsule and quiet pastimes",
+      banyo: "Shower, teeth and toilet",
+      spor: "The movement need; there are no pastimes here",
+      kutuphane: "Searching memory, saving memories and people",
+      komuta: "Shell, web, tasks, triggers and outside services",
+      atolye: "Writing, plans, drawing and songs",
+      robot: "The helpers' bays and the robot station",
+      inceleme: "Received files, documents, images and recordings",
+      gorusme: "Meetings with engrams on Obsidian Collective",
+      lab: "Looking at its own face, body and DNA",
+      muzik: "A room for music in the east wing, with a listening corner",
+      teras: "A glass-domed observation terrace looking out on the stars and the planet",
+      koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
