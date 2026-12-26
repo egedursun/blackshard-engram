@@ -222,7 +222,7 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
   const pool: Pool = instanced(arrow(TINTABLE, "arrow.proto"), (m) => (m as THREE.MeshStandardMaterial).color?.getHex() === 0xffffff, B.arrows, "arrow");
   for (const m of pool.mesh) scene.add(m);
   const flat = (g: THREE.Object3D, name: string) => flatten(g, name);
-  const viewBow: BowRig = createBow({ soft: true, ghost: true, flat });
+  const viewBow: BowRig = createBow({ soft: true, ghost: true, arm: false, flat });
   const viewHand = flatten(bowHand(tones.mine), "bow.hand");
   viewBow.group.add(viewHand);
   const holder = new THREE.Group();

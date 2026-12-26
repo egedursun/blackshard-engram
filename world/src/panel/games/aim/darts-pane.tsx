@@ -519,16 +519,16 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
             <p className="text-xs text-white/80">{w.bustSub}</p>
           </div>
         )}
-        {aiming && <Meter label={w.power} sweet={DART_INPUT.sweet} fill={(el) => {
+        {aiming && <Meter className="left-3 right-[42%]" label={w.power} sweet={DART_INPUT.sweet} fill={(el) => {
               meterFill.current = el;
             }} zone={(el) => {
               meterZone.current = el;
             }} />}
-        <div data-visit className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-center gap-1.5">
+        <div data-visit className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
           {[0, 1, 2].map((i) => {
             const h = visitHits[i];
             return (
-              <span key={i} data-slot={i} className={cn("min-w-20 px-2 py-1 text-center font-mono text-sm font-semibold ring-1", h ? (visitBy === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15", h && i === visitHits.length - 1 && "outline-2 outline-offset-1 outline-warning/70")}>
+              <span key={i} data-slot={i} className={cn("min-w-[4.5rem] px-2 py-1 text-center font-mono text-sm font-semibold ring-1", h ? (visitBy === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15", h && i === visitHits.length - 1 && "outline-2 outline-offset-1 outline-warning/70")}>
                 {h ? `${label(h, w)} · ${h.points}` : "–"}
               </span>
             );

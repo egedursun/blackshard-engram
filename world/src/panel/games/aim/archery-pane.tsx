@@ -576,7 +576,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
         {callout && (
           <div key={callout.key} data-pop className={cn("pointer-events-none absolute inset-x-0 top-12 animate-result-in text-center drop-shadow motion-reduce:animate-none", callout.tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")}>
             <span className="text-5xl font-extrabold tracking-tight">{callout.text}</span>
-            <small className="block text-[11px] font-semibold tracking-wide text-white/85 uppercase">{callout.sub}</small>
+            <small className="block text-xs font-semibold text-white/85">{callout.sub}</small>
           </div>
         )}
         {banner && <div data-banner className="pointer-events-none absolute inset-x-10 top-1/3 bg-black/75 px-4 py-2.5 text-center text-lg font-extrabold text-white ring-1 ring-white/20">{banner}</div>}
@@ -630,7 +630,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       </div>
       {over && winner && <p data-result-detail className="text-xs text-muted-foreground">{fillIn(winner === "owner" ? w.wonMatch : w.lostMatch, { name, a: Math.max(card.points[0], card.points[1]), b: Math.min(card.points[0], card.points[1]) })}</p>}
       <div className="flex items-center justify-between text-[10.5px]">
-        <span className="font-semibold tracking-wide text-muted-foreground uppercase">{card.off ? w.shootOff : `${fillIn(w.setN, { n: setNo })} · ${fillIn(w.arrowOf, { n: arrowNo, of: view.arrows })}`}</span>
+        <span className="font-medium text-muted-foreground">{card.off ? w.shootOff : `${fillIn(w.setN, { n: setNo })} · ${fillIn(w.arrowOf, { n: arrowNo, of: view.arrows })}`}</span>
         <span className="text-muted-foreground">{fillIn(w.firstTo, { n: view.to_win })}</span>
       </div>
       <SetTable card={card} w={w} name={name} arrows={view.arrows} />

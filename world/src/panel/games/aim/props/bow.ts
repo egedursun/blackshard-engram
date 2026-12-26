@@ -103,7 +103,7 @@ export function nockAt(draw: number): THREE.Vector3 {
   return new THREE.Vector3(0, B.rest.y + 0.006, B.brace + (full - B.brace) * draw);
 }
 
-export function bow(o: { draw?: number; nock?: THREE.Vector3; arrowTone?: string | null; sight?: boolean; stabiliser?: boolean; ghost?: boolean; soft?: boolean; strings?: boolean; lod?: boolean } = {}): Bow {
+export function bow(o: { draw?: number; nock?: THREE.Vector3; arrowTone?: string | null; sight?: boolean; arm?: boolean; stabiliser?: boolean; ghost?: boolean; soft?: boolean; strings?: boolean; lod?: boolean } = {}): Bow {
   const g = new THREE.Group();
   g.name = "bow";
   const full = B.draw - 0.044;
@@ -131,7 +131,7 @@ export function bow(o: { draw?: number; nock?: THREE.Vector3; arrowTone?: string
     put(g, G.bev(0.008, 0.014, 0.014, 0.002), dark, [0.012, sv.y, -0.07], { name: "bow.sight" });
     put(g, G.bev(0.007, 0.009, sv.reach, 0.0015), dark, [0.012, sv.y, -0.07 - sv.reach / 2], { name: "bow.sight" });
     put(g, G.bev(0.006, 0.12, 0.008, 0.0015), dark, [0.012, sv.y - 0.02, -0.07 - sv.reach], { name: "bow.sight" });
-    put(g, G.bev(Math.abs(sv.x - 0.012) - 0.012, 0.0024, 0.004, 0.0008), dark, [0.012 + (sv.x - 0.012) / 2 + 0.006, pin.y, pin.z], { name: "bow.sight" });
+    if (o.arm ?? true) put(g, G.bev(Math.abs(sv.x - 0.012) - 0.012, 0.0024, 0.004, 0.0008), dark, [0.012 + (sv.x - 0.012) / 2 + 0.006, pin.y, pin.z], { name: "bow.sight" });
     const o2 = sv.aperture;
     const t = 0.0009;
     for (const [w, h, x, y] of lod ? [] : [
@@ -174,12 +174,12 @@ export type BowRig = {
 
 export const BOW_STATES = [0, 1 / 3, 2 / 3, 1];
 
-export function createBow(o: { arrowTone?: string | null; sight?: boolean; stabiliser?: boolean; ghost?: boolean; soft?: boolean; lod?: boolean; flat?: (g: THREE.Object3D, name: string) => THREE.Object3D } = {}): BowRig {
+export function createBow(o: { arrowTone?: string | null; sight?: boolean; arm?: boolean; stabiliser?: boolean; ghost?: boolean; soft?: boolean; lod?: boolean; flat?: (g: THREE.Object3D, name: string) => THREE.Object3D } = {}): BowRig {
   const group = new THREE.Group();
   group.name = "bow.rig";
   const flat = o.flat ?? ((g: THREE.Object3D) => g);
   const states = BOW_STATES.map((k) => {
-    const b = bow({ draw: k, arrowTone: null, sight: o.sight, stabiliser: o.stabiliser, soft: o.soft, lod: o.lod, strings: false });
+    const b = bow({ draw: k, arrowTone: null, sight: o.sight, arm: o.arm, stabiliser: o.stabiliser, soft: o.soft, lod: o.lod, strings: false });
     const shown = flat(b.group, `bow.state${k.toFixed(2)}`);
     shown.visible = false;
     group.add(shown);

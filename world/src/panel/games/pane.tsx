@@ -228,7 +228,7 @@ function Score({ game }: { game: GameView }) {
   const series = game.kind === "tavla" ? w.seriesPoints : w.seriesGames;
   return (
     <div data-score className="flex items-center justify-center gap-3 bg-background/40 px-3 py-2 ring-1 ring-border/70" aria-label={`${w.score}: ${series}`}>
-      <span data-score-label className="mr-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{series}</span>
+      <span data-score-label className="mr-1 text-xs font-medium text-muted-foreground">{series}</span>
       <span className="text-xs text-muted-foreground">{w.you}</span>
       <span className="text-lg font-semibold tabular-nums text-foreground">{s.owner}</span>
       <span className="text-muted-foreground">–</span>
@@ -289,7 +289,7 @@ function LastGame({ game }: { game: GameView }) {
     <section data-last-game className="mt-5 flex items-center gap-3 bg-background/40 px-3 py-2.5 ring-1 ring-border/70">
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{w.lastGame} · {w.kind[game.kind]}</p>
+        <p className="text-xs font-medium text-muted-foreground">{w.lastGame} · {w.kind[game.kind]}</p>
         <p className="truncate text-sm text-foreground">{head} · {end}</p>
       </div>
       <Button variant="ghost" size="sm" onClick={() => store.show("game")} data-action="review-last">
@@ -366,11 +366,11 @@ function Picker({ again }: { again: boolean }) {
       {kind === "darts" && <DartStartChoice value={dartStart} onChange={setDartStart} />}
       <div role="radiogroup" aria-label={w.pick} className="space-y-3">
         <div>
-          <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{w.boardGames}</h4>
+          <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{w.boardGames}</h4>
           <div className="grid grid-cols-3 gap-2">{BOARD_KINDS.map(card)}</div>
         </div>
         <div>
-          <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{w.skillGames}</h4>
+          <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{w.skillGames}</h4>
           <div className="grid grid-cols-2 gap-2">{SKILL_KINDS.map(card)}</div>
         </div>
       </div>
