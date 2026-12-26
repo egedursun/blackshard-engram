@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { G, M, mat, put, type V3 } from "../../items/kit";
 import { MEALS, SERVED, type Family, type Meal, type Utensil } from "../../items/meals";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const MEAL_PROP = {
   plate: { r: 0.12, floor: 0.011 },
@@ -2180,3 +2181,5 @@ export const PROPS: Record<string, PropBuild> = {
 };
 
 export const ALL_MEALS = MEALS;
+
+addProps(PROPS);
