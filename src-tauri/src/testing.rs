@@ -9,6 +9,16 @@ pub const PROFILE: &str = "0123456789abcdef0123456789abcdef";
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+pub fn within_one_day<T>(mut work: impl FnMut() -> T) -> T {
+    loop {
+        let day = (chrono::Local::now().date_naive(), chrono::Utc::now().date_naive());
+        let done = work();
+        if (chrono::Local::now().date_naive(), chrono::Utc::now().date_naive()) == day {
+            return done;
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct TempDir {
     path: PathBuf,
@@ -492,6 +502,17 @@ pub async fn wait_until(app: &MockApp, event: &str, ready: impl Fn() -> bool) {
 mod tests {
     mod integration {
         use super::super::*;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn closing_one_app_never_stops_the_work_of_another_apps_profile() {
+            let (kept, closed) = (TestApp::new("running-kept"), TestApp::new("running-closed"));
+            let (mine, theirs) = (tokio_util::sync::CancellationToken::new(), tokio_util::sync::CancellationToken::new());
+            let _mine = crate::tools::running::Run::new(&kept.profile, format!("chat:{}", uuid::Uuid::new_v4().simple()), mine.clone());
+            let _theirs = crate::tools::running::Run::new(&closed.profile, format!("chat:{}", uuid::Uuid::new_v4().simple()), theirs.clone());
+            drop(closed);
+            assert!(theirs.is_cancelled(), "the closed app stops its own profile's work");
+            assert!(!mine.is_cancelled(), "a parallel app's running work is left alone");
+        }
 
         #[test]
         fn a_temp_dir_is_unique_and_gone_after_drop_even_with_contents() {
