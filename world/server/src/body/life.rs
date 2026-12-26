@@ -1555,7 +1555,8 @@ impl Stage {
     }
 
     fn variant_at(&self, kind: Kind, spot: &Item, now: i64) -> Option<&'static str> {
-        let here: Vec<(&'static str, u64)> = crate::choices::weighted(kind.name)
+        let hour = self.hour_at(now);
+        let here: Vec<(&'static str, u64)> = crate::choices::weighted_at(kind.name, hour)
             .into_iter()
             .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
             .collect();

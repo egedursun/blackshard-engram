@@ -1,3 +1,5 @@
+import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
+import { drink as barDrink } from "../items/drinks";
 import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
@@ -69,6 +71,22 @@ export function toolGroup(id: string): ToolGroup | null {
   for (const [re, group] of GROUP_OF) if (re.test(base)) return group;
   return null;
 }
+
+const POURING: Record<string, Phrase> = {
+  drink: { tr: "{x} içiyor", en: "Drinking {x}" },
+  coffee: { tr: "{x} hazırlıyor", en: "Making {x}" },
+  wine: { tr: "{x} içiyor", en: "Having a glass of {x}" },
+};
+
+function pouring(kind: string, tr: string, en: string): Phrase {
+  const up = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+  return { tr: up(POURING[kind].tr.replace("{x}", tr), "tr"), en: up(POURING[kind].en.replace("{x}", en), "en") };
+}
+
+const POURED: Record<string, Phrase> = Object.fromEntries([
+  ...BEVERAGES.map((b) => [moveOf(b), pouring(b.served === "cold" ? "drink" : "coffee", b.tr, b.a)]),
+  ...CORNER_WINES.map((id) => [`wine.${id}`, pouring("wine", barDrink(id)!.tr, barDrink(id)!.en)]),
+]);
 
 const firstUpper = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
 
@@ -182,6 +200,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  ...POURED,
   ...MEAL_PHRASES,
   ...EATING,
 };

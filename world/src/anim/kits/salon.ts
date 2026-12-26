@@ -1,3 +1,4 @@
+import { brewFx, BREW_MOVES, DRINK_MOVES, pourFx } from "./drinks/moves";
 import { fridgeFx, snack } from "./salon/fridge";
 import { coffee, coffeeFx, drink, synthFx } from "./salon/kitchen";
 import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeFx } from "./salon/living";
@@ -14,6 +15,19 @@ function synthAll(live: Live) {
   const a = synthFx(live);
   const b = eatFx(live);
   const c = synthDispenseFx(live);
+  const d = pourFx(live);
+  return (st: FxState) => {
+    a(st);
+    b(st);
+    c(st);
+    d(st);
+  };
+}
+
+function coffeeAll(live: Live) {
+  const a = coffeeFx(live);
+  const b = brewFx(live);
+  const c = pourFx(live);
   return (st: FxState) => {
     a(st);
     b(st);
@@ -22,8 +36,8 @@ function synthAll(live: Live) {
 }
 
 export const KITS: Kit[] = [
-  { kind: "synthesizer_food", moves: [eat, drink, ...mealMoves()], fx: synthAll, build: eatBuild },
-  { kind: "coffee_machine", moves: [coffee], fx: coffeeFx },
+  { kind: "synthesizer_food", moves: [eat, drink, ...mealMoves(), ...DRINK_MOVES], fx: synthAll, build: eatBuild },
+  { kind: "coffee_machine", moves: [coffee, ...BREW_MOVES], fx: coffeeAll },
   { kind: "fridge", moves: [snack, ...snackMoves("fridge")], fx: fridgeFx },
   { kind: "kitchen_island", moves: [fruit, ...snackMoves("kitchen_island")], fx: islandFx },
   { kind: "pantry", moves: snackMoves("pantry"), fx: pantryFx },
