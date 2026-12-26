@@ -2584,7 +2584,7 @@
     "server/src/tests/gates_body.rs::corridor_pastimes_take_every_copy_the_layout_file_has"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places all 167 items and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -4005,7 +4005,7 @@
      "has": "pub(crate) fn robots_close"
     },
     {
-     "at": "server/src/hooks.rs:445",
+     "at": "server/src/hooks.rs:390",
      "has": "let Some"
     }
    ],
@@ -9019,8 +9019,8 @@
    "text": "Then leftovers, only in a wake's note, told once.",
    "impl": [
     {
-     "at": "server/src/living.rs:527",
-     "has": "let _"
+     "at": "server/src/living.rs:576",
+     "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
      "at": "server/src/life.rs:791",
@@ -10423,7 +10423,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     {
-     "at": "server/src/living.rs:662",
+     "at": "server/src/living.rs:777",
      "has": "let Some"
     },
     {
@@ -13036,6 +13036,10 @@
     {
      "at": "server/src/conversations.rs:344",
      "has": "pub async fn file"
+    },
+    {
+     "at": "server/src/conversations.rs:344",
+     "has": "pub async fn file"
     }
    ],
    "rust": [
@@ -13056,16 +13060,16 @@
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:464",
-     "has": "let (token, _) = match signed_in(&app,"
-    },
-    {
      "at": "server/src/http.rs:496",
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
      "at": "server/src/http.rs:595",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
+    },
+    {
+     "at": "server/src/http.rs:475",
+     "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
    "rust": [
@@ -14516,7 +14520,7 @@
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places all 167 items and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places every item the layout declares, kind by kind, and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -14622,7 +14626,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_and_the_south_extension"
+    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_the_south_extension_and_into_the_bar"
    ],
    "vitest": [],
    "status": "OK"
@@ -15652,7 +15656,7 @@
     },
     {
      "at": "server/src/memory.rs:509",
-     "has": "let _"
+     "has": "self.kept(\"job_end\", self.finish_job("
     }
    ],
    "rust": [
@@ -15747,7 +15751,7 @@
      "has": "async fn hook"
     },
     {
-     "at": "server/src/screen.rs:156",
+     "at": "server/src/screen.rs:198",
      "has": "self.tell("
     }
    ],
@@ -15798,8 +15802,8 @@
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:464",
-     "has": "let (token, _) = match signed_in(&app,"
+     "at": "server/src/http.rs:475",
+     "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
    "rust": [
@@ -15822,8 +15826,8 @@
      "has": "let links"
     },
     {
-     "at": "server/src/http.rs:464",
-     "has": "let (token, _) = match signed_in(&app,"
+     "at": "server/src/http.rs:475",
+     "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
    "rust": [
@@ -15849,8 +15853,8 @@
      "has": "pub fn hook_state"
     },
     {
-     "at": "server/src/http.rs:464",
-     "has": "let (token, _) = match signed_in(&app,"
+     "at": "server/src/http.rs:475",
+     "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
    "rust": [
@@ -15871,8 +15875,8 @@
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/http.rs:464",
-     "has": "let (token, _) = match signed_in(&app,"
+     "at": "server/src/http.rs:475",
+     "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
    "rust": [
@@ -15911,12 +15915,12 @@
    "text": "A metric for queue length.",
    "impl": [
     {
-     "at": "server/src/chat.rs:209",
-     "has": "self.metrics.queue("
-    },
-    {
      "at": "server/src/metrics.rs:56",
      "has": "pub fn queue"
+    },
+    {
+     "at": "server/src/chat.rs:209",
+     "has": "self.metrics.queue("
     }
    ],
    "rust": [
@@ -15975,12 +15979,12 @@
    "text": "A metric for tokens per person.",
    "impl": [
     {
-     "at": "server/src/chat.rs:598",
-     "has": ".tokens(&person,"
-    },
-    {
      "at": "server/src/metrics.rs:60",
      "has": "pub fn tokens"
+    },
+    {
+     "at": "server/src/chat.rs:598",
+     "has": ".tokens(&person,"
     }
    ],
    "rust": [
@@ -16599,7 +16603,7 @@
      "has": "pub async fn chat_history_call"
     },
     {
-     "at": "server/src/living.rs:632",
+     "at": "server/src/living.rs:787",
      "has": "activity:"
     }
    ],
@@ -17792,7 +17796,7 @@
      "has": "preview_chars:"
     },
     {
-     "at": "server/src/living.rs:632",
+     "at": "server/src/living.rs:787",
      "has": "activity:"
     }
    ],
@@ -24326,12 +24330,12 @@
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
-     "at": "server/src/app.rs:917",
-     "has": "self.mirror_world(session.world_id);"
-    },
-    {
      "at": "server/src/screen.rs:166",
      "has": "self.mirror_conversation(conversation_id);"
+    },
+    {
+     "at": "server/src/app.rs:984",
+     "has": "self.mirror_world(world_id);"
     }
    ],
    "rust": [
@@ -24597,7 +24601,7 @@
    "impl": [
     {
      "at": "server/src/mirror.rs:776",
-     "has": "let _ = forget(&self.db(), world, &row.chat_id);"
+     "has": "self.kept(\"engram_chat_forget\", forget(&self.db(), world, &row.chat_id));"
     }
    ],
    "rust": [
@@ -24700,7 +24704,7 @@
     },
     {
      "at": "server/src/note.rs:34",
-     "has": "pub const PARTS: &[Part] = &[here, life, summaries, rooms];"
+     "has": "pub const PARTS: &[Part] = &[here, life, crate::minigames::play::note, summaries, rooms];"
     }
    ],
    "rust": [
