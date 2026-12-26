@@ -1,11 +1,11 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 
-import { phoneApp, shared } from "./vite.config";
+import { highlightBudget, phoneApp, shared } from "./vite.config";
 
 export default defineConfig({
   ...shared,
-  plugins: [...shared.plugins, phoneApp({ emit: true })],
+  plugins: [...shared.plugins, phoneApp({ emit: true }), highlightBudget()],
   base: "./",
   build: {
     target: ["es2021", "chrome105", "safari15"],
