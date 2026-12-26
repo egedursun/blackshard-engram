@@ -15,6 +15,7 @@ Each release of the Engram World desktop app has a section here; the release wor
 - The panel menu's long "Introduction, guide and FAQ" item is now simply "About", matching BlackShard.
 
 ### Fixed
+- The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
 - Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
 
 ## 0.0.1
