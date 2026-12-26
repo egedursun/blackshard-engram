@@ -157,7 +157,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
 - İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
-- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır.
+- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır.
 - Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
 
 <p align="center">
@@ -176,7 +176,7 @@ Engram yatak odasındaki gardıropta kendisi giyinir. Altı üstten birini (tiş
 - **Müzik çalar.** World serbest lisanslı 175 parçayla gelir: salondaki müzik çalar için 20 türde 161 parça ve 14 sakin arka plan parçası. Engram bir tür ya da parça isteyebilir ya da seçimi evrene bırakabilir; dinlediğini hatırlar. Ses çalardan gelir ve duvarların arkasından boğuk duyulur.
 - **Arka plan müziği.** Sessiz bir müzik günün saatini ve mevsimi izler; müzik çaların ve engramın sesinin altında kendini kısar.
 - **Ses kamerayı izler.** Uzaklaştıkça kısılır, ekrandaki yerine göre sağa sola kayar, başka odalardan boğuk gelir.
-- **Ses efektleri.** Serbest lisanslı 171 kayıt evi canlandırır: ahşapta, karoda ve halıda ayak sesleri, robotların adımları ve servoları, su, makineler, kapılar, kamerayı izleyen bir oda sesi, terasta günün saatine göre kuşlar ya da cırcır böcekleri ve her hareketin sesi; yere bırakılan bir fincandan her içeceğin hazırlanışına ve giyilen bir kıyafete kadar. Her biri karışımdaki kendi kaydırıcısından çalar.
+- **Ses efektleri.** Serbest lisanslı 184 kayıt evi canlandırır: ahşapta, karoda ve halıda ayak sesleri, robotların adımları ve servoları, su, makineler, kapılar, kamerayı izleyen bir oda sesi, terasta günün saatine göre kuşlar ya da cırcır böcekleri ve her hareketin sesi; yere bırakılan bir fincandan her içeceğin hazırlanışına ve giyilen bir kıyafete kadar. Her biri karışımdaki kendi kaydırıcısından çalar.
 - **Ses karışımı.** **Ayarlar › Görünüm, ses ve dil**'de genel bir düzey, her ses türü için bir kaydırıcı (ses, ayak sesleri, su, makineler, robotlar, ortam, gündelik hayat, müzik ve ortam müziği), arka plan müziği ve pencere arkadayken müziğin sürmesi için anahtarlar bulunur.
 - **Krediler.** Engram World Hakkında her parçayı ve her ses efektini yapanı, lisansı ve kaynağıyla listeler.
 

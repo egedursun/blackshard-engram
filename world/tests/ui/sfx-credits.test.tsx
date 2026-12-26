@@ -61,4 +61,9 @@ describe("sound effect credits", () => {
     }
     expect(INFO.tr.about.sfx.title).not.toBe(INFO.en.about.sfx.title);
   });
+
+  it("drops the file extension from every recording a cue is arranged from", () => {
+    expect(shownTitle("KSHarp_F4_mf.wav + KSHarp_A4_mf.wav")).toBe("KSHarp_F4_mf + KSHarp_A4_mf");
+    expect(shownTitle("Chess_foley_1.mp3")).toBe("Chess_foley_1");
+  });
 });
