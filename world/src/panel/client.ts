@@ -56,6 +56,8 @@ export type Api = {
   logout(): Promise<void>;
   conversations(q: ConversationQuery): Promise<ConversationPage>;
   rename(id: number, title: string): Promise<ConversationView>;
+  createConversation(): Promise<ConversationView>;
+  setSpeaker(id: number, speaker: string | null): Promise<ConversationView>;
   remove(id: number): Promise<void>;
   working(id: number): Promise<Working[]>;
   messages(id: number, offset: number): Promise<MessagePage>;
@@ -147,6 +149,8 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       return call<ConversationPage>("GET", `/api/conversations?${params}`);
     },
     rename: (id, title) => call<ConversationView>("PATCH", `/api/conversations/${id}`, { title }),
+    createConversation: () => call<ConversationView>("POST", "/api/conversations", {}),
+    setSpeaker: (id, speaker) => call<ConversationView>("PUT", `/api/conversations/${id}/speaker`, { speaker }),
     remove: (id) => call<void>("DELETE", `/api/conversations/${id}`),
     working: async (id) => (await call<{ working: Working[] }>("GET", `/api/conversations/${id}/working`)).working,
     messages: (id, offset) => call<MessagePage>("GET", `/api/conversations/${id}/messages?offset=${offset}`),

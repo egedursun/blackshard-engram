@@ -97,6 +97,7 @@ pub enum Code {
     CollectiveOwnerOnly,
     CollectiveBusy,
     EngramChatGone,
+    EngramSpeaker,
     NotThisWorlds,
     ControlRefused,
     RewindAnswering,
@@ -243,6 +244,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::EngramChatGone => (
             "Bu engram konuşması BlackShard'da artık yok.",
             "This engram conversation is no longer in BlackShard.",
+        ),
+        Code::EngramSpeaker => (
+            "Bu sohbet başka bir engramla; onun adı sohbetin kendisinden gelir.",
+            "This conversation is with another engram; its name comes from the conversation itself.",
         ),
         Code::SpeechModelMissing => (
             "Sesle yazmak için ses tanıma modelini BlackShard'da Genel sayfasından kur.",
@@ -939,7 +944,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 104] = [
+    const ALL: [Code; 105] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1044,6 +1049,7 @@ mod tests {
         Code::GameIllegal,
         Code::GameOfferGone,
         Code::GameNeedPause,
+        Code::EngramSpeaker,
     ];
 
     #[test]

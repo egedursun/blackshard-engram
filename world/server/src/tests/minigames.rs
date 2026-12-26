@@ -83,7 +83,7 @@ async fn the_owner_starts_chess_moves_and_the_engram_answers_with_its_own_move_f
     assert_eq!(body["metadata"]["world_kind"], "game");
     let facts = prompt(&body);
     for part in [
-        "ile satranç oynuyorsun.",
+        "ile başlattığın satranç oyunu sürüyor.",
         "Sen siyah taşlarla oynuyorsun",
         "Hamle sırası sende.",
         "son hamlesinde e4 oynadı.",

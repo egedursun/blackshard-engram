@@ -547,7 +547,7 @@ mod tests {
         }
         let text = turn_text(&g, &Score::default(), &named(Lang::Tr));
         for part in [
-            "Ege ile tavla oynuyorsun.",
+            "Ege ile başlattığın tavla oyunu sürüyor.",
             "Hamle sırası sende.",
             "Zarlar: 6 ve 1.",
             "24:+2",
@@ -559,7 +559,10 @@ mod tests {
         }
         assert!(!text.contains("taşlarla"), "tavla has no colours to name");
         let en = turn_text(&g, &Score::default(), &named(Lang::En));
-        assert!(en.contains("Dice: 6 and 1.") && en.contains("You are playing backgammon with Ege."), "{en}");
+        assert!(
+            en.contains("Dice: 6 and 1.") && en.contains("The game of backgammon you started with Ege is going on."),
+            "{en}"
+        );
     }
 
     #[test]
@@ -585,7 +588,7 @@ mod tests {
             assert!(text.contains(part), "{part}\n{text}");
         }
         let note = note_line(&g, &named(Lang::En));
-        assert_eq!(note, "I am playing Turkish draughts with Ege. The game is paused.");
+        assert_eq!(note, "The game of Turkish draughts I started with Ege is going on. The game is paused.");
     }
 
     #[test]
