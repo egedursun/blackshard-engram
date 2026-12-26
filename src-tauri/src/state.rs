@@ -490,7 +490,10 @@ impl Inner {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         self.chat.grok_login.cancel();
-        crate::tools::running::cancel_all();
+        match self.list_profiles() {
+            Ok(profiles) => profiles.iter().for_each(|p| crate::tools::running::cancel_profile(&p.id)),
+            Err(_) => crate::tools::running::cancel_all(),
+        }
         crate::tools::hook::wait_all(crate::tools::hook::drain_time());
     }
 

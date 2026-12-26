@@ -57,7 +57,7 @@ In the data folder, under `updates/`:
 
 ## Snapshot before a database migration
 
-On its first start, a new version takes a `VACUUM INTO` snapshot of a database (a profile database or the profile list) before migrating it: `blackshard.db.before-update`. If the migration or the backfill after it fails, the database is put back from that snapshot exactly as it was and the app shows the error; the data stays as the previous version left it. Only the latest snapshot is kept; the next update replaces it. The snapshot is never exported or synced.
+On its first start, a new version takes a `VACUUM INTO` snapshot of a database (a profile database or the profile list) before migrating it: `blackshard.db.before-update`. If the migration or the backfill after it fails, the database is put back from that snapshot exactly as it was and the app shows the error; the data stays as the previous version left it. Only the latest snapshot is kept; the next update replaces it. The snapshot is never exported or synced. The snapshot is taken whenever any step is missing, also when only a lower step that arrived late is missing; a fresh database and one whose steps are all applied take none.
 
 ## Releases
 
