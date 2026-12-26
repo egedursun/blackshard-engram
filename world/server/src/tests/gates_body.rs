@@ -831,18 +831,22 @@ async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
 }
 
 #[test]
-fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walk_across_the_east_wing() {
+fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_and_the_south_extension() {
     const SPEC_SECONDS: f64 = 30.0;
     const SPEC_WIDTH_M: f64 = 46.06;
+    const SPEC_DEPTH_M: f64 = 31.64;
     const TOLERANCE: f64 = 0.1;
     assert_eq!(RULES.walk_speed_mms, 2000);
-    let (left, right) = house()
+    let [left, top, right, bottom] = house()
         .raw
         .walls
         .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, r), w| (l.min(w.rect[0]), r.max(w.rect[2])));
-    let grown = crate::rules::stride_ms(right - left - SPEC_WIDTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
-    let expected = SPEC_SECONDS + grown;
+        .fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |[l, t, r, b], w| {
+            [l.min(w.rect[0]), t.min(w.rect[1]), r.max(w.rect[2]), b.max(w.rect[3])]
+        });
+    let wider = crate::rules::stride_ms(right - left - SPEC_WIDTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
+    let deeper = crate::rules::stride_ms(bottom - top - SPEC_DEPTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
+    let expected = SPEC_SECONDS + wider + deeper;
     let stocked: BTreeSet<&str> = house().raw.items.iter().map(|i| i.room.as_str()).collect();
     let mut all: Vec<(String, Point)> = house().raw.items.iter().map(|i| (i.id.clone(), point(i.stand))).collect();
     let mut bare: Vec<(&String, &crate::layout::Room)> = house().raw.rooms.iter().filter(|(name, _)| !stocked.contains(name.as_str())).collect();

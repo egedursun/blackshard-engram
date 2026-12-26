@@ -384,7 +384,7 @@ function boardFx(live: Live) {
   shirt.visible = false;
   const piles: THREE.Mesh[] = [];
   for (let n = 0; n < W.pile.n; n++) {
-    const m = put(live.overlay, G.ico(LINEN.crumpled.r, 1), cloth(n + 1), [r * (W.pile.x + (n % 2) * 0.03), top + 0.03 + n * W.pile.gap, (n % 2 ? -1 : 1) * 0.03], { scale: [1.3, 0.5, 1], name: "fx.board.pile" });
+    const m = put(live.overlay, G.bev(LINEN.crumpled.r * 2.6, LINEN.crumpled.r, LINEN.crumpled.r * 2), cloth(n + 1), [r * (W.pile.x + (n % 2) * 0.03), top + 0.03 + n * W.pile.gap, (n % 2 ? -1 : 1) * 0.03], { rot: [0, n * 0.6, 0], name: "fx.board.pile" });
     m.visible = false;
     piles.push(m);
   }

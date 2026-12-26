@@ -52,7 +52,7 @@ export const BOOK_LOOKS: Record<string, BookLook> = {
 
 export const GENRES: string[] = catalog.genres.map((g) => g.id);
 
-export const BOOK_BASES = ["book", "book_half", "page"] as const;
+export const BOOK_BASES = ["book", "book_half", "book_page"] as const;
 
 export type BookBase = (typeof BOOK_BASES)[number];
 

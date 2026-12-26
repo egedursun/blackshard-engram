@@ -28,7 +28,7 @@ const cloth = (k: number) => mat(T.laundry[k % T.laundry.length], { rough: 0.95 
 export const LINEN_PROPS: Record<string, PropBuild> = {
   laundry_bundle: () => {
     const o = g("laundry_bundle");
-    LINEN.bundle.lumps.forEach(([x, y, z, s], k) => put(o, G.sphere(LINEN.bundle.r * s, 14, 10), cloth(k), [x, y, z], { scale: [1.15, 0.7, 1], name: "prop.bundle" }));
+    LINEN.bundle.lumps.forEach(([x, y, z, s], k) => put(o, G.bev(LINEN.bundle.r * s * 2.3, LINEN.bundle.r * s * 1.4, LINEN.bundle.r * s * 2), cloth(k), [x, y, z], { rot: [0, k * 0.7, 0], name: "prop.bundle" }));
     put(o, G.box(0.05, 0.12, 0.02), cloth(3), [0.09, -0.06, 0.04], { rot: [0.2, 0, 0.3], name: "prop.bundle.sleeve" });
     return o;
   },
@@ -44,8 +44,8 @@ export const LINEN_PROPS: Record<string, PropBuild> = {
   shirt_crumpled: () => {
     const o = g("shirt_crumpled");
     const R = LINEN.crumpled.r;
-    put(o, G.ico(R, 1), cloth(0), [0, 0, 0], { scale: [1.3, 0.55, 1], name: "prop.crumpled" });
-    put(o, G.ico(R * 0.6, 1), cloth(0), [R * 0.7, 0.01, R * 0.3], { scale: [1.2, 0.6, 1], name: "prop.crumpled" });
+    put(o, G.bev(R * 2.6, R * 1.1, R * 2), cloth(0), [0, 0, 0], { rot: [0, 0.3, 0], name: "prop.crumpled" });
+    put(o, G.bev(R * 1.44, R * 0.72, R * 1.2), cloth(0), [R * 0.7, 0.01, R * 0.3], { rot: [0, -0.5, 0], name: "prop.crumpled" });
     return o;
   },
   shirt_folded: () => {

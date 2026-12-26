@@ -5,6 +5,7 @@ import { headingOf, type Point } from "../../../../layout";
 import type { Frame } from "../../../frame";
 import { angleLerp } from "../../../path";
 import { copiesOf, nearestOf, walkRoute } from "../../../spots";
+import { roomBox } from "../../../../house";
 import { route } from "../../../../nav";
 import { easedWalk, pathOf, walkSeconds } from "../../kit";
 import { crouchBody } from "../../../stance";
@@ -68,9 +69,14 @@ function scrubSide(sh: Spot): { at: Point; face: number } {
   const ok = sides(sh).filter((c) => {
     const r = walkRoute(sh.stand, c.at);
     const end = r[r.length - 1];
-    return r.length >= 2 && Math.hypot(end.x - c.at.x, end.y - c.at.y) < 0.05 && reachable(c.at);
+    return r.length >= 2 && Math.hypot(end.x - c.at.x, end.y - c.at.y) < 0.05 && reachable(c.at) && inRoom(sh, c.at);
   });
   return ok.reduce((a, c) => (Math.hypot(c.at.x - sh.stand.x, c.at.y - sh.stand.y) > Math.hypot(a.at.x - sh.stand.x, a.at.y - sh.stand.y) ? c : a), ok[0] ?? sides(sh)[0]);
+}
+
+function inRoom(sh: Spot, p: Point): boolean {
+  const r = roomBox(sh.house.room);
+  return p.x > r[0] && p.x < r[2] && p.y > r[1] && p.y < r[3];
 }
 
 function reachable(p: Point): boolean {

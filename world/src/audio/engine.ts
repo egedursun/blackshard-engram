@@ -1,5 +1,5 @@
-import { defaultMix, hear, readMix, writeMix, type Heard, type Listener, type Mix, type Placement, type Point, type Shape } from "./mix";
-import { CATEGORIES, FOCUS, HEARING, OCCLUSION, type Category } from "./rules";
+import { defaultMix, hear, readMix, readMusic, writeMix, writeMusic, type Heard, type Listener, type Mix, type MusicPrefs, type Placement, type Point, type Shape } from "./mix";
+import { CATEGORIES, FOCUS, HEARING, MUSIC_CATEGORIES, OCCLUSION, type Category } from "./rules";
 import { WINDOW_EVENT, type Shown } from "../live/visibility";
 
 type Ctor = new () => AudioContext;
@@ -17,13 +17,14 @@ export type RoomOf = (p: Point) => string | null;
 
 export type SourceOptions = { anchor?: string; at?: Point; floor?: number; cutoff?: number };
 
-type Chain = { input: GainNode; gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode | null };
+type Chain = { input: GainNode; level: GainNode; gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode | null };
 
 export class Source {
   private chain: Chain | null = null;
   private media: HTMLMediaElement | null = null;
   private fed: MediaElementAudioSourceNode | null = null;
   private heardNow: Heard;
+  private scale = 1;
   disposed = false;
 
   constructor(
@@ -48,9 +49,31 @@ export class Source {
   }
 
   input(): AudioNode | null {
-    if (!this.chain && this.engine.context()) this.chain = this.engine.chain(this.category);
+    if (!this.chain && this.engine.context()) this.chain = this.engine.chain(this.category, this.scale);
     this.update();
     return this.chain?.input ?? null;
+  }
+
+  playing(): boolean {
+    const m = this.media;
+    return m !== null && !m.paused && !m.ended;
+  }
+
+  scaled(): number {
+    return this.scale;
+  }
+
+  setScale(value: number, seconds: number): void {
+    this.scale = Math.min(1, Math.max(0, value));
+    const level = this.chain?.level.gain;
+    const ctx = this.engine.context();
+    if (level && ctx) {
+      const at = ctx.currentTime;
+      level.cancelScheduledValues(at);
+      if (seconds > 0) level.setTargetAtTime(this.scale, at, seconds / 3);
+      else level.setValueAtTime(this.scale, at);
+    }
+    if (!this.chain) this.update();
   }
 
   attach(media: HTMLMediaElement): void {
@@ -61,7 +84,7 @@ export class Source {
     const ctx = this.engine.context();
     if (ctx) {
       try {
-        this.chain = this.engine.chain(this.category);
+        this.chain = this.engine.chain(this.category, this.scale);
         this.fed = ctx.createMediaElementSource(media);
         this.fed.connect(this.chain.input);
         media.volume = 1;
@@ -78,6 +101,7 @@ export class Source {
     this.chain?.pan?.disconnect();
     this.chain?.filter.disconnect();
     this.chain?.gain.disconnect();
+    this.chain?.level.disconnect();
     this.chain?.input.disconnect();
     this.fed = null;
     this.chain = null;
@@ -94,7 +118,7 @@ export class Source {
       this.chain.filter.frequency.setTargetAtTime(h.cutoff, at, HEARING.smooth);
       this.chain.pan?.pan.setTargetAtTime(h.pan, at, HEARING.smooth);
     } else if (this.media) {
-      this.media.volume = Math.min(1, Math.max(0, h.gain * this.engine.levelOf(this.category)));
+      this.media.volume = Math.min(1, Math.max(0, h.gain * this.scale * this.engine.levelOf(this.category)));
     }
   }
 
@@ -110,12 +134,16 @@ export class AudioEngine {
   private failed = false;
   private master: GainNode | null = null;
   private fade: GainNode | null = null;
+  private keep: GainNode | null = null;
+  private musicMaster: GainNode | null = null;
   private buses = new Map<Category, GainNode>();
   private mixNow: Mix;
+  private musicNow: MusicPrefs;
   private listener: Listener = { x: 0, z: 0, width: HEARING.nearWidth, room: null };
   private anchors = new Map<string, Point>();
   private sources = new Set<Source>();
   private listeners = new Set<(mix: Mix) => void>();
+  private musicListeners = new Set<(prefs: MusicPrefs) => void>();
   private rooms: RoomOf = () => null;
   private shown = true;
   private focused = true;
@@ -123,6 +151,7 @@ export class AudioEngine {
 
   constructor(private readonly host: AudioHost | null) {
     this.mixNow = readMix(host?.localStorage ?? null);
+    this.musicNow = readMusic(host?.localStorage ?? null);
   }
 
   watch(): () => void {
@@ -169,12 +198,19 @@ export class AudioEngine {
       this.master = ctx.createGain();
       this.master.gain.value = this.mixNow.master;
       this.master.connect(this.fade);
-      for (const c of CATEGORIES) {
+      const buses = CATEGORIES.map((c) => {
         const bus = ctx.createGain();
         bus.gain.value = this.mixNow.levels[c];
-        bus.connect(this.master);
         this.buses.set(c, bus);
-      }
+        return bus;
+      });
+      this.keep = ctx.createGain();
+      this.keep.gain.value = this.audibleFor("music") ? 1 : 0;
+      this.keep.connect(ctx.destination);
+      this.musicMaster = ctx.createGain();
+      this.musicMaster.gain.value = this.mixNow.master;
+      this.musicMaster.connect(this.keep);
+      CATEGORIES.forEach((c, i) => buses[i].connect(MUSIC_CATEGORIES.includes(c) ? this.musicMaster! : this.master!));
       this.ctx = ctx;
     } catch {
       this.failed = true;
@@ -187,18 +223,20 @@ export class AudioEngine {
     if (ctx?.state === "suspended") void ctx.resume().catch(() => undefined);
   }
 
-  chain(category: Category): Chain {
+  chain(category: Category, scale = 1): Chain {
     const ctx = this.context()!;
     const input = ctx.createGain();
+    const level = ctx.createGain();
+    level.gain.value = scale;
     const gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = OCCLUSION.open;
     const pan = typeof ctx.createStereoPanner === "function" ? ctx.createStereoPanner() : null;
-    input.connect(gain).connect(filter);
+    input.connect(level).connect(gain).connect(filter);
     if (pan) filter.connect(pan).connect(this.buses.get(category)!);
     else filter.connect(this.buses.get(category)!);
-    return { input, gain, filter, pan };
+    return { input, level, gain, filter, pan };
   }
 
   useRooms(rooms: RoomOf): void {
@@ -246,6 +284,11 @@ export class AudioEngine {
     this.sources.delete(source);
   }
 
+  playing(category: Category): boolean {
+    for (const s of this.sources) if (s.category === category && s.playing()) return true;
+    return false;
+  }
+
   private refresh(): void {
     for (const s of this.sources) s.update();
   }
@@ -255,7 +298,7 @@ export class AudioEngine {
   }
 
   levelOf(category: Category): number {
-    return this.mixNow.master * this.mixNow.levels[category] * (this.audible() ? 1 : 0);
+    return this.mixNow.master * this.mixNow.levels[category] * (this.audibleFor(category) ? 1 : 0);
   }
 
   setMix(next: Mix): void {
@@ -263,6 +306,7 @@ export class AudioEngine {
     writeMix(this.host?.localStorage ?? null, next);
     const at = this.ctx?.currentTime ?? 0;
     this.master?.gain.setTargetAtTime(next.master, at, HEARING.smooth);
+    this.musicMaster?.gain.setTargetAtTime(next.master, at, HEARING.smooth);
     for (const c of CATEGORIES) this.buses.get(c)?.gain.setTargetAtTime(next.levels[c], at, HEARING.smooth);
     this.refresh();
     for (const fn of this.listeners) fn(next);
@@ -285,8 +329,28 @@ export class AudioEngine {
     return () => this.listeners.delete(fn);
   }
 
+  musicPrefs(): MusicPrefs {
+    return this.musicNow;
+  }
+
+  setMusicPrefs(patch: Partial<MusicPrefs>): void {
+    this.musicNow = { ...this.musicNow, ...patch };
+    writeMusic(this.host?.localStorage ?? null, this.musicNow);
+    this.fadeTo();
+    for (const fn of this.musicListeners) fn(this.musicNow);
+  }
+
+  subscribeMusic(fn: (prefs: MusicPrefs) => void): () => void {
+    this.musicListeners.add(fn);
+    return () => this.musicListeners.delete(fn);
+  }
+
   audible(): boolean {
     return this.shown && this.focused;
+  }
+
+  audibleFor(category: Category): boolean {
+    return this.audible() || (this.musicNow.background && MUSIC_CATEGORIES.includes(category));
   }
 
   setShown(shown: boolean): void {
@@ -300,13 +364,19 @@ export class AudioEngine {
   }
 
   private fadeTo(): void {
-    const on = this.audible();
-    if (this.fade && this.ctx) {
+    if (this.ctx) {
       const at = this.ctx.currentTime;
-      const g = this.fade.gain;
-      g.cancelScheduledValues(at);
-      g.setValueAtTime(g.value, at);
-      g.linearRampToValueAtTime(on ? 1 : 0, at + (on ? FOCUS.in : FOCUS.out));
+      for (const [node, on] of [
+        [this.fade, this.audible()],
+        [this.keep, this.audibleFor("music")],
+      ] as const) {
+        if (!node) continue;
+        const g = node.gain;
+        const target = on ? 1 : 0;
+        g.cancelScheduledValues(at);
+        g.setValueAtTime(g.value, at);
+        g.linearRampToValueAtTime(target, at + (on ? FOCUS.in : FOCUS.out));
+      }
     }
     this.refresh();
   }

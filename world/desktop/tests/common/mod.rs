@@ -64,7 +64,7 @@ pub fn place(dir: &Path, port: u16, screen_port: Option<u16>) -> Place {
 }
 
 pub fn start(place: &Place) -> Result<Server, Failure> {
-    Server::start(place, &Fixed, Arc::new(Quiet), |addr| engram_world_desktop::screen::router(files(), addr))
+    Server::start(place, &Fixed, Arc::new(Quiet), |addr| engram_world_desktop::screen::router(files(), addr, None))
 }
 
 pub fn bound(addr: SocketAddr) -> bool {

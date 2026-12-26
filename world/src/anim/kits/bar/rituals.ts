@@ -14,6 +14,7 @@ export const RITUAL = {
   hold: 0.06,
   pour: { side: 0.19, up: 0.1, tilt: 1.9 },
   strain: { side: 0.12, up: 0.12, tilt: 2.1 },
+  jug: { side: 0.1, up: 0.14, tilt: 1.7 },
   shake: { amp: 0.055, hz: 4.2, up: 1.34, fwd: 0.24, side: 0.04, beats: 2.6 },
   stir: { r: 0.018, hz: 1.8, beats: 3.0 },
   muddle: { amp: 0.035, hz: 2.0, beats: 2.0 },
@@ -361,8 +362,8 @@ function blended(k: Kit): Beat[] {
     { dur: 0.4, L: null },
     { dur: 0.7, R: k.gripAt(jugBase, "bar.jug"), look: jugBase },
     { dur: 0.3, inR: tool("bar.jug") },
-    { dur: 1.0, root: k.home, R: k.pourAt(k.rimAt(), 0.16, 0.08), look: k.rimAt() },
-    ...pour(k, "bar.jug", k.rimAt(), 1.2, true, { side: 0.16, up: 0.08, tilt: 1.7 }),
+    { dur: 1.0, root: k.home, R: k.pourAt(k.rimAt(), RITUAL.jug.side, RITUAL.jug.up), look: k.rimAt() },
+    ...pour(k, "bar.jug", k.rimAt(), 1.2, true, RITUAL.jug),
     ...carryBack(k, "bar.jug", jugBase, work),
   ];
 }

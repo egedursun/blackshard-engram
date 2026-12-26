@@ -116,6 +116,11 @@ fn the_binary_and_the_bundles_match_blackshard_s() {
         assert!(depends.iter().any(|d| d.contains("appindicator")), "{kind}");
     }
     for (source, target) in bundle["resources"].as_object().unwrap() {
+        if target == "music/" {
+            assert_eq!(source, "../assets/music/");
+            assert!(root().join(source).is_dir(), "{source}");
+            continue;
+        }
         assert!(root().join(source).is_file(), "{source}");
         assert!(target.as_str().unwrap().starts_with("licenses/"));
     }

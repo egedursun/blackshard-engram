@@ -217,7 +217,7 @@ function bin(s: Size): THREE.Group {
   put(g, G.torus(r - 0.005, B.rim / 2, 28), P.bag(), [0, B.h - B.lidH, 0], { rot: [Math.PI / 2, 0, 0], name: "bin.bag" });
   const lid = group(g, [0, B.h - B.lidH, -r], 0, "bin.lid");
   put(lid, G.cyl(r + 0.008, r + 0.008, B.lidH * 0.6, 28), P.binLid(), [0, B.lidH * 0.3, r], { name: "bin.lid.top" });
-  put(lid, G.hemi(r * 0.95), P.binLid(), [0, B.lidH * 0.6, r], { scale: [1, 0.25, 1], name: "bin.lid.dome" });
+  block(lid, r * 1.4, B.lidH * 0.35, r * 1.4, P.binLid(), [0, B.lidH * 0.6, r], { name: "bin.lid.cap" });
   block(g, 0.12, 0.02, B.pedal, M.dark(), [0, 0.02, r * 0.92 + B.pedal / 2 - 0.02], { name: "bin.pedal", r: 0.008 });
   const Pk = B.pocket;
   const front = r * (1 - (0.08 * Pk.y) / (B.h - B.lidH));
@@ -289,9 +289,9 @@ function laundryBasket(s: Size): THREE.Group {
   for (let k = 0; k <= slats; k++) {
     const y = 0.04 + (k * (B.h - 0.06)) / slats;
     const m = k % 2 === 0 ? P.wicker() : P.wickerDeep();
-    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [x0, y, z + d / 2 - 0.007], { name: "basket.side", sharp: true });
-    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [x0, y, z - d / 2 + 0.007], { name: "basket.side", sharp: true });
-    for (const sx of [-1, 1]) block(g, 0.014, (B.h - 0.06) / slats - 0.006, d, m, [x0 + sx * (w / 2 - 0.007), y, z], { name: "basket.side", sharp: true });
+    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [x0, y, z + d / 2 - 0.007], { name: "basket.side", r: 0.004 });
+    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [x0, y, z - d / 2 + 0.007], { name: "basket.side", r: 0.004 });
+    for (const sx of [-1, 1]) block(g, 0.014, (B.h - 0.06) / slats - 0.006, d, m, [x0 + sx * (w / 2 - 0.007), y, z], { name: "basket.side", r: 0.004 });
   }
   block(g, w + 0.02, B.rim, d + 0.02, P.wickerDeep(), [x0, B.h - B.rim, z], { name: "basket.rim", r: 0.01 });
   const K = B.caddy;
@@ -299,8 +299,8 @@ function laundryBasket(s: Size): THREE.Group {
   const floor = B.shelfY;
   block(g, K.w, floor - K.t, K.d, M.shell(), [cx, 0, K.z], { name: "basket.stand" });
   block(g, K.w, K.t, K.d, M.steel(), [cx, floor - K.t, K.z], { name: "basket.shelf", sharp: true });
-  for (const sz of [-1, 1]) block(g, K.w, K.h, K.t, M.steel(), [cx, floor - K.t, K.z + sz * (K.d / 2 - K.t / 2)], { name: "basket.caddy", sharp: true });
-  for (const sx of [-1, 1]) block(g, K.t, K.h, K.d, M.steel(), [cx + sx * (K.w / 2 - K.t / 2), floor - K.t, K.z], { name: "basket.caddy", sharp: true });
+  for (const sz of [-1, 1]) block(g, K.w, K.h, K.t, M.steel(), [cx, floor - K.t, K.z + sz * (K.d / 2 - K.t / 2)], { name: "basket.caddy", r: 0.003 });
+  for (const sx of [-1, 1]) block(g, K.t, K.h, K.d, M.steel(), [cx + sx * (K.w / 2 - K.t / 2), floor - K.t, K.z], { name: "basket.caddy", r: 0.003 });
   sprayModel(g, [cx, floor, K.z + B.spray.z], "basket.spray");
   brushModel(g, [cx, floor, K.z + B.brush.z], "basket.brush");
   return g;

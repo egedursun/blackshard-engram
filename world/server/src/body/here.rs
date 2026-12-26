@@ -139,7 +139,7 @@ mod tests {
             &crate::calendar::calendar_at(1_000, None),
             &RULES,
         );
-        assert_eq!(lines.tr.iter().rev().nth(1).unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
+        assert_eq!(lines.tr.iter().rev().nth(3).unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
         assert_eq!(st.seen(20_000).robots[1].doing, RobotDoing::Standing);
     }
 
