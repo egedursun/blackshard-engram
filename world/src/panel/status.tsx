@@ -9,7 +9,6 @@ import { usePresence } from "./presence-context";
 import { useController, usePanel, useTr } from "./hooks";
 import type { Lang } from "./strings";
 import { aboutEngram, useEngram } from "./engram";
-import { useLookPortrait } from "./portrait";
 import { SeasonChip, dayOf } from "../ui/season-chip";
 import type { CalendarView } from "../protocol";
 
@@ -92,7 +91,6 @@ export function StatusLayer() {
   const presence = usePresence();
   const coach = useCoach();
   const engram = useEngram();
-  const portrait = useLookPortrait();
   if (phase !== "open") return null;
   const doing = doingOf(presence, lang, socket);
   const meters = metersOf(presence, lang);
@@ -108,7 +106,7 @@ export function StatusLayer() {
       <div data-status-slot className="pointer-events-none fixed top-4 left-4 z-[5] flex flex-col items-start gap-2">
         <StatusCard
           name={name}
-          photo={portrait ?? engram?.photo}
+          photo={engram?.photo}
           about={engram ? aboutEngram(engram, lang) : undefined}
           doing={doing.text}
           tone={doing.tone}
