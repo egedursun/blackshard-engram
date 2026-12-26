@@ -1399,6 +1399,8 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::speech::export(&config)?;
     crate::wardrobe::export(&config, dir)?;
     crate::rules::bar::export(dir)?;
+    crate::rules::meals::export(dir)?;
+    crate::rules::beverages::export(dir)?;
     crate::minigames::export(&config)?;
     crate::rules::greenhouse::export(dir)?;
     crate::rules::snacks::export(dir)?;
