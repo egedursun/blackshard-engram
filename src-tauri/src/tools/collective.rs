@@ -615,7 +615,7 @@ async fn contact_once<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, arg
                 result["note"] = json!(crate::t!("ai.collective.contact_remote_note", chat = title));
                 result["chat_id"] = json!(session);
                 if let Err(e) = record_remote(ctx, &session, args, &result) {
-                    eprintln!("collective contact {}: {e}", session);
+                    crate::logs::line("collective_contact_failed", &[("kind", crate::noted::Kind::kind(&e).into())]);
                 }
             }
             CallToolResult::success(vec![Content::text(result.to_string())])

@@ -198,6 +198,9 @@ async fn send<R: tauri::Runtime>(ctx: Ctx<R>, headers: HeaderMap, conversation: 
         }
     };
     let text = body.get("text").or_else(|| body.get("content")).and_then(Value::as_str).unwrap_or("").to_string();
+    if text.chars().count() > crate::rules::LOCAL.message_chars as usize {
+        return error_response(&super::openai::message_too_long());
+    }
     let streamed = body.get("stream").and_then(Value::as_bool).unwrap_or(false);
     let wait = body.get("wait").and_then(Value::as_bool).unwrap_or(true);
     let timeout = Duration::from_secs(body.get("timeout").and_then(Value::as_u64).unwrap_or(surface::MAX_WAIT).clamp(1, surface::MAX_WAIT));

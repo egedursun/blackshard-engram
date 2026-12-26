@@ -1,6 +1,7 @@
 import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
 import { baseId, ITEMS, NEEDS, type Name } from "../names";
+import { snackOf, type Snack } from "../items/snacks";
 import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
 
@@ -18,6 +19,10 @@ export const ROOMS: Record<string, Name> = {
   lab: { tr: "Laboratuvar", en: "Lab" },
   muzik: { tr: "Müzik odası", en: "Music room" },
   teras: { tr: "Teras", en: "Terrace" },
+  bar: { tr: "Bar", en: "Bar" },
+  oyun: { tr: "Oyun odası", en: "Game room" },
+  sinema: { tr: "Sinema odası", en: "Cinema room" },
+  hobi: { tr: "Hobi odası", en: "Hobby room" },
   koridor: { tr: "Koridor", en: "Corridor" },
 };
 
@@ -175,6 +180,7 @@ const LIFE_LINES: Record<string, Name> = {
   handheld: { tr: "El konsolunda oyun oynadı", en: "Played a handheld game" },
   read: { tr: "Kitap okudu", en: "Read a book" },
   wine: { tr: "Bir kadeh şarap içti", en: "Had a glass of wine" },
+  bar: { tr: "Barda bir içki hazırlayıp içti", en: "Made a drink at the bar and drank it" },
   wardrobe: { tr: "Gardırobu karıştırdı", en: "Browsed the wardrobe" },
   mirror: { tr: "Aynada kendine baktı", en: "Checked itself in the mirror" },
   aquarium: { tr: "Balıkları besledi", en: "Fed the fish" },
@@ -182,6 +188,16 @@ const LIFE_LINES: Record<string, Name> = {
   telescope: { tr: "Teleskopla gökyüzüne baktı", en: "Looked through the telescope" },
   laundry: { tr: "Dönen çamaşırları izledi", en: "Watched the laundry spin" },
   chess: { tr: "Kendi kendine satranç oynadı", en: "Played chess against itself" },
+  game_chess: { tr: "Seninle satranç oynadı", en: "Played chess with you" },
+  board_game: { tr: "Seninle oynamak için satranç masasına oturdu", en: "Sat at the chess table to play with you" },
+  darts_game: { tr: "Seninle dart attı", en: "Threw darts with you" },
+  pool_game: { tr: "Seninle bilardo oynadı", en: "Played pool with you" },
+  game_dama: { tr: "Seninle dama oynadı", en: "Played Turkish draughts with you" },
+  game_tavla: { tr: "Seninle tavla oynadı", en: "Played backgammon with you" },
+  game_darts: { tr: "Seninle dart oynadı", en: "Played darts with you" },
+  game_pool: { tr: "Seninle bilardo oynadı", en: "Played pool with you" },
+  game_bowling: { tr: "Seninle bowling oynadı", en: "Bowled with you" },
+  game_archery: { tr: "Seninle ok attı", en: "Shot arrows with you" },
   planet: { tr: "Gezegen maketini çevirdi", en: "Spun the planet model" },
   gallery: { tr: "Tablolara baktı", en: "Looked at the paintings" },
   garden: { tr: "İç bahçede oturdu", en: "Sat in the garden" },
@@ -199,6 +215,13 @@ const LIFE_LINES: Record<string, Name> = {
   tea: { tr: "Semaverden çay içti", en: "Had tea from the samovar" },
   turkish_coffee: { tr: "Kumda Türk kahvesi pişirip içti", en: "Made Turkish coffee on hot sand" },
   ice_cream: { tr: "Terasta dondurma yedi", en: "Had ice cream on the terrace" },
+  video_game: { tr: "Konsolda oyun oynadı", en: "Played a console game" },
+  arcade: { tr: "Arcade makinesinde oynadı", en: "Played the arcade cabinet" },
+  pinball: { tr: "Pinball oynadı", en: "Played pinball" },
+  darts: { tr: "Dart attı", en: "Threw darts" },
+  pool: { tr: "Bilardo oynadı", en: "Played pool" },
+  table_tennis: { tr: "Masa tenisi oynadı", en: "Played table tennis" },
+  foosball: { tr: "Langırt oynadı", en: "Played foosball" },
   robot_dock_out: { tr: "Yuvasından çıktı", en: "Left its bay" },
   robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
@@ -230,6 +253,7 @@ const LIFE_NOW: Record<string, Name> = {
   handheld: { tr: "El konsolunda oyun oynuyor", en: "Playing a handheld game" },
   read: { tr: "Kitap okuyor", en: "Reading a book" },
   wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
+  bar: { tr: "Barda bir içki hazırlayıp içiyor", en: "Making a drink at the bar" },
   wardrobe: { tr: "Gardırobu karıştırıyor", en: "Browsing the wardrobe" },
   mirror: { tr: "Aynada kendine bakıyor", en: "Checking itself in the mirror" },
   aquarium: { tr: "Balıkları besliyor", en: "Feeding the fish" },
@@ -237,6 +261,9 @@ const LIFE_NOW: Record<string, Name> = {
   telescope: { tr: "Teleskopla gökyüzüne bakıyor", en: "Looking through the telescope" },
   laundry: { tr: "Dönen çamaşırları izliyor", en: "Watching the laundry spin" },
   chess: { tr: "Kendi kendine satranç oynuyor", en: "Playing chess against itself" },
+  board_game: { tr: "Satranç masasında seninle oynuyor", en: "Playing with you at the chess table" },
+  darts_game: { tr: "Dart tahtasında seninle oynuyor", en: "Playing darts with you" },
+  pool_game: { tr: "Bilardo masasında seninle oynuyor", en: "Playing pool with you" },
   planet: { tr: "Gezegen maketini çeviriyor", en: "Spinning the planet model" },
   gallery: { tr: "Tablolara bakıyor", en: "Looking at the paintings" },
   garden: { tr: "İç bahçede oturuyor", en: "Sitting in the garden" },
@@ -254,6 +281,13 @@ const LIFE_NOW: Record<string, Name> = {
   tea: { tr: "Semaverden çay içiyor", en: "Having tea from the samovar" },
   turkish_coffee: { tr: "Kumda Türk kahvesi pişiriyor", en: "Making Turkish coffee on hot sand" },
   ice_cream: { tr: "Terasta dondurma yiyor", en: "Having ice cream on the terrace" },
+  video_game: { tr: "Konsolda oyun oynuyor", en: "Playing a console game" },
+  arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
+  pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
+  darts: { tr: "Dart atıyor", en: "Throwing darts" },
+  pool: { tr: "Bilardo oynuyor", en: "Playing pool" },
+  table_tennis: { tr: "Masa tenisi oynuyor", en: "Playing table tennis" },
+  foosball: { tr: "Langırt oynuyor", en: "Playing foosball" },
 };
 
 const OTHER: Line = { tr: ["Bir araç kullandı: {x}", "Bir araç kullandı"], en: ["Used a tool: {x}", "Used a tool"] };
@@ -372,7 +406,23 @@ function variantOf(input: string | null): string | null {
   return typeof e === "string" ? e : null;
 }
 
+const ATE: Record<Lang, { done: string; now: string }> = {
+  tr: { done: "Mutfakta {item} yedi", now: "Mutfakta {item} yiyor" },
+  en: { done: "Ate {item} in the kitchen", now: "Eating {item} in the kitchen" },
+};
+
+function eatenOf(r: Pick<ActivityRecord, "name" | "input">): Snack | null {
+  const [head, tail] = r.name.split(".");
+  if (head !== "snack" && head !== "fruit") return null;
+  const v = parse(r.input);
+  const named = tail ?? (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)[head] : null);
+  const s = typeof named === "string" ? snackOf(named) : undefined;
+  return s && s.menu === head ? s : null;
+}
+
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
+  const eaten = eatenOf(r);
+  if (eaten) return ATE[lang][r.status === "running" ? "now" : "done"].replace("{item}", lang === "tr" ? eaten.tr : eaten.en_a);
   const [head, tail] = r.name.split(".");
   const variant = tail ?? variantOf(r.input);
   const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;

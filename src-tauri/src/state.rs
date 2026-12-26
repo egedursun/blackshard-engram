@@ -356,7 +356,7 @@ impl Inner {
             profiles::touch_sign_in(&conn, profile_id, now_ms)?;
         }
         if let Ok(conn) = data.conn() {
-            let _ = crate::chat::store::recover_streaming(&conn);
+            crate::noted::kept("chat_recover_streaming", crate::chat::store::recover_streaming(&conn));
         }
         let _ = crate::chat::adopt_legacy(&data);
         let _ = crate::chat::adopt_media(&data);
@@ -490,7 +490,10 @@ impl Inner {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         self.chat.grok_login.cancel();
-        crate::tools::running::cancel_all();
+        match self.list_profiles() {
+            Ok(profiles) => profiles.iter().for_each(|p| crate::tools::running::cancel_profile(&p.id)),
+            Err(_) => crate::tools::running::cancel_all(),
+        }
         crate::tools::hook::wait_all(crate::tools::hook::drain_time());
     }
 

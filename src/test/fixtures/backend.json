@@ -4382,12 +4382,14 @@
   {
    "id": "0123456789abcdef0123456789abcdef",
    "open": false,
-   "unseen": 0
+   "unseen": 0,
+   "worldWaiting": false
   },
   {
    "id": "fedcba9876543210fedcba9876543210",
    "open": false,
-   "unseen": 0
+   "unseen": 0,
+   "worldWaiting": false
   }
  ],
  "engram_switched_off": null,

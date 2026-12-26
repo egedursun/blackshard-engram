@@ -57,7 +57,7 @@ Veri klasöründe `updates/` altında:
 
 ## Veritabanı göçünden önceki görüntü
 
-Yeni sürüm ilk açılışta bir veritabanını (profil veritabanı ya da profil listesi) göç ettirmeden önce onun anlık görüntüsünü `VACUUM INTO` ile yanına alır: `blackshard.db.before-update`. Göç ya da ardından gelen veri doldurma bozulursa veritabanı bu görüntüden olduğu gibi geri konur ve uygulama hatayı gösterir; veri bir önceki sürümdeki hâlinde kalır. Yalnızca son görüntü tutulur, bir sonraki güncellemede yenisiyle değişir. Görüntü dışa aktarıma ve Cloud Sync'e girmez.
+Yeni sürüm ilk açılışta bir veritabanını (profil veritabanı ya da profil listesi) göç ettirmeden önce onun anlık görüntüsünü `VACUUM INTO` ile yanına alır: `blackshard.db.before-update`. Göç ya da ardından gelen veri doldurma bozulursa veritabanı bu görüntüden olduğu gibi geri konur ve uygulama hatayı gösterir; veri bir önceki sürümdeki hâlinde kalır. Yalnızca son görüntü tutulur, bir sonraki güncellemede yenisiyle değişir. Görüntü dışa aktarıma ve Cloud Sync'e girmez. Görüntü, eksik bir adım olduğu her durumda alınır; geç gelen küçük numaralı bir adım tek başına eksik olduğunda da. Yeni bir veritabanı ve bütün adımları uygulanmış bir veritabanı için görüntü alınmaz.
 
 ## Sürümler
 

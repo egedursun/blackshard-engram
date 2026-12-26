@@ -1,4 +1,6 @@
-import { ArrowUpRight, Check, Code2, Cpu, Github, Globe, HardDrive, Info, Layers, Linkedin, Mail, Scale, ScrollText, Tag, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Check, Code2, Cpu, FileText, Github, Globe, HardDrive, Info, Layers, Linkedin, Mail, Scale, ScrollText, Tag, type LucideIcon } from "lucide-react";
+
+import { useState } from "react";
 
 import { t } from "@/i18n";
 import { platform } from "@/lib/platform";
@@ -9,6 +11,8 @@ import { CollectiveArt } from "./gem-art";
 import { BRAND_LINE, Kicker, POSITIONING, SLOGAN, OptionalBadge } from "./shared";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { UpdateRow } from "@/components/update-row";
+import { updatesApi } from "@/lib/api/updates";
+import { errorText } from "@/lib/use-action";
 
 const REPOSITORY = "https://github.com/egedursun/blackshard-engram";
 
@@ -88,6 +92,26 @@ function ExternalLink({ icon: Icon, label, href }: { icon: LucideIcon; label: st
   );
 }
 
+function ShowLogs({ label }: { label: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setFailed(null);
+          updatesApi.logsReveal().catch((e: unknown) => setFailed(errorText(e)));
+        }}
+        className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-foreground/[0.05] px-3 py-2 text-[12.5px] font-medium text-foreground/85 ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <FileText className="size-3.5 text-brand-cyan" />
+        {label}
+      </button>
+      {failed && <p role="status" className="basis-full text-[12px] text-muted-foreground">{failed}</p>}
+    </>
+  );
+}
+
 function ReleaseAndLicense({ version }: { version: string }) {
   const r = t.about.info.release;
   const l = t.about.info.license;
@@ -124,6 +148,7 @@ function ReleaseAndLicense({ version }: { version: string }) {
           <div className="relative flex flex-wrap gap-2">
             <ExternalLink icon={ScrollText} label={r.notes} href={`${REPOSITORY}/releases`} />
             <ExternalLink icon={Code2} label={r.source} href={REPOSITORY} />
+            <ShowLogs label={r.logs} />
           </div>
         </div>
         <div className="min-w-0 space-y-4 p-5 sm:p-6">

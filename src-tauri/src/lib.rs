@@ -53,9 +53,12 @@ mod style;
 mod engram;
 mod onnx;
 mod serve;
+mod kept;
 mod legacy;
 mod alerts;
 mod lenient;
+mod logs;
+mod noted;
 #[cfg(test)]
 mod persona_seed;
 #[cfg(test)]
@@ -97,6 +100,7 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             enable_linux_microphone(app)?;
             let data_dir = app.path().app_data_dir()?;
+            logs::init(&data_dir);
             updater::start(app.handle());
             if profiles::newer_than_app(&data_dir.join("profiles.db")) {
                 app.manage(state::Startup { newer_data: true });
@@ -115,6 +119,8 @@ pub fn run() {
             let lister: search::ProfileLister = std::sync::Arc::new(move || registry_state.list_profiles().ok().map(|p| p.into_iter().map(|p| p.id).collect()));
             state.tools.configure(app.handle().clone(), paths.engine.clone(), state.search.clone());
             state.serve.configure(app.handle().clone());
+            let waking = state.clone();
+            tauri::async_runtime::spawn(async move { waking.serve.wait_locked(&waking).await });
             state.search.start(app.handle().clone(), paths, vision_layout, lister);
             state.summaries.start(app.handle().clone());
             state.triggers.start(app.handle().clone());
@@ -135,6 +141,7 @@ pub fn run() {
             commands::updates::updates_check,
             commands::updates::updates_install,
             commands::updates::updates_later,
+            commands::updates::logs_reveal,
             commands::account::list_profiles,
             commands::account::create_profile,
             commands::account::set_ui_language,
@@ -624,4 +631,36 @@ fn enable_linux_microphone(app: &tauri::App) -> tauri::Result<()> {
             }
         });
     })
+}
+
+#[cfg(test)]
+mod csp_tests {
+    fn directives(policy: &str) -> std::collections::HashMap<String, Vec<String>> {
+        policy
+            .split(';')
+            .filter_map(|d| {
+                let mut words = d.split_whitespace();
+                Some((words.next()?.to_string(), words.map(str::to_string).collect()))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_window_policy_pins_the_base_and_forbids_framing_and_the_page_still_loads_under_it() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let config: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("tauri.conf.json")).unwrap()).unwrap();
+        for key in ["csp", "devCsp"] {
+            let policy = directives(config["app"]["security"][key].as_str().unwrap());
+            assert_eq!(policy["base-uri"], ["'self'"], "{key}");
+            assert_eq!(policy["frame-ancestors"], ["'none'"], "{key}");
+            assert!(!policy["script-src"].iter().any(|s| s == "'unsafe-inline'" || s == "'unsafe-eval'"), "{key}");
+        }
+        let page = std::fs::read_to_string(root.join("../index.html")).unwrap();
+        assert!(!page.to_ascii_lowercase().contains("<base"), "the page sets no base of its own");
+        for script in page.split("<script").skip(1) {
+            let tag = &script[..script.find('>').unwrap()];
+            assert!(tag.contains("src=\"/"), "every script is a same-origin file the policy lets load: {tag}");
+            assert!(script[script.find('>').unwrap() + 1..].trim_start().starts_with("</script>"), "no inline script, which script-src would block");
+        }
+    }
 }

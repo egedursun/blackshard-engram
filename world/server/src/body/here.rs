@@ -21,6 +21,8 @@ impl Stage {
             RobotDoing::Approval
         } else if let Some(id) = copy_id(self, a) {
             RobotDoing::Working(id)
+        } else if let Some(id) = a.playing.as_ref().and_then(|p| p.seat) {
+            RobotDoing::Playing(id)
         } else if a.queued.is_some() {
             RobotDoing::Waiting
         } else {
@@ -53,7 +55,10 @@ impl Stage {
             let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
             (Doing::Walking { to: Some(to) }, goal)
         } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
-            (Doing::Life(a.kind.name), act_item)
+            let food = a
+                .variant
+                .filter(|v| crate::choices::moves(a.kind.name, v) && crate::rules::snacks::snack_of(v).is_some());
+            (food.map_or(Doing::Life(a.kind.name), Doing::Eating), act_item)
         } else if playing.is_some_and(|p| p.id == crate::life::CRYO_IN) {
             (Doing::Cryo, house().copies_of(crate::rules::AGENT_HOME).next().map(|i| i.id.as_str()))
         } else if let Some(seat) = playing.and_then(|p| p.seat) {
@@ -137,7 +142,7 @@ mod tests {
             &crate::calendar::calendar_at(1_000, None),
             &RULES,
         );
-        assert_eq!(lines.tr.iter().rev().nth(1).unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
+        assert_eq!(lines.tr.iter().rev().nth(3).unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
         assert_eq!(st.seen(20_000).robots[1].doing, RobotDoing::Standing);
     }
 
