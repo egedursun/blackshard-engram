@@ -288,6 +288,10 @@ fn sent(content: &Value) -> Result<Sent, RequestError> {
     Ok(Sent { images, links, audios: content_audios(content)?, files: content_files(content)? })
 }
 
+pub(super) fn message_too_long() -> RequestError {
+    RequestError::new(413, "invalid_request_error", "message_too_long", crate::t!("core.serve.message_too_long"))
+}
+
 fn invalid_param(name: &str) -> RequestError {
     RequestError::invalid("invalid_parameter", crate::t!("core.serve.param_invalid", param = name))
 }
@@ -504,10 +508,15 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     let options = options(body)?;
     let mut turns: Vec<(String, String, Sent)> = Vec::new();
     let mut called: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut chars = 0usize;
     for message in messages {
         let role = message.get("role").and_then(Value::as_str).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
         let content = message.get("content").unwrap_or(&Value::Null);
         let text = content_text(content).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
+        chars = chars.saturating_add(text.chars().count());
+        if chars > crate::rules::LOCAL.message_chars as usize {
+            return Err(message_too_long());
+        }
         match role {
             "system" | "developer" => continue,
             "user" => turns.push(("user".into(), text, sent(content)?)),

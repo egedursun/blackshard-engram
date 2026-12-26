@@ -112,7 +112,7 @@ impl Worker {
                     *current = Some(data.profile_id.clone());
                 }
                 let generation = state.experiences.generation.load(Ordering::SeqCst);
-                let outcome = crate::i18n::scope(runtime.lang(), process(&state, &app, &data, &id, generation)).await;
+                let outcome = crate::kept::run("experience_import", &data.profile_id, crate::i18n::scope(runtime.lang(), process(&state, &app, &data, &id, generation))).await;
                 if let Ok(mut current) = state.experiences.current.lock() {
                     *current = None;
                 }

@@ -114,6 +114,7 @@ pub enum Code {
     GamePaused,
     GameIllegal,
     GameOfferGone,
+    GameDraw,
     GameNeedPause,
     SessionExpired,
     SessionRestarted,
@@ -375,6 +376,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::GamePaused => ("Oyun duraklatılmış.", "The game is paused."),
         Code::GameIllegal => ("Bu hamle kurallara uymuyor.", "This move is not legal."),
         Code::GameOfferGone => ("Bu teklif artık geçerli değil.", "This offer is no longer open."),
+        Code::GameDraw => ("Şu an beraberlik teklif edilemez ya da cevaplanamaz.", "A draw can't be offered or answered right now."),
         Code::GameNeedPause => ("Oyun, ihtiyacı giderilince kendiliğinden sürecek.", "The game goes on by itself once the need is met."),
     }
 }
@@ -444,7 +446,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 52] = [
+pub const PHRASES: [Phrase; 54] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -532,6 +534,16 @@ pub const PHRASES: [Phrase; 52] = [
         ("çamaşır makinesi", "the washing machine"),
     ),
     phrase("chess", ("satranç oynadım", "played chess"), ("satranç", "my chess game")),
+    phrase(
+        "darts_game",
+        ("seninle dart oynadım", "played darts with you"),
+        ("seninle dart", "my game of darts with you"),
+    ),
+    phrase(
+        "pool_game",
+        ("seninle bilardo oynadım", "played pool with you"),
+        ("seninle bilardo", "my game of pool with you"),
+    ),
     phrase(
         "board_game",
         ("seninle masa oyunu oynadım", "played a board game with you"),
@@ -929,7 +941,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 104] = [
+    const ALL: [Code; 105] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1034,6 +1046,7 @@ mod tests {
         Code::GameIllegal,
         Code::GameOfferGone,
         Code::GameNeedPause,
+        Code::GameDraw,
     ];
 
     #[test]

@@ -290,7 +290,7 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
             let genotypes = genotypes_path(&data, &file.id);
             let job = super::Job { file: &path, work: &work, output: &output, genotypes: &genotypes };
             let profile = data.profile_id.clone();
-            let outcome = super::analyze(&app, &state.dna_engine, &models_dir, &job, |p| {
+            let outcome = crate::kept::step_blocking("dna_analysis", &data.profile_id, || super::analyze(&app, &state.dna_engine, &models_dir, &job, |p| {
                 *crate::state::lock(working()) = Some(profile.clone());
                 if state.runtime(&profile).is_none() {
                     state.dna_engine.cancel();
@@ -302,7 +302,8 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
                 let result: Value = serde_json::from_str(&text).map_err(|e| AppError::Internal(e.to_string()))?;
                 let seconds = reply.get("seconds").and_then(Value::as_f64).unwrap_or(0.0);
                 save(&*data.conn()?, &file.id, &result, seconds)
-            });
+            }))
+            .unwrap_or_else(|| Err(crate::kept::failure()));
             *crate::state::lock(working()) = None;
             let _ = fs::remove_file(&output);
             let _ = fs::remove_dir_all(&work);

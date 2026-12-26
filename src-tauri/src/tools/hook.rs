@@ -312,7 +312,7 @@ async fn work(profile: String, mut rx: mpsc::UnboundedReceiver<Delivery>, stop: 
             next = rx.recv() => next,
         };
         let Some(delivery) = next else { break };
-        send_once(&profile, &delivery, &stop).await;
+        crate::kept::step("hook_send", &profile, send_once(&profile, &delivery, &stop)).await;
         drop(delivery);
         done_pending(&profile, 1);
         if stop.is_cancelled() {

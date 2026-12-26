@@ -189,13 +189,13 @@ pub fn runs(data: &UserData, offset: usize, limit: usize) -> AppResult<RunPage> 
     let total: i64 = conn.query_row("SELECT COUNT(*) FROM agent_proactive_runs", [], |r| r.get(0))?;
     let mut stmt = conn.prepare("SELECT id, started_at, finished_at, status, error, checks FROM agent_proactive_runs ORDER BY started_at DESC, id DESC LIMIT ?1 OFFSET ?2")?;
     let items: Vec<RunView> = stmt
-        .query_map(rusqlite::params![limit as i64, offset as i64], |r| {
+        .query_map(rusqlite::params![limit as i64, i64::try_from(offset).unwrap_or(i64::MAX)], |r| {
             let raw: String = r.get(5)?;
             Ok(RunView { id: r.get(0)?, started_at: r.get(1)?, finished_at: r.get(2)?, status: r.get(3)?, error: r.get(4)?, checks: serde_json::from_str(&raw).unwrap_or_default() })
         })?
         .collect::<Result<_, _>>()?;
     let total = total as usize;
-    let shown = offset + items.len();
+    let shown = offset.saturating_add(items.len());
     Ok(RunPage { items, total, next_offset: (shown < total).then_some(shown) })
 }
 
@@ -337,7 +337,7 @@ pub fn conversations(data: &UserData, offset: usize, limit: usize) -> AppResult<
     let limit = limit.max(1);
     let mut args: Vec<rusqlite::types::Value> = ids.into_iter().map(rusqlite::types::Value::Text).collect();
     args.push(rusqlite::types::Value::Integer(limit as i64));
-    args.push(rusqlite::types::Value::Integer(offset as i64));
+    args.push(rusqlite::types::Value::Integer(i64::try_from(offset).unwrap_or(i64::MAX)));
     let sql = format!(
         "SELECT s.id, s.speaker, (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id), s.updated_at FROM chat_sessions s WHERE {filter} ORDER BY s.updated_at DESC, s.id LIMIT ? OFFSET ?"
     );
@@ -346,7 +346,7 @@ pub fn conversations(data: &UserData, offset: usize, limit: usize) -> AppResult<
         .query_map(rusqlite::params_from_iter(args.iter()), |r| Ok(Reach { session_id: r.get(0)?, person: r.get(1)?, messages: r.get(2)?, updated_at: r.get(3)? }))?
         .collect::<Result<_, _>>()?;
     let total = total as usize;
-    let shown = offset + items.len();
+    let shown = offset.saturating_add(items.len());
     Ok(ReachPage { items, total, next_offset: (shown < total).then_some(shown) })
 }
 

@@ -5,14 +5,16 @@ use serde_json::{json, Map, Value};
 
 use super::facts::{self, Named};
 use super::play::Moved;
-use super::{store, GameKind, PauseBy, Player, TOOL};
+use super::skill::Aim;
+use super::{store, DrawVerb, GameKind, PauseBy, Player, TOOL};
 use crate::app::App;
 use crate::protocol::{Body, JobKind};
 use crate::rules::minigames::{ILLEGAL_BEFORE_LIST, MOVE_CHARS};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Code, Lang};
 
-pub const ACTIONS: [&str; 6] = ["move", "state", "offer", "pause", "resume", "resign"];
+pub const ACTIONS: [&str; 8] = ["move", "shoot", "state", "offer", "draw", "pause", "resume", "resign"];
+pub const DRAW_ANSWERS: [&str; 3] = ["offer", "accept", "decline"];
 
 pub fn tool(lang: Lang) -> Tool {
     let kinds: Vec<&str> = GameKind::ALL.iter().map(|k| k.as_str()).collect();
@@ -21,7 +23,19 @@ pub fn tool(lang: Lang) -> Tool {
         "properties": {
             "action": { "type": "string", "enum": ACTIONS },
             "move": { "type": "string", "maxLength": MOVE_CHARS },
-            "game": { "type": "string", "enum": kinds }
+            "game": { "type": "string", "enum": kinds },
+            "aim": {
+                "type": "object",
+                "properties": {
+                    "x": { "type": "number" },
+                    "y": { "type": "number" },
+                    "power": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "spin": { "type": "number", "minimum": -1, "maximum": 1 }
+                },
+                "required": ["x", "y", "power"]
+            },
+            "target": { "type": "string", "maxLength": MOVE_CHARS },
+            "answer": { "type": "string", "enum": DRAW_ANSWERS }
         },
         "required": ["action"]
     });
@@ -44,6 +58,7 @@ fn code_words(code: Code) -> GameWords {
         Code::GamePaused => GameWords::Paused,
         Code::GameGoing => GameWords::Going,
         Code::GameNeedPause => GameWords::Paused,
+        Code::GameDraw => GameWords::NoDraw,
         _ => GameWords::BadInput,
     }
 }
@@ -99,6 +114,35 @@ impl App {
                     Err(code) => refusal(lang, code_words(code)),
                 }
             }
+            "shoot" => {
+                let num = |k: &str| args.get("aim").and_then(|a| a.get(k)).and_then(Value::as_f64);
+                let target = args.get("target").and_then(Value::as_str);
+                let (x, y) = match (num("x"), num("y"), target) {
+                    (Some(x), Some(y), _) => (x, y),
+                    (_, _, Some(_)) => (0.0, 0.0),
+                    _ => return refusal(lang, GameWords::BadAim),
+                };
+                let Some(power) = num("power") else {
+                    return refusal(lang, GameWords::BadAim);
+                };
+                let aim = Aim {
+                    x,
+                    y,
+                    power,
+                    spin: num("spin").unwrap_or(0.0),
+                };
+                match self.game_engram_shoot(world, aim, target) {
+                    Ok(Moved::Played(shot)) => {
+                        let mut out = json!({ "shot": fill(&words(lang, GameWords::Shot), &[("shot", &shot)]) });
+                        if let Some(facts) = self.game_after_move(world, lang) {
+                            out["state"] = json!(facts);
+                        }
+                        CallToolResult::structured(out)
+                    }
+                    Ok(Moved::Refused(reason)) => refusal(lang, reason),
+                    Err(code) => refusal(lang, code_words(code)),
+                }
+            }
             "offer" => {
                 let Some(kind) = args.get("game").and_then(Value::as_str).and_then(GameKind::parse) else {
                     return refusal(lang, GameWords::BadInput);
@@ -134,6 +178,18 @@ impl App {
                 },
                 Err(code) => refusal(lang, code_words(code)),
             },
+            "draw" => {
+                let Some(verb) = args.get("answer").and_then(Value::as_str).and_then(DrawVerb::parse) else {
+                    return refusal(lang, GameWords::BadInput);
+                };
+                match self.game_draw(world, Player::Engram, verb) {
+                    Ok(()) => match self.game_after_move(world, lang) {
+                        Some(text) => CallToolResult::structured(json!({ "state": text })),
+                        None => refusal(lang, GameWords::NoGame),
+                    },
+                    Err(code) => refusal(lang, code_words(code)),
+                }
+            }
             _ => refusal(lang, GameWords::BadInput),
         }
     }

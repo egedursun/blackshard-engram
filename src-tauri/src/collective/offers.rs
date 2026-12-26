@@ -477,7 +477,7 @@ pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            let _ = sync(&app, &data).await;
+            let _ = crate::kept::run("collective_offers", &data.profile_id, sync(&app, &data)).await;
             let again = {
                 let mut all = syncing().lock().unwrap_or_else(|e| e.into_inner());
                 let entry = all.entry(data.profile_id.clone()).or_default();
