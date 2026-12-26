@@ -164,7 +164,7 @@ export const ACTIVITIES: Record<string, Name> = {
   aquarium: { tr: "Akvaryum", en: "Aquarium" },
   swing: { tr: "Asılı koltukta sallanma", en: "Swinging" },
   telescope: { tr: "Teleskop", en: "Telescope" },
-  laundry: { tr: "Çamaşır izleme", en: "Watching the laundry" },
+  laundry: { tr: "Çamaşır yıkama", en: "Laundry" },
   chess: { tr: "Satranç", en: "Chess" },
   game_chess: { tr: "Seninle satranç", en: "Chess with you" },
   board_game: { tr: "Seninle satranç masasında", en: "At the chess table with you" },

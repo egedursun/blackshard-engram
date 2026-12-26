@@ -5,7 +5,7 @@ use std::net::TcpListener;
 
 use common::{bound, free, free_port, place, request, start};
 use engram_world_desktop::pack::Pack;
-use engram_world_desktop::screen::{byte_range, is_asset, music_file, router, Bundle, Ranged};
+use engram_world_desktop::screen::{byte_range, is_asset, music_file, router, sfx_file, Bundle, Media, Ranged};
 use engram_world_desktop::server::{Failure, Running, Server, PORT_ENV};
 use engram_world_desktop::words::Lang;
 use engram_world_server::rules::DB_FILE;
@@ -188,7 +188,7 @@ fn missing_assets_are_not_answered_with_the_page() {
     let bundle = Bundle::new(app.asset_resolver());
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(&place(dir.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), |addr| {
-        router(bundle, addr, None)
+        router(bundle, addr, Media::default())
     })
     .unwrap();
     let addr = server.addr();
@@ -249,11 +249,18 @@ fn music_files_stream_from_the_data_folder_in_ranges_and_nothing_else_is_reachab
     std::fs::write(music.join(format!("{sha}.opus")), &bytes).unwrap();
     std::fs::write(music.join("secret.opus"), b"secret").unwrap();
     std::fs::write(dir.path().join("secret.opus"), b"secret").unwrap();
+    let sfx = dir.path().join("sfx");
+    std::fs::create_dir_all(&sfx).unwrap();
+    let click: Vec<u8> = (0..=255u8).rev().cycle().take(1024).collect();
+    std::fs::write(sfx.join("door-open.opus"), &click).unwrap();
     let pack = std::sync::Arc::new(Pack::new(music.clone(), &manifest));
     let data = tempfile::tempdir().unwrap();
-    let shared = std::sync::Arc::clone(&pack);
+    let shipped = Media {
+        music: Some(std::sync::Arc::clone(&pack)),
+        sfx: Some(sfx.clone()),
+    };
     let server = Server::start(&place(data.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), move |addr| {
-        router(bundle, addr, Some(shared))
+        router(bundle, addr, shipped)
     })
     .unwrap();
     let addr = server.addr();
@@ -293,6 +300,25 @@ fn music_files_stream_from_the_data_folder_in_ranges_and_nothing_else_is_reachab
         assert_eq!(status, 404, "{path}");
         assert!(!body.windows(6).any(|w| w == b"secret"), "{path}");
     }
+    let (status, headers, body) = ranged(addr, "/sfx/door-open.opus", None);
+    assert_eq!((status, body), (200, click.clone()));
+    assert_eq!(header(&headers, "content-type"), Some("audio/ogg"));
+    let (status, _, body) = ranged(addr, "/sfx/door-open.opus", Some("bytes=0-9"));
+    assert_eq!((status, body), (206, click[..10].to_vec()));
+    for path in [
+        "/sfx/jazz-a-track.opus",
+        "/music/door-open.opus",
+        "/sfx/../secret.opus",
+        "/sfx/%2e%2e/music/jazz-a-track.opus",
+        "/sfx/Door.opus",
+        "/sfx/",
+    ] {
+        let (status, _, body) = ranged(addr, path, None);
+        assert_eq!(status, 404, "{path}");
+        assert!(!body.windows(6).any(|w| w == b"secret"), "{path}");
+    }
+    assert_eq!(sfx_file(&sfx, "/sfx/door-open.opus"), Some(sfx.join("door-open.opus")));
+    assert_eq!(sfx_file(&sfx, "/music/door-open.opus"), None);
     assert_eq!(music_file(&pack, "/music/jazz-a-track.opus"), Some(music.join(format!("{sha}.opus"))));
     assert_eq!(music_file(&pack, "/music/-x.opus"), None);
     assert_eq!(byte_range(None, 10), Ranged::Whole);
@@ -305,10 +331,11 @@ fn music_files_stream_from_the_data_folder_in_ranges_and_nothing_else_is_reachab
     let none = tempfile::tempdir().unwrap();
     let app = mock_builder().build(mock_context(Bundled(std::collections::HashMap::new()))).unwrap();
     let bare = Server::start(&place(none.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), |addr| {
-        router(Bundle::new(app.asset_resolver()), addr, None)
+        router(Bundle::new(app.asset_resolver()), addr, Media::default())
     })
     .unwrap();
     assert_eq!(ranged(bare.addr(), "/music/jazz-a-track.opus", None).0, 404);
+    assert_eq!(ranged(bare.addr(), "/sfx/door-open.opus", None).0, 404);
 }
 
 #[test]

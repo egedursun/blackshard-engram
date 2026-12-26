@@ -1,6 +1,6 @@
 use super::life::Phase;
 use super::{asleep_agent, Actor, Stage};
-use crate::here::{Doing, Fleet, Opponent, Robot, RobotDoing, Seen};
+use crate::here::{Doing, Fleet, Opponent, Robot, RobotDoing, Seen, Waiting};
 use crate::layout::house;
 use crate::protocol::Point;
 use crate::rules::AGENT;
@@ -52,6 +52,16 @@ impl Stage {
         }
     }
 
+    fn waiting(&self) -> Waiting {
+        Waiting {
+            since: self.life.running.as_ref().and_then(|a| match a.phase {
+                Phase::Running { start, .. } => Some(start),
+                _ => None,
+            }),
+            queue: self.life.queue.iter().map(|a| (a.kind.name, a.variant)).collect(),
+        }
+    }
+
     pub(crate) fn seen(&self, now: i64) -> Seen {
         let mut robots: Vec<(&String, Robot)> = self
             .actors
@@ -80,9 +90,10 @@ impl Stage {
                 crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some())
             });
             let sip = a.variant.filter(|v| crate::text::here::doing_named(a.kind.name, v).is_some());
-            let dressing = a.wear.as_ref().is_some_and(|d| !d.beats.is_empty());
+            let dressing = a.wear.as_ref().filter(|d| !d.beats.is_empty());
             let doing = match (food, sip) {
-                _ if dressing => Doing::Life(crate::rules::wardrobe::DRESSING),
+                _ if dressing.is_some_and(|d| d.restyle()) => Doing::Life(crate::rules::wardrobe::RESTYLING),
+                _ if dressing.is_some() => Doing::Life(crate::rules::wardrobe::DRESSING),
                 (Some(f), _) => Doing::Eating(f),
                 (None, Some(v)) => Doing::Drinking(a.kind.name, v),
                 (None, None) => Doing::Life(a.kind.name),
@@ -104,7 +115,9 @@ impl Stage {
             robots,
             drunk: self.drunk_level(now),
             books: self.life.books.clone(),
+            chores: Vec::new(),
             fleet: self.fleet(),
+            waiting: self.waiting(),
         }
     }
 }
@@ -118,7 +131,9 @@ pub fn asleep(now: i64) -> Seen {
         robots: Vec::new(),
         drunk: 0,
         books: Vec::new(),
+        chores: Vec::new(),
         fleet: docked(),
+        waiting: Waiting::default(),
     }
 }
 
@@ -197,7 +212,7 @@ mod tests {
             &crate::calendar::calendar_at(1_000, None),
             &RULES,
         );
-        assert_eq!(lines.tr[1], "Şu an kriyo kapsülündeyim.");
-        assert_eq!(lines.en[0], "I am in the bedroom. Next to me: cryo pod.");
+        assert_eq!(lines.tr[0], "Şu an kriyo kapsülündeyim.");
+        assert_eq!(lines.en[1], "I am in the bedroom. Next to me: cryo pod.");
     }
 }

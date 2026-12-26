@@ -42,6 +42,8 @@ export type { CheckState } from "./CheckState";
 export type { ChessFrame } from "./ChessFrame";
 export type { ChessMove } from "./ChessMove";
 export type { ChessView } from "./ChessView";
+export type { ChoreView } from "./ChoreView";
+export type { ChoresView } from "./ChoresView";
 export type { Code } from "./Code";
 export type { CollectiveChanged } from "./CollectiveChanged";
 export type { CollectiveFile } from "./CollectiveFile";

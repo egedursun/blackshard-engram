@@ -12,6 +12,28 @@ type Titled = { title: string; body: string };
 type Section = { kicker: string; title: string; body?: string };
 type Fact = { value: string; label: string };
 
+export type PlanCopy = {
+  label: string;
+  idleTitle: string;
+  idleBody: string;
+  open: string;
+  stats: Record<"rooms" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
+  purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
+  size: string;
+  area: string;
+  between: string;
+  here: string;
+  needs: string;
+  pastimes: string;
+  tools: string;
+  more: string;
+  moreOne: string;
+  items: string;
+  emptyTitle: string;
+  emptyBody: string;
+  scale: string;
+};
+
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
 
 export type InfoCopy = {
@@ -43,6 +65,7 @@ export type InfoCopy = {
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
     rooms: Record<string, string>;
+    plan: PlanCopy;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -78,7 +101,8 @@ export type InfoCopy = {
     stack: { title: string; body: string; rows: [string, string][] };
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
-    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string };
+    music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string; notes: string; noteCount: string };
+    sfx: { title: string; body: string; show: string; hide: string; loading: string; source: string; count: string; groups: Record<"footsteps" | "water" | "machines" | "robots" | "ambience" | "life" | "music", string> };
   };
 };
 
@@ -100,6 +124,7 @@ const TR_FAQ: FaqItem[] = [
   { category: "house", q: "Engram neden hemen cevap vermek yerine yürüyor?", a: "Araç, karakter eşyaya varınca çalışır; bu yüzden yürüyüş cevaba eklenir: çoğu zaman birkaç saniye, evin bir ucundan öbürüne en fazla yaklaşık 30 saniye. Yürüme hızı varsayılan 2 m/sn'dir (0,5-4,8). Işınlanmada her eşya değişimi 1 saniye sürer; hiçbir ekran görünmüyorsa hiçbir şey beklemez.", tags: "yürüme neden yavaş bekleme ışınlanma hız" },
   { category: "house", q: "Robotlar nedir?", a: "Robotlar, BlackShard'ın agent_run ile başlattığı yardımcılardır. Robot odasındaki on yuvadan çıkarlar, fazlası alttaki depodan asansörle gelir. Engramla aynı eşyaları ve sırayı kullanırlar, ihtiyaçları yoktur. Bitince raporları yeşil kapsülle engrama uçar; her rapor en fazla bir kez iletilir ve panelde “Robotlar raporladı” yazar.", tags: "robot yardımcı agent_run yuva kapsül rapor asansör" },
   { category: "house", q: "Bir ihtiyaç azalınca ne olur?", a: "Her ihtiyaç kendi süresinde 100'den 0'a iner; örneğin açlık 2, susuzluk 1 saatte. Engram sayıyı değil “Karnım acıktı” gibi bir cümleyi görür; sayılar yalnızca Ayarlar'da görünür. Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, önce en düşüğü. Süreleri ve bu sınırı Ayarlar'dan değiştirebilirsin; 0 sınırı kapatır.", tags: "ihtiyaç açlık uyku azalır zorunlu sınır yemek" },
+  { category: "house", q: "Ev işleri nasıl çalışır?", a: "Bulaşık ve masa silme yemekten, yatak toplama uykudan, çamaşır birkaç duştan sonra gelir; katlama yıkamadan, ütü katlamadan sonra gelir, çöp de birkaç atıştırma ya da yemekten sonra dolar. Süpürme ve toz alma 2 günde, yer silme ve banyo 3 günde, cam silme haftada bir sıraya girer. İşler birikir. İhtiyaç çubuğundaki sayaç bekleyen işleri sayar; üstüne gelince hangi işin ne zamandan beri beklediğini ve sırası yaklaşanları görürsün. Engram neyin beklediğini bilir, ne zaman yapacağına kendisi karar verir. Ev işleri hiçbir ihtiyacı karşılamaz.", tags: "ev işleri iş bulaşık masa yatak çamaşır katlama ütü çöp süpürme toz yer silme banyo cam sayaç" },
   { category: "house", q: "Sessiz saatler nedir?", a: "Engramın sana kendiliğinden yazmadığı, senin yerel saatine göre belirlenen saatlerdir; varsayılan 22.00-09.00. Bu sırada yine uyanır ve araç kullanabilir, ama yazdıkları sana gösterilmez. Başlangıç ve bitiş aynıysa sessiz saat yoktur.", tags: "sessiz saat gece rahatsız etme uyanma" },
   { category: "house", q: "Engram yaptığı şeyi neden yarıda bıraktı?", a: "Yeni bir mesaj, robot raporu ya da tetikleyici yemeği, uykuyu, sporu ve oyalanmayı hemen keser; su içme, duş, diş ve tuvalet önce biter. Kesilen uyku ve spor o ana kadarki kazancı korur, kesilen yemek hiçbir şey değiştirmez. Yarım kalan, sonraki uyanmada bir kez söylenir; devam edip etmeyeceğine engram karar verir.", tags: "yarım kesildi bıraktı etkinlik uyku yemek" },
   { category: "house", q: "Engramla nasıl oyun oynarım?", a: "Paneldeki Oyunlar düğmesi oyun panelini açar: satranç, dama, tavla, dart, bilardo, bowling ve okçuluk. Masa oyunlarında taşı sürükleyip bırakabilir, tıklayarak ya da klavyeyle oynayabilirsin; sürüklerken gidebileceği yerler yanar. Engram kendi hamlesini kendisi seçer; World yalnızca kuralları denetler ve tavlada zarları atar. Engramın hamlesi tahtada adım adım oynanır, bir sonraki hamleye kadar işaretli kalır ve altında düz bir cümleyle yazar; Tekrar oynat onu yeniden gösterir. Tavlada hamleni Bitir'e ya da zarlara tıklayarak bitirirsin; o zamana kadar Geri al son pulu geri alır.", tags: "oyun satranç dama tavla sürükle bırak hamle zar bitir geri al" },
@@ -135,7 +160,7 @@ const tr: InfoCopy = {
       rooms: { value: "17", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "60", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "59", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -291,9 +316,40 @@ const tr: InfoCopy = {
       teras: "Yıldızlara ve gezegene bakan, basamaklı cam köşklü gözlem terası",
       bar: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer",
       oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu",
-      sinema: "Güney sırasında; şimdilik boş",
-      hobi: "Güney sırasında; şimdilik boş",
+      sinema: "Güney sırasında, oyun odasıyla aynı boyda",
+      hobi: "Güney sırasında, iç bahçenin hemen yanında",
       koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
+    },
+    plan: {
+      label: "Evin planı",
+      idleTitle: "Planda gez",
+      idleBody: "Bir odanın üstüne gel ya da Tab ile odalar arasında dolaş. Tıklayınca o odanın kartına inersin.",
+      open: "Kartına git",
+      stats: {
+        rooms: { label: "Oda", caption: "{n} m² oda alanı" },
+        items: { label: "Eşya", caption: "{n} çeşit" },
+        pastimes: { label: "Oyalanma", caption: "{n} yerde" },
+        needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
+      },
+      purposes: {
+        life: { title: "Yaşam", body: "İhtiyaçların karşılandığı odalar" },
+        work: { title: "Çalışma", body: "Araçların kullanıldığı odalar" },
+        leisure: { title: "Keyif", body: "Oyalanmaların geçtiği yerler" },
+        soon: { title: "Yakında", body: "Yeri ve kapısı hazır, içi boş odalar" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Odaların arasında",
+      here: "Burada",
+      needs: "İhtiyaçlar",
+      pastimes: "Oyalanmalar",
+      tools: "İş",
+      more: "{n} araç daha",
+      moreOne: "1 araç daha",
+      items: "Eşyalar",
+      emptyTitle: "Boş, yakında",
+      emptyBody: "Oda yerinde ve kapısı açık; içine henüz eşya konmadı.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -376,7 +432,17 @@ const tr: InfoCopy = {
     },
     developer: { title: "Geliştirici", role: "BlackShard'ın ve Engram World'ün yaratıcısı", website: "Web sitesi", contact: "İletişim", repository: "Depo" },
     notices: { title: "Apache 2.0 notları", body: "Lisansın istediği NOTICE metinleri, depodaki hâliyle.", ui: "Arayüz kiti", server: "Evren sunucusu", show: "Metni göster", hide: "Metni gizle" },
-    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça" },
+    music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada. Müzik odasındaki çalgılar her notayı CC0 lisanslı gerçek kayıtlardan çalar; o kayıtlar listenin sonunda.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça", notes: "Çalgı notaları", noteCount: "{n} nota" },
+    sfx: {
+      title: "Ses efekti kredileri",
+      body: "Ayak seslerinden suya, makinelerden ortam sesine kadar evrende duyduğun bütün efektler uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır. Her biri kısaltıldı, tek kanala indirildi, ses düzeyi eşitlendi ve Opus olarak kodlandı; döngüler dikişsiz olacak biçimde birleştirildi. Her sesin adı, yapanı, lisansı ve kaynağı burada.",
+      show: "Listeyi göster",
+      hide: "Listeyi gizle",
+      loading: "Liste yükleniyor…",
+      source: "Kaynak",
+      count: "{n} ses",
+      groups: { footsteps: "Ayak sesleri", water: "Su", machines: "Makineler", robots: "Robotlar", ambience: "Ortam", life: "Ev yaşamı", music: "Enstrüman notaları" },
+    },
   },
 };
 
@@ -398,6 +464,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "house", q: "Why does the engram walk instead of answering at once?", a: "A tool runs when the character reaches its item, so the walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. Walking speed is 2 m/s by default (0.5 to 4.8). With teleporting, each change of item takes 1 second, and when no screen is visible nothing waits at all.", tags: "walk why slow waiting teleport speed" },
   { category: "house", q: "What are the robots?", a: "Robots are the helpers BlackShard starts with agent_run. They leave the ten bays in the robot room, and more come up from the store below on the lift. They use the same items and queues as the engram and have no needs. When one finishes, its report flies to the engram in a green capsule; each report is delivered at most once, and the panel says “The robots reported”.", tags: "robot helper agent_run bay capsule report lift" },
   { category: "house", q: "What happens when a need runs low?", a: "Each need runs from 100 to 0 over its own time, such as hunger in 2 hours and thirst in 1. The engram sees a sentence like “I'm getting hungry”, never a number; numbers show only in Settings. When a need drops below 10, the world starts the activity itself, the lowest first. You can change the times and this threshold in Settings; 0 turns it off.", tags: "need hunger sleep runs down urgent threshold eat" },
+  { category: "house", q: "How do chores work?", a: "Dishes and wiping the table come after meals, making the bed after sleep and the laundry after a few showers; folding follows the wash and ironing follows folding, and the bin fills after a few snacks or meals. Sweeping and dusting come round every 2 days, mopping and the bathroom every 3 days and the windows once a week. Chores pile up. The counter in the needs bar counts the chores waiting; hover it to see which ones and since when, and the timed ones coming up. The engram knows what is waiting and decides when to do it. Chores meet no need.", tags: "chores chore dishes table bed laundry folding ironing trash sweeping dusting mopping bathroom windows counter" },
   { category: "house", q: "What are quiet hours?", a: "Hours, in your local time, when the engram doesn't write to you on its own: 22:00 to 09:00 by default. It still wakes and may use tools, but what it writes isn't shown to you. When start and end are the same, there are no quiet hours.", tags: "quiet hours night do not disturb wake" },
   { category: "house", q: "Why did the engram stop what it was doing?", a: "A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. Cut sleep and exercise keep what they gained so far; a cut meal changes nothing. What was left unfinished is mentioned once at the next wake, and the engram decides whether to go back to it.", tags: "stopped cut unfinished activity sleep meal" },
   { category: "house", q: "How do I play a game with the engram?", a: "The Games button in the panel opens the game pane: chess, Turkish draughts, backgammon, darts, pool, bowling and archery. In the board games you can drag and drop a piece, or play by clicking or with the keyboard; while you drag, the squares it can reach light up. The engram picks its own moves; the World only checks the rules and rolls the dice in backgammon. The engram's move plays out on the board step by step, stays marked until the next move, and is written underneath in a plain sentence; Replay shows it again. In backgammon you finish your move with Done or by clicking the dice; until then Undo takes back the last checker.", tags: "game chess draughts backgammon drag drop move dice done undo" },
@@ -433,7 +500,7 @@ const en: InfoCopy = {
       rooms: { value: "17", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "60", label: "pastimes that touch no need" },
+      pastimes: { value: "59", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -589,9 +656,40 @@ const en: InfoCopy = {
       teras: "An observation terrace under a stepped glass pavilion, looking out on the stars and the planet",
       bar: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool",
       oyun: "A neon-lit game room in the south row, next to the indoor garden",
-      sinema: "In the south row; empty for now",
-      hobi: "In the south row; empty for now",
+      sinema: "In the south row, as big as the game room",
+      hobi: "In the south row, right next to the indoor garden",
       koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
+    },
+    plan: {
+      label: "Floor plan of the house",
+      idleTitle: "Explore the plan",
+      idleBody: "Point at a room or move between the rooms with Tab. Click and you land on that room's card.",
+      open: "Go to its card",
+      stats: {
+        rooms: { label: "Rooms", caption: "{n} m² of rooms" },
+        items: { label: "Items", caption: "{n} kinds" },
+        pastimes: { label: "Pastimes", caption: "in {n} places" },
+        needs: { label: "Needs", caption: "met in {n} rooms" },
+      },
+      purposes: {
+        life: { title: "Living", body: "Rooms where needs are met" },
+        work: { title: "Work", body: "Rooms where tools are used" },
+        leisure: { title: "Leisure", body: "Places where pastimes happen" },
+        soon: { title: "Coming soon", body: "Rooms with walls and a door, and nothing inside yet" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Between the rooms",
+      here: "What happens here",
+      needs: "Needs",
+      pastimes: "Pastimes",
+      tools: "Work",
+      more: "{n} more tools",
+      moreOne: "1 more tool",
+      items: "Items",
+      emptyTitle: "Empty for now",
+      emptyBody: "The room is in place and its door is open; nothing has been put in it yet.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
@@ -674,7 +772,17 @@ const en: InfoCopy = {
     },
     developer: { title: "Developer", role: "Creator of BlackShard and Engram World", website: "Website", contact: "Contact", repository: "Repository" },
     notices: { title: "Apache 2.0 notices", body: "The NOTICE texts the licence asks for, as they are in the repository.", ui: "Interface kit", server: "World server", show: "Show the text", hide: "Hide the text" },
-    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks" },
+    music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here. The music room's instruments play every note from real CC0 recordings, listed at the end.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks", notes: "Instrument notes", noteCount: "{n} notes" },
+    sfx: {
+      title: "Sound effect credits",
+      body: "Every effect you hear in the world, from footsteps and water to machines and ambience, ships with the app. All of them are CC0 or CC BY. Each one was trimmed, mixed to mono, levelled and encoded as Opus, and loops were joined so they repeat without a seam. Each sound's title, maker, licence and source are here.",
+      show: "Show the list",
+      hide: "Hide the list",
+      loading: "Loading the list…",
+      source: "Source",
+      count: "{n} sounds",
+      groups: { footsteps: "Footsteps", water: "Water", machines: "Machines", robots: "Robots", ambience: "Ambience", life: "Everyday life", music: "Instrument notes" },
+    },
   },
 };
 

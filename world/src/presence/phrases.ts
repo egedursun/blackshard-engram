@@ -148,7 +148,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   aquarium: { tr: "Akvaryumu izliyor", en: "Watching the aquarium" },
   swing: { tr: "Asılı koltukta sallanıyor", en: "Swinging in the hanging chair" },
   telescope: { tr: "Teleskopla gökyüzüne bakıyor", en: "Looking through the telescope" },
-  laundry: { tr: "Çamaşırları izliyor", en: "Watching the laundry spin" },
+  laundry: { tr: "Çamaşır yıkıyor", en: "Doing the laundry" },
   chess: { tr: "Satranç oynuyor", en: "Playing chess" },
   board_game: { tr: "Seninle masa oyunu oynuyor", en: "Playing a board game with you" },
   darts_game: { tr: "Seninle dart oynuyor", en: "Playing darts with you" },
@@ -233,6 +233,7 @@ export const STATES = {
   offline: { tr: "Bağlantı yok", en: "No connection" },
   working: { tr: "Çalışıyor", en: "Working" },
   dressing: { tr: "Giyiniyor", en: "Getting dressed" },
+  restyling: { tr: "Görünüşünü değiştiriyor", en: "Changing its look" },
 } satisfies Record<string, Phrase>;
 
 export function phraseOf(animation: string | null, lang: Lang): string | null {

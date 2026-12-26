@@ -1,0 +1,181 @@
+use crate::text::Phrase;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChoreText {
+    pub id: &'static str,
+    pub name: (&'static str, &'static str),
+    pub seen: [(&'static str, &'static str); 3],
+}
+
+const fn chore(id: &'static str, name: (&'static str, &'static str), seen: [(&'static str, &'static str); 3]) -> ChoreText {
+    ChoreText { id, name, seen }
+}
+
+pub const CHORE_TEXTS: [ChoreText; 12] = [
+    chore(
+        "dishes",
+        ("bulaşık", "the dishes"),
+        [
+            ("tezgâhta bir öğünün bulaşığı duruyor", "the dishes from one meal are on the counter"),
+            ("tezgâhta bulaşıklar birikmiş", "dishes are piling up on the counter"),
+            ("tezgâhtaki bulaşık yığını iyice büyümüş", "a tall stack of dishes has built up on the counter"),
+        ],
+    ),
+    chore(
+        "wipe_table",
+        ("masa silme", "wiping the table"),
+        [
+            ("yemek masasında kırıntılar var", "there are crumbs on the dining table"),
+            ("yemek masasında kırıntılar ve lekeler var", "there are crumbs and stains on the dining table"),
+            ("yemek masası lekelerle kaplı", "the dining table is covered in stains"),
+        ],
+    ),
+    chore(
+        "make_bed",
+        ("yatak toplama", "making the bed"),
+        [
+            ("yatak dağınık", "the bed is unmade"),
+            ("yatak iyice dağınık", "the bed is a mess"),
+            (
+                "yorgan yere kaymış, yatak darmadağın",
+                "the duvet has slid to the floor and the bed is a tangle",
+            ),
+        ],
+    ),
+    chore(
+        "laundry",
+        ("çamaşır yıkama", "the laundry"),
+        [
+            ("sepette kirli çamaşır var", "there is dirty laundry in the basket"),
+            ("kirli çamaşır sepeti dolmuş", "the laundry basket is full"),
+            ("kirli çamaşırlar sepetten taşıyor", "dirty laundry is spilling out of the basket"),
+        ],
+    ),
+    chore(
+        "fold",
+        ("çamaşır katlama", "folding the laundry"),
+        [
+            (
+                "ütü masasında katlanmamış temiz çamaşırlar duruyor",
+                "clean, unfolded laundry is lying on the ironing board",
+            ),
+            ("ütü masasında temiz çamaşırlar yığılmış", "clean laundry is heaped on the ironing board"),
+            (
+                "temiz çamaşır yığını ütü masasından taşıyor",
+                "the heap of clean laundry is spilling off the ironing board",
+            ),
+        ],
+    ),
+    chore(
+        "iron",
+        ("ütü", "the ironing"),
+        [
+            ("katlanmış çamaşırlar ütüsüz duruyor", "the folded laundry is still unironed"),
+            ("ütüsüz çamaşırlar birikmiş", "unironed laundry has piled up"),
+            ("ütüsüz çamaşırlar yığın olmuş", "a heap of unironed laundry has built up"),
+        ],
+    ),
+    chore(
+        "trash",
+        ("çöp atma", "taking out the trash"),
+        [
+            ("mutfaktaki çöp kutusu dolu", "the kitchen bin is full"),
+            ("mutfaktaki çöp kutusu ağzına kadar dolu", "the kitchen bin is full to the brim"),
+            ("mutfaktaki çöp kutusu taşıyor", "the kitchen bin is overflowing"),
+        ],
+    ),
+    chore(
+        "sweep",
+        ("süpürme", "sweeping"),
+        [
+            ("yerde biraz kir var", "there is a little dirt on the floor"),
+            ("yerde kir birikmiş", "dirt has built up on the floor"),
+            ("yerler kirden kararmış", "the floor is dark with dirt"),
+        ],
+    ),
+    chore(
+        "dust",
+        ("toz alma", "dusting"),
+        [
+            ("eşyaların üstünde ince bir toz var", "there is a thin layer of dust on the furniture"),
+            ("eşyaların üstünde toz birikmiş", "dust has settled on the furniture"),
+            ("eşyalar kalın bir tozla kaplı", "the furniture is under a thick layer of dust"),
+        ],
+    ),
+    chore(
+        "mop",
+        ("yer silme", "mopping"),
+        [
+            ("yerde birkaç leke var", "there are a few marks on the floor"),
+            ("yerde ayak izleri ve lekeler var", "there are footprints and marks on the floor"),
+            ("yer lekelerle kaplı", "the floor is covered in marks"),
+        ],
+    ),
+    chore(
+        "clean_bathroom",
+        ("banyo temizliği", "cleaning the bathroom"),
+        [
+            ("banyoda birkaç leke var", "there are a few stains in the bathroom"),
+            ("banyoda lekeler birikmiş", "stains have built up in the bathroom"),
+            ("banyo lekelerle kaplı", "the bathroom is covered in stains"),
+        ],
+    ),
+    chore(
+        "windows",
+        ("cam silme", "cleaning the windows"),
+        [
+            ("camlar hafif buğulu", "the windows are slightly misted"),
+            ("camlar buğulu", "the windows are misted"),
+            ("camların ardı buğudan seçilmiyor", "the view through the windows is lost in the mist"),
+        ],
+    ),
+];
+
+pub const CHORE_PHRASES: [Phrase; 1] = [Phrase {
+    kind: "laundry",
+    past: ("çamaşırları makinede yıkadım", "washed the laundry in the machine"),
+    noun: ("çamaşır yıkama", "the laundry"),
+}];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChoreWords {
+    Waiting,
+    Seen,
+    Fresh,
+    Minute,
+    Minutes,
+    Hour,
+    Hours,
+    Days,
+    Item,
+}
+
+pub const ALL: [ChoreWords; 9] = [
+    ChoreWords::Waiting,
+    ChoreWords::Seen,
+    ChoreWords::Fresh,
+    ChoreWords::Minute,
+    ChoreWords::Minutes,
+    ChoreWords::Hour,
+    ChoreWords::Hours,
+    ChoreWords::Days,
+    ChoreWords::Item,
+];
+
+pub fn chore_words(words: ChoreWords) -> (&'static str, &'static str) {
+    match words {
+        ChoreWords::Waiting => ("Bekleyen ev işleri: {chores}.", "Chores waiting: {chores}."),
+        ChoreWords::Seen => ("Burada gördüklerim: {seen}.", "What I see here: {seen}."),
+        ChoreWords::Fresh => ("yeni", "just now"),
+        ChoreWords::Minute => ("{n} dakikadır", "for a minute"),
+        ChoreWords::Minutes => ("{n} dakikadır", "for {n} minutes"),
+        ChoreWords::Hour => ("{n} saattir", "for an hour"),
+        ChoreWords::Hours => ("{n} saattir", "for {n} hours"),
+        ChoreWords::Days => ("{n} gündür", "for {n} days"),
+        ChoreWords::Item => ("{name} ({waited})", "{name} ({waited})"),
+    }
+}
+
+pub fn chore_text(id: &str) -> Option<&'static ChoreText> {
+    CHORE_TEXTS.iter().find(|c| c.id == id)
+}

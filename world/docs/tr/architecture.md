@@ -35,7 +35,7 @@ flowchart LR
 
 | Süreç | Ne zaman başlar | Görevi |
 |---|---|---|
-| Engram World (Tauri) | Açılışta, ya da oturum açılışında başlatma açıksa girişte | Pencere, tepsi ya da menü çubuğu simgesi, uygulama menüsü, güncelleyici ve bildirimler. Evren sunucusunu aynı süreçte çalıştırır, paketlenmiş ekranı ve müziği oradan sunar. |
+| Engram World (Tauri) | Açılışta, ya da oturum açılışında başlatma açıksa girişte | Pencere, tepsi ya da menü çubuğu simgesi, uygulama menüsü, güncelleyici ve bildirimler. Evren sunucusunu aynı süreçte çalıştırır, paketlenmiş ekranı, ses efektlerini ve indirilen müziği oradan sunar. |
 | Evren sunucusu | Masaüstü uygulamasıyla; ya da tek başına `engram-world-server` olarak | HTTP API, WebSocket, BlackShard'ın bildirim yaptığı MCP sunucusu, evin simülasyonu ve SQLite veritabanı. Varsayılan olarak `127.0.0.1:7740`'ı dinler. |
 | Ekran | Uygulamanın penceresinde ya da `http://127.0.0.1:7740`'ı açan herhangi bir tarayıcıda | Evi, karakterleri ve robotları çizer, sesi ve müziği çalar, sohbet panelini, ayarları, kurulumu ve oyun panelini gösterir. |
 | BlackShard | Sen açarsın; World onu hiç başlatmaz | Sohbetlere cevap verir, araçları, robotları ve tetikleyicileri çalıştırır, her iş ve araç adımını World'e bildirir. |
@@ -46,7 +46,7 @@ macOS'ta uygulama, sunucu çalıştığı sürece bir etkinlik belirteci tutar; 
 
 1. Panelde yazarsın. Ekran WebSocket üzerinden bir `send` mesajı gönderir.
 2. Sunucu bir sohbet işi başlatır ve senin anahtarınla BlackShard'ın `POST /v1/chat/completions` ucunu çağırır; cevap, `chat_delta` olaylarıyla ekrana akar.
-3. BlackShard, World'ün MCP kancası `hook_job_start`'ı çağırır; World kısa bir notla cevap verir: engramın nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati.
+3. BlackShard, World'ün MCP kancası `hook_job_start`'ı çağırır; World kısa bir notla cevap verir: önce engramın ne yaptığı, ne zamandan beri yaptığı ve sırada ne olduğu, sonra nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati, ihtiyaçları ve en sonda evin haritası.
 4. Her araç çalışmadan önce BlackShard `hook_tool_start`'ı çağırır. World aracı bir eşyaya eşler (örneğin hafıza aramasını kütüphanedeki küre dolabına, kabuğu komuta odasındaki hacker istasyonuna), en yakın boş kopyayı seçer ve bedeni oraya yürütür. Kancanın cevabı, `run` ya da `deny`, ancak beden vardığında verilir; böylece araç varışta çalışır.
 5. `hook_approval`, BlackShard senin onayını beklerken eşyanın üstünde bir kilit gösterir. `hook_tool_end` animasyonu durdurur. `hook_job_end` işi bitirir.
 6. Cevap, son animasyon bitince panelde görünür. Her adım etkinlik günlüğüne yazılır.
@@ -114,7 +114,7 @@ world/src/
 ├── character/, anim/             İskelet, kıyafetler, yürüyüş, ters kinematik ve animasyon setleri
 ├── fx/, garden/, tv/             Aksesuarlar ve efektler, bitkiler, televizyonun kanalları ve programları
 ├── live/                         Canlı durum, saat, hareket ve görünürlük
-├── music/, audio/                Müzik çalar, arka plan müziği ve ses motoru
+├── music/, audio/, sfx/          Müzik çalar, arka plan müziği, ses motoru ve ses efektleri
 ├── panel/                        React paneli: sohbet, kurulum, ayarlar, Hakkında, oyun paneli
 ├── protocol/                     Sunucunun protocol.rs dosyasından üretilen türler
 └── ui/                           Apache 2.0 ile kopyalanan BlackShard tasarım kiti
@@ -133,7 +133,7 @@ world/src/
 world/desktop/src/
 ├── shell.rs       Uygulama: pencereler, tepsi, olaylar, kapatma ve çıkış
 ├── server.rs      Gömülü sunucuyu başlatmak ve durdurmak, port ve veri klasörü
-├── screen.rs      Paketlenmiş ekranı ve müziği sabit bir CSP ile sunmak
+├── screen.rs      Paketlenmiş ekranı, ses efektlerini ve müziği sabit bir CSP ile sunmak
 ├── bridge.rs      Ekranın çağırabildiği komutlar: anahtarlar, bildirimler, yönetici belirteci, dil
 ├── menu.rs        Tepsi ve uygulama menüleri
 ├── updater.rs     Güncelleme denetimi ve kurulumu

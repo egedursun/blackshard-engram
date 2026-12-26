@@ -72,6 +72,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "required": ["type"]
                 }
             },
+            "now": { "type": "boolean", "default": false },
             "stop": { "type": "boolean", "default": false }
         }
     });
@@ -216,6 +217,14 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         });
     }
     Ok((asked, stop))
+}
+
+pub fn parse_now(args: &Value) -> Result<bool, Code> {
+    match args.get("now") {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(Code::LiveBadInput),
+    }
 }
 
 pub fn allowed(asked: &[Request], bearded: bool) -> Result<(), Code> {
@@ -407,6 +416,13 @@ fn record_json(r: &ActivityRecord) -> Value {
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
         let db = self.db();
+        let chores: Vec<_> = writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(row) => crate::chores::event_of(row),
+                _ => None,
+            })
+            .collect();
         let saved = db.unchecked_transaction().and_then(|tx| {
             for write in &writes {
                 match write {
@@ -417,15 +433,30 @@ impl App {
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
                 }?;
             }
-            tx.commit()
+            let view = crate::chores::apply(&tx, world, &chores, self.chores_now())?;
+            tx.commit()?;
+            Ok(view)
         });
-        if saved.is_err() {
-            self.metrics.store_failed("life_write");
-            self.note(
-                "life_write_failed",
-                &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
-            );
+        drop(db);
+        match saved {
+            Ok(Some(view)) => self.emit(world, crate::protocol::ServerEvent::Chores(view)),
+            Ok(None) => {}
+            Err(_) => {
+                self.metrics.store_failed("life_write");
+                self.note(
+                    "life_write_failed",
+                    &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
+                );
+            }
         }
+    }
+
+    pub fn chores_now(&self) -> i64 {
+        now_ms() + self.clock_skew.load(Ordering::SeqCst)
+    }
+
+    pub fn chores_of(&self, world: i64) -> crate::protocol::ChoresView {
+        crate::chores::load(&self.db(), world).map(|s| crate::chores::view(&s)).unwrap_or_default()
     }
 
     pub fn life_settings_of(&self, world: i64) -> LifeSettings {
@@ -588,6 +619,9 @@ impl App {
             seen.drunk = self.stored_drunk(world, self.held_life_clock().unwrap_or(now) + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
         }
+        seen.chores = crate::chores::load(&self.db(), world)
+            .map(|s| crate::chores::due(&s, self.chores_now()))
+            .unwrap_or_default();
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
     }
 
@@ -705,6 +739,7 @@ impl App {
             return Err(Code::WorldNotOpen);
         }
         let (mut asked, stop) = parse_requests(args, &self.rules)?;
+        let first = parse_now(args)?;
         let world = job.world_id;
         allowed(&asked, self.bearded(world))?;
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
@@ -713,7 +748,7 @@ impl App {
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;
         let source = job.kind.as_str();
-        let (outcomes, stopped, values) = self.with_stage(world, |st, out| {
+        let (outcomes, stopped, cut, values) = self.with_stage(world, |st, out| {
             let now = now_ms();
             let ask = Ask {
                 job: &job.id,
@@ -721,11 +756,12 @@ impl App {
                 embodied,
                 asked: &asked,
                 stop,
+                now: first,
                 holder: holder.as_deref(),
                 hold,
             };
-            let (o, s) = st.life_request(&ask, now, out);
-            (o, s, st.life_values(now))
+            let (o, s, c) = st.life_request(&ask, now, out);
+            (o, s, c, st.life_values(now))
         });
         let lang = self.lang(connection_id);
         let rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
@@ -738,6 +774,7 @@ impl App {
         Ok(CallToolResult::structured(json!({
             "activities": rows,
             "stopped": stopped,
+            "cut": cut,
             "needs": sentences,
         })))
     }
@@ -772,6 +809,11 @@ impl App {
             "queued": !o.started,
             "expected_end": o.expected_end.map(iso),
             "starts_after_this_job": o.after == After::JobEnds,
+            "queued_behind": o.behind.as_ref().map(|b| json!({
+                "type": b.kind.name,
+                "item": b.item,
+                "expected_end": b.expected_end.map(iso),
+            })),
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
@@ -783,6 +825,9 @@ impl App {
             let told = crate::wardrobe::describe(&d.look, lang);
             row["wear"] = json!(told.worn);
             row["hair"] = json!(told.hair);
+            row["body"] = json!(told.body);
+            row["skin"] = json!(told.skin);
+            row["eyes"] = json!(told.eyes);
             row["beard"] = json!(told.beard);
         }
         row

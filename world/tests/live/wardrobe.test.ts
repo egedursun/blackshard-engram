@@ -40,7 +40,7 @@ function screen(agent: ActorView) {
   const live = new LiveState(clock, "male");
   const world = buildWorld(null);
   const env = (event: ServerEvent, t: number): ServerEnvelope => ({ seq: 1, server_time: t, event });
-  const snapshot = { type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON } as ServerEvent;
+  const snapshot = { type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON, chores: { chores: [] } } as ServerEvent;
   live.apply([env(snapshot, S0)]);
   return {
     world,
@@ -92,6 +92,27 @@ describe("an open screen redraws the engram at each dressing beat, without a rel
     const after = s.at(T + Math.round((m.enter + m.loop * 3 + m.exit + 5) * 1000));
     expect(after.worn).toBe(dress.beats[2].look);
     expect(after.drawn).toBe(hair.drawn);
+  });
+
+  it("changes the body type and build at its beat and refits the actor to them", () => {
+    const s = screen(stood());
+    const T = S0 + 1000;
+    const female: Look = { ...SERVED.male, body: "female" };
+    const large: Look = { ...female, build: "large" };
+    const dress: DressView = { beats: [{ slots: ["body"], look: female }, { slots: ["build"], look: large }] };
+    s.push({ type: "animation_start", ...dressing(T, dress) });
+    const play = { move: m, start: T / 1000 };
+    const at = (n: number, after: number) => Math.round((swapAt(play, n) + after) * 1000);
+    const before = s.at(at(0, -0.1));
+    expect(before.drawn.startsWith('["male"')).toBe(true);
+    const fitted = () => s.world.bodies.get(FEED.agent)!.actor as unknown as { fitBody: string; build?: string };
+    const body = s.at(at(0, 0.05));
+    expect(body.drawn.startsWith('["female"')).toBe(true);
+    expect(body.rig).not.toBe(before.rig);
+    expect(fitted().fitBody).toBe("female");
+    const built = s.at(at(1, 0.05));
+    expect(built.drawn).toContain('"build":"large"');
+    expect([fitted().fitBody, fitted().build]).toEqual(["female", "large"]);
   });
 
   it("after a reload mid-dressing it shows at once what is already on, and after dressing the stored look", () => {
