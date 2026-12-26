@@ -16,6 +16,8 @@ import { useController, usePanel } from "../hooks";
 import { agentOf } from "../engram";
 import { useGame, useGameStore } from "./store";
 import { SkillPane } from "./skill";
+import { DART_STARTS, DartStartChoice } from "./aim/darts-setup";
+import { useShown } from "./aim/shown";
 import { GAME_WORDS, fillIn, type GameWords } from "./words";
 
 const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow };
@@ -247,6 +249,7 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
   const color = who === "owner" ? game.owner_color : game.owner_color === "white" ? "black" : "white";
   const turn = game.turn === who;
   const shade = shadeOf(color);
+  const shownScore = useShown(game.kind, who === "owner" ? 0 : 1, -1);
   let extra: ReactNode = null;
   if (game.chess) {
     const taken = who === "owner" ? game.chess.taken_by_owner : game.chess.taken_by_engram;
@@ -272,8 +275,8 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
         {label} <span data-seat-score className="text-base font-semibold text-foreground tabular-nums">{n}</span>
       </span>
     );
-    if (game.darts) extra = big(w.left, game.darts.left[i]);
-    else if (game.archery) extra = big(w.total, game.archery.totals[i]);
+    if (game.darts) extra = big(w.left, shownScore >= 0 ? shownScore : game.darts.left[i]);
+    else if (game.archery) extra = big(w.total, shownScore >= 0 ? shownScore : game.archery.totals[i]);
     else if (game.bowling) extra = big(w.total, (who === "owner" ? game.bowling.owner : game.bowling.engram).total);
     else if (game.pool) {
       const g = game.pool.groups[i];
@@ -389,6 +392,7 @@ function Picker({ again }: { again: boolean }) {
   const picking = useGame((s) => s.picking);
   const conversation = usePanel((c) => c.state.selected);
   const [side, setSide] = useState<"white" | "black" | "auto">("auto");
+  const [dartStart, setDartStart] = useState<number>(DART_STARTS[0]);
   const kind = picking ?? "chess";
   const skill = isSkill(kind);
   const card = (k: GameKind) => {
@@ -427,7 +431,8 @@ function Picker({ again }: { again: boolean }) {
           options={skill ? [{ value: "white", label: w.you }, { value: "black", label: name }, { value: "auto", label: w.alternate }] : [{ value: "white", label: w.white }, { value: "black", label: w.black }, { value: "auto", label: w.alternate }]}
         />
       </div>
-      <Button className="w-full" onClick={() => void store.start(kind, side === "auto" ? null : side, conversation)} disabled={busy} data-action="start-game">
+      {kind === "darts" && <DartStartChoice value={dartStart} onChange={setDartStart} />}
+      <Button className="w-full" onClick={() => void store.start(kind, side === "auto" ? null : side, conversation, kind === "darts" ? { start: dartStart } : undefined)} disabled={busy} data-action="start-game">
         <Play aria-hidden="true" />
         {w.start}
       </Button>

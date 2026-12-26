@@ -87,6 +87,7 @@ The DNA engine runs Beagle, FLARE, PharmCAT and Haplogrep with the Java runtime 
 | Component | Source | License |
 |---|---|---|
 | `uv` | [astral-sh/uv](https://github.com/astral-sh/uv) | Apache-2.0 or MIT |
+| Archery sounds in Engram World (`world/public/sfx-games`: arrow-hit, arrow-nock, arrow-whoosh, bow-draw, bow-release), trimmed and encoded to Opus; each file's source page, author and changes are listed in `world/src/panel/games/skill3d/sounds.json` | [freesound.org](https://freesound.org): cyoung510, MHockett, craigsmith, Paveroux, matthewHoldenSound | CC0 1.0 |
 | `ffmpeg` and `ffprobe`, built from the FFmpeg 9.1 release by `scripts/build-ffmpeg.sh`, with no GPL or non-free components; the script lists the exact configuration | [FFmpeg](https://ffmpeg.org), source: [ffmpeg-9.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) | LGPL-2.1-or-later |
 | `blackshard-bwrap` (Linux only), built from the bubblewrap 0.11.0 release by `scripts/build-sandbox.sh` to isolate Specter workspaces | [containers/bubblewrap](https://github.com/containers/bubblewrap), source: [bubblewrap-0.11.0.tar.xz](https://github.com/containers/bubblewrap/releases/download/v0.11.0/bubblewrap-0.11.0.tar.xz) | LGPL-2.0-or-later |
 | Face engine sources from LAM (`src-tauri/resources/face-engine`) | [aigc3d/LAM](https://github.com/aigc3d/LAM) | Apache-2.0 (code); license files are kept next to the sources |

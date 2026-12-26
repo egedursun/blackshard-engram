@@ -20,18 +20,6 @@ pub enum Landed {
 pub fn pull_of(kind: super::GameKind) -> Pull {
     use crate::rules::minigames::*;
     match kind {
-        super::GameKind::Darts => Pull {
-            sigma: DART_SIGMA_MM,
-            ideal: DART_IDEAL_POWER,
-            drop: DART_DROP_MM,
-            wobble: DART_WOBBLE,
-        },
-        super::GameKind::Archery => Pull {
-            sigma: ARCHERY_SIGMA_CM,
-            ideal: ARCHERY_IDEAL_POWER,
-            drop: ARCHERY_DROP_CM,
-            wobble: ARCHERY_WOBBLE,
-        },
         super::GameKind::Bowling => Pull {
             sigma: BOWL_SIGMA_M,
             ideal: BOWL_IDEAL_POWER,
@@ -55,15 +43,10 @@ pub fn clean(kind: super::GameKind, aim: Aim, target: Option<&str>) -> Option<Ai
     use crate::rules::minigames::*;
     let power = finite(aim.power).filter(|p| (0.0..=1.0).contains(p))?;
     let spin = finite(aim.spin).filter(|s| (-1.0..=1.0).contains(s))?;
-    let (mut x, mut y) = (finite(aim.x)?, finite(aim.y)?);
+    let (mut x, y) = (finite(aim.x)?, finite(aim.y)?);
     match kind {
-        super::GameKind::Darts => {
-            if let Some(t) = target.filter(|t| !t.trim().is_empty()) {
-                (x, y) = super::darts::named(t)?;
-            }
-            (x.abs() <= DART_AIM_MM && y.abs() <= DART_AIM_MM).then_some(())?;
-        }
-        super::GameKind::Archery => (x.abs() <= ARCHERY_AIM_CM && y.abs() <= ARCHERY_AIM_CM).then_some(())?,
+        super::GameKind::Darts => return super::darts::clean(Aim { x, y, power, spin }, target),
+        super::GameKind::Archery => return super::archery::clean(Aim { x, y, power, spin }),
         super::GameKind::Bowling => (x.abs() <= BOWL_WIDTH_M / 2.0 && y.abs() <= BOWL_WIDTH_M / 2.0 + BOWL_BALL_M).then_some(())?,
         super::GameKind::Pool => {
             x = x.rem_euclid(360.0);

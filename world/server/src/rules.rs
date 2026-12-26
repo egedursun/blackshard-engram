@@ -1,6 +1,8 @@
+pub mod archery;
 pub mod bar;
 pub mod books;
 pub mod calendar;
+pub mod darts;
 pub mod games;
 pub mod greenhouse;
 pub mod minigames;

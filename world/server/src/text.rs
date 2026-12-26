@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub mod archery;
 pub mod books;
 pub mod calendar;
+pub mod darts;
 pub mod games;
 pub mod greenhouse;
 pub mod here;

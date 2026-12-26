@@ -406,10 +406,10 @@ async fn darts_takes_the_owners_aimed_throws_and_the_engram_throws_its_own_from_
     started.notified().await;
     let (body, job) = games_asked(&sc)[0].clone();
     let facts = prompt(&body);
-    for part in ["Dart: 301'den sıfıra iner", "Atış sırası sende.", "Kalan puan: sende 301", "son turu:"] {
+    for part in ["Dart: 301'den sıfıra inersin", "çift bitirirsin", "aim.power 0–1 atış hızıdır", "Atış sırası sende.", "Kalan puan: sende 301", "son turu:"] {
         assert!(facts.contains(part), "{part} missing from:\n{facts}");
     }
-    for advice in ["öneri", "en iyi", "dikkat", "should", "best", "Düşün", "T20'ye"] {
+    for advice in ["öneri", "en iyi", "dikkat", "should", "best", "Düşün", "T20'ye", "bitiriş yolu", "checkout", "T20 T20"] {
         assert!(!facts.contains(advice), "the facts carry no steering: {advice}");
     }
     let game = |input: Value| {
@@ -442,10 +442,11 @@ async fn darts_takes_the_owners_aimed_throws_and_the_engram_throws_its_own_from_
 async fn archery_bowling_and_pool_each_take_an_aimed_shot_and_show_it() {
     let sc = open().await;
     let (_, begun) = post(&sc, "/api/game", json!({ "kind": "archery", "color": "white" })).await;
-    assert_eq!(begun["game"]["archery"]["of"], 4);
+    assert_eq!(begun["game"]["archery"]["to_win"], 6);
     let (status, shot) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.8 } })).await;
     assert_eq!(status, 200, "{shot}");
-    assert_eq!(shot["game"]["archery"]["end"].as_array().unwrap().len(), 1);
+    assert_eq!(shot["game"]["archery"]["sets"][0]["owner"].as_array().unwrap().len(), 1);
+    assert!(shot["game"]["archery"]["last"]["arrow"]["flight"].as_f64().unwrap() > 0.8);
     post(&sc, "/api/game/resign", json!({})).await;
     let (_, begun) = post(&sc, "/api/game", json!({ "kind": "bowling", "color": "white" })).await;
     assert_eq!(begun["game"]["bowling"]["pins"].as_array().unwrap().len(), 10);
@@ -735,4 +736,34 @@ async fn a_game_carries_its_options_from_the_picker_or_the_offer_into_the_pane_a
     assert!(facts.contains("Seçenek: başlangıç puanı 501."), "{facts}");
     let schema = serde_json::Value::Object((*crate::minigames::tool::tool(crate::text::Lang::En).input_schema).clone()).to_string();
     assert!(schema.contains("the starting score in darts, 301 or 501"), "{schema}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn darts_started_at_501_shows_and_counts_down_from_501() {
+    let sc = open().await;
+    let (status, set) = post(&sc, "/api/game", json!({ "kind": "darts", "color": "white", "options": { "start": 501 } })).await;
+    assert_eq!(status, 200, "{set}");
+    assert_eq!(set["game"]["darts"]["start"], 501);
+    assert_eq!(set["game"]["darts"]["left"], json!([501, 501]));
+    let (_, thrown) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.5 } })).await;
+    assert_eq!(thrown["game"]["darts"]["start"], 501);
+    let left = thrown["game"]["darts"]["left"][0].as_u64().unwrap();
+    assert!(left <= 501 && left >= 451, "{thrown}");
+    let dart = &thrown["game"]["darts"]["visit"][0];
+    assert!(dart["flight"].as_f64().unwrap() > 0.2 && dart["speed"].as_f64().unwrap() > 5.0, "{dart}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn archery_facts_give_the_wind_and_the_set_score_without_steering() {
+    let sc = open().await;
+    let (_, set) = post(&sc, "/api/game", json!({ "kind": "archery", "color": "black" })).await;
+    assert_eq!(set["game"]["status"], "ready");
+    let world = sc.world;
+    let facts = sc.w.app.game_facts(world, false).unwrap_or_default();
+    for part in ["set sistemi", "50 metrede", "aim.power çekiştir", "Set puanı: sende 0"] {
+        assert!(facts.contains(part), "{part} missing from:\n{facts}");
+    }
+    for advice in ["öneri", "en iyi", "dikkat", "nişan al ", "should", "best", "kompanse"] {
+        assert!(!facts.contains(advice), "the facts carry no steering: {advice}");
+    }
 }

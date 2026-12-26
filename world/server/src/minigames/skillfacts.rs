@@ -1,46 +1,11 @@
 use super::facts::Named;
-use super::{
-    archery, bowling, darts, pool, ArcheryEnd, ArcheryView, ArrowView, BallView, Board, BowlingView, CardView, DartView, DartVisit, DartsView, Game, GameView,
-    Player, PoolShotView, PoolView, RollView,
-};
-use crate::rules::minigames::{ARCHERY_ENDS, BOWL_LANE_M, BOWL_WIDTH_M, POOL_BALL_M, POOL_H_M, POOL_W_M};
+use super::{archery, bowling, darts, pool, BallView, Board, BowlingView, CardView, Game, GameView, Player, PoolShotView, PoolView, RollView};
+use crate::rules::minigames::{BOWL_LANE_M, BOWL_WIDTH_M, POOL_BALL_M, POOL_H_M, POOL_W_M};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Lang};
 
 fn w(lang: Lang, words: GameWords) -> &'static str {
     lang.pick(game_words(words))
-}
-
-pub fn dart_text(h: &darts::Hit) -> String {
-    let ring = match h.ring {
-        darts::Ring::Bull => "bull".to_string(),
-        darts::Ring::OuterBull => "25".to_string(),
-        darts::Ring::Miss => "miss".to_string(),
-        darts::Ring::Triple => format!("T{}", h.number),
-        darts::Ring::Double => format!("D{}", h.number),
-        darts::Ring::Single => format!("S{}", h.number),
-    };
-    format!("{ring} = {} ({:.0}, {:.0})", h.points, h.x, h.y)
-}
-
-fn darts_list(hits: &[darts::Hit]) -> String {
-    if hits.is_empty() {
-        "-".into()
-    } else {
-        hits.iter().map(dart_text).collect::<Vec<_>>().join(", ")
-    }
-}
-
-pub fn arrow_text(a: &archery::Arrow) -> String {
-    format!("{}{} ({:.1}, {:.1})", a.points, if a.inner { "X" } else { "" }, a.x, a.y)
-}
-
-fn arrows_list(arrows: &[archery::Arrow]) -> String {
-    if arrows.is_empty() {
-        "-".into()
-    } else {
-        arrows.iter().map(arrow_text).collect::<Vec<_>>().join(", ")
-    }
 }
 
 fn frames_text(card: &bowling::Card) -> String {
@@ -77,18 +42,8 @@ fn foul_word(f: pool::Foul, lang: Lang) -> &'static str {
 
 pub fn shot_text(game: &Game, lang: Lang) -> String {
     match &game.board {
-        Board::Darts(d) => d
-            .visit
-            .last()
-            .or_else(|| d.visits.last().and_then(|v| v.hits.last()))
-            .map(dart_text)
-            .unwrap_or_default(),
-        Board::Archery(a) => a
-            .end
-            .last()
-            .or_else(|| a.ends.last().and_then(|e| e.arrows.last()))
-            .map(arrow_text)
-            .unwrap_or_default(),
+        Board::Darts(d) => darts::view::shot_text(d, lang),
+        Board::Archery(a) => archery::view::shot_text(a),
         Board::Bowling(b) => b
             .last
             .as_ref()
@@ -124,8 +79,8 @@ pub fn shot_text(game: &Game, lang: Lang) -> String {
 
 pub fn last_move(game: &Game) -> Option<(Player, String)> {
     match &game.board {
-        Board::Darts(d) => d.visits.last().map(|v| (game.player_at(v.by), darts_list(&v.hits))),
-        Board::Archery(a) => a.ends.last().map(|e| (game.player_at(e.by), arrows_list(&e.arrows))),
+        Board::Darts(d) => darts::view::last_move(game, d, Lang::En),
+        Board::Archery(a) => archery::view::last_move(game, a),
         Board::Bowling(b) => b.last.as_ref().map(|r| (game.player_at(r.by.unwrap_or(0)), r.down.len().to_string())),
         Board::Pool(p) => p.last.as_ref().map(|l| (game.player_at(l.by), format!("{:.1}°", l.angle))),
         _ => None,
@@ -150,35 +105,8 @@ pub fn lines(game: &Game, n: &Named) -> Vec<String> {
     };
     let mut out = Vec::new();
     match &game.board {
-        Board::Darts(d) => {
-            out.push(p(GameWords::DartsRules, &[]));
-            let pending: u32 = d.visit.iter().map(|h| h.points).sum();
-            let left = |i: usize| if d.turn == i { d.left[i].saturating_sub(pending) } else { d.left[i] };
-            out.push(p(GameWords::DartsLeft, &[("mine", &left(me).to_string()), ("theirs", &left(them).to_string())]));
-            if d.turn == me {
-                out.push(p(GameWords::DartsVisit, &[("hits", &darts_list(&d.visit))]));
-            }
-            if let Some(v) = d.visits.last() {
-                let mut hits = darts_list(&v.hits);
-                if v.bust {
-                    hits.push_str(" (bust)");
-                }
-                out.push(p(GameWords::DartsLast, &[("who", &who(v.by)), ("hits", &hits)]));
-            }
-        }
-        Board::Archery(a) => {
-            out.push(p(GameWords::ArcheryRules, &[]));
-            out.push(p(
-                GameWords::ArcheryTotals,
-                &[("mine", &a.totals[me].to_string()), ("theirs", &a.totals[them].to_string())],
-            ));
-            if a.turn == me {
-                out.push(p(GameWords::ArcheryEnd, &[("arrows", &arrows_list(&a.end))]));
-            }
-            if let Some(e) = a.ends.last() {
-                out.push(p(GameWords::ArcheryLast, &[("who", &who(e.by)), ("arrows", &arrows_list(&e.arrows))]));
-            }
-        }
+        Board::Darts(d) => out.extend(darts::view::lines(game, d, n)),
+        Board::Archery(a) => out.extend(archery::view::lines(game, a, n)),
         Board::Bowling(b) => {
             out.push(p(GameWords::BowlingRules, &[]));
             out.push(p(
@@ -248,25 +176,6 @@ pub fn lines(game: &Game, n: &Named) -> Vec<String> {
     out
 }
 
-fn dart_view(h: &darts::Hit) -> DartView {
-    DartView {
-        x: h.x,
-        y: h.y,
-        points: h.points,
-        ring: super::serde_plain(&h.ring),
-        number: h.number,
-    }
-}
-
-fn arrow_view(a: &archery::Arrow) -> ArrowView {
-    ArrowView {
-        x: a.x,
-        y: a.y,
-        points: a.points,
-        inner: a.inner,
-    }
-}
-
 fn card_view(c: &bowling::Card) -> CardView {
     CardView {
         frames: c.frames.clone(),
@@ -279,31 +188,8 @@ pub fn fill_view(game: &Game, out: &mut GameView) {
     let owner = game.index_of(Player::Owner);
     let engram = 1 - owner;
     match &game.board {
-        Board::Darts(d) => {
-            let pending: u32 = d.visit.iter().map(|h| h.points).sum();
-            let left = |i: usize| if d.turn == i { d.left[i].saturating_sub(pending) } else { d.left[i] };
-            out.darts = Some(DartsView {
-                left: vec![left(owner), left(engram)],
-                visit: d.visit.iter().map(dart_view).collect(),
-                last: d.visits.last().map(|v| DartVisit {
-                    by: game.player_at(v.by),
-                    hits: v.hits.iter().map(dart_view).collect(),
-                    bust: v.bust,
-                }),
-            });
-        }
-        Board::Archery(a) => {
-            out.archery = Some(ArcheryView {
-                totals: vec![a.totals[owner], a.totals[engram]],
-                end: a.end.iter().map(arrow_view).collect(),
-                last: a.ends.last().map(|e| ArcheryEnd {
-                    by: game.player_at(e.by),
-                    arrows: e.arrows.iter().map(arrow_view).collect(),
-                }),
-                ends: (a.ends.len() / 2) as u32,
-                of: ARCHERY_ENDS as u32,
-            });
-        }
+        Board::Darts(d) => out.darts = Some(darts::view::view(game, d)),
+        Board::Archery(a) => out.archery = Some(archery::view::view(game, a)),
         Board::Bowling(b) => {
             out.bowling = Some(BowlingView {
                 owner: card_view(&b.cards[owner]),

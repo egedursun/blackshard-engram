@@ -2,4 +2,4 @@
 import type { DartView } from "./DartView";
 import type { DartVisit } from "./DartVisit";
 
-export type DartsView = { left: Array<number>, visit: Array<DartView>, last: DartVisit | null, };
+export type DartsView = { start: number, left: Array<number>, darts: Array<number>, averages: Array<number>, visit: Array<DartView>, visits: Array<DartVisit>, last: DartVisit | null, release: Array<number>, };
