@@ -45,6 +45,7 @@ pub fn text() -> String {
     crate::t!("core.task.panicked")
 }
 
+#[cfg(test)]
 pub fn panics() -> u64 {
     PANICS.load(Ordering::SeqCst)
 }
