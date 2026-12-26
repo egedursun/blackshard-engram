@@ -12,6 +12,7 @@ import { calmBody, nudge } from "../../stance";
 import { spotOf } from "../kit";
 import { clamp01, fadeHeld, seg, step } from "../private/util";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
+import { sighted } from "./sight";
 import { add, axisOf, basis, flight, localOf, mixV, scalar, sideDir, sidePoint, spline, turnKeys, worldOf, type Key, type Side } from "./tabletop";
 
 const GEAR = GAMEROOM_GEAR.table;
@@ -212,6 +213,12 @@ function soloLeft(): Key<Vec3>[] {
     { t: SOLO_LOOP - 0.2, v: over },
     { t: SOLO_LOOP, v: over },
   ];
+}
+
+export function tennisWindows(solo: boolean): [number, number][] {
+  if (solo) return [[C.solo.release - C.solo.drop, soloEnd()]];
+  const last = C.rally[C.rally.length - 1].t;
+  return [[C.rally[0].t - C.stroke.back, last + C.long.flight]];
 }
 
 function soloEnd(): number {
@@ -694,11 +701,10 @@ function moveOf(id: string, group: MoveDef["group"], game: (ctx: Ctx) => Game, l
     loop,
     exit: C.exit,
     facing: robot ? "item" : "pose",
-    ...(robot ? {} : C.view),
     exitBlend: 0.15,
     allow: ALLOW,
     startAt: robot ? (s) => ({ x: s.alt!.stand.x, y: s.alt!.stand.y, heading: s.alt!.look }) : undefined,
-    frame: fadeHeld(tennisFrame(game)),
+    frame: robot ? fadeHeld(tennisFrame(game)) : sighted(fadeHeld(tennisFrame(game)), C.view, tennisWindows(loop === SOLO_LOOP), loop, C.enter),
   };
 }
 

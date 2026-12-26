@@ -11,6 +11,7 @@ import { calmBody, nudge } from "../../stance";
 import { spotOf } from "../kit";
 import { clamp01, step } from "../private/util";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
+import { sighted } from "./sight";
 import { add, eased, flight, localOf, mixV, scalar, sideDir, sidePoint, worldOf, type Key, type Side } from "./tabletop";
 
 const F = GAMEROOM_GEAR.foos;
@@ -32,6 +33,7 @@ export const FOOS = {
   exitMarks: [0, 0.5, 1.4],
   step: 0.08,
   view: { face: 1.2, open: 1, upright: 1 },
+  goalSettle: 0.25,
   shuffle: { share: 0.8, max: 0.3 },
   ball: F.ball,
   front: 0.032,
@@ -129,6 +131,10 @@ const C = FOOS;
 export type Game = { solo: boolean };
 
 const plans = new Map<string, Plan>();
+
+export function foosWindows(solo: boolean): [number, number][] {
+  return [[0, planOf({ solo }).goal + C.goalSettle]];
+}
 
 function planOf(game: Game): Plan {
   const key = game.solo ? "solo" : "duel";
@@ -668,12 +674,11 @@ function moveOf(id: string, group: MoveDef["group"], game: Game, robot: boolean)
     loop: planOf(game).loop,
     exit: C.exit,
     facing: robot ? "item" : "pose",
-    ...(robot ? {} : C.view),
     exitBlend: 0.2,
     allow: ALLOW,
     grips: ["foos.grip"],
     startAt: robot ? (s) => ({ x: s.alt!.stand.x, y: s.alt!.stand.y, heading: s.alt!.look }) : undefined,
-    frame: foosFrame(game),
+    frame: robot ? foosFrame(game) : sighted(foosFrame(game), C.view, foosWindows(game.solo), planOf(game).loop, C.enter),
   };
 }
 

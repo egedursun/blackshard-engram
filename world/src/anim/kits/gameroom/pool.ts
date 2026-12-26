@@ -28,6 +28,7 @@ export const POOL = {
   waitTurn: 0.5,
   watchUp: 1.3,
   shown: { face: 2, upright: 1 },
+  sight: 0.85,
   rerack: 2.6,
   home: 1.4,
   reach: 0.75,
@@ -386,7 +387,7 @@ function downFrame(st: Stance, t: number, k: number, lookAt: Vec3): Frame {
   const palm = lk < C.overAt ? mix3(start, above, lk / C.overAt) : mix3(above, st.palmL, (lk - C.overAt) / (1 - C.overAt));
   reachTo(f, "L", palm, 1, { elbow: lerp3(C.elbowHip, C.elbowL, smooth(lk)), wrist: lerp3(C.wristHip, dn.hands.L!.wrist!, smooth(lk)) });
   f.held = [cueHeld(f, cue)];
-  lookTo(f, lookAt, C.look * q);
+  lookTo(f, lookAt, C.sight * q);
   pinPalm(f, "L");
   return pinPalm(f, "R");
 }
@@ -428,8 +429,8 @@ function shotFrame(tb: Table, sc: Script, slotK: number, side: Side, u: number, 
   };
   if (u < m[1]) return walkUpright(from, st.root, u / m[1], t, awayOf(tb, side));
   if (u < m[2]) return downFrame(st, t, (u - m[1]) / (m[2] - m[1]), st.ball);
-  if (u < m[8]) return addressFrame(st, t, strokeOffset(u), u < m[7] ? st.ball : ballNow(t));
-  if (u < m[9]) return addressFrame(st, t, -C.stroke.through, st.target);
+  if (u < m[8]) return addressFrame(st, t, strokeOffset(u), u < m[7] ? st.ball : ballNow(t), C.sight);
+  if (u < m[9]) return addressFrame(st, t, -C.stroke.through, st.target, C.sight);
   return downFrame(st, t, 1 - (u - m[9]) / (m[10] - m[9]), st.target);
 }
 
@@ -646,12 +647,39 @@ function exitFrame(tb: Table, side: Side, t: number, info: Info): Frame {
   return step(frameAt(pk.root, t), frameAt(home, t), q.k);
 }
 
+function ownSlot(move: string, t: number): number | null {
+  const k = Math.min(4, Math.floor(t / C.slot));
+  return k < 4 && C.shooters[modeOf(move)][k] === sideOf(move) ? t - k * C.slot : null;
+}
+
+export function sighting(move: string, t: number): boolean {
+  const u = ownSlot(move, t);
+  const m = C.slotMarks;
+  return u !== null && u >= m[1] && u < m[10];
+}
+
+function openness(move: string, t: number): number {
+  const u = ownSlot(move, t);
+  const m = C.slotMarks;
+  if (u === null || u < m[1] || u >= m[10]) return 1;
+  if (u < m[2]) return 1 - smooth((u - m[1]) / (m[2] - m[1]));
+  if (u < m[9]) return 0;
+  return smooth((u - m[9]) / (m[10] - m[9]));
+}
+
+function shown(f: Frame, w: number): Frame {
+  f.face = C.shown.face * w;
+  f.upright = C.shown.upright * w;
+  return f;
+}
+
 function poolFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const tb = tableFor(spotOf(ctx));
   const mode = modeOf(ctx.move);
   const side = sideOf(ctx.move);
-  if (phase === "enter") return enterFrame(tb, side, t);
-  if (phase === "loop") return loopFrame(tb, mode, side, t);
+  const engram = side === "E";
+  if (phase === "enter") return engram ? shown(enterFrame(tb, side, t), smooth(t / C.enter)) : enterFrame(tb, side, t);
+  if (phase === "loop") return engram ? shown(loopFrame(tb, mode, side, t), openness(ctx.move, t)) : loopFrame(tb, mode, side, t);
   return exitFrame(tb, side, t, info);
 }
 
@@ -725,8 +753,8 @@ const ALLOW = [
 ];
 
 export const POOL_MOVES: MoveDef[] = [
-  { id: "pool", ...shared, ...C.shown, allow: ALLOW, frame: poolFrame },
-  { id: "pool.duel", ...shared, ...C.shown, allow: ALLOW, frame: poolFrame },
+  { id: "pool", ...shared, allow: ALLOW, frame: poolFrame },
+  { id: "pool.duel", ...shared, allow: ALLOW, frame: poolFrame },
   { id: "pool.robot", ...shared, group: "robot", allow: ALLOW, startAt: (s) => ({ x: s.alt!.stand.x, y: s.alt!.stand.y, heading: s.alt!.look }), frame: poolFrame },
 ];
 
