@@ -51,6 +51,16 @@ export const SHEET = {
     { name: "house 45°", yaw: 45, frame: "house" },
     { name: "house 225°", yaw: 225, frame: "house" },
   ] as { name: string; yaw: number; frame: string; pose?: string }[],
+  bodyLineup: [
+    { name: "front", yaw: 0, frame: "body" },
+    { name: "45°", yaw: 45, frame: "body" },
+    { name: "side", yaw: 90, frame: "body" },
+    { name: "back", yaw: 180, frame: "body" },
+    { name: "torso 45°", yaw: 45, frame: "torso" },
+    { name: "desk 45°", yaw: 45, frame: "body", pose: "desk" },
+    { name: "house 45°", yaw: 45, frame: "house" },
+    { name: "house 225°", yaw: 225, frame: "house" },
+  ] as { name: string; yaw: number; frame: string; pose?: string }[],
   fps: 30,
   gutter: 96,
   title: 34,
@@ -104,7 +114,7 @@ function lineup(q: URLSearchParams, rows: { title: string; body: "male" | "femal
   stage.renderer.setPixelRatio(1);
   stage.resize();
   const gutter = 190;
-  const cols = q.get("frames") === "legs" ? SHEET.legsLineup : SHEET.lineup;
+  const cols = q.get("frames") === "legs" ? SHEET.legsLineup : q.get("frames") === "body" ? SHEET.bodyLineup : SHEET.lineup;
   const sheet = document.getElementById("sheet") as HTMLCanvasElement;
   sheet.width = gutter + cols.length * cell;
   sheet.height = SHEET.title + SHEET.label + rows.length * cell;

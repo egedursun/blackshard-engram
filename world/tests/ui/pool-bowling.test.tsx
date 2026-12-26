@@ -11,7 +11,7 @@ import type { SkillHost } from "../../src/panel/games/skill3d/host";
 import { PoolScene, routinePlan, routineSeconds, type Replay } from "../../src/panel/games/pool/scene";
 import { BowlingScene } from "../../src/panel/games/bowling/scene";
 import { CueDrag, drawOfPx, keyDraw, powerOf } from "../../src/panel/games/pool/stroke";
-import { meterAt, throwOf } from "../../src/panel/games/bowling/swing";
+import { kmh, meterAt, throwOf } from "../../src/panel/games/bowling/swing";
 import { frameBoxes } from "../../src/panel/games/bowling/Sheet";
 import { DRAWS as POOL_DRAWS, POWER } from "../../src/panel/games/pool/rules";
 import { BOWL_PACE, DRAWS as BOWL_DRAWS, THROW } from "../../src/panel/games/bowling/rules";
@@ -134,8 +134,8 @@ describe("the pool pane", () => {
     expect(pane.textContent).toContain("Stripes (9–15)");
     expect(r.$("[data-spin]")).not.toBeNull();
     expect(r.$('[data-meter="power"]')!.textContent).toContain("Power");
-    expect(r.$("[data-howto]")!.textContent).toContain("Pull down, release to strike");
-    expect(pane.textContent).toContain("Pull down and release to strike");
+    expect([...document.querySelectorAll("[data-coach]")].map((c) => c.textContent).join(" ")).toContain("Pull the cue down, release: strike");
+    expect(pane.textContent).toContain("pull it down and release to strike");
     expect(document.querySelector('input[type="range"]')).toBeNull();
     const table = r.$('[aria-label^="Pool table"]')!;
     fireEvent.keyDown(table, { key: "w" });
@@ -152,7 +152,7 @@ describe("the pool pane", () => {
     expect(sent.x).toBeCloseTo(0.5, 5);
     expect(sent.stroke.keys).toBe(true);
     expect(sent.power).toBeCloseTo(powerOf(keyDraw(0.5)), 5);
-    expect(r.$("[data-howto]")).toBeNull();
+    expect(r.$("[data-coach]")).toBeNull();
   });
 
   it("asks for ball in hand and for the called pocket in Turkish", async () => {
@@ -175,7 +175,7 @@ describe("the bowling pane", () => {
     expect(sheet.querySelectorAll('[data-frame="10"] [data-box]').length).toBe(6);
     expect(document.querySelector('input[type="range"]')).toBeNull();
     expect(r.$('[data-action="roll"]')!.textContent).toContain("Roll");
-    expect(r.$("[data-howto]")!.textContent).toContain("Hold Roll, let go in the green");
+    expect(r.$("[data-coach]")!.textContent).toContain("Hold Roll: power, release: throw");
     const lane = r.$('[aria-label^="Bowling lane"]')!;
     fireEvent.keyDown(lane, { key: "ArrowLeft" });
     fireEvent.keyDown(lane, { key: "a" });
@@ -206,35 +206,39 @@ describe("the bowling pane", () => {
 });
 
 describe("the cue and throw controls", () => {
-  it("locks a drag to aiming when it goes sideways and to power when it goes down, with power following the pull", () => {
+  it("aims with a table drag, lets a drag on the cue pick aim or pull by its first motion, and never lets a held key lose power", () => {
+    const table = new CueDrag();
+    table.start(0, 0, "aim");
+    expect(table.move(5, 40)?.mode).toBe("aim");
+    expect(table.move(50, 40)?.dx).toBe(50);
     const side = new CueDrag();
-    side.start(0, 0);
+    side.start(0, 0, "pick");
     side.move(30, 2);
     expect(side.state?.mode).toBe("aim");
-    expect(side.move(80, 4)?.dx).toBe(50);
     const pull = new CueDrag();
-    pull.start(0, 0);
+    pull.start(0, 0, "pick");
     pull.move(1, 12);
     expect(pull.state?.mode).toBe("power");
-    expect(pull.move(2, 12 + POWER.pxFull / 2)?.draw).toBeCloseTo(POWER.maxDraw / 2, 5);
-    expect(pull.move(2, 12 + POWER.pxFull * 3)?.draw).toBe(POWER.maxDraw);
+    expect(pull.move(2, POWER.pxFull / 2)?.draw).toBeCloseTo(POWER.maxDraw / 2, 5);
+    expect(pull.move(2, POWER.pxFull * 3)?.draw).toBe(POWER.maxDraw);
     expect(pull.end()?.mode).toBe("power");
     expect(pull.active).toBe(false);
     expect(drawOfPx(-40)).toBe(0);
+    expect(keyDraw(POWER.keyFill / 2)).toBeCloseTo(POWER.maxDraw / 2, 5);
     expect(keyDraw(POWER.keyFill)).toBeCloseTo(POWER.maxDraw, 5);
-    expect(keyDraw(POWER.keyFill * 1.5)).toBeCloseTo(POWER.maxDraw / 2, 5);
+    expect(keyDraw(POWER.keyFill * 3)).toBeCloseTo(POWER.maxDraw, 5);
   });
 
-  it("swings the bowling meter up and down and turns a release outside the green into early or late timing", () => {
+  it("fills the bowling meter once and holds it full, maps it to the ball's speed and only an over-hard throw costs the line", () => {
     expect(meterAt(THROW.fill / 2)).toBeCloseTo(0.5, 5);
-    expect(meterAt(THROW.fill * 1.25)).toBeCloseTo(0.75, 5);
-    const mid = (THROW.band[0] + THROW.band[1]) / 2;
-    expect(throwOf(mid)).toEqual({ power: mid, timing: 0, clean: true });
-    const low = throwOf(THROW.band[0] - 0.1);
-    expect(low.clean).toBe(false);
-    expect(low.timing).toBeLessThan(-THROW.window);
-    const high = throwOf(THROW.band[1] + 0.2);
-    expect(high.timing).toBeGreaterThan(THROW.window + 0.1 * THROW.msPerMiss);
+    expect(meterAt(THROW.fill * 3)).toBe(1);
+    expect(kmh(0)).toBe(Math.round(THROW.speed[0] * 3.6));
+    expect(kmh(1)).toBe(Math.round(THROW.speed[1] * 3.6));
+    expect(throwOf(0.5)).toEqual({ power: 0.5, timing: 0, clean: true });
+    expect(throwOf(0.1)).toEqual({ power: 0.1, timing: 0, clean: true });
+    const hard = throwOf(1);
+    expect(hard.clean).toBe(false);
+    expect(hard.timing).toBeGreaterThan(THROW.window);
   });
 });
 
