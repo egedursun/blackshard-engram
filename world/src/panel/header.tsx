@@ -51,14 +51,10 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
     <Tip content={connection ? tr("statusTip", { conn: connection.name, state: full }) : full} align="start" className="min-w-0 max-w-full">
       <p ref={textRef} data-status role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-[11.5px] leading-tight text-muted-foreground">
         <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
-        <span aria-hidden="true" className={cn("min-w-0 truncate font-medium", tone === "ok" ? "text-foreground/85" : tone === "bad" ? "text-destructive" : tone === "warn" ? "text-warning" : "")}>
-          {state}
+        <span aria-hidden="true" data-status-text className="flex min-w-0 items-baseline gap-1">
+          <span className={cn("min-w-0 truncate font-medium", tone === "ok" ? "text-foreground/85" : tone === "bad" ? "text-destructive" : tone === "warn" ? "text-warning" : "")}>{state}</span>
+          {connection && socket === "open" && <span className="min-w-0 shrink-[2] truncate">· {connection.name}</span>}
         </span>
-        {connection && socket === "open" && (
-          <span aria-hidden="true" className="min-w-0 shrink-[2] truncate">
-            · {connection.name}
-          </span>
-        )}
         <span className="sr-only">{connection && socket === "open" ? `${full} · ${connection.name}` : full}</span>
       </p>
     </Tip>
