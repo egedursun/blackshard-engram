@@ -21,6 +21,7 @@ export const profiles: Messages["profiles"] = {
     deleteUser: (name: string) => `Delete ${name}`,
     running: "Open in the background",
     locked: "Locked",
+    worldWaiting: "Engram World is waiting for you",
     unseen: (n: number) => `${n} new notification${n === 1 ? "" : "s"}`,
   },
   importCard: {

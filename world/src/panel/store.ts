@@ -114,14 +114,21 @@ export type Effects = {
   signOut?: Text | null;
   notify?: { kind: "approval" | "wrote" | "trigger" | "robots" | "engram"; body: string; title?: string | null; conversation?: number; count?: number; message?: number };
   read?: number;
+  reopen?: number;
   changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "questions" | "notice" | "steps" | "progress" | "collective">;
 };
 
 const approvalKey = (a: ApprovalView) => `${a.job_id}/${a.call_id ?? a.tool}`;
 
+function merged(old: MessageView, m: MessageView): MessageView {
+  if (old.status !== "streaming" || m.status !== "streaming") return m;
+  if (old.text.length <= m.text.length || !old.text.startsWith(m.text)) return m;
+  return { ...m, text: old.text };
+}
+
 export function upsertMessage(list: MessageView[], m: MessageView): MessageView[] {
   const at = list.findIndex((x) => x.message_id === m.message_id);
-  const next = at >= 0 ? list.map((x, i) => (i === at ? m : x)) : [...list, m];
+  const next = at >= 0 ? list.map((x, i) => (i === at ? merged(x, m) : x)) : [...list, m];
   return next.sort((a, b) => a.seq - b.seq);
 }
 
@@ -257,8 +264,12 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       const at = s.messages.findIndex((m) => m.message_id === e.message_id);
       if (at >= 0) {
         const m = s.messages[at];
-        s.messages = s.messages.map((x, i) => (i === at ? { ...m, text: m.text + e.text, error: null } : x));
-        fx.changed.add("messages");
+        const have = m.text.length;
+        if (e.at > have) fx.reopen = e.conversation_id;
+        else if (e.at + e.text.length > have) {
+          s.messages = s.messages.map((x, i) => (i === at ? { ...m, text: m.text + e.text.slice(have - e.at), error: null } : x));
+          fx.changed.add("messages");
+        }
       }
       break;
     }

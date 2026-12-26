@@ -221,7 +221,16 @@ pub fn world_is_empty(conn: &Connection, world_id: i64) -> Sql<bool> {
 
 pub fn delete_world(conn: &Connection, world_id: i64) -> Sql<()> {
     crate::activity::delete_all(conn, world_id)?;
-    for table in ["needs", "leftovers", "life_activities", "engram_chats", "engram_rooms", "books"] {
+    for table in [
+        "needs",
+        "leftovers",
+        "life_activities",
+        "engram_chats",
+        "engram_rooms",
+        "books",
+        "plants",
+        "plant_picks",
+    ] {
         conn.execute(&format!("DELETE FROM {table} WHERE world_id = ?1"), [world_id])?;
     }
     conn.execute("DELETE FROM worlds WHERE id = ?1", [world_id]).map(|_| ())
@@ -513,11 +522,11 @@ pub fn unbody_running(conn: &Connection) -> Sql<usize> {
     conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
 }
 
-pub const WORLD_KINDS: [JobKind; 4] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport];
+pub const WORLD_KINDS: [JobKind; 5] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport, JobKind::Game];
 
 pub fn close_world_jobs(conn: &Connection) -> Sql<Vec<String>> {
     let kinds: Vec<&str> = WORLD_KINDS.iter().map(|k| k.as_str()).collect();
-    let mut stmt = conn.prepare("SELECT id FROM jobs WHERE status = 'running' AND kind IN (?1, ?2, ?3, ?4) ORDER BY started_at, rowid")?;
+    let mut stmt = conn.prepare("SELECT id FROM jobs WHERE status = 'running' AND kind IN (?1, ?2, ?3, ?4, ?5) ORDER BY started_at, rowid")?;
     let ids = stmt
         .query_map(rusqlite::params_from_iter(kinds.iter()), |r| r.get::<_, String>(0))?
         .collect::<Sql<Vec<String>>>()?;

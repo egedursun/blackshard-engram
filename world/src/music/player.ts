@@ -6,6 +6,7 @@ import type { ActivityView } from "../protocol/ActivityView";
 import { realClock, type Clock } from "./director";
 import { musicUrl, trackById, type Track } from "./catalogue";
 import { PLAYER } from "./rules";
+import { resumeOnDrop } from "../audio/resume";
 
 export function playerSpot(): Point {
   const item = house.items.find((i) => i.item === PLAYER.item);
@@ -18,7 +19,7 @@ export function jobCame(agent: Pick<AgentModel, "state" | "group">): boolean {
   return (PLAYER.busy as readonly string[]).includes(agent.state) || agent.group === PLAYER.busyGroup;
 }
 
-type Playing = { activity: number; track: Track; media: HTMLAudioElement; source: Source; done: boolean; ended: () => void };
+type Playing = { activity: number; track: Track; media: HTMLAudioElement; source: Source; done: boolean; ended: () => void; unresume: () => void };
 
 export type PlayerView = { playing: string | null; activity: number | null; done: boolean; fading: number };
 
@@ -82,8 +83,9 @@ export class MusicPlayer {
     source.setScale(0, 0);
     source.attach(media);
     source.setScale(1, PLAYER.fadeInSeconds);
-    const p: Playing = { activity, track, media, source, done: false, ended: () => this.ended(p) };
+    const p: Playing = { activity, track, media, source, done: false, ended: () => this.ended(p), unresume: () => undefined };
     media.addEventListener("ended", p.ended);
+    p.unresume = resumeOnDrop(media, () => this.ended(p));
     this.now = p;
     void media.play()?.catch?.(() => undefined);
   }
@@ -104,6 +106,7 @@ export class MusicPlayer {
   }
 
   private release(p: Playing): void {
+    p.unresume();
     p.media.removeEventListener("ended", p.ended);
     p.media.pause();
     p.media.removeAttribute("src");
