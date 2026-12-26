@@ -411,5 +411,50 @@ describe("the game pane", () => {
     await settle();
     expect(games.move).toHaveBeenCalled();
   });
+
+  it("goes back to the games from a set-up darts game, and a finished 501 shows one result card whose Rematch keeps 501", async () => {
+    const draft: GameView = { ...chess({ status: "ready" }), kind: "darts", chess: null, options: { start: 501 }, darts: dartsView({ start: 501, left: [501, 501] }) };
+    const { r, games } = await open("en", { game: null, offer: null });
+    act(() => r.mounted.games.setOpen(true));
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    games.set({ game: draft, offer: null });
+    fireEvent.click(r.$('[data-kind="darts"]')!);
+    await settle();
+    fireEvent.click([...r.$("[data-dart-start]")!.querySelectorAll("button")].find((b) => b.textContent === "501")!);
+    fireEvent.click(r.$('[data-action="start-game"]')!);
+    await settle();
+    expect(games.start).toHaveBeenCalledWith(expect.objectContaining({ kind: "darts", options: { start: 501 } }));
+    expect(r.$('[data-skill-canvas="darts"]')).not.toBeNull();
+    expect(r.$('[data-action="resign"]')).toBeNull();
+    fireEvent.click(r.$('[data-action="back-to-games"]')!);
+    await settle();
+    expect(games.discard).toHaveBeenCalled();
+    const finish = dart({ x: 0, y: 166, points: 40, ring: "double", number: 20 });
+    const won: GameView = {
+      ...chess({ status: "over", turn: null, outcome: { winner: "owner", end: "checkout", points: 1 } }),
+      kind: "darts",
+      chess: null,
+      options: { start: 501 },
+      darts: dartsView({ start: 501, left: [0, 120], darts: [3, 3], averages: [501, 381], visits: [{ by: "owner", hits: [finish], bust: false, scored: 40, left: 0 }] }),
+    };
+    act(() => r.push({ type: "game", game: won, offer: null }));
+    act(() => r.mounted.games.setOpen(true));
+    act(() => r.mounted.games.show("game"));
+    await settle(2);
+    expect(document.querySelectorAll("[data-result]")).toHaveLength(1);
+    expect(r.$("[data-result]")!.textContent).toContain("Double-out checkout");
+    expect(document.querySelectorAll('[data-action="new-game"]')).toHaveLength(1);
+    expect(r.$("[data-result-detail]")!.textContent).toContain("You checked out 40 with D20");
+    fireEvent.click(r.$('[data-action="new-game"]')!);
+    await settle(2);
+    expect(r.$("[data-game-picker]")).not.toBeNull();
+    expect(r.$("[data-last-game]")!.textContent).toContain("Darts");
+    fireEvent.click(r.$('[data-action="review-last"]')!);
+    await settle(2);
+    expect(r.$('[data-skill-canvas="darts"]')).not.toBeNull();
+    fireEvent.click(r.$('[data-action="rematch"]')!);
+    await settle();
+    expect(games.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "darts", options: { start: 501 } }));
+  });
 });
 
