@@ -251,6 +251,7 @@ pub async fn upload(
         .map(|v| v.split(';').next().unwrap_or("").trim().to_ascii_lowercase())
         .filter(|v| !v.is_empty() && v.contains('/'))
         .unwrap_or_else(|| "application/octet-stream".to_string());
+    let mime = crate::request::uploaded_mime(&mime, &bytes);
     let dir = app.data_dir.join(FILES_DIR);
     let path = dir.join(format!("att-{}", uuid::Uuid::new_v4().simple()));
     if crate::db::private_dir(&dir).is_err() || crate::db::private_file(&path).is_err() || std::fs::write(&path, &bytes).is_err() {
