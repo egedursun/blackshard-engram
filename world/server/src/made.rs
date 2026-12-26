@@ -276,6 +276,9 @@ pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     if !MADE_KINDS.contains(&kind.as_str()) {
         return failure(Code::BadRequest);
     }
+    if asked.query.as_deref().is_some_and(|q| !crate::search::query_fits(q)) {
+        return failure(Code::BadRequest);
+    }
     let offset = asked.offset.unwrap_or(0);
     let limit = asked.limit.unwrap_or(MADE_PAGE).clamp(1, MADE_PAGE_MAX);
     let wanted = words(asked.query.as_deref().unwrap_or(""));

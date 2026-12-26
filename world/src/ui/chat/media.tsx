@@ -728,23 +728,25 @@ export function fileKind(mime: string): "image" | "video" | "audio" | "file" {
 
 export type StackedFile = { key: string; url: string; preview?: string | null; name: string; size: number; mime: string; note?: string };
 
+export const SENT_IMAGE = "h-28 max-w-[220px] max-md:h-24 max-md:max-w-[9rem]";
+export const RECEIVED_IMAGE = "max-h-80 min-h-24 min-w-24 max-w-[28rem] object-contain max-md:max-w-[16rem]";
+
 export function FileStack({ files, side, label, autoPlay = false }: { files: readonly StackedFile[]; side: "sent" | "received"; label?: string; autoPlay?: boolean }) {
   if (!files.length) return null;
   const firstAudio = files.find((f) => fileKind(f.mime) === "audio");
   const sent = side === "sent";
-  const align = sent ? "ml-auto" : undefined;
   return (
-    <ul data-sent={sent || undefined} data-received={!sent || undefined} aria-label={label} className={cn("flex w-full max-w-[85%] flex-col gap-2", sent ? "items-end" : "items-start")}>
+    <ul data-sent={sent || undefined} data-received={!sent || undefined} aria-label={label} className={sent ? "flex max-w-[80%] flex-wrap justify-end gap-2" : "flex flex-col gap-2"}>
       {files.map((f) => {
         const kind = fileKind(f.mime);
         return (
-          <li key={f.key} data-sent-file={sent ? kind : undefined} data-received-file={sent ? undefined : kind} className={kind === "image" ? "max-w-[320px]" : "w-full max-w-[340px]"}>
+          <li key={f.key} data-sent-file={sent ? kind : undefined} data-received-file={sent ? undefined : kind} className={kind === "image" ? "min-w-0" : sent ? (kind === "video" ? "w-full max-w-xs" : "w-full max-w-sm") : "w-full max-w-[340px]"}>
             {kind === "image" ? (
-              <ChatImage id={f.key} url={f.preview ?? f.url} name={f.name} size={f.size} className={align} imageClassName="max-h-56" />
+              <ChatImage id={f.key} url={f.preview ?? f.url} name={f.name} size={f.size} imageClassName={sent ? SENT_IMAGE : RECEIVED_IMAGE} />
             ) : kind === "video" ? (
-              <VideoCard url={f.url} name={f.name} size={f.size} className={align} />
+              <VideoCard url={f.url} name={f.name} size={f.size} />
             ) : kind === "audio" ? (
-              <AudioPlayer url={f.url} name={f.name} size={f.size} className={align} autoPlay={autoPlay && f === firstAudio} />
+              <AudioPlayer url={f.url} name={f.name} size={f.size} autoPlay={autoPlay && f === firstAudio} />
             ) : (
               <FileCard url={f.url} name={f.name} size={f.size} mime={f.mime} note={f.note} className="my-0" />
             )}

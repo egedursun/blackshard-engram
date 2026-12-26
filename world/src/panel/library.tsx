@@ -283,7 +283,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
           <div data-library-list={tab} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 scrollbar-thin max-md:px-2">
             {shelf.error && shelf.rows === null ? (
               <div data-library-error>
-                <LoadError compact title={shelf.query.trim() ? w.searchError : w.loadError} detail={sayProblem(shelf.error, lang)} onRetry={retry} />
+                <LoadError compact title={shelf.query.trim() ? w.searchError : w.loadError} hint={sayProblem(shelf.error, lang)} onRetry={retry} />
               </div>
             ) : shelf.rows === null ? (
               <Delayed>

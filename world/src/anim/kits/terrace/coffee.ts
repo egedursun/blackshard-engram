@@ -8,6 +8,7 @@ import type { Aim, Grip, Hold } from "../../face";
 import { bow } from "../salon/common";
 import type { FxState, Kit, Live } from "../types";
 import { fadeHeld, lookTo, reachTo, seg, smooth, stand } from "../private/util";
+import { flowOf, heldSpout, pourStream } from "../../../fx/pour";
 import { holdAt, hump, liftFoot, mix3 } from "./common";
 import { DRINKING, carrySaucer, carrying, drinkEnter, drinkExit, drinkFrame, drinkPhases, restPalms, vesselHold, type DrinkGeo, type DrinkSpec } from "./drink";
 
@@ -25,8 +26,11 @@ export const COFFEE_T = {
   circle: 0.018,
   turns: 3,
   lift: 0.1,
-  tilt: 1.05,
+  tilt: 1.7,
   pourUp: 0.05,
+  flow: [1.2, 1.6] as [number, number],
+  inCup: 0.6,
+  stream: "#3b2414",
   steady: { side: 0.075, up: 0.05 },
   foam: [0.45, 0.92] as [number, number],
   handle: [0, cz.h * 0.78 + 0.012, cz.r + cz.handle - 0.012] as Vec3,
@@ -185,8 +189,11 @@ function coffeeFx(live: Live) {
   fill.name = "fx.cup.fill";
   fill.position.y = 0.01 + cup.h - 0.006;
   set?.add(fill);
+  const stream = pourStream(live, "fx.cezve.stream", C.stream);
   return (st: FxState) => {
     const v = coffeeShown(st);
+    const spout = st.move === "turkish_coffee" ? heldSpout(st.actor, "cezve", C.lip) : null;
+    stream.set(spout?.at ?? null, top + 0.01 + cup.h * C.inCup, spout ? flowOf(spout.tilt, C.flow[0], C.flow[1]) : 0);
     if (pot) {
       pot.visible = !!v.cezve;
       if (v.cezve) pot.position.set(v.cezve[0], v.cezve[1], v.cezve[2]);

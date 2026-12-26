@@ -35,9 +35,9 @@ describe("streaming stays cheap", () => {
       }
     });
     observer.observe(list, { subtree: true, childList: true, characterData: true, attributes: true });
-    r.push({ type: "chat_delta", message_id: 999, conversation_id: 1, text: " bir" });
-    r.push({ type: "chat_delta", message_id: 999, conversation_id: 1, text: " iki" });
-    r.push({ type: "chat_delta", message_id: 999, conversation_id: 1, text: " üç" });
+    r.push({ type: "chat_delta", message_id: 999, conversation_id: 1, text: " bir", at: 4 });
+    r.push({ type: "chat_delta", message_id: 999, conversation_id: 1, text: " iki", at: 8 });
+    r.push({ type: "chat_delta", message_id: 999, conversation_id: 1, text: " üç", at: 12 });
     expect(renders.size).toBe(0);
     expect(r.frames).toHaveLength(1);
     r.runFrames();

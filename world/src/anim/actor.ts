@@ -1,4 +1,5 @@
 import type { Point } from "../layout";
+import type { Staged } from "./kits/types";
 import type { TvView } from "../protocol/TvView";
 import type { BookView } from "../protocol/BookView";
 import type { BodyType } from "../character/outfit";
@@ -26,7 +27,7 @@ export const TURN_MIN = 0.02;
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
@@ -61,6 +62,14 @@ function compact(segs: Entry[], lastSpot: Spot | null, count: number, time: numb
 
 function eventTime(e: ActorEvent): number {
   return e.type === "place" ? e.at : e.type === "animation_stop" ? e.at : e.start;
+}
+
+export function borrows(m: Pick<MoveDef, "item">): boolean {
+  return m.item === null || m.item === IN_PLACE;
+}
+
+export function restFx(time: number, robot = false): FxState {
+  return { move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time, robot };
 }
 
 export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: Spot | null, robot: boolean): Ctx {
@@ -410,6 +419,11 @@ export class Actor {
         const brief = segs[segs.length - 1].seg;
         if (segs.length > 1 && brief.kind === "play" && brief.play.move.group === "general" && !KEPT.includes(brief.play.move.id) && e.start - brief.t0 < COALESCE && (brief.play.stop === null || brief.play.stop - brief.t0 < COALESCE)) segs.pop();
         const prev = segs[segs.length - 1].seg;
+        if (e.board && prev.kind === "play" && prev.play.move.id === e.animation && prev.play.stop === null) {
+          const board = e.board;
+          segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, board, ctx: { ...prev.play.ctx, board } } };
+          continue;
+        }
         const m = move(e.animation);
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = handoffOf(m.id);
@@ -427,10 +441,10 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot), book: e.book ?? null };
+        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot), book: e.book ?? null, board: e.board ?? null, started: t0 };
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null };
+        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         let turn = this.turns.get(i);
         if (turn === undefined) {
           turn = fresh ? { by: 0, lead: 0 } : turnOf(from, playAt(play, t0).frame);
@@ -546,6 +560,7 @@ export class Actor {
     const s = solve(f);
     if (this.robot && f.eyes === undefined) s.eyes = segs.length > 1 ? 1 : 0;
     const items: ItemFx[] = [];
+    const borrowed = new Map<string, ItemFx>();
     let phase: ActorFrame["phase"] = "idle";
     let id: string | null = null;
     for (let i = segs.length - 1; i >= 1; i--) {
@@ -559,6 +574,12 @@ export class Actor {
       const general = m.group === "general";
       const flash = m.id === "error" && t - seg.t0 < FLASH_SECONDS ? Math.sin(((t - seg.t0) / FLASH_SECONDS) * Math.PI) : 0;
       const lock = m.id === "approval" && pf.phase !== "done" && (i === segs.length - 1 || (end !== null && t < end)) ? 1 : 0;
+      if (borrows(m)) {
+        const lit = general ? 0 : i === segs.length - 1 ? pf.lit : 0;
+        const prev = borrowed.get(seg.spot.id) ?? { ...restFx(t, this.robot), id: seg.spot.id };
+        borrowed.set(seg.spot.id, { ...prev, flash: Math.max(prev.flash, flash), lock: Math.max(prev.lock, lock), lit: Math.max(prev.lit, lit) });
+        continue;
+      }
       items.push({
         id: seg.spot.id,
         move: general && m.item === null ? null : m.id,
@@ -572,12 +593,19 @@ export class Actor {
         lit: general ? 0 : i === segs.length - 1 ? pf.lit : 0,
         seats: seg.play.seats ?? null,
         tv: seg.play.tv ?? null,
+        board: seg.play.board ?? null,
+        started: seg.play.start,
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,
         time: t,
         robot: this.robot,
       });
+    }
+    for (const [key, b] of borrowed) {
+      const own = items.findIndex((x) => x.id === key);
+      if (own < 0) items.push(b);
+      else items[own] = { ...items[own], flash: Math.max(items[own].flash, b.flash), lock: Math.max(items[own].lock, b.lock), lit: Math.max(items[own].lit, b.lit) };
     }
     if (cur.seg.kind === "turn" || (cur.seg.kind === "walk" && t < cur.seg.t1)) phase = "walking";
     else if (cur.seg.kind === "walk") phase = "idle";

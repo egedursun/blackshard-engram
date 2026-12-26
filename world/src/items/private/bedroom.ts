@@ -4,6 +4,7 @@ import type { ModelSpec, Size } from "../spec";
 import { beam, facets, halfShell, strut, type Ring } from "./common";
 import { disc } from "../command/parts";
 import { TONES } from "../../scene/theme";
+import { OPEN_FRONT, hinged } from "../access-rules";
 
 export const BED_FRAME_H = 0.3;
 export const MATTRESS_TOP = 0.52;
@@ -646,8 +647,8 @@ function cryoPod(s: Size): THREE.Group {
 export const ITEMS: Record<string, ModelSpec> = {
   bed: { build: bed },
   cryo_pod: { build: cryoPod },
-  wine_corner: { build: wineCorner },
-  wardrobe: { build: wardrobe },
+  wine_corner: { build: wineCorner, access: OPEN_FRONT },
+  wardrobe: { build: wardrobe, access: hinged(2) },
   mirror: { build: standingMirror },
   aquarium: { build: aquarium },
   hanging_chair: { build: hangingChair },

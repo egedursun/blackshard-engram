@@ -3,7 +3,7 @@ mod common;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use common::{bound, free, place, Fixed};
+use common::{bound, deadline, free, place, Fixed};
 use engram_world_desktop::server::Running;
 use engram_world_desktop::shell::{self, Screen, Tray, BLANK, MAIN, OPEN};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
@@ -67,6 +67,7 @@ fn closing_the_window_ends_the_screen_and_open_brings_it_back_while_the_server_r
         .unwrap();
         worker.get_webview_window(MAIN).unwrap().close().unwrap();
     });
+    let _bound = deadline("a window run loop", Duration::from_secs(60));
     app.run(move |app, event| {
         if matches!(event, RunEvent::Ready) {
             let _ = ready.send(());
@@ -197,6 +198,7 @@ fn closing_with_a_tray_writes_the_one_time_note() {
         tx.send(noted).unwrap();
         worker.get_webview_window(MAIN).unwrap().close().unwrap();
     });
+    let _bound = deadline("a window run loop", Duration::from_secs(60));
     app.run(move |app, event| {
         if matches!(event, RunEvent::Ready) {
             let _ = ready.send(());
@@ -214,4 +216,46 @@ fn the_window_appears_after_its_first_paint() {
     assert!(!shell::paints(false, &page));
     assert!(!shell::paints(true, &blank));
     assert!(shell::FIRST_PAINT_WAIT <= Duration::from_secs(5));
+}
+
+#[test]
+fn the_first_window_fits_a_small_screen_and_keeps_its_size_on_a_big_one() {
+    let want = (1320.0, 860.0);
+    let least = (1040.0, 700.0);
+    assert_eq!(shell::fit(want, least, Some((1366.0, 728.0))), (1256.0, 700.0));
+    assert_eq!(shell::fit(want, least, Some((1512.0, 944.0))), (1320.0, 860.0));
+    assert_eq!(shell::fit(want, least, Some((1000.0, 600.0))), (1000.0, 600.0));
+    assert_eq!(shell::fit(want, least, None), want);
+    assert_eq!(shell::fit(want, least, Some((0.0, 0.0))), want);
+}
+
+#[test]
+fn every_menu_can_check_for_updates_and_each_entry_does_something() {
+    use engram_world_desktop::menu::{self, ACTIONS, APP_ITEMS, SEPARATOR, STATUS, TRAY, UPDATES};
+    use engram_world_desktop::words::Lang;
+    assert!(TRAY.contains(&UPDATES) && APP_ITEMS.contains(&UPDATES));
+    for id in TRAY.iter().chain(APP_ITEMS) {
+        if *id == SEPARATOR || *id == STATUS {
+            continue;
+        }
+        assert!(ACTIONS.contains(id), "{id} has no action");
+        for lang in [Lang::Tr, Lang::En] {
+            assert!(!menu::text(lang, id, "").is_empty(), "{id}");
+        }
+        assert_ne!(menu::text(Lang::Tr, id, ""), menu::text(Lang::En, id, ""), "{id}");
+    }
+    for lang in [Lang::Tr, Lang::En] {
+        assert_eq!(menu::text(lang, UPDATES, ""), lang.check_updates());
+        assert_eq!(menu::text(lang, STATUS, "2 worlds open"), "2 worlds open");
+        assert!(!lang.menu().bring_all_to_front.is_empty());
+    }
+    let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+    let handle = app.handle().clone();
+    assert!(matches!(
+        tauri::async_runtime::block_on(engram_world_desktop::updater::check(&handle)),
+        engram_world_desktop::updater::Checked::Off
+    ));
+    for id in ACTIONS.iter().filter(|id| **id != menu::QUIT) {
+        shell::on_menu(&handle, id);
+    }
 }

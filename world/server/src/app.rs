@@ -10,7 +10,7 @@ use tokio::sync::mpsc::Sender;
 
 use crate::db::now_ms;
 use crate::log::{self, Field, Sink};
-use crate::protocol::{Body, ConnectionView, HookState, JobKind, JobView, ServerEnvelope, ServerEvent, Snapshot, WorldView};
+use crate::protocol::{BlackShardState, Body, ConnectionView, HookState, JobKind, JobView, ServerEnvelope, ServerEvent, Snapshot, WorldView};
 use crate::rules::Rules;
 use crate::store;
 use crate::text::{text, Code};
@@ -20,12 +20,78 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+pub struct Db<'a> {
+    guard: MutexGuard<'a, Connection>,
+}
+
+impl std::ops::Deref for Db<'_> {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        &self.guard
+    }
+}
+
+impl std::ops::DerefMut for Db<'_> {
+    fn deref_mut(&mut self) -> &mut Connection {
+        &mut self.guard
+    }
+}
+
+impl Drop for Db<'_> {
+    fn drop(&mut self) {
+        order::left_db();
+    }
+}
+
+pub mod order {
+    #[cfg(test)]
+    thread_local! {
+        static DB_HELD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+
+    pub fn took_db() {
+        #[cfg(test)]
+        DB_HELD.with(|held| {
+            assert_eq!(held.get(), 0, "the database lock is taken again on a thread that holds it");
+            held.set(held.get() + 1);
+        });
+    }
+
+    pub fn left_db() {
+        #[cfg(test)]
+        DB_HELD.with(|held| held.set(held.get().saturating_sub(1)));
+    }
+
+    pub fn took_stages() {
+        #[cfg(test)]
+        DB_HELD.with(|held| assert_eq!(held.get(), 0, "the stages lock is taken while the database lock is held"));
+    }
+}
+
 pub use crate::offwork::{off_worker, spawn_off};
+
+pub fn spawn_kept<F, A>(app: &Arc<App>, task: &'static str, work: F, after: A)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+    A: FnOnce(&Arc<App>) + Send + 'static,
+{
+    use futures_util::FutureExt;
+    let app = Arc::clone(app);
+    spawn_off(async move {
+        if std::panic::AssertUnwindSafe(work).catch_unwind().await.is_err() {
+            app.metrics.panicked(task);
+            app.note("task_panicked", &[("task", Field::Word(task))]);
+            after(&app);
+        }
+    });
+}
 
 struct Facts {
     row: Option<store::WorldRow>,
     keys: i64,
     alive: bool,
+    state: BlackShardState,
 }
 
 struct Parts {
@@ -81,6 +147,7 @@ pub struct Link {
     pub seen: bool,
     pub warning: Option<Code>,
     pub their_protocol: Option<u64>,
+    pub reach: crate::liveness::Reach,
 }
 
 #[derive(Clone, Debug)]
@@ -132,6 +199,8 @@ struct Live {
     last_left: Option<Instant>,
 }
 
+pub type SendSeen = (Instant, Option<(i64, i64)>);
+
 pub struct App {
     pub rules: Rules,
     db: Mutex<Connection>,
@@ -155,6 +224,13 @@ pub struct App {
     pub data_dir: std::path::PathBuf,
     pub life_ids: Arc<AtomicI64>,
     pub clock_skew: AtomicI64,
+    pub life_clock_held: Mutex<Option<i64>>,
+    #[cfg(test)]
+    pub fail_ticks: Mutex<Option<(&'static str, usize)>>,
+    #[cfg(test)]
+    pub snapshot_gap: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    pub sends: Mutex<HashMap<(i64, String), SendSeen>>,
+    boot: String,
     pub profiles: crate::profile::Profiles,
     pub memory: crate::memory::Memory,
     pub wakes: crate::wake::Wakes,
@@ -163,10 +239,12 @@ pub struct App {
     tls: AtomicBool,
     pub setup: crate::setup::SetupState,
     pub nowhere: crate::hooks::Nowhere,
+    pub listeners: crate::hooks::Listeners,
     pub metrics: crate::metrics::Metrics,
     pub waiting: crate::waiting::Waiting,
     pub mirror: crate::mirror::Mirror,
     pub asking: crate::asking::Asking,
+    pub games: crate::minigames::Games,
 }
 
 impl App {
@@ -207,6 +285,7 @@ impl App {
                         seen: c.seen,
                         warning: version_warning(c.their_protocol, rules.hook_protocol),
                         their_protocol: c.their_protocol,
+                        reach: crate::liveness::Reach::default(),
                     },
                 )
             })
@@ -237,6 +316,13 @@ impl App {
             data_dir,
             life_ids: Arc::new(AtomicI64::new(life_ids)),
             clock_skew: AtomicI64::new(0),
+            life_clock_held: Mutex::new(None),
+            #[cfg(test)]
+            fail_ticks: Mutex::new(None),
+            #[cfg(test)]
+            snapshot_gap: Mutex::new(None),
+            sends: Mutex::new(HashMap::new()),
+            boot: secret(),
             profiles,
             memory: crate::memory::Memory::default(),
             wakes: crate::wake::Wakes::default(),
@@ -245,10 +331,12 @@ impl App {
             tls: AtomicBool::new(false),
             setup: crate::setup::SetupState::default(),
             nowhere: crate::hooks::Nowhere::default(),
+            listeners: crate::hooks::Listeners::default(),
             metrics: crate::metrics::Metrics::default(),
             waiting: crate::waiting::Waiting::default(),
             mirror: crate::mirror::Mirror::default(),
             asking: crate::asking::Asking::default(),
+            games: crate::minigames::Games::default(),
         }))
     }
 
@@ -264,8 +352,9 @@ impl App {
         &self.admin
     }
 
-    pub fn db(&self) -> MutexGuard<'_, Connection> {
-        lock(&self.db)
+    pub fn db(&self) -> Db<'_> {
+        order::took_db();
+        Db { guard: lock(&self.db) }
     }
 
     pub async fn blocking<T: Send + 'static>(self: &Arc<Self>, work: impl FnOnce(&Arc<App>) -> T + Send + 'static) -> T {
@@ -285,6 +374,33 @@ impl App {
         log::write(self.log.as_ref(), event, fields);
     }
 
+    pub fn kept<T, E>(&self, site: &'static str, done: Result<T, E>) -> Option<T> {
+        if done.is_err() {
+            self.metrics.store_failed(site);
+            self.note("store_failed", &[("site", Field::Word(site))]);
+        }
+        done.ok()
+    }
+
+    pub fn steady<T>(&self, task: &'static str, step: impl FnOnce() -> T) -> Option<T> {
+        #[cfg(test)]
+        let step = || {
+            let failing = {
+                let mut fail = lock(&self.fail_ticks);
+                let hit = fail.as_mut().filter(|(t, n)| *t == task && *n > 0).map(|(_, n)| *n -= 1).is_some();
+                hit
+            };
+            assert!(!failing, "a tick made to fail");
+            step()
+        };
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(step));
+        if done.is_err() {
+            self.metrics.panicked(task);
+            self.note("task_panicked", &[("task", Field::Word(task))]);
+        }
+        done.ok()
+    }
+
     pub fn add_connection(self: &Arc<Self>, name: &str, base_url: &str) -> Result<(i64, String), Code> {
         let token = secret();
         let hash = digest(&token);
@@ -302,6 +418,7 @@ impl App {
                 seen: false,
                 warning: None,
                 their_protocol: None,
+                reach: crate::liveness::Reach::default(),
             },
         );
         if self.watching.load(Ordering::SeqCst) {
@@ -392,6 +509,7 @@ impl App {
                                 seen: c.seen,
                                 warning: version_warning(c.their_protocol, self.rules.hook_protocol),
                                 their_protocol: c.their_protocol,
+                                reach: crate::liveness::Reach::default(),
                             },
                         );
                     }
@@ -490,31 +608,29 @@ impl App {
     }
 
     pub fn new_session(&self, session: Session) -> String {
-        let token = secret();
+        let token = format!("{}.{}", self.boot, secret());
         self.prune_sessions();
-        lock(&self.sessions).insert(token.clone(), session);
-        lock(&self.seen).insert(token.clone(), Instant::now());
+        let mut sessions = lock(&self.sessions);
+        let mut seen = lock(&self.seen);
+        sessions.insert(token.clone(), session);
+        seen.insert(token.clone(), Instant::now());
         token
     }
 
     pub fn prune_sessions(&self) -> usize {
         let idle = Duration::from_millis(self.rules.session_idle_ms);
-        let gone: Vec<String> = {
-            let mut seen = lock(&self.seen);
-            let gone: Vec<String> = seen.iter().filter(|(_, t)| t.elapsed() >= idle).map(|(k, _)| k.clone()).collect();
-            for token in &gone {
-                seen.remove(token);
-            }
-            let sessions = lock(&self.sessions);
-            seen.retain(|token, _| sessions.contains_key(token));
-            gone
-        };
         let mut sessions = lock(&self.sessions);
+        let mut seen = lock(&self.seen);
+        let gone: Vec<String> = seen.iter().filter(|(_, t)| t.elapsed() >= idle).map(|(k, _)| k.clone()).collect();
         for token in &gone {
+            seen.remove(token);
             sessions.remove(token);
         }
-        let seen = lock(&self.seen);
+        seen.retain(|token, _| sessions.contains_key(token));
         sessions.retain(|token, _| seen.contains_key(token));
+        drop(seen);
+        drop(sessions);
+        self.remember_ended(&gone, Code::SessionExpired);
         gone.len()
     }
 
@@ -528,6 +644,7 @@ impl App {
                     seen.remove(token);
                     drop(seen);
                     lock(&self.sessions).remove(token);
+                    self.remember_ended(&[token.to_string()], Code::SessionExpired);
                     self.note("session_expired", &[]);
                     return None;
                 }
@@ -535,6 +652,11 @@ impl App {
             }
         }
         lock(&self.sessions).get(token).cloned()
+    }
+
+    pub fn lost_reason(&self, token: &str) -> Option<Code> {
+        self.ended_reason(token)
+            .or_else(|| token.split_once('.').filter(|(boot, _)| *boot != self.boot).map(|_| Code::SessionRestarted))
     }
 
     pub fn ended_reason(&self, token: &str) -> Option<Code> {
@@ -645,12 +767,17 @@ impl App {
         }
     }
 
+    pub fn blackshard_state(&self, link: &Link) -> BlackShardState {
+        crate::liveness::state_at(&link.reach, link.warning, Duration::from_millis(self.rules.restart_grace_ms), Instant::now())
+    }
+
     pub fn connection_view(&self, connection_id: i64) -> ConnectionView {
         match self.link(connection_id) {
             Some(link) => ConnectionView {
                 connection_id,
                 name: link.name.clone(),
                 alive: link.alive,
+                blackshard: self.blackshard_state(&link),
                 hooks: Self::hook_state(&link),
                 warning: link.warning.map(|code| self.warning_text(code, &link)),
                 engram: self.engram_view(connection_id),
@@ -659,6 +786,7 @@ impl App {
                 connection_id,
                 name: String::new(),
                 alive: false,
+                blackshard: BlackShardState::Unreachable,
                 hooks: HookState::Unknown,
                 warning: None,
                 engram: None,
@@ -671,12 +799,14 @@ impl App {
             let db = self.db();
             (store::world(&db, world_id).ok().flatten(), store::valid_keys(&db, world_id).unwrap_or(0))
         };
-        let alive = row.as_ref().is_some_and(|r| self.link(r.connection_id).is_some_and(|l| l.alive));
-        Facts { row, keys, alive }
+        let link = row.as_ref().and_then(|r| self.link(r.connection_id));
+        let alive = link.as_ref().is_some_and(|l| l.alive);
+        let state = link.as_ref().map(|l| self.blackshard_state(l)).unwrap_or(BlackShardState::Unreachable);
+        Facts { row, keys, alive, state }
     }
 
     fn world_view(&self, world_id: i64, facts: Facts, live: Option<&Live>) -> WorldView {
-        let Facts { row, keys, alive } = facts;
+        let Facts { row, keys, alive, state } = facts;
         let Some(row) = row else {
             return WorldView {
                 world_id,
@@ -689,7 +819,11 @@ impl App {
         let grace = Duration::from_millis(self.rules.screen_grace_ms);
         let screened = live.is_some_and(|l| !l.screens.is_empty() || l.last_left.is_some_and(|t| t.elapsed() < grace));
         let reason = if !alive {
-            Some(Code::WorldClosedUnreachable)
+            Some(match state {
+                BlackShardState::Locked => Code::WorldClosedLocked,
+                BlackShardState::Restarting => Code::WorldClosedRestarting,
+                _ => Code::WorldClosedUnreachable,
+            })
         } else if keys == 0 {
             Some(Code::WorldClosedNoKey)
         } else if !screened {
@@ -765,6 +899,7 @@ impl App {
             needs,
             activity: activity.map(Box::new),
             calendar,
+            greenhouse: None,
         }))
     }
 
@@ -821,28 +956,53 @@ impl App {
         }
     }
 
+    fn seq_of(&self, world_id: i64) -> u64 {
+        lock(&self.live).get(&world_id).map_or(0, |e| e.seq)
+    }
+
+    fn read_parts(&self, world_id: i64) -> (u64, Parts) {
+        let seen = self.seq_of(world_id);
+        let parts = self.snapshot_parts(world_id);
+        #[cfg(test)]
+        {
+            let gap = lock(&self.snapshot_gap).take();
+            if let Some(gap) = gap {
+                gap();
+            }
+        }
+        (seen, parts)
+    }
+
     pub fn attach(self: &Arc<Self>, token: &str, tx: Sender<String>) -> Option<u64> {
         let session = self.session(token)?;
-        self.life_ensure(session.world_id);
-        self.mirror_world(session.world_id);
+        let world_id = session.world_id;
+        self.life_ensure(world_id);
+        self.mirror_world(world_id);
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
-        let parts = self.snapshot_parts(session.world_id);
-        let stages = self.body.guard();
-        let body = crate::body::view_in(&stages, session.world_id);
-        let life = crate::body::life_in(&stages, session.world_id);
-        let mut live = lock(&self.live);
-        let entry = live.entry(session.world_id).or_default();
-        entry.screens.push(Screen {
-            id,
-            session: token.to_string(),
-            tx,
-            visible: true,
-            behind: false,
-        });
-        entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, parts, Some(entry), body, life));
-        if let Some(screen) = entry.screens.last() {
-            let _ = screen.tx.try_send(line);
+        for tried in 1.. {
+            let (seen, parts) = self.read_parts(world_id);
+            let stages = self.body.guard();
+            let body = crate::body::view_in(&stages, world_id);
+            let life = crate::body::life_in(&stages, world_id);
+            let mut live = lock(&self.live);
+            let entry = live.entry(world_id).or_default();
+            let moved = entry.seq != seen;
+            if moved && tried < self.rules.snapshot_tries {
+                continue;
+            }
+            entry.screens.push(Screen {
+                id,
+                session: token.to_string(),
+                tx,
+                visible: true,
+                behind: moved,
+            });
+            entry.last_left = None;
+            let line = Self::envelope(entry.seq, self.snapshot(world_id, parts, Some(entry), body, life));
+            if let Some(screen) = entry.screens.last() {
+                let _ = screen.tx.try_send(line);
+            }
+            break;
         }
         Some(id)
     }
@@ -853,10 +1013,15 @@ impl App {
             .find(|(_, l)| l.screens.iter().any(|s| s.id == screen_id))
             .map(|(w, _)| *w);
         let Some(world_id) = found else { return };
-        let parts = self.snapshot_parts(world_id);
-        let stages = self.body.guard();
-        let mut live = lock(&self.live);
-        if let Some(entry) = live.get_mut(&world_id) {
+        for tried in 1.. {
+            let (seen, parts) = self.read_parts(world_id);
+            let stages = self.body.guard();
+            let mut live = lock(&self.live);
+            let Some(entry) = live.get_mut(&world_id) else { return };
+            let moved = entry.seq != seen;
+            if moved && tried < self.rules.snapshot_tries {
+                continue;
+            }
             let line = Self::envelope(
                 entry.seq,
                 self.snapshot(
@@ -868,8 +1033,9 @@ impl App {
                 ),
             );
             if let Some(screen) = entry.screens.iter_mut().find(|s| s.id == screen_id) {
-                screen.behind = screen.tx.try_send(line).is_err();
+                screen.behind = screen.tx.try_send(line).is_err() || moved;
             }
+            return;
         }
     }
 
@@ -945,11 +1111,23 @@ impl App {
         if tokens.is_empty() {
             return;
         }
-        let parts = self.snapshot_parts(to);
-        let stages = self.body.guard();
+        let (stages, mut live, parts, moved) = {
+            let mut tried = 1;
+            loop {
+                let (seen, parts) = self.read_parts(to);
+                let stages = self.body.guard();
+                let live = lock(&self.live);
+                let moved = live.get(&to).map_or(0, |e| e.seq) != seen;
+                if !moved || tried >= self.rules.snapshot_tries {
+                    break (stages, live, parts, moved);
+                }
+                drop(live);
+                drop(stages);
+                tried += 1;
+            }
+        };
         let body = crate::body::view_in(&stages, to);
         let life = crate::body::life_in(&stages, to);
-        let mut live = lock(&self.live);
         let mut moving = Vec::new();
         for (world, entry) in live.iter_mut().filter(|(w, _)| **w != to) {
             let before = entry.screens.len();
@@ -967,8 +1145,8 @@ impl App {
         entry.screens.extend(moving);
         entry.last_left = None;
         let line = Self::envelope(entry.seq, self.snapshot(to, parts, Some(entry), body, life));
-        for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
-            let _ = screen.tx.try_send(line.clone());
+        for screen in entry.screens.iter_mut().filter(|s| tokens.contains(&s.session)) {
+            screen.behind = screen.tx.try_send(line.clone()).is_err() || moved;
         }
     }
 
@@ -1031,7 +1209,7 @@ impl App {
     pub fn invalidate_key_for(&self, key_row: i64, reason: Code) {
         let world = {
             let db = self.db();
-            let _ = store::invalidate_key(&db, key_row);
+            self.kept("key_invalidate", store::invalidate_key(&db, key_row));
             store::key(&db, key_row).ok().flatten().map(|k| k.world_id)
         };
         self.note("key_invalid", &[("key_row", Field::Num(key_row))]);
@@ -1137,19 +1315,65 @@ impl App {
         }
     }
 
-    pub fn answered(self: &Arc<Self>, connection_id: i64) {
-        let revived = {
+    pub fn answered(self: &Arc<Self>, connection_id: i64, status: u16) {
+        let (revived, locked) = {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
             link.last_answer = Instant::now();
-            let revived = !link.alive;
-            link.alive = true;
-            revived
+            link.reach.heard(status);
+            let was = link.alive;
+            link.alive = !link.reach.locked;
+            (!was && link.alive, was && !link.alive)
         };
+        if locked {
+            self.note("blackshard_locked", &[("connection", Field::Num(connection_id))]);
+            self.went_down(connection_id);
+        }
         if revived {
             self.note("blackshard_back", &[("connection", Field::Num(connection_id))]);
             self.broadcast_connection(connection_id);
             self.mirror_connection(connection_id);
+            let app = Arc::clone(self);
+            spawn_off(async move {
+                app.refresh_any(connection_id).await;
+            });
+        }
+    }
+
+    pub fn missed(&self, connection_id: i64) {
+        if let Some(link) = lock(&self.links).get_mut(&connection_id) {
+            link.reach.missed(Instant::now());
+        }
+    }
+
+    pub fn blackshard_moved(&self, connection_id: i64, from: BlackShardState, to: BlackShardState) {
+        let word = |s: BlackShardState| match s {
+            BlackShardState::Ready => "ready",
+            BlackShardState::Restarting => "restarting",
+            BlackShardState::Unreachable => "unreachable",
+            BlackShardState::Locked => "locked",
+            BlackShardState::Setup => "setup",
+        };
+        self.note(
+            "blackshard_state",
+            &[
+                ("connection", Field::Num(connection_id)),
+                ("from", Field::Word(word(from))),
+                ("to", Field::Word(word(to))),
+            ],
+        );
+        match self.link(connection_id) {
+            Some(link) if !link.alive => self.broadcast_connection(connection_id),
+            _ => self.announce_connection(connection_id),
+        }
+    }
+
+    fn went_down(self: &Arc<Self>, connection_id: i64) {
+        self.close_orphans(connection_id);
+        self.broadcast_connection(connection_id);
+        let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
+        for world in worlds {
+            self.body_visibility(world);
         }
     }
 
@@ -1166,12 +1390,7 @@ impl App {
         };
         if died {
             self.note("blackshard_gone", &[("connection", Field::Num(connection_id))]);
-            self.close_orphans(connection_id);
-            self.broadcast_connection(connection_id);
-            let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
-            for world in worlds {
-                self.body_visibility(world);
-            }
+            self.went_down(connection_id);
         }
     }
 
@@ -1229,7 +1448,7 @@ impl App {
     pub fn close_orphans(self: &Arc<Self>, connection_id: i64) {
         let orphans = store::running_on(&self.db(), connection_id).unwrap_or_default();
         for job in orphans.into_iter().filter(|j| self.pending(&j.id).is_none()) {
-            let _ = self.finish_job(job.world_id, &job.id, "error", None, true);
+            self.kept("job_end", self.finish_job(job.world_id, &job.id, "error", None, true));
             self.note("job_orphaned", &[("job", Field::Id(&job.id))]);
         }
     }
@@ -1302,8 +1521,8 @@ impl App {
     pub fn prune_events(&self) -> usize {
         let before = now_ms() - self.rules.hook_events_keep_ms;
         let db = self.db();
-        let _ = crate::robots::prune_reads(&db, before);
-        store::prune_events(&db, before).unwrap_or(0)
+        self.kept("prune_reads", crate::robots::prune_reads(&db, before));
+        self.kept("prune_events", store::prune_events(&db, before)).unwrap_or(0)
     }
 }
 
