@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Crown, Dices, Flag, Pause, Play, RotateCcw, Sparkles, Swords, X } from "lucide-react";
+import { BowArrow, CircleDot, Crown, Dices, Disc3, Flag, Pause, Play, RotateCcw, Sparkles, Swords, Target, X } from "lucide-react";
 
 import type { ChessView, DamaView, GameKind, GameView, TavlaView } from "../../protocol";
 import { Button } from "../../ui/button";
@@ -15,9 +15,16 @@ import { cn } from "../../ui/utils";
 import { useController, usePanel } from "../hooks";
 import { agentOf } from "../engram";
 import { useGame, useGameStore } from "./store";
+import { SkillPane } from "./skill";
 import { GAME_WORDS, fillIn, type GameWords } from "./words";
 
-const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices };
+const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow };
+const BOARD_KINDS = ["chess", "dama", "tavla"] as const;
+const SKILL_KINDS = ["darts", "pool", "bowling", "archery"] as const;
+
+function isSkill(kind: GameKind): boolean {
+  return (SKILL_KINDS as readonly string[]).includes(kind);
+}
 
 function useWords(): GameWords {
   const lang = usePanel((c) => c.ui.lang);
@@ -258,10 +265,28 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
   } else if (game.tavla) {
     const i = who === "owner" ? 0 : 1;
     extra = <span className="text-xs text-muted-foreground tabular-nums">{w.pips} {game.tavla.pips[i]} · {w.off} {game.tavla.off[i]}</span>;
+  } else {
+    const i = who === "owner" ? 0 : 1;
+    const big = (label: string, n: number) => (
+      <span className="flex items-baseline gap-1.5 text-xs text-muted-foreground">
+        {label} <span data-seat-score className="text-base font-semibold text-foreground tabular-nums">{n}</span>
+      </span>
+    );
+    if (game.darts) extra = big(w.left, game.darts.left[i]);
+    else if (game.archery) extra = big(w.total, game.archery.totals[i]);
+    else if (game.bowling) extra = big(w.total, (who === "owner" ? game.bowling.owner : game.bowling.engram).total);
+    else if (game.pool) {
+      const g = game.pool.groups[i];
+      extra = <span className="text-xs text-muted-foreground">{g === "solids" ? w.solids : g === "stripes" ? w.stripes : ""}</span>;
+    }
   }
   return (
     <div data-seat={who} className={cn("flex items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-300", turn ? "bg-brand-violet/[0.1] ring-1 ring-brand-violet/30" : "bg-transparent", top ? "mb-2" : "mt-2")}>
-      <span className={cn("size-3 shrink-0 rounded-full ring-1", shade === "light" ? "bg-piece-light ring-piece-light-edge" : "bg-piece-dark ring-piece-dark-edge")} />
+      {isSkill(game.kind) ? (
+        <span className={cn("size-3 shrink-0 rounded-full", who === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
+      ) : (
+        <span className={cn("size-3 shrink-0 rounded-full ring-1", shade === "light" ? "bg-piece-light ring-piece-light-edge" : "bg-piece-dark ring-piece-dark-edge")} />
+      )}
       <span className="min-w-0 truncate text-sm font-medium text-foreground">{who === "owner" ? w.you : name}</span>
       {turn && game.thinking && who === "engram" && <span aria-hidden="true" className="flex gap-0.5">{[0, 1, 2].map((d) => <span key={d} className="size-1 animate-think rounded-full bg-brand-violet motion-reduce:animate-none" style={{ animationDelay: `${d * 0.18}s` }} />)}</span>}
       <span className="ml-auto flex min-w-0 items-center">{extra}</span>
@@ -288,7 +313,8 @@ function StatusLine({ game }: { game: GameView }) {
     tone = "wait";
   } else if (game.turn === "owner") {
     const check = game.chess?.check !== null && game.chess?.check !== undefined;
-    text = check ? `${w.yourTurn} · ${w.check}` : w.yourTurn;
+    const yours = isSkill(game.kind) ? w.yourShot : w.yourTurn;
+    text = check ? `${yours} · ${w.check}` : yours;
     tone = "turn";
   } else if (game.stalled) {
     text = fillIn(w.stalled, { name });
@@ -312,7 +338,7 @@ function StatusLine({ game }: { game: GameView }) {
 function Moves({ game }: { game: GameView }) {
   const w = useWords();
   const list = game.chess?.moves ?? game.dama?.moves ?? [];
-  if (game.tavla) return null;
+  if (game.tavla || isSkill(game.kind)) return null;
   const rows: string[][] = [];
   for (let i = 0; i < list.length; i += 2) rows.push(list.slice(i, i + 2));
   return (
@@ -338,8 +364,10 @@ function Score({ game }: { game: GameView }) {
   const w = useWords();
   const name = useName();
   const s = game.score;
+  const series = game.kind === "tavla" ? w.seriesPoints : w.seriesGames;
   return (
-    <div data-score className="flex items-center justify-center gap-3 rounded-xl bg-background/40 px-3 py-2 ring-1 ring-border/70" aria-label={w.score}>
+    <div data-score className="flex items-center justify-center gap-3 rounded-xl bg-background/40 px-3 py-2 ring-1 ring-border/70" aria-label={`${w.score}: ${series}`}>
+      <span data-score-label className="mr-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{series}</span>
       <span className="text-xs text-muted-foreground">{w.you}</span>
       <span className="text-lg font-semibold tabular-nums text-foreground">{s.owner}</span>
       <span className="text-muted-foreground">–</span>
@@ -359,28 +387,42 @@ function Picker({ again }: { again: boolean }) {
   const conversation = usePanel((c) => c.state.selected);
   const [side, setSide] = useState<"white" | "black" | "auto">("auto");
   const kind = picking ?? "chess";
+  const skill = isSkill(kind);
+  const card = (k: GameKind) => {
+    const Icon = KIND_ICON[k];
+    const on = kind === k;
+    return (
+      <Button key={k} variant={on ? "tinted" : "secondary"} role="radio" aria-checked={on} data-kind={k} onClick={() => store.pick(k)} className="h-auto flex-col items-start justify-start gap-1.5 self-stretch whitespace-normal rounded-xl p-3 text-left">
+        <Icon className={cn("size-5", on ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
+        <span className="text-sm font-semibold text-foreground">{w.kind[k]}</span>
+        <span className="text-[11px] leading-snug font-normal text-muted-foreground">{w.kindLine[k]}</span>
+      </Button>
+    );
+  };
   return (
     <section data-game-picker className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-foreground">{again ? w.newGame : w.pick}</h3>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{fillIn(w.pickHint, { name })}</p>
       </div>
-      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={w.pick}>
-        {(["chess", "dama", "tavla"] as const).map((k) => {
-          const Icon = KIND_ICON[k];
-          const on = kind === k;
-          return (
-            <Button key={k} variant={on ? "tinted" : "secondary"} role="radio" aria-checked={on} data-kind={k} onClick={() => store.pick(k)} className="h-auto flex-col items-start justify-start gap-1.5 self-stretch whitespace-normal rounded-xl p-3 text-left">
-              <Icon className={cn("size-5", on ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
-              <span className="text-sm font-semibold text-foreground">{w.kind[k]}</span>
-              <span className="text-[11px] leading-snug font-normal text-muted-foreground">{w.kindLine[k]}</span>
-            </Button>
-          );
-        })}
+      <div role="radiogroup" aria-label={w.pick} className="space-y-3">
+        <div>
+          <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{w.boardGames}</h4>
+          <div className="grid grid-cols-3 gap-2">{BOARD_KINDS.map(card)}</div>
+        </div>
+        <div>
+          <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{w.skillGames}</h4>
+          <div className="grid grid-cols-2 gap-2">{SKILL_KINDS.map(card)}</div>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs text-muted-foreground">{w.side}</span>
-        <Segmented value={side} onChange={setSide} label={w.side} options={[{ value: "white", label: w.white }, { value: "black", label: w.black }, { value: "auto", label: w.alternate }]} />
+        <span className="text-xs text-muted-foreground">{skill ? w.first : w.side}</span>
+        <Segmented
+          value={side}
+          onChange={setSide}
+          label={skill ? w.first : w.side}
+          options={skill ? [{ value: "white", label: w.you }, { value: "black", label: name }, { value: "auto", label: w.alternate }] : [{ value: "white", label: w.white }, { value: "black", label: w.black }, { value: "auto", label: w.alternate }]}
+        />
       </div>
       <Button className="w-full" onClick={() => void store.start(kind, side === "auto" ? null : side, conversation)} disabled={busy} data-action="start-game">
         <Play aria-hidden="true" />
@@ -500,6 +542,7 @@ export function GamePane() {
                 {game.chess && <ChessBoardView game={game} view={game.chess} />}
                 {game.dama && <DamaBoardView game={game} view={game.dama} />}
                 {game.tavla && <TavlaBoardView game={game} view={game.tavla} />}
+                {isSkill(game.kind) && <SkillPane game={game} w={w} name={name} />}
                 <Seat who="owner" game={game} top={false} />
               </div>
               <div className="mt-2">

@@ -575,7 +575,7 @@ function dartboard(s: Size): THREE.Group {
   for (let k = 0; k < d.sectors; k++) {
     const a = -span / 2 + k * span;
     for (const [r0, r1, scoring] of rings) {
-      const m = scoring ? (k % 2 ? green : red) : k % 2 ? cream : dark;
+      const m = scoring ? (k % 2 ? red : green) : k % 2 ? dark : cream;
       faces.set(m, [...(faces.get(m) ?? []), sector(r0, r1, a, span)]);
     }
   }

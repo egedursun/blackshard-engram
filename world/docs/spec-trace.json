@@ -101,7 +101,7 @@
      "has": "pub const KEYS"
     },
     {
-     "at": "server/src/body/life.rs:1007",
+     "at": "server/src/body/life.rs:1010",
      "has": "out.events.push("
     }
    ],
@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1306",
+     "at": "server/src/protocol.rs:1346",
      "has": "pub fn export"
     }
    ],
@@ -3114,7 +3114,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:867",
+     "at": "server/src/protocol.rs:907",
      "has": "pub enum ScreenMessage"
     },
     {
@@ -4660,11 +4660,11 @@
    "text": "A need activity changes only its own need.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:416",
+     "at": "server/src/body/life.rs:419",
      "has": "fn life_rates"
     },
     {
-     "at": "server/src/body/life.rs:1248",
+     "at": "server/src/body/life.rs:1251",
      "has": "fn life_finish"
     }
    ],
@@ -4703,7 +4703,7 @@
    "text": "During sleep and exercise their own value rises instead of falling.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:416",
+     "at": "server/src/body/life.rs:419",
      "has": "fn life_rates"
     }
    ],
@@ -4720,7 +4720,7 @@
    "text": "Sleep/exercise end as soon as the value reaches 100.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1055",
+     "at": "server/src/body/life.rs:1058",
      "has": "fn duration_from"
     }
    ],
@@ -4737,7 +4737,7 @@
    "text": "Durations start on arrival at the item; the walk is not counted.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1150",
+     "at": "server/src/body/life.rs:1153",
      "has": "fn life_arrive"
     }
    ],
@@ -4776,11 +4776,11 @@
    "text": "Values do not change while the world is closed.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:426",
+     "at": "server/src/body/life.rs:429",
      "has": "fn rebase"
     },
     {
-     "at": "server/src/body/life.rs:437",
+     "at": "server/src/body/life.rs:440",
      "has": "pub(crate) fn life_values"
     }
    ],
@@ -5152,7 +5152,7 @@
    "text": "The record carries forced: true.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:917",
+     "at": "server/src/body/life.rs:920",
      "has": "fn row"
     },
     {
@@ -5196,19 +5196,19 @@
    "text": "Activity states go planned -> walking -> running -> done.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:202",
+     "at": "server/src/body/life.rs:205",
      "has": "fn status_of"
     },
     {
-     "at": "server/src/body/life.rs:1075",
+     "at": "server/src/body/life.rs:1078",
      "has": "fn life_start"
     },
     {
-     "at": "server/src/body/life.rs:1150",
+     "at": "server/src/body/life.rs:1153",
      "has": "fn life_arrive"
     },
     {
-     "at": "server/src/body/life.rs:1248",
+     "at": "server/src/body/life.rs:1251",
      "has": "fn life_finish"
     }
    ],
@@ -5226,11 +5226,11 @@
    "text": "A planned or walking activity can only become cancelled.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:695",
+     "at": "server/src/body/life.rs:698",
      "has": "_ => {"
     },
     {
-     "at": "server/src/body/life.rs:1355",
+     "at": "server/src/body/life.rs:1361",
      "has": "fn life_cancel_queue"
     }
    ],
@@ -5249,7 +5249,7 @@
    "text": "A running activity that is interrupted becomes cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1318",
+     "at": "server/src/body/life.rs:1324",
      "has": "fn life_cut"
     }
    ],
@@ -5266,11 +5266,11 @@
    "text": "Only one activity runs at a time; the rest wait in a queue.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:90",
+     "at": "server/src/body/life.rs:93",
      "has": "pub struct Life"
     },
     {
-     "at": "server/src/body/life.rs:1411",
+     "at": "server/src/body/life.rs:1417",
      "has": "fn life_begin"
     }
    ],
@@ -5310,7 +5310,7 @@
    "text": "Long activities: the starting job's next tool waits until the queued activities end.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1367",
+     "at": "server/src/body/life.rs:1373",
      "has": "fn life_gate"
     }
    ],
@@ -5327,7 +5327,7 @@
    "text": "Short activities: the starting job's next tool also waits for them.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1367",
+     "at": "server/src/body/life.rs:1373",
      "has": "fn life_gate"
     }
    ],
@@ -5568,7 +5568,7 @@
    "text": "The same job's later tools do not wait for the sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1393",
+     "at": "server/src/body/life.rs:1399",
      "has": ".any(|a| a.by_job.as_deref() =="
     }
    ],
@@ -5603,11 +5603,11 @@
    "text": "A cut sleep or exercise keeps the gain made so far.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1240",
+     "at": "server/src/body/life.rs:1243",
      "has": "fn gained_now"
     },
     {
-     "at": "server/src/body/life.rs:1318",
+     "at": "server/src/body/life.rs:1324",
      "has": "fn life_cut"
     }
    ],
@@ -5626,7 +5626,7 @@
    "text": "A cut meal or short activity leaves the value unchanged.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1240",
+     "at": "server/src/body/life.rs:1243",
      "has": "fn gained_now"
     }
    ],
@@ -5687,7 +5687,7 @@
    "text": "Forced activities are never leftovers; rule 6.3 simply fires again.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1305",
+     "at": "server/src/body/life.rs:1311",
      "has": "fn leftover"
     },
     {
@@ -6753,7 +6753,7 @@
    "text": "For multi-copy items the engine picks a random copy; an agent request gets the nearest copy.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1079",
+     "at": "server/src/body/life.rs:1082",
      "has": "let copy"
     }
    ],
@@ -6859,7 +6859,7 @@
    "text": "The in-between idling is not logged.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:795",
+     "at": "server/src/body/life.rs:798",
      "has": "self.play("
     }
    ],
@@ -6903,7 +6903,7 @@
    "text": "An engine pastime never makes anyone wait (no exit wait).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1273",
+     "at": "server/src/body/life.rs:1279",
      "has": "self.life.free_at ="
     }
    ],
@@ -6938,7 +6938,7 @@
    "text": "A cut engine pastime is never a leftover.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1305",
+     "at": "server/src/body/life.rs:1311",
      "has": "fn leftover"
     }
    ],
@@ -7043,7 +7043,7 @@
      "has": "\"id\": \"eat\""
     },
     {
-     "at": "server/src/body/life.rs:1150",
+     "at": "server/src/body/life.rs:1153",
      "has": "fn life_arrive"
     }
    ],
@@ -7111,7 +7111,7 @@
    "text": "The cut exit is added before the next tool's walk.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1273",
+     "at": "server/src/body/life.rs:1279",
      "has": "self.life.free_at ="
     }
    ],
@@ -7128,7 +7128,7 @@
    "text": "The character walks to the stand point, moves to the pose point on enter, back to stand on exit.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:647",
+     "at": "server/src/body/life.rs:650",
      "has": "let stand"
     },
     {
@@ -7533,11 +7533,11 @@
    "text": "On closing the queue is written to leftovers.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1285",
+     "at": "server/src/body/life.rs:1291",
      "has": "self.life_cancel_queue("
     },
     {
-     "at": "server/src/body/life.rs:1305",
+     "at": "server/src/body/life.rs:1311",
      "has": "fn leftover"
     }
    ],
@@ -7595,7 +7595,7 @@
    "text": "On closing the agent goes into the cryo capsule.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1277",
+     "at": "server/src/body/life.rs:1283",
      "has": "self.play("
     }
    ],
@@ -7636,7 +7636,7 @@
    "text": "Without a screen the agent is placed in the capsule directly.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1344",
+     "at": "server/src/body/life.rs:1350",
      "has": "self.place("
     }
    ],
@@ -7693,7 +7693,7 @@
    "text": "The capsule exit animation never holds a job.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1277",
+     "at": "server/src/body/life.rs:1283",
      "has": "self.play("
     },
     {
@@ -8293,7 +8293,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1130",
+     "at": "src/panel/controller.ts:1140",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8320,7 +8320,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1201",
+     "at": "src/panel/controller.ts:1211",
      "has": "stop(): void {"
     }
    ],
@@ -9020,12 +9020,12 @@
    "text": "Then leftovers, only in a wake's note, told once.",
    "impl": [
     {
-     "at": "server/src/living.rs:508",
-     "has": "let _"
-    },
-    {
      "at": "server/src/life.rs:718",
      "has": "for t in &facts.leftovers {"
+    },
+    {
+     "at": "server/src/living.rs:554",
+     "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     }
    ],
    "rust": [
@@ -9391,7 +9391,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:669",
+     "at": "src/panel/controller.ts:679",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -10214,7 +10214,7 @@
    "text": "If exercise is not given a random kind is chosen.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1250",
+     "at": "server/src/body/life.rs:1253",
      "has": "let mut"
     }
    ],
@@ -10265,7 +10265,7 @@
    "text": "When an activity is running new ones are queued.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1359",
+     "at": "server/src/body/life.rs:1365",
      "has": "self.life.queue.push_back("
     }
    ],
@@ -11463,7 +11463,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:910",
+     "at": "server/src/protocol.rs:950",
      "has": "pub struct LoginRequest"
     },
     {
@@ -12076,7 +12076,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:665",
+     "at": "src/panel/controller.ts:675",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12099,7 +12099,7 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:581",
+     "at": "server/src/protocol.rs:621",
      "has": "pub struct Snapshot"
     },
     {
@@ -12207,7 +12207,7 @@
    "text": "Server event animation_stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:367",
+     "at": "server/src/protocol.rs:407",
      "has": "pub struct AnimationStop"
     },
     {
@@ -12235,7 +12235,7 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:384",
+     "at": "server/src/protocol.rs:424",
      "has": "pub struct ItemState"
     },
     {
@@ -12268,11 +12268,11 @@
    "text": "Server event needs.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:531",
+     "at": "server/src/protocol.rs:571",
      "has": "pub struct NeedsView"
     },
     {
-     "at": "server/src/body/life.rs:1007",
+     "at": "server/src/body/life.rs:1010",
      "has": "out.events.push("
     }
    ],
@@ -12289,11 +12289,11 @@
    "text": "Server event activity_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:562",
+     "at": "server/src/protocol.rs:602",
      "has": "pub struct ActivityView"
     },
     {
-     "at": "server/src/body/life.rs:1007",
+     "at": "server/src/body/life.rs:1010",
      "has": "out.events.push("
     },
     {
@@ -12316,7 +12316,7 @@
    "text": "Server event robot_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:497",
+     "at": "server/src/protocol.rs:537",
      "has": "pub struct RobotState"
     },
     {
@@ -12350,7 +12350,7 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:508",
+     "at": "server/src/protocol.rs:548",
      "has": "pub enum CapsuleColor"
     },
     {
@@ -12378,7 +12378,7 @@
    "text": "Server event approval, shown by the screen as a waiting-approval warning.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:391",
+     "at": "server/src/protocol.rs:431",
      "has": "pub struct ApprovalView"
     },
     {
@@ -12405,7 +12405,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:818",
+     "at": "server/src/protocol.rs:858",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12432,7 +12432,7 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:745",
+     "at": "server/src/protocol.rs:785",
      "has": "pub struct MessageView"
     },
     {
@@ -12455,7 +12455,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:664",
+     "at": "server/src/protocol.rs:704",
      "has": "pub struct ConversationView"
     },
     {
@@ -12539,7 +12539,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:868",
+     "at": "server/src/protocol.rs:908",
      "has": "Visibility {"
     },
     {
@@ -12567,7 +12567,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:871",
+     "at": "server/src/protocol.rs:911",
      "has": "Send {"
     },
     {
@@ -12575,7 +12575,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1142",
+     "at": "src/panel/controller.ts:1152",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12594,7 +12594,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:883",
+     "at": "server/src/protocol.rs:923",
      "has": "SendNow {"
     },
     {
@@ -12602,7 +12602,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1142",
+     "at": "src/panel/controller.ts:1152",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12621,7 +12621,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:895",
+     "at": "server/src/protocol.rs:935",
      "has": "Stop {"
     },
     {
@@ -12629,7 +12629,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1150",
+     "at": "src/panel/controller.ts:1160",
      "has": "this.say("
     }
    ],
@@ -12648,7 +12648,7 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:900",
+     "at": "server/src/protocol.rs:940",
      "has": "ConversationOpen {"
     },
     {
@@ -12656,7 +12656,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:666",
+     "at": "src/panel/controller.ts:676",
      "has": "this.say("
     }
    ],
@@ -12675,7 +12675,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:859",
+     "at": "server/src/protocol.rs:899",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -13249,7 +13249,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:461",
+     "at": "src/character/rig.ts:462",
      "has": "export function buildRig"
     },
     {
@@ -14804,7 +14804,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:669",
+     "at": "src/panel/controller.ts:679",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14863,7 +14863,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:708",
+     "at": "src/panel/controller.ts:718",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14902,7 +14902,7 @@
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1135",
+     "at": "src/panel/controller.ts:1145",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15382,7 +15382,7 @@
    "text": "Without hooks needs, forced activities and engine pastimes keep working.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1429",
+     "at": "server/src/body/life.rs:1435",
      "has": "let below"
     }
    ],
@@ -16452,11 +16452,11 @@
    "text": "'Eat, then research': the meal completes before the research tool starts.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1250",
+     "at": "server/src/body/life.rs:1253",
      "has": "let mut"
     },
     {
-     "at": "server/src/body/life.rs:1393",
+     "at": "server/src/body/life.rs:1399",
      "has": ".any(|a| a.by_job.as_deref() =="
     }
    ],
@@ -16492,7 +16492,7 @@
    "text": "Thirst falling below 10 during an hour of sleep does not break it; the agent drinks on waking.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1428",
+     "at": "server/src/body/life.rs:1434",
      "has": "fn forced_need"
     }
    ],
@@ -17053,7 +17053,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:861",
+     "at": "server/src/protocol.rs:901",
      "has": "pub server_time: i64,"
     },
     {
@@ -17398,7 +17398,7 @@
      "has": "if (st.move === \"cryo_in\") {"
     },
     {
-     "at": "server/src/body/life.rs:1277",
+     "at": "server/src/body/life.rs:1283",
      "has": "self.play("
     }
    ],
@@ -17554,7 +17554,7 @@
    "text": "A forced activity never interrupts a running activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1428",
+     "at": "server/src/body/life.rs:1434",
      "has": "fn forced_need"
     }
    ],
@@ -24418,7 +24418,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:697",
+     "at": "src/panel/controller.ts:707",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],

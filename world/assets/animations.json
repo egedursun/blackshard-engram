@@ -437,6 +437,8 @@
     {"id": "bar.espresso_martini", "group": "idle_time", "item": "bar_counter", "enter": 50.3, "loop": 6.4, "exit": 4.6, "held": "bar.drink.espresso_martini", "stops": ["bar_counter", "bar_counter.alt"]},
     {"id": "bar.pina_colada", "group": "idle_time", "item": "bar_counter", "enter": 50.2, "loop": 6.4, "exit": 4.6, "held": "bar.drink.pina_colada", "stops": ["bar_counter", "bar_counter.alt"]},
     {"id": "bar.bloody_mary", "group": "idle_time", "item": "bar_counter", "enter": 36.4, "loop": 6.4, "exit": 4.6, "held": "bar.drink.bloody_mary", "stops": ["bar_counter", "bar_counter.alt"]},
-    {"id": "bar.cosmopolitan", "group": "idle_time", "item": "bar_counter", "enter": 50.3, "loop": 6.4, "exit": 4.6, "held": "bar.drink.cosmopolitan", "stops": ["bar_counter", "bar_counter.alt"]}
+    {"id": "bar.cosmopolitan", "group": "idle_time", "item": "bar_counter", "enter": 50.3, "loop": 6.4, "exit": 4.6, "held": "bar.drink.cosmopolitan", "stops": ["bar_counter", "bar_counter.alt"]},
+    {"id": "darts_game", "group": "idle_time", "item": "dartboard", "enter": 1, "loop": 17.5, "exit": 1.4, "held": "dart", "stops": ["dartboard"]},
+    {"id": "pool_game", "group": "idle_time", "item": "pool_table", "enter": 6.2, "loop": 10.144, "exit": 3, "held": "pool_cue"}
   ]
 }

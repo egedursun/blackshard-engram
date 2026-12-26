@@ -16,6 +16,7 @@ pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
 pub const BAR: &str = "bar";
 pub const TV: &str = "tv";
+pub const WARDROBE: &str = "wardrobe";
 
 pub const LIFE: [(&str, &str, &str, bool); 7] = [
     ("eat", "hunger", "synthesizer_food", false),
@@ -84,8 +85,18 @@ pub const LEISURE: [(&str, &str); 43] = [
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
 pub const BOARD_GAME: &str = "board_game";
+pub const DARTS_GAME: &str = "darts_game";
+pub const POOL_GAME: &str = "pool_game";
 
-pub const STAGED: [(&str, &str); 1] = [(BOARD_GAME, "chess_table")];
+pub const STAGED: [(&str, &str); 3] = [(BOARD_GAME, "chess_table"), (DARTS_GAME, "dartboard"), (POOL_GAME, "pool_table")];
+
+pub fn staged_for(game: &str) -> &'static str {
+    match game {
+        "darts" => DARTS_GAME,
+        "pool" => POOL_GAME,
+        _ => BOARD_GAME,
+    }
+}
 
 pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)
@@ -697,7 +708,6 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     };
     let (tt, te) = life_words(words);
     let (pt, pe) = nap_place(t.variant.as_deref());
-    let (dtr, den) = drink_words(t.variant.as_deref());
     let track = (t.kind == MUSIC && t.status != "cancelled")
         .then(|| t.variant.as_deref().and_then(crate::music::track))
         .flatten();
@@ -706,11 +716,13 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
         None => (past, p.noun),
     };
-    let mut tr = fill(tt, past.0, noun.0, minutes, rt, pt).replace("{drink}", &dtr);
-    let mut en = fill(te, past.1, noun.1, minutes, re, pe)
-        .replace("{a_drink}", &article(&den))
-        .replace("{drink}", &den);
-    if let Some((_, (dt, de, da))) = &named {
+    let mut tr = fill(tt, past.0, noun.0, minutes, rt, pt);
+    let mut en = fill(te, past.1, noun.1, minutes, re, pe);
+    if t.kind == BAR {
+        let (dtr, den) = drink_words(t.variant.as_deref());
+        tr = tr.replace("{drink}", &dtr);
+        en = en.replace("{a_drink}", &article(&den)).replace("{drink}", &den);
+    } else if let Some((_, (dt, de, da))) = &named {
         tr = tr.replace("{drink}", dt);
         en = en.replace("{a_drink}", da).replace("{drink}", de);
     }
@@ -1223,7 +1235,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 52);
+        assert_eq!(all.len(), 54);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);

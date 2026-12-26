@@ -119,7 +119,7 @@ pub const ITEMS: [(&str, &str, &str); 77] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 51] = [
+pub const DOING: [(&str, &str, &str); 53] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -160,6 +160,8 @@ pub const DOING: [(&str, &str, &str); 51] = [
         "satranç masasında bir masa oyunu oynuyorum",
         "I am playing a board game at the chess table",
     ),
+    ("darts_game", "dart tahtasında dart oynuyorum", "I am playing darts at the dartboard"),
+    ("pool_game", "bilardo masasında bilardo oynuyorum", "I am playing pool at the pool table"),
     ("planet", "gezegen maketini çeviriyorum", "I am spinning the planet model"),
     ("gallery", "tablolara bakıyorum", "I am looking at the paintings"),
     ("garden", "iç bahçede oturuyorum", "I am sitting in the indoor garden"),
