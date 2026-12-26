@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:745",
+     "at": "server/src/text.rs:750",
      "has": "pub enum Lang"
     }
    ],
@@ -9097,7 +9097,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:839",
+     "at": "server/src/text.rs:844",
      "has": "pub fn wake_words"
     }
    ],
@@ -9607,7 +9607,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:796",
+     "at": "server/src/text.rs:801",
      "has": "pub fn memory_words"
     }
    ],
