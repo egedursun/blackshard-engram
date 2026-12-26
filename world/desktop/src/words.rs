@@ -416,24 +416,20 @@ impl Lang {
 
     pub fn update_failed(self, trouble: Trouble) -> String {
         let lead = match self {
-            Lang::Tr => "Güncelleme kurulamadı. Engram World olduğu gibi çalışmayı sürdürüyor.",
-            Lang::En => "The update could not be installed. Engram World keeps running as it is.",
+            Lang::Tr => "Engram World olduğu gibi çalışmayı sürdürüyor.",
+            Lang::En => "Engram World keeps running as it is.",
         };
         format!("{lead} {}", self.trouble(trouble))
     }
 
     pub fn check_failed(self, trouble: Trouble) -> String {
-        let lead = match self {
-            Lang::Tr => "Güncellemeler denetlenemedi.",
-            Lang::En => "Engram World could not check for updates.",
-        };
-        format!("{lead} {}", self.trouble(trouble))
+        self.trouble(trouble).to_string()
     }
 
     pub fn trouble(self, trouble: Trouble) -> &'static str {
         match (self, trouble) {
-            (Lang::Tr, Trouble::Offline) => "Güncelleme sunucusuna ulaşılamadı. İnternet bağlantını denetle, sonra menüden Güncellemeleri denetle'yi yeniden seç.",
-            (Lang::En, Trouble::Offline) => "The update server could not be reached. Check your internet connection, then choose Check for Updates in the menu again.",
+            (Lang::Tr, Trouble::Offline) => "Güncelleme sunucusuna ulaşılamadı. İnternet bağlantını denetle, sonra güncellemeleri yeniden denetle.",
+            (Lang::En, Trouble::Offline) => "The update server could not be reached. Check your internet connection, then check for updates again.",
             (Lang::Tr, Trouble::Unsigned) => "İndirilen güncellemenin imzası doğrulanamadı, bu yüzden hiçbir şey kurulmadı. Daha sonra yeniden dene ya da son sürümü siteden indir.",
             (Lang::En, Trouble::Unsigned) => "The signature of the downloaded update could not be verified, so nothing was installed. Try again later, or download the latest version from the site.",
             (Lang::Tr, Trouble::Missing) => "Bu bilgisayar için bir güncelleme paketi bulunamadı. Son sürümü siteden indirebilirsin.",
