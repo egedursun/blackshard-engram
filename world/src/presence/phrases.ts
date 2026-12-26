@@ -1,4 +1,6 @@
+import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
+import { DRINKS } from "../items/drinks";
 
 export type Lang = "tr" | "en";
 export type Phrase = { tr: string; en: string };
@@ -65,6 +67,10 @@ export function toolGroup(id: string): ToolGroup | null {
   return null;
 }
 
+const EATING: Record<string, Phrase> = Object.fromEntries(
+  SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
+);
+
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
   walk: { tr: "Yürüyor", en: "Walking" },
@@ -110,6 +116,8 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   handheld: { tr: "El konsolunda oynuyor", en: "Playing a handheld game" },
   read: { tr: "Kitap okuyor", en: "Reading a book" },
   wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
+  bar: { tr: "Barda bir içki hazırlayıp içiyor", en: "Making a drink at the bar" },
+  ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Barda ${d.tr} hazırlayıp içiyor`, en: `Making ${/^[aeiou]/i.test(d.en) ? "an" : "a"} ${d.en} at the bar` }])),
   wardrobe: { tr: "Gardırobunu karıştırıyor", en: "Picking something to wear" },
   mirror: { tr: "Aynaya bakıyor", en: "Looking in the mirror" },
   aquarium: { tr: "Akvaryumu izliyor", en: "Watching the aquarium" },
@@ -160,6 +168,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  ...EATING,
 };
 
 export const STATES = {

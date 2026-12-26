@@ -1,3 +1,5 @@
+import { SNACKS, moveId } from "../items/snacks";
+import { DRINKS } from "../items/drinks";
 import type { Group } from "./kits/types";
 
 export type EkbLine = { id: string; group: Group; item: string | null; section: "B.0" | "B.1" | "B.2" };
@@ -169,6 +171,8 @@ export const EXTRA_IDS: EkbLine[] = [
   { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
   { id: "darts_game", group: "idle_time", item: "dartboard", section: "B.1" },
   { id: "pool_game", group: "idle_time", item: "pool_table", section: "B.1" },
+  ...SNACKS.map((s): EkbLine => ({ id: moveId(s), group: "idle_time", item: s.item, section: "B.1" })),
+  ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];

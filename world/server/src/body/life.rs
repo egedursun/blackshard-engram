@@ -8,7 +8,7 @@ use crate::anims::{self, IDLE, POCKETS, THINK};
 use crate::books::{self, Asked, Reading, Shelved};
 use crate::games::{self, Played};
 use crate::layout::{house, point, Item, Rect};
-use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
+use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::path::{along, distance, length, segment_to_rect, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
@@ -121,10 +121,12 @@ pub struct Life {
     pub last_tick: Option<i64>,
     pub last_write: i64,
     pub skew: i64,
+    pub held: Option<i64>,
     pub ids: Option<Arc<AtomicI64>>,
     pub tv_news: crate::tv::Lines,
     pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
+    pub long_at: Option<i64>,
     pub books: Vec<Shelved>,
     pub opponent: Option<String>,
     pub seen: bool,
@@ -381,14 +383,14 @@ impl Stage {
         self.life.rng = life::Seeded::new(self.rules.life_seed, world);
         self.life.ids = Some(ids);
         self.life.settings = settings;
-        self.life.needs = stored.unwrap_or_else(|| Needs::full(now + self.life.skew, &self.rules));
+        self.life.needs = stored.unwrap_or_else(|| Needs::full(self.lnow(now), &self.rules));
         self.life.loaded = true;
         self.life.open = false;
-        self.life.last_write = if fresh { i64::MIN / 2 } else { now + self.life.skew };
+        self.life.last_write = if fresh { i64::MIN / 2 } else { self.lnow(now) };
     }
 
     fn lnow(&self, now: i64) -> i64 {
-        now + self.life.skew
+        self.life.held.unwrap_or(now) + self.life.skew
     }
 
     pub(crate) fn drunk_level(&self, now: i64) -> u64 {
@@ -1535,8 +1537,16 @@ impl Stage {
             .map(|s| if s.point >= crate::rules::books::DONE { 0 } else { s.point })
     }
 
+    fn variant_at(&self, kind: Kind, spot: &Item, now: i64) -> Option<&'static str> {
+        let here: Vec<(&'static str, u64)> = crate::choices::weighted(kind.name)
+            .into_iter()
+            .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
+            .collect();
+        life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
+    }
+
     fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
-        (kind.name == life::EXERCISE).then(|| EXERCISES[self.life.rng.below(EXERCISES.len())].0)
+        self.life.rng.weighted(&crate::choices::weighted(kind.name))
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
@@ -1564,14 +1574,23 @@ impl Stage {
         for item in house().raw.items.iter().filter(|i| !self.may_visit(point(i.stand), Some(i), now)) {
             avoid.spots.push_back(item.id.clone());
         }
-        let picked =
-            life::pick_pastime(&mut self.life.rng, &avoid, hour, &rules).or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, &rules));
+        let here = self.actors.get(AGENT).map(|a| a.position(now));
+        let long_ok = self.life.long_at.is_none_or(|at| now - at >= rules.leisure_long_gap_ms);
+        let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, &rules, here, long_ok)
+            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, &rules, here, long_ok));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
-            None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
+            None => (
+                life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len()), long_ok),
+                None,
+            ),
         };
+        if life::is_long(name, &rules) {
+            self.life.long_at = Some(now);
+        }
         let Some(kind) = life::kind(name) else { return };
-        let mut act = self.new_act(kind, None, None, now);
+        let variant = spot.and_then(|s| self.variant_at(kind, s, now));
+        let mut act = self.new_act(kind, variant, None, now);
         act.engine = true;
         act.copy = spot;
         self.choose_book(&mut act, None, now);
@@ -1712,11 +1731,6 @@ impl Stage {
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
             self.choose_game(&mut act, r.game.as_ref());
-            if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
-                let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
-                input[life::variant_key(r.kind.name)] = serde_json::json!(act.variant);
-                act.input = input.to_string();
-            }
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds
@@ -1848,6 +1862,7 @@ impl Stage {
 
     fn life_open(&mut self, now: i64, out: &mut Out) {
         self.life.open = true;
+        self.life.long_at = Some(now);
         self.life.needs.at = self.lnow(now);
         self.life.free_at = 0;
         let bound = self
@@ -1901,7 +1916,7 @@ impl Stage {
         }
         self.life.skew = t.skew;
         self.life.offset_ms = t.offset_ms;
-        let lnow = t.now + t.skew;
+        let lnow = self.lnow(t.now);
         self.life.seen = t.hold;
         if let Some(last) = self.life.last_tick {
             if lnow - last > self.rules.clock_gap_ms && self.life.open {
@@ -1984,7 +1999,7 @@ mod tests {
     use crate::anims::{LOOK_AROUND, STRETCH, YAWN};
     use crate::body::Settings;
     use crate::rules::{Rules, RULES};
-    use std::collections::HashMap;
+    use std::collections::{BTreeSet, HashMap};
 
     fn stage(rules: Rules) -> Stage {
         let mut st = Stage::new(rules, Settings::defaults(&rules));
@@ -2429,7 +2444,7 @@ mod tests {
             for e in &events {
                 if let ServerEvent::ActivityState(a) = e {
                     if a.status == LifeStatus::Done {
-                        ends.push(a.at + st.scaled(anims::timing(&a.activity).exit_ms));
+                        ends.push(a.at + st.scaled(anims::timing(&a.animation).exit_ms));
                     }
                     if a.status == LifeStatus::Walking {
                         begins.push(a.at);
@@ -2528,6 +2543,48 @@ mod tests {
     }
 
     #[test]
+    fn long_engine_pastimes_start_at_most_once_an_hour_whatever_the_kind_from_when_life_opens_and_the_pick_skips_them_inside_the_hour() {
+        let rules = RULES;
+        let long: Vec<&str> = life::LEISURE.iter().map(|(k, _)| *k).filter(|k| life::is_long(k, &rules)).collect();
+        assert!(long.contains(&"cigar") && long.contains(&"video_game") && !long.contains(&"bar") && !long.contains(&"cigarette"));
+        let mut rng = life::Seeded::new(rules.life_seed, 3);
+        for hour in [2, 9, 15, 21] {
+            for _ in 0..500 {
+                let (name, _) = life::pick_pastime(&mut rng, &life::Recent::default(), hour, &rules, None, false).unwrap();
+                assert!(!life::is_long(name, &rules), "{name} picked inside the hour");
+            }
+        }
+        for world in [2, 7, 11] {
+            let (_, events) = seen(world, 8, 0);
+            let mut seen_ids = BTreeSet::new();
+            let starts: Vec<(i64, String)> = events
+                .iter()
+                .filter_map(|e| match e {
+                    ServerEvent::ActivityState(a) if a.engine && a.leisure && a.status == LifeStatus::Walking && life::is_long(&a.activity, &rules) => {
+                        seen_ids.insert(a.activity_id).then(|| (a.at, a.activity.clone()))
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert!(!starts.is_empty(), "world {world}: no long pastime in 8 hours");
+            assert!(
+                starts[0].0 >= rules.leisure_long_gap_ms,
+                "world {world}: {} within an hour of life opening",
+                starts[0].1
+            );
+            for w in starts.windows(2) {
+                assert!(
+                    w[1].0 - w[0].0 >= rules.leisure_long_gap_ms,
+                    "world {world}: {} then {} after {} ms",
+                    w[0].1,
+                    w[1].1,
+                    w[1].0 - w[0].0
+                );
+            }
+        }
+    }
+
+    #[test]
     fn eight_hours_alone_rotate_pastimes_spots_and_rooms_and_the_agent_never_stands_still_for_long() {
         let (st, events) = seen(7, 8, 0);
         let all = pastimes(&events);
@@ -2611,7 +2668,7 @@ mod tests {
         let count = |hour: u32, name: &str| {
             let mut rng = life::Seeded::new(rules.life_seed, 1);
             (0..3000)
-                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, &rules).map(|p| p.0) == Some(name))
+                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, &rules, None, true).map(|p| p.0) == Some(name))
                 .count()
         };
         assert!(count(8, "coffee") > count(2, "coffee") * 3, "coffee belongs to the morning");
@@ -2760,7 +2817,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x2ed3_50de_2404_dbaa;
+    const SEEDED_DAY: u64 = 0x30a8_aea0_accd_ae09;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -2775,6 +2832,22 @@ mod tests {
             }
         }
         h
+    }
+
+    #[test]
+    fn the_engine_picks_a_snack_or_fruit_kept_where_it_went_without_drawing_from_the_day() {
+        let (_, _, starts, _, _) = lived(11, RULES, 12);
+        let eaten: Vec<&AnimationStart> = starts
+            .iter()
+            .map(|(a, _)| a)
+            .filter(|a| a.animation.starts_with("snack") || a.animation.starts_with("fruit"))
+            .collect();
+        assert!(!eaten.is_empty(), "no snack or fruit in twelve hours");
+        for a in eaten {
+            let (kind, id) = a.animation.split_once('.').unwrap_or_else(|| panic!("{} has no item", a.animation));
+            let copy = house().item(a.item.as_deref().unwrap()).unwrap();
+            assert_eq!(Some(copy.item.as_str()), life::item_of(kind, Some(id)), "{}", a.animation);
+        }
     }
 
     #[test]

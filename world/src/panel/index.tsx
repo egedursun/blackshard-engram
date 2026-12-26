@@ -6,7 +6,7 @@ import { sidePanel } from "../ui/side-panel";
 import { PanelApp } from "./app";
 import { httpApi, socketUrl, webSocketDial, type Dial } from "./client";
 import { PanelController, type Deps } from "./controller";
-import { openRequests, shellFor, withKeyCleanup, words, type KeyTrouble } from "./desktop";
+import { openRequests, permissionWords, platformOf, shellFor, withKeyCleanup, words, type KeyTrouble } from "./desktop";
 import { PresenceStore } from "../presence/store";
 import { GameStore } from "./games/store";
 import { wantsPanel } from "./wants";
@@ -72,12 +72,12 @@ export function startPanel(doc: Document = document, shared: { dial: Dial } | nu
   const win = doc.defaultView;
   if (!win || !wantsPanel(win.location.search)) return null;
   let mounted: Mounted | null = null;
-  const say = (key: "permissionOff" | "keyNotKept" | KeyTrouble) => {
+  const say = (key: "permissionOff" | "permissionOffWindows" | "permissionOffLinux" | "keyNotKept" | KeyTrouble) => {
     if (!mounted) return;
     const text = words(mounted.controller.ui.lang, key);
     mounted.controller.toast({ tone: "info", title: text.title, body: text.body, ttl: 8_000 });
   };
-  const { admin, world, language, ...shell } = shellFor(win, () => say("permissionOff"));
+  const { admin, world, language, ...shell } = shellFor(win, () => say(permissionWords(platformOf(win.navigator.userAgent))));
   const api = withKeyCleanup(httpApi(undefined, "", admin), shell.keys, say);
   const probe = probing(win.location.search);
   const onEvent = (env: ServerEnvelope) => {

@@ -147,6 +147,7 @@ export const STRUCTURE = {
 };
 
 export const FLOORS: Record<string, string> = {
+  bar: "#d0ae92",
   kutuphane: "#aeacc4",
   komuta: "#9db4c2",
   atolye: "#c6bba6",
@@ -168,6 +169,7 @@ export const FLOORS: Record<string, string> = {
 };
 
 export const ROOM_ACCENT: Record<string, string> = {
+  bar: BRAND.warning,
   kutuphane: BRAND.violet,
   komuta: BRAND.cyan,
   atolye: BRAND.warning,
@@ -188,6 +190,7 @@ export const ROOM_ACCENT: Record<string, string> = {
 };
 
 export const RUG_TONES = {
+  bar: { color: "#3e1812", inner: "#6b2a1f" },
   library: { color: "#8f8bb4", inner: "#a7a3c8" },
   salon: { color: "#b28d68", inner: "#c9a882" },
   bedroom: { color: "#ad91a6", inner: "#c1a9ba" },
@@ -366,6 +369,7 @@ export const FLOOR_CHECKER = -0.02;
 export type FloorPattern = { kind: "tile" | "plank" | "weave"; size: number; length?: number; vary?: number };
 
 export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
+  bar: { kind: "plank", size: 0.18, length: 1.2, vary: 0.03 },
   kutuphane: { kind: "weave", size: 1.0, vary: 0.022 },
   salon: { kind: "plank", size: 0.24, length: 1.44, vary: 0.02 },
   yatak: { kind: "plank", size: 0.24, length: 1.44, vary: 0.018 },
@@ -441,6 +445,38 @@ export const ITEM = {
 };
 
 export const TONES = {
+  snacks: {
+    salt: "#f6f2ea",
+    butter: "#f4d27a",
+    shell: "#dccba3",
+    seedStripe: "#e8e1d0",
+    pimento: "#d8402f",
+    seed: "#f2ecd6",
+    seedDark: "#1c1714",
+    cream: "#fbf3e4",
+    powder: "#fffdf8",
+    figSeed: "#e9c9a3",
+    pith: "#fbf1d8",
+    foil: "#cfd5db",
+    paper: "#f3ece0",
+    ceramic: "#f7f4ef",
+    film: "#e9f4fb",
+    gold: "#c9a15a",
+    punnet: "#7fae5a",
+    leaf: "#4f8a3a",
+    kiwiCore: "#f3f0c8",
+    papayaCavity: "#e0662b",
+    steel: "#d3d8de",
+    oat: "#efe1bd",
+    ink: "#2a1d16",
+    cherry: "#b3122a",
+    stem: "#6b4a2b",
+    melonRind: "#f3f6e8",
+  },
+  pantry: {
+    glass: "#e6eef2",
+    jar: ["#e8b04a", "#b5562d", "#6f8a3a", "#d9c6a0", "#8c3b2e", "#f0d9a8"],
+  },
   books: {
     teal: "#1f6f78",
     cream: "#efe3c8",
@@ -510,6 +546,14 @@ export const TONES = {
     colada: "#f3ead0",
     foil: "#d8b25a",
     champagne: "#1f3d2c",
+    shade: "#f3d9a8",
+    ink: "#1c1a19",
+    cream: "#efe6d2",
+    soil: "#3a2a1e",
+    trunk: "#6b5236",
+    figLight: "#6fa35a",
+    spines: ["#7b2d26", "#2e4a3a", "#8a6a2a", "#2d3a5a", "#5a2d4a", "#a3462c"],
+    posters: ["#c9772b", "#1f4f5a", "#e8c977", "#8c2f2b", "#2e5d4b", "#d9a25a"],
   },
   salon: {
     stone: "#ece8e1",
@@ -523,6 +567,9 @@ export const TONES = {
     bloom: [mixHex(BRAND.pink, "#ffffff", 0.35), mixHex(BRAND.lavender, "#ffffff", 0.2), "#ffffff"],
     books: [mixHex(GEM.indigo, "#8f9cb4", 0.4), "#f1ede6", mixHex(BRAND.lavender, "#b8c2d3", 0.5), "#3a4354", "#d9cbb8", mixHex(GEM.tealNight, "#8f9cb4", 0.5), "#e3e8ef", mixHex(BRAND.violet, "#b8c2d3", 0.6), "#f7f4ef", "#c4b4a0"],
     fruit: ["#9cc46a", BRAND.warning, mixHex(DERIVED.red, "#b0485a", 0.5)],
+    banana: "#f3d64a",
+    grape: "#7b2d8b",
+    stem: "#6b4a2b",
     throw: mixHex(BRAND.lavender, "#d9cbb8", 0.55),
     walnut: "#7a5c45",
   },
@@ -888,3 +935,5 @@ export const TONES = {
     ],
   },
 };
+
+export const SNACK_TONES = TONES.snacks;

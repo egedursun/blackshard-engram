@@ -93,6 +93,16 @@ pub enum HookState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
+pub enum BlackShardState {
+    Ready,
+    Restarting,
+    Unreachable,
+    Locked,
+    Setup,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum Role {
     Person,
     Agent,
@@ -201,6 +211,7 @@ pub struct ConnectionView {
     pub connection_id: i64,
     pub name: String,
     pub alive: bool,
+    pub blackshard: BlackShardState,
     pub hooks: HookState,
     pub warning: Option<Text>,
     pub engram: Option<EngramView>,
@@ -814,6 +825,16 @@ pub struct MessagesRemoved {
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct Refusal {
     pub error: Text,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub nonce: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SentView {
+    pub nonce: String,
+    pub conversation_id: i64,
+    pub message_id: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -821,6 +842,7 @@ pub struct ChatDelta {
     pub message_id: i64,
     pub conversation_id: i64,
     pub text: String,
+    pub at: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -852,6 +874,7 @@ pub enum ServerEvent {
     Collective(CollectiveChanged),
     Calendar(CalendarView),
     Game(Box<crate::minigames::GamePane>),
+    Sent(SentView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -875,6 +898,9 @@ pub enum ScreenMessage {
         #[serde(default)]
         #[ts(optional)]
         attachments: Option<Vec<i64>>,
+        #[serde(default)]
+        #[ts(optional)]
+        nonce: Option<String>,
     },
     SendNow {
         text: String,
@@ -884,6 +910,9 @@ pub enum ScreenMessage {
         #[serde(default)]
         #[ts(optional)]
         attachments: Option<Vec<i64>>,
+        #[serde(default)]
+        #[ts(optional)]
+        nonce: Option<String>,
     },
     Stop {
         #[serde(default)]
@@ -1323,6 +1352,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::wardrobe::export(&config, dir)?;
     crate::rules::bar::export(dir)?;
     crate::minigames::export(&config)?;
+    crate::rules::snacks::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())
