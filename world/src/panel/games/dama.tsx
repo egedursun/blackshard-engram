@@ -31,7 +31,7 @@ export function DamaBoardView({ game, view }: { game: GameView; view: DamaView }
   const frames = view.history;
   const shown = review ?? frames.length;
   const frame = shown > 0 ? frames[shown - 1] : null;
-  const ownerTurn = live && game.turn === "owner" && game.status === "playing";
+  const ownerTurn = live && game.turn === "owner" && (game.status === "playing" || game.status === "ready");
   const own = game.owner_color === "white" ? "w" : "b";
   const [pick, setPick] = useState<number | null>(null);
   const [lift, setLift] = useState<number | null>(null);

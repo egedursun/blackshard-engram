@@ -38,7 +38,7 @@ export function TavlaBoardView({ game, view }: { game: GameView; view: TavlaView
   const frames = view.history;
   const shown = review ?? frames.length;
   const frame = shown > 0 ? frames[shown - 1] : null;
-  const ownerTurn = live && game.turn === "owner" && game.status === "playing";
+  const ownerTurn = live && game.turn === "owner" && (game.status === "playing" || game.status === "ready");
   const over = game.status === "over";
   const [pick, setPick] = useState<number | null>(null);
   const [lift, setLift] = useState<number | null>(null);
