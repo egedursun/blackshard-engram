@@ -94,6 +94,22 @@ export const PARK = {
   gym: { bar: 2.3, dip: 1.25, gap: 0.27, beam: 0.35 },
 };
 
+export const PLAJ = {
+  panel: { base: 0.3, sea: [0.3, 0.28, 0.24, 0.18], line: 0.06, sky: [0.34, 0.4, 0.46, 0.52, 0.6, 0.7, 0.82], mullion: 3.2, sun: [0.95, 0.9, 0.82, 0.68, 0.46], row: 0.15, clouds: 9, stars: 26 },
+  lagoon: { level: 0.22, floor: 0.04, shelf: [0.12, 0.18, 0.27], step: 0.42, rim: 0.32, rocks: 10, stones: 7 },
+  pool: { coping: 0.3, top: 0.14, level: 0.09, rope: 0.24, float: 0.07, flags: 5, flag: 1.8, ladder: 0.9 },
+  block: { h: 0.72, top: 0.12, tilt: 0.12 },
+  parasol: { h: 2.35, w: 1.8, top: 0.55, pole: 0.05, base: 0.32 },
+  towel: { h: 0.02, stripes: 3 },
+  castle: { base: 0.18, keep: 0.42, tower: 0.32, merlon: 0.06 },
+  kiosk: { h: 2.5, counter: 1.05, awning: 2.3, roof: 0.14 },
+  shower: { h: 2.3, head: 0.3, pad: 0.04 },
+  tower: { deck: 1.6, h: 2.9, leg: 0.1, roof: 0.9 },
+  locker: { h: 1.9, module: 0.55 },
+  palm: { height: 4.2, trunk: 0.2, segments: 9, lean: 0.55, frond: 1.35, fronds: 8, droop: 0.42 },
+  dune: { tiers: 3, rise: 0.22, grass: 0.5 },
+};
+
 export const SERVICE = {
   speed: 0.85,
   ease: 0.7,

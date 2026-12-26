@@ -17,7 +17,7 @@ const leaf = () => [mat(T.hedge, { rough: 0.8 }), mat(T.hedgeTop, { rough: 0.8 }
 const bloomTones = () => T.blooms.map((c) => mat(c, { rough: 0.6 }));
 const water = () => mat(T.kafe.water, { rough: 0.08, glow: 0.15, opacity: 0.88 });
 
-function bench(s: Size): THREE.Group {
+export function bench(s: Size): THREE.Group {
   const g = new THREE.Group();
   const B = PARK.bench;
   const w = Math.max(s.w, s.d) - 0.1;
@@ -246,7 +246,7 @@ function meadow(s: Size): THREE.Group {
   return g;
 }
 
-function lounger(s: Size): THREE.Group {
+export function lounger(s: Size): THREE.Group {
   const g = new THREE.Group();
   const L = PARK.lounger;
   const w = Math.min(s.w, s.d);
@@ -448,7 +448,7 @@ function bikeDock(s: Size): THREE.Group {
   return g;
 }
 
-function raised(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
+export function raised(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
   return (s) => {
     const g = build(s);
     for (const c of g.children) c.position.y += PARK.lift;

@@ -199,7 +199,7 @@ function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THRE
   kit.box(mats.ribDeep, [x0, z0, x0 + 0.04, z1], 0, Pv.sill);
 }
 
-const PATTERNS: Record<string, string> = { ...T.kafe.details, ...T.park.details };
+const PATTERNS: Record<string, string> = { ...T.kafe.details, ...T.park.details, ...T.plaj.details };
 const FRAMES: Record<string, { cell: number; tones: string[]; solid: boolean }> = { ...T.kafe.frames, ...T.park.frames };
 
 function frameTiles(b: Box, spec: { cell: number; tones: string[]; solid: boolean } | undefined, out: { box: Box; color: THREE.Color; lift: number }[], lift: number): void {

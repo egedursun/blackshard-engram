@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 
 import { kafe } from "./venues/kafe.mjs";
 import { park } from "./venues/park.mjs";
+import { plaj } from "./venues/plaj.mjs";
 
-const RECIPES = { kafe, park };
+const RECIPES = { kafe, park, plaj };
 const WORLD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const r3 = (v) => Math.round(v * 1000) / 1000 + 0;
 const box = (x0, y0, x1, y1) => [r3(Math.min(x0, x1)), r3(Math.min(y0, y1)), r3(Math.max(x0, x1)), r3(Math.max(y0, y1))];
