@@ -99,15 +99,15 @@ describe("rooms and their items (spec 16.1)", () => {
 });
 
 describe("house layout (spec 16.2)", () => {
-  it("is a single storey of about 54 x 31 metres", () => {
+  it("is a single storey of about 54 x 50 metres", () => {
     for (const r of Object.values(house.rooms)) expect(Object.keys(r).sort()).toEqual(["h", "w", "x", "y"]);
     const rooms = Object.keys(house.rooms).map(roomBox);
     const inner = [Math.min(...rooms.map((b) => b[0])), Math.min(...rooms.map((b) => b[1])), Math.max(...rooms.map((b) => b[2])), Math.max(...rooms.map((b) => b[3]))];
     expect(Math.abs(inner[2] - inner[0] - 53.4)).toBeLessThan(0.5);
-    expect(Math.abs(inner[3] - inner[1] - 31)).toBeLessThan(0.5);
+    expect(Math.abs(inner[3] - inner[1] - 46.5)).toBeLessThan(0.5);
     const outer = houseBounds();
     expect(Math.abs(outer[2] - outer[0] - 53.7)).toBeLessThan(0.5);
-    expect(Math.abs(outer[3] - outer[1] - 31)).toBeLessThan(1);
+    expect(Math.abs(outer[3] - outer[1] - 49.8)).toBeLessThan(1);
   });
 
   it("places every room at the spec's coordinates and size", () => {
@@ -122,9 +122,12 @@ describe("house layout (spec 16.2)", () => {
       robot: [13.72, 12.16, 14.6, 9],
       inceleme: [31.74, 12.16, 14, 9],
       gorusme: [19.58, 24.32, 14, 7],
-      lab: [33.74, 24.32, 12, 7],
+      lab: [33.74, 24.32, 9, 7],
       muzik: [45.9, 12.16, 7.5, 9],
       teras: [45.9, 24.32, 7.5, 7],
+      oyun: [41.4, 34.48, 12, 12],
+      sinema: [26.24, 34.48, 12, 12],
+      hobi: [11.08, 34.48, 12, 12],
     };
     expect(Object.keys(house.rooms).sort()).toEqual(Object.keys(spec).sort());
     for (const [id, [x, y, w, h]] of Object.entries(spec)) expect(house.rooms[id], id).toEqual({ x, y, w, h });
