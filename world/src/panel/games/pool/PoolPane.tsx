@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import { Eye, RotateCcw, Square } from "lucide-react";
 import type { GameView } from "../../../protocol";
 import type { PoolView } from "../../../protocol/PoolView";
@@ -9,28 +9,71 @@ import { cn } from "../../../ui/utils";
 import { POOL_TONES, TONES } from "../../../scene/theme";
 import { ballTone } from "../../../scene/pool-canvas";
 import { octagon } from "../skill3d/outline";
+import { Callout, Chip, HintCard, Meter, SkipButton, fillMeter, useHint, type Tone } from "../skill3d/hud";
+import { publishPlaying } from "../skill3d/playing";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
 import { PoolScene, type Phase, type Replay } from "./scene";
-import { AIM, DRAWS, STROKE, TABLE } from "./rules";
-import { StrokeMeter, keyStroke, type StrokeResult } from "./stroke";
+import { AIM, CAMERA, DRAWS, PACE, POWER, TABLE } from "./rules";
+import { CueDrag, keyDraw, powerOf } from "./stroke";
 import { POOL_WORDS, named, type PoolWords } from "./words";
 
 type Props = { game: GameView; view: PoolView; name: string };
 
+type Toast = { text: string; sub?: string; tone: Tone };
+
+const SOLIDS = [1, 2, 3, 4, 5, 6, 7];
+const STRIPES = [9, 10, 11, 12, 13, 14, 15];
 
 function replayOf(s: PoolShotView, by: "owner" | "engram"): Replay {
   return { frames: s.frames, fps: s.fps, events: s.events, angle: s.angle + s.off_deg, by };
 }
 
-function Chip({ children, tone, data }: { children: ReactNode; tone?: "mine" | "theirs" | "warn"; data?: string }) {
-  return (
-    <span data-chip={data} className={cn("inline-flex items-center gap-1.5 rounded-lg bg-black/55 px-2 py-1 text-[11px] font-medium text-foreground ring-1 ring-white/10 backdrop-blur", tone === "warn" && "text-warning ring-warning/40")}>
-      {tone && tone !== "warn" && <span className={cn("size-2 rounded-full", tone === "mine" ? "bg-dart-flight" : "bg-dart-flight-them")} />}
-      {children}
-    </span>
-  );
+function groupIds(g: string | null | undefined): number[] {
+  return g === "solids" ? SOLIDS : g === "stripes" ? STRIPES : [];
+}
+
+export function legalFor(view: PoolView, who: 0 | 1): (id: number) => boolean {
+  const on = new Set(view.balls.map((b) => b.id));
+  const mine = groupIds(view.groups[who]);
+  const left = mine.filter((i) => on.has(i));
+  if (mine.length === 0) return (id) => id !== 8 && id !== 0;
+  if (left.length === 0) return (id) => id === 8;
+  return (id) => left.includes(id);
+}
+
+export function aimAt(view: PoolView): number {
+  const cue = view.balls.find((b) => b.id === 0);
+  if (!cue) return 0;
+  const legal = legalFor(view, 0);
+  let best: { d: number; a: number } | null = null;
+  for (const pass of [true, false])
+    for (const b of view.balls) {
+      if (b.id === 0 || (pass && !legal(b.id))) continue;
+      const d = Math.hypot(b.x - cue.x, b.y - cue.y);
+      if (!best || d < best.d) best = { d, a: (Math.atan2(b.y - cue.y, b.x - cue.x) * 180) / Math.PI };
+      if (pass && best) break;
+    }
+  return best?.a ?? 0;
+}
+
+export function toastFor(shot: PoolShotView, before: PoolView, after: PoolView, next: "owner" | "engram" | null, w: PoolWords, name: string): Toast {
+  const n = (t: string) => named(t, { name });
+  const mine = shot.by === "owner";
+  const potted = shot.potted.map((p) => p[0]).filter((id) => id !== 0);
+  const turn = next === null ? undefined : next === "owner" ? (mine ? w.againYou : w.nowYou) : mine ? n(w.nowThem) : n(w.againThem);
+  if (shot.foul) {
+    const reason = w.foul[shot.foul] ?? shot.foul;
+    return { text: mine ? w.foulYou(reason) : n(w.foulThem(reason)), sub: turn, tone: "warn" };
+  }
+  if (potted.includes(8)) return { text: w.eight, sub: turn, tone: mine ? "mine" : "theirs" };
+  if (potted.length) {
+    const set = !before.groups[0] && after.groups[0];
+    const own = after.groups[0] === "solids" ? w.solidsShort : w.stripesShort;
+    return { text: w.inBalls(potted.join(" · ")), sub: [set ? w.yours(own) : null, turn].filter(Boolean).join(" · "), tone: mine ? "mine" : "theirs" };
+  }
+  return { text: mine ? w.missYou : n(w.missThem), sub: turn, tone: "plain" };
 }
 
 function SpinPicker({ x, y, live, w, onSet }: { x: number; y: number; live: boolean; w: PoolWords; onSet: (x: number, y: number) => void }) {
@@ -45,7 +88,7 @@ function SpinPicker({ x, y, live, w, onSet }: { x: number; y: number; live: bool
   };
   const label = x === 0 && y === 0 ? w.spinCentre : [y > 0 ? w.spinTop : y < 0 ? w.spinDraw : "", x > 0 ? w.spinRight : x < 0 ? w.spinLeft : ""].filter(Boolean).join(" · ");
   return (
-    <div data-spin className={cn("absolute bottom-2 left-2 flex items-center gap-2 rounded-xl bg-black/55 p-1.5 pr-2.5 ring-1 ring-white/10 backdrop-blur", !live && "opacity-70")}>
+    <div data-spin className={cn("absolute bottom-2 left-2 flex items-center gap-2 rounded-xl bg-black/60 p-1.5 pr-2.5 ring-1 ring-white/10", !live && "opacity-70")}>
       <svg width="46" height="46" viewBox="-1 -1 2 2" role="img" aria-label={w.spinPicker} onPointerDown={set} onPointerMove={(e) => e.buttons && set(e)} className={live ? "cursor-pointer" : ""}>
         <polygon points={octagon(0, 0, 0.98)} fill={TONES.gear.pearl} />
         <polygon points={octagon(0, 0, 0.52)} fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.25" strokeWidth="0.03" strokeDasharray="0.08 0.06" />
@@ -57,20 +100,6 @@ function SpinPicker({ x, y, live, w, onSet }: { x: number; y: number; live: bool
         <div className="text-[11px] font-semibold text-foreground">{w.spin}</div>
         <div className="text-[10px] text-muted-foreground">{label}</div>
       </div>
-    </div>
-  );
-}
-
-function Trace({ speeds, label }: { speeds: number[]; label: string }) {
-  const max = Math.max(STROKE.fullSpeed * 0.6, ...speeds);
-  const d = speeds.map((v, i) => `${i === 0 ? "M" : "L"}${(i / Math.max(1, speeds.length - 1)) * 120},${34 - (v / max) * 30}`).join(" ");
-  return (
-    <div data-trace className="absolute right-2 bottom-2 rounded-xl bg-black/55 px-2.5 py-1.5 ring-1 ring-white/10 backdrop-blur">
-      <svg width="120" height="36" className="block" aria-hidden="true">
-        {speeds.length > 1 && <path d={d} fill="none" stroke="var(--dart-flight)" strokeWidth="2" strokeLinejoin="round" />}
-        <line x1="0" x2="120" y1="34" y2="34" stroke="white" strokeOpacity="0.15" />
-      </svg>
-      <div className="mt-0.5 text-[10px] text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -93,14 +122,16 @@ function Mini({ id, gone }: { id: number; gone: boolean }) {
   );
 }
 
-function Groups({ view, w, name }: { view: PoolView; w: PoolWords; name: string }) {
+function Groups({ view, w, name, turn }: { view: PoolView; w: PoolWords; name: string; turn: "owner" | "engram" | null }) {
   const on = new Set(view.balls.map((b) => b.id));
   const card = (who: "owner" | "engram", g: string | null | undefined) => {
-    const ids = g === "solids" ? [1, 2, 3, 4, 5, 6, 7] : g === "stripes" ? [9, 10, 11, 12, 13, 14, 15] : [];
+    const ids = groupIds(g);
+    const left = ids.filter((i) => on.has(i)).length;
     return (
-      <div data-group={who} className={cn("rounded-xl bg-background/40 p-2 ring-1", who === "owner" ? "ring-dart-flight/40" : "ring-dart-flight-them/40")}>
+      <div data-group={who} className={cn("rounded-xl bg-background/40 p-2 ring-1", who === "owner" ? "ring-dart-flight/40" : "ring-dart-flight-them/40", turn === who && (who === "owner" ? "ring-2 ring-dart-flight/80" : "ring-2 ring-dart-flight-them/80"))}>
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <span className={cn("size-2 rounded-full", who === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} /> {who === "owner" ? w.you : name} · <span className="font-medium text-foreground">{g === "solids" ? w.solids : g === "stripes" ? w.stripes : "–"}</span>
+          {ids.length > 0 && <span className="ml-auto tabular-nums">{left === 0 ? "8" : w.left(left)}</span>}
         </div>
         <div className="flex gap-1">{ids.map((i) => <Mini key={i} id={i} gone={!on.has(i)} />)}</div>
       </div>
@@ -128,37 +159,49 @@ export default function PoolPane({ game, view, name }: Props) {
   const store = useGameStore();
   const busy = useGame((s) => s.busy);
   const scene = useRef<PoolScene | null>(null);
-  const meter = useRef(new StrokeMeter());
-  const queue = useRef<{ key: string; shot: PoolShotView }[]>([]);
+  const queue = useRef<{ key: string; shot: PoolShotView; before: PoolView }[]>([]);
   const played = useRef<string | null>(view.last ? `${view.shots}` : null);
+  const latest = useRef({ view, game });
+  latest.current = { view, game };
+  const aim = useRef(aimAt(view));
+  const drag = useRef(new CueDrag());
+  const from = useRef(0);
+  const grab = useRef<{ x: number; y: number } | null | false>(false);
+  const topAim = useRef(false);
+  const charge = useRef<{ at: number; raf: number } | null>(null);
+  const rail = useRef<SVGRectElement>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [phase, setPhase] = useState<Phase["kind"]>("idle");
-  const [step, setStep] = useState(0);
-  const [aim, setAim] = useState(0);
   const [spin, setSpin] = useState({ x: 0, y: 0 });
   const [mode, setMode] = useState<"behind" | "top">("behind");
-  const [speeds, setSpeeds] = useState<number[]>([]);
   const [drawing, setDrawing] = useState(false);
-  const [report, setReport] = useState<string | null>(null);
   const [called, setCalled] = useState<number | null>(null);
   const [place, setPlace] = useState<{ x: number; y: number } | null>(null);
   const [board, setBoard] = useState<PoolView>(view);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [seen, saw] = useHint("pool");
   const rolling = useRef(false);
-  const keyDraw = useRef<number | null>(null);
-  const aimDrag = useRef<{ x: number; aim: number } | null>(null);
+  const pad = useRef<HTMLDivElement>(null);
+  const closeHint = () => {
+    saw();
+    pad.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => pad.current?.focus({ preventScroll: true }), []);
   const ready = game.status === "playing" || (game.status as string) === "ready";
-  const mine = game.turn === "owner" && ready && phase === "idle" && !game.outcome;
+  const mine = game.turn === "owner" && ready && phase === "idle" && !game.outcome && !waiting;
   const hand = mine && !!view.hand;
   const calling = mine && view.call;
+  const legal = useMemo(() => legalFor(view, 0), [view]);
   const { canvas, host } = useSkillHost({ name: "pool", budget: DRAWS }, (h) => {
     const s = new PoolScene(h, h.tokens.mine, h.tokens.theirs);
     s.setBalls(view.balls);
+    s.aim = aim.current;
+    let kind: Phase["kind"] = "idle";
     s.onPhase = (p) => {
+      if (p.kind === kind) return;
+      kind = p.kind;
       setPhase(p.kind);
-      if (p.kind === "routine") {
-        const P = p.plan;
-        const marks = [P.orbit, P.orbit + P.settle, P.orbit + P.settle + P.sweep, P.orbit + P.settle + P.sweep + P.feathers * P.featherS];
-        setStep(marks.filter((m) => p.t >= m).length);
-      }
     };
     scene.current = s;
     s.snap();
@@ -168,81 +211,112 @@ export default function PoolPane({ game, view, name }: Props) {
     };
   });
 
-  const nearest = useMemo(() => {
-    const cue = view.balls.find((b) => b.id === 0);
-    if (!cue) return 0;
-    let best: { d: number; a: number } | null = null;
-    for (const b of view.balls) {
-      if (b.id === 0) continue;
-      const d = Math.hypot(b.x - cue.x, b.y - cue.y);
-      if (!best || d < best.d) best = { d, a: (Math.atan2(b.y - cue.y, b.x - cue.x) * 180) / Math.PI };
-    }
-    return best?.a ?? 0;
-  }, [view.balls]);
+  const setRail = (draw: number) => fillMeter(rail.current, powerOf(draw));
+
+  const aimTo = (a: number) => {
+    aim.current = a;
+    const s = scene.current;
+    if (!s) return;
+    s.aim = a;
+    s.refresh();
+  };
 
   useEffect(() => {
-    setAim(nearest);
-  }, [view.shots, nearest]);
+    setWaiting(false);
+    if (game.turn !== "owner") return;
+    aimTo(aimAt(view));
+  }, [view.shots, game.turn]);
 
   useEffect(() => {
     const s = scene.current;
     if (!s) return;
-    s.aim = aim;
     s.view = mode;
+    s.legal = legal;
     s.showPockets(calling, called);
-    s.showHand(hand);
     s.guideOn = mine;
-    s.showCue = mine || phase !== "idle";
+    s.showCue = mine || phase !== "idle" || waiting;
+    s.showHand(hand);
     s.refresh();
-  }, [aim, mode, calling, called, hand, mine, phase, host]);
+  }, [mode, calling, called, hand, mine, phase, host, legal, waiting]);
 
   useEffect(() => {
     if (!view.last) return;
     const key = `${view.shots}`;
     if (played.current === key) return;
     played.current = key;
-    queue.current.push({ key, shot: view.last });
+    queue.current.push({ key, shot: view.last, before: board });
     pump();
   });
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      if (charge.current) cancelAnimationFrame(charge.current.raf);
+      publishPlaying(null);
+    },
+    [],
+  );
+
+  const flashToast = (t: Toast | null) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(t);
+    if (t) toastTimer.current = setTimeout(() => setToast(null), PACE.toast);
+  };
 
   function pump(): void {
     const s = scene.current;
     if (!s || s.phase.kind !== "idle") return;
     const next = queue.current.shift();
     if (!next) {
-      s.setBalls(view.balls);
+      publishPlaying(null);
+      s.setBalls(latest.current.view.balls);
       s.refresh();
       return;
     }
     const by = next.shot.by === "owner" ? "owner" : "engram";
-    const settled = view;
+    const settled = latest.current.view;
     rolling.current = true;
+    setWaiting(false);
+    flashToast(null);
+    publishPlaying({ kind: "pool", by, totals: null });
     const done = () => {
       rolling.current = false;
+      const now = latest.current;
       setBoard(settled);
       setPlace(null);
       setCalled(null);
+      if (now.game.turn === "owner" && queue.current.length === 0) aimTo(aimAt(now.view));
+      if (!now.game.outcome) flashToast(toastFor(next.shot, next.before, settled, now.game.turn === "owner" ? "owner" : now.game.turn === "engram" ? "engram" : null, w, name));
       pump();
     };
     if (by === "engram") s.startRoutine(replayOf(next.shot, by), next.shot.routine_ms, view.shots * 7919 + game.game_id, done);
     else s.roll(replayOf(next.shot, by), done);
   }
 
-  const shoot = (r: StrokeResult) => {
+  const shoot = (power: number) => {
     if (!mine || busy) return;
     const cue = place ?? (view.hand ? view.balls.find((b) => b.id === 0) ?? null : null);
-    const q = r.keys ? w.smooth : r.over > 0.3 ? w.hard : r.jerk > 0.35 ? w.jerky : Math.abs(r.steer) > 0.6 ? w.crooked : w.smooth;
-    setReport(w.report(q, r.power, Math.abs(r.steer)));
-    void store.shoot({
-      x: aim,
-      y: 0,
-      power: r.power,
-      spin: spin.x,
-      top: spin.y,
-      ...(view.hand && cue ? { cue: [cue.x, cue.y] as [number, number] } : {}),
-      ...(view.call && called ? { pocket: called } : {}),
-      stroke: { steer: r.steer, jerk: r.jerk, over: r.over, timing: 0, keys: r.keys },
-    });
+    scene.current?.strike();
+    setRail(0);
+    setDrawing(false);
+    setWaiting(true);
+    saw();
+    void store
+      .shoot({
+        x: aim.current,
+        y: 0,
+        power: Math.max(POWER.min, power),
+        spin: spin.x,
+        top: spin.y,
+        ...(view.hand && cue ? { cue: [cue.x, cue.y] as [number, number] } : {}),
+        ...(view.call && called ? { pocket: called } : {}),
+        stroke: { steer: 0, jerk: 0, over: 0, timing: 0, keys: true },
+      })
+      .then((ok) => {
+        if (ok) return;
+        setWaiting(false);
+        scene.current?.unstrike();
+      });
   };
 
   const norm = (e: PointerEvent) => {
@@ -250,110 +324,173 @@ export default function PoolPane({ game, view, name }: Props) {
     return { nx: ((e.clientX - r.left) / r.width) * 2 - 1, ny: -(((e.clientY - r.top) / r.height) * 2 - 1) };
   };
 
+  const cancelStroke = () => {
+    drag.current.end();
+    if (charge.current) cancelAnimationFrame(charge.current.raf);
+    charge.current = null;
+    const s = scene.current;
+    if (s) {
+      s.draw = 0;
+      s.refresh();
+    }
+    setRail(0);
+    setDrawing(false);
+  };
+
+  const pointTo = (nx: number, ny: number) => {
+    const s = scene.current;
+    const t = s?.tableFromScreen(nx, ny);
+    const cue = s?.cueBall();
+    if (t && cue && Math.hypot(t.x - cue.x, t.y - cue.y) > TABLE.ball) aimTo((Math.atan2(t.y - cue.y, t.x - cue.x) * 180) / Math.PI);
+  };
+
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!mine || (e.target as HTMLElement).closest("[data-spin],button")) return;
+    if (!mine || (e.target as HTMLElement).closest("[data-spin],[data-meter],button,[data-howto]")) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const s = scene.current;
+    if (!s) return;
     const { nx, ny } = norm(e);
-    if (calling && s) {
+    if (calling) {
       const p = s.pocketAt(nx, ny);
       if (p) {
         setCalled(p);
         return;
       }
     }
-    if (hand && s && mode === "top") {
-      const t = s.tableFromScreen(nx, ny);
-      if (t) setPlace(clampPlace(t, view));
+    if (hand && s.nearCue(nx, ny)) {
+      grab.current = null;
       return;
     }
-    if (mode === "top" && s) {
-      const t = s.tableFromScreen(nx, ny);
-      const cue = view.balls.find((b) => b.id === 0);
-      if (t && cue) setAim((Math.atan2(t.y - cue.y, t.x - cue.x) * 180) / Math.PI);
+    if (mode === "top") {
+      topAim.current = true;
+      pointTo(nx, ny);
       return;
     }
-    aimDrag.current = { x: e.clientX, aim };
-    meter.current.start({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+    from.current = aim.current;
+    drag.current.start(e.clientX, e.clientY);
+  };
+
+  const onRail = (e: PointerEvent<HTMLDivElement>) => {
+    if (!mine) return;
+    e.stopPropagation();
+    const pane = (e.currentTarget as HTMLElement).closest<HTMLElement>("[role=application]");
+    pane?.setPointerCapture?.(e.pointerId);
+    pane?.focus();
+    drag.current.start(e.clientX, e.clientY, "power");
+    setDrawing(true);
   };
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!mine) return;
     const s = scene.current;
-    if (hand && mode === "top" && e.buttons && s) {
+    if (!mine || !s) return;
+    if (grab.current !== false && e.buttons) {
       const t = s.tableFromScreen(norm(e).nx, norm(e).ny);
-      if (t) setPlace(clampPlace(t, view));
-      return;
-    }
-    const m = meter.current;
-    if (!m.active) return;
-    const res = m.move({ t: e.timeStamp, x: e.clientX, y: e.clientY });
-    if (m.state.phase === "back" || m.state.phase === "forward") {
-      setDrawing(true);
-      setSpeeds([...m.state.speeds]);
-      if (s) {
-        s.draw = m.state.draw;
+      if (t) {
+        const p = clampPlace(t, view);
+        grab.current = p;
+        s.placeCue(p.x, p.y);
+        s.showHand(true);
         s.refresh();
       }
-    } else if (!m.active && aimDrag.current) {
-      const d = aimDrag.current;
-      setAim(d.aim - (e.clientX - d.x) * (e.shiftKey ? AIM.fine : AIM.drag));
+      return;
     }
-    if (res) {
-      setDrawing(false);
-      if (s) s.draw = 0;
-      shoot(res);
+    if (topAim.current && e.buttons) {
+      pointTo(norm(e).nx, norm(e).ny);
+      return;
+    }
+    const st = drag.current.move(e.clientX, e.clientY);
+    if (!st) return;
+    if (st.mode === "aim") aimTo(from.current - st.dx * (e.shiftKey ? AIM.fine : AIM.drag));
+    else if (st.mode === "power") {
+      if (!drawing) setDrawing(true);
+      s.draw = st.draw;
+      setRail(st.draw);
+      s.refresh();
     }
   };
 
   const onUp = () => {
-    meter.current.cancel();
-    aimDrag.current = null;
-    setDrawing(false);
-    if (scene.current) {
-      scene.current.draw = 0;
-      scene.current.refresh();
+    topAim.current = false;
+    if (grab.current !== false) {
+      const p = grab.current;
+      grab.current = false;
+      if (p) setPlace(p);
+      return;
+    }
+    const st = drag.current.end();
+    if (st?.mode === "power") {
+      if (powerOf(st.draw) >= POWER.min) shoot(powerOf(st.draw));
+      else cancelStroke();
     }
   };
 
+  const skip = () => scene.current?.skip();
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!mine) return;
     const k = e.key;
-    if (hand && place && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k) && e.altKey) {
+    if (!mine) {
+      if ((k === " " || k === "Enter") && phase !== "idle") {
+        e.preventDefault();
+        skip();
+      }
+      return;
+    }
+    if (hand && e.altKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)) {
       e.preventDefault();
+      const cur = place ?? view.balls.find((b) => b.id === 0);
+      if (!cur) return;
       const step = 0.02;
-      const p = { x: place.x + (k === "ArrowRight" ? step : k === "ArrowLeft" ? -step : 0), y: place.y + (k === "ArrowDown" ? step : k === "ArrowUp" ? -step : 0) };
-      setPlace(clampPlace(p, view));
+      const p = clampPlace({ x: cur.x + (k === "ArrowRight" ? step : k === "ArrowLeft" ? -step : 0), y: cur.y + (k === "ArrowDown" ? step : k === "ArrowUp" ? -step : 0) }, view);
+      setPlace(p);
       return;
     }
     if (k === "ArrowLeft" || k === "ArrowRight") {
       e.preventDefault();
-      setAim((a) => a + (k === "ArrowLeft" ? 1 : -1) * (e.shiftKey ? AIM.keyFine : AIM.key));
+      aimTo(aim.current + (k === "ArrowLeft" ? 1 : -1) * (e.shiftKey ? AIM.keyFine : AIM.key));
     } else if (k === "t" || k === "T") setMode((m) => (m === "top" ? "behind" : "top"));
     else if ("wasdWASD".includes(k) && k.length === 1) {
       const c = k.toLowerCase();
       setSpin((s) => clampSpin({ x: s.x + (c === "d" ? AIM.spinStep : c === "a" ? -AIM.spinStep : 0), y: s.y + (c === "w" ? AIM.spinStep : c === "s" ? -AIM.spinStep : 0) }));
     } else if (/^[1-6]$/.test(k) && calling) setCalled(Number(k));
-    else if (k === " " && keyDraw.current === null) {
+    else if (k === "Escape") cancelStroke();
+    else if (k === " " && !e.repeat && charge.current === null) {
       e.preventDefault();
-      keyDraw.current = performance.now();
+      const at = performance.now();
       setDrawing(true);
-    }
+      const run = () => {
+        const c = charge.current;
+        const s = scene.current;
+        if (!c || !s) return;
+        const d = keyDraw((performance.now() - c.at) / 1000);
+        s.draw = d;
+        setRail(d);
+        s.refresh();
+        c.raf = requestAnimationFrame(run);
+      };
+      charge.current = { at, raf: requestAnimationFrame(run) };
+    } else if (k === " ") e.preventDefault();
   };
 
   const onKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== " " || keyDraw.current === null) return;
-    const held = (performance.now() - keyDraw.current) / 1000;
-    keyDraw.current = null;
-    setDrawing(false);
-    shoot(keyStroke(Math.min(STROKE.maxDraw, held * STROKE.keyRate)));
+    if (e.key !== " " || charge.current === null) return;
+    const c = charge.current;
+    cancelAnimationFrame(c.raf);
+    charge.current = null;
+    shoot(powerOf(keyDraw((performance.now() - c.at) / 1000)));
+  };
+
+  const onWheel = (e: WheelEvent<HTMLDivElement>) => {
+    const s = scene.current;
+    if (!s || mode === "top") return;
+    s.zoom = Math.max(CAMERA.behind.min / CAMERA.behind.dist, Math.min(CAMERA.behind.max / CAMERA.behind.dist, s.zoom * (1 + e.deltaY * AIM.zoom)));
+    s.refresh();
   };
 
   const replay = () => {
     const s = scene.current;
     if (!s || !view.last || s.phase.kind !== "idle") return;
     s.roll(replayOf(view.last, view.last.by === "owner" ? "owner" : "engram"), () => {
-      s.setBalls(view.balls);
+      s.setBalls(latest.current.view.balls);
       s.refresh();
     });
   };
@@ -362,6 +499,7 @@ export default function PoolPane({ game, view, name }: Props) {
     const s = scene.current;
     if (!s || !place) return;
     s.setBalls(view.balls.map((b) => (b.id === 0 ? { ...b, x: place.x, y: place.y } : b)));
+    s.showHand(hand);
     s.refresh();
   }, [place, view.balls]);
 
@@ -369,24 +507,26 @@ export default function PoolPane({ game, view, name }: Props) {
     if (!rolling.current && phase === "idle" && queue.current.length === 0 && (!view.last || played.current === `${view.shots}`)) setBoard(view);
   }, [view, phase]);
 
-  const engramTurn = phase !== "idle" ? (view.last?.by === "engram" ? "engram" : "owner") : null;
+  const engramShot = phase !== "idle" && view.last?.by === "engram";
+  const turn = phase !== "idle" ? (engramShot ? "engram" : "owner") : game.outcome ? null : game.turn === "owner" ? "owner" : game.turn === "engram" ? "engram" : null;
   const chip =
     phase === "routine" ? (
       <Chip tone="theirs" data="routine">{named(w.lining, { name })}</Chip>
     ) : phase === "roll" ? (
-      <Chip tone={engramTurn === "engram" ? "theirs" : "mine"} data="rolling">{w.rolling}</Chip>
-    ) : hand ? (
+      <Chip tone={engramShot ? "theirs" : "mine"} data="rolling">{w.rolling}</Chip>
+    ) : hand && !drawing ? (
       <Chip tone="warn" data="hand">{view.hand === "kitchen" ? w.handKitchen : w.hand}</Chip>
     ) : mine ? (
       <Chip tone="mine" data="mine">{drawing ? w.drawing : mode === "top" ? w.yourTop : w.yourShot}</Chip>
-    ) : game.turn === "engram" ? (
-      <Chip tone="theirs" data="waiting">{named(w.waiting, { name })}</Chip>
+    ) : game.turn === "engram" && !game.outcome ? (
+      <Chip tone="theirs" data="waiting" pulse>{named(w.waiting, { name })}</Chip>
     ) : null;
 
   return (
     <div data-skill="pool" data-phase={phase}>
       <div
-        className="relative mt-1 h-[340px] w-full overflow-hidden rounded-xl bg-black/30 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative mt-1 h-[420px] w-full touch-none overflow-hidden rounded-xl bg-black/30 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+        ref={pad}
         tabIndex={0}
         role="application"
         aria-label={`${w.table}. ${w.keys}`}
@@ -396,40 +536,43 @@ export default function PoolPane({ game, view, name }: Props) {
         onPointerCancel={onUp}
         onKeyDown={onKey}
         onKeyUp={onKeyUp}
-        style={{ touchAction: "none" }}
+        onWheel={onWheel}
       >
         <canvas ref={canvas} className="block h-full w-full" />
         <div className="absolute top-2 left-2 flex flex-col items-start gap-1">{chip}</div>
         <div className="absolute top-2 right-2 flex gap-1">
-          <span className="inline-flex overflow-hidden rounded-lg bg-black/55 ring-1 ring-white/10 backdrop-blur">
-            <Button variant="ghost" size="icon-sm" aria-label={w.view3d} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "behind" && "bg-white/15")}>
+          {phase !== "idle" && <SkipButton label={w.skip} onSkip={skip} />}
+          <span className="inline-flex overflow-hidden rounded-lg bg-black/60 ring-1 ring-white/10">
+            <Button variant="ghost" size="icon-sm" aria-label={w.view3d} title={`${w.view3d} (T)`} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "behind" && "bg-white/15")}>
               <Eye className="size-3.5" />
             </Button>
-            <Button variant="ghost" size="icon-sm" aria-label={w.viewTop} aria-pressed={mode === "top"} onClick={() => setMode("top")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "top" && "bg-white/15")}>
+            <Button variant="ghost" size="icon-sm" aria-label={w.viewTop} title={`${w.viewTop} (T)`} aria-pressed={mode === "top"} onClick={() => setMode("top")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "top" && "bg-white/15")}>
               <Square className="size-3.5" />
             </Button>
           </span>
-          <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="h-7 w-8 bg-black/55 ring-white/10 backdrop-blur disabled:opacity-40">
+          <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="h-7 w-8 bg-black/60 ring-white/10 disabled:opacity-40">
             <RotateCcw className="size-3.5" />
           </Button>
         </div>
-        {phase === "routine" && (
-          <div data-routine className="absolute right-2 bottom-2 left-2 flex items-center gap-2 rounded-xl bg-black/55 px-2.5 py-2 ring-1 ring-white/10 backdrop-blur">
-            <span className="text-[11px] text-muted-foreground">{w.routine}</span>
-            <div className="flex flex-1 gap-1">
-              {w.steps.map((s, i) => (
-                <span key={s} className={cn("flex-1 rounded-md px-1 py-0.5 text-center text-[10px]", i < step ? "bg-dart-flight-them/25 text-foreground" : i === step ? "bg-dart-flight-them/50 text-foreground" : "bg-white/5 text-muted-foreground")}>
-                  {s}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
         {phase === "idle" && mine && <SpinPicker x={spin.x} y={spin.y} live={!drawing} w={w} onSet={(x, y) => setSpin(clampSpin({ x, y }))} />}
-        {phase === "idle" && mine && (drawing || speeds.length > 1) && <Trace speeds={speeds} label={drawing ? w.strokeNow : (report ?? w.strokeSpeed)} />}
-        {phase === "roll" && report && engramTurn === "owner" && <Trace speeds={speeds} label={report} />}
+        {(mine || waiting) && phase === "idle" && <Meter data="power" label={w.power} fill={rail} zone={[POWER.warn, 1]} zoneTone="warn" live={mine} onDown={onRail} />}
+        {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} />}
+        {mine && !seen && (
+          <HintCard
+            title={w.howTo}
+            ok={w.gotIt}
+            onClose={closeHint}
+            rows={[
+              { label: w.hintAim, mouse: "↔", keys: ["←", "→"] },
+              { label: w.hintShoot, mouse: "↓", keys: [w.space] },
+              { label: w.hintSpin, keys: ["W", "A", "S", "D"] },
+              { label: w.hintView, keys: ["T"] },
+              ...(hand ? [{ label: w.hintHand, mouse: "✥" }] : []),
+            ]}
+          />
+        )}
       </div>
-      <Groups view={board} w={w} name={name} />
+      <Groups view={board} w={w} name={name} turn={turn} />
       {board.last && phase === "idle" && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span data-last>{lastLine(board.last, w, name)}</span>

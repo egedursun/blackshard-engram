@@ -64,9 +64,37 @@ pub struct Event {
     pub speed: f32,
 }
 
+mod gone_pins {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    type Frame = Vec<(f32, f32, f32, f32)>;
+    type Stored = Vec<Vec<(Option<f32>, Option<f32>, f32, f32)>>;
+
+    pub fn serialize<S: Serializer>(pins: &[Frame], s: S) -> Result<S::Ok, S::Error> {
+        let out: Stored = pins
+            .iter()
+            .map(|f| {
+                f.iter()
+                    .map(|&(x, y, t, d)| (x.is_finite().then_some(x), y.is_finite().then_some(y), t, d))
+                    .collect()
+            })
+            .collect();
+        out.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Frame>, D::Error> {
+        let raw = Stored::deserialize(d)?;
+        Ok(raw
+            .into_iter()
+            .map(|f| f.into_iter().map(|(x, y, t, d)| (x.unwrap_or(f32::NAN), y.unwrap_or(f32::NAN), t, d)).collect())
+            .collect())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Travel {
     pub ball: Vec<(f32, f32)>,
+    #[serde(with = "gone_pins")]
     pub pins: Vec<Vec<(f32, f32, f32, f32)>>,
     pub pins_from: f32,
     pub events: Vec<Event>,

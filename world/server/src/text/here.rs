@@ -242,6 +242,7 @@ pub enum HereWords {
     NearItems,
     Live,
     Many,
+    Body,
     Hair,
     Beard,
     Wearing,
@@ -274,7 +275,7 @@ pub enum HereWords {
     MapLive,
 }
 
-pub const ALL: [HereWords; 40] = [
+pub const ALL: [HereWords; 41] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -288,6 +289,7 @@ pub const ALL: [HereWords; 40] = [
     HereWords::NearItems,
     HereWords::Live,
     HereWords::Many,
+    HereWords::Body,
     HereWords::Hair,
     HereWords::Beard,
     HereWords::Wearing,
@@ -332,6 +334,7 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::NearItems => ("Yakındaki eşyalar: {items}.", "Items nearby: {items}."),
         HereWords::Live => ("{item} (live: {names})", "{item} (live: {names})"),
         HereWords::Many => ("{item} ×{count}", "{item} ×{count}"),
+        HereWords::Body => ("Bedenim: {body}; tenim {skin}, gözlerim {eyes}.", "My body: {body}; my skin is {skin}, my eyes are {eyes}."),
         HereWords::Hair => ("Saçım: {hair}.", "My hair: {hair}."),
         HereWords::Beard => ("Sakalım: {beard}.", "My beard: {beard}."),
         HereWords::Wearing => ("Üstümde: {worn}.", "I am wearing: {worn}."),
