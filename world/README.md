@@ -40,7 +40,7 @@ A single-storey station of 17 rooms. It is close to square, with a lounge at its
 | Gym | The movement need |
 | Robots | Ten bays for the helpers BlackShard starts; more come up from the store below |
 | Music room | A room in the east wing with a grand piano, a harp, a guitar, a violin and a flute, each played as a pastime |
-| Terrace | A glass dome over the stars and the planet, with tea, Turkish coffee, ice cream, a cigarette and a cigar |
+| Terrace | A stepped glass pavilion over the stars and the planet, with tea, Turkish coffee, ice cream, a cigarette and a cigar |
 | Bar | A back-bar, a counter with five stools and 28 drinks |
 | Game room | A retro arcade lounge: console, pool, table tennis, foosball, darts, arcade cabinets and pinball |
 | Cinema room and Hobby room | In the south row, empty for now |

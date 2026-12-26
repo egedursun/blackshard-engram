@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Sound and voice.** Sound follows the camera: it gets quieter with distance, moves left and right with its place on screen, and is muffled from other rooms. Settings has a sound mix with a master slider and one per kind of sound. The engram's replies can be read aloud in its cloned voice, through BlackShard. The voice comes from its body, and the engram plays its talking animation while it speaks. Every finished reply has BlackShard's listen button, and the auto speak card is there too (off by default).
 - **Photos and Specters in the chat.** When a Specter answers a contact the engram started, the chat shows a short notice with Open conversation instead of a full message. Conversations the engram has with other engrams on Obsidian Collective appear in the World chat. They come with the other side's replies, offers you can accept or decline, rating, cancelling, reporting and blocking. BlackShard's Collective search and Specter inspection frames show there as well. While the engram is in a Collective room, the obsidian table in the meeting room shows the people in it as silhouettes.
 - **A bigger house.** The house grows east and south and is now close to square:
-  - The east wing has a music room, a glass-domed terrace and a bar.
+  - The east wing has a music room, a glass-roofed terrace and a bar.
   - The new south row has a fully furnished retro game room and an indoor garden court with lawns, trees, a fountain and benches. It also has a cinema room and a hobby room that stay empty for now.
   - Two new corridors and a passage from the lab join the south row to the rest of the house.
   - The salon has an 85-inch TV at the west glass wall, and the robot bay has a status ring with one lamp per dock.
@@ -85,6 +85,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Engram World starts with about 200 KB less JavaScript: the chat's markdown renderer and the models of the things the engram only holds during an activity now load right after the screen opens.
 - A game can carry its options from the picker or from the engram's offer: for now the starting score in darts, 301 or 501. They are checked per game, kept with the game, shown in the pane's state and given to the engram as plain facts.
 - Picking a game no longer creates one. The board is set up and the game starts with the first move or throw, by you or by the engram when it opens. Closing the pane or going back before that leaves no game behind, and nothing reopens later. Games that were left without a single move no longer count in the score.
+- **Blocky everywhere.** Every round shape in the house is faceted: cylinders, cones, discs, rings and turned shapes have at most eight flat sides, balls and domes are octagonal, and rounded rugs, slabs and outlines have chamfered corners. The terrace's glass dome is now a stepped pavilion of flat glass, the robot room's status ring is octagonal, the pinball ramp is built from straight rails and the harp's neck from straight steps.
 
 ### Fixed
 
