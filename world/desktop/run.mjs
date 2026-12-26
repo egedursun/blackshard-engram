@@ -18,6 +18,7 @@ if (mode === "dev") {
 } else if (mode === "build") {
   args = ["build", "--no-sign", ...(process.platform === "darwin" ? ["--bundles", "app"] : []), ...extra];
 } else if (mode === "release") {
+  args = ["build", "--features", "keychain", ...(env.TAURI_SIGNING_PRIVATE_KEY ? ["--config", "tauri.updater.conf.json"] : []), ...extra];
   const { version, problems } = check();
   if (problems.length) {
     console.error(`Engram World ${version}: the versions are out of step with package.json.`);
@@ -25,7 +26,6 @@ if (mode === "dev") {
     console.error("Run `node desktop/release/version.mjs sync` in world/.");
     process.exit(1);
   }
-  args = ["build", "--features", "keychain", ...(env.TAURI_SIGNING_PRIVATE_KEY ? ["--config", "tauri.updater.conf.json"] : []), ...extra];
 } else {
   console.error("usage: node desktop/run.mjs dev|build|release [tauri options]");
   process.exit(2);
