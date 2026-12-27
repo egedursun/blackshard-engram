@@ -3007,7 +3007,7 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/world.ts:267",
+     "at": "src/world.ts:330",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -12271,7 +12271,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:267",
+     "at": "src/world.ts:330",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13273,7 +13273,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:546",
+     "at": "src/character/rig.ts:547",
      "has": "export function buildRig"
     },
     {
@@ -14712,7 +14712,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:207",
+     "at": "src/world.ts:261",
      "has": "b.title.set("
     }
    ],
@@ -14739,7 +14739,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:267",
+     "at": "src/world.ts:330",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14766,7 +14766,7 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/world.ts:267",
+     "at": "src/world.ts:330",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14802,7 +14802,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:243",
+     "at": "src/world.ts:234",
      "has": "const n"
     },
     {
@@ -18395,11 +18395,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:267",
+     "at": "src/world.ts:330",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:243",
+     "at": "src/world.ts:234",
      "has": "const n"
     }
    ],
