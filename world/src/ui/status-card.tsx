@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentType, type ReactNode } from "react";
+import { memo, useId, useState, type ComponentType, type ReactNode } from "react";
 import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, MessageCircleQuestion, Moon, Mouse, Smile, Utensils, X } from "lucide-react";
 
 import { band } from "../life/settings";
@@ -22,7 +22,7 @@ function Glyph({ need, className }: { need: string; className?: string }) {
   return <Icon className={className} aria-hidden="true" />;
 }
 
-function NeedIcon({ need, value, size = "sm" }: { need: string; value: number; size?: "sm" | "md" }) {
+const NeedIcon = memo(function NeedIcon({ need, value, size = "sm" }: { need: string; value: number; size?: "sm" | "md" }) {
   const tone = band(value);
   return (
     <span data-need={need} data-tone={tone} data-low={tone === "low" || undefined} className="flex shrink-0 flex-col items-center gap-1">
@@ -32,9 +32,19 @@ function NeedIcon({ need, value, size = "sm" }: { need: string; value: number; s
       {size === "sm" && <Progress aria-hidden="true" value={value} tone={tone} className="h-1 w-[22px] bg-foreground/10" />}
     </span>
   );
+});
+
+type NeedsProps = { meters: NeedMeter[]; title: string; showLabel: string; hideLabel: string };
+
+export function sameNeeds(a: NeedsProps, b: NeedsProps): boolean {
+  if (a.title !== b.title || a.showLabel !== b.showLabel || a.hideLabel !== b.hideLabel || a.meters.length !== b.meters.length) return false;
+  return a.meters.every((m, i) => {
+    const n = b.meters[i];
+    return m.need === n.need && m.value === n.value && m.label === n.label && m.sentence === n.sentence;
+  });
 }
 
-export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMeter[]; title: string; showLabel: string; hideLabel: string }) {
+export const Needs = memo(function Needs({ meters, title, showLabel, hideLabel }: NeedsProps) {
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const open = pinned || hover;
@@ -80,7 +90,7 @@ export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMet
       </div>
     </div>
   );
-}
+}, sameNeeds);
 
 export function StatusCard({ name, photo, about, doing, tone = "calm", waitingIcon = "lock", robots, robotTitles, needs, className }: { name: string; photo?: string | null; about?: string; doing: string; tone?: "calm" | "busy" | "waiting" | "quiet"; robots?: string | null; robotTitles?: string[]; needs?: ReactNode; className?: string; waitingIcon?: "lock" | "bot" | "question" }) {
   return (
