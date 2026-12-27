@@ -142,9 +142,12 @@ const choices: Record<string, Record<string, Pair>> = {
   source: {
     chat: { tr: "Sohbet", en: "Chat" },
     robot_report: { tr: "Robot raporu", en: "Robot report" },
+    engram_reply: { tr: "Collective cevabı", en: "Collective reply" },
     app_chat: { tr: "BlackShard sohbeti", en: "BlackShard chat" },
     trigger: { tr: "Tetikleyici", en: "Trigger" },
     wake: { tr: "Uyanma", en: "Wake-up" },
+    blackshard_wake: { tr: "BlackShard uyanması", en: "BlackShard wake-up" },
+    game: { tr: "Oyun", en: "Game" },
     helper: { tr: "Robot işi", en: "Robot job" },
     self: { tr: "Kendiliğinden", en: "On its own" },
   },

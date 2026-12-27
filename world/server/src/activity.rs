@@ -10,7 +10,18 @@ use crate::text::Code;
 
 pub const KINDS: [&str; 4] = ["tool", "life", "leisure", "chore"];
 pub const ACTORS: [&str; 2] = ["agent", "robot"];
-pub const SOURCES: [&str; 8] = ["chat", "robot_report", "engram_reply", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
+pub const SOURCES: [&str; 10] = [
+    "chat",
+    "robot_report",
+    "engram_reply",
+    "app_chat",
+    "trigger",
+    "wake",
+    "blackshard_wake",
+    "game",
+    "helper",
+    SELF_SOURCE,
+];
 pub const STATUSES: [&str; 7] = ["running", "done", "cut", "error", "denied", "declined", "cancelled"];
 pub const SORTS: [&str; 5] = ["newest", "oldest", "longest", "shortest", "relevance"];
 
@@ -745,6 +756,25 @@ pub fn delete_all(conn: &Connection, world_id: i64) -> Sql<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_source_a_row_can_carry_is_a_listed_source() {
+        use crate::protocol::JobKind;
+        let written: Vec<&str> = JobKind::ALL
+            .into_iter()
+            .filter(|k| *k != JobKind::Summary)
+            .map(JobKind::as_str)
+            .chain([SELF_SOURCE])
+            .collect();
+        let mut listed = SOURCES.to_vec();
+        let mut wanted = written.clone();
+        listed.sort_unstable();
+        wanted.sort_unstable();
+        assert_eq!(
+            listed, wanted,
+            "a row's source is its job's kind or self; summaries run without tools and write none"
+        );
+    }
 
     #[test]
     fn a_step_summary_counts_what_each_tool_found_and_keeps_the_exit_code() {
