@@ -160,6 +160,7 @@ pub struct Life {
     pub works: crate::hobby::Works,
     pub screenings: Vec<crate::cinema::Watched>,
     pub bearded: bool,
+    pub look: Option<crate::wardrobe::Look>,
     pub opponent: Option<String>,
     pub partner: Option<Partner>,
     pub seen: bool,
@@ -472,7 +473,7 @@ impl Stage {
     }
 
     fn drank(&mut self, act: &Act, at: i64) {
-        if crate::drunk::counts(act.kind.name, act.engine) {
+        if crate::drunk::counts(act.kind.name) {
             let (at, rules) = (self.lnow(at), self.rules);
             self.life.drunk.drink(at, &rules);
         }
@@ -1853,6 +1854,11 @@ impl Stage {
         self.choose_game(&mut act, None);
         self.choose_made(&mut act);
         self.choose_watch(&mut act, None, now);
+        if let Some(look) = self.life.look.clone().filter(|_| kind.name == life::WARDROBE) {
+            let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
+            let next = crate::wardrobe::choose_for(&look, &mut |n| rng.below(n));
+            self.choose_look(&mut act, Some(&crate::wardrobe::dressing(&look, &next)));
+        }
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -3508,7 +3514,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x8664_ac9c_5718_849e;
+    const SEEDED_DAY: u64 = 0x1ef8_928d_43d8_d4a6;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -3740,7 +3746,7 @@ mod tests {
                             m.start
                         );
                         walked = m.start + m.duration_ms;
-                        let need = st.stride_ms(&m.path) + st.scaled(st.rules.turn_allow_ms as i64);
+                        let need = st.stride_of(AGENT, &m.path, m.start) + st.scaled(st.rules.turn_allow_ms as i64);
                         assert!(
                             m.duration_ms - m.hold_ms <= need + 1,
                             "world {world}: a walk of {:.1} m takes {} ms after its hold, more than the {need} ms its length needs",
@@ -4558,6 +4564,28 @@ mod tests {
             pattern: "plain".into(),
             tone: None,
         }
+    }
+
+    #[test]
+    fn a_wardrobe_pastime_the_engine_picks_changes_the_look_like_one_the_clone_asks_for() {
+        let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let picked = (0..5_000u64).find_map(|seed| {
+            let mut st = still();
+            st.life.look = Some(today.clone());
+            st.life.rng = life::Seeded::new(seed, 1);
+            let mut out = Out::default();
+            st.start_idle(0, false, &mut out);
+            let rules = st.rules;
+            st.life.running.take().filter(|a| a.kind.name == life::WARDROBE).map(|a| (a, rules))
+        });
+        let (act, rules) = picked.expect("the engine picks the wardrobe for some seed");
+        assert!(act.engine);
+        let d = act.wear.as_ref().expect("the engine's visit dresses, as an asked one does");
+        assert!(!d.beats.is_empty() && d.look != today, "it changes the look");
+        assert_eq!(
+            act.planned_ms,
+            needs::paced(crate::wardrobe::dress_ms(d.beats.len()) as u64, &rules).round() as i64
+        );
     }
 
     #[test]
