@@ -9,7 +9,12 @@ impl Stage {
         self.life.board = want;
         let other = |name: &str| life::is_staged(name) && Some(name) != kind;
         if self.life.running.as_ref().is_some_and(|a| other(a.kind.name)) {
-            self.life_cut(now, None, Reason::Stopped, out);
+            let over = kind.is_none() && self.life.running.as_ref().is_some_and(|a| matches!(a.phase, Phase::Running { .. }));
+            if over {
+                self.life_finish(now, out);
+            } else {
+                self.life_cut(now, None, Reason::Stopped, out);
+            }
         }
         self.drop_staged(now, other, out);
         let running = self.life.running.as_ref().is_some_and(|a| Some(a.kind.name) == kind);

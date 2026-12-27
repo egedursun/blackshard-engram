@@ -375,6 +375,19 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
         v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::BOARD_GAME
     })
     .await;
+    let ended =
+        sc.s.until("the sitting ends", |v| {
+            v["event"]["type"] == "activity_state"
+                && v["event"]["activity"] == crate::life::BOARD_GAME
+                && ["done", "cut"].contains(&v["event"]["status"].as_str().unwrap_or(""))
+        })
+        .await;
+    assert_eq!(
+        ended["event"]["status"], "done",
+        "a game that is over ends its sitting like a finished pastime: {ended}"
+    );
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == crate::life::BOARD_GAME).unwrap();
+    assert_eq!(row.status, "done");
     assert!(
         crate::living::parse_requests(&json!({ "activities": [{ "type": crate::life::BOARD_GAME }] }), &crate::rules::RULES).is_err(),
         "the staged sitting is not a pastime the engram can ask for"

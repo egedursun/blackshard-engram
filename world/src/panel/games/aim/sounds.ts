@@ -4,6 +4,8 @@ import { loopCue, playCue, preloadCues, type LoopHandle } from "../skill3d/sound
 export const AIM_CUES = {
   dart: { id: "dart-thunk", gain: 0.9 },
   dartMiss: { id: "dart-thunk", gain: 0.55, rate: 0.85 },
+  throw: { id: "arrow-whoosh", gain: 0.3, rate: 1.5 },
+  bull: { id: "typewriter-bell", gain: 0.32 },
   nock: { id: "arrow-nock", gain: 0.5 },
   draw: { id: "bow-draw", gain: 0.55 },
   clicker: { id: "nail-clip", gain: 0.3, rate: 1.25 },
@@ -16,8 +18,10 @@ export const AIM_CUES = {
 
 export const AIR_GAIN = { min: 0.12, max: 0.5, at: 6 };
 
+export const BULL_RINGS = ["bull", "outer_bull"];
+
 export function preloadDarts(): void {
-  preloadCues([AIM_CUES.dart.id]);
+  preloadCues([AIM_CUES.dart.id, AIM_CUES.throw.id, AIM_CUES.bull.id]);
 }
 
 export function preloadArchery(): void {
@@ -27,6 +31,7 @@ export function preloadArchery(): void {
 export function cueDart(d: DartView): void {
   const c = d.ring === "miss" ? AIM_CUES.dartMiss : AIM_CUES.dart;
   playCue(c.id, { gain: c.gain, rate: "rate" in c ? c.rate : 1 });
+  if (BULL_RINGS.includes(d.ring)) playCue(AIM_CUES.bull.id, { gain: AIM_CUES.bull.gain });
 }
 
 export function cue(name: keyof typeof AIM_CUES, o: { gain?: number; pan?: number } = {}): void {

@@ -55,5 +55,5 @@ pub const OWNER_SPEED_SIGMA_MPS: f64 = 0.15;
 pub const OWNER_STEER_MAX_BOARDS: f64 = 6.0;
 pub const BALL_OFFSET_BOARDS: f64 = 6.0;
 pub const ROUTINE_MS: (u32, u32) = (1000, 1400);
-pub const PIN_BEAT_MS: u32 = 1500;
+pub const PIN_BEAT_MS: u32 = 2000;
 pub const STAND_BOARDS: (f64, f64) = (1.0, 39.0);
