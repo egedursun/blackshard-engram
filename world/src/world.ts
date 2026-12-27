@@ -16,6 +16,7 @@ import { setFxView } from "./fx/view";
 import { itemPlacements } from "./items/catalog";
 import type { Placement } from "./items/spec";
 import { bodyBounds, type Watched } from "./scene/motion";
+import { nonSolid } from "./scene/occlusion";
 import { GEM } from "./scene/theme";
 
 export const LIVE_REACH = { pad: 1, top: 3.2 };
@@ -41,7 +42,58 @@ export function veil(rig: Rig | RobotRig, k: number): void {
   }
 }
 
-type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; title: TitleLayer; last: ActorFrame | null; look: BodyType | null; worn: Dressed | null; drawn: string };
+type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; title: TitleLayer; last: ActorFrame | null; look: BodyType | null; worn: Dressed | null; drawn: string; near: Float64Array };
+
+type Solids = { meshes: THREE.Mesh[]; local: Float64Array };
+
+function solidsOf(live: Live): Solids {
+  live.root.updateMatrixWorld(true);
+  const meshes: THREE.Mesh[] = [];
+  const boxes: number[] = [];
+  live.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || nonSolid(mesh.name) || (mesh as THREE.InstancedMesh).isInstancedMesh) return;
+    const m = mesh.material as THREE.Material & { isShaderMaterial?: boolean };
+    if (Array.isArray(mesh.material) || m.isShaderMaterial || (m.transparent && m.opacity < 0.05)) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const b = mesh.geometry.boundingBox!;
+    meshes.push(mesh);
+    boxes.push((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2, (b.max.y - b.min.y) / 2, (b.max.z - b.min.z) / 2);
+  });
+  return { meshes, local: Float64Array.from(boxes) };
+}
+
+function nearbyOf(b: Body, s: Solids, n: number): number {
+  for (let i = 0; i < s.meshes.length; i++) {
+    const mesh = s.meshes[i];
+    if (!mesh.visible) continue;
+    if ((n + 1) * 15 > b.near.length) {
+      const grown = new Float64Array(b.near.length * 2);
+      grown.set(b.near);
+      b.near = grown;
+    }
+    const e = mesh.matrixWorld.elements;
+    const l = s.local;
+    const q = i * 6;
+    const o = n * 15;
+    const near = b.near;
+    near[o] = e[0] * l[q] + e[4] * l[q + 1] + e[8] * l[q + 2] + e[12];
+    near[o + 1] = e[1] * l[q] + e[5] * l[q + 1] + e[9] * l[q + 2] + e[13];
+    near[o + 2] = e[2] * l[q] + e[6] * l[q + 1] + e[10] * l[q + 2] + e[14];
+    for (let a = 0; a < 3; a++) {
+      const x = e[a * 4];
+      const y = e[a * 4 + 1];
+      const z = e[a * 4 + 2];
+      const len = Math.hypot(x, y, z) || 1;
+      near[o + 3 + a * 3] = x / len;
+      near[o + 4 + a * 3] = y / len;
+      near[o + 5 + a * 3] = z / len;
+      near[o + 12 + a] = l[q + 3 + a] * len;
+    }
+    n++;
+  }
+  return n;
+}
 
 function dressedLook(body: BodyType, worn: Dressed | null) {
   return worn ? lookFor(body, outfitOf(worn, body), buildOf(worn)) : lookFor(body);
@@ -84,6 +136,7 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
   group.name = "world.live";
   const bodies = new Map<string, Body>();
   const lives = new Map<string, Live>();
+  const solids = new WeakMap<Live, Solids>();
   const lastUsed = new Map<string, number>();
   let placements: Map<string, Placement> | null = null;
   const capsules = capsuleLayer();
@@ -111,6 +164,7 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
       const p = placements.get(id);
       if (!p) throw new Error(`no placement ${id}`);
       l = buildLive(p);
+      solids.set(l, solidsOf(l));
       compactLive(l);
       lives.set(id, l);
       group.add(l.root);
@@ -147,7 +201,7 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
       marks.setHead(rig.headTop);
       const title = titleLayer();
       group.add(rig.root, held.group, marks.group, title.group);
-      const b: Body = { name, actor, rig, held, marks, title, last: null, look, worn: null, drawn: actor.robot ? "" : drawnKey(look ?? actor.body, null) };
+      const b: Body = { name, actor, rig, held, marks, title, last: null, look, worn: null, drawn: actor.robot ? "" : drawnKey(look ?? actor.body, null), near: new Float64Array(15 * 32) };
       bodies.set(name, b);
       return b;
     },
@@ -247,6 +301,15 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
         b.rig.root.position.set(af.x, af.rootY, af.y);
         b.rig.root.rotation.y = af.heading;
         applyPose(b.rig, af.pose);
+        if ("setNearby" in b.rig && b.rig.setNearby) {
+          let n = 0;
+          for (let k = 0; k < af.items.length; k++) {
+            const l = lives.get(af.items[k].id);
+            const s = l ? solids.get(l) : undefined;
+            if (s) n = nearbyOf(b, s, n);
+          }
+          b.rig.setNearby(b.near, n);
+        }
         b.rig.setOpacity(af.opacity);
         if ("setEyes" in b.rig) b.rig.setEyes(af.eyes);
         b.rig.setLids?.(af.lids);
