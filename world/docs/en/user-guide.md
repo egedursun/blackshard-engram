@@ -41,7 +41,7 @@ A single-storey station of 17 rooms, close to square, around a central corridor.
 | Cinema room | In the south row, empty for now |
 | Hobby room | In the south row, empty for now |
 
-The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, and an indoor garden court with lawns, trees, a fountain and benches. Outside the glass, the planet turns with the day and wears the season.
+The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, and an indoor garden court with lawns, trees, a fountain and benches. Outside the glass, the planet turns with the day and wears the season. The window strip along the north and west walls looks out on a slowly turning sky: a soft nebula in violet, cyan and pink, twinkling stars, a distant ringed gas giant and a spiral galaxy pass the panes, a shooting star crosses every few minutes and now and then a far-off ship drifts by.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="The whole house from above" width="100%" />
@@ -99,7 +99,7 @@ Now and then the engram wakes by itself and looks for something to do: every 5 m
 
 ### Seasons and the time of day
 
-World keeps one calendar for your local date, the season and the time of day (morning, noon, evening and night), and the engram is told them at the start of every job. The light follows the local time, with golden evenings and lamp-lit nights. Plants and the garden change with the seasons, and the planet outside shows the season and its day or night side.
+World keeps one calendar for your local date, the season and the time of day (morning, noon, evening and night), and the engram is told them at the start of every job. The light follows the local time, with golden evenings and lamp-lit nights. Plants and the garden change with the seasons, and the planet outside shows the season and its day or night side. Around the station, space follows the clock too: the stars and the nebula grow brighter at night, the evening adds a faint warm glow, the nebula leans cyan in winter and pink in autumn, and the gas giant's lit side turns with the day. With reduced motion the sky stays still and no shooting stars or ships appear.
 
 ### Robots
 

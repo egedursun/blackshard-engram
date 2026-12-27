@@ -110,6 +110,7 @@ world/src/
 ├── main.ts, world.ts, boot.ts    Açılış, sahne döngüsü, yükleme
 ├── house.ts, layout.ts           layout/ev-yerlesimi.json'dan kurulan ev
 ├── scene/                        three.js sahnesi, kamera, gün ışığı, mevsimler, GPU ısınması
+├── sky/                          İstasyonun çevresindeki uzay arka planı, sahne açıldıktan sonra yüklenir
 ├── items/                        Mobilyalar ve araçların kullanıldığı eşyalar
 ├── character/, anim/             İskelet, kıyafetler, yürüyüş, ters kinematik ve animasyon setleri
 ├── fx/, garden/, tv/             Aksesuarlar ve efektler, bitkiler, televizyonun kanalları ve programları

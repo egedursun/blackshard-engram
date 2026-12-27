@@ -310,6 +310,13 @@ export const PLANET_SEASONS: Record<"winter" | "spring" | "summer" | "autumn", {
   autumn: { land: "#b46a2a", high: "#d2a43a", snow: 0.28 },
 };
 
+export const NEBULA_SEASONS: Record<"winter" | "spring" | "summer" | "autumn", { violet: number; cyan: number; pink: number }> = {
+  winter: { violet: 0.85, cyan: 1.25, pink: 0.6 },
+  spring: { violet: 0.95, cyan: 1.1, pink: 0.95 },
+  summer: { violet: 1.1, cyan: 0.9, pink: 1.05 },
+  autumn: { violet: 1.0, cyan: 0.75, pink: 1.35 },
+};
+
 export const KEY_SWEEP = { swing: 0.35, lean: 0.2, low: 0.4 };
 
 export const DAYLIGHT_EASE = { rate: 2.5, settle: 1e-4 };
@@ -387,6 +394,8 @@ export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
 export const PANELS = { bay: 1.2, reveal: 0.026, depth: 0.014, base: 0.1, dado: 1.0, top: 2.66, crown: 2.8 };
 
 export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.6, clear: 0.7 };
+
+export const WINDOW_GLOW = { lip: [0.128, 0.14] as const, sink: 0.004, rise: 0.005, inset: 0.002, head: [0.012, 0.038] as const };
 
 export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07 };
 

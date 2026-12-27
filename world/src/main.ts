@@ -114,13 +114,15 @@ const daylight = new Daylight(calendarParam(window.location.search) ?? RESTING);
 let calendarSeen = false;
 let seasonSeen: SeasonMix | null = null;
 const planet = planetLook(RESTING.mix, 0);
+let backdrop: import("./sky/backdrop").Backdrop | null = null;
 function sky(dt: number): boolean {
   if (!daylight.step(dt)) return false;
   const l = lightOf(daylight.input);
   stage.setLight(l);
   setGlow(l.glow, { material: building.fill, scale: l.wallFill });
   pools.set(l.pools);
-  building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet));
+  building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet, daylight.input));
+  backdrop?.sky(daylight.input);
   if (mixMoved(seasonSeen, daylight.input.mix)) {
     items.setSeason(daylight.input.mix);
     seasonSeen = { ...daylight.input.mix };
@@ -394,6 +396,10 @@ if (live && opts.frozenAt === null) {
   void import("./sfx/start").then(({ startSfx }) => {
     sfx = startSfx(audio, musicAt.part);
   });
+  void import("./sky/backdrop").then(({ mountBackdrop }) => {
+    backdrop = mountBackdrop(document, { reducedMotion: opts.reducedMotion, centre: houseView().target.clone() });
+    backdrop.sky(daylight.input);
+  });
   bus.on((batch) => music?.take(batch));
   bus.on((batch) => sfx?.take(batch));
   view.subscribe((m) => music?.agent(m.agent));
@@ -482,6 +488,7 @@ function render(): void {
       if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0 || fresh);
       followFrame(dt);
     }
+    backdrop?.follow(stage.camera.position);
     hearFrom(lead);
     sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
