@@ -2159,6 +2159,14 @@ impl Stage {
         found
     }
 
+    pub(crate) fn life_shut(&mut self, now: i64, out: &mut Out) {
+        if !self.life.loaded || !self.life.open {
+            return;
+        }
+        self.life_cut(now, None, Reason::Closed, out);
+        self.life_cancel_queue(now, Reason::Closed, out);
+    }
+
     fn life_close(&mut self, now: i64, needs_at: i64, walk: bool, out: &mut Out) {
         if !self.life.open {
             return;
