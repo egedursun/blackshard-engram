@@ -1,11 +1,11 @@
-import type { Box, HouseDoor, HouseItem, HouseObstacle, HouseRoom, HouseWall, Pair } from "../../src/house";
+import { house, type Box, type HouseDoor, type HouseItem, type HouseObstacle, type HouseRoom, type HouseWall, type Pair } from "../../src/house";
 import { stationSpan } from "../../src/items/greenhouse";
 
 export const GREENHOUSE_ROOM_ID = "sera";
 
 export const GREENHOUSE_SIZE = 12;
 
-export const GREENHOUSE_ORIGIN: Pair = [5.0, 49.64];
+export const GREENHOUSE_ORIGIN: Pair = [house.rooms.sera.x, house.rooms.sera.y];
 
 type Facing = "south" | "north" | "east" | "west";
 

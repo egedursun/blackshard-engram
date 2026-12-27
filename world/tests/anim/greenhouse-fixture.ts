@@ -3,17 +3,16 @@ import { GREENHOUSE_KITS } from "../../src/anim/kits/greenhouse";
 import type { MoveDef } from "../../src/anim/kits/types";
 import { useMoves } from "../../src/anim/moves";
 import { house } from "../../src/house";
-import { GREENHOUSE_ROOM_ID, greenhouseDecor, greenhouseDoors, greenhouseItems, greenhouseRoom, greenhouseWalls } from "./greenhouse-layout";
+import { GREENHOUSE_ROOM_ID, GREENHOUSE_SIZE, greenhouseDecor, greenhouseItems } from "./greenhouse-layout";
 
 let placed = false;
 
 export function withGreenhouse(): void {
   if (placed) return;
-  if (house.rooms[GREENHOUSE_ROOM_ID]) throw new Error("the greenhouse room is in the layout: place the kit there and drop this fixture");
+  const room = house.rooms[GREENHOUSE_ROOM_ID];
+  if (!room || room.w !== GREENHOUSE_SIZE || room.h !== GREENHOUSE_SIZE) throw new Error("the kit is staged in the layout's 12 m greenhouse shell");
+  if (house.items.some((i) => i.room === GREENHOUSE_ROOM_ID)) throw new Error("the greenhouse is furnished in the layout: drop this fixture");
   placed = true;
-  house.rooms[GREENHOUSE_ROOM_ID] = greenhouseRoom();
-  house.doors.push(...greenhouseDoors());
-  house.walls.push(...greenhouseWalls());
   house.items.push(...greenhouseItems());
   house.obstacles.push(...greenhouseDecor());
   const moves: MoveDef[] = [...kits.MOVES, ...GREENHOUSE_KITS.flatMap((k) => k.moves)];
