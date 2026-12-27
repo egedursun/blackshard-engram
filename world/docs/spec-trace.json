@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:472",
+     "at": "src/main.ts:473",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:472",
+     "at": "src/main.ts:473",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:472",
+     "at": "src/main.ts:473",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:545",
+     "at": "src/main.ts:546",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:472",
+     "at": "src/main.ts:473",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:474",
+     "at": "src/main.ts:475",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13183,7 +13183,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:571",
+     "at": "src/main.ts:572",
      "has": "if (controls.follow) {"
     },
     {
@@ -13191,7 +13191,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:485",
+     "at": "src/main.ts:486",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13514,7 +13514,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:611",
+     "at": "src/main.ts:612",
      "has": "const hook"
     }
    ],
@@ -14325,7 +14325,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:478",
+     "at": "src/main.ts:479",
      "has": "building.update("
     }
    ],
@@ -14532,7 +14532,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:480",
+     "at": "src/main.ts:481",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17476,7 +17476,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:485",
+     "at": "src/main.ts:486",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17867,7 +17867,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:472",
+     "at": "src/main.ts:473",
      "has": "if (live && world) {"
     }
    ],
