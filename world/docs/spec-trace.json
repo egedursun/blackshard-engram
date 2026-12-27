@@ -2283,7 +2283,7 @@
     },
     {
      "at": "server/src/tools.rs:162",
-     "has": "if matches!(job, JobKind::Chat |"
+     "has": "if job.is_world() {"
     }
    ],
    "rust": [
