@@ -56,8 +56,50 @@ export function followStep(target: THREE.Vector3, lead: { x: number; y: number }
   return target.lerp(goal, Math.min(1, dt * FOLLOW_EASE));
 }
 
-export function liftStep(lift: THREE.Vector3, lead: { x: number; y: number }, centre: THREE.Vector3, dt: number, snap: boolean): THREE.Vector3 {
+export const PACE_MAX = 6;
+export const BODY_EASE = 2;
+
+export type Pace = { x: number; y: number; vx: number; vy: number; seen: boolean };
+
+export function makePace(): Pace {
+  return { x: 0, y: 0, vx: 0, vy: 0, seen: false };
+}
+
+export function paceStep(pace: Pace, lead: { x: number; y: number }, dt: number, snap: boolean): Pace {
+  if (snap || !pace.seen || dt <= 0) {
+    pace.vx = 0;
+    pace.vy = 0;
+  } else {
+    pace.vx = (lead.x - pace.x) / dt;
+    pace.vy = (lead.y - pace.y) / dt;
+    const speed = Math.hypot(pace.vx, pace.vy);
+    if (speed > PACE_MAX) {
+      pace.vx *= PACE_MAX / speed;
+      pace.vy *= PACE_MAX / speed;
+    }
+  }
+  pace.x = lead.x;
+  pace.y = lead.y;
+  pace.seen = true;
+  return pace;
+}
+
+export type Lift = { body: THREE.Vector3; ahead: THREE.Vector3; at: THREE.Vector3 };
+
+export function makeLift(): Lift {
+  return { body: new THREE.Vector3(), ahead: new THREE.Vector3(), at: new THREE.Vector3() };
+}
+
+export function liftStep(lift: Lift, lead: { x: number; y: number }, centre: THREE.Vector3, pace: Pace, dt: number, snap: boolean): THREE.Vector3 {
   const goal = liftOf(lead, centre);
-  if (snap) return lift.copy(goal);
-  return lift.lerp(goal, Math.min(1, dt * FOLLOW_EASE));
+  if (snap) {
+    lift.body.copy(goal);
+    lift.ahead.set(0, 0, 0);
+  } else {
+    const k = Math.min(1, dt * FOLLOW_EASE);
+    const ahead = (1 - k) / FOLLOW_EASE;
+    lift.body.lerp(goal, Math.min(1, dt * BODY_EASE));
+    lift.ahead.lerp(goal.set(pace.vx * ahead, 0, pace.vy * ahead), k);
+  }
+  return lift.at.copy(lift.body).add(lift.ahead);
 }

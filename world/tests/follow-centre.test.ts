@@ -5,13 +5,15 @@ import { move } from "../src/anim/kits";
 import { applyPose } from "../src/character/pose";
 import { buildRig } from "../src/character/rig";
 import { BODIES, lookFor, type BodyType } from "../src/character/outfit";
-import { followStep, liftStep, rigCentre, solvedCentre } from "../src/live/follow";
-import { FOLLOW_WIDTH, ISO, MIN_WIDTH, blendToHouse } from "../src/scene/camera";
+import { followStep, liftStep, makeLift, makePace, paceStep, rigCentre, solvedCentre } from "../src/live/follow";
+import { FOLLOW_WIDTH, ISO, MIN_WIDTH, SCREEN_RIGHT, SCREEN_UP, blendToHouse } from "../src/scene/camera";
 import { itemsFor, runFor } from "./anim/harness";
 
 const ASPECT = 16 / 10;
 const WIDTHS = [MIN_WIDTH, 4, 8, FOLLOW_WIDTH];
 const OFF_CENTRE = 0.035;
+const STRIDE_SWAY = 0.07;
+const STEADY = 0.005;
 const FAR_HOUSE = { target: new THREE.Vector3(30, 0.8, 20), width: 60 };
 
 function posed(af: ActorFrame, body: BodyType) {
@@ -54,7 +56,7 @@ function silhouetteMid(root: THREE.Object3D, cam: THREE.OrthographicCamera): THR
 
 function framed(af: ActorFrame, centre: THREE.Vector3, width: number): THREE.Vector3 {
   const target = followStep(new THREE.Vector3(), af, 0, true);
-  const lift = liftStep(new THREE.Vector3(), af, centre, 0, true);
+  const lift = liftStep(makeLift(), af, centre, makePace(), 0, true);
   return blendToHouse({ target: target.add(lift), width }, FAR_HOUSE);
 }
 
@@ -93,19 +95,68 @@ describe("the follow camera puts the body's visual centre at the centre of the v
     expect(mid.y).toBeGreaterThan(0.1);
   });
 
-  it("walking keeps the lift steady frame to frame", () => {
-    const walker = new Actor({ start: { x: 10, y: 10, heading: 0 } });
-    walker.push({ type: "actor_move", start: 0, duration: 8, path: [{ x: 10, y: 10 }, { x: 18, y: 10 }] });
-    const lift = new THREE.Vector3();
+  it("walking holds the view steady on the engram without a bob from the stride", () => {
+    const target = new THREE.Vector3();
+    const lift = makeLift();
+    const pace = makePace();
     const dt = 1 / 60;
-    let prev: THREE.Vector3 | null = null;
-    let worst = 0;
-    for (let t = 1; t < 6; t += dt) {
-      const af = walker.at(t);
-      liftStep(lift, af, solvedCentre(af), dt, t === 1);
-      if (prev) worst = Math.max(worst, lift.distanceTo(prev));
-      prev = lift.clone();
+    const lo = new THREE.Vector2(Infinity, Infinity);
+    const hi = new THREE.Vector2(-Infinity, -Infinity);
+    const walker = stroll();
+    for (let i = 0; i <= 7 * 60; i++) {
+      const af = walker.at(i * dt);
+      paceStep(pace, af, dt, i === 0);
+      followStep(target, af, dt, i === 0);
+      liftStep(lift, af, solvedCentre(af), pace, dt, i === 0);
+      if (i < 2 * 60 || i > 6 * 60) continue;
+      const off = target.clone().add(lift.at).sub(followStep(new THREE.Vector3(), af, 0, true));
+      const p = new THREE.Vector2(off.dot(SCREEN_RIGHT), off.dot(SCREEN_UP));
+      lo.min(p);
+      hi.max(p);
     }
-    expect(worst).toBeLessThan((MIN_WIDTH / ASPECT) * 0.002);
+    const sway = hi.sub(lo);
+    expect(sway.x / MIN_WIDTH).toBeLessThan(STEADY);
+    expect(sway.y / (MIN_WIDTH / ASPECT)).toBeLessThan(STEADY);
+  });
+
+  it("the smooth follow keeps a walking engram centred instead of trailing it, and settles where it stops", () => {
+    const walker = stroll();
+    const rig = posed(walker.at(0), "male");
+    const target = new THREE.Vector3();
+    const lift = makeLift();
+    const pace = makePace();
+    const dt = 1 / 60;
+    const walking = new THREE.Vector2();
+    let samples = 0;
+    let widest = 0;
+    let stopped = 0;
+    for (let i = 0; i <= 11 * 60; i++) {
+      const t = i * dt;
+      const af = walker.at(t);
+      const snap = i === 0;
+      paceStep(pace, af, dt, snap);
+      followStep(target, af, dt, snap);
+      liftStep(lift, af, solvedCentre(af), pace, dt, snap);
+      if (i % 10 !== 0 || t < 2 || (t > 7 && t < 9.5)) continue;
+      const moved = posed(af, "male");
+      rig.root.copy(moved.root, true);
+      const mid = silhouetteMid(moved.root, camera(target.clone().add(lift.at), MIN_WIDTH));
+      const off = Math.hypot(mid.x, mid.y);
+      if (t > 7) stopped = Math.max(stopped, off);
+      else {
+        walking.add(mid);
+        samples++;
+        widest = Math.max(widest, off);
+      }
+    }
+    expect(walking.divideScalar(samples).length()).toBeLessThan(OFF_CENTRE);
+    expect(widest).toBeLessThan(STRIDE_SWAY);
+    expect(stopped).toBeLessThan(OFF_CENTRE);
   });
 });
+
+function stroll(): Actor {
+  const walker = new Actor({ start: { x: 10, y: 10, heading: 0 } });
+  walker.push({ type: "actor_move", start: 0, duration: 8, path: [{ x: 10, y: 10 }, { x: 26, y: 10 }] });
+  return walker;
+}
