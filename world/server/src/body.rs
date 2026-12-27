@@ -2048,7 +2048,7 @@ mod resync_tests {
         let mut out = Out::default();
         st.play(AGENT, "web_search", Some(("j1", "c1")), None, 0, &mut out);
         let live = out.events.iter().find_map(|e| match e {
-            ServerEvent::AnimationStart(a) if a.actor == AGENT => Some(a.clone()),
+            ServerEvent::AnimationStart(a) if a.actor == AGENT => Some((**a).clone()),
             _ => None,
         });
         assert_eq!(shown(&st, 1), live, "while it plays, a snapshot shows the same move");
