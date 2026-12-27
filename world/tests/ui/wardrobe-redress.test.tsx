@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { SERVED, lookFor, serveLooks } from "../../src/character/outfit";
-import { rig, settle } from "./rig";
+import { rig, settle, snapshot } from "./rig";
 
 afterEach(() => {
   serveLooks(null);
@@ -25,5 +25,28 @@ describe("dressing at the wardrobe", () => {
     await settle();
     expect((r.api.settings as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(before + 1);
     expect(lookFor("male").outfit.dress?.top?.piece).toBe("hoodie");
+  });
+
+  it("reads the look again after a dressing that was cut, since what was already put on stays on", async () => {
+    const r = await rig();
+    await settle();
+    const calls = () => (r.api.settings as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    const before = calls();
+    r.push(done("wardrobe", "cut"));
+    await settle();
+    expect(calls()).toBe(before + 1);
+  });
+
+  it("reads the look again on a reconnect's snapshot, but not on the first one", async () => {
+    const r = await rig();
+    await settle();
+    const calls = () => (r.api.settings as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    const before = calls();
+    r.push(snapshot());
+    await settle();
+    expect(calls()).toBe(before);
+    r.push(snapshot());
+    await settle();
+    expect(calls()).toBe(before + 1);
   });
 });
