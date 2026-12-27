@@ -1040,6 +1040,7 @@ mod tests {
             variant: None,
             shown,
             book: None,
+            copy: None,
         }
     }
 

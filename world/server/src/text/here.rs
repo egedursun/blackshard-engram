@@ -51,7 +51,7 @@ pub const ROOMS: [Room; 22] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 92] = [
+pub const ITEMS: [(&str, &str, &str); 94] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -99,6 +99,8 @@ pub const ITEMS: [(&str, &str, &str); 92] = [
     ("microfilm", "mikrofilm okuyucu", "microfilm reader"),
     ("mirror", "boy aynası", "full-length mirror"),
     ("music_player", "müzik çalar", "music player"),
+    ("record_shelf", "plak rafı", "record shelf"),
+    ("listening_chair", "dinleme koltuğu", "listening chair"),
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
@@ -146,7 +148,7 @@ pub const ITEMS: [(&str, &str, &str); 92] = [
     ("popcorn_machine", "patlamış mısır makinesi", "popcorn machine"),
 ];
 
-pub const DOING: [(&str, &str, &str); 86] = [
+pub const DOING: [(&str, &str, &str); 87] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -165,6 +167,11 @@ pub const DOING: [(&str, &str, &str); 86] = [
         "I am playing with the cube puzzle on the coffee table",
     ),
     ("music", "müzik açıp dans ediyorum", "I am dancing to music"),
+    (
+        crate::rules::music::RECORD_MOVE,
+        "müzik odasında pikaba plak koyup dinliyorum",
+        "I am listening to a record in the music room",
+    ),
     ("stargaze", "cam duvardan uzayı izliyorum", "I am watching space through the glass wall"),
     ("plants", "bitki duvarını suluyorum", "I am watering the plant wall"),
     ("handheld", "tekli koltukta oyun oynuyorum", "I am playing a handheld game in the armchair"),

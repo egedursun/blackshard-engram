@@ -126,6 +126,9 @@ impl Stage {
                 _ if dressing.is_some() => Doing::Life(crate::rules::wardrobe::DRESSING),
                 (Some(f), _) => Doing::Eating(f),
                 (None, Some(v)) => Doing::Drinking(a.kind.name, v),
+                (None, None) if a.kind.name == crate::life::MUSIC && a.copy.is_some_and(|c| c.item == crate::rules::music::RECORD) => {
+                    Doing::Life(crate::rules::music::RECORD_MOVE)
+                }
                 (None, None) => Doing::Life(a.kind.name),
             };
             (doing, act_item)
