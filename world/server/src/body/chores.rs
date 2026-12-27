@@ -171,6 +171,7 @@ impl Stage {
             self.errand_cut(&aid, now, out);
         }
         self.chores_keep(now, out);
+        self.life_shut(now, out);
     }
 
     pub(crate) fn errand_by(&mut self, aid: &str, job: &str, source: &str, out: &mut Out) {
@@ -794,9 +795,27 @@ mod tests {
         let mut out = Out::default();
         st.life_shutdown(fresh.start + 12_200, &mut out);
         assert_eq!(
-            out.life,
-            [LifeWrite::Worked { chore: "dishes", ms: 10_000 }],
+            out.life[0],
+            LifeWrite::Worked { chore: "dishes", ms: 10_000 },
             "the engram's own chore keeps its progress too"
+        );
+        let cut: Vec<&crate::activity::LifeRow> = out
+            .life
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == "dishes" => Some(&**r),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            cut.iter().map(|r| r.status).collect::<Vec<_>>(),
+            [LifeStatus::Cut],
+            "and the shutdown ends it the way a world close does"
+        );
+        assert!(
+            out.life.iter().all(|w| !matches!(w, LifeWrite::Worked { ms, .. } if *ms < 10_000)),
+            "the cut never takes back the progress kept: {:?}",
+            out.life
         );
     }
 

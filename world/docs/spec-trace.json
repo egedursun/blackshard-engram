@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:1034",
+     "at": "server/src/rules.rs:1035",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -3494,7 +3494,7 @@
    "text": "Robots have no needs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2299",
+     "at": "server/src/body/life.rs:2307",
      "has": "pub(crate) fn life_living"
     }
    ],
@@ -4421,7 +4421,7 @@
      "has": "pub fn rebase"
     },
     {
-     "at": "server/src/activity.rs:384",
+     "at": "server/src/activity.rs:490",
      "has": "pub fn save_needs"
     }
    ],
@@ -5445,7 +5445,7 @@
      "has": "pub fn life_wake_allowed"
     },
     {
-     "at": "server/src/body/life.rs:2291",
+     "at": "server/src/body/life.rs:2299",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -5466,7 +5466,7 @@
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
-     "at": "server/src/body/life.rs:2291",
+     "at": "server/src/body/life.rs:2299",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -5519,7 +5519,7 @@
    "text": "Long activities: closing the world cuts them.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2143",
+     "at": "server/src/body/life.rs:2151",
      "has": "fn life_close"
     }
    ],
@@ -5537,7 +5537,7 @@
    "text": "Short activities: closing the world cuts them too.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2143",
+     "at": "server/src/body/life.rs:2151",
      "has": "fn life_close"
     }
    ],
@@ -5741,7 +5741,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:920",
+     "at": "server/src/rules.rs:921",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6938,7 +6938,7 @@
    "text": "An engine pastime never blocks a wake.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2291",
+     "at": "server/src/body/life.rs:2299",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -7534,7 +7534,7 @@
    "text": "On closing the running activity is cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2143",
+     "at": "server/src/body/life.rs:2151",
      "has": "fn life_close"
     }
    ],
@@ -7574,7 +7574,7 @@
    "text": "On closing the needs freeze.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2150",
+     "at": "server/src/body/life.rs:2158",
      "has": "self.life.needs.rebase("
     }
    ],
@@ -7592,7 +7592,7 @@
    "text": "On closing, held tool calls are released.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2160",
+     "at": "server/src/body/life.rs:2168",
      "has": "self.leave_queue("
     },
     {
@@ -7634,11 +7634,11 @@
    "text": "Closing because BlackShard dropped with a screen in view: the agent walks to the capsule.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2238",
+     "at": "server/src/body/life.rs:2246",
      "has": "self.life_close("
     },
     {
-     "at": "server/src/body/life.rs:2165",
+     "at": "server/src/body/life.rs:2173",
      "has": "let start"
     }
    ],
@@ -7694,7 +7694,7 @@
    "text": "On opening the agent comes out of the capsule (cryo_out).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2178",
+     "at": "server/src/body/life.rs:2186",
      "has": "fn life_open"
     }
    ],
@@ -7733,7 +7733,7 @@
    "text": "Need time restarts from the moment of opening.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2181",
+     "at": "server/src/body/life.rs:2189",
      "has": "self.life.needs.at ="
     }
    ],
@@ -7768,7 +7768,7 @@
    "text": "Computer sleep: a gap over 60 s between clock ticks counts as closed time.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2237",
+     "at": "server/src/body/life.rs:2245",
      "has": "if lnow - last >"
     },
     {
@@ -7796,7 +7796,7 @@
    "text": "State is written every 5 s and on every state change.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2258",
+     "at": "server/src/body/life.rs:2266",
      "has": "if lnow - self.life.last_write >="
     },
     {
@@ -7823,7 +7823,7 @@
    "text": "At startup the closing rule is applied to the last written state.",
    "impl": [
     {
-     "at": "server/src/activity.rs:336",
+     "at": "server/src/activity.rs:381",
      "has": "pub fn recover"
     },
     {
@@ -8202,7 +8202,7 @@
      "has": "pub fn activity_delete"
     },
     {
-     "at": "server/src/activity.rs:749",
+     "at": "server/src/activity.rs:855",
      "has": "pub fn delete_all"
     }
    ],
@@ -9145,7 +9145,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:941",
+     "at": "server/src/rules.rs:942",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10118,11 +10118,11 @@
    "text": "Lists take offset (default 0) and limit (default 20, max 100) and return total and next_offset.",
    "impl": [
     {
-     "at": "server/src/activity.rs:446",
+     "at": "server/src/activity.rs:552",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:686",
+     "at": "server/src/activity.rs:792",
      "has": "pub fn page"
     },
     {
@@ -10453,7 +10453,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:731",
+     "at": "server/src/activity.rs:837",
      "has": "pub fn record"
     }
    ],
@@ -10474,7 +10474,7 @@
      "has": "pub fn index"
     },
     {
-     "at": "server/src/activity.rs:436",
+     "at": "server/src/activity.rs:542",
      "has": "pub fn match_expr"
     }
    ],
@@ -10492,11 +10492,11 @@
    "text": "from/to filter on start time.",
    "impl": [
     {
-     "at": "server/src/activity.rs:650",
+     "at": "server/src/activity.rs:756",
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:657",
+     "at": "server/src/activity.rs:763",
      "has": "add(\"a.started_at <= ?\","
     }
    ],
@@ -10518,7 +10518,7 @@
      "has": "pub const KINDS"
     },
     {
-     "at": "server/src/activity.rs:650",
+     "at": "server/src/activity.rs:756",
      "has": "let Some"
     }
    ],
@@ -10535,7 +10535,7 @@
    "text": "names and items filter by tool/activity names and layout item ids.",
    "impl": [
     {
-     "at": "server/src/activity.rs:662",
+     "at": "server/src/activity.rs:768",
      "has": "for (column, list) in [(\"a.name\","
     }
    ],
@@ -10556,7 +10556,7 @@
      "has": "pub const ACTORS"
     },
     {
-     "at": "server/src/activity.rs:650",
+     "at": "server/src/activity.rs:756",
      "has": "let Some"
     }
    ],
@@ -10577,7 +10577,7 @@
      "has": "pub const SOURCES"
     },
     {
-     "at": "server/src/activity.rs:650",
+     "at": "server/src/activity.rs:756",
      "has": "let Some"
     }
    ],
@@ -10598,7 +10598,7 @@
      "has": "pub const STATUSES"
     },
     {
-     "at": "server/src/activity.rs:650",
+     "at": "server/src/activity.rs:756",
      "has": "let Some"
     }
    ],
@@ -10615,7 +10615,7 @@
    "text": "forced filter true/false.",
    "impl": [
     {
-     "at": "server/src/activity.rs:650",
+     "at": "server/src/activity.rs:756",
      "has": "let Some"
     }
    ],
@@ -10632,15 +10632,15 @@
    "text": "sort: newest default, oldest, longest, shortest; relevance with a query.",
    "impl": [
     {
-     "at": "server/src/activity.rs:446",
+     "at": "server/src/activity.rs:552",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:707",
+     "at": "server/src/activity.rs:813",
      "has": "let order"
     },
     {
-     "at": "server/src/activity.rs:456",
+     "at": "server/src/activity.rs:562",
      "has": "None if query.is_some() =>"
     }
    ],
@@ -10658,11 +10658,11 @@
    "text": "Without kind and source engine pastimes are hidden and counted in hidden_idle.",
    "impl": [
     {
-     "at": "server/src/activity.rs:640",
+     "at": "server/src/activity.rs:746",
      "has": "pub const IDLE_ROW"
     },
     {
-     "at": "server/src/activity.rs:693",
+     "at": "server/src/activity.rs:799",
      "has": "let hides"
     }
    ],
@@ -10680,7 +10680,7 @@
    "text": "kind: leisure or source: self brings engine pastimes back.",
    "impl": [
     {
-     "at": "server/src/activity.rs:693",
+     "at": "server/src/activity.rs:799",
      "has": "let hides"
     }
    ],
@@ -10697,7 +10697,7 @@
    "text": "Forced activities always show.",
    "impl": [
     {
-     "at": "server/src/activity.rs:640",
+     "at": "server/src/activity.rs:746",
      "has": "pub const IDLE_ROW"
     }
    ],
@@ -10714,7 +10714,7 @@
    "text": "Lists return the first 300 chars of input and result; the whole comes by id.",
    "impl": [
     {
-     "at": "server/src/activity.rs:491",
+     "at": "server/src/activity.rs:597",
      "has": "fn cut_text"
     },
     {
@@ -10842,7 +10842,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:941",
+     "at": "server/src/rules.rs:942",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -15115,7 +15115,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:1034",
+     "at": "server/src/rules.rs:1035",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -16699,7 +16699,7 @@
    "text": "Needs keep their closing values through 8 closed hours and through computer sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2237",
+     "at": "server/src/body/life.rs:2245",
      "has": "if lnow - last >"
     },
     {
@@ -16873,7 +16873,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:920",
+     "at": "server/src/rules.rs:921",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -16900,7 +16900,7 @@
      "has": "if self.life.running.as_ref().is_some_an"
     },
     {
-     "at": "server/src/body/life.rs:2291",
+     "at": "server/src/body/life.rs:2299",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -17091,7 +17091,7 @@
    "text": "After 24 h of engine idling, the default activity call still shows tools and need activities with the right hidden count.",
    "impl": [
     {
-     "at": "server/src/activity.rs:694",
+     "at": "server/src/activity.rs:800",
      "has": "let hidden_idle"
     }
    ],
@@ -17332,7 +17332,7 @@
      "has": "clock_gap_ms:"
     },
     {
-     "at": "server/src/body/life.rs:2237",
+     "at": "server/src/body/life.rs:2245",
      "has": "if lnow - last >"
     }
    ],
@@ -17592,7 +17592,7 @@
      "has": "deferred ="
     },
     {
-     "at": "server/src/body/life.rs:2252",
+     "at": "server/src/body/life.rs:2260",
      "has": "if act.after == After::JobEnds &&"
     }
    ],
@@ -17627,7 +17627,7 @@
    "text": "A wake turn is skipped while any (non-engine) activity runs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2291",
+     "at": "server/src/body/life.rs:2299",
      "has": "pub(crate) fn life_busy"
     },
     {
@@ -17721,7 +17721,7 @@
      "has": "life_write_ms:"
     },
     {
-     "at": "server/src/body/life.rs:2258",
+     "at": "server/src/body/life.rs:2266",
      "has": "if lnow - self.life.last_write >="
     }
    ],
@@ -17905,7 +17905,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:956",
+     "at": "server/src/rules.rs:957",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18318,7 +18318,7 @@
    "text": "Engine pastimes are hidden from the default activity list.",
    "impl": [
     {
-     "at": "server/src/activity.rs:694",
+     "at": "server/src/activity.rs:800",
      "has": "let hidden_idle"
     }
    ],
