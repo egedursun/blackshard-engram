@@ -299,6 +299,29 @@ describe("a room in the agent's chat", () => {
     expect(screen.getByText(t.chat.talk.room.toLine("Ayşe Kaya, Mert Yıldız"))).toBeInTheDocument();
   });
 
+  test("the room window says so while nothing has been said in the room yet", async () => {
+    const user = userEvent.setup();
+    const v = view();
+    onCommands({ collective_rooms_in: [v], chat_messages: [] });
+    const block: ChatToolBlock = { type: "tool", id: "b3", name: "engram_room_open", input: { add: [{ id: AYSE }] }, status: "done", result: JSON.stringify({ room_id: v.room.id, chat_id: v.room.sessionId, people: [{ id: AYSE, name: "Ayşe Kaya" }] }) };
+    render(<RoomFrame block={block} sessionId={v.room.sessionId} />);
+    await user.click(await screen.findByRole("button", { name: new RegExp(t.chat.talk.room.frame.open) }));
+    expect(await screen.findByText(t.chat.talk.room.frame.empty)).toBeInTheDocument();
+  });
+
+  test("a room that couldn't be loaded still names the people the tool named, and says it couldn't load", async () => {
+    onCommands({
+      collective_rooms_in: () => {
+        throw { code: "unknown", message: "refused" };
+      },
+    });
+    const block: ChatToolBlock = { type: "tool", id: "b4", name: "engram_room_open", input: { add: [{ id: AYSE }, { id: MERT }] }, status: "done", result: JSON.stringify({ room_id: "r".repeat(32), chat_id: "s".repeat(32), people: [{ id: AYSE, name: "Ayşe Kaya" }, { id: MERT, name: "Mert Yıldız" }] }) };
+    render(<RoomFrame block={block} sessionId={"s".repeat(32)} />);
+    expect(await screen.findByText(t.collective.loadFailed.room)).toBeInTheDocument();
+    expect(screen.getByText("Ayşe Kaya")).toBeInTheDocument();
+    expect(screen.getByText("Mert Yıldız")).toBeInTheDocument();
+  });
+
   test("an error block shows nothing", () => {
     const { container } = render(<RoomFrame block={{ type: "tool", id: "b2", name: "engram_room_open", input: {}, status: "error", result: "refused" }} sessionId={"s".repeat(32)} />);
     expect(container.textContent).toBe("");
