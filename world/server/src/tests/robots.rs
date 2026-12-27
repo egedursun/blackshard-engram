@@ -1032,6 +1032,7 @@ async fn every_chore_handed_over_with_robot_true_sends_a_robot_from_its_bay_to_t
     let mut sc = scene(crate::rules::Rules {
         life_pace_permille: 10,
         life_tick_ms: 20,
+        body_sweep_every_ms: 50,
         ..paced(10)
     })
     .await;
@@ -1135,6 +1136,7 @@ async fn a_chore_handed_to_a_robot_is_one_robot_row_linked_to_the_engrams_job_ru
     let sc = scene(crate::rules::Rules {
         life_pace_permille: 10,
         life_tick_ms: 20,
+        body_sweep_every_ms: 50,
         ..paced(10)
     })
     .await;
@@ -1191,6 +1193,7 @@ async fn handing_chores_to_robots_walks_the_engram_to_the_robot_station_once_and
     let mut sc = scene(crate::rules::Rules {
         life_pace_permille: 10,
         life_tick_ms: 20,
+        body_sweep_every_ms: 50,
         ..paced(10)
     })
     .await;

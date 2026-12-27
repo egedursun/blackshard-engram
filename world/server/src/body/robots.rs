@@ -341,10 +341,10 @@ impl Stage {
         if !actor.robot || actor.back.is_some() {
             return;
         }
-        self.errand_cut(aid, now, out);
+        let cut = self.errand_cut(aid, now, out);
         let Some(actor) = self.actors.get(aid) else { return };
         let Some(d) = actor.dock else {
-            self.stop(aid, now, out);
+            self.end_play(aid, cut, now, out);
             if let Some(a) = self.actors.remove(aid) {
                 a.wake.notify_one();
             }
@@ -356,7 +356,7 @@ impl Stage {
             .as_ref()
             .filter(|_| visible)
             .map_or(now, |p| if p.tool { p.first_end } else { p.start }.max(now));
-        self.stop(aid, turn, out);
+        self.end_play(aid, cut, turn, out);
         let arrive = if visible {
             let from = self.actors.get(aid).map(|a| a.origin(now)).unwrap_or(middle);
             let mut path = self.route(from, middle);

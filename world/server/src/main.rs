@@ -75,6 +75,7 @@ async fn main() {
             let (listener, app) = cli::open_server(&host, port, &data, vault::system().as_ref(), RULES, Arc::new(log::Stderr))
                 .await
                 .unwrap_or_else(|(code, detail)| stop(code, Some(detail)));
+            let kept = Arc::clone(&app);
             let served = match acceptor {
                 Some(acceptor) => http::serve_tls(app, listener, acceptor).await,
                 None => http::serve(app, listener).await,
@@ -83,6 +84,7 @@ async fn main() {
             let scheme = if tls.is_some() { "https" } else { "http" };
             println!("Engram World: {scheme}://{addr}");
             let _ = tokio::signal::ctrl_c().await;
+            kept.life_shutdown();
         }
         Some(_) => stop(Code::Usage, None),
     }
