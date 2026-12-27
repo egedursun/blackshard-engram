@@ -56,6 +56,7 @@ describe("head wear and gear meet the body", () => {
   });
 
   it("lays long hair over a backpack, standing, walking and seated against a chair back, and never through it", () => {
+    let checked = 0;
     for (const body of BODIES) {
       const rig = rigOf(body, { hair: hair("long"), extras: [worn("backpack", "green")] });
       const poses = [idlePose(0), walkPose(STRIDE / 3, 1), ...["shell_output", "eat"].flatMap((id) => loopPlaces(move(id), id === "eat" ? "synthesizer_food_1" : "hacker_station_4", body).map((p) => p.pose))];
@@ -63,10 +64,15 @@ describe("head wear and gear meet the body", () => {
       for (const pose of poses) {
         applyPose(rig, pose);
         rig.root.updateMatrixWorld(true);
-        const drape = hang.children.filter((c) => c.name === "body.hair.drape") as THREE.Mesh[];
+        const drape: THREE.Mesh[] = [];
+        hang.traverse((c) => {
+          if (c.name === "body.hair.drape") drape.push(c as THREE.Mesh);
+        });
+        checked += drape.length;
         expect(deepest(drape, on(rig, "chest", /^body\.backpack$/)), body).toBe(0);
       }
     }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("leaves today's looks posed exactly as the move asks", () => {
