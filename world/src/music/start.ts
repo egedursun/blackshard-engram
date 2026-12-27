@@ -32,7 +32,7 @@ export function startMusic(engine: AudioEngine, at: Moment, poll: Poll = pollPac
         const e = env.event;
         if (!ready) continue;
         if (e.type === "activity_state") player.activity(e);
-        else if (e.type === "snapshot") player.activity(e.activity);
+        else if (e.type === "snapshot") player.snapshot(e.activity);
       }
     },
     agent(agent) {

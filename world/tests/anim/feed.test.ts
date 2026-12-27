@@ -177,3 +177,24 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     expect(f.lights.get(BAYS[0])).toBe("docked");
   });
 });
+
+describe("a reconnecting screen sees each robot once", () => {
+  it("a robot walking home is the one that settles, never a second robot already standing in the dock", () => {
+    const f = new Feed(EPOCH);
+    const bay = BAYS[3];
+    const s = spot(bay);
+    const robot = "robot:home";
+    const start = EPOCH + 1000;
+    const path = [spot("robot_station_1").stand, s.lookAt, s.pose];
+    const walk = Math.round((pathOf(path).length / WALK) * 1000);
+    const settle = start + walk;
+    const snap = snapshot(() => true);
+    snap.docks[3] = dock(bay, 3, false, [{ kind: "settle", actor: robot, start: settle, duration_ms: 0, title: null }], [robot]);
+    snap.actors.push({ actor: robot, robot: true, job_id: "j", at: path[0], walking: { actor: robot, path, start, duration_ms: walk, hold_ms: 0, teleport: false }, animation: null, title: null } as never);
+    f.snapshot(snap);
+    const t = f.sec(settle) + 1;
+    expect(f.residentOf(bay)).toBe(robot);
+    expect(f.visible(t).filter((c) => near(c.actor.frameAt(t), s.pose, 0.3)).length).toBe(1);
+  });
+});
+

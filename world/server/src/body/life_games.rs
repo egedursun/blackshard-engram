@@ -69,7 +69,7 @@ fn starts(out: &Out) -> Vec<AnimationStart> {
     out.events
         .iter()
         .filter_map(|e| match e {
-            ServerEvent::AnimationStart(a) => Some(a.clone()),
+            ServerEvent::AnimationStart(a) => Some((**a).clone()),
             _ => None,
         })
         .collect()

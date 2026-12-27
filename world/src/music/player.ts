@@ -28,6 +28,12 @@ export function needleWait(a: Pick<ActivityView, "item" | "started_at" | "at">):
   return Math.max(0, PLAYER.needle * 1000 - ran);
 }
 
+export function playedFor(a: Pick<ActivityView, "item" | "started_at" | "at">): number {
+  if (a.started_at === null) return 0;
+  const ran = Math.max(0, a.at - a.started_at) / 1000;
+  return Math.max(0, ran - (recordSpot(a.item) ? PLAYER.needle : 0));
+}
+
 export function jobCame(agent: Pick<AgentModel, "state" | "group">): boolean {
   return (PLAYER.busy as readonly string[]).includes(agent.state) || agent.group === PLAYER.busyGroup;
 }
@@ -60,13 +66,19 @@ export class MusicPlayer {
       if (!track || track.genre === null) return;
       this.stop();
       const record = recordSpot(a.item);
-      this.play(a.activity_id, track, record ?? this.at, needleWait(a), record !== null);
+      this.play(a.activity_id, track, record ?? this.at, needleWait(a), record !== null, playedFor(a));
       return;
     }
     if (!mine || !this.now) return;
     if (a.status === "done" && this.now.record) this.stop();
     else if (a.status === "done") this.now.done = true;
     else if (a.status === "cut" || a.status === "cancelled") this.stop();
+  }
+
+  snapshot(a: ActivityView | null): void {
+    const ours = a !== null && a.activity === PLAYER.activity && a.activity_id === this.now?.activity;
+    if (this.now && !this.now.done && !ours) this.stop();
+    this.activity(a);
   }
 
   heard(): Heard | null {
@@ -90,10 +102,19 @@ export class MusicPlayer {
     this.now = null;
   }
 
-  private play(activity: number, track: Track, at: Point, wait: number, record: boolean): void {
+  private play(activity: number, track: Track, at: Point, wait: number, record: boolean, from = 0): void {
     const media = this.make();
     media.preload = "auto";
     media.src = musicUrl(track);
+    if (from > 0) {
+      const seek = () => {
+        media.removeEventListener("loadedmetadata", seek);
+        if (Number.isFinite(media.duration) && from >= media.duration) media.pause();
+        else media.currentTime = from;
+      };
+      if (media.readyState >= 1) seek();
+      else media.addEventListener("loadedmetadata", seek);
+    }
     const source = this.engine.source("music", { at });
     source.setScale(0, 0);
     source.attach(media);

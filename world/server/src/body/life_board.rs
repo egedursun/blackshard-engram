@@ -80,6 +80,6 @@ impl Stage {
         }
         p.board = board;
         let shown = p.clone();
-        out.events.push(ServerEvent::AnimationStart(self.start_event(AGENT, &shown)));
+        out.events.push(ServerEvent::AnimationStart(Box::new(self.start_event(AGENT, &shown))));
     }
 }

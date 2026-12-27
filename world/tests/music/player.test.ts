@@ -34,6 +34,34 @@ beforeEach(() => {
 });
 
 describe("the salon music player", () => {
+  it("joins a song where it is when the screen reconnects mid-song, and a snapshot without it stops what was left playing", () => {
+    const { player } = setup();
+    const jazz = playerTracks("jazz")[0];
+    player.snapshot({ ...music(5, "running", jazz.id), started_at: 1_000, at: 91_000 });
+    const media = FakeMedia.made[0];
+    media.duration = 600;
+    media.readyState = 1;
+    media.fire("loadedmetadata");
+    expect(media.currentTime).toBe(90);
+    expect(media.paused).toBe(false);
+    player.snapshot({ ...music(6, "running", "coffee"), activity: "coffee" });
+    expect(player.view().playing).toBeNull();
+    player.activity(music(7, "running", jazz.id));
+    expect(FakeMedia.made[1].currentTime).toBe(0);
+    player.snapshot(null);
+    expect(player.view().playing).toBeNull();
+  });
+
+  it("does not start a song a reconnecting screen would join after its end", () => {
+    const { player } = setup();
+    const jazz = playerTracks("jazz")[0];
+    player.snapshot({ ...music(8, "running", jazz.id), started_at: 0, at: 700_000 });
+    const media = FakeMedia.made[0];
+    media.duration = 600;
+    media.fire("loadedmetadata");
+    expect(media.paused).toBe(true);
+  });
+
   it("plays the track the world chose for the music pastime, from the player itself", () => {
     const { player, engine } = setup();
     const jazz = playerTracks("jazz")[0];

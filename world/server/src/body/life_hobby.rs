@@ -126,7 +126,7 @@ fn every_hobby_walks_to_its_station_lasts_five_to_fifteen_minutes_and_a_maker_le
             .events
             .iter()
             .find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == h.id => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == h.id => Some((**a).clone()),
                 _ => None,
             })
             .unwrap_or_else(|| panic!("{} plays its own move", h.id));
