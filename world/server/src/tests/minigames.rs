@@ -576,6 +576,102 @@ async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_d
     post(&sc, "/api/game/resign", json!({})).await;
 }
 
+fn arrow_stage(v: &Value) -> &Value {
+    &v["event"]["board"]["skill"]["archery"]
+}
+
+fn staged_arrows(v: &Value) -> Vec<Value> {
+    arrow_stage(v)["arrows"].as_array().cloned().unwrap_or_default()
+}
+
+fn pane_arrows(game: &Value) -> Vec<(bool, usize, Value)> {
+    let a = &game["game"]["archery"];
+    let mut out: Vec<(bool, usize, Value)> = Vec::new();
+    for (end, set) in a["sets"].as_array().unwrap().iter().enumerate() {
+        for (who, mine) in [("owner", false), ("engram", true)] {
+            out.extend(set[who].as_array().unwrap().iter().map(|x| (mine, end, x.clone())));
+        }
+    }
+    out.sort_by_key(|(_, _, x)| x["at"].as_i64().unwrap());
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn archery_sends_the_engram_to_the_range_and_puts_every_arrow_on_the_house_target_as_the_game_scored_it() {
+    let mut sc = open().await;
+    let shoot = FakeTool {
+        name: crate::minigames::TOOL.into(),
+        input: json!({ "action": "shoot", "aim": { "x": 0.0, "y": 0.0, "power": 1.0 } }),
+        result: String::new(),
+    };
+    for _ in 0..5 {
+        sc.fake.game_turn(Turn {
+            answer: String::new(),
+            tools: vec![shoot.clone()],
+            ..Turn::default()
+        });
+    }
+    post(&sc, "/api/game", json!({ "kind": "archery", "color": "white" })).await;
+    let owner = json!({ "aim": { "x": 4.0, "y": -3.0, "power": 1.0 } });
+    let (status, first) = post(&sc, "/api/game/move", owner.clone()).await;
+    assert_eq!(status, 200, "{first}");
+    let up =
+        sc.s.until("the engram goes to the archery range once the first arrow starts the match", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME
+        })
+        .await;
+    assert!(up["event"]["item"].as_str().unwrap().starts_with("bow_rack"), "{up}");
+    assert_eq!(up["event"]["board"]["game"], "archery");
+    let stage = arrow_stage(&up);
+    assert_eq!(stage["face_mm"], 1220);
+    assert_eq!(stage["game"], first["game"]["game_id"]);
+    let start = up["event"]["start"].clone();
+    for want in 2..=7usize {
+        let game = pane(&sc).await;
+        if game["game"]["turn"] == "owner" {
+            post(&sc, "/api/game/move", owner.clone()).await;
+        }
+        let seen =
+            sc.s.until("each arrow reaches the house target", |v| {
+                v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME && pane_count(v) >= want
+            })
+            .await;
+        assert_eq!(seen["event"]["start"], start, "the same stand goes on; only the target changes");
+    }
+    let game = pane(&sc).await;
+    let shots = pane_arrows(&game);
+    assert_eq!(shots.len(), 7);
+    let last =
+        sc.s.until("the seventh arrow is staged", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME && pane_count(v) == 7
+        })
+        .await;
+    let staged = staged_arrows(&last);
+    assert_eq!(staged.len(), 7, "the finished end stays on the target until the next end's first arrow lands: {staged:?}");
+    for (k, (mine, end, x)) in shots.iter().enumerate() {
+        let s = &staged[k];
+        assert_eq!(s["index"], k, "{s}");
+        assert_eq!(s["engram"], *mine, "{s}");
+        assert_eq!(s["end"], *end, "{s}");
+        assert_eq!(s["x_mm"].as_i64().unwrap(), (x["x"].as_f64().unwrap() * 10.0).round() as i64, "{s} {x}");
+        assert_eq!(s["y_mm"].as_i64().unwrap(), (x["y"].as_f64().unwrap() * 10.0).round() as i64, "{s} {x}");
+        assert_eq!(s["at"], x["at"]);
+        assert_eq!(s["flight_ms"].as_i64().unwrap(), (x["flight"].as_f64().unwrap() * 1000.0).round() as i64);
+    }
+    assert_eq!(staged.iter().filter(|s| s["end"] == 0).count(), 6);
+    assert_eq!(staged.iter().filter(|s| s["engram"] == true).count(), 3 + usize::from(shots[6].0));
+    assert_eq!(arrow_stage(&last)["next_engram"], game["game"]["turn"] == "engram" && game["game"]["status"] == "playing");
+    post(&sc, "/api/game/resign", json!({})).await;
+    sc.s.until("the engram puts the bow back and leaves once the last arrow has played out", |v| {
+        v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::ARCHERY_GAME
+    })
+    .await;
+}
+
+fn pane_count(v: &Value) -> usize {
+    staged_arrows(v).last().map(|a| a["index"].as_u64().unwrap() as usize + 1).unwrap_or(0)
+}
+
 fn bowl_stage(v: &Value) -> &Value {
     &v["event"]["board"]["skill"]["bowling"]
 }

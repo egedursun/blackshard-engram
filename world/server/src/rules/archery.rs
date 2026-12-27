@@ -48,3 +48,6 @@ pub const WOBBLE_DEG: f64 = 8.0;
 pub const CALIBRATION_ARROW: (f64, f64) = (6.6, 7.4);
 pub const CALIBRATION_OWNER_ARROW: (f64, f64) = (6.8, 8.0);
 pub const SPREAD_CM: (u32, u32) = (17, 17);
+
+pub const STAGE_ENDS: usize = 2;
+pub const PLAYOUT_MS: i64 = 4000;

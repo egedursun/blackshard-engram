@@ -122,6 +122,11 @@ impl Archery {
         self.sets.last().map(|s| s.wind).unwrap_or_else(|| Wind::calm(0))
     }
 
+    pub fn last_at(&self) -> Option<i64> {
+        let ends = self.sets.iter().map(|s| &s.arrows).chain(self.shoot_off.iter());
+        ends.flat_map(|e| e.iter().flatten()).map(|a| a.at).max()
+    }
+
     pub fn arrows(&self) -> usize {
         self.sets.iter().map(|s| s.arrows[0].len() + s.arrows[1].len()).sum::<usize>() + self.shoot_off.as_ref().map(|o| o[0].len() + o[1].len()).unwrap_or(0)
     }

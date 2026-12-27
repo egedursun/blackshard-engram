@@ -19,7 +19,7 @@ export function heldMatrix(s: Solved, h: Held): THREE.Matrix4 {
   const r: Vec3 = h.rot ?? [0, 0, 0];
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], s.heading + r[1], r[2], "YXZ"));
   const k = h.scale ?? 1;
-  return new THREE.Matrix4().compose(pos, q, new THREE.Vector3(k, k, k));
+  return new THREE.Matrix4().compose(pos, q, new THREE.Vector3(k, k * (h.stretch ?? 1), k));
 }
 
 export const HELD_CLOTH = "prop.cloth";

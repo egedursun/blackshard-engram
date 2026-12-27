@@ -267,3 +267,40 @@ pub fn shot_text(a: &Archery) -> String {
 pub fn last_move(game: &Game, a: &Archery) -> Option<(Player, String)> {
     last_arrow(a).map(|(seat, x)| (game.player_at(seat), arrow_text(&x)))
 }
+
+pub fn stage(game: &Game, a: &Archery) -> crate::protocol::ArcheryStage {
+    use crate::protocol::{ArcheryStage, ArrowStage};
+    let owner = game.index_of(Player::Owner);
+    let engram = 1 - owner;
+    let ends: Vec<&[Vec<Arrow>; 2]> = a.sets.iter().map(|s| &s.arrows).chain(a.shoot_off.iter()).collect();
+    let mut shots: Vec<(usize, bool, &Arrow)> = Vec::new();
+    for (end, arrows) in ends.iter().enumerate() {
+        for seat in [owner, engram] {
+            shots.extend(arrows[seat].iter().map(|x| (end, seat == engram, x)));
+        }
+    }
+    shots.sort_by_key(|(_, _, x)| x.at);
+    let keep = ends.len().saturating_sub(crate::rules::archery::STAGE_ENDS);
+    let mm = |cm: f64| (cm * 10.0).round() as i32;
+    ArcheryStage {
+        game: game.id,
+        from: game.created_at,
+        over: a.over() || game.status == crate::minigames::GameStatus::Over,
+        next_engram: matches!(game.status, crate::minigames::GameStatus::Playing | crate::minigames::GameStatus::Ready) && game.turn() == Some(Player::Engram),
+        face_mm: mm(FACE_CM * 2.0),
+        arrows: shots
+            .iter()
+            .enumerate()
+            .filter(|(_, (end, _, _))| *end >= keep)
+            .map(|(index, (end, mine, x))| ArrowStage {
+                engram: *mine,
+                index: index as u32,
+                end: *end as u32,
+                x_mm: mm(x.x),
+                y_mm: mm(x.y),
+                at: x.at,
+                flight_ms: (x.loosed.flight * 1000.0).round().max(0.0) as u32,
+            })
+            .collect(),
+    }
+}

@@ -1,0 +1,156 @@
+import * as THREE from "three";
+import type { Vec3 } from "../../../character/pose";
+import { bowTips } from "../../../items/archery/models";
+import { BOW_STATES, nockAt } from "../../../panel/games/aim/props/bow";
+import { BOW } from "../../../panel/games/aim/props/sizes";
+import { bodyRot } from "../../face";
+import { dirToWorld, solve, toRoot, worldJoint, type Frame, type Held } from "../../frame";
+import { reachTo } from "../private/util";
+
+export const ARCHER = {
+  reach: 0.575,
+  arrowUp: BOW.rest.y + 0.006,
+  grip: [0, -0.03, 0.014] as Vec3,
+  chin: [0, -0.035, 0.075] as Vec3,
+  low: { ahead: 0.22, down: 0.06, out: 0.08, tilt: 0.75 },
+  draw: { back: 0.035, down: 0.04, out: 0.03 },
+  follow: { back: 0.085, out: 0.035, down: 0.02 },
+  elbowBow: [0.25, -1, -0.15] as Vec3,
+  elbowDraw: [-1, 0.12, -0.2] as Vec3,
+  rest: [BOW.rest.x, BOW.rest.y, -0.032] as Vec3,
+  fingers: 0.022,
+};
+
+const A = ARCHER;
+const UP = new THREE.Vector3(0, 1, 0);
+const FULL = BOW.draw - 0.044;
+const TIPS = BOW_STATES.map((k) => bowTips(k));
+
+export function basis(dir: THREE.Vector3): THREE.Quaternion {
+  const z = dir.clone().negate();
+  const y = UP.clone().sub(z.clone().multiplyScalar(UP.dot(z))).normalize();
+  const x = y.clone().cross(z);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+export function v3(p: THREE.Vector3): Vec3 {
+  return [p.x, p.y, p.z];
+}
+
+export type BowPose = { origin: THREE.Vector3; q: THREE.Quaternion; nock: THREE.Vector3; draw: number };
+
+export function stateOf(draw: number): number {
+  let best = 0;
+  BOW_STATES.forEach((k, i) => {
+    if (Math.abs(k - draw) < Math.abs(BOW_STATES[best] - draw)) best = i;
+  });
+  return best;
+}
+
+export function drawOf(nock: THREE.Vector3): number {
+  return THREE.MathUtils.clamp((nock.z - BOW.brace) / (FULL - BOW.brace), 0, 1);
+}
+
+export function bowWorld(b: BowPose, local: Vec3 | THREE.Vector3): THREE.Vector3 {
+  const v = Array.isArray(local) ? new THREE.Vector3(...local) : local.clone();
+  return v.applyQuaternion(b.q).add(b.origin);
+}
+
+export function braced(origin: THREE.Vector3, q: THREE.Quaternion): BowPose {
+  return { origin, q, nock: nockAt(0), draw: 0 };
+}
+
+export function originFor(palm: Vec3, q: THREE.Quaternion): THREE.Vector3 {
+  return new THREE.Vector3(...palm).sub(new THREE.Vector3(...A.grip).applyQuaternion(q));
+}
+
+export function bowHeld(f: Pick<Frame, "heading">, b: BowPose, strung: boolean, opacity = 1): Held[] {
+  const k = stateOf(b.draw);
+  const out: Held[] = [{ kind: `recurve.${k}`, hand: null, opacity, at: v3(b.origin), rot: bodyRot({ at: v3(b.origin), quat: b.q, grip: v3(b.origin) }, f.heading) }];
+  const nock = bowWorld(b, strung ? b.nock : nockAt(0));
+  for (const tip of TIPS[k]) {
+    const a = bowWorld(b, tip);
+    const d = nock.clone().sub(a);
+    const len = d.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize());
+    const mid = a.clone().addScaledVector(d, 0.5);
+    out.push({ kind: "bow.string", hand: null, opacity, at: v3(mid), rot: bodyRot({ at: v3(mid), quat: q, grip: v3(mid) }, f.heading), stretch: len });
+  }
+  return out;
+}
+
+export function arrowHeld(f: Pick<Frame, "heading">, nock: THREE.Vector3, dir: THREE.Vector3, opacity = 1): Held {
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().normalize());
+  return { kind: "arrow.engram", hand: null, opacity, at: v3(nock), rot: bodyRot({ at: v3(nock), quat: q, grip: v3(nock) }, f.heading) };
+}
+
+export function nockedArrow(f: Pick<Frame, "heading">, b: BowPose, opacity = 1): Held {
+  const nock = bowWorld(b, b.nock);
+  const rest = bowWorld(b, A.rest);
+  return arrowHeld(f, nock, rest.sub(nock), opacity);
+}
+
+export function localDir(f: Pick<Frame, "heading">, world: THREE.Vector3): Vec3 {
+  const c = Math.cos(f.heading);
+  const s = Math.sin(f.heading);
+  return [world.x * c - world.z * s, world.y, world.x * s + world.z * c];
+}
+
+export type Aim = { chin: THREE.Vector3; dir: THREE.Vector3; side: THREE.Vector3; shoulderL: THREE.Vector3; hips: THREE.Vector3 };
+
+export function aimOf(f: Frame, target: Vec3): Aim {
+  const s = solve({ ...f, hands: {} });
+  const chin = worldJoint(s, "head", A.chin);
+  const dir = new THREE.Vector3(...target).sub(chin).normalize();
+  const side = dir.clone().cross(UP).normalize();
+  return { chin, dir, side, shoulderL: worldJoint(s, "upperArm.L"), hips: worldJoint(s, "hips") };
+}
+
+function along(a: Aim): THREE.Vector3 {
+  const base = a.chin.clone().addScaledVector(UP, -A.arrowUp);
+  const from = base.clone().sub(a.shoulderL);
+  const bq = from.dot(a.dir);
+  const t = -bq + Math.sqrt(Math.max(0, bq * bq - (from.lengthSq() - A.reach * A.reach)));
+  return base.addScaledVector(a.dir, t);
+}
+
+export function aimedBow(a: Aim, raise: number, draw: number): BowPose {
+  const k = THREE.MathUtils.smoothstep(raise, 0, 1);
+  const L = A.low;
+  const low = a.hips.clone().addScaledVector(a.dir, L.ahead).addScaledVector(UP, -L.down).addScaledVector(a.side, L.out);
+  const origin = low.lerp(along(a), k);
+  const lowDir = a.dir.clone().addScaledVector(UP, -L.tilt).normalize();
+  const q = basis(lowDir).slerp(basis(a.dir), k);
+  const anchor = a.chin.clone().sub(origin).applyQuaternion(q.clone().invert());
+  const nock = nockAt(0).lerp(anchor, k * THREE.MathUtils.clamp(draw, 0, 1));
+  return { origin, q, nock, draw: drawOf(nock) };
+}
+
+export function holdBow(f: Frame, b: BowPose, w = 1): Frame {
+  const palm = bowWorld(b, A.grip);
+  reachTo(f, "L", v3(palm), w, { elbow: A.elbowBow, wrist: [0.3, 0.2, -0.9] });
+  return f;
+}
+
+export function drawHand(f: Frame, a: Aim, b: BowPose, back = 0, w = 1): Frame {
+  const nock = bowWorld(b, b.nock);
+  const D = A.draw;
+  const F = A.follow;
+  const p = nock
+    .clone()
+    .addScaledVector(a.dir, -D.back - F.back * back)
+    .addScaledVector(UP, -D.down - F.down * back)
+    .addScaledVector(a.side, D.out + F.out * back);
+  reachTo(f, "R", v3(p), w, { elbow: A.elbowDraw, wrist: [0, 0.4, 0.9] });
+  return f;
+}
+
+export function toLocal(f: Pick<Frame, "x" | "y" | "heading">, p: THREE.Vector3): Vec3 {
+  return toRoot(f, v3(p));
+}
+
+export function upright(f: Pick<Frame, "heading">, lean: number): THREE.Quaternion {
+  const fwd = new THREE.Vector3(...dirToWorld(f.heading, [0, 0, 1]));
+  const yaw = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), fwd);
+  return yaw.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -lean));
+}
