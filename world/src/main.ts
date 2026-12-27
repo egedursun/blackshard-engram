@@ -40,7 +40,7 @@ import { Bus } from "./live/bus";
 import { honourMotion, storeOf } from "./live/motion";
 import { LiveState } from "./live/state";
 import { WorldViewModel } from "./live/view";
-import { GAME_CANVAS_EVENT, watchFocus, watchVisibility, type GameCanvas } from "./live/visibility";
+import { watchFocus, watchVisibility } from "./live/visibility";
 import { liveMode } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
@@ -416,10 +416,6 @@ for (const type of ["pointerdown", "pointermove", "wheel", "dblclick"]) canvas.a
 window.addEventListener("keydown", wake);
 window.addEventListener("resize", wake);
 document.addEventListener(SCENE_INSET_EVENT, wake);
-window.addEventListener(GAME_CANVAS_EVENT, (e) => {
-  const d = (e as CustomEvent<GameCanvas>).detail;
-  loop.setYield(!d?.open ? "none" : d.busy ? "hold" : "cap");
-});
 media.addEventListener?.("change", wake);
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;

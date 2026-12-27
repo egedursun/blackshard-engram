@@ -6,7 +6,6 @@ export const HOST = {
   envBlur: 0.04,
   envIntensity: 0.35,
   maxStep: 0.05,
-  calmMs: 600,
 };
 
 export const SOUND = {
