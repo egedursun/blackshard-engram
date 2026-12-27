@@ -93,7 +93,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 
 ### İçki ve sarhoşluk
 
-Engramın kendi istediği içkiler (bardan, şarap köşesinden ya da bir puroyla) onu çakırkeyif, sarhoş ya da zil zurna sarhoş yapabilir. Evrenin seçtiği oyalanmalar asla yapmaz. Her düzey son içkiden 15 dakika sonra bir basamak azalır; tek etkileri daha yavaş bir yürüyüş (düzey başına yüzde 5) ve engrama kendisi hakkında söylenenlere eklenen "Çakırkeyfim." gibi bir satırdır.
+Bardan, şarap köşesinden ya da bir puroyla içilen içkiler engramı çakırkeyif, sarhoş ya da zil zurna sarhoş yapabilir; içkiyi kendisi istemiş ya da evren oyalanma olarak seçmiş olsun, fark etmez. Her düzey son içkiden 15 dakika sonra bir basamak azalır; tek etkileri daha yavaş bir yürüyüş (düzey başına yüzde 5) ve engrama kendisi hakkında söylenenlere eklenen "Çakırkeyfim." gibi bir satırdır.
 
 ### Uyanma ve sessiz saatler
 

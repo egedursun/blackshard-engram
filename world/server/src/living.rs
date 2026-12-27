@@ -592,10 +592,12 @@ impl App {
             (settings, stored, drinks, shelf, worked, watched, works)
         };
         let ids = Arc::clone(&self.life_ids);
-        let bearded = self.bearded(world);
+        let look = self.look_of(world);
+        let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
             st.life.bearded = bearded;
+            st.life.look = Some(look);
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
@@ -643,10 +645,12 @@ impl App {
                 }
             }
         }
-        let bearded = self.bearded(world);
+        let look = self.look_of(world);
+        let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         self.with_stage(world, |st, out| {
             st.life.bearded = bearded;
+            st.life.look = Some(look);
             st.life.held = held;
             st.life_tick(
                 &Tick {

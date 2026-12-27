@@ -1405,24 +1405,22 @@ async fn every_glass_of_wine_raises_the_level_in_the_note_a_reloaded_world_remem
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engines_own() {
+async fn a_reloaded_world_counts_the_engines_wine_like_the_wine_the_clone_chose() {
     let sc = scene(lively(1000, 10)).await;
     quiet(&sc).await;
     let now = now_ms();
-    for k in 0..3 {
-        seed(&sc, "wine", crate::rules::SELF_SOURCE, false, true, now - 200_000 + k * 40_000);
-    }
-    sc.w.app.body.guard().remove(&sc.world);
     let note = |n: &Value| n["note"].as_str().unwrap().to_string();
+    seed(&sc, "wine", crate::rules::SELF_SOURCE, false, true, now - 60_000);
+    sc.w.app.body.guard().remove(&sc.world);
     let first = Fake::job("trigger", owner());
-    let sober = note(&sc.fake.job_start(&first).await.unwrap());
-    assert!(!sober.contains("Çakırkeyfim.") && !sober.contains("arhoşum."), "{sober}");
+    let engine = note(&sc.fake.job_start(&first).await.unwrap());
+    assert!(engine.contains("\nÇakırkeyfim.\n"), "the engine's glass counts after a reload: {engine}");
     sc.fake.job_end(&first, "done", "").await.unwrap();
-    seed(&sc, "wine", "trigger", false, false, now - 60_000);
+    seed(&sc, "wine", "trigger", false, false, now - 50_000);
     sc.w.app.body.guard().remove(&sc.world);
     let second = Fake::job("trigger", owner());
-    let tipsy = note(&sc.fake.job_start(&second).await.unwrap());
-    assert!(tipsy.contains("\nÇakırkeyfim.\n"), "{tipsy}");
+    let both = note(&sc.fake.job_start(&second).await.unwrap());
+    assert!(both.contains("\nSarhoşum.\n"), "the clone's glass adds to it the same way: {both}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 
