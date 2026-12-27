@@ -272,7 +272,8 @@ impl Stage {
                 call_id: None,
                 job: None,
                 copy: None,
-                seat: Some(e.copy.id.as_str()),
+                seat: None,
+                item: Some(e.copy.id.as_str()),
                 start: at,
                 first_end: end,
                 exit_ms: self.rules.pace_permille as i64 * timing.exit_ms / 1000,
@@ -1004,6 +1005,41 @@ mod tests {
             st.life.queue.iter().map(|a| (a.kind.name, a.after)).collect::<Vec<_>>()
         );
         assert!(out.life.contains(&LifeWrite::Chore("dishes")), "and the dishes are done");
+    }
+
+    fn shown(st: &Stage, actor: &str, now: i64) -> Option<AnimationStart> {
+        let (actors, _, _, _) = st.view(now);
+        actors.into_iter().find(|v| v.actor == actor).and_then(|v| v.animation)
+    }
+
+    #[test]
+    fn a_screen_that_reconnects_while_the_engram_does_a_chore_or_an_activity_sees_the_same_move_item_and_length() {
+        for name in ["dishes", "make_bed", "tv", "read", "coffee", "lounge", "pool"] {
+            let mut st = living();
+            let mut out = Out::default();
+            ask(&mut st, name, 1_000, &mut out);
+            let anim = life::anim_of(name, st.life.running.as_ref().and_then(|a| a.variant));
+            let (live, out) = until_started(&mut st, out, 2_000, crate::rules::AGENT, &anim);
+            assert!(live.item.is_some(), "{name} plays at its item");
+            let rival = out.events.iter().find_map(|e| match e {
+                ServerEvent::AnimationStart(a) if a.actor.starts_with(ROBOT_PREFIX) && a.animation == life::robot_anim(name) => Some(a.clone()),
+                _ => None,
+            });
+            let mid = live.start + live.first_cycle_ms / 2;
+            let mut t = live.start;
+            while t < mid {
+                t = (t + 1_000).min(mid);
+                st.life_tick(&tick(t), &mut Out::default());
+            }
+            assert_eq!(
+                shown(&st, crate::rules::AGENT, mid),
+                Some(live.clone()),
+                "{name}: the snapshot repeats the engram's move"
+            );
+            if let Some(r) = rival {
+                assert_eq!(shown(&st, &r.actor, mid), Some(r), "{name}: and the robot playing against it");
+            }
+        }
     }
 
     #[test]
