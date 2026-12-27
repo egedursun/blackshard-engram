@@ -30,7 +30,7 @@ describe("timing table (spec 16)", () => {
     const by = (s: string) => EK_B.filter((l) => l.section === s).length;
     expect(by("B.0")).toBe(18);
     expect(EK_B.filter((l) => l.group === "activity")).toHaveLength(13);
-    expect(EK_B.filter((l) => l.group === "idle_time")).toHaveLength(85);
+    expect(EK_B.filter((l) => l.group === "idle_time")).toHaveLength(86);
     expect(EK_B.filter((l) => l.group === "chore")).toHaveLength(12);
     expect(EK_B.filter((l) => l.group === "tool")).toHaveLength(106);
     expect(EK_B.filter((l) => l.group === "robot")).toHaveLength(8);

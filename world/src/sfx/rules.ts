@@ -216,6 +216,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   handheld: [once("cushion-sit", "enter", 2.2, 0.35), every("handheld-game", [2.8, 5], 0.2, 0.6, "handheld-press")],
   read: [once("cushion-sit", "enter", 5.2, 0.35), pages, close],
   "read.bed": [once("sheets", "enter", 4.2, 0.3), pages, close],
+  "music.record_shelf": [once("paper", "enter", 1.0, 0.3), once("button", "enter", 3.55, 0.3), once("cushion-sit", "enter", 7.25, 0.35), rise, once("paper", "exit", 5.0, 0.3)],
   wine: [once("pour-glass", "enter", 4.4, 0.38), sips, once("glass-set", "exit", 6.8, 0.32)],
   wardrobe: [once("wardrobe", "enter", 0.83, 0.38), once("wardrobe", "exit", 1.74, 0.38)],
   aquarium: [every("fish-food", [5, 8], 0.28, 1.5)],

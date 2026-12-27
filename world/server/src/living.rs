@@ -441,6 +441,7 @@ fn told_of(d: &LifeDone) -> Told {
         variant: d.variant.clone(),
         shown: d.shown.clone(),
         book: d.book.clone(),
+        copy: d.copy.clone(),
     }
 }
 
@@ -755,6 +756,7 @@ impl App {
                         variant: a.variant.map(str::to_string),
                         shown: None,
                         book: a.book.as_ref().map(crate::books::Reading::stored),
+                        copy: a.copy.map(|c| c.id.clone()),
                     }),
                 ),
                 None => (None, None),

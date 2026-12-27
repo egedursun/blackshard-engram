@@ -981,9 +981,12 @@ impl Stage {
     }
 
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
-        let exit = anims::timing(&life::anim_of(act.kind.name, act.variant)).exit_ms;
+        let exit = anims::timing(&life::act_anim(act.kind.name, act.variant, act.copy)).exit_ms;
         if cut && !crate::cinema::is_watch(act.kind.name) {
-            self.scaled(anims::cut_ms(&life::anim_of(act.kind.name, act.variant), self.rules.exit_cut_ms as i64))
+            self.scaled(anims::cut_ms(
+                &life::act_anim(act.kind.name, act.variant, act.copy),
+                self.rules.exit_cut_ms as i64,
+            ))
         } else {
             self.scaled(exit)
         }
@@ -1034,7 +1037,7 @@ impl Stage {
             },
             activity: act.kind.name,
             variant: act.variant,
-            item: life::item_of(act.kind.name, act.variant),
+            item: life::log_item(act.kind.name, act.variant, act.copy),
             copy: act.copy.map(|c| c.id.as_str()),
             planned_ms: act.planned_ms,
             status,
@@ -1079,7 +1082,7 @@ impl Stage {
             activity: act.kind.name.to_string(),
             variant: act.variant.map(str::to_string),
             leisure: act.kind.class == Class::Leisure,
-            animation: life::anim_of(act.kind.name, act.variant),
+            animation: life::act_anim(act.kind.name, act.variant, act.copy),
             status,
             item: act.copy.map(|c| c.id.clone()),
             stops: act.stops.clone(),
@@ -1295,7 +1298,7 @@ impl Stage {
             .map(games::screen)
             .or_else(|| act.watch.as_ref().and_then(crate::cinema::screen_show));
         let shown = act.show.clone().or(screen);
-        let anim = life::anim_of(act.kind.name, act.variant);
+        let anim = life::act_anim(act.kind.name, act.variant, act.copy);
         let timing = anims::timing(&anim);
         let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
@@ -3041,6 +3044,51 @@ mod tests {
     }
 
     #[test]
+    fn music_asked_near_the_music_room_picks_a_record_at_the_shelf_and_listens_in_the_chair() {
+        use crate::rules::music::{CHAIR, RECORD, RECORD_MOVE};
+        let mut st = stage(quiet());
+        st.life.settings.forced_below = 0;
+        let shelf = house().copies_of(RECORD).next().unwrap();
+        let chair = house().copies_of(CHAIR).next().unwrap();
+        let mut out = Out::default();
+        st.place(AGENT, point(chair.stand), 0, &mut out);
+        let kind = life::kind(life::MUSIC).unwrap();
+        request(
+            &mut st,
+            "job-1",
+            Request {
+                kind,
+                variant: Some("jazz"),
+                minutes: None,
+                book: None,
+                wear: None,
+                game: None,
+                watch: None,
+            },
+            0,
+            &mut out,
+        );
+        let act = music_act(&st);
+        assert_eq!(act.copy.map(|c| c.id.as_str()), Some(shelf.id.as_str()));
+        assert_eq!(act.stops, vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
+        let mut events = out.events.clone();
+        events.extend(run(&mut st, 0, 30_000, 500, None));
+        let started = events.iter().find_map(|e| match e {
+            ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == RECORD_MOVE => Some(a.clone()),
+            _ => None,
+        });
+        assert_eq!(started.and_then(|a| a.item), Some(shelf.id.clone()));
+        let running = events.iter().find_map(|e| match e {
+            ServerEvent::ActivityState(a) if a.activity == life::MUSIC && a.status == LifeStatus::Running => Some(a.clone()),
+            _ => None,
+        });
+        let running = running.unwrap();
+        assert_eq!(running.animation, RECORD_MOVE);
+        assert_eq!(running.item.as_deref(), Some(shelf.id.as_str()));
+        assert!(crate::music::track(running.variant.as_deref().unwrap()).is_some_and(|t| t.genre.as_deref() == Some("jazz")));
+    }
+
+    #[test]
     fn music_the_engine_starts_by_itself_still_plays_a_catalogue_track() {
         let mut st = stage(quiet());
         let kind = life::kind(life::MUSIC).unwrap();
@@ -3452,7 +3500,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x039c_3290_6465_298a;
+    const SEEDED_DAY: u64 = 0x8664_ac9c_5718_849e;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

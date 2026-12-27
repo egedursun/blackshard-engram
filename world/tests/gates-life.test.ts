@@ -19,6 +19,7 @@ const PASTIMES: [string, string, string][] = [
   ["handheld", "armchair", "Tekli koltuk"],
   ["read", "bookshelf", "Kitaplık"],
   ["read.bed", "bed", "Yatak"],
+  ["music.record_shelf", "record_shelf", "Plak rafı"],
   ["wine", "wine_corner", "Şarap köşesi"],
   ["wardrobe", "wardrobe", "Gardırop"],
   ["mirror", "mirror", "Boy aynası"],
@@ -145,7 +146,7 @@ describe("the shape of an activity (spec 7.4)", () => {
 
   it("keeps a held plate, glass, book or cup with the character while it moves", () => {
     const kinds = new Set<string>();
-    for (const id of ["eat", "drink", "coffee", "read", "wine"]) {
+    for (const id of ["eat", "drink", "coffee", "read", "wine", "music.record_shelf"]) {
       const m = move(id);
       const run = runFor(m, copiesOf(m.item!)[0].id, { loops: 1 });
       const layer = heldLayer();
