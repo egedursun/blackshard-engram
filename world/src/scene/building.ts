@@ -94,7 +94,7 @@ const RUG_SPOTS: RugSpot[] = [
   rug("okculuk", [0.36, 3.1, 10.13, 5.81], "turf", 0.06, "runner"),
   rug("okculuk", [0.36, 6.13, 10.13, 8.84], "turf", 0.06, "runner"),
   rug("okculuk", [0.36, 9.16, 10.13, 11.88], "turf", 0.06, "runner"),
-  rug("okculuk", [10.17, 2.98, 10.23, 12.0], "line", 0, "mark"),
+  rug("okculuk", [10.17, 2.98, 10.23, 12.0], "typing", 0, "mark"),
   { room: "lab", box: [3.41, 2.23, 10.51, 3.73], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
   rug("ayrilmis_1", [2.62, 4.04, 5.62, 6.04], "bar", 0.18),
   rug("ayrilmis_2", [3.27, 4.04, 6.27, 6.04], "bar", 0.18),

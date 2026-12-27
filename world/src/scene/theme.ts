@@ -211,8 +211,7 @@ export const RUG_TONES = {
   felt: { color: "#a493b8", inner: "#b8aac8" },
   mat: { color: "#8fa6c9", inner: "#a5b9d6" },
   terrace: { color: "#d9a184", inner: "#e6b89c" },
-  turf: { color: "#7a9a6a", inner: "#86a676" },
-  line: { color: "#f4f4ef", inner: "#f4f4ef" },
+  turf: { color: "#7a9a6a", inner: "#7a9a6a" },
 };
 
 export const LIGHTS = {
