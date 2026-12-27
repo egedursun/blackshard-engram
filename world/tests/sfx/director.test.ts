@@ -7,7 +7,7 @@ import { house } from "../../src/house";
 import { doorInfos } from "../../src/scene/building";
 import { SFX_CATALOGUE, SFX_CATEGORIES } from "../../src/sfx/catalogue";
 import { cueSounds, cuesFor, surfaceAt, type Seen } from "../../src/sfx/director";
-import { DOORS, HOUSE_HUM, ITEM_BEDS, OUTDOOR, ROOM_TONES, SFX, STEPS } from "../../src/sfx/rules";
+import { DOORS, HOUSE_HUM, ITEM_BEDS, OUTDOOR, ROOM_TONES, SFX, STEPS, WATCH } from "../../src/sfx/rules";
 import { seenOf } from "../../src/sfx/start";
 import { throwTimes } from "../../src/anim/kits/gameroom/darts";
 import { scriptOf } from "../../src/anim/kits/gameroom/pool";
@@ -333,6 +333,19 @@ describe("doors and ambience", () => {
       r.advance(10_000);
       expect(r.director.view().ranged, item.id).not.toContain(b.sound);
     }
+  });
+
+  it("plays a watched game cue only near its source, spatial and muffled from outside its room", async () => {
+    const r = sfxRig("noon");
+    const alley = house.rooms.bowling;
+    const lane = { x: alley.x + alley.w / 2, z: alley.y + alley.h / 2 };
+    await warm(r.bank, ["bowling-roll"]);
+    r.engine.listen(lane.x + WATCH.reach * REACH.wake + 2, lane.z, HEARING.nearWidth);
+    expect(r.player.once("bowling-roll", lane, 0.3, undefined, undefined, WATCH.reach)).toBe(false);
+    expect(r.played()).not.toContain("bowling-roll");
+    r.engine.listen(lane.x, lane.z, HEARING.nearWidth);
+    expect(r.player.once("bowling-roll", lane, 0.3, undefined, undefined, WATCH.reach)).toBe(true);
+    expect(r.played()).toContain("bowling-roll");
   });
 
   it("lowers its beds under the clone's voice and brings them back after", async () => {

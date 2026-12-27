@@ -591,10 +591,14 @@ impl App {
         if !self.is_open(world) || !self.has_stage(world) {
             return;
         }
-        let live = store::live(&self.db(), world).ok().flatten();
+        let current = store::live(&self.db(), world).ok().flatten();
+        let live = match current {
+            Some(g) => Some(g),
+            None => finishing(&self.db(), world, now_ms()),
+        };
         let want = live
             .as_ref()
-            .filter(|g| !g.kind.skill() || matches!(g.kind, GameKind::Darts | GameKind::Pool))
+            .filter(|g| !g.kind.skill() || crate::life::skill_staged(g.kind.as_str()))
             .map(facts::board_view);
         let seated = live.as_ref().is_some_and(|g| !matches!(&g.pause, Some(Pause { by: PauseBy::Need, .. })));
         if want.is_some() {
@@ -819,6 +823,14 @@ impl App {
         }
         self.after_turn(conversation);
     }
+}
+
+fn finishing(conn: &Connection, world: i64, now: i64) -> Option<Game> {
+    store::latest(conn, world).ok().flatten().filter(|g| {
+        g.status == GameStatus::Over
+            && crate::life::skill_staged(g.kind.as_str())
+            && g.board.busy_until().is_some_and(|b| now < b + crate::rules::minigames::STAGE_LINGER_MS)
+    })
 }
 
 fn roll_for(g: &mut Game) {

@@ -169,19 +169,20 @@ export class Player {
     this.time = now;
   }
 
-  once(sound: string, at: Point | null, level: number, rate?: number, dur?: number): boolean {
+  once(sound: string, at: Point | null, level: number, rate?: number, dur?: number, reach?: number): boolean {
+    if (at && reach !== undefined && !inReach(this.engine.listenerAt(), { at, reach }, false)) return false;
     const buffer = this.bank.ready(sound);
-    if (buffer) return this.sound(sound, buffer, at, level, rate, dur);
+    if (buffer) return this.sound(sound, buffer, at, level, rate, dur, reach);
     if (this.bank.failed(sound) || !soundById(sound)) return true;
     const asked = this.time;
     void this.bank.load(sound).then((b) => {
-      if (b && this.time - asked <= SFX.lateSeconds) this.sound(sound, b, at, level, rate, dur);
+      if (b && this.time - asked <= SFX.lateSeconds) this.sound(sound, b, at, level, rate, dur, reach);
     });
     return true;
   }
 
-  private sound(sound: string, buffer: AudioBuffer, at: Point | null, level: number, rate?: number, dur?: number): boolean {
-    const made = this.start(sound, buffer, at, false, rate);
+  private sound(sound: string, buffer: AudioBuffer, at: Point | null, level: number, rate?: number, dur?: number, reach?: number): boolean {
+    const made = this.start(sound, buffer, at, false, rate, reach);
     if (!made) return true;
     made.source.setScale(level * trimOf(sound), 0);
     if (dur !== undefined && dur < buffer.duration / (rate ?? 1))
@@ -549,7 +550,7 @@ export class SfxDirector {
     if (!w) return;
     const { read, hits } = w(s, p.fx, t.watched);
     t.watched = [read, ...t.watched].slice(0, 2);
-    for (const h of hits) this.cue({ sounds: h.sounds, layer: [], gain: h.gain }, t, at);
+    for (const h of hits) this.cue({ sounds: h.sounds, layer: [], gain: h.gain }, t, at, WATCH.reach);
   }
 
   private onceCue(t: Track, c: Once, phase: When, at: Point, now: number): void {
@@ -558,9 +559,9 @@ export class SfxDirector {
     this.cue(c, t, at);
   }
 
-  private cue(c: Pick<Once, "sounds" | "layer" | "gain">, t: Track, at: Point): void {
-    this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck);
-    for (const l of c.layer) this.player.once(l, at, c.gain * this.duck);
+  private cue(c: Pick<Once, "sounds" | "layer" | "gain">, t: Track, at: Point, reach?: number): void {
+    this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck, undefined, undefined, reach);
+    for (const l of c.layer) this.player.once(l, at, c.gain * this.duck, undefined, undefined, reach);
   }
 
   private everyCue(t: Track, c: Every, phase: When, at: Point, now: number): void {
