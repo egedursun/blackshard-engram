@@ -123,15 +123,17 @@ pub const BOARD_GAME: &str = "board_game";
 pub const DARTS_GAME: &str = "darts_game";
 pub const POOL_GAME: &str = "pool_game";
 pub const BOWLING_GAME: &str = "bowling_game";
+pub const ARCHERY_GAME: &str = "archery_game";
 
-pub const STAGED: [(&str, &str); 4] = [
+pub const STAGED: [(&str, &str); 5] = [
     (BOARD_GAME, "chess_table"),
     (DARTS_GAME, "dartboard"),
     (POOL_GAME, "pool_table"),
     (BOWLING_GAME, "bowling_lane"),
+    (ARCHERY_GAME, "bow_rack"),
 ];
 
-pub const STAGED_GAMES: [(&str, &str); 3] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME)];
+pub const STAGED_GAMES: [(&str, &str); 4] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME), ("archery", ARCHERY_GAME)];
 
 pub fn staged_for(game: &str) -> &'static str {
     STAGED_GAMES.iter().find(|(g, _)| *g == game).map(|(_, a)| *a).unwrap_or(BOARD_GAME)

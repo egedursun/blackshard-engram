@@ -1026,6 +1026,14 @@
       ]
     },
     {
+      "name": "archery_game",
+      "table": "staged",
+      "item": "bow_rack",
+      "moves": [
+        "archery_game"
+      ]
+    },
+    {
       "name": "dishes",
       "table": "chore",
       "item": "kitchen_sink",

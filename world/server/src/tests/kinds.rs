@@ -201,9 +201,13 @@ fn every_kind_named_in_a_list_is_in_the_table() {
     ];
     let mut stray = Vec::new();
     for (list, names) in &lists {
+        let mut seen = BTreeSet::new();
         for name in names {
             if !known(name) {
                 stray.push(format!("{list} names `{name}`, which is not a kind in life::kinds()"));
+            }
+            if !seen.insert(*name) {
+                stray.push(format!("{list} names `{name}` twice"));
             }
         }
     }

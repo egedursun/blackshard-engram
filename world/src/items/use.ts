@@ -24,6 +24,7 @@ export const USE: Record<string, UseSide | null> = {
   bench: { face: ON },
   bookshelf: { face: FRONT, ahead: "shelf.books", at: "enter" },
   bowling_lane: { face: FRONT, ahead: "rug.lane.bed" },
+  bow_rack: { face: FRONT, ahead: "archery.rack.rail", at: "enter" },
   chess_table: null,
   cigar_chair: { face: ON, behind: "cigar_chair.back" },
   cleaning_closet: { face: FRONT, ahead: "closet.back", at: "enter" },

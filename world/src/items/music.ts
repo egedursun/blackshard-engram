@@ -228,7 +228,7 @@ export const HARP = {
   tilt: 0.14,
   roll: 0.2,
   play: { low: 38, first: 6, last: 17, height: 0.86, margin: 0.06 },
-  mat: { half: 0.26, back: -0.5, front: 0.46, h: 0.012, edge: 0.03, gap: 0.003 },
+  mat: { half: 0.26, back: -0.5, front: 0.46, h: 0.016, edge: 0.03, gap: 0.003 },
 }
 
 function neckCurve(z: number): number {

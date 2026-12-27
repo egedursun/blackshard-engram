@@ -368,6 +368,30 @@ pub struct SkillStage {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub bowling: Option<Box<BowlStage>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub archery: Option<Box<ArcheryStage>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ArcheryStage {
+    pub game: i64,
+    pub from: i64,
+    pub over: bool,
+    pub next_engram: bool,
+    pub face_mm: i32,
+    pub arrows: Vec<ArrowStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ArrowStage {
+    pub engram: bool,
+    pub index: u32,
+    pub end: u32,
+    pub x_mm: i32,
+    pub y_mm: i32,
+    pub at: i64,
+    pub flight_ms: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
