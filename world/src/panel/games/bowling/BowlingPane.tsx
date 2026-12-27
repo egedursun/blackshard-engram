@@ -27,7 +27,7 @@ type Props = { game: GameView; view: BowlingView; name: string };
 type Toast = { text: string; sub?: string; tone: Tone; big: boolean };
 
 function rollOf(r: RollView): Roll {
-  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before };
+  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before, routine: r.routine_ms / 1000 };
 }
 
 export function calloutFor(r: RollView, w: BowlWords, note: string | null): Toast {

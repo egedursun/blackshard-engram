@@ -156,7 +156,8 @@ const lateItems = loadLateItems()
       focused = focusView(opts.focus);
       focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
     }
-    loop.wake();
+    if (opts.frozenAt === null) loop.wake();
+    else render();
     return import("./cinema/stage").then((m) => {
       const c = m.mountCinema();
       if (!c) return;

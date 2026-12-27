@@ -587,15 +587,92 @@ async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_d
     assert!(pool["shot"]["frames"].as_array().unwrap().len() > 5);
     assert_eq!(pool["width_mm"], 2240);
     post(&sc, "/api/game/resign", json!({})).await;
+}
+
+fn bowl_stage(v: &Value) -> &Value {
+    &v["event"]["board"]["skill"]["bowling"]
+}
+
+fn knocked(stage: &Value) -> usize {
+    let up = |k: &str| stage["last"][k].as_array().unwrap().iter().filter(|b| b.as_bool() == Some(true)).count();
+    up("before") - up("left")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn bowling_sends_the_engram_to_the_alley_and_plays_each_roll_on_the_house_lane_in_step_with_the_game() {
+    let mut sc = open().await;
+    let shoot = FakeTool {
+        name: crate::minigames::TOOL.into(),
+        input: json!({ "action": "shoot", "aim": { "x": 20.0, "y": 17.0, "power": 0.6, "spin": 0.4 } }),
+        result: String::new(),
+    };
+    for _ in 0..2 {
+        sc.fake.game_turn(Turn {
+            answer: String::new(),
+            tools: vec![shoot.clone()],
+            ..Turn::default()
+        });
+    }
     post(&sc, "/api/game", json!({ "kind": "bowling", "color": "white" })).await;
-    let since = sc.s.seen.len();
-    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    let owner = json!({ "aim": { "x": 22.0, "y": 10.0, "power": 0.55, "spin": 0.5, "stroke": { "timing": 10.0 } } });
+    let (status, first) = post(&sc, "/api/game/move", owner.clone()).await;
+    assert_eq!(status, 200, "{first}");
+    let up =
+        sc.s.until("the engram goes to the bowling lane once the first ball starts the game", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::BOWLING_GAME
+        })
+        .await;
+    assert!(up["event"]["item"].as_str().unwrap().starts_with("bowling_lane"), "{up}");
+    assert_eq!(up["event"]["board"]["game"], "bowling");
+    let stage = bowl_stage(&up);
+    assert_eq!(stage["last"]["engram"], false, "the owner's ball is on the house lane: {stage}");
+    let owner_down = first["game"]["bowling"]["owner"]["frames"][0][0].as_u64().unwrap() as usize;
+    assert_eq!(knocked(stage), owner_down, "the house pins fall as the game's pins did");
+    assert!(stage["last"]["ball"].as_array().unwrap().len() > 40);
+    assert_eq!(stage["last"]["pins"][0].as_array().unwrap().len(), 40);
+    let start = up["event"]["start"].clone();
+    if pane(&sc).await["game"]["turn"] == "owner" {
+        post(&sc, "/api/game/move", owner.clone()).await;
+    }
+    let rolled =
+        sc.s.until("the engram's own roll reaches the house lane", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::BOWLING_GAME && bowl_stage(v)["last"]["engram"] == true
+        })
+        .await;
+    assert_eq!(rolled["event"]["start"], start, "the same stand goes on; only the lane changes");
+    let stage = bowl_stage(&rolled);
+    let routine = stage["last"]["routine_ms"].as_i64().unwrap();
+    assert!((1000..=1400).contains(&routine), "{stage}");
+    assert_eq!(stage["prev"]["engram"], false, "the owner's last ball is kept for the walk's timing: {stage}");
     assert!(
-        sc.s.seen[since..]
-            .iter()
-            .all(|v| !(v["event"]["type"] == "animation_start" && crate::life::is_staged(v["event"]["animation"].as_str().unwrap_or("")))),
-        "bowling has no room yet, so nothing is staged"
+        stage["last"]["at"].as_i64().unwrap() >= stage["prev"]["at"].as_i64().unwrap() + routine,
+        "{stage}"
     );
+    let game = pane(&sc).await;
+    let engram_frames = &game["game"]["bowling"]["engram"]["frames"];
+    assert_eq!(
+        knocked(stage),
+        engram_frames[0][0].as_u64().unwrap() as usize,
+        "the house lane drops the engram's pins"
+    );
+    assert_eq!(stage["score"]["engram"]["frames"][0][0], engram_frames[0][0]);
+    assert_eq!(
+        stage["before"]["engram"]["frames"].as_array().unwrap().len(),
+        0,
+        "the screen shows the score before the ball lands"
+    );
+    let left: Vec<bool> = stage["last"]["left"].as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect();
+    let standing: Vec<bool> = stage["standing"].as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect();
+    if stage["next_engram"] == true {
+        assert_eq!(standing, left, "a second ball faces the pins the first one left");
+    } else {
+        assert!(standing.iter().all(|s| *s), "a closed frame racks ten fresh pins");
+    }
+    post(&sc, "/api/game/resign", json!({})).await;
+    sc.s.until("the engram leaves the alley once the last ball has played out", |v| {
+        v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::BOWLING_GAME
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -8,7 +8,7 @@ import { EK_B, IN_PLACE } from "../../src/anim/ekb";
 import { ACTIVITIES, ITEMS, NEEDS, TOOLS, baseId } from "../../src/names";
 import { INFO } from "../../src/panel/info-copy";
 import { RoomsSection } from "../../src/panel/rooms";
-import { ASKED_RULES, CORRIDOR, EXERCISE_RULES, HOUSE_STATS, LEISURE_RULES, LIFE_RULES, NAP_SEATS, ROOM_FACTS, SPOT_RULES, outlineOf } from "../../src/panel/rooms-data";
+import { ASKED_RULES, CORRIDOR, EXERCISE_RULES, HOUSE_STATS, LEISURE_RULES, LIFE_RULES, NAP_SEATS, ROOM_FACTS, SPOT_RULES, STAGED_RULES, outlineOf } from "../../src/panel/rooms-data";
 import { ROOMS as ROOM_NAMES } from "../../src/panel/story";
 import { seriousViolations } from "./axe";
 
@@ -68,6 +68,7 @@ describe("the house section of the guide", () => {
       ...drift("EXERCISE_RULES", EXERCISE_RULES, "life.rs EXERCISES", tuples(LIFE_RS, "EXERCISES")),
       ...drift("LEISURE_RULES", LEISURE_RULES, "life.rs LEISURE", tuples(LIFE_RS, "LEISURE")),
       ...drift("ASKED_RULES", ASKED_RULES, "life.rs ASKED", tuples(LIFE_RS, "ASKED")),
+      ...drift("STAGED_RULES", STAGED_RULES, "life.rs STAGED", tuples(LIFE_RS, "STAGED")),
       ...drift("NAP_SEATS", NAP_SEATS.map((s) => [s]), "rules.rs NAP_SEATS", strings(RULES_RS, "NAP_SEATS").map((s) => [s])),
     ]).toEqual([]);
     expect(HOUSE_STATS.pastimes).toBe(Number(INFO.en.intro.facts.pastimes.value));
@@ -104,7 +105,7 @@ describe("the house section of the guide", () => {
           .map(([, need]) => need);
         const leisure = tuples(LIFE_RS, "LEISURE").filter(([, item]) => kinds.has(item)).map(([a]) => a);
         const spots = kinds.has(MUSIC_RECORD) && !leisure.includes("music") ? ["music"] : [];
-        const pastimes = [...leisure, ...spots, ...(strings(RULES_RS, "NAP_SEATS").some((s) => kinds.has(s)) ? ["nap"] : [])];
+        const pastimes = [...leisure, ...spots, ...(strings(RULES_RS, "NAP_SEATS").some((s) => kinds.has(s)) ? ["nap"] : []), ...tuples(LIFE_RS, "STAGED").filter(([, item]) => kinds.has(item)).map(([a]) => a)];
         const tools = [...new Set([...kinds].flatMap((k) => EK_B.filter((l) => l.group === "tool" && l.item === k && l.item !== IN_PLACE).map((l) => baseId(l.id))))];
         expect(facts.needs, key).toEqual(needs);
         expect(facts.pastimes, key).toEqual(pastimes);

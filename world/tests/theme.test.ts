@@ -6,11 +6,12 @@ import { PALETTE } from "../src/character/rig";
 import { ROBOT_PALETTE } from "../src/character/robot";
 import { house } from "../src/house";
 import { C } from "../src/items/kit";
-import { COLORS, ROOM_TINTS, RUGS, WALKABLE, contactBoxes, roomLines } from "../src/scene/building";
+import { COLORS, NO_CONTACT, ROOM_TINTS, RUGS, WALKABLE, contactBoxes, roomLines } from "../src/scene/building";
 import { ACCENT, FLOORS, ITEM, LIGHTS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, RUG_TONES, STRUCTURE, TONES, contrast, luminance, qualityFrom } from "../src/scene/theme";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const THEME = join("src", "scene", "theme.ts");
+const THEME_PARTS = new Set([THEME, join("src", "scene", "theme-hobby.ts")]);
 const SKY = new Set([join("src", "scene", "space.ts"), join("src", "scene", "exterior.ts")]);
 const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|0x[0-9a-fA-F]{6}\b/;
 const NUMERIC_COLOR = /\.(setRGB|setHex|setHSL)\(\s*[\d.]|new THREE\.Color\(\s*[\d.]/;
@@ -27,7 +28,7 @@ function sources(dir: string): string[] {
 
 const themed = [...sources(join(root, "src", "scene")), ...sources(join(root, "src", "items"))]
   .map((f) => relative(root, f))
-  .filter((f) => f !== THEME && !SKY.has(f));
+  .filter((f) => !THEME_PARTS.has(f) && !SKY.has(f));
 
 const hexes = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(hexes) : v && typeof v === "object" ? Object.values(v).flatMap(hexes) : []);
 
@@ -160,9 +161,10 @@ describe("shading and quality", () => {
     expect(qualityFrom("")).toBe(QUALITY);
   });
 
-  it("contact shadows sit under every item except the glass wall and walkable platforms", () => {
+  it("contact shadows sit under every item except the glass wall, walkable platforms and the bowling lane surfaces", () => {
     const boxes = contactBoxes();
-    expect(boxes.length).toBe(house.items.filter((i) => i.item !== "glass_wall" && !WALKABLE.has(i.item)).length + house.obstacles.filter((o) => !["ses odasi duvari", "kurgu duvari", "cam bolme"].includes(o.name)).length);
+    expect(boxes.length).toBe(house.items.filter((i) => !NO_CONTACT.has(i.item) && !WALKABLE.has(i.item)).length + house.obstacles.filter((o) => !["ses odasi duvari", "kurgu duvari", "cam bolme"].includes(o.name) && !NO_CONTACT.has(o.name)).length);
+    expect([...NO_CONTACT].sort()).toEqual(["bowling pisti", "bowling_lane", "glass_wall"]);
   });
 
   it("each room's accent line stays inside the room and leaves its doors clear", () => {
