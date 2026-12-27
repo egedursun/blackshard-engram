@@ -12,9 +12,9 @@ export type Seg =
   | { kind: "rise"; t0: number; t1: number }
   | { kind: "sit"; t0: number; t1: number }
   | { kind: "walk"; t0: number; t1: number; path: Point[]; from: Origin; to: Origin }
-  | { kind: "fetch"; t0: number; t1: number }
+  | { kind: "fetch"; t0: number; t1: number; from: "carry" | "low" }
   | { kind: "ready"; t0: number; t1: number }
-  | { kind: "shot"; t0: number; t1: number; shot: Shot; release: number };
+  | { kind: "shot"; t0: number; t1: number; shot: Shot; release: number; stow: number };
 
 export type Landing = { shot: Shot; land: number; release: number | null };
 
@@ -99,7 +99,7 @@ export function scriptOf(plan: Plan, g: Geo, ls: number): Script {
     walk([g.front, g.line]);
     place = "line";
     at = g.line;
-    add({ kind: "fetch", t0: t, t1: t + H.fetch });
+    add({ kind: "fetch", t0: t, t1: t + H.fetch, from: "carry" });
     add({ kind: "ready", t0: t, t1: t + H.settle });
   };
   const nextIsEngram = (i: number) => {
@@ -115,12 +115,14 @@ export function scriptOf(plan: Plan, g: Geo, ls: number): Script {
       const a0 = Math.max(s.at, t);
       idle(a0);
       const release = a0 + (s.routine?.release ?? 0);
-      add({ kind: "shot", t0: a0, t1: a0 + shotSeconds(s), shot: s, release });
+      const again = nextIsEngram(i) && !plan.over;
+      const stow = again ? 0 : H.stow;
+      add({ kind: "shot", t0: a0, t1: a0 + shotSeconds(s) + stow, shot: s, release, stow });
       landings.push({ shot: s, land: release + H.flight, release });
       place = "line";
       at = g.line;
-      if (nextIsEngram(i) && !plan.over) {
-        add({ kind: "fetch", t0: t, t1: t + H.fetch });
+      if (again) {
+        add({ kind: "fetch", t0: t, t1: t + H.fetch, from: "low" });
         add({ kind: "ready", t0: t, t1: t + H.settle });
       } else if (endDone(plan, i) && !plan.over) {
         toWait();

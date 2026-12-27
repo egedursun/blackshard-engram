@@ -3,7 +3,7 @@ import type { ModelSpec } from "../spec";
 import { backstopModel, dividerModel, fenceModel, panelModel, quiverModel, rackModel, targetModel } from "./models";
 
 export const ITEMS: Record<string, ModelSpec> = {
-  archery_target: { build: targetModel, variants: 3 },
+  archery_target: { build: targetModel },
   bow_rack: { build: rackModel, access: OPEN_FRONT },
 };
 

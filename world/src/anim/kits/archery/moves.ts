@@ -9,7 +9,7 @@ import { clamp01, easedSpeed, pathOf, seated, sitPhase, smooth, spotOf, standing
 import { fadeHeld, local, lookTo } from "../private/util";
 import { stepPath } from "../gameroom/steps";
 import type { Ctx, Info, MoveDef, Origin, Phase } from "../types";
-import { ARCHER as A, aimOf, aimedBow, arrowHeld, bowHeld, bowWorld, braced, drawElbow, drawHand, drawPalm, holdBow, nockedArrow, originFor, upright, v3, type Aim, type BowPose } from "./bow";
+import { ARCHER as A, aimOf, aimedBow, arrowHeld, bowHeld, bowWorld, braced, drawElbow, drawHand, drawPalm, holdBow, level, mixBow, mixGrip, nockedArrow, originFor, upright, v3, type Aim, type BowPose } from "./bow";
 import { ARCHERY_HOUSE, demoPlan, geoOf, planOf, type Geo, type Plan } from "./plan";
 import { cachedScript, flyingAt, segAt, walkTime, type Seg } from "./script";
 
@@ -18,7 +18,7 @@ const H = ARCHERY_HOUSE;
 export const ARCHERY_MOVE = {
   id: "archery_game",
   slot: 1,
-  carry: { side: 0.21, up: 0.93, ahead: 0.1, lean: 0.32 },
+  carry: { side: 0.27, up: 0.88, ahead: 0.06, lean: 0.12 },
   seat: { side: 0.27, up: 0.62, ahead: 0.12, lean: 0.05 },
   grab: 0.45,
   near: 0.38,
@@ -29,6 +29,9 @@ export const ARCHERY_MOVE = {
   stance: { spread: 0.19, back: 0.02, yaw: 0.12 },
   look: 0.95,
   quiverLift: 0.36,
+  around: 0.34,
+  stow: 0.26,
+  arc: 0.42,
   stuck: 0.6,
 };
 
@@ -57,13 +60,13 @@ function stood(o: Origin, t: number): Frame {
 export function carryBow(f: Frame): BowPose {
   const C = M.carry;
   const palm = local(f, -C.side, C.up, C.ahead);
-  const q = upright(f, C.lean);
-  return braced(originFor(palm, q), q);
+  const q = level(f, C.lean);
+  return braced(new THREE.Vector3(...palm).sub(new THREE.Vector3(...A.carryGrip).applyQuaternion(q)), q);
 }
 
 function carrying(f: Frame, w = 1): Frame {
   const b = carryBow(f);
-  holdBow(f, b, w);
+  holdBow(f, b, w, A.carryGrip);
   f.held = bowHeld(f, b, false);
   return f;
 }
@@ -98,7 +101,11 @@ function quiverPoint(g: Geo, lift: number): THREE.Vector3 {
 
 function fetching(g: Geo, now: number, s: Extract<Seg, { kind: "fetch" }>, t: number): Frame {
   const u = clamp01((now - s.t0) / (s.t1 - s.t0));
-  const { f, a, b } = readyFrame(g, t, false);
+  const { f, a, b: low } = readyFrame(g, t, false);
+  const mk = s.from === "carry" ? smooth(u / M.stow) : 1;
+  const b = mixBow(carryBow(f), low, mk, M.arc);
+  holdBow(f, b, 1, mixGrip(A.carryGrip, A.grip, mk));
+  f.held = bowHeld(f, b, false);
   const nock = bowWorld(b, b.nock);
   const rest = bowWorld(b, [0, 0.044, -0.032]);
   const onBow = rest.clone().sub(nock).normalize();
@@ -116,8 +123,10 @@ function fetching(g: Geo, now: number, s: Extract<Seg, { kind: "fetch" }>, t: nu
     const k = smooth((u - 0.5) / 0.32);
     const lifted = quiverPoint(g, 0.02 + M.quiverLift);
     const near = nock.clone().addScaledVector(onBow, -0.06);
-    hand = lifted.clone().lerp(near, k);
-    arrow = { at: hand.clone(), dir: down.clone().lerp(onBow, smooth(Math.min(1, k * 1.4))).normalize() };
+    const ahead = new THREE.Vector3(Math.sin(f.heading), 0, Math.cos(f.heading));
+    const via = lifted.clone().lerp(near, 0.5).addScaledVector(ahead, M.around);
+    hand = lifted.clone().multiplyScalar((1 - k) * (1 - k)).addScaledVector(via, 2 * (1 - k) * k).addScaledVector(near, k * k);
+    arrow = { at: hand.clone(), dir: down.clone().lerp(onBow, smooth(clamp01((k - 0.35) / 0.65))).normalize() };
   } else {
     const k = smooth((u - 0.82) / 0.18);
     const near = nock.clone().addScaledVector(onBow, -0.06);
@@ -157,8 +166,9 @@ function shooting(g: Geo, now: number, s: Extract<Seg, { kind: "shot" }>, t: num
     draw = 0;
     raise = after < H.follow ? 1 : 1 - smooth(clamp01((after - H.follow) / H.lower));
   }
-  const b = aimedBow(a, raise, strung ? draw : 0);
-  holdBow(f, b);
+  const stow = s.stow > 0 ? smooth(clamp01((u - (s.t1 - s.t0 - s.stow)) / s.stow)) : 0;
+  const b = stow > 0 ? mixBow(aimedBow(a, raise, 0), carryBow(f), stow, M.arc) : aimedBow(a, raise, strung ? draw : 0);
+  holdBow(f, b, 1, mixGrip(A.grip, A.carryGrip, stow));
   if (strung) {
     drawHand(f, a, b, 0, 1, raise);
     f.held = bowHeld(f, b, true);
@@ -318,7 +328,7 @@ function racking(g: Geo, t: number, k: number): Frame {
     const from = rack.origin.clone().add(new THREE.Vector3(0, 0.1, 0)).add(new THREE.Vector3(out.x, 0, out.z));
     pose = braced(from.lerp(carry.origin, q), rack.q.clone().slerp(carry.q, q));
   }
-  const grip: Vec3 = k < 0.6 ? A.riser : [0, A.riser[1] + (A.grip[1] - A.riser[1]) * smooth((k - 0.6) / 0.4), A.riser[2] + (A.grip[2] - A.riser[2]) * smooth((k - 0.6) / 0.4)];
+  const grip: Vec3 = k < 0.6 ? A.riser : mixGrip(A.riser, A.carryGrip, smooth((k - 0.6) / 0.4));
   holdBow(f, held ? pose : rack, w, grip);
   f.held = held ? bowHeld(f, pose, false) : [];
   lookTo(f, v3(bowWorld(rack, [0, 0, 0])), 0.7 * (1 - smooth(clamp01((k - 0.6) / 0.4))));

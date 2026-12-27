@@ -10,13 +10,15 @@ import { reachTo } from "../private/util";
 export const ARCHER = {
   reach: 0.575,
   arrowUp: BOW.rest.y + 0.006,
-  grip: [0, -0.03, 0.014] as Vec3,
+  grip: [0, -0.03, 0.05] as Vec3,
   riser: [0, 0.33, -0.04] as Vec3,
-  chin: [0, -0.035, 0.075] as Vec3,
-  low: { ahead: 0.22, down: 0.06, out: 0.08, tilt: 0.75 },
+  carryGrip: [0, -0.03, -0.1] as Vec3,
+  chin: [0, -0.035, 0.155] as Vec3,
+  anchorOut: 0.03,
+  low: { ahead: 0.36, down: 0.26, out: 0.1, tilt: 0.08 },
   draw: { back: 0.02, down: 0.05, out: 0.035 },
   follow: { back: 0.05, out: 0.03, down: 0.02 },
-  elbowBow: [0.25, -1, -0.15] as Vec3,
+  elbowBow: [0.75, -0.65, -0.1] as Vec3,
   elbowDraw: [-0.5, 0.18, -0.85] as Vec3,
   elbowLow: [-0.5, -1, -0.6] as Vec3,
   elbowRest: [-0.45, -1, -0.35] as Vec3,
@@ -103,9 +105,11 @@ export type Aim = { chin: THREE.Vector3; dir: THREE.Vector3; side: THREE.Vector3
 
 export function aimOf(f: Frame, target: Vec3): Aim {
   const s = solve({ ...f, hands: {} });
-  const chin = worldJoint(s, "head", A.chin);
+  const face = worldJoint(s, "head", A.chin);
+  const dir0 = new THREE.Vector3(...target).sub(face).normalize();
+  const side = dir0.clone().cross(UP).normalize();
+  const chin = face.addScaledVector(side, A.anchorOut);
   const dir = new THREE.Vector3(...target).sub(chin).normalize();
-  const side = dir.clone().cross(UP).normalize();
   return { chin, dir, side, shoulderL: worldJoint(s, "upperArm.L"), hips: worldJoint(s, "hips") };
 }
 
@@ -120,13 +124,24 @@ function along(a: Aim): THREE.Vector3 {
 export function aimedBow(a: Aim, raise: number, draw: number): BowPose {
   const k = THREE.MathUtils.smoothstep(raise, 0, 1);
   const L = A.low;
-  const low = a.hips.clone().addScaledVector(a.dir, L.ahead).addScaledVector(UP, -L.down).addScaledVector(a.side, L.out);
+  const low = a.shoulderL.clone().addScaledVector(a.dir, L.ahead).addScaledVector(UP, -L.down).addScaledVector(a.side, L.out);
   const origin = low.lerp(along(a), k);
   const lowDir = a.dir.clone().addScaledVector(UP, -L.tilt).normalize();
   const q = basis(lowDir).slerp(basis(a.dir), k);
   const anchor = a.chin.clone().sub(origin).applyQuaternion(q.clone().invert());
   const nock = nockAt(0).lerp(anchor, k * THREE.MathUtils.clamp(draw, 0, 1));
   return { origin, q, nock, draw: drawOf(nock) };
+}
+
+export function mixGrip(a: Vec3, b: Vec3, k: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+export function mixBow(a: BowPose, b: BowPose, k: number, arc = 0): BowPose {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const nock = a.nock.clone().lerp(b.nock, k);
+  return { origin: a.origin.clone().lerp(b.origin, k).addScaledVector(UP, arc * Math.sin(Math.PI * k)), q: a.q.clone().slerp(b.q, k), nock, draw: drawOf(nock) };
 }
 
 export function holdBow(f: Frame, b: BowPose, w = 1, grip: Vec3 = A.grip): Frame {
@@ -172,4 +187,13 @@ export function upright(f: Pick<Frame, "heading">, lean: number): THREE.Quaterni
   const fwd = new THREE.Vector3(...dirToWorld(f.heading, [0, 0, 1]));
   const yaw = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), fwd);
   return yaw.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -lean));
+}
+
+export function level(f: Pick<Frame, "heading">, lift: number): THREE.Quaternion {
+  const fwd = new THREE.Vector3(...dirToWorld(f.heading, [0, 0, 1]));
+  const y = fwd.clone().multiplyScalar(Math.cos(lift)).addScaledVector(UP, Math.sin(lift)).normalize();
+  const down = UP.clone().negate();
+  const z = down.addScaledVector(y, -down.dot(y)).normalize();
+  const x = y.clone().cross(z);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }

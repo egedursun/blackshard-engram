@@ -22,6 +22,7 @@ export const ARCHERY_HOUSE = {
   settle: 0.35,
   follow: 0.55,
   lower: 0.7,
+  stow: 0.75,
   rise: 1.0,
   sit: 1.25,
   react: 0.5,

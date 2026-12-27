@@ -178,6 +178,20 @@ describe("house plan: a corridor between every two rooms", () => {
     expect(lane.stand[1]).toBeGreaterThan(lane.box[3]);
   });
 
+  it("furnishes the archery range with no bare floor wider than 3 x 3 m, targets 9 m from a clear shooting line and a clear front at the bow rack", () => {
+    const r = house.rooms.okculuk;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+    const targets = house.items.filter((i) => i.item === "archery_target");
+    expect(targets.length).toBeGreaterThanOrEqual(2);
+    const line = Math.min(...house.obstacles.filter((o) => o.name === "ok sehpasi").map((o) => o.box[0])) - 0.3;
+    for (const t of targets) expect(line - t.box[2]).toBeGreaterThan(8.6);
+    const clear: Box = [line - 0.1, Math.min(...targets.map((t) => t.box[1])), line + 0.25, r.y + r.h];
+    expect(things.filter((t) => strict(t.box, clear)).map((t) => t.id)).toEqual([]);
+    const rack = house.items.find((i) => i.item === "bow_rack")!;
+    const front: Box = [rack.box[0], rack.box[3], rack.box[2], rack.box[3] + 0.8];
+    expect(things.filter((t) => strict(t.box, front)).map((t) => t.id)).toEqual([]);
+  });
+
   it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {
     expect(spaces.filter((s) => house.spaces[s.id].kind === "court")).toHaveLength(1);
     expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(4);

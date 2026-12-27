@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { G, mat, put } from "../../items/kit";
 import { RANGE_TONES } from "../../items/archery/dims";
 import { houseBow } from "../../items/archery/models";
-import { arrow } from "../../panel/games/aim/props/arrow";
+import { houseArrow } from "../../items/archery/bow-model";
 import { BOW_STATES } from "../../panel/games/aim/props/bow";
 import { BOW } from "../../panel/games/aim/props/sizes";
 import { PROP_TONES } from "../../scene/theme";
@@ -34,7 +34,7 @@ export const PROPS: Record<string, PropBuild> = {
   "arrow.engram": () => {
     const o = new THREE.Group();
     o.name = "prop.arrow.engram";
-    o.add(arrow(RANGE_TONES.engram, "prop.arrow"));
+    o.add(houseArrow(RANGE_TONES.engram, "prop.arrow"));
     return o;
   },
 };

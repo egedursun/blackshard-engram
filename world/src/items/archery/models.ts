@@ -1,11 +1,14 @@
 import * as THREE from "three";
-import { flatten } from "../../panel/games/aim/common";
-import { arrow } from "../../panel/games/aim/props/arrow";
-import { bow, type Bow } from "../../panel/games/aim/props/bow";
+import { houseArrow, merged as mergedParts, recurve, recurveTips } from "./bow-model";
 import { AIM_TONES } from "../../scene/theme";
 import { FLUSH, G, mat, put, shared } from "../kit";
 import type { Size } from "../spec";
 import { FACE_ZONES, RANGE, RANGE_TONES as T, zoneOf, type FaceZone } from "./dims";
+import { BOW, PROP_TONES } from "./tones";
+
+const BOW_NOCK_Y = BOW.rest.y + 0.006;
+const BOW_BRACE = BOW.brace;
+const STRING_R = BOW.string / 2;
 
 const boss = () => mat(T.boss, { rough: 0.95 });
 const bossDeep = () => mat(T.bossDeep, { rough: 0.95 });
@@ -119,26 +122,6 @@ function strut(parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, w: nu
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
 }
 
-const SEGMENTS: Record<number, string> = { 1: "bc", 2: "abged", 3: "abgcd" };
-
-function digit(parent: THREE.Object3D, n: number, at: THREE.Vector3, h: number, m: THREE.Material): void {
-  const t = RANGE.stand.digit;
-  const w = h * 0.55;
-  const bars: Record<string, [number, number, number, number]> = {
-    a: [0, h / 2, w, t],
-    g: [0, 0, w, t],
-    d: [0, -h / 2, w, t],
-    b: [w / 2, h / 4, t, h / 2],
-    c: [w / 2, -h / 4, t, h / 2],
-    e: [-w / 2, -h / 4, t, h / 2],
-    f: [-w / 2, h / 4, t, h / 2],
-  };
-  for (const s of SEGMENTS[n] ?? "") {
-    const [x, y, bw, bh] = bars[s];
-    put(parent, G.box(bw, bh, 0.004), m, [at.x + x, at.y + y, at.z], { name: "archery.plate.digit", shadow: false });
-  }
-}
-
 export function targetModel(s: Size): THREE.Group {
   const g = new THREE.Group();
   const F = RANGE.face;
@@ -179,21 +162,24 @@ export function targetModel(s: Size): THREE.Group {
   const pz = Math.min(s.d / 2 - pd / 2 - 0.01, foot.z + 0.22);
   put(g, G.bev(pw, ph, pd, 0.006), plate(), [0, 0.03 + ph / 2, pz], { name: "archery.plate" });
   put(g, G.bev(0.04, 0.03, 0.1, 0.004), woodDeep(), [0, 0.015, pz - 0.02], { name: "archery.plate.foot" });
-  digit(g, (s.variant % 3) + 1, new THREE.Vector3(0, 0.03 + ph / 2, pz + pd / 2 + 0.002 + FLUSH), ph * 0.6, ink());
   return g;
 }
 
-export const HOUSE_BOW = { sight: false, stabiliser: false, lod: true } as const;
-
-export function houseBow(draw: number, strings: boolean, name: string): { group: THREE.Group; bow: Bow } {
-  const b = bow({ draw, strings, ...HOUSE_BOW });
-  const out = flatten(b.group, name, { shadow: true });
-  return { group: out, bow: b };
+export function houseBow(draw: number, strings: boolean, name: string): { group: THREE.Group } {
+  const g = recurve(draw, name);
+  if (strings) {
+    const nock = new THREE.Vector3(0, BOW_NOCK_Y, BOW_BRACE);
+    for (const tip of recurveTips(draw)) {
+      const d = nock.clone().sub(tip);
+      const m = put(g, G.facet(STRING_R, STRING_R, d.length(), 6), mat(PROP_TONES.string, { rough: 0.6 }), [(tip.x + nock.x) / 2, (tip.y + nock.y) / 2, (tip.z + nock.z) / 2], { name: `${name}.string`, shadow: false });
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    }
+  }
+  return { group: mergedParts(g, name) };
 }
 
 export function bowTips(draw: number): [THREE.Vector3, THREE.Vector3] {
-  const b = bow({ draw, strings: false, ...HOUSE_BOW });
-  return b.tips;
+  return recurveTips(draw);
 }
 
 export function rackSlots(): { x: number; origin: THREE.Vector3; lean: number }[] {
@@ -250,18 +236,20 @@ export function quiverModel(_s: Size): THREE.Group {
   put(g, G.facet(Q.tube + 0.008, Q.tube + 0.008, 0.03, 8), quiverRim(), [0, Q.top - 0.015 + FLUSH, 0], { name: "archery.quiver.rim" });
   put(g, G.facet(Q.tube * 0.9, Q.tube * 0.9, 0.025, 8), quiverRim(), [0, Q.bottom - 0.0125 - FLUSH, 0], { name: "archery.quiver.cap" });
   for (let k = 0; k < Q.legs; k++) {
-    const a = (k / Q.legs) * Math.PI * 2 + Math.PI / 6;
+    const a = (k / Q.legs) * Math.PI * 2 + Math.PI / 4;
     const top = new THREE.Vector3(Math.cos(a) * Q.tube * 0.7, Q.bottom + 0.1, Math.sin(a) * Q.tube * 0.7);
     const foot = new THREE.Vector3(Math.cos(a) * Q.splay, 0.012, Math.sin(a) * Q.splay);
     strut(g, foot, top, 0.022, 0.022, post(), "archery.quiver.leg");
     put(g, G.bev(0.05, 0.016, 0.05, 0.004), quiverRim(), [foot.x, 0.008, foot.z], { name: "archery.quiver.foot" });
   }
+  const bundle = new THREE.Group();
   for (const q of quiverArrows()) {
-    const a = arrow(q.tone, "archery.quiver.arrow");
+    const a = houseArrow(q.tone, "archery.quiver.arrow");
     a.position.copy(q.at);
     a.rotation.x = -Math.PI / 2;
-    g.add(a);
+    bundle.add(a);
   }
+  g.add(mergedParts(bundle, "archery.quiver.arrows", false));
   return g;
 }
 
@@ -283,6 +271,9 @@ export function backstopModel(s: Size): THREE.Group {
   put(g, G.box(s.w - 0.02, N.h - N.header - 0.04, N.curtain), net(), [0, (N.h - N.header - 0.04) / 2 + 0.02, cz], { name: "archery.net.curtain" });
   put(g, G.bev(s.w - 0.02, N.skirt, 0.05, 0.01), cord(), [0, N.skirt / 2 + 0.02, cz + N.curtain / 2 + 0.025 + FLUSH], { name: "archery.net.skirt" });
   cordGrid(g, s.w - 0.06, N.skirt + 0.06, N.h - N.header - 0.06, cz + N.curtain / 2 + N.cord / 2 + FLUSH, N.mesh, N.cord, cord(), "archery.net.cord");
+  const front = s.d / 2;
+  const kick = front - (cz + N.curtain / 2 + 0.05 + 2 * FLUSH);
+  put(g, G.bev(s.w, 0.08, kick, 0.01), frame(), [0, 0.04, front - kick / 2], { name: "archery.net.kicker" });
   return g;
 }
 
