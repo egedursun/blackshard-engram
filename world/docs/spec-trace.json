@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:970",
+     "at": "server/src/rules.rs:972",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -2965,7 +2965,7 @@
      "has": "let from"
     },
     {
-     "at": "server/src/body/robots.rs:334",
+     "at": "server/src/body/robots.rs:361",
      "has": "let from"
     }
    ],
@@ -3433,7 +3433,7 @@
      "has": "pub fn robot_started"
     },
     {
-     "at": "server/src/body/robots.rs:145",
+     "at": "server/src/body/robots.rs:171",
      "has": "pub(crate) fn robot_out"
     }
    ],
@@ -3455,7 +3455,7 @@
      "has": "if aid != AGENT {"
     },
     {
-     "at": "server/src/body/robots.rs:309",
+     "at": "server/src/body/robots.rs:336",
      "has": "pub(crate) fn robot_home"
     }
    ],
@@ -3542,7 +3542,7 @@
     }
    ],
    "rust": [
-    "server/src/body/robots.rs::ten_docks_face_each_other_five_by_five_with_the_way_out_on_the_middle_path"
+    "server/src/body/robots.rs::ten_docks_face_each_other_five_by_five_and_each_has_its_own_way_out_on_its_side_of_the_middle_path"
    ],
    "vitest": [],
    "status": "OK"
@@ -3576,17 +3576,17 @@
    "text": "The robot leaves via the middle path toward the wide door and comes back the same way.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:167",
+     "at": "server/src/body/robots.rs:194",
      "has": "let (stand, middle) ="
     },
     {
-     "at": "server/src/body/robots.rs:179",
+     "at": "server/src/body/robots.rs:206",
      "has": "let mut"
     }
    ],
    "rust": [
     "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk",
-    "server/src/body/robots.rs::ten_docks_face_each_other_five_by_five_with_the_way_out_on_the_middle_path"
+    "server/src/body/robots.rs::ten_docks_face_each_other_five_by_five_and_each_has_its_own_way_out_on_its_side_of_the_middle_path"
    ],
    "vitest": [],
    "status": "OK"
@@ -3602,7 +3602,7 @@
      "has": "export function bayState"
     },
     {
-     "at": "server/src/body/robots.rs:176",
+     "at": "server/src/body/robots.rs:203",
      "has": "self.dock_move("
     },
     {
@@ -3627,11 +3627,11 @@
    "text": "More than 10 robots are possible; dock platforms are lifts over a robot storage.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:88",
+     "at": "server/src/body/robots.rs:114",
      "has": "pub(crate) fn pick_dock"
     },
     {
-     "at": "server/src/body/robots.rs:164",
+     "at": "server/src/body/robots.rs:182",
      "has": "if fetched {"
     }
    ],
@@ -3648,7 +3648,7 @@
    "text": "A new robot comes from a ready dock first; otherwise the first free dock's lift brings one up.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:88",
+     "at": "server/src/body/robots.rs:114",
      "has": "pub(crate) fn pick_dock"
     }
    ],
@@ -3665,7 +3665,7 @@
    "text": "There is no upper limit on the number of robots.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:88",
+     "at": "server/src/body/robots.rs:114",
      "has": "pub(crate) fn pick_dock"
     }
    ],
@@ -3683,7 +3683,7 @@
    "text": "Out of the dock the robot stops on the middle path and thinks, then sets off with its first tool.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:201",
+     "at": "server/src/body/robots.rs:228",
      "has": "self.play("
     }
    ],
@@ -3717,7 +3717,7 @@
    "text": "The exit takes 2 s and is added to the first tool's walk.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:62",
+     "at": "server/src/body/robots.rs:88",
      "has": "pub(crate) fn exit_cost"
     },
     {
@@ -3738,7 +3738,7 @@
    "text": "Several docks work at once; robots on the same dock leave in turn.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:156",
+     "at": "server/src/body/robots.rs:183",
      "has": "let start"
     }
    ],
@@ -3755,7 +3755,7 @@
    "text": "A finished robot returns to the dock it left.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:247",
+     "at": "server/src/body/robots.rs:273",
      "has": "let Some"
     }
    ],
@@ -3772,7 +3772,7 @@
    "text": "If the dock is full, its robot goes down to storage, the platform comes up empty and the returning robot settles.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:343",
+     "at": "server/src/body/robots.rs:370",
      "has": "let swap"
     }
    ],
@@ -3790,11 +3790,11 @@
    "text": "In teleport mode and while no screen sees it, nothing waits for the lift.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:164",
+     "at": "server/src/body/robots.rs:191",
      "has": "let lift"
     },
     {
-     "at": "server/src/body/robots.rs:50",
+     "at": "server/src/body/robots.rs:76",
      "has": "fn lift_cost"
     }
    ],
@@ -3813,7 +3813,7 @@
    "text": "Each dock has a status light: docked, on duty, stopped.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:103",
+     "at": "server/src/body/robots.rs:129",
      "has": "pub(crate) fn dock_light"
     }
    ],
@@ -3933,7 +3933,7 @@
      "has": "Some(st) => (st.has(from) &&"
     },
     {
-     "at": "server/src/body/robots.rs:415",
+     "at": "server/src/body/robots.rs:442",
      "has": "pub(crate) fn at_station"
     },
     {
@@ -4004,7 +4004,7 @@
    "text": "If the world closes, robots continue bodiless in BlackShard.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:389",
+     "at": "server/src/body/robots.rs:416",
      "has": "pub(crate) fn robots_close"
     },
     {
@@ -5740,7 +5740,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:856",
+     "at": "server/src/rules.rs:858",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6976,7 +6976,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:855",
+     "at": "server/src/rules.rs:857",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -9144,7 +9144,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:877",
+     "at": "server/src/rules.rs:879",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10841,7 +10841,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:877",
+     "at": "server/src/rules.rs:879",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -12344,7 +12344,7 @@
      "has": "pub struct RobotState"
     },
     {
-     "at": "server/src/body/robots.rs:132",
+     "at": "server/src/body/robots.rs:158",
      "has": "out.events.push("
     },
     {
@@ -13843,7 +13843,7 @@
     }
    ],
    "rust": [
-    "server/src/body/robots.rs::ten_docks_face_each_other_five_by_five_with_the_way_out_on_the_middle_path",
+    "server/src/body/robots.rs::ten_docks_face_each_other_five_by_five_and_each_has_its_own_way_out_on_its_side_of_the_middle_path",
     "server/src/tests/layout.rs::the_server_reads_the_same_layout_with_the_spec_grid_and_radius"
    ],
    "vitest": [
@@ -14700,7 +14700,7 @@
    "text": "A robot shows its job title above it.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:182",
+     "at": "server/src/body/robots.rs:209",
      "has": "actor.title ="
     },
     {
@@ -15105,7 +15105,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:970",
+     "at": "server/src/rules.rs:972",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -16863,7 +16863,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:856",
+     "at": "server/src/rules.rs:858",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -16935,15 +16935,15 @@
    "text": "25 robots at once: first 10 leave their docks, 15 come up the lift, none pops into the scene; all return to a dock or storage.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:88",
+     "at": "server/src/body/robots.rs:114",
      "has": "pub(crate) fn pick_dock"
     },
     {
-     "at": "server/src/body/robots.rs:145",
+     "at": "server/src/body/robots.rs:171",
      "has": "pub(crate) fn robot_out"
     },
     {
-     "at": "server/src/body/robots.rs:309",
+     "at": "server/src/body/robots.rs:336",
      "has": "pub(crate) fn robot_home"
     },
     {
@@ -17256,7 +17256,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:813",
+     "at": "server/src/rules.rs:815",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17895,7 +17895,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:892",
+     "at": "server/src/rules.rs:894",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18113,11 +18113,11 @@
    "text": "Robots beyond the ten docks come up a lift from storage and go back down (section 5).",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:88",
+     "at": "server/src/body/robots.rs:114",
      "has": "pub(crate) fn pick_dock"
     },
     {
-     "at": "server/src/body/robots.rs:50",
+     "at": "server/src/body/robots.rs:76",
      "has": "fn lift_cost"
     },
     {
@@ -18256,7 +18256,7 @@
    "text": "When BlackShard drops, robots return to their docks.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:389",
+     "at": "server/src/body/robots.rs:416",
      "has": "pub(crate) fn robots_close"
     }
    ],
@@ -24810,7 +24810,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:831",
+     "at": "server/src/rules.rs:833",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],

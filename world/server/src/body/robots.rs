@@ -6,7 +6,7 @@ use crate::games;
 use crate::layout::{house, point, Item};
 use crate::protocol::{ActorMove, AnimationStart, AnimationStop, DockLight, DockMove, DockMoveKind, Point, RobotState, ServerEvent, WalkMode};
 use crate::rules::games::OPPONENT;
-use crate::rules::{ROBOT_HOME, ROBOT_PREFIX};
+use crate::rules::{DOCK_LANE_MM, DOCK_STAGGER_MS, ROBOT_HOME, ROBOT_PREFIX};
 
 #[derive(Clone, Debug)]
 pub struct Dock {
@@ -35,7 +35,7 @@ pub fn docks() -> Vec<Dock> {
         .map(|i| Dock {
             id: i.id.as_str(),
             stand: point(i.stand),
-            out: point(i.look),
+            out: lane(point(i.stand), point(i.look)),
             occupied: true,
             ready_at: 0,
             free_at: 0,
@@ -46,7 +46,33 @@ pub fn docks() -> Vec<Dock> {
         .collect()
 }
 
+fn lane(stand: Point, look: Point) -> Point {
+    let (dx, dy) = (look.x - stand.x, look.y - stand.y);
+    let far = (dx * dx + dy * dy).sqrt();
+    let back = (DOCK_LANE_MM as f64 / 1000.0).min(far / 2.0);
+    if far < 1e-9 {
+        return look;
+    }
+    Point {
+        x: look.x - dx / far * back,
+        y: look.y - dy / far * back,
+    }
+}
+
 impl Stage {
+    fn stagger_at(&self, hold: bool) -> i64 {
+        if !hold || self.settings.walk_mode == WalkMode::Teleport {
+            return 0;
+        }
+        self.docks
+            .iter()
+            .flat_map(|d| d.moves.iter())
+            .filter(|m| m.kind == DockMoveKind::Exit)
+            .map(|m| m.start + self.scaled(DOCK_STAGGER_MS))
+            .max()
+            .unwrap_or(0)
+    }
+
     fn lift_cost(&self, hold: bool) -> i64 {
         if !hold || self.settings.walk_mode == WalkMode::Teleport {
             0
@@ -153,7 +179,8 @@ impl Stage {
             return None;
         }
         let (d, fetched) = self.pick_dock(now)?;
-        let start = now.max(self.docks[d].free_at).max(self.lever_at(hold));
+        let stagger = if fetched { 0 } else { self.stagger_at(hold) };
+        let start = now.max(self.docks[d].free_at).max(self.lever_at(hold)).max(stagger);
         let leave = self.dock_exit(aid, d, fetched, start, Some(job), title, hold, out);
         self.tell_dock(d, now, out);
         Some(leave)
@@ -221,7 +248,7 @@ impl Stage {
         if self.actors.contains_key(&aid) {
             return None;
         }
-        let start = now.max(self.docks[d].free_at);
+        let start = now.max(self.docks[d].free_at).max(self.stagger_at(hold));
         let leave = self.dock_exit(&aid, d, false, start, None, None, hold, out);
         let ready = if hold {
             let path = self.route(self.docks[d].out, to);
@@ -424,6 +451,7 @@ impl Stage {
 mod tests {
     use super::*;
     use crate::body::Settings;
+    use crate::path::distance;
     use crate::rules::{Rules, RULES};
 
     fn stage(rules: Rules) -> Stage {
@@ -449,18 +477,92 @@ mod tests {
     }
 
     #[test]
-    fn ten_docks_face_each_other_five_by_five_with_the_way_out_on_the_middle_path() {
+    fn ten_docks_face_each_other_five_by_five_and_each_has_its_own_way_out_on_its_side_of_the_middle_path() {
         let st = stage(RULES);
         assert_eq!(st.docks.len(), 10);
         let top: Vec<&Dock> = st.docks.iter().filter(|d| d.stand.y < d.out.y).collect();
         let bottom: Vec<&Dock> = st.docks.iter().filter(|d| d.stand.y > d.out.y).collect();
         assert_eq!((top.len(), bottom.len()), (5, 5));
-        let middle = st.docks[0].out.y;
-        assert!(st.docks.iter().all(|d| (d.out.y - middle).abs() < 1e-9 && (d.out.x - d.stand.x).abs() < 1e-9));
+        let middle = house().item(st.docks[0].id).unwrap().look[1];
+        let lane = DOCK_LANE_MM as f64 / 1000.0;
         for d in &st.docks {
+            assert!((d.out.x - d.stand.x).abs() < 1e-9, "{} walks straight out", d.id);
+            assert!(
+                ((d.out.y - middle).abs() - lane).abs() < 1e-9,
+                "{} stops on its own side of the middle path",
+                d.id
+            );
+            assert!((d.stand.y < d.out.y) == (d.out.y < middle), "{} stays on its row's side", d.id);
             assert!(house().grid.route(d.out, st.docks[9].out).is_some(), "{} reaches the middle path", d.id);
         }
+        for (n, a) in st.docks.iter().enumerate() {
+            for b in &st.docks[n + 1..] {
+                assert!(distance(a.out, b.out) > 1.0, "{} and {} have their own ways out", a.id, b.id);
+                assert!(distance(a.stand, b.stand) > 1.0);
+            }
+        }
         assert!(st.docks.iter().all(|d| d.occupied), "every dock starts with a robot in it");
+    }
+
+    #[test]
+    fn ten_robots_sent_at_once_leave_one_after_another_and_never_share_a_spot_on_the_way_out() {
+        let mut st = stage(RULES);
+        let mut out = Out::default();
+        let mut sent = Vec::new();
+        for c in crate::rules::chores::CHORES.iter().take(10) {
+            let kind = crate::life::kind(c.id).unwrap();
+            sent.push(st.robot_chore(kind, 0, true, &mut out).expect("a robot is sent"));
+        }
+        assert_eq!(st.idle_robots(0), 0);
+        let exits = moves(&out, DockMoveKind::Exit);
+        let mut starts: Vec<i64> = exits.iter().map(|m| m.2).collect();
+        starts.sort();
+        assert!(
+            starts.windows(2).all(|w| w[1] - w[0] >= st.scaled(DOCK_STAGGER_MS)),
+            "the robots leave one after another: {starts:?}"
+        );
+        let docked: Vec<(Point, Point, i64, i64)> = sent
+            .iter()
+            .map(|aid| {
+                let d = st.actors[aid].dock.unwrap();
+                let exit = exits.iter().find(|m| m.1.as_deref() == Some(aid.as_str())).unwrap();
+                (st.docks[d].stand, st.docks[d].out, exit.2, exit.3)
+            })
+            .collect();
+        let place = |n: usize, t: i64| {
+            let (stand, way, start, length) = docked[n];
+            if t <= start {
+                stand
+            } else if t < start + length {
+                crate::path::along(&[stand, way], distance(stand, way) * (t - start) as f64 / length as f64)
+            } else {
+                st.actors[&sent[n]].position(t)
+            }
+        };
+        let mut gone = vec![false; sent.len()];
+        let mut closest = f64::MAX;
+        let mut t = 0;
+        while gone.iter().any(|g| !g) {
+            assert!(t < 120_000, "every robot gets 2 m past its way out");
+            let at: Vec<Point> = (0..sent.len()).map(|n| place(n, t)).collect();
+            for (n, p) in at.iter().enumerate() {
+                if !gone[n] && distance(*p, docked[n].0) > distance(docked[n].0, docked[n].1) && distance(*p, docked[n].1) >= 2.0 {
+                    gone[n] = true;
+                }
+            }
+            for a in 0..at.len() {
+                for b in a + 1..at.len() {
+                    if gone[a] || gone[b] {
+                        continue;
+                    }
+                    let apart = distance(at[a], at[b]);
+                    closest = closest.min(apart);
+                    assert!(apart >= 0.4, "{} and {} share a spot at {t} ms: {:?} {:?}", sent[a], sent[b], at[a], at[b]);
+                }
+            }
+            t += 10;
+        }
+        assert!(closest < 2.5, "the check saw robots near each other: {closest}");
     }
 
     #[test]
@@ -525,20 +627,25 @@ mod tests {
         let lift = anims::whole_ms(LIFT_UP);
         let exit = |d: usize| st.exit_cost(d, false, true);
         let up = |d: usize| st.exit_cost(d, true, true);
+        let gap = |d: usize| d as i64 * st.scaled(DOCK_STAGGER_MS);
         for (n, l) in left.iter().enumerate().take(10) {
-            assert_eq!((l.dock, l.fetched, l.start, l.leave), (n, false, 0, exit(n)), "robot {n} leaves its own dock");
+            assert_eq!(
+                (l.dock, l.fetched, l.start, l.leave),
+                (n, false, gap(n), gap(n) + exit(n)),
+                "robot {n} leaves its own dock, one after another"
+            );
         }
         for (n, l) in left.iter().enumerate().skip(10).take(10) {
             let d = n - 10;
             assert_eq!(
                 (l.dock, l.fetched, l.start, l.leave),
-                (d, true, exit(d), exit(d) + lift + up(d)),
+                (d, true, gap(d) + exit(d), gap(d) + exit(d) + lift + up(d)),
                 "robot {n} comes up a lift"
             );
         }
         for (n, l) in left.iter().enumerate().skip(20) {
             let d = n - 20;
-            let second = exit(d) + lift + up(d);
+            let second = gap(d) + exit(d) + lift + up(d);
             assert_eq!(
                 (l.dock, l.fetched, l.start, l.leave),
                 (d, true, second, second + lift + up(d)),
