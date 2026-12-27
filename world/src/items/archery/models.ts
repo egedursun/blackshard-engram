@@ -4,7 +4,7 @@ import { AIM_TONES } from "../../scene/theme";
 import { FLUSH, G, mat, put, shared } from "../kit";
 import type { Size } from "../spec";
 import { FACE_ZONES, RANGE, RANGE_TONES as T, zoneOf, type FaceZone } from "./dims";
-import { BOW, PROP_TONES } from "./tones";
+import { BOW, PROP_TONES } from "./pane";
 
 const BOW_NOCK_Y = BOW.rest.y + 0.006;
 const BOW_BRACE = BOW.brace;

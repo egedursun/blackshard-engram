@@ -5,7 +5,8 @@ import { move } from "../../src/anim/kits";
 import { geoOf, planOf, ARCHERY_HOUSE } from "../../src/anim/kits/archery/plan";
 import { cachedScript, segAt, stuckAt } from "../../src/anim/kits/archery/script";
 import { ARCHERY_MOVE, releaseFrom, stuckPose } from "../../src/anim/kits/archery/moves";
-import { shownArrows } from "../../src/anim/kits/archery/fx";
+import { rangeCues, shownArrows } from "../../src/anim/kits/archery/fx";
+import { watcherFor } from "../../src/sfx/ahead";
 import { copiesOf, spot } from "../../src/anim/spots";
 import { worldJoint } from "../../src/anim/frame";
 import { heldMatrix } from "../../src/fx/held";
@@ -14,8 +15,9 @@ import { buildRig } from "../../src/character/rig";
 import { BODIES, lookFor } from "../../src/character/outfit";
 import { onFace, octagonReach, RANGE, FACE_ZONES } from "../../src/items/archery/dims";
 import { faceRings } from "../../src/items/archery/models";
-import { bowRoutine, hashOf } from "../../src/panel/games/aim/routine";
-import { BOW_STATES } from "../../src/panel/games/aim/props/bow";
+import { bowRoutine, hashOf } from "../../src/items/archery/pane";
+import { BOW_STATES, nockAt } from "../../src/items/archery/pane";
+import * as paneBow from "../../src/panel/games/aim/props/bow";
 import { houseArrow, recurve } from "../../src/items/archery/bow-model";
 import { AIM_TONES } from "../../src/scene/theme";
 import { G, M, put } from "../../src/items/kit";
@@ -97,6 +99,27 @@ describe("archery against the owner on the house range", () => {
     expect(stuck.filter((a) => a.engram).length).toBe(3);
   });
 
+  it("sounds the nock, the draw and the release at the archer and each arrow's strike at the target, once each", () => {
+    const { actor } = staged(view(END0.slice(0, 2), false));
+    const g = geoOf(spot(RACK));
+    const w = watcherFor(ARCHERY_MOVE.id)!;
+    expect(w).toBeTruthy();
+    const heard: { sound: string; at: { x: number; z: number } }[] = [];
+    let past: number[][][] = [];
+    for (let t = 0; t < 26; t += 1 / 30) {
+      const fx = actor.at(t).items.find((i) => i.id === RACK)!;
+      const r = w(spot(RACK), fx, past);
+      past = [r.read, ...past].slice(0, 2);
+      for (const h of r.hits) heard.push({ sound: h.sounds[0], at: h.at! });
+    }
+    expect(heard.map((h) => h.sound)).toEqual(["arrow-hit", "arrow-nock", "bow-draw", "bow-release", "arrow-hit"]);
+    const archer = { x: g.line.x, z: g.line.y };
+    const target = { x: g.face.centre[0], z: g.face.centre[2] };
+    expect(heard.filter((h) => h.sound.startsWith("bow") || h.sound === "arrow-nock").every((h) => h.at.x === archer.x && h.at.z === archer.z)).toBe(true);
+    expect(heard.filter((h) => h.sound === "arrow-hit").every((h) => h.at.x === target.x && h.at.z === target.z)).toBe(true);
+    expect(rangeCues({ move: "idle", board: null, started: 0, phase: "loop", t: 1, cycle: 0 })).toBeNull();
+  });
+
   it("maps the game's circular rings onto the octagonal face so every arrow sits in the ring it scored", () => {
     const F = RANGE.face;
     const ring = (r_mm: number) => (r_mm >= F.game ? 0 : 10 - Math.min(9, Math.floor(r_mm / (F.game / 10))));
@@ -108,6 +131,11 @@ describe("archery against the owner on the house range", () => {
       const back = (octRadius(x, y) / F.r) * F.game;
       expect(ring(back), `${r} at ${a.toFixed(2)}`).toBe(ring(r));
     }
+  });
+
+  it("draws the house bow with the game pane's limb states and nock travel, so both bows bend alike", () => {
+    expect(BOW_STATES).toEqual(paneBow.BOW_STATES);
+    for (const d of [0, 0.25, 0.5, 1]) expect(nockAt(d).toArray()).toEqual(paneBow.nockAt(d).toArray());
   });
 
   it("paints the house faces with the 3D game's ring colours, in disjoint rings", () => {

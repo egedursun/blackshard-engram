@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { RANGE } from "../../../items/archery/dims";
 import { rackSlots } from "../../../items/archery/models";
-import { ease, stepAt } from "../../../panel/games/aim/routine";
+import { ease, stepAt } from "../../../items/archery/pane";
 import { restHands, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { clamp01, easedSpeed, pathOf, seated, sitPhase, smooth, spotOf, standing, walkAlong } from "../kit";

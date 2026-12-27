@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { bowTips } from "../../../items/archery/models";
-import { BOW_STATES, nockAt } from "../../../panel/games/aim/props/bow";
-import { BOW } from "../../../panel/games/aim/props/sizes";
+import { BOW, BOW_STATES, nockAt } from "../../../items/archery/pane";
 import { bodyRot } from "../../face";
 import { dirToWorld, solve, toRoot, worldJoint, type Frame, type Held } from "../../frame";
 import { reachTo } from "../private/util";

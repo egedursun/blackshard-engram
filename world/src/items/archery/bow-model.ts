@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BOW as B, ARROW as A } from "../../panel/games/aim/props/sizes";
+import { BOW as B, ARROW as A } from "./pane";
 import { PROP_TONES as P } from "../../scene/theme";
 import { FLUSH, G, mat, put } from "../kit";
 

@@ -5,7 +5,7 @@ import { BENCH_SEAT } from "../../../items/corridor";
 import { RANGE, onFace } from "../../../items/archery/dims";
 import { bossFrame, faceZ } from "../../../items/archery/models";
 import { forwardOf, rightOf } from "../../../layout";
-import { bowRoutine, hashOf, type Routine } from "../../../panel/games/aim/routine";
+import { bowRoutine, hashOf, type Routine } from "../../../items/archery/pane";
 import type { ArcheryStage } from "../../../protocol/ArcheryStage";
 import { nearestOf } from "../../spots";
 import type { Origin, Spot, Staged } from "../types";

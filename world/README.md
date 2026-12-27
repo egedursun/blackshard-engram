@@ -54,7 +54,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td width="50%" valign="top">
       <h3>A house of 21 rooms</h3>
-      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema and bowling alley; a hobby room, an archery range, a greenhouse and a spa that stay empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
+      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, bowling alley and archery range; a hobby room, a greenhouse and a spa that stay empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
