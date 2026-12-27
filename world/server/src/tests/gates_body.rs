@@ -351,8 +351,8 @@ async fn two_characters_walk_through_each_other_on_their_plain_routes_without_wa
     let mut sc = scene(paced(500)).await;
     let bots = robots(&sc, 5).await;
     let ids: Vec<String> = bots.iter().map(|b| robot_of(&sc, b)).collect();
-    let docks: Vec<Point> = house().copies_of("robot_bay").map(|i| point(i.look)).collect();
-    eventually("every robot stands on the middle path in front of its dock", || {
+    let docks: Vec<Point> = crate::body::robots::docks().iter().map(|d| d.out).collect();
+    eventually("every robot stands at its own dock's way out", || {
         ids.iter()
             .enumerate()
             .all(|(n, id)| sc.w.app.actor_position(sc.world, id).is_some_and(|at| distance(at, docks[n]) < 1e-9))

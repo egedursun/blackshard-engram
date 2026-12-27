@@ -43,10 +43,6 @@ export type PoolWords = {
   log: string;
   waiting: string;
   space: string;
-  coachAim: string;
-  coachPull: string;
-  coachHand: string;
-  coachRail: string;
   inBalls: (balls: string) => string;
   againYou: string;
   againThem: string;
@@ -105,15 +101,11 @@ const tr: PoolWords = {
   called: (n) => `Söylenen cep: ${n}`,
   power: "Güç",
   powerHint: "Sarı bölgede vuruş sertleşir, isabet düşer",
-  help: "Masada sürükle: nişan (Shift ile ince). İstakayı tutup aşağı çek ve bırak: vuruş; ne kadar çekersen o kadar sert, güç çubuğu yüzdeyi gösterir. Bırakmadan geri yukarı çekersen ya da Esc'ye basarsan vazgeçersin. Boşluk'u basılı tutup bırakmak da vurur. W A S D falso, T üstten görünüm.",
-  keys: "Klavye: ← → nişan, Shift ile ince; Boşluk basılı tut, bırakınca vur; Esc vazgeç; W A S D falso; T görünüm; Boşluk ya da Enter vuruşu hızlandırır.",
+  help: "Nişan: masada fareyle sürükle (Shift ile ince). Güç: basılı tut, bırak: vur; ne kadar tutarsan o kadar sert, güç göstergesi yüzdeyi gösterir ve sarıda isabet düşer. Fare yerine Boşluk'u da basılı tutabilir, istakayı aşağı çekip bırakabilirsin. Esc ya da sağ tık vazgeçer. W A S D falso, T üstten görünüm.",
+  keys: "Klavye: ← → nişan, Shift ile ince; Boşluk basılı tut, bırak: vur; Esc vazgeç; W A S D falso; T görünüm; atış sürerken Boşluk ya da Enter hızlandırır.",
   log: "Vuruş geçmişi",
   waiting: "{name} düşünüyor…",
   space: "Boşluk",
-  coachAim: "Sürükle: nişan",
-  coachPull: "İstakayı aşağı çek, bırak: vur",
-  coachHand: "Beyazı tut: yerleştir",
-  coachRail: "Güç çubuğunu aşağı çek, bırak: vur",
   inBalls: (b) => `${b} girdi`,
   againYou: "yine sende",
   againThem: "{name} devam ediyor",
@@ -172,15 +164,11 @@ const en: PoolWords = {
   called: (n) => `Called pocket: ${n}`,
   power: "Power",
   powerHint: "In the amber zone the shot gets harder and less accurate",
-  help: "Drag on the table to aim (Shift for fine). Grab the cue, pull it down and release to strike: the further you pull, the harder the shot, and the power bar shows the percentage. Push back up before letting go, or press Esc, to cancel. Holding and releasing Space strikes too. W A S D spin, T top view.",
-  keys: "Keyboard: ← → aim, Shift for fine; hold Space and release to strike; Esc cancels; W A S D spin; T view; Space or Enter speeds up a shot.",
+  help: "Aim: drag with the mouse on the table (Shift for fine). Power: hold, release to strike; the longer you hold, the harder the shot, the power meter shows the percentage and the amber zone costs accuracy. You can hold Space instead, or pull the cue down and release. Esc or a right click cancels. W A S D spin, T top view.",
+  keys: "Keyboard: ← → aim, Shift for fine; hold Space, release to strike; Esc cancels; W A S D spin; T view; while a shot plays, Space or Enter speeds it up.",
   log: "Shot history",
   waiting: "{name} is thinking…",
   space: "Space",
-  coachAim: "Drag: aim",
-  coachPull: "Pull the cue down, release: strike",
-  coachHand: "Grab the cue ball: place it",
-  coachRail: "Pull the power bar down, release: strike",
   inBalls: (b) => `${b} in`,
   againYou: "shoot again",
   againThem: "{name} keeps going",

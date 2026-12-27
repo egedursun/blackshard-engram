@@ -61,9 +61,13 @@ pub fn strain(speed: f64) -> f64 {
     1.0 + SPEED_STRAIN * off * off
 }
 
-pub fn release(x_mm: f64, y_mm: f64, power: f64, noise: &Noise, spread: &mut dyn Spread) -> (Launch, Flight) {
+pub fn release(x_mm: f64, y_mm: f64, power: f64, feel: f64, noise: &Noise, spread: &mut dyn Spread) -> (Launch, Flight) {
     let speed = speed_of(power);
-    let aimed = solve(x_mm, y_mm, speed);
+    let meant = SPEED_NATURAL + (speed - SPEED_NATURAL) * feel.clamp(0.0, 1.0);
+    let aimed = Launch {
+        speed,
+        ..solve(x_mm, y_mm, meant)
+    };
     let k = strain(speed);
     let thrown = Launch {
         pitch: aimed.pitch + spread.normal() * noise.pitch * k,
@@ -91,6 +95,34 @@ mod tests {
     fn a_dart_too_slow_to_reach_the_board_drops_to_the_floor() {
         let f = fly(solve(0.0, 0.0, 3.0));
         assert_eq!(f.y, FLOOR_MM);
+    }
+
+    #[test]
+    fn a_hand_tuned_to_the_natural_throw_lands_an_early_release_low_and_a_late_one_high() {
+        struct Still;
+        impl Spread for Still {
+            fn normal(&mut self) -> f64 {
+                0.0
+            }
+            fn land(&mut self, aim: crate::minigames::skill::Aim) -> (f64, f64) {
+                (aim.x, aim.y)
+            }
+        }
+        let still = Noise {
+            yaw: 0.0,
+            pitch: 0.0,
+            speed: 0.0,
+        };
+        let at = |power: f64, feel: f64| release(0.0, 103.0, power, feel, &still, &mut Still).1.y;
+        assert!((at(0.5, 0.85) - 103.0).abs() < 0.01, "a natural release lands on the aim");
+        assert!((at(0.3, 1.0) - 103.0).abs() < 0.01, "the World solves the engram's throw at its own speed");
+        let (early, late) = (at(0.45, 0.85), at(0.55, 0.85));
+        assert!(
+            early < 103.0 - 4.0 && early > 103.0 - 20.0,
+            "the edge of the sweet band costs about a treble bed: {early}"
+        );
+        assert!(late > 103.0 + 4.0 && late < 103.0 + 20.0, "{late}");
+        assert!(at(0.2, 0.85) < 0.0, "a release far too early drops out of the twenty");
     }
 
     #[test]

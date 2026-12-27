@@ -100,6 +100,7 @@ pub enum LifeWrite {
     Book(Box<Shelved>),
     Chore(&'static str),
     Worked { chore: &'static str, ms: u64 },
+    Errand(Box<super::chores::ErrandRow>),
     Look(Box<crate::wardrobe::Look>),
 }
 
@@ -108,6 +109,7 @@ pub struct Life {
     pub chore_robots: u64,
     pub errands: Vec<super::chores::RobotChore>,
     pub worked: crate::chores::Worked,
+    pub kept: crate::chores::Worked,
     pub loaded: bool,
     pub world: i64,
     pub open: bool,
@@ -2111,6 +2113,7 @@ impl Stage {
         }
         if lnow - self.life.last_write >= self.rules.life_write_ms {
             self.write_needs(t.now, out);
+            self.chores_keep(t.now, out);
             if let Some(act) = self.life.running.clone() {
                 let values = self.life_values(t.now);
                 let gained = self.gained_now(&act, &values);

@@ -1,6 +1,6 @@
 import { SWAY } from "./rules";
 
-export type SwayShape = { settle: [number, number]; steady: number; grow: number; sag?: number; sagFrom?: number };
+export type SwayShape = { settle: [number, number]; steady: number; grow: number; sag?: number; sagFrom?: number; breath?: number; tremor?: number; shake?: number };
 
 export function seeded(seed: number): () => number {
   let s = (seed >>> 0) || 0x9e3779b9;
@@ -20,6 +20,10 @@ export function amplitude(hold: number, shape: SwayShape): number {
   return 1 + over * over;
 }
 
+export function tremorAt(hold: number, shape: SwayShape): number {
+  return (shape.tremor ?? SWAY.tremorShare) + (shape.shake ?? 0) * Math.max(0, hold - shape.steady);
+}
+
 export type Sway = (t: number, hold: number) => [number, number];
 
 export function makeSway(seed: number, base: number, cap: number, shape: SwayShape, reduced = false): Sway {
@@ -33,10 +37,11 @@ export function makeSway(seed: number, base: number, cap: number, shape: SwaySha
       x += SWAY.weight[i] * Math.sin(Math.PI * 2 * f * t + phases[i][0]);
       y += SWAY.weight[i] * Math.sin(Math.PI * 2 * f * 1.07 * t + phases[i][1]);
     });
-    y += SWAY.breathShare * Math.sin(Math.PI * 2 * SWAY.breath * t + breathPhase);
+    y += (shape.breath ?? SWAY.breathShare) * Math.sin(Math.PI * 2 * SWAY.breath * t + breathPhase);
     if (!reduced) {
-      x += SWAY.tremorShare * Math.sin(Math.PI * 2 * SWAY.tremorHz * t);
-      y += SWAY.tremorShare * Math.sin(Math.PI * 2 * SWAY.tremorHz * 1.13 * t + 1);
+      const shake = tremorAt(hold, shape);
+      x += shake * Math.sin(Math.PI * 2 * SWAY.tremorHz * t);
+      y += shake * Math.sin(Math.PI * 2 * SWAY.tremorHz * 1.13 * t + 1);
     }
     const a = Math.min(cap, base * amplitude(hold, shape));
     let sag = 0;

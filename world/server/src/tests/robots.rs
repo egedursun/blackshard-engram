@@ -1032,6 +1032,7 @@ async fn every_chore_handed_over_with_robot_true_sends_a_robot_from_its_bay_to_t
     let mut sc = scene(crate::rules::Rules {
         life_pace_permille: 10,
         life_tick_ms: 20,
+        body_sweep_every_ms: 50,
         ..paced(10)
     })
     .await;
@@ -1092,4 +1093,143 @@ async fn every_chore_handed_over_with_robot_true_sends_a_robot_from_its_bay_to_t
         sc.fake.job_end(&job, "done", "").await.unwrap();
     }
     assert!(rooms.len() >= 3, "the chores span the house: {rooms:?}");
+}
+
+async fn activity_page(sc: &Scene, query: &str) -> Value {
+    sc.w.http
+        .get(sc.w.url(&format!("/api/activity{query}")))
+        .header("cookie", format!("engram_world={}", sc.cookie))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap()
+}
+
+type ChoreRow = (String, String, String, String, String, Option<String>, Option<i64>);
+
+fn robot_chores(sc: &Scene) -> Vec<ChoreRow> {
+    let db = sc.w.app.db();
+    let mut stmt = db
+        .prepare("SELECT name, coalesce(item, ''), source, status, coalesce(job_id, ''), result, ended_at FROM activity_log WHERE world_id = ?1 AND kind = 'chore' AND actor = 'robot'")
+        .unwrap();
+    stmt.query_map([sc.world], |r| {
+        let result: Option<Vec<u8>> = r.get(5)?;
+        Ok((
+            r.get(0)?,
+            r.get(1)?,
+            r.get(2)?,
+            r.get(3)?,
+            r.get(4)?,
+            result.map(|b| crate::db::unpack(&b)),
+            r.get(6)?,
+        ))
+    })
+    .unwrap()
+    .map(Result::unwrap)
+    .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chore_handed_to_a_robot_is_one_robot_row_linked_to_the_engrams_job_running_then_done() {
+    let sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        body_sweep_every_ms: 50,
+        ..paced(10)
+    })
+    .await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let engram = store::job_by_blackshard(&sc.w.app.db(), sc.c, job["id"].as_str().unwrap()).unwrap().unwrap().id;
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "dishes", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    let rows = robot_chores(&sc);
+    assert_eq!(rows.len(), 1, "the hand-off is recorded at once: {rows:?}");
+    let (name, item, source, status, by, result, ended) = rows[0].clone();
+    assert_eq!(
+        (name.as_str(), item.as_str(), source.as_str(), status.as_str()),
+        ("dishes", "kitchen_sink", "trigger", "running")
+    );
+    assert_eq!(by, engram, "the row links back to the engram's request");
+    assert_eq!((result, ended), (None, None));
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    eventually("the robot finishes the dishes", || robot_chores(&sc).first().is_some_and(|r| r.3 == "done")).await;
+    let (_, _, _, status, _, result, ended) = robot_chores(&sc).remove(0);
+    assert_eq!(status, "done", "the engram's job ending does not cancel the robot's work");
+    let result: Value = serde_json::from_str(&result.unwrap()).unwrap();
+    assert_eq!((result["status"].as_str(), result["robot"].as_bool()), (Some("done"), Some(true)));
+    assert!(result["bay"].as_u64().is_some_and(|b| b < 10), "{result}");
+    assert!(ended.is_some());
+    let own: i64 =
+        sc.w.app
+            .db()
+            .query_row(
+                "SELECT count(*) FROM activity_log WHERE world_id = ?1 AND kind = 'chore' AND actor = 'agent'",
+                [sc.world],
+                |r| r.get(0),
+            )
+            .unwrap();
+    assert_eq!(own, 0, "the robot's chore is not the engram's own");
+    let all = activity_page(&sc, "").await;
+    let shown: Vec<&Value> = all["records"].as_array().unwrap().iter().filter(|r| r["kind"] == "chore").collect();
+    assert_eq!(shown.len(), 1, "one row, shown without filters: {all}");
+    assert_eq!(
+        (shown[0]["actor"].as_str(), shown[0]["job_id"].as_str()),
+        (Some("robot"), Some(engram.as_str()))
+    );
+    let robots = activity_page(&sc, "?actor=robot&kind=chore").await;
+    assert_eq!(robots["total"], 1, "{robots}");
+    let mine = activity_page(&sc, "?actor=agent&kind=chore").await;
+    assert_eq!(mine["total"], 0, "{mine}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn handing_chores_to_robots_walks_the_engram_to_the_robot_station_once_and_the_robots_leave_only_after_the_order() {
+    let mut sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        body_sweep_every_ms: 50,
+        ..paced(10)
+    })
+    .await;
+    let from = sc.s.seen.len();
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let input = json!({ "activities": [{ "type": "dishes", "robot": true }, { "type": "trash", "robot": true }] });
+    let decided = sc.fake.tool_start(&job, "hand", "live", input.clone()).await.unwrap();
+    assert_eq!(decided, json!({ "decision": "run" }), "the order is given once the engram is at the station");
+    let ordered = later(&mut sc.s, from, "the order at the station", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == crate::robots::AGENT_RUN
+    })
+    .await;
+    assert_eq!(ordered["event"]["item"], "robot_station_1");
+    let given = ordered["event"]["start"].as_i64().unwrap();
+    assert!(dock_moves(&sc.s, "exit").is_empty(), "no robot leaves before the order");
+    let (failed, answer) = sc.fake.world_tool("live", input, &job).await;
+    assert!(!failed, "{answer}");
+    for chore in ["dishes", "trash"] {
+        later(&mut sc.s, from, chore, |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == chore
+                && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
+        })
+        .await;
+    }
+    let exits = dock_moves(&sc.s, "exit");
+    assert_eq!(exits.len(), 2, "two robots for two chores: {exits:?}");
+    for m in &exits {
+        assert!(m["start"].as_i64().unwrap() >= given, "a robot leaves only after the order: {m} {given}");
+    }
+    let orders = sc.s.seen[from..]
+        .iter()
+        .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == crate::robots::AGENT_RUN)
+        .count();
+    assert_eq!(orders, 1, "one walk and one order for both chores");
+    sc.fake.tool_end(&job, "hand", "live", "done", "{}").await.unwrap();
+    sc.fake.job_end(&job, "done", "").await.unwrap();
 }

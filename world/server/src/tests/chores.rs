@@ -3,13 +3,14 @@ use serde_json::{json, Value};
 use super::body::{owner, scene, Scene};
 use crate::rules::chores::{DAY_MS, SHOWERS_PER_WASH};
 use crate::rules::Rules;
-use crate::testkit::{quick, Fake};
+use crate::testkit::{eventually, quick, Fake};
 
 fn lively() -> Rules {
     Rules {
         pace_permille: 10,
         life_pace_permille: 10,
         life_tick_ms: 20,
+        body_sweep_every_ms: 50,
         ..quick()
     }
 }
@@ -226,4 +227,133 @@ async fn a_chore_cut_midway_resumes_where_it_stopped_and_the_note_and_the_live_r
     .await;
     sc.fake.job_end(&job, "done", "").await.unwrap();
     assert_eq!(worked(&sc, "dishes"), 0, "a done chore starts from nothing again");
+}
+
+fn robot_rows(sc: &Scene) -> Vec<(String, String, Option<Value>)> {
+    let db = sc.w.app.db();
+    let mut stmt = db
+        .prepare("SELECT name, status, result FROM activity_log WHERE world_id = ?1 AND kind = 'chore' AND actor = 'robot' ORDER BY id")
+        .unwrap();
+    stmt.query_map([sc.world], |r| {
+        let result: Option<Vec<u8>> = r.get(2)?;
+        Ok((r.get(0)?, r.get(1)?, result.and_then(|b| serde_json::from_str(&crate::db::unpack(&b)).ok())))
+    })
+    .unwrap()
+    .map(Result::unwrap)
+    .collect()
+}
+
+fn reopened(sc: &Scene, rules: Rules) -> std::sync::Arc<crate::app::App> {
+    crate::app::App::new(
+        crate::db::open(&sc.w.app.data_dir.join(crate::rules::DB_FILE)).unwrap(),
+        &crate::vault::Memory::fresh(),
+        rules,
+        std::sync::Arc::new(crate::log::Memory::default()),
+    )
+    .unwrap()
+}
+
+fn waiting(app: &crate::app::App, world: i64) -> Vec<String> {
+    let now = app.chores_now();
+    app.chores_of(world).chores.into_iter().filter(|c| c.since <= now).map(|c| c.chore).collect()
+}
+
+const THREE: [&str; 3] = ["dishes", "trash", "wipe_table"];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn three_chores_handed_to_robots_by_a_chat_that_ends_are_finished_through_many_sweeps_and_stay_cleared_after_a_restart() {
+    let rules = lively();
+    let mut sc = scene(rules).await;
+    quiet(&sc).await;
+    did(&mut sc, "eat").await;
+    did(&mut sc, "eat").await;
+    sc.s.until("the three chores", |v| {
+        v["event"]["type"] == "chores" && THREE.iter().all(|c| ids(v).contains(&c.to_string()))
+    })
+    .await;
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let input = json!({ "activities": THREE.map(|c| json!({ "type": c, "robot": true })) });
+    let decided = sc.fake.tool_start(&job, "hand", "live", input.clone()).await.unwrap();
+    assert_eq!(decided, json!({ "decision": "run" }));
+    let (failed, answer) = sc.fake.world_tool("live", input, &job).await;
+    assert!(!failed, "{answer}");
+    sc.fake.tool_end(&job, "hand", "live", "done", "{}").await.unwrap();
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let swept_from = sc.w.logs.all().matches("body_sweep").count();
+    did(&mut sc, "toilet").await;
+    sc.s.until("the three chores cleared", |v| {
+        v["event"]["type"] == "chores" && THREE.iter().all(|c| !ids(v).contains(&c.to_string()))
+    })
+    .await;
+    let rows = robot_rows(&sc);
+    assert_eq!(
+        rows.iter().map(|(n, s, _)| (n.as_str(), s.as_str())).collect::<Vec<_>>(),
+        [("dishes", "done"), ("trash", "done"), ("wipe_table", "done")],
+        "every robot finished its chore after the chat ended: {rows:?}"
+    );
+    assert_eq!(
+        sc.w.logs.all().matches("body_sweep").count(),
+        swept_from,
+        "the sweeps released no robot at work"
+    );
+    for c in THREE {
+        assert_eq!(worked(&sc, c), 0, "{c}");
+    }
+    let again = reopened(&sc, rules);
+    let left = waiting(&again, sc.world);
+    assert!(
+        THREE.iter().all(|c| !left.contains(&c.to_string())),
+        "the chores stay cleared after a restart: {left:?}"
+    );
+    assert_eq!(
+        robot_rows(&sc).iter().map(|(_, s, _)| s.as_str()).collect::<Vec<_>>(),
+        ["done", "done", "done"],
+        "the restart leaves the done rows done"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_robot_chore_keeps_its_progress_while_it_runs_and_a_shutdown_midway_stores_it_so_the_restart_resumes_it() {
+    let rules = Rules {
+        pace_permille: 50,
+        life_write_ms: 50,
+        ..lively()
+    };
+    let mut sc = scene(rules).await;
+    quiet(&sc).await;
+    did(&mut sc, "eat").await;
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "dishes", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    sc.s.until("the robot at the sink", |v| {
+        v["event"]["type"] == "animation_start"
+            && v["event"]["animation"] == "dishes"
+            && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
+    })
+    .await;
+    eventually("the progress is kept while the robot works", || worked(&sc, "dishes") > 0).await;
+    assert_eq!(robot_rows(&sc)[0].1, "running", "kept before anything ended");
+    sc.w.app.life_shutdown();
+    let kept = worked(&sc, "dishes");
+    assert!(kept > 0 && kept < 57_800, "{kept}");
+    let (_, status, result) = robot_rows(&sc).remove(0);
+    assert_eq!(status, "cut", "a shutdown midway is a cut, never a done");
+    assert_eq!(result.unwrap()["work"]["done_ms"], json!(kept));
+    let again = reopened(&sc, rules);
+    assert!(waiting(&again, sc.world).contains(&"dishes".to_string()), "the dishes still wait");
+    again.life_ensure(sc.world);
+    let plan = again.with_stage(sc.world, |st, _| st.chore_ms("dishes"));
+    assert_eq!(
+        plan,
+        Some(crate::chores::plan_ms("dishes", u64::try_from(kept).unwrap())),
+        "the restart resumes the work left"
+    );
+    assert!(plan.unwrap() < crate::chores::base_ms("dishes"));
+    assert_eq!(robot_rows(&sc)[0].1, "cut", "the restart keeps the row's true status");
 }

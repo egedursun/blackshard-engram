@@ -187,7 +187,9 @@ impl Server {
 
     pub fn stop(&mut self) {
         self.awake = None;
-        self.app = None;
+        if let Some(app) = self.app.take() {
+            app.life_shutdown();
+        }
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }

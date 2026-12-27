@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::skill::{Aim, Spread};
 use super::Player;
-use crate::rules::darts::{AIM_MM, BOARD_MM, BULL_MM, DARTS, DOUBLE_MM, ENGRAM_NOISE, OUTER_BULL_MM, TREMOR, TRIPLE_MM};
+use crate::rules::darts::{AIM_MM, BOARD_MM, BULL_MM, DARTS, DOUBLE_MM, ENGRAM_FEEL, ENGRAM_NOISE, OUTER_BULL_MM, OWNER_FEEL, TREMOR, TRIPLE_MM};
 use crate::rules::minigames::{DART_START as START, DART_STARTS as STARTS};
 
 pub const ORDER: [u32; 20] = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
@@ -163,8 +163,12 @@ impl Darts {
     }
 
     pub fn throw(&mut self, aim: Aim, by: Player, spread: &mut dyn Spread) -> Hit {
-        let noise = if by == Player::Engram { &ENGRAM_NOISE } else { &TREMOR };
-        let (launch, flight) = physics::release(aim.x, aim.y, aim.power, noise, spread);
+        let (noise, feel) = if by == Player::Engram {
+            (&ENGRAM_NOISE, ENGRAM_FEEL)
+        } else {
+            (&TREMOR, OWNER_FEEL)
+        };
+        let (launch, flight) = physics::release(aim.x, aim.y, aim.power, feel, noise, spread);
         let mut hit = score_at(flight.x, flight.y);
         hit.thrown = Thrown {
             aim_x: aim.x,
@@ -227,7 +231,7 @@ impl Darts {
 mod tests {
     use super::*;
     use crate::minigames::skill::Spread;
-    use crate::rules::darts::{CALIBRATION_AVERAGE, CALIBRATION_DOUBLE, CALIBRATION_T20};
+    use crate::rules::darts::{CALIBRATION_AVERAGE, CALIBRATION_DOUBLE, CALIBRATION_NEIGHBOUR, CALIBRATION_S20, CALIBRATION_T20, OWNER_SWAY_MM, OWNER_TIMING};
 
     pub struct Seeded(u64);
 
@@ -323,28 +327,83 @@ mod tests {
         assert_eq!(Darts::starting(0, 777).start, 301);
     }
 
+    struct Tally {
+        darts: usize,
+        points: u32,
+        t20: usize,
+        s20: usize,
+        one: usize,
+        five: usize,
+    }
+
+    impl Tally {
+        fn new() -> Tally {
+            Tally {
+                darts: 0,
+                points: 0,
+                t20: 0,
+                s20: 0,
+                one: 0,
+                five: 0,
+            }
+        }
+
+        fn add(&mut self, h: &Hit) {
+            self.darts += 1;
+            self.points += h.points;
+            self.t20 += usize::from(h.ring == Ring::Triple && h.number == 20);
+            self.s20 += usize::from(h.ring == Ring::Single && h.number == 20);
+            self.one += usize::from(h.number == 1);
+            self.five += usize::from(h.number == 5);
+        }
+
+        fn rate(&self, n: usize) -> f64 {
+            n as f64 / self.darts as f64
+        }
+
+        fn average(&self) -> f64 {
+            3.0 * self.points as f64 / self.darts as f64
+        }
+
+        fn amateur(&self, who: &str) {
+            let (avg, t20, s20) = (self.average(), self.rate(self.t20), self.rate(self.s20));
+            assert!((CALIBRATION_AVERAGE.0..=CALIBRATION_AVERAGE.1).contains(&avg), "{who}: 3-dart average {avg}");
+            assert!((CALIBRATION_T20.0..=CALIBRATION_T20.1).contains(&t20), "{who}: treble twenty rate {t20}");
+            assert!((CALIBRATION_S20.0..=CALIBRATION_S20.1).contains(&s20), "{who}: single twenty rate {s20}");
+            for (side, n) in [("1", self.one), ("5", self.five)] {
+                assert!(
+                    self.rate(n) >= CALIBRATION_NEIGHBOUR,
+                    "{who}: a miss into the {side} is common: {}",
+                    self.rate(n)
+                );
+            }
+        }
+    }
+
+    fn visits(n: usize, by: Player, rng: &mut Seeded, mut aim: impl FnMut(&mut Seeded) -> Aim) -> Tally {
+        let mut tally = Tally::new();
+        for _ in 0..n {
+            let mut d = Darts::starting(0, 501);
+            for _ in 0..DARTS {
+                let a = aim(rng);
+                tally.add(&d.throw(a, by, rng));
+            }
+        }
+        tally
+    }
+
     #[test]
-    fn the_engrams_throw_matches_amateur_statistics_at_treble_twenty() {
+    fn the_engram_plays_like_an_amateur_over_many_visits_at_treble_twenty() {
         let (x, y) = named("T20").unwrap();
         let mut rng = Seeded(0x9e37_79b9_7f4a_7c15);
-        let n = 20_000;
-        let mut points = 0u32;
-        let mut t20 = 0;
-        for _ in 0..n {
-            let mut d = Darts::new(0);
-            let h = d.throw(Aim { x, y, power: 0.5, spin: 0.0 }, Player::Engram, &mut rng);
-            points += h.points;
-            t20 += usize::from(h.ring == Ring::Triple && h.number == 20);
-        }
-        let average = 3.0 * points as f64 / n as f64;
-        let rate = t20 as f64 / n as f64;
-        assert!((CALIBRATION_AVERAGE.0..=CALIBRATION_AVERAGE.1).contains(&average), "3-dart average {average}");
-        assert!((CALIBRATION_T20.0..=CALIBRATION_T20.1).contains(&rate), "treble twenty rate {rate}");
+        let tally = visits(8000, Player::Engram, &mut rng, |_| Aim { x, y, power: 0.5, spin: 0.0 });
+        tally.amateur("engram");
+        assert!(tally.rate(tally.t20).powi(3) < 0.003, "three trebles in one visit stay rare");
         let (dx, dy) = named("D16").unwrap();
         let mut doubles = 0;
+        let n = 20_000;
         for _ in 0..n {
-            let mut d = Darts::new(0);
-            let h = d.throw(
+            let h = Darts::new(0).throw(
                 Aim {
                     x: dx,
                     y: dy,
@@ -358,6 +417,39 @@ mod tests {
         }
         let rate = doubles as f64 / n as f64;
         assert!((CALIBRATION_DOUBLE.0..=CALIBRATION_DOUBLE.1).contains(&rate), "double sixteen rate {rate}");
+    }
+
+    #[test]
+    fn the_owner_at_natural_inputs_plays_like_an_amateur_and_skill_pays() {
+        let (x, y) = named("T20").unwrap();
+        let mut rng = Seeded(0x51ed_270b_1d3a_9f47);
+        let natural = visits(8000, Player::Owner, &mut rng, |r| Aim {
+            x: x + r.normal() * OWNER_SWAY_MM.0,
+            y: y + r.normal() * OWNER_SWAY_MM.1,
+            power: (0.5 + r.normal() * OWNER_TIMING).clamp(0.0, 1.0),
+            spin: 0.0,
+        });
+        natural.amateur("owner");
+        let steady = visits(4000, Player::Owner, &mut rng, |_| Aim { x, y, power: 0.5, spin: 0.0 });
+        assert!(
+            steady.average() > natural.average() + 8.0,
+            "a steady, well-timed release scores clearly better: {} vs {}",
+            steady.average(),
+            natural.average()
+        );
+        assert!(steady.average() < 70.0, "but even a perfect release keeps a human hand: {}", steady.average());
+        let late = visits(4000, Player::Owner, &mut rng, |r| Aim {
+            x: x + r.normal() * OWNER_SWAY_MM.0,
+            y: y + r.normal() * OWNER_SWAY_MM.1,
+            power: (0.75 + r.normal() * OWNER_TIMING).clamp(0.0, 1.0),
+            spin: 0.0,
+        });
+        assert!(
+            late.rate(late.t20) < natural.rate(natural.t20) * 0.7,
+            "a release well past the sweet band lifts the dart off the treble: {} vs {}",
+            late.rate(late.t20),
+            natural.rate(natural.t20)
+        );
     }
 
     #[test]
@@ -391,7 +483,7 @@ mod tests {
         };
         let owner = spread(Player::Owner, &mut rng);
         let engram = spread(Player::Engram, &mut rng);
-        assert!(owner < engram * 0.6, "owner {owner}, engram {engram}");
-        assert!(owner > 8.0, "even a perfect release keeps a tremor: {owner}");
+        assert!(owner < engram * 0.8, "owner {owner}, engram {engram}");
+        assert!(owner > 15.0, "even a perfect release keeps a tremor: {owner}");
     }
 }
