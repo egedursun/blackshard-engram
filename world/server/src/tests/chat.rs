@@ -335,6 +335,43 @@ async fn a_stopped_job_that_never_reports_its_end_is_closed_here_after_the_wait_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_jobs_late_call_to_a_world_tool_is_refused_like_a_late_hooked_tool() {
+    let mut sc = scene(rules(20)).await;
+    let started = Arc::new(Notify::new());
+    let hold = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "hiç gelmeyecek".into(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ignore_stop: true,
+        late_tool: Some(FakeTool {
+            name: crate::living::LIVE.into(),
+            input: json!({ "activities": [{ "type": "coffee" }], "now": true }),
+            result: String::new(),
+        }),
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    say(&mut sc.s, "send", "bekle", None).await;
+    started.notified().await;
+    s_stop(&mut sc.s, None).await;
+    later(&mut sc.s, from, "the partial", settled).await;
+    eventually("the late call is answered", || {
+        sc.fake.world_results().iter().any(|(tool, _, _, _)| tool == crate::living::LIVE)
+    })
+    .await;
+    let (_, _, answer, _) = sc.fake.world_results().into_iter().find(|(tool, _, _, _)| tool == crate::living::LIVE).unwrap();
+    assert!(answer.as_str().is_some_and(|t| t.contains("Kişi durdurdu")), "{answer}");
+    assert_eq!(sc.fake.ran(), 0);
+    assert!(sc.w.logs.all().contains("late_call_denied"));
+    assert!(
+        sc.w.activity(sc.world).iter().all(|a| a.name != "coffee"),
+        "a stopped job's late live call plans nothing"
+    );
+    hold.notify_one();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn acceptance_16_a_trigger_during_a_chat_finishes_without_waiting_and_takes_the_body_when_the_chat_ends() {
     let mut sc = scene(rules(100)).await;
     let started = Arc::new(Notify::new());
