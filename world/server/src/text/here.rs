@@ -381,8 +381,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::OnJobMore => ("{count} robot daha", "{count} more"),
         HereWords::OnJobList => ("Görevdeki robotlar: {robots}.", "Robots on a job: {robots}."),
         HereWords::Helpers => (
-            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur ve yuvalar boşken yenileri depodan asansörle çıkar.",
-            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, and when the bays are empty new ones come up the lift from storage.",
+            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur, yuvalar boşken yenileri depodan asansörle çıkar ve hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm.",
+            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, when the bays are empty new ones come up the lift from storage, and no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live.",
         ),
         HereWords::OpponentPlaying => ("Rakibim: “{robot}”, {item} başında benimle oynuyor.", "My opponent: “{robot}”, playing with me at the {item}."),
         HereWords::OpponentComing => ("Rakibim: “{robot}”, {item} başına geliyor.", "My opponent: “{robot}”, on the way to the {item}."),

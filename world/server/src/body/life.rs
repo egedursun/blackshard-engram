@@ -82,6 +82,7 @@ pub struct Outcome {
     pub book: Option<Reading>,
     pub opponent: Option<Option<usize>>,
     pub behind: Option<Behind>,
+    pub work: Option<crate::chores::Work>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -98,6 +99,7 @@ pub enum LifeWrite {
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
     Chore(&'static str),
+    Worked { chore: &'static str, ms: u64 },
     Look(Box<crate::wardrobe::Look>),
 }
 
@@ -105,6 +107,7 @@ pub enum LifeWrite {
 pub struct Life {
     pub chore_robots: u64,
     pub errands: Vec<super::chores::RobotChore>,
+    pub worked: crate::chores::Worked,
     pub loaded: bool,
     pub world: i64,
     pub open: bool,
@@ -953,8 +956,12 @@ impl Stage {
             Phase::Running { start, .. } => Some(start),
             _ => None,
         };
+        let work = self.chore_work(act.kind.name).filter(|_| status == LifeStatus::Cut);
         let result = ended_at.map(|_| {
             let mut r = serde_json::json!({ "status": status.as_str(), "affects": life::affects(act.kind.name) });
+            if let Some(w) = &work {
+                r["work"] = serde_json::json!(w);
+            }
             if act.forced {
                 r["forced"] = serde_json::json!(true);
             }
@@ -1003,7 +1010,12 @@ impl Stage {
             input: act.input.clone(),
             result,
             book: act.book.as_ref().map(Reading::stored),
-            shown: act.game.as_ref().map(Played::stored).or_else(|| act.show.as_ref().map(crate::tv::Show::stored)),
+            shown: act
+                .game
+                .as_ref()
+                .map(Played::stored)
+                .or_else(|| act.show.as_ref().map(crate::tv::Show::stored))
+                .or_else(|| work.as_ref().map(crate::chores::Work::stored)),
         }
     }
 
@@ -1322,6 +1334,7 @@ impl Stage {
             _ => self.gained_now(&act, &values),
         };
         self.life.free_at = end + self.exit_of(&act, false);
+        self.chore_done(act.kind.name);
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.at = act.stops.last().copied().unwrap_or(a.at);
         }
@@ -1411,6 +1424,7 @@ impl Stage {
                 }
                 self.cut(AGENT, now, out);
                 self.play(AGENT, IDLE, None, None, now, out);
+                self.chore_cut(act.kind.name, now - start, out);
                 self.tell_ended(&act, LifeStatus::Cut, now, self.life.free_at, gained, by.map(str::to_string), out);
             }
             _ => {
@@ -1561,7 +1575,13 @@ impl Stage {
             id,
             kind,
             variant,
-            planned_ms: needs::paced(spanned.unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)), &self.rules).round() as i64,
+            planned_ms: needs::paced(
+                spanned
+                    .or_else(|| self.chore_ms(kind.name))
+                    .unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)),
+                &self.rules,
+            )
+            .round() as i64,
             by_job: None,
             source: SELF_SOURCE,
             forced: false,
@@ -1910,6 +1930,7 @@ impl Stage {
                 expected_end: ends.iter().find(|(i, _)| *i == id).and_then(|(_, e)| *e),
                 book,
                 behind: behind(id),
+                work: self.chore_work(kind.name),
             })
             .collect();
         (outcomes, stopped, switched)

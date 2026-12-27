@@ -115,6 +115,29 @@ describe("chat page", () => {
     await waitFor(() => expect(localStorage.getItem(ACTIVE)).toBe(JSON.stringify(created.id)));
   });
 
+  test("a new chat on the own tab never reuses an empty Collective conversation picked on Outgoing", async () => {
+    const own = session({ title: "Eski sohbet" });
+    const contact = session({ title: "Deniz Leyla Aksu", messageCount: 0, preview: null, thread: "h2a", peer: "d".repeat(32) });
+    const created = session({ title: "", messageCount: 0 });
+    installBackend({
+      chat_sessions_page: (a: { tab?: string }) => page(a?.tab === "out" ? [contact] : a?.tab === "in" ? [] : [own]),
+      chat_messages: [],
+      chat_get_session: (a: { sessionId: string }) => [own, contact, created].find((s) => s.id === a.sessionId) ?? null,
+    });
+    onCommand("chat_empty_session", contact);
+    onCommand("chat_create_session", created);
+    renderPage();
+    const tabs = await screen.findByRole("radiogroup", { name: t.chat.talk.tabsLabel });
+    await userEvent.click(within(tabs).getByRole("radio", { name: new RegExp(t.chat.talk.tabs.out) }));
+    await userEvent.click(await screen.findByText("Deniz Leyla Aksu"));
+    await waitFor(() => expect(localStorage.getItem(ACTIVE)).toBe(JSON.stringify(contact.id)));
+    await userEvent.click(within(tabs).getByRole("radio", { name: new RegExp(t.chat.talk.tabs.own) }));
+    await userEvent.click(await screen.findByRole("button", { name: t.chat.page.newChat }));
+    await waitFor(() => expect(commandCalls("chat_create_session")).toHaveLength(1));
+    await waitFor(() => expect(localStorage.getItem(ACTIVE)).toBe(JSON.stringify(created.id)));
+    expect(screen.queryByText(t.chat.talk.pickPrompt)).not.toBeInTheDocument();
+  });
+
   test("deleting a chat asks first and removes it from the list", async () => {
     const a = session({ title: "Silinecek sohbet" });
     const b = session({ title: "Kalacak sohbet" });
