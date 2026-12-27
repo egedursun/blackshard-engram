@@ -51,7 +51,7 @@ pub const ROOMS: [Room; 22] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 89] = [
+pub const ITEMS: [(&str, &str, &str); 92] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -141,9 +141,12 @@ pub const ITEMS: [(&str, &str, &str); 89] = [
     ("window_seat", "seyir koltuğu", "window seat"),
     ("wine_corner", "şarap köşesi", "wine corner"),
     ("bar_counter", "bar tezgahı", "bar counter"),
+    ("cinema_seat", "sinema koltuğu", "cinema seat"),
+    ("cinema_screen", "sinema perdesi", "cinema screen"),
+    ("popcorn_machine", "patlamış mısır makinesi", "popcorn machine"),
 ];
 
-pub const DOING: [(&str, &str, &str); 82] = [
+pub const DOING: [(&str, &str, &str); 86] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -258,6 +261,14 @@ pub const DOING: [(&str, &str, &str); 82] = [
     ("table_tennis", "masa tenisi oynuyorum", "I am playing table tennis"),
     ("arcade", "arcade makinesinde oynuyorum", "I am playing on the arcade cabinet"),
     ("pinball", "pinball oynuyorum", "I am playing pinball"),
+    ("film", "sinemada film izliyorum", "I am watching a film in the cinema"),
+    ("series", "sinemada dizi izliyorum", "I am watching a series in the cinema"),
+    ("documentary", "sinemada belgesel izliyorum", "I am watching a documentary in the cinema"),
+    (
+        "popcorn",
+        "sinemada patlamış mısır yapıp yiyorum",
+        "I am making popcorn in the cinema and eating it",
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -290,6 +301,7 @@ pub enum HereWords {
     RobotApproval,
     RobotStanding,
     RobotPlaying,
+    RobotWatching,
     RobotUnnamed,
     RobotBay,
     Fleet,
@@ -308,7 +320,7 @@ pub enum HereWords {
     MapLive,
 }
 
-pub const ALL: [HereWords; 41] = [
+pub const ALL: [HereWords; 42] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -337,6 +349,7 @@ pub const ALL: [HereWords; 41] = [
     HereWords::RobotApproval,
     HereWords::RobotStanding,
     HereWords::RobotPlaying,
+    HereWords::RobotWatching,
     HereWords::RobotUnnamed,
     HereWords::RobotBay,
     HereWords::Fleet,
@@ -382,6 +395,7 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotApproval => ("onay bekliyor", "waiting for approval"),
         HereWords::RobotStanding => ("duruyor", "standing"),
         HereWords::RobotPlaying => ("{item} başında benimle oynuyor", "playing with me at the {item}"),
+        HereWords::RobotWatching => ("sinemada yanımda oturup izliyor", "sitting beside me in the cinema, watching"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
         HereWords::RobotBay => ("Robot {n}", "Robot {n}"),
         HereWords::Fleet => (

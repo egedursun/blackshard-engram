@@ -67,6 +67,13 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                                 "genre": { "type": "string", "enum": crate::games::genre_ids() }
                             }
                         },
+                        "watch": {
+                            "type": "object",
+                            "properties": {
+                                "title": { "type": "string", "maxLength": crate::rules::cinema::TITLE_CHARS },
+                                "genre": { "type": "string", "enum": crate::cinema::all_genres() }
+                            }
+                        },
                         GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
                         TRACK_KEY: { "type": "string", "description": music_catalogue(lang) }
                     },
@@ -214,6 +221,10 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             Some(v) if name == crate::rules::games::VIDEO_GAME && !v.is_null() => Some(asked_game(v)?),
             _ => None,
         };
+        let watch = match item.get("watch") {
+            Some(v) if crate::cinema::is_watch(name) && !v.is_null() => Some(asked_watch(name, v)?),
+            _ => None,
+        };
         asked.push(Request {
             kind,
             variant,
@@ -221,6 +232,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             book,
             game,
             wear: None,
+            watch,
         });
     }
     Ok((asked, stop))
@@ -311,6 +323,20 @@ fn asked_game(v: &Value) -> Result<crate::games::Asked, Code> {
         Some(g) => Some(g.as_str().and_then(crate::games::genre_id).ok_or(Code::LiveBadInput)?),
     };
     Ok(crate::games::Asked { title, genre })
+}
+
+fn asked_watch(kind: &str, v: &Value) -> Result<crate::cinema::Asked, Code> {
+    let o = v.as_object().ok_or(Code::LiveBadInput)?;
+    let title = match o.get("title") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(t)) => Some(crate::cinema::clean_title(t).ok_or(Code::LiveBadInput)?),
+        Some(_) => return Err(Code::LiveBadInput),
+    };
+    let genre = match o.get("genre") {
+        None | Some(Value::Null) => None,
+        Some(g) => Some(g.as_str().and_then(|g| crate::cinema::genre_id(kind, g)).ok_or(Code::LiveBadInput)?),
+    };
+    Ok(crate::cinema::Asked { title, genre })
 }
 
 fn settings_json(conn: &Connection, world: i64) -> rusqlite::Result<Value> {
@@ -492,6 +518,7 @@ impl App {
                     LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
                     LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
                     LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
+                    LifeWrite::Screening(w) => crate::cinema::save(&tx, world, w),
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
                     LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
                     LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
@@ -532,9 +559,10 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf, worked) = {
+        let (settings, stored, drinks, shelf, worked, watched) = {
             let db = self.db();
             let shelf = crate::books::load(&db, world).unwrap_or_default();
+            let watched = crate::cinema::load(&db, world).unwrap_or_default();
             let worked = crate::chores::load(&db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
             let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
@@ -551,7 +579,7 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf, worked)
+            (settings, stored, drinks, shelf, worked, watched)
         };
         let ids = Arc::clone(&self.life_ids);
         let bearded = self.bearded(world);
@@ -563,6 +591,7 @@ impl App {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
                 st.life_books(shelf);
+                st.life_screenings(watched);
                 st.life_chores(worked);
             }
         });
@@ -684,6 +713,7 @@ impl App {
         if !loaded {
             seen.drunk = self.stored_drunk(world, self.held_life_clock().unwrap_or(now) + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
+            seen.screenings = crate::cinema::load(&self.db(), world).unwrap_or_default();
         }
         seen.chores = crate::chores::load(&self.db(), world)
             .map(|s| crate::chores::due(&s, self.chores_now()))
@@ -914,6 +944,9 @@ impl App {
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
+        }
+        if let Some(w) = &o.watch {
+            row["watch"] = serde_json::to_value(w).unwrap_or_default();
         }
         if let Some(w) = &o.work {
             work_json(&mut row, w, o.kind.name, lang);
@@ -1323,7 +1356,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            78
+            82
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

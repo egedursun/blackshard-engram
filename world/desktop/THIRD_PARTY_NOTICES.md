@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 195 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 196 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1138,6 +1138,7 @@ The app ships 195 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/pinball-flipper-2 | Pinball flipper hit | machines | pinball-flipper hits.wav | schafferdavid | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/schafferdavid/sounds/450270/) |
 | sfx/plasma-hum | Deep energy core hum | machines | ambient spacecraft hum | AlaskaRobotics | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/AlaskaRobotics/sounds/221570/) |
 | sfx/pneumatic-tube | Pneumatic tube capsule send | machines | Suction tube with fade in and pop | Hazelr1ver | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Hazelr1ver/sounds/855977/) |
+| sfx/popcorn-loop | Popcorn popping in a hot kettle | machines | popcorn popping.WAV | goose278 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/goose278/sounds/198381/) |
 | sfx/scanner | Body scanner sweep | machines | Sci Fi Scanner (Loopable) | neopolitansixth | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/neopolitansixth/sounds/547257/) |
 | sfx/switch-click | Toggle switches flipped | machines | Tape Deck Buttons and Switches | Nekkowe | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Nekkowe/sounds/403247/) |
 | sfx/synth-keys | Soft synthesizer pad | machines | Sad Pads.wav | breo2012 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/breo2012/sounds/268618/) |

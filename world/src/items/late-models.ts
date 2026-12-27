@@ -1,0 +1,5 @@
+import * as cinema from "./cinema";
+import * as music from "./music";
+import type { LateGroup } from "./late";
+
+export const LATE_MODELS: LateGroup[] = [cinema, music];

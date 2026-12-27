@@ -83,6 +83,10 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["table_tennis", "ping_pong_table"],
   ["arcade", "arcade_cabinet"],
   ["pinball", "pinball_machine"],
+  ["film", "cinema_seat"],
+  ["series", "cinema_seat"],
+  ["documentary", "cinema_seat"],
+  ["popcorn", "popcorn_machine"],
 ];
 
 export const CORRIDOR = "koridor";

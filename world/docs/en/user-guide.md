@@ -38,7 +38,7 @@ A single-storey station of 21 rooms in five rows, close to square, with a 2.84 m
 | Terrace | Under a glass dome: an ashtray stand, a cigar chair, a samovar, a stove for Turkish coffee on hot sand and an ice-cream counter |
 | Bar | A back-bar, a counter with five stools, lounge corners and a jukebox |
 | Game room | A retro arcade lounge: console, pool table, table tennis, foosball, dartboard, two arcade cabinets and pinball |
-| Cinema room | In the fourth row, empty for now |
+| Cinema room | A 5.2 m scope screen with a projector, 24 seats on three stepped tiers, front-row loungers and a red popcorn cart |
 | Hobby room | In the fourth row, empty for now |
 | Bowling alley | In the south row, empty for now |
 | Archery range | In the south row, empty for now |
@@ -86,6 +86,7 @@ With no work to do, the engram passes the time. Every few minutes (1 to 3 by def
 - **The bar:** the engram makes one of 28 drinks behind the counter and drinks it on a stool.
 - **The terrace:** a cigarette, a cigar, tea from the samovar, Turkish coffee made on hot sand, and ice cream.
 - **The game room:** console games, pool, darts, foosball, table tennis, the arcade cabinets and pinball, 5 to 15 minutes each, in the afternoon and evening and never at night. For pool, table tennis and foosball a free robot leaves its dock to play, and every game ends with a fair result the engram remembers: "I beat the robot 11-7 at table tennis."
+- **The cinema:** a film, a series or a documentary, as long as a TV programme. The engram can name what it watches or let the world pick a well-known one; a series goes on from the last episode it watched. It climbs the steps, picks a seat with a good view and the lights go down; the screen plays a picture of the genre and never the title. A free robot may sit beside it. It can also make popcorn at the cart and eat it. It remembers what it watched: "I watched season 2, episode 3 of Breaking Bad in the cinema."
 - **A nap:** 5 to 30 minutes on the nearest sofa or comfortable seat, only when asked.
 - **Idle moments:** between pastimes it yawns, stretches, looks around, stands by a window with its hands in its pockets or sits for a moment.
 

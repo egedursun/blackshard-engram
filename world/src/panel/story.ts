@@ -258,6 +258,10 @@ const LIFE_LINES: Record<string, Name> = {
   nail_polish: { tr: "Tırnaklarına oje sürdü", en: "Painted their nails" },
   perfume: { tr: "Parfüm sıktı", en: "Put on perfume" },
   video_game: { tr: "Konsolda oyun oynadı", en: "Played a console game" },
+  film: { tr: "Sinemada film izledi", en: "Watched a film in the cinema" },
+  series: { tr: "Sinemada dizi izledi", en: "Watched a series in the cinema" },
+  documentary: { tr: "Sinemada belgesel izledi", en: "Watched a documentary in the cinema" },
+  popcorn: { tr: "Sinemada patlamış mısır yapıp yedi", en: "Made popcorn in the cinema and ate it" },
   arcade: { tr: "Arcade makinesinde oynadı", en: "Played the arcade cabinet" },
   pinball: { tr: "Pinball oynadı", en: "Played pinball" },
   darts: { tr: "Dart attı", en: "Threw darts" },
@@ -369,6 +373,10 @@ const LIFE_NOW: Record<string, Name> = {
   nail_polish: { tr: "Tırnaklarına oje sürüyor", en: "Painting their nails" },
   perfume: { tr: "Parfüm sıkıyor", en: "Putting on perfume" },
   video_game: { tr: "Konsolda oyun oynuyor", en: "Playing a console game" },
+  film: { tr: "Sinemada film izliyor", en: "Watching a film in the cinema" },
+  series: { tr: "Sinemada dizi izliyor", en: "Watching a series in the cinema" },
+  documentary: { tr: "Sinemada belgesel izliyor", en: "Watching a documentary in the cinema" },
+  popcorn: { tr: "Sinemada patlamış mısır yapıp yiyor", en: "Making popcorn in the cinema and eating it" },
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
   darts: { tr: "Dart atıyor", en: "Throwing darts" },
@@ -701,7 +709,30 @@ function fieldOf(text: string | null | undefined, key: string): string | null {
   return typeof x === "string" && x ? x : null;
 }
 
+const EPISODE: Record<Lang, { full: string; flat: string }> = {
+  tr: { full: "{t} · {s}. sezon {e}. bölüm", flat: "{t} · {e}. bölüm" },
+  en: { full: "{t} · season {s}, episode {e}", flat: "{t} · episode {e}" },
+};
+
+function watchIn(text: string | null | undefined, lang: Lang): string | null {
+  const v = parse(text ?? null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const w = (v as Record<string, unknown>).watch;
+  if (!w || typeof w !== "object" || Array.isArray(w)) return null;
+  const o = w as Record<string, unknown>;
+  const title = lang === "en" && typeof o.title_en === "string" ? o.title_en : o.title;
+  if (typeof title !== "string" || !title.trim()) return null;
+  if (typeof o.episode !== "number") return title;
+  const E = EPISODE[lang];
+  return (typeof o.season === "number" ? E.full.replace("{s}", String(o.season)) : E.flat).replace("{t}", title).replace("{e}", String(o.episode));
+}
+
+const watched = (r: Shown, lang: Lang) => watchIn(r.result, lang) ?? watchIn(r.input, lang);
+
 const SHOWN: Record<string, (r: Shown, lang: Lang) => string | null> = {
+  film: watched,
+  series: watched,
+  documentary: watched,
   [PLAYER.activity]: (r) => trackById(fieldOf(r.input, PLAYER.trackKey) ?? fieldOf(r.result, PLAYER.trackKey))?.title ?? null,
   tv: (r, lang) => {
     const c = channel(fieldOf(r.result, "channel") ?? fieldOf(r.input, "channel") ?? "");

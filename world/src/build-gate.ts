@@ -3,6 +3,7 @@ import { EK_B, SHIPPED } from "./anim/ekb";
 import { hasMove } from "./anim/kits";
 import { house } from "./house";
 import { DECOR_MODELS, ITEM_MODELS, PARTITIONS } from "./items/catalog";
+import { LATE_MODELS } from "./items/late-models";
 
 export type GateInput = {
   lines: { id: string; group: string }[];
@@ -38,8 +39,8 @@ export function shippedInput(): GateInput {
     timed: animations.map((a) => a.id),
     items: house.items.map((h) => h.item),
     decor: house.obstacles.filter((o) => !PARTITIONS[o.name]).map((o) => o.name),
-    itemModels: Object.keys(ITEM_MODELS),
-    decorModels: Object.keys(DECOR_MODELS),
+    itemModels: [...Object.keys(ITEM_MODELS), ...LATE_MODELS.flatMap((g) => Object.keys(g.ITEMS))],
+    decorModels: [...Object.keys(DECOR_MODELS), ...LATE_MODELS.flatMap((g) => Object.keys(g.DECOR))],
   };
 }
 

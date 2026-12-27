@@ -520,6 +520,31 @@ export const BOWL_TONES = {
 };
 
 export const TONES = {
+  cinema: {
+    velvet: "#8f2433",
+    velvetDeep: "#6b1a27",
+    curtain: "#7a1d2c",
+    frame: "#26222e",
+    acoustic: "#2b2939",
+    rib: "#383449",
+    carpet: "#3a3445",
+    riser: "#2f2a38",
+    stage: "#1c1a23",
+    masking: "#0e0d13",
+    screen: "#e9ebf0",
+    brass: "#b08a4a",
+    step: "#ffc778",
+    sconce: "#ffd9a0",
+    red: "#c4313d",
+    redDeep: "#99222c",
+    cream: "#f3e2b4",
+    kernel: "#f1c24b",
+    heat: "#ffb35c",
+    grille: "#1f1d27",
+    art: ["#e0584f", "#f2b94b", "#4fb3c9", "#8a6fd1", "#5fbf7a", "#f08fb3"],
+      beam: "#fff2d8",
+      veil: "#000000",
+    },
   greenhouse: {
     cedar: "#b4784a",
     glass: "#dff2ec",

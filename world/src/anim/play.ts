@@ -26,8 +26,8 @@ export function spanOf(play: Play): number {
   return Math.min(span, Math.max(FRESH_CUT, play.stop - play.start));
 }
 
-export function exitSeconds(m: Pick<MoveDef, "exit">, cut: boolean): number {
-  return cut ? cutSeconds(m) : m.exit;
+export function exitSeconds(m: Pick<MoveDef, "exit" | "walkOut">, cut: boolean): number {
+  return cut && !m.walkOut ? cutSeconds(m) : m.exit;
 }
 
 export const SEAM = { share: 0.15, max: 0.3, place: 0.012, angle: 0.03 };
