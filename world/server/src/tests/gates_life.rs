@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 73] = [
+const PASTIMES: [(&str, &str, u64); 77] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -97,9 +97,15 @@ const PASTIMES: [(&str, &str, u64); 73] = [
     ("juggling", "juggling_spot", 600),
     ("yoga", "yoga_mat", 600),
     ("meditation", "meditation_cushion", 600),
+    ("film", "cinema_seat", 120),
+    ("series", "cinema_seat", 120),
+    ("documentary", "cinema_seat", 120),
+    ("popcorn", "popcorn_machine", 60),
 ];
 
 const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
+
+const SEATED: [&str; 3] = ["film", "series", "documentary"];
 
 const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
     ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),
@@ -265,7 +271,7 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
     }
     let single: Vec<&str> = PASTIMES
         .iter()
-        .filter(|(k, i, _)| !MANY.contains(k) && house().copies_of(i).count() > 1)
+        .filter(|(k, i, _)| !MANY.contains(k) && !SEATED.contains(k) && house().copies_of(i).count() > 1)
         .map(|(k, _, _)| *k)
         .collect();
     assert!(single.is_empty(), "only the listed pastimes have several copies: {single:?}");
@@ -343,7 +349,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect();
     assert_eq!(
         bare,
-        ["bowling", "okculuk", "sera", "sinema", "spa"],
+        ["bowling", "okculuk", "sera", "spa"],
         "only the rooms still waiting for their items have no stand point"
     );
     for kind in kinds {
