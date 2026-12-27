@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 62] = [
+pub const LEISURE: [(&str, &str); 77] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -96,6 +96,21 @@ pub const LEISURE: [(&str, &str); 62] = [
     ("table_tennis", "ping_pong_table"),
     ("arcade", "arcade_cabinet"),
     ("pinball", "pinball_machine"),
+    ("knitting", "craft_table"),
+    ("sewing", "craft_table"),
+    ("jewellery", "craft_table"),
+    ("calligraphy", "craft_table"),
+    ("origami", "craft_table"),
+    ("pottery", "pottery_wheel"),
+    ("scale_model", "workbench"),
+    ("wood_carving", "workbench"),
+    ("painting", "easel"),
+    ("model_train", "train_table"),
+    ("jigsaw", "puzzle_table"),
+    ("block_building", "puzzle_table"),
+    ("juggling", "juggling_spot"),
+    ("yoga", "yoga_mat"),
+    ("meditation", "meditation_cushion"),
     ("film", "cinema_seat"),
     ("series", "cinema_seat"),
     ("documentary", "cinema_seat"),
@@ -223,6 +238,8 @@ pub fn is_chore(name: &str) -> bool {
 pub fn variant_key(name: &str) -> &'static str {
     if name == MUSIC {
         TRACK_KEY
+    } else if crate::hobby::makes(name) {
+        crate::rules::hobby::WORK_KEY
     } else {
         choices::key(name).unwrap_or(EXERCISE)
     }
@@ -305,6 +322,7 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         EXERCISE => Some((rules.minutes_min, rules.exercise_minutes_max)),
         NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
         _ if crate::games::is_game(name) => Some((games::MINUTES_MIN, games::MINUTES_MAX)),
+        _ if crate::hobby::is_hobby(name) => Some((crate::rules::hobby::MINUTES_MIN, crate::rules::hobby::MINUTES_MAX)),
         _ => None,
     }
 }
@@ -730,6 +748,15 @@ fn played_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Strin
     crate::games::told(&played).map(|line| vec![line])
 }
 
+fn made_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if !crate::hobby::makes(&t.kind) || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let made = crate::hobby::Made::parse(t.shown.as_deref()?)?;
+    let lines = crate::hobby::told(&made);
+    (!lines.is_empty()).then_some(lines)
+}
+
 fn screened_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
     if !crate::cinema::is_watch(&t.kind) || t.status != "done" || words.is_some() {
         return None;
@@ -743,6 +770,7 @@ fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
         .or_else(|| screened_lines(t, words))
         .or_else(|| played_lines(t, words))
+        .or_else(|| made_lines(t, words))
         .or_else(|| read_lines(t, words))
         .or_else(|| crate::chores::told_lines(t, words, told_line))
         .unwrap_or_else(|| told_line(t, words).into_iter().collect())
@@ -1046,6 +1074,7 @@ mod tests {
                     robots: Vec::new(),
                     drunk: 0,
                     books: Vec::new(),
+                    works: crate::hobby::Works::default(),
                     screenings: Vec::new(),
                     showing: None,
                     fleet: crate::here::Fleet::default(),
@@ -1552,7 +1581,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 85);
+        assert_eq!(all.len(), 100);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
