@@ -810,7 +810,11 @@ impl App {
     pub(crate) async fn caller(self: &Arc<Self>, connection_id: i64, meta: Option<&Value>) -> Result<JobRow, Code> {
         let wire = caller_job(meta).ok_or(Code::WorldNotOpen)?;
         self.note("world_tool", &[("job", Field::Id(&wire.id)), ("connection", Field::Num(connection_id))]);
+        self.robot_revive(connection_id, &wire).map_err(|_| Code::Storage)?;
         let job = self.ensure_job(connection_id, &wire).map_err(|_| Code::Storage)?.ok_or(Code::WorldNotOpen)?;
+        if self.late_call(&job) {
+            return Err(Code::PersonStopped);
+        }
         Ok(job)
     }
 

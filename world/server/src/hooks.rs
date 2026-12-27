@@ -478,7 +478,7 @@ impl App {
             return Ok(decision(Reply::Run, lang));
         };
         let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-        if self.chats.is_halted(&job.id) {
+        if self.late_call(&job) {
             store::start_activity(
                 &self.db(),
                 &NewActivity {
@@ -494,7 +494,6 @@ impl App {
                 },
             )?;
             self.emit_step(&job.id, &call_id);
-            self.note("late_call_denied", &[("job", Field::Id(&job.id))]);
             return Ok(decision(Reply::Deny(Code::PersonStopped), lang));
         }
         let artifacts = self.body_artifacts(job.world_id);
@@ -568,6 +567,14 @@ impl App {
             ],
         );
         Ok(decision(reply, lang))
+    }
+
+    pub fn late_call(&self, job: &JobRow) -> bool {
+        let late = self.chats.is_halted(&job.id);
+        if late {
+            self.note("late_call_denied", &[("job", Field::Id(&job.id))]);
+        }
+        late
     }
 
     pub fn emit_step(&self, job_id: &str, call_id: &str) {
