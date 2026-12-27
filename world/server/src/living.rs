@@ -636,6 +636,15 @@ impl App {
         }
     }
 
+    pub fn life_stopped(self: &Arc<Self>, world: i64) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            st.life_stop(now_ms(), out);
+        });
+    }
+
     pub fn life_tick_world(self: &Arc<Self>, world: i64) {
         let Some(row) = store::world(&self.db(), world).ok().flatten() else { return };
         self.life_ensure(world);

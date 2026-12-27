@@ -281,6 +281,18 @@ async fn stop_keeps_the_text_so_far_as_a_partial_answer_that_goes_back_next_time
     );
 }
 
+async fn patch_life(sc: &Scene, body: Value) {
+    let answer =
+        sc.w.http
+            .patch(sc.w.url("/api/settings"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(answer.status(), 200, "{body}");
+}
+
 async fn s_stop(s: &mut Screen, conversation: Option<i64>) {
     let mut asked = json!({ "type": "stop" });
     if let Some(c) = conversation {
@@ -331,6 +343,47 @@ async fn a_stopped_job_that_never_reports_its_end_is_closed_here_after_the_wait_
             .find(|a| a.call_id.as_deref().is_some_and(|c| c.starts_with("late-")))
             .unwrap();
     assert_eq!(row.status, "denied");
+    hold.notify_one();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pressing_stop_in_a_world_chat_cuts_and_cancels_its_activities_like_live_stop() {
+    let mut sc = scene(rules(20)).await;
+    patch_life(&sc, json!({ "leisure": false, "forced_below": 0 })).await;
+    let hold = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "okuyorum".into(),
+        tools: vec![
+            FakeTool {
+                name: crate::living::LIVE.into(),
+                input: json!({ "activities": [{ "type": "read" }, { "type": "coffee" }] }),
+                result: String::new(),
+            },
+            FakeTool {
+                name: "result_page".into(),
+                input: json!({}),
+                result: String::new(),
+            },
+        ],
+        holds: vec![(1, hold.clone())],
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    say(&mut sc.s, "send", "kitap oku sonra kahve", None).await;
+    let state = |activity: &'static str, statuses: &'static [&'static str]| {
+        move |v: &Value| {
+            v["event"]["type"] == "activity_state" && v["event"]["activity"] == activity && statuses.contains(&v["event"]["status"].as_str().unwrap_or(""))
+        }
+    };
+    later(&mut sc.s, from, "the reading starts", state("read", &["walking", "running"])).await;
+    s_stop(&mut sc.s, None).await;
+    let read = later(&mut sc.s, from, "the reading ends", state("read", &["cut", "cancelled", "done"])).await;
+    let coffee = later(&mut sc.s, from, "the coffee ends", state("coffee", &["cut", "cancelled", "done", "walking"])).await;
+    assert!(["cut", "cancelled"].contains(&read["event"]["status"].as_str().unwrap()), "{read}");
+    assert_eq!(
+        coffee["event"]["status"], "cancelled",
+        "the queued coffee is cancelled, as live stop does: {coffee}"
+    );
     hold.notify_one();
 }
 
