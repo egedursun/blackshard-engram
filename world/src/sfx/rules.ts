@@ -413,7 +413,7 @@ export const SHIFT_MAX = 6;
 
 export const CHORD = { minorRoots: [2, 4, 9], minor: [0, 3, 7], major: [0, 4, 7], octave: 12 };
 
-export const WATCH = { still: 0.0008, full: 2, span: 0.5, reach: 14, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 }, bowlRoll: { sounds: ["bowling-roll"], gain: 0.32 }, bowlStrike: { sounds: ["bowling-strike"], gain: 0.5 }, bowlPins: { sounds: ["bowling-pins"], gain: 0.42 }, bowlSweep: { sounds: ["bowling-sweep"], gain: 0.18 } };
+export const WATCH = { still: 0.0008, full: 2, span: 0.5, reach: 14, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 }, bowlRoll: { sounds: ["bowling-roll"], gain: 0.32 }, bowlStrike: { sounds: ["bowling-strike"], gain: 0.5 }, bowlPins: { sounds: ["bowling-pins"], gain: 0.42 }, bowlSweep: { sounds: ["bowling-sweep"], gain: 0.18 }, arrowNock: { sounds: ["arrow-nock"], gain: 0.22 }, bowDraw: { sounds: ["bow-draw"], gain: 0.3 }, bowRelease: { sounds: ["bow-release"], gain: 0.42 }, arrowHit: { sounds: ["arrow-hit"], gain: 0.4 } };
 
 export const ITEM_CUES: Record<string, Cue[]> = {
   orb_cabinet: [holo, beeps],

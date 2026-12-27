@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, group, put, type V3 } from "../kit";
+import { FLUSH, G, group, put, type V3 } from "../kit";
 import type { Size } from "../spec";
 import { HOBBY_DIMS as D } from "./rules";
 import { H } from "./parts";
@@ -10,7 +10,7 @@ function yogaMat(s: Size): THREE.Group {
   g.name = "yoga_mat";
   const t = D.yoga.mat;
   put(g, G.bev(s.w, t, s.d - 0.1), H.sage(), [0, t / 2, -0.05], { name: "mat.top" });
-  for (let k = 0; k < 6; k++) put(g, G.bev(s.w - 0.06, 0.0012, 0.006), H.tone(HT.detail.matLine, 0.95), [0, t + 0.0006, -s.d / 2 + 0.2 + k * 0.28], { name: "mat.line" });
+  for (let k = 0; k < 6; k++) put(g, G.bev(s.w - 0.06, 2 * FLUSH, 0.012), H.tone(HT.detail.matLine, 0.95), [0, t + FLUSH, -s.d / 2 + 0.2 + k * 0.28], { name: "mat.line" });
   put(g, G.bev(0.22, 0.1, 0.14, 0.012), H.cork(), [-s.w / 2 + 0.11, 0.05, s.d / 2 - 0.05], { name: "mat.block" });
   put(g, G.facet(0.04, 0.04, s.w * 0.7, 8), H.tone(HT.detail.strap, 0.9), [0.08, 0.04, s.d / 2 - 0.05], { name: "mat.strap", rot: [0, 0, Math.PI / 2] });
   return g;

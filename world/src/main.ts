@@ -12,7 +12,7 @@ import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
-import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
+import { FOLLOW_HEIGHT, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches, setGlow } from "./scene/instancer";
 import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots, type Pools } from "./scene/pools";
@@ -55,7 +55,7 @@ import { pickLang } from "./life/words";
 import { warmCapsule } from "./fx/capsule";
 import { warmMarks } from "./fx/marks";
 import { titleLayer } from "./fx/title";
-import { followStep } from "./live/follow";
+import { followStep, liftStep, makeLift, makePace, paceStep, rigCentre, solvedCentre } from "./live/follow";
 import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { SCENE_INSET_EVENT } from "./ui/scene-inset";
 import { Motion, type Watched } from "./scene/motion";
@@ -444,10 +444,12 @@ let frames = 0;
 let last = performance.now();
 const inset = makeInset();
 listenInset(document, inset);
+const lift = makeLift();
+const pace = makePace();
 const followFrame = (dt: number) => {
   const right = stepInset(inset, dt, opts.reducedMotion);
   const width = controls.view.width;
-  stage.frameWidth(insetTarget(blendToHouse(controls.view, houseView()), width, canvas.clientWidth || window.innerWidth, right), width);
+  stage.frameWidth(insetTarget(blendToHouse({ target: controls.view.target.clone().add(lift.at), width }, houseView()), width, canvas.clientWidth || window.innerWidth, right), width);
 };
 const deltas: number[] = [];
 const audio = worldAudio();
@@ -551,7 +553,13 @@ function render(): void {
     else {
       const fresh = live.snapshots !== seenSnapshots;
       seenSnapshots = live.snapshots;
-      if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0 || fresh);
+      const snap = frameCountSoFar() === 0 || fresh;
+      if (lead) paceStep(pace, lead, dt, snap);
+      else pace.seen = false;
+      if (controls.follow && lead) {
+        followStep(controls.view.target, lead, dt, snap);
+        liftStep(lift, lead, solvedCentre(lead), pace, dt, snap);
+      }
       followFrame(dt);
     }
     backdrop?.follow(stage.camera.position);
@@ -640,10 +648,11 @@ function render(): void {
     const v = houseView();
     stage.frameWidth(v.target, v.width);
   } else {
+    const snap = opts.frozenAt !== null || frames === 0;
+    paceStep(pace, state, dt, snap);
     if (controls.follow) {
-      const goal = groundTarget(charPos.set(state.x, 0, state.y), FOLLOW_HEIGHT);
-      if (opts.frozenAt !== null || frames === 0) controls.view.target.copy(goal);
-      else controls.view.target.lerp(goal, Math.min(1, dt * FOLLOW_EASE));
+      followStep(controls.view.target, state, dt, snap);
+      liftStep(lift, state, rigCentre(rig), pace, dt, snap);
     }
     followFrame(dt);
   }

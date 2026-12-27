@@ -462,8 +462,21 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
         ended["event"]["status"], "done",
         "a game that is over ends its sitting like a finished pastime: {ended}"
     );
-    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == crate::life::BOARD_GAME).unwrap();
-    assert_eq!(row.status, "done");
+    let world = sc.world;
+    eventually("the game is logged", || sc.w.activity(world).iter().any(|a| a.name == "game_chess")).await;
+    let logged = sc.w.activity(sc.world);
+    assert!(
+        logged.iter().all(|a| a.name != crate::life::BOARD_GAME),
+        "the sitting is part of the game, not a row of its own"
+    );
+    let games: Vec<_> = logged.iter().filter(|a| a.name == "game_chess").collect();
+    assert_eq!(games.len(), 1, "one finished game, one row");
+    assert_eq!((games[0].status.as_str(), games[0].source.as_str()), ("done", "game"));
+    let (_, page) = call(&sc, reqwest::Method::GET, "/api/activity", None).await;
+    assert!(
+        page["records"].as_array().unwrap().iter().any(|r| r["name"] == "game_chess"),
+        "the game shows in the default log, not hidden among the pastimes it chose itself: {page}"
+    );
     assert!(
         crate::living::parse_requests(&json!({ "activities": [{ "type": crate::life::BOARD_GAME }] }), &crate::rules::RULES).is_err(),
         "the staged sitting is not a pastime the engram can ask for"
@@ -663,6 +676,109 @@ async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_d
     assert!(pool["shot"]["frames"].as_array().unwrap().len() > 5);
     assert_eq!(pool["width_mm"], 2240);
     post(&sc, "/api/game/resign", json!({})).await;
+}
+
+fn arrow_stage(v: &Value) -> &Value {
+    &v["event"]["board"]["skill"]["archery"]
+}
+
+fn staged_arrows(v: &Value) -> Vec<Value> {
+    arrow_stage(v)["arrows"].as_array().cloned().unwrap_or_default()
+}
+
+fn pane_arrows(game: &Value) -> Vec<(bool, usize, Value)> {
+    let a = &game["game"]["archery"];
+    let mut out: Vec<(bool, usize, Value)> = Vec::new();
+    for (end, set) in a["sets"].as_array().unwrap().iter().enumerate() {
+        for (who, mine) in [("owner", false), ("engram", true)] {
+            out.extend(set[who].as_array().unwrap().iter().map(|x| (mine, end, x.clone())));
+        }
+    }
+    out.sort_by_key(|(_, _, x)| x["at"].as_i64().unwrap());
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn archery_sends_the_engram_to_the_range_and_puts_every_arrow_on_the_house_target_as_the_game_scored_it() {
+    let mut sc = open().await;
+    let shoot = FakeTool {
+        name: crate::minigames::TOOL.into(),
+        input: json!({ "action": "shoot", "aim": { "x": 0.0, "y": 0.0, "power": 1.0 } }),
+        result: String::new(),
+    };
+    for _ in 0..5 {
+        sc.fake.game_turn(Turn {
+            answer: String::new(),
+            tools: vec![shoot.clone()],
+            ..Turn::default()
+        });
+    }
+    post(&sc, "/api/game", json!({ "kind": "archery", "color": "white" })).await;
+    let owner = json!({ "aim": { "x": 4.0, "y": -3.0, "power": 1.0 } });
+    let (status, first) = post(&sc, "/api/game/move", owner.clone()).await;
+    assert_eq!(status, 200, "{first}");
+    let up =
+        sc.s.until("the engram goes to the archery range once the first arrow starts the match", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME
+        })
+        .await;
+    assert!(up["event"]["item"].as_str().unwrap().starts_with("bow_rack"), "{up}");
+    assert_eq!(up["event"]["board"]["game"], "archery");
+    let stage = arrow_stage(&up);
+    assert_eq!(stage["face_mm"], 1220);
+    assert_eq!(stage["game"], first["game"]["game_id"]);
+    let start = up["event"]["start"].clone();
+    for want in 2..=7usize {
+        let game = pane(&sc).await;
+        if game["game"]["turn"] == "owner" {
+            post(&sc, "/api/game/move", owner.clone()).await;
+        }
+        let seen =
+            sc.s.until("each arrow reaches the house target", |v| {
+                v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME && pane_count(v) >= want
+            })
+            .await;
+        assert_eq!(seen["event"]["start"], start, "the same stand goes on; only the target changes");
+    }
+    let game = pane(&sc).await;
+    let shots = pane_arrows(&game);
+    assert_eq!(shots.len(), 7);
+    let last =
+        sc.s.until("the seventh arrow is staged", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME && pane_count(v) == 7
+        })
+        .await;
+    let staged = staged_arrows(&last);
+    assert_eq!(
+        staged.len(),
+        7,
+        "the finished end stays on the target until the next end's first arrow lands: {staged:?}"
+    );
+    for (k, (mine, end, x)) in shots.iter().enumerate() {
+        let s = &staged[k];
+        assert_eq!(s["index"], k, "{s}");
+        assert_eq!(s["engram"], *mine, "{s}");
+        assert_eq!(s["end"], *end, "{s}");
+        assert_eq!(s["x_mm"].as_i64().unwrap(), (x["x"].as_f64().unwrap() * 10.0).round() as i64, "{s} {x}");
+        assert_eq!(s["y_mm"].as_i64().unwrap(), (x["y"].as_f64().unwrap() * 10.0).round() as i64, "{s} {x}");
+        assert_eq!(s["at"], x["at"]);
+        assert_eq!(s["flight_ms"].as_i64().unwrap(), (x["flight"].as_f64().unwrap() * 1000.0).round() as i64);
+    }
+    assert_eq!(staged.iter().filter(|s| s["end"] == 0).count(), 6);
+    assert_eq!(staged.iter().filter(|s| s["engram"] == true).count(), 3 + usize::from(shots[6].0));
+    assert_eq!(
+        arrow_stage(&last)["next_engram"],
+        game["game"]["turn"] == "engram" && game["game"]["status"] == "playing"
+    );
+    post(&sc, "/api/game/resign", json!({})).await;
+    sc.s.until("the engram puts the bow back and leaves once the last arrow has played out", |v| {
+        v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::ARCHERY_GAME
+    })
+    .await;
+}
+
+fn pane_count(v: &Value) -> usize {
+    staged_arrows(v).last().map(|a| a["index"].as_u64().unwrap() as usize + 1).unwrap_or(0)
 }
 
 fn bowl_stage(v: &Value) -> &Value {
@@ -1285,4 +1401,99 @@ async fn archery_facts_give_the_wind_and_the_set_score_without_steering() {
     for advice in ["öneri", "en iyi", "dikkat", "nişan al ", "should", "best", "kompanse"] {
         assert!(!facts.contains(advice), "the facts carry no steering: {advice}");
     }
+}
+
+fn here_now(sc: &Scene) -> String {
+    sc.w.app.here_note(sc.world).tr.join(" ")
+}
+
+async fn meditate(sc: &mut Scene) {
+    let job = crate::testkit::Fake::job("chat", super::body::owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "meditation" }] }), &job).await;
+    assert!(!failed, "{answer}");
+    sc.s.until("the engram meditates", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "meditation" && v["event"]["status"] == "running"
+    })
+    .await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_started_while_the_engram_meditates_gets_it_up_and_to_the_pool_table_before_its_first_shot_and_the_facts_follow_the_body() {
+    let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![FakeTool {
+            name: crate::minigames::TOOL.into(),
+            input: json!({ "action": "shoot", "aim": { "x": 0.0, "y": 0.0, "power": 0.6 } }),
+            result: String::new(),
+        }],
+        ..Turn::default()
+    });
+    meditate(&mut sc).await;
+    let before = here_now(&sc);
+    assert!(before.contains("Şu an meditasyon yapıyorum"), "{before}");
+    let from = sc.s.seen.len();
+    post(&sc, "/api/game", json!({ "kind": "pool", "color": "white" })).await;
+    post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
+    sc.s.until("the meditation is cut for the game", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "meditation" && v["event"]["status"] == "cut"
+    })
+    .await;
+    let walking = here_now(&sc);
+    let world = sc.world;
+    let app = std::sync::Arc::clone(&sc.w.app);
+    let on_way = move || app.here_note(world).tr.join(" ");
+    let probe = on_way.clone();
+    eventually("the facts say it walks to the pool table", move || {
+        let t = probe();
+        t.starts_with("Şu an yürüyorum.") && t.contains("Gittiğim yer: oyun odası, bilardo masası.")
+    })
+    .await;
+    let going = on_way();
+    let up =
+        sc.s.until("the engram reaches the pool table", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::POOL_GAME
+        })
+        .await;
+    let at_table = here_now(&sc);
+    for _ in 0..8 {
+        if pane(&sc).await["game"]["turn"] != "owner" {
+            break;
+        }
+        post(&sc, "/api/game/move", json!({ "aim": { "x": 0.3, "y": 0.1, "power": 0.4 } })).await;
+    }
+    let shot =
+        sc.s.until("the engram's own shot reaches the house", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == crate::life::POOL_GAME
+                && v["event"]["board"]["skill"]["pool"]["shot"]["engram"] == true
+        })
+        .await;
+    let start = up["event"]["start"].as_i64().unwrap();
+    let first_shot = shot["event"]["board"]["skill"]["pool"]["shot"]["at"].as_i64().unwrap();
+    assert!(start <= first_shot, "the engram is at the table ({start}) before its first shot ({first_shot})");
+    let order: Vec<String> = sc.s.seen[from..]
+        .iter()
+        .filter(|v| v["event"]["type"] == "animation_start" || v["event"]["type"] == "animation_stop")
+        .map(|v| format!("{}:{}", v["event"]["type"], v["event"]["animation"]))
+        .collect();
+    let cut = order.iter().position(|e| e == "\"animation_stop\":\"meditation\"").unwrap_or(usize::MAX);
+    let game = order.iter().position(|e| e == "\"animation_start\":\"pool_game\"").unwrap();
+    assert!(cut < game, "{order:?}");
+    assert!(
+        !walking.contains("meditasyon yapıyorum"),
+        "the facts say the meditation is over once it is cut: {walking}"
+    );
+    assert!(
+        at_table.contains("bilardo masasında bilardo oynuyorum"),
+        "the facts say it plays pool at the table: {at_table}"
+    );
+    std::fs::write(
+        std::env::temp_dir().join("bowl-facts.txt"),
+        format!("BEFORE: {before}\nCUT: {walking}\nWALKING: {going}\nAT TABLE: {at_table}\n"),
+    )
+    .unwrap();
+    post(&sc, "/api/game/resign", json!({})).await;
 }
