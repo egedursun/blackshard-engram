@@ -31,6 +31,177 @@ body.has-panel #world {
   width: calc(100% - var(--panel-w));
 }
 
+#backdrop {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+body.has-panel #backdrop {
+  width: calc(100% - var(--panel-w));
+}
+
+#backdrop > * {
+  position: absolute;
+  pointer-events: none;
+}
+
+#backdrop .bd-layer {
+  inset: 0;
+  will-change: transform;
+  transition: opacity 2.4s ease;
+}
+
+#backdrop .bd-nebula {
+  inset: -6%;
+  opacity: 0;
+}
+
+#backdrop .bd-nebula canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 2.4s ease;
+}
+
+#backdrop .bd-stars {
+  inset: -512px;
+  opacity: 0;
+  background-repeat: repeat;
+  background-size: 512px 512px;
+}
+
+#backdrop .bd-far > * {
+  position: absolute;
+}
+
+#backdrop .bd-giant {
+  width: var(--g);
+  height: var(--g);
+  transform: translate(-50%, -50%) rotate(var(--tilt));
+}
+
+#backdrop .bd-giant > * {
+  position: absolute;
+}
+
+#backdrop .bd-body {
+  inset: 0;
+  border-radius: 50%;
+}
+
+#backdrop .bd-ring {
+  left: 50%;
+  top: 50%;
+  width: calc(var(--g) * var(--ring));
+  height: calc(var(--g) * var(--ring) * var(--squash));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+#backdrop .bd-ring.back {
+  clip-path: inset(0 0 50% 0);
+}
+
+#backdrop .bd-ring.front {
+  clip-path: inset(50% 0 0 0);
+}
+
+#backdrop .bd-moon {
+  width: var(--m);
+  height: var(--m);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+#backdrop .bd-glint {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  background:
+    linear-gradient(var(--c), var(--c)) center / 100% 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) center / 1px 100% no-repeat;
+  opacity: 0.3;
+  animation: bd-twinkle var(--d) ease-in-out var(--delay) infinite;
+}
+
+#backdrop.bd-still .bd-glint {
+  animation: none;
+  opacity: 0.7;
+}
+
+@keyframes bd-twinkle {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.55);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+#backdrop .bd-meteor {
+  left: 0;
+  top: 0;
+  height: 1.5px;
+  opacity: 0;
+  transform-origin: 100% 50%;
+  will-change: transform, opacity;
+}
+
+#backdrop .bd-ship {
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 4px;
+  opacity: 0;
+  background:
+    linear-gradient(var(--hull), var(--hull)) 2px 0 / 7px 4px no-repeat,
+    linear-gradient(var(--hull), var(--hull)) 9px 1px / 3px 2px no-repeat,
+    linear-gradient(var(--hull), var(--hull)) 0 1px / 2px 2px no-repeat;
+  will-change: transform, opacity;
+}
+
+#backdrop .bd-ship::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 1px;
+  width: 7px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--engine-soft) 60%, var(--engine));
+}
+
+#backdrop .bd-ship::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -1px;
+  width: 1px;
+  height: 1px;
+  background: var(--nav);
+  animation: bd-blink 1.6s steps(1) infinite;
+}
+
+@keyframes bd-blink {
+  0%,
+  80% {
+    opacity: 0;
+  }
+  81%,
+  100% {
+    opacity: 1;
+  }
+}
+
 #world:focus {
   outline: none;
 }

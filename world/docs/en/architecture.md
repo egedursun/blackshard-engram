@@ -110,6 +110,7 @@ world/src/
 ├── main.ts, world.ts, boot.ts    Start-up, the scene loop, loading
 ├── house.ts, layout.ts           The house built from layout/ev-yerlesimi.json
 ├── scene/                        three.js stage, camera, daylight, seasons, GPU warm-up
+├── sky/                          The space backdrop around the station, loaded after the scene starts
 ├── items/                        Furniture and the items tools are used at
 ├── character/, anim/             The rig, outfits, gait, inverse kinematics and animation kits
 ├── fx/, garden/, tv/             Props and effects, plants, the TV's channels and programmes

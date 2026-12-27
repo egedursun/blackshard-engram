@@ -7,7 +7,7 @@ import { houseBounds } from "../src/house";
 import { SKY_PERIOD } from "../src/layout";
 import { WALL_T, buildBuilding, skyOpenings } from "../src/scene/building";
 import { ISO } from "../src/scene/camera";
-import { PLANET_AT, SKY_CENTRE, buildSpace, maskGeometry, sampleSky, skyAngle, type Opening } from "../src/scene/space";
+import { GALAXY, GIANT, METEOR, PLANET_AT, SHIP, SKY_CENTRE, buildSpace, eventLanes, maskGeometry, planetLook, sampleSky, skyAngle, skyEvent, type Opening } from "../src/scene/space";
 
 const named = (root: THREE.Object3D, name: string) => {
   const out: THREE.Object3D[] = [];
@@ -137,5 +137,96 @@ describe("space environment", () => {
       const src = readFileSync(join(here, "..", "src", "scene", f), "utf8");
       expect(src).not.toMatch(/TextureLoader|GLTFLoader|new Image|fetch\(|\.(png|jpe?g|webp|hdr|exr|ktx2|glb|gltf)\b/);
     }
+  });
+});
+
+describe("the sky seen through the window strip", () => {
+  const openings = skyOpenings();
+  const sky = (space: ReturnType<typeof buildSpace>) => named(space.group, "space.stars")[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+  it("passes the ringed giant and the galaxy through the windows once a sky turn", () => {
+    for (const body of [GIANT, GALAXY]) {
+      let seen = 0;
+      for (let t = 0; t < SKY_PERIOD; t += 5)
+        for (const o of openings) {
+          const p = wallPoint(o, (o.a + o.b) / 2, (o.y0 + o.y1) / 2);
+          if (sampleSky(p, view, skyAngle(t, false)).direction.angleTo(body.at) < body.radius) seen++;
+        }
+      expect(seen).toBeGreaterThan(0);
+    }
+    expect(GIANT.at.angleTo(PLANET_AT.clone().sub(SKY_CENTRE).normalize())).toBeGreaterThan(1);
+    expect(GIANT.at.angleTo(GALAXY.at)).toBeGreaterThan(1);
+  });
+
+  it("times shooting stars and ships from the clock alone, rarely, and never under reduced motion", () => {
+    let meteors = 0;
+    let lit = 0;
+    for (let t = 0; t < 3600; t += 0.1) {
+      const e = skyEvent(METEOR, t, false, 1);
+      if (e && e.progress < 0.1 / METEOR.last) meteors++;
+      if (e) lit += 0.1;
+      expect(skyEvent(METEOR, t, true, 1)).toBeNull();
+    }
+    expect(meteors).toBeGreaterThanOrEqual(Math.floor(3600 / METEOR.every));
+    expect(meteors).toBeLessThanOrEqual(Math.ceil(3600 / METEOR.every));
+    expect(lit).toBeLessThan(3600 * 0.02);
+    expect(skyEvent(METEOR, 400, false, 1)).toEqual(skyEvent(METEOR, 400, false, 1));
+    expect(SHIP.every).toBeGreaterThan(METEOR.every * 2);
+    expect(SHIP.last).toBeLessThan(SHIP.every / 4);
+  });
+
+  it("puts each event in a window lane and keeps it dark between events", () => {
+    const space = buildSpace(openings, WALL_T, false);
+    const u = sky(space).material.uniforms;
+    const lanes = eventLanes(openings);
+    expect(lanes.length).toBeGreaterThanOrEqual(6);
+    let checked = 0;
+    for (let t = 0; t < 2400; t += 0.5) {
+      space.update(t);
+      for (const [kind, salt, key] of [[METEOR, 1, "uMeteor"], [SHIP, 7, "uShip"]] as const) {
+        const e = skyEvent(kind, t, false, salt);
+        const v = u[key].value as THREE.Vector4;
+        if (!e) {
+          expect(v.w).toBe(0);
+          continue;
+        }
+        const head = new THREE.Vector3(v.x, v.y, v.z);
+        expect(head.length()).toBeCloseTo(1, 6);
+        const near = Math.min(...lanes.map((l) => l.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -skyAngle(t, false)).angleTo(head)));
+        expect(near).toBeLessThanOrEqual(kind.travel / 2 + 1e-6);
+        expect(v.w).toBeGreaterThanOrEqual(0);
+        expect(v.w).toBeLessThanOrEqual(1.2);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
+    const still = buildSpace(openings, WALL_T, true);
+    const s = sky(still).material.uniforms;
+    for (let t = 0; t < 2400; t += 0.5) {
+      still.update(t);
+      expect((s.uMeteor.value as THREE.Vector4).w).toBe(0);
+      expect((s.uShip.value as THREE.Vector4).w).toBe(0);
+    }
+  });
+
+  it("tints the sky by the time of day and the season through uniforms only", () => {
+    const space = buildSpace(openings, WALL_T, false);
+    const m = sky(space).material;
+    const before = [m.version, m.fragmentShader];
+    space.setSky(planetLook({ winter: 1, spring: 0, summer: 0, autumn: 0 }, 0, undefined, { daylight: 0.2, dusk: 0.7 }));
+    expect((m.uniforms.uLight.value as THREE.Vector2).toArray()).toEqual([0.2, 0.7]);
+    const winter = (m.uniforms.uNebW.value as THREE.Vector3).clone();
+    space.setSky(planetLook({ winter: 0, spring: 0, summer: 0, autumn: 1 }, 0));
+    const autumn = m.uniforms.uNebW.value as THREE.Vector3;
+    expect(winter.y).toBeGreaterThan(autumn.y);
+    expect(autumn.z).toBeGreaterThan(winter.z);
+    expect((m.uniforms.uLight.value as THREE.Vector2).toArray()).toEqual([1, 0]);
+    expect([m.version, m.fragmentShader]).toEqual(before);
+  });
+
+  it("guards every power and exponent in the event shader against NaN outside the event", () => {
+    const src = sky(buildSpace(openings, WALL_T, false)).material.fragmentShader;
+    expect(src).toMatch(/pow\(max\(1\.0 \+ al/);
+    expect(src).toMatch(/exp\(min\(u \+ 2\.9, 0\.0\)/);
   });
 });

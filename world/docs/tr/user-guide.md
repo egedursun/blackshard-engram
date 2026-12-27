@@ -41,7 +41,7 @@ Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyo
 | Sinema odası | Güney sırasında, şimdilik boş |
 | Hobi odası | Güney sırasında, şimdilik boş |
 
-Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, bir de çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer.
+Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, bir de çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında yumuşak bir bulutsu ve titreşen yıldızlar vardır; uzaktaki halkalı bir gaz devi ve sarmal bir galaksi camların önünden geçer, birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="Yukarıdan bütün ev" width="100%" />
@@ -99,7 +99,7 @@ Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne 
 
 ### Mevsimler ve günün saati
 
-World yerel tarihin, mevsimin ve günün saatinin (sabah, öğle, akşam ve gece) tek bir takvimini tutar; engrama her işin başında söylenir. Işık yerel saati izler: altın rengi akşamlar, lamba ışığında geceler. Bitkiler ve bahçe mevsimle değişir; dışarıdaki gezegen mevsimi ve gece ya da gündüz yüzünü gösterir.
+World yerel tarihin, mevsimin ve günün saatinin (sabah, öğle, akşam ve gece) tek bir takvimini tutar; engrama her işin başında söylenir. Işık yerel saati izler: altın rengi akşamlar, lamba ışığında geceler. Bitkiler ve bahçe mevsimle değişir; dışarıdaki gezegen mevsimi ve gece ya da gündüz yüzünü gösterir. İstasyonun çevresindeki uzay da saati izler: yıldızlar ve bulutsu gece daha parlaktır, akşam hafif sıcak bir parıltı ekler, bulutsu kışın camgöbeğine, sonbaharda pembeye çalar ve gaz devinin aydınlık yüzü günle birlikte döner. Hareket azaltıldığında gökyüzü durur; kayan yıldız ve gemi görünmez.
 
 ### Robotlar
 
