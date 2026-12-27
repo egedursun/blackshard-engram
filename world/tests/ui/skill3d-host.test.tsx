@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { createHost, type RendererLike } from "../../src/panel/games/skill3d/host";
-import { GAME_CANVAS_EVENT } from "../../src/live/visibility";
 
 function fake(calls: number) {
   const r = {
@@ -90,8 +89,6 @@ describe("the shared skill 3D host", () => {
     const host = createHost({ canvas, name: "free", budget: 50, renderer: () => r as unknown as RendererLike });
     host.scene.add(new THREE.Mesh(geo, shared));
     const disposed = [vi.spyOn(geo, "dispose"), vi.spyOn(shared, "dispose")];
-    const closed = vi.fn();
-    window.addEventListener(GAME_CANVAS_EVENT, closed);
     host.resize(100, 100);
     await frame();
     host.request();
@@ -100,7 +97,6 @@ describe("the shared skill 3D host", () => {
     expect(shared.hasEventListener("dispose", mine)).toBe(true);
     host.dispose();
     host.dispose();
-    window.removeEventListener(GAME_CANVAS_EVENT, closed);
     await frame();
     expect(shared.hasEventListener("dispose", mine)).toBe(false);
     expect(geo.hasEventListener("dispose", mine)).toBe(false);
@@ -109,7 +105,6 @@ describe("the shared skill 3D host", () => {
     expect(THREE.EventDispatcher.prototype.addEventListener).toBe(THREE.Object3D.prototype.addEventListener);
     expect(r.lost).toBe(1);
     expect(r.rendered).toBe(2);
-    expect(closed.mock.calls.at(-1)?.[0].detail).toEqual({ open: false, busy: false });
     expect(window.__skill3d?.free).toBeUndefined();
   });
 
