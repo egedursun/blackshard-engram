@@ -29,7 +29,7 @@ export const BOWL_MOVE = {
   palm: [0, 0.095, -0.035] as Vec3,
   steps: { r1: [0, 0.2], l2: [0.2, 0.45], r3: [0.45, 0.72], slide: [0.72, 1] } as Record<string, [number, number]>,
   feet: { r1: 0.3, l2: 0.56, r3: 0.95, slide: 1.4, x: STANCE.footX, trail: 0.06, toe: 0.05, lift: 0.07, off: 0.15 },
-  pick: { hips: 0.42, spine: 0.36, chest: 0.2, head: -0.3, drop: 0.012, back: 0.06 },
+  pick: { depth: 0.35, lean: 2.0, head: -0.4, fall: 0.8, lift: 0.7 },
   watch: 0.6,
 };
 
@@ -149,27 +149,23 @@ function walking(s: Extract<Seg, { kind: "walk" }>, now: number, t: number): Fra
   return s.ball ? carry(f) : f;
 }
 
-function hinge(k: number): Pose {
+function pickBody(k: number): Pose {
   const P = B.pick;
-  const p = calmBody(0);
-  nudge(p, "hips", P.hips * k);
-  nudge(p, "spine", P.spine * k);
-  nudge(p, "chest", P.chest * k);
+  const p = crouchBody(P.depth * k, P.lean);
   nudge(p, "head", P.head * k);
-  p.hips = [0, -P.drop * k, -P.back * k];
   return p;
 }
 
 function picking(g: Geo, s: Extract<Seg, { kind: "pick" }>, now: number): Frame {
   const k = clamp01((now - s.t0) / (s.t1 - s.t0));
   const q = s.put ? 1 - k : k;
-  const bend = q < H.grip ? smooth(q / H.grip) : 1 - smooth((q - H.grip) / (1 - H.grip));
-  const f = frame(g.ret.x, g.ret.y, g.ret.heading, hinge(bend));
+  const bend = q < H.grip ? smooth(clamp01(q / (H.grip * B.pick.fall))) : 1 - smooth(clamp01((q - H.grip) / ((1 - H.grip) * B.pick.lift)));
+  const f = frame(g.ret.x, g.ret.y, g.ret.heading, pickBody(bend));
   f.feet = plantedFeet();
   const C = B.carry;
   const chest = local(f, 0, C.up, C.ahead);
   const onRet = g.ball;
-  const lifted = q < H.grip ? 0 : smooth((q - H.grip) / (1 - H.grip));
+  const lifted = q < H.grip ? 0 : 1 - bend;
   const ball: Vec3 = [onRet[0] + (chest[0] - onRet[0]) * lifted, onRet[1] + (chest[1] - onRet[1]) * lifted, onRet[2] + (chest[2] - onRet[2]) * lifted];
   const reach = q < H.grip ? smooth(q / H.grip) : 1;
   const side = local(f, 1, 0, 0);
