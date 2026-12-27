@@ -41,6 +41,18 @@ function resolve(constant: string, index?: string): string {
   return m[1];
 }
 
+function drift(mirror: string, ours: readonly (readonly string[])[], server: string, theirs: string[][]): string[] {
+  const key = (t: readonly string[]) => JSON.stringify(t);
+  const mine = ours.map(key);
+  const real = theirs.map(key);
+  const out = [
+    ...real.filter((t) => !mine.includes(t)).map((t) => `rooms-data.ts ${mirror} lacks ${t} that ${server} has`),
+    ...mine.filter((t) => !real.includes(t)).map((t) => `rooms-data.ts ${mirror} still lists ${t} that ${server} no longer has`),
+  ];
+  if (out.length === 0 && mine.join() !== real.join()) out.push(`rooms-data.ts ${mirror} lists the same entries as ${server} in another order`);
+  return out;
+}
+
 const kindsIn = (room: string) => new Set(layout.items.filter((i) => i.room === room).map((i) => i.item));
 
 function show(lang: "tr" | "en" = "tr") {
@@ -50,11 +62,13 @@ function show(lang: "tr" | "en" = "tr") {
 
 describe("the house section of the guide", () => {
   it("mirrors the server's life rules word for word", () => {
-    expect(LIFE_RULES.map((r) => [...r])).toEqual(tuples(LIFE_RS, "LIFE").map((t) => t.slice(0, 3)));
-    expect(EXERCISE_RULES.map((r) => [...r])).toEqual(tuples(LIFE_RS, "EXERCISES"));
-    expect(LEISURE_RULES.map((r) => [...r])).toEqual(tuples(LIFE_RS, "LEISURE"));
-    expect(ASKED_RULES.map((r) => [...r])).toEqual(tuples(LIFE_RS, "ASKED"));
-    expect([...NAP_SEATS]).toEqual(strings(RULES_RS, "NAP_SEATS"));
+    expect([
+      ...drift("LIFE_RULES", LIFE_RULES, "life.rs LIFE", tuples(LIFE_RS, "LIFE").map((t) => t.slice(0, 3))),
+      ...drift("EXERCISE_RULES", EXERCISE_RULES, "life.rs EXERCISES", tuples(LIFE_RS, "EXERCISES")),
+      ...drift("LEISURE_RULES", LEISURE_RULES, "life.rs LEISURE", tuples(LIFE_RS, "LEISURE")),
+      ...drift("ASKED_RULES", ASKED_RULES, "life.rs ASKED", tuples(LIFE_RS, "ASKED")),
+      ...drift("NAP_SEATS", NAP_SEATS.map((s) => [s]), "rules.rs NAP_SEATS", strings(RULES_RS, "NAP_SEATS").map((s) => [s])),
+    ]).toEqual([]);
     expect(HOUSE_STATS.pastimes).toBe(Number(INFO.en.intro.facts.pastimes.value));
     expect(HOUSE_STATS.rooms).toBe(Number(INFO.en.intro.facts.rooms.value));
     expect(HOUSE_STATS.needs).toBe(Object.keys(NEEDS).length);

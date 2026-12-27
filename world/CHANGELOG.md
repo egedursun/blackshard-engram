@@ -126,6 +126,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - On the corridor bench, the hands leave the lap as the leg crosses, so a bathrobe's cuffs stay out of its skirt.
   - Changing the bin bag: the hands smooth a slightly shorter arc of the rim, so a watch on the left wrist stays clear of the kitchen counter.
   - Sending a file at the mail tube: a large build's right forearm no longer passes through the tube's ring.
+- The guide's house plan no longer lists laundry as a bathroom pastime. Laundry became a chore, and the plan's cards and pastime count now match the server's rules again.
 - Robots do the chores the engram hands them. The engram used to send its agent_run helpers to do chores; a helper can't use live, so each robot left its bay, was refused and went back without doing anything, and the engram then said robots can't do chores. The live description, the engram's robot facts and the helper's refusal now say plainly that a chore goes to a house robot only through the engram's own live call with robot: true.
 - **Pool and bowling respond to a first-time player.**
   - The how-to card no longer covers the game and swallows every press until Got it is clicked. Short pulsing tips sit on the table instead, and they leave after your first shot.
