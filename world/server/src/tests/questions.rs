@@ -55,16 +55,30 @@ async fn a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_rea
     assert_eq!(question["questions"][0]["options"][1]["description"], "sade");
     assert_eq!(question["questions"][0]["multi_select"], false);
     assert!(question["conversation_id"].as_i64().is_some(), "{question}");
-    sc.s.until("the body waits for you", |v| {
-        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "answer_wait"
-    })
-    .await;
+    let wait =
+        sc.s.until("the body waits for you", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "answer_wait"
+        })
+        .await;
     assert_eq!(sc.fake.chats().last().unwrap().0["questions"], true);
     let snapshot = {
         let mut again = sc.w.screen(&sc.cookie).await;
         again.until("snapshot", of_type("snapshot")).await
     };
     assert_eq!(snapshot["event"]["questions"][0]["question_id"], question["question_id"]);
+    let agent = snapshot["event"]["actors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["actor"] == AGENT)
+        .unwrap()
+        .clone();
+    let mut shown = wait["event"].clone();
+    shown.as_object_mut().unwrap().remove("type");
+    assert_eq!(
+        agent["animation"], shown,
+        "a reconnecting screen sees the body waiting for you, as the live screen does"
+    );
     let id = question["question_id"].as_str().unwrap().to_string();
     let path = format!("/api/questions/{id}/answer");
     assert_eq!(

@@ -711,6 +711,49 @@ async fn an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_reconnecting_screen_sees_the_approval_wait_exactly_as_the_live_screen_got_it() {
+    let mut sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    timed(&sc.fake, &job, "s1", "shell_run", json!({ "command": "ls" })).await;
+    sc.fake.approval(&job, "s1", "shell_run", "waiting").await.unwrap();
+    let live =
+        sc.s.until("the wait", |v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "approval")
+            .await;
+    let snapshot = {
+        let mut again = sc.w.screen(&sc.cookie).await;
+        again.until("snapshot", of_type("snapshot")).await
+    };
+    let agent = snapshot["event"]["actors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["actor"] == AGENT)
+        .unwrap()
+        .clone();
+    let mut shown = live["event"].clone();
+    shown.as_object_mut().unwrap().remove("type");
+    assert_eq!(agent["animation"], shown, "the snapshot shows the same wait, item and start");
+    sc.fake.approval(&job, "s1", "shell_run", "allowed").await.unwrap();
+    sc.s.until("the tool again", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["animation"] == "shell_run"
+    })
+    .await;
+    let after = {
+        let mut again = sc.w.screen(&sc.cookie).await;
+        again.until("snapshot", of_type("snapshot")).await
+    };
+    let agent = after["event"]["actors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["actor"] == AGENT)
+        .unwrap()
+        .clone();
+    assert_eq!(agent["animation"]["animation"], "shell_run", "once allowed, the tool shows again");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_robots_are_never_held_on_phones() {
     let mut sc = scene(paced(20)).await;
     let started = std::sync::Arc::new(tokio::sync::Notify::new());
