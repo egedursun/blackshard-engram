@@ -62,6 +62,11 @@
   --warning-soft: rgb(251 191 36 / 0.12);
   --destructive-soft: rgb(255 95 126 / 0.12);
   --info-soft: rgb(34 211 238 / 0.1);
+  --code-key: #7ee787;
+  --code-string: #a5d6ff;
+  --code-number: #79c0ff;
+  --code-boolean: #79c0ff;
+  --code-null: #79c0ff;
   --radius: 0.75rem;
   --board-light: #8277c4;
   --board-dark: #3d3478;
@@ -154,6 +159,11 @@
   --color-success-deep: var(--success-deep);
   --color-warning-deep: var(--warning-deep);
   --color-destructive-deep: var(--destructive-deep);
+  --color-code-key: var(--code-key);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+  --color-code-boolean: var(--code-boolean);
+  --color-code-null: var(--code-null);
   --color-board-light: var(--board-light);
   --color-board-dark: var(--board-dark);
   --color-board-frame: var(--board-frame);

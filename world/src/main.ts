@@ -17,7 +17,7 @@ import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots } from "./scene/pools";
 import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
-import type { CalendarView, SeasonMix } from "./protocol";
+import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
 import { gardenParam, restingGarden } from "./garden/catalog";
@@ -227,23 +227,23 @@ if (opts.demo && world)
     if (opts.frozenAt !== null) render();
   });
 const choresFixed = choresParam(window.location.search);
+let neglect: { set(c: ChoreView[], now: number, instant?: boolean): boolean; tick(now: number): boolean; step(dt: number): boolean } | null = null;
 if (live || choresFixed) {
   let latest = choresFixed ?? [];
-  let neglect: { set(c: typeof latest, now: number): boolean; tick(now: number): boolean } | null = null;
   bus.on((batch) => {
     if (choresFixed) return;
     for (const env of batch) {
       const c = choresIn(env);
       if (!c) continue;
       latest = c;
-      if (neglect?.set(latest, bus.clock.now())) loop.wake();
+      if (neglect?.set(latest, bus.clock.now(), env.event.type === "snapshot")) loop.wake();
     }
   });
   void import("./scene/neglect").then(({ NeglectLayer, NEGLECT }) => {
-    const layer = new NeglectLayer();
+    const layer = new NeglectLayer({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     neglect = layer;
-    if (layer.set(latest, choresFixed ? 0 : bus.clock.now())) loop.wake();
+    if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), true)) loop.wake();
     if (!choresFixed) setInterval(() => layer.tick(bus.clock.now()) && loop.wake(), NEGLECT.tick);
   });
 }
@@ -464,6 +464,7 @@ function render(): void {
   }
   last = nowMs;
   const lit = sky(dt);
+  const fading = neglect?.step(dt) ?? false;
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   if (live && world) {
     const frames = live.frame(world);
@@ -490,7 +491,7 @@ function render(): void {
     gameScreen.set(games.show(lead?.items ?? null, time, tvLang, null) ?? gameStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
