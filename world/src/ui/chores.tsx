@@ -5,7 +5,7 @@ import { BadgeAnchor, NavBadge } from "./nav-badge";
 import { Progress, TONE, type ProgressTone } from "./progress";
 import { cn } from "./utils";
 
-export type ChoreRow = { chore: string; label: string; when: string; due: boolean; stage: number };
+export type ChoreRow = { chore: string; label: string; when: string; due: boolean; stage: number; part?: string };
 
 export type ChoresWords = { title: string; summary: string; none: string; upcoming: string; stage: (stage: number) => string };
 
@@ -82,7 +82,14 @@ export function Chores({ rows, words }: { rows: ChoreRow[]; words: ChoresWords }
                 {due.map((r) => (
                   <li key={r.chore} data-chore-row={r.chore} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
                     <Stage stage={r.stage} label={words.stage(r.stage)} />
-                    <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">{r.label}</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-[12.5px] font-medium text-foreground">{r.label}</span>
+                      {r.part && (
+                        <span data-chore-part className="truncate text-[11px] text-warning tabular-nums">
+                          {r.part}
+                        </span>
+                      )}
+                    </span>
                     <span aria-hidden="true" className="text-muted-foreground">·</span>
                     <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{r.when}</span>
                   </li>

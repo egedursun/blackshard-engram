@@ -451,6 +451,47 @@ describe("accessories", () => {
   });
 });
 
+describe("the watch", () => {
+  it("sits at the wrist on top of the sleeve, face out, on all six bodies in every top, dress and jacket", () => {
+    const watch = worn("watch", "black");
+    const looks: [string, Partial<Look>][] = [
+      ...Object.keys(TOPS).flatMap((top): [string, Partial<Look>][] => [
+        [top, { top: worn(top, "grey"), outer: null }],
+        [`${top} and jacket`, { top: worn(top, "grey"), outer: worn("jacket", "navy") }],
+      ]),
+      ...Object.keys(ONES).map((one): [string, Partial<Look>] => [one, { one_piece: worn(one, "grey"), top: null, bottom: null, outer: null }]),
+    ];
+    const bad: string[] = [];
+    for (const body of BODIES)
+      for (const build of BUILDS)
+        for (const [name, look] of looks) {
+          const what = `${body} ${build} ${name}`;
+          const r = rigOf(body, { ...look, extras: [watch] }, build);
+          r.root.updateMatrixWorld(true);
+          const fa = r.joints["forearm.L"];
+          const box = (m: THREE.Object3D) => new THREE.Box3().setFromObject(m);
+          const [band, face] = named(r.root, "body.watch", "forearm.L").map(box);
+          const fore = box(named(r.root, "body.forearm", "forearm.L")[0]);
+          const elbow = named(r.root, "body.elbow", "forearm.L").map(box)[0];
+          const hand = box(named(r.root, "body.hand", "hand.L")[0]);
+          if (!band || !face) {
+            bad.push(`${what}: no watch`);
+            continue;
+          }
+          if (band.min.y <= hand.max.y || band.max.y >= (fore.min.y + fore.max.y) / 2) bad.push(`${what}: band ${band.min.y.toFixed(3)}..${band.max.y.toFixed(3)} not on the wrist half of ${fore.min.y.toFixed(3)}..${fore.max.y.toFixed(3)}`);
+          if (elbow && band.max.y >= elbow.min.y) bad.push(`${what}: band reaches the elbow`);
+          for (const m of fa.children) {
+            if (!(m as THREE.Mesh).isMesh || m.name === "body.watch") continue;
+            const b = box(m);
+            if (b.max.y <= band.min.y || b.min.y >= band.max.y) continue;
+            if (b.min.x < band.min.x || b.max.x > band.max.x || b.min.z < band.min.z || b.max.z > band.max.z) bad.push(`${what}: ${m.name} covers the band`);
+          }
+          if (face.max.x <= band.max.x) bad.push(`${what}: the face is not on the outside`);
+        }
+    expect(bad).toEqual([]);
+  });
+});
+
 describe("patterns", () => {
   const kindOf = (m: THREE.Mesh) => (m.material as THREE.MeshStandardMaterial).userData.pattern as string | undefined;
 

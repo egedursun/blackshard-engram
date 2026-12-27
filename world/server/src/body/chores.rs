@@ -123,29 +123,32 @@ impl Stage {
         })
     }
 
-    fn chore_runs(&self, now: i64) -> Vec<(&'static str, u64)> {
+    fn chore_runs(&self, now: i64) -> Vec<(&'static str, u64, Option<usize>)> {
         let mut runs = Vec::new();
         if let Some(act) = self.life.running.as_ref().filter(|a| work::is_chore(a.kind.name)) {
             if let super::life::Phase::Running { start, .. } = act.phase {
-                runs.push((act.kind.name, self.life_ran_ms(now - start)));
+                runs.push((act.kind.name, self.life_ran_ms(now - start), None));
             }
         }
-        for e in &self.life.errands {
+        for (k, e) in self.life.errands.iter().enumerate() {
             if let Errand::Working { start, .. } = e.phase {
-                runs.push((e.kind.name, self.robot_ran_ms(now - start)));
+                runs.push((e.kind.name, self.robot_ran_ms(now - start), Some(k)));
             }
         }
         runs
     }
 
     pub(crate) fn chores_keep(&mut self, now: i64, out: &mut Out) {
-        for (name, ran_ms) in self.chore_runs(now) {
+        for (name, ran_ms, errand) in self.chore_runs(now) {
             let Some(n) = work::index(name) else { continue };
             let before = self.life.worked[n];
             let ms = work::worked_after(name, before, ran_ms);
             if ms > before && ms > self.life.kept[n] {
                 self.life.kept[n] = ms;
                 out.life.push(LifeWrite::Worked { chore: name, ms });
+                if let Some(e) = errand.and_then(|k| self.life.errands.get(k)) {
+                    self.errand_write(e, "running", e.asked, work::work_of(name, ms), out);
+                }
             }
         }
     }
@@ -171,14 +174,17 @@ impl Stage {
     }
 
     fn errand_told(&self, e: &RobotChore, status: &'static str, at: i64, out: &mut Out) {
+        let work = (status == "cut").then(|| self.chore_work(e.kind.name)).flatten();
+        self.errand_write(e, status, at, work, out);
+    }
+
+    fn errand_write(&self, e: &RobotChore, status: &'static str, at: i64, work: Option<Work>, out: &mut Out) {
         let Some(by) = &e.by else { return };
         let ended = status != "running";
-        let result = ended.then(|| {
+        let result = (ended || work.is_some()).then(|| {
             let mut r = serde_json::json!({ "status": status, "affects": life::affects(e.kind.name), "robot": true, "bay": e.bay });
-            if status == "cut" {
-                if let Some(w) = self.chore_work(e.kind.name) {
-                    r["work"] = serde_json::json!(w);
-                }
+            if let Some(w) = work {
+                r["work"] = serde_json::json!(w);
             }
             r.to_string()
         });
@@ -673,7 +679,15 @@ mod tests {
         st.errand_by(&aid, "job-1", "chat", &mut Out::default());
         let mut out = Out::default();
         st.chores_keep(a.start + st.scaled(10_000), &mut out);
-        assert_eq!(out.life, [LifeWrite::Worked { chore: "dishes", ms: 7_800 }]);
+        assert_eq!(out.life[0], LifeWrite::Worked { chore: "dishes", ms: 7_800 });
+        let kept = rows_of(&out);
+        assert_eq!((kept.len(), kept[0].status, kept[0].ended_at), (1, "running", None), "the row keeps running");
+        let result: serde_json::Value = serde_json::from_str(kept[0].result.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            result["work"],
+            serde_json::json!({ "done_ms": 7_800, "left_ms": 50_000 }),
+            "and carries the progress for a crash"
+        );
         assert_eq!(st.life.worked[dishes()], 0, "the plan of the running move is unchanged");
         let mut again = Out::default();
         st.chores_keep(a.start + st.scaled(10_000), &mut again);
