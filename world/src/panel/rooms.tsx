@@ -208,6 +208,7 @@ export const ITEM_ICON: Record<string, Glyph> = {
   dartboard: Target,
   game_console: Gamepad2,
   cinema_seat: Armchair,
+  bowling_lane: CircleDot,
   cinema_screen: Projector,
   popcorn_machine: Popcorn,
   bow_rack: BowArrow,

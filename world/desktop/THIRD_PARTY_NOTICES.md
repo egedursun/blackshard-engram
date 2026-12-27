@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 196 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 200 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1026,8 +1026,11 @@ The app ships 196 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx-games/bow-draw | Bow being drawn | life | Bow Drawn | Paveroux | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Paveroux/sounds/490556/) |
 | sfx-games/bow-release | Bowstring released (twang) | life | OWI_Bow string thwang.wav | matthewHoldenSound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/matthewHoldenSound/sounds/542559/) |
 | sfx-games/bowling-pins | Bowling ball hitting a few pins | life | Bowling Ball Hits Pins, Once | CHallSmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/CHallSmith/sounds/870830/) |
+| sfx/bowling-pins | Bowling ball hitting a few pins | life | Bowling Ball Hits Pins, Once | CHallSmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/CHallSmith/sounds/870830/) |
 | sfx-games/bowling-roll | Bowling ball rolling down the lane (loop) | life | SPRTInd-Int_BowlingBall_Zus_OwSfx_Loop | ZusIsKing | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/ZusIsKing/sounds/766870/) |
+| sfx/bowling-roll | Bowling ball rolling down the lane (loop) | life | SPRTInd-Int_BowlingBall_Zus_OwSfx_Loop | ZusIsKing | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/ZusIsKing/sounds/766870/) |
 | sfx-games/bowling-strike | Bowling ball striking a full rack | life | B_2 Bowling ball striking pins.wav | Yarmonics (recorded by Stuart Bowditch) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Yarmonics/sounds/441856/) |
+| sfx/bowling-strike | Bowling ball striking a full rack | life | B_2 Bowling ball striking pins.wav | Yarmonics (recorded by Stuart Bowditch) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Yarmonics/sounds/441856/) |
 | sfx-games/bowling-sweep | Pinsetter machine working behind the lanes | life | Bowling room machine mechanism from behind, pinsetter, ball machine, music next door | felix.blume | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/felix.blume/sounds/684420/) |
 | sfx/broom | One broom sweep stroke on a floor | life | Broom.wav | 14FPanskaSilovsky_Petr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/14FPanskaSilovsky_Petr/sounds/419922/) |
 | sfx/button | Soft device button click | life | AutoRadio-Tlacitko.WAV | Dr. Macak | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Dr.%20Macak/sounds/484421/) |
@@ -1117,6 +1120,7 @@ The app ships 196 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/arcade-button-1 | Arcade cabinet button press | machines | Street Fighter Arcade Buttons.wav | portwain | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/portwain/sounds/261178/) |
 | sfx/arcade-button-2 | Arcade cabinet button press | machines | Street Fighter Arcade Buttons.wav | portwain | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/portwain/sounds/261178/) |
 | sfx/blender | Drink blender running (loop) | machines | blender mixer smoothie | leosalom | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/leosalom/sounds/234883/) |
+| sfx/bowling-sweep | Pinsetter machine working behind the lanes | machines | Bowling room machine mechanism from behind, pinsetter, ball machine, music next door | felix.blume | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/felix.blume/sounds/684420/) |
 | sfx/computer-hum | Computer fan hum | machines | Computer Hum Noise | qubodup | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/qubodup/sounds/211994/) |
 | sfx/console-beep-1 | Calm computer bleep | machines | confirmation_001.ogg | Kenney (kenney.nl) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://kenney.nl/assets/interface-sounds) |
 | sfx/console-beep-2 | Calm computer bleep | machines | question_002.ogg | Kenney (kenney.nl) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://kenney.nl/assets/interface-sounds) |
