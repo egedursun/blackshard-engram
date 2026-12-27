@@ -1402,3 +1402,98 @@ async fn archery_facts_give_the_wind_and_the_set_score_without_steering() {
         assert!(!facts.contains(advice), "the facts carry no steering: {advice}");
     }
 }
+
+fn here_now(sc: &Scene) -> String {
+    sc.w.app.here_note(sc.world).tr.join(" ")
+}
+
+async fn meditate(sc: &mut Scene) {
+    let job = crate::testkit::Fake::job("chat", super::body::owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "meditation" }] }), &job).await;
+    assert!(!failed, "{answer}");
+    sc.s.until("the engram meditates", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "meditation" && v["event"]["status"] == "running"
+    })
+    .await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_started_while_the_engram_meditates_gets_it_up_and_to_the_pool_table_before_its_first_shot_and_the_facts_follow_the_body() {
+    let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![FakeTool {
+            name: crate::minigames::TOOL.into(),
+            input: json!({ "action": "shoot", "aim": { "x": 0.0, "y": 0.0, "power": 0.6 } }),
+            result: String::new(),
+        }],
+        ..Turn::default()
+    });
+    meditate(&mut sc).await;
+    let before = here_now(&sc);
+    assert!(before.contains("Şu an meditasyon yapıyorum"), "{before}");
+    let from = sc.s.seen.len();
+    post(&sc, "/api/game", json!({ "kind": "pool", "color": "white" })).await;
+    post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
+    sc.s.until("the meditation is cut for the game", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "meditation" && v["event"]["status"] == "cut"
+    })
+    .await;
+    let walking = here_now(&sc);
+    let world = sc.world;
+    let app = std::sync::Arc::clone(&sc.w.app);
+    let on_way = move || app.here_note(world).tr.join(" ");
+    let probe = on_way.clone();
+    eventually("the facts say it walks to the pool table", move || {
+        let t = probe();
+        t.starts_with("Şu an yürüyorum.") && t.contains("Gittiğim yer: oyun odası, bilardo masası.")
+    })
+    .await;
+    let going = on_way();
+    let up =
+        sc.s.until("the engram reaches the pool table", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::POOL_GAME
+        })
+        .await;
+    let at_table = here_now(&sc);
+    for _ in 0..8 {
+        if pane(&sc).await["game"]["turn"] != "owner" {
+            break;
+        }
+        post(&sc, "/api/game/move", json!({ "aim": { "x": 0.3, "y": 0.1, "power": 0.4 } })).await;
+    }
+    let shot =
+        sc.s.until("the engram's own shot reaches the house", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == crate::life::POOL_GAME
+                && v["event"]["board"]["skill"]["pool"]["shot"]["engram"] == true
+        })
+        .await;
+    let start = up["event"]["start"].as_i64().unwrap();
+    let first_shot = shot["event"]["board"]["skill"]["pool"]["shot"]["at"].as_i64().unwrap();
+    assert!(start <= first_shot, "the engram is at the table ({start}) before its first shot ({first_shot})");
+    let order: Vec<String> = sc.s.seen[from..]
+        .iter()
+        .filter(|v| v["event"]["type"] == "animation_start" || v["event"]["type"] == "animation_stop")
+        .map(|v| format!("{}:{}", v["event"]["type"], v["event"]["animation"]))
+        .collect();
+    let cut = order.iter().position(|e| e == "\"animation_stop\":\"meditation\"").unwrap_or(usize::MAX);
+    let game = order.iter().position(|e| e == "\"animation_start\":\"pool_game\"").unwrap();
+    assert!(cut < game, "{order:?}");
+    assert!(
+        !walking.contains("meditasyon yapıyorum"),
+        "the facts say the meditation is over once it is cut: {walking}"
+    );
+    assert!(
+        at_table.contains("bilardo masasında bilardo oynuyorum"),
+        "the facts say it plays pool at the table: {at_table}"
+    );
+    std::fs::write(
+        std::env::temp_dir().join("bowl-facts.txt"),
+        format!("BEFORE: {before}\nCUT: {walking}\nWALKING: {going}\nAT TABLE: {at_table}\n"),
+    )
+    .unwrap();
+    post(&sc, "/api/game/resign", json!({})).await;
+}
