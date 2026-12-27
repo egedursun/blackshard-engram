@@ -8,6 +8,8 @@ import type { GamePane, GameView } from "../../src/protocol";
 import type { PoolView } from "../../src/protocol/PoolView";
 import type { BowlingView } from "../../src/protocol/BowlingView";
 import { named, rig, settle, snapshot } from "./rig";
+import { keyDraw, powerOf } from "../../src/panel/games/pool/stroke";
+import { THROW } from "../../src/panel/games/bowling/rules";
 
 const seen = vi.hoisted(() => ({ camera: null as unknown }));
 
@@ -147,5 +149,42 @@ describe("a first-time bowler who holds Roll longer for a faster ball", () => {
     const calls = games.move.mock.calls as unknown as [{ aim: { power: number } }][];
     expect(calls.length).toBe(1);
     expect(calls[0][0].aim.power).toBeGreaterThanOrEqual(0.9);
+  });
+});
+
+describe("hold and release, the same gesture in every skill game", () => {
+  it("strikes in pool when the left button is held still on the table and released, with the power of the hold", async () => {
+    const { games, pad } = await open({ game: base({ pool: breakRack() }), offer: null });
+    const clock = vi.spyOn(performance, "now").mockReturnValue(500);
+    fireEvent.pointerDown(hit(pad), { ...px(0.3, 0.3), buttons: 1 });
+    clock.mockReturnValue(600);
+    fireEvent.pointerUp(pad, px(0.3, 0.3));
+    await settle(1);
+    expect(games.move, "a quick click never strikes").not.toHaveBeenCalled();
+    clock.mockReturnValue(1000);
+    fireEvent.pointerDown(hit(pad), { ...px(0.3, 0.3), buttons: 1 });
+    clock.mockReturnValue(1600);
+    fireEvent.pointerUp(pad, px(0.3, 0.3));
+    clock.mockRestore();
+    await settle(2);
+    const sent = (games.move.mock.calls as unknown as [{ aim: { power: number } }][])[0]?.[0].aim;
+    expect(sent?.power).toBeCloseTo(powerOf(keyDraw(0.6)), 5);
+  });
+
+  it("rolls in bowling on a held left button on the lane, and a drag on the lane aims instead", async () => {
+    const { games, pad } = await open({ game: base({ kind: "bowling", status: "playing", bowling: freshLane() }), offer: null });
+    fireEvent.pointerDown(hit(pad), { ...px(0.5, 0.35), buttons: 1 });
+    for (let i = 1; i <= 6; i++) fireEvent.pointerMove(pad, { ...px(0.5 + i * 0.03, 0.35), buttons: 1 });
+    fireEvent.pointerUp(pad, px(0.68, 0.35));
+    await settle(2);
+    expect(games.move).not.toHaveBeenCalled();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    fireEvent.pointerDown(hit(pad), { ...px(0.5, 0.35), buttons: 1 });
+    clock.mockReturnValue(1000 + THROW.fill * 0.8 * 1000);
+    fireEvent.pointerUp(pad, px(0.5, 0.35));
+    clock.mockRestore();
+    await settle(2);
+    const sent = (games.move.mock.calls as unknown as [{ aim: { power: number } }][])[0]?.[0].aim;
+    expect(sent?.power).toBeCloseTo(0.8, 2);
   });
 });

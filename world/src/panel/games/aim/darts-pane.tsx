@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { FastForward } from "lucide-react";
 import type { DartView, DartsView, GameView } from "../../../protocol";
 import { lookFor } from "../../../character/outfit";
 import { character } from "../../../settings/character";
@@ -11,12 +10,14 @@ import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
 import { checkout } from "./checkout";
 import { createDartsScene, type DartsFrame, type DartsScene, type Tone } from "./darts-scene";
-import { FirstHint, Meter, useFirstHint } from "./hint";
+import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
+import { useCharge } from "../skill3d/charge";
 import { dartsRoutine, ease, followRoutine, hashOf, stepAt, type Routine } from "./routine";
-import { AIM_BUDGET, DART_INPUT, DART_SCENE, DART_SWAY, RESULT_MS, ROUTINE, SWAY } from "./rules";
+import { AIM_BUDGET, DART_INPUT, DART_SCENE, DART_SWAY, RESULT_MS, ROUTINE } from "./rules";
 import { cueDart, preloadDarts } from "./sounds";
 import { publishPlaying } from "../skill3d/playing";
 import { amplitude, makeSway } from "./sway";
+import { ImpactLayer, projectTo, useImpacts, type Impact } from "../skill3d/impact";
 import { num, useAimWords, type AimWords } from "./words";
 
 type Thrown = DartView & { by: "owner" | "engram"; visit: number; bust: boolean; index: number; last: boolean; slot: number };
@@ -93,7 +94,8 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   const { visits, darts } = useMemo(() => historyOf(game, view), [game, view]);
   const total = darts.length;
   const [shown, setShown] = useState(total);
-  const [callout, setCallout] = useState<{ text: string; sub: string; tone: Tone; key: number } | null>(null);
+  const [marks, setMarks] = useState<Impact[]>([]);
+  const [timing, setTiming] = useState<{ text: string; good: boolean; key: number } | null>(null);
   const [bust, setBust] = useState(false);
   const [watching, setWatching] = useState(false);
   const [active, setActive] = useState<number | null>(null);
@@ -104,14 +106,13 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   const playing = useRef<Play | null>(null);
   const input = useRef<Input>({ ...FRESH, aim: [...FRESH.aim] });
   const scene = useRef<DartsScene | null>(null);
-  const meterFill = useRef<HTMLElement | null>(null);
-  const meterZone = useRef<HTMLElement | null>(null);
+  const meter = usePowerMeter(DART_INPUT.sweet);
   const liveText = useRef<HTMLParagraphElement | null>(null);
   const status = game.status;
   const live = status === "playing" || status === "ready";
   const yourTurn = live && game.turn === "owner";
   const seed = game.game_id * 7919;
-  const sway = useMemo(() => makeSway(seed + total, DART_SWAY.mm, DART_SWAY.cap, { settle: SWAY.settle, steady: SWAY.steady, grow: SWAY.grow }), [seed, total]);
+  const sway = useMemo(() => makeSway(seed + total, DART_SWAY.mm, DART_SWAY.cap, DART_SWAY), [seed, total]);
   const look = useMemo(() => lookFor(character.get()), []);
   const ray = useMemo(() => ({ caster: new THREE.Raycaster(), ndc: new THREE.Vector2(), plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit: new THREE.Vector3() }), []);
   const vel = useRef<[number, number, number]>([0, 0, 0]);
@@ -128,6 +129,18 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   const frame = useRef<DartsFrame>({ view: "owner", hand: { from: "aim", to: "aim", k: 0 }, holding: true, reticle: null, stuck: [], flying: null, thrower: null });
   const flying = useRef({ x0: LAUNCH, v: vel.current, t: 0, tone: "mine" as Tone });
   const stepRef = useRef<(now: number) => boolean>(() => false);
+  const impacts = useImpacts();
+  const spot = useMemo(() => ({ at: new THREE.Vector3(), px: [0, 0] as [number, number] }), []);
+  const paint = (s: DartsScene, f: DartsFrame) => {
+    s.draw(f);
+    const el = canvasEl.current;
+    if (!el || !host) return;
+    const list = f.view === "owner" || f.view === "land" ? stuck.current : [];
+    for (let i = 0; i < impacts.slots.current.length; i++) {
+      const m = list[i];
+      impacts.place(i, m && projectTo(host.camera, spot.at.set(m.x / 1000, DART_SCENE.bull + m.y / 1000, 0), el.clientWidth, el.clientHeight, spot.px) ? spot.px : null);
+    }
+  };
   const tick = useMemo(() => (_dt: number, now: number) => stepRef.current(now), []);
   const wake = () => host?.animate(tick);
 
@@ -135,21 +148,23 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     timers.current.push(window.setTimeout(f, ms));
   };
 
-  const restick = (upto: number) => {
+  const restick = (upto: number, fresh = -1) => {
     const s = shownState(view, visits, upto);
     const tone: Tone = s.current?.by === "owner" ? "mine" : "theirs";
-    stuck.current = s.current ? s.currentHits.map((h) => ({ x: h.x, y: h.y, tone })) : [];
+    const hits = s.current ? s.currentHits : [];
+    stuck.current = hits.map((h) => ({ x: h.x, y: h.y, tone }));
+    const first = upto - hits.length;
+    setMarks(hits.map((h, i) => ({ key: `${first + i}`, label: label(h, w), points: String(h.points), tone, fresh: first + i === fresh, miss: h.ring === "miss" })));
   };
 
   const reveal = (d: Thrown, instant: boolean) => {
     if (shownRef.current > d.index) return;
     shownRef.current = d.index + 1;
     setShown(shownRef.current);
-    restick(shownRef.current);
+    restick(shownRef.current, instant ? -1 : d.index);
     if (instant) return;
     cueDart(d);
-    setCallout({ text: label(d, w), sub: d.points ? String(d.points) : "", tone: d.by === "owner" ? "mine" : "theirs", key: d.index });
-    later(RESULT_MS.darts + 250, () => setCallout((c) => (c && c.key === d.index ? null : c)));
+    later(RESULT_MS.impact, () => setMarks((list) => (list.some((m) => m.fresh && m.key === `${d.index}`) ? list.map((m) => (m.fresh ? { ...m, fresh: false } : m)) : list)));
     if (d.last && d.bust) {
       setBust(true);
       later(RESULT_MS.card, () => setBust(false));
@@ -165,7 +180,6 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     playing.current = next;
     if (next.dart.by === "owner") input.current.phase = "idle";
     setWatching(next.dart.by === "engram");
-    if (next.dart.by === "engram") setCallout(null);
     setActive(next.replay ? null : next.dart.visit);
   };
 
@@ -176,7 +190,6 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     for (const p of all) reveal(p.dart, true);
     setWatching(false);
     setActive(null);
-    setCallout(null);
     wake();
   };
 
@@ -214,6 +227,10 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     restick(shownRef.current);
     wake();
   }, [status, game.turn, host]);
+
+  useEffect(() => {
+    wake();
+  }, [marks]);
 
   useEffect(() => {
     preloadDarts();
@@ -264,25 +281,21 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
           f.flying = flying.current;
         }
         if (now - inp.sentAt > DART_INPUT.wait) inp.phase = "idle";
-        s.draw(f);
+        paint(s, f);
         return true;
       }
       if (yourTurn) {
         pointAim(inp);
-        const held = inp.phase === "charge" ? (now - inp.pressedAt) / 1000 : SWAY.start;
+        const held = inp.phase === "charge" ? (now - inp.pressedAt) / 1000 : DART_SWAY.steady;
         const [sx, sy] = sway(now / 1000, held);
-        const amp = amplitude(held, { settle: SWAY.settle, steady: SWAY.steady, grow: SWAY.grow });
+        const amp = amplitude(held, DART_SWAY);
         f.view = "owner";
         f.reticle = { x: inp.aim[0] + sx, y: inp.aim[1] + sy, tone: "mine", scale: Math.min(2.2, 0.7 + 0.3 * amp) };
         const v = inp.phase === "charge" ? meterAt(held) : 0;
         f.hand = { from: "aim", to: "cocked", k: inp.phase === "charge" ? Math.min(1, held / 0.25) : 0 };
         f.holding = true;
-        if (meterFill.current) meterFill.current.style.width = `${(v * 100).toFixed(1)}%`;
-        if (meterZone.current) {
-          const zone = inp.phase !== "charge" ? "low" : v >= DART_INPUT.sweet[0] && v <= DART_INPUT.sweet[1] ? "sweet" : v > DART_INPUT.sweet[1] ? "high" : "low";
-          if (meterZone.current.dataset.zone !== zone) meterZone.current.dataset.zone = zone;
-        }
-        s.draw(f);
+        meter.set(v);
+        paint(s, f);
         return true;
       }
       f.reticle = null;
@@ -291,7 +304,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
         f.view = "engram";
         f.thrower = { back: 0, forward: 0, holding: true };
       } else f.view = "owner";
-      s.draw(f);
+      paint(s, f);
       return false;
     }
     const reduced = host?.reduced ?? false;
@@ -348,27 +361,30 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
       }
       return stepRef.current(now);
     }
-    s.draw(f);
+    paint(s, f);
     return true;
   };
 
   const canThrow = () => yourTurn && !playing.current && !queue.current.length && input.current.phase === "idle" && !busy;
 
-  const startCharge = () => {
+  const startCharge = (now: number) => {
     const inp = input.current;
     inp.phase = "charge";
-    inp.pressedAt = performance.now();
+    inp.pressedAt = now;
     setCharging(true);
     wake();
   };
 
-  const release = () => {
+  const release = (now: number, held: number) => {
     const inp = input.current;
     if (inp.phase !== "charge") return;
-    const now = performance.now();
-    const held = (now - inp.pressedAt) / 1000;
     const power = meterAt(held);
     const [sx, sy] = sway(now / 1000, held);
+    const shook = held > DART_SWAY.steady + DART_INPUT.shaky;
+    const early = power < DART_INPUT.sweet[0];
+    const late = power > DART_INPUT.sweet[1];
+    setTiming({ text: shook ? w.timingShaky : early ? w.timingEarly : late ? w.timingLate : w.timingSweet, good: !shook && !early && !late, key: now });
+    later(RESULT_MS.timing, () => setTiming((t) => (t && t.key === now ? null : t)));
     const x = THREE.MathUtils.clamp(inp.aim[0] + sx, -240, 240);
     const y = THREE.MathUtils.clamp(inp.aim[1] + sy, -240, 240);
     inp.phase = "sent";
@@ -387,8 +403,11 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     const inp = input.current;
     if (inp.phase === "charge") inp.phase = "idle";
     setCharging(false);
+    meter.set(0);
     wake();
   };
+
+  const charge = useCharge({ canStart: canThrow, onStart: startCharge, onRelease: release, onCancel: cancel });
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const inp = input.current;
@@ -399,20 +418,14 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   };
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button === 2) {
-      cancel();
-      return;
-    }
-    if (!canThrow()) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
     const inp = input.current;
     inp.px = e.clientX;
     inp.py = e.clientY;
     inp.moved = true;
-    startCharge();
+    if (charge.pointerDown(e) && e.button === 0) e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
-  const onUp = () => release();
+  const onUp = () => charge.release();
 
   const onKey = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (e.key === "Enter" && watching) {
@@ -432,21 +445,11 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
       wake();
       return;
     }
-    if (e.key === "Escape") {
-      cancel();
-      return;
-    }
-    if (e.key === " " && !e.repeat && canThrow()) {
-      e.preventDefault();
-      startCharge();
-    }
+    charge.keyDown(e);
   };
 
   const onKeyUp = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (e.key === " ") {
-      e.preventDefault();
-      release();
-    }
+    charge.keyUp(e);
   };
 
   const replay = () => {
@@ -469,7 +472,9 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   const visitHits = activeVisit ? activeVisit.hits.slice(0, Math.max(0, shown - shownBefore)) : st.currentHits;
   const visitBy: "owner" | "engram" = activeVisit ? activeVisit.by : (st.current?.by ?? game.turn ?? "owner");
   const thrower: "owner" | "engram" = activeVisit ? activeVisit.by : live ? (game.turn ?? "owner") : visitBy;
-  const route = yourTurn && !watching && st.current?.by !== "engram" ? checkout(st.left.owner, 3 - (st.current && !st.current.done && st.current.by === "owner" ? st.currentHits.length : 0)) : null;
+  const ownRoute = yourTurn && !watching && st.current?.by !== "engram" ? checkout(st.left.owner, 3 - (st.current && !st.current.done && st.current.by === "owner" ? st.currentHits.length : 0)) : null;
+  const theirRoute = live && thrower === "engram" ? checkout(st.left.engram, 3 - (st.current && !st.current.done && st.current.by === "engram" ? st.currentHits.length : 0)) : null;
+  const route = ownRoute ?? theirRoute;
   const over = status === "over";
   const winner = game.outcome?.winner ?? null;
   const lastVisit = visits.filter((v) => v.done).slice(-1)[0];
@@ -489,7 +494,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
           onPointerMove={onMove}
           onPointerDown={onDown}
           onPointerUp={onUp}
-          onPointerCancel={cancel}
+          onPointerCancel={() => charge.cancel()}
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
@@ -503,30 +508,21 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
           </span>
         </div>
         {route && route.length > 0 && (
-          <div className="pointer-events-none absolute top-2.5 right-2.5" data-checkout>
-            <span className={CHIP}>
-              <span className="text-white/70">{w.checkout}</span>
-              <b className="font-mono">{route.join(" · ")}</b>
+          <div className="pointer-events-none absolute top-2.5 right-2.5" data-checkout={route === theirRoute ? "engram" : "owner"}>
+            <span className={cn(CHIP, "px-2.5 py-1.5 text-xs ring-2", route === theirRoute ? "ring-dart-flight-them/70" : "animate-think ring-dart-flight/70")}>
+              <span className="text-white/75">{route === theirRoute ? fillIn(w.onFinish, { name }) : w.checkout}</span>
+              <b className={cn("font-mono text-sm", route === theirRoute ? "text-dart-flight-them" : "text-dart-flight")}>{route.join(" · ")}</b>
             </span>
           </div>
         )}
-        {callout && (
-          <div key={callout.key} data-pop className={cn("pointer-events-none absolute top-1/3 right-4 animate-result-in text-right drop-shadow motion-reduce:animate-none", callout.tone === "mine" ? "text-dart-flight" : "text-dart-flight-them")}>
-            <span className="block text-4xl leading-none font-extrabold tracking-tight">{callout.text}</span>
-            {callout.sub && <span className="mt-1 block text-xl font-bold text-white/90 tabular-nums">{callout.sub}</span>}
+        {timing && (
+          <div key={timing.key} data-timing={timing.good ? "good" : "off"} className="pointer-events-none absolute bottom-12 left-2.5">
+            <span className={cn(CHIP, "animate-land-in px-2.5 py-1 text-xs font-semibold motion-reduce:animate-none", timing.good ? "text-success ring-success/60" : "text-warning ring-warning/60")}>{timing.text}</span>
           </div>
         )}
-        {bust && (
-          <div data-bust className="pointer-events-none absolute inset-x-10 top-1/3 bg-black/75 px-4 py-2.5 text-center ring-1 ring-warning/60">
-            <p className="text-xl font-extrabold text-warning">{w.bustTitle}</p>
-            <p className="text-xs text-white/80">{w.bustSub}</p>
-          </div>
-        )}
-        {aiming && <Meter className="left-3 right-[42%]" label={w.power} sweet={DART_INPUT.sweet} fill={(el) => {
-              meterFill.current = el;
-            }} zone={(el) => {
-              meterZone.current = el;
-            }} />}
+        <ImpactLayer marks={marks} slots={impacts.slots} />
+        {bust && <Callout text={w.bustTitle} sub={w.bustSub} tone="warn" big at="top-1/3" />}
+        {aiming && <PowerMeter kind="darts" sweet={DART_INPUT.sweet} meter={meter} live />}
         <div data-visit className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
           {[0, 1, 2].map((i) => {
             const h = visitHits[i];
@@ -536,29 +532,19 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
               </span>
             );
           })}
+          {visitHits.length > 0 && (
+            <span data-visit-total className={cn("px-2 py-1 text-sm font-bold tabular-nums", visitBy === "owner" ? "text-dart-flight" : "text-dart-flight-them")}>
+              {fillIn(w.visitTotal, { n: visitHits.reduce((a, h) => a + h.points, 0) })}
+            </span>
+          )}
         </div>
         {!yourTurn && live && game.thinking && !watching && (
           <div className="pointer-events-none absolute inset-x-0 top-1/2 flex justify-center">
             <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
           </div>
         )}
-        {watching && (
-          <Button size="sm" variant="secondary" className="absolute right-2.5 bottom-12" onClick={skip} aria-label={fillIn(w.skipLabel, { name })} data-action="skip">
-            <FastForward aria-hidden="true" />
-            {w.skip}
-          </Button>
-        )}
-        {aiming && !charging && hint.open && (
-          <FirstHint
-            w={w}
-            onDone={hint.done}
-            rows={[
-              { title: w.hintAim, how: w.hintAimHow, key: "← →", icon: "move" },
-              { title: w.hintCharge, how: w.hintChargeHow, key: "Space", icon: "hold" },
-              { title: w.hintThrow, how: w.hintThrowHow, key: "Space", icon: "release" },
-            ]}
-          />
-        )}
+        {watching && <SkipButton onSkip={skip} label={fillIn(w.skipLabel, { name })} />}
+        {aiming && !charging && hint.open && <HintCard kind="darts" onDone={hint.done} />}
         <p ref={liveText} aria-live="polite" className="sr-only" />
       </div>
       {over && lastVisit && !lastVisit.bust && winner && (

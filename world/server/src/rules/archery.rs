@@ -31,10 +31,12 @@ pub const ENGRAM_NOISE: Noise = Noise {
 
 pub const OWNER_NOISE: Noise = Noise {
     sway_mrad: 0.0,
-    pluck_mrad: 0.0,
+    pluck_mrad: 0.6,
     creep: 0.0,
-    tremor_mrad: 1.2,
+    tremor_mrad: 1.8,
 };
+
+pub const OWNER_SWAY_CM: (f64, f64) = (10.7, 12.2);
 
 pub const WIND_MPS: (f64, f64) = (0.3, 6.0);
 pub const WIND_SHAPE: f64 = 1.4;
@@ -44,4 +46,5 @@ pub const GUST_WEIGHTS: [f64; 3] = [0.5, 0.3, 0.2];
 pub const WOBBLE_DEG: f64 = 8.0;
 
 pub const CALIBRATION_ARROW: (f64, f64) = (6.6, 7.4);
+pub const CALIBRATION_OWNER_ARROW: (f64, f64) = (6.8, 8.0);
 pub const SPREAD_CM: (u32, u32) = (17, 17);

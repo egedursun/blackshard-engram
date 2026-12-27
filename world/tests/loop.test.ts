@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { BLURRED, FrameLoop, YIELD } from "../src/scene/loop";
+import { BLURRED, FrameLoop } from "../src/scene/loop";
 import { WINDOW_EVENT, watchFocus, watchVisibility } from "../src/live/visibility";
 
 function rig() {
@@ -100,58 +100,23 @@ describe("the scene does no frame work while it cannot be seen", () => {
   });
 });
 
-describe("the house yields the frame to a 3D game pane", () => {
-  it("drops to a slow timed frame while the pane is open, holds while its canvas animates and comes back at full rate when it closes", () => {
-    const asked: (() => void)[] = [];
-    const waits: { f: () => void; ms: number }[] = [];
-    let ticks = 0;
-    const loop: FrameLoop = new FrameLoop(
-      (f) => asked.push(f),
-      () => {
-        ticks++;
-        loop.next();
-      },
-      () => {},
-      (f, ms) => {
-        waits.push({ f, ms });
-        return waits.length;
-      },
-      () => {},
-    );
-    const run = (n: number) => {
-      for (let i = 0; i < n && asked.length; i++) asked.shift()!();
-    };
-    loop.next();
-    run(5);
-    expect(ticks).toBe(5);
-    loop.setYield("cap");
-    run(5);
-    expect(ticks).toBe(6);
-    expect(asked).toHaveLength(0);
-    expect(waits.at(-1)?.ms).toBeGreaterThanOrEqual(YIELD.capMs);
-    loop.wake();
-    expect(asked).toHaveLength(0);
-    loop.setYield("hold");
-    waits.at(-1)!.f();
-    run(5);
-    expect(ticks).toBe(7);
-    expect(asked).toHaveLength(0);
-    expect(loop.resting).toBe(true);
-    loop.setYield("cap");
-    expect(asked).toHaveLength(1);
-    loop.setYield("none");
-    run(3);
-    expect(ticks).toBe(10);
-    run(10);
-    expect(ticks).toBe(20);
-    expect(loop.yielding).toBe("none");
+describe("the house keeps its full frame rate beside a 3D game pane", () => {
+  it("draws every frame while something moves, whatever happens in a game canvas", () => {
+    const r = rig();
+    r.loop.next();
+    r.run(120);
+    expect(r.ticks()).toBe(120);
+    expect(r.asked).toHaveLength(1);
+    expect(r.loop.idling).toBe(false);
+    expect(r.loop.resting).toBe(false);
   });
 
-  it("is told by the game canvas when it opens, animates and closes", () => {
+  it("listens to no game canvas signal, and the skill host sends none", () => {
     const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
-    expect(main).toContain("GAME_CANVAS_EVENT");
     const host = readFileSync(join(__dirname, "..", "src", "panel", "games", "skill3d", "host.ts"), "utf8");
-    expect(host).toContain("GAME_CANVAS_EVENT");
+    const loop = readFileSync(join(__dirname, "..", "src", "scene", "loop.ts"), "utf8");
+    for (const src of [main, host, loop]) expect(src).not.toMatch(/engram-game-canvas|GAME_CANVAS_EVENT|setYield/);
+    expect(host).not.toMatch(/dispatchEvent/);
   });
 });
 

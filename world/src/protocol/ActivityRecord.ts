@@ -2,4 +2,4 @@
 import type { StepSummary } from "./StepSummary";
 import type { ToolImage } from "./ToolImage";
 
-export type ActivityRecord = { id: number, kind: string, name: string, item: string | null, actor: string, source: string, status: string, forced: boolean, job_id: string | null, started_at: number, ended_at: number | null, input: string, result: string | null, shortened: boolean, summary?: StepSummary, images?: Array<ToolImage>, };
+export type ActivityRecord = { id: number, kind: string, name: string, item: string | null, actor: string, source: string, status: string, forced: boolean, job_id: string | null, started_at: number, ended_at: number | null, input: string, result: string | null, shortened: boolean, summary?: StepSummary, images?: Array<ToolImage>, robot_title?: string, };

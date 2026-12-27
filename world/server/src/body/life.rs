@@ -100,6 +100,7 @@ pub enum LifeWrite {
     Book(Box<Shelved>),
     Chore(&'static str),
     Worked { chore: &'static str, ms: u64 },
+    Errand(Box<super::chores::ErrandRow>),
     Look(Box<crate::wardrobe::Look>),
 }
 

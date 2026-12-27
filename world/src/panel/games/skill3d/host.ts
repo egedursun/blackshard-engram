@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { BRAND, RENDER } from "../../../scene/theme";
-import { GAME_CANVAS_EVENT, type GameCanvas } from "../../../live/visibility";
 import { HOST } from "./rules";
 
 export type SkillTokens = { mine: string; theirs: string; backdrop: string; text: string; muted: string; warning: string };
@@ -17,6 +16,7 @@ export type HostOptions = {
   shadows?: boolean;
   environment?: boolean;
   pixelRatio?: number;
+  far?: boolean;
   renderer?: (canvas: HTMLCanvasElement) => RendererLike;
   onBudget?: (s: Stats) => void;
 };
@@ -66,11 +66,6 @@ function motionQuery(): MediaQueryList | null {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 }
 
-function announce(state: GameCanvas): void {
-  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function" || typeof CustomEvent !== "function") return;
-  window.dispatchEvent(new CustomEvent<GameCanvas>(GAME_CANVAS_EVENT, { detail: state }));
-}
-
 export type Hook = [THREE.EventDispatcher<{ dispose: object }>, (e: unknown) => void];
 
 export function hooked<T>(into: Hook[], run: () => T): T {
@@ -87,12 +82,12 @@ export function hooked<T>(into: Hook[], run: () => T): T {
   }
 }
 
-function webgl(canvas: HTMLCanvasElement): RendererLike {
-  return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
+function webgl(canvas: HTMLCanvasElement, far: boolean): RendererLike {
+  return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power", logarithmicDepthBuffer: far });
 }
 
 export function createHost(o: HostOptions): SkillHost {
-  const renderer = (o.renderer ?? webgl)(o.canvas);
+  const renderer = o.renderer ? o.renderer(o.canvas) : webgl(o.canvas, o.far ?? false);
   const ratio = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, o.pixelRatio ?? HOST.pixelRatio);
   renderer.setPixelRatio(ratio);
   if ("outputColorSpace" in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -143,19 +138,6 @@ export function createHost(o: HostOptions): SkillHost {
   let disposed = false;
   let width = 0;
   let height = 0;
-  let busy: boolean | null = null;
-  let calm: ReturnType<typeof setTimeout> | null = null;
-  const tell = (now: boolean) => {
-    if (busy === now || disposed) return;
-    busy = now;
-    announce({ open: true, busy: now });
-  };
-  const said = (now: boolean) => {
-    if (calm !== null) clearTimeout(calm);
-    calm = null;
-    if (now || busy === null) tell(now);
-    else if (busy) calm = setTimeout(() => tell(false), HOST.calmMs);
-  };
   const raf$ = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16) as unknown as number;
   const caf$ = typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : (id: number) => clearTimeout(id);
   const draw = () => {
@@ -177,13 +159,11 @@ export function createHost(o: HostOptions): SkillHost {
     draw();
     if (steps.size > 0 && !disposed) raf = raf$(tick);
     else last = 0;
-    said(steps.size > 0);
   };
   const schedule = () => {
     if (raf || disposed) return;
     raf = raf$(tick);
   };
-  said(false);
   const resize = (w: number, h: number) => {
     width = Math.max(0, Math.round(w));
     height = Math.max(0, Math.round(h));
@@ -228,7 +208,6 @@ export function createHost(o: HostOptions): SkillHost {
     },
     animate(step: Step) {
       steps.add(step);
-      said(true);
       schedule();
       return () => {
         steps.delete(step);
@@ -244,7 +223,6 @@ export function createHost(o: HostOptions): SkillHost {
       if (disposed) return;
       disposed = true;
       if (raf) caf$(raf);
-      if (calm !== null) clearTimeout(calm);
       steps.clear();
       observer?.disconnect();
       query?.removeEventListener?.("change", onMotion);
@@ -257,7 +235,6 @@ export function createHost(o: HostOptions): SkillHost {
       for (const [target, fn] of hooks) target.removeEventListener("dispose", fn);
       hooks.length = 0;
       renderer.forceContextLoss?.();
-      announce({ open: false, busy: false });
       if (typeof window !== "undefined" && window.__skill3d) delete window.__skill3d[o.name];
     },
   };
