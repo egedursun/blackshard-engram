@@ -89,7 +89,7 @@ describe("every mix slider controls real sounds", () => {
 describe("footsteps", () => {
   it("knows the floor under each foot: planks, tiles and rugs", () => {
     expect(surfaceAt(6, 20)).toBe("wood");
-    expect(surfaceAt(10, 26)).toBe("tile");
+    expect(surfaceAt(13, 26)).toBe("tile");
     expect(surfaceAt(2.5, 4)).toBe("carpet");
     expect(surfaceAt(20, 10.5)).toBe("carpet");
     expect(surfaceAt(20, 11.6)).toBe("tile");
@@ -289,7 +289,7 @@ describe("doors and ambience", () => {
     const on = r.playing();
     for (const s of [HOUSE_HUM.sound, OUTDOOR.air.sound, OUTDOOR.parts.night.sound, ...Object.values(ITEM_BEDS).map((b) => b.sound), ROOM_TONES.komuta.sound]) expect(on, s).toContain(s);
     expect(r.director.view().zone).toBe("komuta");
-    r.engine.listen(11, 27, 10);
+    r.engine.listen(14, 27, 10);
     r.director.frame([], [], 1);
     expect(r.director.view().zone).toBe("banyo");
     expect(r.playing()).toContain(ROOM_TONES.banyo.sound);

@@ -339,7 +339,7 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
   const aspect = stage.aspect();
   if (f.kind === "room" && house.rooms[f.id]) return fitBox(roomBox(f.id), aspect, 2.2, 1.06);
   if (f.kind === "corridor") {
-    const m = /^([12])([we]?)$/.exec(f.id);
+    const m = /^([1-4])([we]?)$/.exec(f.id);
     const b = m ? corridorBoxes()[Number(m[1]) - 1] : undefined;
     if (!m || !b) return null;
     const mid = (b[0] + b[2]) / 2;

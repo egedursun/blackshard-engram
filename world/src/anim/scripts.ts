@@ -1,4 +1,4 @@
-import type { Box } from "../house";
+import { roomBox, type Box } from "../house";
 import type { BodyType } from "../character/outfit";
 import type { Flight } from "../fx/capsule";
 import { Actor } from "./actor";
@@ -8,7 +8,7 @@ import { hasMove, move } from "./moves";
 import type { MoveDef, Spot } from "./kits/types";
 import { copyId, spot } from "./spots";
 
-export const IN_PLACE_SPOT = { x: 20.2, y: 16.66, heading: Math.PI / 4 };
+export const IN_PLACE_SPOT = { x: roomBox("robot")[0] + 6.48, y: roomBox("robot")[1] + 4.5, heading: Math.PI / 4 };
 export const IN_PLACE_FRAME = 1.3;
 
 export const DEMO = {

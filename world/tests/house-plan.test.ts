@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { DOOR_SIDE, house, houseBounds, overlaps, type Box } from "../src/house";
+import { corridorRects, courtRects, WALL_T } from "../src/scene/building";
+
+const CORRIDOR = 2.84;
+const WALK = 1.8;
+const NOOK = 1.5;
+const BARE = 3.0;
+const HOUSE_RATIO = 1.15;
+const ROOM_RATIO = 2.0;
+const DOOR_OUT = 1.0;
+const DOOR_IN = 0.8;
+const EPS = 1e-6;
+
+type Area = { id: string; box: Box; walled: boolean };
+
+const rooms: Area[] = Object.entries(house.rooms).map(([id, r]) => ({ id, box: [r.x, r.y, r.x + r.w, r.y + r.h], walled: true }));
+const spaces: Area[] = Object.entries(house.spaces).map(([id, r]) => ({ id, box: [r.x, r.y, r.x + r.w, r.y + r.h], walled: false }));
+const areas = [...rooms, ...spaces];
+const things: { id: string; box: Box }[] = [...house.items.map((i) => ({ id: i.id, box: i.box })), ...house.obstacles.map((o) => ({ id: o.name, box: o.box }))];
+const walls = house.walls.map((w) => w.box);
+const outer = houseBounds();
+const inner: Box = [outer[0] + WALL_T, outer[1] + WALL_T, outer[2] - WALL_T, outer[3] - WALL_T];
+
+const shell = (a: Area): Box => (a.walled ? [a.box[0] - WALL_T, a.box[1] - WALL_T, a.box[2] + WALL_T, a.box[3] + WALL_T] : a.box);
+const strict = (a: Box, b: Box) => a[0] < b[2] - EPS && a[2] > b[0] + EPS && a[1] < b[3] - EPS && a[3] > b[1] + EPS;
+const ratio = (b: Box) => Math.max(b[2] - b[0], b[3] - b[1]) / Math.min(b[2] - b[0], b[3] - b[1]);
+
+function largestRun(lo: number, hi: number, cuts: [number, number][]): number {
+  let best = 0;
+  let at = lo;
+  for (const [a, b] of cuts.filter(([a, b]) => b > lo && a < hi).sort((p, q) => p[0] - q[0])) {
+    best = Math.max(best, a - at);
+    at = Math.max(at, b);
+  }
+  return Math.max(best, hi - at);
+}
+
+function rows(): { y: number; members: Area[] }[] {
+  const ys = [...new Set(areas.map((a) => a.box[1]))].sort((a, b) => a - b);
+  return ys.map((y) => ({ y, members: areas.filter((a) => a.box[1] === y).sort((p, q) => p.box[0] - q.box[0]) }));
+}
+
+function largestEmptySquare(b: Box): number {
+  const step = 0.1;
+  const n = Math.round((b[2] - b[0]) / step);
+  const m = Math.round((b[3] - b[1]) / step);
+  const filled = Array.from({ length: m }, () => new Array<boolean>(n).fill(false));
+  for (const t of [...things.map((x) => x.box), ...walls]) {
+    if (!strict(t, b)) continue;
+    const i0 = Math.max(0, Math.floor((t[0] - b[0]) / step));
+    const i1 = Math.min(n, Math.ceil((t[2] - b[0]) / step));
+    const j0 = Math.max(0, Math.floor((t[1] - b[1]) / step));
+    const j1 = Math.min(m, Math.ceil((t[3] - b[1]) / step));
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) filled[j][i] = true;
+  }
+  let best = 0;
+  let prev = new Array<number>(n + 1).fill(0);
+  for (let j = 0; j < m; j++) {
+    const cur = new Array<number>(n + 1).fill(0);
+    for (let i = 0; i < n; i++) {
+      if (filled[j][i]) continue;
+      cur[i + 1] = Math.min(prev[i + 1], cur[i], prev[i]) + 1;
+      best = Math.max(best, cur[i + 1]);
+    }
+    prev = cur;
+  }
+  return best * step;
+}
+
+describe("house plan: a corridor between every two rooms", () => {
+  it("keeps the house and every room near square, within the approved plan's proportions", () => {
+    expect(ratio(inner)).toBeLessThanOrEqual(HOUSE_RATIO);
+    for (const a of areas) expect(ratio(a.box), a.id).toBeLessThanOrEqual(ROOM_RATIO);
+  });
+
+  it("never lets two rooms or open spaces touch or overlap, and leaves a full corridor between facing walls", () => {
+    for (const [k, a] of areas.entries())
+      for (const b of areas.slice(k + 1)) {
+        const [p, q] = [shell(a), shell(b)];
+        expect(p[0] < q[2] + EPS && p[2] > q[0] - EPS && p[1] < q[3] + EPS && p[3] > q[1] - EPS, `${a.id} touches ${b.id}`).toBe(false);
+        const sideBySide = p[1] < q[3] && q[1] < p[3];
+        const stacked = p[0] < q[2] && q[0] < p[2];
+        const gap = sideBySide ? Math.max(q[0] - p[2], p[0] - q[2]) : stacked ? Math.max(q[1] - p[3], p[1] - q[3]) : Infinity;
+        expect(gap, `${a.id} | ${b.id}`).toBeGreaterThanOrEqual(CORRIDOR - EPS);
+      }
+  });
+
+  it("opens every room through at least one door onto a corridor, with clear floor on both sides of it", () => {
+    for (const r of rooms) {
+      const doors = house.doors.filter((d) => d.room === r.id);
+      expect(doors.length, r.id).toBeGreaterThan(0);
+      for (const d of doors) {
+        const side = DOOR_SIDE[d.side];
+        const b = r.box;
+        const zones: Record<string, [Box, Box]> = {
+          top: [[d.a, b[1] - WALL_T - DOOR_OUT, d.b, b[1] - WALL_T], [d.a, b[1], d.b, b[1] + DOOR_IN]],
+          bottom: [[d.a, b[3] + WALL_T, d.b, b[3] + WALL_T + DOOR_OUT], [d.a, b[3] - DOOR_IN, d.b, b[3]]],
+          left: [[b[0] - WALL_T - DOOR_OUT, d.a, b[0] - WALL_T, d.b], [b[0], d.a, b[0] + DOOR_IN, d.b]],
+          right: [[b[2] + WALL_T, d.a, b[2] + WALL_T + DOOR_OUT, d.b], [b[2] - DOOR_IN, d.a, b[2], d.b]],
+        };
+        const [out, inside] = zones[side];
+        const label = `${r.id} ${side} ${d.a}-${d.b}`;
+        expect(corridorRects().some((c) => strict(c, out)), label).toBe(true);
+        for (const a of areas) expect(strict(shell(a), out), `${label} opens into ${a.id}`).toBe(false);
+        for (const zone of [out, inside]) {
+          expect(things.filter((t) => strict(t.box, zone)).map((t) => t.id), label).toEqual([]);
+          expect(walls.filter((w) => strict(w, zone)), label).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it("joins every corridor piece and open space into one network", () => {
+    const pieces = [...corridorRects(), ...courtRects()];
+    const seen = new Set([0]);
+    const todo = [0];
+    while (todo.length) {
+      const k = todo.pop()!;
+      pieces.forEach((p, j) => {
+        if (seen.has(j)) return;
+        const touch = overlaps(pieces[k], p, EPS) && (Math.min(pieces[k][2], p[2]) - Math.max(pieces[k][0], p[0]) > 1 || Math.min(pieces[k][3], p[3]) - Math.max(pieces[k][1], p[1]) > 1);
+        if (touch) {
+          seen.add(j);
+          todo.push(j);
+        }
+      });
+    }
+    expect(seen.size).toBe(pieces.length);
+  });
+
+  it("keeps at least 1.8 m of clear walking width along every corridor, away from the window nooks at its dead ends", () => {
+    const narrow: string[] = [];
+    const band = (lo: number, hi: number, along: [number, number], horizontal: boolean, label: string) => {
+      for (let u = along[0] + 0.05; u < along[1]; u += 0.1) {
+        const deadEnd = horizontal ? u - inner[0] < NOOK || inner[2] - u < NOOK : u - inner[1] < NOOK || inner[3] - u < NOOK;
+        if (deadEnd) continue;
+        const cuts = things
+          .map((t) => t.box)
+          .filter((b) => (horizontal ? b[0] < u && u < b[2] : b[1] < u && u < b[3]))
+          .map((b): [number, number] => (horizontal ? [b[1], b[3]] : [b[0], b[2]]));
+        const run = largestRun(lo, hi, cuts);
+        if (run < WALK - EPS) narrow.push(`${label} at ${u.toFixed(2)}: ${run.toFixed(2)} m`);
+      }
+    };
+    const list = rows();
+    list.slice(0, -1).forEach((row, k) => {
+      const top = Math.max(...row.members.map((a) => shell(a)[3]));
+      const bottom = Math.min(...list[k + 1].members.map((a) => shell(a)[1]));
+      band(top, bottom, [inner[0], inner[2]], true, `corridor below row ${k + 1}`);
+    });
+    for (const row of list)
+      row.members.slice(0, -1).forEach((a, k) => {
+        const b = row.members[k + 1];
+        band(shell(a)[2], shell(b)[0], [a.box[1], a.box[3]], false, `corridor ${a.id}|${b.id}`);
+      });
+    expect(narrow).toEqual([]);
+  });
+
+  it("keeps every room's own furniture inside its walls", () => {
+    for (const i of house.items) {
+      const r = house.rooms[i.room];
+      if (!r) {
+        expect(i.room, i.id).toBe("koridor");
+        continue;
+      }
+      const inRoom = i.box[0] >= r.x - EPS && i.box[2] <= r.x + r.w + EPS && i.box[1] >= r.y - EPS && i.box[3] <= r.y + r.h + EPS;
+      expect(inRoom, i.id).toBe(true);
+    }
+  });
+
+  it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {
+    expect(spaces.filter((s) => house.spaces[s.id].kind === "court")).toHaveLength(1);
+    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(4);
+    for (const s of spaces) expect(largestEmptySquare(s.box), s.id).toBeLessThanOrEqual(BARE + EPS);
+  });
+});

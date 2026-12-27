@@ -34,6 +34,7 @@ export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
 export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, lantern: 0.42, shoulder: 0.6, glass: 0.1, dome: 0.07, strip: 0.02 };
 export const GLASS_DOORS = new Set([TERRACE.room]);
 export const COURT = "avlu";
+export const RESERVED = "ayrilmis";
 
 const OUTER = houseBounds();
 export const INNER: Box = [OUTER[0] + WALL_T, OUTER[1] + WALL_T, OUTER[2] - WALL_T, OUTER[3] - WALL_T];
@@ -60,34 +61,67 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   oyun: { tr: "Oyun odası", en: "Game room" },
   sinema: { tr: "Sinema odası", en: "Cinema room" },
   hobi: { tr: "Hobi odası", en: "Hobby room" },
+  bowling: { tr: "Bowling salonu", en: "Bowling alley" },
+  okculuk: { tr: "Okçuluk alanı", en: "Archery range" },
+  sera: { tr: "Sera", en: "Greenhouse" },
+  spa: { tr: "Spa merkezi", en: "Spa center" },
 };
 
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
 
+type RugSpot = Rug & { room: string };
+
+const RUG_SPOTS: RugSpot[] = [
+  { room: "bar", box: [0.2, 3.85, 2.6, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { room: "bar", box: [4.9, 3.85, 7.3, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { room: "bar", box: [3.25, 3.2, 4.25, 8.95], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.12, kind: "runner" },
+  { room: "kutuphane", box: [1.7, 2.05, 3.9, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
+  { room: "kutuphane", box: [8.1, 2.05, 10.3, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
+  { room: "salon", box: [0.9, 1.59, 5.0, 4.99], color: RUG_TONES.salon.color, inner: RUG_TONES.salon.inner, radius: 0.25, kind: "rug" },
+  { room: "yatak", box: [2.75, 3.58, 5.35, 5.63], color: RUG_TONES.bedroom.color, inner: RUG_TONES.bedroom.inner, radius: 0.22, kind: "rug" },
+  { room: "gorusme", box: [0.8, 3.88, 2.7, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { room: "gorusme", box: [4.3, 3.88, 6.2, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { room: "gorusme", box: [7.8, 3.88, 9.7, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { room: "gorusme", box: [11.3, 3.88, 13.2, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { room: "oyun", box: [0.22, 2.0, 4.4, 5.2], color: RUG_TONES.arcade.color, inner: RUG_TONES.arcade.inner, radius: 0.2, kind: "rug" },
+  { room: "oyun", box: [7.4, 1.1, 10.6, 4.95], color: RUG_TONES.felt.color, inner: RUG_TONES.felt.inner, radius: 0.2, kind: "rug" },
+  { room: "oyun", box: [5.6, 8.02, 11.2, 11.22], color: RUG_TONES.mat.color, inner: RUG_TONES.mat.inner, radius: 0.12, kind: "rug" },
+  { room: "muzik", box: [3.3, 2.54, 6.4, 7.24], color: RUG_TONES.music.color, inner: RUG_TONES.music.inner, radius: 0.22, kind: "rug" },
+  { room: "teras", box: [0.3, 4.93, 2.85, 6.68], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
+  { room: "teras", box: [4.05, 1.43, 6.45, 3.43], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
+  { room: "lab", box: [3.41, 2.23, 10.51, 3.73], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
+  { room: "ayrilmis_1", box: [2.62, 4.04, 5.62, 6.04], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { room: "ayrilmis_2", box: [3.27, 4.04, 6.27, 6.04], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { room: "ayrilmis_3", box: [3.42, 2.6, 6.42, 4.6], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { room: "ayrilmis_3", box: [3.42, 7.64, 6.42, 9.64], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { room: "ayrilmis_4", box: [2.38, 2.6, 5.38, 4.6], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { room: "ayrilmis_4", box: [2.38, 7.64, 5.38, 9.64], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+];
+
+export const RUNNER = { inset: 3.6, width: 0.7, lead: { inset: 2.8, width: 0.75 }, spine: { room: "lab", next: "teras", from: 0.88, to: 6.28 } };
+
+function runners(): Rug[] {
+  const tone = { color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" as const };
+  const out: Rug[] = corridorBoxes().map((b, k) => {
+    const { inset, width } = k === 0 ? RUNNER.lead : RUNNER;
+    const mid = (b[1] + b[3]) / 2;
+    return { ...tone, box: [b[0] + inset, mid - width / 2, b[2] - RUNNER.inset, mid + width / 2] };
+  });
+  const a = house.rooms[RUNNER.spine.room];
+  const c = house.rooms[RUNNER.spine.next];
+  if (a && c) {
+    const mid = (a.x + a.w + c.x) / 2;
+    out.push({ ...tone, box: [mid - RUNNER.width / 2, a.y + RUNNER.spine.from, mid + RUNNER.width / 2, a.y + RUNNER.spine.to] });
+  }
+  return out;
+}
+
 export const RUGS: Rug[] = [
-  { box: [46.1, 3.85, 48.5, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { box: [50.8, 3.85, 53.2, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { box: [49.15, 3.2, 50.15, 8.95], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.12, kind: "runner" },
-  { box: [1.7, 2.05, 3.9, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
-  { box: [8.1, 2.05, 10.3, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
-  { box: [0.9, 13.75, 5.0, 17.15], color: RUG_TONES.salon.color, inner: RUG_TONES.salon.inner, radius: 0.25, kind: "rug" },
-  { box: [2.75, 27.9, 5.35, 29.95], color: RUG_TONES.bedroom.color, inner: RUG_TONES.bedroom.inner, radius: 0.22, kind: "rug" },
-  { box: [20.38, 28.2, 22.28, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { box: [23.88, 28.2, 25.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { box: [27.38, 28.2, 29.28, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { box: [30.88, 28.2, 32.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { box: [2.8, 10.2, 43.0, 10.95], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
-  { box: [3.6, 22.4, 41.2, 23.1], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
-  { box: [3.6, 32.55, 41.2, 33.25], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
-  { box: [3.6, 47.71, 41.2, 48.41], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
-  { box: [43.97, 25.2, 44.67, 30.6], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
-  { box: [41.62, 36.48, 45.8, 39.68], color: RUG_TONES.arcade.color, inner: RUG_TONES.arcade.inner, radius: 0.2, kind: "rug" },
-  { box: [48.8, 35.58, 52.0, 39.43], color: RUG_TONES.felt.color, inner: RUG_TONES.felt.inner, radius: 0.2, kind: "rug" },
-  { box: [47.0, 42.5, 52.6, 45.7], color: RUG_TONES.mat.color, inner: RUG_TONES.mat.inner, radius: 0.12, kind: "rug" },
-  { box: [49.2, 14.7, 52.3, 19.4], color: RUG_TONES.music.color, inner: RUG_TONES.music.inner, radius: 0.22, kind: "rug" },
-  { box: [46.2, 29.25, 48.75, 31.0], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
-  { box: [49.95, 25.75, 52.35, 27.75], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
-  { box: [35.35, 26.55, 42.45, 28.05], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
+  ...RUG_SPOTS.map(({ room, box, ...rest }): Rug => {
+    const r = house.rooms[room] ?? house.spaces[room];
+    return { ...rest, box: [r.x + box[0], r.y + box[1], r.x + box[2], r.y + box[3]] };
+  }),
+  ...runners(),
 ];
 
 export type WallPiece = { box: Box; y0: number; y1: number; glass: boolean; kind: "wall" | "partition" | "glass-partition"; outer: Side | null; height: "full" | "cut" };
@@ -232,15 +266,15 @@ export function roomOf(x: number, y: number): string {
 }
 
 export function courtRects(): Box[] {
-  const rooms = Object.values(house.rooms);
-  const south = Math.max(...rooms.map((r) => r.y));
-  const bottom = Math.max(...rooms.filter((r) => r.y === south).map((r) => r.y + r.h)) + WALL_T;
-  return corridorRects().filter((b) => b[0] <= INNER[0] + 1e-6 && b[1] >= south - WALL_T - 1e-6 && b[3] <= bottom + 1e-6);
+  return Object.values(house.spaces).map((r): Box => [r.x, r.y, r.x + r.w, r.y + r.h]);
 }
 
 export function corridorRects(): Box[] {
   const inner = INNER;
-  const rooms = Object.values(house.rooms).map((r): Box => [r.x - WALL_T, r.y - WALL_T, r.x + r.w + WALL_T, r.y + r.h + WALL_T]);
+  const rooms = [
+    ...Object.values(house.rooms).map((r): Box => [r.x - WALL_T, r.y - WALL_T, r.x + r.w + WALL_T, r.y + r.h + WALL_T]),
+    ...courtRects(),
+  ];
   const xs = [...new Set([inner[0], inner[2], ...rooms.flatMap((r) => [r[0], r[2]])])].filter((v) => v >= inner[0] && v <= inner[2]).sort((a, b) => a - b);
   const ys = [...new Set([inner[1], inner[3], ...rooms.flatMap((r) => [r[1], r[3]])])].filter((v) => v >= inner[1] && v <= inner[3]).sort((a, b) => a - b);
   const out: Box[] = [];
@@ -313,11 +347,11 @@ const BASE_TILE: FloorPattern = { kind: "tile", size: TILE };
 
 export function floorRects(): FloorRect[] {
   const rooms = Object.entries(house.rooms).map(([id, r]): FloorRect => ({ box: [r.x, r.y, r.x + r.w, r.y + r.h], color: ROOM_TINTS[id], origin: [r.x, r.y], pattern: FLOOR_PATTERNS[id] ?? BASE_TILE }));
-  const court = courtRects();
-  const corridors = corridorRects()
-    .filter((b) => !court.some((c) => sameBox(c, b)))
-    .map((b): FloorRect => ({ box: b, color: ROOM_TINTS.koridor, origin: [0, 0], pattern: BASE_TILE }));
-  const paving = court.map((b): FloorRect => ({ box: b, color: ROOM_TINTS[COURT], origin: [b[0], b[1]], pattern: FLOOR_PATTERNS[COURT] ?? BASE_TILE }));
+  const corridors = corridorRects().map((b): FloorRect => ({ box: b, color: ROOM_TINTS.koridor, origin: [0, 0], pattern: BASE_TILE }));
+  const paving = Object.values(house.spaces).map((r): FloorRect => {
+    const key = r.kind === "court" ? COURT : RESERVED;
+    return { box: [r.x, r.y, r.x + r.w, r.y + r.h], color: ROOM_TINTS[key], origin: [r.x, r.y], pattern: FLOOR_PATTERNS[key] ?? BASE_TILE };
+  });
   return [...rooms, ...corridors, ...paving];
 }
 

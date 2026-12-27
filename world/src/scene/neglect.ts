@@ -310,12 +310,18 @@ function floorDirt(out: Pieces, stage: number): void {
   }
 }
 
+function within(room: string, b: Box): Box {
+  const r = roomBox(room);
+  return [r[0] + b[0], r[1] + b[1], r[0] + b[2], r[1] + b[3]];
+}
+
 function floorMarks(out: Pieces, stage: number): void {
   const r = rng(71);
-  const kitchen: Box = [5.6, 13.3, 9.2, 17.4];
+  const kitchen = within("salon", [5.6, 1.14, 9.2, 5.24]);
   scatter(r, kitchen, NEGLECT.marks[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift + 0.001, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.08 + r() * 0.08, 1, 0.06 + r() * 0.06)));
-  const from = new THREE.Vector2(8.9, 13.9);
-  const to = new THREE.Vector2(8.4, 17.2);
+  const salon = roomBox("salon");
+  const from = new THREE.Vector2(salon[0] + 8.9, salon[1] + 1.74);
+  const to = new THREE.Vector2(salon[0] + 8.4, salon[1] + 5.04);
   const n = NEGLECT.steps[stage - 1];
   for (let k = 0; k < n; k++) {
     const q = from.clone().lerp(to, (k + 0.5) / n);
@@ -328,7 +334,7 @@ function bathStains(out: Pieces, stage: number): void {
   const r = rng(81);
   const shower = boxOf("shower");
   if (shower) scatter(r, inset(shower, 0.2), NEGLECT.stains[stage - 1], (x, z) => out.add(blobOf(r), r() > 0.5 ? T.stain : T.grime, new THREE.Vector3(x, SHOWER_TRAY + NEGLECT.lift, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.03 + r() * 0.04, 1, 0.02 + r() * 0.04)));
-  const floor: Box = [9.5, 26.2, 12.9, 29.2];
+  const floor = within("banyo", [0.44, 1.88, 3.84, 4.88]);
   scatter(r, floor, NEGLECT.stains[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.04 + r() * 0.05, 1, 0.03 + r() * 0.04)));
 }
 

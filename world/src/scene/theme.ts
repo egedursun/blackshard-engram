@@ -164,7 +164,12 @@ export const FLOORS: Record<string, string> = {
   oyun: "#b6b2d6",
   sinema: "#b3abc2",
   hobi: "#c8bc9f",
+  bowling: "#c7b393",
+  okculuk: "#b9b59c",
+  sera: "#bcb299",
+  spa: "#a0bcbe",
   avlu: "#c2b8a6",
+  ayrilmis: "#bdb6a8",
   koridor: "#a9b0bc",
 };
 
@@ -186,6 +191,10 @@ export const ROOM_ACCENT: Record<string, string> = {
   oyun: BRAND.violet,
   sinema: BRAND.destructive,
   hobi: BRAND.warning,
+  bowling: BRAND.pink,
+  okculuk: DERIVED.aqua,
+  sera: BRAND.success,
+  spa: GEM.ice,
   koridor: BRAND.cyan,
 };
 
@@ -381,7 +390,12 @@ export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
   oyun: { kind: "weave", size: 0.8, vary: 0.03 },
   sinema: { kind: "weave", size: 0.6, vary: 0.02 },
   hobi: { kind: "plank", size: 0.22, length: 1.32, vary: 0.022 },
+  bowling: { kind: "plank", size: 0.14, length: 1.8, vary: 0.02 },
+  okculuk: { kind: "weave", size: 1.0, vary: 0.02 },
+  sera: { kind: "tile", size: 0.6 },
+  spa: { kind: "tile", size: 0.6 },
   avlu: { kind: "plank", size: 0.5, length: 1.0, vary: 0.035 },
+  ayrilmis: { kind: "plank", size: 0.5, length: 1.0, vary: 0.03 },
 };
 
 export const PANELS = { bay: 1.2, reveal: 0.026, depth: 0.014, base: 0.1, dado: 1.0, top: 2.66, crown: 2.8 };

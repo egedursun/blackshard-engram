@@ -104,36 +104,40 @@ describe("rooms and their items (spec 16.1)", () => {
 });
 
 describe("house layout (spec 16.2)", () => {
-  it("is a single storey of about 54 x 50 metres", () => {
+  it("is a single storey of about 68 x 62 metres", () => {
     for (const r of Object.values(house.rooms)) expect(Object.keys(r).sort()).toEqual(["h", "w", "x", "y"]);
     const rooms = Object.keys(house.rooms).map(roomBox);
     const inner = [Math.min(...rooms.map((b) => b[0])), Math.min(...rooms.map((b) => b[1])), Math.max(...rooms.map((b) => b[2])), Math.max(...rooms.map((b) => b[3]))];
-    expect(Math.abs(inner[2] - inner[0] - 53.4)).toBeLessThan(0.5);
-    expect(Math.abs(inner[3] - inner[1] - 46.5)).toBeLessThan(0.5);
+    expect(Math.abs(inner[2] - inner[0] - 68.4)).toBeLessThan(0.5);
+    expect(Math.abs(inner[3] - inner[1] - 61.64)).toBeLessThan(0.5);
     const outer = houseBounds();
-    expect(Math.abs(outer[2] - outer[0] - 53.7)).toBeLessThan(0.5);
-    expect(Math.abs(outer[3] - outer[1] - 49.8)).toBeLessThan(1);
+    expect(Math.abs(outer[2] - outer[0] - 68.72)).toBeLessThan(0.5);
+    expect(Math.abs(outer[3] - outer[1] - 61.96)).toBeLessThan(0.5);
   });
 
   it("places every room at the spec's coordinates and size", () => {
     const spec: Record<string, [number, number, number, number]> = {
       salon: [0, 12.16, 10, 9],
       yatak: [0, 24.32, 8.9, 7],
-      banyo: [9.06, 24.32, 4.2, 7],
-      spor: [13.42, 24.32, 6, 7],
+      banyo: [12.06, 24.32, 4.2, 7],
+      spor: [19.42, 24.32, 6, 7],
       kutuphane: [0, 0, 12, 9],
-      komuta: [14.87, 0, 14, 9],
-      atolye: [31.74, 0, 14, 9],
-      robot: [13.72, 12.16, 14.6, 9],
-      inceleme: [31.74, 12.16, 14, 9],
-      gorusme: [19.58, 24.32, 14, 7],
-      lab: [33.74, 24.32, 9, 7],
-      muzik: [45.9, 12.16, 7.5, 9],
-      teras: [45.9, 24.32, 7.5, 7],
-      bar: [45.9, 0, 7.5, 9],
-      oyun: [41.4, 34.48, 12, 12],
-      sinema: [26.24, 34.48, 12, 12],
-      hobi: [11.08, 34.48, 12, 12],
+      komuta: [15.17, 0, 14, 9],
+      atolye: [32.34, 0, 14, 9],
+      robot: [13.22, 12.16, 14.6, 9],
+      inceleme: [31.04, 12.16, 14, 9],
+      gorusme: [28.58, 24.32, 14, 7],
+      lab: [45.74, 24.32, 12, 7],
+      muzik: [48.2, 12.16, 7.5, 9],
+      teras: [60.9, 24.32, 7.5, 7],
+      bar: [49.5, 0, 7.5, 9],
+      oyun: [43.4, 34.48, 12, 12],
+      sinema: [28.24, 34.48, 12, 12],
+      hobi: [13.08, 34.48, 12, 12],
+      bowling: [0, 49.64, 12, 12],
+      okculuk: [15.16, 49.64, 12, 12],
+      sera: [30.32, 49.64, 12, 12],
+      spa: [45.48, 49.64, 12, 12],
     };
     expect(Object.keys(house.rooms).sort()).toEqual(Object.keys(spec).sort());
     for (const [id, [x, y, w, h]] of Object.entries(spec)) expect(house.rooms[id], id).toEqual({ x, y, w, h });

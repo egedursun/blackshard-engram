@@ -645,7 +645,7 @@ pub(crate) mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: banyo, koridor.",
+                "Bulunduğum yerin komşuları: koridor.",
             ]
         );
         assert_eq!(
@@ -657,7 +657,7 @@ pub(crate) mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: bathroom, corridor.",
+                "The places next to where I am: corridor.",
             ]
         );
     }
@@ -674,7 +674,7 @@ pub(crate) mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: yatak odası.",
+                "Bulunduğum yerin komşuları: koridor.",
             ]
         );
         assert_eq!(
@@ -686,7 +686,7 @@ pub(crate) mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: bedroom.",
+                "The places next to where I am: corridor.",
             ]
         );
     }
@@ -726,7 +726,7 @@ pub(crate) mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, bowling salonu, okçuluk alanı, sera, spa merkezi.",
             ]
         );
         assert_eq!(
@@ -738,7 +738,7 @@ pub(crate) mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room.",
+                "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, bowling alley, archery range, greenhouse, spa center.",
             ]
         );
     }
@@ -1473,12 +1473,13 @@ pub(crate) mod tests {
 
     #[test]
     fn the_neighbour_line_names_the_places_behind_the_doors_of_the_room() {
-        assert_eq!(neighbours("yatak"), ["banyo", CORRIDOR]);
-        assert_eq!(neighbours("banyo"), ["yatak"]);
+        assert_eq!(neighbours("yatak"), [CORRIDOR]);
+        assert_eq!(neighbours("banyo"), [CORRIDOR]);
         assert_eq!(neighbours("salon"), [CORRIDOR]);
         assert_eq!(neighbours("teras"), [CORRIDOR]);
         let hall = neighbours(CORRIDOR);
-        assert!(hall.contains(&"salon") && hall.contains(&"muzik") && !hall.contains(&"banyo"), "{hall:?}");
+        let walled: Vec<&str> = house().raw.rooms.keys().map(String::as_str).collect();
+        assert!(walled.iter().all(|id| hall.contains(id)), "{hall:?}");
         for id in house().raw.rooms.keys() {
             assert!(!neighbours(id).is_empty(), "{id}");
             for other in neighbours(id) {
@@ -1486,8 +1487,8 @@ pub(crate) mod tests {
             }
         }
         let l = lines(&shower(), &male(), &today(), &RULES);
-        assert_eq!(l.tr.last().unwrap(), "Bulunduğum yerin komşuları: yatak odası.");
-        assert_eq!(l.en.last().unwrap(), "The places next to where I am: bedroom.");
+        assert_eq!(l.tr.last().unwrap(), "Bulunduğum yerin komşuları: koridor.");
+        assert_eq!(l.en.last().unwrap(), "The places next to where I am: corridor.");
     }
 
     #[test]

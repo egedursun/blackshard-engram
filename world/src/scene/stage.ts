@@ -15,7 +15,7 @@ export const KEY_OFFSET = new THREE.Vector3(-15, 36, 21);
 export const FILL_OFFSET = new THREE.Vector3(8, 6, 2);
 export const SHADOW_MIN = 10;
 export const RIM_OFFSET = new THREE.Vector3(RIM[0], RIM[1], RIM[2]);
-export const SHADOW_MAX = 34;
+export const SHADOW_MAX = 44;
 
 export type Stage = {
   renderer: THREE.WebGLRenderer;

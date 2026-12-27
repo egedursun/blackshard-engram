@@ -215,7 +215,7 @@ fn acceptance_4_the_three_example_jobs_walk_within_ten_percent_of_the_spec() {
                 ("SearchIndexTool", serde_json::json!({})),
                 ("artifact_create", serde_json::json!({ "kind": "document" })),
             ],
-            25.0,
+            26.0,
         ),
     ];
     for (name, tools, spec) in examples {

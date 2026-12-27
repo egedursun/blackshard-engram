@@ -138,6 +138,16 @@ function slab(w: number, d: number, r: number, depth: number): THREE.ExtrudeGeom
   return g;
 }
 
+const HULL_WALL = 0.16;
+
+export const EXTERIOR_PLAN = {
+  left: { beds: [[0.2951, 1.6, 1], [0.3557, 1.6, 2], [0.5639, 1.8, 3], [0.7053, 1.8, 13], [0.8327, 1.6, 14], [0.9014, 1.6, 16]] as [number, number, number][], hatches: [0.1293, 0.4608, 0.77], solar: [] as number[] },
+  top: { beds: [[0.1124, 1.8, 4], [0.6816, 1.8, 5], [0.9288, 1.8, 11]] as [number, number, number][], hatches: [0.4944], solar: [] as number[] },
+  right: { beds: [[0.0889, 1.6, 6], [0.5538, 1.6, 7], [0.8044, 1.6, 15]] as [number, number, number][], hatches: [0.2708], solar: [0.1981, 0.4568, 0.7195, 0.8812] },
+  bottom: { beds: [[0.0936, 1.8, 8], [0.2097, 1.8, 9], [0.7603, 1.8, 10], [0.9288, 1.8, 12]] as [number, number, number][], hatches: [0.3408, 0.8277], solar: [0.4944, 0.5431, 0.5918, 0.6404] },
+  pad: 0.3314,
+};
+
 type Frame = { band: Exclude<Band, "deck">; level: number; near: boolean; along: [number, number]; at: (a: number, s: number) => [number, number]; depth: number };
 
 function outline(points: [number, number, number][]): THREE.Shape {
@@ -344,37 +354,16 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   };
 
   const [left, right, topBand, bottom] = frames;
-  bed(left, 14.6, 1.6, 1);
-  bed(left, 17.6, 1.6, 2);
-  bed(left, 27.9, 1.8, 3);
-  bed(left, 34.9, 1.8, 13);
-  bed(left, 41.2, 1.6, 14);
-  bed(left, 44.6, 1.6, 16);
-  hatch(left, 6.4);
-  hatch(left, 22.8);
-  hatch(left, 38.1);
-  bed(topBand, 6.0, 1.8, 4);
-  bed(topBand, 36.4, 1.8, 5);
-  bed(topBand, 49.6, 1.8, 11);
-  hatch(topBand, 26.4);
-  bed(right, 4.4, 1.6, 6);
-  bed(right, 27.4, 1.6, 7);
-  solar(right, 9.8, 2.2);
-  solar(right, 22.6, 2.2);
-  solar(right, 35.6, 2.2);
-  bed(right, 39.8, 1.6, 15);
-  solar(right, 43.6, 2.2);
-  hatch(right, 13.4);
-  for (const x of [26.4, 29.0, 31.6, 34.2]) solar(bottom, x, 2.2);
-  bed(bottom, 5.0, 1.8, 8);
-  bed(bottom, 11.2, 1.8, 9);
-  bed(bottom, 40.6, 1.8, 10);
-  bed(bottom, 49.6, 1.8, 12);
-  hatch(bottom, 18.2);
-  hatch(bottom, 44.2);
+  const hb = houseBounds();
+  const bandLength = (f: Frame) => (vertical(f) ? hb[3] - hb[1] : hb[2] - hb[0]) - 2 * HULL_WALL;
+  for (const [f, part] of [[left, EXTERIOR_PLAN.left], [topBand, EXTERIOR_PLAN.top], [right, EXTERIOR_PLAN.right], [bottom, EXTERIOR_PLAN.bottom]] as const) {
+    for (const [t, length, seed] of part.beds) bed(f, t * bandLength(f), length, seed);
+    for (const t of part.hatches) hatch(f, t * bandLength(f));
+    for (const t of part.solar) solar(f, t * bandLength(f), 2.2);
+  }
 
   const padS = 1.2;
-  const padC: [number, number] = right.at(16.4, 0.25 + padS / 2);
+  const padC: [number, number] = right.at(EXTERIOR_PLAN.pad * bandLength(right), 0.25 + padS / 2);
   kit.geo("landing pad", "right", padMat, slab(padS, padS, 0.04, 0.04).translate(padC[0], top, padC[1]));
   const ring = new THREE.Shape(Facet.polygon(padS * 0.4, FACET.sides, Math.PI / FACET.sides));
   ring.holes.push(new THREE.Path(Facet.polygon(padS * 0.4 - 0.035, FACET.sides, Math.PI / FACET.sides).reverse()));

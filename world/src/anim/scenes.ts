@@ -10,13 +10,15 @@ import type { Origin } from "./kits/types";
 import { animScript, focusOf, type Cast, type Script } from "./scripts";
 import { spot, walkRoute } from "./spots";
 
+const ROBOT_ROOM = roomBox("robot");
+
 export const SCENE = {
-  door: { x: 27.85, y: 16.66 },
+  door: { x: ROBOT_ROOM[2] - 0.47, y: ROBOT_ROOM[1] + 4.5 },
   wake: 0.5,
   departGap: 0.35,
   robots: 4,
-  capsuleAgent: { x: 20.4, y: 16.2, heading: Math.PI / 2 },
-  capsuleRobot: { x: 24.6, y: 16.9, heading: -Math.PI / 2 },
+  capsuleAgent: { x: ROBOT_ROOM[0] + 6.68, y: ROBOT_ROOM[1] + 4.04, heading: Math.PI / 2 },
+  capsuleRobot: { x: ROBOT_ROOM[0] + 10.88, y: ROBOT_ROOM[1] + 4.74, heading: -Math.PI / 2 },
   blueAt: 0.8,
   greenAt: 4.2,
   hold: 2.5,

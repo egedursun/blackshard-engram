@@ -43,7 +43,7 @@ describe("wall cut (spec 16.2)", () => {
   });
 
   it("drops duplicated wall boxes so no two walls overlap face to face", () => {
-    expect(uniqueWalls().length).toBeLessThan(house.walls.length);
+    expect(uniqueWalls().length).toBeLessThanOrEqual(house.walls.length);
     expect(uniqueWalls()).toHaveLength(new Set(house.walls.map((w) => w.box.map((v) => v.toFixed(6)).join(","))).size);
   });
 
@@ -59,13 +59,13 @@ describe("floors and corridors", () => {
   it("tints every room and the corridors", () => {
     for (const id of Object.keys(house.rooms)) expect(ROOM_TINTS[id], id).toBeTruthy();
     expect(new Set(Object.values(ROOM_TINTS)).size).toBe(Object.keys(ROOM_TINTS).length);
-    expect(floorRects().length).toBe(Object.keys(house.rooms).length + corridorRects().length);
+    expect(floorRects().length).toBe(Object.keys(house.rooms).length + corridorRects().length + Object.keys(house.spaces).length);
   });
 
-  it("finds both 2.8 m corridors", () => {
-    const [a, b] = corridorBoxes();
-    expect(a[3] - a[1]).toBeCloseTo(2.84, 2);
-    expect(b[3] - b[1]).toBeCloseTo(2.84, 2);
+  it("finds the four 2.84 m corridors between the five rows", () => {
+    const bands = corridorBoxes();
+    expect(bands).toHaveLength(4);
+    for (const b of bands) expect(b[3] - b[1]).toBeCloseTo(2.84, 2);
     for (const c of corridorRects()) for (const r of Object.values(house.rooms)) expect(overlaps(c, [r.x, r.y, r.x + r.w, r.y + r.h])).toBe(false);
   });
 });

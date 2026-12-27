@@ -5,6 +5,7 @@ export type Pair = [number, number];
 export type Side = "top" | "bottom" | "left" | "right";
 
 export type HouseRoom = { x: number; y: number; w: number; h: number };
+export type HouseSpace = HouseRoom & { kind: "court" | "reserved" };
 export type HouseWall = { box: Box; outer: Side | null; height: "full" | "cut" };
 export type HouseDoor = { room: string; side: "üst" | "alt" | "sol" | "sağ"; a: number; b: number };
 export type HouseWindow = { side: Side; a: number; b: number };
@@ -25,6 +26,7 @@ export type HouseItem = {
 export type House = {
   unit: string;
   rooms: Record<string, HouseRoom>;
+  spaces: Record<string, HouseSpace>;
   doors: HouseDoor[];
   walls: HouseWall[];
   items: HouseItem[];
@@ -42,6 +44,12 @@ export const DOOR_SIDE: Record<HouseDoor["side"], Side> = { üst: "top", alt: "b
 export function roomBox(id: string): Box {
   const r = house.rooms[id];
   if (!r) throw new Error(`unknown room: ${id}`);
+  return [r.x, r.y, r.x + r.w, r.y + r.h];
+}
+
+export function spaceBox(id: string): Box {
+  const r = house.spaces[id];
+  if (!r) throw new Error(`unknown space: ${id}`);
   return [r.x, r.y, r.x + r.w, r.y + r.h];
 }
 
