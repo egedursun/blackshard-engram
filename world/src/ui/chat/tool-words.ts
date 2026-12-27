@@ -245,6 +245,7 @@ const en = {
     unreachable: "Couldn't reach the memory service.",
     stepFailed: "This step couldn't be completed.",
     denied: "This step wasn't allowed, so it didn't run.",
+    declined: "You didn't approve this step, so it didn't run.",
   },
   live: {
     shell_run: "Running a command",
@@ -377,8 +378,10 @@ const en = {
     worldSteps: (n: number) => many(n, "world step", "world steps"),
     errors: (n: number) => many(n, "error", "errors"),
     denied: (n: number) => `${n} denied`,
+    declined: (n: number) => `${n} not approved`,
     notRun: "Not run",
     deniedAll: "Denied",
+    declinedAll: "Not approved",
     stoppedAll: "Stopped",
   },
   actions: {
@@ -690,6 +693,7 @@ const tr: ToolWords = {
     unreachable: "Hafıza servisine ulaşılamadı.",
     stepFailed: "Bu adım tamamlanamadı.",
     denied: "Bu adıma izin verilmedi, bu yüzden çalışmadı.",
+    declined: "Bu adımı onaylamadın, bu yüzden çalışmadı.",
   },
   live: {
     shell_run: "Komut çalıştırıyor",
@@ -822,8 +826,10 @@ const tr: ToolWords = {
     worldSteps: (n: number) => `${n} evren adımı`,
     errors: (n: number) => `${n} hata`,
     denied: (n: number) => `${n} reddedildi`,
+    declined: (n: number) => `${n} onaylanmadı`,
     notRun: "Çalışmadı",
     deniedAll: "Reddedildi",
+    declinedAll: "Onaylanmadı",
     stoppedAll: "Durduruldu",
   },
   actions: {

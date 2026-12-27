@@ -167,7 +167,7 @@ async fn an_approval_names_the_command_and_the_conversation_it_waits_in() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_denied_approval_leaves_its_step_denied_not_cancelled() {
+async fn an_approval_the_person_denies_leaves_its_step_not_approved_apart_from_a_world_deny_and_never_cancelled() {
     let mut sc = scene(paced(20)).await;
     sc.fake.turn(Turn {
         answer: "Reddedildi, çalıştırmadım.".into(),
@@ -186,8 +186,8 @@ async fn a_denied_approval_leaves_its_step_denied_not_cancelled() {
     });
     sc.s.say(json!({ "type": "send", "text": "sil" })).await;
     let denied =
-        sc.s.until("the denied step", |v| {
-            v["event"]["type"] == "step" && v["event"]["name"] == "shell_run" && v["event"]["status"] == "denied"
+        sc.s.until("the step you did not approve", |v| {
+            v["event"]["type"] == "step" && v["event"]["name"] == "shell_run" && v["event"]["status"] == "declined"
         })
         .await;
     let job = denied["event"]["job_id"].as_str().unwrap().to_string();
@@ -201,7 +201,12 @@ async fn a_denied_approval_leaves_its_step_denied_not_cancelled() {
         .filter(|r| r["name"] == "shell_run")
         .map(|r| r["status"].clone())
         .collect();
-    assert_eq!(statuses, vec![json!("denied")], "the cancelled tool end after a denial keeps the step denied");
+    assert_eq!(
+        statuses,
+        vec![json!("declined")],
+        "the cancelled tool end after your denial keeps the step not approved"
+    );
+    assert!(crate::activity::STATUSES.contains(&"denied") && crate::activity::STATUSES.contains(&"declined"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

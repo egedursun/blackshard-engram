@@ -11,8 +11,8 @@ pub fn is_alcohol(kind: &str) -> bool {
     ALCOHOL_KINDS.contains(&kind)
 }
 
-pub fn counts(kind: &str, engine: bool) -> bool {
-    !engine && is_alcohol(kind)
+pub fn counts(kind: &str) -> bool {
+    is_alcohol(kind)
 }
 
 pub fn step_ms(rules: &Rules) -> i64 {
@@ -148,7 +148,7 @@ mod tests {
         assert_eq!([0, 1, 2, 3].map(|l| slowed(2000, l)), [2000, 1900, 1800, 1700]);
         assert_eq!(slowed(RULES.walk_speed_min_mms, 3), RULES.walk_speed_min_mms * 85 / 100);
         assert!(is_alcohol("wine"));
-        assert!(counts("wine", false) && !counts("wine", true) && !counts("coffee", false));
+        assert!(counts("wine") && !counts("coffee"));
         for kind in ["drink", "coffee", "snack", "fruit", "eat", "sleep", "read"] {
             assert!(!is_alcohol(kind), "{kind}");
         }
