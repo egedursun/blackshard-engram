@@ -217,6 +217,15 @@ export const ITEM_ICON: Record<string, Glyph> = {
   guitar: Guitar,
   violin: Music2,
   flute: Wind,
+  craft_table: PenTool,
+  pottery_wheel: Hexagon,
+  workbench: Wrench,
+  easel: Palette,
+  train_table: Waypoints,
+  puzzle_table: Boxes,
+  yoga_mat: PersonStanding,
+  meditation_cushion: Sparkles,
+  juggling_spot: CircleDot,
 };
 
 const TOOLS_SHOWN = 4;

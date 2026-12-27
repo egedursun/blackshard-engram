@@ -22,7 +22,7 @@ export const DESK_SIT = {
   blend: 0.25,
 };
 
-export type ChairPlan = { tucked: Origin; out: Origin; work: Origin; side: Origin; height: number; cutSide?: 1 | -1; cutWide?: number };
+export type ChairPlan = { tucked: Origin; out: Origin; work: Origin; side: Origin; height: number; cutSide?: 1 | -1; cutWide?: number; feet?: number; spread?: number };
 
 export function chairPlan(s: Spot, extra = 0, height = SEAT_HEIGHT, workGap = DESK_SIT.workGap, outGap = DESK_SIT.outGap): ChairPlan {
   const e = extrasOf(s.place)[extra];
@@ -87,7 +87,7 @@ function exitSpans(): { up: number } {
 }
 
 function seatOf(plan: ChairPlan, at: Origin): Seat {
-  return { x: at.x, y: at.y, heading: at.heading, height: plan.height };
+  return { x: at.x, y: at.y, heading: at.heading, height: plan.height, feet: plan.feet, spread: plan.spread };
 }
 
 export function deskFrame(s: Spot, plan: ChairPlan, phase: Phase, t: number, enter: number, exit: number, info: Info, work: (f: Frame, t: number) => Frame): Frame {

@@ -9,6 +9,7 @@ pub mod cinema;
 pub mod darts;
 pub mod games;
 pub mod greenhouse;
+pub mod hobby;
 pub mod meals;
 pub mod minigames;
 pub mod music;
@@ -470,7 +471,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 62] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 77] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -529,6 +530,21 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 62] = [
     ("table_tennis", [0, 1, 4, 4]),
     ("arcade", [0, 1, 3, 5]),
     ("pinball", [0, 1, 3, 5]),
+    ("knitting", [0, 2, 3, 4]),
+    ("sewing", [0, 2, 3, 3]),
+    ("jewellery", [0, 2, 3, 3]),
+    ("calligraphy", [0, 3, 3, 2]),
+    ("origami", [0, 2, 3, 3]),
+    ("pottery", [0, 2, 4, 3]),
+    ("scale_model", [0, 2, 3, 4]),
+    ("wood_carving", [0, 2, 3, 3]),
+    ("painting", [0, 3, 4, 3]),
+    ("model_train", [0, 2, 3, 4]),
+    ("jigsaw", [0, 2, 3, 4]),
+    ("block_building", [0, 2, 3, 3]),
+    ("juggling", [0, 2, 3, 2]),
+    ("yoga", [0, 6, 2, 2]),
+    ("meditation", [1, 5, 2, 4]),
     ("film", [1, 1, 3, 8]),
     ("series", [1, 2, 4, 7]),
     ("documentary", [1, 3, 4, 4]),
@@ -612,7 +628,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 62] = [
+pub const LEISURE_MS: [(&str, u64); 77] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -671,6 +687,21 @@ pub const LEISURE_MS: [(&str, u64); 62] = [
     ("table_tennis", GAME_MS),
     ("arcade", GAME_MS),
     ("pinball", GAME_MS),
+    ("knitting", HOBBY_MS),
+    ("sewing", HOBBY_MS),
+    ("jewellery", HOBBY_MS),
+    ("calligraphy", HOBBY_MS),
+    ("origami", HOBBY_MS),
+    ("pottery", HOBBY_MS),
+    ("scale_model", HOBBY_MS),
+    ("wood_carving", HOBBY_MS),
+    ("painting", HOBBY_MS),
+    ("model_train", HOBBY_MS),
+    ("jigsaw", HOBBY_MS),
+    ("block_building", HOBBY_MS),
+    ("juggling", HOBBY_MS),
+    ("yoga", HOBBY_MS),
+    ("meditation", HOBBY_MS),
     ("film", TV_MS),
     ("series", TV_MS),
     ("documentary", TV_MS),
@@ -681,8 +712,10 @@ const TV_MS: u64 = 2 * 60 * 1000;
 
 const GAME_MS: u64 = games::MINUTES_DEFAULT * 60 * 1000;
 const GAME_SPAN: (u64, u64) = (games::MINUTES_MIN * 60 * 1000, games::MINUTES_MAX * 60 * 1000);
+const HOBBY_MS: u64 = hobby::MINUTES_DEFAULT * 60 * 1000;
+const HOBBY_SPAN: (u64, u64) = (hobby::MINUTES_MIN * 60 * 1000, hobby::MINUTES_MAX * 60 * 1000);
 
-pub const LEISURE_SPAN_MS: [(&str, u64, u64); 9] = [
+pub const LEISURE_SPAN_MS: [(&str, u64, u64); 24] = [
     ("cigarette", 3 * 60 * 1000, 5 * 60 * 1000),
     ("cigar", 10 * 60 * 1000, 20 * 60 * 1000),
     ("video_game", GAME_SPAN.0, GAME_SPAN.1),
@@ -692,6 +725,21 @@ pub const LEISURE_SPAN_MS: [(&str, u64, u64); 9] = [
     ("table_tennis", GAME_SPAN.0, GAME_SPAN.1),
     ("arcade", GAME_SPAN.0, GAME_SPAN.1),
     ("pinball", GAME_SPAN.0, GAME_SPAN.1),
+    ("knitting", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("sewing", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("jewellery", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("calligraphy", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("origami", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("pottery", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("scale_model", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("wood_carving", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("painting", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("model_train", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("jigsaw", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("block_building", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("juggling", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("yoga", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("meditation", HOBBY_SPAN.0, HOBBY_SPAN.1),
 ];
 
 #[derive(Clone, Copy, Debug)]

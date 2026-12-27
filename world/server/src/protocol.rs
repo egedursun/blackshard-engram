@@ -692,6 +692,25 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub greenhouse: Option<GreenhouseView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hobby: Option<HobbyView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkView {
+    pub display: String,
+    pub slot: u8,
+    pub hobby: String,
+    pub work: String,
+    pub colour: String,
+    pub made_at: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HobbyView {
+    pub works: Vec<WorkView>,
+    pub making: Option<WorkView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -978,6 +997,7 @@ pub enum ServerEvent {
     Calendar(CalendarView),
     Game(Box<crate::minigames::GamePane>),
     Greenhouse(GreenhouseView),
+    Hobby(HobbyView),
     Sent(SentView),
     Chores(ChoresView),
 }
@@ -1464,6 +1484,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::rules::beverages::export(dir)?;
     crate::minigames::export(&config)?;
     crate::rules::greenhouse::export(dir)?;
+    crate::rules::hobby::export(dir)?;
     crate::rules::snacks::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
