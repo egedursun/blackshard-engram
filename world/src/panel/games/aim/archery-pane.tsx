@@ -713,7 +713,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
             {w.setScore} <b className="text-dart-flight tabular-nums">{card.points[0]}</b>–<b className="text-dart-flight-them tabular-nums">{card.points[1]}</b>
           </span>
         </div>
-        {!yourTurn && live && game.thinking && !watching && (
+        {!yourTurn && live && game.thinking && !watching && !inFlight && (
           <div className="pointer-events-none absolute inset-x-0 top-1/2 flex justify-center">
             <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
           </div>
