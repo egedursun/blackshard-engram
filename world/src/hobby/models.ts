@@ -69,13 +69,38 @@ export function shade(c: string, k: number): string {
   return `#${col.lerp(target, Math.abs(k)).getHexString()}`;
 }
 
+type Rect = [number, number, number, number];
+
+function layers() {
+  const placed: { r: Rect; at: number }[] = [];
+  const hit = (a: Rect, b: Rect) => a[0] < b[2] - 1e-6 && a[2] > b[0] + 1e-6 && a[1] < b[3] - 1e-6 && a[3] > b[1] + 1e-6;
+  return {
+    over(r: Rect, least = 0): number {
+      const at = placed.filter((p) => hit(p.r, r)).reduce((m, p) => Math.max(m, p.at + 1), least);
+      placed.push({ r, at });
+      return at;
+    },
+    top: () => placed.reduce((m, p) => Math.max(m, p.at), 0),
+  };
+}
+
+function spanOf(x: number, y: number, w: number, h: number, rot: number): Rect {
+  const c = Math.abs(Math.cos(rot));
+  const s = Math.abs(Math.sin(rot));
+  const hw = (w * c + h * s) / 2;
+  const hh = (w * s + h * c) / 2;
+  return [x - hw, y - hh, x + hw, y + hh];
+}
+
 function picture(s: Shape, kind: string, colour: string, w: number, h: number, z: number, rnd: () => number, tiles = 0): void {
   const c = hex(colour);
+  const laid = layers();
   const cell = (x0: number, y0: number, x1: number, y1: number, col: string, lift = 0) => {
     const ww = (x1 - x0) * w;
     const hh = (y1 - y0) * h;
     if (ww <= 0.002 || hh <= 0.002) return;
-    s.box(ww, hh, 0.002, col, [(x0 + x1) / 2 * w - w / 2, (y0 + y1) / 2 * h - h / 2, z + 0.001 + lift * 0.0012], [0, 0, 0], 0.85);
+    const at = laid.over([x0, y0, x1, y1], lift);
+    s.box(ww, hh, WORK.layer, col, [(x0 + x1) / 2 * w - w / 2, (y0 + y1) / 2 * h - h / 2, z + WORK.layer / 2 + at * WORK.layer], [0, 0, 0], 0.85);
   };
   const sky = shade(kind === "space" ? "#1b2340" : "#9cc4e4", kind === "space" ? 0 : 0.2);
   if (kind === "landscape" || kind === "mountains") {
@@ -139,8 +164,9 @@ function picture(s: Shape, kind: string, colour: string, w: number, h: number, z
   }
   if (tiles) {
     const cols = Math.round(tiles * (w / h));
-    for (let i = 1; i < cols; i++) s.box(0.002, h, 0.0016, "#24262b", [-w / 2 + (i / cols) * w, 0, z + 0.0045], [0, 0, 0], 0.8);
-    for (let j = 1; j < tiles; j++) s.box(w, 0.002, 0.0016, "#24262b", [0, -h / 2 + (j / tiles) * h, z + 0.0045], [0, 0, 0], 0.8);
+    const lz = z + (laid.top() + 1) * WORK.layer + 0.0008;
+    for (let i = 1; i < cols; i++) s.box(0.002, h, 0.0016, "#24262b", [-w / 2 + (i / cols) * w, 0, lz], [0, 0, 0], 0.8);
+    for (let j = 1; j < tiles; j++) s.box(w, 0.002, 0.0016, "#24262b", [0, -h / 2 + (j / tiles) * h, lz + WORK.layer], [0, 0, 0], 0.8);
   }
 }
 
@@ -172,13 +198,14 @@ function calligraphy(s: Shape, w: Work, rnd: () => number): void {
   const z = frame(s, pw, ph, "#6e4a30");
   s.box(pw - 0.04, ph - 0.04, 0.002, "#f6f1e6", [0, 0, z + 0.001], [0, 0, 0], 0.9);
   const ink = hex(w.colour);
-  const mark = (x: number, y: number, ww: number, hh: number, rot = 0) => s.box(ww, hh, 0.0015, ink, [x, y, z + 0.0028], [0, 0, rot], 0.4);
+  const laid = layers();
+  const mark = (x: number, y: number, ww: number, hh: number, rot = 0, col = ink, rough = 0.4) => s.box(ww, hh, 0.0015, col, [x, y, z + 0.0028 + laid.over(spanOf(x, y, ww, hh, rot)) * WORK.layer], [0, 0, rot], rough);
   if (w.work === "monogram") {
     mark(-0.05, 0, 0.03, 0.22, 0.15);
     mark(0.04, 0, 0.03, 0.22, -0.15);
     mark(0, 0.08, 0.14, 0.025, 0);
     mark(0, -0.11, 0.18, 0.012, 0);
-    s.box(0.028, 0.028, 0.0015, "#c8453c", [0.1, -0.12, z + 0.0028], [0, 0, 0], 0.5);
+    mark(0.1, -0.12, 0.028, 0.028, 0, "#c8453c", 0.5);
   } else if (w.work === "alphabet") {
     for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) mark(-0.09 + i * 0.06, 0.12 - j * 0.06, 0.018 + rnd() * 0.012, 0.03, rnd() * 0.8 - 0.4);
   } else {
@@ -191,7 +218,7 @@ function calligraphy(s: Shape, w: Work, rnd: () => number): void {
         x += len + 0.012;
       }
     }
-    s.box(0.024, 0.024, 0.0015, "#c8453c", [0.09, -0.14, z + 0.0028], [0, 0, 0], 0.5);
+    mark(0.09, -0.14, 0.024, 0.024, 0, "#c8453c", 0.5);
   }
 }
 
@@ -412,7 +439,11 @@ function origami(s: Shape, w: Work): void {
     }
     s.prism("star", pts, 0.012, c, [0, 0.006, 0], [-Math.PI / 2, 0, 0]);
   } else if (w.work === "flower") {
-    for (let k = 0; k < 6; k++) s.prism("petal", [[0, 0], [0.018, 0.02], [0, 0.045], [-0.018, 0.02]], t, k % 2 ? c : l, [0, 0.01, 0], [-1.1, (k / 6) * Math.PI * 2, 0]);
+    for (let k = 0; k < 6; k++) {
+      const petal = s.prism("petal", [[0, 0], [0.018, 0.02], [0, 0.045], [-0.018, 0.02]], t, k % 2 ? c : l, [0, 0.01 + (k % 2) * WORK.layer, 0]);
+      petal.rotation.order = "YXZ";
+      petal.rotation.set(-1.1, (k / 6) * Math.PI * 2, 0);
+    }
     s.oct(0.01, 0.012, 0.014, "#e9c548", [0, 0.012, 0]);
     s.prism("leaf", [[0, 0], [0.04, 0.012], [0, 0.02]], t, "#5b9a5f", [0.005, 0.002, 0], [-Math.PI / 2, 0, 0]);
   } else {
@@ -453,7 +484,7 @@ function knitted(s: Shape, w: Work): void {
     for (const x of [-0.06, 0.06]) {
       s.bev(0.06, 0.18, 0.03, c, [x, -0.1, 0.03]);
       s.bev(0.09, 0.055, 0.03, c, [x + (x < 0 ? -0.015 : 0.015), -0.205, 0.03]);
-      s.bev(0.064, 0.03, 0.034, r, [x, -0.025, 0.03]);
+      s.bev(0.064, 0.03, 0.034, r, [x, -0.025 + WORK.layer, 0.03]);
       s.bev(0.03, 0.04, 0.034, r, [x + (x < 0 ? -0.04 : 0.04), -0.205, 0.03]);
     }
   }
@@ -470,18 +501,18 @@ function sewn(s: Shape, w: Work): void {
   } else if (w.work === "cushion_cover") {
     for (const side of [-1, 1]) s.box(0.3, 0.2, t, side < 0 ? c : shade(c, -0.12), [0, -0.1, side * (t / 2 + 0.012)]);
     s.box(0.3, t, 0.04, c, [0, 0.012, 0]);
-    for (let k = 0; k < 3; k++) s.box(0.3, 0.012, t + 0.002, r, [0, -0.05 - k * 0.05, t / 2 + 0.012]);
+    for (let k = 0; k < 3; k++) s.box(0.3 + 2 * WORK.layer, 0.012, t + 0.002, r, [0, -0.05 - k * 0.05, t / 2 + 0.012]);
   } else if (w.work === "apron") {
     s.box(0.004, 0.08, 0.004, shade(c, -0.25), [-0.04, -0.03, 0.02], [0, 0, 0.4]);
     s.box(0.004, 0.08, 0.004, shade(c, -0.25), [0.04, -0.03, 0.02], [0, 0, -0.4]);
     s.bev(0.14, 0.12, 0.012, c, [0, -0.13, 0.025]);
     s.bev(0.26, 0.24, 0.012, c, [0, -0.3, 0.025]);
     s.box(0.12, 0.08, 0.002, r, [0, -0.32, 0.032]);
-    s.box(0.3, 0.02, 0.014, shade(c, -0.25), [0, -0.19, 0.025]);
+    s.box(0.3, 0.02 + 2 * WORK.layer, 0.014, shade(c, -0.25), [0, -0.19, 0.025]);
   } else {
     s.box(0.004, 0.05, 0.004, shade(c, -0.25), [0, -0.02, 0.02]);
     s.bev(0.14, 0.11, 0.04, c, [0, -0.1, 0.03]);
-    s.box(0.14, 0.016, 0.042, shade(c, -0.25), [0, -0.05, 0.03]);
+    s.box(0.14 + 2 * WORK.layer, 0.016, 0.042, shade(c, -0.25), [0, -0.05, 0.03]);
     s.box(0.02, 0.02, 0.004, r, [0, -0.05, 0.052]);
   }
 }

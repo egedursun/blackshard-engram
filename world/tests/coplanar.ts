@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export const COPLANAR = { gap: 3e-4, area: 4e-6, normal: 1e-3, down: -0.995, range: 0.008 };
+export const COPLANAR = { gap: 3e-4, area: 4e-6, normal: 1e-3, down: -0.995, range: 0.008, shaded: 0.5 };
 
 export type Face = { mesh: string; part: number; material: THREE.Material; look: string; n: THREE.Vector3; d: number; pts: THREE.Vector3[]; both: boolean };
 

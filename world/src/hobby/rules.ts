@@ -6,6 +6,7 @@ export const WORK = {
   jigsaw: [0.9, 0.6] as [number, number],
   sheet: [0.4, 0.56] as [number, number],
   brick: 0.032,
+  layer: 0.0012,
   rough: 0.62,
 };
 
