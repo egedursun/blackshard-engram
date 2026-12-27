@@ -161,6 +161,31 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_the_started_sle
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_logged_row_of_a_need_carries_the_same_gain_as_the_live_event_done_or_cut() {
+    let mut sc = scene(lively(4, 10)).await;
+    quiet(&sc).await;
+    sc.w.app.set_need(sc.world, "hunger", 30.0);
+    trigger_asks(&sc, json!({ "activities": [{ "type": "eat" }] })).await;
+    let done = sc.s.until("the meal", state("eat", "done")).await;
+    sc.w.app.set_need(sc.world, "sleep", 40.0);
+    trigger_asks(&sc, json!({ "activities": [{ "type": "sleep", "minutes": 60 }] })).await;
+    sc.s.until("the sleep", state("sleep", "running")).await;
+    sc.s.say(json!({ "type": "send", "text": "uyan" })).await;
+    let cut = sc.s.until("the cut sleep", state("sleep", "cut")).await;
+    for (name, event) in [("eat", done), ("sleep", cut)] {
+        let live = event["event"]["gained"].as_f64().unwrap();
+        assert!(live > 0.0, "{name}: {event}");
+        let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == name).unwrap();
+        let result: Value = serde_json::from_str(row.result.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            result["gained"].as_i64(),
+            Some(live.round() as i64),
+            "{name}: the log shows what the screen was told: {result}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_nap_is_woken_by_a_message_and_the_clone_hears_that_it_woke_and_how_long_a_whole_nap_lasted() {
     let mut sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
