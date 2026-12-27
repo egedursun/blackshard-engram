@@ -9,7 +9,7 @@ type Arm = { upper: THREE.Object3D; fore: THREE.Object3D; hand: THREE.Object3D; 
 
 type Keep = { joint: THREE.Object3D; boxes: THREE.Box3[]; center: THREE.Vector3 };
 
-type Lift = { hang: THREE.Object3D; drape: THREE.Box3; meshes: THREE.Mesh[]; pack: Part[] };
+type Lift = { hang: THREE.Object3D; space: THREE.Object3D; drape: THREE.Box3; meshes: THREE.Mesh[]; pack: Part[] };
 
 export type Guard = { walls: Wall[]; keep: Keep[]; arms: Arm[]; lift: Lift | null };
 
@@ -63,10 +63,14 @@ export function guardOf(joints: Record<string, THREE.Group>, hang: THREE.Object3
     const slabs = (shell.userData.boxes as number[][] | undefined) ?? [];
     walls.push({ joint: head, boxes: slabs.map((b) => new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])).applyMatrix4(shell.matrix)), center: middle(head, "body.head"), hits: (p) => p.name === "body.watch" });
   }
-  const drapes = hang.children.filter((c) => (c as THREE.Mesh).isMesh && c.name === "body.hair.drape") as THREE.Mesh[];
+  const drapes: THREE.Mesh[] = [];
+  hang.traverse((c) => {
+    if ((c as THREE.Mesh).isMesh && c.name === "body.hair.drape") drapes.push(c as THREE.Mesh);
+  });
+  const space = drapes[0]?.parent ?? hang;
   const pack = partsOn(chest, all, (m) => m.name === "body.backpack").filter(solid);
   let lift: Lift | null = null;
-  if (drapes.length && pack.length) {
+  if (drapes.length && pack.length && drapes.every((d) => d.parent === space)) {
     const drape = new THREE.Box3();
     for (const d of drapes) {
       if (!d.geometry.boundingBox) d.geometry.computeBoundingBox();
@@ -74,7 +78,7 @@ export function guardOf(joints: Record<string, THREE.Group>, hang: THREE.Object3
       d.updateMatrix();
       drape.union(d.geometry.boundingBox!.clone().applyMatrix4(d.matrix));
     }
-    lift = { hang, drape: drape.expandByScalar(REST.margin), meshes: drapes, pack };
+    lift = { hang, space, drape: drape.expandByScalar(REST.margin), meshes: drapes, pack };
   }
   if (!walls.length && !lift) return null;
   const arms = (["L", "R"] as const).map((s) => ({
@@ -324,7 +328,7 @@ function lifted(l: Lift): void {
   const at = (a: number) => {
     l.hang.rotation.x = base + a;
     l.hang.updateMatrixWorld(true);
-    return clear(l, into.copy(l.hang.matrixWorld).invert(), fold);
+    return clear(l, into.copy(l.space.matrixWorld).invert(), fold);
   };
   const a = search(at, 0, REST.lift.cap, REST.lift.step);
   if (a !== null) {

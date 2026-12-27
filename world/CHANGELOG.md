@@ -119,6 +119,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Chores come round more often: one load of dishes, table wiping, laundry, folding and ironing per meal, sleep, shower or wash, a trash bag every two snacks or meals, sweeping, dusting and mopping every 12 hours, and the bathroom and the windows every day. Where a chore's neglect stages were longer than its new interval, they now fall at one and two intervals past due.
 
 ### Fixed
+- **Clothes and chores move cleanly again.**
+  - With a backpack on, long hair lies over the pack again instead of passing through it. The hair's new fold joint had hidden the hair from the backpack check.
+  - Making the bed: the engram bends at the hips with nearly straight knees instead of a half squat. A skirt, dress or bathrobe no longer dips into the duvet, and long hair stays out of a sweater's collar.
+  - Mopping: the hands stay where they are while the mop lifts to the bucket, so the left hand no longer rises into the collar.
+  - On the corridor bench, the hands leave the lap as the leg crosses, so a bathrobe's cuffs stay out of its skirt.
+  - Changing the bin bag: the hands smooth a slightly shorter arc of the rim, so a watch on the left wrist stays clear of the kitchen counter.
+  - Sending a file at the mail tube: a large build's right forearm no longer passes through the tube's ring.
 - The guide's house plan no longer lists laundry as a bathroom pastime. Laundry became a chore, and the plan's cards and pastime count now match the server's rules again.
 - Robots do the chores the engram hands them. The engram used to send its agent_run helpers to do chores; a helper can't use live, so each robot left its bay, was refused and went back without doing anything, and the engram then said robots can't do chores. The live description, the engram's robot facts and the helper's refusal now say plainly that a chore goes to a house robot only through the engram's own live call with robot: true.
 - **Pool and bowling respond to a first-time player.**
