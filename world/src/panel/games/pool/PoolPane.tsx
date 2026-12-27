@@ -161,7 +161,7 @@ export default function PoolPane({ game, view, name }: Props) {
   const store = useGameStore();
   const busy = useGame((s) => s.busy);
   const scene = useRef<PoolScene | null>(null);
-  const queue = useRef<{ key: string; shot: PoolShotView; before: PoolView }[]>([]);
+  const queue = useRef<{ key: string; shot: PoolShotView; before: PoolView; after: PoolView }[]>([]);
   const played = useRef<string | null>(view.last ? `${view.shots}` : null);
   const latest = useRef({ view, game });
   latest.current = { view, game };
@@ -244,7 +244,7 @@ export default function PoolPane({ game, view, name }: Props) {
     const key = `${view.shots}`;
     if (played.current === key) return;
     played.current = key;
-    queue.current.push({ key, shot: view.last, before: board });
+    queue.current.push({ key, shot: view.last, before: queue.current.at(-1)?.after ?? board, after: view });
     pump();
   });
 
@@ -274,7 +274,7 @@ export default function PoolPane({ game, view, name }: Props) {
       return;
     }
     const by = next.shot.by === "owner" ? "owner" : "engram";
-    const settled = latest.current.view;
+    const settled = next.after;
     rolling.current = true;
     setWaiting(false);
     flashToast(null);

@@ -16,7 +16,8 @@ import { cn } from "../../../ui/utils";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
-import { BowlingScene, type Phase, type Roll } from "./scene";
+import { pinSpots } from "./props";
+import { BowlingScene, rackAt, type Phase, type Rack, type Roll } from "./scene";
 import { BOWL_PACE, DRAWS, THROW } from "./rules";
 import { Sheet, tally } from "./Sheet";
 import { kmh, meterAt, throwOf } from "./swing";
@@ -26,8 +27,13 @@ type Props = { game: GameView; view: BowlingView; name: string };
 
 type Toast = { text: string; sub?: string; tone: Tone; big: boolean };
 
+export function nextRackOf(queue: { roll: RollView }[], view: BowlingView): Rack {
+  const next = queue[0]?.roll;
+  return next ? { standing: next.before, at: rackAt(next.pins[0]) } : { standing: view.standing, at: pinSpots().map((spot, i) => view.pins[i] ?? spot) };
+}
+
 function rollOf(r: RollView): Roll {
-  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before };
+  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before, after: r.before.map((up, i) => up && !r.down.includes(i)) };
 }
 
 export function calloutFor(r: RollView, w: BowlWords, note: string | null): Toast {
@@ -80,7 +86,7 @@ export default function BowlingPane({ game, view, name }: Props) {
   const busy = useGame((s) => s.busy);
   const scene = useRef<BowlingScene | null>(null);
   const played = useRef<string | null>(null);
-  const queue = useRef<{ roll: RollView; before: BowlingView }[]>([]);
+  const queue = useRef<{ roll: RollView; before: BowlingView; after: BowlingView }[]>([]);
   const latest = useRef({ view, game });
   latest.current = { view, game };
   const lay = useRef(20);
@@ -109,6 +115,8 @@ export default function BowlingPane({ game, view, name }: Props) {
   if (played.current === null) played.current = view.last ? rollKey(view) : "0";
   const { canvas, host } = useSkillHost({ name: "bowling", budget: DRAWS }, (h) => {
     const s = new BowlingScene(h, h.tokens.mine, h.tokens.theirs);
+    s.onRack = (standing) => setShown(standing);
+    s.nextRack = () => nextRackOf(queue.current, latest.current.view);
     s.setRack(view.standing, view.pins);
     s.lay = lay.current;
     s.target = target.current;
@@ -141,7 +149,7 @@ export default function BowlingPane({ game, view, name }: Props) {
     const key = rollKey(view);
     if (played.current === key) return;
     played.current = key;
-    queue.current.push({ roll: view.last, before: board });
+    queue.current.push({ roll: view.last, before: queue.current.at(-1)?.after ?? board, after: view });
     pump();
   });
 
@@ -168,28 +176,21 @@ export default function BowlingPane({ game, view, name }: Props) {
     if (!next) {
       publishPlaying(null);
       const v = latest.current.view;
-      s.setRack(v.standing, v.pins);
-      setShown(v.standing);
+      if (s.rack().some((up, i) => up !== v.standing[i])) s.setRack(v.standing, v.pins);
       return;
     }
     const r = next.roll;
-    setShown(r.before);
     rolling.current = true;
     setWaiting(false);
     flashToast(null);
     publishPlaying({ kind: "bowling", by: r.by === "owner" ? "owner" : "engram", totals: [next.before.owner.total, next.before.engram.total] });
-    const settled = latest.current.view;
+    const settled = next.after;
     const by = r.by === "owner" ? "owner" : "engram";
     const said = by === "owner" ? note.current : null;
-    s.onImpact = () => {
-      flashToast(calloutFor(r, w, said));
-      setShown(r.before.map((up, i) => up && !r.down.includes(i)));
-    };
+    s.onImpact = () => flashToast(calloutFor(r, w, said));
     s.play(rollOf(r), () => {
       rolling.current = false;
       const now = latest.current;
-      s.setRack(now.view.standing, now.view.pins);
-      setShown(now.view.standing);
       setBoard(settled);
       setFresh({ who: by, frame: r.frame - 1 });
       s.idle(now.game.turn === "owner" && !now.game.outcome, now.game.turn === "engram" && !now.game.outcome);
@@ -370,12 +371,8 @@ export default function BowlingPane({ game, view, name }: Props) {
     const s = scene.current;
     const last = view.last;
     if (!s || !last || s.phase.kind !== "idle") return;
-    setShown(last.before);
     s.onImpact = () => flashToast(calloutFor(last, w, null));
     s.play(rollOf(last), () => {
-      const v = latest.current.view;
-      s.setRack(v.standing, v.pins);
-      setShown(v.standing);
       s.idle(mine, game.turn === "engram");
       s.refresh();
     });

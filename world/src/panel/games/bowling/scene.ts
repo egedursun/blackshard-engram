@@ -10,12 +10,14 @@ import type { SkillHost } from "../skill3d/host";
 import { loopCue, playCue, preloadCues, type LoopHandle } from "../skill3d/sound";
 import { buildBall, buildLanes, buildMasking, buildPins, buildSweep, boardX, laneX, pinMaterial, pinSpots, placePin } from "./props";
 import { deliveryPose } from "./pose";
-import { AIM_GUIDE, APPROACH, BALL, BOWL_PACE, BOWL_SOUNDS, CAM, LANE } from "./rules";
+import { AIM_GUIDE, APPROACH, BALL, BOWL_PACE, BOWL_SOUNDS, CAM, LANE, PINSETTER } from "./rules";
 import { BOWL_TONES } from "../../../scene/theme";
 
 export type BowlEvent = { t: number; cue: string; n: number; speed: number };
 
-export type Roll = { ball: number[]; pins: number[][]; pinsFrom: number; fps: number; events: BowlEvent[]; stand: number; left: boolean; by: "owner" | "engram"; before: boolean[] };
+export type Roll = { ball: number[]; pins: number[][]; pinsFrom: number; fps: number; events: BowlEvent[]; stand: number; left: boolean; by: "owner" | "engram"; before: boolean[]; after: boolean[] };
+
+export type Rack = { standing: boolean[]; at: number[][] };
 
 export type Phase = { kind: "idle" } | { kind: "release"; t: number } | { kind: "approach"; t: number; total: number; engram: boolean } | { kind: "roll"; t: number } | { kind: "sweep"; t: number };
 
@@ -76,6 +78,7 @@ export class BowlingScene {
   speed = 1;
   private standing: boolean[] = Array(10).fill(true);
   private placed: number[][] = pinSpots().map(([x, y]) => [x, y]);
+  private shown: boolean[] = Array(10).fill(true);
   private roll: Roll | null = null;
   private done: () => void = () => {};
   private camMode: "setup" | "behind" | "follow" | "pins" = "setup";
@@ -95,6 +98,9 @@ export class BowlingScene {
   readonly tick = (dt: number): boolean => this.step(dt);
   onPhase: (p: Phase) => void = () => {};
   onImpact: () => void = () => {};
+  onRack: (standing: boolean[]) => void = () => {};
+  nextRack: () => Rack | null = () => null;
+  private plan: { from: number[] | null; keep: boolean[]; next: Rack; renew: boolean } | null = null;
 
   constructor(
     private host: SkillHost,
@@ -131,7 +137,7 @@ export class BowlingScene {
     this.root.add(this.ballOwner, this.ballEngram);
     this.ballEngram.visible = false;
     this.sweep = buildSweep();
-    this.sweep.position.set(0, BOWL_PACE.sweepUp, -(LANE.head - 0.3));
+    this.sweep.position.set(0, BOWL_PACE.sweepUp, -(LANE.head - PINSETTER.front));
     this.root.add(this.sweep);
     const glow = h.track(new THREE.MeshBasicMaterial({ color: mine, transparent: true, opacity: 0.95, depthWrite: false }));
     this.targetRing = new THREE.Mesh(h.track(ring(0.06, 0.095, 8)), glow);
@@ -167,9 +173,18 @@ export class BowlingScene {
   }
 
   setRack(standing: boolean[], placed: number[][]): void {
-    this.standing = [...standing];
-    this.placed = placed.map((p) => [...p]);
+    this.respot({ standing, at: pinSpots().map((spot, i) => placed[i] ?? spot) });
     this.layPins();
+  }
+
+  rack(): boolean[] {
+    return [...this.shown];
+  }
+
+  private respot(rack: Rack): void {
+    this.standing = [...rack.standing];
+    this.placed = rack.at.map((p) => [...p]);
+    this.onRack([...this.standing]);
   }
 
   private layPins(frame: number[] | null = null): void {
@@ -180,8 +195,12 @@ export class BowlingScene {
         const y = frame[i * 4 + 1];
         const tilt = frame[i * 4 + 2];
         const dir = frame[i * 4 + 3];
+        this.shown[i] = Number.isFinite(x);
         placePin(this.pins, i, 0, Number.isFinite(x) ? { x, y, tilt, dir, lift: tilt > 1.2 ? 0.06 * (tilt / (Math.PI / 2)) : 0 } : null);
-      } else placePin(this.pins, i, 0, this.standing[i] ? { x: this.placed[i]?.[0] ?? spots[i][0], y: this.placed[i]?.[1] ?? spots[i][1], tilt: 0, dir: 0 } : null);
+      } else {
+        this.shown[i] = this.standing[i];
+        placePin(this.pins, i, 0, this.standing[i] ? { x: this.placed[i]?.[0] ?? spots[i][0], y: this.placed[i]?.[1] ?? spots[i][1], tilt: 0, dir: 0 } : null);
+      }
     }
     for (let l = 1; l < LANES; l++) for (let i = 0; i < 10; i++) placePin(this.pins, l * 10 + i, laneX(l), { x: spots[i][0], y: spots[i][1], tilt: 0, dir: 0 });
     this.pins.instanceMatrix.needsUpdate = true;
@@ -287,7 +306,10 @@ export class BowlingScene {
     this.done = done;
     this.speed = 1;
     this.settled = false;
-    this.standing = [...roll.before];
+    this.plan = null;
+    this.respot({ standing: roll.before, at: rackAt(roll.pins[0]) });
+    this.layPins(null);
+    this.refresh();
     if (roll.by === "engram" && this.phase.kind !== "approach") {
       this.stand = roll.stand;
       this.beginApproach(BOWL_PACE.approach);
@@ -403,6 +425,12 @@ export class BowlingScene {
         if (r.pins.length) this.layPins(r.pins[r.pins.length - 1]);
         this.rolling?.stop();
         this.rolling = null;
+        const last = r.pins.length ? r.pins[r.pins.length - 1] : null;
+        const next = this.nextRack() ?? { standing: r.after, at: rackAt(last ?? undefined) };
+        const keep = r.after.map((up, i) => up && next.standing[i]);
+        const renew = next.standing.some((up, i) => up !== keep[i]);
+        this.plan = { from: last, keep: renew ? Array(10).fill(false) : keep, next, renew };
+        this.onRack(r.after);
         this.phase = { kind: "sweep", t: 0 };
         playCue(BOWL_SOUNDS.sweep[0], { gain: 0.3 });
         this.onPhase(this.phase);
@@ -411,13 +439,15 @@ export class BowlingScene {
     }
     if (p.kind === "sweep") {
       p.t += dt * this.speed;
-      const k = this.host.reduced ? 1 : p.t / BOWL_PACE.sweep;
-      const hold = BOWL_PACE.hold / BOWL_PACE.sweep;
-      const s = Math.max(0, Math.min(1, (k - hold) / (1 - hold)));
-      this.sweep.position.y = BOWL_PACE.sweepUp - Math.sin(s * Math.PI) * 0.62;
+      const u = this.host.reduced ? 1 : Math.min(1, p.t / BOWL_PACE.sweep);
+      this.pinsetter(u);
       this.goalFor();
       this.follow(dt, 3);
-      if (k >= 1) {
+      if (u >= 1) {
+        const next = this.plan?.next;
+        this.plan = null;
+        this.sweep.position.set(0, BOWL_PACE.sweepUp, -(LANE.head - PINSETTER.front));
+        if (next) this.respot(next);
         this.layPins(null);
         this.phase = { kind: "idle" };
         this.speed = 1;
@@ -431,6 +461,45 @@ export class BowlingScene {
     }
     this.goalFor();
     return this.follow(dt, 5);
+  }
+
+  private pinsetter(u: number): void {
+    const plan = this.plan;
+    if (!plan) return;
+    const P = PINSETTER;
+    const span = (w: [number, number]) => ease(Math.max(0, Math.min(1, (u - w[0]) / (w[1] - w[0]))));
+    const spots = pinSpots();
+    const front = LANE.head - P.front;
+    const pit = spots[9][1] + P.pit;
+    const drop = span(P.drop);
+    const rise = span(P.rise);
+    const push = span(P.push);
+    const barY = front + (pit - front) * push * (1 - rise);
+    this.sweep.position.set(0, BOWL_PACE.sweepUp + (P.barLow - BOWL_PACE.sweepUp) * (drop - rise), -barY);
+    const lifted = P.liftM * (span(P.lift) - span(P.set));
+    const lowered = P.liftM * (1 - span(P.set));
+    const from = plan.from;
+    for (let i = 0; i < 10; i++) {
+      if (plan.keep[i]) {
+        const at = this.placed[i] ?? spots[i];
+        this.shown[i] = true;
+        placePin(this.pins, i, 0, { x: at[0], y: at[1], tilt: 0, dir: 0, lift: lifted });
+        continue;
+      }
+      if (plan.renew && u >= P.set[0] && plan.next.standing[i]) {
+        const at = plan.next.at[i] ?? spots[i];
+        this.shown[i] = true;
+        placePin(this.pins, i, 0, { x: at[0], y: at[1], tilt: 0, dir: 0, lift: lowered });
+        continue;
+      }
+      const x = from ? from[i * 4] : NaN;
+      const y = from ? from[i * 4 + 1] : NaN;
+      const swept = !Number.isFinite(x) || !Number.isFinite(y) || push * (1 - rise) <= 0 ? y : Math.max(y, barY + P.nudge);
+      const gone = !Number.isFinite(x) || swept >= pit || (rise > 0 && push >= 1);
+      this.shown[i] = !gone;
+      placePin(this.pins, i, 0, gone ? null : { x, y: swept, tilt: from![i * 4 + 2], dir: from![i * 4 + 3], lift: 0 });
+    }
+    this.pins.instanceMatrix.needsUpdate = true;
   }
 
   private full(): boolean {
@@ -536,3 +605,10 @@ export class BowlingScene {
   }
 }
 
+export function rackAt(frame: number[] | undefined): number[][] {
+  return pinSpots().map(([sx, sy], i) => {
+    const x = frame?.[i * 4];
+    const y = frame?.[i * 4 + 1];
+    return typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y) ? [x, y] : [sx, sy];
+  });
+}
