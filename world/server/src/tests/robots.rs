@@ -1015,3 +1015,81 @@ async fn a_report_agent_wait_already_returned_is_never_sent_whichever_hook_arriv
     assert!(said.contains("### Cem (done)\nCem'in raporu"), "{said}");
     assert!(!said.contains("Ada") && !said.contains("Bora"), "{said}");
 }
+
+fn done_at(sc: &Scene, chore: &str) -> i64 {
+    sc.w.app
+        .db()
+        .query_row(
+            "SELECT done_at FROM chores WHERE world_id = ?1 AND chore = ?2",
+            rusqlite::params![sc.world, chore],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_chore_handed_over_with_robot_true_sends_a_robot_from_its_bay_to_the_item_where_it_plays_the_move_and_goes_home() {
+    let mut sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        ..paced(10)
+    })
+    .await;
+    let quiet =
+        sc.w.http
+            .patch(sc.w.url("/api/settings"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&json!({ "leisure": false, "forced_below": 0 }))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(quiet.status(), 200);
+    let house = crate::layout::house();
+    let mut rooms = HashSet::new();
+    for chore in crate::rules::chores::CHORES.iter().map(|c| c.id) {
+        let before = done_at(&sc, chore);
+        let from = sc.s.seen.len();
+        let job = Fake::job("trigger", owner());
+        sc.fake.job_start(&job).await.unwrap();
+        let (failed, answer) = sc
+            .fake
+            .world_tool("live", json!({ "activities": [{ "type": chore, "robot": true }] }), &job)
+            .await;
+        assert!(!failed, "{chore}: {answer}");
+        assert_eq!(answer["activities"][0]["robot"], true, "{chore}: {answer}");
+        let anim = crate::life::anim_of(chore, None);
+        let played = later(&mut sc.s, from, chore, |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == anim.as_str()
+                && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
+        })
+        .await;
+        let aid = played["event"]["actor"].as_str().unwrap().to_string();
+        let item = house.item(played["event"]["item"].as_str().unwrap()).unwrap();
+        assert_eq!(Some(item.item.as_str()), crate::life::item_of(chore, None), "{chore} plays at its own item");
+        let stand = crate::life::stops(chore, item)[0];
+        let walked = sc.s.seen[from..]
+            .iter()
+            .take_while(|v| v["event"]["type"] != "animation_start" || v["event"]["animation"] != anim.as_str())
+            .filter(|v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == aid.as_str())
+            .last();
+        let path = walked.unwrap_or_else(|| panic!("{chore}: the robot never left its bay"))["event"]["path"].clone();
+        let end = path.as_array().unwrap().last().unwrap().clone();
+        assert!(
+            near(&end, &json!({ "x": stand.x, "y": stand.y })),
+            "{chore}: the walk ends at the {} ({end})",
+            item.id
+        );
+        rooms.insert(crate::here::region(stand));
+        later(&mut sc.s, from, "the robot settles in its bay", |v| {
+            v["event"]["type"] == "robot_state"
+                && v["event"]["moves"]
+                    .as_array()
+                    .is_some_and(|m| m.iter().any(|m| m["kind"] == "settle" && m["actor"] == aid.as_str()))
+        })
+        .await;
+        eventually("the chore is done", || done_at(&sc, chore) > before).await;
+        sc.fake.job_end(&job, "done", "").await.unwrap();
+    }
+    assert!(rooms.len() >= 3, "the chores span the house: {rooms:?}");
+}

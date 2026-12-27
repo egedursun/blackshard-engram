@@ -110,6 +110,24 @@ describe("the chores' sounds", () => {
     }
   });
 
+  it("plays every chore's sounds for a robot of the house doing it, as for the engram", async () => {
+    for (const move of Object.keys(PLAN)) {
+      const r = sfxRig();
+      await warm(r.bank, PLAN[move]);
+      const a = animation(move);
+      const copy = house.items.find((i) => i.item === a.item)!;
+      const robot = new Actor({ robot: true, start: { x: copy.stand[0], y: copy.stand[1], heading: 0 } });
+      robot.push({ type: "animation_start", start: 0, animation: move, item: copy.id });
+      robot.push({ type: "animation_stop", at: a.enter! + (a.turn ?? a.loop ?? 0) * 2, animation: move });
+      const heard = new Set<string>();
+      for (let t = 0; t <= a.enter! + (a.turn ?? a.loop ?? 0) * 2 + a.exit! + 1; t += 1 / 30) {
+        r.director.frame([seenOf("robot:chore-1", robot.at(t))], [], t);
+        for (const s of [...r.played(), ...r.director.view().beds]) heard.add(s);
+      }
+      expect(PLAN[move].filter((s) => heard.has(s)), move).not.toEqual([]);
+    }
+  });
+
   it("fires an edge only when the kit's state crosses it", () => {
     const e = { read: () => 0, to: "off" as const, sounds: ["bin-lid"], gain: 1 };
     expect(edgeHit(e, undefined, 0)).toBe(false);

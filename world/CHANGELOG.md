@@ -118,6 +118,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Chores come round more often: one load of dishes, table wiping, laundry, folding and ironing per meal, sleep, shower or wash, a trash bag every two snacks or meals, sweeping, dusting and mopping every 12 hours, and the bathroom and the windows every day. Where a chore's neglect stages were longer than its new interval, they now fall at one and two intervals past due.
 
 ### Fixed
+- Robots do the chores the engram hands them. The engram used to send its agent_run helpers to do chores; a helper can't use live, so each robot left its bay, was refused and went back without doing anything, and the engram then said robots can't do chores. The live description, the engram's robot facts and the helper's refusal now say plainly that a chore goes to a house robot only through the engram's own live call with robot: true.
 - **Pool and bowling respond to a first-time player.**
   - The how-to card no longer covers the game and swallows every press until Got it is clicked. Short pulsing tips sit on the table instead, and they leave after your first shot.
   - Pool: a drag on the table always aims; a drag that starts on the cue aims or pulls depending on its first motion. A lost button or a window switch ends the drag, and Esc cancels a pull. The cursor shows what a press will do, and the power bar shows the pull in percent.
