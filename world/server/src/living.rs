@@ -424,6 +424,13 @@ pub fn book_json(b: &crate::books::Book, point: Option<u8>) -> Value {
     out
 }
 
+fn work_json(row: &mut Value, w: &crate::chores::Work, kind: &str, lang: Lang) {
+    row["work"] = json!({ "done_ms": w.done_ms, "left_ms": w.left_ms });
+    if let Some(line) = crate::chores::work_line(kind, w, lang) {
+        row["progress"] = json!(line);
+    }
+}
+
 fn record_json(r: &ActivityRecord) -> Value {
     json!({
         "id": r.id,
@@ -453,6 +460,13 @@ impl App {
                     activity: kind,
                     happened: true,
                     done: true,
+                    worked: None,
+                }),
+                LifeWrite::Worked { chore, ms } => Some(crate::chores::Event {
+                    activity: chore,
+                    happened: false,
+                    done: false,
+                    worked: Some(*ms),
                 }),
                 _ => None,
             })
@@ -465,7 +479,7 @@ impl App {
                     LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
                     LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
-                    LifeWrite::Chore(_) => Ok(()),
+                    LifeWrite::Chore(_) | LifeWrite::Worked { .. } => Ok(()),
                 }?;
             }
             let view = crate::chores::apply(&tx, world, &chores, self.chores_now())?;
@@ -503,9 +517,10 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf) = {
+        let (settings, stored, drinks, shelf, worked) = {
             let db = self.db();
             let shelf = crate::books::load(&db, world).unwrap_or_default();
+            let worked = crate::chores::load(&db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
             let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
             let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
@@ -521,7 +536,7 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf)
+            (settings, stored, drinks, shelf, worked)
         };
         let ids = Arc::clone(&self.life_ids);
         let bearded = self.bearded(world);
@@ -533,6 +548,7 @@ impl App {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
                 st.life_books(shelf);
+                st.life_chores(worked);
             }
         });
     }
@@ -800,15 +816,24 @@ impl App {
                 hold,
             };
             let (o, s, c) = st.life_request(&ask, now, out);
-            let sent: Vec<&'static str> = robots.iter().filter_map(|k| st.robot_chore(*k, now, hold, out).map(|_| k.name)).collect();
+            let sent: Vec<(&'static str, Option<crate::chores::Work>)> = robots
+                .iter()
+                .filter_map(|k| {
+                    let work = st.chore_work(k.name);
+                    st.robot_chore(*k, now, hold, out).map(|_| (k.name, work))
+                })
+                .collect();
             Ok((o, s, c, st.life_values(now), sent))
         })?;
         let lang = self.lang(connection_id);
         let mut rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
-        rows.extend(
-            sent.iter()
-                .map(|k| json!({ "type": k, "affects": life::affects(k), "robot": true, "started": true })),
-        );
+        rows.extend(sent.iter().map(|(k, work)| {
+            let mut row = json!({ "type": k, "affects": life::affects(k), "robot": true, "started": true });
+            if let Some(w) = work {
+                work_json(&mut row, w, k, lang);
+            }
+            row
+        }));
         let (tr, en) = needs::sentences(&values, &self.rules);
         let told = match lang {
             Lang::Tr => tr,
@@ -861,6 +886,9 @@ impl App {
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
+        }
+        if let Some(w) = &o.work {
+            work_json(&mut row, w, o.kind.name, lang);
         }
         if let Some(opponent) = o.opponent {
             row["opponent"] = json!(opponent.map(|bay| crate::here::bay_name(bay, Lang::En)));

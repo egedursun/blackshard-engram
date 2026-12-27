@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Actor } from "../../src/anim/actor";
@@ -28,6 +30,9 @@ const PLAN: Record<string, string[]> = {
   clean_bathroom: ["spray-bottle", "scrub-brush"],
   windows: ["squeegee"],
 };
+
+const RULES = readFileSync(join(__dirname, "../../server/src/rules/chores.rs"), "utf8");
+const MIN_SLICE = Number(RULES.match(/MIN_SLICE_MS: u64 = (\d+) \* 1000;/)![1]);
 
 const soundsOf = (move: string) =>
   new Set([
@@ -74,6 +79,35 @@ describe("the chores' sounds", () => {
     const sprays = CHORE_CUES.clean_bathroom.filter((c) => c.kind === "once") as { at: number }[];
     expect(sprays).toHaveLength(SCRUB.squirts);
     for (const s of sprays) expect(s.at >= CLEAN_MARKS.enter[8] && s.at < CLEAN_MARKS.enter[9]).toBe(true);
+  });
+
+  it("plays every loop cue in a resumed chore's shortest slice and only the exit's sounds after it", async () => {
+    expect(MIN_SLICE).toBeGreaterThan(0);
+    for (const move of Object.keys(PLAN)) {
+      const r = sfxRig();
+      await warm(r.bank, soundsOf(move));
+      const a = animation(move);
+      const item = house.items.find((i) => i.item === a.item)!;
+      const actor = new Actor({ start: { x: item.stand[0], y: item.stand[1], heading: 0 } });
+      const stop = a.enter! + MIN_SLICE;
+      actor.push({ type: "animation_start", start: 0, animation: move, item: item.id });
+      actor.push({ type: "animation_stop", at: stop, animation: move });
+      let before = 0;
+      for (let t = 0; t <= stop + a.exit! + 1; t += 1 / 30) {
+        r.director.frame([seenOf("agent", actor.at(t))], [], t);
+        if (t < stop) before = r.played().length;
+      }
+      const inSlice = r.played().slice(0, before);
+      const cues = CHORE_CUES[move] ?? [];
+      for (const c of cues) if (c.kind === "beats") expect(c.sounds.some((x) => inSlice.includes(x)), `${move} ${c.sounds}`).toBe(true);
+      const exitSounds = new Set([
+        ...cues.flatMap((c) => (c.kind === "once" && c.when === "exit" ? c.sounds : [])),
+        ...(CHORE_EDGES[move] ?? []).flatMap((e) => e.sounds),
+        ...(CHORE_FLOWS[move] ? [CHORE_FLOWS[move].sound] : []),
+      ]);
+      for (const x of r.played().slice(before)) expect(exitSounds.has(x), `${move} played ${x} after its loop`).toBe(true);
+      if (move === "make_bed") expect(r.played().filter((x) => x === "pillow")).toHaveLength(MAKE_BED.pillow.pulses);
+    }
   });
 
   it("plays every chore's sounds for a robot of the house doing it, as for the engram", async () => {

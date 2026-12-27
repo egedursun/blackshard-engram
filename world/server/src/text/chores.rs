@@ -197,6 +197,42 @@ pub const CHORE_PHRASES: [Phrase; 12] = [
     },
 ];
 
+pub const CHORE_PARTS: [(&str, (&str, &str)); 12] = [
+    ("dishes", ("bulaşığın {part} yıkadım", "washed {part} the dishes")),
+    ("wipe_table", ("yemek masasının {part} sildim", "wiped {part} the dining table")),
+    ("make_bed", ("yatağın {part} topladım", "made {part} the bed")),
+    ("laundry", ("çamaşırların {part} yıkadım", "washed {part} the laundry")),
+    ("fold", ("çamaşırların {part} katladım", "folded {part} the laundry")),
+    ("iron", ("çamaşırların {part} ütüledim", "ironed {part} the laundry")),
+    ("trash", ("çöpün {part} attım", "took {part} the trash out")),
+    ("sweep", ("salonun {part} süpürdüm", "swept {part} the living room")),
+    ("dust", ("eşyaların {of} tozunu aldım", "dusted {part} the furniture")),
+    ("mop", ("yerlerin {part} sildim", "mopped {part} the floor")),
+    ("clean_bathroom", ("banyonun {part} temizledim", "cleaned {part} the bathroom")),
+    ("windows", ("camların {part} sildim", "cleaned {part} the windows")),
+];
+
+pub fn chore_part(id: &str) -> Option<(&'static str, &'static str)> {
+    CHORE_PARTS.iter().find(|(k, _)| *k == id).map(|(_, words)| *words)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Some,
+    Half,
+    Most,
+}
+
+pub const PARTS: [Part; 3] = [Part::Some, Part::Half, Part::Most];
+
+pub fn part_words(part: Part) -> (&'static str, &'static str, &'static str) {
+    match part {
+        Part::Some => ("birazını", "birazının", "some of"),
+        Part::Half => ("yarısını", "yarısının", "half"),
+        Part::Most => ("çoğunu", "çoğunun", "most of"),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChoreWords {
     Waiting,
@@ -208,9 +244,13 @@ pub enum ChoreWords {
     Hours,
     Days,
     Item,
+    ItemLeft,
+    Worked,
+    Left,
+    LeftOne,
 }
 
-pub const ALL: [ChoreWords; 9] = [
+pub const ALL: [ChoreWords; 13] = [
     ChoreWords::Waiting,
     ChoreWords::Seen,
     ChoreWords::Fresh,
@@ -220,6 +260,10 @@ pub const ALL: [ChoreWords; 9] = [
     ChoreWords::Hours,
     ChoreWords::Days,
     ChoreWords::Item,
+    ChoreWords::ItemLeft,
+    ChoreWords::Worked,
+    ChoreWords::Left,
+    ChoreWords::LeftOne,
 ];
 
 pub fn chore_words(words: ChoreWords) -> (&'static str, &'static str) {
@@ -233,6 +277,10 @@ pub fn chore_words(words: ChoreWords) -> (&'static str, &'static str) {
         ChoreWords::Hours => ("{n} saattir", "for {n} hours"),
         ChoreWords::Days => ("{n} gündür", "for {n} days"),
         ChoreWords::Item => ("{name} ({waited})", "{name} ({waited})"),
+        ChoreWords::ItemLeft => ("{name} ({waited}; {left})", "{name} ({waited}; {left})"),
+        ChoreWords::Worked => ("{part}, {left}.", "I {part}; {left}."),
+        ChoreWords::Left => ("{n} saniyelik iş kaldı", "{n} seconds of work left"),
+        ChoreWords::LeftOne => ("{n} saniyelik iş kaldı", "1 second of work left"),
     }
 }
 

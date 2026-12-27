@@ -84,7 +84,7 @@ async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_
     );
     assert_eq!(
         upcoming(&first, &first["event"]["chores"]["chores"]),
-        ["dust", "sweep", "clean_bathroom", "mop", "windows"],
+        ["dust", "mop", "sweep", "clean_bathroom", "windows"],
         "only the timed chores count down"
     );
     did(&mut sc, "eat").await;
@@ -171,4 +171,59 @@ async fn the_engram_hands_a_chore_to_an_idle_robot_which_does_it_and_the_chore_c
             .unwrap();
     assert_eq!(agent_rows, 0, "the engram's body never did the dishes");
     sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+fn worked(sc: &Scene, chore: &str) -> i64 {
+    sc.w.app
+        .db()
+        .query_row(
+            "SELECT worked_ms FROM chores WHERE world_id = ?1 AND chore = ?2",
+            rusqlite::params![sc.world, chore],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chore_cut_midway_resumes_where_it_stopped_and_the_note_and_the_live_result_tell_the_progress() {
+    let mut sc = scene(lively()).await;
+    quiet(&sc).await;
+    did(&mut sc, "eat").await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "dishes" }] }), &job).await;
+    assert!(!failed, "{answer}");
+    assert!(answer["activities"][0].get("progress").is_none(), "nothing done yet: {answer}");
+    let state =
+        |status: &'static str| move |v: &Value| v["event"]["type"] == "activity_state" && v["event"]["activity"] == "dishes" && v["event"]["status"] == status;
+    sc.s.until("the dishes running", state("running")).await;
+    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    let (failed, stopped) = sc.fake.world_tool("live", json!({ "stop": true }), &job).await;
+    assert!(!failed, "{stopped}");
+    sc.s.until("the dishes cut", state("cut")).await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let kept = worked(&sc, "dishes");
+    assert!(kept > 0 && kept < 57_800, "{kept}");
+    let told = note(&sc).await;
+    assert!(told.contains("Bulaşığın ") && told.contains("saniyelik iş kaldı."), "{told}");
+    assert!(told.contains("bulaşık (yeni; "), "the waiting list keeps the progress: {told}");
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "dishes" }] }), &job).await;
+    assert!(!failed, "{answer}");
+    let row = &answer["activities"][0];
+    assert_eq!(row["work"]["done_ms"], json!(kept), "{answer}");
+    assert!(
+        row["progress"]
+            .as_str()
+            .is_some_and(|p| p.starts_with("Bulaşığın ") && p.ends_with("saniyelik iş kaldı.")),
+        "{answer}"
+    );
+    sc.s.until("the dishes done", state("done")).await;
+    sc.s.until("the dishes cleared", |v| {
+        v["event"]["type"] == "chores" && !ids(v).contains(&"dishes".to_string())
+    })
+    .await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    assert_eq!(worked(&sc, "dishes"), 0, "a done chore starts from nothing again");
 }
