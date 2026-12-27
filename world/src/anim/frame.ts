@@ -16,7 +16,7 @@ export const ARC_UP = 0.75;
 export const ARC_AHEAD = 0.66;
 
 export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean };
-export type Foot = { p: Vec3; knee?: Vec3; yaw?: number; toe?: number };
+export type Foot = { p: Vec3; knee?: Vec3; yaw?: number; toe?: number; slide?: boolean };
 
 export type HeldKind = string;
 

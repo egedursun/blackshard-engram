@@ -2,7 +2,7 @@ import type { Vec3 } from "../../../character/pose";
 import { ALLEY, laneZ } from "../../../items/bowling/dims";
 import { frame, toRoot, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
-import { calmBody, crouchBody, plantedFeet } from "../../stance";
+import { calmBody, crouchBody, plantedFeet, STANCE } from "../../stance";
 import { clamp01, easedSpeed, pathOf, seated, sitPhase, smooth, spotOf, standing, walkAlong } from "../kit";
 import { fadeHeld, local, lookTo, reachTo } from "../private/util";
 import { stepPath } from "../gameroom/steps";
@@ -28,7 +28,7 @@ export const BOWL_MOVE = {
   crouch: { from: 0.55, depth: 0.7, lean: 2.1, hips: -0.42 },
   palm: [0, 0.095, -0.035] as Vec3,
   steps: { r1: [0, 0.2], l2: [0.2, 0.45], r3: [0.45, 0.72], slide: [0.72, 1] } as Record<string, [number, number]>,
-  feet: { r1: 0.3, l2: 0.56, r3: 0.95, slide: 1.4, x: 0.095, trail: 0.06, toe: 0.05, lift: 0.07 },
+  feet: { r1: 0.3, l2: 0.56, r3: 0.95, slide: 1.4, x: STANCE.footX, trail: 0.06, toe: 0.05, lift: 0.07 },
   pick: { down: 0.3, lean: 2.4 },
   watch: 0.6,
 };
@@ -171,7 +171,7 @@ function picking(g: Geo, s: Extract<Seg, { kind: "pick" }>, now: number): Frame 
   return f;
 }
 
-function footTrack(u: number): { l: number; r: number; liftL: number; liftR: number } {
+function footTrack(u: number): { l: number; r: number; liftL: number; liftR: number; sliding: boolean } {
   const S = B.steps;
   const F = B.feet;
   const span = (a: [number, number]) => clamp01((u - a[0]) / (a[1] - a[0]));
@@ -183,7 +183,7 @@ function footTrack(u: number): { l: number; r: number; liftL: number; liftR: num
   const l = k4 > 0 ? F.l2 + (F.slide - F.l2) * (1 - (1 - k4) ** 2) : F.l2 * smooth(k2);
   const liftR = (k1 > 0 && k1 < 1 ? Math.sin(Math.PI * k1) : 0) + (k3 > 0 && k3 < 1 ? Math.sin(Math.PI * k3) : 0);
   const liftL = k2 > 0 && k2 < 1 ? Math.sin(Math.PI * k2) : 0;
-  return { l, r, liftL, liftR };
+  return { l, r, liftL, liftR, sliding: k4 > 0 && k4 < 1 };
 }
 
 function rootTrack(u: number): number {
@@ -211,20 +211,23 @@ function delivery(g: Geo, from: Origin, to: Origin, u: number, t: number, follow
     return [w[0], ANKLE + lift, w[2]];
   };
   const F = B.feet;
-  const trail = smooth(clamp01((fu - 0.8) / 0.2)) * (1 - rec);
-  const lw = at(ft.l, -F.x * (1 - trail * 0.6), ft.liftL * F.lift);
-  const rw = at(ft.r - trail * 0.12, F.x + trail * F.trail, ft.liftR * F.lift + trail * F.toe);
+  const trailed = smooth(clamp01((fu - 0.8) / 0.2));
+  const trail = trailed * (1 - rec);
+  const lw = at(ft.l, -F.x * (1 - trailed * 0.6), ft.liftL * F.lift);
+  const rw = at(ft.r - trailed * 0.12, F.x + trailed * F.trail, ft.liftR * F.lift + trailed * F.toe);
   const restFeet = plantedFeet();
   const pr = toRoot(f, rw);
   const pl = toRoot(f, lw);
   if (rec > 0) {
     const lp = restFeet.L!.p;
     const rp = restFeet.R!.p;
+    const kr = smooth(clamp01(rec * 2));
+    const kl = smooth(clamp01(rec * 2 - 1));
     f.feet = {
-      L: { p: [pl[0] + (lp[0] - pl[0]) * rec, pl[1] + (lp[1] - pl[1]) * rec, pl[2] + (lp[2] - pl[2]) * rec], knee: [0.12, 0, 1] },
-      R: { p: [pr[0] + (rp[0] - pr[0]) * rec, pr[1] + (rp[1] - pr[1]) * rec + Math.sin(Math.PI * rec) * F.lift, pr[2] + (rp[2] - pr[2]) * rec], knee: [-0.12, 0, 1] },
+      L: { p: [pl[0] + (lp[0] - pl[0]) * kl, pl[1] + (lp[1] - pl[1]) * kl + Math.sin(Math.PI * kl) * F.lift, pl[2] + (lp[2] - pl[2]) * kl], knee: [0.12, 0, 1] },
+      R: { p: [pr[0] + (rp[0] - pr[0]) * kr, pr[1] + (rp[1] - pr[1]) * kr + Math.sin(Math.PI * kr) * F.lift, pr[2] + (rp[2] - pr[2]) * kr], knee: [-0.12, 0, 1] },
     };
-  } else f.feet = { L: { p: pl, knee: [0.12, 0, 1] }, R: { p: pr, knee: [-0.12, 0, 1], toe: trail * 0.6 } };
+  } else f.feet = { L: { p: pl, knee: [0.12, 0, 1], slide: ft.sliding }, R: { p: pr, knee: [-0.12, 0, 1], toe: trail * 0.6, slide: trail > 0 && trail < 1 } };
   if (follow <= 0 && u < 1) {
     const ballLocal = keyed(B.swing, u);
     const ball = local(f, ballLocal[0], ballLocal[1], ballLocal[2]);

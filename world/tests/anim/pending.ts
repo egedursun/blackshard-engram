@@ -7,6 +7,11 @@ export const BENT_KNEES: Record<string, string> = {
   yoga: "Yoga's crescent lunge and warrior II bend the front knee deep while the body stays upright, and stepping into and out of them softens the standing knee before the hips sink, as yoga is taught; the straight-knee rule for standing moves does not hold for these poses, while every other joint limit still applies.",
 };
 
+export const SLIDES: Record<string, string> = {
+  bowling_game:
+    "A bowling delivery ends in a slide: on the last step the left foot glides along the approach on the shoe's slide sole while the right foot trails on its toe, as the game is played; only the foot the move marks as sliding, during that step, is let move on the floor, and every other step, and every other check, still applies.",
+};
+
 const LIST: [string, string][] = [
 ];
 
