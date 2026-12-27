@@ -160,10 +160,11 @@ pub const ITEMS: [(&str, &str, &str); 106] = [
     ("archery_target", "okçuluk hedefi", "archery target"),
 ];
 
-pub const DOING: [(&str, &str, &str); 104] = [
+pub const DOING: [(&str, &str, &str); 105] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
+    ("nap", "kestiriyorum", "I am napping"),
     ("shower", "duş alıyorum", "I am taking a shower"),
     ("brush", "dişlerimi fırçalıyorum", "I am brushing my teeth"),
     ("toilet", "tuvaletteyim", "I am on the toilet"),
