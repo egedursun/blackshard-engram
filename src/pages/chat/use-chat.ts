@@ -248,7 +248,7 @@ export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profi
   const newChat = useCallback(() => {
     api.chatEmptySession().then(
       (empty) => {
-        if (empty) {
+        if (empty && !empty.thread && !empty.room) {
           setSessions((list) => (list.some((s) => s.id === empty.id) ? list : [empty, ...list]));
           setActiveId(empty.id);
         } else void createSession();

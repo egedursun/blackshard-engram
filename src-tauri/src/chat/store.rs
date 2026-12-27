@@ -183,7 +183,7 @@ pub fn sessions_page_in(conn: &Connection, tab: Option<&str>, query: Option<&str
 pub fn empty_session(conn: &Connection) -> AppResult<Option<Session>> {
     Ok(conn
         .query_row(
-            &format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE s.speaker IS NULL AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) ORDER BY s.updated_at DESC LIMIT 1"),
+            &format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE s.speaker IS NULL AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) AND NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id) AND NOT EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id) AND NOT EXISTS (SELECT 1 FROM collective_rooms_in i WHERE i.session_id = s.id) ORDER BY s.updated_at DESC LIMIT 1"),
             [],
             map_session,
         )
@@ -460,7 +460,12 @@ mod tests {
             assert_eq!(first.items[0].id, blank, "newest first");
             let found = sessions_page(&conn, Some("cay"), 0, 10).unwrap();
             assert_eq!((found.total, found.items[0].id.as_str()), (1, tea.as_str()), "the search ignores Turkish letters and case");
-            assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank), "a new chat reuses the newest empty one");
+            assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank.clone()), "a new chat reuses the newest empty one");
+            let contact = create_session(&conn, "Deniz", 300).unwrap().id;
+            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "out".into(), peer: "d".repeat(32), conversation: new_id(), kind: "h2a".into(), session_id: contact, specters: Vec::new(), created_at: 300 }).unwrap();
+            let room = create_session(&conn, "Oda", 400).unwrap().id;
+            conn.execute("INSERT INTO collective_rooms (id, session_id, kind, created_at, updated_at) VALUES (?1, ?2, 'h2a', 400, 400)", rusqlite::params![new_id(), room]).unwrap();
+            assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank), "an empty Collective contact or room is never handed out as a new own chat");
             drop(conn);
         }
     }
