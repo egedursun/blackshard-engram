@@ -439,7 +439,10 @@ impl Stage {
                 hold_ms: w.hold,
                 teleport: w.jump,
             }),
-            animation: a.pose.clone().or_else(|| a.playing.as_ref().map(|p| self.start_event(id, p))),
+            animation: a
+                .pose
+                .clone()
+                .or_else(|| a.playing.as_ref().filter(|p| !(p.tool && p.told)).map(|p| self.start_event(id, p))),
             title: a.title.clone(),
         }
     }
@@ -2029,4 +2032,35 @@ pub fn choice(kind: &'static str, at: Point) -> Option<(&'static str, Vec<Point>
     let mut st = Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES));
     st.actors.get_mut(AGENT)?.at = at;
     st.choose(AGENT, kind, 0).map(|(c, path)| (st.copies[c].id, path))
+}
+
+#[cfg(test)]
+mod resync_tests {
+    use super::*;
+
+    fn shown(st: &Stage, now: i64) -> Option<AnimationStart> {
+        st.view(now).0.into_iter().find(|a| a.actor == AGENT).and_then(|a| a.animation)
+    }
+
+    #[test]
+    fn a_snapshot_never_replays_a_tool_whose_turn_the_live_screen_was_told_had_ended() {
+        let mut st = Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES));
+        let mut out = Out::default();
+        st.play(AGENT, "web_search", Some(("j1", "c1")), None, 0, &mut out);
+        let live = out.events.iter().find_map(|e| match e {
+            ServerEvent::AnimationStart(a) if a.actor == AGENT => Some(a.clone()),
+            _ => None,
+        });
+        assert_eq!(shown(&st, 1), live, "while it plays, a snapshot shows the same move");
+        let end = st.actors[AGENT].playing.as_ref().map(|p| p.first_end).unwrap();
+        let mut stop = Out::default();
+        st.tell_turn_end(AGENT, end + 1, &mut stop);
+        assert!(
+            stop.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::AnimationStop(s) if s.actor == AGENT && s.animation == "web_search")),
+            "the live screen is told the turn ended"
+        );
+        assert_eq!(shown(&st, end + 2), None, "so a reconnecting screen gets no running tool either");
+    }
 }

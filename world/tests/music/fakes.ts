@@ -37,6 +37,11 @@ export class FakeMedia {
     this.paused = true;
     for (const fn of this.handlers.get("ended") ?? []) fn();
   }
+  readyState = 0;
+  duration = Number.NaN;
+  fire(type: string): void {
+    for (const fn of [...(this.handlers.get(type) ?? [])]) fn();
+  }
   listening(type: string): number {
     return this.handlers.get(type)?.size ?? 0;
   }

@@ -724,6 +724,8 @@ export class PanelController {
     this.emit();
   }
 
+  private dressedOnce = false;
+
   private redress(): void {
     void this.deps.api.settings().then(
       (s) => {
@@ -748,7 +750,9 @@ export class PanelController {
     let changed = false;
     for (const env of batch) {
       this.deps.onEvent?.(env);
-      if (env.event.type === "activity_state" && env.event.activity === "wardrobe" && env.event.status === "done") this.redress();
+      if (env.event.type === "activity_state" && env.event.activity === "wardrobe" && (env.event.status === "done" || env.event.status === "cut")) this.redress();
+      if (env.event.type === "snapshot" && this.dressedOnce) this.redress();
+      if (env.event.type === "snapshot") this.dressedOnce = true;
       if (this.ui.sending && (env.event.type === "message" || env.event.type === "chat_state" || env.event.type === "refused" || env.event.type === "conversation")) {
         this.doneSending(false);
         changed = true;
