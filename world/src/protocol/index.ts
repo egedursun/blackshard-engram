@@ -138,6 +138,7 @@ export type { Player } from "./Player";
 export type { Point } from "./Point";
 export type { PoolBallView } from "./PoolBallView";
 export type { PoolEventView } from "./PoolEventView";
+export type { PoolHitStage } from "./PoolHitStage";
 export type { PoolLogView } from "./PoolLogView";
 export type { PoolShotStage } from "./PoolShotStage";
 export type { PoolShotView } from "./PoolShotView";
