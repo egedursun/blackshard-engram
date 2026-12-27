@@ -214,6 +214,23 @@ describe("The room frame in the World chat is BlackShard's room frame", () => {
   });
 });
 
+describe("A person whose name isn't known yet", () => {
+  it("is BlackShard's someone on Collective, never an id, while the room can't be read", async () => {
+    for (const lang of ["tr", "en"] as const) {
+      const chat = fresh();
+      const served = api(chat, () => {
+        throw new CollectiveError(409, null, null);
+      });
+      frame(served, chat, "engram_room_ask", lang);
+      await screen.findByText(ROOM_WORDS[lang].loadFailed.room);
+      const box = document.querySelector("[data-room-frame]") as HTMLElement;
+      expect(box.textContent).toContain(ROOM_WORDS[lang].toLine([ROOM_WORDS[lang].someone, ROOM_WORDS[lang].someone].join(", ")));
+      expect(box.textContent).not.toMatch(/a1a1|b2b2/);
+      cleanup();
+    }
+  });
+});
+
 describe("The room window stays live without gaps or doubles", () => {
   it("a change in the room reads only what came after, merges it and never shows a line twice", async () => {
     const chat = fresh();
@@ -277,5 +294,23 @@ describe("A reply from a room is a notice that opens the room", () => {
     });
     expect(dialog.querySelectorAll('[data-entry="reply"]').length).toBe(1);
     expect(document.querySelector("[data-contact-dialog]")).toBeNull();
+  });
+
+  it("names the person who replied, never the person of another thread in the same chat", async () => {
+    const chat = fresh();
+    const served = api(chat, () => pageOf(chat, [page(chat)]));
+    served.state = vi.fn(async () => ({ chat_id: chat, conversation_id: 1, conversations: [{ thread: { direction: "out" as const, peer: AYSE, conversation: "conv-a1", kind: "a2a" as const, sessionId: chat, specters: ["expert"], createdAt: 1 }, person: { peer: AYSE, name: "Ayşe Kaya", photo: null, saved: false, blocked: false, updatedAt: 1 }, messages: [] }], offers: [], owner: false, pay_limit_micro: null }));
+    const m = world(chat, MERT, "Mert Yıldız", "Hız.");
+    render(
+      <LangContext.Provider value="tr">
+        <CollectiveApiContext.Provider value={served}>
+          <ReplyNotice m={m} messages={[m]} />
+        </CollectiveApiContext.Provider>
+      </LangContext.Provider>,
+    );
+    await waitFor(() => expect(served.state).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(document.querySelector('[data-reply-notice="room"]')!.textContent).toContain("Mert Yıldız");
+    expect(document.querySelector('[data-reply-notice="room"]')!.textContent).not.toContain("Ayşe Kaya");
   });
 });

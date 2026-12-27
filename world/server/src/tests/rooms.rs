@@ -156,6 +156,14 @@ async fn while_blackshard_is_away_the_room_says_why_and_reads_again_once_it_is_b
         "the window says what happened in both languages"
     );
     sc.fake.lock_profile(false);
+    sc.fake.fail_rooms(true);
+    let (status, refused) = rooms(&sc, "").await;
+    assert_eq!(
+        (status, refused["error"]["code"].as_str()),
+        (409, Some("collective_refused")),
+        "a room BlackShard refuses to read is a refusal, not an outage: {refused}"
+    );
+    sc.fake.fail_rooms(false);
     let (status, back) = rooms(&sc, "").await;
     assert_eq!(status, 200, "{back}");
     assert_eq!(back["rooms"][0]["said"][0]["text"], "Orada mısın?");

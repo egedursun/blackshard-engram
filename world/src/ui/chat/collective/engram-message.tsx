@@ -16,7 +16,7 @@ export function useEngramReply(m: MessageView): EngramReply {
   const chat = c?.chat_id ?? null;
   const loaded = useCollective(chat);
   const peer = c?.peer ?? "";
-  const talk = loaded.state?.conversations.find((t) => t.thread.peer === peer) ?? loaded.state?.conversations[0] ?? null;
+  const talk = loaded.state?.conversations.find((t) => t.thread.peer === peer) ?? (c?.room ? null : (loaded.state?.conversations[0] ?? null));
   const person = talk?.person ?? null;
   const name = person?.name || c?.name || (peer ? shortId(peer) : w.world.reply);
   const tracked = talk?.messages.find((t) => t.id === c?.message) ?? null;

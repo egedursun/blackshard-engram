@@ -10,7 +10,7 @@ type Module = Record<string, unknown>;
 
 const from = (path: string): Promise<Module> => import(/* @vite-ignore */ fileURLToPath(new URL(`../../src/${path}`, import.meta.url)));
 
-const [runtime, format, chatEn, chatTr, collectiveEn, collectiveTr, commonEn, commonTr] = await Promise.all(["i18n/runtime.ts", "lib/format.ts", "i18n/locales/en/chat.ts", "i18n/locales/tr/chat.ts", "i18n/locales/en/collective.ts", "i18n/locales/tr/collective.ts", "i18n/locales/en/common.ts", "i18n/locales/tr/common.ts"].map(from));
+const [runtime, format, chatEn, chatTr, collectiveEn, collectiveTr, commonEn, commonTr, humanEn, humanTr] = await Promise.all(["i18n/runtime.ts", "lib/format.ts", "i18n/locales/en/chat.ts", "i18n/locales/tr/chat.ts", "i18n/locales/en/collective.ts", "i18n/locales/tr/collective.ts", "i18n/locales/en/common.ts", "i18n/locales/tr/common.ts", "i18n/locales/en/human.ts", "i18n/locales/tr/human.ts"].map(from));
 
 const setCurrent = runtime.setCurrent as (lang: "tr" | "en") => void;
 const blackshardCredits = format.formatCredits as (micro: number) => string;
@@ -19,8 +19,8 @@ const blackshardDateTime = format.formatDateTime as (ms: number) => string;
 type Tree = { [key: string]: unknown };
 
 const BLACKSHARD: Record<"tr" | "en", Tree> = {
-  en: { chat: chatEn.chat, collective: collectiveEn.collective, common: commonEn.common },
-  tr: { chat: chatTr.chat, collective: collectiveTr.collective, common: commonTr.common },
+  en: { chat: chatEn.chat, collective: collectiveEn.collective, common: commonEn.common, human: humanEn.human },
+  tr: { chat: chatTr.chat, collective: collectiveTr.collective, common: commonTr.common, human: humanTr.human },
 };
 
 const HOME: [string, string][] = [
@@ -46,6 +46,7 @@ const ROOM_HOME: [string, string][] = [
   ["frame.", "chat.talk.room.frame."],
   ["toLine", "chat.talk.room.toLine"],
   ["loadFailed.", "collective.loadFailed."],
+  ["someone", "human.someoneViaCollective"],
 ];
 
 const ROOM_ONLY = ["earlier"];

@@ -359,6 +359,9 @@ async fn collective_conversations(State(inner): State<Arc<Inner>>, headers: Head
     let thread = json!({ "direction": "out", "peer": chat.peer, "conversation": format!("conv-{id}"), "kind": "a2a", "sessionId": id, "specters": ["expert"], "createdAt": 1 });
     let person = json!({ "peer": chat.peer, "name": chat.name, "photo": null, "saved": false, "blocked": false, "updatedAt": 1 });
     let specters = json!({ "expert": { "kind": "expert", "name": null }, "custom-law": { "kind": "custom", "name": "Hukuk danışmanı" } });
+    if !chat.room.is_null() {
+        return Json(json!({ "conversations": [], "owner": key.person_id.is_none(), "specters": specters })).into_response();
+    }
     Json(json!({ "conversations": [{ "thread": thread, "person": person, "messages": chat.tracked }], "owner": key.person_id.is_none(), "specters": specters }))
         .into_response()
 }

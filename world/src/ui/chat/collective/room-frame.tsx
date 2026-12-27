@@ -11,7 +11,6 @@ import { Delayed, ListSkeleton } from "../../skeleton";
 import { LoadMore } from "../session-list";
 import { Clock } from "../clock";
 import { Markdown } from "../markdown";
-import { shortId } from "../engram/shared";
 import { photoOf, useCollectiveApi, type RoomLine, type RoomPerson, type TalkMessage } from "./api";
 import { parseObject } from "./contact-frame";
 import { DeliveryChip, deliveryAnchor, OfferSlot, OfferStateNote, OffersScope } from "./offers";
@@ -35,6 +34,16 @@ export type RoomEntry =
 
 function useRoomWords() {
   return ROOM_WORDS[useLang()];
+}
+
+const RAW_ID = /^[0-9a-f]{32}$/i;
+
+function shown(fallback: string, ...names: (string | null | undefined)[]): string {
+  for (const name of names) {
+    const plain = name?.trim();
+    if (plain && !RAW_ID.test(plain)) return plain;
+  }
+  return fallback;
 }
 
 function facesOf(view: RoomState | undefined): Map<string, RoomFace> {
@@ -63,11 +72,12 @@ function useCancel(chat: string | null, done: () => void) {
 }
 
 export function FaceStack({ ids, faces, size = "size-7", max = 4 }: { ids: string[]; faces: Map<string, RoomFace>; size?: string; max?: number }) {
-  const shown = ids.slice(0, max);
+  const W = useRoomWords();
+  const first = ids.slice(0, max);
   return (
     <span data-face-stack className="flex shrink-0 -space-x-2">
-      {shown.map((id) => (
-        <EngramAvatar key={id} seed={id} name={faces.get(id)?.name || shortId(id)} photo={faces.get(id)?.photo ?? null} className={cn(size, "rounded-full text-[10px] ring-2 ring-background")} />
+      {first.map((id) => (
+        <EngramAvatar key={id} seed={id} name={shown(W.someone, faces.get(id)?.name)} photo={faces.get(id)?.photo ?? null} className={cn(size, "rounded-full text-[10px] ring-2 ring-background")} />
       ))}
       {ids.length > max && <span className={cn(size, "grid place-items-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground ring-2 ring-background")}>+{ids.length - max}</span>}
     </span>
@@ -108,7 +118,7 @@ export function RoomFrame({ name: tool, input: rawInput, result: rawResult, fail
   if (failed) return null;
   const present = (view?.people ?? []).filter((p) => !p.removed);
   const spent = view ? spentOf(view) : 0;
-  const name = (id: string) => faces.get(id)?.name || result.people?.find((p) => p.id === id)?.name || shortId(id);
+  const name = (id: string) => shown(W.someone, faces.get(id)?.name, result.people?.find((p) => p.id === id)?.name);
   const asking = tool === "engram_room_ask";
   const added = idsOf(input.add);
   const removed = idsOf(input.remove);
@@ -232,7 +242,7 @@ function RoomDialog({ open, onClose, chat, view, live }: { open: boolean; onClos
   const C = w.talk.contact;
   const loaded = useCollective(open ? chat : null);
   const faces = facesOf(view);
-  const name = (id: string) => faces.get(id)?.name || shortId(id);
+  const name = (id: string) => shown(W.someone, faces.get(id)?.name);
   const entries = useMemo(() => roomEntries(view, name, (id) => faces.get(id)?.photo ?? null), [view]);
   const lastReply = useMemo(() => {
     const last = new Map<string, string>();
