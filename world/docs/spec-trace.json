@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:1032",
+     "at": "server/src/rules.rs:1034",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -3123,7 +3123,7 @@
      "has": "function Decide"
     },
     {
-     "at": "server/src/controls.rs:366",
+     "at": "server/src/controls.rs:381",
      "has": "async fn approval_decide"
     }
    ],
@@ -4421,7 +4421,7 @@
      "has": "pub fn rebase"
     },
     {
-     "at": "server/src/activity.rs:383",
+     "at": "server/src/activity.rs:384",
      "has": "pub fn save_needs"
     }
    ],
@@ -5159,7 +5159,7 @@
      "has": "fn row"
     },
     {
-     "at": "server/src/activity.rs:119",
+     "at": "server/src/activity.rs:120",
      "has": "pub fn save_life"
     }
    ],
@@ -5656,7 +5656,7 @@
      "has": "fn leftover"
     },
     {
-     "at": "server/src/activity.rs:216",
+     "at": "server/src/activity.rs:217",
      "has": "pub fn add_leftover"
     },
     {
@@ -5701,7 +5701,7 @@
      "has": "fn leftover"
     },
     {
-     "at": "server/src/activity.rs:358",
+     "at": "server/src/activity.rs:359",
      "has": "if !forced && !engine {"
     }
    ],
@@ -5741,7 +5741,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:918",
+     "at": "server/src/rules.rs:920",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -5759,7 +5759,7 @@
    "text": "Every pastime is written to the activity record.",
    "impl": [
     {
-     "at": "server/src/activity.rs:119",
+     "at": "server/src/activity.rs:120",
      "has": "pub fn save_life"
     }
    ],
@@ -7823,7 +7823,7 @@
    "text": "At startup the closing rule is applied to the last written state.",
    "impl": [
     {
-     "at": "server/src/activity.rs:335",
+     "at": "server/src/activity.rs:336",
      "has": "pub fn recover"
     },
     {
@@ -8202,7 +8202,7 @@
      "has": "pub fn activity_delete"
     },
     {
-     "at": "server/src/activity.rs:748",
+     "at": "server/src/activity.rs:749",
      "has": "pub fn delete_all"
     }
    ],
@@ -9145,7 +9145,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:939",
+     "at": "server/src/rules.rs:941",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10118,11 +10118,11 @@
    "text": "Lists take offset (default 0) and limit (default 20, max 100) and return total and next_offset.",
    "impl": [
     {
-     "at": "server/src/activity.rs:445",
+     "at": "server/src/activity.rs:446",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:685",
+     "at": "server/src/activity.rs:686",
      "has": "pub fn page"
     },
     {
@@ -10453,7 +10453,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:730",
+     "at": "server/src/activity.rs:731",
      "has": "pub fn record"
     }
    ],
@@ -10470,11 +10470,11 @@
    "text": "query searches words in name, input and result.",
    "impl": [
     {
-     "at": "server/src/activity.rs:47",
+     "at": "server/src/activity.rs:48",
      "has": "pub fn index"
     },
     {
-     "at": "server/src/activity.rs:435",
+     "at": "server/src/activity.rs:436",
      "has": "pub fn match_expr"
     }
    ],
@@ -10492,11 +10492,11 @@
    "text": "from/to filter on start time.",
    "impl": [
     {
-     "at": "server/src/activity.rs:649",
+     "at": "server/src/activity.rs:650",
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:656",
+     "at": "server/src/activity.rs:657",
      "has": "add(\"a.started_at <= ?\","
     }
    ],
@@ -10518,7 +10518,7 @@
      "has": "pub const KINDS"
     },
     {
-     "at": "server/src/activity.rs:649",
+     "at": "server/src/activity.rs:650",
      "has": "let Some"
     }
    ],
@@ -10535,7 +10535,7 @@
    "text": "names and items filter by tool/activity names and layout item ids.",
    "impl": [
     {
-     "at": "server/src/activity.rs:661",
+     "at": "server/src/activity.rs:662",
      "has": "for (column, list) in [(\"a.name\","
     }
    ],
@@ -10556,7 +10556,7 @@
      "has": "pub const ACTORS"
     },
     {
-     "at": "server/src/activity.rs:649",
+     "at": "server/src/activity.rs:650",
      "has": "let Some"
     }
    ],
@@ -10577,7 +10577,7 @@
      "has": "pub const SOURCES"
     },
     {
-     "at": "server/src/activity.rs:649",
+     "at": "server/src/activity.rs:650",
      "has": "let Some"
     }
    ],
@@ -10594,11 +10594,11 @@
    "text": "status filter with the six statuses.",
    "impl": [
     {
-     "at": "server/src/activity.rs:25",
+     "at": "server/src/activity.rs:26",
      "has": "pub const STATUSES"
     },
     {
-     "at": "server/src/activity.rs:649",
+     "at": "server/src/activity.rs:650",
      "has": "let Some"
     }
    ],
@@ -10615,7 +10615,7 @@
    "text": "forced filter true/false.",
    "impl": [
     {
-     "at": "server/src/activity.rs:649",
+     "at": "server/src/activity.rs:650",
      "has": "let Some"
     }
    ],
@@ -10632,15 +10632,15 @@
    "text": "sort: newest default, oldest, longest, shortest; relevance with a query.",
    "impl": [
     {
-     "at": "server/src/activity.rs:445",
+     "at": "server/src/activity.rs:446",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:706",
+     "at": "server/src/activity.rs:707",
      "has": "let order"
     },
     {
-     "at": "server/src/activity.rs:455",
+     "at": "server/src/activity.rs:456",
      "has": "None if query.is_some() =>"
     }
    ],
@@ -10658,11 +10658,11 @@
    "text": "Without kind and source engine pastimes are hidden and counted in hidden_idle.",
    "impl": [
     {
-     "at": "server/src/activity.rs:639",
+     "at": "server/src/activity.rs:640",
      "has": "pub const IDLE_ROW"
     },
     {
-     "at": "server/src/activity.rs:692",
+     "at": "server/src/activity.rs:693",
      "has": "let hides"
     }
    ],
@@ -10680,7 +10680,7 @@
    "text": "kind: leisure or source: self brings engine pastimes back.",
    "impl": [
     {
-     "at": "server/src/activity.rs:692",
+     "at": "server/src/activity.rs:693",
      "has": "let hides"
     }
    ],
@@ -10697,7 +10697,7 @@
    "text": "Forced activities always show.",
    "impl": [
     {
-     "at": "server/src/activity.rs:639",
+     "at": "server/src/activity.rs:640",
      "has": "pub const IDLE_ROW"
     }
    ],
@@ -10714,7 +10714,7 @@
    "text": "Lists return the first 300 chars of input and result; the whole comes by id.",
    "impl": [
     {
-     "at": "server/src/activity.rs:490",
+     "at": "server/src/activity.rs:491",
      "has": "fn cut_text"
     },
     {
@@ -10842,7 +10842,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:939",
+     "at": "server/src/rules.rs:941",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10998,7 +10998,7 @@
      "has": "pub fn pack_messages"
     },
     {
-     "at": "server/src/store.rs:774",
+     "at": "server/src/store.rs:785",
      "has": "params![conversation_id, role,"
     }
    ],
@@ -11296,7 +11296,7 @@
      "has": "CREATE TABLE hook_events ("
     },
     {
-     "at": "server/src/store.rs:625",
+     "at": "server/src/store.rs:636",
      "has": "pub fn prune_events"
     },
     {
@@ -11358,7 +11358,7 @@
      "has": "struct Copy"
     },
     {
-     "at": "server/src/store.rs:553",
+     "at": "server/src/store.rs:564",
      "has": "pub fn unbody_running"
     },
     {
@@ -11385,7 +11385,7 @@
    "text": "Records are never deleted automatically by age (only hook_events are pruned).",
    "impl": [
     {
-     "at": "server/src/store.rs:625",
+     "at": "server/src/store.rs:636",
      "has": "pub fn prune_events"
     },
     {
@@ -15107,7 +15107,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/store.rs:572",
+     "at": "server/src/store.rs:583",
      "has": "pub fn body_settings"
     },
     {
@@ -15115,7 +15115,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:1032",
+     "at": "server/src/rules.rs:1034",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -15666,7 +15666,7 @@
      "has": "let earlier"
     },
     {
-     "at": "server/src/store.rs:608",
+     "at": "server/src/store.rs:619",
      "has": "pub fn event_answer"
     },
     {
@@ -15752,7 +15752,7 @@
    "text": "If the server restarts mid-hold, BlackShard runs the tool and the job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/store.rs:553",
+     "at": "server/src/store.rs:564",
      "has": "pub fn unbody_running"
     },
     {
@@ -15833,7 +15833,7 @@
      "has": "self.note("
     },
     {
-     "at": "server/src/store.rs:895",
+     "at": "server/src/store.rs:906",
      "has": "pub fn keep_quiet("
     }
    ],
@@ -16612,7 +16612,7 @@
    "text": "Killing the server mid-hold lets the tool run (hook fails open) and no item stays held after restart.",
    "impl": [
     {
-     "at": "server/src/store.rs:553",
+     "at": "server/src/store.rs:564",
      "has": "pub fn unbody_running"
     },
     {
@@ -16809,11 +16809,11 @@
    "text": "The same event_id arriving twice runs the tool once.",
    "impl": [
     {
-     "at": "server/src/store.rs:608",
+     "at": "server/src/store.rs:619",
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/store.rs:617",
+     "at": "server/src/store.rs:628",
      "has": "pub fn save_event"
     }
    ],
@@ -16851,7 +16851,7 @@
    "text": "Two profiles open at once keep their persons, jobs and records apart.",
    "impl": [
     {
-     "at": "server/src/store.rs:617",
+     "at": "server/src/store.rs:628",
      "has": "pub fn save_event"
     }
    ],
@@ -16873,7 +16873,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:918",
+     "at": "server/src/rules.rs:920",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -17091,7 +17091,7 @@
    "text": "After 24 h of engine idling, the default activity call still shows tools and need activities with the right hidden count.",
    "impl": [
     {
-     "at": "server/src/activity.rs:693",
+     "at": "server/src/activity.rs:694",
      "has": "let hidden_idle"
     }
    ],
@@ -17905,7 +17905,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:954",
+     "at": "server/src/rules.rs:956",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18318,7 +18318,7 @@
    "text": "Engine pastimes are hidden from the default activity list.",
    "impl": [
     {
-     "at": "server/src/activity.rs:693",
+     "at": "server/src/activity.rs:694",
      "has": "let hidden_idle"
     }
    ],

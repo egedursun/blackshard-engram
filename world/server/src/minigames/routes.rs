@@ -8,7 +8,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use super::{DrawVerb, GameMove, GameStart, PauseBy, Player};
+use super::{DrawVerb, GameKind, GameMove, GameStart, PauseBy, Player};
 use crate::app::App;
 use crate::http::{failure, signed_in};
 use crate::text::Code;
@@ -45,6 +45,22 @@ async fn run<T: serde::Serialize + Send + 'static>(app: Arc<App>, work: impl FnO
     }
 }
 
+async fn played(
+    app: Arc<App>,
+    world: i64,
+    action: String,
+    game: Option<GameKind>,
+    work: impl FnOnce(&Arc<App>) -> Result<super::GamePane, Code> + Send + 'static,
+) -> Response {
+    let done = app.blocking(work).await;
+    let kind = game.or_else(|| done.as_ref().ok().and_then(|p| p.game.as_ref().map(|g| g.kind)));
+    let input = serde_json::json!({ "action": action, "game": kind.map(GameKind::as_str) });
+    match app.person_did(world, super::TOOL, &input, done) {
+        Ok(out) => Json(out).into_response(),
+        Err(code) => failure(code),
+    }
+}
+
 async fn pane(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let world = match world_of(&app, &headers) {
         Ok(w) => w,
@@ -59,7 +75,8 @@ async fn start(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Jso
         Err(r) => return r,
     };
     let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
-    run(app, move |a| a.game_start(world, &asked)).await
+    let kind = asked.kind;
+    played(app, world, "start".into(), Some(kind), move |a| a.game_start(world, &asked)).await
 }
 
 async fn owner_move(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Json<GameMove>, JsonRejection>) -> Response {
@@ -68,7 +85,7 @@ async fn owner_move(State(app): State<Arc<App>>, headers: HeaderMap, body: Resul
         Err(r) => return r,
     };
     let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
-    run(app, move |a| a.game_owner_move(world, &asked)).await
+    played(app, world, "move".into(), None, move |a| a.game_owner_move(world, &asked)).await
 }
 
 async fn discard(State(app): State<Arc<App>>, headers: HeaderMap, body: Option<Json<Discard>>) -> Response {
@@ -77,7 +94,8 @@ async fn discard(State(app): State<Arc<App>>, headers: HeaderMap, body: Option<J
         Err(r) => return r,
     };
     let only = body.and_then(|Json(d)| d.game_id);
-    run(app, move |a| Ok(a.game_discard(world, only))).await
+    let kind = crate::minigames::store::current(&app.db(), world).ok().flatten().map(|g| g.kind);
+    played(app, world, "discard".into(), kind, move |a| Ok(a.game_discard(world, only))).await
 }
 
 async fn act(State(app): State<Arc<App>>, headers: HeaderMap, Path(verb): Path<String>) -> Response {
@@ -85,7 +103,8 @@ async fn act(State(app): State<Arc<App>>, headers: HeaderMap, Path(verb): Path<S
         Ok(w) => w,
         Err(r) => return r,
     };
-    run(app, move |a| {
+    let action = verb.clone();
+    played(app, world, action, None, move |a| {
         match verb.as_str() {
             "roll" => return a.game_roll(world),
             "undo" => return a.game_undo(world),
@@ -115,5 +134,8 @@ async fn answer(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, verb)
         _ => return failure(Code::BadRequest),
     };
     let conversation = body.and_then(|Json(a)| a.conversation_id);
-    run(app, move |a| a.game_answer(world, id, accept, conversation)).await
+    played(app, world, format!("offer_{verb}"), None, move |a| {
+        a.game_answer(world, id, accept, conversation)
+    })
+    .await
 }
