@@ -34,7 +34,7 @@ export const USE: Record<string, UseSide | null> = {
   easel: { face: FRONT, ahead: "easel.canvas" },
   juggling_spot: null,
   meditation_cushion: null,
-  pottery_wheel: { face: FRONT, ahead: "wheel.head.plate" },
+  pottery_wheel: { face: ON, ahead: "wheel.head.plate" },
   puzzle_table: { face: FRONT, ahead: "puzzle.top" },
   train_table: { face: FRONT, ahead: "train.grass" },
   workbench: { face: FRONT, ahead: "bench.top" },
