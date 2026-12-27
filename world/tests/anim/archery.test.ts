@@ -232,7 +232,7 @@ describe("archery against the owner on the house range", () => {
         rig.root.updateMatrixWorld(true);
         const held: { name: string; obb: OBB }[] = [];
         for (const h of af.held) {
-          const proto = h.kind === "recurve" ? raw[h.pose ?? 0] : h.kind === "bow.string" ? cord : h.kind === "arrow.engram" ? shaft : null;
+          const proto = h.kind === "recurve" ? raw[h.pose ?? 0] : h.kind.startsWith("bow.string.") ? cord : h.kind === "arrow.engram" ? shaft : null;
           if (!proto) continue;
           const m = heldMatrix(af, h);
           proto.updateMatrixWorld(true);

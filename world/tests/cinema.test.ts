@@ -100,9 +100,7 @@ describe("the cinema", () => {
     const reasons: Record<string, string> = {
       ...Object.fromEntries([...WATCH_IDS, ROBOT_WATCH].map((id) => [id, tiers])),
       bowling_game:
-        "The exit gets up from the bucket seat or turns from the foul line and walks back along the approach to the alley's stand point, a rise of a second and several metres of walking; a cut's second would make it glide.",
-      archery_game:
-        "The exit walks back from the shooting line past the waiting spot and the gallery to the range's start and racks the bow there; a cut's second would make it glide across the range.",
+        "The exit either rises from the bucket seat, which takes a second on its own, and walks to the alley's stand point, or walks up to 1.8 m back from the ball return, the address or the foul line; a cut's 0.8 to 1 second cannot hold that without gliding.",
     };
     const walking = MOVES.filter((m) => m.walkOut).map((m) => m.id).sort();
     expect(walking).toEqual(Object.keys(reasons).sort());
