@@ -196,6 +196,49 @@ async fn an_illegal_engram_move_is_refused_with_its_reason_and_after_three_the_l
     assert_eq!(now["game"]["chess"]["moves"], json!(["e4", "Nf6"]));
 }
 
+fn seat_state(v: &Value, status: &str) -> bool {
+    v["event"]["type"] == "activity_state" && v["event"]["activity"] == crate::life::BOARD_GAME && v["event"]["status"] == status
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paused_game_lets_the_engram_up_and_its_own_live_stop_pauses_the_game_so_it_stays_up() {
+    let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![mover("e5")],
+        ..Turn::default()
+    });
+    post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    sc.s.until("seated", |v| seat_state(v, "running")).await;
+    let from = sc.s.seen.len();
+    assert_eq!(post(&sc, "/api/game/pause", json!({})).await.0, 200);
+    sc.s.until("up from a paused game", |v| seat_state(v, "cut")).await;
+    tokio::time::sleep(std::time::Duration::from_millis(2_500)).await;
+    assert!(
+        !sc.s.seen[from..].iter().any(|v| seat_state(v, "walking") || seat_state(v, "running")),
+        "a paused game leaves the engram free, as any finished sitting would"
+    );
+    assert_eq!(post(&sc, "/api/game/resume", json!({})).await.0, 200);
+    sc.s.until("seated again", |v| seat_state(v, "running")).await;
+    let job = crate::testkit::Fake::job("trigger", super::body::owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool(crate::living::LIVE, json!({ "stop": true }), &job).await;
+    assert!(!failed, "{answer}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let world = sc.world;
+    eventually("the engram's stop pauses the game", || {
+        sc.w.app.game_pane(world).game.is_some_and(|g| g.status == crate::minigames::GameStatus::Paused)
+    })
+    .await;
+    let after = sc.s.seen.len();
+    tokio::time::sleep(std::time::Duration::from_millis(2_500)).await;
+    assert!(
+        !sc.s.seen[after..].iter().any(|v| seat_state(v, "walking") || seat_state(v, "running")),
+        "stopping keeps the engram up instead of sitting it back down within a second"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_owner_pauses_and_resumes_and_an_urgent_need_pauses_until_it_is_met() {
     let sc = open().await;
@@ -1228,7 +1271,15 @@ async fn archery_facts_give_the_wind_and_the_set_score_without_steering() {
     assert_eq!(set["game"]["status"], "ready");
     let world = sc.world;
     let facts = sc.w.app.game_facts(world, false).unwrap_or_default();
-    for part in ["set sistemi", "50 metrede", "aim.power çekiştir", "Set puanı: sende 0"] {
+    for part in [
+        "set sistemi",
+        "50 metrede",
+        "aim.power çekiştir",
+        "Set puanı: sende 0",
+        "Ortalamada rüzgâr bileşenleri: menzile dik",
+        "m/s), yönü ±8° salınır",
+        "karşıdan esen rüzgâr her 1 m/s için",
+    ] {
         assert!(facts.contains(part), "{part} missing from:\n{facts}");
     }
     for advice in ["öneri", "en iyi", "dikkat", "nişan al ", "should", "best", "kompanse"] {

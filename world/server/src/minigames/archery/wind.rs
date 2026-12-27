@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::physics::Air;
 use crate::rules::archery::{GUST, GUST_PERIODS_S, GUST_WEIGHTS, WIND_MPS, WIND_SHAPE, WOBBLE_DEG};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -52,8 +53,28 @@ impl Wind {
     }
 
     pub fn cross(&self, now: i64) -> f64 {
+        self.air(now).cross
+    }
+
+    pub fn air(&self, now: i64) -> Air {
         let (speed, from) = self.at(now);
-        -speed * from.to_radians().sin()
+        let a = from.to_radians();
+        Air {
+            cross: -speed * a.sin(),
+            head: speed * a.cos(),
+        }
+    }
+
+    pub fn mean_air(&self) -> Air {
+        let a = self.from.to_radians();
+        Air {
+            cross: -self.speed * a.sin(),
+            head: self.speed * a.cos(),
+        }
+    }
+
+    pub fn gusts(&self) -> (f64, f64) {
+        (self.speed * (1.0 - GUST), self.speed * (1.0 + GUST))
     }
 }
 
@@ -74,6 +95,18 @@ mod tests {
         assert!((mean - 4.0).abs() < 0.4, "{mean}");
         assert!(samples.iter().cloned().fold(0.0, f64::max) > 4.4 && samples.iter().cloned().fold(9.0, f64::min) < 3.6);
         assert!(w.cross(0) < 0.0);
+        let (lo, hi) = w.gusts();
+        assert!(
+            samples.iter().all(|s| (lo - 1e-9..=hi + 1e-9).contains(s)),
+            "every gust stays inside the stated range"
+        );
+        let front = Wind { from: 0.0, ..w };
+        assert!(
+            (front.mean_air().head - 4.0).abs() < 1e-9 && front.mean_air().cross.abs() < 1e-9,
+            "a wind from the target is a pure headwind"
+        );
+        let back = Wind { from: 180.0, ..w };
+        assert!(back.air(0).head < 0.0);
         let s = Wind::seeded(42, 0);
         assert!((WIND_MPS.0..=WIND_MPS.1).contains(&s.speed) && (0.0..360.0).contains(&s.from));
         assert_eq!(s, Wind::seeded(42, 0));

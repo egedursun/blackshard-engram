@@ -310,6 +310,7 @@ impl App {
         self.chats.halt_job(job);
         let waiter = self.chats.waiter(job);
         self.kept("job_body", store::set_embodied(&self.db(), job, Body::None));
+        self.life_stopped(world);
         self.body_lost(world, job, Reply::Deny(Code::PersonStopped), Some(crate::anims::STOPPED));
         self.note("chat_stopped", &[("job", Field::Id(job))]);
         let app = Arc::clone(self);

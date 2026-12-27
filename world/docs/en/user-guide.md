@@ -93,7 +93,7 @@ With no work to do, the engram passes the time. Every few minutes (1 to 3 by def
 
 ### Drinks and drunkenness
 
-Drinks the engram asks for itself (from the bar, the wine corner or with a cigar) can make it tipsy, drunk or blind drunk. Pastimes the world picks never do. Each level wears off one step 15 minutes after the last drink, and the only effects are a slower walk (5% per level) and a line in what the engram is told about itself, such as "I am tipsy."
+Drinks from the bar, the wine corner or with a cigar can make the engram tipsy, drunk or blind drunk, whether it asked for them itself or the world picked them as a pastime. Each level wears off one step 15 minutes after the last drink, and the only effects are a slower walk (5% per level) and a line in what the engram is told about itself, such as "I am tipsy."
 
 ### Waking and quiet hours
 
@@ -158,11 +158,11 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 | Darts | 301 or 501 at the real 2.37 m oche, three darts a visit; the last dart must land in a double or the inner bull, and going below zero, leaving 1 or reaching zero any other way is a bust that resets the visit. |
 | Pool | 8-ball with groups and fouls. |
 | Bowling | 10 frames, strikes and spares. |
-| Archery | 50 metres on the World Archery set system: sets of 3 arrows, 2 set points for a set won and 1 each for a tied set, first to 6; at 5–5 one arrow each decides, the closer to the centre winning. The wind changes every set. |
+| Archery | 50 metres on the World Archery set system: sets of 3 arrows, 2 set points for a set won and 1 each for a tied set, first to 6; at 5–5 one arrow each decides, the closer to the centre winning. The wind changes every set: a gauge shows where it blows, its strength and its gust range, streamers line the range, and after each arrow the gauge shows how far the wind moved it. |
 
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.
-- Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met.
+- Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met. While a game is paused, the engram gets up from the table and goes on with its life, and it sits down again when the game resumes; when it stops what it is doing itself, it pauses the game.
 - During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table. Bowling is played in the bowling alley: the engram picks its ball from the return and rolls it on the house lane at the moment it rolls in the pane, your balls roll on the same lane while it watches from its seat, and the house pins and the score screen follow the game. Pool, bowling, darts and archery are 3D views in the pane with one set of controls: aim with the mouse (the arrow keys fine-tune, Shift finer), hold the left button or Space to charge the shot, throw, roll or draw, and release. The power meter on the right is white while it fills, green in its sweet band and amber outside it; Esc or a right click cancels. Each game shows the same short how-to card the first time, with one extra tip: spin for pool, hook for bowling, timing for darts and wind for archery. Every throw and arrow, yours and the engram's, carries a person's natural hand error and lands with a marker showing its score. The engram's turn can be skipped with Skip or Enter.
 - Finished games go into the activity log, and the engram remembers them.
 

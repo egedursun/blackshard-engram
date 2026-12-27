@@ -600,7 +600,7 @@ impl App {
             .as_ref()
             .filter(|g| !g.kind.skill() || crate::life::skill_staged(g.kind.as_str()))
             .map(facts::board_view);
-        let seated = live.as_ref().is_some_and(|g| !matches!(&g.pause, Some(Pause { by: PauseBy::Need, .. })));
+        let seated = live.as_ref().is_some_and(|g| g.pause.is_none());
         if want.is_some() {
             lock(&self.games.staged).insert(world);
         } else if !lock(&self.games.staged).remove(&world) {
