@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, toBackendError, type ArtifactFocus, type ChatMessage, type ChatSession, type ChatTab, type RewindMode, type Rewound } from "@/lib/api";
 import { usePersistentState } from "@/lib/use-persistent-state";
-import { mergeMessages, upsertMessage } from "./helpers";
+import { isFreshOwnChat, mergeMessages, upsertMessage } from "./helpers";
 import { forgetDraft } from "@/components/chat/composer-drafts";
 import { markChatRead } from "@/lib/chat-unread";
 
@@ -248,7 +248,7 @@ export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profi
   const newChat = useCallback(() => {
     api.chatEmptySession().then(
       (empty) => {
-        if (empty && !empty.thread && !empty.room) {
+        if (empty && isFreshOwnChat(empty)) {
           setSessions((list) => (list.some((s) => s.id === empty.id) ? list : [empty, ...list]));
           setActiveId(empty.id);
         } else void createSession();

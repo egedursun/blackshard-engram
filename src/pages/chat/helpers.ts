@@ -189,3 +189,8 @@ export function artifactsIn(blocks: ChatBlock[]): MessageArtifact[] {
   }
   return [...found.values()];
 }
+
+/** Whether New chat may reuse this empty conversation: only a plain own chat nobody has used. A connection workspace, a reaching-out chat, a Collective thread or room, or one with a speaker always gets a fresh chat instead. */
+export function isFreshOwnChat(s: ChatSession): boolean {
+  return s.messageCount === 0 && !s.connection && !s.proactive && !s.thread && !s.peer && !s.room && !s.speaker;
+}
