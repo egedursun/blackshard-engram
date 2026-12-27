@@ -98,7 +98,7 @@ import { cn } from "../ui/utils";
 import { useUi } from "../ui/i18n";
 import { ACTIVITIES, ITEMS, itemName, TOOLS } from "../names";
 import { blank, PAGE, pageLabel, queryOf, span, type Filters } from "../life/format";
-import { byDay, dayLabel, deepText, effectOf, roomOf, storyOf, timeOf, TOLD_KINDS } from "./story";
+import { byDay, dayLabel, deepText, effectOf, robotOf, roomOf, storyOf, timeOf, TOLD_KINDS } from "./story";
 import { label, options, say, type Lang } from "../life/words";
 import { ApiError } from "./client";
 import { useController, useNow, usePanel } from "./hooks";
@@ -494,8 +494,10 @@ function Stat({ icon: Icon, label: name, value, sub, live }: { icon: LucideIcon;
 
 function Overview({ rows, lang }: { rows: ActivityRecord[]; lang: Lang }) {
   const now = useNow(false);
-  const count = (kind: string) => rows.filter((r) => r.kind === kind).length;
-  const time = rows.reduce((sum, r) => sum + Math.max(0, (r.ended_at ?? now) - r.started_at), 0);
+  const own = rows.filter((r) => r.actor !== "robot");
+  const count = (kind: string) => own.filter((r) => r.kind === kind).length;
+  const robots = rows.length - own.length;
+  const time = own.reduce((sum, r) => sum + Math.max(0, (r.ended_at ?? now) - r.started_at), 0);
   const failed = rows.filter((r) => r.status === "error" || r.status === "denied").length;
   return (
     <div data-overview className="flex flex-1 flex-col justify-center overflow-y-auto px-8 py-10 scrollbar-thin">
@@ -515,6 +517,8 @@ function Overview({ rows, lang }: { rows: ActivityRecord[]; lang: Lang }) {
             <Stat icon={Zap} label={say("statTools", lang)} value={count("tool").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} sub={failed ? say("statFailed", lang).replace("{n}", String(failed)) : undefined} />
             <Stat icon={Utensils} label={say("statLife", lang)} value={count("life").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
             <Stat icon={Coffee} label={say("statLeisure", lang)} value={count("leisure").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
+            <Stat icon={Sparkles} label={say("statChores", lang)} value={count("chore").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
+            <Stat icon={Users} label={say("statRobots", lang)} value={robots.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
             <Stat icon={Hourglass} label={say("statTime", lang)} value={span(time, lang)} />
           </div>
         </section>
@@ -577,7 +581,11 @@ function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
           <Stat icon={Clock} label={say("whenTitle", lang)} value={range} sub={`${day} · ${relative(lang, record.started_at, now)}`} />
           <Stat icon={Hourglass} label={say("took", lang)} value={lasted(record, now, lang)} sub={live ? label("status", "running", lang) : undefined} live={live} />
           <Stat icon={MapPin} label={say("where", lang)} value={item[lang]} sub={room?.[lang]} />
-          <Stat icon={record.actor === "robot" ? Users : History} label={say("how", lang)} value={label("source", record.source, lang)} sub={label("actor", record.actor, lang)} />
+          {record.actor === "robot" ? (
+            <Stat icon={Users} label={say("byRobot", lang)} value={robotOf(record, lang) ?? say("aRobot", lang)} sub={`${say("askedBy", lang)} · ${label("source", record.source, lang)}`} />
+          ) : (
+            <Stat icon={History} label={say("how", lang)} value={label("source", record.source, lang)} sub={label("actor", record.actor, lang)} />
+          )}
         </div>
         <Effect record={record} lang={lang} />
         <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>

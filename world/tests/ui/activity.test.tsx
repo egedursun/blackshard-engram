@@ -217,6 +217,31 @@ describe("the activity log window", () => {
     expect(win.innerHTML).not.toMatch(/amber-/);
   });
 
+  it("shows a chore handed to a robot as one robot row naming the robot, the engram who asked, the item and room, and counts it as robot work", async () => {
+    const handed = rec(7, { kind: "chore", name: "dishes", item: "kitchen_sink", actor: "robot", source: "chat", status: "done", input: '{"type":"dishes","robot":true,"bay":2}', result: '{"status":"done","affects":"none","robot":true,"bay":2}' });
+    const own = rec(8, { kind: "chore", name: "sweep", item: "cleaning_closet", actor: "agent", source: "chat", status: "done", input: '{"type":"sweep"}', result: '{"status":"done","affects":"none"}' });
+    const helper = rec(9, { actor: "robot", source: "helper", robot_title: "Kaynak robotu" });
+    const { r, win } = await opened(pageOf([handed, own, helper]));
+    expect(win.querySelector('[data-record="7"] [data-title]')!.textContent).toBe("Bulaşığı robota verdi · “Robot 3” yıkadı");
+    expect(win.querySelector('[data-record="7"]')!.closest("li")!.querySelector("[data-robot-mark]")).not.toBeNull();
+    expect(win.querySelector('[data-record="9"] [data-title]')!.textContent).toBe("“Kaynak robotu” web'de aradı: “deniz feneri”");
+    const stats = win.querySelector("[data-overview-stats]")!.textContent!;
+    expect(stats).toContain("Ev işi1");
+    expect(stats).toContain("Robot işi2");
+    expect(stats).toContain("Araç kullanımı0");
+    r.api.record.mockResolvedValueOnce(handed);
+    fireEvent.click(win.querySelector('[data-record="7"]')!);
+    await settle();
+    const detail = win.querySelector('[data-detail="7"]') as HTMLElement;
+    expect(within(detail).getByRole("heading", { name: "Bulaşığı robota verdi · “Robot 3” yıkadı" })).toBeTruthy();
+    expect(detail.querySelector("[data-robot-badge]")).not.toBeNull();
+    const facts = detail.querySelector("[data-facts]")!.textContent!;
+    expect(facts).toContain("Robot 3");
+    expect(facts).toContain("Engram istedi · Sohbet");
+    expect(facts).toContain("Evye");
+    expect(facts).toContain("Salon");
+  });
+
   it("closes with Escape and keeps every life setting in the one settings dialog", async () => {
     const { r } = await opened();
     fireEvent.keyDown(document, { key: "Escape" });
