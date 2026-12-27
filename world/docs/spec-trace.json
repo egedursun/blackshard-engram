@@ -2122,7 +2122,7 @@
      "has": "pub const ITEM_TOOLS"
     },
     {
-     "at": "server/src/tools.rs:184",
+     "at": "server/src/tools.rs:192",
      "has": "let Some"
     },
     {
@@ -2148,7 +2148,7 @@
      "has": "pub const PHONE_TOOLS"
     },
     {
-     "at": "server/src/tools.rs:173",
+     "at": "server/src/tools.rs:181",
      "has": "if PHONE_TOOLS.contains(&name) ||"
     },
     {
@@ -2197,7 +2197,7 @@
    "text": "Any tool with __ in its name that is not the world's own goes to the plasma core.",
    "impl": [
     {
-     "at": "server/src/tools.rs:193",
+     "at": "server/src/tools.rs:201",
      "has": "let external"
     },
     {
@@ -2222,7 +2222,7 @@
    "text": "Tools whose name starts with codex_ go to the hacker station.",
    "impl": [
     {
-     "at": "server/src/tools.rs:187",
+     "at": "server/src/tools.rs:195",
      "has": "if name.starts_with(CODEX_PREFIX) {"
     }
    ],
@@ -2256,7 +2256,7 @@
    "text": "An unknown built-in tool goes to the plasma core and logs a warning.",
    "impl": [
     {
-     "at": "server/src/tools.rs:194",
+     "at": "server/src/tools.rs:202",
      "has": "Mapped {"
     },
     {
@@ -2329,7 +2329,7 @@
      "has": "pub fn desk_of"
     },
     {
-     "at": "server/src/tools.rs:176",
+     "at": "server/src/tools.rs:184",
      "has": "if ARTIFACT_TOOLS.contains(&name) {"
     }
    ],
@@ -2351,7 +2351,7 @@
      "has": "pub fn artifact_kind"
     },
     {
-     "at": "server/src/tools.rs:203",
+     "at": "server/src/tools.rs:211",
      "has": "pub fn learn_artifacts"
     },
     {
@@ -2373,7 +2373,7 @@
    "text": "Unknown kinds and artifact_list use the typewriter.",
    "impl": [
     {
-     "at": "server/src/tools.rs:177",
+     "at": "server/src/tools.rs:185",
      "has": "let kind"
     },
     {
@@ -4286,7 +4286,7 @@
      "has": "if name == PARENT_MESSAGE && job.kind"
     },
     {
-     "at": "server/src/tools.rs:173",
+     "at": "server/src/tools.rs:181",
      "has": "if PHONE_TOOLS.contains(&name) ||"
     }
    ],
@@ -10946,7 +10946,7 @@
    "text": "The activity tool plays no animation.",
    "impl": [
     {
-     "at": "server/src/tools.rs:170",
+     "at": "server/src/tools.rs:178",
      "has": "if [crate::living::LIVE,"
     }
    ],
@@ -13343,7 +13343,7 @@
    "text": "Tool animation ids are tool names (artifact_ gets .typewriter/.whiteboard); others use the 6.1/7.3 type names.",
    "impl": [
     {
-     "at": "server/src/tools.rs:181",
+     "at": "server/src/tools.rs:189",
      "has": "anim: format!(\"{name}.{desk}\"),"
     },
     {
@@ -17252,7 +17252,7 @@
    "text": "An unrecognised built-in tool goes to the plasma core.",
    "impl": [
     {
-     "at": "server/src/tools.rs:193",
+     "at": "server/src/tools.rs:201",
      "has": "let external"
     },
     {
@@ -22021,7 +22021,7 @@
      "has": "pub fn desk_of"
     },
     {
-     "at": "server/src/tools.rs:203",
+     "at": "server/src/tools.rs:211",
      "has": "pub fn learn_artifacts"
     },
     {
