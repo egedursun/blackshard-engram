@@ -955,12 +955,22 @@ pub fn looks(stored: Option<Look>) -> BodyLooks {
 
 impl App {
     pub fn chosen_body(&self, world: i64) -> Option<Physique> {
-        let worn = chosen(&self.db(), world).ok().flatten().and_then(|l| l.body);
+        let stored = chosen(&self.db(), world).ok().flatten();
+        self.chosen_body_of(world, stored.as_ref())
+    }
+
+    fn chosen_body_of(&self, world: i64, stored: Option<&Look>) -> Option<Physique> {
+        let worn = stored.and_then(|l| l.body);
         worn.or_else(|| crate::continuity::load(&self.db(), world, &self.rules).ok().and_then(|c| c.body))
     }
 
     pub fn shown_body(&self, world: i64) -> Physique {
-        let chosen = self.chosen_body(world);
+        let stored = chosen(&self.db(), world).ok().flatten();
+        self.shown_body_of(world, stored.as_ref())
+    }
+
+    fn shown_body_of(&self, world: i64, stored: Option<&Look>) -> Physique {
+        let chosen = self.chosen_body_of(world, stored);
         chosen.unwrap_or_else(|| self.profile_of_world(world).map(|p| p.gender).unwrap_or_default().physique())
     }
 
@@ -969,8 +979,9 @@ impl App {
     }
 
     pub fn look_of(&self, world: i64) -> Look {
-        let all = self.looks_of(world);
-        let shown = self.shown_body(world);
+        let stored = chosen(&self.db(), world).ok().flatten();
+        let shown = self.shown_body_of(world, stored.as_ref());
+        let all = looks(stored);
         let mut look = match shown {
             Physique::Male => all.male,
             Physique::Female => all.female,
