@@ -481,7 +481,7 @@ impl Stage {
         let Some(a) = self.actors.get_mut(aid) else { return };
         a.approval = call.map(str::to_string);
         a.pose = Some(shown.clone());
-        out.events.push(ServerEvent::AnimationStart(shown));
+        out.events.push(ServerEvent::AnimationStart(Box::new(shown)));
     }
 
     fn play(&mut self, aid: &str, id: &str, call: Option<(&str, &str)>, copy: Option<usize>, now: i64, out: &mut Out) {
@@ -579,7 +579,7 @@ impl Stage {
                 a.facing = Some(f);
             }
         }
-        out.events.push(ServerEvent::AnimationStart(self.start_event(aid, &playing)));
+        out.events.push(ServerEvent::AnimationStart(Box::new(self.start_event(aid, &playing))));
     }
 
     fn stop(&mut self, aid: &str, now: i64, out: &mut Out) {

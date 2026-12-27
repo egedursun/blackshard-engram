@@ -260,7 +260,7 @@ impl Sim {
             self.st.life_shutdown(self.now, &mut out);
             self.take_as(out, false);
         }
-        crate::activity::recover(&self.conn).unwrap();
+        crate::activity::recover(&self.conn, &crate::rules::RULES).unwrap();
         self.now += 1_000;
         self.st = Self::stage(&self.conn, self.world, &self.ids, self.now);
         let mut out = Out::default();
