@@ -1259,6 +1259,23 @@ impl Stage {
         }
     }
 
+    pub(crate) fn orphans(&self, living: &HashSet<String>, now: i64) -> Vec<(String, Option<String>)> {
+        let mut dead: Vec<(String, Option<String>)> = self
+            .actors
+            .iter()
+            .filter(|(id, a)| {
+                a.back.is_none()
+                    && self.life.opponent.as_deref() != Some(id.as_str())
+                    && !self.errand_owns(id, now)
+                    && !a.job.as_ref().is_some_and(|j| living.contains(j))
+                    && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
+            })
+            .map(|(id, a)| (id.clone(), a.job.clone()))
+            .collect();
+        dead.sort();
+        dead
+    }
+
     fn retire(&mut self, aid: &str, stopped: bool, visible: bool, now: i64, out: &mut Out) {
         self.robot_home(aid, stopped, visible, now, out);
     }
@@ -1877,6 +1894,13 @@ impl App {
             .collect()
     }
 
+    pub fn life_shutdown(self: &Arc<Self>) {
+        let worlds: Vec<i64> = self.body.guard().keys().copied().collect();
+        for world in worlds {
+            self.with_stage(world, |st, out| st.life_shutdown(now_ms(), out));
+        }
+    }
+
     pub fn body_sweep(self: &Arc<Self>) -> usize {
         let held = self.body_jobs();
         let living: HashSet<String> = {
@@ -1894,17 +1918,7 @@ impl App {
                 let now = now_ms();
                 let keep = now - st.rules.settle_keep_ms;
                 st.settles.retain(|_, at| *at >= keep);
-                let dead: Vec<(String, Option<String>)> = st
-                    .actors
-                    .iter()
-                    .filter(|(id, a)| {
-                        a.back.is_none()
-                            && st.life.opponent.as_deref() != Some(id.as_str())
-                            && !a.job.as_ref().is_some_and(|j| living.contains(j))
-                            && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
-                    })
-                    .map(|(id, a)| (id.clone(), a.job.clone()))
-                    .collect();
+                let dead = st.orphans(&living, now);
                 for (aid, job) in &dead {
                     let job = job.clone().unwrap_or_default();
                     st.drop_job(aid, &job, Reply::Deny(Code::JobGone), None, now, out);

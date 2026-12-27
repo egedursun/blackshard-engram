@@ -69,35 +69,93 @@ impl Stage {
         let Some(n) = work::index(name) else { return };
         let before = self.life.worked[n];
         let after = work::worked_after(name, before, ran_ms);
+        self.life.kept[n] = 0;
         if after != before {
             self.life.worked[n] = after;
             out.life.push(LifeWrite::Worked { chore: name, ms: after });
         }
     }
 
+    fn life_ran_ms(&self, ran: i64) -> u64 {
+        u64::try_from(ran.max(0)).unwrap_or(0) * 1000 / self.rules.life_pace_permille.max(1)
+    }
+
+    fn robot_ran_ms(&self, ran: i64) -> u64 {
+        u64::try_from(ran.max(0)).unwrap_or(0) * 1000 / self.rules.pace_permille.max(1)
+    }
+
     pub(crate) fn chore_cut(&mut self, name: &'static str, ran: i64, out: &mut Out) {
-        let ran_ms = u64::try_from(ran.max(0)).unwrap_or(0) * 1000 / self.rules.life_pace_permille.max(1);
+        let ran_ms = self.life_ran_ms(ran);
         self.chore_ran(name, ran_ms, out);
     }
 
     pub(crate) fn chore_done(&mut self, name: &str) {
         if let Some(n) = work::index(name) {
             self.life.worked[n] = 0;
+            self.life.kept[n] = 0;
         }
     }
 
-    pub(crate) fn errand_cut(&mut self, aid: &str, now: i64, out: &mut Out) {
+    pub(crate) fn errand_cut(&mut self, aid: &str, now: i64, out: &mut Out) -> bool {
         let Some(at) = self.life.errands.iter().position(|e| e.aid == aid) else {
-            return;
+            return false;
         };
         let e = self.life.errands.remove(at);
         if let Errand::Working { start, .. } = e.phase {
-            let ran_ms = u64::try_from((now - start).max(0)).unwrap_or(0) * 1000 / self.rules.pace_permille.max(1);
+            let ran_ms = self.robot_ran_ms(now - start);
             self.chore_ran(e.kind.name, ran_ms, out);
             self.errand_told(&e, "cut", now, out);
+            true
         } else {
             self.errand_told(&e, "cancelled", now, out);
+            false
         }
+    }
+
+    pub(crate) fn errand_owns(&self, aid: &str, now: i64) -> bool {
+        let grace = i64::try_from(self.rules.body_sweep_every_ms).unwrap_or(i64::MAX);
+        self.life.errands.iter().any(|e| {
+            let due = match e.phase {
+                Errand::Walking { arrive } => arrive,
+                Errand::Working { end, .. } => end,
+            };
+            e.aid == aid && now <= due.saturating_add(grace)
+        })
+    }
+
+    fn chore_runs(&self, now: i64) -> Vec<(&'static str, u64)> {
+        let mut runs = Vec::new();
+        if let Some(act) = self.life.running.as_ref().filter(|a| work::is_chore(a.kind.name)) {
+            if let super::life::Phase::Running { start, .. } = act.phase {
+                runs.push((act.kind.name, self.life_ran_ms(now - start)));
+            }
+        }
+        for e in &self.life.errands {
+            if let Errand::Working { start, .. } = e.phase {
+                runs.push((e.kind.name, self.robot_ran_ms(now - start)));
+            }
+        }
+        runs
+    }
+
+    pub(crate) fn chores_keep(&mut self, now: i64, out: &mut Out) {
+        for (name, ran_ms) in self.chore_runs(now) {
+            let Some(n) = work::index(name) else { continue };
+            let before = self.life.worked[n];
+            let ms = work::worked_after(name, before, ran_ms);
+            if ms > before && ms > self.life.kept[n] {
+                self.life.kept[n] = ms;
+                out.life.push(LifeWrite::Worked { chore: name, ms });
+            }
+        }
+    }
+
+    pub(crate) fn life_shutdown(&mut self, now: i64, out: &mut Out) {
+        let aids: Vec<String> = self.life.errands.iter().map(|e| e.aid.clone()).collect();
+        for aid in aids {
+            self.errand_cut(&aid, now, out);
+        }
+        self.chores_keep(now, out);
     }
 
     pub(crate) fn errand_by(&mut self, aid: &str, job: &str, source: &str, out: &mut Out) {
@@ -477,6 +535,168 @@ mod tests {
         assert_eq!(out.life, [LifeWrite::Chore("sweep")]);
         assert!(st.life.errands.is_empty());
         assert!(st.actors.get(&aid).is_some_and(|a| a.back.is_some()), "the robot heads home");
+    }
+
+    fn working(st: &mut Stage, name: &str) -> (String, AnimationStart) {
+        let aid = st.robot_chore(life::kind(name).unwrap(), 0, true, &mut Out::default()).unwrap();
+        let arrive = st
+            .life
+            .errands
+            .iter()
+            .find_map(|e| match e.phase {
+                Errand::Walking { arrive } if e.aid == aid => Some(arrive),
+                _ => None,
+            })
+            .unwrap();
+        let mut out = Out::default();
+        st.errands_tick(arrive, true, &mut out);
+        let a = started(&out, &aid, name);
+        (aid, a)
+    }
+
+    fn rows_of(out: &Out) -> Vec<ErrandRow> {
+        out.life
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Errand(r) => Some((**r).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_sweep_keeps_every_actor_doing_live_work_and_lists_only_the_truly_orphaned_ones() {
+        let mut st = stage();
+        let mut out = Out::default();
+        let walking = st.robot_chore(life::kind("dishes").unwrap(), 0, true, &mut out).unwrap();
+        let working = st.robot_chore(life::kind("trash").unwrap(), 0, true, &mut out).unwrap();
+        let stuck = st.robot_chore(life::kind("wipe_table").unwrap(), 0, true, &mut out).unwrap();
+        let now = 500_000;
+        for e in st.life.errands.iter_mut() {
+            e.phase = if e.aid == walking {
+                Errand::Walking { arrive: now + 1_000 }
+            } else if e.aid == working {
+                Errand::Working {
+                    start: now - 1_000,
+                    end: now + 30_000,
+                }
+            } else {
+                Errand::Working { start: 0, end: 1_000 }
+            };
+        }
+        for n in 0..6 {
+            st.robot_out(&format!("robot:live-{n}"), &format!("live-{n}"), None, 0, true, &mut out).unwrap();
+        }
+        st.robot_out("robot:gone", "gone", None, 0, true, &mut out).unwrap();
+        let lift_live = st.robot_out("robot:lift-live", "lift-live", None, 0, true, &mut out).unwrap();
+        let lift_gone = st.robot_out("robot:lift-gone", "lift-gone", None, 0, true, &mut out).unwrap();
+        assert!(lift_live.fetched && lift_gone.fetched, "these two come up a lift");
+        st.robot_out("robot:opponent-1", "duel", None, 0, true, &mut out).unwrap();
+        st.actors.get_mut("robot:opponent-1").unwrap().job = None;
+        st.life.opponent = Some("robot:opponent-1".into());
+        st.robot_out("robot:home", "home", None, 0, true, &mut out).unwrap();
+        st.robot_home("robot:home", false, true, 0, &mut out);
+        let agent = st.actors.get_mut(crate::rules::AGENT).unwrap();
+        agent.job = Some("chat-gone".into());
+        agent.copy = Some(0);
+        let at = agent.at;
+        let mut queued = super::super::Actor::new(false, at);
+        queued.job = Some("queue-gone".into());
+        queued.queued = Some("orb_cabinet");
+        st.actors.insert("visitor:queued".into(), queued);
+        let mut waiting = super::super::Actor::new(false, at);
+        waiting.job = Some("queue-live".into());
+        waiting.queued = Some("orb_cabinet");
+        st.actors.insert("visitor:waiting".into(), waiting);
+        let mut idle = super::super::Actor::new(false, at);
+        idle.job = Some("idle-gone".into());
+        st.actors.insert("visitor:idle".into(), idle);
+        let living: std::collections::HashSet<String> = (0..6)
+            .map(|n| format!("live-{n}"))
+            .chain(["lift-live", "queue-live"].map(String::from))
+            .collect();
+        let swept: Vec<String> = st.orphans(&living, now).into_iter().map(|(id, _)| id).collect();
+        let mut gone = vec![
+            crate::rules::AGENT.to_string(),
+            "robot:gone".into(),
+            "robot:lift-gone".into(),
+            stuck.clone(),
+            "visitor:queued".into(),
+        ];
+        gone.sort();
+        assert_eq!(
+            swept, gone,
+            "a chore robot walking or working is never an orphan of a finished chat; only a stuck one is"
+        );
+        assert!(!swept.contains(&walking) && !swept.contains(&working));
+        let late = 1_000 + crate::rules::RULES.body_sweep_every_ms as i64;
+        assert!(
+            st.orphans(&living, late).iter().all(|(id, _)| *id != stuck),
+            "a chore only just due is not stuck yet"
+        );
+    }
+
+    #[test]
+    fn a_robot_sent_home_midway_is_credited_its_loop_and_its_move_is_cut_not_finished() {
+        let mut st = stage();
+        let (aid, a) = working(&mut st, "dishes");
+        let mut out = Out::default();
+        st.robot_home(&aid, false, true, a.start + st.scaled(20_000), &mut out);
+        assert_eq!(
+            out.life.iter().find(|w| matches!(w, LifeWrite::Worked { .. })),
+            Some(&LifeWrite::Worked {
+                chore: "dishes",
+                ms: 20_000 - 2_200
+            }),
+            "the loop that ran counts, the enter does not"
+        );
+        assert!(
+            out.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::AnimationStop(s) if s.actor == aid && s.animation == "dishes" && s.cut)),
+            "the screen sees the move cut, not played out"
+        );
+        assert_eq!(st.life.worked[dishes()], 17_800);
+        let (aid, a) = working(&mut st, "trash");
+        let mut out = Out::default();
+        st.errands_tick(a.start + a.first_cycle_ms, true, &mut out);
+        assert!(out
+            .events
+            .iter()
+            .any(|e| matches!(e, ServerEvent::AnimationStop(s) if s.actor == aid && s.animation == "trash" && !s.cut)));
+    }
+
+    #[test]
+    fn running_chores_keep_their_progress_while_they_run_and_a_shutdown_stores_it_with_a_cut_row() {
+        let mut st = stage();
+        let (aid, a) = working(&mut st, "dishes");
+        st.errand_by(&aid, "job-1", "chat", &mut Out::default());
+        let mut out = Out::default();
+        st.chores_keep(a.start + st.scaled(10_000), &mut out);
+        assert_eq!(out.life, [LifeWrite::Worked { chore: "dishes", ms: 7_800 }]);
+        assert_eq!(st.life.worked[dishes()], 0, "the plan of the running move is unchanged");
+        let mut again = Out::default();
+        st.chores_keep(a.start + st.scaled(10_000), &mut again);
+        assert!(again.life.is_empty(), "the same progress is not written twice");
+        let mut out = Out::default();
+        st.life_shutdown(a.start + st.scaled(30_000), &mut out);
+        assert!(out.life.contains(&LifeWrite::Worked { chore: "dishes", ms: 27_800 }), "{:?}", out.life);
+        let rows = rows_of(&out);
+        assert_eq!(rows.iter().map(|r| r.status).collect::<Vec<_>>(), ["cut"]);
+        let result: serde_json::Value = serde_json::from_str(rows[0].result.as_deref().unwrap()).unwrap();
+        assert_eq!(result["work"], serde_json::json!({ "done_ms": 27_800, "left_ms": 30_000 }));
+        assert!(st.life.errands.is_empty());
+        let mut st = living();
+        let mut out = Out::default();
+        ask(&mut st, "dishes", 1_000, &mut out);
+        let fresh = started(&out, crate::rules::AGENT, "dishes");
+        let mut out = Out::default();
+        st.life_shutdown(fresh.start + 12_200, &mut out);
+        assert_eq!(
+            out.life,
+            [LifeWrite::Worked { chore: "dishes", ms: 10_000 }],
+            "the engram's own chore keeps its progress too"
+        );
     }
 
     #[test]
