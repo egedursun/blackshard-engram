@@ -93,7 +93,7 @@ With no work to do, the engram passes the time. Every few minutes (1 to 3 by def
 
 ### Drinks and drunkenness
 
-Drinks the engram asks for itself (from the bar, the wine corner or with a cigar) can make it tipsy, drunk or blind drunk. Pastimes the world picks never do. Each level wears off one step 15 minutes after the last drink, and the only effects are a slower walk (5% per level) and a line in what the engram is told about itself, such as "I am tipsy."
+Drinks from the bar, the wine corner or with a cigar can make the engram tipsy, drunk or blind drunk, whether it asked for them itself or the world picked them as a pastime. Each level wears off one step 15 minutes after the last drink, and the only effects are a slower walk (5% per level) and a line in what the engram is told about itself, such as "I am tipsy."
 
 ### Waking and quiet hours
 
