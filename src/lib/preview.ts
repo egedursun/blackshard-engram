@@ -1737,7 +1737,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return forced > 0 ? forced : chatSessions.filter((s) => s.unread).length;
     }
     case "chat_empty_session":
-      return chatSessions.find((s) => s.messageCount === 0 && !s.speaker) ?? null;
+      return chatSessions.find((s) => s.messageCount === 0 && !s.speaker && !s.thread && !s.room) ?? null;
     case "chat_create_session": {
       const session: ChatSession = { id: Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32), title: "Yeni sohbet", createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0, preview: null, speaker: null, speakerSource: null, proactive: false, connection: false, unread: false, thread: null, peer: null };
       chatSessions = [session, ...chatSessions];
