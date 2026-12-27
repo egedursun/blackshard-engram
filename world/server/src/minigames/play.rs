@@ -553,7 +553,7 @@ impl App {
             params![
                 game.world,
                 format!("{}_{}", super::TOOL, game.kind.as_str()),
-                crate::rules::SELF_SOURCE,
+                crate::protocol::JobKind::Game.as_str(),
                 crate::db::pack(&input.to_string()),
                 crate::db::pack(&result.to_string()),
                 started,

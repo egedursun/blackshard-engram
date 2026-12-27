@@ -419,8 +419,21 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
         ended["event"]["status"], "done",
         "a game that is over ends its sitting like a finished pastime: {ended}"
     );
-    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == crate::life::BOARD_GAME).unwrap();
-    assert_eq!(row.status, "done");
+    let world = sc.world;
+    eventually("the game is logged", || sc.w.activity(world).iter().any(|a| a.name == "game_chess")).await;
+    let logged = sc.w.activity(sc.world);
+    assert!(
+        logged.iter().all(|a| a.name != crate::life::BOARD_GAME),
+        "the sitting is part of the game, not a row of its own"
+    );
+    let games: Vec<_> = logged.iter().filter(|a| a.name == "game_chess").collect();
+    assert_eq!(games.len(), 1, "one finished game, one row");
+    assert_eq!((games[0].status.as_str(), games[0].source.as_str()), ("done", "game"));
+    let (_, page) = call(&sc, reqwest::Method::GET, "/api/activity", None).await;
+    assert!(
+        page["records"].as_array().unwrap().iter().any(|r| r["name"] == "game_chess"),
+        "the game shows in the default log, not hidden among the pastimes it chose itself: {page}"
+    );
     assert!(
         crate::living::parse_requests(&json!({ "activities": [{ "type": crate::life::BOARD_GAME }] }), &crate::rules::RULES).is_err(),
         "the staged sitting is not a pastime the engram can ask for"
