@@ -498,7 +498,7 @@ pub fn start_activity(conn: &Connection, a: &NewActivity) -> Sql<bool> {
 
 pub fn end_activity(conn: &Connection, job_id: &str, call_id: &str, status: &str, result: &str) -> Sql<bool> {
     let changed = conn.execute(
-        "UPDATE activity_log SET status = CASE WHEN status IN ('denied', 'declined') AND ?3 = 'cancelled' THEN status ELSE ?3 END, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
+        "UPDATE activity_log SET status = CASE WHEN status IN ('denied', 'declined') THEN status ELSE ?3 END, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
         params![job_id, call_id, status, pack(result), now_ms()],
     )?;
     if changed == 1 {
