@@ -710,10 +710,11 @@ pub const DRESS_ORDER: [&str; 15] = [
     "shoes",
     HAIR,
     BEARD,
-    "extra",
+    EXTRA,
     "head",
     "eyewear",
 ];
+pub const EXTRA: &str = "extra";
 pub const BODIES: [Named; 2] = [
     Named {
         id: "female",
