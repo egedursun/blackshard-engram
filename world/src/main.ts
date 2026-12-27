@@ -40,7 +40,7 @@ import { Bus } from "./live/bus";
 import { honourMotion, storeOf } from "./live/motion";
 import { LiveState } from "./live/state";
 import { WorldViewModel } from "./live/view";
-import { GAME_CANVAS_EVENT, watchVisibility, type GameCanvas } from "./live/visibility";
+import { GAME_CANVAS_EVENT, watchFocus, watchVisibility, type GameCanvas } from "./live/visibility";
 import { liveMode } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
@@ -609,6 +609,10 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
   const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats }, game: { ...gameScreen.stats } });
+  const memory = (hook.memory ??= { geometries: 0, textures: 0, programs: 0 });
+  memory.geometries = stage.renderer.info.memory.geometries;
+  memory.textures = stage.renderer.info.memory.textures;
+  memory.programs = stage.renderer.info.programs?.length ?? 0;
   if (live && cast && world) {
     if (gpu) hook.gpu = gpu.gpu(primed);
     hook.live = { serverTime: bus.clock.now(), t: live.time(), offset: bus.clock.offset, seq: bus.seq, gaps: bus.gaps, snapshots: live.snapshots, events: live.events, open: live.world?.open ?? null, serving: live.serving, socket: bus.state };
@@ -632,6 +636,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
 }
 
 watchVisibility(document, (v) => loop.setShown(v));
+watchFocus(document, (f) => loop.setFocused(f));
 if (opts.frozenAt === null) loop.next();
 else {
   render();

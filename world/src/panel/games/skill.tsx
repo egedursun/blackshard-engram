@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import type { GameView } from "../../protocol";
+import { BrandLoader } from "../../ui/brand-loader";
 import { Disclosure } from "../../ui/disclosure";
 import { type GameWords } from "./words";
 
@@ -10,6 +11,16 @@ const DartsPane = lazy(() => import("./aim/darts-pane").then((m) => ({ default: 
 const ArcheryPane = lazy(() => import("./aim/archery-pane").then((m) => ({ default: m.ArcheryPane })));
 const PoolPane = lazy(() => import("./pool/PoolPane"));
 const BowlingPane = lazy(() => import("./bowling/BowlingPane"));
+
+const LOADING: Record<string, string> = { darts: "h-[360px]", archery: "h-[360px]", pool: "mt-1 h-[420px]", bowling: "mt-1 h-[420px]" };
+
+function Loading({ kind, w }: { kind: string; w: GameWords }) {
+  return (
+    <div data-skill-loading={kind} className={`grid w-full place-items-center rounded-xl bg-black/30 ring-1 ring-border ${LOADING[kind] ?? "h-[360px]"}`}>
+      <BrandLoader label={w.loadingGame} />
+    </div>
+  );
+}
 
 function Rules({ kind, w }: { kind: string; w: GameWords }) {
   return (
@@ -34,7 +45,7 @@ export function SkillPane({ game, w, name }: Props) {
   if (!body) return null;
   return (
     <>
-      <Suspense fallback={null}>{body}</Suspense>
+      <Suspense fallback={<Loading kind={game.kind} w={w} />}>{body}</Suspense>
       <Rules kind={game.kind} w={w} />
     </>
   );

@@ -42,6 +42,71 @@ describe("the shader primer", () => {
     expect([hidden.visible, a.visible, b.visible, off.visible, a.frustumCulled, rig.visible, scene.visible]).toEqual([false, true, true, false, true, true, true]);
   });
 
+  it("hides only the siblings along the chunk's path, never walking the rest of the scene", () => {
+    const scene = new THREE.Scene();
+    const far = new THREE.Group();
+    const deep = Array.from({ length: 500 }, (_, i) => box(new THREE.MeshBasicMaterial(), `deep${i}`));
+    far.add(...deep);
+    let writes = 0;
+    for (const d of deep) {
+      let v = true;
+      Object.defineProperty(d, "visible", {
+        get: () => v,
+        set: (x: boolean) => {
+          writes++;
+          v = x;
+        },
+      });
+    }
+    const near = new THREE.Group();
+    const a = box(new THREE.MeshBasicMaterial(), "a");
+    near.add(a, box(new THREE.MeshBasicMaterial(), "sibling"));
+    scene.add(far, near, new THREE.AmbientLight());
+    const out = only(scene, [a], () => {
+      const seen: string[] = [];
+      scene.traverseVisible((o) => {
+        if ((o as THREE.Mesh).isMesh) seen.push(o.name);
+      });
+      return seen;
+    });
+    expect(out).toEqual(["a"]);
+    expect(writes).toBe(0);
+    expect(far.visible).toBe(true);
+  });
+
+  it("compiles a whole chunk with one call, so the scene's lights are gathered once per chunk", async () => {
+    const scene = new THREE.Scene();
+    const parts = Array.from({ length: 40 }, (_, i) => box(new THREE.MeshBasicMaterial(), `p${i}`));
+    scene.add(...parts);
+    const calls: number[] = [];
+    const renderer = {
+      compileAsync: (o: THREE.Object3D) => {
+        calls.push(o.children.length);
+        return Promise.resolve(o);
+      },
+      render: () => {},
+      getViewport: (v: THREE.Vector4) => v,
+      setViewport: () => {},
+      getScissor: (v: THREE.Vector4) => v,
+      setScissor: () => {},
+      getScissorTest: () => false,
+      setScissorTest: () => {},
+    } as unknown as ConstructorParameters<typeof Primer>[0];
+    const clock = { t: 0 };
+    const p = new Primer(renderer, scene, new THREE.PerspectiveCamera(), () => clock.t);
+    p.load(drawn(scene));
+    for (let i = 0; i < 200 && !p.finished; i++) {
+      clock.t += 16;
+      p.step();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(p.finished).toBe(true);
+    expect(calls.reduce((a, b) => a + b, 0)).toBe(40);
+    expect(calls.length).toBeLessThan(40);
+    expect(parts.every((x) => x.parent === scene)).toBe(true);
+  });
+
   it("primes one object per material and shape, so a thousand copies cost one draw", () => {
     const scene = new THREE.Scene();
     const shared = new THREE.MeshStandardMaterial();
@@ -59,7 +124,9 @@ describe("the shader primer", () => {
     const draws: string[][] = [];
     const renderer = {
       compileAsync: (o: THREE.Object3D) => {
-        compiled.push(o.name);
+        o.traverse((x) => {
+          if ((x as THREE.Mesh).isMesh) compiled.push(x.name);
+        });
         return Promise.resolve(o);
       },
       render: (s: THREE.Scene) => {

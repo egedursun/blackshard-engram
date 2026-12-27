@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { FrameLoop, YIELD } from "../src/scene/loop";
-import { WINDOW_EVENT, watchVisibility } from "../src/live/visibility";
+import { BLURRED, FrameLoop, YIELD } from "../src/scene/loop";
+import { WINDOW_EVENT, watchFocus, watchVisibility } from "../src/live/visibility";
 
 function rig() {
   const asked: (() => void)[] = [];
@@ -152,5 +152,63 @@ describe("the house yields the frame to a 3D game pane", () => {
     expect(main).toContain("GAME_CANVAS_EVENT");
     const host = readFileSync(join(__dirname, "..", "src", "panel", "games", "skill3d", "host.ts"), "utf8");
     expect(host).toContain("GAME_CANVAS_EVENT");
+  });
+});
+
+describe("the house slows down while its window is in the background", () => {
+  it("draws on a timer of about two frames while blurred and goes back to every frame once focused", () => {
+    const asked: (() => void)[] = [];
+    const waits: { f: () => void; ms: number }[] = [];
+    let ticks = 0;
+    const loop: FrameLoop = new FrameLoop(
+      (f) => asked.push(f),
+      () => {
+        ticks++;
+        loop.next();
+      },
+      () => {},
+      (f, ms) => {
+        waits.push({ f, ms });
+        return waits.length;
+      },
+      () => {},
+    );
+    const run = (n: number) => {
+      for (let i = 0; i < n && asked.length; i++) asked.shift()!();
+    };
+    loop.next();
+    run(3);
+    expect(ticks).toBe(3);
+    expect(waits).toHaveLength(0);
+    loop.setFocused(false);
+    expect(loop.blurred).toBe(true);
+    run(3);
+    expect(ticks).toBe(4);
+    expect(asked).toHaveLength(0);
+    expect(waits.map((w) => w.ms)).toEqual([BLURRED.frameMs]);
+    waits.shift()!.f();
+    run(1);
+    expect(ticks).toBe(5);
+    expect(waits).toHaveLength(1);
+    loop.setFocused(true);
+    waits.shift()!.f();
+    run(10);
+    expect(ticks).toBe(15);
+    expect(waits).toHaveLength(0);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("follows the window's focus from the start and on blur and focus", () => {
+    const win = new EventTarget();
+    const doc = { defaultView: win, hasFocus: () => false } as unknown as Document;
+    const seen: boolean[] = [];
+    const stop = watchFocus(doc, (f) => seen.push(f));
+    win.dispatchEvent(new Event("focus"));
+    win.dispatchEvent(new Event("blur"));
+    stop();
+    win.dispatchEvent(new Event("focus"));
+    expect(seen).toEqual([false, true, false]);
+    const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
+    expect(main).toMatch(/watchFocus\(document, \(f\) => loop\.setFocused\(f\)\)/);
   });
 });

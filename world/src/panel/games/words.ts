@@ -24,6 +24,7 @@ const tr = {
   seriesGames: "Oyunlar",
   seriesPoints: "Puan",
   rulesLabel: "Kurallar",
+  loadingGame: "Oyun yükleniyor…",
   rules: {
     darts: "301 ya da 501'den başlarsın; her turda 3 dart atarsın ve vurduğun puan kalanından düşer. Bitirmek için son dart bir ikili halkaya ya da iç boğaya (50) düşmeli. Sıfırın altına inen, 1 bırakan ya da çift dışında sıfıra inen tur sayılmaz (bust) ve kalan, turdan önceki haline döner. Üçlü halka sayıyı üçe, dış halka ikiye katlar; iç boğa 50, dış boğa 25. Atış: fareyi gezdirerek nişan al, basılı tut ve güç göstergesi yeşil bölgedeyken bırak. Uzun tutunca el daha çok titrer; erken bırakılan dart yavaş gider ve alçalır, geç bırakılan hızlı gider ve yükselir.",
     pool: "8 top, WPA kuralları. Açıştan sonra masa açıktır; açış dışındaki ilk kurallı sokuş grubunu belirler: düz (1–7) ya da çizgili (9–15). Kendi grubundan top soktuğun sürece sıra sende kalır. Beyazı sokmak, hiçbir topa değmemek, önce rakip gruba vurmak ya da temastan sonra hiçbir topun banda gitmemesi fauldür; rakip beyazı masada istediği yere koyar. Grubunu temizleyip 8'i söylediğin cebe sokan kazanır; 8'i erken, başka cebe ya da beyazla birlikte sokan kaybeder.",
@@ -220,6 +221,7 @@ const en: typeof tr = {
   seriesGames: "Games",
   seriesPoints: "Points",
   rulesLabel: "Rules",
+  loadingGame: "Loading the game…",
   rules: {
     darts: "You start on 301 or 501; each visit is 3 darts and what you hit comes off what's left. To finish, the last dart must land in a double or the inner bull (50). A visit that goes below zero, leaves 1, or reaches zero on anything but a double doesn't count (bust) and the score goes back to where the visit began. The treble ring counts the number three times and the outer ring twice; the inner bull is 50 and the outer bull 25. To throw: move the mouse to aim, hold, and release while the power meter is in the green. The longer you hold, the more the hand shakes; released early the dart is slow and drops, released late it is fast and rises.",
     pool: "8-ball, WPA rules. The table is open after the break; the first legal pot after the break sets your group: solids (1–7) or stripes (9–15). You keep the turn while you pot your own group. Potting the cue ball, hitting nothing, hitting the other group first, or no ball reaching a cushion after contact is a foul, and the opponent places the cue ball anywhere on the table. Clear your group and pot the 8 in the pocket you called to win; potting the 8 early, in another pocket or with the cue ball loses.",

@@ -158,9 +158,10 @@ function workTool(spot: Spot, f: Frame, t: number): Tool {
   return { base, dir: norm(sub3(top, base)), side: local(f, [1, 0, 0]) };
 }
 
-function placeMop(f: Frame, tool: Tool, gripL: number, wR: number): void {
-  hold(f, "L", along(tool, gripL), 1, { wrist: [0, 0, -0.2] });
-  if (wR > 0) hold(f, "R", wR >= 1 ? along(tool, MOP.gripR) : lerp(rest(f, "R"), along(tool, MOP.gripR), smooth(wR)), 1, { wrist: [0, 0, 0.2] });
+function placeMop(f: Frame, tool: Tool, gripL: number, wR: number, slide = 0): void {
+  hold(f, "L", along(tool, gripL - slide), 1, { wrist: [0, 0, -0.2] });
+  const gripR = MOP.gripR - slide;
+  if (wR > 0) hold(f, "R", wR >= 1 ? along(tool, gripR) : lerp(rest(f, "R"), along(tool, gripR), smooth(wR)), 1, { wrist: [0, 0, 0.2] });
 }
 
 function lerp(a: [number, number, number], b: [number, number, number], k: number): [number, number, number] {
@@ -170,7 +171,7 @@ function lerp(a: [number, number, number], b: [number, number, number], k: numbe
 function workFrame(spot: Spot, t: number): Frame {
   const f = workBody(spot, t);
   const tool = workTool(spot, f, t);
-  placeMop(f, tool, MOP.gripL, 1);
+  placeMop(f, tool, MOP.gripL, 1, beatOf(spot, t).y - MOP.floor);
   f.held = [toolHeld("chore_mop", tool, f.heading), toolHeld("chore_bucket", bucketFloor(spot), f.heading)];
   return f;
 }

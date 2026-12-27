@@ -13142,8 +13142,8 @@
      "has": "function NeedIcon"
     },
     {
-     "at": "src/ui/status-card.tsx:37",
-     "has": "export function Needs"
+     "at": "src/ui/status-card.tsx:47",
+     "has": "Needs = memo(function Needs("
     },
     {
      "at": "src/presence/store.ts:52",
