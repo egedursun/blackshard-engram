@@ -18,6 +18,7 @@ import { cue, cueDart, preloadDarts } from "./sounds";
 import { publishPlaying } from "../skill3d/playing";
 import { amplitude, makeSway } from "./sway";
 import { ImpactLayer, projectTo, useImpacts, type Impact } from "../skill3d/impact";
+import { HudFrame } from "../skill3d/hud-frame";
 import { num, useAimWords, type AimWords } from "./words";
 
 type Thrown = DartView & { by: "owner" | "engram"; visit: number; bust: boolean; index: number; last: boolean; slot: number };
@@ -504,52 +505,63 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
         />
-        <div data-darts-score className="pointer-events-none absolute top-2.5 left-2.5">
-          <span className={cn(CHIP, "gap-2 px-2.5 py-1.5")}>
-            <span className={cn("size-2.5 shrink-0", thrower === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
-            <span className="text-white/80">{thrower === "owner" ? w.you : name}</span>
-            <span className="text-white/60">{w.left}</span>
-            <b className="text-xl leading-none font-bold tabular-nums">{thrower === "owner" ? st.left.owner : st.left.engram}</b>
-          </span>
-        </div>
-        {route && route.length > 0 && (
-          <div className="pointer-events-none absolute top-2.5 right-2.5" data-checkout={route === theirRoute ? "engram" : "owner"}>
-            <span className={cn(CHIP, "px-2.5 py-1.5 text-xs ring-2", route === theirRoute ? "ring-dart-flight-them/70" : "animate-think ring-dart-flight/70")}>
-              <span className="text-white/75">{route === theirRoute ? fillIn(w.onFinish, { name }) : w.checkout}</span>
-              <b className={cn("font-mono text-sm", route === theirRoute ? "text-dart-flight-them" : "text-dart-flight")}>{route.join(" · ")}</b>
-            </span>
-          </div>
-        )}
-        {timing && (
-          <div key={timing.key} data-timing={timing.good ? "good" : "off"} className="pointer-events-none absolute bottom-12 left-2.5">
-            <span className={cn(CHIP, "animate-land-in px-2.5 py-1 text-xs font-semibold motion-reduce:animate-none", timing.good ? "text-success ring-success/60" : "text-warning ring-warning/60")}>{timing.text}</span>
-          </div>
-        )}
         <ImpactLayer marks={marks} slots={impacts.slots} />
-        {bust && <Callout text={w.bustTitle} sub={w.bustSub} tone="warn" big at="top-1/3" />}
-        {aiming && <PowerMeter kind="darts" sweet={DART_INPUT.sweet} meter={meter} live />}
-        <div data-visit className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
-          {[0, 1, 2].map((i) => {
-            const h = visitHits[i];
-            return (
-              <span key={i} data-slot={i} className={cn("min-w-[4.5rem] px-2 py-1 text-center font-mono text-sm font-semibold ring-1", h ? (visitBy === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15", h && i === visitHits.length - 1 && "outline-2 outline-offset-1 outline-warning/70")}>
-                {h ? `${label(h, w)} · ${h.points}` : "–"}
-              </span>
-            );
-          })}
-          {visitHits.length > 0 && (
-            <span data-visit-total className={cn("px-2 py-1 text-sm font-bold tabular-nums", visitBy === "owner" ? "text-dart-flight" : "text-dart-flight-them")}>
-              {fillIn(w.visitTotal, { n: visitHits.reduce((a, h) => a + h.points, 0) })}
+        <HudFrame
+          topLeft={
+            <span data-darts-score className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")} title={`${thrower === "owner" ? w.you : name} · ${w.left} ${thrower === "owner" ? st.left.owner : st.left.engram}`}>
+              <span className={cn("size-2.5 shrink-0", thrower === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
+              <span className="min-w-0 truncate text-white/80">{thrower === "owner" ? w.you : name}</span>
+              <span className="shrink-0 text-white/60">{w.left}</span>
+              <b className="shrink-0 text-xl leading-none font-bold tabular-nums">{thrower === "owner" ? st.left.owner : st.left.engram}</b>
             </span>
-          )}
-        </div>
-        {!yourTurn && live && game.thinking && !watching && (
-          <div className="pointer-events-none absolute inset-x-0 top-1/2 flex justify-center">
-            <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
-          </div>
-        )}
-        {watching && <SkipButton onSkip={skip} label={fillIn(w.skipLabel, { name })} />}
-        {aiming && !charging && hint.open && <HintCard kind="darts" onDone={hint.done} />}
+          }
+          sub={
+            <>
+              {route && route.length > 0 && (
+                <span data-checkout={route === theirRoute ? "engram" : "owner"} title={`${route === theirRoute ? name : w.you} · ${w.onFinish} ${route.join(" · ")}`} className={cn(CHIP, "max-w-full min-w-0 px-2.5 py-1 text-xs ring-2", route === theirRoute ? "ring-dart-flight-them/70" : "animate-think ring-dart-flight/70")}>
+                  <span className={cn("size-2.5 shrink-0", route === theirRoute ? "bg-dart-flight-them" : "bg-dart-flight")} />
+                  <span className="shrink-0 text-white/75">{w.onFinish}</span>
+                  <b className={cn("min-w-0 truncate font-mono text-sm", route === theirRoute ? "text-dart-flight-them" : "text-dart-flight")}>{route.join(" · ")}</b>
+                </span>
+              )}
+              {!yourTurn && live && game.thinking && !watching && (
+                <span className={cn(CHIP, "max-w-full min-w-0 text-dart-flight-them")} title={fillIn(w.thinking, { name })}>
+                  <span className="min-w-0 truncate">{fillIn(w.thinking, { name })}</span>
+                </span>
+              )}
+              {timing && (
+                <span key={timing.key} data-timing={timing.good ? "good" : "off"} className={cn(CHIP, "max-w-full min-w-0 animate-land-in px-2.5 py-1 text-xs font-semibold motion-reduce:animate-none", timing.good ? "text-success ring-success/60" : "text-warning ring-warning/60")}>
+                  <span className="min-w-0 truncate">{timing.text}</span>
+                </span>
+              )}
+            </>
+          }
+          center={
+            <>
+              {bust && <Callout text={w.bustTitle} sub={w.bustSub} tone="warn" big />}
+              {aiming && !charging && hint.open && <HintCard kind="darts" onDone={hint.done} />}
+            </>
+          }
+          side={aiming && <PowerMeter kind="darts" sweet={DART_INPUT.sweet} meter={meter} live />}
+          bottomLeft={
+            <div data-visit className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">
+              {[0, 1, 2].map((i) => {
+                const h = visitHits[i];
+                return (
+                  <span key={i} data-slot={i} className={cn("min-w-14 px-1.5 py-0.5 text-center font-mono text-xs font-semibold ring-1", h ? (visitBy === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15", h && i === visitHits.length - 1 && "outline-2 outline-offset-1 outline-warning/70")}>
+                    {h ? `${label(h, w)} · ${h.points}` : "–"}
+                  </span>
+                );
+              })}
+              {visitHits.length > 0 && (
+                <span data-visit-total className={cn("px-1 py-0.5 text-sm font-bold tabular-nums", visitBy === "owner" ? "text-dart-flight" : "text-dart-flight-them")}>
+                  {fillIn(w.visitTotal, { n: visitHits.reduce((a, h) => a + h.points, 0) })}
+                </span>
+              )}
+            </div>
+          }
+          bottomRight={watching && <SkipButton onSkip={skip} label={fillIn(w.skipLabel, { name })} />}
+        />
         <p ref={liveText} aria-live="polite" className="sr-only" />
       </div>
       {over && lastVisit && !lastVisit.bust && winner && (

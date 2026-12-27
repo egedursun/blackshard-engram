@@ -45,7 +45,7 @@ A single-storey station of 21 rooms in five rows, close to square, with a 2.84 m
 | Greenhouse | A gabled glass greenhouse in the south row, empty for now |
 | Spa center | In the south row, empty for now |
 
-The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, an indoor garden court with lawns, trees, a fountain and benches, and four lounge corners at the east end, furnished with plants and club chairs until the rooms planned for them arrive. Outside the glass, the planet turns with the day and wears the season. The window strip along the north and west walls looks out on a slowly turning sky: a soft nebula in violet, cyan and pink, twinkling stars, a distant ringed gas giant and a spiral galaxy pass the panes, a shooting star crosses every few minutes and now and then a far-off ship drifts by.
+The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, an indoor garden court with lawns, trees, a fountain and benches, and four lounge corners at the east end, furnished with plants and club chairs until the rooms planned for them arrive. Outside the glass, the planet turns with the day and wears the season. The window strip along the north and west walls looks out on a slowly turning sky: a nebula in violet, cyan and pink fills every pane, the stars twinkle in several colours, and a procession of planets, moons, ringed giants and spiral galaxies passes the panes, so the large windows always show at least one of them; a shooting star crosses every few minutes and now and then a far-off ship drifts by.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="The whole house from above" width="100%" />

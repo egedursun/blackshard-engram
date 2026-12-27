@@ -45,7 +45,7 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her ik
 | Sera | Güney sırasında üçgen çatılı cam sera, şimdilik boş |
 | Spa merkezi | Güney sırasında, şimdilik boş |
 
-Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe, bir de doğu ucunda, gelecek odalar gelene kadar bitkiler ve kulüp koltuklarıyla döşenmiş dört dinlenme köşesi vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında yumuşak bir bulutsu ve titreşen yıldızlar vardır; uzaktaki halkalı bir gaz devi ve sarmal bir galaksi camların önünden geçer, birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
+Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe, bir de doğu ucunda, gelecek odalar gelene kadar bitkiler ve kulüp koltuklarıyla döşenmiş dört dinlenme köşesi vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında bir bulutsu her camı doldurur, yıldızlar farklı renklerde titreşir; gezegenler, aylar, halkalı devler ve sarmal galaksiler camların önünden sırayla geçer, böylece büyük pencerelerde her an en az biri görünür; birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="Yukarıdan bütün ev" width="100%" />

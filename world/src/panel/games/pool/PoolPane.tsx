@@ -12,6 +12,7 @@ import { octagon } from "../skill3d/outline";
 import { Chip, type Tone } from "../skill3d/hud";
 import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
 import { useCharge } from "../skill3d/charge";
+import { HudFrame } from "../skill3d/hud-frame";
 import { publishPlaying } from "../skill3d/playing";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
@@ -90,7 +91,7 @@ function SpinPicker({ x, y, live, w, onSet }: { x: number; y: number; live: bool
   };
   const label = x === 0 && y === 0 ? w.spinCentre : [y > 0 ? w.spinTop : y < 0 ? w.spinDraw : "", x > 0 ? w.spinRight : x < 0 ? w.spinLeft : ""].filter(Boolean).join(" · ");
   return (
-    <div data-spin className={cn("absolute bottom-2 left-2 flex items-center gap-2 rounded-xl bg-black/60 p-1.5 pr-2.5 ring-1 ring-white/10", !live && "opacity-70")}>
+    <div data-spin className={cn("pointer-events-auto flex shrink-0 items-center gap-2 rounded-xl bg-black/60 p-1.5 pr-2.5 ring-1 ring-white/10", !live && "opacity-70")}>
       <svg width="46" height="46" viewBox="-1 -1 2 2" role="img" aria-label={w.spinPicker} onPointerDown={set} onPointerMove={(e) => e.buttons && set(e)} className={live ? "cursor-pointer" : ""}>
         <polygon points={octagon(0, 0, 0.98)} fill={TONES.gear.pearl} />
         <polygon points={octagon(0, 0, 0.52)} fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.25" strokeWidth="0.03" strokeDasharray="0.08 0.06" />
@@ -631,25 +632,33 @@ export default function PoolPane({ game, view, name }: Props) {
         onWheel={onWheel}
       >
         <canvas ref={canvas} className="block h-full w-full" />
-        <div className="absolute top-2 left-2 flex flex-col items-start gap-1">{chip}</div>
-        <div className="absolute top-2 right-2 flex gap-1">
-          <span className="inline-flex overflow-hidden rounded-lg bg-black/60 ring-1 ring-white/10">
-            <Button variant="ghost" size="icon-sm" aria-label={w.view3d} title={`${w.view3d} (T)`} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "behind" && "bg-white/15")}>
-              <Eye className="size-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon-sm" aria-label={w.viewTop} title={`${w.viewTop} (T)`} aria-pressed={mode === "top"} onClick={() => setMode("top")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "top" && "bg-white/15")}>
-              <Square className="size-3.5" />
-            </Button>
-          </span>
-          <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="h-7 w-8 bg-black/60 ring-white/10 disabled:opacity-40">
-            <RotateCcw className="size-3.5" />
-          </Button>
-        </div>
-        {phase === "idle" && mine && <SpinPicker x={spin.x} y={spin.y} live={!drawing} w={w} onSet={(x, y) => setSpin(clampSpin({ x, y }))} />}
-        {(mine || waiting) && phase === "idle" && <PowerMeter kind="pool" sweet={POWER.sweet} meter={meter} live={mine} onDown={onRail} />}
-        {phase !== "idle" && <SkipButton onSkip={skip} label={w.skip} />}
-        {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} />}
-        {mine && hint.open && !drawing && <HintCard kind="pool" onDone={hint.done} />}
+        <HudFrame
+          topLeft={chip}
+          topRight={
+            <>
+              <span className="pointer-events-auto inline-flex shrink-0 overflow-hidden rounded-lg bg-black/60 ring-1 ring-white/10">
+                <Button variant="ghost" size="icon-sm" aria-label={w.view3d} title={`${w.view3d} (T)`} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "behind" && "bg-white/15")}>
+                  <Eye className="size-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon-sm" aria-label={w.viewTop} title={`${w.viewTop} (T)`} aria-pressed={mode === "top"} onClick={() => setMode("top")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "top" && "bg-white/15")}>
+                  <Square className="size-3.5" />
+                </Button>
+              </span>
+              <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="pointer-events-auto h-7 w-8 shrink-0 bg-black/60 ring-white/10 disabled:opacity-40">
+                <RotateCcw className="size-3.5" />
+              </Button>
+            </>
+          }
+          center={
+            <>
+              {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} />}
+              {mine && hint.open && !drawing && <HintCard kind="pool" onDone={hint.done} />}
+            </>
+          }
+          side={(mine || waiting) && phase === "idle" && <PowerMeter kind="pool" sweet={POWER.sweet} meter={meter} live={mine} onDown={onRail} />}
+          bottomLeft={phase === "idle" && mine && <SpinPicker x={spin.x} y={spin.y} live={!drawing} w={w} onSet={(x, y) => setSpin(clampSpin({ x, y }))} />}
+          bottomRight={phase !== "idle" && <SkipButton onSkip={skip} label={w.skip} />}
+        />
       </div>
       <Groups view={board} w={w} name={name} turn={turn} />
       {board.last && phase === "idle" && (

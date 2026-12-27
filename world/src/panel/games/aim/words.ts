@@ -9,8 +9,6 @@ const tr = {
   darts: "dart",
   visit: "Bu tur",
   visits: "Turlar",
-  checkout: "Bitiriş yolu",
-  noCheckout: "Bu turda bitiriş yok",
   bust: "bust",
   miss: "dışarı",
   power: "Güç",
@@ -62,7 +60,7 @@ const tr = {
   timingLate: "Geç bıraktın · dart yüksek gider",
   timingShaky: "Uzun tuttun · elin titredi",
   visitTotal: "Bu tur {n}",
-  onFinish: "{name} bitirişte",
+  onFinish: "Bitirişte:",
   dirs: "kuzey,kuzeydoğu,doğu,güneydoğu,güney,güneybatı,batı,kuzeybatı",
 };
 
@@ -77,8 +75,6 @@ const en: AimWords = {
   darts: "darts",
   visit: "This visit",
   visits: "Visits",
-  checkout: "Checkout",
-  noCheckout: "No checkout this visit",
   bust: "bust",
   miss: "miss",
   power: "Power",
@@ -130,7 +126,7 @@ const en: AimWords = {
   timingLate: "Late release · the dart rises",
   timingShaky: "Held too long · your hand shook",
   visitTotal: "This visit {n}",
-  onFinish: "{name} is on a finish",
+  onFinish: "On a finish:",
   dirs: "north,northeast,east,southeast,south,southwest,west,northwest",
 };
 
