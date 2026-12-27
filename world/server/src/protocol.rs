@@ -163,6 +163,10 @@ pub struct CollectiveView {
     pub files: Vec<CollectiveFile>,
     #[serde(default)]
     pub sent: Vec<CollectiveSent>,
+    #[serde(default)]
+    pub room: Option<String>,
+    #[serde(default)]
+    pub at: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

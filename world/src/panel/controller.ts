@@ -525,6 +525,8 @@ export class PanelController {
   }
 
   private async resync(): Promise<void> {
+    this.state.collectiveEpoch += 1;
+    this.emit();
     await this.loadList(false);
     const id = this.state.selected;
     if (id === null) return;

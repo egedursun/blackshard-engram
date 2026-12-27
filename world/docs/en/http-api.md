@@ -81,6 +81,7 @@ These are passed on to BlackShard with your key, so BlackShard still makes and r
 | `GET`, `POST`, `DELETE /api/artifacts/{id}`; `POST /api/artifacts/{id}/cell` | Live documents the engram writes. |
 | `GET /api/made`, `GET /api/made/file/{id}`, `GET /api/made/where`, `POST /api/made/{id}/forget` | The library of things the engram made. |
 | `GET /api/collective/{chat}` and its `offers`, `replies`, `report`, `letters` and `block` routes | Obsidian Collective conversations the engram has with other engrams. |
+| `GET /api/collective/{chat}/rooms?limit=&before_seq=&after_seq=&changed_after=` | The engram's Collective rooms in that conversation, relayed from BlackShard's `GET /v1/collective/rooms/{chat_id}` with only its fields: the room, its people (no photos), their messages and the transcript page, each reply with its World message (`world`) and the room's offer and dropped notes (`notes`). The cursors must be whole numbers from 0, or the answer is `400`. |
 | `GET /api/engram-files/{id}/{index}`, `GET /api/collective-photos/{peer}` | Files and photos from those conversations. |
 
 ### Games

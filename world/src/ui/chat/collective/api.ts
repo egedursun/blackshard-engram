@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { Text } from "../../../protocol";
+import type { MessageView, Text } from "../../../protocol";
 import { t } from "../../../panel/strings";
 
 export type TalkState = "sending" | "queued" | "processing" | "answered" | "dropped" | "cancelled";
@@ -70,6 +70,18 @@ export type KeptLetter = { id: string; text: string; files: { name: string; size
 
 export type Report = { peer: string; category: ComplaintCategory; email: string; text: string; letters: string[]; language: string };
 
+export type RoomRecord = { id: string; kind: string; createdAt: number; updatedAt: number };
+
+export type RoomPerson = { peer: string; name: string; conversation: string; specters: string[]; names: string[]; priceMicro: number; removed: boolean; joinedAt: number };
+
+export type RoomLine = { seq: number; speaker: string | null; to: string[]; text: string; files: number; kind: string; message: string | null; hidden: boolean; at: number; asked: string[]; world: MessageView | null };
+
+export type RoomPage = { room: RoomRecord; people: RoomPerson[]; messages: TalkMessage[]; said: RoomLine[]; notes: MessageView[]; moreBefore: boolean; moreAfter: boolean; spentMicro: number };
+
+export type RoomsPage = { chat_id: string; conversation_id: number; rooms: RoomPage[]; changedAt: number };
+
+export type RoomQuery = { limit?: number; before_seq?: number; after_seq?: number; changed_after?: number };
+
 export class CollectiveError extends Error {
   status: number;
   text: Text | null;
@@ -91,6 +103,7 @@ export type CollectiveApi = {
   letters(chat: string): Promise<KeptLetter[]>;
   report(chat: string, report: Report): Promise<{ reference: string; verified: number }>;
   block(chat: string, peer: string, blocked: boolean): Promise<void>;
+  rooms(chat: string, query?: RoomQuery): Promise<RoomsPage>;
 };
 
 export const COLLECTIVE_ROUTE = "/api/collective/";
@@ -142,6 +155,10 @@ export function httpCollective(fetcher: Fetch = (i, init) => fetch(i, init)): Co
     report: (c, report) => call("POST", `${chat(c)}/report`, report),
     block: async (c, peer, blocked) => {
       await call("POST", `${chat(c)}/block`, { peer, blocked });
+    },
+    rooms: (c, query = {}) => {
+      const asked = new URLSearchParams(Object.entries(query).filter((e): e is [string, number] => typeof e[1] === "number").map(([k, v]) => [k, String(v)])).toString();
+      return call<RoomsPage>("GET", `${chat(c)}/rooms${asked ? `?${asked}` : ""}`);
     },
   };
 }

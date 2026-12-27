@@ -31,6 +31,7 @@ export type State = {
   steps: Map<string, ActivityRecord[]>;
   progress: Map<string, ProgressView>;
   collective: Map<string, number>;
+  collectiveEpoch: number;
   removed: number;
 };
 
@@ -64,6 +65,7 @@ export function fresh(): State {
     steps: new Map(),
     progress: new Map(),
     collective: new Map(),
+    collectiveEpoch: 0,
     removed: 0,
   };
 }
