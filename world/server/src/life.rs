@@ -534,6 +534,44 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     item_of(name, variant).map(copies).unwrap_or_default()
 }
 
+pub fn places(name: &str) -> Vec<&'static str> {
+    let mut items: Vec<&'static str> = Vec::new();
+    let mut rooms: Vec<&'static str> = Vec::new();
+    for c in spots_of(name, None) {
+        if !items.contains(&c.item.as_str()) {
+            items.push(c.item.as_str());
+        }
+        if !rooms.contains(&c.room.as_str()) {
+            rooms.push(c.room.as_str());
+        }
+    }
+    let mut out = Vec::new();
+    if items.len() > 1 {
+        out.extend(items);
+    }
+    if rooms.len() > 1 {
+        out.extend(rooms);
+    }
+    out
+}
+
+pub fn all_places() -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    for k in kinds() {
+        for p in places(k.name) {
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+pub fn at_place(name: &str, variant: Option<&str>, place: &str) -> Vec<&'static Item> {
+    let variant = if name == NAP || name == READ { None } else { variant };
+    spots_of(name, variant).into_iter().filter(|c| c.item == place || c.room == place).collect()
+}
+
 pub fn copies(item: &str) -> Vec<&'static Item> {
     house().raw.items.iter().filter(|i| i.item == item).collect()
 }

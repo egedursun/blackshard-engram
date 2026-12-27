@@ -27,6 +27,7 @@ mod mirror;
 mod music;
 mod parity;
 mod perf;
+mod places;
 mod protocol;
 mod rebinding;
 mod recovery;
