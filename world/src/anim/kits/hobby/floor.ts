@@ -52,6 +52,7 @@ export const JUGGLE = {
   reach: 0.15,
   lean: 0.65,
   marks: { step: 0.22, pick: 0.42, back: 0.78 },
+  fade: 0.12,
   leave: { carry: 0.3, drop: 0.55, back: 0.8 },
   cut: 0.6,
 };
@@ -211,7 +212,7 @@ function cluster(f: Pick<Frame, "x" | "y" | "heading">, at: Vec3, opacity: numbe
   return [0, 1, 2].map((k) => ({ kind: "juggle_ball", hand: null, at: [at[0] + dx * (k - 1) * 0.04, at[1] + JUGGLE.ballUp + (k === 1 ? 0.03 : 0), at[2] + dz * (k - 1) * 0.04] as Vec3, opacity, tint: JUGGLE_BALL.colours[k] }));
 }
 
-function picking(ctx: Ctx, t: number, k: number, holding: boolean): Frame {
+function picking(ctx: Ctx, t: number, k: number, holding: boolean, opacity = 1): Frame {
   const s = spotOf(ctx);
   const near = toward(s, JUGGLE.reach);
   const f = stand(near, s.look, t);
@@ -223,7 +224,7 @@ function picking(ctx: Ctx, t: number, k: number, holding: boolean): Frame {
   reachTo(f, "R", target, 1, { elbow: [-0.6, -1, -0.3] });
   reachTo(f, "L", restPoint(f, "L"), 1, { elbow: [0.6, -1, -0.3] });
   lookTo(f, b, 1);
-  if (holding) f.held = cluster(f, target, 1);
+  if (holding && opacity > 0.001) f.held = cluster(f, target, opacity);
   return f;
 }
 
@@ -254,8 +255,7 @@ function jugglingFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (q.i === 0) return step(stand(s.stand, s.look, t), picking(ctx, t, 0, false), q.k);
     if (q.i === 1) return picking(ctx, t, q.k * 0.5, false);
     if (q.i === 2) {
-      const lift = picking(ctx, t, 0.5 + q.k * 0.5, true);
-      return lift;
+      return picking(ctx, t, 0.5 + q.k * 0.5, true, smooth(clamp01((t - J.marks.pick * J.enter) / J.fade)));
     }
     const from = picking(ctx, t, 1, true);
     const to = ready(ctx, t);
@@ -279,7 +279,11 @@ function jugglingFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     f.held = k / L.carry < 0.5 ? ready(ctx, t).held : picking(ctx, t, 1, true).held;
     return f;
   }
-  if (k < L.drop) return picking(ctx, t, 1 - ((k - L.carry) / (L.drop - L.carry)) * 0.5, (k - L.carry) / (L.drop - L.carry) < 0.5);
+  if (k < L.drop) {
+    const q = (k - L.carry) / (L.drop - L.carry);
+    const drop = (L.carry + (L.drop - L.carry) * 0.5) * J.exit;
+    return picking(ctx, t, 1 - q * 0.5, q < 0.5, smooth(clamp01((drop - t) / J.fade)));
+  }
   if (k < L.back) return picking(ctx, t, 0.5 - ((k - L.drop) / (L.back - L.drop)) * 0.5, false);
   return step(picking(ctx, t, 0, false), stand(s.stand, s.look, t), (k - L.back) / (1 - L.back));
 }
@@ -321,6 +325,8 @@ function jugglingFx(live: Live) {
     show(balls, !out, 1);
   };
 }
+
+export const YOGA_DOWN: [number, number][] = [[5, 35.5]];
 
 export const YOGA = {
   enter: 3.0,
@@ -600,9 +606,11 @@ function meditationFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return sitPhase(front, seat, at * (1 - smooth(k)), t);
   }
   const U = M.leave.uncross;
+  const sq = st && st.phase === "enter" ? clamp01((st.t / M.enter - M.marks.sit) / (1 - M.marks.sit)) : 1;
+  const lids = st && st.phase === "enter" ? smooth(clamp01((sq - M.lidsAt[0]) / (M.lidsAt[1] - M.lidsAt[0]))) : 1;
   if (k < U) {
-    const f = blend(crossed(s, t), seated(seat, t), smooth(k / U));
-    f.lids = 1 - smooth(clamp01(k / (U * 0.5)));
+    const f = blend(seated(seat, t), crossed(s, t), smooth(sq) * (1 - smooth(k / U)));
+    f.lids = lids * (1 - smooth(clamp01(k / (U * 0.5))));
     return f;
   }
   return sitPhase(front, seat, 1 - (k - U) / (1 - U), t);
@@ -627,7 +635,7 @@ export const meditation: MoveDef = {
 
 
 export const FLOOR_KITS: Kit[] = [
-  { kind: "juggling_spot", moves: [juggling_], fx: jugglingFx },
+  { kind: "juggling_spot", face: 1, moves: [juggling_], fx: jugglingFx },
   { kind: "yoga_mat", moves: [yoga] },
-  { kind: "meditation_cushion", moves: [meditation] },
+  { kind: "meditation_cushion", face: 1, moves: [meditation] },
 ];

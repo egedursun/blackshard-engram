@@ -3,6 +3,7 @@ import { gameSighting, gameWalking } from "../../src/anim/kits/gameroom/pool-gam
 import { foosWindows } from "../../src/anim/kits/gameroom/foosball";
 import { inWindows } from "../../src/anim/kits/gameroom/sight";
 import { tennisWindows } from "../../src/anim/kits/gameroom/tennis";
+import { YOGA_DOWN } from "../../src/anim/kits/hobby/floor";
 
 export type FacePhase = { reason: string; during: (loopT: number) => boolean };
 
@@ -17,7 +18,11 @@ const KEEP =
 const FIELD =
   "A foosball player watches the ball on the field from the serve until it is in the goal, because every kick, block and pass is timed by the ball; the field lies below and in front of the player, so the face turns down from the camera while the ball is in play and opens toward it again while the ball is fetched from the goal and served from the cup.";
 
+const FOLD =
+  "In yoga the raised-arms stretch lifts the gaze to the hands, the swan dive and the forward fold hang the head below the hips toward the mat, and the crescent lunge reaches both arms overhead past the face, so from the raised arms through the dive, the fold, the lunge and the second fold the face turns from the camera; it opens toward the camera again on rising to mountain, in warrior II and in tree.";
+
 export const FACE_PHASES: Record<string, FacePhase> = {
+  yoga: { reason: FOLD, during: (t) => YOGA_DOWN.some(([a, b]) => t >= a && t < b) },
   pool: { reason: CUE, during: (t) => sighting("pool", t) },
   "pool.duel": { reason: CUE, during: (t) => sighting("pool.duel", t) },
   pool_game: { reason: `${CUE} ${ROUND}`, during: (t) => gameSighting(t) || gameWalking(t) },

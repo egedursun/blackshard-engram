@@ -21,7 +21,7 @@ export const POTTERY = {
   leave: { rise: 0.42, back: 0.8 },
   cutSteps: { rise: 0.45, back: 0.85 },
   knee: [0.55, 0.15, 1] as [number, number, number],
-  lean: { spine: 0.5, chest: 0.24, head: 0.06 },
+  lean: { spine: 0.54, chest: 0.3, head: 0.06 },
   palm: 0.03,
   spin: 5.5,
   marks: { center: 0.22, pull: 0.66, shape: 0.88 },
@@ -208,4 +208,4 @@ export function potteryFx(live: Live) {
   };
 }
 
-export const POTTERY_KIT: Kit = { kind: "pottery_wheel", moves: [pottery], fx: potteryFx };
+export const POTTERY_KIT: Kit = { kind: "pottery_wheel", face: 1.4, open: 1, moves: [pottery], fx: potteryFx };

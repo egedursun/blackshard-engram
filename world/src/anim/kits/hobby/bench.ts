@@ -4,6 +4,7 @@ import { PAINT_HEX } from "../../../items/hobby/rules";
 import { BENCH, EASEL, PUZZLE, TRAIN } from "../../../items/hobby/bench";
 import { HOBBY_DIMS } from "../../../items/hobby/rules";
 import { making } from "../../../hobby/state";
+import { leanBody, leanFor } from "../greenhouse/common";
 import { show } from "../salon/common";
 import { spot } from "../../spots";
 import { nudge } from "../../stance";
@@ -12,12 +13,12 @@ import { clonePose, type Frame, type Held } from "../../frame";
 import { clamp01, held, lerp3, spotOf } from "../kit";
 import { standMove, type DeskOpts } from "../review/common";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
-import { active, builtIn, builtOf, deskHobby, hobbyChair, local, outFade, wave } from "./common";
+import { active, builtIn, builtOf, deskHobby, faded, hobbyChair, local, outFade, wave } from "./common";
 
 export const BENCH_MOVES = {
   model: { loop: 20, slot: 5, per: 4, parts: BENCH.parts, reach: 1.2, pick: 1.6, carry: 3.0, place: 3.8, at: 3.4 },
   carve: { loop: 18, stroke: 3, chips: BENCH.chips, cycles: 3, push: [0.4, 1.6] as [number, number], len: 0.05 },
-  paint: { loop: 24, cycles: 4, inward: 0.12, inset: 0.05, travel: 0.18, release: 0.25, dips: [[6, 7.6], [18, 19.6]] as [number, number][], brush: 0.17, back: 0.12, span: 0.72, shift: -0.02, palette: [0.22, 1.0, 0.3] as Vec3 },
+  paint: { loop: 24, cycles: 4, inward: 0.18, inset: 0.05, travel: 0.18, release: 0.25, dips: [[6, 7.6], [18, 19.6]] as [number, number][], brush: 0.17, back: 0.05, span: 0.62, shift: -0.1, palette: [0.22, 1.0, 0.3] as Vec3 },
   train: { loop: 16, inward: 0.2, enter: 2.6, exit: 2.6, pick: [0.48, 0.76] as [number, number], put: [0.45, 0.8] as [number, number], hold: [0, 1.0, 0.36] as Vec3 },
   jigsaw: { loop: 16, slot: 4, per: 4, reach: 1, pick: 1.3, carry: 2.6, place: 3.2, at: 2.9 },
   blocks: { loop: 16, slot: 4, per: 4, reach: 1, pick: 1.3, carry: 2.6, place: 3.2, at: 2.9 },
@@ -186,10 +187,10 @@ function scaleWork(ctx: Ctx, f: Frame, t: number, info: Info): Frame {
   return f;
 }
 
-export const scaleModel: MoveDef = deskHobby("scale_model", "workbench", BENCH_MOVES.model.loop, scaleWork, DESK, {
+export const scaleModel: MoveDef = faded(deskHobby("scale_model", "workbench", BENCH_MOVES.model.loop, scaleWork, DESK, {
   held: "tweezers",
   allow: BENCH_ALLOW,
-});
+}));
 
 const ANIMALS: Record<string, [Vec3, Vec3][]> = {
   bird: [[[0, 0.025, 0], [0.09, 0.05, 0.05]], [[0.05, 0.065, 0], [0.04, 0.04, 0.04]], [[0.078, 0.062, 0], [0.02, 0.012, 0.012]], [[-0.055, 0.04, 0], [0.04, 0.012, 0.03]]],
@@ -389,6 +390,8 @@ function paintWork(ctx: Ctx, f: Frame, t: number, info: Info): Frame {
   const target = tip;
   const palette = local(f, P.palette[0], P.palette[1], P.palette[2]);
   const hand = palmFor(target, f.heading, rot, P.brush);
+  const lean = leanFor(f, [{ side: "R", p: hand, w }]);
+  if (lean > 0) f.body = leanBody(f, lean).body;
   f.hands.R = { p: hand, w, elbow: [-1, 0.2, -0.1], wrist: [0.1, 0.2, -0.1] };
   f.hands.L = { p: palette, w: 1, elbow: [1, -0.6, 0.1], wrist: [0.4, -0.6, 0] };
   nudge(f.body, "chest", 0.02 * wave(t, 6) - 0.06 * pause);
@@ -564,7 +567,7 @@ function trainFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return f;
 }
 
-export const modelTrain: MoveDef = { ...trainBase, frame: trainFrame };
+export const modelTrain: MoveDef = faded({ ...trainBase, frame: trainFrame });
 
 function trainFx(live: Live) {
   const cars = list(live, "train.car.", HOBBY_DIMS.train.cars) as THREE.Object3D[];
@@ -652,7 +655,7 @@ function jigsawWork(ctx: Ctx, f: Frame, t: number, info: Info): Frame {
   return f;
 }
 
-export const jigsaw: MoveDef = deskHobby("jigsaw", "puzzle_table", BENCH_MOVES.jigsaw.loop, jigsawWork, DESK, { held: null, allow: PUZZLE_ALLOW });
+export const jigsaw: MoveDef = faded(deskHobby("jigsaw", "puzzle_table", BENCH_MOVES.jigsaw.loop, jigsawWork, DESK, { held: null, allow: PUZZLE_ALLOW }));
 
 const BRICK = 0.032;
 
@@ -703,7 +706,7 @@ function blocksWork(ctx: Ctx, f: Frame, t: number, info: Info): Frame {
   return f;
 }
 
-export const blockBuilding: MoveDef = deskHobby("block_building", "puzzle_table", BENCH_MOVES.blocks.loop, blocksWork, DESK, { held: null, allow: PUZZLE_ALLOW });
+export const blockBuilding: MoveDef = faded(deskHobby("block_building", "puzzle_table", BENCH_MOVES.blocks.loop, blocksWork, DESK, { held: null, allow: PUZZLE_ALLOW }));
 
 function puzzleFx(live: Live) {
   const s = spot(live.id);
@@ -741,8 +744,8 @@ function puzzleFx(live: Live) {
 }
 
 export const BENCH_KITS: Kit[] = [
-  { kind: "workbench", moves: [scaleModel, woodCarving], fx: workbenchFx },
-  { kind: "easel", moves: [painting], fx: easelFx },
-  { kind: "train_table", moves: [modelTrain], fx: trainFx },
-  { kind: "puzzle_table", moves: [jigsaw, blockBuilding], fx: puzzleFx },
+  { kind: "workbench", face: 1, moves: [scaleModel, woodCarving], fx: workbenchFx },
+  { kind: "easel", face: 1.6, open: 1, moves: [painting], fx: easelFx },
+  { kind: "train_table", face: 1.3, moves: [modelTrain], fx: trainFx },
+  { kind: "puzzle_table", face: 2, open: 1, moves: [jigsaw, blockBuilding], fx: puzzleFx },
 ];

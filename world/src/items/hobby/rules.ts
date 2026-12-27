@@ -59,7 +59,7 @@ export const HOBBY_DIMS = {
   apron: 0.08,
   mat: 0.006,
   craft: { mat: [0.62, 0.42] as [number, number], basket: [0.3, 0.12, 0.22] as [number, number, number], chairGap: -0.15 },
-  wheel: { base: 0.22, baseH: 0.34, pan: 0.17, panH: 0.06, head: 0.11, headY: 0.41, clay: 6, clayH: 0.03, reach: 0.26, seatGap: 0.45, stool: 0.12 },
+  wheel: { base: 0.22, baseH: 0.34, pan: 0.17, panH: 0.06, head: 0.11, headY: 0.41, clay: 6, clayH: 0.03, reach: 0.26, seatGap: 0.49, stool: 0.12 },
   bench: { top: 0.06, vise: [0.16, 0.1, 0.12] as [number, number, number] },
   easel: { ledge: 0.86, canvas: [0.62, 0.78, 0.022] as [number, number, number], tilt: 0.2, strokes: 18 },
   train: { h: 0.78, track: 0.045, loop: [1.05, 0.42] as [number, number], cars: 3 },

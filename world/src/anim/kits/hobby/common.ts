@@ -4,6 +4,7 @@ import { toWorld, type Frame, type Hand } from "../../frame";
 import { smooth } from "../../sequence";
 import { clamp01 } from "../kit";
 import { deskChair, deskMove, type DeskOpts, type Work } from "../review/common";
+import { fadeHeld } from "../private/util";
 import { show } from "../salon/common";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 
@@ -16,6 +17,10 @@ export const HOBBY = {
 
 export function deskHobby(id: string, item: string, loop: number, work: Work, opts: DeskOpts = HOBBY.desk, extra: Partial<MoveDef> = {}): MoveDef {
   return deskMove(id, item, loop, opts, work, {}, { group: "idle_time", ...extra });
+}
+
+export function faded(m: MoveDef): MoveDef {
+  return { ...m, frame: fadeHeld(m.frame) };
 }
 
 export function hobbyChair(live: Live, st: FxState, s: Spot, opts: DeskOpts = HOBBY.desk): void {

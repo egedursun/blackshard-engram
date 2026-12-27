@@ -10,7 +10,7 @@ import { smooth } from "../../sequence";
 import { clamp01, spotOf, vec, type Keyed } from "../kit";
 import { show } from "../salon/common";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
-import { active, builtIn, hobbyChair, outFade, wave } from "./common";
+import { active, builtIn, faded, hobbyChair, outFade, wave } from "./common";
 import { deskMove, type DeskOpts, type Work } from "../review/common";
 
 export const CRAFT_MOVES = {
@@ -292,13 +292,13 @@ const sewing: MoveDef = deskHobby("sewing", "craft_table", CRAFT_MOVES.sewing.lo
     { body: /^hand\.[LR]$/, part: /^craft\.(cloth|mat|stitch)/ },
   ],
 });
-const jewellery: MoveDef = deskHobby("jewellery", "craft_table", CRAFT_MOVES.jewellery.loop, (c, f, t, info) => jewelWork(c, f, t, info), undefined, {
+const jewellery: MoveDef = faded(deskHobby("jewellery", "craft_table", CRAFT_MOVES.jewellery.loop, (c, f, t, info) => jewelWork(c, f, t, info), undefined, {
   held: "bead",
   allow: [
     { body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ },
     { body: /^hand\.[LR]$/, part: /^(craft\.(mat|wire|bead)|dish\.)/ },
   ],
-});
+}));
 const calligraphy: MoveDef = deskHobby("calligraphy", "craft_table", CRAFT_MOVES.calligraphy.loop, (c, f, t, info) => calliWork(c, f, t, info), undefined, {
   held: "calli_brush",
   allow: [
@@ -306,13 +306,13 @@ const calligraphy: MoveDef = deskHobby("calligraphy", "craft_table", CRAFT_MOVES
     { body: /^hand\.[LR]$/, part: /^craft\.(mat|sheet|stroke)/ },
   ],
 });
-const origami: MoveDef = deskHobby("origami", "craft_table", CRAFT_MOVES.origami.loop, (c, f, t, info) => foldWork(c, f, t, info), undefined, {
+const origami: MoveDef = faded(deskHobby("origami", "craft_table", CRAFT_MOVES.origami.loop, (c, f, t, info) => foldWork(c, f, t, info), undefined, {
   held: "fold_square",
   allow: [
     { body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ },
     { body: /^hand\.[LR]$/, part: /^(craft\.(mat|fold)|papers\.|fold\.)/ },
   ],
-});
+}));
 
 function partsOf(live: Live, prefix: string, n: number): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
@@ -389,4 +389,4 @@ export function craftFx(live: Live) {
   };
 }
 
-export const CRAFT_KITS: Kit[] = [{ kind: "craft_table", moves: [knitting, sewing, jewellery, calligraphy, origami], fx: craftFx }];
+export const CRAFT_KITS: Kit[] = [{ kind: "craft_table", face: 1, moves: [knitting, sewing, jewellery, calligraphy, origami], fx: craftFx }];
