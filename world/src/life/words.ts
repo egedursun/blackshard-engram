@@ -138,15 +138,20 @@ const choices: Record<string, Record<string, Pair>> = {
   actor: {
     agent: { tr: "Engram", en: "Engram" },
     robot: { tr: "Robot", en: "Robot" },
+    person: { tr: "Sen", en: "You" },
   },
   source: {
     chat: { tr: "Sohbet", en: "Chat" },
     robot_report: { tr: "Robot raporu", en: "Robot report" },
+    engram_reply: { tr: "Collective cevabı", en: "Collective reply" },
     app_chat: { tr: "BlackShard sohbeti", en: "BlackShard chat" },
     trigger: { tr: "Tetikleyici", en: "Trigger" },
     wake: { tr: "Uyanma", en: "Wake-up" },
+    blackshard_wake: { tr: "BlackShard uyanması", en: "BlackShard wake-up" },
+    game: { tr: "Oyun", en: "Game" },
     helper: { tr: "Robot işi", en: "Robot job" },
     self: { tr: "Kendiliğinden", en: "On its own" },
+    panel: { tr: "Panel", en: "Panel" },
   },
   status: {
     running: { tr: "Sürüyor", en: "Running" },
@@ -154,6 +159,7 @@ const choices: Record<string, Record<string, Pair>> = {
     cut: { tr: "Kesildi", en: "Cut" },
     error: { tr: "Hata", en: "Error" },
     denied: { tr: "Reddedildi", en: "Denied" },
+    declined: { tr: "Onaylanmadı", en: "Not approved" },
     cancelled: { tr: "İptal", en: "Cancelled" },
   },
   sort: {

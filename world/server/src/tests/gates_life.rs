@@ -350,7 +350,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect();
     assert_eq!(
         bare,
-        ["bowling", "okculuk", "sera", "spa"],
+        ["okculuk", "sera", "spa"],
         "only the rooms still waiting for their items have no stand point"
     );
     for kind in kinds {

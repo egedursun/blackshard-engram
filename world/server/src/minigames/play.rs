@@ -553,7 +553,7 @@ impl App {
             params![
                 game.world,
                 format!("{}_{}", super::TOOL, game.kind.as_str()),
-                crate::rules::SELF_SOURCE,
+                crate::protocol::JobKind::Game.as_str(),
                 crate::db::pack(&input.to_string()),
                 crate::db::pack(&result.to_string()),
                 started,
@@ -600,7 +600,7 @@ impl App {
             .as_ref()
             .filter(|g| !g.kind.skill() || crate::life::skill_staged(g.kind.as_str()))
             .map(facts::board_view);
-        let seated = live.as_ref().is_some_and(|g| !matches!(&g.pause, Some(Pause { by: PauseBy::Need, .. })));
+        let seated = live.as_ref().is_some_and(|g| g.pause.is_none());
         if want.is_some() {
             lock(&self.games.staged).insert(world);
         } else if !lock(&self.games.staged).remove(&world) {

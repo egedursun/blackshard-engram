@@ -498,7 +498,7 @@ pub fn start_activity(conn: &Connection, a: &NewActivity) -> Sql<bool> {
 
 pub fn end_activity(conn: &Connection, job_id: &str, call_id: &str, status: &str, result: &str) -> Sql<bool> {
     let changed = conn.execute(
-        "UPDATE activity_log SET status = CASE WHEN status = 'denied' AND ?3 = 'cancelled' THEN 'denied' ELSE ?3 END, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
+        "UPDATE activity_log SET status = CASE WHEN status IN ('denied', 'declined') AND ?3 = 'cancelled' THEN status ELSE ?3 END, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
         params![job_id, call_id, status, pack(result), now_ms()],
     )?;
     if changed == 1 {
@@ -507,9 +507,20 @@ pub fn end_activity(conn: &Connection, job_id: &str, call_id: &str, status: &str
     Ok(changed == 1)
 }
 
-pub fn deny_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<bool> {
+pub fn person_activity(conn: &Connection, world_id: i64, name: &str, input: &str, result: &str, status: &str) -> Sql<i64> {
+    let now = now_ms();
+    conn.execute(
+        "INSERT INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, result, status, started_at, ended_at) VALUES (?1, NULL, NULL, 'tool', ?2, NULL, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        params![world_id, name, crate::rules::PERSON, crate::rules::PANEL_SOURCE, pack(input), pack(result), status, now],
+    )?;
+    let id = conn.last_insert_rowid();
+    crate::activity::index(conn, id, name, input, result)?;
+    Ok(id)
+}
+
+pub fn decline_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<bool> {
     let changed = conn.execute(
-        "UPDATE activity_log SET status = 'denied', ended_at = ?3 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
+        "UPDATE activity_log SET status = 'declined', ended_at = ?3 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
         params![job_id, call_id, now_ms()],
     )?;
     Ok(changed == 1)
@@ -554,7 +565,7 @@ pub fn unbody_running(conn: &Connection) -> Sql<usize> {
     conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
 }
 
-pub const WORLD_KINDS: [JobKind; 5] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport, JobKind::Game];
+pub const WORLD_KINDS: [JobKind; 5] = JobKind::WORLD;
 
 pub fn close_world_jobs(conn: &Connection) -> Sql<Vec<String>> {
     let kinds: Vec<&str> = WORLD_KINDS.iter().map(|k| k.as_str()).collect();

@@ -120,10 +120,10 @@ pub fn plan(job: &WireJob, ours: impl Fn(&str) -> Option<JobKind>) -> Plan {
 
 pub fn body_of(kind: JobKind, show_app_chats: bool) -> Body {
     match kind {
-        JobKind::Chat | JobKind::RobotReport | JobKind::Trigger | JobKind::Wake | JobKind::EngramReply => Body::Agent,
+        JobKind::Chat | JobKind::RobotReport | JobKind::Trigger | JobKind::Wake | JobKind::BlackshardWake | JobKind::EngramReply => Body::Agent,
         JobKind::AppChat if show_app_chats => Body::Agent,
         JobKind::Helper => Body::Robot,
-        JobKind::AppChat | JobKind::Summary | JobKind::BlackshardWake | JobKind::Game => Body::None,
+        JobKind::AppChat | JobKind::Summary | JobKind::Game => Body::None,
     }
 }
 
@@ -327,7 +327,12 @@ mod tests {
         assert_eq!(body_of(JobKind::AppChat, true), Body::Agent);
         assert_eq!(body_of(JobKind::Helper, false), Body::Robot);
         assert_eq!(body_of(JobKind::Summary, true), Body::None);
-        assert_eq!(body_of(JobKind::BlackshardWake, true), Body::None);
+        assert_eq!(
+            body_of(JobKind::BlackshardWake, false),
+            body_of(JobKind::Wake, false),
+            "a wake has one body, whoever scheduled it"
+        );
+        assert_eq!(priority(&RULES, JobKind::BlackshardWake), priority(&RULES, JobKind::Wake));
     }
 
     #[test]

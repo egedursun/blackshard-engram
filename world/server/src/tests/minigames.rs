@@ -112,6 +112,39 @@ async fn the_owner_starts_chess_moves_and_the_engram_answers_with_its_own_move_f
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_game_turn_is_a_world_conversation_so_reach_out_is_denied_there_as_in_a_world_chat() {
+    let sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![
+            FakeTool {
+                name: "reach_out".into(),
+                input: json!({ "text": "hamleni bekliyorum" }),
+                result: String::new(),
+            },
+            mover("e7e5"),
+        ],
+        ..Turn::default()
+    });
+    let (status, started) = post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
+    assert_eq!(status, 200, "{started}");
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    eventually("the game turn's reach_out is answered", || {
+        sc.fake.answers().iter().any(|(c, _, _)| c.starts_with("call-0-"))
+    })
+    .await;
+    let (_, answer, _) = sc.fake.answers().into_iter().find(|(c, _, _)| c.starts_with("call-0-")).unwrap();
+    assert_eq!(answer["decision"], "deny", "{answer}");
+    assert_eq!(
+        answer["reason"],
+        crate::text::say(crate::text::Code::DenyReachOut, crate::text::Lang::Tr),
+        "{answer}"
+    );
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "reach_out").unwrap();
+    assert_eq!((row.source.as_str(), row.status.as_str()), ("game", "denied"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_illegal_engram_move_is_refused_with_its_reason_and_after_three_the_legal_moves_are_listed() {
     let sc = open().await;
     let started = Arc::new(Notify::new());
@@ -161,6 +194,49 @@ async fn an_illegal_engram_move_is_refused_with_its_reason_and_after_three_the_l
     hold.notify_one();
     let now = pane(&sc).await;
     assert_eq!(now["game"]["chess"]["moves"], json!(["e4", "Nf6"]));
+}
+
+fn seat_state(v: &Value, status: &str) -> bool {
+    v["event"]["type"] == "activity_state" && v["event"]["activity"] == crate::life::BOARD_GAME && v["event"]["status"] == status
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paused_game_lets_the_engram_up_and_its_own_live_stop_pauses_the_game_so_it_stays_up() {
+    let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![mover("e5")],
+        ..Turn::default()
+    });
+    post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    sc.s.until("seated", |v| seat_state(v, "running")).await;
+    let from = sc.s.seen.len();
+    assert_eq!(post(&sc, "/api/game/pause", json!({})).await.0, 200);
+    sc.s.until("up from a paused game", |v| seat_state(v, "cut")).await;
+    tokio::time::sleep(std::time::Duration::from_millis(2_500)).await;
+    assert!(
+        !sc.s.seen[from..].iter().any(|v| seat_state(v, "walking") || seat_state(v, "running")),
+        "a paused game leaves the engram free, as any finished sitting would"
+    );
+    assert_eq!(post(&sc, "/api/game/resume", json!({})).await.0, 200);
+    sc.s.until("seated again", |v| seat_state(v, "running")).await;
+    let job = crate::testkit::Fake::job("trigger", super::body::owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool(crate::living::LIVE, json!({ "stop": true }), &job).await;
+    assert!(!failed, "{answer}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let world = sc.world;
+    eventually("the engram's stop pauses the game", || {
+        sc.w.app.game_pane(world).game.is_some_and(|g| g.status == crate::minigames::GameStatus::Paused)
+    })
+    .await;
+    let after = sc.s.seen.len();
+    tokio::time::sleep(std::time::Duration::from_millis(2_500)).await;
+    assert!(
+        !sc.s.seen[after..].iter().any(|v| seat_state(v, "walking") || seat_state(v, "running")),
+        "stopping keeps the engram up instead of sitting it back down within a second"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -386,8 +462,21 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
         ended["event"]["status"], "done",
         "a game that is over ends its sitting like a finished pastime: {ended}"
     );
-    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == crate::life::BOARD_GAME).unwrap();
-    assert_eq!(row.status, "done");
+    let world = sc.world;
+    eventually("the game is logged", || sc.w.activity(world).iter().any(|a| a.name == "game_chess")).await;
+    let logged = sc.w.activity(sc.world);
+    assert!(
+        logged.iter().all(|a| a.name != crate::life::BOARD_GAME),
+        "the sitting is part of the game, not a row of its own"
+    );
+    let games: Vec<_> = logged.iter().filter(|a| a.name == "game_chess").collect();
+    assert_eq!(games.len(), 1, "one finished game, one row");
+    assert_eq!((games[0].status.as_str(), games[0].source.as_str()), ("done", "game"));
+    let (_, page) = call(&sc, reqwest::Method::GET, "/api/activity", None).await;
+    assert!(
+        page["records"].as_array().unwrap().iter().any(|r| r["name"] == "game_chess"),
+        "the game shows in the default log, not hidden among the pastimes it chose itself: {page}"
+    );
     assert!(
         crate::living::parse_requests(&json!({ "activities": [{ "type": crate::life::BOARD_GAME }] }), &crate::rules::RULES).is_err(),
         "the staged sitting is not a pastime the engram can ask for"
