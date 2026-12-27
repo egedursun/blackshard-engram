@@ -31,7 +31,9 @@ impl Said {
 
 pub type Part = fn(&App, &JobRow) -> Option<Said>;
 
-pub const PARTS: &[Part] = &[here, life, crate::minigames::play::note, map, summaries, rooms];
+pub const LIVE: [Part; 3] = [here, life, game];
+
+pub const PARTS: &[Part] = &[LIVE[0], LIVE[1], LIVE[2], map, summaries, rooms];
 
 pub fn here(app: &App, job: &JobRow) -> Option<Said> {
     let lines = app.here_note(job.world_id);
@@ -49,6 +51,11 @@ pub fn life(app: &App, job: &JobRow) -> Option<Said> {
         Lang::En => lines.en,
     };
     (!all.is_empty()).then(|| Said { text: all.join("\n"), told })
+}
+
+pub fn game(app: &App, job: &JobRow) -> Option<Said> {
+    let lines = app.game_note(job.world_id, job.kind != JobKind::Game);
+    (!lines.is_empty()).then(|| Said::text(lines.join("\n")))
 }
 
 pub fn map(app: &App, job: &JobRow) -> Option<Said> {

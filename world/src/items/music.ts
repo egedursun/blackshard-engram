@@ -4,6 +4,7 @@ import { many, type Inst } from "./command/parts";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { SEAT_HEIGHT, seatExtra } from "./furniture";
 import { TONES } from "../scene/theme";
+import * as room from "./music-room";
 
 const T = TONES.music;
 
@@ -664,6 +665,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   guitar: { build: () => centered("guitar", guitarItem()) },
   violin: { build: () => centered("violin", violinItem()) },
   flute: { build: (s) => centered("flute", fluteShelf(s)) },
+  ...room.ITEMS,
 };
 
-export const DECOR: Record<string, ModelSpec> = {};
+export const DECOR: Record<string, ModelSpec> = { ...room.DECOR };

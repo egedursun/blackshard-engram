@@ -26,6 +26,8 @@ export const AMBIENT = {
 
 export const PLAYER = {
   item: "music_player",
+  record: "record_shelf",
+  needle: 3.6,
   activity: "music",
   trackKey: "track",
   fadeInSeconds: 1.5,

@@ -99,8 +99,25 @@ function nearestStandFront(box: Box): Pair {
   return Math.abs(dx) / (box[2] - box[0]) > Math.abs(dz) / (box[3] - box[1]) ? [Math.sign(dx), 0] : [0, Math.sign(dz)];
 }
 
+function nearestPoseFront(box: Box): Pair {
+  let best = Infinity;
+  let at: Pair = [0, 0];
+  for (const i of house.items) {
+    const d = distanceToBox(i.pose[0], i.pose[1], box);
+    if (d < best) {
+      best = d;
+      at = i.pose;
+    }
+  }
+  return [at[0] - (box[0] + box[2]) / 2, at[1] - (box[1] + box[3]) / 2];
+}
+
 export function obstacleYaw(o: HouseObstacle, front: Front = "none"): number {
   if (front === "none") return 0;
+  if (front === "pose") {
+    const [dx, dz] = nearestPoseFront(o.box);
+    return yawOf(dx, dz);
+  }
   const dir = front === "wall" ? nearestWallFront(o.box) : front === "stand" ? nearestStandFront(o.box) : SIDE_DIR[front];
   return yawOf(dir[0], dir[1]);
 }

@@ -34,7 +34,7 @@ A single-storey station of 21 rooms in five rows, close to square, with a 2.84 m
 | Bedroom | Bed, cryo pod, wardrobe, mirror, aquarium, hanging chair, telescope and a wine corner |
 | Bathroom | Washbasin, shower, toilet and washing machine |
 | Gym | Treadmill, weight bench, pull-up bar, punch bag and jump rope |
-| Music room | A grand piano, a harp, a guitar, a violin and a flute, and a listening corner |
+| Music room | A grand piano, a harp, a guitar, a violin and a flute with music stands and a guitar amp; a record shelf with a turntable, speakers and a two-chair listening corner; acoustic panels and abstract posters |
 | Terrace | Under a glass dome: an ashtray stand, a cigar chair, a samovar, a stove for Turkish coffee on hot sand and an ice-cream counter |
 | Bar | A back-bar, a counter with five stools, lounge corners and a jukebox |
 | Game room | A retro arcade lounge: console, pool table, table tennis, foosball, dartboard, two arcade cabinets and pinball |
@@ -70,7 +70,7 @@ Seven needs run down over time, each at its own pace: hunger (2 hours from full 
 
 When a need drops below 10, the world starts the activity on its own, the lowest need first. You can change each pace and this threshold in **Settings › Needs** (0 turns it off).
 
-A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. What was left unfinished is mentioned at the next wake, and the engram decides whether to go back to it.
+A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. What was left unfinished is mentioned once to the next job, whether a message, a wake, a trigger or a robot report, and the engram decides whether to go back to it.
 
 ### Pastimes
 
@@ -81,7 +81,7 @@ With no work to do, the engram passes the time. Every few minutes (1 to 3 by def
 - **Books:** the engram reads a particular book from 91 Turkish and world classics in 23 genres, each genre with its own cover. A book keeps its place in steps of 20%. It reads at the bookshelf or in bed, whichever is nearer.
 - **TV:** 17 channels with named programmes. The news shows headlines from the engram's own world (robot jobs, Collective rooms, recent activity), and the weather channel shows a forecast. The engram watches from the sofa with the remote and remembers what it saw.
 - **Music:** it puts on a track from the music player in the living room; see [Music and sound](#music-and-sound).
-- **The music room:** the grand piano, the harp, the guitar, the violin and the flute, each a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing, its hands following a short tune on each. Each note sounds as the hand plays it, from real recorded instrument samples on the music slider.
+- **The music room:** the grand piano, the harp, the guitar, the violin and the flute, each a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing, its hands following a short tune on each. Each note sounds as the hand plays it, from real recorded instrument samples on the music slider. The music pastime also has a second spot here: the engram takes a record from the record shelf, puts it on the turntable, carries the sleeve to the listening chair and listens there; the track comes from the shelf's turntable once the needle is down. Asked for music, it goes to the nearer of the salon's music player and this record shelf.
 - **Snacks:** one of 89 named snacks and fruits, each with its own model and way of being eaten, from the fridge, the walnut pantry or the fruit bowl. Snacks change no need.
 - **The bar:** the engram makes one of 28 drinks behind the counter and drinks it on a stool.
 - **The terrace:** a cigarette, a cigar, tea from the samovar, Turkish coffee made on hot sand, and ice cream.

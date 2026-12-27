@@ -1189,7 +1189,7 @@ async fn a_chore_handed_to_a_robot_is_one_robot_row_linked_to_the_engrams_job_ru
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn handing_chores_to_robots_walks_the_engram_to_the_robot_station_once_and_the_robots_leave_only_after_the_order() {
+async fn chores_handed_over_the_mcp_tool_alone_walk_the_engram_to_the_robot_station_and_no_robot_leaves_before_the_order() {
     let mut sc = scene(crate::rules::Rules {
         life_pace_permille: 10,
         life_tick_ms: 20,
@@ -1198,38 +1198,49 @@ async fn handing_chores_to_robots_walks_the_engram_to_the_robot_station_once_and
     })
     .await;
     let from = sc.s.seen.len();
-    let job = Fake::job("trigger", owner());
+    let job = Fake::job("chat", owner());
     sc.fake.job_start(&job).await.unwrap();
-    let input = json!({ "activities": [{ "type": "dishes", "robot": true }, { "type": "trash", "robot": true }] });
-    let decided = sc.fake.tool_start(&job, "hand", "live", input.clone()).await.unwrap();
-    assert_eq!(decided, json!({ "decision": "run" }), "the order is given once the engram is at the station");
+    let seven = ["trash", "dishes", "wipe_table", "dust", "mop", "sweep", "laundry"];
+    let first = json!({ "activities": seven.map(|c| json!({ "type": c, "robot": true })) });
+    let second = json!({ "activities": [{ "type": "make_bed", "robot": true }] });
+    let (fake, again) = (sc.fake.clone(), job.clone());
+    let later_call = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        fake.world_tool("live", second, &again).await
+    });
+    let (failed, answer) = sc.fake.world_tool("live", first, &job).await;
+    assert!(!failed, "{answer}");
+    let (failed, answer) = later_call.await.unwrap();
+    assert!(!failed, "{answer}");
+    let walked = later(&mut sc.s, from, "the engram's walk", |v| {
+        v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT
+    })
+    .await;
     let ordered = later(&mut sc.s, from, "the order at the station", |v| {
         v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == crate::robots::AGENT_RUN
     })
     .await;
     assert_eq!(ordered["event"]["item"], "robot_station_1");
+    let to = walked["event"]["path"].as_array().unwrap().last().cloned().unwrap();
+    let station = crate::layout::house().item("robot_station_1").unwrap();
+    let stand = crate::layout::point(station.stand);
+    assert!(
+        (to["x"].as_f64().unwrap() - stand.x).abs() < 0.5 && (to["y"].as_f64().unwrap() - stand.y).abs() < 0.5,
+        "the engram walks to the station first: {walked}"
+    );
     let given = ordered["event"]["start"].as_i64().unwrap();
-    assert!(dock_moves(&sc.s, "exit").is_empty(), "no robot leaves before the order");
-    let (failed, answer) = sc.fake.world_tool("live", input, &job).await;
-    assert!(!failed, "{answer}");
-    for chore in ["dishes", "trash"] {
+    for chore in seven.iter().chain(["make_bed"].iter()) {
         later(&mut sc.s, from, chore, |v| {
             v["event"]["type"] == "animation_start"
-                && v["event"]["animation"] == chore
+                && v["event"]["animation"] == *chore
                 && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
         })
         .await;
     }
     let exits = dock_moves(&sc.s, "exit");
-    assert_eq!(exits.len(), 2, "two robots for two chores: {exits:?}");
+    assert_eq!(exits.len(), 8, "eight robots for eight chores: {exits:?}");
     for m in &exits {
         assert!(m["start"].as_i64().unwrap() >= given, "a robot leaves only after the order: {m} {given}");
     }
-    let orders = sc.s.seen[from..]
-        .iter()
-        .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == crate::robots::AGENT_RUN)
-        .count();
-    assert_eq!(orders, 1, "one walk and one order for both chores");
-    sc.fake.tool_end(&job, "hand", "live", "done", "{}").await.unwrap();
     sc.fake.job_end(&job, "done", "").await.unwrap();
 }

@@ -7,8 +7,9 @@ import { roomOf } from "../../src/audio/rooms";
 import { roomBox } from "../../src/house";
 import { OCCLUSION } from "../../src/audio/rules";
 import { playerTracks, musicUrl } from "../../src/music/catalogue";
-import { jobCame, MusicPlayer, playerSpot } from "../../src/music/player";
+import { jobCame, MusicPlayer, needleWait, playerSpot, recordSpot } from "../../src/music/player";
 import { PLAYER } from "../../src/music/rules";
+import { NEEDLE } from "../../src/anim/kits/music/record";
 import type { ActivityView } from "../../src/protocol";
 import { FakeContext, fakeHost, type FakeGain } from "../audio/fake";
 import { FakeClock, FakeMedia, makeMedia } from "./fakes";
@@ -118,5 +119,51 @@ describe("music stays within the startup and memory budgets", () => {
     const main = readFileSync(join(root, "main.ts"), "utf8");
     expect(main).not.toMatch(/^import[^;]*["']\.\/music\//m);
     expect(main).toMatch(/import\("\.\/music\/start"\)/);
+  });
+});
+
+describe("the record player in the music room", () => {
+  const record = (id: number, status: ActivityView["status"], variant: string, ran = 0): ActivityView => ({ ...music(id, status, variant), animation: "music.record_shelf", item: "record_shelf_1", started_at: 1_000, at: 1_000 + ran });
+
+  it("starts the record once the needle is down, heard from the record shelf in the music room", () => {
+    const { player, engine } = setup();
+    const t = playerTracks("jazz")[1];
+    player.activity(record(7, "running", t.id));
+    const media = FakeMedia.made[0];
+    expect(media.paused).toBe(true);
+    const at = recordSpot("record_shelf_1")!;
+    expect(roomOf(at)).toBe("muzik");
+    engine.listen(at.x, at.z, 10);
+    expect(player.heard()).toMatchObject({ occluded: false });
+    expect(needleWait(record(7, "running", t.id))).toBe(PLAYER.needle * 1000);
+    expect(needleWait(record(7, "running", t.id, 60_000))).toBe(0);
+    expect(needleWait(music(7, "running", t.id))).toBe(0);
+  });
+
+  it("plays at once when the screen joins after the needle went down, and fades out when the listening is done", () => {
+    const { player, clock } = setup();
+    const t = playerTracks("soul")[0];
+    player.activity(record(8, "running", t.id, 30_000));
+    expect(FakeMedia.made[0].paused).toBe(false);
+    player.activity(record(8, "done", t.id, 45_000));
+    expect(player.view().playing).toBeNull();
+    clock.advance(PLAYER.fadeOutSeconds * 1000 + PLAYER.releaseMs);
+    expect(FakeMedia.made[0].paused).toBe(true);
+  });
+
+  it("waits exactly as long as the record move takes to drop the needle", () => {
+    expect(PLAYER.needle).toBe(NEEDLE);
+  });
+
+  it("never starts a record that was cut before the needle went down", () => {
+    const { player, clock } = setup();
+    const t = playerTracks("blues")[0];
+    player.activity(record(9, "running", t.id));
+    clock.advance(PLAYER.needle * 1000 - 500);
+    player.activity(record(9, "cut", t.id, PLAYER.needle * 1000 - 500));
+    clock.advance(1_000);
+    expect(FakeMedia.made[0].paused).toBe(true);
+    clock.advance(PLAYER.fadeOutSeconds * 1000 + PLAYER.releaseMs);
+    expect(FakeMedia.made[0].paused).toBe(true);
   });
 });

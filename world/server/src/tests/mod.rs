@@ -8,6 +8,7 @@ mod connection;
 mod continuity;
 mod controls;
 mod engram;
+mod facts;
 mod gates_chat;
 mod gates_life;
 mod jobs;
