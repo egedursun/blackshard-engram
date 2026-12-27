@@ -22,7 +22,6 @@ export const EXERCISE_RULES: readonly (readonly [exercise: string, item: string]
 
 export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
 
-export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [["music", "record_shelf"]];
 export const STAGED_RULES: readonly (readonly [activity: string, item: string])[] = [
   ["board_game", "chess_table"],
   ["darts_game", "dartboard"],
@@ -30,6 +29,8 @@ export const STAGED_RULES: readonly (readonly [activity: string, item: string])[
   ["bowling_game", "bowling_lane"],
   ["archery_game", "bow_rack"],
 ];
+
+export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [["music", "record_shelf"]];
 
 export const ASKED_RULES: readonly (readonly [activity: string, item: string])[] = [["nap", NAP_SEATS[0]]];
 
