@@ -20,7 +20,7 @@ export function bucketSeats(s: Size): THREE.Group {
   const frame = P.frame();
   const shell = M.shell();
   put(g, G.bev(s.w, S.plinth, S.plinthD), frame, [0, S.plinth / 2, S.plinthZ], { name: "seat.plinth" });
-  put(g, G.box(s.w - 0.06, 0.012, 0.006), P.glow(BRAND.pink, 1.1), [0, S.plinth * 0.5, S.plinthZ + S.plinthD / 2 + 0.003 + FLUSH], { name: "glow.seat" });
+  put(g, G.bev(s.w - 0.06, 0.012, 0.006), P.glow(BRAND.pink, 1.1), [0, S.plinth * 0.5, S.plinthZ + S.plinthD / 2 + 0.003 + FLUSH], { name: "glow.seat" });
   const panTop = S.height - S.cushion;
   seatXs(s.w).forEach((x, k) => {
     const tone = mat(T.cushion[k % T.cushion.length], { rough: 0.75 });
@@ -45,7 +45,7 @@ export function sideTable(s: Size): THREE.Group {
   put(g, G.bev(s.w * 0.6, 0.03, s.d * 0.6), P.frame(), [0, 0.015, 0], { name: "table.foot" });
   put(g, G.bev(Tb.stem * 2, Tb.h - Tb.top - 0.03, Tb.stem * 2), M.chrome(), [0, 0.03 + (Tb.h - Tb.top - 0.03) / 2, 0], { name: "table.stem" });
   put(g, G.bev(s.w, Tb.top, s.d), mat(T.counter, { rough: 0.5 }), [0, Tb.h - Tb.top / 2, 0], { name: "table.top" });
-  put(g, G.box(s.w - 0.04, 0.008, 0.006), P.glow(BRAND.cyan, 1.1), [0, Tb.h - Tb.top - 0.006, s.d / 2 - 0.003 - FLUSH * 0], { name: "glow.table" });
+  put(g, G.bev(s.w - 0.04, 0.008, 0.006), P.glow(BRAND.cyan, 1.1), [0, Tb.h - Tb.top - 0.006, s.d / 2 - 0.003 - FLUSH * 0], { name: "glow.table" });
   const cupMats = [mat(BRAND.pink, { rough: 0.3 }), mat(BRAND.cyan, { rough: 0.3 })];
   cupMats.forEach((m, k) => put(g, G.facet(0.04, 0.032, 0.12, 8), m, [-0.12 + k * 0.22, Tb.h + 0.06, 0.04 - k * 0.09], { name: "table.cup" }));
   put(g, G.bev(0.2, 0.006, 0.13), mat(BOWL_TONES.pin, { rough: 0.9 }), [0.05, Tb.h + 0.003, -0.08], { name: "table.card" });
@@ -70,7 +70,7 @@ export function ballRack(s: Size): THREE.Group {
       put(g, G.sphere(A.ball.r), P.ball(c), [-s.w / 2 + R.post + pitch * (k + 0.5), rest, 0], { name: "rack.ball" });
     }
   });
-  put(g, G.box(s.w - 0.1, 0.012, 0.006), P.glow(BRAND.violet, 1.2), [0, R.h - 0.03, s.d / 2 + 0.003 + FLUSH], { name: "glow.rack" });
+  put(g, G.bev(s.w - 0.1, 0.012, 0.006), P.glow(BRAND.violet, 1.2), [0, R.h - 0.03, s.d / 2 + 0.003 + FLUSH], { name: "glow.rack" });
   put(g, G.bev(s.w + 0.02, 0.04, s.d + 0.02), P.frameLight(), [0, R.h + 0.02, 0], { name: "rack.cap" });
   return g;
 }
@@ -100,7 +100,7 @@ export function shoeCubby(s: Size): THREE.Group {
       }
     }
   put(g, G.bev(s.w + 0.02, 0.05, s.d + 0.01), P.frameLight(), [0, C.h + 0.025, 0], { name: "cubby.cap" });
-  put(g, G.box(s.w - 0.08, 0.014, 0.006), P.glow(BRAND.cyan, 1.2), [0, C.h + 0.025, s.d / 2 + 0.005 + 0.003 + FLUSH], { name: "glow.cubby" });
+  put(g, G.bev(s.w - 0.08, 0.014, 0.006), P.glow(BRAND.cyan, 1.2), [0, C.h + 0.025, s.d / 2 + 0.005 + 0.003 + FLUSH], { name: "glow.cubby" });
   return g;
 }
 
@@ -110,8 +110,8 @@ export function frontDesk(s: Size): THREE.Group {
   put(g, G.bev(s.w, C.h - C.top, s.d - C.over), M.shell(), [0, (C.h - C.top) / 2, -C.over / 2], { name: "desk.body" });
   put(g, G.bev(s.w, C.top, s.d), mat(T.counter, { rough: 0.45 }), [0, C.h - C.top / 2, 0], { name: "desk.top" });
   const fz = s.d / 2 - C.over;
-  put(g, G.box(s.w - 0.2, C.h - C.top - 0.3, 0.008), P.face(), [0, (C.h - C.top) / 2 + 0.04, fz + 0.004 + FLUSH], { name: "desk.panel" });
-  put(g, G.box(s.w - 0.24, 0.016, 0.006), P.glow(BRAND.pink, 1.3), [0, 0.12, fz + 0.008 + 0.003 + FLUSH * 2], { name: "glow.desk" });
+  put(g, G.bev(s.w - 0.2, C.h - C.top - 0.3, 0.008), P.face(), [0, (C.h - C.top) / 2 + 0.04, fz + 0.004 + FLUSH], { name: "desk.panel" });
+  put(g, G.bev(s.w - 0.24, 0.016, 0.006), P.glow(BRAND.pink, 1.3), [0, 0.12, fz + 0.008 + 0.003 + FLUSH * 2], { name: "glow.desk" });
   brandMark(g, 0.34, [-s.w * 0.28, (C.h - C.top) / 2 + 0.06, fz + 0.008 + FLUSH * 3], { glow: 0.6, name: "glow.desk.mark" });
   const pin = buildPin("desk.pin");
   pin.scale.setScalar(1.15);
@@ -131,7 +131,7 @@ export function pinStatue(s: Size): THREE.Group {
   put(g, G.bev(s.w + 0.02, 0.03, s.d + 0.02), P.frameLight(), [0, St.plinth + 0.015, 0], { name: "statue.cap" });
   for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     const n = new THREE.Vector3(Math.sin(r), 0, Math.cos(r));
-    put(g, G.box(s.w - 0.1, 0.016, 0.006), P.glow(BRAND.pink, 1.3), [n.x * (s.w / 2 + 0.003 + FLUSH), St.plinth * 0.5, n.z * (s.d / 2 + 0.003 + FLUSH)], { name: "glow.statue", rot: [0, r, 0] });
+    put(g, G.bev(s.w - 0.1, 0.016, 0.006), P.glow(BRAND.pink, 1.3), [n.x * (s.w / 2 + 0.003 + FLUSH), St.plinth * 0.5, n.z * (s.d / 2 + 0.003 + FLUSH)], { name: "glow.statue", rot: [0, r, 0] });
   }
   const pin = buildPin("statue.pin");
   pin.scale.setScalar(St.scale);

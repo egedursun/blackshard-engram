@@ -74,6 +74,7 @@ export const ITEMS: Record<string, Name> = {
   cinema_seat: { tr: "Sinema koltuğu", en: "Cinema seat" },
   cinema_screen: { tr: "Sinema perdesi", en: "Cinema screen" },
   popcorn_machine: { tr: "Patlamış mısır makinesi", en: "Popcorn machine" },
+  bowling_lane: { tr: "Bowling pisti", en: "Bowling lane" },
   plasma_core: { tr: "Plazma çekirdeği", en: "Plasma core" },
   pull_up_bar: { tr: "Barfiks barı", en: "Pull-up bar" },
   punch_bag: { tr: "Kum torbası", en: "Punching bag" },
