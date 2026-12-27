@@ -844,8 +844,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       continue;
     }
     const rr = Math.min(r.radius, RUG_STYLE.radius);
-    flat.add(rugMat(r.color), roundedRect(w, d, rr, 0.006), cx, 0.002, cz);
-    flat.add(rugMat(r.inner), roundedRect(w - 0.26, d - 0.26, rr * 0.6, 0.006), cx, 0.0045, cz);
+    flat.add(rugMat(r.color), roundedRect(w, d, rr, RUG_STYLE.t), cx, RUG_STYLE.base, cz);
+    flat.add(rugMat(r.inner), roundedRect(w - 0.26, d - 0.26, rr * 0.6, RUG_STYLE.t), cx, RUG_STYLE.inner, cz);
     const room = roomOf(cx, cz);
     if (r.kind === "rug") {
       const iw = w - RUG_STYLE.inlayInset * 2;
