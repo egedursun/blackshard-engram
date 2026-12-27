@@ -224,6 +224,7 @@ const STATUS: Record<string, Look> = {
   running: { badge: "cyan", icon: LoaderCircle },
   error: { badge: "destructive", icon: CircleAlert },
   denied: { badge: "destructive", icon: Ban },
+  declined: { badge: "warning", icon: Ban },
   cut: { badge: "warning", icon: Ban },
   cancelled: { badge: "default", icon: Ban },
 };

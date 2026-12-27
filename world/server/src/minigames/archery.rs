@@ -17,6 +17,12 @@ pub struct Loosed {
     pub speed: f64,
     pub wind: f64,
     pub flight: f64,
+    #[serde(default)]
+    pub head: f64,
+    #[serde(default)]
+    pub push_x: f64,
+    #[serde(default)]
+    pub push_y: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -133,8 +139,8 @@ impl Archery {
 
     pub fn shoot(&mut self, aim: Aim, by: Player, spread: &mut dyn Spread, now: i64) -> Arrow {
         let noise = if by == Player::Engram { &ENGRAM_NOISE } else { &OWNER_NOISE };
-        let cross = self.wind().cross(now);
-        let landing = physics::release(aim.x, aim.y, aim.power, cross, noise, spread);
+        let air = self.wind().air(now);
+        let landing = physics::release(aim.x, aim.y, aim.power, air, noise, spread);
         let mut arrow = score_at(landing.x, landing.y);
         arrow.at = now;
         arrow.loosed = Loosed {
@@ -142,8 +148,11 @@ impl Archery {
             aim_y: aim.y,
             draw: landing.draw,
             speed: landing.speed,
-            wind: cross,
+            wind: air.cross,
             flight: landing.t,
+            head: air.head,
+            push_x: landing.push.0,
+            push_y: landing.push.1,
         };
         self.count(arrow, now);
         arrow
@@ -393,6 +402,103 @@ mod tests {
             points += a.shoot(aim, by, rng, 0).points;
         }
         points as f64 / n as f64
+    }
+
+    fn windy_mean(n: usize, by: Player, rng: &mut Seeded, sway: (f64, f64), aim_off: bool) -> f64 {
+        let mut points = 0;
+        for k in 0..n {
+            let wind = Wind::seeded((k as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15), 0);
+            let now = (rng.normal().abs() * 20_000.0) as i64;
+            let push = physics::push_cm(physics::speed_of(1.0), wind.mean_air());
+            let (ox, oy) = if aim_off { (-push.0, -push.1) } else { (0.0, 0.0) };
+            let mut a = Archery::with_wind(0, wind);
+            let aim = Aim {
+                x: ox + rng.normal() * sway.0,
+                y: oy + rng.normal() * sway.1,
+                power: 1.0,
+                spin: 0.0,
+            };
+            points += a.shoot(aim, by, rng, now).points;
+        }
+        points as f64 / n as f64
+    }
+
+    #[test]
+    fn in_the_real_wind_aiming_off_by_the_stated_mean_keeps_both_calibration_bands_and_ignoring_it_costs() {
+        let mut rng = Seeded(0x00c0_ffee_1234_5678);
+        let owner = windy_mean(20_000, Player::Owner, &mut rng, OWNER_SWAY_CM, true);
+        assert!(
+            (CALIBRATION_OWNER_ARROW.0..=CALIBRATION_OWNER_ARROW.1).contains(&owner),
+            "owner in wind {owner}"
+        );
+        let engram = windy_mean(20_000, Player::Engram, &mut rng, (0.0, 0.0), true);
+        assert!((CALIBRATION_ARROW.0..=CALIBRATION_ARROW.1).contains(&engram), "engram in wind {engram}");
+        let careless = windy_mean(20_000, Player::Owner, &mut rng, OWNER_SWAY_CM, false);
+        assert!(careless < owner - 0.35, "reading the wind pays: {careless} vs {owner}");
+    }
+
+    #[test]
+    fn every_arrow_carries_its_wind_push_and_the_gust_moves_it_only_inside_the_stated_range() {
+        let wind = Wind {
+            speed: 5.0,
+            from: 60.0,
+            phases: [0.4, 2.2, 5.0],
+            since: 0,
+        };
+        let (lo, hi) = wind.gusts();
+        let full = physics::speed_of(1.0);
+        let wobble = crate::rules::archery::WOBBLE_DEG.to_radians();
+        let edge = |speed: f64, turn: f64| {
+            let a = wind.from.to_radians() + turn;
+            physics::push_cm(
+                full,
+                physics::Air {
+                    cross: -speed * a.sin(),
+                    head: speed * a.cos(),
+                },
+            )
+        };
+        let corners = [edge(lo, -wobble), edge(lo, wobble), edge(hi, -wobble), edge(hi, wobble)];
+        let span_x = corners.iter().map(|c| c.0).fold(f64::INFINITY, f64::min)..=corners.iter().map(|c| c.0).fold(f64::NEG_INFINITY, f64::max);
+        let span_y = corners.iter().map(|c| c.1).fold(f64::INFINITY, f64::min) - 0.3..=corners.iter().map(|c| c.1).fold(f64::NEG_INFINITY, f64::max) + 0.3;
+        for k in 0..300 {
+            let mut a = Archery::with_wind(0, wind);
+            let arrow = a.shoot(
+                Aim {
+                    x: 0.0,
+                    y: 0.0,
+                    power: 1.0,
+                    spin: 0.0,
+                },
+                Player::Owner,
+                &mut Quiet,
+                k * 97,
+            );
+            let l = arrow.loosed;
+            assert!(
+                (arrow.x - l.push_x).abs() < 1e-9 && (arrow.y - l.push_y).abs() < 1e-9,
+                "with no human noise the arrow lands exactly at the wind's push"
+            );
+            assert!(
+                span_x.contains(&l.push_x) && span_y.contains(&l.push_y),
+                "push ({}, {}) outside the gust range {span_x:?} {span_y:?}",
+                l.push_x,
+                l.push_y
+            );
+            assert!((l.flight - physics::flight_in(l.speed, l.head)).abs() < 1e-12);
+        }
+    }
+
+    struct Quiet;
+
+    impl Spread for Quiet {
+        fn normal(&mut self) -> f64 {
+            0.0
+        }
+
+        fn land(&mut self, aim: Aim) -> (f64, f64) {
+            (aim.x, aim.y)
+        }
     }
 
     #[test]

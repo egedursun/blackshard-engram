@@ -99,4 +99,14 @@ describe("World's own tools", () => {
     expect(outside.detail).toBe("1 adım");
     expect(traceHeader([{ name: "github__list_issues", status: "done" }, { name: "engram_world__live", status: "done" }], false, "tr").detail).toBe("2 adım · 1 evren adımı · 1 servis adımı");
   });
+
+  it("names a step you did not approve apart from one the world denied", () => {
+    expect(traceHeader([{ name: "shell_run", status: "declined" }], false, "en").title).toBe("Not approved");
+    expect(traceHeader([{ name: "shell_run", status: "declined" }], false, "tr").title).toBe("Onaylanmadı");
+    expect(traceHeader([{ name: "reach_out", status: "denied" }], false, "en").title).toBe("Denied");
+    const both = traceHeader([{ name: "reach_out", status: "denied" }, { name: "shell_run", status: "declined" }], false, "en");
+    expect(both.title).toBe("Not run");
+    expect(both.detail).toContain("1 denied");
+    expect(both.detail).toContain("1 not approved");
+  });
 });

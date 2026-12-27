@@ -38,8 +38,8 @@ pub const OWNER_NOISE: Noise = Noise {
 
 pub const OWNER_SWAY_CM: (f64, f64) = (10.7, 12.2);
 
-pub const WIND_MPS: (f64, f64) = (0.3, 6.0);
-pub const WIND_SHAPE: f64 = 1.4;
+pub const WIND_MPS: (f64, f64) = (1.0, 7.0);
+pub const WIND_SHAPE: f64 = 1.1;
 pub const GUST: f64 = 0.25;
 pub const GUST_PERIODS_S: [f64; 3] = [3.1, 5.3, 8.7];
 pub const GUST_WEIGHTS: [f64; 3] = [0.5, 0.3, 0.2];

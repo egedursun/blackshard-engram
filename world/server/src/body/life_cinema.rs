@@ -40,6 +40,7 @@ fn watch(st: &mut Stage, name: &str, asked: Option<cinema::Asked>, now: i64, hol
         game: None,
         wear: None,
         watch: asked,
+        place: None,
     }];
     let ask = Ask {
         job: "j1",
