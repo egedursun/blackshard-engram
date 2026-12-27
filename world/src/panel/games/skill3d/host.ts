@@ -8,7 +8,7 @@ export type SkillTokens = { mine: string; theirs: string; backdrop: string; text
 
 export type Stats = { calls: number; triangles: number; frames: number; budget: number };
 
-export type RendererLike = Pick<THREE.WebGLRenderer, "setPixelRatio" | "setSize" | "render" | "dispose" | "info"> & Partial<Pick<THREE.WebGLRenderer, "outputColorSpace" | "toneMapping" | "toneMappingExposure" | "shadowMap" | "setClearColor">>;
+export type RendererLike = Pick<THREE.WebGLRenderer, "setPixelRatio" | "setSize" | "render" | "dispose" | "info"> & Partial<Pick<THREE.WebGLRenderer, "outputColorSpace" | "toneMapping" | "toneMappingExposure" | "shadowMap" | "setClearColor" | "forceContextLoss">>;
 
 export type HostOptions = {
   canvas: HTMLCanvasElement;
@@ -69,6 +69,28 @@ function motionQuery(): MediaQueryList | null {
 function announce(state: GameCanvas): void {
   if (typeof window === "undefined" || typeof window.dispatchEvent !== "function" || typeof CustomEvent !== "function") return;
   window.dispatchEvent(new CustomEvent<GameCanvas>(GAME_CANVAS_EVENT, { detail: state }));
+}
+
+export function sweep(root: THREE.Object3D): number {
+  const done = new Set<{ dispose(): void }>();
+  const drop = (r: { dispose(): void } | null | undefined) => {
+    if (!r || done.has(r)) return;
+    done.add(r);
+    r.dispose();
+  };
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    drop(m.geometry);
+    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+    for (const mat of mats) {
+      for (const v of Object.values(mat)) if (v instanceof THREE.Texture) drop(v);
+      drop(mat);
+    }
+  });
+  const s = root as THREE.Scene;
+  if (s.background instanceof THREE.Texture) drop(s.background);
+  if (s.environment) drop(s.environment);
+  return done.size;
 }
 
 function webgl(canvas: HTMLCanvasElement): RendererLike {
@@ -233,7 +255,9 @@ export function createHost(o: HostOptions): SkillHost {
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
       for (const r of owned) r.dispose();
       owned.clear();
+      sweep(scene);
       renderer.dispose();
+      renderer.forceContextLoss?.();
       announce({ open: false, busy: false });
       if (typeof window !== "undefined" && window.__skill3d) delete window.__skill3d[o.name];
     },

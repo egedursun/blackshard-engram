@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { createHost, type RendererLike } from "../../src/panel/games/skill3d/host";
+import { GAME_CANVAS_EVENT } from "../../src/live/visibility";
 
 function fake(calls: number) {
   const r = {
@@ -66,6 +67,32 @@ describe("the shared skill 3D host", () => {
     expect(spy).toHaveBeenCalled();
     expect(r.disposed).toBe(true);
     expect(r.rendered).toBe(0);
+  });
+
+  it("frees everything its scene holds and gives the GL context back when it closes", async () => {
+    const canvas = document.createElement("canvas");
+    const r = Object.assign(fake(5), { lost: 0, forceContextLoss() {
+      r.lost++;
+    } });
+    const host = createHost({ canvas, name: "free", budget: 50, renderer: () => r as unknown as RendererLike });
+    const map = new THREE.Texture();
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const mat = new THREE.MeshStandardMaterial({ map });
+    const twin = new THREE.Mesh(geo, mat);
+    host.scene.add(new THREE.Group().add(new THREE.Mesh(geo, mat), twin));
+    const spies = [vi.spyOn(geo, "dispose"), vi.spyOn(mat, "dispose"), vi.spyOn(map, "dispose")];
+    const closed = vi.fn();
+    window.addEventListener(GAME_CANVAS_EVENT, closed);
+    host.resize(100, 100);
+    host.dispose();
+    host.dispose();
+    window.removeEventListener(GAME_CANVAS_EVENT, closed);
+    await frame();
+    for (const s of spies) expect(s).toHaveBeenCalledTimes(1);
+    expect(r.lost).toBe(1);
+    expect(r.rendered).toBe(0);
+    expect(closed.mock.calls.at(-1)?.[0].detail).toEqual({ open: false, busy: false });
+    expect(window.__skill3d?.free).toBeUndefined();
   });
 
   it("follows the reduced-motion preference and reads the theme tokens", () => {
