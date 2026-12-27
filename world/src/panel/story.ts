@@ -11,7 +11,7 @@ import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
 import { beverage } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
-import { workedLine } from "./chore-work";
+import { handedLine, workedLine } from "./chore-work";
 
 export const ROOMS: Record<string, Name> = {
   salon: { tr: "Salon", en: "Living room" },
@@ -386,6 +386,8 @@ const SEND: Line = { tr: ["{n} robot gönderdi", "Robot gönderdi"], en: ["Sent 
 const SEND_ONE: Line = { tr: ["Bir robot gönderdi: “{x}”", "Bir robot gönderdi"], en: ["Sent out a robot: “{x}”", "Sent out a robot"] };
 const CREATE: Line = { tr: ["{k} oluşturdu: “{x}”", "{k} oluşturdu"], en: ["Created {k}: “{x}”", "Created {k}"] };
 const ROBOT: Name = { tr: "Bir robot", en: "A robot" };
+const ROBOT_BAY: Name = { tr: "Robot {n}", en: "Robot {n}" };
+const UNNAMED: Name = { tr: "adsız robot", en: "unnamed robot" };
 const MAX = 64;
 const SKIP = /^(index|_source|fields?|type|kind|id|ids|sort|order|size|from|limit|offset|lang|language|format|_.*)$/i;
 
@@ -710,14 +712,26 @@ function shownOf(r: Pick<ActivityRecord, "name"> & Shown, lang: Lang): string | 
   return x ? shorten(x) : null;
 }
 
-export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null; item?: string | null }, lang: Lang): string {
+export function robotOf(r: { actor: string; input: string | null; robot_title?: string | null }, lang: Lang): string | null {
+  if (r.actor !== "robot") return null;
+  const title = r.robot_title?.trim();
+  if (title) return title;
+  const v = parse(r.input);
+  const bay = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>).bay : null;
+  return typeof bay === "number" ? ROBOT_BAY[lang].replace("{n}", String(bay + 1)) : null;
+}
+
+export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null; item?: string | null; robot_title?: string | null }, lang: Lang): string {
+  const robot = robotOf(r, lang);
+  const handed = r.actor === "robot" && r.kind === "chore" ? handedLine(r, lang, robot ?? UNNAMED[lang]) : null;
+  if (handed) return handed;
   const isTool = r.kind === "tool" && !LIFE_LINES[r.name];
   const base = isTool ? toolLine(r, lang) : lifeLine(r, lang);
   const book = isTool ? null : bookOf(r, lang);
   const shown = isTool || book ? null : shownOf(r, lang);
   const titled = shown ? BOOK_LINE[lang].title.replace("{line}", base).replace("{t}", shown) : base;
   const line = book ? (book.point === null ? BOOK_LINE[lang].title : BOOK_LINE[lang].point).replace("{line}", base).replace("{t}", book.title).replace("{p}", String(book.point)) : titled;
-  return r.actor === "robot" ? `${ROBOT[lang]} ${lowerFirst(line, lang)}` : line;
+  return r.actor === "robot" ? `${robot ? `“${robot}”` : ROBOT[lang]} ${lowerFirst(line, lang)}` : line;
 }
 
 export type Effect = { need: Name | null; gained: number | null; none: boolean };

@@ -515,7 +515,10 @@ pub fn deny_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<bool
 
 pub fn cancel_open_activity(conn: &Connection, job_id: &str) -> Sql<usize> {
     conn.execute(
-        "UPDATE activity_log SET status = 'cancelled', ended_at = ?2 WHERE job_id = ?1 AND status = 'running'",
+        &format!(
+            "UPDATE activity_log SET status = 'cancelled', ended_at = ?2 WHERE job_id = ?1 AND status = 'running' AND NOT {}",
+            crate::activity::ROBOT_CHORE
+        ),
         params![job_id, now_ms()],
     )
 }

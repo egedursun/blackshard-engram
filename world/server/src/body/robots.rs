@@ -735,4 +735,59 @@ mod tests {
             assert_eq!(stored.iter().any(|m| m.3 > 0), lifts, "{mode:?}: {stored:?}");
         }
     }
+
+    fn errands(out: &Out) -> Vec<super::super::chores::ErrandRow> {
+        out.life
+            .iter()
+            .filter_map(|w| match w {
+                super::super::life::LifeWrite::Errand(r) => Some((**r).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_handed_chore_writes_its_row_running_then_cut_with_its_progress_or_cancelled_before_it_starts() {
+        let mut st = stage(RULES);
+        let mut out = Out::default();
+        let sweep = crate::life::kind("sweep").unwrap();
+        let aid = st.robot_chore(sweep, 0, true, &mut out).unwrap();
+        assert!(errands(&out).is_empty(), "nothing is written for a robot nobody asked");
+        st.errand_by(&aid, "job-1", "chat", &mut out);
+        let told = errands(&out);
+        assert_eq!(told.len(), 1);
+        assert_eq!(
+            (
+                told[0].job.as_str(),
+                told[0].source.as_str(),
+                told[0].chore,
+                told[0].item.as_str(),
+                told[0].status
+            ),
+            ("job-1", "chat", "sweep", "cleaning_closet", "running")
+        );
+        assert_eq!((told[0].started_at, told[0].ended_at, told[0].result.as_deref()), (0, None, None));
+        let arrive = match st.life.errands[0].phase {
+            super::super::chores::Errand::Walking { arrive } => arrive,
+            _ => panic!("walking first"),
+        };
+        st.errands_tick(arrive, true, &mut Out::default());
+        let mut out = Out::default();
+        st.robots_close(true, arrive + st.scaled(40_000), &mut out);
+        let cut = errands(&out);
+        assert_eq!(cut.len(), 1);
+        assert_eq!((cut[0].status, cut[0].key.as_str()), ("cut", told[0].key.as_str()));
+        let result: serde_json::Value = serde_json::from_str(cut[0].result.as_deref().unwrap()).unwrap();
+        assert!(result["work"]["done_ms"].as_u64().is_some_and(|d| d > 0), "{result}");
+        let mut st = stage(RULES);
+        let aid = st.robot_chore(sweep, 0, true, &mut Out::default()).unwrap();
+        st.errand_by(&aid, "job-2", "chat", &mut Out::default());
+        let mut out = Out::default();
+        st.robots_close(true, 10, &mut out);
+        assert_eq!(
+            errands(&out).iter().map(|r| r.status).collect::<Vec<_>>(),
+            ["cancelled"],
+            "sent home on the way"
+        );
+    }
 }
