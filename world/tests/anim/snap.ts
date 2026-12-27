@@ -3,6 +3,7 @@ import type { Actor, ActorFrame } from "../../src/anim/actor";
 import { heldLayer } from "../../src/fx/held";
 import { JOINTS } from "../../src/character/rig";
 import { rule } from "../rules";
+import { SLIDES } from "./pending";
 
 export const SNAP = { fps: rule("FRAME_HZ"), root: rule("ROOT_FRAME_MM") / 1000, rootSpeed: 3, joint: 0.12, jointSpeed: 7, heading: (17 * Math.PI) / 180, alpha: 0.25, slip: 0.002, contact: 0.004 };
 
@@ -58,6 +59,8 @@ export function snapSampler(): { push(f: ActorFrame, t: number): void; reset(): 
           s.forEach((p, k) => {
             const q = prev!.s[k];
             if (p.y > SNAP.contact || q.y > SNAP.contact) return;
+            const foot = k < POINTS.length ? "L" : "R";
+            if (SLIDES[f.move ?? ""] && (f.frame.feet[foot]?.slide || prev!.f.frame.feet[foot]?.slide)) return;
             const d = Math.hypot(p.x - q.x, p.z - q.z);
             if (d > SNAP.slip) once("slip", `${(d * 1000).toFixed(1)} mm at ${t.toFixed(3)}`);
           });

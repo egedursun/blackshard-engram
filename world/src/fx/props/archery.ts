@@ -22,14 +22,17 @@ function recurve(): THREE.Group {
   return o;
 }
 
+function bowString(limb: string): THREE.Group {
+  const o = new THREE.Group();
+  o.name = `prop.bow.string.${limb}`;
+  put(o, G.cyl(ARCHERY_PROPS.string, ARCHERY_PROPS.string, 1, 6), mat(PROP_TONES.string, { rough: 0.6 }), [0, 0, 0], { name: "prop.string", shadow: false });
+  return o;
+}
+
 export const PROPS: Record<string, PropBuild> = {
   recurve,
-  "bow.string": () => {
-    const o = new THREE.Group();
-    o.name = "prop.bow.string";
-    put(o, G.cyl(ARCHERY_PROPS.string, ARCHERY_PROPS.string, 1, 6), mat(PROP_TONES.string, { rough: 0.6 }), [0, 0, 0], { name: "prop.string", shadow: false });
-    return o;
-  },
+  "bow.string.upper": () => bowString("upper"),
+  "bow.string.lower": () => bowString("lower"),
   "arrow.engram": () => {
     const o = new THREE.Group();
     o.name = "prop.arrow.engram";

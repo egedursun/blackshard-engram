@@ -37,6 +37,7 @@ export const RECORD = {
   lean: 0.9,
   crouch: 0.6,
   lift: 0.05,
+  grasp: 0.1,
   side: { pick: 0.12, deck: -0.32 },
   t: {
     reach: [0.25, 0.85] as [number, number],
@@ -155,7 +156,7 @@ function pickStage(s: Spot, t: number): Frame {
   if (t < T.lift[0]) {
     f.hands.R = grip(lerp3(restR, grab, sm(t, T.reach[0], T.reach[1])), R_ARM);
     f.look = { p: pickPoint(s), w: 0.7 };
-    if (t >= T.reach[1]) f.held = [sleeveHeld(pickPoint(s), Math.PI / 2, 0)];
+    if (t >= T.reach[1]) f.held = [sleeveHeld(pickPoint(s), Math.PI / 2, 0, sm(t, T.reach[1], T.reach[1] + RECORD.grasp))];
     return f;
   }
   if (t < T.over[0]) {
@@ -308,7 +309,7 @@ function stowStage(s: Spot, t: number): Frame {
   const c = lerp3(front, pickPoint(s), k);
   const done = sm(t, R.back[0], R.back[1]);
   f.hands.R = grip(lerp3(top(c, f, 1), restR, done), { ...R_ARM, w: 1 - done });
-  if (t < R.back[0]) f.held = [sleeveHeld(c, Math.PI / 2, 0)];
+  if (t < R.back[0] + RECORD.grasp) f.held = [sleeveHeld(c, Math.PI / 2, 0, 1 - sm(t, R.back[0], R.back[0] + RECORD.grasp))];
   f.look = { p: pickPoint(s), w: 0.7 * (1 - done) };
   return f;
 }

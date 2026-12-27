@@ -30,6 +30,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FULL = BOW.draw - 0.044;
 const TIPS = BOW_STATES.map((k) => bowTips(k));
 
+export const STRING_KINDS = ["bow.string.upper", "bow.string.lower"] as const;
+
 export function basis(dir: THREE.Vector3): THREE.Quaternion {
   const z = dir.clone().negate();
   const y = UP.clone().sub(z.clone().multiplyScalar(UP.dot(z))).normalize();
@@ -72,13 +74,13 @@ export function bowHeld(f: Pick<Frame, "heading">, b: BowPose, strung: boolean, 
   const k = stateOf(b.draw);
   const out: Held[] = [{ kind: "recurve", pose: k, hand: null, opacity, at: v3(b.origin), rot: bodyRot({ at: v3(b.origin), quat: b.q, grip: v3(b.origin) }, f.heading) }];
   const nock = bowWorld(b, strung ? b.nock : nockAt(0));
-  for (const tip of TIPS[k]) {
+  for (const [i, tip] of TIPS[k].entries()) {
     const a = bowWorld(b, tip);
     const d = nock.clone().sub(a);
     const len = d.length();
     const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize());
     const mid = a.clone().addScaledVector(d, 0.5);
-    out.push({ kind: "bow.string", hand: null, opacity, at: v3(mid), rot: bodyRot({ at: v3(mid), quat: q, grip: v3(mid) }, f.heading), stretch: len });
+    out.push({ kind: STRING_KINDS[i], hand: null, opacity, at: v3(mid), rot: bodyRot({ at: v3(mid), quat: q, grip: v3(mid) }, f.heading), stretch: len });
   }
   return out;
 }

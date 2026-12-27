@@ -1,8 +1,8 @@
-import type { Vec3 } from "../../../character/pose";
+import type { Pose, Vec3 } from "../../../character/pose";
 import { ALLEY, laneZ } from "../../../items/bowling/dims";
 import { frame, toRoot, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
-import { calmBody, crouchBody, plantedFeet } from "../../stance";
+import { calmBody, crouchBody, nudge, plantedFeet, STANCE } from "../../stance";
 import { clamp01, easedSpeed, pathOf, seated, sitPhase, smooth, spotOf, standing, walkAlong } from "../kit";
 import { fadeHeld, local, lookTo, reachTo } from "../private/util";
 import { stepPath } from "../gameroom/steps";
@@ -25,11 +25,11 @@ export const BOWL_MOVE = {
   ] as [number, Vec3][],
   balance: [-0.42, 1.0, 0.18] as Vec3,
   followUp: [0.18, 1.45, 0.7] as Vec3,
-  crouch: { from: 0.55, depth: 0.7, lean: 2.1, hips: -0.42 },
+  crouch: { from: 0.55, depth: 0.7, lean: 2.1, hips: -0.42, rise: 0.8 },
   palm: [0, 0.095, -0.035] as Vec3,
   steps: { r1: [0, 0.2], l2: [0.2, 0.45], r3: [0.45, 0.72], slide: [0.72, 1] } as Record<string, [number, number]>,
-  feet: { r1: 0.3, l2: 0.56, r3: 0.95, slide: 1.4, x: 0.095, trail: 0.06, toe: 0.05, lift: 0.07 },
-  pick: { down: 0.3, lean: 2.4 },
+  feet: { r1: 0.3, l2: 0.56, r3: 0.95, slide: 1.4, x: STANCE.footX, trail: 0.06, toe: 0.05, lift: 0.07, off: 0.15 },
+  pick: { depth: 0.35, lean: 2.0, head: -0.4, fall: 0.8, lift: 0.7 },
   watch: 0.6,
 };
 
@@ -116,11 +116,11 @@ function seatFrame(g: Geo, t: number): Frame {
 }
 
 function rising(g: Geo, k: number, t: number): Frame {
-  return sitPhase(standing(g.seatFront.x, g.seatFront.y, g.seatFront.heading, t), g.seat, 1 - clamp01(k), t);
+  return sitPhase(standing(g.seatFront.x, g.seatFront.y, g.seatFront.heading, t), g.seat, 1 - clamp01(k), t, true);
 }
 
 function sitting(g: Geo, k: number, t: number): Frame {
-  return sitPhase(standing(g.seatFront.x, g.seatFront.y, g.seatFront.heading, t), g.seat, clamp01(k), t);
+  return sitPhase(standing(g.seatFront.x, g.seatFront.y, g.seatFront.heading, t), g.seat, clamp01(k), t, true);
 }
 
 function stood(o: Origin, t: number): Frame {
@@ -149,16 +149,23 @@ function walking(s: Extract<Seg, { kind: "walk" }>, now: number, t: number): Fra
   return s.ball ? carry(f) : f;
 }
 
+function pickBody(k: number): Pose {
+  const P = B.pick;
+  const p = crouchBody(P.depth * k, P.lean);
+  nudge(p, "head", P.head * k);
+  return p;
+}
+
 function picking(g: Geo, s: Extract<Seg, { kind: "pick" }>, now: number): Frame {
   const k = clamp01((now - s.t0) / (s.t1 - s.t0));
   const q = s.put ? 1 - k : k;
-  const depth = B.pick.down * (q < H.grip ? smooth(q / H.grip) : 1 - smooth((q - H.grip) / (1 - H.grip)));
-  const f = frame(g.ret.x, g.ret.y, g.ret.heading, crouchBody(depth, B.pick.lean));
+  const bend = q < H.grip ? smooth(clamp01(q / (H.grip * B.pick.fall))) : 1 - smooth(clamp01((q - H.grip) / ((1 - H.grip) * B.pick.lift)));
+  const f = frame(g.ret.x, g.ret.y, g.ret.heading, pickBody(bend));
   f.feet = plantedFeet();
   const C = B.carry;
   const chest = local(f, 0, C.up, C.ahead);
   const onRet = g.ball;
-  const lifted = q < H.grip ? 0 : smooth((q - H.grip) / (1 - H.grip));
+  const lifted = q < H.grip ? 0 : 1 - bend;
   const ball: Vec3 = [onRet[0] + (chest[0] - onRet[0]) * lifted, onRet[1] + (chest[1] - onRet[1]) * lifted, onRet[2] + (chest[2] - onRet[2]) * lifted];
   const reach = q < H.grip ? smooth(q / H.grip) : 1;
   const side = local(f, 1, 0, 0);
@@ -171,7 +178,7 @@ function picking(g: Geo, s: Extract<Seg, { kind: "pick" }>, now: number): Frame 
   return f;
 }
 
-function footTrack(u: number): { l: number; r: number; liftL: number; liftR: number } {
+function footTrack(u: number): { l: number; r: number; liftL: number; liftR: number; sliding: boolean } {
   const S = B.steps;
   const F = B.feet;
   const span = (a: [number, number]) => clamp01((u - a[0]) / (a[1] - a[0]));
@@ -183,7 +190,14 @@ function footTrack(u: number): { l: number; r: number; liftL: number; liftR: num
   const l = k4 > 0 ? F.l2 + (F.slide - F.l2) * (1 - (1 - k4) ** 2) : F.l2 * smooth(k2);
   const liftR = (k1 > 0 && k1 < 1 ? Math.sin(Math.PI * k1) : 0) + (k3 > 0 && k3 < 1 ? Math.sin(Math.PI * k3) : 0);
   const liftL = k2 > 0 && k2 < 1 ? Math.sin(Math.PI * k2) : 0;
-  return { l, r, liftL, liftR };
+  return { l, r, liftL, liftR, sliding: k4 > 0 && k4 < 1 };
+}
+
+function stepFoot(from: Vec3, to: Vec3, s: number): Vec3 {
+  const F = B.feet;
+  const h = smooth(clamp01((s - F.off) / (1 - 2 * F.off)));
+  const v = smooth(s);
+  return [from[0] + (to[0] - from[0]) * h, from[1] + (to[1] - from[1]) * v + Math.sin(Math.PI * s) * F.lift, from[2] + (to[2] - from[2]) * h];
 }
 
 function rootTrack(u: number): number {
@@ -201,8 +215,10 @@ function delivery(g: Geo, from: Origin, to: Origin, u: number, t: number, follow
   const root = { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along, heading: g.heading };
   const fu = u < 1 ? u : 1;
   const sink = smooth(clamp01((fu - C.from) / (1 - C.from)));
-  const rec = follow > H.follow + H.hold ? smooth(clamp01((follow - H.follow - H.hold) / H.recover)) : 0;
-  const depth = C.depth * sink * (1 - rec);
+  const back = follow - H.follow - H.hold;
+  const rec = back > 0 ? smooth(clamp01(back / H.recover)) : 0;
+  const rise = back > 0 ? smooth(clamp01(back / (H.recover * C.rise))) : 0;
+  const depth = C.depth * sink * (1 - rise);
   const f = frame(root.x, root.y, root.heading, depth > 0.001 ? crouchBody(depth, C.lean) : calmBody(t));
   const ft = footTrack(fu);
   const base = { x: from.x, y: from.y, heading: g.heading };
@@ -211,20 +227,18 @@ function delivery(g: Geo, from: Origin, to: Origin, u: number, t: number, follow
     return [w[0], ANKLE + lift, w[2]];
   };
   const F = B.feet;
-  const trail = smooth(clamp01((fu - 0.8) / 0.2)) * (1 - rec);
-  const lw = at(ft.l, -F.x * (1 - trail * 0.6), ft.liftL * F.lift);
-  const rw = at(ft.r - trail * 0.12, F.x + trail * F.trail, ft.liftR * F.lift + trail * F.toe);
+  const trailed = smooth(clamp01((fu - 0.8) / 0.2));
+  const trail = trailed * (1 - rec);
+  const lw = at(ft.l, -F.x * (1 - trailed * 0.6), ft.liftL * F.lift);
+  const rw = at(ft.r - trailed * 0.12, F.x + trailed * F.trail, ft.liftR * F.lift + trailed * F.toe);
   const restFeet = plantedFeet();
   const pr = toRoot(f, rw);
   const pl = toRoot(f, lw);
   if (rec > 0) {
     const lp = restFeet.L!.p;
     const rp = restFeet.R!.p;
-    f.feet = {
-      L: { p: [pl[0] + (lp[0] - pl[0]) * rec, pl[1] + (lp[1] - pl[1]) * rec, pl[2] + (lp[2] - pl[2]) * rec], knee: [0.12, 0, 1] },
-      R: { p: [pr[0] + (rp[0] - pr[0]) * rec, pr[1] + (rp[1] - pr[1]) * rec + Math.sin(Math.PI * rec) * F.lift, pr[2] + (rp[2] - pr[2]) * rec], knee: [-0.12, 0, 1] },
-    };
-  } else f.feet = { L: { p: pl, knee: [0.12, 0, 1] }, R: { p: pr, knee: [-0.12, 0, 1], toe: trail * 0.6 } };
+    f.feet = { L: { p: stepFoot(pl, lp, clamp01(rec * 2 - 1)), knee: [0.12, 0, 1] }, R: { p: stepFoot(pr, rp, clamp01(rec * 2)), knee: [-0.12, 0, 1] } };
+  } else f.feet = { L: { p: pl, knee: [0.12, 0, 1], slide: ft.sliding }, R: { p: pr, knee: [-0.12, 0, 1], toe: trail * 0.6, slide: trail > 0 && trail < 1 } };
   if (follow <= 0 && u < 1) {
     const ballLocal = keyed(B.swing, u);
     const ball = local(f, ballLocal[0], ballLocal[1], ballLocal[2]);

@@ -1,10 +1,17 @@
 
 export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 
-export const CROUCH = new Set(["trash", "laundry", "dust", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up", "yoga"]);
+export const CROUCH = new Set(["trash", "laundry", "dust", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up", "yoga", "bowling_game"]);
 
 export const BENT_KNEES: Record<string, string> = {
+  bowling_game:
+    "A bowler lifts the ball from the return the way a heavy ball is lifted: knees bent and a moderate hinge at the hips with the back straight and the eyes on the ball, then stands up with it at the chest; going down and coming up passes through the standing height with the knees still bending or straightening, which the straight-knee rule for standing moves would flag, while every other joint limit still applies.",
   yoga: "Yoga's crescent lunge and warrior II bend the front knee deep while the body stays upright, and stepping into and out of them softens the standing knee before the hips sink, as yoga is taught; the straight-knee rule for standing moves does not hold for these poses, while every other joint limit still applies.",
+};
+
+export const SLIDES: Record<string, string> = {
+  bowling_game:
+    "A bowling delivery ends in a slide: on the last step the left foot glides along the approach on the shoe's slide sole while the right foot trails on its toe, as the game is played; only the foot the move marks as sliding, during that step, is let move on the floor, and every other step, and every other check, still applies.",
 };
 
 const LIST: [string, string][] = [

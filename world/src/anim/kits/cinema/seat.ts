@@ -82,11 +82,24 @@ export function wayOf(s: Spot, from?: Point): Way {
   };
 }
 
-function stepsOf(w: Way): Step[] {
+function stepsOf(w: Way, heading = w.along): Step[] {
   return w.climb.map((p, i) => {
     const s: "L" | "R" = i % 2 === 0 ? "R" : "L";
-    return { side: s, to: side({ x: p.x, y: p.y }, w.along, s, p.h) };
+    return { side: s, to: side({ x: p.x, y: p.y }, heading, s, p.h) };
   });
+}
+
+function footing(w: Way, heading: number): Feet {
+  return { L: side(w.stand, heading, "L", 0), R: side(w.stand, heading, "R", 0) };
+}
+
+function descent(start: Feet, up: Step[], from: number, ground: Feet): { start: Feet; steps: Step[] } {
+  const steps: Step[] = [];
+  for (let i = from - 1; i >= 0; i--) {
+    const below = up.slice(0, i).reverse().find((x) => x.side === up[i].side);
+    steps.push({ side: up[i].side, to: below?.to ?? ground[up[i].side] });
+  }
+  return { start, steps };
 }
 
 function lerpP(a: Plant, b: Plant, k: number): Plant {
@@ -126,13 +139,11 @@ function walkFeet(start: Feet, steps: Step[], heading: number, t: number, q: num
 }
 
 function reverse(w: Way): { start: Feet; steps: Step[] } {
-  const up = stepsOf(w);
-  const states: Feet[] = [{ ...w.start }];
+  const ground = footing(w, w.back);
+  const up = stepsOf(w, w.back);
+  const states: Feet[] = [{ ...ground }];
   for (const st of up) states.push({ ...states[states.length - 1], [st.side]: st.to });
-  const top = states[states.length - 1];
-  const steps: Step[] = [];
-  for (let i = up.length - 1; i >= 0; i--) steps.push({ side: up[i].side, to: states[i][up[i].side] });
-  return { start: top, steps };
+  return descent(states[states.length - 1], up, up.length, ground);
 }
 
 function lifted(f: Frame, y: number): Frame {
@@ -228,9 +239,7 @@ function stateAt(w: Way, st: Info["stopped"]): Out {
     const states: Feet[] = [{ ...w.start }];
     for (const s of up) states.push({ ...states[states.length - 1], [s.side]: s.to });
     const done = Math.min(up.length, j + 1);
-    const steps: Step[] = [];
-    for (let i = done - 1; i >= 0; i--) steps.push({ side: up[i].side, to: states[i][up[i].side] });
-    return { seated: false, laneY: null, feet: { start: states[done], steps }, sitK: 0 };
+    return { seated: false, laneY: null, feet: descent(states[done], stepsOf(w, w.back), done, footing(w, w.back)), sitK: 0 };
   }
   if (t < T.scan + T.climb + T.walk) {
     const q = smooth((t - T.scan - T.climb) / T.walk);

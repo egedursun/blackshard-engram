@@ -7,11 +7,11 @@ import { restHands, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { clamp01, easedSpeed, pathOf, seated, sitPhase, smooth, spotOf, standing, walkAlong } from "../kit";
 import { fadeHeld, local, lookTo } from "../private/util";
-import { stepPath } from "../gameroom/steps";
+import { stepPath, stepTo } from "../gameroom/steps";
 import type { Ctx, Info, MoveDef, Origin, Phase } from "../types";
 import { ARCHER as A, aimOf, aimedBow, arrowHeld, bowHeld, bowWorld, braced, drawElbow, drawHand, drawPalm, holdBow, level, mixBow, mixGrip, nockedArrow, originFor, upright, v3, type Aim, type BowPose } from "./bow";
 import { ARCHERY_HOUSE, demoPlan, geoOf, planOf, type Geo, type Plan } from "./plan";
-import { cachedScript, flyingAt, segAt, walkTime, type Seg } from "./script";
+import { cachedScript, flyingAt, segAt, walkPivots, walkTime, type Seg } from "./script";
 
 const H = ARCHERY_HOUSE;
 
@@ -33,6 +33,8 @@ export const ARCHERY_MOVE = {
   stow: 0.26,
   arc: 0.42,
   stuck: 0.6,
+  open: 0.3,
+  release: 0.7,
 };
 
 const M = ARCHERY_MOVE;
@@ -84,6 +86,20 @@ function stanceFrame(g: Geo, t: number): Frame {
   return f;
 }
 
+function shut(g: Geo, t: number): Frame {
+  return stood(g.line, t);
+}
+
+function opening(f: Frame, g: Geo, t: number, k: number): Frame {
+  if (k < 1) f.feet = stepTo(shut(g, t), stanceFrame(g, t), k).feet;
+  return f;
+}
+
+function closing(f: Frame, g: Geo, t: number, k: number): Frame {
+  if (k > 0) f.feet = stepTo(stanceFrame(g, t), shut(g, t), k).feet;
+  return f;
+}
+
 function readyFrame(g: Geo, t: number, nocked: boolean): { f: Frame; a: Aim; b: BowPose } {
   const f = stanceFrame(g, t);
   const a = aimOf(f, target(g));
@@ -102,6 +118,7 @@ function quiverPoint(g: Geo, lift: number): THREE.Vector3 {
 function fetching(g: Geo, now: number, s: Extract<Seg, { kind: "fetch" }>, t: number): Frame {
   const u = clamp01((now - s.t0) / (s.t1 - s.t0));
   const { f, a, b: low } = readyFrame(g, t, false);
+  if (s.from === "carry") opening(f, g, t, clamp01(u / M.open));
   const mk = s.from === "carry" ? smooth(u / M.stow) : 1;
   const b = mixBow(carryBow(f), low, mk, M.arc);
   holdBow(f, b, 1, mixGrip(A.carryGrip, A.grip, mk));
@@ -166,7 +183,9 @@ function shooting(g: Geo, now: number, s: Extract<Seg, { kind: "shot" }>, t: num
     draw = 0;
     raise = after < H.follow ? 1 : 1 - smooth(clamp01((after - H.follow) / H.lower));
   }
-  const stow = s.stow > 0 ? smooth(clamp01((u - (s.t1 - s.t0 - s.stow)) / s.stow)) : 0;
+  const stowing = s.stow > 0 ? clamp01((u - (s.t1 - s.t0 - s.stow)) / s.stow) : 0;
+  closing(f, g, t, stowing);
+  const stow = smooth(stowing);
   const b = stow > 0 ? mixBow(aimedBow(a, raise, 0), carryBow(f), stow, M.arc) : aimedBow(a, raise, strung ? draw : 0);
   holdBow(f, b, 1, mixGrip(A.grip, A.carryGrip, stow));
   if (strung) {
@@ -213,11 +232,15 @@ function walking(s: Extract<Seg, { kind: "walk" }>, now: number, t: number): Fra
   const last = Math.atan2(pts[n - 1].x - pts[n - 2].x, pts[n - 1].y - pts[n - 2].y);
   const face = { x: s.from.x, y: s.from.y, heading: first };
   const arrive = { x: s.to.x, y: s.to.y, heading: last };
-  if (v < H.pivot) return carrying(stepPath([s.from, face], v / H.pivot, (o) => stood(o, t)));
-  const mid = span - 2 * H.pivot;
-  if (v >= H.pivot + mid) return carrying(stepPath([arrive, s.to], (v - H.pivot - mid) / H.pivot, (o) => stood(o, t)));
+  const [inTurn, outTurn] = walkPivots(pts, s.from, s.to);
+  const scale = Math.min(1, span / (walkTime(pts, s.from, s.to) || span));
+  const pin = inTurn * scale;
+  const pout = outTurn * scale;
+  if (v < pin) return carrying(stepPath([s.from, face], v / pin, (o) => stood(o, t)));
+  const mid = span - pin - pout;
+  if (v >= pin + mid) return carrying(stepPath([arrive, s.to], (v - pin - mid) / pout, (o) => stood(o, t)));
   const p = pathOf(pts);
-  return carrying(walkAlong(p, p.length * smooth(clamp01((v - H.pivot) / mid)), t, undefined, undefined, undefined, undefined, easedSpeed(p.length, mid)));
+  return carrying(walkAlong(p, p.length * smooth(clamp01((v - pin) / mid)), t, undefined, undefined, undefined, undefined, easedSpeed(p.length, mid)));
 }
 
 function frameOf(r: Range, s: Seg, t: number): Frame {
@@ -380,9 +403,38 @@ function exitFrame(ctx: Ctx, r: Range, t: number, info: Info): Frame {
   return stood(g.start, t);
 }
 
+function cutFrame(ctx: Ctx, r: Range, t: number, info: Info): Frame {
+  const g = r.geo;
+  const k = clamp01(t / H.exit);
+  const loose = 1 - smooth(clamp01(k / M.release));
+  const stop = info.stopped;
+  const stopAt = stop && stop.phase === "loop" ? clockOf(ctx, "loop", stop.t, info.cycle) : null;
+  const seg = stopAt !== null ? segAt(cachedScript(r.plan, g, r.ls), stopAt) : null;
+  if (seg && (seg.kind === "seat" || seg.kind === "sit" || seg.kind === "rise")) {
+    const f = seatedBow(sitPhase(stood(g.seatFront, t), seatOf(g), 1 - smooth(k), t));
+    for (const side of ["L", "R"] as const) {
+      const h = f.hands[side];
+      if (h) f.hands[side] = { ...h, w: h.w * loose };
+    }
+    return f;
+  }
+  const from = info.from;
+  const still = stood(from ? { x: from.x, y: from.y, heading: from.heading } : g.line, t);
+  const f = from ? stepTo({ ...from, held: [], hands: {} }, still, k) : still;
+  if (from) {
+    for (const side of ["L", "R"] as const) {
+      const h = from.hands[side];
+      if (h) f.hands[side] = { ...h, w: h.w * loose };
+    }
+    f.held = from.held;
+  }
+  return f;
+}
+
 function body(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const r = rangeOf(ctx, phase, t, info.cycle);
   if (phase === "enter") return enterFrame(r, t);
+  if (phase === "exit" && info.cut) return cutFrame(ctx, r, t, info);
   if (phase === "exit") return exitFrame(ctx, r, t, info);
   const sc = cachedScript(r.plan, r.geo, r.ls);
   return flightHeld(r, frameOf(r, segAt(sc, r.now), t));
@@ -400,7 +452,6 @@ export const archeryMove: MoveDef = {
   exit: H.exit,
   stops: ["bow_rack", "archery_target"],
   facing: "free",
-  walkOut: true,
   exitBlend: 0.08,
   allow: [
     { body: /^(hand|forearm)\.[LR]$/, part: /^archery\.rack\.bow/ },

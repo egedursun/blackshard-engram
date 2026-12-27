@@ -184,9 +184,24 @@ export function seated(seat: Seat, t: number): Frame {
   return f;
 }
 
-export const SIT = { front: 0.41, turnEnd: 0.35, lowerEnd: 0.9, footLead: 0.04 };
+export const SIT = { front: 0.41, turnEnd: 0.35, lowerEnd: 0.9, footLead: 0.04, steps: { L: [0.55, 0.775], R: [0.775, 1] } as Record<"L" | "R", [number, number]>, lift: 0.04, off: 0.15 };
 
-export function sitPhase(stand: Frame, seat: Seat, k: number, t: number): Frame {
+function settleFeet(f: Frame, pre: Frame, sit: Frame, q: number): void {
+  for (const side of ["L", "R"] as const) {
+    const a = pre.feet[side];
+    const e = sit.feet[side];
+    if (!a || !e) continue;
+    const [s0, s1] = SIT.steps[side];
+    const s = clamp01((q - s0) / (s1 - s0));
+    const h = smooth(clamp01((s - SIT.off) / (1 - 2 * SIT.off)));
+    const from: Vec3 = [a.p[0], a.p[1], a.p[2] + SIT.front * q];
+    const knee: Vec3 = [a.knee![0] + (e.knee![0] - a.knee![0]) * h, a.knee![1] + (e.knee![1] - a.knee![1]) * h, a.knee![2] + (e.knee![2] - a.knee![2]) * h];
+    const to: Vec3 = [e.p[0], e.p[1], e.p[2] - SIT.front * (1 - q)];
+    f.feet[side] = { p: [from[0] + (to[0] - from[0]) * h, from[1] + (to[1] - from[1]) * smooth(s) + Math.sin(Math.PI * s) * SIT.lift, from[2] + (to[2] - from[2]) * h], knee };
+  }
+}
+
+export function sitPhase(stand: Frame, seat: Seat, k: number, t: number, planted = false): Frame {
   const front = { x: seat.x + forwardOf(seat.heading).x * SIT.front, y: seat.y + forwardOf(seat.heading).y * SIT.front };
   const turnEnd = SIT.turnEnd;
   const lowerEnd = SIT.lowerEnd;
@@ -196,12 +211,14 @@ export function sitPhase(stand: Frame, seat: Seat, k: number, t: number): Frame 
   if (k < lowerEnd) {
     const q = smooth((k - turnEnd) / (lowerEnd - turnEnd));
     const f = blend(pre, sit, q);
+    if (planted) settleFeet(f, pre, sit, q);
     const end = seatFeet(seat.feet);
     const z = SIT.front * q + SIT.footLead + ((end.L?.p[2] ?? 0) - SIT.front - SIT.footLead) * q * q;
-    for (const side of ["L", "R"] as const) {
-      const e = end[side]!;
-      f.feet[side] = { p: [e.p[0], e.p[1], z], knee: e.knee };
-    }
+    if (!planted)
+      for (const side of ["L", "R"] as const) {
+        const e = end[side]!;
+        f.feet[side] = { p: [e.p[0], e.p[1], z], knee: e.knee };
+      }
     const crouch = Math.sin(q * Math.PI);
     nudge(f.body, "spine", 0.32 * crouch);
     nudge(f.body, "chest", 0.12 * crouch);
