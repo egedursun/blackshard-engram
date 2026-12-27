@@ -123,6 +123,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Chores come round more often: one load of dishes, table wiping, laundry, folding and ironing per meal, sleep, shower or wash, a trash bag every two snacks or meals, sweeping, dusting and mopping every 12 hours, and the bathroom and the windows every day. Where a chore's neglect stages were longer than its new interval, they now fall at one and two intervals past due.
 
 ### Fixed
+- A screen that reconnects while the engram is doing something, a chore or any other activity, now sees the engram at the same item, in the same move, with the same length the live screen got. The robot playing a game against it reconnects the same way. Before, the snapshot left out the item, so the screen guessed the nearest one, and gave only the move's first cycle as its length.
 - **Chores and robots hold up in every order of events.** Several cases left a chore in the wrong state, and each one now has a test:
   - A meal eaten while the dishes were being washed vanished with them. It now leaves its own dishes waiting.
   - The same chore could go to two robots, or to a robot while the engram did it. A chore now has one worker: a second hand-off answers that one is already on it, and the engram taking over sends the robot home with credit for its work.
