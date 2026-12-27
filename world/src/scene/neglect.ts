@@ -1,44 +1,118 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { house, roomBox, type Box } from "../house";
-import { itemPlacements } from "../items/catalog";
-import { BASKET, BIN, BOARD, SINK, basketBody, boardRestX } from "../items/chores";
+import { itemPlacements, placements } from "../items/catalog";
+import { BASKET, BIN, BOARD, basketBody, boardRestX } from "../items/chores";
 import { FACET } from "../items/blocky-rules";
-import { G } from "../items/kit";
+import { FLUSH, G } from "../items/kit";
 import { SHOWER_TRAY } from "../items/private/bath";
 import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
-import { COUNTER_H, LOUNGE_TABLE_H, SHELF_H, TABLE_H } from "../items/salon";
+import { COUNTER_H, LOUNGE_TABLE_H, TABLE_H, shelfTops } from "../items/salon";
 import type { Placement } from "../items/spec";
 import type { ChoreView } from "../protocol";
-import { TONES } from "./theme";
+import { RUG_STYLE, TONES } from "./theme";
 
 export const NEGLECT = {
   tick: 30_000,
   counterBag: { x: 0.3, z: 0.02 },
-  plates: [3, 6, 10],
+  plates: [5, 8, 11],
+  sidePlates: [0, 3, 5],
+  leanPlates: 4,
+  pot: { r: 0.11, h: 0.1 },
   plateR: 0.12,
   plateH: 0.018,
-  crumbs: [10, 24, 40],
-  rings: [1, 3, 5],
-  dirt: [16, 34, 60],
+  crumbs: [16, 28, 44],
+  crumb: 0.026,
+  rings: [2, 4, 6],
+  dirt: [18, 36, 60],
+  speck: 0.044,
+  smudge: 0.15,
+  smudgeEvery: 3,
+  grow: [1, 1.15, 1.3],
+  clear: 0.06,
+  tries: 8,
+  zoneOrder: [0, 1, 0, 2, 0, 3],
   marks: [3, 6, 10],
   steps: [4, 8, 14],
-  stains: [4, 9, 15],
-  bunnies: [0, 3, 7],
-  dust: [0.18, 0.34, 0.52],
+  stains: [6, 10, 16],
+  stain: 0.1,
+  bunnies: [3, 5, 7],
+  bunny: 0.11,
+  dust: [0.55, 0.68, 0.8],
   mist: [0.3, 0.5, 0.72],
-  specks: [0.4, 0.7, 1],
-  smudge: [0.05, 0.08, 0.11],
   drips: [0, 6, 14],
   pile: [6, 11, 16],
   spill: [0, 0, 3],
   folded: [2, 4, 7],
   lumps: [3, 6, 9],
   lift: 0.004,
+  floor: RUG_STYLE.inner + RUG_STYLE.t + FLUSH,
+  fallen: { drape: 0.35, duvet: 0.5, pillow: 1.2 },
   glassH: 2.5,
   fade: 1,
   fadeReduced: 0.25,
 };
+
+export const NEGLECT_ZONES = {
+  island: {
+    stacks: [
+      [0.55, -0.12],
+      [0.26, -0.28],
+      [0.52, 0.2],
+    ],
+    pot: [0.04, -0.22],
+    mugs: [
+      [0.3, 0.08],
+      [0.84, -0.3],
+    ],
+  },
+  litter: [
+    [-0.66, 0.62],
+    [-0.84, 0.42],
+    [-0.58, 0.76],
+    [-0.98, 0.56],
+  ],
+  sweep: {
+    salon: [
+      [0.4, 5.39, 4.3, 6.19],
+      [1.5, 0.54, 3.0, 1.04],
+      [3.4, 6.54, 4.8, 7.14],
+      [0.7, 2.44, 1.5, 3.34],
+    ],
+    yatak: [
+      [2.6, 1.23, 7.6, 2.18],
+      [0.3, 0.63, 7.0, 1.03],
+      [0.3, 2.43, 4.2, 3.58],
+      [0.2, 4.83, 2.2, 5.78],
+    ],
+  },
+  mop: { area: [5.6, 1.14, 9.2, 5.24], from: [8.9, 1.74], to: [8.4, 5.04] },
+  bath: [
+    [0.14, 1.63, 2.54, 3.03],
+    [0.14, 0.78, 1.54, 1.58],
+  ],
+  tray: [0.8, 0.06, 0.3, 0.34],
+  bunnies: {
+    salon: [
+      [0.15, 5.9],
+      [3.8, 0.2],
+      [0.15, 4.6],
+      [4.7, 0.22],
+      [2.4, 0.5],
+      [0.2, 8.0],
+      [5.6, 0.62],
+    ],
+    yatak: [
+      [0.15, 0.7],
+      [5.0, 0.18],
+      [0.15, 2.6],
+      [0.15, 5.0],
+      [5.8, 0.2],
+      [2.2, 0.6],
+      [0.18, 5.6],
+    ],
+  },
+} as const;
 
 export type Stages = Record<string, number>;
 
@@ -132,6 +206,7 @@ export const NEGLECT_GEO = {
   plate: G.facet(NEGLECT.plateR, NEGLECT.plateR * 0.8, NEGLECT.plateH),
   bowl: G.facet(0.08, 0.05, 0.06, FACET.sides, true),
   mug: G.facet(0.04, 0.04, 0.09),
+  pot: G.facet(NEGLECT.pot.r, NEGLECT.pot.r * 0.9, NEGLECT.pot.h),
   blob: G.facetDisc(1, 7).clone().rotateX(-Math.PI / 2),
   blobs: [3, 7, 13, 21].map((seed) => {
     const r = rng(seed);
@@ -180,34 +255,78 @@ function inset(b: Box, m: number): Box {
   return [b[0] + m, b[1] + m, b[2] - m, b[3] - m];
 }
 
-function dishes(out: Pieces, stage: number): void {
-  const p = placementOf("kitchen_sink");
-  if (!p) return;
-  const r = rng(11);
-  const top = COUNTER_H + 0.006;
-  const n = NEGLECT.plates[stage - 1];
-  for (let k = 0; k < n; k++) {
-    const j = (r() - 0.5) * 0.02;
-    out.addLocal(p, NEGLECT_GEO.plate, k % 3 === 2 ? T.plateRim : T.plate, [SINK.stack.x + j, top + NEGLECT.plateH * (k + 0.5), SINK.stack.z + j], new THREE.Euler(0, 0, (r() - 0.5) * 0.06));
+function each(seed: number, n: number, draw: (r: () => number, k: number) => void): void {
+  for (let k = 0; k < n; k++) draw(rng(seed * 7919 + k * 104729), k);
+}
+
+function local(room: string, b: Box): Box {
+  const o = roomBox(room);
+  return [o[0] + b[0], o[1] + b[1], o[0] + b[2], o[1] + b[3]];
+}
+
+let footprints: Box[] | null = null;
+
+function free(x: number, z: number): boolean {
+  footprints ??= placements().map((p) => p.box);
+  const m = NEGLECT.clear;
+  return !footprints.some((b) => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
+}
+
+function spot(r: () => number, zones: Box[], k: number): [number, number] {
+  const z = zones[NEGLECT.zoneOrder[k % NEGLECT.zoneOrder.length] % zones.length];
+  let at: [number, number] = [0, 0];
+  for (let t = 0; t < NEGLECT.tries; t++) {
+    at = [z[0] + r() * (z[2] - z[0]), z[1] + r() * (z[3] - z[1])];
+    if (free(at[0], at[1])) break;
   }
-  const crest = top + NEGLECT.plateH * n;
-  for (let k = 0; k < 2 + stage; k++) out.addLocal(p, NEGLECT_GEO.lump, k % 2 ? T.grime : T.stain, [SINK.stack.x + (r() - 0.5) * 0.12, crest + 0.006, SINK.stack.z + (r() - 0.5) * 0.12], new THREE.Euler(), new THREE.Vector3(0.018, 0.008, 0.014));
-  out.addLocal(p, NEGLECT_GEO.mug, T.plateRim, [SINK.stack.x + 0.05, top + 0.045, SINK.stack.z - 0.17]);
-  if (stage >= 2) out.addLocal(p, NEGLECT_GEO.bowl, T.plate, [SINK.stack.x - 0.02, crest + 0.03, SINK.stack.z + 0.02], new THREE.Euler(0.25, 0, 0.1));
+  return at;
+}
+
+function stack(out: Pieces, p: Placement, at: readonly [number, number], n: number, seed: number, lean = 0): number {
+  const top = COUNTER_H + FLUSH * 2;
+  for (let k = 0; k < n; k++) {
+    const r = rng(seed * 31 + k);
+    const j = (r() - 0.5) * 0.03;
+    out.addLocal(p, NEGLECT_GEO.plate, T.dishes[k % T.dishes.length], [at[0] + j + lean * k * 0.012, top + NEGLECT.plateH * (k + 0.5), at[1] - j], new THREE.Euler(0, k * 0.4, (r() - 0.5) * 0.05 + lean));
+  }
+  return top + NEGLECT.plateH * n;
+}
+
+function dishes(out: Pieces, stage: number): void {
+  const p = placementOf("kitchen_island");
+  if (!p) return;
+  const D = NEGLECT_ZONES.island;
+  const base = COUNTER_H + FLUSH;
+  const crest = stack(out, p, D.stacks[0], NEGLECT.plates[stage - 1], 1);
+  each(11, 2 + stage, (r, k) => out.addLocal(p, NEGLECT_GEO.lump, k % 2 ? T.grime : T.soot, [D.stacks[0][0] + (r() - 0.5) * 0.12, crest + 0.01 + (k % 2) * FLUSH * 2, D.stacks[0][1] + (r() - 0.5) * 0.12], new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.034, 0.012, 0.026)));
+  const [px, pz] = D.pot;
+  out.addLocal(p, NEGLECT_GEO.pot, T.pot, [px, base + NEGLECT.pot.h / 2, pz]);
+  out.addLocal(p, NEGLECT_GEO.crumb, T.pot, [px, base + NEGLECT.pot.h * 0.8, pz - NEGLECT.pot.r - 0.04], new THREE.Euler(), new THREE.Vector3(0.03, 0.018, 0.1));
+  out.addLocal(p, NEGLECT_GEO.blob, T.dirt, [px, base + NEGLECT.pot.h + FLUSH, pz], new THREE.Euler(), new THREE.Vector3(NEGLECT.pot.r * 0.75, 1, NEGLECT.pot.r * 0.75));
+  out.addLocal(p, NEGLECT_GEO.mug, T.mug, [D.mugs[0][0], base + 0.045, D.mugs[0][1]]);
+  out.addLocal(p, NEGLECT_GEO.blob, T.dirt, [D.mugs[0][0] + 0.08, base, D.mugs[0][1] + 0.06], new THREE.Euler(), new THREE.Vector3(0.06, 1, 0.045));
+  if (stage >= 2) {
+    out.addLocal(p, NEGLECT_GEO.bowl, T.plate, [D.stacks[0][0] - 0.02, crest + 0.03, D.stacks[0][1] + 0.02], new THREE.Euler(0.25, 0, 0.1));
+    const side = stack(out, p, D.stacks[1], NEGLECT.sidePlates[stage - 1], 2);
+    out.addLocal(p, NEGLECT_GEO.lump, T.soot, [D.stacks[1][0], side + 0.01, D.stacks[1][1]], new THREE.Euler(0, 0.6, 0), new THREE.Vector3(0.036, 0.012, 0.028));
+  }
   if (stage >= 3) {
-    out.addLocal(p, NEGLECT_GEO.mug, T.plate, [SINK.stack.x - 0.1, top + 0.045, SINK.stack.z - 0.2]);
-    out.addLocal(p, NEGLECT_GEO.bowl, T.plateRim, [0, top + 0.03, 0], new THREE.Euler(0.4, 0, 0));
-    out.addLocal(p, NEGLECT_GEO.plate, T.plate, [0.05, top + 0.05, 0.04], new THREE.Euler(0.9, 0, 0.2));
+    stack(out, p, D.stacks[2], NEGLECT.leanPlates, 3, 0.12);
+    out.addLocal(p, NEGLECT_GEO.mug, T.plate, [D.mugs[1][0], base + 0.045, D.mugs[1][1]]);
+    out.addLocal(p, NEGLECT_GEO.bowl, T.mug, [D.mugs[1][0] + 0.16, base + 0.03, D.mugs[1][1] + 0.1], new THREE.Euler(0.3, 0, 0));
   }
 }
 
 function table(out: Pieces, stage: number): void {
   const b = boxOf("dining_table");
   if (!b) return;
-  const r = rng(23);
   const top = TABLE_H + NEGLECT.lift;
-  scatter(r, inset(b, 0.12), NEGLECT.crumbs[stage - 1], (x, z) => out.add(NEGLECT_GEO.crumb, r() > 0.5 ? T.bristle : T.grime, new THREE.Vector3(x, top + 0.004, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.012, 0.006, 0.009)));
-  scatter(r, inset(b, 0.2), NEGLECT.rings[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, top, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.05 + r() * 0.03, 1, 0.04 + r() * 0.03)));
+  each(23, NEGLECT.crumbs[stage - 1], (r, k) => {
+    const s = NEGLECT.crumb * (0.7 + r() * 0.6);
+    const h = k % 2 ? 0.008 : 0.011;
+    out.add(NEGLECT_GEO.crumb, k % 2 ? T.grime : T.soot, new THREE.Vector3(b[0] + 0.12 + r() * (b[2] - b[0] - 0.24), top + FLUSH + h / 2, b[1] + 0.12 + r() * (b[3] - b[1] - 0.24)), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, h, s * 0.8));
+  });
+  each(29, NEGLECT.rings[stage - 1], (r) => out.add(blobOf(r), T.dirt, new THREE.Vector3(b[0] + 0.2 + r() * (b[2] - b[0] - 0.4), top, b[1] + 0.2 + r() * (b[3] - b[1] - 0.4)), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.07 + r() * 0.03, 1, 0.06 + r() * 0.03)));
 }
 
 function bed(out: Pieces, stage: number): void {
@@ -222,13 +341,14 @@ function bed(out: Pieces, stage: number): void {
     const z = z0 + (k / Math.max(1, folds - 1)) * (z1 - z0);
     const len = p.w * (0.35 + r() * 0.25);
     const thick = 0.07 + 0.012 * stage;
-    out.addLocal(p, NEGLECT_GEO.fold, k % 3 === 1 ? BEDROOM.duvetCuff : BEDROOM.duvet, [(r() - 0.5) * (p.w * 0.35), top - thick * 0.2, z], new THREE.Euler(0, (r() - 0.5) * 0.8, 0), new THREE.Vector3(len / 2, thick, thick * 1.6));
+    out.addLocal(p, NEGLECT_GEO.fold, k % 3 === 1 ? BEDROOM.duvetCuff : BEDROOM.duvet, [(r() - 0.5) * (p.w * 0.35), top - thick * 0.2 + (k % 3 === 1 ? FLUSH * 2 : 0), z], new THREE.Euler(0, (r() - 0.5) * 0.8, 0), new THREE.Vector3(len / 2, thick, thick * 1.6));
   }
   out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.pillow, [p.w * 0.12, top + 0.06, -p.d / 2 + 0.5], new THREE.Euler(0.3, 0.7, 0.25), new THREE.Vector3(0.55, 0.12, 0.34));
-  if (stage >= 2) out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.duvet, [p.w / 2 - 0.02, top - 0.12, 0.2], new THREE.Euler(0, 0, -1.1), new THREE.Vector3(0.36, 0.04, 0.9));
+  const side = -p.w / 2;
+  if (stage >= 2) out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.duvet, [side + 0.02, top - 0.12, NEGLECT.fallen.drape], new THREE.Euler(0, 0, 1.1), new THREE.Vector3(0.36, 0.04, 0.9));
   if (stage >= 3) {
-    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.duvet, [p.w / 2 + 0.22, 0.03, 0.25], new THREE.Euler(0, 0.2, 0), new THREE.Vector3(0.45, 0.05, 0.95));
-    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.pillow, [p.w / 2 + 0.3, 0.07, -0.55], new THREE.Euler(0.1, 0.5, 0.15), new THREE.Vector3(0.5, 0.12, 0.32));
+    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.duvet, [side - 0.28, NEGLECT.floor + 0.025, NEGLECT.fallen.duvet], new THREE.Euler(0, -0.2, 0), new THREE.Vector3(0.5, 0.05, 0.95));
+    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.pillow, [side - 0.34, NEGLECT.floor + 0.1, NEGLECT.fallen.pillow], new THREE.Euler(0.1, -0.5, 0.15), new THREE.Vector3(0.5, 0.12, 0.32));
   }
 }
 
@@ -237,27 +357,22 @@ function binOverflow(out: Pieces, stage: number): void {
   if (!p) return;
   const r = Math.min(p.w, p.d) / 2 - 0.02;
   const top = BIN.h + 0.01;
-  const bulge = 0.03 + 0.025 * stage;
-  out.addLocal(p, NEGLECT_GEO.bag, T.bagFresh, [0, top, 0], new THREE.Euler(), new THREE.Vector3(r + 0.014, bulge, r + 0.014));
+  const bulge = 0.05 + 0.04 * stage;
+  out.addLocal(p, NEGLECT_GEO.bag, T.bagFresh, [0, top, 0], new THREE.Euler(), new THREE.Vector3(r + 0.02, bulge, r + 0.02));
   out.addLocal(p, NEGLECT_GEO.slab, T.binLid, [0, top + bulge * 0.9, -0.03], new THREE.Euler(-0.35 - 0.12 * stage, 0, 0), new THREE.Vector3(r * 2, 0.02, r * 2));
-  out.addLocal(p, NEGLECT_GEO.lump, T.mist, [0.07, top + bulge * 0.7, r * 0.6], new THREE.Euler(0.4, 1, 0.2), new THREE.Vector3(0.035, 0.03, 0.03));
-  if (stage >= 2) out.addLocal(p, NEGLECT_GEO.slab, T.plateRim, [-0.08, top + bulge, r * 0.55], new THREE.Euler(0.5, 0.6, 0.3), new THREE.Vector3(0.1, 0.13, 0.06));
+  each(43, stage + 1, (q, k) => out.addLocal(p, NEGLECT_GEO.lump, T.scraps[k % T.scraps.length], [(q() - 0.6) * r * 1.4, top + bulge * 1.5, r * (0.1 + q() * 0.5)], new THREE.Euler(q(), q() * 3, q()), new THREE.Vector3(0.05, 0.035, 0.04)));
+  if (stage >= 2) out.addLocal(p, NEGLECT_GEO.slab, T.plateRim, [-0.08, top + bulge, r * 0.55], new THREE.Euler(0.5, 0.6, 0.3), new THREE.Vector3(0.12, 0.15, 0.06));
   if (stage >= 3) {
     out.addLocal(p, NEGLECT_GEO.bag, T.bagFresh, [r + NEGLECT.counterBag.x, COUNTER_H + 0.15, NEGLECT.counterBag.z], new THREE.Euler(0, 0.3, 0.1), new THREE.Vector3(0.15, 0.15, 0.13));
     out.addLocal(p, NEGLECT_GEO.lump, T.bagFresh, [r + NEGLECT.counterBag.x, COUNTER_H + 0.32, NEGLECT.counterBag.z], new THREE.Euler(), new THREE.Vector3(0.04, 0.035, 0.035));
-    for (const [x, z] of [
-      [-0.25, 0.48],
-      [0.15, 0.52],
-      [-0.05, 0.58],
-    ])
-      out.addLocal(p, NEGLECT_GEO.lump, T.mist, [x, 0.03, z], new THREE.Euler(0.5, x * 4, 0.2), new THREE.Vector3(0.035, 0.03, 0.03));
+    NEGLECT_ZONES.litter.forEach(([x, z], k) => out.addLocal(p, NEGLECT_GEO.lump, T.scraps[(k + 1) % T.scraps.length], [x, FLUSH * 2 + 0.8 * 0.03, z], new THREE.Euler(0, x * 4, 0), new THREE.Vector3(0.07, 0.03, 0.055)));
   }
 }
 
 function laundry(out: Pieces, stage: number): void {
   const p = placementOf("laundry_basket");
   if (!p) return;
-  const r = rng(41);
+  const r = rng(47);
   const body = basketBody(p.w);
   const w = body.w - 0.04;
   const x0 = body.x;
@@ -275,7 +390,7 @@ function laundry(out: Pieces, stage: number): void {
     const y = level + peak * fall + (r() - 0.5) * 0.03;
     out.addLocal(p, NEGLECT_GEO.lump, T.laundry[k % T.laundry.length], [x0 + u * hx, y, z + v * hz], new THREE.Euler(0.4 * r(), r() * 3, 0.4 * r()), new THREE.Vector3(0.08 + r() * 0.03, 0.04, 0.07 + r() * 0.03));
   }
-  for (let k = 0; k < NEGLECT.spill[stage - 1]; k++) out.addLocal(p, NEGLECT_GEO.slab, T.laundry[(k + 2) % T.laundry.length], [x0 - 0.12 + k * 0.16, 0.012, z + d / 2 + 0.18 + r() * 0.1], new THREE.Euler(0, r() * 2, 0), new THREE.Vector3(0.24, 0.02, 0.16));
+  for (let k = 0; k < NEGLECT.spill[stage - 1]; k++) out.addLocal(p, NEGLECT_GEO.slab, T.laundry[(k + 2) % T.laundry.length], [x0 - 0.12 + k * 0.16, 0.012 + k * FLUSH * 2, z + d / 2 + 0.18 + r() * 0.1], new THREE.Euler(0, r() * 2, 0), new THREE.Vector3(0.24, 0.02, 0.16));
   if (stage >= 2) out.addLocal(p, NEGLECT_GEO.slab, T.laundry[1], [x0 - w / 2 - 0.02, BASKET.h - 0.12, z], new THREE.Euler(0, 0, -1.2), new THREE.Vector3(0.24, 0.02, 0.14));
 }
 
@@ -296,32 +411,34 @@ function board(out: Pieces, fold: number, iron: number): void {
 }
 
 function floorDirt(out: Pieces, stage: number): void {
-  const r = rng(61);
-  for (const [room, share] of [
-    ["salon", 1],
-    ["yatak", 0.6],
-  ] as [string, number][]) {
-    const b = inset(roomBox(room), 0.4);
-    scatter(r, b, Math.round(NEGLECT.dirt[stage - 1] * share), (x, z) => {
-      const big = r() < 0.22;
-      const s = big ? NEGLECT.smudge[stage - 1] * (0.7 + r() * 0.6) : 0.008 + r() * 0.016 * NEGLECT.specks[stage - 1];
-      out.add(blobOf(r), big ? T.dust : r() > 0.5 ? T.grime : T.bristleTip, new THREE.Vector3(x, NEGLECT.lift + (big ? 0 : 0.0005), z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, 1, s * (0.6 + r() * 0.5)));
+  for (const [room, share, seed] of [
+    ["salon", 1, 61],
+    ["yatak", 0.6, 67],
+  ] as [keyof typeof NEGLECT_ZONES.sweep, number, number][]) {
+    const zones = NEGLECT_ZONES.sweep[room].map((b) => local(room, b as Box));
+    each(seed, Math.round(NEGLECT.dirt[stage - 1] * share), (r, k) => {
+      const [x, z] = spot(r, zones, k);
+      const grow = NEGLECT.grow[stage - 1];
+      if (k % NEGLECT.smudgeEvery === 0) {
+        const s = NEGLECT.smudge * grow * (0.7 + r() * 0.6);
+        out.add(blobOf(r), T.dirt, new THREE.Vector3(x, NEGLECT.floor, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, 1, s * (0.6 + r() * 0.4)));
+        return;
+      }
+      const s = NEGLECT.speck * grow * (0.7 + r() * 0.6);
+      const soot = k % 2 === 0;
+      const h = (soot ? 0.016 : 0.021) + r() * 0.004;
+      out.add(NEGLECT_GEO.crumb, soot ? T.soot : T.grime, new THREE.Vector3(x, FLUSH * 2 + h / 2, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, h, s * (0.6 + r() * 0.4)));
     });
   }
 }
 
-function within(room: string, b: Box): Box {
-  const r = roomBox(room);
-  return [r[0] + b[0], r[1] + b[1], r[0] + b[2], r[1] + b[3]];
-}
-
 function floorMarks(out: Pieces, stage: number): void {
   const r = rng(71);
-  const kitchen = within("salon", [5.6, 1.14, 9.2, 5.24]);
-  scatter(r, kitchen, NEGLECT.marks[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift + 0.001, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.08 + r() * 0.08, 1, 0.06 + r() * 0.06)));
-  const salon = roomBox("salon");
-  const from = new THREE.Vector2(salon[0] + 8.9, salon[1] + 1.74);
-  const to = new THREE.Vector2(salon[0] + 8.4, salon[1] + 5.04);
+  const M = NEGLECT_ZONES.mop;
+  scatter(r, local("salon", M.area as Box), NEGLECT.marks[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift + 0.001, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.08 + r() * 0.08, 1, 0.06 + r() * 0.06)));
+  const o = roomBox("salon");
+  const from = new THREE.Vector2(o[0] + M.from[0], o[1] + M.from[1]);
+  const to = new THREE.Vector2(o[0] + M.to[0], o[1] + M.to[1]);
   const n = NEGLECT.steps[stage - 1];
   for (let k = 0; k < n; k++) {
     const q = from.clone().lerp(to, (k + 0.5) / n);
@@ -331,35 +448,47 @@ function floorMarks(out: Pieces, stage: number): void {
 }
 
 function bathStains(out: Pieces, stage: number): void {
-  const r = rng(81);
+  const n = NEGLECT.stains[stage - 1];
+  const grow = NEGLECT.grow[stage - 1];
   const shower = boxOf("shower");
-  if (shower) scatter(r, inset(shower, 0.2), NEGLECT.stains[stage - 1], (x, z) => out.add(blobOf(r), r() > 0.5 ? T.stain : T.grime, new THREE.Vector3(x, SHOWER_TRAY + NEGLECT.lift, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.03 + r() * 0.04, 1, 0.02 + r() * 0.04)));
-  const floor = within("banyo", [0.44, 1.88, 3.84, 4.88]);
-  scatter(r, floor, NEGLECT.stains[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.04 + r() * 0.05, 1, 0.03 + r() * 0.04)));
+  if (shower) {
+    const t = NEGLECT_ZONES.tray;
+    const tray: Box = [shower[0] + t[0], shower[1] + t[1], shower[2] - t[2], shower[1] + t[3]];
+    each(81, Math.ceil(n / 3), (r, k) => {
+      const s = NEGLECT.stain * 0.8 * grow * (0.7 + r() * 0.5);
+      out.add(blobOf(r), k % 2 ? T.grime : T.dirt, new THREE.Vector3(tray[0] + r() * (tray[2] - tray[0]), SHOWER_TRAY + NEGLECT.lift + (k % 2) * FLUSH, tray[1] + r() * (tray[3] - tray[1])), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, 1, s * (0.6 + r() * 0.4)));
+    });
+  }
+  const zones = NEGLECT_ZONES.bath.map((b) => local("banyo", b as Box));
+  each(83, n, (r, k) => {
+    const [x, z] = spot(r, zones, k);
+    const s = NEGLECT.stain * grow * (0.7 + r() * 0.6);
+    out.add(blobOf(r), k % 2 ? T.stain : T.dirt, new THREE.Vector3(x, NEGLECT.lift + (k % 2) * FLUSH, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, 1, s * (0.6 + r() * 0.4)));
+  });
 }
 
 function dustBunnies(out: Pieces, stage: number): void {
-  const r = rng(91);
-  for (const room of ["salon", "yatak"]) {
-    const b = roomBox(room);
-    for (let k = 0; k < NEGLECT.bunnies[stage - 1]; k++) {
-      const edge = k % 4;
-      const x = edge === 0 ? b[0] + 0.12 : edge === 1 ? b[2] - 0.12 : b[0] + 0.5 + r() * (b[2] - b[0] - 1);
-      const z = edge === 2 ? b[1] + 0.12 : edge === 3 ? b[3] - 0.12 : b[1] + 0.5 + r() * (b[3] - b[1] - 1);
-      out.add(NEGLECT_GEO.lump, T.dust, new THREE.Vector3(x, 0.025, z), new THREE.Euler(r(), r(), r()), new THREE.Vector3(0.04 + r() * 0.03, 0.025, 0.04 + r() * 0.03));
-    }
+  for (const room of ["salon", "yatak"] as const) {
+    const o = roomBox(room);
+    each(room === "salon" ? 91 : 97, Math.min(NEGLECT.bunnies[stage - 1], NEGLECT_ZONES.bunnies[room].length), (r, k) => {
+      const [x, z] = NEGLECT_ZONES.bunnies[room][k];
+      const s = NEGLECT.bunny * (0.8 + r() * 0.4);
+      out.add(NEGLECT_GEO.lump, T.bunny, new THREE.Vector3(o[0] + x, FLUSH * 2 + s * 0.44, o[1] + z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, s * 0.55, s * 0.8));
+      out.add(NEGLECT_GEO.lump, T.dustFilm, new THREE.Vector3(o[0] + x + s * 0.5, FLUSH * 2 + s * 0.32, o[1] + z + s * 0.3), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s * 0.6, s * 0.4, s * 0.5));
+    });
   }
 }
 
 function dustFilm(out: Pieces): void {
+  for (const p of itemPlacements().filter((x) => x.kind === "bookshelf"))
+    for (const t of shelfTops(p.w)) out.addLocal(p, NEGLECT_GEO.quad, T.dustFilm, [(t.x0 + t.x1) / 2, t.h + NEGLECT.lift, 0], new THREE.Euler(), new THREE.Vector3(t.x1 - t.x0 - 0.04, 1, p.d - 0.04));
   for (const [kind, h, m] of [
-    ["bookshelf", SHELF_H, 0.02],
     ["coffee_table", LOUNGE_TABLE_H, 0.06],
     ["wardrobe", WARDROBE_H, 0.02],
   ] as [string, number, number][]) {
     for (const i of house.items.filter((x) => x.item === kind)) {
       const b = inset(i.box, m);
-      out.add(NEGLECT_GEO.quad, T.dust, new THREE.Vector3((b[0] + b[2]) / 2, h + NEGLECT.lift, (b[1] + b[3]) / 2), new THREE.Euler(), new THREE.Vector3(b[2] - b[0], 1, b[3] - b[1]));
+      out.add(NEGLECT_GEO.quad, T.dustFilm, new THREE.Vector3((b[0] + b[2]) / 2, h + NEGLECT.lift, (b[1] + b[3]) / 2), new THREE.Euler(), new THREE.Vector3(b[2] - b[0], 1, b[3] - b[1]));
     }
   }
 }

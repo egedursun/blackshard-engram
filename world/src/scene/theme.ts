@@ -411,7 +411,7 @@ export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.
 
 export const WINDOW_GLOW = { lip: [0.128, 0.14] as const, sink: 0.004, rise: 0.005, inset: 0.002, head: [0.012, 0.038] as const };
 
-export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07 };
+export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07, base: 0.002, inner: 0.0045, t: 0.006 };
 
 export const ROOM_LINE = { inset: 0.031, width: 0.03, height: 0.02, doorGap: 0.12 };
 
@@ -1036,6 +1036,14 @@ export const TONES = {
     dust: "#b9ad97",
     stain: "#8b7a5a",
     mist: "#e8f2f8",
+    soot: "#46352a",
+    dirt: "#5b4535",
+    dustFilm: "#8a8f98",
+    bunny: "#5d6878",
+    dishes: ["#fbfbf7", "#5ab3d6", "#fbfbf7", "#9fb3d1"],
+    mug: "#5ab3d6",
+    pot: "#2f3a4c",
+    scraps: ["#f4d35e", "#e8f2f8", "#3d4658"],
   },
   music: {
     lacquer: "#181c26",

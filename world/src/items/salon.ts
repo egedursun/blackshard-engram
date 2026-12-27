@@ -838,12 +838,23 @@ function plantWall(s: { w: number; d: number; glass: boolean }): THREE.Group {
   return g;
 }
 
+export const SHELF = { side: 0.035, bays: 3 };
+
+export function shelfTops(w: number): { x0: number; x1: number; h: number }[] {
+  const bay = (w - 2 * SHELF.side - (SHELF.bays - 1) * SHELF.side) / SHELF.bays;
+  const split = -w / 2 + (SHELF.bays - 1) * (bay + SHELF.side) + SHELF.side;
+  return [
+    { x0: -w / 2, x1: split, h: SHELF_H },
+    { x0: split - SHELF.side, x1: w / 2, h: SHELF_LOW },
+  ];
+}
+
 function bookshelf(s: { w: number; d: number; glass: boolean }): THREE.Group {
   const g = new THREE.Group();
   const white = M.shell();
   const wood = M.wood();
-  const side = 0.035;
-  const bays = 3;
+  const side = SHELF.side;
+  const bays = SHELF.bays;
   const levels = [0.08, 0.46, 0.84, 1.22, 1.6];
   const board = 0.03;
   const inner = s.w - 2 * side;
@@ -857,10 +868,11 @@ function bookshelf(s: { w: number; d: number; glass: boolean }): THREE.Group {
   }
   block(g, inner, 0.08, s.d - 0.02, white, [0, 0, 0.01 - 0.01], { name: "shelf.plinth" });
   block(g, inner - 2 * FLUSH, 0.05, s.d - 0.1, P.frame(), [0, 0, -0.03], { name: "shelf.kick", sharp: true });
-  const split = -s.w / 2 + low * (bay + side) + side;
+  const [tall, short] = shelfTops(s.w);
+  const split = tall.x1;
   const tallW = split + s.w / 2;
-  block(g, tallW, board, s.d, white, [-s.w / 2 + tallW / 2, SHELF_H - board, 0], { name: "shelf.top" });
-  block(g, s.w - tallW + side, board, s.d, white, [split - side + (s.w - tallW + side) / 2, lowH - board, 0], { name: "shelf.top" });
+  block(g, tall.x1 - tall.x0, board, s.d, white, [(tall.x0 + tall.x1) / 2, tall.h - board, 0], { name: "shelf.top" });
+  block(g, short.x1 - short.x0, board, s.d, white, [(short.x0 + short.x1) / 2, short.h - board, 0], { name: "shelf.top" });
   block(g, s.w - tallW - 0.04, 0.008, 0.008, P.glow(), [split + (s.w - tallW) / 2, lowH - board - 0.012, s.d / 2 - 0.006], { name: "glow.shelf" });
   const panel = s.glass ? P.boardGlass() : M.shade();
   for (let b = 0; b < bays; b++) {

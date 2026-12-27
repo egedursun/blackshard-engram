@@ -272,9 +272,7 @@ impl Stage {
     pub(crate) fn opponent_play(&mut self, anim: &str, copy: &'static Item, at: i64, end: i64, out: &mut Out) {
         let Some(aid) = self.life.opponent.clone() else { return };
         let Some(alt) = copy.alt.as_ref() else { return };
-        let timing = anims::timing(anim);
-        let first_end = at + self.scaled(timing.first_ms);
-        let exit_ms = self.scaled(timing.exit_ms);
+        let exit_ms = self.scaled(anims::timing(anim).exit_ms);
         let Some(a) = self.actors.get_mut(&aid) else { return };
         a.walk = None;
         a.at = point(alt.stand);
@@ -285,8 +283,9 @@ impl Stage {
             job: None,
             copy: None,
             seat: Some(copy.id.as_str()),
+            item: None,
             start: at,
-            first_end,
+            first_end: end,
             exit_ms,
             ended: false,
             ended_at: None,

@@ -52,7 +52,7 @@ export const WEAR_PROPS: Record<string, PropBuild> = {
     put(o, G.box(0.016, 0.008, 0.016), wool, [0, 0.036, 0], { name: CLOTH });
     return o;
   },
-  wear_glasses: () => lenses(g("wear_glasses"), mat(CUT.glasses.clear.color, { rough: 0.1, opacity: CUT.glasses.clear.opacity })),
+  wear_glasses: () => lenses(g("wear_glasses"), mat(CUT.glasses.clear.color, { rough: 0.1, opacity: CUT.glasses.clear.held })),
   wear_sunglasses: () => lenses(g("wear_sunglasses"), mat(CUT.glasses.lens.color, { rough: CUT.glasses.lens.rough, metal: 0.4 })),
   wear_scarf: () => {
     const o = g("wear_scarf");
