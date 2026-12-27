@@ -93,7 +93,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 
 ### İçki ve sarhoşluk
 
-Engramın kendi istediği içkiler (bardan, şarap köşesinden ya da bir puroyla) onu çakırkeyif, sarhoş ya da zil zurna sarhoş yapabilir. Evrenin seçtiği oyalanmalar asla yapmaz. Her düzey son içkiden 15 dakika sonra bir basamak azalır; tek etkileri daha yavaş bir yürüyüş (düzey başına yüzde 5) ve engrama kendisi hakkında söylenenlere eklenen "Çakırkeyfim." gibi bir satırdır.
+Bardan, şarap köşesinden ya da bir puroyla içilen içkiler engramı çakırkeyif, sarhoş ya da zil zurna sarhoş yapabilir; içkiyi kendisi istemiş ya da evren oyalanma olarak seçmiş olsun, fark etmez. Her düzey son içkiden 15 dakika sonra bir basamak azalır; tek etkileri daha yavaş bir yürüyüş (düzey başına yüzde 5) ve engrama kendisi hakkında söylenenlere eklenen "Çakırkeyfim." gibi bir satırdır.
 
 ### Uyanma ve sessiz saatler
 
@@ -158,7 +158,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 | Dart | Gerçek 2,37 metrelik oche'den 301 ya da 501, turda üç dart; son dart bir çifte ya da iç boğaya düşmelidir. Sıfırın altına inmek, 1 bırakmak ya da sıfıra başka yoldan inmek turu sayılmaz yapar. |
 | Bilardo | 8 top, gruplar ve fauller. |
 | Bowling | 10 frame, strike ve spare. |
-| Okçuluk | World Archery set sistemiyle 50 metre: setler 3 oktur, seti kazanan 2, berabere biten sette ikisi de 1 set puanı alır, 6'ya ilk ulaşan kazanır; 5–5'te birer ok atılır ve merkeze yakın olan kazanır. Rüzgâr her sette değişir. |
+| Okçuluk | World Archery set sistemiyle 50 metre: setler 3 oktur, seti kazanan 2, berabere biten sette ikisi de 1 set puanı alır, 6'ya ilk ulaşan kazanır; 5–5'te birer ok atılır ve merkeze yakın olan kazanır. Rüzgâr her sette değişir: gösterge nereye ve ne kadar sert estiğini ve esinti aralığını gösterir, menzil boyunca flamalar dalgalanır ve her oktan sonra gösterge rüzgârın oku ne kadar taşıdığını yazar. |
 
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.

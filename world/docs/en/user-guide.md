@@ -93,7 +93,7 @@ With no work to do, the engram passes the time. Every few minutes (1 to 3 by def
 
 ### Drinks and drunkenness
 
-Drinks the engram asks for itself (from the bar, the wine corner or with a cigar) can make it tipsy, drunk or blind drunk. Pastimes the world picks never do. Each level wears off one step 15 minutes after the last drink, and the only effects are a slower walk (5% per level) and a line in what the engram is told about itself, such as "I am tipsy."
+Drinks from the bar, the wine corner or with a cigar can make the engram tipsy, drunk or blind drunk, whether it asked for them itself or the world picked them as a pastime. Each level wears off one step 15 minutes after the last drink, and the only effects are a slower walk (5% per level) and a line in what the engram is told about itself, such as "I am tipsy."
 
 ### Waking and quiet hours
 
@@ -158,7 +158,7 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 | Darts | 301 or 501 at the real 2.37 m oche, three darts a visit; the last dart must land in a double or the inner bull, and going below zero, leaving 1 or reaching zero any other way is a bust that resets the visit. |
 | Pool | 8-ball with groups and fouls. |
 | Bowling | 10 frames, strikes and spares. |
-| Archery | 50 metres on the World Archery set system: sets of 3 arrows, 2 set points for a set won and 1 each for a tied set, first to 6; at 5–5 one arrow each decides, the closer to the centre winning. The wind changes every set. |
+| Archery | 50 metres on the World Archery set system: sets of 3 arrows, 2 set points for a set won and 1 each for a tied set, first to 6; at 5–5 one arrow each decides, the closer to the centre winning. The wind changes every set: a gauge shows where it blows, its strength and its gust range, streamers line the range, and after each arrow the gauge shows how far the wind moved it. |
 
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.

@@ -11,7 +11,7 @@ use crate::text::Code;
 pub const KINDS: [&str; 4] = ["tool", "life", "leisure", "chore"];
 pub const ACTORS: [&str; 2] = ["agent", "robot"];
 pub const SOURCES: [&str; 8] = ["chat", "robot_report", "engram_reply", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
-pub const STATUSES: [&str; 6] = ["running", "done", "cut", "error", "denied", "cancelled"];
+pub const STATUSES: [&str; 7] = ["running", "done", "cut", "error", "denied", "declined", "cancelled"];
 pub const SORTS: [&str; 5] = ["newest", "oldest", "longest", "shortest", "relevance"];
 
 pub fn fold(text: &str) -> String {
@@ -354,7 +354,7 @@ pub fn recover(conn: &Connection) -> Sql<usize> {
 pub fn drinks(conn: &Connection, world_id: i64, kinds: &[&str], since: i64) -> Sql<Vec<i64>> {
     let marks = vec!["?"; kinds.len()].join(", ");
     let sql = format!(
-        "SELECT ended_at FROM life_activities WHERE world_id = ? AND engine = 0 AND started_at IS NOT NULL AND ended_at IS NOT NULL AND ended_at >= ? AND type IN ({marks}) ORDER BY ended_at"
+        "SELECT ended_at FROM life_activities WHERE world_id = ? AND started_at IS NOT NULL AND ended_at IS NOT NULL AND ended_at >= ? AND type IN ({marks}) ORDER BY ended_at"
     );
     let mut args: Vec<SqlValue> = vec![SqlValue::Integer(world_id), SqlValue::Integer(since)];
     args.extend(kinds.iter().map(|k| SqlValue::Text(k.to_string())));

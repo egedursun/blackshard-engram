@@ -484,8 +484,20 @@ fn record_json(r: &ActivityRecord) -> Value {
         "started_at": iso(r.started_at),
         "ended_at": r.ended_at.map(iso),
         "input": r.input,
-        "result": r.result,
+        "result": r.result.as_deref().map(told_result),
     })
+}
+
+fn told_result(result: &str) -> String {
+    match serde_json::from_str::<Value>(result) {
+        Ok(Value::Object(mut fields)) if crate::rules::UNTOLD_RESULT_KEYS.iter().any(|k| fields.contains_key(*k)) => {
+            for k in crate::rules::UNTOLD_RESULT_KEYS {
+                fields.remove(k);
+            }
+            Value::Object(fields).to_string()
+        }
+        _ => result.to_string(),
+    }
 }
 
 impl App {
@@ -592,10 +604,12 @@ impl App {
             (settings, stored, drinks, shelf, worked, watched, works)
         };
         let ids = Arc::clone(&self.life_ids);
-        let bearded = self.bearded(world);
+        let look = self.look_of(world);
+        let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
             st.life.bearded = bearded;
+            st.life.look = Some(look);
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
@@ -624,6 +638,15 @@ impl App {
         }
     }
 
+    pub fn life_stopped(self: &Arc<Self>, world: i64) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            st.life_stop(now_ms(), out);
+        });
+    }
+
     pub fn life_tick_world(self: &Arc<Self>, world: i64) {
         let Some(row) = store::world(&self.db(), world).ok().flatten() else { return };
         self.life_ensure(world);
@@ -643,10 +666,12 @@ impl App {
                 }
             }
         }
-        let bearded = self.bearded(world);
+        let look = self.look_of(world);
+        let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         self.with_stage(world, |st, out| {
             st.life.bearded = bearded;
+            st.life.look = Some(look);
             st.life.held = held;
             st.life_tick(
                 &Tick {

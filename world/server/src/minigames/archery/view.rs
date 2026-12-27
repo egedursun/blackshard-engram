@@ -22,6 +22,9 @@ pub struct ArrowView {
     pub speed: f64,
     pub wind: f64,
     pub flight: f64,
+    pub head: f64,
+    pub push_x: f64,
+    pub push_y: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -85,6 +88,9 @@ fn arrow_view(a: &Arrow) -> ArrowView {
         speed: a.loosed.speed,
         wind: a.loosed.wind,
         flight: a.loosed.flight,
+        head: a.loosed.head,
+        push_x: a.loosed.push_x,
+        push_y: a.loosed.push_y,
     }
 }
 
@@ -208,6 +214,7 @@ pub fn lines(game: &Game, a: &Archery, n: &Named) -> Vec<String> {
                 ("low", &format!("{low:.0}")),
                 ("flight", &one(physics::flight(full), lang)),
                 ("drift", &one(physics::drift_cm(full, 1.0), lang)),
+                ("head", &one(-physics::push_cm(full, physics::Air { cross: 0.0, head: 1.0 }).1, lang)),
                 ("spread", &SPREAD_CM.0.to_string()),
             ],
         ),
@@ -217,6 +224,7 @@ pub fn lines(game: &Game, a: &Archery, n: &Named) -> Vec<String> {
         out.push(p(ArcheryWords::Calm, &[]));
     } else {
         let (speed_now, _) = w.at(now);
+        let (low, high) = w.gusts();
         out.push(p(
             ArcheryWords::Wind,
             &[
@@ -224,7 +232,33 @@ pub fn lines(game: &Game, a: &Archery, n: &Named) -> Vec<String> {
                 ("dir", lang.pick(archery_words(direction(w.from)))),
                 ("deg", &format!("{:.0}", w.from)),
                 ("gust", &format!("{:.0}", GUST * 100.0)),
+                ("low", &one(low, lang)),
+                ("high", &one(high, lang)),
+                ("wobble", &format!("{WOBBLE_DEG:.0}")),
                 ("now", &one(speed_now, lang)),
+            ],
+        ));
+        let mean = w.mean_air();
+        let air = w.air(now);
+        out.push(p(
+            ArcheryWords::WindParts,
+            &[
+                ("cross", &one(mean.cross, lang)),
+                (
+                    "side",
+                    lang.pick(archery_words(if mean.cross < 0.0 {
+                        ArcheryWords::TowardLeft
+                    } else {
+                        ArcheryWords::TowardRight
+                    })),
+                ),
+                ("along", &one(mean.head, lang)),
+                (
+                    "along_dir",
+                    lang.pick(archery_words(if mean.head < 0.0 { ArcheryWords::Tailwind } else { ArcheryWords::Headwind })),
+                ),
+                ("cross_now", &one(air.cross, lang)),
+                ("along_now", &one(air.head, lang)),
             ],
         ));
     }
@@ -256,6 +290,16 @@ pub fn lines(game: &Game, a: &Archery, n: &Named) -> Vec<String> {
             n.person.to_string()
         };
         out.push(p(ArcheryWords::Last, &[("who", &who), ("arrow", &arrow_text(&arrow))]));
+        let l = arrow.loosed;
+        out.push(p(
+            ArcheryWords::LastPush,
+            &[
+                ("aim_x", &format!("{:.1}", l.aim_x)),
+                ("aim_y", &format!("{:.1}", l.aim_y)),
+                ("push_x", &format!("{:.1}", l.push_x)),
+                ("push_y", &format!("{:.1}", l.push_y)),
+            ],
+        ));
     }
     out
 }

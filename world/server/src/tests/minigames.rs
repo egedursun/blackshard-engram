@@ -1195,7 +1195,15 @@ async fn archery_facts_give_the_wind_and_the_set_score_without_steering() {
     assert_eq!(set["game"]["status"], "ready");
     let world = sc.world;
     let facts = sc.w.app.game_facts(world, false).unwrap_or_default();
-    for part in ["set sistemi", "50 metrede", "aim.power çekiştir", "Set puanı: sende 0"] {
+    for part in [
+        "set sistemi",
+        "50 metrede",
+        "aim.power çekiştir",
+        "Set puanı: sende 0",
+        "Ortalamada rüzgâr bileşenleri: menzile dik",
+        "m/s), yönü ±8° salınır",
+        "karşıdan esen rüzgâr her 1 m/s için",
+    ] {
         assert!(facts.contains(part), "{part} missing from:\n{facts}");
     }
     for advice in ["öneri", "en iyi", "dikkat", "nişan al ", "should", "best", "kompanse"] {
