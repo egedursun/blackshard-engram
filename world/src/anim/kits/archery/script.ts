@@ -1,5 +1,6 @@
 import type { Point } from "../../../layout";
 import type { Origin } from "../types";
+import { STEPS } from "../gameroom/steps";
 import { ARCHERY_HOUSE, type Geo, type Plan, type Shot } from "./plan";
 
 const H = ARCHERY_HOUSE;
@@ -24,11 +25,23 @@ function turnGap(a: number, b: number): number {
   return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
 }
 
+export function pivotTime(a: number, b: number): number {
+  return H.pivot * Math.max(1, Math.ceil(turnGap(a, b) / STEPS.turn));
+}
+
+export function walkPivots(path: Point[], from: Origin, to: Origin): [number, number] {
+  const n = path.length;
+  const first = Math.atan2(path[1].x - path[0].x, path[1].y - path[0].y);
+  const last = Math.atan2(path[n - 1].x - path[n - 2].x, path[n - 1].y - path[n - 2].y);
+  return [pivotTime(from.heading, first), pivotTime(last, to.heading)];
+}
+
 export function walkTime(path: Point[], from: Origin, to: Origin): number {
   let d = 0;
   for (let i = 1; i < path.length; i++) d += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
   if (d < 0.02) return Math.max(0.3, (turnGap(from.heading, to.heading) / Math.PI) * 0.9);
-  return H.pivot * 2 + d / H.walk;
+  const [a, b] = walkPivots(path, from, to);
+  return a + b + d / H.walk;
 }
 
 export function shotSeconds(s: Shot): number {
