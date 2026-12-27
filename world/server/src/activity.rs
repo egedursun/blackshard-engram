@@ -146,7 +146,7 @@ pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
             row.book,
         ],
     )?;
-    if row.status == LifeStatus::Planned {
+    if row.status == LifeStatus::Planned || crate::life::is_staged(row.activity) {
         return Ok(());
     }
     let existing: Option<i64> = conn
