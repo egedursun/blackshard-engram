@@ -74,6 +74,7 @@ pub enum Code {
     WorldNotOpen,
     LiveRobot,
     LiveNoRobot,
+    LiveStation,
     LiveBadInput,
     LiveWear,
     ActivityBadInput,
@@ -333,6 +334,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::LiveNoRobot => (
             "Boşta robot yok; ev işi hiçbir robota verilmedi.",
             "No robot is idle; the chore went to no robot.",
+        ),
+        Code::LiveStation => (
+            "Emir robot istasyonunda verilemedi; ev işi hiçbir robota verilmedi.",
+            "The order could not be given at the robot station; the chore went to no robot.",
         ),
         Code::LiveBadInput => (
             "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag ya da treadmill olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir. robot yalnızca ev işlerinde geçerlidir. Yalnızca stop da verilebilir.",
@@ -1087,7 +1092,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 111] = [
+    const ALL: [Code; 112] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1138,6 +1143,7 @@ mod tests {
         Code::WorldNotOpen,
         Code::LiveRobot,
         Code::LiveNoRobot,
+        Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,
         Code::ActivityBadInput,
@@ -1349,7 +1355,7 @@ mod tests {
         assert_eq!(Lang::parse("de"), None);
     }
 
-    const CLONE_CODES: [Code; 34] = [
+    const CLONE_CODES: [Code; 35] = [
         Code::BadRequest,
         Code::Storage,
         Code::Internal,
@@ -1367,6 +1373,7 @@ mod tests {
         Code::WorldNotOpen,
         Code::LiveRobot,
         Code::LiveNoRobot,
+        Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,
         Code::ActivityBadInput,

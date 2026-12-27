@@ -119,7 +119,7 @@
    "text": "The world keeps an activity record.",
    "impl": [
     {
-     "at": "server/src/living.rs:971",
+     "at": "server/src/living.rs:987",
      "has": "pub fn activity_page"
     },
     {
@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:908",
+     "at": "server/src/text.rs:913",
      "has": "pub enum Lang"
     }
    ],
@@ -2122,7 +2122,7 @@
      "has": "pub const ITEM_TOOLS"
     },
     {
-     "at": "server/src/tools.rs:192",
+     "at": "server/src/tools.rs:181",
      "has": "let Some"
     },
     {
@@ -2148,7 +2148,7 @@
      "has": "pub const PHONE_TOOLS"
     },
     {
-     "at": "server/src/tools.rs:181",
+     "at": "server/src/tools.rs:170",
      "has": "if PHONE_TOOLS.contains(&name) ||"
     },
     {
@@ -2175,7 +2175,7 @@
    "text": "result_page runs at once and the last animation keeps going.",
    "impl": [
     {
-     "at": "server/src/tools.rs:164",
+     "at": "server/src/tools.rs:167",
      "has": "if name == RESULT_PAGE {"
     },
     {
@@ -2197,17 +2197,17 @@
    "text": "Any tool with __ in its name that is not the world's own goes to the plasma core.",
    "impl": [
     {
-     "at": "server/src/tools.rs:201",
+     "at": "server/src/tools.rs:190",
      "has": "let external"
     },
     {
-     "at": "server/src/tools.rs:167",
-     "has": "if let Some(anim) = phone_of(name)"
+     "at": "server/src/tools.rs:159",
+     "has": "if crate::living::WORLD_TOOLS.contains(&name) {"
     }
    ],
    "rust": [
     "server/src/tools.rs::outside_tools_and_unknown_built_ins_go_to_the_plasma_core_and_codex_tools_to_the_hacker_station",
-    "server/src/tools.rs::chat_history_plays_the_phones_reach_out_list_and_wake_settings_its_proactive_update",
+    "server/src/tools.rs::the_worlds_own_tools_get_no_hook_rule_since_blackshard_never_sends_hooks_for_them",
     "server/src/tests/body.rs::outside_tools_go_to_the_plasma_core_and_unknown_built_ins_warn_in_the_log",
     "server/src/tools.rs::another_servers_tools_named_like_the_worlds_own_go_to_the_plasma_core"
    ],
@@ -2222,7 +2222,7 @@
    "text": "Tools whose name starts with codex_ go to the hacker station.",
    "impl": [
     {
-     "at": "server/src/tools.rs:195",
+     "at": "server/src/tools.rs:184",
      "has": "if name.starts_with(CODEX_PREFIX) {"
     }
    ],
@@ -2256,7 +2256,7 @@
    "text": "An unknown built-in tool goes to the plasma core and logs a warning.",
    "impl": [
     {
-     "at": "server/src/tools.rs:202",
+     "at": "server/src/tools.rs:191",
      "has": "Mapped {"
     },
     {
@@ -2282,7 +2282,7 @@
      "has": "pub const DENIED_IN_WORLD"
     },
     {
-     "at": "server/src/tools.rs:159",
+     "at": "server/src/tools.rs:162",
      "has": "if matches!(job, JobKind::Chat |"
     }
    ],
@@ -2329,7 +2329,7 @@
      "has": "pub fn desk_of"
     },
     {
-     "at": "server/src/tools.rs:184",
+     "at": "server/src/tools.rs:173",
      "has": "if ARTIFACT_TOOLS.contains(&name) {"
     }
    ],
@@ -2351,7 +2351,7 @@
      "has": "pub fn artifact_kind"
     },
     {
-     "at": "server/src/tools.rs:211",
+     "at": "server/src/tools.rs:200",
      "has": "pub fn learn_artifacts"
     },
     {
@@ -2373,7 +2373,7 @@
    "text": "Unknown kinds and artifact_list use the typewriter.",
    "impl": [
     {
-     "at": "server/src/tools.rs:185",
+     "at": "server/src/tools.rs:174",
      "has": "let kind"
     },
     {
@@ -3515,7 +3515,7 @@
      "has": "pub fn robot_refusal"
     },
     {
-     "at": "server/src/living.rs:834",
+     "at": "server/src/living.rs:859",
      "has": "return Err(Code::LiveRobot);"
     }
    ],
@@ -4286,7 +4286,7 @@
      "has": "if name == PARENT_MESSAGE && job.kind"
     },
     {
-     "at": "server/src/tools.rs:181",
+     "at": "server/src/tools.rs:170",
      "has": "if PHONE_TOOLS.contains(&name) ||"
     }
    ],
@@ -4801,7 +4801,7 @@
    "text": "The agent never sees the number, only the sentence.",
    "impl": [
     {
-     "at": "server/src/living.rs:897",
+     "at": "server/src/living.rs:913",
      "has": "let (tr, en) ="
     },
     {
@@ -4827,7 +4827,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:421",
+     "at": "server/src/text.rs:426",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4874,7 +4874,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:423",
+     "at": "server/src/text.rs:428",
      "has": "(\"Tokum\""
     }
    ],
@@ -4891,7 +4891,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:429",
+     "at": "server/src/text.rs:434",
      "has": "(\"Susamadım\""
     },
     {
@@ -4914,7 +4914,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:435",
+     "at": "server/src/text.rs:440",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4937,7 +4937,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:441",
+     "at": "server/src/text.rs:446",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4961,7 +4961,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:447",
+     "at": "server/src/text.rs:452",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4984,7 +4984,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:453",
+     "at": "server/src/text.rs:458",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -5007,7 +5007,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:459",
+     "at": "server/src/text.rs:464",
      "has": "(\"Zindeyim\""
     },
     {
@@ -7034,7 +7034,7 @@
      "has": "act.source ="
     },
     {
-     "at": "server/src/living.rs:849",
+     "at": "server/src/living.rs:874",
      "has": "let source"
     }
    ],
@@ -8094,7 +8094,7 @@
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/living.rs:971",
+     "at": "server/src/living.rs:987",
      "has": "pub fn activity_page"
     }
    ],
@@ -8141,7 +8141,7 @@
      "has": "function Detail"
     },
     {
-     "at": "server/src/living.rs:976",
+     "at": "server/src/living.rs:992",
      "has": "pub fn activity_record"
     }
    ],
@@ -8197,7 +8197,7 @@
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/living.rs:982",
+     "at": "server/src/living.rs:998",
      "has": "pub fn activity_delete"
     },
     {
@@ -8535,7 +8535,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:320",
+     "at": "server/src/text.rs:321",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8577,7 +8577,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:326",
+     "at": "server/src/text.rs:327",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -9099,7 +9099,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:319",
+     "at": "server/src/text.rs:320",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9121,7 +9121,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:1002",
+     "at": "server/src/text.rs:1007",
      "has": "pub fn wake_words"
     }
    ],
@@ -9631,7 +9631,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:959",
+     "at": "server/src/text.rs:964",
      "has": "pub fn memory_words"
     }
    ],
@@ -9958,7 +9958,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:378",
+     "at": "server/src/text.rs:383",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -10076,7 +10076,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:328",
+     "at": "server/src/text.rs:329",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10307,7 +10307,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:350",
+     "at": "server/src/text.rs:355",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10329,7 +10329,7 @@
    "text": "Each result activity has affects: the need key it meets or none.",
    "impl": [
     {
-     "at": "server/src/living.rs:936",
+     "at": "server/src/living.rs:952",
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
@@ -10351,11 +10351,11 @@
    "text": "live returns at once with started, queued, expected_end, starts_after_this_job, stopped and seven need sentences.",
    "impl": [
     {
-     "at": "server/src/living.rs:903",
+     "at": "server/src/living.rs:919",
      "has": "Ok(CallToolResult::structured(json!({"
     },
     {
-     "at": "server/src/living.rs:932",
+     "at": "server/src/living.rs:948",
      "has": "fn outcome_json"
     },
     {
@@ -10380,11 +10380,11 @@
    "text": "live works only in the agent's own jobs (embodied or bodiless); a robot is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:833",
+     "at": "server/src/living.rs:858",
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:329",
+     "at": "server/src/text.rs:330",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -10448,7 +10448,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     {
-     "at": "server/src/living.rs:892",
+     "at": "server/src/living.rs:897",
      "has": "let Some"
     },
     {
@@ -10734,7 +10734,7 @@
    "text": "The activity tool is read-only.",
    "impl": [
     {
-     "at": "server/src/living.rs:986",
+     "at": "server/src/living.rs:1002",
      "has": "async fn activity_call"
     }
    ],
@@ -10908,10 +10908,14 @@
     {
      "at": "src/anim/ekb.ts:223",
      "has": "chat_history:"
+    },
+    {
+     "at": "server/src/history.rs:441",
+     "has": "crate::tools::phone_of("
     }
    ],
    "rust": [
-    "server/src/tools.rs::chat_history_plays_the_phones_reach_out_list_and_wake_settings_its_proactive_update",
+    "server/src/tools.rs::the_worlds_own_tools_get_no_hook_rule_since_blackshard_never_sends_hooks_for_them",
     "server/src/tests/continuity.rs::wake_settings_changes_only_what_it_names_returns_the_settings_and_works_only_in_chats_and_robot_reports"
    ],
    "vitest": [],
@@ -10930,10 +10934,14 @@
     {
      "at": "src/anim/ekb.ts:224",
      "has": "wake_settings:"
+    },
+    {
+     "at": "server/src/wake.rs:533",
+     "has": "crate::tools::phone_of("
     }
    ],
    "rust": [
-    "server/src/tools.rs::chat_history_plays_the_phones_reach_out_list_and_wake_settings_its_proactive_update",
+    "server/src/tools.rs::the_worlds_own_tools_get_no_hook_rule_since_blackshard_never_sends_hooks_for_them",
     "server/src/tests/continuity.rs::wake_settings_changes_only_what_it_names_returns_the_settings_and_works_only_in_chats_and_robot_reports"
    ],
    "vitest": [],
@@ -10946,12 +10954,13 @@
    "text": "The activity tool plays no animation.",
    "impl": [
     {
-     "at": "server/src/tools.rs:178",
-     "has": "if [crate::living::LIVE,"
+     "at": "server/src/tools.rs:159",
+     "has": "if crate::living::WORLD_TOOLS.contains(&name) {"
     }
    ],
    "rust": [
-    "server/src/tools.rs::phones_other_agent_tools_and_parent_message_play_in_place_and_result_page_continues"
+    "server/src/tools.rs::phones_other_agent_tools_and_parent_message_play_in_place_and_result_page_continues",
+    "server/src/tools.rs::the_worlds_own_tools_get_no_hook_rule_since_blackshard_never_sends_hooks_for_them"
    ],
    "vitest": [],
    "status": "OK"
@@ -11955,7 +11964,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "server/src/living.rs:971",
+     "at": "server/src/living.rs:987",
      "has": "pub fn activity_page"
     }
    ],
@@ -12991,7 +13000,7 @@
      "has": "async fn activity_clear"
     },
     {
-     "at": "server/src/living.rs:971",
+     "at": "server/src/living.rs:987",
      "has": "pub fn activity_page"
     }
    ],
@@ -13343,7 +13352,7 @@
    "text": "Tool animation ids are tool names (artifact_ gets .typewriter/.whiteboard); others use the 6.1/7.3 type names.",
    "impl": [
     {
-     "at": "server/src/tools.rs:189",
+     "at": "server/src/tools.rs:178",
      "has": "anim: format!(\"{name}.{desk}\"),"
     },
     {
@@ -16649,7 +16658,7 @@
      "has": "pub async fn chat_history_call"
     },
     {
-     "at": "server/src/living.rs:972",
+     "at": "server/src/living.rs:988",
      "has": "activity:"
     }
    ],
@@ -16736,7 +16745,7 @@
    "text": "A robot calling live is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:833",
+     "at": "server/src/living.rs:858",
      "has": "if job.kind == JobKind::Helper {"
     }
    ],
@@ -16859,7 +16868,7 @@
    "text": "'Make a coffee' starts coffee, returns affects: none, is logged, and changes none of the seven needs; same for every 7.3 pastime.",
    "impl": [
     {
-     "at": "server/src/living.rs:831",
+     "at": "server/src/living.rs:856",
      "has": "async fn live"
     },
     {
@@ -17252,7 +17261,7 @@
    "text": "An unrecognised built-in tool goes to the plasma core.",
    "impl": [
     {
-     "at": "server/src/tools.rs:201",
+     "at": "server/src/tools.rs:190",
      "has": "let external"
     },
     {
@@ -17274,7 +17283,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:421",
+     "at": "server/src/text.rs:426",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -17794,7 +17803,7 @@
      "has": "pub const DENIED_IN_WORLD"
     },
     {
-     "at": "server/src/tools.rs:160",
+     "at": "server/src/tools.rs:163",
      "has": "let Some"
     }
    ],
@@ -17842,7 +17851,7 @@
      "has": "preview_chars:"
     },
     {
-     "at": "server/src/living.rs:972",
+     "at": "server/src/living.rs:988",
      "has": "activity:"
     }
    ],
@@ -22021,7 +22030,7 @@
      "has": "pub fn desk_of"
     },
     {
-     "at": "server/src/tools.rs:211",
+     "at": "server/src/tools.rs:200",
      "has": "pub fn learn_artifacts"
     },
     {
@@ -24283,7 +24292,7 @@
      "has": "export const CONTINUES"
     },
     {
-     "at": "server/src/tools.rs:165",
+     "at": "server/src/tools.rs:168",
      "has": "return known(Rule::Continue);"
     },
     {
