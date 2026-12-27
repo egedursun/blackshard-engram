@@ -2340,6 +2340,10 @@ mod hobby;
 mod screened;
 
 #[cfg(test)]
+#[path = "life_facts.rs"]
+mod facts_follow_body;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::anims::{LOOK_AROUND, STRETCH, YAWN};

@@ -937,7 +937,6 @@ pub enum LifeWords {
     ReasonCut,
     ReasonCancelled,
     ReasonClosed,
-    Napping,
 }
 
 pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
@@ -966,7 +965,6 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
         LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
         LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
         LifeWords::ReasonClosed => ("evren kapandı", "the world closed"),
-        LifeWords::Napping => ("kestiriyorum", "I am napping"),
     }
 }
 
