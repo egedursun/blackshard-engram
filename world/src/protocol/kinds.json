@@ -1,0 +1,1134 @@
+{
+  "kinds": [
+    {
+      "name": "eat",
+      "table": "need",
+      "item": "synthesizer_food",
+      "moves": [
+        "eat",
+        "eat.hamburger",
+        "eat.cheeseburger",
+        "eat.pizza",
+        "eat.sandwich",
+        "eat.club_sandwich",
+        "eat.taco",
+        "eat.burrito",
+        "eat.quesadilla",
+        "eat.hot_dog",
+        "eat.wrap",
+        "eat.falafel",
+        "eat.kebab",
+        "eat.steak",
+        "eat.ribs",
+        "eat.grilled_chicken",
+        "eat.fried_chicken",
+        "eat.chicken_wings",
+        "eat.kofte",
+        "eat.grilled_salmon",
+        "eat.fish_and_chips",
+        "eat.shrimp",
+        "eat.lobster",
+        "eat.spaghetti",
+        "eat.lasagne",
+        "eat.mac_and_cheese",
+        "eat.ravioli",
+        "eat.risotto",
+        "eat.gnocchi",
+        "eat.pilaf",
+        "eat.paella",
+        "eat.curry",
+        "eat.fried_rice",
+        "eat.noodles",
+        "eat.pad_thai",
+        "eat.ramen",
+        "eat.sushi",
+        "eat.dumplings",
+        "eat.spring_rolls",
+        "eat.poke_bowl",
+        "eat.caesar_salad",
+        "eat.greek_salad",
+        "eat.tomato_soup",
+        "eat.mushroom_soup",
+        "eat.chicken_soup",
+        "eat.guvec",
+        "eat.mashed_potatoes",
+        "eat.baked_potato",
+        "eat.fries",
+        "eat.grilled_vegetables",
+        "eat.omelette",
+        "eat.fried_eggs",
+        "eat.eggs_benedict",
+        "eat.avocado_toast",
+        "eat.french_toast",
+        "eat.pancakes",
+        "eat.waffle",
+        "eat.croissant",
+        "eat.bagel",
+        "eat.oatmeal",
+        "eat.granola_yogurt",
+        "eat.fruit_plate",
+        "eat.cheese_plate",
+        "eat.hummus_pita",
+        "eat.cheesecake",
+        "eat.chocolate_cake",
+        "eat.apple_pie",
+        "eat.tiramisu",
+        "eat.brownie",
+        "eat.donut",
+        "eat.biryani",
+        "eat.dal",
+        "eat.tandoori_chicken",
+        "eat.samosa",
+        "eat.dosa",
+        "eat.naan",
+        "eat.peking_duck",
+        "eat.mapo_tofu",
+        "eat.sweet_sour_chicken",
+        "eat.hot_pot",
+        "eat.bao",
+        "eat.congee",
+        "eat.bibimbap",
+        "eat.kimbap",
+        "eat.korean_bbq",
+        "eat.kimchi_stew",
+        "eat.pho",
+        "eat.banh_mi",
+        "eat.tom_yum",
+        "eat.satay",
+        "eat.nasi_goreng",
+        "eat.enchiladas",
+        "eat.tamales",
+        "eat.empanadas",
+        "eat.arepa",
+        "eat.ceviche",
+        "eat.feijoada",
+        "eat.nachos",
+        "eat.chili",
+        "eat.shakshuka",
+        "eat.dolma",
+        "eat.tabbouleh",
+        "eat.couscous",
+        "eat.tagine",
+        "eat.moussaka",
+        "eat.jollof_rice",
+        "eat.injera",
+        "eat.fufu",
+        "eat.schnitzel",
+        "eat.goulash",
+        "eat.borscht",
+        "eat.pierogi",
+        "eat.ratatouille",
+        "eat.quiche",
+        "eat.tapas",
+        "eat.fondue",
+        "eat.roast",
+        "eat.sausage_potatoes",
+        "eat.english_breakfast",
+        "eat.lentil_stew",
+        "eat.bean_stew",
+        "eat.stuffed_peppers",
+        "eat.vegetable_tofu",
+        "eat.tuna_salad"
+      ]
+    },
+    {
+      "name": "drink",
+      "table": "need",
+      "item": "synthesizer_food",
+      "moves": [
+        "drink",
+        "drink.water",
+        "drink.mineral_water",
+        "drink.lemon_water",
+        "drink.coconut_water",
+        "drink.cola",
+        "drink.diet_cola",
+        "drink.gazoz",
+        "drink.orange_soda",
+        "drink.tonic",
+        "drink.ginger_ale",
+        "drink.energy_drink",
+        "drink.sports_drink",
+        "drink.lemonade",
+        "drink.iced_tea",
+        "drink.orange_juice",
+        "drink.apple_juice",
+        "drink.grape_juice",
+        "drink.pineapple_juice",
+        "drink.pomegranate_juice",
+        "drink.tomato_juice",
+        "drink.carrot_juice",
+        "drink.green_juice",
+        "drink.smoothie",
+        "drink.milkshake",
+        "drink.protein_shake",
+        "drink.milk",
+        "drink.almond_milk",
+        "drink.oat_milk",
+        "drink.chocolate_milk",
+        "drink.ayran",
+        "drink.kefir",
+        "drink.lassi",
+        "drink.kombucha",
+        "drink.horchata",
+        "drink.bubble_tea"
+      ]
+    },
+    {
+      "name": "sleep",
+      "table": "need",
+      "item": "bed",
+      "moves": [
+        "sleep"
+      ]
+    },
+    {
+      "name": "shower",
+      "table": "need",
+      "item": "shower",
+      "moves": [
+        "shower"
+      ]
+    },
+    {
+      "name": "brush",
+      "table": "need",
+      "item": "washbasin",
+      "moves": [
+        "brush"
+      ]
+    },
+    {
+      "name": "toilet",
+      "table": "need",
+      "item": "toilet",
+      "moves": [
+        "toilet"
+      ]
+    },
+    {
+      "name": "exercise",
+      "table": "need",
+      "item": "",
+      "moves": [
+        "exercise.pull_up",
+        "exercise.weights",
+        "exercise.jump_rope",
+        "exercise.punch_bag",
+        "exercise.treadmill"
+      ]
+    },
+    {
+      "name": "coffee",
+      "table": "pastime",
+      "item": "coffee_machine",
+      "moves": [
+        "coffee",
+        "coffee.espresso",
+        "coffee.americano",
+        "coffee.filter_coffee",
+        "coffee.latte",
+        "coffee.cappuccino",
+        "coffee.flat_white",
+        "coffee.macchiato",
+        "coffee.mocha",
+        "coffee.iced_latte",
+        "coffee.cold_brew",
+        "coffee.frappe",
+        "coffee.green_tea",
+        "coffee.earl_grey",
+        "coffee.milk_tea",
+        "coffee.masala_chai",
+        "coffee.matcha_latte",
+        "coffee.chamomile_tea",
+        "coffee.mint_tea",
+        "coffee.ginger_tea",
+        "coffee.hibiscus_tea",
+        "coffee.mate",
+        "coffee.hot_chocolate",
+        "coffee.hot_apple_juice"
+      ]
+    },
+    {
+      "name": "snack",
+      "table": "pastime",
+      "item": "fridge",
+      "moves": [
+        "snack",
+        "snack.potato_chips",
+        "snack.tortilla_chips",
+        "snack.popcorn",
+        "snack.crackers",
+        "snack.pretzels",
+        "snack.rice_cakes",
+        "snack.peanuts",
+        "snack.almonds",
+        "snack.walnuts",
+        "snack.cashews",
+        "snack.pistachios",
+        "snack.hazelnuts",
+        "snack.mixed_nuts",
+        "snack.sunflower_seeds",
+        "snack.pumpkin_seeds",
+        "snack.roasted_chickpeas",
+        "snack.edamame",
+        "snack.olives",
+        "snack.pickles",
+        "snack.cheese_cubes",
+        "snack.string_cheese",
+        "snack.beef_jerky",
+        "snack.seaweed_snacks",
+        "snack.carrot_sticks",
+        "snack.cucumber_slices",
+        "snack.celery_peanut_butter",
+        "snack.onion_rings",
+        "snack.mozzarella_sticks",
+        "snack.boiled_egg",
+        "snack.chocolate",
+        "snack.dark_chocolate",
+        "snack.chocolate_bar",
+        "snack.wafer",
+        "snack.biscuits",
+        "snack.chocolate_chip_cookie",
+        "snack.oat_cookie",
+        "snack.gingerbread",
+        "snack.macarons",
+        "snack.muffin",
+        "snack.cupcake",
+        "snack.churros",
+        "snack.mochi",
+        "snack.marshmallows",
+        "snack.gummy_bears",
+        "snack.lollipop",
+        "snack.caramels",
+        "snack.hard_candy",
+        "snack.turkish_delight",
+        "snack.cotton_candy",
+        "snack.pudding",
+        "snack.jelly",
+        "snack.yogurt",
+        "snack.frozen_yogurt",
+        "snack.ice_pop",
+        "snack.granola_bar",
+        "snack.protein_bar",
+        "snack.energy_balls",
+        "snack.raisins",
+        "snack.dried_apricots",
+        "snack.dates",
+        "snack.dried_figs",
+        "snack.banana_chips",
+        "snack.apple_chips"
+      ]
+    },
+    {
+      "name": "fruit",
+      "table": "pastime",
+      "item": "kitchen_island",
+      "moves": [
+        "fruit",
+        "fruit.apple",
+        "fruit.banana",
+        "fruit.orange",
+        "fruit.mandarin",
+        "fruit.grapes",
+        "fruit.strawberries",
+        "fruit.blueberries",
+        "fruit.raspberries",
+        "fruit.cherries",
+        "fruit.peach",
+        "fruit.apricot",
+        "fruit.plum",
+        "fruit.pear",
+        "fruit.kiwi",
+        "fruit.pineapple",
+        "fruit.mango",
+        "fruit.watermelon",
+        "fruit.melon",
+        "fruit.pomegranate",
+        "fruit.fig",
+        "fruit.papaya",
+        "fruit.passion_fruit",
+        "fruit.dragon_fruit",
+        "fruit.lychee",
+        "fruit.grapefruit",
+        "fruit.coconut"
+      ]
+    },
+    {
+      "name": "lounge",
+      "table": "pastime",
+      "item": "sofa",
+      "moves": [
+        "lounge"
+      ]
+    },
+    {
+      "name": "spin",
+      "table": "pastime",
+      "item": "swivel_chair",
+      "moves": [
+        "spin"
+      ]
+    },
+    {
+      "name": "puzzle",
+      "table": "pastime",
+      "item": "coffee_table",
+      "moves": [
+        "puzzle"
+      ]
+    },
+    {
+      "name": "music",
+      "table": "pastime",
+      "item": "music_player",
+      "moves": [
+        "music",
+        "music.record_shelf"
+      ]
+    },
+    {
+      "name": "stargaze",
+      "table": "pastime",
+      "item": "glass_wall",
+      "moves": [
+        "stargaze"
+      ]
+    },
+    {
+      "name": "plants",
+      "table": "pastime",
+      "item": "plant_wall",
+      "moves": [
+        "plants"
+      ]
+    },
+    {
+      "name": "handheld",
+      "table": "pastime",
+      "item": "armchair",
+      "moves": [
+        "handheld"
+      ]
+    },
+    {
+      "name": "read",
+      "table": "pastime",
+      "item": "bookshelf",
+      "moves": [
+        "read",
+        "read.bed"
+      ]
+    },
+    {
+      "name": "wine",
+      "table": "pastime",
+      "item": "wine_corner",
+      "moves": [
+        "wine",
+        "wine.red_wine",
+        "wine.white_wine",
+        "wine.rose_wine"
+      ]
+    },
+    {
+      "name": "bar",
+      "table": "pastime",
+      "item": "bar_counter",
+      "moves": [
+        "bar.beer",
+        "bar.red_wine",
+        "bar.white_wine",
+        "bar.rose_wine",
+        "bar.champagne",
+        "bar.cider",
+        "bar.sangria",
+        "bar.sake",
+        "bar.soju",
+        "bar.whisky",
+        "bar.vodka",
+        "bar.rum",
+        "bar.tequila",
+        "bar.gin",
+        "bar.cognac",
+        "bar.liqueur",
+        "bar.gin_tonic",
+        "bar.margarita",
+        "bar.mojito",
+        "bar.martini",
+        "bar.negroni",
+        "bar.aperol_spritz",
+        "bar.old_fashioned",
+        "bar.whiskey_sour",
+        "bar.espresso_martini",
+        "bar.pina_colada",
+        "bar.bloody_mary",
+        "bar.cosmopolitan"
+      ]
+    },
+    {
+      "name": "wardrobe",
+      "table": "pastime",
+      "item": "wardrobe",
+      "moves": [
+        "wardrobe"
+      ]
+    },
+    {
+      "name": "mirror",
+      "table": "pastime",
+      "item": "mirror",
+      "moves": [
+        "mirror"
+      ]
+    },
+    {
+      "name": "aquarium",
+      "table": "pastime",
+      "item": "aquarium",
+      "moves": [
+        "aquarium"
+      ]
+    },
+    {
+      "name": "swing",
+      "table": "pastime",
+      "item": "hanging_chair",
+      "moves": [
+        "swing"
+      ]
+    },
+    {
+      "name": "telescope",
+      "table": "pastime",
+      "item": "telescope",
+      "moves": [
+        "telescope"
+      ]
+    },
+    {
+      "name": "chess",
+      "table": "pastime",
+      "item": "chess_table",
+      "moves": [
+        "chess"
+      ]
+    },
+    {
+      "name": "planet",
+      "table": "pastime",
+      "item": "planet_model",
+      "moves": [
+        "planet"
+      ]
+    },
+    {
+      "name": "gallery",
+      "table": "pastime",
+      "item": "gallery",
+      "moves": [
+        "gallery"
+      ]
+    },
+    {
+      "name": "garden",
+      "table": "pastime",
+      "item": "garden_bench",
+      "moves": [
+        "garden"
+      ]
+    },
+    {
+      "name": "water_wall",
+      "table": "pastime",
+      "item": "water_wall",
+      "moves": [
+        "water_wall"
+      ]
+    },
+    {
+      "name": "showcase",
+      "table": "pastime",
+      "item": "showcase",
+      "moves": [
+        "showcase"
+      ]
+    },
+    {
+      "name": "sculpture",
+      "table": "pastime",
+      "item": "sculpture",
+      "moves": [
+        "sculpture"
+      ]
+    },
+    {
+      "name": "window_seat",
+      "table": "pastime",
+      "item": "window_seat",
+      "moves": [
+        "window_seat"
+      ]
+    },
+    {
+      "name": "bench",
+      "table": "pastime",
+      "item": "bench",
+      "moves": [
+        "bench"
+      ]
+    },
+    {
+      "name": "console",
+      "table": "pastime",
+      "item": "console",
+      "moves": [
+        "console"
+      ]
+    },
+    {
+      "name": "planter",
+      "table": "pastime",
+      "item": "planter",
+      "moves": [
+        "planter"
+      ]
+    },
+    {
+      "name": "tv",
+      "table": "pastime",
+      "item": "tv",
+      "moves": [
+        "tv"
+      ]
+    },
+    {
+      "name": "guitar",
+      "table": "pastime",
+      "item": "guitar",
+      "moves": [
+        "guitar"
+      ]
+    },
+    {
+      "name": "violin",
+      "table": "pastime",
+      "item": "violin",
+      "moves": [
+        "violin"
+      ]
+    },
+    {
+      "name": "piano",
+      "table": "pastime",
+      "item": "piano",
+      "moves": [
+        "piano"
+      ]
+    },
+    {
+      "name": "harp",
+      "table": "pastime",
+      "item": "harp",
+      "moves": [
+        "harp"
+      ]
+    },
+    {
+      "name": "flute",
+      "table": "pastime",
+      "item": "flute",
+      "moves": [
+        "flute"
+      ]
+    },
+    {
+      "name": "cigarette",
+      "table": "pastime",
+      "item": "ashtray_stand",
+      "moves": [
+        "cigarette"
+      ]
+    },
+    {
+      "name": "cigar",
+      "table": "pastime",
+      "item": "cigar_chair",
+      "moves": [
+        "cigar"
+      ]
+    },
+    {
+      "name": "tea",
+      "table": "pastime",
+      "item": "samovar",
+      "moves": [
+        "tea"
+      ]
+    },
+    {
+      "name": "turkish_coffee",
+      "table": "pastime",
+      "item": "sand_stove",
+      "moves": [
+        "turkish_coffee"
+      ]
+    },
+    {
+      "name": "ice_cream",
+      "table": "pastime",
+      "item": "ice_cream_counter",
+      "moves": [
+        "ice_cream"
+      ]
+    },
+    {
+      "name": "face_wash",
+      "table": "pastime",
+      "item": "washbasin",
+      "moves": [
+        "face_wash"
+      ]
+    },
+    {
+      "name": "shave",
+      "table": "pastime",
+      "item": "washbasin",
+      "moves": [
+        "shave"
+      ]
+    },
+    {
+      "name": "beard_trim",
+      "table": "pastime",
+      "item": "washbasin",
+      "moves": [
+        "beard_trim"
+      ]
+    },
+    {
+      "name": "hair_comb",
+      "table": "pastime",
+      "item": "washbasin",
+      "moves": [
+        "hair_comb"
+      ]
+    },
+    {
+      "name": "hair_dry",
+      "table": "pastime",
+      "item": "washbasin",
+      "moves": [
+        "hair_dry"
+      ]
+    },
+    {
+      "name": "face_mask",
+      "table": "pastime",
+      "item": "washbasin",
+      "moves": [
+        "face_mask"
+      ]
+    },
+    {
+      "name": "cream",
+      "table": "pastime",
+      "item": "washbasin",
+      "moves": [
+        "cream"
+      ]
+    },
+    {
+      "name": "makeup",
+      "table": "pastime",
+      "item": "vanity",
+      "moves": [
+        "makeup"
+      ]
+    },
+    {
+      "name": "nail_clip",
+      "table": "pastime",
+      "item": "vanity",
+      "moves": [
+        "nail_clip"
+      ]
+    },
+    {
+      "name": "nail_polish",
+      "table": "pastime",
+      "item": "vanity",
+      "moves": [
+        "nail_polish"
+      ]
+    },
+    {
+      "name": "perfume",
+      "table": "pastime",
+      "item": "vanity",
+      "moves": [
+        "perfume"
+      ]
+    },
+    {
+      "name": "video_game",
+      "table": "pastime",
+      "item": "game_console",
+      "moves": [
+        "video_game"
+      ]
+    },
+    {
+      "name": "pool",
+      "table": "pastime",
+      "item": "pool_table",
+      "moves": [
+        "pool",
+        "pool.duel"
+      ]
+    },
+    {
+      "name": "darts",
+      "table": "pastime",
+      "item": "dartboard",
+      "moves": [
+        "darts"
+      ]
+    },
+    {
+      "name": "foosball",
+      "table": "pastime",
+      "item": "foosball_table",
+      "moves": [
+        "foosball",
+        "foosball.duel"
+      ]
+    },
+    {
+      "name": "table_tennis",
+      "table": "pastime",
+      "item": "ping_pong_table",
+      "moves": [
+        "table_tennis",
+        "table_tennis.duel"
+      ]
+    },
+    {
+      "name": "arcade",
+      "table": "pastime",
+      "item": "arcade_cabinet",
+      "moves": [
+        "arcade"
+      ]
+    },
+    {
+      "name": "pinball",
+      "table": "pastime",
+      "item": "pinball_machine",
+      "moves": [
+        "pinball"
+      ]
+    },
+    {
+      "name": "knitting",
+      "table": "pastime",
+      "item": "craft_table",
+      "moves": [
+        "knitting"
+      ]
+    },
+    {
+      "name": "sewing",
+      "table": "pastime",
+      "item": "craft_table",
+      "moves": [
+        "sewing"
+      ]
+    },
+    {
+      "name": "jewellery",
+      "table": "pastime",
+      "item": "craft_table",
+      "moves": [
+        "jewellery"
+      ]
+    },
+    {
+      "name": "calligraphy",
+      "table": "pastime",
+      "item": "craft_table",
+      "moves": [
+        "calligraphy"
+      ]
+    },
+    {
+      "name": "origami",
+      "table": "pastime",
+      "item": "craft_table",
+      "moves": [
+        "origami"
+      ]
+    },
+    {
+      "name": "pottery",
+      "table": "pastime",
+      "item": "pottery_wheel",
+      "moves": [
+        "pottery"
+      ]
+    },
+    {
+      "name": "scale_model",
+      "table": "pastime",
+      "item": "workbench",
+      "moves": [
+        "scale_model"
+      ]
+    },
+    {
+      "name": "wood_carving",
+      "table": "pastime",
+      "item": "workbench",
+      "moves": [
+        "wood_carving"
+      ]
+    },
+    {
+      "name": "painting",
+      "table": "pastime",
+      "item": "easel",
+      "moves": [
+        "painting"
+      ]
+    },
+    {
+      "name": "model_train",
+      "table": "pastime",
+      "item": "train_table",
+      "moves": [
+        "model_train"
+      ]
+    },
+    {
+      "name": "jigsaw",
+      "table": "pastime",
+      "item": "puzzle_table",
+      "moves": [
+        "jigsaw"
+      ]
+    },
+    {
+      "name": "block_building",
+      "table": "pastime",
+      "item": "puzzle_table",
+      "moves": [
+        "block_building"
+      ]
+    },
+    {
+      "name": "juggling",
+      "table": "pastime",
+      "item": "juggling_spot",
+      "moves": [
+        "juggling"
+      ]
+    },
+    {
+      "name": "yoga",
+      "table": "pastime",
+      "item": "yoga_mat",
+      "moves": [
+        "yoga"
+      ]
+    },
+    {
+      "name": "meditation",
+      "table": "pastime",
+      "item": "meditation_cushion",
+      "moves": [
+        "meditation"
+      ]
+    },
+    {
+      "name": "film",
+      "table": "pastime",
+      "item": "cinema_seat",
+      "moves": [
+        "film"
+      ]
+    },
+    {
+      "name": "series",
+      "table": "pastime",
+      "item": "cinema_seat",
+      "moves": [
+        "series"
+      ]
+    },
+    {
+      "name": "documentary",
+      "table": "pastime",
+      "item": "cinema_seat",
+      "moves": [
+        "documentary"
+      ]
+    },
+    {
+      "name": "popcorn",
+      "table": "pastime",
+      "item": "popcorn_machine",
+      "moves": [
+        "popcorn"
+      ]
+    },
+    {
+      "name": "nap",
+      "table": "asked",
+      "item": "sofa",
+      "moves": [
+        "nap.sofa",
+        "nap.armchair",
+        "nap.swivel_chair",
+        "nap.hanging_chair",
+        "nap.window_seat"
+      ]
+    },
+    {
+      "name": "board_game",
+      "table": "staged",
+      "item": "chess_table",
+      "moves": [
+        "board_game"
+      ]
+    },
+    {
+      "name": "darts_game",
+      "table": "staged",
+      "item": "dartboard",
+      "moves": [
+        "darts_game"
+      ]
+    },
+    {
+      "name": "pool_game",
+      "table": "staged",
+      "item": "pool_table",
+      "moves": [
+        "pool_game"
+      ]
+    },
+    {
+      "name": "bowling_game",
+      "table": "staged",
+      "item": "bowling_lane",
+      "moves": [
+        "bowling_game"
+      ]
+    },
+    {
+      "name": "archery_game",
+      "table": "staged",
+      "item": "bow_rack",
+      "moves": [
+        "archery_game"
+      ]
+    },
+    {
+      "name": "dishes",
+      "table": "chore",
+      "item": "kitchen_sink",
+      "moves": [
+        "dishes"
+      ]
+    },
+    {
+      "name": "wipe_table",
+      "table": "chore",
+      "item": "kitchen_sink",
+      "moves": [
+        "wipe_table"
+      ]
+    },
+    {
+      "name": "make_bed",
+      "table": "chore",
+      "item": "bed",
+      "moves": [
+        "make_bed"
+      ]
+    },
+    {
+      "name": "laundry",
+      "table": "chore",
+      "item": "washing_machine",
+      "moves": [
+        "laundry"
+      ]
+    },
+    {
+      "name": "fold",
+      "table": "chore",
+      "item": "ironing_board",
+      "moves": [
+        "fold"
+      ]
+    },
+    {
+      "name": "iron",
+      "table": "chore",
+      "item": "ironing_board",
+      "moves": [
+        "iron"
+      ]
+    },
+    {
+      "name": "trash",
+      "table": "chore",
+      "item": "trash_bin",
+      "moves": [
+        "trash"
+      ]
+    },
+    {
+      "name": "sweep",
+      "table": "chore",
+      "item": "cleaning_closet",
+      "moves": [
+        "sweep"
+      ]
+    },
+    {
+      "name": "dust",
+      "table": "chore",
+      "item": "cleaning_closet",
+      "moves": [
+        "dust"
+      ]
+    },
+    {
+      "name": "mop",
+      "table": "chore",
+      "item": "cleaning_closet",
+      "moves": [
+        "mop"
+      ]
+    },
+    {
+      "name": "clean_bathroom",
+      "table": "chore",
+      "item": "laundry_basket",
+      "moves": [
+        "clean_bathroom"
+      ]
+    },
+    {
+      "name": "windows",
+      "table": "chore",
+      "item": "cleaning_closet",
+      "moves": [
+        "windows"
+      ]
+    }
+  ],
+  "pastimes": 78
+}
