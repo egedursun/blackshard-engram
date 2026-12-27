@@ -46,7 +46,7 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
   if (block.status === "error") return null;
   const present = (view?.people ?? []).filter((p) => !p.removed);
   const spent = (view?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
-  const name = (id: string) => displayName(faces.get(id)?.name) || result.people?.find((p) => p.id === id)?.name || shortId(id);
+  const name = (id: string) => displayName(faces.get(id)?.name || result.people?.find((p) => p.id === id)?.name) || shortId(id);
   const asking = block.name === "engram_room_ask";
   const added = idsOf(input.add);
   const removed = idsOf(input.remove);
@@ -61,9 +61,9 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
                 <Users className="size-3.5 shrink-0 text-brand-lavender" />
-                <span className="min-w-0 truncate">{R.title}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{R.title}</span>
               </span>
-              <span className="block truncate text-[11px] text-muted-foreground">{[R.people(present.length + 1), spent > 0 ? R.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
+              <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{[R.people(present.length + 1), spent > 0 ? R.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
             </span>
             {view && (
               <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-brand-lavender">
@@ -86,7 +86,7 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
               ))}
             </span>
           )}
-          {asking && to.length > 0 && <span className="mt-2 block truncate text-[11.5px] text-muted-foreground">{t.chat.talk.room.toLine(to.map(name).join(", "))}</span>}
+          {asking && to.length > 0 && <span className="mt-2 block text-[11.5px] [overflow-wrap:anywhere] text-muted-foreground">{t.chat.talk.room.toLine(to.map(name).join(", "))}</span>}
           {asking && text && <span className="mt-1 block rounded-xl bg-brand-violet/[0.08] px-3 py-2 ring-1 ring-inset ring-brand-violet/20"><span className="line-clamp-2 text-[13px] leading-[1.55] whitespace-pre-wrap text-foreground/90 [overflow-wrap:anywhere]">{text}</span></span>}
         </button>
         {asking && view && (
@@ -95,7 +95,7 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
               .filter((m) => Object.values(result.messages ?? {}).includes(m.id))
               .map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[11.5px] text-muted-foreground">{name(m.peer)}</span>
+                  <span className="text-[11.5px] [overflow-wrap:anywhere] text-muted-foreground">{name(m.peer)}</span>
                   <DeliveryNote message={m} onCancel={cancelling.cancel} />
                 </li>
               ))}
@@ -164,6 +164,7 @@ function RoomDialog({ open, onClose, sessionId, view, spent, focus = null }: { o
       error={error}
       onRetry={reload}
       focus={focus}
+      empty={R.empty}
     />
   );
 }

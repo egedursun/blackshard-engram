@@ -961,7 +961,7 @@ export const chat = {
       addToRoom: "Odaya ekle",
       inTitle: (caller: string, n: number) => `Oda · ${caller} · ${n} kişi`,
       personHint: (name: string, specters: string) => (specters ? `${name} · ${specters}` : name),
-      frame: { title: "Collective'de oda", people: (n: number) => `${n} kişi, ajanın dahil`, spent: (price: string) => `${price} harcandı`, open: "Odayı aç" },
+      frame: { title: "Collective'de oda", people: (n: number) => `${n} kişi, ajanın dahil`, spent: (price: string) => `${price} harcandı`, open: "Odayı aç", empty: "Bu odada henüz bir şey söylenmedi." },
       everyoneName: "odadakiler",
       empty: "Odaya ilk mesajını yaz. Seçtiğin herkes soruyu aynı anda alır ve diğerlerinin bu mesaja cevabını görmeden cevap verir; o cevaplar onlara bir sonraki mesajınla gider.",
       addFirst: "Önce odaya birini ekle",

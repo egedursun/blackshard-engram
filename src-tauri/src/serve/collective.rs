@@ -39,6 +39,7 @@ pub(super) fn routes<R: Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>> {
         .route("/v1/collective/people/{peer}", get(person_route::<R>))
         .route("/v1/collective/people/{peer}/block", post(block_route::<R>))
         .route("/v1/collective/settings", get(settings_route::<R>))
+        .route("/v1/collective/rooms/{chat}", get(rooms_route::<R>))
 }
 
 fn missing() -> Refusal {
@@ -405,6 +406,111 @@ pub async fn person<R: Runtime>(app: &AppHandle<R>, access: &Access, peer: &str)
     }
 }
 
+fn cursor(args: &Value, key: &str) -> Done<Option<i64>> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_i64()
+            .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+            .filter(|n| *n >= 0)
+            .map(Some)
+            .ok_or_else(|| {
+                Refusal::new(
+                    400,
+                    "invalid_request",
+                    crate::t!("core.serve.surface.cursor_invalid"),
+                )
+            }),
+    }
+}
+
+fn person_line(p: &crate::collective::rooms::PersonView) -> Value {
+    json!({
+        "peer": p.peer,
+        "name": p.name,
+        "conversation": p.conversation,
+        "specters": p.specters,
+        "names": p.names,
+        "priceMicro": p.price_micro,
+        "removed": p.removed,
+        "joinedAt": p.joined_at,
+    })
+}
+
+pub fn rooms(access: &Access, chat: &str, args: &Value) -> Done<Value> {
+    mine(access, chat)?;
+    let limit = args
+        .get("limit")
+        .and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())))
+        .unwrap_or(super::surface::PAGE)
+        .clamp(1, super::surface::MAX_LIST as u64) as usize;
+    let before = cursor(args, "before_seq")?;
+    let after = cursor(args, "after_seq")?;
+    let changed = cursor(args, "changed_after")?;
+    let conn = access.data.conn()?;
+    let mut changed_at = changed.unwrap_or(0);
+    let mut out = Vec::new();
+    for room in crate::collective::rooms::in_session(&conn, chat)? {
+        let view = crate::collective::rooms::view(&conn, &room)?;
+        let peers: Vec<&str> = view.people.iter().map(|p| p.peer.as_str()).collect();
+        let (lines, more_before, more_after) = match after {
+            Some(after) => {
+                let newer: Vec<_> = view.said.iter().filter(|s| s.seq > after).collect();
+                (newer.iter().take(limit).copied().collect::<Vec<_>>(), false, newer.len() > limit)
+            }
+            None => {
+                let older: Vec<_> = view.said.iter().filter(|s| before.is_none_or(|b| s.seq < b)).collect();
+                let start = older.len().saturating_sub(limit);
+                (older[start..].to_vec(), start > 0, false)
+            }
+        };
+        let said: Vec<Value> = lines
+            .iter()
+            .map(|s| {
+                let caller = !peers.contains(&s.speaker.as_str());
+                let asked: Vec<&str> = if caller {
+                    view.messages
+                        .iter()
+                        .filter(|m| m.created_at == s.at && s.to.contains(&m.peer))
+                        .map(|m| m.id.as_str())
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                json!({
+                    "seq": s.seq,
+                    "speaker": if caller { None } else { Some(&s.speaker) },
+                    "to": s.to,
+                    "text": s.text,
+                    "files": s.files.len(),
+                    "kind": s.kind,
+                    "message": s.message,
+                    "hidden": s.hidden,
+                    "at": s.at,
+                    "asked": asked,
+                })
+            })
+            .collect();
+        let spent: i64 = view.messages.iter().filter_map(|m| m.charged_micro).sum();
+        changed_at = view.messages.iter().map(|m| m.updated_at).fold(changed_at, i64::max);
+        let messages: Vec<&threads::Tracked> = view
+            .messages
+            .iter()
+            .filter(|m| changed.is_none_or(|c| m.updated_at >= c))
+            .collect();
+        out.push(json!({
+            "room": view.room,
+            "people": view.people.iter().map(person_line).collect::<Vec<_>>(),
+            "messages": messages,
+            "said": said,
+            "moreBefore": more_before,
+            "moreAfter": more_after,
+            "spentMicro": spent,
+        }));
+    }
+    Ok(json!({ "rooms": out, "changedAt": changed_at }))
+}
+
 pub fn settings(access: &Access) -> Done<Value> {
     if !access.owner {
         return Err(owner_only());
@@ -538,6 +644,19 @@ async fn person_route<R: Runtime>(
 ) -> Response {
     match access(&ctx, &headers, 0).await {
         Ok(a) => answer_with(person(&ctx.app, &a, &peer).await),
+        Err(r) => r,
+    }
+}
+
+async fn rooms_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(chat): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let query = args(query);
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(rooms(&a, &chat, &query)),
         Err(r) => r,
     }
 }

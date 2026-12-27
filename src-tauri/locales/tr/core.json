@@ -831,6 +831,7 @@
     "port_taken_by_profile": "{port} numaralı bağlantı noktasını {profile} profili kullanıyor. Farklı bir bağlantı noktası seç.",
     "surface": {
       "offset_invalid": "Offset, 0 ile 9223372036854775807 arasında bir tam sayı olmalı.",
+      "cursor_invalid": "before_seq, after_seq ve changed_after değerleri 0 ile 9223372036854775807 arasında bir tam sayı olmalı.",
       "owner_only": "Bunu yalnızca uygulama sahibinin kendi anahtarı yapabilir.",
       "conversation_missing": "Böyle bir sohbet yok ya da bu anahtar onu göremiyor.",
       "bad_tab": "tab own, out, in ya da all olmalı.",

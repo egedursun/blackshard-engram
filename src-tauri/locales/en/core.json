@@ -831,6 +831,7 @@
     "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port.",
     "surface": {
       "offset_invalid": "The offset must be a whole number from 0 up to 9223372036854775807.",
+      "cursor_invalid": "The before_seq, after_seq and changed_after values must be whole numbers from 0 up to 9223372036854775807.",
       "owner_only": "Only the app owner's own key can do this.",
       "conversation_missing": "There is no such conversation, or this key may not see it.",
       "bad_tab": "tab must be own, out, in or all.",

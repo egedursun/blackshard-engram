@@ -606,6 +606,83 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn the_room_route_gives_the_key_its_room_in_pages_and_nobody_else_anything() {
+        let w = room_world("room-route", &["Ayşe Kaya", "Mert Yıldız"]).await;
+        let _app = attach_tools(&w);
+        inspected(&w);
+        let make = |name: &str| crate::serve::store::create_key(&w.p.data.conn().unwrap(), name, crate::serve::store::KeyLimits { rate_limit: None, expires_at: None }, 1).unwrap().key.id;
+        let (one, two) = (make("bir"), make("iki"));
+        let add: Vec<Value> = w.people.iter().map(|(id, _)| json!({ "id": id, "specters": ["expert"], "price": 0 })).collect();
+        let (ok, opened, said) = tool(&w, api(&one), "engram_room_open", json!({ "add": add })).await;
+        assert!(ok, "{said}");
+        let (room_id, chat) = (opened["room_id"].as_str().unwrap().to_string(), opened["chat_id"].as_str().unwrap().to_string());
+        let (ok, _, said) = tool(&w, api(&one), "engram_room_ask", json!({ "room_id": room_id, "to": "all", "message": "Önceliğiniz ne?" })).await;
+        assert!(ok, "{said}");
+        let room = rooms::get(&w.p.data.conn().unwrap(), &room_id).unwrap().unwrap();
+        reply(&w, &room, 0, "Ölçüm.");
+        reply(&w, &room, 1, "Hız.");
+        let access = |key: &str| crate::serve::surface::Access::of(Arc::clone(&w.p.data), Some(key), true).unwrap();
+        let route = |key: &str, args: Value| crate::serve::collective::rooms(&access(key), &chat, &args);
+
+        let page = route(&one, json!({})).unwrap();
+        assert_eq!(page["rooms"].as_array().map(Vec::len), Some(1), "{page}");
+        let shown = &page["rooms"][0];
+        assert_eq!(shown["room"]["id"], json!(room_id));
+        let people = shown["people"].as_array().unwrap();
+        assert_eq!(people.len(), 2);
+        assert!(people.iter().all(|p| p.get("photo").is_none() && p["name"].is_string() && p["removed"] == json!(false)), "photos come from the person route, never inside every room read: {page}");
+        let lines = shown["said"].as_array().unwrap();
+        assert_eq!(lines.iter().map(|l| l["text"].as_str().unwrap()).collect::<Vec<_>>(), ["Önceliğiniz ne?", "Ölçüm.", "Hız."]);
+        assert!(lines[0]["speaker"].is_null(), "the caller's own lines carry no id");
+        assert_eq!(lines[1]["speaker"], json!(w.id(0)));
+        let tracked: Vec<String> = shown["messages"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap().to_string()).collect();
+        let asked: Vec<String> = lines[0]["asked"].as_array().unwrap().iter().map(|m| m.as_str().unwrap().to_string()).collect();
+        assert_eq!(asked.len(), 2, "each line the caller wrote names the messages that carried it");
+        assert!(asked.iter().all(|a| tracked.contains(a)));
+        assert!(lines[1]["asked"].as_array().unwrap().is_empty() && lines[1]["message"].is_string(), "a reply names its reply id, never messages of its own");
+        assert_eq!((shown["moreBefore"].as_bool(), shown["moreAfter"].as_bool()), (Some(false), Some(false)));
+
+        threads::set_money(&w.p.data.conn().unwrap(), &asked[0], None, Some(C), crate::commands::now_ms() + 5).unwrap();
+        let since = page["changedAt"].as_i64().unwrap();
+        let changed = route(&one, json!({ "changed_after": since + 1 })).unwrap();
+        let moved: Vec<&str> = changed["rooms"][0]["messages"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
+        assert_eq!(moved, [asked[0].as_str()], "only what changed since the last read comes back");
+        assert!(changed["changedAt"].as_i64().unwrap() > since);
+
+        rooms::change(&w.p.state, &w.p.data, &room, Change { add: &[], remove: &[w.id(1)] }).await.unwrap();
+        let conversation = rooms::member(&w.p.data.conn().unwrap(), &room.id, &w.id(1)).unwrap().unwrap().conversation;
+        rooms::heard(&w.p.data.conn().unwrap(), &Heard { peer: &w.id(1), conversation: &conversation, text: "Çıktıktan sonra.", files: &["f".repeat(32)], reply: &talk::new_id(), delivered: false }, crate::commands::now_ms()).unwrap();
+
+        let newest = route(&one, json!({ "limit": "2" })).unwrap();
+        let newest = &newest["rooms"][0];
+        let texts = |page: &Value| page["said"].as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(texts(newest), ["Hız.", "Çıktıktan sonra."], "the newest page comes first");
+        assert_eq!(newest["moreBefore"], json!(true));
+        let late = &newest["said"][1];
+        assert_eq!((late["hidden"].as_bool(), late["files"].as_u64()), (Some(true), Some(1)), "what someone wrote after leaving is the caller's to see, with how many files it had");
+        assert!(newest["people"].as_array().unwrap().iter().any(|p| p["peer"] == json!(w.id(1)) && p["removed"] == json!(true)), "someone taken out stays listed as taken out");
+        assert_eq!(newest["spentMicro"].as_i64(), Some(C));
+        let first = newest["said"][0]["seq"].as_i64().unwrap();
+        let older = route(&one, json!({ "limit": 2, "before_seq": first })).unwrap();
+        assert_eq!(texts(&older["rooms"][0]), ["Önceliğiniz ne?", "Ölçüm."]);
+        assert_eq!(older["rooms"][0]["moreBefore"], json!(false), "the oldest page says nothing came before it");
+        let start = older["rooms"][0]["said"][0]["seq"].as_i64().unwrap();
+        let newer = route(&one, json!({ "limit": 2, "after_seq": start })).unwrap();
+        assert_eq!((texts(&newer["rooms"][0]), newer["rooms"][0]["moreAfter"].as_bool()), (vec!["Ölçüm.".to_string(), "Hız.".to_string()], Some(true)), "a live read walks forward without a gap");
+        let last = newest["said"][1]["seq"].as_i64().unwrap();
+        let caught_up = route(&one, json!({ "after_seq": last })).unwrap();
+        assert!(caught_up["rooms"][0]["said"].as_array().unwrap().is_empty() && caught_up["rooms"][0]["moreAfter"] == json!(false));
+
+        assert_eq!(route(&two, json!({})).unwrap_err().status, 404, "another key can't find the room");
+        let app_chat = crate::chat::store::create_session(&w.p.data.conn().unwrap(), "Uygulama", 1).unwrap().id;
+        assert_eq!(crate::serve::collective::rooms(&access(&one), &app_chat, &json!({})).unwrap_err().status, 404, "an app chat is never an engram chat of a key");
+        for bad in [json!({ "before_seq": "x" }), json!({ "after_seq": -1 }), json!({ "changed_after": "1.5" })] {
+            let refused = route(&one, bad.clone()).unwrap_err();
+            assert_eq!((refused.status, refused.code), (400, "invalid_request"), "{bad}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn deleting_a_room_cancels_every_conversation_in_it_including_people_taken_out() {
         let w = room_world("room-delete", &["Ayşe Kaya", "Mert Yıldız"]).await;
         let room = new_room(&w, "h2a", C);

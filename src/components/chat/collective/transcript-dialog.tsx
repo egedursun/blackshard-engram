@@ -20,7 +20,11 @@ export type TranscriptEntry =
   | { key: string; side: "offer"; name: string; state: string; cause: string | null }
   | { key: string; side: "dropped"; name: string };
 
-export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries, error = null, onRetry, focus = null }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null; error?: string | null; onRetry?: () => void; focus?: string | null }) {
+export function TranscriptEmpty({ text }: { text: string }) {
+  return <p className="py-10 text-center text-[12.5px] text-muted-foreground">{text}</p>;
+}
+
+export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries, error = null, onRetry, focus = null, empty }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null; error?: string | null; onRetry?: () => void; focus?: string | null; empty?: string }) {
   const C = t.chat.talk.contact;
   const cancelling = useCancel();
   const ready = entries !== null;
@@ -47,6 +51,8 @@ export function TranscriptDialog({ open, onClose, avatar, title, description, la
               error ? null : <Delayed>
                 <ListSkeleton rows={4} lines={2} lead />
               </Delayed>
+            ) : entries.length === 0 && empty ? (
+              <TranscriptEmpty text={empty} />
             ) : (
               entries.map((e) =>
                 e.side === "sent" ? (

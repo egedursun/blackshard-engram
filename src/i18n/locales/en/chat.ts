@@ -963,7 +963,7 @@ export const chat: Messages["chat"] = {
       addToRoom: "Add to the room",
       inTitle: (caller: string, n: number) => `Room · ${caller} · ${n} people`,
       personHint: (name: string, specters: string) => (specters ? `${name} · ${specters}` : name),
-      frame: { title: "Room on Collective", people: (n: number) => `${n} people, your agent included`, spent: (price: string) => `${price} spent`, open: "Open the room" },
+      frame: { title: "Room on Collective", people: (n: number) => `${n} people, your agent included`, spent: (price: string) => `${price} spent`, open: "Open the room", empty: "Nothing has been said in this room yet." },
       everyoneName: "the room",
       empty: "Write your first message to the room. Everyone you choose gets it at the same time and answers without seeing the others' answers to it; those answers reach them with your next message.",
       addFirst: "Add someone to the room first",
