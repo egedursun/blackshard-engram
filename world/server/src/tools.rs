@@ -156,26 +156,15 @@ pub fn desk_of(kind: Option<&str>) -> &'static str {
 
 pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, String>) -> Mapped {
     let known = |rule| Mapped { rule, unknown: false };
+    if crate::living::WORLD_TOOLS.contains(&name) {
+        return known(Rule::Continue);
+    }
     if matches!(job, JobKind::Chat | JobKind::Wake | JobKind::RobotReport) {
         if let Some((_, code)) = DENIED_IN_WORLD.iter().find(|(t, _)| *t == name) {
             return known(Rule::Deny(*code));
         }
     }
     if name == RESULT_PAGE {
-        return known(Rule::Continue);
-    }
-    if let Some(anim) = phone_of(name) {
-        return known(Rule::InPlace { anim: anim.to_string() });
-    }
-    if name == crate::living::LIVE && job != JobKind::Helper && !crate::living::robot_chores(input).is_empty() {
-        if let Some(kind) = item_of(crate::robots::AGENT_RUN) {
-            return known(Rule::Item {
-                kind,
-                anim: crate::robots::AGENT_RUN.to_string(),
-            });
-        }
-    }
-    if [crate::living::LIVE, crate::living::ACTIVITY, crate::minigames::TOOL].contains(&name) {
         return known(Rule::Continue);
     }
     if PHONE_TOOLS.contains(&name) || agent_in_place(name) || name == PARENT_MESSAGE {
@@ -292,37 +281,6 @@ mod tests {
     }
 
     #[test]
-    fn handing_a_chore_to_a_robot_walks_to_the_robot_station_like_agent_run_and_other_live_calls_stay_put() {
-        let station = Rule::Item {
-            kind: "robot_station",
-            anim: "agent_run".into(),
-        };
-        let chores = json!({ "activities": [{ "type": "dishes", "robot": true }, { "type": "trash", "robot": true }] });
-        for job in [JobKind::Chat, JobKind::Wake, JobKind::RobotReport, JobKind::Trigger] {
-            assert_eq!(rule("live", chores.clone(), job), station, "{job:?}");
-        }
-        assert_eq!(
-            rule(
-                "live",
-                json!({ "activities": [{ "type": "coffee" }, { "type": "sweep", "robot": true }] }),
-                JobKind::Chat
-            ),
-            station
-        );
-        assert_eq!(rule("live", json!({ "activities": [{ "type": "sweep" }] }), JobKind::Chat), Rule::Continue);
-        assert_eq!(
-            rule("live", json!({ "activities": [{ "type": "coffee", "robot": true }] }), JobKind::Chat),
-            Rule::Continue
-        );
-        assert_eq!(
-            rule("live", chores, JobKind::Helper),
-            Rule::Continue,
-            "a helper's live is refused where it stands"
-        );
-        assert_eq!(rule("agent_run", json!({}), JobKind::Chat), station);
-    }
-
-    #[test]
     fn phones_other_agent_tools_and_parent_message_play_in_place_and_result_page_continues() {
         for name in [
             "ask_user",
@@ -362,18 +320,43 @@ mod tests {
     }
 
     #[test]
-    fn chat_history_plays_the_phones_reach_out_list_and_wake_settings_its_proactive_update() {
-        for job in [JobKind::Chat, JobKind::Helper, JobKind::Trigger] {
-            assert_eq!(rule("chat_history", json!({}), job), Rule::InPlace { anim: "reach_out_list".into() });
-            assert_eq!(
-                rule("wake_settings", json!({}), job),
-                Rule::InPlace {
-                    anim: "proactive_update".into()
+    fn the_worlds_own_tools_get_no_hook_rule_since_blackshard_never_sends_hooks_for_them() {
+        let served: Vec<String> = crate::living::tools(&crate::rules::RULES, crate::text::Lang::En)
+            .into_iter()
+            .chain([crate::minigames::tool::tool(crate::text::Lang::En)])
+            .map(|t| t.name.to_string())
+            .collect();
+        let mut own: Vec<String> = crate::living::WORLD_TOOLS.iter().map(|t| t.to_string()).collect();
+        let mut listed = served.clone();
+        own.sort();
+        listed.sort();
+        assert_eq!(own, listed, "every tool World serves is one of its own tools");
+        let inputs = [
+            json!({}),
+            json!({ "activities": [{ "type": "dishes", "robot": true }, { "type": "trash", "robot": true }] }),
+            json!({ "activities": [{ "type": "coffee" }] }),
+        ];
+        for name in crate::living::WORLD_TOOLS {
+            for job in [JobKind::Chat, JobKind::Wake, JobKind::RobotReport, JobKind::Trigger, JobKind::Helper] {
+                for input in &inputs {
+                    assert_eq!(
+                        map(name, input, job, &HashMap::new()),
+                        Mapped {
+                            rule: Rule::Continue,
+                            unknown: false
+                        },
+                        "{name}: a hook rule for World's own tool would never run, so its handler must do the body's part"
+                    );
                 }
-            );
+            }
         }
-        let mapped = map("chat_history", &json!({}), JobKind::Chat, &HashMap::new());
-        assert!(!mapped.unknown && mapped.item().is_none());
+        assert_eq!(
+            rule("agent_run", json!({}), JobKind::Chat),
+            Rule::Item {
+                kind: "robot_station",
+                anim: "agent_run".into()
+            }
+        );
         for (_, anim) in WORLD_PHONE {
             assert!(crate::anims::get(anim).is_some_and(|a| a.group == "tool"), "{anim}");
         }
