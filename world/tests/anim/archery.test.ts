@@ -7,6 +7,7 @@ import { cachedScript, segAt, stuckAt } from "../../src/anim/kits/archery/script
 import { ARCHERY_MOVE, releaseFrom, stuckPose } from "../../src/anim/kits/archery/moves";
 import { rangeCues, shownArrows } from "../../src/anim/kits/archery/fx";
 import { watcherFor } from "../../src/sfx/ahead";
+import { buildLive } from "../../src/fx/live";
 import { copiesOf, spot } from "../../src/anim/spots";
 import { worldJoint } from "../../src/anim/frame";
 import { heldMatrix } from "../../src/fx/held";
@@ -118,6 +119,30 @@ describe("archery against the owner on the house range", () => {
     expect(heard.filter((h) => h.sound.startsWith("bow") || h.sound === "arrow-nock").every((h) => h.at.x === archer.x && h.at.z === archer.z)).toBe(true);
     expect(heard.filter((h) => h.sound === "arrow-hit").every((h) => h.at.x === target.x && h.at.z === target.z)).toBe(true);
     expect(rangeCues({ move: "idle", board: null, started: 0, phase: "loop", t: 1, cycle: 0 })).toBeNull();
+  });
+
+  it("draws the landed arrows of the current end in the house target, tinted by archer, and hides the bow it took from the rack", () => {
+    const { actor } = staged(view(END0, false));
+    const g = geoOf(spot(RACK));
+    const live = buildLive(spot(RACK).place);
+    const plan = planOf({ view: view(END0, false), at: null, shift: 0 })!;
+    const sc = cachedScript(plan, g, ARCHERY_HOUSE.enter);
+    const t = Math.max(...sc.landings.map((l) => l.land)) + 0.2;
+    live.update(actor.at(t).items.find((i) => i.id === RACK)!);
+    live.root.updateMatrixWorld(true);
+    const stuck = live.overlay.children.filter((o) => (o as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh[];
+    expect(stuck.length).toBeGreaterThan(0);
+    const m = new THREE.Matrix4();
+    const shown: THREE.Vector3[] = [];
+    for (let i = 0; i < stuck[0].count; i++) {
+      stuck[0].getMatrixAt(i, m);
+      const s = new THREE.Vector3().setFromMatrixScale(m);
+      if (s.x > 0.5) shown.push(new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(stuck[0].matrixWorld));
+    }
+    expect(shown).toHaveLength(6);
+    const face = new THREE.Vector3(...g.face.centre);
+    for (const p of shown) expect(p.distanceTo(face)).toBeLessThan(1.2);
+    expect(live.part(`archery.rack.bow.${ARCHERY_MOVE.slot}`)!.visible).toBe(false);
   });
 
   it("maps the game's circular rings onto the octagonal face so every arrow sits in the ring it scored", () => {

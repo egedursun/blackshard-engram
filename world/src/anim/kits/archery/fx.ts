@@ -65,10 +65,10 @@ function arrowPool(count: number): { mesh: THREE.InstancedMesh[]; count: number;
   };
 }
 
-function targetFx(live: Live) {
+function targetArrows(live: Live): ((st: FxState) => void) | null {
   const s = rackSpot();
   const g = s ? geoOf(s) : null;
-  if (!g || g.target.id !== live.id) return () => {};
+  if (!g || g.rack.id !== live.id) return null;
   const holder = live.model.parent!;
   const pool = arrowPool(RANGE.arrow.stuck);
   for (const m of pool.mesh) live.overlay.add(m);
@@ -101,13 +101,14 @@ function targetFx(live: Live) {
 
 function rackFx(live: Live) {
   const bow = live.part(`archery.rack.bow.${ARCHERY_MOVE.slot}`);
+  const arrows = targetArrows(live);
   return (st: FxState) => {
-    if (!bow) return;
-    bow.visible = st.move !== ARCHERY_MOVE.id || bowOnRack(st.phase, st.t, st.cut);
+    if (bow) bow.visible = st.move !== ARCHERY_MOVE.id || bowOnRack(st.phase, st.t, st.cut);
+    arrows?.(st);
   };
 }
 
-export const ARCHERY_FX = { target: targetFx, rack: rackFx };
+export const ARCHERY_FX = { rack: rackFx };
 
 export function rangeCues(st: Pick<FxState, "move" | "board" | "started" | "phase" | "t" | "cycle">): { draw: number; loose: number; hit: number; nock: number; archer: { x: number; z: number }; target: { x: number; z: number } } | null {
   const s = rackSpot();
