@@ -905,7 +905,10 @@ impl App {
             WAKE_SETTINGS => self.wake_settings_call(connection_id, args, meta).await,
             _ => self.game_call(connection_id, args, meta).await,
         };
-        let found = found.unwrap_or_else(|code| refused(code, lang));
+        let found = found.unwrap_or_else(|code| {
+            self.body_shrug(job.world_id, &job.id);
+            refused(code, lang)
+        });
         if logged {
             let status = if found.is_error == Some(true) { "error" } else { "done" };
             let result = found
