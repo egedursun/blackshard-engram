@@ -1472,7 +1472,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            97
+            life::kinds().filter(|k| !life::is_staged(k.name)).count()
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);
