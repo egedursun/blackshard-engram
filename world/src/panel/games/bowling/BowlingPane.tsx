@@ -8,6 +8,7 @@ import { octagon } from "../skill3d/outline";
 import { Chip, type Tone } from "../skill3d/hud";
 import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
 import { useCharge } from "../skill3d/charge";
+import { HudFrame } from "../skill3d/hud-frame";
 import { publishPlaying } from "../skill3d/playing";
 import { Button } from "../../../ui/button";
 import { Keys } from "../../../ui/kbd";
@@ -16,7 +17,8 @@ import { cn } from "../../../ui/utils";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
-import { BowlingScene, type Phase, type Roll } from "./scene";
+import { pinSpots } from "./props";
+import { BowlingScene, rackAt, type Phase, type Rack, type Roll } from "./scene";
 import { BOWL_PACE, DRAWS, THROW } from "./rules";
 import { Sheet, tally } from "./Sheet";
 import { kmh, meterAt, throwOf } from "./swing";
@@ -26,8 +28,13 @@ type Props = { game: GameView; view: BowlingView; name: string };
 
 type Toast = { text: string; sub?: string; tone: Tone; big: boolean };
 
+export function nextRackOf(queue: { roll: RollView }[], view: BowlingView): Rack {
+  const next = queue[0]?.roll;
+  return next ? { standing: next.before, at: rackAt(next.pins[0]) } : { standing: view.standing, at: pinSpots().map((spot, i) => view.pins[i] ?? spot) };
+}
+
 function rollOf(r: RollView): Roll {
-  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before, routine: r.routine_ms / 1000 };
+  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before, after: r.before.map((up, i) => up && !r.down.includes(i)), routine: r.routine_ms / 1000 };
 }
 
 export function calloutFor(r: RollView, w: BowlWords, note: string | null): Toast {
@@ -62,7 +69,7 @@ function PinDiagram({ standing, w }: { standing: boolean[]; w: BowlWords }) {
   const up = standing.map((s, i) => (s ? i + 1 : 0)).filter(Boolean);
   const label = up.length === 10 ? w.full : w.standing(up.join(", ") || "–");
   return (
-    <div data-pins className="absolute top-11 left-1/2 -translate-x-1/2 rounded-xl bg-black/60 px-2.5 py-1.5 ring-1 ring-white/10">
+    <div data-pins className="shrink-0 rounded-xl bg-black/60 px-2.5 py-1.5 ring-1 ring-white/10">
       <svg width="64" height="44" viewBox="-3.8 -0.8 7.6 4.6" role="img" aria-label={label}>
         {spots.map(([x, y], i) => (
           <polygon key={i} points={octagon(x, y, 0.58)} fill={standing[i] ? BOWL_TONES.pin : "transparent"} stroke={standing[i] ? BOWL_TONES.pin : BOWL_TONES.empty} strokeOpacity={standing[i] ? 1 : 0.33} strokeWidth="0.14" />
@@ -80,7 +87,7 @@ export default function BowlingPane({ game, view, name }: Props) {
   const busy = useGame((s) => s.busy);
   const scene = useRef<BowlingScene | null>(null);
   const played = useRef<string | null>(null);
-  const queue = useRef<{ roll: RollView; before: BowlingView }[]>([]);
+  const queue = useRef<{ roll: RollView; before: BowlingView; after: BowlingView }[]>([]);
   const latest = useRef({ view, game });
   latest.current = { view, game };
   const lay = useRef(20);
@@ -109,6 +116,8 @@ export default function BowlingPane({ game, view, name }: Props) {
   if (played.current === null) played.current = view.last ? rollKey(view) : "0";
   const { canvas, host } = useSkillHost({ name: "bowling", budget: DRAWS }, (h) => {
     const s = new BowlingScene(h, h.tokens.mine, h.tokens.theirs);
+    s.onRack = (standing) => setShown(standing);
+    s.nextRack = () => nextRackOf(queue.current, latest.current.view);
     s.setRack(view.standing, view.pins);
     s.lay = lay.current;
     s.target = target.current;
@@ -141,7 +150,7 @@ export default function BowlingPane({ game, view, name }: Props) {
     const key = rollKey(view);
     if (played.current === key) return;
     played.current = key;
-    queue.current.push({ roll: view.last, before: board });
+    queue.current.push({ roll: view.last, before: queue.current.at(-1)?.after ?? board, after: view });
     pump();
   });
 
@@ -168,28 +177,21 @@ export default function BowlingPane({ game, view, name }: Props) {
     if (!next) {
       publishPlaying(null);
       const v = latest.current.view;
-      s.setRack(v.standing, v.pins);
-      setShown(v.standing);
+      if (s.rack().some((up, i) => up !== v.standing[i])) s.setRack(v.standing, v.pins);
       return;
     }
     const r = next.roll;
-    setShown(r.before);
     rolling.current = true;
     setWaiting(false);
     flashToast(null);
     publishPlaying({ kind: "bowling", by: r.by === "owner" ? "owner" : "engram", totals: [next.before.owner.total, next.before.engram.total] });
-    const settled = latest.current.view;
+    const settled = next.after;
     const by = r.by === "owner" ? "owner" : "engram";
     const said = by === "owner" ? note.current : null;
-    s.onImpact = () => {
-      flashToast(calloutFor(r, w, said));
-      setShown(r.before.map((up, i) => up && !r.down.includes(i)));
-    };
+    s.onImpact = () => flashToast(calloutFor(r, w, said));
     s.play(rollOf(r), () => {
       rolling.current = false;
       const now = latest.current;
-      s.setRack(now.view.standing, now.view.pins);
-      setShown(now.view.standing);
       setBoard(settled);
       setFresh({ who: by, frame: r.frame - 1 });
       s.idle(now.game.turn === "owner" && !now.game.outcome, now.game.turn === "engram" && !now.game.outcome);
@@ -370,12 +372,8 @@ export default function BowlingPane({ game, view, name }: Props) {
     const s = scene.current;
     const last = view.last;
     if (!s || !last || s.phase.kind !== "idle") return;
-    setShown(last.before);
     s.onImpact = () => flashToast(calloutFor(last, w, null));
     s.play(rollOf(last), () => {
-      const v = latest.current.view;
-      s.setRack(v.standing, v.pins);
-      setShown(v.standing);
       s.idle(mine, game.turn === "engram");
       s.refresh();
     });
@@ -414,18 +412,26 @@ export default function BowlingPane({ game, view, name }: Props) {
         onKeyUp={onKeyUp}
       >
         <canvas ref={canvas} className="block h-full w-full" />
-        <div className="absolute top-2 left-2 flex flex-col items-start gap-1">{chip}</div>
-        <div className="absolute top-2 right-2 flex gap-1">
-          <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="h-7 w-8 bg-black/60 ring-white/10 disabled:opacity-40">
-            <RotateCcw className="size-3.5" />
-          </Button>
-        </div>
-        <PinDiagram standing={shown} w={w} />
-        {(mine || charging) && <PowerMeter kind="bowling" sweet={THROW.sweet} meter={meter} live={mine} />}
-        {phase !== "idle" && phase !== "release" && <SkipButton onSkip={skip} label={w.skip} />}
-        {mine && (
-          <div className="absolute right-2 bottom-2">
-            <Button
+        <HudFrame
+          topLeft={chip}
+          topRight={
+            <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="pointer-events-auto h-7 w-8 shrink-0 bg-black/60 ring-white/10 disabled:opacity-40">
+              <RotateCcw className="size-3.5" />
+            </Button>
+          }
+          center={
+            <>
+              {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} big={toast.big} />}
+              {mine && hint.open && !charging && <HintCard kind="bowling" onDone={hint.done} />}
+            </>
+          }
+          side={(mine || charging) && <PowerMeter kind="bowling" sweet={THROW.sweet} meter={meter} live={mine} />}
+          bottomLeft={<PinDiagram standing={shown} w={w} />}
+          bottomRight={
+            <>
+              {phase !== "idle" && phase !== "release" && <SkipButton onSkip={skip} label={w.skip} />}
+              {mine && (
+                <Button
               data-action="roll"
               size="lg"
               onPointerDown={(e) => {
@@ -442,15 +448,15 @@ export default function BowlingPane({ game, view, name }: Props) {
               onKeyUp={(e) => {
                 if (e.key === "Enter") charge.release();
               }}
-              className={cn("h-10 gap-2 px-5 text-sm font-semibold shadow-lg", charging && "ring-2 ring-success/70")}
+              className={cn("pointer-events-auto h-10 shrink-0 gap-2 px-5 text-sm font-semibold shadow-lg", charging && "ring-2 ring-success/70")}
             >
               {charging ? w.letGo : w.roll}
               <Keys keys={[w.space]} />
             </Button>
-          </div>
-        )}
-        {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} big={toast.big} at="bottom-16" />}
-        {mine && hint.open && !charging && <HintCard kind="bowling" onDone={hint.done} />}
+              )}
+            </>
+          }
+        />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">

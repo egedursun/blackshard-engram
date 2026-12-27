@@ -546,10 +546,8 @@ pub fn view(p: &Pool, player: impl Fn(usize) -> super::Player, owner: usize) -> 
                 .map(|f| f.iter().flat_map(|(i, x, y)| [*i as f32, *x, *y]).collect())
                 .collect(),
             fps: (1.0 / FRAME_S).round() as u32,
-            events: l
-                .shot
-                .events
-                .iter()
+            events: physics::audible(&l.shot.events)
+                .into_iter()
                 .map(|e| PoolEventView {
                     t: e.t,
                     hit: super::serde_plain(&e.hit),
@@ -594,7 +592,7 @@ fn mm(v: f64) -> i32 {
 }
 
 pub fn stage(p: &Pool, engram_index: usize) -> crate::protocol::PoolStage {
-    use crate::protocol::{PoolShotStage, PoolStage};
+    use crate::protocol::{PoolHitStage, PoolShotStage, PoolStage};
     PoolStage {
         width_mm: mm(W_M),
         height_mm: mm(H_M),
@@ -615,6 +613,14 @@ pub fn stage(p: &Pool, engram_index: usize) -> crate::protocol::PoolStage {
                 .frames
                 .iter()
                 .map(|f| f.iter().flat_map(|(i, x, y)| [*i as i32, mm(*x as f64), mm(*y as f64)]).collect())
+                .collect(),
+            hits: physics::audible(&l.shot.events)
+                .into_iter()
+                .map(|e| PoolHitStage {
+                    t_ms: (e.t * 1000.0).round() as i32,
+                    hit: super::serde_plain(&e.hit),
+                    speed_mms: (e.speed * 1000.0).round() as i32,
+                })
                 .collect(),
         }),
     }

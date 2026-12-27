@@ -8,6 +8,8 @@ export const HOST = {
   maxStep: 0.05,
 };
 
+export const TICK = { id: "switch-click", gain: 0.18, steps: 10, rise: 0.5 };
+
 export const SOUND = {
   route: "/sfx-games/",
   gain: 1,

@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1518",
+     "at": "server/src/protocol.rs:1526",
      "has": "pub fn export"
     }
    ],
@@ -2283,7 +2283,7 @@
     },
     {
      "at": "server/src/tools.rs:162",
-     "has": "if job.is_world() {"
+     "has": "if matches!(job, JobKind::Chat |"
     }
    ],
    "rust": [
@@ -3115,7 +3115,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:1076",
+     "at": "server/src/protocol.rs:1084",
      "has": "pub enum ScreenMessage"
     },
     {
@@ -11497,7 +11497,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1124",
+     "at": "server/src/protocol.rs:1132",
      "has": "pub struct LoginRequest"
     },
     {
@@ -12133,7 +12133,7 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:737",
+     "at": "server/src/protocol.rs:745",
      "has": "pub struct Snapshot"
     },
     {
@@ -12241,7 +12241,7 @@
    "text": "Server event animation_stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:499",
+     "at": "server/src/protocol.rs:507",
      "has": "pub struct AnimationStop"
     },
     {
@@ -12269,7 +12269,7 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:516",
+     "at": "server/src/protocol.rs:524",
      "has": "pub struct ItemState"
     },
     {
@@ -12302,7 +12302,7 @@
    "text": "Server event needs.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:666",
+     "at": "server/src/protocol.rs:674",
      "has": "pub struct NeedsView"
     },
     {
@@ -12323,7 +12323,7 @@
    "text": "Server event activity_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:712",
+     "at": "server/src/protocol.rs:720",
      "has": "pub struct ActivityView"
     },
     {
@@ -12350,7 +12350,7 @@
    "text": "Server event robot_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:632",
+     "at": "server/src/protocol.rs:640",
      "has": "pub struct RobotState"
     },
     {
@@ -12384,7 +12384,7 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:643",
+     "at": "server/src/protocol.rs:651",
      "has": "pub enum CapsuleColor"
     },
     {
@@ -12412,7 +12412,7 @@
    "text": "Server event approval, shown by the screen as a waiting-approval warning.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:523",
+     "at": "server/src/protocol.rs:531",
      "has": "pub struct ApprovalView"
     },
     {
@@ -12439,7 +12439,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1025",
+     "at": "server/src/protocol.rs:1033",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12466,7 +12466,7 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:952",
+     "at": "server/src/protocol.rs:960",
      "has": "pub struct MessageView"
     },
     {
@@ -12489,7 +12489,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:840",
+     "at": "server/src/protocol.rs:848",
      "has": "pub struct ConversationView"
     },
     {
@@ -12573,7 +12573,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1077",
+     "at": "server/src/protocol.rs:1085",
      "has": "Visibility {"
     },
     {
@@ -12601,7 +12601,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1080",
+     "at": "server/src/protocol.rs:1088",
      "has": "Send {"
     },
     {
@@ -12628,7 +12628,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1092",
+     "at": "server/src/protocol.rs:1100",
      "has": "SendNow {"
     },
     {
@@ -12655,7 +12655,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1104",
+     "at": "server/src/protocol.rs:1112",
      "has": "Stop {"
     },
     {
@@ -12682,7 +12682,7 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1109",
+     "at": "server/src/protocol.rs:1117",
      "has": "ConversationOpen {"
     },
     {
@@ -12709,7 +12709,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1068",
+     "at": "server/src/protocol.rs:1076",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -13612,7 +13612,7 @@
      "has": "engine.setMaster(v)"
     },
     {
-     "at": "src/audio/engine.ts:315",
+     "at": "src/audio/engine.ts:321",
      "has": "setMaster(value: number): void {"
     }
    ],
@@ -14836,7 +14836,7 @@
    "text": "Space is seen through the windows. The day/night part is superseded by MEVSIM.md (25 Dec 2026): the light follows the server calendar.",
    "impl": [
     {
-     "at": "src/scene/space.ts:73",
+     "at": "src/scene/space.ts:113",
      "has": "export function skyAngle"
     }
    ],
@@ -17108,7 +17108,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1070",
+     "at": "server/src/protocol.rs:1078",
      "has": "pub server_time: i64,"
     },
     {
@@ -18345,7 +18345,7 @@
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:1070",
+     "at": "server/src/protocol.rs:1078",
      "has": "pub server_time: i64,"
     }
    ],
