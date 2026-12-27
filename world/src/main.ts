@@ -6,7 +6,9 @@ import { lookFor } from "./character/outfit";
 import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
 import { hint, label, show } from "./hud";
-import { pieces, placements } from "./items/catalog";
+import { loadLateItems, pieces, placements } from "./items/catalog";
+import type { HobbyView } from "./protocol/HobbyView";
+import { joinBatches } from "./items/late";
 import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
@@ -14,7 +16,7 @@ import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches, setGlow } from "./scene/instancer";
 import { Daylight, lightOf } from "./scene/daylight";
-import { buildPools, lampSpots } from "./scene/pools";
+import { buildPools, lampSpots, type Pools } from "./scene/pools";
 import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
 import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
@@ -104,12 +106,14 @@ const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
-const items = buildBatches(itemPieces);
+const items = joinBatches(buildBatches(itemPieces));
 stage.scene.add(items.group);
 const garden = gardenLayer();
 stage.scene.add(garden.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
+let latePools: Pools | null = null;
+let poolLevel = 0;
 const daylight = new Daylight(calendarParam(window.location.search) ?? RESTING);
 let calendarSeen = false;
 let seasonSeen: SeasonMix | null = null;
@@ -121,6 +125,8 @@ function sky(dt: number): boolean {
   stage.setLight(l);
   setGlow(l.glow, { material: building.fill, scale: l.wallFill });
   pools.set(l.pools);
+  poolLevel = l.pools;
+  latePools?.set(l.pools);
   building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet, daylight.input));
   backdrop?.sky(daylight.input);
   if (mixMoved(seasonSeen, daylight.input.mix)) {
@@ -131,7 +137,30 @@ function sky(dt: number): boolean {
   return true;
 }
 const bounds = ownerBounds(itemPieces, items.prototype);
-const ghosting = new Ghosting(ownerParts(itemPieces, items.prototype));
+const ghostParts = ownerParts(itemPieces, items.prototype);
+const ghosting = new Ghosting(ghostParts);
+const lateItems = loadLateItems()
+  .then((late) => {
+    if (!late.length) return;
+    const lp = pieces(late);
+    const b = buildBatches(lp);
+    items.add(b);
+    if (seasonSeen) b.setSeason(seasonSeen);
+    for (const [k, v] of ownerBounds(lp, items.prototype)) bounds.set(k, v);
+    for (const [k, v] of ownerParts(lp, items.prototype)) ghostParts.set(k, v);
+    const spots = lampSpots(lp, items.prototype);
+    if (spots.length) {
+      latePools = buildPools(spots);
+      latePools.set(poolLevel);
+      stage.scene.add(latePools.mesh);
+    }
+    if (opts.focus?.kind === "item" && !focused) {
+      focused = focusView(opts.focus);
+      focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
+    }
+    loop.wake();
+  })
+  .catch(() => {});
 const screen = new ScreenLayer();
 stage.scene.add(screen.group);
 const tvLang = pickLang(window.location.search, navigator.language);
@@ -200,6 +229,7 @@ function warmUp(robots: () => void): Warm {
   const add = (o: THREE.Object3D) => under.add(o);
   void assemble([warmMarks, () => warmCapsule(BRAND.cyan), title], add, pause)
     .then(() => moves.catch(() => null))
+    .then(() => lateItems)
     .then(() => assemble(later(), add, pause))
     .then(() => moves)
     .then((t) => litCopies(t.MOVES, add, pause))
@@ -268,6 +298,27 @@ if (live) setInterval(() => {
   gardenShow();
   loop.wake();
 }, GARDEN_REFRESH_MS);
+let hobbyView: HobbyView | null = null;
+let hobbySet: ((v: HobbyView | null) => void) | null = null;
+bus.on((batch) => {
+  for (const env of batch) {
+    const e = env.event;
+    if (!live || (e.type !== "snapshot" && e.type !== "hobby")) continue;
+    hobbyView = e.type === "snapshot" ? (e.hobby ?? null) : { works: e.works, making: e.making };
+    hobbySet?.(hobbyView);
+    loop.wake();
+  }
+});
+if (house.rooms.hobi)
+  void lateItems
+    .then(() => import("./hobby/layer"))
+    .then(({ hobbyLayer }) => {
+      const layer = hobbyLayer(live ? "" : window.location.search);
+      stage.scene.add(layer.group);
+      hobbySet = (v) => layer.set(v);
+      layer.set(hobbyView);
+      loop.wake();
+    });
 let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
 bus.on((batch) => {
   for (const env of batch) {
@@ -366,7 +417,7 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
   }
   return null;
 }
-const focused = opts.focus ? focusView(opts.focus) : null;
+let focused = opts.focus ? focusView(opts.focus) : null;
 
 window.addEventListener("resize", () => stage.resize());
 void import("./panel").then(({ startPanel }) => {
@@ -425,7 +476,7 @@ document.addEventListener(SCENE_INSET_EVENT, wake);
 media.addEventListener?.("change", wake);
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
-const focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
+let focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
 
 function focusOccluders(): string[] {
   if (!focusBox || !focusOwner) return [];

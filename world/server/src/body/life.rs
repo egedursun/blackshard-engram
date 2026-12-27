@@ -60,6 +60,7 @@ pub struct Act {
     pub show: Option<crate::tv::Show>,
     pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<Played>,
+    pub made: Option<crate::hobby::Made>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +104,7 @@ pub enum LifeWrite {
     Worked { chore: &'static str, ms: u64 },
     Errand(Box<super::chores::ErrandRow>),
     Look(Box<crate::wardrobe::Look>),
+    Work(Box<crate::hobby::Work>),
 }
 
 #[derive(Default)]
@@ -151,6 +153,7 @@ pub struct Life {
     pub drunk: crate::drunk::Drunk,
     pub long_at: Option<i64>,
     pub books: Vec<Shelved>,
+    pub works: crate::hobby::Works,
     pub bearded: bool,
     pub opponent: Option<String>,
     pub seen: bool,
@@ -435,6 +438,20 @@ impl Stage {
 
     pub(crate) fn life_books(&mut self, shelf: Vec<Shelved>) {
         self.life.books = shelf;
+    }
+
+    pub(crate) fn life_works(&mut self, works: crate::hobby::Works) {
+        self.life.works = works;
+    }
+
+    pub(crate) fn hobby_view(&self) -> crate::protocol::HobbyView {
+        let making = self
+            .life
+            .running
+            .as_ref()
+            .filter(|a| matches!(a.phase, Phase::Running { .. }))
+            .and_then(|a| a.made.as_ref());
+        self.life.works.view(making)
     }
 
     fn drank(&mut self, act: &Act, at: i64) {
@@ -1019,6 +1036,7 @@ impl Stage {
                 .as_ref()
                 .map(Played::stored)
                 .or_else(|| act.show.as_ref().map(crate::tv::Show::stored))
+                .or_else(|| act.made.as_ref().map(crate::hobby::Made::stored))
                 .or_else(|| work.as_ref().map(crate::chores::Work::stored)),
         }
     }
@@ -1300,7 +1318,11 @@ impl Stage {
             }
         }
         self.tell(&act, LifeStatus::Running, at, None, None, out);
+        let making = act.made.is_some();
         self.life.running = Some(act);
+        if making {
+            out.events.push(ServerEvent::Hobby(self.hobby_view()));
+        }
     }
 
     fn gained_now(&self, act: &Act, values: &[f64; COUNT]) -> Option<f64> {
@@ -1318,6 +1340,12 @@ impl Stage {
         self.drank(&act, end);
         if let Some(g) = act.game.as_mut() {
             g.score = games::draw(g, &mut self.life.rng);
+        }
+        if let Some(m) = act.made.as_mut() {
+            if let Some(w) = self.life.works.place(m, self.lnow(end)) {
+                out.life.push(LifeWrite::Work(Box::new(w)));
+                out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
+            }
         }
         self.opponent_home(end, out);
         let read_at = self.lnow(end);
@@ -1422,6 +1450,9 @@ impl Stage {
         match act.phase {
             Phase::Running { start, end } => {
                 self.drank(&act, now);
+                if act.made.is_some() {
+                    out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
+                }
                 let gained = match act.kind.class {
                     Class::Need(n) => Some(self.meet_need(&act, n, end - start, values[n])),
                     Class::Leisure | Class::Chore => None,
@@ -1608,7 +1639,19 @@ impl Stage {
             show: None,
             wear: None,
             game: None,
+            made: None,
         }
+    }
+
+    fn choose_made(&mut self, act: &mut Act) {
+        let Some(made) = crate::hobby::choose(act.kind.name, act.variant, &mut self.life.rng) else {
+            return;
+        };
+        act.variant = crate::hobby::work_id(act.kind.name, &made.work);
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input[crate::rules::hobby::WORK_KEY] = serde_json::json!(made.work);
+        act.input = input.to_string();
+        act.made = Some(made);
     }
 
     fn choose_game(&mut self, act: &mut Act, asked: Option<&games::Asked>) {
@@ -1734,6 +1777,7 @@ impl Stage {
         act.copy = spot;
         self.choose_book(&mut act, None, now);
         self.choose_game(&mut act, None);
+        self.choose_made(&mut act);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -1880,6 +1924,7 @@ impl Stage {
             self.choose_book(&mut act, r.book.as_ref(), now);
             self.choose_look(&mut act, r.wear.as_deref());
             self.choose_game(&mut act, r.game.as_ref());
+            self.choose_made(&mut act);
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds
@@ -2178,6 +2223,10 @@ mod drunk;
 #[cfg(test)]
 #[path = "life_games.rs"]
 mod played;
+
+#[cfg(test)]
+#[path = "life_hobby.rs"]
+mod hobby;
 
 #[cfg(test)]
 mod tests {
@@ -3321,7 +3370,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x2ad9_1636_0128_2947;
+    const SEEDED_DAY: u64 = 0xa89a_f769_1108_03ec;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

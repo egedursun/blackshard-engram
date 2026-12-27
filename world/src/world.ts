@@ -13,7 +13,7 @@ import { buildLive, emptyFx } from "./fx/live";
 import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
 import { titleLayer, type TitleLayer } from "./fx/title";
 import { setFxView } from "./fx/view";
-import { itemPlacements } from "./items/catalog";
+import { itemPlacements, placementsVersion } from "./items/catalog";
 import type { Placement } from "./items/spec";
 import { bodyBounds, type Watched } from "./scene/motion";
 import { nonSolid } from "./scene/occlusion";
@@ -152,16 +152,20 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
     return rig;
   };
 
-  const placed = (id: string): boolean => {
-    if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
-    return placements.has(id);
+  let placedAt = -1;
+  const placementMap = (): Map<string, Placement> => {
+    if (!placements || placedAt !== placementsVersion()) {
+      placements = new Map(itemPlacements().map((p) => [p.id, p]));
+      placedAt = placementsVersion();
+    }
+    return placements;
   };
+  const placed = (id: string): boolean => placementMap().has(id);
 
   const liveOf = (id: string): Live => {
     let l = lives.get(id);
     if (!l) {
-      if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
-      const p = placements.get(id);
+      const p = placementMap().get(id);
       if (!p) throw new Error(`no placement ${id}`);
       l = buildLive(p);
       solids.set(l, solidsOf(l));

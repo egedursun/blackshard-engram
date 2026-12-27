@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { house, roomBox, type Box } from "../house";
-import { itemPlacements, placements } from "../items/catalog";
+import { itemPlacements, placements, placementsVersion } from "../items/catalog";
 import { BASKET, BIN, BOARD, basketBody, boardRestX } from "../items/chores";
 import { FACET } from "../items/blocky-rules";
 import { FLUSH, G } from "../items/kit";
@@ -265,9 +265,13 @@ function local(room: string, b: Box): Box {
 }
 
 let footprints: Box[] | null = null;
+let footprintsAt = -1;
 
 function free(x: number, z: number): boolean {
-  footprints ??= placements().map((p) => p.box);
+  if (!footprints || footprintsAt !== placementsVersion()) {
+    footprints = placements().map((p) => p.box);
+    footprintsAt = placementsVersion();
+  }
   const m = NEGLECT.clear;
   return !footprints.some((b) => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
 }

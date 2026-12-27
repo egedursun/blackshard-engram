@@ -9,6 +9,7 @@ mod controls;
 mod engram;
 mod gates_chat;
 mod gates_life;
+mod hobby;
 mod jobs;
 mod keepalive;
 mod limits;

@@ -163,12 +163,15 @@ impl Bodies {
     }
 }
 
-pub type LifeView = (Option<crate::protocol::NeedsView>, Option<crate::protocol::ActivityView>);
+pub type LifeView = (Option<crate::protocol::NeedsView>, Option<crate::protocol::ActivityView>, Option<crate::protocol::HobbyView>);
 
 pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
     match stages.get(&world) {
-        Some(st) => st.life_snapshot(now_ms()),
-        None => (None, None),
+        Some(st) => {
+            let (needs, activity) = st.life_snapshot(now_ms());
+            (needs, activity, st.life.loaded.then(|| st.hobby_view()))
+        }
+        None => (None, None, None),
     }
 }
 

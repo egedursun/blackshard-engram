@@ -24,6 +24,7 @@ pub mod fake;
 pub mod games;
 pub mod greenhouse;
 pub mod here;
+pub mod hobby;
 pub mod history;
 pub mod hooks;
 pub mod http;

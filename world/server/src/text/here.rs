@@ -51,7 +51,7 @@ pub const ROOMS: [Room; 22] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 89] = [
+pub const ITEMS: [(&str, &str, &str); 98] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -88,6 +88,15 @@ pub const ITEMS: [(&str, &str, &str); 89] = [
     ("dartboard", "dart tahtası", "dartboard"),
     ("arcade_cabinet", "arcade makinesi", "arcade cabinet"),
     ("pinball_machine", "pinball makinesi", "pinball machine"),
+    ("craft_table", "el işi masası", "craft table"),
+    ("easel", "şövale", "easel"),
+    ("juggling_spot", "hokkabazlık alanı", "juggling spot"),
+    ("meditation_cushion", "meditasyon minderi", "meditation cushion"),
+    ("pottery_wheel", "çömlek çarkı", "pottery wheel"),
+    ("puzzle_table", "yapboz ve blok masası", "jigsaw and block table"),
+    ("train_table", "model tren masası", "model train table"),
+    ("workbench", "maket ve oyma tezgâhı", "modelling and carving bench"),
+    ("yoga_mat", "yoga matı", "yoga mat"),
     ("jump_rope", "ip atlama alanı", "jump rope area"),
     ("kanban", "kanban panosu", "kanban board"),
     ("kitchen_island", "mutfak adası", "kitchen island"),
@@ -143,7 +152,7 @@ pub const ITEMS: [(&str, &str, &str); 89] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 82] = [
+pub const DOING: [(&str, &str, &str); 97] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -258,6 +267,21 @@ pub const DOING: [(&str, &str, &str); 82] = [
     ("table_tennis", "masa tenisi oynuyorum", "I am playing table tennis"),
     ("arcade", "arcade makinesinde oynuyorum", "I am playing on the arcade cabinet"),
     ("pinball", "pinball oynuyorum", "I am playing pinball"),
+    ("knitting", "örgü örüyorum", "I am knitting"),
+    ("sewing", "dikiş dikiyorum", "I am sewing"),
+    ("jewellery", "takı yapıyorum", "I am making jewellery"),
+    ("calligraphy", "kaligrafi yapıyorum", "I am doing calligraphy"),
+    ("origami", "origami katlıyorum", "I am folding origami"),
+    ("pottery", "çarkta çömlek yapıyorum", "I am throwing a pot on the wheel"),
+    ("scale_model", "maket yapıyorum", "I am building a scale model"),
+    ("wood_carving", "ahşap oyuyorum", "I am carving wood"),
+    ("painting", "şövalede resim yapıyorum", "I am painting at the easel"),
+    ("model_train", "model treni çalıştırıyorum", "I am running the model train"),
+    ("jigsaw", "yapboz yapıyorum", "I am doing a jigsaw"),
+    ("block_building", "bloklarla yapı kuruyorum", "I am building with blocks"),
+    ("juggling", "hokkabazlık yapıyorum", "I am juggling"),
+    ("yoga", "yoga yapıyorum", "I am doing yoga"),
+    ("meditation", "meditasyon yapıyorum", "I am meditating"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

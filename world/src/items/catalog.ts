@@ -15,6 +15,7 @@ import * as library from "./library";
 import * as muster from "./muster";
 import * as music from "./music";
 import * as pantry from "./pantry";
+import { LATE_ROOMS, isLateRoom } from "./late";
 import { placeItem, placeObstacle } from "./place";
 import * as priv from "./private";
 import * as robots from "./robots";
@@ -49,13 +50,27 @@ export function decorSpec(name: string): ModelSpec {
   return s;
 }
 
+function lateRoomAt(box: readonly number[]): string | null {
+  for (const [id, r] of Object.entries(house.rooms)) if (isLateRoom(id) && box[0] >= r.x - 1e-6 && box[2] <= r.x + r.w + 1e-6 && box[1] >= r.y - 1e-6 && box[3] <= r.y + r.h + 1e-6) return id;
+  return null;
+}
+
+let version = 0;
+
+export function placementsVersion(): number {
+  return version;
+}
+
 export function itemPlacements(): Placement[] {
   const seen = new Map<string, number>();
-  return house.items.map((h) => {
+  const out: Placement[] = [];
+  for (const h of house.items) {
+    if (!ITEM_MODELS[h.item] && isLateRoom(h.room)) continue;
     const n = seen.get(h.item) ?? 0;
     seen.set(h.item, n + 1);
-    return placeItem(h, itemSpec(h.item), n);
-  });
+    out.push(placeItem(h, itemSpec(h.item), n));
+  }
+  return out;
 }
 
 export function decorPlacements(): Placement[] {
@@ -63,6 +78,7 @@ export function decorPlacements(): Placement[] {
   const out: Placement[] = [];
   house.obstacles.forEach((o, k) => {
     if (PARTITIONS[o.name]) return;
+    if (!DECOR_MODELS[o.name] && lateRoomAt(o.box)) return;
     const n = seen.get(o.name) ?? 0;
     seen.set(o.name, n + 1);
     out.push(placeObstacle(o, decorSpec(o.name), k, n));
@@ -72,6 +88,26 @@ export function decorPlacements(): Placement[] {
 
 export function placements(): Placement[] {
   return [...itemPlacements(), ...decorPlacements()];
+}
+
+let late: Promise<Placement[]> | null = null;
+
+export function lateRooms(): string[] {
+  return Object.keys(LATE_ROOMS).filter((room) => house.rooms[room] && (house.items.some((i) => i.room === room) || house.obstacles.some((o) => lateRoomAt(o.box) === room)));
+}
+
+export function loadLateItems(): Promise<Placement[]> {
+  late ??= (async () => {
+    const before = new Set(placements().map((p) => p.id));
+    for (const room of lateRooms()) {
+      const g = await LATE_ROOMS[room]();
+      Object.assign(ITEM_MODELS, g.ITEMS);
+      Object.assign(DECOR_MODELS, g.DECOR);
+    }
+    version++;
+    return placements().filter((p) => !before.has(p.id));
+  })();
+  return late;
 }
 
 export function specOf(p: Placement): ModelSpec {
