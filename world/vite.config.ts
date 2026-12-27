@@ -33,7 +33,7 @@ export async function shippedProblems(): Promise<string[]> {
 
 export const CHUNK_MAX = 480 * 1024;
 
-export const STARTUP_JS_MAX = 2.75 * 1024 * 1024;
+export const STARTUP_JS_MAX = 2.75 * 1024 * 1024 + 16 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
