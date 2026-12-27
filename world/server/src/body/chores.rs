@@ -385,6 +385,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             })
             .collect();
         let ask = Ask {

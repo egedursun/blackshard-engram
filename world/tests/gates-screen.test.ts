@@ -219,6 +219,7 @@ describe("wall cut (spec 16.2)", () => {
     try {
       const building = await import("../src/scene/building");
       const catalog = await import("../src/items/catalog");
+      await catalog.loadLateItems();
       expect(building.CUT_WALL_HEIGHT).toBe(1.2);
       expect(building.wallPieces().some((p) => p.height === "cut" && Math.abs(p.y1 - 1.2) < 1e-9)).toBe(true);
       const changed = catalog.placements().filter((p) => Math.abs(worldBox(catalog.placed(p)).max.y - heights.get(p.id)!) > 1e-9);

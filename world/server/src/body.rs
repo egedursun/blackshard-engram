@@ -563,7 +563,7 @@ impl Stage {
             .get(aid)
             .and_then(|a| a.playing.as_ref())
             .map(|p| {
-                if cut {
+                if cut && !crate::cinema::walks_out(&p.id) {
                     self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64))
                 } else {
                     self.scaled(anims::timing(&p.id).exit_ms)

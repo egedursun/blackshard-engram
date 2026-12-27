@@ -38,7 +38,7 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her ik
 | Teras | Cam bir kubbe altında: kül tablası standı, puro koltuğu, semaver, kumda Türk kahvesi ocağı ve dondurma tezgâhı |
 | Bar | Arka bar, beş taburelik tezgâh, oturma köşeleri ve bir müzik kutusu |
 | Oyun odası | Retro bir oyun salonu: konsol, bilardo masası, masa tenisi, langırt, dart tahtası, iki oyun makinesi ve tilt |
-| Sinema odası | Dördüncü sırada, şimdilik boş |
+| Sinema odası | Projektörlü 5,2 metrelik geniş perde, üç kademede 24 koltuk, ön sırada şezlonglar ve kırmızı bir patlamış mısır arabası |
 | Hobi odası | Dördüncü sırada, şimdilik boş |
 | Bowling salonu | Güney sırasında, şimdilik boş |
 | Okçuluk alanı | Güney sırasında, şimdilik boş |
@@ -85,6 +85,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
 - **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
+- **Sinema:** film, dizi ya da belgesel; her biri bir televizyon programı kadar sürer. Engram ne izleyeceğini adıyla söyleyebilir ya da tanınmış birini World'e seçtirebilir; dizide en son izlediği bölümden devam eder. Basamakları çıkar, iyi gören bir koltuk seçer, ışıklar kısılır; perdede türün görüntüsü oynar, adı yazılmaz. Boştaki bir robot yanına oturabilir. Patlamış mısır arabasında mısır yapıp yiyebilir de. İzlediğini hatırlar: "Sinemada Breaking Bad'in 2. sezon 3. bölümünü izledim."
 - **Oyun odası:** konsol oyunları, bilardo, dart, langırt, masa tenisi, oyun makineleri ve tilt; her biri 5-15 dakika, öğleden sonra ve akşam, gece hiç. Bilardo, masa tenisi ve langırt için boş bir robot bölmesinden çıkıp oynar; her oyun engramın hatırladığı adil bir sonuçla biter: "Masa tenisinde robotu 11-7 yendim."
 - **Şekerleme:** en yakın kanepede ya da rahat bir koltukta 5-30 dakika; yalnızca istenince.
 - **Boş anlar:** oyalanmaların arasında esner, gerinir, etrafına bakınır, elleri cebinde bir pencerenin önünde durur ya da bir an oturur.

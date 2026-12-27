@@ -2,6 +2,7 @@ mod acceptance;
 mod audit;
 mod chaos;
 mod chat;
+mod cinema;
 mod cli;
 mod connection;
 mod continuity;

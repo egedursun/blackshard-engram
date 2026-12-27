@@ -483,6 +483,8 @@ async fn chores(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
                 since: row["since_ago_ms"].as_i64().map(|ago| now - ago),
                 done_at: now - row["done_ago_ms"].as_i64().unwrap_or(0),
                 worked_ms: row["worked_ms"].as_u64().unwrap_or(0),
+                began: None,
+                late_since: None,
             };
             which.push(n);
         }

@@ -92,7 +92,7 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(dishes.test.test("/w/src/fx/props/meals.ts")).toBe(true);
     for (const f of ["floor", "kitchen", "linen"]) expect(dishes.test.test(`/w/src/fx/props/chores/${f}.ts`), f).toBe(true);
     for (const kind of ["meal.hamburger", "meal.hamburger.piece", "bev.vessel.teacup", "bev.teapot", ...SNACKS.map((x) => kindOf(x))]) expect(hasProp(kind), kind).toBe(true);
-    expect(readFileSync(join(ROOT, "src/main.ts"), "utf8")).toMatch(/\.then\(\(\) => moves\.catch\(\(\) => null\)\)\s+\.then\(\(\) => assemble\(later\(\), add, pause\)\)/);
+    expect(readFileSync(join(ROOT, "src/main.ts"), "utf8")).toMatch(/\.then\(\(\) => moves\.catch\(\(\) => null\)\)\s+\.then\(\(\) => lateItems\)\s+\.then\(\(\) => assemble\(later\(\), add, pause\)\)/);
   });
 
   it("loads the greenhouse glass shell after the house is built, outside the startup JavaScript", () => {

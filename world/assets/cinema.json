@@ -1,0 +1,946 @@
+{
+ "genres": [
+  {
+   "id": "action",
+   "name": {
+    "tr": "Aksiyon",
+    "en": "Action"
+   }
+  },
+  {
+   "id": "comedy",
+   "name": {
+    "tr": "Komedi",
+    "en": "Comedy"
+   }
+  },
+  {
+   "id": "drama",
+   "name": {
+    "tr": "Dram",
+    "en": "Drama"
+   }
+  },
+  {
+   "id": "sci_fi",
+   "name": {
+    "tr": "Bilim kurgu",
+    "en": "Science fiction"
+   }
+  },
+  {
+   "id": "fantasy",
+   "name": {
+    "tr": "Fantastik",
+    "en": "Fantasy"
+   }
+  },
+  {
+   "id": "horror",
+   "name": {
+    "tr": "Korku",
+    "en": "Horror"
+   }
+  },
+  {
+   "id": "thriller",
+   "name": {
+    "tr": "Gerilim",
+    "en": "Thriller"
+   }
+  },
+  {
+   "id": "crime",
+   "name": {
+    "tr": "Suç",
+    "en": "Crime"
+   }
+  },
+  {
+   "id": "romance",
+   "name": {
+    "tr": "Romantik",
+    "en": "Romance"
+   }
+  },
+  {
+   "id": "animation",
+   "name": {
+    "tr": "Animasyon",
+    "en": "Animation"
+   }
+  },
+  {
+   "id": "western",
+   "name": {
+    "tr": "Western",
+    "en": "Western"
+   }
+  },
+  {
+   "id": "musical",
+   "name": {
+    "tr": "Müzikal",
+    "en": "Musical"
+   }
+  },
+  {
+   "id": "period",
+   "name": {
+    "tr": "Dönem",
+    "en": "Period"
+   }
+  },
+  {
+   "id": "nature",
+   "name": {
+    "tr": "Doğa",
+    "en": "Nature"
+   }
+  },
+  {
+   "id": "ocean",
+   "name": {
+    "tr": "Okyanus",
+    "en": "Ocean"
+   }
+  },
+  {
+   "id": "space",
+   "name": {
+    "tr": "Uzay",
+    "en": "Space"
+   }
+  },
+  {
+   "id": "history",
+   "name": {
+    "tr": "Tarih",
+    "en": "History"
+   }
+  },
+  {
+   "id": "science",
+   "name": {
+    "tr": "Bilim",
+    "en": "Science"
+   }
+  },
+  {
+   "id": "travel",
+   "name": {
+    "tr": "Gezi ve macera",
+    "en": "Travel and adventure"
+   }
+  }
+ ],
+ "kinds": [
+  {
+   "id": "film",
+   "genres": [
+    {
+     "id": "action",
+     "titles": [
+      {
+       "title": {
+        "tr": "Mad Max: Fury Road",
+        "en": "Mad Max: Fury Road"
+       },
+       "acc": "Mad Max: Fury Road'u"
+      },
+      {
+       "title": {
+        "tr": "Kara Şövalye",
+        "en": "The Dark Knight"
+       }
+      },
+      {
+       "title": {
+        "tr": "Zor Ölüm",
+        "en": "Die Hard"
+       }
+      },
+      {
+       "title": {
+        "tr": "Gladyatör",
+        "en": "Gladiator"
+       }
+      }
+     ]
+    },
+    {
+     "id": "comedy",
+     "titles": [
+      {
+       "title": {
+        "tr": "Hababam Sınıfı",
+        "en": "The Chaos Class"
+       }
+      },
+      {
+       "title": {
+        "tr": "Vizontele",
+        "en": "Vizontele"
+       }
+      },
+      {
+       "title": {
+        "tr": "Kibar Feyzo",
+        "en": "Kibar Feyzo"
+       }
+      },
+      {
+       "title": {
+        "tr": "Büyük Lebowski",
+        "en": "The Big Lebowski"
+       },
+       "acc": "Büyük Lebowski'yi"
+      }
+     ]
+    },
+    {
+     "id": "drama",
+     "titles": [
+      {
+       "title": {
+        "tr": "Babam ve Oğlum",
+        "en": "My Father and My Son"
+       }
+      },
+      {
+       "title": {
+        "tr": "Esaretin Bedeli",
+        "en": "The Shawshank Redemption"
+       }
+      },
+      {
+       "title": {
+        "tr": "Kış Uykusu",
+        "en": "Winter Sleep"
+       }
+      },
+      {
+       "title": {
+        "tr": "Forrest Gump",
+        "en": "Forrest Gump"
+       }
+      }
+     ]
+    },
+    {
+     "id": "sci_fi",
+     "titles": [
+      {
+       "title": {
+        "tr": "Yıldızlararası",
+        "en": "Interstellar"
+       },
+       "acc": "Yıldızlararası'nı"
+      },
+      {
+       "title": {
+        "tr": "Matrix",
+        "en": "The Matrix"
+       }
+      },
+      {
+       "title": {
+        "tr": "Bıçak Sırtı",
+        "en": "Blade Runner"
+       }
+      },
+      {
+       "title": {
+        "tr": "G.O.R.A.",
+        "en": "G.O.R.A."
+       }
+      }
+     ]
+    },
+    {
+     "id": "fantasy",
+     "titles": [
+      {
+       "title": {
+        "tr": "Yüzüklerin Efendisi: Yüzük Kardeşliği",
+        "en": "The Lord of the Rings: The Fellowship of the Ring"
+       }
+      },
+      {
+       "title": {
+        "tr": "Harry Potter ve Felsefe Taşı",
+        "en": "Harry Potter and the Philosopher's Stone"
+       }
+      },
+      {
+       "title": {
+        "tr": "Pan'ın Labirenti",
+        "en": "Pan's Labyrinth"
+       }
+      }
+     ]
+    },
+    {
+     "id": "horror",
+     "titles": [
+      {
+       "title": {
+        "tr": "Cinnet",
+        "en": "The Shining"
+       }
+      },
+      {
+       "title": {
+        "tr": "Şeytan Çıkarıcı",
+        "en": "The Exorcist"
+       },
+       "acc": "Şeytan Çıkarıcı'yı"
+      },
+      {
+       "title": {
+        "tr": "Dabbe",
+        "en": "Dabbe"
+       }
+      }
+     ]
+    },
+    {
+     "id": "thriller",
+     "titles": [
+      {
+       "title": {
+        "tr": "Kuzuların Sessizliği",
+        "en": "The Silence of the Lambs"
+       }
+      },
+      {
+       "title": {
+        "tr": "Yedi",
+        "en": "Se7en"
+       }
+      },
+      {
+       "title": {
+        "tr": "Sapık",
+        "en": "Psycho"
+       }
+      },
+      {
+       "title": {
+        "tr": "Kayıp Kız",
+        "en": "Gone Girl"
+       }
+      }
+     ]
+    },
+    {
+     "id": "crime",
+     "titles": [
+      {
+       "title": {
+        "tr": "Baba",
+        "en": "The Godfather"
+       }
+      },
+      {
+       "title": {
+        "tr": "Eşkıya",
+        "en": "The Bandit"
+       }
+      },
+      {
+       "title": {
+        "tr": "Ucuz Roman",
+        "en": "Pulp Fiction"
+       }
+      },
+      {
+       "title": {
+        "tr": "Bir Zamanlar Anadolu'da",
+        "en": "Once Upon a Time in Anatolia"
+       }
+      }
+     ]
+    },
+    {
+     "id": "romance",
+     "titles": [
+      {
+       "title": {
+        "tr": "Titanik",
+        "en": "Titanic"
+       }
+      },
+      {
+       "title": {
+        "tr": "Aşk Tesadüfleri Sever",
+        "en": "Love Likes Coincidences"
+       }
+      },
+      {
+       "title": {
+        "tr": "Kazablanka",
+        "en": "Casablanca"
+       }
+      },
+      {
+       "title": {
+        "tr": "Not Defteri",
+        "en": "The Notebook"
+       }
+      }
+     ]
+    },
+    {
+     "id": "animation",
+     "titles": [
+      {
+       "title": {
+        "tr": "Ruhların Kaçışı",
+        "en": "Spirited Away"
+       }
+      },
+      {
+       "title": {
+        "tr": "Oyuncak Hikâyesi",
+        "en": "Toy Story"
+       }
+      },
+      {
+       "title": {
+        "tr": "Aslan Kral",
+        "en": "The Lion King"
+       }
+      },
+      {
+       "title": {
+        "tr": "WALL-E",
+        "en": "WALL-E"
+       }
+      }
+     ]
+    },
+    {
+     "id": "western",
+     "titles": [
+      {
+       "title": {
+        "tr": "İyi, Kötü ve Çirkin",
+        "en": "The Good, the Bad and the Ugly"
+       }
+      },
+      {
+       "title": {
+        "tr": "Bir Zamanlar Batıda",
+        "en": "Once Upon a Time in the West"
+       }
+      },
+      {
+       "title": {
+        "tr": "Zincirsiz",
+        "en": "Django Unchained"
+       }
+      }
+     ]
+    },
+    {
+     "id": "musical",
+     "titles": [
+      {
+       "title": {
+        "tr": "Aşıklar Şehri",
+        "en": "La La Land"
+       }
+      },
+      {
+       "title": {
+        "tr": "Neşeli Günler",
+        "en": "The Sound of Music"
+       }
+      },
+      {
+       "title": {
+        "tr": "Yağmur Altında",
+        "en": "Singin' in the Rain"
+       }
+      }
+     ]
+    },
+    {
+     "id": "period",
+     "titles": [
+      {
+       "title": {
+        "tr": "Ayla",
+        "en": "Ayla: The Daughter of War"
+       }
+      },
+      {
+       "title": {
+        "tr": "Amadeus",
+        "en": "Amadeus"
+       }
+      },
+      {
+       "title": {
+        "tr": "Schindler'in Listesi",
+        "en": "Schindler's List"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "series",
+   "genres": [
+    {
+     "id": "drama",
+     "titles": [
+      {
+       "title": {
+        "tr": "Breaking Bad",
+        "en": "Breaking Bad"
+       },
+       "acc": "Breaking Bad'i",
+       "gen": "Breaking Bad'in",
+       "seasons": [
+        7,
+        13,
+        13,
+        13,
+        16
+       ]
+      },
+      {
+       "title": {
+        "tr": "Bir Başkadır",
+        "en": "Ethos"
+       },
+       "seasons": [
+        8
+       ]
+      },
+      {
+       "title": {
+        "tr": "Avrupa Yakası",
+        "en": "Avrupa Yakası"
+       }
+      }
+     ]
+    },
+    {
+     "id": "comedy",
+     "titles": [
+      {
+       "title": {
+        "tr": "Friends",
+        "en": "Friends"
+       },
+       "seasons": [
+        24,
+        24,
+        25,
+        24,
+        24,
+        25,
+        24,
+        24,
+        24,
+        18
+       ]
+      },
+      {
+       "title": {
+        "tr": "Seinfeld",
+        "en": "Seinfeld"
+       }
+      },
+      {
+       "title": {
+        "tr": "Leyla ile Mecnun",
+        "en": "Leyla ile Mecnun"
+       }
+      }
+     ]
+    },
+    {
+     "id": "crime",
+     "titles": [
+      {
+       "title": {
+        "tr": "Sherlock",
+        "en": "Sherlock"
+       },
+       "seasons": [
+        3,
+        3,
+        3,
+        3
+       ]
+      },
+      {
+       "title": {
+        "tr": "Better Call Saul",
+        "en": "Better Call Saul"
+       },
+       "seasons": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        13
+       ]
+      },
+      {
+       "title": {
+        "tr": "Behzat Ç.",
+        "en": "Behzat Ç."
+       },
+       "acc": "Behzat Ç.'yi",
+       "gen": "Behzat Ç.'nin"
+      }
+     ]
+    },
+    {
+     "id": "sci_fi",
+     "titles": [
+      {
+       "title": {
+        "tr": "Dark",
+        "en": "Dark"
+       },
+       "seasons": [
+        10,
+        8,
+        8
+       ]
+      },
+      {
+       "title": {
+        "tr": "Stranger Things",
+        "en": "Stranger Things"
+       },
+       "seasons": [
+        8,
+        9,
+        8,
+        9,
+        8
+       ]
+      },
+      {
+       "title": {
+        "tr": "Black Mirror",
+        "en": "Black Mirror"
+       },
+       "acc": "Black Mirror'ı",
+       "gen": "Black Mirror'ın"
+      }
+     ]
+    },
+    {
+     "id": "fantasy",
+     "titles": [
+      {
+       "title": {
+        "tr": "Game of Thrones",
+        "en": "Game of Thrones"
+       },
+       "seasons": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        7,
+        6
+       ]
+      },
+      {
+       "title": {
+        "tr": "Atiye",
+        "en": "The Gift"
+       }
+      }
+     ]
+    },
+    {
+     "id": "thriller",
+     "titles": [
+      {
+       "title": {
+        "tr": "Chernobyl",
+        "en": "Chernobyl"
+       },
+       "acc": "Chernobyl'i",
+       "gen": "Chernobyl'in",
+       "seasons": [
+        5
+       ]
+      },
+      {
+       "title": {
+        "tr": "Mindhunter",
+        "en": "Mindhunter"
+       },
+       "acc": "Mindhunter'ı",
+       "gen": "Mindhunter'ın",
+       "seasons": [
+        10,
+        9
+       ]
+      },
+      {
+       "title": {
+        "tr": "Şahsiyet",
+        "en": "Persona"
+       }
+      }
+     ]
+    },
+    {
+     "id": "period",
+     "titles": [
+      {
+       "title": {
+        "tr": "The Crown",
+        "en": "The Crown"
+       },
+       "seasons": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+       ]
+      },
+      {
+       "title": {
+        "tr": "Muhteşem Yüzyıl",
+        "en": "Magnificent Century"
+       }
+      }
+     ]
+    },
+    {
+     "id": "animation",
+     "titles": [
+      {
+       "title": {
+        "tr": "Avatar: Son Hava Bükücü",
+        "en": "Avatar: The Last Airbender"
+       },
+       "acc": "Avatar: Son Hava Bükücü'yü",
+       "seasons": [
+        20,
+        20,
+        21
+       ]
+      },
+      {
+       "title": {
+        "tr": "The Simpsons",
+        "en": "The Simpsons"
+       },
+       "acc": "The Simpsons'ı",
+       "gen": "The Simpsons'ın"
+      },
+      {
+       "title": {
+        "tr": "Rafadan Tayfa",
+        "en": "Rafadan Tayfa"
+       }
+      }
+     ]
+    },
+    {
+     "id": "horror",
+     "titles": [
+      {
+       "title": {
+        "tr": "Hill House'un Hayaletleri",
+        "en": "The Haunting of Hill House"
+       },
+       "seasons": [
+        10
+       ]
+      },
+      {
+       "title": {
+        "tr": "Yaşamayanlar",
+        "en": "The Walking Dead"
+       }
+      }
+     ]
+    },
+    {
+     "id": "romance",
+     "titles": [
+      {
+       "title": {
+        "tr": "Normal İnsanlar",
+        "en": "Normal People"
+       },
+       "seasons": [
+        12
+       ]
+      },
+      {
+       "title": {
+        "tr": "Aşk-ı Memnu",
+        "en": "Forbidden Love"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "documentary",
+   "genres": [
+    {
+     "id": "nature",
+     "titles": [
+      {
+       "title": {
+        "tr": "Planet Earth",
+        "en": "Planet Earth"
+       }
+      },
+      {
+       "title": {
+        "tr": "Our Planet",
+        "en": "Our Planet"
+       }
+      },
+      {
+       "title": {
+        "tr": "Seven Worlds, One Planet",
+        "en": "Seven Worlds, One Planet"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ocean",
+     "titles": [
+      {
+       "title": {
+        "tr": "The Blue Planet",
+        "en": "The Blue Planet"
+       }
+      },
+      {
+       "title": {
+        "tr": "Ahtapot Öğretmenim",
+        "en": "My Octopus Teacher"
+       }
+      },
+      {
+       "title": {
+        "tr": "Chasing Coral",
+        "en": "Chasing Coral"
+       }
+      }
+     ]
+    },
+    {
+     "id": "space",
+     "titles": [
+      {
+       "title": {
+        "tr": "Kozmos: Bir Uzay Serüveni",
+        "en": "Cosmos: A Spacetime Odyssey"
+       }
+      },
+      {
+       "title": {
+        "tr": "Apollo 11",
+        "en": "Apollo 11"
+       }
+      },
+      {
+       "title": {
+        "tr": "One Strange Rock",
+        "en": "One Strange Rock"
+       }
+      }
+     ]
+    },
+    {
+     "id": "history",
+     "titles": [
+      {
+       "title": {
+        "tr": "The World at War",
+        "en": "The World at War"
+       }
+      },
+      {
+       "title": {
+        "tr": "They Shall Not Grow Old",
+        "en": "They Shall Not Grow Old"
+       }
+      },
+      {
+       "title": {
+        "tr": "Civilisation",
+        "en": "Civilisation"
+       }
+      }
+     ]
+    },
+    {
+     "id": "science",
+     "titles": [
+      {
+       "title": {
+        "tr": "Particle Fever",
+        "en": "Particle Fever"
+       }
+      },
+      {
+       "title": {
+        "tr": "Hawking",
+        "en": "Hawking"
+       }
+      },
+      {
+       "title": {
+        "tr": "The Secret Life of Chaos",
+        "en": "The Secret Life of Chaos"
+       }
+      }
+     ]
+    },
+    {
+     "id": "travel",
+     "titles": [
+      {
+       "title": {
+        "tr": "Baraka",
+        "en": "Baraka"
+       }
+      },
+      {
+       "title": {
+        "tr": "Long Way Round",
+        "en": "Long Way Round"
+       }
+      },
+      {
+       "title": {
+        "tr": "Free Solo",
+        "en": "Free Solo"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 58] = [
+pub const LEISURE: [(&str, &str); 62] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -96,6 +96,10 @@ pub const LEISURE: [(&str, &str); 58] = [
     ("table_tennis", "ping_pong_table"),
     ("arcade", "arcade_cabinet"),
     ("pinball", "pinball_machine"),
+    ("film", "cinema_seat"),
+    ("series", "cinema_seat"),
+    ("documentary", "cinema_seat"),
+    ("popcorn", "popcorn_machine"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -692,8 +696,18 @@ fn played_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Strin
     crate::games::told(&played).map(|line| vec![line])
 }
 
+fn screened_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if !crate::cinema::is_watch(&t.kind) || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let s = crate::cinema::Screening::parse(t.shown.as_deref()?)?;
+    let lines = crate::cinema::told(&s);
+    (!lines.is_empty()).then_some(lines)
+}
+
 fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
+        .or_else(|| screened_lines(t, words))
         .or_else(|| played_lines(t, words))
         .or_else(|| read_lines(t, words))
         .or_else(|| crate::chores::told_lines(t, words, told_line))
@@ -987,6 +1001,8 @@ mod tests {
                     robots: Vec::new(),
                     drunk: 0,
                     books: Vec::new(),
+                    screenings: Vec::new(),
+                    showing: None,
                     fleet: crate::here::Fleet::default(),
                     chores: Vec::new(),
                     waiting: crate::here::Waiting {
@@ -1444,7 +1460,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 81);
+        assert_eq!(all.len(), 85);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);

@@ -5,6 +5,7 @@ pub mod books;
 pub mod bowling;
 pub mod calendar;
 pub mod chores;
+pub mod cinema;
 pub mod darts;
 pub mod games;
 pub mod greenhouse;
@@ -469,7 +470,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 58] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 62] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -528,6 +529,10 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 58] = [
     ("table_tennis", [0, 1, 4, 4]),
     ("arcade", [0, 1, 3, 5]),
     ("pinball", [0, 1, 3, 5]),
+    ("film", [1, 1, 3, 8]),
+    ("series", [1, 2, 4, 7]),
+    ("documentary", [1, 3, 4, 4]),
+    ("popcorn", [1, 1, 3, 5]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -607,7 +612,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 58] = [
+pub const LEISURE_MS: [(&str, u64); 62] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -637,7 +642,7 @@ pub const LEISURE_MS: [(&str, u64); 58] = [
     ("bench", 30 * 1000),
     ("console", 20 * 1000),
     ("planter", 30 * 1000),
-    ("tv", 2 * 60 * 1000),
+    ("tv", TV_MS),
     ("guitar", 60 * 1000),
     ("violin", 60 * 1000),
     ("piano", 90 * 1000),
@@ -666,7 +671,13 @@ pub const LEISURE_MS: [(&str, u64); 58] = [
     ("table_tennis", GAME_MS),
     ("arcade", GAME_MS),
     ("pinball", GAME_MS),
+    ("film", TV_MS),
+    ("series", TV_MS),
+    ("documentary", TV_MS),
+    ("popcorn", cinema::POPCORN_MS),
 ];
+
+const TV_MS: u64 = 2 * 60 * 1000;
 
 const GAME_MS: u64 = games::MINUTES_DEFAULT * 60 * 1000;
 const GAME_SPAN: (u64, u64) = (games::MINUTES_MIN * 60 * 1000, games::MINUTES_MAX * 60 * 1000);
@@ -816,7 +827,7 @@ pub const PLASMA_CORE: &str = "plasma_core";
 pub const EXTERNAL_MARK: &str = "__";
 pub const CODEX_PREFIX: &str = "codex_";
 pub const AGENT_TOOL_PREFIX: &str = "agent_";
-pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
+pub const RESTING_ON: [&str; 3] = ["tezgah", "sarj", "sinema basamagi"];
 pub const FILES_DIR: &str = "files";
 pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";

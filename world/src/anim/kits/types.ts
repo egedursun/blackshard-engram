@@ -70,6 +70,7 @@ export type MoveDef = {
   allow?: Allow[];
   grips?: string[];
   exitBlend?: number;
+  walkOut?: boolean;
   face?: number;
   open?: number;
   upright?: number;

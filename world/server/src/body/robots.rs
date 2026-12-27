@@ -320,7 +320,89 @@ impl Stage {
         }));
     }
 
+    pub(crate) fn partner_out(&mut self, act: &super::life::Act, seat: &'static Item, now: i64, hold: bool, out: &mut Out) {
+        if self.life.opponent.is_some() || !hold {
+            return;
+        }
+        let mut rng = crate::life::Seeded::slot(self.rules.life_seed ^ (act.id as u64).rotate_left(17), self.life.world, now);
+        if rng.below(1000) as u64 >= crate::rules::cinema::COMPANION_PERMILLE {
+            return;
+        }
+        let taken: Vec<&str> = vec![seat.id.as_str()];
+        let Some((next, to)) = crate::cinema::beside(seat, &taken) else { return };
+        let Some(d) = self.idle_dock(now) else { return };
+        let aid = format!("{ROBOT_PREFIX}{OPPONENT}{}", act.id);
+        if self.actors.contains_key(&aid) {
+            return;
+        }
+        let start = now.max(self.docks[d].free_at).max(self.stagger_at(hold));
+        let leave = self.dock_exit(&aid, d, false, start, None, None, hold, out);
+        let path = self.route(self.docks[d].out, to);
+        let ready = self.walk(&aid, path, leave.leave, out);
+        self.tell_dock(d, now, out);
+        self.life.opponent = Some(aid);
+        self.life.partner = Some(super::life::Partner { seat: next, stand: to, ready });
+    }
+
+    pub(crate) fn partner_play(&mut self, at: i64, end: i64, out: &mut Out) {
+        let (Some(aid), Some(p)) = (self.life.opponent.clone(), self.life.partner) else {
+            return;
+        };
+        let start = at.max(p.ready);
+        if start >= end {
+            self.opponent_home(at, out);
+            return;
+        }
+        let anim = crate::rules::cinema::ROBOT_MOVE;
+        let exit_ms = self.scaled(anims::timing(anim).exit_ms);
+        let Some(a) = self.actors.get_mut(&aid) else { return };
+        a.at = p.stand;
+        a.facing = super::heading_of(p.stand, point(p.seat.look)).or(a.facing);
+        let old = a.playing.replace(super::Playing {
+            id: anim.to_string(),
+            call_id: None,
+            job: None,
+            copy: None,
+            seat: Some(p.seat.id.as_str()),
+            item: None,
+            start,
+            first_end: end,
+            exit_ms,
+            ended: false,
+            ended_at: None,
+            failed: false,
+            tool: false,
+            told: false,
+            tv: None,
+            book: None,
+            board: None,
+            dress: None,
+        });
+        if let Some(old) = old {
+            out.events.push(ServerEvent::AnimationStop(AnimationStop {
+                actor: aid.clone(),
+                animation: old.id,
+                at: start,
+                cut: false,
+            }));
+        }
+        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+            actor: aid,
+            animation: anim.to_string(),
+            item: Some(p.seat.id.clone()),
+            start,
+            first_cycle_ms: end - start,
+            people: None,
+            lit: None,
+            tv: None,
+            book: None,
+            board: None,
+            dress: None,
+        }));
+    }
+
     pub(crate) fn opponent_home(&mut self, now: i64, out: &mut Out) {
+        self.life.partner = None;
         let Some(aid) = self.life.opponent.take() else { return };
         let middle = self.actors.get(&aid).and_then(|a| a.dock).map(|d| self.docks[d].out);
         if let (Some(a), Some(middle)) = (self.actors.get_mut(&aid), middle) {
@@ -335,6 +417,7 @@ impl Stage {
     pub(crate) fn robot_home(&mut self, aid: &str, stopped: bool, visible: bool, now: i64, out: &mut Out) {
         if self.life.opponent.as_deref() == Some(aid) {
             self.life.opponent = None;
+            self.life.partner = None;
         }
         let Some(actor) = self.actors.get(aid) else { return };
         if !actor.robot || actor.back.is_some() {
