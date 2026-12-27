@@ -11,6 +11,7 @@ import { ACCENT, FLOORS, ITEM, LIGHTS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, RU
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const THEME = join("src", "scene", "theme.ts");
+const THEME_PARTS = new Set([THEME, join("src", "scene", "theme-hobby.ts")]);
 const SKY = new Set([join("src", "scene", "space.ts"), join("src", "scene", "exterior.ts")]);
 const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|0x[0-9a-fA-F]{6}\b/;
 const NUMERIC_COLOR = /\.(setRGB|setHex|setHSL)\(\s*[\d.]|new THREE\.Color\(\s*[\d.]/;
@@ -27,7 +28,7 @@ function sources(dir: string): string[] {
 
 const themed = [...sources(join(root, "src", "scene")), ...sources(join(root, "src", "items"))]
   .map((f) => relative(root, f))
-  .filter((f) => f !== THEME && !SKY.has(f));
+  .filter((f) => !THEME_PARTS.has(f) && !SKY.has(f));
 
 const hexes = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(hexes) : v && typeof v === "object" ? Object.values(v).flatMap(hexes) : []);
 
