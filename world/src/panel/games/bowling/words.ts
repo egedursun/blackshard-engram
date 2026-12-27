@@ -31,9 +31,6 @@ export type BowlWords = {
   summary: (strikes: number, spares: number, opens: number) => string;
   waiting: (name: string) => string;
   space: string;
-  coachMove: string;
-  coachAim: string;
-  coachRoll: string;
   tooHard: string;
   speedOf: (kmh: number) => string;
 };
@@ -61,8 +58,8 @@ const tr: BowlWords = {
   you: "Sen",
   total: "Toplam",
   sheet: "Skor kartı",
-  help: "Topu yana sürükle ya da ← →: yer. Şeritte bir yere sürükle ya da A D: nişan. H: kavis. Yuvarla'yı (ya da Boşluk'u) basılı tut: güç dolar; ne kadar tutarsan top o kadar hızlı gider, sarı bölgede çizgi kayar. Bırakınca atarsın.",
-  keys: "Klavye: ← → topun yeri, A D nişan, H kavis, Boşluk basılı tut ve bırak: yuvarla; atış sürerken Boşluk ya da Enter hızlandırır.",
+  help: "Nişan: topu yana sürükle ya da ← →, sonra pistte fareyle sürükle ya da A D. Güç: basılı tut, bırak: yuvarla; pistte, Boşluk'ta ya da Yuvarla düğmesinde. Ne kadar tutarsan top o kadar hızlı gider; yeşilde bırakırsan temiz gider, sarıda çizgi kayar. H: kavis. Esc vazgeçer.",
+  keys: "Klavye: ← → topun yeri, A D nişan, H kavis, Boşluk basılı tut, bırak: yuvarla; Esc vazgeç; atış sürerken Boşluk ya da Enter hızlandırır.",
   hook: "Kavis",
   hooks: ["düz", "kavis", "güçlü"],
   hand: "El",
@@ -71,9 +68,6 @@ const tr: BowlWords = {
   summary: (s, p, o) => `${s} strike · ${p} spare · ${o} açık`,
   waiting: (n) => `${n} düşünüyor…`,
   space: "Boşluk",
-  coachMove: "Topu sürükle: yer",
-  coachAim: "Şeride tıkla: nişan",
-  coachRoll: "Yuvarla'yı basılı tut: güç, bırak: at",
   tooHard: "çok sert, çizgi kaydı",
   speedOf: (n) => `${n} km/sa`,
 };
@@ -101,8 +95,8 @@ const en: BowlWords = {
   you: "You",
   total: "Total",
   sheet: "Score sheet",
-  help: "Drag the ball sideways or ← →: position. Drag on the lane or A D: aim. H: hook. Hold Roll (or Space): power builds; the longer you hold, the faster the ball, and in the amber zone the line slips. Release to throw.",
-  keys: "Keyboard: ← → ball position, A D aim, H hook, hold and release Space to roll; while a ball plays, Space or Enter speeds it up.",
+  help: "Aim: drag the ball sideways or ← →, then drag on the lane with the mouse or A D. Power: hold, release to roll; on the lane, on Space or on the Roll button. The longer you hold, the faster the ball; release in the green for a clean ball, in the amber the line slips. H: hook. Esc cancels.",
+  keys: "Keyboard: ← → ball position, A D aim, H hook, hold Space, release to roll; Esc cancels; while a ball plays, Space or Enter speeds it up.",
   hook: "Hook",
   hooks: ["straight", "hook", "big"],
   hand: "Hand",
@@ -111,9 +105,6 @@ const en: BowlWords = {
   summary: (s, p, o) => `${s} ${s === 1 ? "strike" : "strikes"} · ${p} ${p === 1 ? "spare" : "spares"} · ${o} open`,
   waiting: (n) => `${n} is thinking…`,
   space: "Space",
-  coachMove: "Drag the ball: position",
-  coachAim: "Click the lane: aim",
-  coachRoll: "Hold Roll: power, release: throw",
   tooHard: "too hard, the line slipped",
   speedOf: (n) => `${n} km/h`,
 };

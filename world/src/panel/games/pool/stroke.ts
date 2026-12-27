@@ -1,6 +1,6 @@
 import { POWER } from "./rules";
 
-export type DragMode = "pick" | "aim" | "power";
+export type DragMode = "pick" | "hold" | "aim" | "power";
 
 export type DragState = { mode: DragMode; dx: number; draw: number };
 
@@ -32,9 +32,9 @@ export class CueDrag {
     if (!s) return null;
     const dx = x - this.x;
     const dy = y - this.y;
-    if (s.mode === "pick") {
+    if (s.mode === "pick" || s.mode === "hold") {
       if (Math.hypot(dx, dy) < POWER.lock) return s;
-      s.mode = dy > Math.abs(dx) ? "power" : "aim";
+      s.mode = s.mode === "pick" && dy > Math.abs(dx) ? "power" : "aim";
     }
     s.dx = dx;
     if (s.mode === "power") s.draw = drawOfPx(dy);

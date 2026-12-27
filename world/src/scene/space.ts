@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { houseBounds, type Side } from "../house";
 import { SKY_PERIOD } from "../layout";
-import { BRAND, GEM, PLANET_SEASONS } from "./theme";
+import { BRAND, GEM, NEBULA_SEASONS, PLANET_SEASONS } from "./theme";
+import { ISO } from "./camera";
 import type { SeasonMix } from "../protocol";
 import { SEASONS } from "./daylight";
 
@@ -34,7 +35,38 @@ export const SKY_COLORS = {
   air: tone(BRAND.cyan, 0.85).lerp(tone(BRAND.violet, 0.9), 0.3),
   moon: new THREE.Color(0.55, 0.56, 0.62),
   city: new THREE.Color(1.0, 0.72, 0.38).multiplyScalar(0.9),
+  nebulaC: tone(BRAND.pink, 0.11),
+  duskGlow: tone(GEM.hotPink, 0.05).lerp(tone(BRAND.warning, 0.04), 0.35),
+  giantA: tone(BRAND.lavender, 0.62).lerp(tone(GEM.iris, 0.5), 0.25),
+  giantB: tone(GEM.blush, 0.72).lerp(tone(BRAND.warning, 0.5), 0.2),
+  ring: tone(GEM.mist, 0.5).lerp(tone(GEM.ice, 0.45), 0.3),
+  galaxyCore: tone(GEM.blush, 0.55).lerp(tone(BRAND.foreground, 0.55), 0.5),
+  shipHull: tone(BRAND.muted, 0.55),
+  shipGlow: tone(BRAND.cyan, 1.1),
 };
+
+const skyDir = (az: number, el: number) => new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+const DEG = Math.PI / 180;
+
+export const GIANT = { at: skyDir(78 * DEG, -24.6 * DEG), radius: 0.0105, tilt: 0.32, squash: 0.26, ring: [1.38, 2.2] as const, cone: Math.cos(0.0105 * 2.4) };
+export const GALAXY = { at: skyDir(168 * DEG, -20.6 * DEG), radius: 0.03, squash: 0.42, gain: 0.9, cone: Math.cos(0.03 * 2.3) };
+export const METEOR = { every: 170, last: 1.3, travel: 0.075, slant: 0.3, tail: 0.03, width: 0.00035 };
+export const SHIP = { every: 430, last: 52, travel: 0.14, slant: 0.03, size: 0.0007, fade: 0.1 };
+
+function hash1(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export type SkyEvent = { k: number; at: number; progress: number };
+
+export function skyEvent(kind: { every: number; last: number }, time: number, reducedMotion: boolean, salt = 0): SkyEvent | null {
+  if (reducedMotion || time < 0) return null;
+  const k = Math.floor(time / kind.every);
+  const at = k * kind.every + hash1(k + salt) * (kind.every - kind.last);
+  const progress = (time - at) / kind.last;
+  return progress >= 0 && progress < 1 ? { k, at, progress } : null;
+}
 
 export type Opening = { side: Side; a: number; b: number; y0: number; y1: number };
 
@@ -140,32 +172,128 @@ uniform vec3 uDeep;
 uniform vec3 uHigh;
 uniform vec3 uNebA;
 uniform vec3 uNebB;
+uniform vec3 uNebC;
+uniform vec3 uNebW;
+uniform vec3 uDuskGlow;
+uniform vec2 uLight;
+uniform vec3 uSun;
+uniform vec3 uGiant;
+uniform vec3 uGiantA;
+uniform vec3 uGiantB;
+uniform vec3 uRing;
+uniform vec3 uGalaxy;
+uniform vec3 uGalaxyCore;
+uniform vec4 uMeteor;
+uniform vec3 uMeteorT;
+uniform vec4 uShip;
+uniform vec3 uShipT;
+uniform vec3 uShipHull;
+uniform vec3 uShipGlow;
 varying vec3 vLocal;
 varying vec3 vWorld;
 varying vec3 vView;
 ${noise}
-float layer(vec3 d, float scale, float density, float fade) {
+float layer(vec3 d, float scale, float density, float fade, out float hue) {
   vec3 p = d * scale;
   vec3 id = floor(p);
   float h = hash3(id);
+  hue = hash3(id + 2.7);
   if (h > density) return 0.0;
   vec3 s = normalize(id + 0.15 + 0.7 * hash33(id)) * scale;
   float px = max(max(length(dFdx(p)), length(dFdy(p))), 1e-5);
   float r = length(p - s) / px;
   float b = 0.35 + 0.65 * pow(hash3(id + 5.3), 3.0);
-  float tw = 0.8 + 0.2 * sin(uTime * (0.7 + h * 2.3) + h * 40.0);
+  float tw = 0.74 + 0.26 * sin(uTime * (0.45 + h * 1.6) + h * 40.0);
   return exp(-r * r * 1.3) * b * tw * (1.0 - smoothstep(fade * 0.5, fade, px));
+}
+vec3 frame(vec3 c, out vec3 e2) {
+  vec3 e1 = normalize(cross(vec3(0.0, 1.0, 0.0), c));
+  e2 = cross(c, e1);
+  return e1;
+}
+vec3 giant(vec3 d, vec3 col, float px) {
+  if (dot(d, uGiant) < ${GIANT.cone.toFixed(4)}) return col;
+  vec3 e2;
+  vec3 e1 = frame(uGiant, e2);
+  vec2 q = vec2(dot(d, e1), dot(d, e2)) / ${GIANT.radius.toFixed(4)};
+  vec2 t = vec2(${Math.cos(GIANT.tilt).toFixed(4)} * q.x + ${Math.sin(GIANT.tilt).toFixed(4)} * q.y, ${(-Math.sin(GIANT.tilt)).toFixed(4)} * q.x + ${Math.cos(GIANT.tilt).toFixed(4)} * q.y);
+  float aa = px / ${GIANT.radius.toFixed(4)} * 1.5 + 0.004;
+  float rr = length(vec2(t.x, t.y / ${GIANT.squash.toFixed(3)}));
+  float ring = smoothstep(${GIANT.ring[0].toFixed(2)}, ${GIANT.ring[0].toFixed(2)} + aa * 4.0, rr) * (1.0 - smoothstep(${GIANT.ring[1].toFixed(2)} - aa * 4.0, ${GIANT.ring[1].toFixed(2)}, rr));
+  ring *= (0.62 + 0.38 * sin(rr * 41.0)) * (1.0 - 0.8 * smoothstep(1.76, 1.79, rr) * (1.0 - smoothstep(1.84, 1.87, rr)));
+  float r2 = dot(q, q);
+  float nz = sqrt(max(0.0, 1.0 - r2));
+  vec3 n = e1 * q.x + e2 * q.y - uGiant * nz;
+  float lam = clamp(dot(n, uSun), 0.0, 1.0);
+  float lat = t.y + 0.05 * sin(t.x * 4.0 + t.y * 9.0);
+  vec3 surf = mix(uGiantA, uGiantB, 0.5 + 0.5 * sin(lat * 10.0 + 1.4 * sin(lat * 3.1)));
+  vec3 body = surf * (0.03 + 0.97 * pow(lam, 0.85)) + uGiantB * 0.08 * pow(1.0 - nz, 3.0);
+  float disc = 1.0 - smoothstep(1.0 - aa, 1.0, sqrt(r2));
+  vec3 ringPoint = uGiant + (e1 * q.x + e2 * q.y) * ${GIANT.radius.toFixed(4)};
+  float ringLit = 0.25 + 0.75 * clamp(dot(normalize(e1 * t.x + e2 * t.y), uSun) * 0.5 + 0.5, 0.0, 1.0);
+  vec3 ringCol = uRing * ringLit;
+  float front = step(t.y, 0.0);
+  col = mix(col, ringCol, ring * (1.0 - front) * 0.8);
+  col = mix(col, body, disc);
+  return mix(col, ringCol, ring * front * 0.8);
+}
+vec3 galaxy(vec3 d, vec3 col) {
+  if (dot(d, uGalaxy) < ${GALAXY.cone.toFixed(4)}) return col;
+  vec3 e2;
+  vec3 e1 = frame(uGalaxy, e2);
+  vec2 q = vec2(dot(d, e1), dot(d, e2)) / ${GALAXY.radius.toFixed(4)};
+  vec2 t = vec2(0.8 * q.x + 0.6 * q.y, (-0.6 * q.x + 0.8 * q.y) / ${GALAXY.squash.toFixed(3)});
+  float r = length(t);
+  float arms = 0.5 + 0.5 * cos(2.0 * atan(t.y, t.x) - 5.5 * log(r + 0.06));
+  float g = exp(-r * r * 2.4) * (0.25 + 0.75 * arms * smoothstep(0.04, 0.35, r)) * 0.55;
+  float core = exp(-r * r * 40.0);
+  return col + mix(uNebA * 1.6 + uNebB * 0.6, uGalaxyCore, core) * (g + core * 0.9) * ${GALAXY.gain.toFixed(2)};
 }
 void main() {
   vec3 d = normalize(vLocal);
-  vec3 col = mix(uDeep, uHigh, smoothstep(-0.9, 0.6, d.y));
+  float px = max(length(fwidth(d)), 1e-5);
+  float day = uLight.x;
+  float dusk = uLight.y;
+  vec3 col = mix(uDeep, uHigh, smoothstep(-0.9, 0.6, d.y)) * (1.0 + 0.25 * day);
   vec3 bandN = normalize(vec3(-0.3, 0.9, -0.32));
   float band = exp(-pow(dot(d, bandN) * 2.6, 2.0));
+  float wash = exp(-pow((d.y + 0.36) * 3.2, 2.0));
   float n1 = fbm3(d * 2.2 + vec3(3.0, 1.0, 7.0));
   float n2 = fbm3(d * 4.1 + vec3(9.0, 4.0, 2.0));
-  col += uNebA * pow(n1, 3.0) * band * 2.6 + uNebB * pow(n2, 3.2) * band * 2.0;
-  float stars = layer(d, 60.0, 0.3, 0.6) * 2.3 + layer(d, 150.0, 0.22, 0.45) * 1.3 + layer(d, 320.0, 0.16, 0.3) * 0.8;
-  col += vec3(0.88, 0.93, 1.0) * stars;
+  float glow = band * 1.0 + wash * 0.55;
+  col += (uNebA * uNebW.x * pow(n1, 3.0) * 2.6 + uNebB * uNebW.y * pow(n2, 3.2) * 2.0 + uNebC * uNebW.z * pow(n1 * n2 * 1.7, 2.6) * 1.6) * glow;
+  col += uDuskGlow * dusk * wash * (0.35 + 0.65 * n2);
+  float hA;
+  float hB;
+  float hC;
+  float sA = layer(d, 60.0, 0.3, 0.6, hA);
+  float sB = layer(d, 150.0, 0.22, 0.45, hB);
+  float sC = layer(d, 320.0, 0.16, 0.3, hC);
+  vec3 tintA = hA < 0.12 ? vec3(0.86, 0.8, 1.0) : hA < 0.2 ? vec3(0.78, 0.96, 1.0) : vec3(0.9, 0.94, 1.0);
+  col += (tintA * sA * 2.3 + vec3(0.88, 0.93, 1.0) * (sB * 1.3 + sC * 0.8)) * (1.0 - 0.3 * day);
+  col = galaxy(d, col);
+  col = giant(d, col, px);
+  if (uMeteor.w > 0.0) {
+    vec3 v = d - uMeteor.xyz;
+    float al = dot(v, uMeteorT);
+    float perp = length(v - uMeteorT * al);
+    float w = max(px * 1.1, ${METEOR.width.toFixed(5)});
+    float trail = step(-${METEOR.tail.toFixed(4)}, al) * step(al, 0.0) * pow(max(1.0 + al / ${METEOR.tail.toFixed(4)}, 0.0), 2.2);
+    col += vec3(0.82, 0.95, 1.0) * (exp(-perp * perp / (w * w)) * trail + exp(-dot(v, v) / (w * w * 3.0)) * 1.4) * uMeteor.w;
+  }
+  if (uShip.w > 0.0) {
+    vec3 v = d - uShip.xyz;
+    float S = max(${SHIP.size.toFixed(5)}, px * 1.25);
+    vec3 side = cross(uShip.xyz, uShipT);
+    float u = dot(v, uShipT) / S;
+    float h = dot(v, side) / S;
+    float hull = step(abs(u), 2.4) * step(abs(h), 0.55) + step(abs(u + 0.4), 1.0) * step(abs(h), 1.25);
+    col = mix(col, uShipHull * (0.35 + 0.65 * step(0.0, h)), min(hull, 1.0) * uShip.w);
+    float eng = exp(-((u + 2.9) * (u + 2.9) + h * h * 5.0) * 1.6);
+    float trail = step(u, -2.9) * exp(-h * h * 9.0) * exp(min(u + 2.9, 0.0) * 0.3) * 0.25;
+    float strobe = step(0.93, fract(uTime * 0.7)) * exp(-((u - 2.6) * (u - 2.6) + h * h) * 3.0);
+    col += (uShipGlow * (eng * 1.3 + trail) + vec3(1.0, 0.96, 0.9) * strobe * 1.6) * uShip.w;
+  }
   gl_FragColor = vec4(col, 1.0);
   ${finish}
 }
@@ -302,13 +430,14 @@ export function maskGeometry(openings: Opening[], wallT: number): THREE.BufferGe
   return g;
 }
 
-export type SkyLook = { land: THREE.Color; landHigh: THREE.Color; snow: number; sunTurn: number };
+export type SkyLook = { land: THREE.Color; landHigh: THREE.Color; snow: number; sunTurn: number; day: number; dusk: number; nebula: THREE.Vector3 };
 
 const LANDS = SEASONS.map((s) => ({ land: new THREE.Color(PLANET_SEASONS[s].land), high: new THREE.Color(PLANET_SEASONS[s].high), snow: PLANET_SEASONS[s].snow }));
 
-export function planetLook(mix: SeasonMix, turn: number, out: SkyLook = { land: new THREE.Color(), landHigh: new THREE.Color(), snow: 0, sunTurn: 0 }): SkyLook {
+export function planetLook(mix: SeasonMix, turn: number, out: SkyLook = { land: new THREE.Color(), landHigh: new THREE.Color(), snow: 0, sunTurn: 0, day: 1, dusk: 0, nebula: new THREE.Vector3() }, light: { daylight: number; dusk: number } = { daylight: 1, dusk: 0 }): SkyLook {
   out.land.setRGB(0, 0, 0);
   out.landHigh.setRGB(0, 0, 0);
+  out.nebula.set(0, 0, 0);
   out.snow = 0;
   SEASONS.forEach((s, i) => {
     const w = mix[s];
@@ -319,12 +448,33 @@ export function planetLook(mix: SeasonMix, turn: number, out: SkyLook = { land: 
     out.landHigh.g += LANDS[i].high.g * w;
     out.landHigh.b += LANDS[i].high.b * w;
     out.snow += LANDS[i].snow * w;
+    out.nebula.x += NEBULA_SEASONS[s].violet * w;
+    out.nebula.y += NEBULA_SEASONS[s].cyan * w;
+    out.nebula.z += NEBULA_SEASONS[s].pink * w;
   });
   out.sunTurn = turn;
+  out.day = light.daylight;
+  out.dusk = light.dusk;
   return out;
 }
 
 export const SUN_AXIS = new THREE.Vector3().crossVectors(SUN, new THREE.Vector3(0, 1, 0)).normalize();
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export const LANE_MIN = 2;
+
+export function eventLanes(openings: Opening[]): THREE.Vector3[] {
+  const view = ISO.clone().negate();
+  return openings
+    .filter((o) => o.b - o.a >= LANE_MIN)
+    .map((o) => {
+      const a = (o.a + o.b) / 2;
+      const y = (o.y0 + o.y1) / 2;
+      const p = o.side === "top" ? new THREE.Vector3(a, y, bounds[1]) : new THREE.Vector3(bounds[0], y, a);
+      return sampleSky(p, view, 0).direction;
+    });
+}
 
 export type Space = {
   group: THREE.Group;
@@ -362,7 +512,40 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
   const land = { value: resting.land.clone() };
   const landHigh = { value: resting.landHigh.clone() };
   const snow = { value: resting.snow };
-  const starMat = shader(skyFragment, { uTime: time, uDeep: { value: C.deep }, uHigh: { value: C.high }, uNebA: { value: C.nebulaA }, uNebB: { value: C.nebulaB } }, { side: THREE.BackSide, depthWrite: false });
+  const nebula = { value: resting.nebula.clone() };
+  const light = { value: new THREE.Vector2(1, 0) };
+  const meteor = { value: new THREE.Vector4() };
+  const meteorT = { value: new THREE.Vector3() };
+  const ship = { value: new THREE.Vector4() };
+  const shipT = { value: new THREE.Vector3() };
+  const starMat = shader(
+    skyFragment,
+    {
+      uTime: time,
+      uDeep: { value: C.deep },
+      uHigh: { value: C.high },
+      uNebA: { value: C.nebulaA },
+      uNebB: { value: C.nebulaB },
+      uNebC: { value: C.nebulaC },
+      uNebW: nebula,
+      uDuskGlow: { value: C.duskGlow },
+      uLight: light,
+      uSun: sun,
+      uGiant: { value: GIANT.at.clone() },
+      uGiantA: { value: C.giantA },
+      uGiantB: { value: C.giantB },
+      uRing: { value: C.ring },
+      uGalaxy: { value: GALAXY.at.clone() },
+      uGalaxyCore: { value: C.galaxyCore },
+      uMeteor: meteor,
+      uMeteorT: meteorT,
+      uShip: ship,
+      uShipT: shipT,
+      uShipHull: { value: C.shipHull },
+      uShipGlow: { value: C.shipGlow },
+    },
+    { side: THREE.BackSide, depthWrite: false },
+  );
   const stars = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS, 64, 32), starMat);
   stars.name = "space.stars";
   stars.renderOrder = MASK_ORDER + 1;
@@ -394,6 +577,23 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
   moon.renderOrder = MASK_ORDER + 3;
   sky.add(moon);
 
+  const lanes = eventLanes(openings);
+  const head = new THREE.Vector3();
+  const along = new THREE.Vector3();
+  const place = (kind: typeof METEOR | typeof SHIP, e: SkyEvent | null, salt: number, out: THREE.Vector4, dir: THREE.Vector3, alpha: number, t: number) => {
+    if (!e || !lanes.length) {
+      out.w = 0;
+      return;
+    }
+    const lane = lanes[Math.floor(hash1(e.k * 3 + salt) * lanes.length) % lanes.length];
+    const angle = skyAngle(t, false);
+    const way = hash1(e.k * 5 + salt) < 0.5 ? -1 : 1;
+    along.crossVectors(UP, lane).normalize().multiplyScalar(way).addScaledVector(UP, -kind.slant).normalize().applyAxisAngle(UP, -angle);
+    head.copy(lane).applyAxisAngle(UP, -angle).addScaledVector(along, kind.travel * (e.progress - 0.5)).normalize();
+    dir.copy(along);
+    out.set(head.x, head.y, head.z, alpha);
+  };
+
   return {
     group,
     sky,
@@ -401,10 +601,16 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
     update(t) {
       time.value = reducedMotion ? 0 : t;
       sky.rotation.y = skyAngle(t, reducedMotion);
+      const m = skyEvent(METEOR, t, reducedMotion, 1);
+      place(METEOR, m, 1, meteor.value, meteorT.value, m ? Math.pow(Math.sin(Math.PI * m.progress), 0.7) * 1.2 : 0, t);
+      const s = skyEvent(SHIP, t, reducedMotion, 7);
+      place(SHIP, s, 7, ship.value, shipT.value, s ? Math.min(1, s.progress / SHIP.fade, (1 - s.progress) / SHIP.fade) : 0, t);
     },
     setSky(look) {
       land.value.copy(look.land);
       landHigh.value.copy(look.landHigh);
+      nebula.value.copy(look.nebula);
+      light.value.set(look.day, look.dusk);
       snow.value = look.snow;
       sun.value.copy(SUN).applyAxisAngle(SUN_AXIS, look.sunTurn);
     },

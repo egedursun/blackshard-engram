@@ -5,6 +5,7 @@ import type { SkillHost } from "../skill3d/host";
 import { gradient } from "../../../scene/aim-canvas";
 import { TINTABLE } from "../../../scene/theme";
 import { disc, flatten, instanced, lights, type Pool } from "./common";
+import { facets } from "../../../items/facet";
 import { arrow } from "./props/arrow";
 import { createBow, type BowRig } from "./props/bow";
 import { bowHand } from "./props/hand";
@@ -30,7 +31,7 @@ export type BowFrame = {
   fov?: number;
 };
 
-export type ArcheryScene = { draw(f: BowFrame): void; dispose(): void; faceAt(x: number, y: number): THREE.Vector3 };
+export type ArcheryScene = { draw(f: BowFrame): void; dispose(): void; faceAt(x: number, y: number): THREE.Vector3; faceInto(out: THREE.Vector3, x: number, y: number): THREE.Vector3 };
 
 const FACE = [
   { r: 1.0, c: "faceWhite" },
@@ -40,7 +41,7 @@ const FACE = [
   { r: 0.2, c: "faceGold" },
 ] as const;
 
-function range(): { still: THREE.Group; shade: THREE.Group } {
+export function range(): { still: THREE.Group; shade: THREE.Group } {
   const g = new THREE.Group();
   const caster = new THREE.Group();
   const far = -B.distance;
@@ -65,9 +66,9 @@ function range(): { still: THREE.Group; shade: THREE.Group } {
     tgt.position.set(x, B.centre, far);
     tgt.rotation.x = -B.tilt;
     put(tgt, G.bev(1.32, 1.32, 0.32, 0.03), boss, [0, 0, -0.16]);
-    for (let k = -2; k <= 2; k++) put(tgt, G.box(1.33, 0.012, 0.33), bossDeep, [0, k * 0.26, -0.16], { shadow: false });
+    for (let k = -2; k <= 2; k++) put(tgt, G.box(1.33, 0.012, B.band), bossDeep, [0, k * 0.26, B.band / 2], { shadow: false });
     caster.add(tgt);
-    for (const s of [-1, 1]) put(caster, G.bev(0.07, 1.25, 0.07), wood, [x + s * 0.55, 0.6, far + 0.05], { rot: [-B.tilt, 0, 0] });
+    for (const s of [-1, 1]) put(caster, G.bev(0.07, 1.25, 0.07), wood, [x + s * 0.55, 0.6, far - 0.16], { rot: [-B.tilt, 0, 0] });
     put(caster, G.bev(0.07, 1.7, 0.07), wood, [x, 0.8, far - 0.75], { rot: [0.45, 0, 0] });
     put(g, G.bev(0.04, 1.05, 0.04), mat(T.pole, { rough: 0.4, metal: 0.4 }), [x + 0.58, B.centre + 1.05, far - 0.25]);
     put(g, G.bev(0.38, 0.16, 0.03), paint, [x, 0.35, far + 0.15]);
@@ -95,25 +96,61 @@ function range(): { still: THREE.Group; shade: THREE.Group } {
   const roof = mat(T.shelterRoof, { rough: 0.6 });
   for (const x of [-9, -3, 3, 9]) for (const z of [5.2, 9.5]) put(g, G.bev(0.08, 2.6, 0.08), M.steel(), [x, 1.3, z]);
   put(g, G.bev(19, 0.12, 4.8, 0.03), roof, [0, 2.66, 7.35], { rot: [-0.06, 0, 0] });
-  put(g, G.bev(19, 0.5, 0.06), tent, [0, 2.4, 5.0]);
+  put(g, G.bev(18.96, 0.5, 0.06), tent, [0, 2.4, 5.0]);
   return { still: flatten(g, "range"), shade: flatten(caster, "range.bosses", { shadow: true }) };
 }
 
-function faces(): THREE.Group {
+function zone(r: number): (typeof FACE)[number]["c"] {
+  let c: (typeof FACE)[number]["c"] = FACE[0].c;
+  for (const ring of FACE) if (r <= ring.r + 1e-9) c = ring.c;
+  return c;
+}
+
+function rim(r: number, depth: number): THREE.BufferGeometry {
+  const n = facets(72);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const at = (t: number, z: number) => [r * Math.sin(t), r * Math.cos(t), z];
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n;
+    const b = (Math.PI * 2 * (i + 1)) / n;
+    const m = (a + b) / 2;
+    const out = [Math.sin(m), Math.cos(m), 0];
+    for (const v of [at(a, 0), at(b, 0), at(b, depth), at(a, 0), at(b, depth), at(a, depth)]) {
+      pos.push(...v);
+      nor.push(...out);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+
+export function faces(): THREE.Group {
   const g = new THREE.Group();
   const half = B.face / 2;
+  const lw = B.faceLine;
+  const paint = (c: (typeof FACE)[number]["c"]) => mat(T[c], { rough: 0.85 });
+  const tone = { faceWhite: paint("faceWhite"), faceBlack: paint("faceBlack"), faceBlue: paint("faceBlue"), faceRed: paint("faceRed"), faceGold: paint("faceGold") };
+  const line = mat(T.faceBlack, { rough: 0.8 });
+  const lineLight = mat(T.faceWhite, { rough: 0.8 });
+  const bounds = [0.05, ...Array.from({ length: 9 }, (_, k) => (k + 1) / 10)];
   for (const x of B.lanes) {
     const f = new THREE.Group();
-    f.position.set(x, B.centre, -B.distance + 0.002);
+    f.position.set(x, B.centre, -B.distance);
     f.rotation.x = -B.tilt;
-    FACE.forEach((ring, i) => {
-      const r0 = (FACE[i + 1]?.r ?? 0) * half;
-      put(f, disc(r0, ring.r * half, 72), mat(T[ring.c], { rough: 0.85 }), [0, 0, 0.003], { shadow: false });
-    });
-    const line = mat(T.faceBlack, { rough: 0.8 });
-    const lineLight = mat(T.faceWhite, { rough: 0.8 });
-    for (let k = 1; k <= 10; k++) put(f, G.torus((k / 10) * half, 0.0016, 72), k === 3 || k === 4 ? lineLight : line, [0, 0, 0.004], { shadow: false });
-    put(f, G.torus(0.05 * half, 0.0012, 48), line, [0, 0, 0.004], { shadow: false });
+    let r = 0;
+    for (const b of bounds) {
+      const edge = b * half;
+      put(f, disc(r, edge - lw / 2, 72), tone[zone((r / half + b) / 2)], [0, 0, B.faceLift], { shadow: false });
+      const inBlack = zone(b - 0.01) === "faceBlack" && zone(b + 0.01) === "faceBlack";
+      put(f, disc(edge - lw / 2, edge + lw / 2, 72), inBlack ? lineLight : line, [0, 0, B.faceLift], { shadow: false });
+      r = edge + lw / 2;
+    }
+    put(f, disc(r, half - lw, 72), tone[zone(0.95)], [0, 0, B.faceLift], { shadow: false });
+    put(f, disc(half - lw, half, 72), line, [0, 0, B.faceLift], { shadow: false });
+    put(f, rim(half, B.faceLift), tone.faceWhite, [0, 0, 0], { shadow: false });
     g.add(f);
   }
   return flatten(g, "faces");
@@ -235,7 +272,7 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
   archer.rig.root.traverse((o) => (o.castShadow = false));
   scene.add(archer.rig.root);
   const tilt = new THREE.Euler(-B.tilt, 0, 0);
-  const faceAt = (x: number, y: number) => new THREE.Vector3(x / 100, y / 100, 0.01).applyEuler(tilt).add(new THREE.Vector3(0, B.centre, -B.distance));
+  const faceAt = (x: number, y: number) => new THREE.Vector3(x / 100, y / 100, B.faceLift).applyEuler(tilt).add(new THREE.Vector3(0, B.centre, -B.distance));
   const eye = new THREE.Vector3(...B.eye);
   const full = viewBow.nock();
   viewBow.set(1);
@@ -272,7 +309,7 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
     camera.lookAt(at);
   };
   const centre = new THREE.Vector3(0, B.centre, -B.distance);
-  const faceInto = (out: THREE.Vector3, x: number, y: number) => out.set(x / 100, y / 100, 0.01).applyEuler(tilt).add(centre);
+  const faceInto = (out: THREE.Vector3, x: number, y: number) => out.set(x / 100, y / 100, B.faceLift).applyEuler(tilt).add(centre);
   const launch = eye.clone();
   const eyeDown = new THREE.Vector3(0, -0.09, 0);
   const overEye = new THREE.Vector3(...B.over.eye);
@@ -290,6 +327,7 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
   const back = new THREE.Vector3();
   return {
     faceAt,
+    faceInto,
     draw(f) {
       const engram = f.view === "engram" || (f.flying?.from === "engram" && f.view !== "close" && f.view !== "chase");
       archer.rig.root.visible = engram || (f.view === "chase" && f.flying?.from === "engram");
@@ -307,7 +345,7 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
       } else if (f.view === "engram") look3(overEye, overLook, B.over.fov);
       else if (f.view === "close") {
         faceInto(lookAt, ...(f.focus ?? [0, 0]));
-        look3(camAt.set(lookAt.x + B.close.side, lookAt.y + B.close.up, lookAt.z + B.close.distance), lookAt, B.close.fov);
+        look3(camAt.set(lookAt.x + B.close.side, lookAt.y + B.close.up, lookAt.z + B.close.distance), lookAt, f.fov ?? B.close.fov);
       }
       if (f.archer) {
         archer.set(f.archer.raise, f.archer.draw);
