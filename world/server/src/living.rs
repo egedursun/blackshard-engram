@@ -250,7 +250,12 @@ pub fn robot_chores(args: &Value) -> Vec<life::Kind> {
                 .filter(|item| robot_of(item) == Ok(true))
                 .filter_map(|item| item.get("type").and_then(Value::as_str).and_then(life::kind))
                 .filter(|k| life::is_chore(k.name))
-                .collect()
+                .fold(Vec::new(), |mut all: Vec<life::Kind>, k| {
+                    if !all.iter().any(|a| a.name == k.name) {
+                        all.push(k);
+                    }
+                    all
+                })
         })
         .unwrap_or_default()
 }
@@ -461,12 +466,21 @@ impl App {
                     happened: true,
                     done: true,
                     worked: None,
+                    began: false,
+                }),
+                LifeWrite::Began(chore) => Some(crate::chores::Event {
+                    activity: chore,
+                    happened: false,
+                    done: false,
+                    worked: None,
+                    began: true,
                 }),
                 LifeWrite::Worked { chore, ms } => Some(crate::chores::Event {
                     activity: chore,
                     happened: false,
                     done: false,
                     worked: Some(*ms),
+                    began: false,
                 }),
                 _ => None,
             })
@@ -480,7 +494,7 @@ impl App {
                     LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
                     LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
-                    LifeWrite::Chore(_) | LifeWrite::Worked { .. } => Ok(()),
+                    LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
                 }?;
             }
             let view = crate::chores::apply(&tx, world, &chores, self.chores_now())?;
@@ -803,9 +817,6 @@ impl App {
         let source = job.kind.as_str();
         let (outcomes, stopped, cut, values, sent) = self.with_stage(world, |st, out| {
             let now = now_ms();
-            if st.idle_robots(now) < robots.len() {
-                return Err(Code::LiveNoRobot);
-            }
             let ask = Ask {
                 job: &job.id,
                 source,
@@ -816,22 +827,36 @@ impl App {
                 holder: holder.as_deref(),
                 hold,
             };
+            let fresh = robots.iter().filter(|k| !st.chore_taken(k.name)).count();
+            if st.idle_robots(now) < fresh {
+                return Err(Code::LiveNoRobot);
+            }
             let (o, s, c) = st.life_request(&ask, now, out);
-            let sent: Vec<(&'static str, Option<crate::chores::Work>)> = robots
+            let sent: Vec<(&'static str, Option<crate::chores::Work>, bool)> = robots
                 .iter()
-                .filter_map(|k| {
+                .map(|k| {
+                    if st.chore_taken(k.name) {
+                        return (k.name, st.chore_work(k.name), false);
+                    }
                     let work = st.chore_work(k.name);
-                    let aid = st.robot_chore(*k, now, hold, out)?;
-                    st.errand_by(&aid, &job.id, source, out);
-                    Some((k.name, work))
+                    match st.robot_chore(*k, now, hold, out) {
+                        Some(aid) => {
+                            st.errand_by(&aid, &job.id, source, out);
+                            (k.name, work, true)
+                        }
+                        None => (k.name, work, false),
+                    }
                 })
                 .collect();
             Ok((o, s, c, st.life_values(now), sent))
         })?;
         let lang = self.lang(connection_id);
         let mut rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
-        rows.extend(sent.iter().map(|(k, work)| {
-            let mut row = json!({ "type": k, "affects": life::affects(k), "robot": true, "started": true });
+        rows.extend(sent.iter().map(|(k, work, started)| {
+            let mut row = json!({ "type": k, "affects": life::affects(k), "robot": true, "started": started });
+            if !started {
+                row["already"] = json!(true);
+            }
             if let Some(w) = work {
                 work_json(&mut row, w, k, lang);
             }

@@ -99,6 +99,7 @@ pub enum LifeWrite {
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
     Chore(&'static str),
+    Began(&'static str),
     Worked { chore: &'static str, ms: u64 },
     Errand(Box<super::chores::ErrandRow>),
     Look(Box<crate::wardrobe::Look>),
@@ -110,6 +111,7 @@ pub struct Life {
     pub errands: Vec<super::chores::RobotChore>,
     pub worked: crate::chores::Worked,
     pub kept: crate::chores::Worked,
+    pub credit_until: Option<i64>,
     pub loaded: bool,
     pub world: i64,
     pub open: bool,
@@ -1214,6 +1216,9 @@ impl Stage {
         };
         let end = at + self.duration_from(act.kind, act.planned_ms, value);
         act.phase = Phase::Running { start: at, end };
+        if act.kind.class == Class::Chore {
+            out.life.push(LifeWrite::Began(act.kind.name));
+        }
         act.begin_value = value;
         let read_at = self.lnow(at);
         if let Some(r) = act.book.as_mut() {
@@ -1253,8 +1258,9 @@ impl Stage {
                 job: None,
                 copy: None,
                 seat: None,
+                item: act.copy.map(|c| c.id.as_str()),
                 start: at,
-                first_end: at + self.rules.pace_permille as i64 * timing.first_ms / 1000,
+                first_end: end,
                 exit_ms: self.rules.pace_permille as i64 * timing.exit_ms / 1000,
                 ended: false,
                 ended_at: None,
@@ -1426,7 +1432,7 @@ impl Stage {
                 }
                 self.cut(AGENT, now, out);
                 self.play(AGENT, IDLE, None, None, now, out);
-                self.chore_cut(act.kind.name, now - start, out);
+                self.chore_cut(act.kind.name, start, now, out);
                 self.tell_ended(&act, LifeStatus::Cut, now, self.life.free_at, gained, by.map(str::to_string), out);
             }
             _ => {
@@ -1863,6 +1869,9 @@ impl Stage {
         let mut ids = Vec::new();
         let mut fronts = Vec::new();
         for r in asked {
+            if r.kind.class == Class::Chore {
+                self.errand_recall(r.kind.name, now, out);
+            }
             let variant = match r.variant {
                 Some(v) => Some(v),
                 None => self.random_variant(r.kind, now),
@@ -2008,6 +2017,7 @@ impl Stage {
         self.life.needs.rebase(needs_at, &rates, &rules);
         self.life.open = false;
         self.life.seen = walk;
+        self.life.credit_until = Some(now.min(needs_at - self.life.skew));
         self.life_cut(now, None, Reason::Closed, out);
         self.life_cancel_queue(now, Reason::Closed, out);
         self.life.awaited_by = None;
@@ -2017,6 +2027,7 @@ impl Stage {
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
         self.robots_close(walk, now, out);
+        self.life.credit_until = None;
         let Some(home) = self.actors.get(AGENT).map(|a| a.home) else { return };
         let start = if walk {
             let from = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(home);
@@ -2087,7 +2098,6 @@ impl Stage {
         }
         self.life.skew = t.skew;
         self.life.offset_ms = t.offset_ms;
-        self.errands_tick(t.now, t.visible, out);
         let lnow = self.lnow(t.now);
         self.life.seen = t.hold;
         if let Some(last) = self.life.last_tick {
@@ -2095,6 +2105,7 @@ impl Stage {
                 self.life_close(t.now, last, false, out);
             }
         }
+        self.errands_tick(t.now, t.visible, out);
         if self.life.open && !t.open {
             self.life_close(t.now, lnow, !t.alive && t.visible, out);
         }
