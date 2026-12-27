@@ -1555,7 +1555,7 @@ impl Stage {
         }
     }
 
-    pub(super) fn life_gate(&mut self, now: i64, out: &mut Out) -> Option<Next> {
+    pub(super) fn life_gate(&mut self, now: i64, hold: bool, out: &mut Out) -> Option<Next> {
         if !self.life.loaded || !self.life.open {
             return None;
         }
@@ -1568,6 +1568,8 @@ impl Stage {
             let mine = act.by_job.as_deref() == Some(job.as_str());
             if act.engine || (!mine && !act.kind.short) {
                 self.life_cut(now, Some(&job), Reason::Cut, out);
+            } else if !hold {
+                return None;
             } else if !mine || act.seq < seq {
                 return Some(match act.phase {
                     Phase::Walking { arrive } => Next::Sleep(arrive, wake),
@@ -1575,6 +1577,9 @@ impl Stage {
                     Phase::Planned => Next::Wait(wake),
                 });
             }
+        }
+        if !hold {
+            return None;
         }
         let waiting = self
             .life
@@ -2789,7 +2794,7 @@ mod tests {
                     reply: None,
                     phase: crate::body::Phase::Waiting,
                 });
-                st.life_gate(now, out);
+                st.life_gate(now, true, out);
                 st.actors.get_mut(AGENT).unwrap().steps.clear();
             }),
         ];

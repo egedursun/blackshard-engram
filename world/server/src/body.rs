@@ -980,8 +980,8 @@ impl Stage {
             return next;
         }
         loop {
-            if aid == AGENT && hold {
-                if let Some(next) = self.life_gate(now, out) {
+            if aid == AGENT {
+                if let Some(next) = self.life_gate(now, hold, out) {
                     return next;
                 }
             }
