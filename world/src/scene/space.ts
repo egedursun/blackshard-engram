@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { houseBounds, type Side } from "../house";
-import { SKY_PERIOD } from "../layout";
+import { SKY_PERIOD, WINDOW_HEAD, WINDOW_SILL } from "../layout";
 import { BRAND, GEM, NEBULA_SEASONS, PLANET_SEASONS } from "./theme";
 import { ISO } from "./camera";
 import type { SeasonMix } from "../protocol";
@@ -45,11 +45,51 @@ export const SKY_COLORS = {
   shipGlow: tone(BRAND.cyan, 1.1),
 };
 
-const skyDir = (az: number, el: number) => new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 const DEG = Math.PI / 180;
 
-export const GIANT = { at: skyDir(78 * DEG, -24.6 * DEG), radius: 0.0105, tilt: 0.32, squash: 0.26, ring: [1.38, 2.2] as const, cone: Math.cos(0.0105 * 2.4) };
-export const GALAXY = { at: skyDir(168 * DEG, -20.6 * DEG), radius: 0.03, squash: 0.42, gain: 0.9, cone: Math.cos(0.03 * 2.3) };
+export const BAND = { from: -150 * DEG, step: 7.5 * DEG, count: 32, half: 0.0112, rise: 0.62 };
+export const BODIES = { count: 90, jitter: 0.1, lift: 0.35, size: [0.55, 0.9] as const, galaxy: 1.25, seed: 20261227, ring: [1.38, 2.2] as const, squash: 0.27 };
+export const PLANET_KINDS = ["rock", "ice", "giant", "moon", "rose"] as const;
+export const BODY_CELL = (Math.PI * 2) / BODIES.count;
+
+export type Body = { az: number; lift: number; size: number; kind: number; galaxy: boolean; tilt: number };
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+export function skyBodies(): Body[] {
+  const r = seeded(BODIES.seed);
+  const kinds = [2, 0, 1, 3, 4, 2, 1, 0, 4, 3, 2, 1];
+  let planet = 0;
+  return Array.from({ length: BODIES.count }, (_, i) => {
+    const galaxy = i % 2 === 1;
+    const kind = galaxy ? 0 : kinds[planet++ % kinds.length];
+    return {
+      az: -Math.PI + (i + 0.5 + (r() - 0.5) * 2 * BODIES.jitter) * BODY_CELL,
+      lift: (r() - 0.5) * 2 * BODIES.lift,
+      size: BODIES.size[0] + r() * (BODIES.size[1] - BODIES.size[0]),
+      kind,
+      galaxy,
+      tilt: (r() - 0.5) * 1.2,
+    };
+  });
+}
+
+export const PLANET_PALETTE: [THREE.Color, THREE.Color][] = [
+  [tone(BRAND.lavender, 0.5), tone(GEM.iris, 0.42)],
+  [tone(GEM.ice, 0.62), tone(GEM.sea, 0.6)],
+  [SKY_COLORS.giantA, SKY_COLORS.giantB],
+  [SKY_COLORS.moon, tone(BRAND.muted, 0.32)],
+  [tone(BRAND.pink, 0.5), tone(GEM.wine, 0.6)],
+];
+
+export const skyAz = (d: THREE.Vector3) => Math.atan2(d.x, -d.z);
+export const skyEl = (d: THREE.Vector3) => Math.asin(Math.max(-1, Math.min(1, d.y)));
 export const METEOR = { every: 170, last: 1.3, travel: 0.075, slant: 0.3, tail: 0.03, width: 0.00035 };
 export const SHIP = { every: 430, last: 52, travel: 0.14, slant: 0.03, size: 0.0007, fade: 0.1 };
 
@@ -177,12 +217,12 @@ uniform vec3 uNebW;
 uniform vec3 uDuskGlow;
 uniform vec2 uLight;
 uniform vec3 uSun;
-uniform vec3 uGiant;
-uniform vec3 uGiantA;
-uniform vec3 uGiantB;
+uniform vec4 uBand[${BAND.count / 4}];
+uniform vec4 uBodies[${BODIES.count}];
+uniform vec3 uPal[${PLANET_KINDS.length * 2}];
 uniform vec3 uRing;
-uniform vec3 uGalaxy;
 uniform vec3 uGalaxyCore;
+uniform float uSpin;
 uniform vec4 uMeteor;
 uniform vec3 uMeteorT;
 uniform vec4 uShip;
@@ -206,48 +246,73 @@ float layer(vec3 d, float scale, float density, float fade, out float hue) {
   float tw = 0.74 + 0.26 * sin(uTime * (0.45 + h * 1.6) + h * 40.0);
   return exp(-r * r * 1.3) * b * tw * (1.0 - smoothstep(fade * 0.5, fade, px));
 }
-vec3 frame(vec3 c, out vec3 e2) {
-  vec3 e1 = normalize(cross(vec3(0.0, 1.0, 0.0), c));
-  e2 = cross(c, e1);
-  return e1;
+vec3 starTint(float h) {
+  return h < 0.12 ? vec3(0.84, 0.76, 1.0) : h < 0.22 ? vec3(0.7, 0.94, 1.0) : h < 0.3 ? vec3(1.0, 0.78, 0.9) : h < 0.36 ? vec3(1.0, 0.88, 0.7) : vec3(0.9, 0.94, 1.0);
 }
-vec3 giant(vec3 d, vec3 col, float px) {
-  if (dot(d, uGiant) < ${GIANT.cone.toFixed(4)}) return col;
-  vec3 e2;
-  vec3 e1 = frame(uGiant, e2);
-  vec2 q = vec2(dot(d, e1), dot(d, e2)) / ${GIANT.radius.toFixed(4)};
-  vec2 t = vec2(${Math.cos(GIANT.tilt).toFixed(4)} * q.x + ${Math.sin(GIANT.tilt).toFixed(4)} * q.y, ${(-Math.sin(GIANT.tilt)).toFixed(4)} * q.x + ${Math.cos(GIANT.tilt).toFixed(4)} * q.y);
-  float aa = px / ${GIANT.radius.toFixed(4)} * 1.5 + 0.004;
-  float rr = length(vec2(t.x, t.y / ${GIANT.squash.toFixed(3)}));
-  float ring = smoothstep(${GIANT.ring[0].toFixed(2)}, ${GIANT.ring[0].toFixed(2)} + aa * 4.0, rr) * (1.0 - smoothstep(${GIANT.ring[1].toFixed(2)} - aa * 4.0, ${GIANT.ring[1].toFixed(2)}, rr));
-  ring *= (0.62 + 0.38 * sin(rr * 41.0)) * (1.0 - 0.8 * smoothstep(1.76, 1.79, rr) * (1.0 - smoothstep(1.84, 1.87, rr)));
+float bandEl(float azW) {
+  float f = clamp((azW - ${BAND.from.toFixed(5)}) / ${BAND.step.toFixed(5)}, 0.0, ${(BAND.count - 1.001).toFixed(3)});
+  int i = int(f);
+  int j = i + 1;
+  return mix(uBand[i / 4][i - (i / 4) * 4], uBand[j / 4][j - (j / 4) * 4], f - float(i));
+}
+float wrapPi(float a) {
+  return mod(a + 3.14159265, 6.2831853) - 3.14159265;
+}
+vec3 planet(vec2 q, vec3 c, float az, float el, float kind, float aa, vec3 col) {
   float r2 = dot(q, q);
+  int k = int(kind);
+  vec3 a = uPal[k * 2];
+  vec3 b = uPal[k * 2 + 1];
+  float isGiant = step(1.5, kind) * step(kind, 2.5);
+  vec2 t = vec2(0.95 * q.x + 0.31 * q.y, -0.31 * q.x + 0.95 * q.y);
+  float rr = length(vec2(t.x, t.y / ${BODIES.squash.toFixed(3)}));
+  float ring = isGiant * smoothstep(${BODIES.ring[0].toFixed(2)}, ${BODIES.ring[0].toFixed(2)} + aa * 4.0, rr) * (1.0 - smoothstep(${BODIES.ring[1].toFixed(2)} - aa * 4.0, ${BODIES.ring[1].toFixed(2)}, rr)) * (0.62 + 0.38 * sin(rr * 41.0));
+  vec3 e1 = vec3(cos(az), 0.0, sin(az));
+  vec3 e2 = vec3(-sin(az) * sin(el), cos(el), cos(az) * sin(el));
   float nz = sqrt(max(0.0, 1.0 - r2));
-  vec3 n = e1 * q.x + e2 * q.y - uGiant * nz;
+  vec3 n = e1 * q.x + e2 * q.y - c * nz;
   float lam = clamp(dot(n, uSun), 0.0, 1.0);
   float lat = t.y + 0.05 * sin(t.x * 4.0 + t.y * 9.0);
-  vec3 surf = mix(uGiantA, uGiantB, 0.5 + 0.5 * sin(lat * 10.0 + 1.4 * sin(lat * 3.1)));
-  vec3 body = surf * (0.03 + 0.97 * pow(lam, 0.85)) + uGiantB * 0.08 * pow(1.0 - nz, 3.0);
+  float banded = 0.5 + 0.5 * sin(lat * (kind > 0.5 && kind < 2.5 ? 10.0 : 4.0) + 1.4 * sin(lat * 3.1));
+  float mottle = noise3(n * 5.0 + kind * 7.0);
+  vec3 surf = mix(a, b, kind > 2.5 && kind < 3.5 ? mottle : mix(banded, mottle, step(kind, 0.5) + step(3.5, kind) * 0.5));
+  vec3 lit = surf * (0.16 + 0.84 * pow(lam, 0.85)) + b * 0.22 * pow(1.0 - nz, 2.0);
   float disc = 1.0 - smoothstep(1.0 - aa, 1.0, sqrt(r2));
-  vec3 ringPoint = uGiant + (e1 * q.x + e2 * q.y) * ${GIANT.radius.toFixed(4)};
-  float ringLit = 0.25 + 0.75 * clamp(dot(normalize(e1 * t.x + e2 * t.y), uSun) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 ringCol = uRing * ringLit;
+  vec3 ringCol = uRing * (0.3 + 0.7 * clamp(dot(normalize(e1 * t.x + e2 * t.y), uSun) * 0.5 + 0.5, 0.0, 1.0));
   float front = step(t.y, 0.0);
   col = mix(col, ringCol, ring * (1.0 - front) * 0.8);
-  col = mix(col, body, disc);
+  col = mix(col, lit, disc);
   return mix(col, ringCol, ring * front * 0.8);
 }
-vec3 galaxy(vec3 d, vec3 col) {
-  if (dot(d, uGalaxy) < ${GALAXY.cone.toFixed(4)}) return col;
-  vec3 e2;
-  vec3 e1 = frame(uGalaxy, e2);
-  vec2 q = vec2(dot(d, e1), dot(d, e2)) / ${GALAXY.radius.toFixed(4)};
-  vec2 t = vec2(0.8 * q.x + 0.6 * q.y, (-0.6 * q.x + 0.8 * q.y) / ${GALAXY.squash.toFixed(3)});
+vec3 galaxy(vec2 q, float tilt, vec3 col) {
+  float ct = cos(tilt);
+  float st = sin(tilt);
+  vec2 t = vec2(ct * q.x + st * q.y, (-st * q.x + ct * q.y) / 0.42);
   float r = length(t);
+  if (r > 3.0) return col;
   float arms = 0.5 + 0.5 * cos(2.0 * atan(t.y, t.x) - 5.5 * log(r + 0.06));
-  float g = exp(-r * r * 2.4) * (0.25 + 0.75 * arms * smoothstep(0.04, 0.35, r)) * 0.55;
+  float g = exp(-r * r * 2.4) * (0.3 + 0.7 * arms * smoothstep(0.04, 0.35, r)) * 0.95;
   float core = exp(-r * r * 40.0);
-  return col + mix(uNebA * 1.6 + uNebB * 0.6, uGalaxyCore, core) * (g + core * 0.9) * ${GALAXY.gain.toFixed(2)};
+  return col + mix(uNebA * 2.2 + uNebB * 0.6 + uNebC * 1.0, uGalaxyCore, core) * (g + core * 1.2);
+}
+vec3 bodies(vec3 d, float azL, float el, vec3 col, float px) {
+  float cell = floor((azL + 3.14159265) / ${BODY_CELL.toFixed(6)});
+  for (int k = -1; k <= 1; k++) {
+    float c = mod(cell + float(k) + ${BODIES.count.toFixed(1)}, ${BODIES.count.toFixed(1)});
+    vec4 B = uBodies[int(c)];
+    float elB = bandEl(wrapPi(B.x - uSpin)) + B.y * ${BAND.half.toFixed(5)};
+    float ce = cos(elB);
+    vec2 off = vec2(wrapPi(azL - B.x) * ce, el - elB);
+    if (B.w < 0.0) {
+      col = galaxy(off / max(${(BAND.half * BODIES.galaxy).toFixed(5)} * B.z, px * 11.0), -B.w - 1.0, col);
+      continue;
+    }
+    float r = min(max(${BAND.half.toFixed(5)} * B.z, px * 8.0), ${BAND.half.toFixed(5)});
+    if (dot(off, off) > r * r * 5.0) continue;
+    vec3 cdir = vec3(sin(B.x) * ce, sin(elB), -cos(B.x) * ce);
+    col = planet(off / r, cdir, B.x, elB, B.w, px / r * 1.5 + 0.01, col);
+  }
+  return col;
 }
 void main() {
   vec3 d = normalize(vLocal);
@@ -257,11 +322,17 @@ void main() {
   vec3 col = mix(uDeep, uHigh, smoothstep(-0.9, 0.6, d.y)) * (1.0 + 0.25 * day);
   vec3 bandN = normalize(vec3(-0.3, 0.9, -0.32));
   float band = exp(-pow(dot(d, bandN) * 2.6, 2.0));
-  float wash = exp(-pow((d.y + 0.36) * 3.2, 2.0));
+  float azL = atan(d.x, -d.z);
+  float el = asin(clamp(d.y, -1.0, 1.0));
+  float wash = exp(-pow((el - bandEl(wrapPi(azL - uSpin))) / ${(BAND.half * 2.6).toFixed(5)}, 2.0));
   float n1 = fbm3(d * 2.2 + vec3(3.0, 1.0, 7.0));
   float n2 = fbm3(d * 4.1 + vec3(9.0, 4.0, 2.0));
-  float glow = band * 1.0 + wash * 0.55;
+  float glow = band * 1.0 + wash * 0.3;
   col += (uNebA * uNebW.x * pow(n1, 3.0) * 2.6 + uNebB * uNebW.y * pow(n2, 3.2) * 2.0 + uNebC * uNebW.z * pow(n1 * n2 * 1.7, 2.6) * 1.6) * glow;
+  float c1 = noise3(d * 9.0 + vec3(1.7, 4.2, 0.3));
+  float c2 = noise3(d * 23.0 + vec3(5.0, 1.0, 2.0));
+  float cl = c1 * 0.65 + c2 * 0.35;
+  col += (uNebA * uNebW.x * smoothstep(0.3, 0.85, cl) * 2.4 + uNebB * uNebW.y * smoothstep(0.5, 0.95, c1 * 0.5 + n2 * 0.5) * 0.9 + uNebC * uNebW.z * smoothstep(0.55, 0.95, c2 * 0.6 + n1 * 0.4) * 2.6) * wash;
   col += uDuskGlow * dusk * wash * (0.35 + 0.65 * n2);
   float hA;
   float hB;
@@ -269,10 +340,8 @@ void main() {
   float sA = layer(d, 60.0, 0.3, 0.6, hA);
   float sB = layer(d, 150.0, 0.22, 0.45, hB);
   float sC = layer(d, 320.0, 0.16, 0.3, hC);
-  vec3 tintA = hA < 0.12 ? vec3(0.86, 0.8, 1.0) : hA < 0.2 ? vec3(0.78, 0.96, 1.0) : vec3(0.9, 0.94, 1.0);
-  col += (tintA * sA * 2.3 + vec3(0.88, 0.93, 1.0) * (sB * 1.3 + sC * 0.8)) * (1.0 - 0.3 * day);
-  col = galaxy(d, col);
-  col = giant(d, col, px);
+  col += (starTint(hA) * sA * 2.3 + starTint(hB) * sB * 1.3 + starTint(hC) * sC * 0.8) * (1.0 - 0.3 * day);
+  col = bodies(d, azL, el, col, px);
   if (uMeteor.w > 0.0) {
     vec3 v = d - uMeteor.xyz;
     float al = dot(v, uMeteorT);
@@ -464,6 +533,38 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export const LANE_MIN = 2;
 
+export function skyBand(y = WINDOW_SILL + (WINDOW_HEAD - WINDOW_SILL) * BAND.rise, steps = 240): number[] {
+  const view = ISO.clone().negate();
+  const seen: [number, number][] = [];
+  for (let k = 0; k <= steps; k++) {
+    const f = k / steps;
+    for (const p of [new THREE.Vector3(bounds[0] + (bounds[2] - bounds[0]) * f, y, bounds[1]), new THREE.Vector3(bounds[0], y, bounds[1] + (bounds[3] - bounds[1]) * f)]) {
+      const d = sampleSky(p, view, 0).direction;
+      seen.push([skyAz(d), skyEl(d)]);
+    }
+  }
+  seen.sort((a, b) => a[0] - b[0]);
+  return Array.from({ length: BAND.count }, (_, i) => {
+    const az = BAND.from + i * BAND.step;
+    if (az <= seen[0][0]) return seen[0][1];
+    if (az >= seen[seen.length - 1][0]) return seen[seen.length - 1][1];
+    const k = seen.findIndex((s) => s[0] >= az);
+    const [a0, e0] = seen[k - 1];
+    const [a1, e1] = seen[k];
+    return e0 + ((e1 - e0) * (az - a0)) / Math.max(1e-9, a1 - a0);
+  });
+}
+
+export function bandAt(band: number[], azWorld: number): number {
+  const f = Math.min(Math.max((azWorld - BAND.from) / BAND.step, 0), BAND.count - 1.001);
+  const i = Math.floor(f);
+  return band[i] + (band[i + 1] - band[i]) * (f - i);
+}
+
+function bandUniform(band: number[]): THREE.Vector4[] {
+  return Array.from({ length: band.length / 4 }, (_, i) => new THREE.Vector4(band[i * 4], band[i * 4 + 1], band[i * 4 + 2], band[i * 4 + 3]));
+}
+
 export function eventLanes(openings: Opening[]): THREE.Vector3[] {
   const view = ISO.clone().negate();
   return openings
@@ -514,6 +615,7 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
   const snow = { value: resting.snow };
   const nebula = { value: resting.nebula.clone() };
   const light = { value: new THREE.Vector2(1, 0) };
+  const spin = { value: 0 };
   const meteor = { value: new THREE.Vector4() };
   const meteorT = { value: new THREE.Vector3() };
   const ship = { value: new THREE.Vector4() };
@@ -531,12 +633,12 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
       uDuskGlow: { value: C.duskGlow },
       uLight: light,
       uSun: sun,
-      uGiant: { value: GIANT.at.clone() },
-      uGiantA: { value: C.giantA },
-      uGiantB: { value: C.giantB },
+      uBand: { value: bandUniform(skyBand()) },
+      uBodies: { value: skyBodies().map((b) => new THREE.Vector4(b.az, b.lift, b.size, b.galaxy ? -1 - b.tilt : b.kind)) },
+      uPal: { value: PLANET_PALETTE.flat() },
       uRing: { value: C.ring },
-      uGalaxy: { value: GALAXY.at.clone() },
       uGalaxyCore: { value: C.galaxyCore },
+      uSpin: spin,
       uMeteor: meteor,
       uMeteorT: meteorT,
       uShip: ship,
@@ -601,6 +703,7 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
     update(t) {
       time.value = reducedMotion ? 0 : t;
       sky.rotation.y = skyAngle(t, reducedMotion);
+      spin.value = sky.rotation.y;
       const m = skyEvent(METEOR, t, reducedMotion, 1);
       place(METEOR, m, 1, meteor.value, meteorT.value, m ? Math.pow(Math.sin(Math.PI * m.progress), 0.7) * 1.2 : 0, t);
       const s = skyEvent(SHIP, t, reducedMotion, 7);
