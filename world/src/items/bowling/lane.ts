@@ -29,7 +29,7 @@ export const P = {
   stripe: () => mat(BOWL_TONES.pinStripe, { rough: 0.3 }),
   screen: () => mat(T.screen, { rough: 0.2 }),
   idle: () => mat(T.screenIdle, { rough: 0.25 }),
-  sweep: () => mat(BOWL_TONES.sweep, { rough: 0.4, metal: 0.4 }),
+  sweep: () => mat(BOWL_TONES.sweep, { rough: 0.4, metal: 0.3 }),
   ball: (c: string) => mat(c, { rough: 0.14, metal: 0.1 }),
   glow: (c: string, k = 1.3) => mat(c, { rough: 0.4, glow: k }),
 };
@@ -115,7 +115,7 @@ export function lane(s: Size, live: boolean): THREE.Group {
   bar.name = "bowling.sweep";
   bar.position.set(0, S.rest[0], S.rest[1]);
   put(bar, G.bev(S.w, S.h, S.d), P.sweep(), [0, S.h / 2, 0], { name: "lane.sweep" });
-  put(bar, G.bev(S.w - 0.06, 0.012, 0.004), P.glow(BOWL_TONES.sweepGlow, 1.1), [0, S.h / 2, S.d / 2 + 0.002 + FLUSH], { name: "glow.sweep" });
+  put(bar, G.bev(S.w - 0.06, 0.012, 0.004), P.glow(BOWL_TONES.sweepGlow, 1.3), [0, S.h / 2, S.d / 2 + 0.002 + FLUSH], { name: "glow.sweep" });
   g.add(bar);
   if (live) put(g, G.sphere(A.ball.r), P.ball(T.engram), BALL_HOME, { name: "fx.ball" });
   return g;
@@ -131,8 +131,8 @@ export function laneDecor(s: Size): THREE.Group {
 
 function idleFace(g: THREE.Group, x: number, y: number, z: number): void {
   const S = A.screen;
-  brandMark(g, S.h * 0.32, [x - S.w * 0.22, y + S.h * 0.05, z + FLUSH * 2], { glow: 0.5, name: "glow.screen.mark" });
-  const tri = P.glow(BOWL_TONES.empty, 0.35);
+  brandMark(g, S.h * 0.32, [x - S.w * 0.22, y + S.h * 0.05, z + FLUSH * 2], { glow: 0.9, name: "glow.screen.mark" });
+  const tri = P.glow(BOWL_TONES.sweep, 0.9);
   const step = 0.05;
   for (let k = 0; k < 10; k++) {
     const [px, py] = pinSpot(k);
@@ -153,7 +153,7 @@ export function gantry(s: Size): THREE.Group {
   const frame = P.frame();
   for (const sx of [-1, 1]) put(g, G.bev(Q.post, Q.top, Q.post), frame, [sx * (s.w / 2 - Q.post / 2), Q.top / 2, 0], { name: "gantry.post" });
   put(g, G.bev(s.w - 2 * Q.post - 2 * FLUSH, Q.beamH, Q.beamD), frame, [0, Q.top - Q.beamH / 2, 0], { name: "gantry.beam" });
-  put(g, G.bev(s.w - 2 * Q.post - 0.1, 0.014, 0.006), P.glow(BRAND.pink, 1.2), [0, Q.top - Q.beamH + 0.02, Q.beamD / 2 + 0.003 + FLUSH], { name: "glow.gantry" });
+  put(g, G.bev(s.w - 2 * Q.post - 0.1, 0.014, 0.006), P.glow(BRAND.pink, 1.3), [0, Q.top - Q.beamH + 0.02, Q.beamD / 2 + 0.003 + FLUSH], { name: "glow.gantry" });
   for (const x of [-A.lane.half, A.lane.half]) {
     const cy = S.bottom + S.h / 2;
     for (const sx of [-1, 1]) put(g, G.bev(Q.hanger, Q.top - Q.beamH - (S.bottom + S.h + S.bezel), Q.hanger), frame, [x + sx * S.w * 0.36, (S.bottom + S.h + S.bezel + Q.top - Q.beamH) / 2, 0], { name: "gantry.hanger" });
@@ -184,14 +184,14 @@ export function hood(s: Size): THREE.Group {
     const x = sx * A.lane.half;
     put(g, G.bev(H.panel, maskH - 0.16, 0.006), P.face(), [x, H.maskFrom + maskH / 2, z + 0.003], { name: "hood.face" });
     const pink = P.glow(BRAND.pink, 1.4);
-    const cyan = P.glow(BRAND.cyan, 1.2);
+    const cyan = P.glow(BRAND.cyan, 1.3);
     const fz = z + 0.006 + FLUSH;
     for (const sy of [-1, 1]) put(g, G.bev(H.panel - 0.04, 0.018, 0.006), sx < 0 ? cyan : pink, [x, H.maskFrom + maskH / 2 + sy * (maskH / 2 - 0.12), fz + 0.003], { name: "glow.hood.bar" });
     const iconH = maskH - 0.42;
     const stack = [0.36, 0.5, 0.44, 0.3, 0.2, 0.18, 0.24, 0.27, 0.22, 0.12];
     const step = iconH / stack.length;
-    stack.forEach((w, i) => put(g, G.bev(w * iconH * 0.5, step - 0.006, 0.006), P.glow(BOWL_TONES.pin, 0.8), [x - H.panel * 0.26, H.maskFrom + 0.21 + step * (i + 0.5), fz + 0.003], { name: "glow.hood.pin" }));
-    brandMark(g, iconH * 0.62, [x + H.panel * 0.18, H.maskFrom + maskH / 2, fz + 0.006], { glow: 0.6, name: "glow.hood.mark" });
+    stack.forEach((w, i) => put(g, G.bev(w * iconH * 0.5, step - 0.006, 0.006), P.glow(BOWL_TONES.pin, 0.9), [x - H.panel * 0.26, H.maskFrom + 0.21 + step * (i + 0.5), fz + 0.003], { name: "glow.hood.pin" }));
+    brandMark(g, iconH * 0.62, [x + H.panel * 0.18, H.maskFrom + maskH / 2, fz + 0.006], { glow: 0.9, name: "glow.hood.mark" });
   }
   put(g, G.bev(s.w - 2 * H.post - 0.1, 0.016, 0.01), P.glow(BOWL_TONES.deckLight, 1.4), [0, H.maskFrom - 0.012, front - H.masking + 0.02], { name: "glow.hood.deck" });
   return g;
@@ -201,7 +201,7 @@ export function kickback(s: Size): THREE.Group {
   const g = new THREE.Group();
   const K = A.kick;
   put(g, G.bev(s.w, K.h, s.d), P.kick(), [0, K.h / 2, 0], { name: "kick.panel" });
-  put(g, G.bev(K.strip, 0.012, s.d - 0.1), P.glow(BRAND.violet, 1.2), [0, K.h + 0.006, 0], { name: "glow.kick" });
+  put(g, G.bev(K.strip, 0.012, s.d - 0.1), P.glow(BRAND.violet, 1.3), [0, K.h + 0.006, 0], { name: "glow.kick" });
   return g;
 }
 

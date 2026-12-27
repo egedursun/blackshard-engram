@@ -129,7 +129,7 @@ pub struct Bowling {
     #[serde(default)]
     pub busy_until: i64,
     #[serde(default)]
-    pub prev: Option<Mark>,
+    pub prev: Option<Box<Mark>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -264,14 +264,16 @@ impl Bowling {
             },
             engram,
         };
-        self.prev = self.last.as_ref().map(|r| Mark {
-            by: r.by,
-            at: r.at,
-            routine_ms: r.routine_ms,
-            pins_from: r.travel.pins_from,
-            ball_frames: r.travel.ball.len() as u32,
-            pin_frames: r.travel.pins.len() as u32,
-            x: r.travel.ball.first().map(|b| b.0).unwrap_or(0.0),
+        self.prev = self.last.as_ref().map(|r| {
+            Box::new(Mark {
+                by: r.by,
+                at: r.at,
+                routine_ms: r.routine_ms,
+                pins_from: r.travel.pins_from,
+                ball_frames: r.travel.ball.len() as u32,
+                pin_frames: r.travel.pins.len() as u32,
+                x: r.travel.ball.first().map(|b| b.0).unwrap_or(0.0),
+            })
         });
         self.last = Some(roll.clone());
         roll
@@ -622,7 +624,12 @@ pub fn stage(b: &Bowling, engram: usize, from: i64, next_engram: bool, over: boo
             before: before.to_vec(),
             left: r.standing.to_vec(),
             ball: r.travel.ball.iter().flat_map(|(x, y)| [mm(*x), mm(*y)]).collect(),
-            pins: r.travel.pins.iter().map(|f| f.iter().flat_map(|(x, y, t, d)| [mm(*x), mm(*y), mm(*t), mm(*d)]).collect()).collect(),
+            pins: r
+                .travel
+                .pins
+                .iter()
+                .map(|f| f.iter().flat_map(|(x, y, t, d)| [mm(*x), mm(*y), mm(*t), mm(*d)]).collect())
+                .collect(),
         }
     });
     BowlStage {
@@ -635,7 +642,7 @@ pub fn stage(b: &Bowling, engram: usize, from: i64, next_engram: bool, over: boo
         score: score_stage(&b.cards, engram),
         before: b.last.as_ref().map(|r| score_stage(&unrolled(&b.cards, r.by), engram)),
         last,
-        prev: b.prev.map(|m| BowlMark {
+        prev: b.prev.as_deref().map(|m| BowlMark {
             engram: m.by == engram,
             at: m.at,
             routine_ms: m.routine_ms,

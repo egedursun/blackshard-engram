@@ -727,12 +727,23 @@ async fn bowling_sends_the_engram_to_the_alley_and_plays_each_roll_on_the_house_
     let routine = stage["last"]["routine_ms"].as_i64().unwrap();
     assert!((1000..=1400).contains(&routine), "{stage}");
     assert_eq!(stage["prev"]["engram"], false, "the owner's last ball is kept for the walk's timing: {stage}");
-    assert!(stage["last"]["at"].as_i64().unwrap() >= stage["prev"]["at"].as_i64().unwrap() + routine, "{stage}");
+    assert!(
+        stage["last"]["at"].as_i64().unwrap() >= stage["prev"]["at"].as_i64().unwrap() + routine,
+        "{stage}"
+    );
     let game = pane(&sc).await;
     let engram_frames = &game["game"]["bowling"]["engram"]["frames"];
-    assert_eq!(knocked(stage), engram_frames[0][0].as_u64().unwrap() as usize, "the house lane drops the engram's pins");
+    assert_eq!(
+        knocked(stage),
+        engram_frames[0][0].as_u64().unwrap() as usize,
+        "the house lane drops the engram's pins"
+    );
     assert_eq!(stage["score"]["engram"]["frames"][0][0], engram_frames[0][0]);
-    assert_eq!(stage["before"]["engram"]["frames"].as_array().unwrap().len(), 0, "the screen shows the score before the ball lands");
+    assert_eq!(
+        stage["before"]["engram"]["frames"].as_array().unwrap().len(),
+        0,
+        "the screen shows the score before the ball lands"
+    );
     let left: Vec<bool> = stage["last"]["left"].as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect();
     let standing: Vec<bool> = stage["standing"].as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect();
     if stage["next_engram"] == true {
