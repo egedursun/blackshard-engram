@@ -478,6 +478,9 @@ impl App {
             return Ok(decision(Reply::Run, lang));
         };
         let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let artifacts = self.body_artifacts(job.world_id);
+        let mapped = tools::map(&part.name, &part.input, job.kind, &artifacts);
+        let actor = if job.kind == JobKind::Helper { "robot" } else { AGENT };
         if self.late_call(&job) {
             store::start_activity(
                 &self.db(),
@@ -486,18 +489,16 @@ impl App {
                     job_id: &job.id,
                     call_id: &call_id,
                     name: &part.name,
-                    item: None,
-                    actor: AGENT,
+                    item: mapped.item(),
+                    actor,
                     source: job.kind.as_str(),
                     input: &part.input.to_string(),
-                    status: "denied",
+                    status: crate::rules::STOPPED_STEP,
                 },
             )?;
             self.emit_step(&job.id, &call_id);
             return Ok(decision(Reply::Deny(Code::PersonStopped), lang));
         }
-        let artifacts = self.body_artifacts(job.world_id);
-        let mapped = tools::map(&part.name, &part.input, job.kind, &artifacts);
         if mapped.unknown {
             self.note("tool_unrecognized", &[("tool", Field::Id(&part.name)), ("job", Field::Id(&job.id))]);
         }
@@ -513,7 +514,7 @@ impl App {
                 call_id: &call_id,
                 name: &part.name,
                 item: mapped.item(),
-                actor: if job.kind == JobKind::Helper { "robot" } else { "agent" },
+                actor,
                 source: job.kind.as_str(),
                 input: &part.input.to_string(),
                 status: if denied.is_some() { "denied" } else { "running" },

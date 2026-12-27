@@ -894,7 +894,7 @@ impl App {
         self.note("world_tool", &[("job", Field::Id(&job.id)), ("connection", Field::Num(connection_id))]);
         let call_id = format!("{tool}-{}", uuid::Uuid::new_v4().simple());
         if self.late_call(&job) {
-            self.world_tool_row(&job, &call_id, tool, args, "denied");
+            self.world_tool_row(&job, &call_id, tool, args, crate::rules::STOPPED_STEP);
             return Some(refused(Code::PersonStopped, lang));
         }
         let logged = self.world_tool_row(&job, &call_id, tool, args, "running");

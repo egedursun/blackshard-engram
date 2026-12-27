@@ -342,7 +342,7 @@ async fn a_stopped_job_that_never_reports_its_end_is_closed_here_after_the_wait_
             .into_iter()
             .find(|a| a.call_id.as_deref().is_some_and(|c| c.starts_with("late-")))
             .unwrap();
-    assert_eq!(row.status, "denied");
+    assert_eq!(row.status, crate::rules::STOPPED_STEP);
     hold.notify_one();
 }
 
@@ -385,6 +385,59 @@ async fn pressing_stop_in_a_world_chat_cuts_and_cancels_its_activities_like_live
         "the queued coffee is cancelled, as live stop does: {coffee}"
     );
     hold.notify_one();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_logs_the_step_it_caught_on_the_way_and_a_late_one_the_same() {
+    let mut sc = scene(rules(400)).await;
+    let started = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "hiç gelmeyecek".into(),
+        started: Some(started.clone()),
+        ignore_stop: true,
+        tools: vec![FakeTool {
+            name: "shell_run".into(),
+            input: json!({ "command": "ls" }),
+            result: String::new(),
+        }],
+        late_tool: Some(FakeTool {
+            name: "web_search".into(),
+            input: json!({}),
+            result: String::new(),
+        }),
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    say(&mut sc.s, "send", "listele", None).await;
+    started.notified().await;
+    later(&mut sc.s, from, "the walk to the station", |v| {
+        v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT
+    })
+    .await;
+    let job = chat_job(&sc).unwrap();
+    eventually("the step waits at its walk", || {
+        sc.w.activity(sc.world).iter().any(|a| a.name == "shell_run" && a.status == "running")
+    })
+    .await;
+    s_stop(&mut sc.s, None).await;
+    eventually("the late call is answered", || sc.fake.answers().iter().any(|(c, _, _)| c.starts_with("late-"))).await;
+    let rows: Vec<_> =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .filter(|a| a.job_id.as_deref() == Some(job.id.as_str()))
+            .collect();
+    let held = rows.iter().find(|a| a.name == "shell_run").unwrap();
+    let late = rows.iter().find(|a| a.name == "web_search").unwrap();
+    assert_eq!(
+        (held.status.as_str(), late.status.as_str()),
+        (crate::rules::STOPPED_STEP, crate::rules::STOPPED_STEP),
+        "the same Stop logs the same, whenever the step came"
+    );
+    assert_eq!(late.item.as_deref(), Some("hacker_station"), "the late step names its item as any step does");
+    sc.s.until("the stopped step on the screen", |v| {
+        v["event"]["type"] == "step" && v["event"]["name"] == "shell_run" && v["event"]["status"] == crate::rules::STOPPED_STEP
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
