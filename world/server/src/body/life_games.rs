@@ -41,6 +41,7 @@ fn play(st: &mut Stage, name: &str, game: Option<games::Asked>, minutes: Option<
         game,
         wear: None,
         watch: None,
+        place: None,
     }];
     let ask = Ask {
         job: "j1",
@@ -178,6 +179,7 @@ fn queue(st: &mut Stage, names: &[&str], now: i64, out: &mut Out) {
             wear: None,
             game: None,
             watch: None,
+            place: None,
         })
         .collect();
     let ask = Ask {

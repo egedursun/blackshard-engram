@@ -15,10 +15,10 @@ use crate::life::{self, iso, LifeSettings, NoteFacts, NoteLines, Told};
 use crate::log::Field;
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, Body, JobKind, LifeLimits, NeedMinutes, NeedSetting, SettingsPatch};
-use crate::rules::music::{GENRE_KEY, TRACK_KEY};
+use crate::rules::music::{GENRE_KEY, PLACES, PLACE_KEY, TRACK_KEY};
 use crate::rules::Rules;
 use crate::store::{self, JobRow};
-use crate::text::{music_catalogue, say, Code, Lang, MUSIC_GENRE_HINT};
+use crate::text::{music_catalogue, say, Code, Lang, MUSIC_GENRE_HINT, MUSIC_PLACE_HINT};
 
 pub const LIVE: &str = "live";
 pub const ACTIVITY: &str = "activity";
@@ -77,7 +77,8 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                         },
                         GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
                         crate::rules::hobby::WORK_KEY: { "type": "string", "enum": crate::hobby::all_works(), "description": crate::hobby::works_hint(lang) },
-                        TRACK_KEY: { "type": "string", "description": music_catalogue(lang) }
+                        TRACK_KEY: { "type": "string", "description": music_catalogue(lang) },
+                        PLACE_KEY: { "type": "string", "enum": PLACES.iter().map(|(k, _)| *k).collect::<Vec<_>>(), "description": lang.pick(MUSIC_PLACE_HINT) }
                     },
                     "required": ["type"]
                 }
@@ -159,6 +160,17 @@ pub fn clock(app: Arc<App>) {
     });
 }
 
+fn music_place(item: &Value) -> Result<Option<&'static str>, Code> {
+    match item.get(PLACE_KEY) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_str()
+            .and_then(|p| PLACES.iter().find(|(k, _)| *k == p))
+            .map(|(_, spot)| Some(*spot))
+            .ok_or(Code::LiveBadInput),
+    }
+}
+
 fn music_variant(item: &Value) -> Result<Option<&'static str>, Code> {
     if let Some(v) = item.get(TRACK_KEY).filter(|v| !v.is_null()) {
         return v.as_str().and_then(crate::music::named).map(|t| Some(t.id.as_str())).ok_or(Code::LiveBadInput);
@@ -232,6 +244,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             Some(v) if crate::cinema::is_watch(name) && !v.is_null() => Some(asked_watch(name, v)?),
             _ => None,
         };
+        let place = if name == life::MUSIC { music_place(item)? } else { None };
         asked.push(Request {
             kind,
             variant,
@@ -240,6 +253,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             game,
             wear: None,
             watch,
+            place,
         });
     }
     Ok((asked, stop))
@@ -1301,6 +1315,8 @@ mod tests {
             let genres: Vec<&str> = props["genre"]["enum"].as_array().unwrap().iter().map(|g| g.as_str().unwrap()).collect();
             assert_eq!(genres, crate::music::genres().collect::<Vec<_>>());
             assert_eq!(props["genre"]["description"], lang.pick(MUSIC_GENRE_HINT));
+            assert_eq!(props["place"]["enum"], json!(["record_shelf", "muzik", "music_player", "salon"]));
+            assert_eq!(props["place"]["description"], lang.pick(MUSIC_PLACE_HINT));
             let catalogue = props["track"]["description"].as_str().unwrap();
             assert_eq!(catalogue, music_catalogue(lang));
             assert!(catalogue.starts_with(lang.pick(crate::text::MUSIC_HEAD)));
