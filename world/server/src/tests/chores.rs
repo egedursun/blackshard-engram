@@ -274,11 +274,8 @@ async fn three_chores_handed_to_robots_by_a_chat_that_ends_are_finished_through_
     let job = Fake::job("chat", owner());
     sc.fake.job_start(&job).await.unwrap();
     let input = json!({ "activities": THREE.map(|c| json!({ "type": c, "robot": true })) });
-    let decided = sc.fake.tool_start(&job, "hand", "live", input.clone()).await.unwrap();
-    assert_eq!(decided, json!({ "decision": "run" }));
     let (failed, answer) = sc.fake.world_tool("live", input, &job).await;
     assert!(!failed, "{answer}");
-    sc.fake.tool_end(&job, "hand", "live", "done", "{}").await.unwrap();
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let swept_from = sc.w.logs.all().matches("body_sweep").count();
     did(&mut sc, "toilet").await;

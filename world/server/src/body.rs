@@ -117,6 +117,7 @@ struct Actor {
     playing: Option<Playing>,
     steps: VecDeque<Step>,
     approval: Option<String>,
+    pose: Option<AnimationStart>,
     group: Option<(String, usize)>,
     last_job: Option<String>,
     driving: bool,
@@ -163,12 +164,19 @@ impl Bodies {
     }
 }
 
-pub type LifeView = (Option<crate::protocol::NeedsView>, Option<crate::protocol::ActivityView>);
+pub type LifeView = (
+    Option<crate::protocol::NeedsView>,
+    Option<crate::protocol::ActivityView>,
+    Option<crate::protocol::HobbyView>,
+);
 
 pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
     match stages.get(&world) {
-        Some(st) => st.life_snapshot(now_ms()),
-        None => (None, None),
+        Some(st) => {
+            let (needs, activity) = st.life_snapshot(now_ms());
+            (needs, activity, st.life.loaded.then(|| st.hobby_view()))
+        }
+        None => (None, None, None),
     }
 }
 
@@ -274,6 +282,7 @@ impl Actor {
             playing: None,
             steps: VecDeque::new(),
             approval: None,
+            pose: None,
             group: None,
             last_job: None,
             driving: false,
@@ -430,7 +439,7 @@ impl Stage {
                 hold_ms: w.hold,
                 teleport: w.jump,
             }),
-            animation: a.playing.as_ref().map(|p| self.start_event(id, p)),
+            animation: a.pose.clone().or_else(|| a.playing.as_ref().map(|p| self.start_event(id, p))),
             title: a.title.clone(),
         }
     }
@@ -450,6 +459,26 @@ impl Stage {
             board: p.board.clone(),
             dress: p.dress.clone(),
         }
+    }
+
+    fn pose(&mut self, aid: &str, id: &str, item: Option<String>, call: Option<&str>, now: i64, out: &mut Out) {
+        let shown = AnimationStart {
+            actor: aid.to_string(),
+            animation: id.to_string(),
+            item,
+            start: now,
+            first_cycle_ms: self.scaled(anims::timing(id).first_ms),
+            people: None,
+            lit: None,
+            tv: None,
+            book: None,
+            board: None,
+            dress: None,
+        };
+        let Some(a) = self.actors.get_mut(aid) else { return };
+        a.approval = call.map(str::to_string);
+        a.pose = Some(shown.clone());
+        out.events.push(ServerEvent::AnimationStart(shown));
     }
 
     fn play(&mut self, aid: &str, id: &str, call: Option<(&str, &str)>, copy: Option<usize>, now: i64, out: &mut Out) {
@@ -492,6 +521,7 @@ impl Stage {
         if tool {
             actor.group = copy.map(|c| (id.to_string(), c));
         }
+        actor.pose = None;
         let old = actor.playing.take();
         if old.is_some() {
             actor.stopped_until = actor.stopped_until.max(now + old_exit);
@@ -1543,22 +1573,8 @@ impl App {
             let playing = st.actors.get(&aid).and_then(|a| a.playing.clone());
             match state {
                 ApprovalState::Waiting => {
-                    if let Some(a) = st.actors.get_mut(&aid) {
-                        a.approval = Some(call_id.unwrap_or(name).to_string());
-                    }
-                    out.events.push(ServerEvent::AnimationStart(AnimationStart {
-                        actor: aid.clone(),
-                        animation: anims::APPROVAL.to_string(),
-                        item: copy.map(|c| st.copies[c].id.to_string()),
-                        start: now,
-                        first_cycle_ms: st.scaled(anims::timing(anims::APPROVAL).first_ms),
-                        people: None,
-                        lit: None,
-                        tv: None,
-                        book: None,
-                        board: None,
-                        dress: None,
-                    }));
+                    let item = copy.map(|c| st.copies[c].id.to_string());
+                    st.pose(&aid, anims::APPROVAL, item, Some(call_id.unwrap_or(name)), now, out);
                 }
                 ApprovalState::Allowed => {
                     if let Some(a) = st.actors.get_mut(&aid) {
@@ -1594,21 +1610,10 @@ impl App {
             let playing = st.actors.get(&aid).and_then(|a| a.playing.clone());
             let ours = playing.as_ref().is_some_and(|p| p.tool && p.call_id.as_deref() == call_id);
             if waiting {
-                let Some(a) = st.actors.get_mut(&aid).filter(|_| ours) else { return };
-                a.approval = call_id.map(str::to_string);
-                out.events.push(ServerEvent::AnimationStart(AnimationStart {
-                    actor: aid.clone(),
-                    animation: anims::ANSWER_WAIT.to_string(),
-                    item: None,
-                    start: now,
-                    first_cycle_ms: st.scaled(anims::timing(anims::ANSWER_WAIT).first_ms),
-                    people: None,
-                    lit: None,
-                    tv: None,
-                    book: None,
-                    board: None,
-                    dress: None,
-                }));
+                if !ours || !st.actors.contains_key(&aid) {
+                    return;
+                }
+                st.pose(&aid, anims::ANSWER_WAIT, None, call_id, now, out);
             } else {
                 let held = st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id);
                 if !held {

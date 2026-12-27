@@ -7,7 +7,7 @@ import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
 import { hint, label, show } from "./hud";
 import { loadLateItems, pieces, placements } from "./items/catalog";
-import { joinBatches } from "./items/late";
+import type { HobbyView } from "./protocol/HobbyView";
 import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
@@ -105,7 +105,7 @@ const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
-const items = joinBatches(buildBatches(itemPieces));
+const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
 const garden = gardenLayer();
 stage.scene.add(garden.group);
@@ -142,9 +142,8 @@ const lateItems = loadLateItems()
   .then((late) => {
     if (!late.length) return;
     const lp = pieces(late);
-    const b = buildBatches(lp);
-    items.add(b);
-    if (seasonSeen) b.setSeason(seasonSeen);
+    items.extend(lp);
+    if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(lp, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(lp, items.prototype)) ghostParts.set(k, v);
     const spots = lampSpots(lp, items.prototype);
@@ -153,7 +152,12 @@ const lateItems = loadLateItems()
       latePools.set(poolLevel);
       stage.scene.add(latePools.mesh);
     }
-    loop.wake();
+    if (opts.focus?.kind === "item" && !focused) {
+      focused = focusView(opts.focus);
+      focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
+    }
+    if (opts.frozenAt === null) loop.wake();
+    else render();
     return import("./cinema/stage").then((m) => {
       const c = m.mountCinema();
       if (!c) return;
@@ -237,6 +241,7 @@ function warmUp(robots: () => void): Warm {
   const later = () => [...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
   const add = (o: THREE.Object3D) => under.add(o);
   void assemble([warmMarks, () => warmCapsule(BRAND.cyan), title], add, pause)
+    .then(() => lateItems)
     .then(() => moves.catch(() => null))
     .then(() => lateItems)
     .then(() => assemble(later(), add, pause))
@@ -307,6 +312,27 @@ if (live) setInterval(() => {
   gardenShow();
   loop.wake();
 }, GARDEN_REFRESH_MS);
+let hobbyView: HobbyView | null = null;
+let hobbySet: ((v: HobbyView | null) => void) | null = null;
+bus.on((batch) => {
+  for (const env of batch) {
+    const e = env.event;
+    if (!live || (e.type !== "snapshot" && e.type !== "hobby")) continue;
+    hobbyView = e.type === "snapshot" ? (e.hobby ?? null) : { works: e.works, making: e.making };
+    hobbySet?.(hobbyView);
+    loop.wake();
+  }
+});
+if (house.rooms.hobi)
+  void lateItems
+    .then(() => import("./hobby/layer"))
+    .then(({ hobbyLayer }) => {
+      const layer = hobbyLayer(live ? "" : window.location.search);
+      stage.scene.add(layer.group);
+      hobbySet = (v) => layer.set(v);
+      layer.set(hobbyView);
+      loop.wake();
+    });
 let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
 bus.on((batch) => {
   for (const env of batch) {
@@ -405,7 +431,7 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
   }
   return null;
 }
-const focused = opts.focus ? focusView(opts.focus) : null;
+let focused = opts.focus ? focusView(opts.focus) : null;
 
 window.addEventListener("resize", () => stage.resize());
 void import("./panel").then(({ startPanel }) => {
@@ -464,7 +490,7 @@ document.addEventListener(SCENE_INSET_EVENT, wake);
 media.addEventListener?.("change", wake);
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
-const focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
+let focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
 
 function focusOccluders(): string[] {
   if (!focusBox || !focusOwner) return [];

@@ -7,6 +7,7 @@ import { cn } from "../../../ui/utils";
 import { fillIn } from "../words";
 import { useControlWords, type ControlWords, type SkillKind } from "./control-words";
 import { HUD } from "./rules";
+import { meterTicker } from "./tick";
 
 export { Callout } from "./hud";
 
@@ -24,12 +25,15 @@ export function usePowerMeter(sweet: [number, number]): MeterRefs & { set(v: num
   const readout = useRef<HTMLSpanElement | null>(null);
   const band = useRef(sweet);
   band.current = sweet;
+  const tick = useRef<((v: number) => boolean) | null>(null);
+  tick.current ??= meterTicker();
   return {
     root,
     fill,
     readout,
     set(v, text, force) {
       const k = Math.max(0, Math.min(1, v));
+      tick.current?.(k);
       const h = HUD.meter.h * k;
       fill.current?.setAttribute("y", String(HUD.meter.h - h));
       fill.current?.setAttribute("height", String(h));

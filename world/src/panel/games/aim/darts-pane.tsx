@@ -14,7 +14,7 @@ import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter 
 import { useCharge } from "../skill3d/charge";
 import { dartsRoutine, ease, followRoutine, hashOf, stepAt, type Routine } from "./routine";
 import { AIM_BUDGET, DART_INPUT, DART_SCENE, DART_SWAY, RESULT_MS, ROUTINE } from "./rules";
-import { cueDart, preloadDarts } from "./sounds";
+import { cue, cueDart, preloadDarts } from "./sounds";
 import { publishPlaying } from "../skill3d/playing";
 import { amplitude, makeSway } from "./sway";
 import { ImpactLayer, projectTo, useImpacts, type Impact } from "../skill3d/impact";
@@ -70,7 +70,7 @@ export function flightOf(power: number): number {
   return (DART_INPUT.flight * DART_INPUT.natural) / speed;
 }
 
-type Play = { dart: Thrown; routine: Routine | null; t0: number; replay: boolean; first: boolean; preset: number | null };
+type Play = { dart: Thrown; routine: Routine | null; t0: number; replay: boolean; first: boolean; preset: number | null; thrown?: boolean };
 
 type Input = { phase: "idle" | "charge" | "sent"; px: number; py: number; moved: boolean; aim: [number, number]; pressedAt: number; sentAt: number; sentTo: [number, number]; sentPower: number };
 
@@ -344,6 +344,10 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
       f.holding = false;
     }
     const ft = p.routine ? t - p.routine.release : t;
+    if (ft >= 0 && !p.thrown && !p.replay) {
+      p.thrown = true;
+      cue("throw");
+    }
     if (ft >= 0 && ft < flight && !reduced) {
       flying.current.t = ft;
       flying.current.tone = tone;
@@ -392,6 +396,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     inp.sentAt = now;
     inp.sentTo = [x, y];
     inp.sentPower = power;
+    cue("throw");
     setCharging(false);
     if (hint.open) hint.done();
     wake();

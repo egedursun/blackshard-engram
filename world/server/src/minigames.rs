@@ -174,6 +174,15 @@ pub enum Board {
     Archery(archery::Archery),
 }
 
+impl Board {
+    pub fn busy_until(&self) -> Option<i64> {
+        match self {
+            Board::Bowling(b) => Some(b.busy_until),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tried {
     pub text: String,

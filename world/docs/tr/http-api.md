@@ -47,7 +47,7 @@ Belirtilenler dışında hepsi oturum çerezi ister.
 | `GET`, `PATCH /api/settings` | Bu kişinin ayarları: yürüme biçimi ve hızı, her eşyanın kopya sayısı (1-4), ihtiyaçlar, oyalanma, uyanma, sessiz saatler, özetler, bağlam boyutu, saat dilimi ve BlackShard sohbetlerinin evrende görünüp görünmediği. |
 | `GET`, `PATCH /api/preferences` | Arayüz tercihleri: bildirim sesleri, dil, hangi bildirimlerin gösterileceği, akıl yürütme düzeyi ve cevapların sesli okunması. |
 | `GET`, `PATCH /api/answering` | Bu evrende hangi Specter'ın cevap verdiği ve ne kadar araştırdığı. |
-| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | Etkinlik günlüğü: her araç adımı, ihtiyaç ve oyalanma. |
+| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | Etkinlik günlüğü: her araç adımı, ihtiyaç ve oyalanma. World'ün kendi araçlarına (`live`, `game`, `chat_history`, `wake_settings`) yapılan bir çağrı da BlackShard'ın araçları gibi bir araç adımıdır; günlüğü `activity` ile okumak ona bir şey eklemez. |
 
 ### Sohbetler ve dosyalar
 
@@ -170,7 +170,7 @@ Komut satırı aynı işi yapar: `engram-world-server connection-add <ad> [adres
 | Araç | Ne zaman | World'ün cevabı |
 |---|---|---|
 | `hook_info` | BlackShard bağlandığında | `{ protocol: 1 }` |
-| `hook_job_start` | Bir iş başladığında | `{ note }`: önce engramın ne yaptığı, ne zamandan beri yaptığı ve sırada ne olduğu, sonra nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati, ihtiyaçları ve en sonda evin haritası. Süre 1 saniye. |
+| `hook_job_start` | Bir iş başladığında | `{ note }`: önce engramın ne yaptığı, ne zamandan beri yaptığı ve sırada ne olduğu, sonra nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati, ihtiyaçları ve en sonda evin haritası. Engramın düşündüğü ya da bir şey yaptığı her iş aynı canlı durum kısmını alır. Süre 1 saniye. |
 | `hook_tool_start` | Bir araç çalışmadan önce | Beden eşyaya varınca `{ decision: "run" }`, ya da `{ decision: "deny", reason }`. |
 | `hook_approval` | Bir onay beklediğinde ya da sonuçlandığında | Alındı; eşyanın üstündeki kilit onu izler. |
 | `hook_tool_end` | Bir araç bittiğinde, hata verdiğinde ya da iptal edildiğinde | Alındı; animasyon biter. |

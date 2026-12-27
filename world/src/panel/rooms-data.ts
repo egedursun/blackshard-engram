@@ -22,6 +22,13 @@ export const EXERCISE_RULES: readonly (readonly [exercise: string, item: string]
 
 export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
 
+export const STAGED_RULES: readonly (readonly [activity: string, item: string])[] = [
+  ["board_game", "chess_table"],
+  ["darts_game", "dartboard"],
+  ["pool_game", "pool_table"],
+  ["bowling_game", "bowling_lane"],
+];
+
 export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [["music", "record_shelf"]];
 
 export const ASKED_RULES: readonly (readonly [activity: string, item: string])[] = [["nap", NAP_SEATS[0]]];
@@ -85,6 +92,21 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["table_tennis", "ping_pong_table"],
   ["arcade", "arcade_cabinet"],
   ["pinball", "pinball_machine"],
+  ["knitting", "craft_table"],
+  ["sewing", "craft_table"],
+  ["jewellery", "craft_table"],
+  ["calligraphy", "craft_table"],
+  ["origami", "craft_table"],
+  ["pottery", "pottery_wheel"],
+  ["scale_model", "workbench"],
+  ["wood_carving", "workbench"],
+  ["painting", "easel"],
+  ["model_train", "train_table"],
+  ["jigsaw", "puzzle_table"],
+  ["block_building", "puzzle_table"],
+  ["juggling", "juggling_spot"],
+  ["yoga", "yoga_mat"],
+  ["meditation", "meditation_cushion"],
   ["film", "cinema_seat"],
   ["series", "cinema_seat"],
   ["documentary", "cinema_seat"],
@@ -129,6 +151,7 @@ function pastimesOf(kinds: Set<string>): string[] {
   const out = LEISURE_RULES.filter(([, item]) => kinds.has(item)).map(([a]) => a);
   for (const [a, item] of SPOT_RULES) if (kinds.has(item) && !out.includes(a)) out.push(a);
   for (const [a] of ASKED_RULES) if (NAP_SEATS.some((s) => kinds.has(s))) out.push(a);
+  for (const [a, item] of STAGED_RULES) if (kinds.has(item)) out.push(a);
   return out;
 }
 
