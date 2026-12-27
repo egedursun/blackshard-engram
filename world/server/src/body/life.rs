@@ -251,13 +251,17 @@ fn status_of(phase: Phase) -> LifeStatus {
     }
 }
 
-fn choose_place(act: &mut Act, place: Option<&'static str>) {
-    let Some(spot) = place.and_then(|p| life::spots_of(act.kind.name, act.variant).into_iter().find(|c| c.item == p)) else {
+fn choose_place(act: &mut Act, place: Option<&'static str>, here: Point) {
+    let Some(spot) = place.and_then(|p| {
+        life::at_place(act.kind.name, act.variant, p)
+            .into_iter()
+            .min_by(|a, b| distance(here, point(a.stand)).total_cmp(&distance(here, point(b.stand))))
+    }) else {
         return;
     };
     act.copy = Some(spot);
     if let Ok(mut input) = serde_json::from_str::<serde_json::Value>(&act.input) {
-        input[crate::rules::music::PLACE_KEY] = serde_json::json!(spot.item);
+        input[crate::rules::PLACE_KEY] = serde_json::json!(spot.item);
         act.input = input.to_string();
     }
 }
@@ -1192,7 +1196,7 @@ impl Stage {
     fn life_start(&mut self, mut act: Act, now: i64, hold: bool, out: &mut Out) {
         let copies = life::spots_of(act.kind.name, act.variant);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
-        let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none();
+        let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
         let copy = if reading {
             let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
             let away: Vec<&'static Item> = copies.iter().copied().filter(|c| Some(&c.room) != last).collect();
@@ -2026,7 +2030,8 @@ impl Stage {
             self.choose_game(&mut act, r.game.as_ref());
             self.choose_made(&mut act);
             self.choose_watch(&mut act, r.watch.as_ref(), now);
-            choose_place(&mut act, r.place);
+            let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
+            choose_place(&mut act, r.place, here);
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds
