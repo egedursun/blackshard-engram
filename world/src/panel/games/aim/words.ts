@@ -75,6 +75,12 @@ const tr = {
   hintKeys: "Klavye: ok tuşları nişan, Boşluk basılı tut ve bırak, Esc vazgeç",
   gotIt: "Anladım",
   setScore: "Set puanı",
+  timingSweet: "Tam zamanında",
+  timingEarly: "Erken bıraktın · dart alçak gider",
+  timingLate: "Geç bıraktın · dart yüksek gider",
+  timingShaky: "Uzun tuttun · elin titredi",
+  visitTotal: "Bu tur {n}",
+  onFinish: "{name} bitirişte",
   dirs: "kuzey,kuzeydoğu,doğu,güneydoğu,güney,güneybatı,batı,kuzeybatı",
 };
 
@@ -155,6 +161,12 @@ const en: AimWords = {
   hintKeys: "Keyboard: arrow keys aim, hold Space and release, Esc cancels",
   gotIt: "Got it",
   setScore: "Set points",
+  timingSweet: "Right on time",
+  timingEarly: "Early release · the dart drops",
+  timingLate: "Late release · the dart rises",
+  timingShaky: "Held too long · your hand shook",
+  visitTotal: "This visit {n}",
+  onFinish: "{name} is on a finish",
   dirs: "north,northeast,east,southeast,south,southwest,west,northwest",
 };
 

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { lookFor } from "../../src/character/outfit";
@@ -9,8 +11,8 @@ import { flightOf, historyOf, meterAt, shownState } from "../../src/panel/games/
 import { dartLength } from "../../src/panel/games/aim/props/dart";
 import { arrowLength } from "../../src/panel/games/aim/props/arrow";
 import { bowRoutine, dartsRoutine, hashOf } from "../../src/panel/games/aim/routine";
-import { AIM_BUDGET, BOW_INPUT, DART_INPUT, ROUTINE, SWAY } from "../../src/panel/games/aim/rules";
-import { amplitude, makeSway } from "../../src/panel/games/aim/sway";
+import { AIM_BUDGET, BOW_INPUT, BOW_SWAY, DART_INPUT, DART_SWAY, ROUTINE } from "../../src/panel/games/aim/rules";
+import { amplitude, makeSway, tremorAt } from "../../src/panel/games/aim/sway";
 import { windAt } from "../../src/panel/games/aim/wind";
 import type { ArcheryView, ArrowView, DartView, DartsView, GameView, WindView } from "../../src/protocol";
 import type { SkillHost } from "../../src/panel/games/skill3d/host";
@@ -111,7 +113,8 @@ describe("darts and archery: routines, rules and the score sheets", () => {
     expect(meterAt(DART_INPUT.cycle * 2)).toBeCloseTo(0, 5);
     for (let t = 0; t < 10; t += 0.07) expect(meterAt(t)).toBeGreaterThanOrEqual(0);
     const green = Array.from({ length: 1100 }, (_, i) => meterAt(i / 1000)).filter((v) => v >= DART_INPUT.sweet[0] && v <= DART_INPUT.sweet[1]).length;
-    expect(green).toBeGreaterThan(150);
+    expect(green).toBeGreaterThan(100);
+    expect(green).toBeLessThan(130);
     expect(flightOf(0.5)).toBeCloseTo(DART_INPUT.flight, 5);
     expect(flightOf(1)).toBeLessThan(flightOf(0));
     expect(drawAt(0)).toBe(0);
@@ -120,14 +123,66 @@ describe("darts and archery: routines, rules and the score sheets", () => {
     expect(drawAt(BOW_INPUT.drawTime / 4)).toBeLessThan(BOW_INPUT.letDown);
   });
 
-  it("sways little in the steady window and more and more after a long hold", () => {
-    const shape = { settle: SWAY.settle, steady: SWAY.steady, grow: SWAY.grow };
-    expect(amplitude(1.2, shape)).toBe(1);
-    expect(amplitude(0, shape)).toBeGreaterThan(1.3);
-    expect(amplitude(5, shape)).toBeGreaterThan(3);
-    const sway = makeSway(3, 12, 60, shape);
-    const spread = (hold: number) => Math.max(...Array.from({ length: 200 }, (_, i) => Math.hypot(...sway(i / 30, hold))));
-    expect(spread(6)).toBeGreaterThan(spread(1.2) * 2);
+  it("sways like a hand: a slow drift, steady for a moment, then a growing drift and tremor the longer you hold", () => {
+    expect(amplitude(0.85, DART_SWAY)).toBe(1);
+    expect(amplitude(0, DART_SWAY)).toBeGreaterThan(1.3);
+    expect(amplitude(2.5, DART_SWAY)).toBeGreaterThan(4);
+    expect(tremorAt(0.5, DART_SWAY)).toBeLessThan(0.05);
+    expect(tremorAt(2.5, DART_SWAY)).toBeGreaterThan(tremorAt(0.85, DART_SWAY) * 10);
+    const sway = makeSway(3, DART_SWAY.mm, DART_SWAY.cap, DART_SWAY);
+    const spread = (hold: number) => Math.max(...Array.from({ length: 300 }, (_, i) => Math.hypot(...sway(i / 60, hold))));
+    expect(spread(2.5)).toBeGreaterThan(spread(0.85) * 2);
+    const step = (hold: number) => Math.max(...Array.from({ length: 300 }, (_, i) => Math.hypot(sway((i + 1) / 60, hold)[0] - sway(i / 60, hold)[0], sway((i + 1) / 60, hold)[1] - sway(i / 60, hold)[1])));
+    expect(step(0.85)).toBeLessThan(3.5);
+    expect(step(2.5)).toBeGreaterThan(step(0.85) * 3);
+  });
+
+  it("matches the server's owner model: the sway at a natural release has the spread the darts calibration assumes", () => {
+    const rules = readFileSync(join(__dirname, "../../server/src/rules/darts.rs"), "utf8");
+    const m = rules.match(/OWNER_SWAY_MM: \(f64, f64\) = \(([\d.]+), ([\d.]+)\)/);
+    expect(m).not.toBeNull();
+    const [sx, sy] = [Number(m![1]), Number(m![2])];
+    const hold = DART_INPUT.cycle * ((DART_INPUT.sweet[0] + DART_INPUT.sweet[1]) / 2);
+    let x2 = 0;
+    let y2 = 0;
+    let n = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const sway = makeSway(seed * 7919, DART_SWAY.mm, DART_SWAY.cap, DART_SWAY);
+      for (let k = 0; k < 40; k++) {
+        const [x, y] = sway(seed * 3.7 + k * 1.37, hold);
+        x2 += x * x;
+        y2 += y * y;
+        n++;
+      }
+    }
+    expect(Math.sqrt(x2 / n) / sx).toBeGreaterThan(0.9);
+    expect(Math.sqrt(x2 / n) / sx).toBeLessThan(1.1);
+    expect(Math.sqrt(y2 / n) / sy).toBeGreaterThan(0.9);
+    expect(Math.sqrt(y2 / n) / sy).toBeLessThan(1.1);
+  });
+
+  it("matches the server's archery owner model: the sight's sway in the steady window has the spread the calibration assumes", () => {
+    const rules = readFileSync(join(__dirname, "../../server/src/rules/archery.rs"), "utf8");
+    const m = rules.match(/OWNER_SWAY_CM: \(f64, f64\) = \(([\d.]+), ([\d.]+)\)/);
+    expect(m).not.toBeNull();
+    const [sx, sy] = [Number(m![1]), Number(m![2])];
+    const hold = (BOW_SWAY.settle[1] + BOW_SWAY.steady) / 2;
+    let x2 = 0;
+    let y2 = 0;
+    let n = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const sway = makeSway(seed * 104729, BOW_SWAY.cm, BOW_SWAY.cap, BOW_SWAY);
+      for (let k = 0; k < 40; k++) {
+        const [x, y] = sway(seed * 3.1 + k * 1.37, hold);
+        x2 += x * x;
+        y2 += y * y;
+        n++;
+      }
+    }
+    expect(Math.sqrt(x2 / n) / sx).toBeGreaterThan(0.9);
+    expect(Math.sqrt(x2 / n) / sx).toBeLessThan(1.1);
+    expect(Math.sqrt(y2 / n) / sy).toBeGreaterThan(0.9);
+    expect(Math.sqrt(y2 / n) / sy).toBeLessThan(1.1);
   });
 
   it("reveals darts one at a time: points left lag until each dart lands, and a bust restores the visit", () => {

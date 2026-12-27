@@ -30,29 +30,26 @@ export const DART_INPUT = {
   keyStep: 4,
   keyCoarse: 16,
   cycle: 1.1,
-  sweet: [0.42, 0.58] as [number, number],
+  sweet: [0.45, 0.55] as [number, number],
   flight: 0.34,
   natural: 6,
   speed: [3, 9] as [number, number],
   wait: 2500,
+  shaky: 0.5,
 };
 
 export const SWAY = {
-  freq: [0.37, 0.71, 1.13, 1.9] as number[],
-  weight: [0.5, 0.3, 0.15, 0.05] as number[],
+  freq: [0.23, 0.41, 0.67, 1.1] as number[],
+  weight: [0.55, 0.28, 0.12, 0.05] as number[],
   breath: 0.25,
   breathShare: 0.35,
-  tremorHz: 8.5,
-  tremorShare: 0.08,
-  settle: [0.3, 0.8] as [number, number],
-  steady: 1.6,
-  grow: 2,
-  start: 2.2,
+  tremorHz: 9,
+  tremorShare: 0.04,
 };
 
-export const DART_SWAY = { mm: 12, cap: 60 };
+export const DART_SWAY = { mm: 33, cap: 110, settle: [0.3, 0.8] as [number, number], steady: 0.9, grow: 0.8, breath: 0.15, shake: 0.35 };
 
-export const BOW_SWAY = { cm: 9, cap: 70, settle: [0.4, 1.2] as [number, number], steady: 3.5, grow: 2.5, sag: 1.8, sagFrom: 4 };
+export const BOW_SWAY = { cm: 24, cap: 90, settle: [0.4, 1.2] as [number, number], steady: 3.5, grow: 2.5, sag: 1.8, sagFrom: 4 };
 
 export const BOW_SCENE = {
   distance: 50,
@@ -97,4 +94,4 @@ export const ROUTINE = {
   behind: 3,
 };
 
-export const RESULT_MS = { darts: 500, archery: 650, reduced: 300, card: 1100 };
+export const RESULT_MS = { darts: 500, archery: 650, reduced: 300, card: 1100, impact: 1600, timing: 1800 };
