@@ -8070,7 +8070,7 @@
    "text": "The activity log is a separate window over the world; the chat panel stays open.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:686",
+     "at": "src/panel/activity.tsx:687",
      "has": "export function ActivityWindow"
     }
    ],
@@ -8087,7 +8087,7 @@
    "text": "The activity window offers the same search, filters, sorting and paging as the activity tool.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:686",
+     "at": "src/panel/activity.tsx:687",
      "has": "function Activity"
     },
     {
@@ -8114,11 +8114,11 @@
    "text": "Engine-chosen pastimes are hidden by default and shown with a toggle.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:820",
+     "at": "src/panel/activity.tsx:821",
      "has": "const hidden"
     },
     {
-     "at": "src/panel/activity.tsx:932",
+     "at": "src/panel/activity.tsx:933",
      "has": "<div data-idle className=\"flex"
     }
    ],
@@ -8138,7 +8138,7 @@
    "text": "Clicking a record opens its whole input and result.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:573",
+     "at": "src/panel/activity.tsx:574",
      "has": "function Detail"
     },
     {
@@ -8231,7 +8231,7 @@
      "has": "tr(\"deleteBody\""
     },
     {
-     "at": "src/panel/activity.tsx:1023",
+     "at": "src/panel/activity.tsx:1024",
      "has": "body: say(\"removeAsk\""
     },
     {

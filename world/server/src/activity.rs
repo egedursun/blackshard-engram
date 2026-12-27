@@ -11,7 +11,7 @@ use crate::text::Code;
 pub const KINDS: [&str; 4] = ["tool", "life", "leisure", "chore"];
 pub const ACTORS: [&str; 2] = ["agent", "robot"];
 pub const SOURCES: [&str; 8] = ["chat", "robot_report", "engram_reply", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
-pub const STATUSES: [&str; 6] = ["running", "done", "cut", "error", "denied", "cancelled"];
+pub const STATUSES: [&str; 7] = ["running", "done", "cut", "error", "denied", "declined", "cancelled"];
 pub const SORTS: [&str; 5] = ["newest", "oldest", "longest", "shortest", "relevance"];
 
 pub fn fold(text: &str) -> String {
