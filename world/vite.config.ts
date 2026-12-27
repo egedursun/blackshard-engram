@@ -147,6 +147,7 @@ export const ROOM_DRAWS: Record<string, number> = {
   oyun: 112,
   sinema: 112,
   hobi: 112,
+  bowling: 112,
 };
 
 export const MUSIC_ROUTE = "/music/";

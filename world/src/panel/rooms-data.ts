@@ -22,6 +22,13 @@ export const EXERCISE_RULES: readonly (readonly [exercise: string, item: string]
 
 export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
 
+export const STAGED_RULES: readonly (readonly [activity: string, item: string])[] = [
+  ["board_game", "chess_table"],
+  ["darts_game", "dartboard"],
+  ["pool_game", "pool_table"],
+  ["bowling_game", "bowling_lane"],
+];
+
 export const ASKED_RULES: readonly (readonly [activity: string, item: string])[] = [["nap", NAP_SEATS[0]]];
 
 export const LEISURE_RULES: readonly (readonly [activity: string, item: string])[] = [
@@ -126,6 +133,7 @@ function needsOf(kinds: Set<string>): string[] {
 function pastimesOf(kinds: Set<string>): string[] {
   const out = LEISURE_RULES.filter(([, item]) => kinds.has(item)).map(([a]) => a);
   for (const [a] of ASKED_RULES) if (NAP_SEATS.some((s) => kinds.has(s))) out.push(a);
+  for (const [a, item] of STAGED_RULES) if (kinds.has(item)) out.push(a);
   return out;
 }
 
