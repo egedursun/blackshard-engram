@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { BODIES, BUILDS, OUTFITS, SERVED, lookFor, outfitOf, type BodyType, type Build } from "../src/character/outfit";
 import { JOINTS, buildRig } from "../src/character/rig";
-import { BOTTOMS, ONES, TOPS } from "../src/character/wear-rules";
+import { BOTTOMS, CUT, ONES, TOPS } from "../src/character/wear-rules";
 import type { Look, Worn } from "../src/protocol";
 import { corners, partsOf, type OBB } from "./obb";
 
@@ -348,6 +348,106 @@ describe("shoes and socks", () => {
     expect(over).toBeGreaterThan(0.55);
     expect(top(sock("long_socks", "trainers", "jeans"))).toBe(-Infinity);
     expect(named(sock("short_socks", "barefoot").root, "body.foot", "foot.L").map(hex)).toContain("#2f7d4f");
+  });
+});
+
+describe("accessories", () => {
+  const hair = (style: string) => ({ style, colour: "brown", tone: null });
+  const dressed = (extra: Partial<Look>, body: BodyType = "female") => rigOf(body, { top: worn("tshirt", "white"), outer: null, ...extra });
+  const slabsOf = (r: ReturnType<typeof dressed>) => (named(r.root, "body.hair", "head")[0]?.userData.boxes ?? []) as number[][];
+
+  it("presses the hair under every hat so none of it shows through the crown", () => {
+    for (const body of BODIES)
+      for (const style of ["short", "bob", "long", "ponytail"])
+        for (const piece of ["hat", "beanie", "cap"]) {
+          const r = dressed({ hair: hair(style), head: worn(piece, "red") }, body);
+          const crowns = named(r.root, "body.hat", "head").filter((m) => m.rotation.x === 0 && size(m).y > 0.014);
+          const x = Math.max(...crowns.map((m) => Math.abs(m.position.x) + size(m).x / 2));
+          const base = Math.min(...crowns.map((m) => m.position.y - size(m).y / 2));
+          const crownTop = Math.max(...crowns.map((m) => m.position.y + size(m).y / 2));
+          for (const b of slabsOf(r)) {
+            expect(b[4], `${body} ${style} ${piece}`).toBeLessThan(crownTop);
+            if (Math.max(Math.abs(b[0]), Math.abs(b[3])) > x) expect(b[4], `${body} ${style} ${piece}`).toBeLessThanOrEqual(base + 1e-6);
+          }
+          const raised = slabsOf(dressed({ hair: hair(style) }, body)).map((b) => b[4]);
+          expect(Math.max(...slabsOf(r).map((b) => b[4])), `${body} ${style} ${piece}`).toBeLessThanOrEqual(Math.max(...raised));
+        }
+  });
+
+  it("lets a bun rise through the hat and presses an afro under it inside its own height and width", () => {
+    for (const piece of ["hat", "beanie", "cap"]) {
+      const bun = dressed({ hair: hair("bun"), head: worn(piece, "red") });
+      const plain = slabsOf(dressed({ hair: hair("bun") }));
+      expect(Math.max(...slabsOf(bun).map((b) => b[4]))).toBeCloseTo(Math.max(...plain.map((b) => b[4])), 6);
+      const top = Math.max(...plain.map((b) => b[4]));
+      const knot = plain.filter((b) => b[4] === top)[0];
+      for (const m of named(bun.root, "body.hat", "head")) {
+        const b = new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute("position") as THREE.BufferAttribute).translate(m.position);
+        if (m.rotation.x !== 0) continue;
+        const apart = b.max.x <= knot[0] + 1e-6 || b.min.x >= knot[3] - 1e-6 || b.max.z <= knot[2] + 1e-6 || b.min.z >= knot[5] - 1e-6 || b.min.y >= knot[4] || b.max.y <= knot[1] + 1e-6;
+        expect(apart, piece).toBe(true);
+      }
+      const afro = dressed({ hair: hair("afro"), head: worn(piece, "red") });
+      const bare = dressed({ hair: hair("afro") });
+      const tallest = (r: ReturnType<typeof dressed>) => Math.max(...[...named(r.root, "body.hat", "head"), ...named(r.root, "body.hair", "head")].map((m) => new THREE.Box3().setFromObject(m).max.y));
+      expect(tallest(afro), piece).toBeLessThanOrEqual(tallest(bare) + 1e-6);
+      const reach = (r: ReturnType<typeof dressed>, name: string) => new THREE.Box3().setFromObject(named(r.root, name, "head")[0]);
+      const rings = named(afro.root, "body.hat", "head").filter((m) => m.rotation.x === 0 && size(m).y > 0.014);
+      const x = Math.max(...rings.map((m) => Math.abs(m.position.x) + size(m).x / 2));
+      const ringBase = Math.min(...rings.map((m) => m.position.y - size(m).y / 2));
+      const ringTop = Math.max(...rings.map((m) => m.position.y + size(m).y / 2));
+      for (const b of slabsOf(afro)) {
+        expect(b[4], piece).toBeLessThan(ringTop);
+        if (Math.max(Math.abs(b[0]), Math.abs(b[3])) > x) expect(b[4], piece).toBeLessThanOrEqual(ringBase + 1e-6);
+      }
+      expect(Math.max(...slabsOf(afro).map((b) => b[4]))).toBeLessThan(Math.max(...slabsOf(bare).map((b) => b[4])));
+      for (const m of named(afro.root, "body.hat", "head")) {
+        const b = new THREE.Box3().setFromObject(m);
+        const all = reach(bare, "body.hair");
+        expect(b.min.x, piece).toBeGreaterThanOrEqual(all.min.x - 1e-6);
+        expect(b.max.x, piece).toBeLessThanOrEqual(all.max.x + 1e-6);
+      }
+    }
+  });
+
+  it("rests the headphone band on the hair or head piece and keeps its sides flush to the head, for every hair and head piece", () => {
+    const local = (m: THREE.Mesh) => {
+      m.geometry.computeBoundingBox();
+      m.updateMatrix();
+      return m.geometry.boundingBox!.clone().applyMatrix4(m.matrix);
+    };
+    const gap = (a: THREE.Box3, b: THREE.Box3) => Math.hypot(...(["x", "y", "z"] as const).map((k) => Math.max(0, a.min[k] - b.max[k], b.min[k] - a.max[k])));
+    const B = CUT.headphones.band;
+    for (const body of BODIES)
+      for (const style of ["short", "bob", "long", "bun", "afro"])
+        for (const head of [null, "hat", "cap", "beanie"]) {
+          const r = dressed({ hair: hair(style), ...(head ? { head: worn(head, "grey") } : {}), extras: [worn("headphones", "black")] }, body);
+          const what = `${body} ${style} ${head ?? "bare"}`;
+          const solid = [...named(r.root, "body.head", "head"), ...named(r.root, "body.hat", "head")].map(local);
+          for (const b of slabsOf(r)) solid.push(new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])));
+          const band = named(r.root, "body.headphones.band", "head").map(local);
+          const crown = band.reduce((a, b) => (b.max.y > a.max.y ? b : a));
+          const under = Math.max(...solid.filter((s) => s.max.z > crown.min.z && s.min.z < crown.max.z).map((s) => s.max.y));
+          expect(crown.max.y, what).toBeCloseTo(under + B.h, 3);
+          expect(crown.max.y, what).toBeLessThanOrEqual(Math.max(...solid.map((s) => s.max.y)) + B.h + 1e-6);
+          for (const piece of band) expect(Math.min(...solid.map((s) => gap(piece, s))), what).toBeLessThanOrEqual(1e-3);
+        }
+  });
+
+  it("draws every accessory on both bodies, the watch on the left wrist", () => {
+    for (const body of BODIES) {
+      const count = (extra: Partial<Look>, name: string, joint?: string) => named(dressed(extra, body).root, name, joint).length;
+      expect(count({ eyewear: worn("glasses", "black") }, "body.glasses")).toBeGreaterThan(8);
+      expect(count({ eyewear: worn("sunglasses", "black") }, "body.glasses")).toBeGreaterThan(8);
+      expect(count({ extras: [worn("scarf", "red")] }, "body.scarf")).toBe(5);
+      expect(count({ extras: [{ piece: "necklace", colour: null, pattern: "plain", tone: null }] }, "body.necklace")).toBe(3);
+      expect(count({ extras: [{ piece: "earrings", colour: null, pattern: "plain", tone: null }] }, "body.earring")).toBe(4);
+      expect(count({ extras: [{ piece: "watch", colour: null, pattern: "plain", tone: null }] }, "body.watch", "forearm.L")).toBe(3);
+      expect(count({ extras: [{ piece: "watch", colour: null, pattern: "plain", tone: null }] }, "body.watch", "forearm.R")).toBe(0);
+      expect(count({ extras: [worn("backpack", "green")] }, "body.backpack")).toBe(6);
+      expect(count({ extras: [worn("headphones", "black")] }, "body.headphones")).toBe(4);
+      expect(count({ extras: [worn("headphones", "black")] }, "body.headphones.band")).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clothe } from "./clothes";
+import { guardOf, settle } from "./guard";
 import { OUTFITS, PROPORTIONS, armBulk, bellyOf, lookFor, proportionsFor, type Ahead, type BeardStyle, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
 
 export const JOINTS = [
@@ -159,6 +160,7 @@ export type Rig = {
   setHang?(pitch: number, nod?: number, turn?: number): void;
   setReach?(drape?: Record<string, number>): void;
   setLids?(closed: number): void;
+  settle?(): void;
   headTop?: number;
 };
 
@@ -726,6 +728,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   });
 
   if (O.dress) clothe({ joints: j, dress: O.dress, mat, materials });
+  const guard = O.dress ? guardOf(j, hang) : null;
 
   const headTop = headTopOf(root, joints.head);
   if (opts.merged) mergeIntoSkin(root, joints, new Set([...pupils, ...brows]), look);
@@ -753,6 +756,9 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
         beardHang.rotation.x = -Math.min(HANG.max, Math.max(-HANG.back, nod)) * HANG.follow;
         beardHang.scale.y = Math.max(BEARD.long.least, 1 - Math.max(0, nod) * BEARD.long.tuck);
       }
+    },
+    settle() {
+      if (guard) settle(guard, root);
     },
     setReach(drape?: Record<string, number>) {
       if (tuck) tuck.scale.z = Math.max(BELLY.least, 1 - (drape?.belly ?? 0));
