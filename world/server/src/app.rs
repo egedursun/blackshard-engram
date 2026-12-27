@@ -1428,18 +1428,19 @@ impl App {
     }
 
     pub fn finish_job(self: &Arc<Self>, world_id: i64, job_id: &str, status: &str, final_text: Option<&str>, only_running: bool) -> rusqlite::Result<bool> {
-        let (closed, next) = {
+        let (closed, next, cancelled) = {
             let db = self.db();
             let closed = if only_running {
                 store::close_job_if_running(&db, job_id, status)?
             } else {
                 store::end_job(&db, job_id, status, final_text)?
             };
-            if closed {
-                store::cancel_open_activity(&db, job_id)?;
-            }
-            (closed, self.pass_body(&db, world_id)?)
+            let cancelled = if closed { store::cancel_open_activity(&db, job_id)? } else { Vec::new() };
+            (closed, self.pass_body(&db, world_id)?, cancelled)
         };
+        for call in &cancelled {
+            self.emit_step(job_id, call);
+        }
         self.chats.closed(job_id);
         if closed {
             self.body_job_ended(world_id, job_id, status);

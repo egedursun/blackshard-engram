@@ -310,6 +310,10 @@ impl App {
         self.chats.halt_job(job);
         let waiter = self.chats.waiter(job);
         self.kept("job_body", store::set_embodied(&self.db(), job, Body::None));
+        let cancelled = store::cancel_open_activity(&self.db(), job);
+        for call in self.kept("job_steps", cancelled).unwrap_or_default() {
+            self.emit_step(job, &call);
+        }
         self.life_stopped(world);
         self.body_lost(world, job, Reply::Deny(Code::PersonStopped), Some(crate::anims::STOPPED));
         self.note("chat_stopped", &[("job", Field::Id(job))]);
