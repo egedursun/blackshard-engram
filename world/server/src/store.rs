@@ -554,7 +554,7 @@ pub fn unbody_running(conn: &Connection) -> Sql<usize> {
     conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
 }
 
-pub const WORLD_KINDS: [JobKind; 5] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport, JobKind::Game];
+pub const WORLD_KINDS: [JobKind; 5] = JobKind::WORLD;
 
 pub fn close_world_jobs(conn: &Connection) -> Sql<Vec<String>> {
     let kinds: Vec<&str> = WORLD_KINDS.iter().map(|k| k.as_str()).collect();

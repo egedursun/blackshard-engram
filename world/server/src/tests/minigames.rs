@@ -112,6 +112,39 @@ async fn the_owner_starts_chess_moves_and_the_engram_answers_with_its_own_move_f
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_game_turn_is_a_world_conversation_so_reach_out_is_denied_there_as_in_a_world_chat() {
+    let sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![
+            FakeTool {
+                name: "reach_out".into(),
+                input: json!({ "text": "hamleni bekliyorum" }),
+                result: String::new(),
+            },
+            mover("e7e5"),
+        ],
+        ..Turn::default()
+    });
+    let (status, started) = post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
+    assert_eq!(status, 200, "{started}");
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    eventually("the game turn's reach_out is answered", || {
+        sc.fake.answers().iter().any(|(c, _, _)| c.starts_with("call-0-"))
+    })
+    .await;
+    let (_, answer, _) = sc.fake.answers().into_iter().find(|(c, _, _)| c.starts_with("call-0-")).unwrap();
+    assert_eq!(answer["decision"], "deny", "{answer}");
+    assert_eq!(
+        answer["reason"],
+        crate::text::say(crate::text::Code::DenyReachOut, crate::text::Lang::Tr),
+        "{answer}"
+    );
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "reach_out").unwrap();
+    assert_eq!((row.source.as_str(), row.status.as_str()), ("game", "denied"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_illegal_engram_move_is_refused_with_its_reason_and_after_three_the_legal_moves_are_listed() {
     let sc = open().await;
     let started = Arc::new(Notify::new());

@@ -159,7 +159,7 @@ pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, 
     if crate::living::WORLD_TOOLS.contains(&name) {
         return known(Rule::Continue);
     }
-    if matches!(job, JobKind::Chat | JobKind::Wake | JobKind::RobotReport) {
+    if job.is_world() {
         if let Some((_, code)) = DENIED_IN_WORLD.iter().find(|(t, _)| *t == name) {
             return known(Rule::Deny(*code));
         }
@@ -364,12 +364,13 @@ mod tests {
 
     #[test]
     fn world_writing_tools_are_denied_only_in_world_jobs() {
-        for job in [JobKind::Chat, JobKind::Wake, JobKind::RobotReport] {
-            assert_eq!(rule("reach_out", json!({}), job), Rule::Deny(Code::DenyReachOut));
-            assert_eq!(rule("reach_out_list", json!({}), job), Rule::Deny(Code::DenyReachOutList));
-            assert_eq!(rule("proactive_update", json!({}), job), Rule::Deny(Code::DenyProactiveUpdate));
+        for job in JobKind::WORLD {
+            assert_eq!(rule("reach_out", json!({}), job), Rule::Deny(Code::DenyReachOut), "{job:?}");
+            assert_eq!(rule("reach_out_list", json!({}), job), Rule::Deny(Code::DenyReachOutList), "{job:?}");
+            assert_eq!(rule("proactive_update", json!({}), job), Rule::Deny(Code::DenyProactiveUpdate), "{job:?}");
         }
-        for job in [JobKind::AppChat, JobKind::Trigger, JobKind::Helper, JobKind::BlackshardWake] {
+        assert!(JobKind::Game.is_world(), "a game turn speaks in a World conversation");
+        for job in JobKind::ALL.into_iter().filter(|k| !k.is_world()) {
             assert_eq!(rule("reach_out", json!({}), job), Rule::InPlace { anim: "reach_out".into() });
         }
     }
