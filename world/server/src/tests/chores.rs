@@ -357,3 +357,210 @@ async fn a_robot_chore_keeps_its_progress_while_it_runs_and_a_shutdown_midway_st
     assert!(plan.unwrap() < crate::chores::base_ms("dishes"));
     assert_eq!(robot_rows(&sc)[0].1, "cut", "the restart keeps the row's true status");
 }
+
+fn errand(key: &str, chore: &'static str, status: &'static str, result: Option<Value>) -> crate::body::chores::ErrandRow {
+    crate::body::chores::ErrandRow {
+        job: "job-1".into(),
+        key: key.into(),
+        source: "chat".into(),
+        chore,
+        item: "kitchen_sink".into(),
+        bay: 0,
+        status,
+        started_at: 1_000,
+        ended_at: None,
+        result: result.map(|v| v.to_string()),
+    }
+}
+
+fn logged(conn: &rusqlite::Connection, key: &str) -> (String, Option<Value>) {
+    conn.query_row(
+        "SELECT status, result FROM activity_log WHERE call_id = ?1 OR CAST(life_id AS TEXT) = ?1",
+        [key],
+        |r| {
+            let result: Option<Vec<u8>> = r.get(1)?;
+            Ok((r.get(0)?, result.and_then(|b| serde_json::from_str(&crate::db::unpack(&b)).ok())))
+        },
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_crash_recovers_chore_rows_with_saved_progress_as_cut_with_their_work_and_only_unstarted_ones_as_cancelled() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+    let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+    let world = crate::store::add_world(&conn, c, None).unwrap();
+    conn.execute(
+        "INSERT INTO jobs (id, world_id, connection_id, kind, status, started_at) VALUES ('job-1', ?1, ?2, 'chat', 'done', 0)",
+        rusqlite::params![world, c],
+    )
+    .unwrap();
+    let work = json!({ "done_ms": 20_000, "left_ms": 37_800 });
+    crate::activity::save_errand(&conn, world, &errand("worked", "dishes", "running", None)).unwrap();
+    crate::activity::save_errand(
+        &conn,
+        world,
+        &errand(
+            "worked",
+            "dishes",
+            "running",
+            Some(json!({ "status": "running", "affects": "none", "robot": true, "bay": 0, "work": work })),
+        ),
+    )
+    .unwrap();
+    crate::activity::save_errand(&conn, world, &errand("walking", "trash", "running", None)).unwrap();
+    assert_eq!(logged(&conn, "worked").0, "running", "progress kept while it runs does not end the row");
+    crate::chores::apply(
+        &conn,
+        world,
+        &[crate::chores::Event {
+            activity: "wipe_table",
+            happened: false,
+            done: false,
+            worked: Some(9_000),
+        }],
+        2_000,
+    )
+    .unwrap();
+    for (id, kind, status) in [(901, "wipe_table", "running"), (902, "sweep", "walking"), (903, "mop", "running")] {
+        conn.execute(
+            "INSERT INTO life_activities (id, world_id, type, status, kind, source, engine, started_at) VALUES (?1, ?2, ?3, ?4, 'chore', 'chat', 1, 1000)",
+            rusqlite::params![id, world, kind, status],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO activity_log (world_id, kind, name, actor, source, status, started_at, life_id) VALUES (?1, 'chore', ?2, 'agent', 'chat', 'running', 1000, ?3)",
+            rusqlite::params![world, kind, id],
+        )
+        .unwrap();
+    }
+    crate::activity::recover(&conn).unwrap();
+    let (status, result) = logged(&conn, "worked");
+    assert_eq!(status, "cut", "a robot that had worked is cut, not cancelled");
+    let result = result.unwrap();
+    assert_eq!((result["status"].as_str(), &result["work"]), (Some("cut"), &work));
+    assert_eq!(logged(&conn, "walking").0, "cancelled", "a robot that never started its loop is cancelled");
+    let (status, result) = logged(&conn, "901");
+    assert_eq!(status, "cut");
+    assert_eq!(
+        result.unwrap()["work"],
+        json!({ "done_ms": 9_000, "left_ms": crate::chores::need_ms("wipe_table") - 9_000 })
+    );
+    let shown: Option<String> = conn.query_row("SELECT shown FROM life_activities WHERE id = 901", [], |r| r.get(0)).unwrap();
+    assert_eq!(
+        shown.as_deref().and_then(crate::chores::Work::parse).map(|w| w.done_ms),
+        Some(9_000),
+        "the note tells the progress"
+    );
+    assert_eq!(logged(&conn, "902").0, "cancelled", "the engram on its way had not started");
+    let (status, result) = logged(&conn, "903");
+    assert_eq!((status.as_str(), result), ("cut", None), "a chore cut in its enter keeps no work to tell");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_crash_with_no_shutdown_the_chores_come_back_cut_with_their_work_shown_unfinished_and_resumable() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(crate::rules::DB_FILE);
+    let rules = Rules {
+        pace_permille: 100,
+        life_pace_permille: 100,
+        life_write_ms: 50,
+        ..lively()
+    };
+    let first = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let w = crate::testkit::start_on(rules, path.clone(), &first).await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut s = w.screen(&cookie).await;
+    super::answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    let sc = Scene { w, fake, c, world, cookie, s };
+    quiet(&sc).await;
+    let meal = crate::chores::Event {
+        activity: "eat",
+        happened: true,
+        done: true,
+        worked: None,
+    };
+    crate::chores::apply(&sc.w.app.db(), world, &[meal, meal], sc.w.app.chores_now()).unwrap();
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc
+        .fake
+        .world_tool(
+            "live",
+            json!({ "activities": [{ "type": "trash" }, { "type": "dishes", "robot": true }] }),
+            &job,
+        )
+        .await;
+    assert!(!failed, "{answer}");
+    let saved = |sc: &Scene| robot_rows(sc).first().and_then(|r| r.2.clone()).filter(|r| r.get("work").is_some());
+    eventually("both chores keep their progress while they run", || {
+        worked(&sc, "dishes") > 0 && worked(&sc, "trash") > 0 && saved(&sc).is_some()
+    })
+    .await;
+    let rows = robot_rows(&sc);
+    assert_eq!(rows[0].1, "running", "the robot is still at work at the crash: {rows:?}");
+    let Scene { w, fake, .. } = sc;
+    tokio::task::spawn_blocking(move || first.shutdown_timeout(std::time::Duration::from_millis(100)))
+        .await
+        .unwrap();
+    drop(w);
+    drop(fake);
+    let (dishes, trash) = {
+        let conn = crate::db::open(&path).unwrap();
+        let s = crate::chores::load(&conn, world).unwrap();
+        (
+            s[crate::chores::index("dishes").unwrap()].worked_ms,
+            s[crate::chores::index("trash").unwrap()].worked_ms,
+        )
+    };
+    assert!(dishes > 0 && trash > 0);
+    let second = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let w = crate::testkit::start_on(rules, path.clone(), &second).await;
+    let (status, result): (String, Vec<u8>) = w
+        .app
+        .db()
+        .query_row(
+            "SELECT status, result FROM activity_log WHERE world_id = ?1 AND kind = 'chore' AND actor = 'robot'",
+            [world],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let result: Value = serde_json::from_str(&crate::db::unpack(&result)).unwrap();
+    assert_eq!((status.as_str(), result["status"].as_str()), ("cut", Some("cut")), "{result}");
+    assert!(result["work"]["done_ms"].as_u64().is_some_and(|d| d > 0 && d <= dishes), "{result}");
+    let (status, result): (String, Vec<u8>) = w
+        .app
+        .db()
+        .query_row(
+            "SELECT status, result FROM activity_log WHERE world_id = ?1 AND name = 'trash' AND actor = 'agent'",
+            [world],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let result: Value = serde_json::from_str(&crate::db::unpack(&result)).unwrap();
+    assert_eq!(status, "cut");
+    assert_eq!(result["work"]["done_ms"], json!(trash), "{result}");
+    let view = w.app.chores_of(world);
+    let done = |id: &str| view.chores.iter().find(|c| c.chore == id).and_then(|c| c.done);
+    for (id, ms) in [("dishes", dishes), ("trash", trash)] {
+        let percent = crate::chores::work_of(id, ms).unwrap().percent();
+        assert_eq!(done(id), Some(percent), "{id} is shown unfinished with its share done");
+        assert!((1..=99).contains(&percent));
+    }
+    assert_eq!(done("wipe_table"), None, "a chore nobody started shows no share");
+    w.app.life_ensure(world);
+    let plans = w.app.with_stage(world, |st, _| (st.chore_ms("dishes"), st.chore_ms("trash")));
+    assert_eq!(
+        plans,
+        (Some(crate::chores::plan_ms("dishes", dishes)), Some(crate::chores::plan_ms("trash", trash))),
+        "the restart resumes only the work left"
+    );
+    drop(w);
+    tokio::task::spawn_blocking(move || second.shutdown_timeout(std::time::Duration::from_millis(100)))
+        .await
+        .unwrap();
+}

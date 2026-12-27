@@ -59,6 +59,11 @@ impl Work {
         serde_json::from_str(text).ok()
     }
 
+    pub fn percent(&self) -> u8 {
+        let need = (self.done_ms + self.left_ms).max(1);
+        u8::try_from((self.done_ms * 100 / need).clamp(1, 99)).unwrap_or(99)
+    }
+
     pub fn part(&self) -> Part {
         let need = self.done_ms + self.left_ms;
         if self.done_ms * 3 < need {
@@ -223,6 +228,7 @@ pub fn view(states: &States) -> ChoresView {
                 chore: c.id.to_string(),
                 since: st[0],
                 stages: st.to_vec(),
+                done: work_of(c.id, s.worked_ms).map(|w| w.percent()),
             })
         })
         .collect();

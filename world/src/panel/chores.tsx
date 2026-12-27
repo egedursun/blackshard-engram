@@ -44,7 +44,8 @@ export function choreRows(chores: ChoreView[], now: number, lang: Lang): ChoreRo
   const rows = chores.map((c): ChoreRow => {
     const stage = stageOf(c, now);
     const due = stage > 0;
-    return { chore: c.chore, label: choreLabel(c.chore, lang), when: due ? waitedText(now - c.since, lang) : leftText(c.since - now, lang), due, stage };
+    const part = c.done ? t(lang, "chorePart", { n: c.done }) : undefined;
+    return { chore: c.chore, label: choreLabel(c.chore, lang), when: due ? waitedText(now - c.since, lang) : leftText(c.since - now, lang), due, stage, part };
   });
   const since = new Map(chores.map((c) => [c.chore, c.since] as const));
   return rows.sort((a, b) => (a.due === b.due ? (since.get(a.chore) ?? 0) - (since.get(b.chore) ?? 0) : a.due ? -1 : 1));

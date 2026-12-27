@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1433",
+     "at": "server/src/protocol.rs:1436",
      "has": "pub fn export"
     }
    ],
@@ -3115,7 +3115,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:991",
+     "at": "server/src/protocol.rs:994",
      "has": "pub enum ScreenMessage"
     },
     {
@@ -4421,7 +4421,7 @@
      "has": "pub fn rebase"
     },
     {
-     "at": "server/src/activity.rs:332",
+     "at": "server/src/activity.rs:370",
      "has": "pub fn save_needs"
     }
    ],
@@ -5656,7 +5656,7 @@
      "has": "fn leftover"
     },
     {
-     "at": "server/src/activity.rs:200",
+     "at": "server/src/activity.rs:205",
      "has": "pub fn add_leftover"
     },
     {
@@ -5700,7 +5700,7 @@
      "has": "fn leftover"
     },
     {
-     "at": "server/src/activity.rs:307",
+     "at": "server/src/activity.rs:345",
      "has": "if !forced && !engine {"
     }
    ],
@@ -7822,7 +7822,7 @@
    "text": "At startup the closing rule is applied to the last written state.",
    "impl": [
     {
-     "at": "server/src/activity.rs:284",
+     "at": "server/src/activity.rs:322",
      "has": "pub fn recover"
     },
     {
@@ -8201,7 +8201,7 @@
      "has": "pub fn activity_delete"
     },
     {
-     "at": "server/src/activity.rs:697",
+     "at": "server/src/activity.rs:735",
      "has": "pub fn delete_all"
     }
    ],
@@ -10117,11 +10117,11 @@
    "text": "Lists take offset (default 0) and limit (default 20, max 100) and return total and next_offset.",
    "impl": [
     {
-     "at": "server/src/activity.rs:394",
+     "at": "server/src/activity.rs:432",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:634",
+     "at": "server/src/activity.rs:672",
      "has": "pub fn page"
     },
     {
@@ -10452,7 +10452,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:679",
+     "at": "server/src/activity.rs:717",
      "has": "pub fn record"
     }
    ],
@@ -10473,7 +10473,7 @@
      "has": "pub fn index"
     },
     {
-     "at": "server/src/activity.rs:384",
+     "at": "server/src/activity.rs:422",
      "has": "pub fn match_expr"
     }
    ],
@@ -10491,11 +10491,11 @@
    "text": "from/to filter on start time.",
    "impl": [
     {
-     "at": "server/src/activity.rs:598",
+     "at": "server/src/activity.rs:636",
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:605",
+     "at": "server/src/activity.rs:643",
      "has": "add(\"a.started_at <= ?\","
     }
    ],
@@ -10517,7 +10517,7 @@
      "has": "pub const KINDS"
     },
     {
-     "at": "server/src/activity.rs:598",
+     "at": "server/src/activity.rs:636",
      "has": "let Some"
     }
    ],
@@ -10534,7 +10534,7 @@
    "text": "names and items filter by tool/activity names and layout item ids.",
    "impl": [
     {
-     "at": "server/src/activity.rs:610",
+     "at": "server/src/activity.rs:648",
      "has": "for (column, list) in [(\"a.name\","
     }
    ],
@@ -10555,7 +10555,7 @@
      "has": "pub const ACTORS"
     },
     {
-     "at": "server/src/activity.rs:598",
+     "at": "server/src/activity.rs:636",
      "has": "let Some"
     }
    ],
@@ -10576,7 +10576,7 @@
      "has": "pub const SOURCES"
     },
     {
-     "at": "server/src/activity.rs:598",
+     "at": "server/src/activity.rs:636",
      "has": "let Some"
     }
    ],
@@ -10597,7 +10597,7 @@
      "has": "pub const STATUSES"
     },
     {
-     "at": "server/src/activity.rs:598",
+     "at": "server/src/activity.rs:636",
      "has": "let Some"
     }
    ],
@@ -10614,7 +10614,7 @@
    "text": "forced filter true/false.",
    "impl": [
     {
-     "at": "server/src/activity.rs:598",
+     "at": "server/src/activity.rs:636",
      "has": "let Some"
     }
    ],
@@ -10631,15 +10631,15 @@
    "text": "sort: newest default, oldest, longest, shortest; relevance with a query.",
    "impl": [
     {
-     "at": "server/src/activity.rs:394",
+     "at": "server/src/activity.rs:432",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:655",
+     "at": "server/src/activity.rs:693",
      "has": "let order"
     },
     {
-     "at": "server/src/activity.rs:404",
+     "at": "server/src/activity.rs:442",
      "has": "None if query.is_some() =>"
     }
    ],
@@ -10657,11 +10657,11 @@
    "text": "Without kind and source engine pastimes are hidden and counted in hidden_idle.",
    "impl": [
     {
-     "at": "server/src/activity.rs:588",
+     "at": "server/src/activity.rs:626",
      "has": "pub const IDLE_ROW"
     },
     {
-     "at": "server/src/activity.rs:641",
+     "at": "server/src/activity.rs:679",
      "has": "let hides"
     }
    ],
@@ -10679,7 +10679,7 @@
    "text": "kind: leisure or source: self brings engine pastimes back.",
    "impl": [
     {
-     "at": "server/src/activity.rs:641",
+     "at": "server/src/activity.rs:679",
      "has": "let hides"
     }
    ],
@@ -10696,7 +10696,7 @@
    "text": "Forced activities always show.",
    "impl": [
     {
-     "at": "server/src/activity.rs:588",
+     "at": "server/src/activity.rs:626",
      "has": "pub const IDLE_ROW"
     }
    ],
@@ -10713,7 +10713,7 @@
    "text": "Lists return the first 300 chars of input and result; the whole comes by id.",
    "impl": [
     {
-     "at": "server/src/activity.rs:439",
+     "at": "server/src/activity.rs:477",
      "has": "fn cut_text"
     },
     {
@@ -11487,7 +11487,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1039",
+     "at": "server/src/protocol.rs:1042",
      "has": "pub struct LoginRequest"
     },
     {
@@ -12123,7 +12123,7 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:672",
+     "at": "server/src/protocol.rs:675",
      "has": "pub struct Snapshot"
     },
     {
@@ -12313,7 +12313,7 @@
    "text": "Server event activity_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:647",
+     "at": "server/src/protocol.rs:650",
      "has": "pub struct ActivityView"
     },
     {
@@ -12429,7 +12429,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:941",
+     "at": "server/src/protocol.rs:944",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12456,7 +12456,7 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:868",
+     "at": "server/src/protocol.rs:871",
      "has": "pub struct MessageView"
     },
     {
@@ -12479,7 +12479,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:756",
+     "at": "server/src/protocol.rs:759",
      "has": "pub struct ConversationView"
     },
     {
@@ -12563,7 +12563,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:992",
+     "at": "server/src/protocol.rs:995",
      "has": "Visibility {"
     },
     {
@@ -12591,7 +12591,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:995",
+     "at": "server/src/protocol.rs:998",
      "has": "Send {"
     },
     {
@@ -12618,7 +12618,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1007",
+     "at": "server/src/protocol.rs:1010",
      "has": "SendNow {"
     },
     {
@@ -12645,7 +12645,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1019",
+     "at": "server/src/protocol.rs:1022",
      "has": "Stop {"
     },
     {
@@ -12672,7 +12672,7 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1024",
+     "at": "server/src/protocol.rs:1027",
      "has": "ConversationOpen {"
     },
     {
@@ -12699,7 +12699,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:983",
+     "at": "server/src/protocol.rs:986",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -17081,7 +17081,7 @@
    "text": "After 24 h of engine idling, the default activity call still shows tools and need activities with the right hidden count.",
    "impl": [
     {
-     "at": "server/src/activity.rs:642",
+     "at": "server/src/activity.rs:680",
      "has": "let hidden_idle"
     }
    ],
@@ -17098,7 +17098,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:985",
+     "at": "server/src/protocol.rs:988",
      "has": "pub server_time: i64,"
     },
     {
@@ -18308,7 +18308,7 @@
    "text": "Engine pastimes are hidden from the default activity list.",
    "impl": [
     {
-     "at": "server/src/activity.rs:642",
+     "at": "server/src/activity.rs:680",
      "has": "let hidden_idle"
     }
    ],
@@ -18335,7 +18335,7 @@
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:985",
+     "at": "server/src/protocol.rs:988",
      "has": "pub server_time: i64,"
     }
    ],

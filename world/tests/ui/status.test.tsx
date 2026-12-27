@@ -107,6 +107,14 @@ describe("the status card above the world", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect([...box().querySelectorAll("[data-chore-row]")].map((n) => n.textContent)).toEqual(["Dishes·3 hours", "Making the bed·20 minutes", "Dusting·in 5 hours"]);
     act(() => button.blur());
+    r.push({ type: "chores", chores: [{ ...chores[0], done: 40 }, chores[1], chores[2]] });
+    act(() => r.c.setLang("tr"));
+    fireEvent.mouseEnter(box());
+    expect(box().querySelector('[data-chore-row="dishes"] [data-chore-part]')!.textContent).toBe("Yarım kaldı · %40");
+    expect(box().querySelector('[data-chore-row="make_bed"] [data-chore-part]')).toBeNull();
+    expect(await seriousViolations(card()!)).toEqual([]);
+    fireEvent.mouseLeave(box());
+    act(() => r.c.setLang("en"));
     r.push({ type: "chores", chores: [] });
     expect(box().getAttribute("data-count")).toBe("0");
     expect(box().querySelector("[data-nav-badge]")).toBeNull();
