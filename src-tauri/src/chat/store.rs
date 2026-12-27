@@ -180,14 +180,26 @@ pub fn sessions_page_in(conn: &Connection, tab: Option<&str>, query: Option<&str
     Ok(SessionPage { items, total, next_offset: (shown < total).then_some(shown) })
 }
 
+/// The newest conversation that **New chat** made and nobody has used yet, so a
+/// second press opens it instead of piling up blank chats. Only a plain own chat
+/// qualifies: it still has New chat's default title in some language, no messages,
+/// no speaker or bound person, and nothing else owns it. That rules out an API key's
+/// connection workspace (`serve.work.*`) or chat (`serve.owner.*`), a Collective
+/// thread or room on either side, and a reaching-out (proactive) conversation.
 pub fn empty_session(conn: &Connection) -> AppResult<Option<Session>> {
-    Ok(conn
-        .query_row(
-            &format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE s.speaker IS NULL AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) AND NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id) AND NOT EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id) AND NOT EXISTS (SELECT 1 FROM collective_rooms_in i WHERE i.session_id = s.id) ORDER BY s.updated_at DESC LIMIT 1"),
-            [],
-            map_session,
-        )
-        .optional()?)
+    let titles: Vec<String> = crate::i18n::Lang::ALL.iter().map(|l| crate::i18n::t_in(*l, "core.chat.default_title")).collect();
+    let marks = vec!["?"; titles.len()].join(", ");
+    let sql = format!(
+        "SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE s.title IN ({marks}) AND s.speaker IS NULL AND s.speaker_person IS NULL \
+         AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) \
+         AND NOT EXISTS (SELECT 1 FROM settings w WHERE (w.key LIKE 'serve.work.%' AND w.value = s.id) OR w.key = 'serve.owner.' || s.id) \
+         AND NOT EXISTS (SELECT 1 FROM settings p WHERE p.key = 'proactive' AND json_valid(p.value) AND (json_extract(p.value, '$.sessionId') = s.id OR EXISTS (SELECT 1 FROM json_each(p.value, '$.people') e WHERE e.value = s.id))) \
+         AND NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id) \
+         AND NOT EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id) \
+         AND NOT EXISTS (SELECT 1 FROM collective_rooms_in i WHERE i.session_id = s.id) \
+         ORDER BY s.updated_at DESC LIMIT 1"
+    );
+    Ok(conn.query_row(&sql, rusqlite::params_from_iter(titles.iter()), map_session).optional()?)
 }
 
 pub fn mark_read(conn: &Connection, session_id: &str, now: i64) -> AppResult<()> {
@@ -453,7 +465,7 @@ mod tests {
                 insert_message(&conn, NewMessage { session_id: &id, role: "user", content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now: 10 + i }).unwrap();
             }
             let tea = create_session(&conn, "Çay sohbeti", 100).unwrap().id;
-            let blank = create_session(&conn, "Yeni", 200).unwrap().id;
+            let blank = create_session(&conn, &crate::chat::default_title(), 200).unwrap().id;
             let first = sessions_page(&conn, None, 0, 3).unwrap();
             let rest = sessions_page(&conn, None, 3, 10).unwrap();
             assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 7, Some(3), 4, None));
@@ -461,11 +473,63 @@ mod tests {
             let found = sessions_page(&conn, Some("cay"), 0, 10).unwrap();
             assert_eq!((found.total, found.items[0].id.as_str()), (1, tea.as_str()), "the search ignores Turkish letters and case");
             assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank.clone()), "a new chat reuses the newest empty one");
-            let contact = create_session(&conn, "Deniz", 300).unwrap().id;
-            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "out".into(), peer: "d".repeat(32), conversation: new_id(), kind: "h2a".into(), session_id: contact, specters: Vec::new(), created_at: 300 }).unwrap();
-            let room = create_session(&conn, "Oda", 400).unwrap().id;
-            conn.execute("INSERT INTO collective_rooms (id, session_id, kind, created_at, updated_at) VALUES (?1, ?2, 'h2a', 400, 400)", rusqlite::params![new_id(), room]).unwrap();
-            assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank), "an empty Collective contact or room is never handed out as a new own chat");
+            drop(conn);
+        }
+
+        #[test]
+        fn new_chat_reuses_only_a_plain_own_chat_it_made() {
+            let root = crate::testing::TempDir::new("empty-session");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let fresh = create_session(&conn, &crate::chat::default_title(), 100).unwrap().id;
+            assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(fresh.clone()), "a fresh New chat is reused");
+            let english = create_session(&conn, &crate::i18n::t_in(crate::i18n::Lang::En, "core.chat.default_title"), 110).unwrap().id;
+            assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(english.clone()), "New chat's title in another language still counts");
+            assert_ne!(crate::i18n::t_in(crate::i18n::Lang::En, "core.chat.default_title"), crate::i18n::t_in(crate::i18n::Lang::Tr, "core.chat.default_title"));
+            delete_session(&conn, &english).unwrap();
+            let blank = || create_session(&conn, &crate::chat::default_title(), 0).unwrap().id;
+            let mut at = 200;
+            let mut never = |what: &str, id: String| {
+                at += 10;
+                conn.execute("UPDATE chat_sessions SET updated_at = ?2 WHERE id = ?1", params![id, at]).unwrap();
+                assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(fresh.clone()), "{what} is never handed out as a new own chat");
+            };
+            let work = blank();
+            crate::db::set_setting(&conn, "serve.work.k1", &work).unwrap();
+            never("an API key's connection workspace", work);
+            let keyed = blank();
+            crate::db::set_setting(&conn, &format!("serve.owner.{keyed}"), "k1").unwrap();
+            never("a chat an API key opened", keyed);
+            let out = blank();
+            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "out".into(), peer: "d".repeat(32), conversation: new_id(), kind: "h2a".into(), session_id: out.clone(), specters: Vec::new(), created_at: 1 }).unwrap();
+            never("an Outgoing Collective conversation", out);
+            let incoming = blank();
+            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: "e".repeat(32), conversation: new_id(), kind: "in".into(), session_id: incoming.clone(), specters: Vec::new(), created_at: 1 }).unwrap();
+            never("an Incoming Collective conversation", incoming);
+            let room = blank();
+            conn.execute("INSERT INTO collective_rooms (id, session_id, kind, created_at, updated_at) VALUES (?1, ?2, 'h2a', 1, 1)", params![new_id(), room]).unwrap();
+            never("an Outgoing room", room);
+            let room_in = blank();
+            conn.execute("INSERT INTO collective_rooms_in (room, caller, session_id, people, updated_at) VALUES (?1, ?2, ?3, '[]', 1)", params![new_id(), "f".repeat(32), room_in]).unwrap();
+            never("an Incoming room", room_in);
+            let reaching = blank();
+            crate::db::set_setting(&conn, "proactive", &serde_json::json!({ "sessionId": reaching }).to_string()).unwrap();
+            never("the reaching-out conversation", reaching.clone());
+            let reaching_person = blank();
+            crate::db::set_setting(&conn, "proactive", &serde_json::json!({ "sessionId": reaching, "people": { "ayse": reaching_person } }).to_string()).unwrap();
+            never("a reaching-out conversation with a person", reaching_person);
+            let renamed = create_session(&conn, "Kahve", 0).unwrap().id;
+            never("a renamed empty chat", renamed);
+            let spoken = blank();
+            conn.execute("UPDATE chat_sessions SET speaker = 'Ayşe' WHERE id = ?1", params![spoken]).unwrap();
+            never("a chat with a speaker", spoken);
+            let bound = blank();
+            conn.execute("UPDATE chat_sessions SET speaker_person = ?2 WHERE id = ?1", params![bound, "a".repeat(32)]).unwrap();
+            never("a chat bound to a person", bound);
+            let used = blank();
+            insert_message(&conn, NewMessage { session_id: &used, role: "user", content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now: 1 }).unwrap();
+            never("a chat with messages", used);
             drop(conn);
         }
     }

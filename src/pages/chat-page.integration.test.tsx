@@ -138,6 +138,44 @@ describe("chat page", () => {
     expect(screen.queryByText(t.chat.talk.pickPrompt)).not.toBeInTheDocument();
   });
 
+  const typed: [string, Partial<ChatSession>][] = [
+    ["an API key's connection workspace", { title: "Test Key · bağlantı", connection: true }],
+    ["an Outgoing Collective conversation", { title: "Deniz Leyla Aksu", thread: "h2a", peer: "d".repeat(32) }],
+    ["an Outgoing room", { title: "Deniz, Ali", room: { id: "r".repeat(32), side: "out", people: ["d".repeat(32), "a".repeat(32)] } }],
+    ["an Incoming Collective conversation", { title: "Ayşe", thread: "in", peer: "e".repeat(32), speaker: "e".repeat(32) }],
+    ["an Incoming room", { title: "Ayşe", peer: "e".repeat(32), room: { id: "q".repeat(32), side: "in", caller: "e".repeat(32), people: ["e".repeat(32)] } }],
+    ["a reaching-out conversation", { title: "Kendiliğinden", proactive: true }],
+    ["a chat with a speaker", { title: "Ayşe ile", speaker: "Ayşe", speakerSource: "user" }],
+  ];
+
+  test.each(typed)("New chat on the own tab after %s opens a fresh own chat", async (_kind, over) => {
+    const previous = session({ messageCount: 0, preview: null, ...over });
+    const created = session({ title: "Yeni sohbet", messageCount: 0, preview: null });
+    installBackend({
+      chat_sessions_page: (a: { tab?: string }) => page(a?.tab === "own" || !a?.tab ? [previous] : []),
+      chat_messages: [],
+      chat_get_session: (a: { sessionId: string }) => [previous, created].find((s) => s.id === a.sessionId) ?? null,
+    });
+    onCommand("chat_empty_session", previous);
+    onCommand("chat_create_session", created);
+    localStorage.setItem(ACTIVE, JSON.stringify(previous.id));
+    renderPage();
+    await waitFor(() => expect(commandCalls("chat_get_session").length + commandCalls("chat_sessions_page").length).toBeGreaterThan(0));
+    await userEvent.click(await screen.findByRole("button", { name: t.chat.page.newChat }));
+    await waitFor(() => expect(commandCalls("chat_create_session")).toHaveLength(1));
+    await waitFor(() => expect(localStorage.getItem(ACTIVE)).toBe(JSON.stringify(created.id)));
+    const library = await screen.findByRole("button", { name: new RegExp(t.chat.artifacts.library) });
+    const header = library.closest("header") as HTMLElement;
+    expect(within(header).getByText(t.chat.page.newChat)).toBeInTheDocument();
+    expect(within(header).getByText(t.chat.page.noMessagesYet)).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: new RegExp(t.chat.page.settings) })).toBeInTheDocument();
+    expect(within(header).queryByText(String(over.title))).not.toBeInTheDocument();
+    expect(await screen.findByText(t.chat.page.greeting("Elif"))).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: t.chat.page.connectionTitle })).not.toBeInTheDocument();
+    expect(screen.queryByText(t.chat.talk.pickPrompt)).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: t.chat.composer.placeholder })).toBeInTheDocument();
+  });
+
   test("deleting a chat asks first and removes it from the list", async () => {
     const a = session({ title: "Silinecek sohbet" });
     const b = session({ title: "Kalacak sohbet" });
