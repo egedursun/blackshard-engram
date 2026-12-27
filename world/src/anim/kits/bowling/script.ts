@@ -15,7 +15,7 @@ export type Seg =
   | { kind: "pick"; t0: number; t1: number; put: boolean }
   | { kind: "ready"; t0: number; t1: number; at: Origin }
   | { kind: "approach"; t0: number; t1: number; from: Origin; to: Origin }
-  | { kind: "follow"; t0: number; t1: number; at: Origin };
+  | { kind: "follow"; t0: number; t1: number; at: Origin; from: Origin };
 
 export type Release = { roll: Roll; at: number };
 
@@ -29,8 +29,12 @@ function turnGap(a: number, b: number): number {
   return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
 }
 
-export function walkTime(from: Origin, to: Origin): number {
-  const d = Math.hypot(to.x - from.x, to.y - from.y);
+export function pathLength(path: Point[]): number {
+  return path.slice(1).reduce((a, q, i) => a + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
+}
+
+export function walkTime(from: Origin, to: Origin, path: Point[] = [from, to]): number {
+  const d = pathLength(path);
   if (d < 0.02) return Math.max(0.3, (turnGap(from.heading, to.heading) / Math.PI) * 0.9);
   return PIVOT * 2 + d / H.walk;
 }
@@ -59,8 +63,10 @@ export function scriptOf(plan: Plan, g: Geo, ls: number): Script {
     else add({ kind: "stand", t0: t, t1: until, at, ball: held, look });
   };
   const walk = (to: Origin) => {
-    const s = walkTime(at, to);
-    add({ kind: "walk", t0: t, t1: t + s, path: [at, to], from: at, to, ball: held });
+    const cross = (at.x - g.edge) * (to.x - g.edge) < 0;
+    const path = cross ? [at, g.aisle, to] : [at, to];
+    const s = walkTime(at, to, path);
+    add({ kind: "walk", t0: t, t1: t + s, path, from: at, to, ball: held });
     at = to;
   };
   const pick = (put: boolean) => {
@@ -115,7 +121,8 @@ export function scriptOf(plan: Plan, g: Geo, ls: number): Script {
     idle(a0);
     const rh = a0 + r.routine;
     const foul = g.foulAt(r.x);
-    add({ kind: "approach", t0: a0, t1: rh, from: at, to: foul });
+    const start = at;
+    add({ kind: "approach", t0: a0, t1: rh, from: start, to: foul });
     releases.push({ roll: r, at: rh });
     ball.push({ from: rh, to: rh + ballSeconds(r), where: "lane", roll: r, release: rh });
     ball.push({ from: rh + ballSeconds(r), to: rh + end + H.ballBack, where: "gone" });
@@ -123,7 +130,7 @@ export function scriptOf(plan: Plan, g: Geo, ls: number): Script {
     held = false;
     st = "foul";
     at = foul;
-    add({ kind: "follow", t0: rh, t1: rh + H.follow + H.hold + H.recover, at: foul });
+    add({ kind: "follow", t0: rh, t1: rh + H.follow + H.hold + H.recover, at: foul, from: start });
     idle(rh + end + H.watchAfter, "ball");
     back = rh + end + H.ballBack;
   };

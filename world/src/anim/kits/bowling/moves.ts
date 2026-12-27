@@ -17,19 +17,19 @@ export const BOWL_MOVE = {
   carry: { up: 1.0, ahead: 0.33, grip: 0.1 },
   swing: [
     [0, [0, 1.0, 0.33]],
-    [0.2, [0.12, 0.93, 0.52]],
-    [0.42, [0.2, 0.62, 0.1]],
-    [0.66, [0.2, 1.02, -0.42]],
+    [0.2, [0.12, 0.96, 0.42]],
+    [0.42, [0.2, 0.8, 0.08]],
+    [0.66, [0.2, 0.98, -0.32]],
     [0.88, [0.2, 0.48, 0.14]],
-    [1, [H.side, 0.16, H.reach]],
+    [1, [H.side, H.release, H.reach]],
   ] as [number, Vec3][],
   balance: [-0.42, 1.0, 0.18] as Vec3,
-  followUp: [0.16, 1.42, 0.44] as Vec3,
-  crouch: { from: 0.55, depth: 0.82, lean: 1.4 },
+  followUp: [0.18, 1.45, 0.7] as Vec3,
+  crouch: { from: 0.55, depth: 0.7, lean: 2.1, hips: -0.42 },
   palm: [0, 0.095, -0.035] as Vec3,
   steps: { r1: [0, 0.2], l2: [0.2, 0.45], r3: [0.45, 0.72], slide: [0.72, 1] } as Record<string, [number, number]>,
   feet: { r1: 0.3, l2: 0.56, r3: 0.95, slide: 1.4, x: 0.095, trail: 0.06, toe: 0.05, lift: 0.07 },
-  pick: { down: 0.3, lean: 0.9 },
+  pick: { down: 0.3, lean: 2.4 },
   watch: 0.6,
 };
 
@@ -132,17 +132,20 @@ function walking(s: Extract<Seg, { kind: "walk" }>, now: number, t: number): Fra
   const span = s.t1 - s.t0;
   const from = s.from;
   const to = s.to;
-  const d = Math.hypot(to.x - from.x, to.y - from.y);
+  const pts = s.path;
   const make = (o: Origin) => (s.ball ? carry(stood(o, t)) : stood(o, t));
+  const d = pts.slice(1).reduce((a, q, i) => a + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0);
   if (d < 0.02) return stepPath([from, to], clamp01(v / span), make);
-  const dir = Math.atan2(to.x - from.x, to.y - from.y);
-  const face = { x: from.x, y: from.y, heading: dir };
-  const arrive = { x: to.x, y: to.y, heading: dir };
+  const n = pts.length;
+  const dir0 = Math.atan2(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  const dir1 = Math.atan2(pts[n - 1].x - pts[n - 2].x, pts[n - 1].y - pts[n - 2].y);
+  const face = { x: from.x, y: from.y, heading: dir0 };
+  const arrive = { x: to.x, y: to.y, heading: dir1 };
   if (v < PIVOT) return stepPath([from, face], v / PIVOT, make);
   const mid = span - 2 * PIVOT;
   if (v >= PIVOT + mid) return stepPath([arrive, to], (v - PIVOT - mid) / PIVOT, make);
-  const p = pathOf([from, to]);
-  const f = walkAlong(p, p.length * smooth(clamp01((v - PIVOT) / mid)), t, undefined, undefined, undefined, undefined, easedSpeed(p.length, mid));
+  const p = pathOf(pts);
+  const f = walkAlong(p, p.length * smooth(clamp01((v - PIVOT) / mid)), t, undefined, dir0, undefined, undefined, easedSpeed(p.length, mid));
   return s.ball ? carry(f) : f;
 }
 
@@ -228,7 +231,7 @@ function delivery(g: Geo, from: Origin, to: Origin, u: number, t: number, follow
     const palm = add3(ballLocal, B.palm);
     reachTo(f, "R", local(f, palm[0], palm[1], palm[2]), 1, { elbow: [-0.6, -0.8, -0.3], wrist: [0, 0, 0.3] });
     const bal = smooth(clamp01((u - 0.18) / 0.3));
-    const lb: Vec3 = [-B.carry.grip + (B.balance[0] + B.carry.grip) * bal, B.carry.up + (B.balance[1] - B.carry.up) * bal, B.carry.ahead + (B.balance[2] - B.carry.ahead) * bal];
+    const lb: Vec3 = [-B.carry.grip + (B.balance[0] + B.carry.grip) * bal, B.carry.up + (B.balance[1] - B.carry.up) * bal + C.hips * depth, B.carry.ahead + (B.balance[2] - B.carry.ahead) * bal];
     reachTo(f, "L", local(f, lb[0], lb[1], lb[2]), 1, { elbow: [0.9, -0.5, -0.2], wrist: [0, 0, -0.4] });
     f.held = [ballHeld(ball)];
     const pins = g.w(0, laneZ(18.6));
@@ -237,10 +240,11 @@ function delivery(g: Geo, from: Origin, to: Origin, u: number, t: number, follow
   }
   const rel = add3(keyed(B.swing, 1), B.palm);
   const up = smooth(clamp01(follow / H.follow));
-  const hand: Vec3 = [rel[0] + (B.followUp[0] - rel[0]) * up, rel[1] + (B.followUp[1] - rel[1]) * up, rel[2] + (B.followUp[2] - rel[2]) * up];
+  const drop = C.hips * depth;
+  const hand: Vec3 = [rel[0] + (B.followUp[0] - rel[0]) * up, rel[1] + (B.followUp[1] + drop - rel[1]) * up, rel[2] + (B.followUp[2] - rel[2]) * up];
   const w = 1 - rec;
   reachTo(f, "R", local(f, hand[0], hand[1], hand[2]), w, { elbow: [-0.5, -0.4, -0.2], wrist: [0, 0, 0.2] });
-  reachTo(f, "L", local(f, B.balance[0], B.balance[1], B.balance[2]), w, { elbow: [0.9, -0.5, -0.2], wrist: [0, 0, -0.4] });
+  reachTo(f, "L", local(f, B.balance[0], B.balance[1] + drop, B.balance[2]), w, { elbow: [0.9, -0.5, -0.2], wrist: [0, 0, -0.4] });
   f.held = [];
   return f;
 }
@@ -270,7 +274,7 @@ function frameOf(lane: Lane, s: Seg, t: number): Frame {
     case "approach":
       return delivery(g, s.from, s.to, k, t, 0);
     case "follow": {
-      const f = delivery(g, s.at, s.at, 1, t, now - s.t0);
+      const f = delivery(g, s.from, s.at, 1, t, now - s.t0);
       return lookOf(f, lane, "ball");
     }
   }
@@ -321,5 +325,6 @@ export const bowlingMove: MoveDef = {
   exit: H.exit,
   facing: "free",
   walkOut: true,
+  allow: [{ body: /^(hips|thigh\.[LR]|spine)$/, part: /^seat\.(cushion|backpad)$/ }],
   frame: bowlingFrame,
 };

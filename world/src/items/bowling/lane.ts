@@ -71,7 +71,7 @@ export function restY(): number {
   return A.ret.rail + Math.sqrt(A.ball.r ** 2 - (A.ret.gauge - A.ret.railW / 2) ** 2) + A.ball.gap;
 }
 
-export const BALL_HOME: V3 = [0.841, restY(), 5.405];
+export const BALL_HOME: V3 = [0.841, restY(), 5.365];
 
 function arrow(g: THREE.Group, x: number, z: number, m: THREE.Material): void {
   const R = A.lane.arrow;

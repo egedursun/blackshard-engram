@@ -25,13 +25,16 @@ export const BOWL_HOUSE = {
   side: 0.2,
   reach: 0.36,
   run: 1.26,
-  gap: 0.45,
+  gap: 0.44,
   sitFront: 0.41,
   addressBoard: 15,
   rackDrop: 0.4,
   sweepFall: 0.3,
   appear: 0.12,
   sitWait: 4,
+  aisle: 0.9,
+  release: 0.32,
+  lay: 0.14,
   demo: { cycle: 24, owner: false, first: 6.5, boards: [15, 17, 13], downs: [10, 7, 9] },
 };
 
@@ -46,6 +49,8 @@ export type Geo = {
   ret: Origin;
   ball: Vec3;
   address: Origin;
+  aisle: Origin;
+  edge: number;
   foulZ: number;
   w(lx: number, lz: number): { x: number; y: number };
   addressAt(x: number): Origin;
@@ -113,6 +118,8 @@ export function geoOf(s: Spot): Geo {
     ret,
     ball,
     address: addressAt(boardX(H.addressBoard)),
+    aisle: { ...w(-ALLEY.lane.half * toLane, ALLEY.lane.foul + H.aisle), heading },
+    edge: w(-ALLEY.lane.half * toLane, 0).x,
     foulZ: foul.y,
     w,
     addressAt,

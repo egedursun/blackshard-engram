@@ -19,8 +19,8 @@ export function bucketSeats(s: Size): THREE.Group {
   const S = A.seat;
   const frame = P.frame();
   const shell = M.shell();
-  put(g, G.bev(s.w, S.plinth, s.d - 0.04), frame, [0, S.plinth / 2, -0.02], { name: "seat.plinth" });
-  put(g, G.box(s.w - 0.06, 0.012, 0.006), P.glow(BRAND.pink, 1.1), [0, S.plinth * 0.5, s.d / 2 - 0.04 + 0.003 + FLUSH], { name: "glow.seat" });
+  put(g, G.bev(s.w, S.plinth, S.plinthD), frame, [0, S.plinth / 2, S.plinthZ], { name: "seat.plinth" });
+  put(g, G.box(s.w - 0.06, 0.012, 0.006), P.glow(BRAND.pink, 1.1), [0, S.plinth * 0.5, S.plinthZ + S.plinthD / 2 + 0.003 + FLUSH], { name: "glow.seat" });
   const panTop = S.height - S.cushion;
   seatXs(s.w).forEach((x, k) => {
     const tone = mat(T.cushion[k % T.cushion.length], { rough: 0.75 });
