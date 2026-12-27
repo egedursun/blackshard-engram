@@ -153,8 +153,7 @@ const lateItems = loadLateItems()
       latePools.set(poolLevel);
       stage.scene.add(latePools.mesh);
     }
-    if (opts.frozenAt === null) loop.wake();
-    else render();
+    loop.wake();
     return import("./cinema/stage").then((m) => {
       const c = m.mountCinema();
       if (!c) return;
