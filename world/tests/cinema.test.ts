@@ -95,9 +95,15 @@ describe("the cinema", () => {
     expect(lightsDown({ phase: "idle", t: 0, cut: false })).toBe(0);
   });
 
-  it("walks out of a tiered seat in full even when cut, and only the cinema's seat moves do", () => {
+  it("walks out of a tiered seat in full even when cut, and only moves whose exit is a real walk out of their room do", () => {
+    const tiers = "The exit climbs down the cinema's stepped tiers and walks the row to the aisle; squeezed into a cut's second, the feet would skip steps.";
+    const reasons: Record<string, string> = {
+      ...Object.fromEntries([...WATCH_IDS, ROBOT_WATCH].map((id) => [id, tiers])),
+      bowling_game:
+        "The exit either rises from the bucket seat, which takes a second on its own, and walks to the alley's stand point, or walks up to 1.8 m back from the ball return, the address or the foul line; a cut's 0.8 to 1 second cannot hold that without gliding.",
+    };
     const walking = MOVES.filter((m) => m.walkOut).map((m) => m.id).sort();
-    expect(walking).toEqual([...WATCH_IDS, ROBOT_WATCH].sort());
+    expect(walking).toEqual(Object.keys(reasons).sort());
     for (const id of walking) {
       const m = MOVES.find((x) => x.id === id)!;
       expect(exitSeconds(m, true)).toBe(m.exit);
