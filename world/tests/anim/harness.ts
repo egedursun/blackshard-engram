@@ -97,6 +97,27 @@ export function solidsOf(root: THREE.Object3D, by = 0.002): Solid[] {
   return out;
 }
 
+let nearby = new Float64Array(15 * 64);
+
+export function feedNearby(rig: { setNearby?(boxes: Float64Array, count: number): void }, props: Solid[]): void {
+  if (props.length * 15 > nearby.length) nearby = new Float64Array(props.length * 30);
+  props.forEach((s, k) => {
+    const o = k * 15;
+    nearby[o] = s.obb.center.x;
+    nearby[o + 1] = s.obb.center.y;
+    nearby[o + 2] = s.obb.center.z;
+    s.obb.axes.forEach((a, i) => {
+      nearby[o + 3 + i * 3] = a.x;
+      nearby[o + 4 + i * 3] = a.y;
+      nearby[o + 5 + i * 3] = a.z;
+    });
+    nearby[o + 12] = s.obb.half[0];
+    nearby[o + 13] = s.obb.half[1];
+    nearby[o + 14] = s.obb.half[2];
+  });
+  rig.setNearby?.(nearby, props.length);
+}
+
 function boxSolid(name: string, b: Box, y0: number, y1: number): Solid {
   const g = new THREE.BufferGeometry();
   g.boundingBox = new THREE.Box3(new THREE.Vector3(b[0], y0, b[1]), new THREE.Vector3(b[2], y1, b[3]));

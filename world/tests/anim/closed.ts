@@ -6,7 +6,7 @@ import { buildRig, type Rig } from "../../src/character/rig";
 import { BODIES, BUILDS, type BodyType, type Build, type Look } from "../../src/character/outfit";
 import { corners, partsOf } from "../obb";
 import { shrink } from "../models";
-import { BODY_SHRINK, bodiesFor, itemsFor } from "./harness";
+import { BODY_SHRINK, bodiesFor, feedNearby, itemsFor, type Solid } from "./harness";
 import { depth, freePlaces, loopPlaces, type Places } from "./clip";
 import { pending } from "./pending";
 
@@ -38,19 +38,47 @@ function meshes(rig: Rig, test: (m: THREE.Mesh) => boolean): THREE.Mesh[] {
   return out;
 }
 
-function cut(points: THREE.Vector3[], o: THREE.Vector3, down: THREE.Vector3, across: THREE.Vector3, c: number): [number, number] | null {
-  let lo = Infinity;
-  let hi = -Infinity;
+type Frame = { o: THREE.Vector3; down: THREE.Vector3; across: THREE.Vector3; view: THREE.Vector3 };
+
+function section(points: THREE.Vector3[], f: Frame, c: number): [number, number][] {
+  const out: [number, number][] = [];
   for (const [a, b] of EDGES) {
-    const da = points[a].clone().sub(o).dot(down) - c;
-    const db = points[b].clone().sub(o).dot(down) - c;
+    const da = points[a].clone().sub(f.o).dot(f.down) - c;
+    const db = points[b].clone().sub(f.o).dot(f.down) - c;
     if (da * db > 0 || da === db) continue;
-    const p = points[a].clone().lerp(points[b], da / (da - db));
-    const x = p.sub(o).dot(across);
-    lo = Math.min(lo, x);
-    hi = Math.max(hi, x);
+    const p = points[a].clone().lerp(points[b], da / (da - db)).sub(f.o);
+    out.push([p.dot(f.across), p.dot(f.view)]);
   }
-  return lo <= hi ? [lo, hi] : null;
+  return out;
+}
+
+function cut(points: THREE.Vector3[], f: Frame, c: number): [number, number, number, number] | null {
+  const pts = section(points, f, c);
+  if (!pts.length) return null;
+  return [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+}
+
+function within(points: THREE.Vector3[], f: Frame, c: number, near: number, far: number): [number, number] | null {
+  let poly = section(points, f, c);
+  if (poly.length < 3) return null;
+  const mx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
+  const mw = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+  poly.sort((p, q) => Math.atan2(p[1] - mw, p[0] - mx) - Math.atan2(q[1] - mw, q[0] - mx));
+  for (const [edge, keep] of [
+    [near, (w: number) => w >= near],
+    [far, (w: number) => w <= far],
+  ] as const) {
+    const next: [number, number][] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      if (keep(a[1])) next.push(a);
+      if (keep(a[1]) !== keep(b[1])) next.push([a[0] + ((b[0] - a[0]) * (edge - a[1])) / (b[1] - a[1]), edge]);
+    }
+    poly = next;
+    if (!poly.length) return null;
+  }
+  return [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map((p) => p[0]))];
 }
 
 function hole(spans: [number, number][], from: number, to: number): [number, number] | null {
@@ -64,7 +92,7 @@ function hole(spans: [number, number][], from: number, to: number): [number, num
   return at >= to - CLOSED.hole ? null : [at, to];
 }
 
-export function openings(rig: Rig): string[] {
+export function openings(rig: Rig, props: Solid[] = []): string[] {
   const out: string[] = [];
   const J = rig.joints;
   const across = new THREE.Vector3().setFromMatrixColumn(J.hips.matrixWorld, 0).normalize();
@@ -73,7 +101,12 @@ export function openings(rig: Rig): string[] {
   const o = hipOf("L").add(hipOf("R")).multiplyScalar(0.5);
   const down = kneeOf("L").sub(hipOf("L")).normalize().add(kneeOf("R").sub(hipOf("R")).normalize());
   down.addScaledVector(across, -down.dot(across)).normalize();
+  const f: Frame = { o, down, across, view: across.clone().cross(down) };
   const cloth = new Set(meshes(rig, (m) => m.name === "body.skirt").map((m) => m.material));
+  const reachOf = new THREE.Box3();
+  for (const m of meshes(rig, (q) => cloth.has(q.material as THREE.Material))) reachOf.expandByObject(m);
+  const close = props.filter((s) => s.aabb.intersectsBox(reachOf));
+  const items = close.map((s) => corners(s.obb));
   const skirt = meshes(rig, (m) => cloth.has(m.material as THREE.Material)).flatMap((m) => partsOf(m).map(corners));
   const reach = (s: "L" | "R") => {
     const j = J[`thigh.${s}`];
@@ -92,13 +125,28 @@ export function openings(rig: Rig): string[] {
   };
   for (let c = CLOSED.top; c <= end; c += CLOSED.step) {
     const xs = [axis("L", c), axis("R", c)];
-    const spans = skirt.map((p) => cut(p, o, down, across, c)).filter((s): s is [number, number] => s !== null);
+    const cuts = skirt.map((p) => cut(p, f, c)).filter((s): s is [number, number, number, number] => s !== null);
+    const spans: [number, number][] = cuts.map((s) => [s[0], s[1]]);
+    if (cuts.length) {
+      const near = Math.min(...cuts.map((s) => s[2]));
+      const far = Math.max(...cuts.map((s) => s[3]));
+      for (const p of items) {
+        const s = within(p, f, c, near, far);
+        if (s) spans.push(s);
+      }
+    }
     const gap = hole(spans, Math.min(...xs), Math.max(...xs));
     if (gap) {
       out.push(`see-through gap ${((gap[1] - gap[0]) * 1000).toFixed(1)} mm wide at ${(c * 1000).toFixed(0)} mm below the hips`);
       break;
     }
   }
+  for (const b of meshes(rig, (m) => under(m, "body.skirt.bridge")))
+    for (const q of partsOf(b))
+      for (const s of close) {
+        const d = depth(q, s.obb);
+        if (d > CLOSED.hole) out.push(`the centre panel pierces ${s.name} by ${(d * 1000).toFixed(1)} mm`);
+      }
   const legs = meshes(rig, (m) => /^body\.(thigh|knee|shin)$/.test(m.name)).flatMap((m) => partsOf(m).map((p) => ({ m, p: shrink(p, BODY_SHRINK) })));
   for (const b of meshes(rig, (m) => under(m, "body.skirt.bridge")))
     for (const q of partsOf(b).map((p) => shrink(p, BODY_SHRINK)))
@@ -130,8 +178,9 @@ function check(body: BodyType, dressed: Dressed[], places: Places, where: string
         rig.root.position.set(at.x, at.rootY, at.y);
         rig.root.rotation.y = at.heading;
         applyPose(rig, at.pose);
+        feedNearby(rig, at.props);
         rig.root.updateMatrixWorld(true);
-        for (const p of openings(rig)) {
+        for (const p of openings(rig, at.props)) {
           const key = `${build}:${v.name}:${p.replace(/[\d.]+ mm/g, "")}`;
           if (told.has(key)) continue;
           told.add(key);

@@ -29,6 +29,7 @@ import {
   aabbOf,
   areaOf,
   bodiesFor,
+  feedNearby,
   itemsFor,
   runFor,
   solidsOf,
@@ -167,6 +168,7 @@ export function pose(rig: Rig, at: Place, only?: RegExp, skip = false): Part[] {
   rig.root.position.set(at.x, at.rootY, at.y);
   rig.root.rotation.y = at.heading;
   applyPose(rig, at.pose);
+  feedNearby(rig, at.props);
   rig.root.updateMatrixWorld(true);
   const out: Part[] = [];
   rig.root.traverse((o) => {

@@ -7,11 +7,14 @@ import { BOTTOMS, CUT, ONES, PATTERN, TOPS, type BottomCut, type OneCut, type To
 
 export type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
 
+export type Nearby = { boxes: Float64Array<ArrayBufferLike>; count: number; stamp: number };
+
 export type Tailor = {
   joints: Record<string, THREE.Group>;
   dress: Dress;
   mat: (color: string, roughness: number) => THREE.MeshStandardMaterial;
   materials: THREE.MeshStandardMaterial[];
+  nearby?: Nearby;
 };
 
 export type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; trim: THREE.Material; stripe: THREE.Material; stitch: THREE.Material; roll: THREE.Material };
@@ -588,7 +591,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   const out = new Float64Array(6);
   const pitch = (n: number) => {
     const d = at(legs[n].thigh, S[0], 0, -1, 0).sub(at(legs[n].thigh, S[1])).setX(0);
-    out[n] = Math.atan2(-d.z, -d.y);
+    out[n] = Math.max(-Math.PI / 2, Math.atan2(-d.z, -d.y));
   };
   const base = drape.updateMatrixWorld.bind(drape);
   drape.updateMatrixWorld = (force?: boolean) => {
@@ -640,7 +643,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   middle.updateMatrixWorld = (force?: boolean) => {
     middle.rotation.x = plan().tilt;
     open();
-    const k = lays[0].list.length > 0 || lays[1].list.length > 0 ? 0 : out[4];
+    const k = lays[0].list.length > 0 || lays[1].list.length > 0 || itemCount > 0 ? 0 : out[4];
     for (let i = 0; i < fill.length; i++) narrow(fill[i], k);
     mid(force);
   };
@@ -666,8 +669,79 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   const shinMap = limbs.map(() => new Float64Array(12));
   const corners = [new Float64Array(72), new Float64Array(72)];
   const knots = new Float64Array(48);
-  const walls = new Float64Array(obstacles.length * 5);
+  let walls = new Float64Array((obstacles.length + 16) * 5);
   let wallCount = 0;
+  let items = new Float64Array(16 * 24);
+  const gaps = new Float64Array(V.holes * 2);
+  let polys = new Float64Array((obstacles.length + 16) * 24);
+  let polyN = new Uint8Array(obstacles.length + 16);
+  const slot = new Float64Array(2);
+  const widthAt = (w: number, low: number, high: number) => {
+    const o = w * 24;
+    const n = polyN[w];
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const xi = polys[o + i * 2];
+      const yi = polys[o + i * 2 + 1];
+      if (yi >= low && yi <= high) {
+        x0 = Math.min(x0, xi);
+        x1 = Math.max(x1, xi);
+      }
+      for (let j = i + 1; j < n; j++) {
+        const xj = polys[o + j * 2];
+        const yj = polys[o + j * 2 + 1];
+        for (let e = 0; e < 2; e++) {
+          const y = e === 0 ? low : high;
+          if ((yi - y) * (yj - y) > 0 || yi === yj) continue;
+          const x = xi + ((xj - xi) * (y - yi)) / (yj - yi);
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+        }
+      }
+    }
+    slot[0] = x0;
+    slot[1] = x1;
+  };
+  let itemCount = 0;
+  const toPlate = new THREE.Matrix4();
+  const fromWorld = new THREE.Matrix4();
+  const gather = (tilt: number) => {
+    itemCount = 0;
+    const near = t.nearby;
+    if (!near || near.count === 0) return;
+    toPlate.makeRotationX(tilt).setPosition(drape.position).premultiply(hipsJ.matrixWorld);
+    fromWorld.copy(toPlate).invert();
+    const w = hipsJ.matrixWorld.elements;
+    const e = fromWorld.elements;
+    const b = near.boxes;
+    for (let k = 0; k < near.count; k++) {
+      const o = k * 15;
+      const reach = Math.sqrt(b[o + 12] * b[o + 12] + b[o + 13] * b[o + 13] + b[o + 14] * b[o + 14]) + V.near;
+      const dx = b[o] - w[12];
+      const dy = b[o + 1] - w[13];
+      const dz = b[o + 2] - w[14];
+      if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
+      if ((itemCount + 1) * 24 > items.length) {
+        const grown = new Float64Array(items.length * 2);
+        grown.set(items);
+        items = grown;
+      }
+      for (let i = 0; i < 8; i++) {
+        const sx = (i >> 2) & 1 ? 1 : -1;
+        const sy = (i >> 1) & 1 ? 1 : -1;
+        const sz = i & 1 ? 1 : -1;
+        const x = b[o] + sx * b[o + 12] * b[o + 3] + sy * b[o + 13] * b[o + 6] + sz * b[o + 14] * b[o + 9];
+        const y = b[o + 1] + sx * b[o + 12] * b[o + 4] + sy * b[o + 13] * b[o + 7] + sz * b[o + 14] * b[o + 10];
+        const z = b[o + 2] + sx * b[o + 12] * b[o + 5] + sy * b[o + 13] * b[o + 8] + sz * b[o + 14] * b[o + 11];
+        const q = itemCount * 24 + i * 3;
+        items[q] = e[0] * x + e[4] * y + e[8] * z + e[12];
+        items[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        items[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+      itemCount++;
+    }
+  };
   const affine = (j: THREE.Object3D, tilt: number, m: Float64Array) => {
     const o = at(j, S[0]).sub(drape.position).applyAxisAngle(AXIS_X, -tilt);
     for (let a = 0; a < 3; a++) {
@@ -802,11 +876,62 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
       walls[wallCount * 5 + 4] = s.stop;
       wallCount++;
     }
+    if ((wallCount + itemCount) * 5 > walls.length) {
+      const grown = new Float64Array((wallCount + itemCount) * 10);
+      grown.set(walls);
+      walls = grown;
+    }
+    if (wallCount + itemCount > polyN.length) {
+      const grown = new Float64Array((wallCount + itemCount) * 48);
+      grown.set(polys);
+      polys = grown;
+      const count = new Uint8Array((wallCount + itemCount) * 2);
+      count.set(polyN);
+      polyN = count;
+    }
+    for (let q = 0; q < itemCount; q++) {
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      let pts = 0;
+      for (let i = 0; i < 8; i++)
+        for (let j = 1; j < 8; j <<= 1) {
+          if ((i & j) !== 0) continue;
+          const a = q * 24 + i * 3;
+          const c = q * 24 + (i | j) * 3;
+          for (let w = 0; w < 2; w++) {
+            const da = items[a + 2] - pl[w];
+            const db = items[c + 2] - pl[w];
+            if (da * db > 0 || da === db) continue;
+            const f = da / (da - db);
+            const hx = items[a] + (items[c] - items[a]) * f;
+            const hy = items[a + 1] + (items[c + 1] - items[a + 1]) * f;
+            x0 = Math.min(x0, hx);
+            x1 = Math.max(x1, hx);
+            y0 = Math.min(y0, hy);
+            y1 = Math.max(y1, hy);
+            if (pts < 12) {
+              polys[wallCount * 24 + pts * 2] = hx;
+              polys[wallCount * 24 + pts * 2 + 1] = hy;
+              pts++;
+            }
+          }
+        }
+      if (x0 > x1) continue;
+      polyN[wallCount] = pts;
+      walls[wallCount * 5] = x0;
+      walls[wallCount * 5 + 1] = x1;
+      walls[wallCount * 5 + 2] = y0;
+      walls[wallCount * 5 + 3] = y1;
+      walls[wallCount * 5 + 4] = 2;
+      wallCount++;
+    }
   };
   const planes = [front, T.z - T.d / 2 + V.sink];
   const lays = planes.map((plane) => {
     const z0 = plane > T.z ? plane - V.d : plane;
-    return { z0, stop: rows, list: [] as number[][], pool: Array.from({ length: rows }, () => [0, 0, z0, 0, 0, z0 + V.d]), empty: [0, 0, z0, 0, 0, z0 + V.d], strip: new Float64Array(3), shown: new Uint8Array(rows) };
+    return { z0, stop: rows, list: [] as number[][], pool: Array.from({ length: rows * V.pieces }, () => [0, 0, z0, 0, 0, z0 + V.d]), empty: [0, 0, z0, 0, 0, z0 + V.d], strip: new Float64Array(3), shown: new Uint8Array(rows) };
   });
   const lay = (n: number) => {
     const hem = reg[3];
@@ -825,35 +950,71 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
       const high = cuts[i];
       const low = cuts[i + 1];
       let hit = 0;
+      let holes = 0;
+      let crowded = false;
       for (let w = 0; w < wallCount; w++) {
         const o = w * 5;
-        if (Math.min(walls[o + 1], fitted[2]) - Math.max(walls[o], fitted[1]) > V.give && walls[o + 2] < high + V.rise && walls[o + 3] > low) hit = Math.max(hit, walls[o + 4] + 1);
+        const across = Math.min(walls[o + 1], fitted[2]) - Math.max(walls[o], fitted[1]);
+        const along = walls[o + 2] < high + V.rise && walls[o + 3] > low;
+        if (walls[o + 4] === 2) {
+          if (!(across > 0 && along)) continue;
+          widthAt(w, low, high + V.rise);
+          if (!(slot[1] > fitted[1] && slot[0] < fitted[2])) continue;
+          if (holes === V.holes) {
+            crowded = true;
+            continue;
+          }
+          let k = holes++;
+          while (k > 0 && gaps[(k - 1) * 2] > slot[0]) {
+            gaps[k * 2] = gaps[(k - 1) * 2];
+            gaps[k * 2 + 1] = gaps[(k - 1) * 2 + 1];
+            k--;
+          }
+          gaps[k * 2] = slot[0];
+          gaps[k * 2 + 1] = slot[1];
+        } else if (across > V.give && along) hit = Math.max(hit, walls[o + 4] + 1);
       }
       if (hit === 2) {
         out.stop = i;
         break;
       }
-      if (fitted[0] === 0 || hit === 1 || (n === 1 && lays[0].shown[i] === 1 && fitted[2] - fitted[1] > V.span)) continue;
-      out.shown[i] = 1;
-      const box = out.pool[count];
-      box[0] = fitted[1];
-      box[1] = low;
-      box[3] = fitted[2];
-      box[4] = high + V.rise;
-      if (out.list[count] !== box) out.list[count] = box;
-      count++;
+      if (fitted[0] === 0 || hit === 1 || crowded || (n === 1 && lays[0].shown[i] === 1 && fitted[2] - fitted[1] > V.span)) continue;
+      let from = fitted[1];
+      let made = 0;
+      for (let g = 0; g <= holes && made < V.pieces; g++) {
+        const to = g < holes ? Math.min(fitted[2], gaps[g * 2]) : fitted[2];
+        if (to - from >= 1e-3) {
+          out.shown[i] = 1;
+          const box = out.pool[count];
+          box[0] = from;
+          box[1] = low;
+          box[3] = to;
+          box[4] = high + V.rise;
+          if (out.list[count] !== box) out.list[count] = box;
+          count++;
+          made++;
+        }
+        if (g < holes) from = Math.max(from, gaps[g * 2 + 1]);
+      }
     }
     if (out.list.length !== count) out.list.length = count;
     fit(rows + 1, rows + 2);
-    out.strip[0] = fitted[0] === 1 && out.stop === rows && hemY - hem > K.band && (n === 0 || lays[0].strip[0] === 0 || fitted[2] - fitted[1] <= V.span) ? 1 : 0;
+    let struck = false;
+    for (let w = 0; w < wallCount; w++) {
+      const o = w * 5;
+      if (walls[o + 4] === 2 && Math.min(walls[o + 1], fitted[2]) - Math.max(walls[o], fitted[1]) > 0 && walls[o + 2] < hem + K.band && walls[o + 3] > hem) struck = true;
+    }
+    out.strip[0] = !struck && fitted[0] === 1 && out.stop === rows && hemY - hem > K.band && (n === 0 || lays[0].strip[0] === 0 || fitted[2] - fitted[1] <= V.span) ? 1 : 0;
     out.strip[1] = fitted[1];
     out.strip[2] = fitted[2];
   };
   const joints = Object.values(t.joints);
   const seen = new Float64Array(joints.length * 3).fill(NaN);
   const state = { tilt: 0, hem: hemY, tuck: false };
+  let stamp = -1;
   const plan = () => {
-    let same = true;
+    let same = !t.nearby || t.nearby.stamp === stamp;
+    if (t.nearby) stamp = t.nearby.stamp;
     for (let i = 0; i < joints.length; i++) {
       const r = joints[i].rotation;
       if (seen[i * 3] !== r.x || seen[i * 3 + 1] !== r.y || seen[i * 3 + 2] !== r.z) same = false;
@@ -866,6 +1027,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     for (let n = 0; n < 2; n++) fall.add(at(legs[n].shin, S[2]).sub(at(legs[n].thigh, S[3])).normalize());
     fall.setX(0);
     const tilt = Math.atan2(-fall.z, -fall.y);
+    gather(tilt);
     for (let i = 0; i < limbs.length; i++) affine(limbs[i], tilt, shinMap[i]);
     for (let n = 0; n < 2; n++) {
       affine(legs[n].thigh, tilt, thighMap[n]);
@@ -909,7 +1071,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     plate.position.copy(drape.position);
     hipsJ.add(plate);
     const l = lays[n];
-    const cloth = stack(rows, l.z0, l.z0 + V.d);
+    const cloth = stack(rows * V.pieces, l.z0, l.z0 + V.d);
     const sheet = new THREE.Mesh(cloth, c.main);
     sheet.name = "body.skirt";
     sheet.castShadow = true;
@@ -921,7 +1083,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     plate.updateMatrixWorld = (force?: boolean) => {
       const p = plan();
       plate.rotation.x = p.tilt;
-      for (let i = 0; i < rows; i++) shape(cloth, i, i < l.list.length ? l.list[i] : l.empty);
+      for (let i = 0; i < rows * V.pieces; i++) shape(cloth, i, i < l.list.length ? l.list[i] : l.empty);
       sheet.visible = l.list.length > 0;
       strip.visible = l.strip[0] === 1;
       strip.scale.x = l.strip[2] - l.strip[1];

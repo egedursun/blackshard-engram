@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { clothe } from "./clothes";
+import { clothe, type Nearby } from "./clothes";
 import { guardOf, settle } from "./guard";
 import { OUTFITS, PROPORTIONS, armBulk, bellyOf, lookFor, proportionsFor, type Ahead, type BeardStyle, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
 
@@ -160,6 +160,7 @@ export type Rig = {
   setHang?(pitch: number, nod?: number, turn?: number): void;
   setReach?(drape?: Record<string, number>): void;
   setLids?(closed: number): void;
+  setNearby?(boxes: Float64Array, count: number): void;
   settle?(): void;
   headTop?: number;
 };
@@ -727,7 +728,8 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     }
   });
 
-  if (O.dress) clothe({ joints: j, dress: O.dress, mat, materials });
+  const nearby: Nearby = { boxes: new Float64Array(0), count: 0, stamp: 0 };
+  if (O.dress) clothe({ joints: j, dress: O.dress, mat, materials, nearby });
   const guard = O.dress ? guardOf(j, hang) : null;
 
   const headTop = headTopOf(root, joints.head);
@@ -741,6 +743,11 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     joints,
     materials,
     headTop,
+    setNearby(boxes: Float64Array, count: number) {
+      nearby.boxes = boxes;
+      nearby.count = count;
+      nearby.stamp++;
+    },
     setLids(closed: number) {
       const k = Math.min(1, Math.max(0, closed));
       for (const l of lids) {
