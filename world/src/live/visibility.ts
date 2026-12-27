@@ -27,3 +27,16 @@ export function watchVisibility(doc: Document, onChange: (visible: boolean) => v
     win?.removeEventListener("pageshow", fire);
   };
 }
+
+export function watchFocus(doc: Document, onChange: (focused: boolean) => void): () => void {
+  const win = doc.defaultView;
+  const on = () => onChange(true);
+  const off = () => onChange(false);
+  win?.addEventListener("focus", on);
+  win?.addEventListener("blur", off);
+  onChange(typeof doc.hasFocus === "function" ? doc.hasFocus() : true);
+  return () => {
+    win?.removeEventListener("focus", on);
+    win?.removeEventListener("blur", off);
+  };
+}
