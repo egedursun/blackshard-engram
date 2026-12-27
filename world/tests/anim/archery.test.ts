@@ -194,7 +194,7 @@ describe("archery against the owner on the house range", () => {
     expect(a.frame.held.some((h) => h.kind === "recurve" && (h.pose ?? 0) >= BOW_STATES.length - 2)).toBe(true);
     expect(a.frame.held.some((h) => h.kind === "arrow.engram")).toBe(true);
     expect(segAt(sc, shot.release + 0.05).kind).toBe("shot");
-    const flying = actor.at(shot.release + RANGE.flight / 2).frame.held.filter((h) => h.kind === "arrow.engram");
+    const flying = actor.at(shot.release + RANGE.flight / 2).frame.held.filter((h) => h.kind === "arrow.flying");
     expect(flying).toHaveLength(1);
     const p = new THREE.Vector3(...flying[0].at!);
     const from = releaseFrom(g);

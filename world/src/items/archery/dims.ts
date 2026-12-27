@@ -8,7 +8,7 @@ export const RANGE = {
   face: { r: 0.4, lift: 0.003, line: 0.0028, centre: 1.3, tilt: 0.2, game: 610, rings: 10, x: 0.05 },
   boss: { size: 0.9, depth: 0.3, band: 0.05, bands: [-0.3, 0, 0.3], z: 0.1 },
   stand: { leg: 0.06, rail: 0.06, rear: 0.42, plate: [0.3, 0.16, 0.025] as [number, number, number], digit: 0.012 },
-  arrow: { stuck: 12, sink: 0.16, droop: 0.06, spread: 0.012, edge: 0.98 },
+  arrow: { stuck: 12, girth: 4, sink: 0.16, droop: 0.06, spread: 0.012, edge: 0.98 },
   rack: { plinth: 0.1, trough: 0.08, troughD: 0.24, troughZ: 0.04, post: 0.07, h: 1.55, rail: 1.32, railD: 0.07, lean: 0.08, gap: 0.42, sink: 0.03, z: -0.04, riserBack: -0.1 },
   quiver: { tube: 0.055, top: 0.86, bottom: 0.3, legs: 4, splay: 0.115, nock: 0.98, arrows: 6, fan: 0.024 },
   net: { h: 2.62, post: 0.06, every: 1.6, cord: 0.01, mesh: 0.3, curtain: 0.012, skirt: 0.35, header: 0.1 },

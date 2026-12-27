@@ -93,7 +93,7 @@ function targetArrows(live: Live): ((st: FxState) => void) | null {
       }
       const p = stuckPose(g, a.spot, a.index);
       q.setFromUnitVectors(into, p.dir);
-      m4.compose(p.at, q, one.set(1, 1, 1));
+      m4.compose(p.at, q, one.set(RANGE.arrow.girth, RANGE.arrow.girth, 1));
       pool.set(i, inv.clone().multiply(m4), a.engram ? tones.engram : tones.owner);
     }
   };

@@ -283,7 +283,7 @@ export function flightHeld(r: Range, f: Frame): Frame {
   p.y += 0.06 * 4 * fl.u * (1 - fl.u);
   const dir = stuck.at.clone().sub(from).normalize();
   dir.y += (0.24 * (1 - 2 * fl.u)) / Math.max(1, stuck.at.distanceTo(from));
-  f.held = [...f.held, arrowHeld(f, p, dir.normalize().lerp(stuck.dir, fl.u * fl.u).normalize())];
+  f.held = [...f.held, arrowHeld(f, p, dir.normalize().lerp(stuck.dir, fl.u * fl.u).normalize(), 1, "arrow.flying")];
   return f;
 }
 

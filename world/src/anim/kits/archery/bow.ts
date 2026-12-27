@@ -83,9 +83,9 @@ export function bowHeld(f: Pick<Frame, "heading">, b: BowPose, strung: boolean, 
   return out;
 }
 
-export function arrowHeld(f: Pick<Frame, "heading">, nock: THREE.Vector3, dir: THREE.Vector3, opacity = 1): Held {
+export function arrowHeld(f: Pick<Frame, "heading">, nock: THREE.Vector3, dir: THREE.Vector3, opacity = 1, kind = "arrow.engram"): Held {
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().normalize());
-  return { kind: "arrow.engram", hand: null, opacity, at: v3(nock), rot: bodyRot({ at: v3(nock), quat: q, grip: v3(nock) }, f.heading) };
+  return { kind, hand: null, opacity, at: v3(nock), rot: bodyRot({ at: v3(nock), quat: q, grip: v3(nock) }, f.heading) };
 }
 
 export function nockedArrow(f: Pick<Frame, "heading">, b: BowPose, opacity = 1): Held {

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { G, mat, put } from "../../items/kit";
-import { RANGE_TONES } from "../../items/archery/dims";
+import { RANGE, RANGE_TONES } from "../../items/archery/dims";
 import { houseBow } from "../../items/archery/models";
 import { houseArrow } from "../../items/archery/bow-model";
 import { BOW, BOW_STATES } from "../../items/archery/pane";
@@ -34,6 +34,14 @@ export const PROPS: Record<string, PropBuild> = {
     const o = new THREE.Group();
     o.name = "prop.arrow.engram";
     o.add(houseArrow(RANGE_TONES.engram, "prop.arrow"));
+    return o;
+  },
+  "arrow.flying": () => {
+    const o = new THREE.Group();
+    o.name = "prop.arrow.flying";
+    const a = houseArrow(RANGE_TONES.engram, "prop.arrow.flying");
+    a.scale.set(RANGE.arrow.girth, RANGE.arrow.girth, 1);
+    o.add(a);
     return o;
   },
 };
