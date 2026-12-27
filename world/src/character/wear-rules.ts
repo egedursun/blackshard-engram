@@ -129,7 +129,7 @@ export const CUT = {
     knot: 0.004,
     bun: 0.02,
   },
-  glasses: { rim: { t: 0.006, d: 0.004, pad: 0.008 }, out: 0.009, bridge: { w: 0.024, h: 0.006 }, temple: { h: 0.006, w: 0.004, back: 0.02 }, lens: { color: "#14161b", rough: 0.15 }, clear: { color: "#cfe3ef", opacity: 0.22 } },
+  glasses: { rim: { t: 0.006, d: 0.004, pad: 0.008 }, out: 0.009, bridge: { w: 0.024, h: 0.006 }, temple: { h: 0.006, w: 0.004, back: 0.02 }, lens: { color: "#14161b", rough: 0.15 }, clear: { color: "#cfe3ef", opacity: 0.22, held: 0.35 } },
   scarf: { ring: { w: 0.17, h: 0.046, d: 0.14, drop: 0.022 }, tail: { w: 0.06, h: 0.2, d: 0.004, x: 0.045, step: 0.03, fringe: 0.012, band: 0.06 }, rough: 0.97 },
   necklace: { chain: { w: 0.004, h: 0.075, d: 0.002, x: 0.026, tilt: 0.42 }, pendant: { s: 0.014, d: 0.003, drop: 0.07 }, metal: "#d6b34c" },
   earring: { s: 0.01, d: 0.008, drop: 0.012, hang: { w: 0.006, h: 0.014 }, metal: "#d6b34c" },

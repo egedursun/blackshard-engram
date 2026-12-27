@@ -360,7 +360,16 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect(grep(scene, /\bDate\b|getHours|getUTCHours|toLocaleTimeString|DateTimeFormat/)).toEqual([]);
     expect(grep(scene, /time_?of_?day|day_?night|day_?cycle|is_?night|sunset|sunrise/i)).toEqual([]);
     const reading = new Set(grep(scene, /\.(daylight|dusk)\b|day_fraction|\bDaylight\b|\bdaylight\./).map((l) => l.split(":")[0]));
-    expect([...reading].sort()).toEqual(["src/live/calendar.ts", "src/main.ts", "src/scene/daylight.ts"]);
+    expect([...reading].sort()).toEqual(["src/live/calendar.ts", "src/main.ts", "src/scene/daylight.ts", "src/scene/space.ts", "src/sky/backdrop.ts"]);
+    for (const f of ["src/scene/space.ts", "src/sky/backdrop.ts"]) {
+      expect(read(f), f).not.toMatch(/live\/calendar|\bcalendarIn\b|new Daylight\b|\binputOf\(/);
+    }
+    expect(grep(["src/main.ts"], /\bplanetLook\(|\bbackdrop\??\.sky\(/).map((l) => l.split(": ").slice(1).join(": "))).toEqual([
+      "const planet = planetLook(RESTING.mix, 0);",
+      "building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet, daylight.input));",
+      "backdrop?.sky(daylight.input);",
+      "backdrop.sky(daylight.input);",
+    ]);
     expect(grep(["src/main.ts"], /\bdaylight\.set\(/).length).toBe(1);
     expect(read("src/main.ts")).toMatch(/const c = live \? calendarIn\(env\) : null;/);
     const stage = read("src/scene/stage.ts");
