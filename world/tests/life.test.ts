@@ -8,9 +8,9 @@ import { join } from "node:path";
 
 function serverSources(): string[] {
   const rust = (f: string) => readFileSync(join(__dirname, "../server/src", f), "utf8");
-  const self = /pub const SELF_SOURCE: &str = "([^"]+)";/.exec(rust("rules.rs"))![1];
+  const consts = Object.fromEntries([...rust("rules.rs").matchAll(/pub const ([A-Z_]+): &str = "([^"]+)";/g)].map((m) => [m[1], m[2]]));
   const body = /pub const SOURCES: [^=]+= \[([\s\S]*?)\];/.exec(rust("activity.rs"))![1];
-  return [...body.matchAll(/"([^"]+)"|\bSELF_SOURCE\b/g)].map((m) => m[1] ?? self);
+  return [...body.matchAll(/"([^"]+)"|\b([A-Z][A-Z_]+)\b/g)].map((m) => m[1] ?? consts[m[2]]);
 }
 
 const page = (offset: number, n: number, total: number, next: number | null): ActivityPage => ({
