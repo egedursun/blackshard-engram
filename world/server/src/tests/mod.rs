@@ -14,6 +14,7 @@ mod gates_life;
 mod hobby;
 mod jobs;
 mod keepalive;
+mod kinds;
 mod limits;
 mod liveness;
 mod load;

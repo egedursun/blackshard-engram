@@ -489,7 +489,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 88] = [
+pub const PHRASES: [Phrase; 89] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -590,6 +590,11 @@ pub const PHRASES: [Phrase; 88] = [
         "board_game",
         ("seninle masa oyunu oynadım", "played a board game with you"),
         ("seninle masa oyunu", "my board game with you"),
+    ),
+    phrase(
+        "bowling_game",
+        ("seninle bowling oynadım", "went bowling with you"),
+        ("seninle bowling oyunu", "my game of bowling with you"),
     ),
     phrase(
         "planet",
@@ -908,7 +913,6 @@ pub enum LifeWords {
     ReasonCut,
     ReasonCancelled,
     ReasonClosed,
-    Napping,
 }
 
 pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
@@ -937,7 +941,6 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
         LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
         LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
         LifeWords::ReasonClosed => ("evren kapandı", "the world closed"),
-        LifeWords::Napping => ("kestiriyorum", "I am napping"),
     }
 }
 

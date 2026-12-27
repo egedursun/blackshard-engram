@@ -228,6 +228,82 @@ pub fn kind(name: &str) -> Option<Kind> {
     kinds().find(|k| k.name == name)
 }
 
+pub fn table_of(name: &str) -> &'static str {
+    if LIFE.iter().any(|(k, _, _, _)| *k == name) {
+        "need"
+    } else if LEISURE.iter().any(|(k, _)| *k == name) {
+        "pastime"
+    } else if ASKED.iter().any(|(k, _)| *k == name) {
+        "asked"
+    } else if is_staged(name) {
+        "staged"
+    } else {
+        "chore"
+    }
+}
+
+pub fn variants(name: &str) -> Vec<Option<&'static str>> {
+    let mut all: Vec<Option<&'static str>> = vec![None];
+    all.extend(choices::ids(name).into_iter().map(Some));
+    if name == EXERCISE {
+        all.extend(EXERCISES.iter().map(|(v, _)| Some(*v)));
+    }
+    if name == NAP {
+        all.extend(NAP_SEATS.iter().map(|s| Some(*s)));
+    }
+    if name == READ {
+        all.extend(crate::rules::books::SPOTS.iter().map(|s| Some(*s)));
+    }
+    if crate::games::is_duel(name) {
+        all.push(Some(games::DUEL));
+    }
+    all
+}
+
+pub fn moves(name: &str) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for variant in variants(name) {
+        for copy in spots_of(name, variant) {
+            let id = act_anim(name, variant, Some(copy));
+            if crate::anims::get(&id).is_some() && !all.contains(&id) {
+                all.push(id);
+            }
+        }
+    }
+    all
+}
+
+#[derive(serde::Serialize)]
+struct KindRow {
+    name: &'static str,
+    table: &'static str,
+    item: &'static str,
+    moves: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct KindTable {
+    kinds: Vec<KindRow>,
+    pastimes: usize,
+}
+
+pub fn export(dir: &std::path::Path) -> Result<(), String> {
+    let kinds = kinds()
+        .map(|k| KindRow {
+            name: k.name,
+            table: table_of(k.name),
+            item: k.item,
+            moves: moves(k.name),
+        })
+        .collect();
+    let text = serde_json::to_string_pretty(&KindTable {
+        kinds,
+        pastimes: LEISURE.len() + ASKED.len(),
+    })
+    .map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("kinds.json"), format!("{text}\n")).map_err(|e| e.to_string())
+}
+
 pub fn affects(name: &str) -> &'static str {
     match kind(name).map(|k| k.class) {
         Some(Class::Need(n)) => needs::KEYS[n],
@@ -950,7 +1026,6 @@ pub fn doing_tr(kind: &str, variant: Option<&str>) -> String {
     }
     match crate::text::here::doing(kind) {
         Some((tr, _)) => tr.to_string(),
-        None if kind == NAP => crate::text::life_words(LifeWords::Napping).0.to_string(),
         None => String::new(),
     }
 }
@@ -1589,7 +1664,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 100);
+        assert_eq!(all.len(), LIFE.len() + LEISURE.len() + ASKED.len() + STAGED.len() + CHORE_ITEMS.len());
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
