@@ -175,6 +175,24 @@ pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
     index(conn, log_id, row.activity, &row.input, &result)
 }
 
+pub const ROBOT_CHORE: &str = "(kind = 'chore' AND actor = 'robot')";
+
+pub fn save_errand(conn: &Connection, world_id: i64, row: &crate::body::chores::ErrandRow) -> Sql<()> {
+    let input = serde_json::json!({ "type": row.chore, "robot": true, "bay": row.bay }).to_string();
+    conn.execute(
+        "INSERT OR IGNORE INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, status, started_at)
+         VALUES (?1, ?2, ?3, 'chore', ?4, ?5, 'robot', ?6, ?7, 'running', ?8)",
+        params![world_id, row.job, row.key, row.chore, row.item, row.source, pack(&input), row.started_at],
+    )?;
+    if let Some(ended) = row.ended_at {
+        conn.execute(
+            "UPDATE activity_log SET status = ?3, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
+            params![row.job, row.key, row.status, row.result.as_deref().map(pack), ended],
+        )?;
+    }
+    index_call(conn, &row.job, &row.key)
+}
+
 pub fn next_life_id(conn: &Connection) -> Sql<i64> {
     conn.query_row("SELECT coalesce(max(id), 0) FROM life_activities", [], |r| r.get(0))
 }
@@ -265,6 +283,10 @@ pub fn tell_leftovers(conn: &Connection, world_id: i64, activities: &[i64]) -> S
 
 pub fn recover(conn: &Connection) -> Sql<usize> {
     let now = now_ms();
+    conn.execute(
+        &format!("UPDATE activity_log SET status = 'cancelled', ended_at = ?1 WHERE status = 'running' AND {ROBOT_CHORE}"),
+        [now],
+    )?;
     let open: Vec<(i64, i64, String, bool, bool)> = {
         let mut stmt = conn.prepare("SELECT id, world_id, status, forced, engine FROM life_activities WHERE status IN ('planned', 'walking', 'running')")?;
         let rows = stmt.query_map([], |r| {
@@ -412,7 +434,7 @@ pub fn filter_of(q: &ActivityQuery, rules: &Rules) -> Result<Filter, Code> {
 }
 
 const RECORD_COLUMNS: &str =
-    "a.id, a.kind, a.name, a.item, a.actor, a.source, a.status, a.forced, a.job_id, a.started_at, a.ended_at, a.input, a.result, a.images";
+    "a.id, a.kind, a.name, a.item, a.actor, a.source, a.status, a.forced, a.job_id, a.started_at, a.ended_at, a.input, a.result, a.images, (SELECT j.title FROM jobs j WHERE j.id = a.job_id AND j.kind = 'helper')";
 
 fn cut_text(text: String, chars: usize) -> (String, bool) {
     if text.chars().count() > chars {
@@ -559,6 +581,7 @@ fn record_of(r: &Row, preview: Option<usize>) -> Sql<ActivityRecord> {
         shortened: a || b,
         summary,
         images: crate::pictures::shown(r.get::<_, Option<String>>(13)?.as_deref()),
+        robot_title: r.get(14)?,
     })
 }
 
@@ -666,7 +689,7 @@ pub fn call_record(conn: &Connection, job_id: &str, call_id: &str, preview: usiz
     conn.query_row(
         &format!("SELECT {RECORD_COLUMNS}, a.world_id FROM activity_log a WHERE a.job_id = ?1 AND a.call_id = ?2"),
         params![job_id, call_id],
-        |r| Ok((r.get(14)?, record_of(r, Some(preview))?)),
+        |r| Ok((r.get(15)?, record_of(r, Some(preview))?)),
     )
     .optional()
 }

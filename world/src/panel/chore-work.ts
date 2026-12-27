@@ -61,3 +61,38 @@ export function workedLine(r: { name: string; status?: string; result?: string |
   const done = line[lang].replace("{part}", lang === "tr" ? p.tr : p.en).replace("{of}", p.of);
   return `${done}${LEFT[lang].join}${leftWords(w.left_ms, lang)}`;
 }
+
+type Handed = { hand: string; done: string; now: string };
+
+export const HANDED: Record<string, Record<Lang, Handed>> = {
+  dishes: { tr: { hand: "Bulaşığı robota verdi", done: "yıkadı", now: "yıkıyor" }, en: { hand: "Handed the dishes to a robot", done: "washed them", now: "is washing them" } },
+  wipe_table: { tr: { hand: "Masa silmeyi robota verdi", done: "masayı sildi", now: "masayı siliyor" }, en: { hand: "Handed wiping the table to a robot", done: "wiped it", now: "is wiping it" } },
+  make_bed: { tr: { hand: "Yatağı toplamayı robota verdi", done: "yatağı topladı", now: "yatağı topluyor" }, en: { hand: "Handed making the bed to a robot", done: "made it", now: "is making it" } },
+  laundry: { tr: { hand: "Çamaşırı robota verdi", done: "çamaşırı yıkadı", now: "çamaşırı yıkıyor" }, en: { hand: "Handed the laundry to a robot", done: "washed it", now: "is washing it" } },
+  fold: { tr: { hand: "Çamaşır katlamayı robota verdi", done: "çamaşırları katladı", now: "çamaşırları katlıyor" }, en: { hand: "Handed folding the laundry to a robot", done: "folded it", now: "is folding it" } },
+  iron: { tr: { hand: "Ütüyü robota verdi", done: "çamaşırları ütüledi", now: "çamaşırları ütülüyor" }, en: { hand: "Handed the ironing to a robot", done: "ironed the laundry", now: "is ironing the laundry" } },
+  trash: { tr: { hand: "Çöpü robota verdi", done: "çöpü attı", now: "çöpü atıyor" }, en: { hand: "Handed the trash to a robot", done: "took it out", now: "is taking it out" } },
+  sweep: { tr: { hand: "Süpürmeyi robota verdi", done: "salonu süpürdü", now: "salonu süpürüyor" }, en: { hand: "Handed the sweeping to a robot", done: "swept the living room", now: "is sweeping the living room" } },
+  dust: { tr: { hand: "Toz almayı robota verdi", done: "eşyaların tozunu aldı", now: "eşyaların tozunu alıyor" }, en: { hand: "Handed the dusting to a robot", done: "dusted the furniture", now: "is dusting the furniture" } },
+  mop: { tr: { hand: "Yer silmeyi robota verdi", done: "yerleri sildi", now: "yerleri siliyor" }, en: { hand: "Handed the mopping to a robot", done: "mopped the floor", now: "is mopping the floor" } },
+  clean_bathroom: { tr: { hand: "Banyoyu robota verdi", done: "banyoyu temizledi", now: "banyoyu temizliyor" }, en: { hand: "Handed the bathroom to a robot", done: "cleaned it", now: "is cleaning it" } },
+  windows: { tr: { hand: "Camları robota verdi", done: "camları sildi", now: "camları siliyor" }, en: { hand: "Handed the windows to a robot", done: "cleaned them", now: "is cleaning them" } },
+};
+
+const HANDED_END: Record<Lang, { cancelled: string; stopped: string; join: string }> = {
+  tr: { cancelled: "başlamadan yuvasına döndü", stopped: "işi yarıda bıraktı", join: " · " },
+  en: { cancelled: "went back to its bay before starting", stopped: "stopped partway", join: " · " },
+};
+
+function lowered(text: string, lang: Lang): string {
+  return text.charAt(0).toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
+export function handedLine(r: { name: string; status?: string; result?: string | null }, lang: Lang, robot: string): string | null {
+  const h = HANDED[r.name.split(".")[0]]?.[lang];
+  if (!h) return null;
+  const end = HANDED_END[lang];
+  const worked = workedLine(r, lang);
+  const what = r.status === "running" ? h.now : r.status === "cancelled" ? end.cancelled : r.status === "cut" ? (worked ? lowered(worked, lang) : end.stopped) : h.done;
+  return `${h.hand}${end.join}“${robot}” ${what}`;
+}

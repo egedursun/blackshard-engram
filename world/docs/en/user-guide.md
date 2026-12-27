@@ -103,7 +103,7 @@ World keeps one calendar for your local date, the season and the time of day (mo
 
 ### Robots
 
-When BlackShard starts a helper, a robot leaves its bay in the robot room. When all ten are busy, more come up from the store below on the lift. Robots use the same items and queues as the engram and have no needs. When a robot finishes, its report flies to the engram in a green capsule; a note from the engram to a robot flies as a blue one.
+When BlackShard starts a helper, a robot leaves its bay in the robot room. Each bay has its own way out, and robots sent together leave one after another. When all ten are busy, more come up from the store below on the lift. The engram can also hand a chore to a free robot; the activity log shows it as one robot row, such as "Handed the dishes to a robot · “Robot 3” washed them", with the item, the room and how far the robot got. Robots use the same items and queues as the engram and have no needs. When a robot finishes, its report flies to the engram in a green capsule; a note from the engram to a robot flies as a blue one.
 
 
 <p align="center">
