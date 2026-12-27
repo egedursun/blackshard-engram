@@ -93,6 +93,6 @@ export function handedLine(r: { name: string; status?: string; result?: string |
   if (!h) return null;
   const end = HANDED_END[lang];
   const worked = workedLine(r, lang);
-  const what = r.status === "running" ? h.now : r.status === "cancelled" ? end.cancelled : r.status === "cut" ? (worked ? lowered(worked, lang) : end.stopped) : h.done;
+  const what = r.status === "done" ? h.done : r.status === "running" ? h.now : r.status === "cancelled" ? end.cancelled : worked ? lowered(worked, lang) : end.stopped;
   return `${h.hand}${end.join}“${robot}” ${what}`;
 }

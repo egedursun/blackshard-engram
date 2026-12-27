@@ -51,6 +51,28 @@ describe("a chore handed to a robot in the activity log", () => {
     expect(handedLine({ name: "coffee", status: "done" }, "tr", "Robot 1")).toBeNull();
   });
 
+  it("tells the done words only for a row stored done, so a robot sent home is never shown as finished", () => {
+    const owner = [
+      handed("trash", "cut", { affects: "none", bay: 0, robot: true, status: "cut" }, 0),
+      handed("dishes", "cut", { affects: "none", bay: 1, robot: true, status: "cut", work: { done_ms: 6_493, left_ms: 51_307 } }, 1),
+      handed("wipe_table", "cut", { affects: "none", bay: 2, robot: true, status: "cut" }, 2),
+    ];
+    expect(owner.map((r) => storyOf(r, "tr"))).toEqual([
+      "Çöpü robota verdi · “Robot 1” işi yarıda bıraktı",
+      "Bulaşığı robota verdi · “Robot 2” bulaşığın birazını yıkadı, 52 saniyelik iş kaldı",
+      "Masa silmeyi robota verdi · “Robot 3” işi yarıda bıraktı",
+    ]);
+    for (const chore of Object.keys(HANDED)) {
+      for (const status of ["cut", "cancelled", "denied", "error", "unknown", undefined]) {
+        for (const lang of ["tr", "en"] as const) {
+          const line = handedLine({ name: chore, status }, lang, "Robot 1") ?? "";
+          expect(line.endsWith(`“Robot 1” ${HANDED[chore][lang].done}`), `${status}: ${line}`).toBe(false);
+        }
+      }
+      expect(handedLine({ name: chore, status: "done" }, "tr", "Robot 1")).toBe(`${HANDED[chore].tr.hand} · “Robot 1” ${HANDED[chore].tr.done}`);
+    }
+  });
+
   it("has every chore's words in both languages, as natural Turkish with no -mam/-mem and no slot left open", () => {
     expect(Object.keys(HANDED).sort()).toEqual(Object.keys(WORKED).sort());
     for (const chore of Object.keys(HANDED)) {

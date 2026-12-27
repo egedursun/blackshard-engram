@@ -41,7 +41,7 @@ A single-storey station of 17 rooms, close to square, around a central corridor.
 | Cinema room | In the south row, empty for now |
 | Hobby room | In the south row, empty for now |
 
-The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, and an indoor garden court with lawns, trees, a fountain and benches. Outside the glass, the planet turns with the day and wears the season.
+The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, and an indoor garden court with lawns, trees, a fountain and benches. Outside the glass, the planet turns with the day and wears the season. The window strip along the north and west walls looks out on a slowly turning sky: a soft nebula in violet, cyan and pink, twinkling stars, a distant ringed gas giant and a spiral galaxy pass the panes, a shooting star crosses every few minutes and now and then a far-off ship drifts by.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="The whole house from above" width="100%" />
@@ -99,7 +99,7 @@ Now and then the engram wakes by itself and looks for something to do: every 5 m
 
 ### Seasons and the time of day
 
-World keeps one calendar for your local date, the season and the time of day (morning, noon, evening and night), and the engram is told them at the start of every job. The light follows the local time, with golden evenings and lamp-lit nights. Plants and the garden change with the seasons, and the planet outside shows the season and its day or night side.
+World keeps one calendar for your local date, the season and the time of day (morning, noon, evening and night), and the engram is told them at the start of every job. The light follows the local time, with golden evenings and lamp-lit nights. Plants and the garden change with the seasons, and the planet outside shows the season and its day or night side. Around the station, space follows the clock too: the stars and the nebula grow brighter at night, the evening adds a faint warm glow, the nebula leans cyan in winter and pink in autumn, and the gas giant's lit side turns with the day. With reduced motion the sky stays still and no shooting stars or ships appear.
 
 ### Robots
 
@@ -157,7 +157,7 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.
 - Either side can pause or resign. A game pauses while one of the engram's needs is urgent and resumes once it is met.
-- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table. Darts and archery are 3D views in the pane: move the mouse to aim, hold to charge the throw or draw the bow, and release; every throw and arrow, yours and the engram's, carries a person's natural hand error. The engram's turn can be skipped with Skip or Enter.
+- During a board game the engram sits at the chess table, which shows the position, and each of its moves is a reach that lifts the piece and sets it down. The games pane sounds each move: a piece set down or taken, check, the dice, a checker set, hit or borne off, a draw offer and the end of the game. Darts and pool are played at the game room's dartboard and pool table. Pool, bowling, darts and archery are 3D views in the pane with one set of controls: aim with the mouse (the arrow keys fine-tune, Shift finer), hold the left button or Space to charge the shot, throw, roll or draw, and release. The power meter on the right is white while it fills, green in its sweet band and amber outside it; Esc or a right click cancels. Each game shows the same short how-to card the first time, with one extra tip: spin for pool, hook for bowling, timing for darts and wind for archery. Every throw and arrow, yours and the engram's, carries a person's natural hand error and lands with a marker showing its score. The engram's turn can be skipped with Skip or Enter.
 - Finished games go into the activity log, and the engram remembers them.
 
 <p align="center">

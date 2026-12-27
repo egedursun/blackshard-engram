@@ -1,9 +1,5 @@
 export const WINDOW_EVENT = "engram-window";
 
-export const GAME_CANVAS_EVENT = "engram-game-canvas";
-
-export type GameCanvas = { open: boolean; busy: boolean };
-
 export type Shown = { visible: boolean };
 
 export function watchVisibility(doc: Document, onChange: (visible: boolean) => void): () => void {

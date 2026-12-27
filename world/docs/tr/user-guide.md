@@ -41,7 +41,7 @@ Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyo
 | Sinema odası | Güney sırasında, şimdilik boş |
 | Hobi odası | Güney sırasında, şimdilik boş |
 
-Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, bir de çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer.
+Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, bir de çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında yumuşak bir bulutsu ve titreşen yıldızlar vardır; uzaktaki halkalı bir gaz devi ve sarmal bir galaksi camların önünden geçer, birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="Yukarıdan bütün ev" width="100%" />
@@ -99,7 +99,7 @@ Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne 
 
 ### Mevsimler ve günün saati
 
-World yerel tarihin, mevsimin ve günün saatinin (sabah, öğle, akşam ve gece) tek bir takvimini tutar; engrama her işin başında söylenir. Işık yerel saati izler: altın rengi akşamlar, lamba ışığında geceler. Bitkiler ve bahçe mevsimle değişir; dışarıdaki gezegen mevsimi ve gece ya da gündüz yüzünü gösterir.
+World yerel tarihin, mevsimin ve günün saatinin (sabah, öğle, akşam ve gece) tek bir takvimini tutar; engrama her işin başında söylenir. Işık yerel saati izler: altın rengi akşamlar, lamba ışığında geceler. Bitkiler ve bahçe mevsimle değişir; dışarıdaki gezegen mevsimi ve gece ya da gündüz yüzünü gösterir. İstasyonun çevresindeki uzay da saati izler: yıldızlar ve bulutsu gece daha parlaktır, akşam hafif sıcak bir parıltı ekler, bulutsu kışın camgöbeğine, sonbaharda pembeye çalar ve gaz devinin aydınlık yüzü günle birlikte döner. Hareket azaltıldığında gökyüzü durur; kayan yıldız ve gemi görünmez.
 
 ### Robotlar
 
@@ -157,7 +157,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
 - İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
-- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Dart ve okçuluk panelde 3B oynanır: fareyi gezdirerek nişan alır, basılı tutarak gücü doldurur ya da yayı gerer ve bırakırsın; senin ve engramın her atışında bir insanın doğal el hatası vardır. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
+- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Bilardo, bowling, dart ve okçuluk panelde 3B oynanır ve kontrolleri aynıdır: fareyle nişan alırsın (ok tuşları ince ayar, Shift daha ince), sol tuşu ya da Boşluk'u basılı tutup gücü doldurur, yayı gerer ve bırakırsın. Sağdaki güç göstergesi dolarken beyaz, yeşil bantta yeşil, dışında sarıdır; Esc ya da sağ tık vazgeçer. Her oyun ilk açılışta aynı kısa nasıl oynanır kartını gösterir, bir de oyuna özel ipucu: bilardoda falso, bowlingde kavis, dartta zamanlama, okçulukta rüzgâr. Senin ve engramın her atışında bir insanın doğal el hatası vardır ve her atış puanını gösteren bir işaretle düşer. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
 - Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
 
 <p align="center">
