@@ -1072,7 +1072,7 @@ pub enum ServerEvent {
     ChatDelta(ChatDelta),
     ActorMove(ActorMove),
     ActorTeleport(ActorTeleport),
-    AnimationStart(AnimationStart),
+    AnimationStart(Box<AnimationStart>),
     AnimationStop(AnimationStop),
     ItemState(ItemState),
     Approval(ApprovalView),

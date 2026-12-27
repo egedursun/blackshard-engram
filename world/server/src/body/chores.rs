@@ -340,7 +340,7 @@ impl Stage {
                 dress: None,
             });
         }
-        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+        out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
             actor: e.aid.clone(),
             animation: anim,
             item: Some(e.copy.id.clone()),
@@ -352,7 +352,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
-        }));
+        })));
         end
     }
 
@@ -462,7 +462,7 @@ mod tests {
         out.events
             .iter()
             .find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == animation => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == animation => Some((**a).clone()),
                 _ => None,
             })
             .unwrap_or_else(|| panic!("{actor} never started {animation}"))
@@ -607,7 +607,7 @@ mod tests {
         let mut out = Out::default();
         st.errands_tick(arrive, true, &mut out);
         let started = out.events.iter().find_map(|e| match e {
-            ServerEvent::AnimationStart(a) if a.actor == aid => Some(a.clone()),
+            ServerEvent::AnimationStart(a) if a.actor == aid => Some((**a).clone()),
             _ => None,
         });
         let started = started.expect("the move starts on arrival");
@@ -805,7 +805,7 @@ mod tests {
         let mut t = from;
         loop {
             if let Some(a) = out.events.iter().find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == name => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == name => Some((**a).clone()),
                 _ => None,
             }) {
                 return (a, out);
@@ -1076,7 +1076,7 @@ mod tests {
             let (live, out) = until_started(&mut st, out, 2_000, crate::rules::AGENT, &anim);
             assert!(live.item.is_some(), "{name} plays at its item");
             let rival = out.events.iter().find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.actor.starts_with(ROBOT_PREFIX) && a.animation == life::robot_anim(name) => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.actor.starts_with(ROBOT_PREFIX) && a.animation == life::robot_anim(name) => Some((**a).clone()),
                 _ => None,
             });
             let mid = live.start + live.first_cycle_ms / 2;
