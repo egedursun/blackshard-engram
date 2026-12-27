@@ -7,7 +7,7 @@ import { houseBounds } from "../src/house";
 import { SKY_PERIOD } from "../src/layout";
 import { WALL_T, buildBuilding, skyOpenings } from "../src/scene/building";
 import { ISO } from "../src/scene/camera";
-import { GALAXY, GIANT, METEOR, PLANET_AT, SHIP, SKY_CENTRE, buildSpace, eventLanes, maskGeometry, planetLook, sampleSky, skyAngle, skyEvent, type Opening } from "../src/scene/space";
+import { BAND, BODIES, METEOR, PLANET_KINDS, SHIP, bandAt, buildSpace, eventLanes, maskGeometry, planetLook, sampleSky, skyAngle, skyAz, skyBand, skyBodies, skyEl, skyEvent, PLANET_AT, SKY_CENTRE, type Opening } from "../src/scene/space";
 
 const named = (root: THREE.Object3D, name: string) => {
   const out: THREE.Object3D[] = [];
@@ -144,18 +144,61 @@ describe("the sky seen through the window strip", () => {
   const openings = skyOpenings();
   const sky = (space: ReturnType<typeof buildSpace>) => named(space.group, "space.stars")[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-  it("passes the ringed giant and the galaxy through the windows once a sky turn", () => {
-    for (const body of [GIANT, GALAXY]) {
-      let seen = 0;
-      for (let t = 0; t < SKY_PERIOD; t += 5)
-        for (const o of openings) {
-          const p = wallPoint(o, (o.a + o.b) / 2, (o.y0 + o.y1) / 2);
-          if (sampleSky(p, view, skyAngle(t, false)).direction.angleTo(body.at) < body.radius) seen++;
-        }
-      expect(seen).toBeGreaterThan(0);
+  const spans = openings.map((o) => {
+    const y = (o.y0 + o.y1) / 2;
+    const a = sampleSky(wallPoint(o, o.a, y), view).direction;
+    const b = sampleSky(wallPoint(o, o.b, y), view).direction;
+    const lo = sampleSky(wallPoint(o, (o.a + o.b) / 2, o.y0), view).direction;
+    const hi = sampleSky(wallPoint(o, (o.a + o.b) / 2, o.y1), view).direction;
+    return { o, az: [Math.min(skyAz(a), skyAz(b)), Math.max(skyAz(a), skyAz(b))], el: [Math.min(skyEl(lo), skyEl(hi)), Math.max(skyEl(lo), skyEl(hi))] };
+  });
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+  it("follows the window strip with a band that sits inside every window", () => {
+    const band = skyBand();
+    expect(band).toHaveLength(BAND.count);
+    for (const o of openings)
+      for (const f of [0.1, 0.5, 0.9]) {
+        const a = o.a + (o.b - o.a) * f;
+        const lo = skyEl(sampleSky(wallPoint(o, a, o.y1), view).direction);
+        const hi = skyEl(sampleSky(wallPoint(o, a, o.y0), view).direction);
+        const e = bandAt(band, skyAz(sampleSky(wallPoint(o, a, (o.y0 + o.y1) / 2), view).direction));
+        expect(e - BAND.half * BODIES.lift).toBeGreaterThan(Math.min(lo, hi));
+        expect(e + BAND.half * BODIES.lift).toBeLessThan(Math.max(lo, hi));
+        expect(Math.abs(hi - lo)).toBeGreaterThan(BAND.half * 1.6);
+      }
+  });
+
+  it("always shows a planet or moon and a galaxy in some window, whatever the sky's turn", () => {
+    const bodies = skyBodies();
+    expect(bodies).toHaveLength(BODIES.count);
+    expect(new Set(bodies.filter((b) => !b.galaxy).map((b) => b.kind)).size).toBe(PLANET_KINDS.length);
+    let worstPlanets = Infinity;
+    let worstGalaxies = Infinity;
+    for (let t = 0; t < SKY_PERIOD; t += 0.5) {
+      const spin = skyAngle(t, false);
+      let planets = 0;
+      let galaxies = 0;
+      for (const b of bodies) {
+        const az = wrap(b.az - spin);
+        if (!spans.some((s) => az > s.az[0] && az < s.az[1])) continue;
+        if (b.galaxy) galaxies++;
+        else planets++;
+      }
+      worstPlanets = Math.min(worstPlanets, planets);
+      worstGalaxies = Math.min(worstGalaxies, galaxies);
     }
-    expect(GIANT.at.angleTo(PLANET_AT.clone().sub(SKY_CENTRE).normalize())).toBeGreaterThan(1);
-    expect(GIANT.at.angleTo(GALAXY.at)).toBeGreaterThan(1);
+    expect(worstPlanets).toBeGreaterThanOrEqual(1);
+    expect(worstGalaxies).toBeGreaterThanOrEqual(1);
+    for (const s of spans.filter((x) => x.o.b - x.o.a >= 5.5)) {
+      let empty = 0;
+      for (let t = 0; t < SKY_PERIOD; t += 1) {
+        const spin = skyAngle(t, false);
+        if (!bodies.some((q) => wrap(q.az - spin) > s.az[0] && wrap(q.az - spin) < s.az[1])) empty++;
+      }
+      expect(empty / SKY_PERIOD, `${s.o.side} ${s.o.a}`).toBeLessThanOrEqual(0.02);
+    }
+    expect(bodies.every((b) => Math.abs(b.lift) <= BODIES.lift && b.size <= BODIES.size[1])).toBe(true);
   });
 
   it("times shooting stars and ships from the clock alone, rarely, and never under reduced motion", () => {
