@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, X } from "lucide-react";
 
 import { useUi } from "../i18n";
@@ -8,7 +8,7 @@ import { useCopy } from "./use-copy";
 
 const TEXT = "font-mono text-[12.5px] leading-5";
 
-export function CodeBlock({ code, lang = null, wrap = false, className }: { code: string; lang?: string | null; wrap?: boolean; className?: string }) {
+export function CodeBlock({ code, lang = null, wrap = false, className, body }: { code: string; lang?: string | null; wrap?: boolean; className?: string; body?: ReactNode }) {
   const t = useUi();
   const [copied, copy, failed] = useCopy();
   const label = failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy;
@@ -35,7 +35,7 @@ export function CodeBlock({ code, lang = null, wrap = false, className }: { code
         </span>
       )}
       <pre ref={pre} data-selectable tabIndex={0} className={cn("overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin", lang && "pt-8", TEXT, wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre")}>
-        <code>{lang ? <HighlightedCode code={code} lang={lang} /> : code}</code>
+        <code>{body ?? (lang ? <HighlightedCode code={code} lang={lang} /> : code)}</code>
       </pre>
       {more && <span data-scroll-cue aria-hidden="true" className="pointer-events-none absolute inset-y-px right-px w-10 rounded-r-lg bg-gradient-to-l from-background to-transparent" />}
       <button

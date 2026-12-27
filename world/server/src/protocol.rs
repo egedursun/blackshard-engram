@@ -1300,6 +1300,9 @@ pub struct ActivityRecord {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub images: Option<Vec<ToolImage>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub robot_title: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]

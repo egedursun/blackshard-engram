@@ -158,6 +158,7 @@ const en = {
     empty: "Nothing",
     items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
   },
+  json: { more: (n: string) => `+${n} characters`, moreLabel: (n: string) => `Show ${n} more characters`, less: "Collapse" },
   sources: { title: (n: number) => (n === 1 ? "1 source" : `${n} sources`), newTab: "(opens in a new tab)" },
   links: { failed: "Couldn't open the link. Copy it from the address shown on hover.", image: (alt: string) => (alt ? `Image: ${alt}` : "Image") },
   questions: {
@@ -383,6 +384,7 @@ const tr: typeof en = {
     empty: "Boş",
     items: (n: number) => `${n} öge`,
   },
+  json: { more: (n: string) => `+${n} karakter`, moreLabel: (n: string) => `${n} karakter daha göster`, less: "Daralt" },
   sources: { title: (n: number) => `${n} kaynak`, newTab: "(yeni sekmede açılır)" },
   links: { failed: "Bağlantı açılamadı. Üzerine gelince görünen adresten kopyalayabilirsin.", image: (alt: string) => (alt ? `Görsel: ${alt}` : "Görsel") },
   questions: {
