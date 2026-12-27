@@ -114,7 +114,7 @@ pub fn stage(game: &Game) -> Option<crate::protocol::SkillStage> {
             visits: Vec::new(),
             pool: None,
             bowling: None,
-            archery: Some(archery::view::stage(game, a)),
+            archery: Some(Box::new(archery::view::stage(game, a))),
         }),
         _ => None,
     }

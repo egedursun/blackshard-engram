@@ -647,7 +647,11 @@ async fn archery_sends_the_engram_to_the_range_and_puts_every_arrow_on_the_house
         })
         .await;
     let staged = staged_arrows(&last);
-    assert_eq!(staged.len(), 7, "the finished end stays on the target until the next end's first arrow lands: {staged:?}");
+    assert_eq!(
+        staged.len(),
+        7,
+        "the finished end stays on the target until the next end's first arrow lands: {staged:?}"
+    );
     for (k, (mine, end, x)) in shots.iter().enumerate() {
         let s = &staged[k];
         assert_eq!(s["index"], k, "{s}");
@@ -660,7 +664,10 @@ async fn archery_sends_the_engram_to_the_range_and_puts_every_arrow_on_the_house
     }
     assert_eq!(staged.iter().filter(|s| s["end"] == 0).count(), 6);
     assert_eq!(staged.iter().filter(|s| s["engram"] == true).count(), 3 + usize::from(shots[6].0));
-    assert_eq!(arrow_stage(&last)["next_engram"], game["game"]["turn"] == "engram" && game["game"]["status"] == "playing");
+    assert_eq!(
+        arrow_stage(&last)["next_engram"],
+        game["game"]["turn"] == "engram" && game["game"]["status"] == "playing"
+    );
     post(&sc, "/api/game/resign", json!({})).await;
     sc.s.until("the engram puts the bow back and leaves once the last arrow has played out", |v| {
         v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::ARCHERY_GAME
