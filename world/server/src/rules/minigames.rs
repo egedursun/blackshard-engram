@@ -19,4 +19,5 @@ pub const STAGE_MS: u64 = 4 * 60 * 60 * 1000;
 pub const DART_START: u32 = 301;
 pub const DART_STARTS: [u32; 2] = [301, 501];
 pub const STAGE_VISITS: usize = 3;
+pub const STAGE_LINGER_MS: i64 = 2500;
 pub const DRAW_RETRY_PLIES: u32 = 10;

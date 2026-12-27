@@ -88,11 +88,24 @@ pub fn stage(game: &Game) -> Option<crate::protocol::SkillStage> {
             Some(SkillStage {
                 visits: visits.split_off(keep),
                 pool: None,
+                bowling: None,
             })
         }
         Board::Pool(p) => Some(SkillStage {
             visits: Vec::new(),
             pool: Some(pool::stage(p, game.index_of(Player::Engram))),
+            bowling: None,
+        }),
+        Board::Bowling(b) => Some(SkillStage {
+            visits: Vec::new(),
+            pool: None,
+            bowling: Some(Box::new(bowling::stage(
+                b,
+                game.index_of(Player::Engram),
+                game.created_at,
+                game.turn() == Some(Player::Engram),
+                game.status == super::GameStatus::Over,
+            ))),
         }),
         _ => None,
     }

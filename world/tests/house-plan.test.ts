@@ -170,6 +170,15 @@ describe("house plan: a corridor between every two rooms", () => {
     }
   });
 
+  it("furnishes the bowling alley with no bare floor wider than 3 x 3 m and keeps the game lane's approach clear but for its ball return", () => {
+    const r = house.rooms.bowling;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+    const lane = house.items.find((i) => i.item === "bowling_lane")!;
+    const approach: Box = [lane.box[0], lane.box[3] + 0.12, lane.box[2], r.y + r.h];
+    expect(things.filter((t) => strict(t.box, approach)).map((t) => t.id)).toEqual(["top donus"]);
+    expect(lane.stand[1]).toBeGreaterThan(lane.box[3]);
+  });
+
   it("furnishes the hobby room with no bare floor wider than 3 x 3 m and keeps its 2 m door-to-door aisle clear", () => {
     const r = house.rooms.hobi;
     expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);

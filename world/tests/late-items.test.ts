@@ -14,8 +14,8 @@ const ROOT = join(__dirname, "..");
 const lateIds = () => new Set(house.items.filter((i) => isLateRoom(i.room)).map((i) => i.id));
 
 describe("rooms whose furniture loads after the screen starts", () => {
-  it("names the cinema, the music room and the hobby room as late rooms and loads its models once, bumping the placement version", async () => {
-    expect(Object.keys(LATE_ROOMS)).toEqual(["sinema", "muzik", "hobi"]);
+  it("names the cinema, the music room, the hobby room and the bowling alley as late rooms and loads their models once, bumping the placement version", async () => {
+    expect(Object.keys(LATE_ROOMS)).toEqual(["sinema", "muzik", "hobi", "bowling"]);
     const before = placementsVersion();
     const again = await loadLateItems();
     expect(placementsVersion()).toBe(before);
