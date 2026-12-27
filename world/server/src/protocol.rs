@@ -34,25 +34,31 @@ impl JobKind {
         }
     }
 
+    pub const ALL: [JobKind; 10] = [
+        JobKind::Chat,
+        JobKind::RobotReport,
+        JobKind::AppChat,
+        JobKind::Trigger,
+        JobKind::Wake,
+        JobKind::Helper,
+        JobKind::Summary,
+        JobKind::BlackshardWake,
+        JobKind::EngramReply,
+        JobKind::Game,
+    ];
+
+    pub const WORLD: [JobKind; 5] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport, JobKind::Game];
+
     pub fn parse(text: &str) -> Option<JobKind> {
-        [
-            JobKind::Chat,
-            JobKind::RobotReport,
-            JobKind::AppChat,
-            JobKind::Trigger,
-            JobKind::Wake,
-            JobKind::Helper,
-            JobKind::Summary,
-            JobKind::BlackshardWake,
-            JobKind::EngramReply,
-            JobKind::Game,
-        ]
-        .into_iter()
-        .find(|k| k.as_str() == text)
+        JobKind::ALL.into_iter().find(|k| k.as_str() == text)
+    }
+
+    pub fn is_world(self) -> bool {
+        JobKind::WORLD.contains(&self)
     }
 
     pub fn world_kind(text: &str) -> Option<JobKind> {
-        JobKind::parse(text).filter(|k| matches!(k, JobKind::Chat | JobKind::Wake | JobKind::Summary | JobKind::RobotReport | JobKind::Game))
+        JobKind::parse(text).filter(|k| k.is_world())
     }
 }
 
@@ -362,6 +368,30 @@ pub struct SkillStage {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub bowling: Option<Box<BowlStage>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub archery: Option<Box<ArcheryStage>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ArcheryStage {
+    pub game: i64,
+    pub from: i64,
+    pub over: bool,
+    pub next_engram: bool,
+    pub face_mm: i32,
+    pub arrows: Vec<ArrowStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ArrowStage {
+    pub engram: bool,
+    pub index: u32,
+    pub end: u32,
+    pub x_mm: i32,
+    pub y_mm: i32,
+    pub at: i64,
+    pub flight_ms: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

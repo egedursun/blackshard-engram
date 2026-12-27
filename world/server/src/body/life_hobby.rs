@@ -41,6 +41,7 @@ fn ask(st: &mut Stage, name: &str, work: Option<&'static str>, minutes: Option<u
         game: None,
         wear: None,
         watch: None,
+        place: None,
     }];
     let ask = Ask {
         job: "j1",

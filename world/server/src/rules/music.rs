@@ -6,3 +6,5 @@ pub const RECORD: &str = "record_shelf";
 pub const CHAIR: &str = "listening_chair";
 pub const SPOTS: [&str; 2] = [PLAYER, RECORD];
 pub const RECORD_MOVE: &str = "music.record_shelf";
+pub const PLACE_KEY: &str = "place";
+pub const PLACES: [(&str, &str); 4] = [(RECORD, RECORD), ("muzik", RECORD), (PLAYER, PLAYER), ("salon", PLAYER)];

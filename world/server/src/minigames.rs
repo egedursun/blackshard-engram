@@ -178,6 +178,7 @@ impl Board {
     pub fn busy_until(&self) -> Option<i64> {
         match self {
             Board::Bowling(b) => Some(b.busy_until),
+            Board::Archery(a) => a.last_at().map(|t| t + crate::rules::archery::PLAYOUT_MS),
             _ => None,
         }
     }

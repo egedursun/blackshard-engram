@@ -550,7 +550,7 @@ export class SfxDirector {
     if (!w) return;
     const { read, hits } = w(s, p.fx, t.watched);
     t.watched = [read, ...t.watched].slice(0, 2);
-    for (const h of hits) this.cue({ sounds: h.sounds, layer: [], gain: h.gain }, t, at, WATCH.reach);
+    for (const h of hits) this.cue({ sounds: h.sounds, layer: [], gain: h.gain }, t, h.at ?? at, WATCH.reach);
   }
 
   private onceCue(t: Track, c: Once, phase: When, at: Point, now: number): void {

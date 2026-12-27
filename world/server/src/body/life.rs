@@ -73,6 +73,7 @@ pub struct Request {
     pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<games::Asked>,
     pub watch: Option<crate::cinema::Asked>,
+    pub place: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -247,6 +248,17 @@ fn status_of(phase: Phase) -> LifeStatus {
         Phase::Planned => LifeStatus::Planned,
         Phase::Walking { .. } => LifeStatus::Walking,
         Phase::Running { .. } => LifeStatus::Running,
+    }
+}
+
+fn choose_place(act: &mut Act, place: Option<&'static str>) {
+    let Some(spot) = place.and_then(|p| life::spots_of(act.kind.name, act.variant).into_iter().find(|c| c.item == p)) else {
+        return;
+    };
+    act.copy = Some(spot);
+    if let Ok(mut input) = serde_json::from_str::<serde_json::Value>(&act.input) {
+        input[crate::rules::music::PLACE_KEY] = serde_json::json!(spot.item);
+        act.input = input.to_string();
     }
 }
 
@@ -2012,6 +2024,7 @@ impl Stage {
             self.choose_game(&mut act, r.game.as_ref());
             self.choose_made(&mut act);
             self.choose_watch(&mut act, r.watch.as_ref(), now);
+            choose_place(&mut act, r.place);
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds
@@ -2119,10 +2132,11 @@ impl Stage {
                 found.push((act.id, None));
                 continue;
             }
-            let Some(copy) = life::spots_of(act.kind.name, act.variant)
-                .into_iter()
-                .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
-            else {
+            let Some(copy) = act.copy.or_else(|| {
+                life::spots_of(act.kind.name, act.variant)
+                    .into_iter()
+                    .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
+            }) else {
                 found.push((act.id, None));
                 continue;
             };
@@ -2365,6 +2379,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             now,
             &mut out,
@@ -2506,6 +2521,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             40_000,
             &mut out,
@@ -2542,6 +2558,7 @@ mod tests {
                         wear: None,
                         game: None,
                         watch: None,
+                        place: None,
                     },
                     0,
                     &mut asked,
@@ -2592,6 +2609,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             0,
             &mut out,
@@ -2660,6 +2678,7 @@ mod tests {
             wear: None,
             game: None,
             watch: None,
+            place: None,
         }];
         let walk = Ask {
             job: "j1",
@@ -2829,6 +2848,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             })
             .collect();
         let ask = Ask {
@@ -3026,6 +3046,7 @@ mod tests {
                     wear: None,
                     game: None,
                     watch: None,
+                    place: None,
                 },
                 0,
                 &mut out,
@@ -3078,6 +3099,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             0,
             &mut out,
@@ -4161,6 +4183,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             1_000,
             &mut out,
@@ -4200,6 +4223,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             1_000,
             &mut out,
@@ -4474,6 +4498,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             from,
             &mut out,
@@ -4502,6 +4527,7 @@ mod tests {
                 book: None,
                 game: None,
                 watch: None,
+                place: None,
                 wear: wear.map(Box::new),
             },
             from,
@@ -4675,6 +4701,7 @@ mod tests {
                 book: None,
                 game: None,
                 watch: None,
+                place: None,
                 wear: Some(Box::new(crate::wardrobe::dressing(&today, &next))),
             };
             request(&mut st, "j", r, 1_000, &mut out);
@@ -4722,6 +4749,7 @@ mod tests {
             book: None,
             game: None,
             watch: None,
+            place: None,
             wear: wear.map(Box::new),
         };
         let mut out = Out::default();
@@ -4800,6 +4828,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             400_500,
             &mut out,
@@ -4859,6 +4888,7 @@ mod tests {
             book: None,
             game: None,
             watch: None,
+            place: None,
             wear: None,
         };
         let o = request(&mut st, "j1", r, 0, &mut out).remove(0);
@@ -4923,6 +4953,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             0,
             &mut out,
@@ -4964,6 +4995,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             },
             0,
             &mut out,

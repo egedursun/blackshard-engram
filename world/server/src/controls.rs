@@ -138,6 +138,18 @@ fn list(v: &Value, key: &str, map: fn(&Value) -> Value) -> Vec<Value> {
     v.get(key).and_then(Value::as_array).map(|a| a.iter().map(map).collect()).unwrap_or_default()
 }
 
+impl App {
+    pub fn person_did<T: serde::Serialize>(&self, world: i64, name: &str, input: &Value, done: Result<T, Code>) -> Result<T, Code> {
+        let (status, result) = match &done {
+            Ok(v) => ("done", serde_json::to_string(v).unwrap_or_default()),
+            Err(code) => ("error", crate::text::say(*code, self.lang_of_world(world))),
+        };
+        let logged = crate::store::person_activity(&self.db(), world, name, &input.to_string(), &result, status);
+        self.kept("person_row", logged);
+        done
+    }
+}
+
 fn answer(result: Result<Value, Code>) -> Response {
     match result {
         Ok(v) => Json(v).into_response(),
@@ -242,18 +254,17 @@ async fn shell_output(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
 }
 
 async fn shell_stop(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
     if !plain(&id) {
         return failure(Code::BadRequest);
     }
-    answer(
-        ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_SHELLS}{id}/stop"), Some(json!({})))
-            .await
-            .map(|v| json!({ "stopped": v.get("stopped").and_then(Value::as_bool).unwrap_or(false) })),
-    )
+    let done = ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_SHELLS}{id}/stop"), Some(json!({})))
+        .await
+        .map(|v| json!({ "stopped": v.get("stopped").and_then(Value::as_bool).unwrap_or(false) }));
+    answer(app.person_did(session.world_id, "shell_stop", &json!({ "id": id }), done))
 }
 
 fn helper_path(run: &str, index: &str) -> Option<String> {
@@ -286,7 +297,7 @@ async fn helper_message(
     Path((run, index)): Path<(String, String)>,
     body: Result<Json<Note>, JsonRejection>,
 ) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
@@ -298,26 +309,25 @@ async fn helper_message(
     if note.is_empty() || note.chars().count() > app.rules.helper_note_chars {
         return failure(Code::BadRequest);
     }
-    answer(
-        ask(&app, &reach, Method::POST, &format!("{path}/message"), Some(json!({ "text": note })))
-            .await
-            .map(|v| json!({ "state": text(&v, "state").unwrap_or_else(|| "running".into()) })),
-    )
+    let done = ask(&app, &reach, Method::POST, &format!("{path}/message"), Some(json!({ "text": note })))
+        .await
+        .map(|v| json!({ "state": text(&v, "state").unwrap_or_else(|| "running".into()) }));
+    let input = json!({ "run_id": run, "index": index, "message": note });
+    answer(app.person_did(session.world_id, crate::robots::AGENT_MESSAGE, &input, done))
 }
 
 async fn helper_stop(State(app): State<Arc<App>>, headers: HeaderMap, Path((run, index)): Path<(String, String)>) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
     let Some(path) = helper_path(&run, &index) else {
         return failure(Code::BadRequest);
     };
-    answer(
-        ask(&app, &reach, Method::POST, &format!("{path}/stop"), Some(json!({})))
-            .await
-            .map(|v| json!({ "stopped": whole(&v, "stopped").unwrap_or(0) })),
-    )
+    let done = ask(&app, &reach, Method::POST, &format!("{path}/stop"), Some(json!({})))
+        .await
+        .map(|v| json!({ "stopped": whole(&v, "stopped").unwrap_or(0) }));
+    answer(app.person_did(session.world_id, "agent_stop", &json!({ "run_id": run, "index": index }), done))
 }
 
 #[derive(Debug, Deserialize)]
@@ -328,7 +338,7 @@ pub struct StatusChange {
 pub const TASK_STATUSES: [&str; 4] = ["open", "in_progress", "done", "cancelled"];
 
 async fn task_status(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, body: Result<Json<StatusChange>, JsonRejection>) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
@@ -336,17 +346,22 @@ async fn task_status(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): 
     if !valid_id(&id) || !TASK_STATUSES.contains(&change.status.as_str()) {
         return failure(Code::BadRequest);
     }
-    answer(
-        ask(
-            &app,
-            &reach,
-            Method::POST,
-            &format!("{BLACKSHARD_TASKS}{id}/status"),
-            Some(json!({ "status": change.status })),
-        )
-        .await
-        .map(|v| json!({ "task": crate::made::task_view(&v["task"], true) })),
+    let done = ask(
+        &app,
+        &reach,
+        Method::POST,
+        &format!("{BLACKSHARD_TASKS}{id}/status"),
+        Some(json!({ "status": change.status })),
     )
+    .await
+    .map(|v| json!({ "task": crate::made::task_view(&v["task"], true) }));
+    let title = done.as_ref().ok().and_then(|v| v["task"]["title"].as_str().map(str::to_string));
+    answer(app.person_did(
+        session.world_id,
+        "task_update",
+        &json!({ "id": id, "status": change.status, "title": title }),
+        done,
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -514,34 +529,36 @@ async fn rewind(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Js
     };
     let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
     let world = session.world_id;
-    let target = match app.rewind_target(world, asked.message) {
-        Ok(t) => t,
-        Err(code) => return failure(code),
+    let mode = match asked.mode {
+        RewindMode::Both => "both",
+        RewindMode::Chat => "chat",
+        RewindMode::Files => "files",
     };
+    let done = rewound(&app, &reach, world, &asked).await;
+    answer(app.person_did(world, "rewind", &json!({ "message": asked.message, "mode": mode }), done))
+}
+
+async fn rewound(app: &Arc<App>, reach: &Reach, world: i64, asked: &RewindAsk) -> Result<Value, Code> {
+    let target = app.rewind_target(world, asked.message)?;
     if app.busy_in(world, target.conversation) {
-        return failure(Code::RewindAnswering);
+        return Err(Code::RewindAnswering);
     }
     let mut restored = json!([]);
     if asked.mode != RewindMode::Chat {
-        match ask(
-            &app,
-            &reach,
+        let v = ask(
+            app,
+            reach,
             Method::POST,
             BLACKSHARD_REWIND,
             Some(json!({ "since": target.created_at, "mode": "files" })),
         )
-        .await
-        {
-            Ok(v) => restored = v.get("restored").cloned().unwrap_or_else(|| json!([])),
-            Err(code) => return failure(code),
-        }
+        .await?;
+        restored = v.get("restored").cloned().unwrap_or_else(|| json!([]));
     }
     if asked.mode != RewindMode::Files {
-        if let Err(code) = app.rewind_chat(world, &target) {
-            return failure(code);
-        }
+        app.rewind_chat(world, &target)?;
     }
-    Json(json!({ "text": target.text, "restored": restored })).into_response()
+    Ok(json!({ "text": target.text, "restored": restored }))
 }
 
 pub fn specter_of(v: &Value) -> Value {
@@ -609,7 +626,7 @@ fn saved(v: &Value) -> Value {
 }
 
 pub async fn artifact_save(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, body: Result<Json<Edit>, JsonRejection>) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
@@ -617,21 +634,21 @@ pub async fn artifact_save(State(app): State<Arc<App>>, headers: HeaderMap, Path
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(
-        ask(
-            &app,
-            &reach,
-            Method::POST,
-            &format!("{BLACKSHARD_ARTIFACTS}{id}"),
-            Some(json!({ "content": edit.content })),
-        )
-        .await
-        .map(|v| saved(&v)),
+    let done = ask(
+        &app,
+        &reach,
+        Method::POST,
+        &format!("{BLACKSHARD_ARTIFACTS}{id}"),
+        Some(json!({ "content": edit.content })),
     )
+    .await
+    .map(|v| saved(&v));
+    let version = done.as_ref().ok().map(|v| v["version"].clone());
+    answer(app.person_did(session.world_id, "artifact_save", &json!({ "id": id, "version": version }), done))
 }
 
 async fn artifact_cell(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, body: Result<Json<Cell>, JsonRejection>) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
@@ -639,47 +656,45 @@ async fn artifact_cell(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(
-        ask(
-            &app,
-            &reach,
-            Method::POST,
-            &format!("{BLACKSHARD_ARTIFACTS}{id}/cell"),
-            Some(json!({ "row": cell.row, "col": cell.col, "value": cell.value })),
-        )
-        .await
-        .map(|v| saved(&v)),
+    let done = ask(
+        &app,
+        &reach,
+        Method::POST,
+        &format!("{BLACKSHARD_ARTIFACTS}{id}/cell"),
+        Some(json!({ "row": cell.row, "col": cell.col, "value": cell.value })),
     )
+    .await
+    .map(|v| saved(&v));
+    let input = json!({ "id": id, "row": cell.row, "col": cell.col, "value": cell.value });
+    answer(app.person_did(session.world_id, "artifact_cell", &input, done))
 }
 
 pub async fn artifact_delete(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(
-        ask(&app, &reach, Method::DELETE, &format!("{BLACKSHARD_ARTIFACTS}{id}"), None)
-            .await
-            .map(|v| json!({ "deleted": v.get("deleted").and_then(Value::as_bool).unwrap_or(false) })),
-    )
+    let done = ask(&app, &reach, Method::DELETE, &format!("{BLACKSHARD_ARTIFACTS}{id}"), None)
+        .await
+        .map(|v| json!({ "deleted": v.get("deleted").and_then(Value::as_bool).unwrap_or(false) }));
+    answer(app.person_did(session.world_id, "artifact_delete", &json!({ "id": id }), done))
 }
 
 async fn forget(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
+    let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(
-        ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_MADE}/{id}/forget"), Some(json!({})))
-            .await
-            .map(|v| json!({ "forgotten": v.get("forgotten").and_then(Value::as_bool).unwrap_or(false) })),
-    )
+    let done = ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_MADE}/{id}/forget"), Some(json!({})))
+        .await
+        .map(|v| json!({ "forgotten": v.get("forgotten").and_then(Value::as_bool).unwrap_or(false) }));
+    answer(app.person_did(session.world_id, "made_forget", &json!({ "id": id }), done))
 }
 
 pub fn router(app: Arc<App>) -> Router {

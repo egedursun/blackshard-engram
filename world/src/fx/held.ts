@@ -19,7 +19,7 @@ export function heldMatrix(s: Solved, h: Held): THREE.Matrix4 {
   const r: Vec3 = h.rot ?? [0, 0, 0];
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], s.heading + r[1], r[2], "YXZ"));
   const k = h.scale ?? 1;
-  return new THREE.Matrix4().compose(pos, q, new THREE.Vector3(k, k, k));
+  return new THREE.Matrix4().compose(pos, q, new THREE.Vector3(k, k * (h.stretch ?? 1), k));
 }
 
 export const HELD_CLOTH = "prop.cloth";
@@ -75,6 +75,7 @@ export function heldLayer(): HeldLayer {
         count.set(h.kind, n + 1);
         const o = get(h.kind, n);
         o.matrix.copy(heldMatrix(s, h));
+        if (o.userData.states) o.children.forEach((c, i) => (c.visible = i === Math.round(h.pose ?? 0)));
         o.matrixWorldNeedsUpdate = true;
         const opacity = Math.min(1, h.opacity) * s.opacity;
         tint(o, h.tint ?? null);

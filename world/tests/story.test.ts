@@ -241,3 +241,37 @@ describe("every kind World logs is told as a sentence", () => {
     }
   });
 });
+
+describe("the person's own actions", () => {
+  const controls = rust("controls.rs");
+  const routes = rust("minigames/routes.rs");
+  const named = [...controls.matchAll(/person_did\(\s*(?:session\.world_id|world),\s*"([a-z_]+)"/g)].map((m) => m[1]);
+  if (controls.includes("person_did(session.world_id, crate::robots::AGENT_MESSAGE")) named.push("agent_message");
+  const verbs = [...routes.slice(routes.indexOf("async fn act("), routes.indexOf("async fn answer(")).matchAll(/^\s+"([a-z-]+)" => /gm)].map((m) => m[1]);
+  const plays = [...routes.matchAll(/played\(app, world, "([a-z_]+)"\.into\(\)/g)].map((m) => m[1]);
+  const offers = [...routes.slice(routes.indexOf("async fn answer(")).matchAll(/"(accept|decline)" => /g)].map((m) => `offer_${m[1]}`);
+
+  it("finds every panel action the server logs", () => {
+    expect(named.length).toBeGreaterThanOrEqual(9);
+    expect(plays).toEqual(["start", "move", "discard"]);
+    expect(verbs.length).toBeGreaterThanOrEqual(10);
+    expect(offers).toEqual(["offer_accept", "offer_decline"]);
+  });
+
+  it("tells each one in both languages, addressed to you, never as a raw key", () => {
+    const rows = [
+      ...named.map((name) => ({ kind: "tool", name, input: JSON.stringify({ title: "Plan", message: "acele etme" }), actor: "person" })),
+      ...[...plays, ...verbs, ...offers].map((action) => ({ kind: "tool", name: "game", input: JSON.stringify({ action, game: "chess" }), actor: "person" })),
+    ];
+    for (const r of rows) {
+      const tr = storyOf(r, "tr");
+      const en = storyOf(r, "en");
+      expect(tr, `${r.name} ${r.input}`).not.toBe("Panelden bir şey yaptın");
+      expect(en, `${r.name} ${r.input}`).not.toBe("You did something in the panel");
+      expect(en.startsWith("You "), en).toBe(true);
+      expect(RAW.test(tr) || RAW.test(en), `${tr} / ${en}`).toBe(false);
+    }
+    expect(storyOf({ kind: "tool", name: "game", input: JSON.stringify({ action: "start", game: "chess" }), actor: "person" }, "tr")).toBe("Satranç oyununu başlattın");
+    expect(storyOf({ kind: "tool", name: "game", input: JSON.stringify({ action: "start" }), actor: "person" }, "en")).toBe("You started a game");
+  });
+});

@@ -239,6 +239,7 @@ fn req(name: &str) -> Request {
         wear: None,
         game: None,
         watch: None,
+        place: None,
     }
 }
 
@@ -347,11 +348,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(
-        bare,
-        ["okculuk", "sera", "spa"],
-        "only the rooms still waiting for their items have no stand point"
-    );
+    assert_eq!(bare, ["sera", "spa"], "only the rooms still waiting for their items have no stand point");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");

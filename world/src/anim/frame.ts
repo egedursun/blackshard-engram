@@ -26,6 +26,7 @@ export type Held = {
   at?: Vec3;
   rot?: Vec3;
   scale?: number;
+  stretch?: number;
   opacity: number;
   pose?: number;
   tint?: string;
