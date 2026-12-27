@@ -526,14 +526,24 @@ pub fn decline_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<b
     Ok(changed == 1)
 }
 
-pub fn cancel_open_activity(conn: &Connection, job_id: &str) -> Sql<usize> {
+pub fn cancel_open_activity(conn: &Connection, job_id: &str) -> Sql<Vec<String>> {
+    let open = format!(
+        "job_id = ?1 AND status = 'running' AND NOT {} AND call_id IS NOT NULL",
+        crate::activity::ROBOT_CHORE
+    );
+    let calls: Vec<String> = {
+        let mut stmt = conn.prepare(&format!("SELECT call_id FROM activity_log WHERE {open}"))?;
+        let rows = stmt.query_map([job_id], |r| r.get(0))?;
+        rows.collect::<Sql<_>>()?
+    };
     conn.execute(
         &format!(
             "UPDATE activity_log SET status = 'cancelled', ended_at = ?2 WHERE job_id = ?1 AND status = 'running' AND NOT {}",
             crate::activity::ROBOT_CHORE
         ),
         params![job_id, now_ms()],
-    )
+    )?;
+    Ok(calls)
 }
 
 pub fn activity(conn: &Connection, world_id: i64) -> Sql<Vec<ActivityRow>> {
