@@ -6,7 +6,7 @@ import { GAME_CUE_SOUNDS, type GameCue } from "../../src/panel/games/cues";
 import { playGameCues } from "../../src/panel/games/cue-sound";
 import { AIM_CUES, cue, cueDart } from "../../src/panel/games/aim/sounds";
 import { BOWL_SOUNDS } from "../../src/panel/games/bowling/rules";
-import { SOUNDS as POOL_SOUNDS, contactGain } from "../../src/panel/games/pool/rules";
+import { CONTACT, SOUNDS as POOL_SOUNDS, contactGain, voiceGate } from "../../src/panel/games/pool/rules";
 import { TICK } from "../../src/panel/games/skill3d/rules";
 import { playCue, useCatalogue } from "../../src/panel/games/skill3d/sound";
 import { meterTicker } from "../../src/panel/games/skill3d/tick";
@@ -122,6 +122,14 @@ describe("every user-vs-engram game event has its sound", () => {
     expect(contactGain(0.05)).toBeLessThan(contactGain(0.5));
     expect(contactGain(0.5)).toBeLessThan(contactGain(2));
     expect(contactGain(10)).toBe(1);
+  });
+
+  it("lets a break's simultaneous contacts through as a few voices, not a burst of identical clicks", () => {
+    const gate = voiceGate();
+    const burst = Array.from({ length: 20 }, (_, i) => gate(0.5 + i * 0.002)).filter(Boolean);
+    expect(burst).toHaveLength(CONTACT.voices);
+    expect(gate(0.5 + CONTACT.window + 0.05)).toBe(true);
+    expect(gate(0.1)).toBe(true);
   });
 });
 

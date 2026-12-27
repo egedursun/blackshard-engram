@@ -120,7 +120,18 @@ export const ROUTINE = { orbit: [0.3, 0.5], settle: [0.1, 0.18], sweep: [0.22, 0
 
 export const PACE = { thrust: 0.09, thrustM: 0.02, cueHold: 0.35, beat: 0.45, skip: 5, flash: 0.7, overviewRate: 3.2, aimRate: 7, toast: 1700, tailSpeed: 0.3, tailRate: 3 };
 
-export const CONTACT = { full: 2, floor: 0.12 };
+export const CONTACT = { full: 2, floor: 0.12, voices: 4, window: 0.06 };
+
+export function voiceGate(max = CONTACT.voices, window = CONTACT.window): (t: number) => boolean {
+  let recent: number[] = [];
+  return (t) => {
+    if (recent.length && t < recent[recent.length - 1]) recent = [];
+    recent = recent.filter((x) => t - x < window);
+    if (recent.length >= max) return false;
+    recent.push(t);
+    return true;
+  };
+}
 
 export function contactGain(speed: number): number {
   return Math.min(1, CONTACT.floor + Math.sqrt(Math.max(0, speed) / CONTACT.full));
