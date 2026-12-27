@@ -14,7 +14,7 @@ export function CollectiveTicks({ children }: { children: ReactNode }) {
 }
 
 export function Contacts({ records }: { records: readonly ActivityRecord[] }) {
-  const contacts = records.filter((r) => r.name === CONTACT_TOOL && r.status !== "denied");
+  const contacts = records.filter((r) => r.name === CONTACT_TOOL && r.status !== "denied" && r.status !== "declined");
   if (!contacts.length) return null;
   return <ContactList contacts={contacts} />;
 }

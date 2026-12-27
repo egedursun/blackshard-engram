@@ -1955,6 +1955,13 @@ impl Stage {
         }
     }
 
+    pub(crate) fn life_stop(&mut self, now: i64, out: &mut Out) -> bool {
+        let stopped = self.life.running.is_some() || !self.life.queue.is_empty();
+        self.life_cut(now, None, Reason::Stopped, out);
+        self.life_cancel_queue(now, Reason::Stopped, out);
+        stopped
+    }
+
     pub(crate) fn life_request(&mut self, ask: &Ask, now: i64, out: &mut Out) -> (Vec<Outcome>, bool, Option<&'static str>) {
         let Ask {
             job,
@@ -1972,9 +1979,7 @@ impl Stage {
         let mut switched = None;
         let first = first && !stop && !asked.is_empty();
         if stop {
-            stopped = self.life.running.is_some() || !self.life.queue.is_empty();
-            self.life_cut(now, None, Reason::Stopped, out);
-            self.life_cancel_queue(now, Reason::Stopped, out);
+            stopped = self.life_stop(now, out);
         } else if first {
             switched = self.life.running.as_ref().map(|a| a.kind.name);
             self.life_cut(now, Some(job), Reason::Stopped, out);

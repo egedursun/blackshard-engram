@@ -119,7 +119,7 @@
    "text": "The world keeps an activity record.",
    "impl": [
     {
-     "at": "server/src/living.rs:1044",
+     "at": "server/src/living.rs:1065",
      "has": "pub fn activity_page"
     },
     {
@@ -622,7 +622,7 @@
    "text": "Chat and wake requests go through BlackShard's OpenAI-compatible API with the person's key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:540",
+     "at": "server/src/chat.rs:541",
      "has": "fn chat_body"
     },
     {
@@ -659,11 +659,11 @@
    "text": "Every API request the server sends carries metadata.world_job as a UUID.",
    "impl": [
     {
-     "at": "server/src/chat.rs:444",
+     "at": "server/src/chat.rs:445",
      "has": "let world_job"
     },
     {
-     "at": "server/src/chat.rs:540",
+     "at": "server/src/chat.rs:541",
      "has": "fn chat_body"
     },
     {
@@ -685,7 +685,7 @@
    "text": "Every API request carries metadata.world_kind: chat, wake, summary or robot_report.",
    "impl": [
     {
-     "at": "server/src/chat.rs:540",
+     "at": "server/src/chat.rs:541",
      "has": "fn chat_body"
     },
     {
@@ -1386,7 +1386,7 @@
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:394",
+     "at": "server/src/chat.rs:395",
      "has": "pub fn pump"
     }
    ],
@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:1031",
+     "at": "server/src/rules.rs:1032",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -3211,7 +3211,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "server/src/chat.rs:726",
+     "at": "server/src/chat.rs:727",
      "has": "app.body_talk("
     },
     {
@@ -3239,7 +3239,7 @@
      "has": "pub async fn settle"
     },
     {
-     "at": "server/src/chat.rs:718",
+     "at": "server/src/chat.rs:719",
      "has": "app.settle("
     }
    ],
@@ -3494,7 +3494,7 @@
    "text": "Robots have no needs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2294",
+     "at": "server/src/body/life.rs:2299",
      "has": "pub(crate) fn life_living"
     }
    ],
@@ -3515,7 +3515,7 @@
      "has": "pub fn robot_refusal"
     },
     {
-     "at": "server/src/living.rs:916",
+     "at": "server/src/living.rs:937",
      "has": "return Err(Code::LiveRobot);"
     }
    ],
@@ -4185,7 +4185,7 @@
    "text": "If an answer is being made, the report waits.",
    "impl": [
     {
-     "at": "server/src/chat.rs:394",
+     "at": "server/src/chat.rs:395",
      "has": "pub fn pump"
     }
    ],
@@ -4801,7 +4801,7 @@
    "text": "The agent never sees the number, only the sentence.",
    "impl": [
     {
-     "at": "server/src/living.rs:970",
+     "at": "server/src/living.rs:991",
      "has": "let (tr, en) ="
     },
     {
@@ -5181,7 +5181,7 @@
      "has": "fn told_line"
     },
     {
-     "at": "server/src/living.rs:745",
+     "at": "server/src/living.rs:766",
      "has": "pub fn life_note"
     }
    ],
@@ -5441,11 +5441,11 @@
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
-     "at": "server/src/living.rs:711",
+     "at": "server/src/living.rs:732",
      "has": "pub fn life_wake_allowed"
     },
     {
-     "at": "server/src/body/life.rs:2286",
+     "at": "server/src/body/life.rs:2291",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -5466,7 +5466,7 @@
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
-     "at": "server/src/body/life.rs:2286",
+     "at": "server/src/body/life.rs:2291",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -5519,7 +5519,7 @@
    "text": "Long activities: closing the world cuts them.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2138",
+     "at": "server/src/body/life.rs:2143",
      "has": "fn life_close"
     }
    ],
@@ -5537,7 +5537,7 @@
    "text": "Short activities: closing the world cuts them too.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2138",
+     "at": "server/src/body/life.rs:2143",
      "has": "fn life_close"
     }
    ],
@@ -5554,7 +5554,7 @@
    "text": "Sleep asked within a job starts when that job ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1993",
+     "at": "server/src/body/life.rs:1998",
      "has": "deferred ="
     },
     {
@@ -5660,7 +5660,7 @@
      "has": "pub fn add_leftover"
     },
     {
-     "at": "server/src/living.rs:777",
+     "at": "server/src/living.rs:798",
      "has": "let left_ids: Vec<i64> = found.iter()"
     }
    ],
@@ -5741,7 +5741,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:917",
+     "at": "server/src/rules.rs:918",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6897,7 +6897,7 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:1990",
+     "at": "server/src/body/life.rs:1995",
      "has": "if self.life.running.as_ref().is_some_an"
     },
     {
@@ -6938,7 +6938,7 @@
    "text": "An engine pastime never blocks a wake.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2286",
+     "at": "server/src/body/life.rs:2291",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -6994,7 +6994,7 @@
    "text": "The agent starts a pastime with live; it queues like any other activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1958",
+     "at": "server/src/body/life.rs:1965",
      "has": "pub(crate) fn life_request"
     }
    ],
@@ -7031,11 +7031,11 @@
    "text": "An agent-requested pastime is logged with the requesting job's source.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2019",
+     "at": "server/src/body/life.rs:2024",
      "has": "act.source ="
     },
     {
-     "at": "server/src/living.rs:931",
+     "at": "server/src/living.rs:952",
      "has": "let source"
     }
    ],
@@ -7534,7 +7534,7 @@
    "text": "On closing the running activity is cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2138",
+     "at": "server/src/body/life.rs:2143",
      "has": "fn life_close"
     }
    ],
@@ -7552,7 +7552,7 @@
    "text": "On closing the queue is written to leftovers.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1977",
+     "at": "server/src/body/life.rs:1961",
      "has": "self.life_cancel_queue("
     },
     {
@@ -7574,7 +7574,7 @@
    "text": "On closing the needs freeze.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2145",
+     "at": "server/src/body/life.rs:2150",
      "has": "self.life.needs.rebase("
     }
    ],
@@ -7592,7 +7592,7 @@
    "text": "On closing, held tool calls are released.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2160",
      "has": "self.leave_queue("
     },
     {
@@ -7634,11 +7634,11 @@
    "text": "Closing because BlackShard dropped with a screen in view: the agent walks to the capsule.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2233",
+     "at": "server/src/body/life.rs:2238",
      "has": "self.life_close("
     },
     {
-     "at": "server/src/body/life.rs:2160",
+     "at": "server/src/body/life.rs:2165",
      "has": "let start"
     }
    ],
@@ -7694,7 +7694,7 @@
    "text": "On opening the agent comes out of the capsule (cryo_out).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2173",
+     "at": "server/src/body/life.rs:2178",
      "has": "fn life_open"
     }
    ],
@@ -7733,7 +7733,7 @@
    "text": "Need time restarts from the moment of opening.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2176",
+     "at": "server/src/body/life.rs:2181",
      "has": "self.life.needs.at ="
     }
    ],
@@ -7768,7 +7768,7 @@
    "text": "Computer sleep: a gap over 60 s between clock ticks counts as closed time.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2232",
+     "at": "server/src/body/life.rs:2237",
      "has": "if lnow - last >"
     },
     {
@@ -7796,7 +7796,7 @@
    "text": "State is written every 5 s and on every state change.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2253",
+     "at": "server/src/body/life.rs:2258",
      "has": "if lnow - self.life.last_write >="
     },
     {
@@ -7974,11 +7974,11 @@
    "text": "The answer streams in pieces but no text is revealed before the last tool animation's turn has finished.",
    "impl": [
     {
-     "at": "server/src/chat.rs:702",
+     "at": "server/src/chat.rs:703",
      "has": "fn gate"
     },
     {
-     "at": "server/src/chat.rs:674",
+     "at": "server/src/chat.rs:675",
      "has": "let mut"
     }
    ],
@@ -8032,7 +8032,7 @@
    "text": "The server downloads BlackShard's file links, serves them itself and rewrites the links in the text; raw links are never streamed.",
    "impl": [
     {
-     "at": "server/src/chat.rs:1038",
+     "at": "server/src/chat.rs:1039",
      "has": "async fn keep_files"
     },
     {
@@ -8070,7 +8070,7 @@
    "text": "The activity log is a separate window over the world; the chat panel stays open.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:686",
+     "at": "src/panel/activity.tsx:687",
      "has": "export function ActivityWindow"
     }
    ],
@@ -8087,7 +8087,7 @@
    "text": "The activity window offers the same search, filters, sorting and paging as the activity tool.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:686",
+     "at": "src/panel/activity.tsx:687",
      "has": "function Activity"
     },
     {
@@ -8095,7 +8095,7 @@
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/living.rs:1044",
+     "at": "server/src/living.rs:1065",
      "has": "pub fn activity_page"
     }
    ],
@@ -8114,11 +8114,11 @@
    "text": "Engine-chosen pastimes are hidden by default and shown with a toggle.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:820",
+     "at": "src/panel/activity.tsx:821",
      "has": "const hidden"
     },
     {
-     "at": "src/panel/activity.tsx:932",
+     "at": "src/panel/activity.tsx:933",
      "has": "<div data-idle className=\"flex"
     }
    ],
@@ -8138,11 +8138,11 @@
    "text": "Clicking a record opens its whole input and result.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:573",
+     "at": "src/panel/activity.tsx:574",
      "has": "function Detail"
     },
     {
-     "at": "server/src/living.rs:1049",
+     "at": "server/src/living.rs:1070",
      "has": "pub fn activity_record"
     }
    ],
@@ -8190,7 +8190,7 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:1093",
+     "at": "server/src/chat.rs:1094",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8198,7 +8198,7 @@
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/living.rs:1055",
+     "at": "server/src/living.rs:1076",
      "has": "pub fn activity_delete"
     },
     {
@@ -8231,7 +8231,7 @@
      "has": "tr(\"deleteBody\""
     },
     {
-     "at": "src/panel/activity.tsx:1023",
+     "at": "src/panel/activity.tsx:1024",
      "has": "body: say(\"removeAsk\""
     },
     {
@@ -8258,7 +8258,7 @@
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:394",
+     "at": "server/src/chat.rs:395",
      "has": "pub fn pump"
     }
    ],
@@ -8281,11 +8281,11 @@
      "has": "let queued"
     },
     {
-     "at": "server/src/chat.rs:394",
+     "at": "server/src/chat.rs:395",
      "has": "pub fn pump"
     },
     {
-     "at": "server/src/chat.rs:936",
+     "at": "server/src/chat.rs:937",
      "has": "let worlds"
     }
    ],
@@ -8335,7 +8335,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "server/src/chat.rs:979",
+     "at": "server/src/chat.rs:980",
      "has": "Streamed:"
     },
     {
@@ -8396,7 +8396,7 @@
    "text": "After stopping, the server waits 5 s for hook_job_end and otherwise closes the job on its side.",
    "impl": [
     {
-     "at": "server/src/chat.rs:319",
+     "at": "server/src/chat.rs:320",
      "has": "tokio:"
     },
     {
@@ -8440,7 +8440,7 @@
    "text": "Chat requests are POST /v1/chat/completions with stream true, include_usage true and metadata world_job/world_kind.",
    "impl": [
     {
-     "at": "server/src/chat.rs:540",
+     "at": "server/src/chat.rs:541",
      "has": "fn chat_body"
     },
     {
@@ -8464,15 +8464,15 @@
    "text": "No user field is sent and the person is known from the key, except by the owner's decision: in a world whose key belongs to no one each conversation has its own speaker, as each BlackShard chat does. A name the person types for a conversation goes as BlackShard's user field; a name the engram learned there with speaker_set goes back as blackshard.speaker, and a conversation nobody has named sends blackshard.speaker null, so no name crosses into another conversation. A key that belongs to a person never sends a name.",
    "impl": [
     {
-     "at": "server/src/chat.rs:563",
+     "at": "server/src/chat.rs:564",
      "has": "\"stream\": true,"
     },
     {
-     "at": "server/src/chat.rs:583",
+     "at": "server/src/chat.rs:584",
      "has": "pub fn speak_as"
     },
     {
-     "at": "server/src/chat.rs:602",
+     "at": "server/src/chat.rs:603",
      "has": "pub fn learn_speaker"
     }
    ],
@@ -8657,7 +8657,7 @@
    "text": "A chat request body over 64 MB is not sent and ends as request_too_large.",
    "impl": [
     {
-     "at": "server/src/chat.rs:772",
+     "at": "server/src/chat.rs:773",
      "has": "let streamed"
     },
     {
@@ -8715,11 +8715,11 @@
    "text": "On 401 the key is dropped, requests stop (queued messages wait) and the person is asked for a new key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:1021",
+     "at": "server/src/chat.rs:1022",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:929",
+     "at": "server/src/chat.rs:930",
      "has": "if let (true, Some(row), Some((code, _, _))) ="
     }
    ],
@@ -8741,7 +8741,7 @@
    "text": "On 429 the server waits Retry-After (bounded) and retries exactly once.",
    "impl": [
     {
-     "at": "server/src/chat.rs:773",
+     "at": "server/src/chat.rs:774",
      "has": "Streamed:"
     },
     {
@@ -8763,7 +8763,7 @@
    "text": "A 502/model_error is shown in the panel with a retry button that answers into the same message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:979",
+     "at": "server/src/chat.rs:980",
      "has": "Streamed:"
     },
     {
@@ -8790,7 +8790,7 @@
    "text": "The world does not retry a 502 itself.",
    "impl": [
     {
-     "at": "server/src/chat.rs:825",
+     "at": "server/src/chat.rs:826",
      "has": "let wait"
     }
    ],
@@ -8807,11 +8807,11 @@
    "text": "On 503 or no connection the request is retried on a 3-step ladder, then BlackShard's error text is shown (e.g. engine not installed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:773",
+     "at": "server/src/chat.rs:774",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:773",
+     "at": "server/src/chat.rs:774",
      "has": "Streamed:"
     }
    ],
@@ -8848,7 +8848,7 @@
    "text": "A stream broken midway keeps the received text with partial status.",
    "impl": [
     {
-     "at": "server/src/chat.rs:979",
+     "at": "server/src/chat.rs:980",
      "has": "Streamed:"
     }
    ],
@@ -8865,11 +8865,11 @@
    "text": "A step limit arrives as model_error and is told apart by step_limit in hook_job_end; its text is shown without retry.",
    "impl": [
     {
-     "at": "server/src/chat.rs:957",
+     "at": "server/src/chat.rs:958",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:979",
+     "at": "server/src/chat.rs:980",
      "has": "Streamed:"
     }
    ],
@@ -8965,7 +8965,7 @@
      "has": "pub fn wants_note"
     },
     {
-     "at": "server/src/living.rs:745",
+     "at": "server/src/living.rs:766",
      "has": "pub fn life_note"
     }
    ],
@@ -8987,7 +8987,7 @@
      "has": "pub fn note_lines"
     },
     {
-     "at": "server/src/living.rs:753",
+     "at": "server/src/living.rs:774",
      "has": "st.life.open.then("
     }
    ],
@@ -9009,7 +9009,7 @@
      "has": "for t in told_since(&facts.since) {"
     },
     {
-     "at": "server/src/living.rs:772",
+     "at": "server/src/living.rs:793",
      "has": "let interrupted"
     }
    ],
@@ -9045,7 +9045,7 @@
    "text": "Then leftovers, only in a wake's note, told once.",
    "impl": [
     {
-     "at": "server/src/living.rs:718",
+     "at": "server/src/living.rs:739",
      "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
@@ -9145,7 +9145,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:938",
+     "at": "server/src/rules.rs:939",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9257,7 +9257,7 @@
    "text": "A wake needs no running or pending activity; an engine-chosen pastime does not count.",
    "impl": [
     {
-     "at": "server/src/living.rs:711",
+     "at": "server/src/living.rs:732",
      "has": "pub fn life_wake_allowed"
     }
    ],
@@ -9862,7 +9862,7 @@
      "has": "pub async fn wait"
     },
     {
-     "at": "server/src/chat.rs:528",
+     "at": "server/src/chat.rs:529",
      "has": "if app.memory.wait(next.conversation_id)"
     }
    ],
@@ -10052,7 +10052,7 @@
      "has": "pub fn caller_job"
     },
     {
-     "at": "server/src/living.rs:820",
+     "at": "server/src/living.rs:841",
      "has": "pub(crate) async fn caller"
     },
     {
@@ -10256,7 +10256,7 @@
    "text": "stop: true cuts the running activity and empties the queue.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1974",
+     "at": "server/src/body/life.rs:1981",
      "has": "if stop {"
     }
    ],
@@ -10273,7 +10273,7 @@
    "text": "With both stop and activities, stop happens first.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1974",
+     "at": "server/src/body/life.rs:1981",
      "has": "if stop {"
     }
    ],
@@ -10290,7 +10290,7 @@
    "text": "When an activity is running new ones are queued.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1986",
+     "at": "server/src/body/life.rs:1991",
      "has": "self.life.queue.push_back("
     }
    ],
@@ -10330,7 +10330,7 @@
    "text": "Each result activity has affects: the need key it meets or none.",
    "impl": [
     {
-     "at": "server/src/living.rs:1009",
+     "at": "server/src/living.rs:1030",
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
@@ -10352,15 +10352,15 @@
    "text": "live returns at once with started, queued, expected_end, starts_after_this_job, stopped and seven need sentences.",
    "impl": [
     {
-     "at": "server/src/living.rs:976",
+     "at": "server/src/living.rs:997",
      "has": "Ok(CallToolResult::structured(json!({"
     },
     {
-     "at": "server/src/living.rs:1005",
+     "at": "server/src/living.rs:1026",
      "has": "fn outcome_json"
     },
     {
-     "at": "server/src/body/life.rs:2078",
+     "at": "server/src/body/life.rs:2083",
      "has": "fn estimate"
     }
    ],
@@ -10381,7 +10381,7 @@
    "text": "live works only in the agent's own jobs (embodied or bodiless); a robot is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:839",
+     "at": "server/src/living.rs:860",
      "has": "if job.kind == JobKind::Helper {"
     },
     {
@@ -10403,7 +10403,7 @@
    "text": "A request from a bodiless job starts once the body is free.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2013",
+     "at": "server/src/body/life.rs:2018",
      "has": "} else if !embodied {"
     },
     {
@@ -10449,7 +10449,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     {
-     "at": "server/src/living.rs:954",
+     "at": "server/src/living.rs:975",
      "has": "let Some"
     },
     {
@@ -10735,7 +10735,7 @@
    "text": "The activity tool is read-only.",
    "impl": [
     {
-     "at": "server/src/living.rs:1059",
+     "at": "server/src/living.rs:1080",
      "has": "async fn activity_call"
     }
    ],
@@ -10842,7 +10842,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:938",
+     "at": "server/src/rules.rs:939",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -11965,7 +11965,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "server/src/living.rs:1044",
+     "at": "server/src/living.rs:1065",
      "has": "pub fn activity_page"
     }
    ],
@@ -12443,7 +12443,7 @@
      "has": "pub struct ChatDelta"
     },
     {
-     "at": "server/src/chat.rs:679",
+     "at": "server/src/chat.rs:680",
      "has": "ServerEvent:"
     },
     {
@@ -12686,7 +12686,7 @@
      "has": "ConversationOpen {"
     },
     {
-     "at": "server/src/chat.rs:682",
+     "at": "server/src/chat.rs:683",
      "has": "pub fn conversation_open"
     },
     {
@@ -13001,7 +13001,7 @@
      "has": "async fn activity_clear"
     },
     {
-     "at": "server/src/living.rs:1044",
+     "at": "server/src/living.rs:1065",
      "has": "pub fn activity_page"
     }
    ],
@@ -15115,7 +15115,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:1031",
+     "at": "server/src/rules.rs:1032",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -15419,7 +15419,7 @@
    "text": "Without hooks chat still works and its job closes bodiless.",
    "impl": [
     {
-     "at": "server/src/chat.rs:661",
+     "at": "server/src/chat.rs:662",
      "has": "pub(crate) fn check_hooks"
     }
    ],
@@ -15475,7 +15475,7 @@
    "text": "Without a known caller, live, activity, chat_history and wake_settings return errors.",
    "impl": [
     {
-     "at": "server/src/living.rs:821",
+     "at": "server/src/living.rs:842",
      "has": "let wire"
     },
     {
@@ -15531,7 +15531,7 @@
    "text": "If our API job streams or ends without hook_job_start, hooks count as off for it, it runs bodiless and the reconnect warning shows.",
    "impl": [
     {
-     "at": "server/src/chat.rs:661",
+     "at": "server/src/chat.rs:662",
      "has": "pub(crate) fn check_hooks"
     },
     {
@@ -15552,7 +15552,7 @@
    "text": "If the request ends in an error, no reconnect warning is raised.",
    "impl": [
     {
-     "at": "server/src/chat.rs:979",
+     "at": "server/src/chat.rs:980",
      "has": "Streamed:"
     }
    ],
@@ -15706,7 +15706,7 @@
    "text": "Without hook_job_end, our API job closes when its HTTP request ends.",
    "impl": [
     {
-     "at": "server/src/chat.rs:803",
+     "at": "server/src/chat.rs:804",
      "has": "let _"
     },
     {
@@ -15992,7 +15992,7 @@
    "text": "A metric for API errors.",
    "impl": [
     {
-     "at": "server/src/chat.rs:862",
+     "at": "server/src/chat.rs:863",
      "has": "self.metrics.api_error("
     },
     {
@@ -16038,7 +16038,7 @@
      "has": "pub fn tokens"
     },
     {
-     "at": "server/src/chat.rs:633",
+     "at": "server/src/chat.rs:634",
      "has": ".tokens(&person,"
     }
    ],
@@ -16529,7 +16529,7 @@
    "text": "'Go to sleep': the answer shows at once and the sleep starts when the job ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1993",
+     "at": "server/src/body/life.rs:1998",
      "has": "deferred ="
     }
    ],
@@ -16659,7 +16659,7 @@
      "has": "pub async fn chat_history_call"
     },
     {
-     "at": "server/src/living.rs:1045",
+     "at": "server/src/living.rs:1066",
      "has": "activity:"
     }
    ],
@@ -16699,11 +16699,11 @@
    "text": "Needs keep their closing values through 8 closed hours and through computer sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2232",
+     "at": "server/src/body/life.rs:2237",
      "has": "if lnow - last >"
     },
     {
-     "at": "server/src/living.rs:684",
+     "at": "server/src/living.rs:705",
      "has": "None ="
     }
    ],
@@ -16746,7 +16746,7 @@
    "text": "A robot calling live is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:839",
+     "at": "server/src/living.rs:860",
      "has": "if job.kind == JobKind::Helper {"
     }
    ],
@@ -16869,11 +16869,11 @@
    "text": "'Make a coffee' starts coffee, returns affects: none, is logged, and changes none of the seven needs; same for every 7.3 pastime.",
    "impl": [
     {
-     "at": "server/src/living.rs:913",
+     "at": "server/src/living.rs:934",
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:917",
+     "at": "server/src/rules.rs:918",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -16896,11 +16896,11 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:1990",
+     "at": "server/src/body/life.rs:1995",
      "has": "if self.life.running.as_ref().is_some_an"
     },
     {
-     "at": "server/src/body/life.rs:2286",
+     "at": "server/src/body/life.rs:2291",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -17332,7 +17332,7 @@
      "has": "clock_gap_ms:"
     },
     {
-     "at": "server/src/body/life.rs:2232",
+     "at": "server/src/body/life.rs:2237",
      "has": "if lnow - last >"
     }
    ],
@@ -17356,7 +17356,7 @@
      "has": "stop_wait_ms:"
     },
     {
-     "at": "server/src/chat.rs:322",
+     "at": "server/src/chat.rs:323",
      "has": "if running(&app) &&"
     }
    ],
@@ -17507,7 +17507,7 @@
    "text": "Only one chat answer at a time: while one of the person's conversations is answered, the others wait in line.",
    "impl": [
     {
-     "at": "server/src/chat.rs:394",
+     "at": "server/src/chat.rs:395",
      "has": "pub fn pump"
     }
    ],
@@ -17569,7 +17569,7 @@
      "has": ".any(|a| a.by_job.as_deref() =="
     },
     {
-     "at": "server/src/body/life.rs:1993",
+     "at": "server/src/body/life.rs:1998",
      "has": "deferred ="
     }
    ],
@@ -17588,11 +17588,11 @@
    "text": "Sleep starts when the job that asked for it ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1993",
+     "at": "server/src/body/life.rs:1998",
      "has": "deferred ="
     },
     {
-     "at": "server/src/body/life.rs:2247",
+     "at": "server/src/body/life.rs:2252",
      "has": "if act.after == After::JobEnds &&"
     }
    ],
@@ -17627,11 +17627,11 @@
    "text": "A wake turn is skipped while any (non-engine) activity runs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2286",
+     "at": "server/src/body/life.rs:2291",
      "has": "pub(crate) fn life_busy"
     },
     {
-     "at": "server/src/living.rs:711",
+     "at": "server/src/living.rs:732",
      "has": "pub fn life_wake_allowed"
     },
     {
@@ -17721,7 +17721,7 @@
      "has": "life_write_ms:"
     },
     {
-     "at": "server/src/body/life.rs:2253",
+     "at": "server/src/body/life.rs:2258",
      "has": "if lnow - self.life.last_write >="
     }
    ],
@@ -17743,7 +17743,7 @@
      "has": "unavailable_retry_ms:"
     },
     {
-     "at": "server/src/chat.rs:828",
+     "at": "server/src/chat.rs:829",
      "has": "if *status =="
     }
    ],
@@ -17852,7 +17852,7 @@
      "has": "preview_chars:"
     },
     {
-     "at": "server/src/living.rs:1045",
+     "at": "server/src/living.rs:1066",
      "has": "activity:"
     }
    ],
@@ -17905,7 +17905,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:953",
+     "at": "server/src/rules.rs:954",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18082,7 +18082,7 @@
      "has": "pub fn full"
     },
     {
-     "at": "server/src/living.rs:684",
+     "at": "server/src/living.rs:705",
      "has": "None ="
     }
    ],
