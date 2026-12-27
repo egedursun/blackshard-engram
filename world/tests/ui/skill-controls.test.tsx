@@ -25,6 +25,17 @@ describe("the four skill games speak one control language", () => {
     }
   });
 
+  it("lays every HUD element out in the shared frame's rows and columns, never by absolute position over another", () => {
+    for (const [kind, path] of Object.entries(PANES)) {
+      const src = source(path);
+      expect(src, kind).toContain("<HudFrame");
+      const absolute = (src.match(/className="[^"]*\babsolute\b[^"]*"/g) ?? []).filter((c) => !c.includes("inset-0 grid place-items-center"));
+      expect(absolute, `${kind} positions nothing absolutely`).toEqual([]);
+    }
+    const shared = source("src/panel/games/skill3d/controls.tsx") + source("src/panel/games/skill3d/hud.tsx");
+    expect(shared).not.toMatch(/\babsolute\b/);
+  });
+
   it("writes every first-time hint as the same three rows: aim, hold and release, and one extra", () => {
     for (const lang of ["tr", "en"] as const) {
       const w = CONTROL_WORDS[lang];

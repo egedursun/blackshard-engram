@@ -50,7 +50,7 @@ export function PowerMeter({ kind, sweet, meter, live, onDown, label }: { kind: 
       data-kind={kind}
       data-zone="idle"
       onPointerDown={onDown}
-      className={cn("group absolute top-1/2 right-2 z-10 flex -translate-y-1/2 flex-col items-center gap-1 rounded-xl bg-black/60 px-1.5 pt-1.5 pb-1 ring-1 ring-white/10", live ? (onDown ? "cursor-ns-resize" : "") : "opacity-60", !onDown && "pointer-events-none")}
+      className={cn("group flex shrink-0 flex-col items-center gap-1 rounded-xl bg-black/60 px-1.5 pt-1.5 pb-1 ring-1 ring-white/10", live ? (onDown ? "pointer-events-auto cursor-ns-resize" : "") : "opacity-60")}
     >
       <svg width={width} height={h} viewBox={`0 0 ${width} ${h}`} aria-hidden="true" className="block overflow-visible">
         <rect x="0" y="0" width={width} height={h} rx="3" className="fill-white/10" />
@@ -104,21 +104,22 @@ export function HintCard({ kind, onDone }: { kind: SkillKind; onDone: () => void
   const w = useControlWords();
   const rows = hintRows(w, kind);
   return (
-    <div data-hint-card data-kind={kind} className="pointer-events-none absolute inset-x-3 top-11 z-20 flex justify-center">
-      <div className="w-full max-w-md rounded-xl bg-popover/92 px-3 py-2.5 shadow-lg ring-1 ring-brand-violet/40">
+    <div data-hint-card data-kind={kind} className="pointer-events-none flex w-full justify-center">
+      <div className="w-full max-w-md rounded-xl bg-popover/92 px-2.5 py-2 shadow-lg ring-1 ring-brand-violet/40 @sm:px-3 @sm:py-2.5">
         <p className="text-xs font-semibold text-brand-lavender">{w.title}</p>
-        <ol className="mt-1.5 space-y-1.5">
+        <ol className="mt-1 space-y-1 @sm:mt-1.5 @sm:space-y-1.5">
           {rows.map((r) => (
-            <li key={r.title} data-hint-row className="flex items-center gap-2.5 text-[13px] text-foreground">
-              <IconTile icon={r.icon} tone={r.tone} className="size-6" />
-              <span className="font-semibold">{r.title}</span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.how}</span>
-              {r.keys.length > 0 && <Keys keys={r.keys} />}
+            <li key={r.title} data-hint-row className="flex items-center gap-2 text-xs text-foreground @sm:text-[13px]">
+              <IconTile icon={r.icon} tone={r.tone} className="size-6 shrink-0" />
+              <span className="min-w-0 flex-1 leading-snug">
+                <span className="font-semibold">{r.title}</span> <span className="text-muted-foreground">{r.how}</span>
+              </span>
+              {r.keys.length > 0 && <Keys keys={r.keys} className="hidden shrink-0 @sm:inline-flex" />}
             </li>
           ))}
         </ol>
-        <div className="mt-2 flex items-center gap-2">
-          <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">{w.shift}</p>
+        <div className="mt-1.5 flex items-center justify-end gap-2 @sm:mt-2">
+          <p className="hidden min-w-0 flex-1 text-[11px] text-muted-foreground @sm:block">{w.shift}</p>
           <Button size="sm" className="pointer-events-auto h-7" onClick={onDone} data-action="hint-done">
             {w.gotIt}
           </Button>
@@ -131,7 +132,7 @@ export function HintCard({ kind, onDone }: { kind: SkillKind; onDone: () => void
 export function SkipButton({ onSkip, label }: { onSkip: () => void; label?: string }) {
   const w = useControlWords();
   return (
-    <Button data-action="skip" variant="secondary" size="sm" onClick={onSkip} aria-label={label} className="absolute right-2.5 bottom-12 z-10 h-8 gap-1.5 bg-black/70 px-3 text-xs ring-1 ring-white/15">
+    <Button data-action="skip" variant="secondary" size="sm" onClick={onSkip} aria-label={label} className="pointer-events-auto h-8 shrink-0 gap-1.5 bg-black/70 px-3 text-xs ring-1 ring-white/15">
       <FastForward className="size-3.5" aria-hidden="true" />
       {w.skip}
     </Button>
