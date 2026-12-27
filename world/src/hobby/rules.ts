@@ -6,7 +6,7 @@ export const WORK = {
   jigsaw: [0.9, 0.6] as [number, number],
   sheet: [0.4, 0.56] as [number, number],
   brick: 0.032,
-  gloss: 0.5,
+  rough: 0.62,
 };
 
 export const DISPLAY_OF: Record<string, string> = {

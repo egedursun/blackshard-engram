@@ -63,8 +63,10 @@ async fn hobby(sc: &mut Scene, name: &str, extra: Value) -> Value {
     assert!(!failed, "{name}: {answer}");
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let id = answer["activities"][0]["id"].clone();
-    sc.s.until(name, |v| v["event"]["type"] == "activity_state" && v["event"]["activity_id"] == id && v["event"]["status"] == "done")
-        .await;
+    sc.s.until(name, |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity_id"] == id && v["event"]["status"] == "done"
+    })
+    .await;
     answer
 }
 
@@ -93,13 +95,14 @@ async fn every_hobby_runs_through_the_live_tool_is_logged_and_a_finished_work_re
                 assert!(works_on(&sc.w, sc.world).iter().any(|(on, _, w)| on == d && *w == made.work), "{}", h.id);
                 let told = crate::hobby::told(&made);
                 assert!(note.contains(&told[0].0), "{}: {note}", h.id);
-                let seen = sc.s.until("the work on the screen", |v| {
-                    v["event"]["type"] == "hobby"
-                        && v["event"]["works"]
-                            .as_array()
-                            .is_some_and(|l| l.iter().any(|w| w["hobby"] == h.id && w["display"] == d))
-                })
-                .await;
+                let seen =
+                    sc.s.until("the work on the screen", |v| {
+                        v["event"]["type"] == "hobby"
+                            && v["event"]["works"]
+                                .as_array()
+                                .is_some_and(|l| l.iter().any(|w| w["hobby"] == h.id && w["display"] == d))
+                    })
+                    .await;
                 assert!(seen["event"]["making"].is_null());
             }
             None => {
@@ -108,7 +111,12 @@ async fn every_hobby_runs_through_the_live_tool_is_logged_and_a_finished_work_re
             }
         }
     }
-    let logged: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| crate::life::is_leisure(&a.name)).map(|a| a.name).collect();
+    let logged: Vec<String> =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .filter(|a| crate::life::is_leisure(&a.name))
+            .map(|a| a.name)
+            .collect();
     for h in &HOBBIES {
         assert!(logged.iter().any(|l| l == h.id), "{} is in the activity log", h.id);
     }
@@ -144,21 +152,17 @@ async fn the_works_on_the_displays_survive_a_restart_with_the_oldest_replaced_an
     answered(&mut s, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
     quiet(&w, &cookie).await;
-    let mut sc = Scene {
-        w,
-        fake,
-        c,
-        world,
-        cookie,
-        s,
-    };
+    let mut sc = Scene { w, fake, c, world, cookie, s };
     for k in 0..9 {
         let work = if k == 0 { "vase" } else { "bowl" };
         hobby(&mut sc, "pottery", json!({ "work": work })).await;
     }
     eventually("the ninth pot is saved", || works_on(&sc.w, sc.world).len() == 8).await;
     let before = works_on(&sc.w, sc.world);
-    assert!(before.iter().all(|(d, _, w)| d == POTTERY_SHELF && w == "bowl"), "the first vase made room: {before:?}");
+    assert!(
+        before.iter().all(|(d, _, w)| d == POTTERY_SHELF && w == "bowl"),
+        "the first vase made room: {before:?}"
+    );
     let Scene { w, fake, c, world, .. } = sc;
     tokio::task::spawn_blocking(move || first.shutdown_timeout(Duration::from_millis(100)))
         .await

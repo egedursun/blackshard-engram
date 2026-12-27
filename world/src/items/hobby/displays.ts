@@ -7,7 +7,7 @@ import { H } from "./stations";
 export type Slot = { at: V3; w: number; h: number; d: number; hang: boolean };
 
 export function wallSlots(s: { w: number; d: number }): Slot[] {
-  return D.wall.slots.map(([x, y]) => ({ at: [x, y, -s.d / 2 + 0.06], w: 1.3, h: 0.74, d: 0.04, hang: true }));
+  return D.wall.slots.map(([x, y]) => ({ at: [x, y, -s.d / 2 + 0.06], w: 1.02, h: 0.68, d: 0.04, hang: true }));
 }
 
 export function shelfSlots(s: { w: number; d: number }): Slot[] {
@@ -45,7 +45,7 @@ function artWall(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "art_wall";
   const W = D.wall;
-  put(g, G.box(s.w, W.h, s.d * 0.6), H.plaster(), [0, W.h / 2, -s.d * 0.2], { name: "wall.panel" });
+  put(g, G.box(s.w, W.h, s.d * 0.6), H.plaster(), [0, W.h / 2, -s.d * 0.2 + FLUSH * 2], { name: "wall.panel" });
   put(g, G.bev(s.w + 0.02, 0.06, s.d, 0.008), H.walnut(), [0, W.h + 0.03, 0], { name: "wall.cap" });
   put(g, G.bev(s.w + 0.02, 0.1, s.d, 0.008), H.walnut(), [0, 0.05, 0], { name: "wall.base" });
   put(g, G.box(s.w - 0.1, 0.02, 0.02), H.brass(), [0, W.rail, s.d * 0.1 + 0.01], { name: "wall.rail" });
@@ -60,7 +60,7 @@ function potteryShelf(s: Size): THREE.Group {
   const S = D.shelf;
   for (const x of [-s.w / 2 + 0.025, 0, s.w / 2 - 0.025]) put(g, G.bev(0.05, S.h, s.d, 0.006), H.walnut(), [x, S.h / 2, 0], { name: "shelf.upright" });
   for (const y of S.levels) put(g, G.box(s.w - 0.06, 0.025, s.d - 0.02), H.oak(), [0, y + 0.0125, 0.0], { name: "shelf.board" });
-  put(g, G.box(s.w - 0.06, S.h - 0.1, 0.012), H.oakDeep(), [0, S.h / 2, -s.d / 2 + 0.006], { name: "shelf.back" });
+  put(g, G.box(s.w - 0.064, S.h - 0.1, 0.012), H.oakDeep(), [0, S.h / 2, -s.d / 2 + 0.006 + FLUSH * 2], { name: "shelf.back" });
   const low = S.levels[1] + 0.025;
   ["#d8cfc0", "#b5724f", "#8d9196", "#d8cfc0"].forEach((c, k) => put(g, G.bev(0.3, 0.22, 0.26, 0.04), H.tone(c, 0.95), [-s.w / 2 + 0.3 + k * 0.52, low + 0.11, 0.02], { name: "shelf.clay.bag" }));
   const base = S.levels[0] + 0.025;
@@ -177,7 +177,7 @@ function clayBin(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "clay_bin";
   put(g, G.facet(s.w * 0.48, s.w * 0.42, 0.38, 8), H.tone("#5f6b78", 0.55), [0, 0.19, 0], { name: "bin.body" });
-  put(g, G.facet(s.w * 0.44, s.w * 0.44, 0.02, 8), H.clay(), [0, 0.37, 0], { name: "bin.clay" });
+  put(g, G.facet(s.w * 0.44, s.w * 0.44, 0.02, 8), H.clay(), [0, 0.37 + FLUSH * 2, 0], { name: "bin.clay" });
   put(g, G.bev(0.14, 0.08, 0.1, 0.02), H.clay(), [0.03, 0.42, 0.02], { name: "bin.clay.lump", rot: [0, 0.4, 0] });
   return g;
 }

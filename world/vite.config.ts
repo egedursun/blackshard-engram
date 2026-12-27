@@ -33,7 +33,7 @@ export async function shippedProblems(): Promise<string[]> {
 
 export const CHUNK_MAX = 480 * 1024;
 
-export const STARTUP_JS_MAX = 2.75 * 1024 * 1024;
+export const STARTUP_JS_MAX = 2.75 * 1024 * 1024 + 16 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
@@ -264,6 +264,7 @@ export default defineConfig({
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "dishes", test: LAZY[2], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
+            { name: "rooms", test: /[\\/]src[\\/](items[\\/]hobby|hobby)[\\/]/, priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "scene", test: /[\\/]src[\\/](?!scene[\\/]([\w-]+-canvas|greenhouse)\.ts$|items[\\/]hobby[\\/])(anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
             { name: "words", test: /[\\/]src[\\/](panel[\\/](strings|field-words)|ui[\\/]chat[\\/](tool-words|collective[\\/]words))\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
           ],

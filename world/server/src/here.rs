@@ -568,6 +568,32 @@ pub(crate) mod tests {
         }
     }
 
+    #[test]
+    fn in_the_hobby_room_the_engram_hears_each_piece_on_each_display_and_elsewhere_one_compact_line() {
+        let mut works = crate::hobby::Works::default();
+        let mut made = |h: &str, w: &str, c: &str, at: i64| {
+            let mut m = crate::hobby::Made {
+                hobby: h.into(),
+                work: w.into(),
+                colour: c.into(),
+                display: None,
+                slot: None,
+                replaced: None,
+            };
+            works.place(&mut m, at);
+        };
+        made("pottery", "vase", "blue", 1);
+        made("painting", "seascape", "teal", 2);
+        let inside = lines(&Seen { at: stand("pottery_wheel_1"), works: works.clone(), ..bedroom() }, &male(), &today(), &RULES);
+        assert!(inside.tr.contains(&"Hobi odasında rafta yaptığım işler: mavi bir vazo.".to_string()), "{:?}", inside.tr);
+        assert!(inside.en.contains(&"My own work on the wall in the hobby room: a seascape.".to_string()), "{:?}", inside.en);
+        let away = lines(&Seen { works, ..bedroom() }, &male(), &today(), &RULES);
+        assert!(away.tr.contains(&"Hobi odasında yaptığım işler: duvarda 1 tablo; rafta 1 çömlek.".to_string()), "{:?}", away.tr);
+        assert!(!away.tr.iter().any(|l| l.contains("mavi bir vazo")));
+        let none = lines(&bedroom(), &male(), &today(), &RULES);
+        assert!(!none.tr.iter().any(|l| l.contains("Hobi odasında")));
+    }
+
     fn shower() -> Seen {
         Seen {
             at: stand("shower_1"),

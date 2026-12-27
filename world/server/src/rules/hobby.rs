@@ -40,7 +40,7 @@ pub const DISPLAYS: [Display; 5] = [
     Display {
         id: ART_WALL,
         decor: "hobi tablo duvari",
-        slots: 6,
+        slots: 8,
     },
     Display {
         id: POTTERY_SHELF,

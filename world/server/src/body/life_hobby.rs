@@ -194,7 +194,7 @@ fn the_shelf_keeps_its_eight_slots_and_the_newest_pot_takes_the_place_of_the_old
         let end = a + 5 * MIN + 1_000;
         run(&mut st, now, end, &mut out);
         all.extend(rows(&out, LifeStatus::Done));
-        now = end + 1_000;
+        now = end + 20_000;
     }
     let shelf = st.life.works.on(POTTERY_SHELF);
     assert_eq!(shelf.len(), 8);
@@ -205,6 +205,9 @@ fn the_shelf_keeps_its_eight_slots_and_the_newest_pot_takes_the_place_of_the_old
     assert_eq!(made[8].slot, Some(0));
     assert_eq!(made[9].slot, Some(1));
     assert!(made[8].replaced.as_ref().is_some_and(|r| r.slot == 0));
-    let oldest = shelf.iter().map(|w| w.made_at).min().unwrap();
-    assert!(shelf.iter().filter(|w| w.slot >= 2).all(|w| w.made_at == oldest || w.made_at > oldest));
+    let newest = shelf.iter().filter(|w| w.slot >= 2).map(|w| w.made_at).max().unwrap();
+    assert!(
+        shelf.iter().filter(|w| w.slot < 2).all(|w| w.made_at > newest),
+        "the two newest pots sit where the two oldest were"
+    );
 }

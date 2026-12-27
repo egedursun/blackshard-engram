@@ -41,8 +41,8 @@ export function fitted(w: WorkView, slot: Slot): THREE.Group {
   return holder;
 }
 
-function merge(groups: THREE.Object3D[]): { matte: THREE.BufferGeometry | null; gloss: THREE.BufferGeometry | null; vertices: number } {
-  const b: Record<"matte" | "gloss", Bucket> = { matte: { pos: [], nor: [], col: [] }, gloss: { pos: [], nor: [], col: [] } };
+function merge(groups: THREE.Object3D[]): { geometry: THREE.BufferGeometry | null; vertices: number } {
+  const bucket: Bucket = { pos: [], nor: [], col: [] };
   const v = new THREE.Vector3();
   const n = new THREE.Vector3();
   const nm = new THREE.Matrix3();
@@ -52,7 +52,6 @@ function merge(groups: THREE.Object3D[]): { matte: THREE.BufferGeometry | null; 
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const m = mesh.material as THREE.MeshStandardMaterial;
-      const bucket = b[m.roughness <= WORK.gloss ? "gloss" : "matte"];
       const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
       const pa = geo.getAttribute("position");
       const na = geo.getAttribute("normal");
@@ -78,22 +77,18 @@ function merge(groups: THREE.Object3D[]): { matte: THREE.BufferGeometry | null; 
     g.computeBoundingSphere();
     return g;
   };
-  return { matte: build(b.matte), gloss: build(b.gloss), vertices: (b.matte.pos.length + b.gloss.pos.length) / 3 };
+  return { geometry: build(bucket), vertices: bucket.pos.length / 3 };
 }
 
 export function hobbyLayer(search = ""): HobbyLayer {
   const group = new THREE.Group();
   group.name = "hobby.works";
-  const matte = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
-  const gloss = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }));
-  matte.name = "hobby.works.matte";
-  gloss.name = "hobby.works.gloss";
-  for (const m of [matte, gloss]) {
-    m.castShadow = true;
-    m.receiveShadow = true;
-    m.visible = false;
-    group.add(m);
-  }
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: WORK.rough }));
+  mesh.name = "hobby.works";
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.visible = false;
+  group.add(mesh);
   let key = "";
   let shown = { meshes: 0, vertices: 0, works: 0 };
   const fixed = stillView(search);
@@ -118,12 +113,10 @@ export function hobbyLayer(search = ""): HobbyLayer {
         roots.push(root);
       }
       const merged = merge(roots);
-      for (const [mesh, geo] of [[matte, merged.matte], [gloss, merged.gloss]] as const) {
-        mesh.geometry.dispose();
-        mesh.geometry = geo ?? new THREE.BufferGeometry();
-        mesh.visible = !!geo;
-      }
-      shown = { meshes: (merged.matte ? 1 : 0) + (merged.gloss ? 1 : 0), vertices: merged.vertices, works: roots.length };
+      mesh.geometry.dispose();
+      mesh.geometry = merged.geometry ?? new THREE.BufferGeometry();
+      mesh.visible = !!merged.geometry;
+      shown = { meshes: merged.geometry ? 1 : 0, vertices: merged.vertices, works: roots.length };
     },
     stats: () => shown,
   };

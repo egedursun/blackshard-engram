@@ -101,9 +101,18 @@ pub const COLOURS: [(&str, Words); 23] = [
 pub const PLACES: [(&str, Words); 5] = [
     ("art_wall", ("hobi odasındaki duvarda asılı", "hangs on the wall in the hobby room")),
     ("pottery_shelf", ("hobi odasındaki rafta duruyor", "stands on the shelf in the hobby room")),
-    ("model_vitrine", ("hobi odasındaki vitrinde duruyor", "stands in the display cabinet in the hobby room")),
-    ("origami_table", ("hobi odasındaki origami sehpasında duruyor", "sits on the origami table in the hobby room")),
-    ("textile_ladder", ("hobi odasındaki örgü merdiveninde asılı", "hangs on the textile ladder in the hobby room")),
+    (
+        "model_vitrine",
+        ("hobi odasındaki vitrinde duruyor", "stands in the display cabinet in the hobby room"),
+    ),
+    (
+        "origami_table",
+        ("hobi odasındaki origami sehpasında duruyor", "sits on the origami table in the hobby room"),
+    ),
+    (
+        "textile_ladder",
+        ("hobi odasındaki örgü merdiveninde asılı", "hangs on the textile ladder in the hobby room"),
+    ),
 ];
 
 pub const ON: [(&str, Words); 5] = [

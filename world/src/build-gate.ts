@@ -2,7 +2,8 @@ import { animations } from "./anim/animations";
 import { EK_B, SHIPPED } from "./anim/ekb";
 import { hasMove } from "./anim/kits";
 import { house } from "./house";
-import { DECOR_MODELS, ITEM_MODELS, PARTITIONS } from "./items/catalog";
+import { DECOR_MODELS, ITEM_MODELS, PARTITIONS, registerLate } from "./items/catalog";
+import * as hobbyRoom from "./items/hobby/index";
 
 export type GateInput = {
   lines: { id: string; group: string }[];
@@ -44,5 +45,6 @@ export function shippedInput(): GateInput {
 }
 
 export function gateProblems(): string[] {
+  registerLate(hobbyRoom);
   return buildProblems(shippedInput());
 }

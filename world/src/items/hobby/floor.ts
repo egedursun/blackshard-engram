@@ -25,7 +25,7 @@ function meditationCushion(s: Size): THREE.Group {
   return g;
 }
 
-export const PEDESTAL = { bowl: [0, D.pedestal.h + 0.04, 0] as V3, balls: [[-0.04, 0.03, 0], [0.04, 0.03, 0], [0, 0.06, 0.02]] as V3[] };
+export const PEDESTAL = { bowl: [0, D.pedestal.h + 0.04, 0] as V3, balls: [[-0.045, 0.035, 0], [0.045, 0.035, 0], [0, 0.07, 0.02]] as V3[] };
 
 function jugglingSpot(s: Size): THREE.Group {
   const g = new THREE.Group();
@@ -36,7 +36,7 @@ function jugglingSpot(s: Size): THREE.Group {
   put(g, G.bev(0.24, 0.03, 0.24, 0.006), H.oakDeep(), [0, P.h - 0.015, 0], { name: "pedestal.top" });
   put(g, G.facet(P.bowl, P.bowl * 0.7, 0.05, 8, true), H.tone("#d8d2c6", 0.5), [0, P.h + 0.025, 0], { name: "pedestal.bowl" });
   const balls = group(g, PEDESTAL.bowl, 0, "juggling.balls");
-  ["#c8453c", "#e9c548", "#4672b8"].forEach((c, k) => put(balls, G.sphere(0.034), H.tone(c, 0.5), PEDESTAL.balls[k], { name: `juggling.ball.${k}` }));
+  ["#c8453c", "#e9c548", "#4672b8"].forEach((c, k) => put(balls, G.sphere(0.04), H.tone(c, 0.5), PEDESTAL.balls[k], { name: `juggling.ball.${k}` }));
   return g;
 }
 

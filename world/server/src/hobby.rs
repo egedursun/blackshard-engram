@@ -81,7 +81,11 @@ pub fn all_works() -> Vec<&'static str> {
 }
 
 pub fn works_hint(lang: crate::text::Lang) -> String {
-    let list: Vec<String> = HOBBIES.iter().filter(|h| !h.works.is_empty()).map(|h| format!("{}: {}", h.id, h.works.join(", "))).collect();
+    let list: Vec<String> = HOBBIES
+        .iter()
+        .filter(|h| !h.works.is_empty())
+        .map(|h| format!("{}: {}", h.id, h.works.join(", ")))
+        .collect();
     format!("{}{}", lang.pick(words::HINT), list.join("; "))
 }
 
@@ -405,7 +409,11 @@ mod tests {
         let mut w = Works::default();
         let slots = display(POTTERY_SHELF).unwrap().slots;
         for k in 0..slots {
-            let mut m = made(if k % 2 == 0 { "pottery" } else { "wood_carving" }, if k % 2 == 0 { "bowl" } else { "owl" }, if k % 2 == 0 { "blue" } else { "dark" });
+            let mut m = made(
+                if k % 2 == 0 { "pottery" } else { "wood_carving" },
+                if k % 2 == 0 { "bowl" } else { "owl" },
+                if k % 2 == 0 { "blue" } else { "dark" },
+            );
             let placed = w.place(&mut m, 100 + i64::from(k)).unwrap();
             assert_eq!((placed.slot, m.slot, m.replaced.clone()), (k, Some(k), None));
         }
@@ -433,7 +441,10 @@ mod tests {
         )
         .expect("seed");
         let mut w = Works::default();
-        for (k, (h, work, c)) in [("painting", "seascape", "blue"), ("origami", "crane", "red"), ("knitting", "scarf", "navy")].into_iter().enumerate() {
+        for (k, (h, work, c)) in [("painting", "seascape", "blue"), ("origami", "crane", "red"), ("knitting", "scarf", "navy")]
+            .into_iter()
+            .enumerate()
+        {
             let placed = w.place(&mut made(h, work, c), k as i64).unwrap();
             save(&conn, 1, &placed).unwrap();
         }
@@ -473,7 +484,10 @@ mod tests {
         );
         let mut o = made("origami", "crane", "orange");
         w.place(&mut o, 3);
-        assert_eq!(told(&o)[0].1, "I folded an orange crane from paper; it now sits on the origami table in the hobby room.");
+        assert_eq!(
+            told(&o)[0].1,
+            "I folded an orange crane from paper; it now sits on the origami table in the hobby room."
+        );
         for k in 0..7 {
             w.place(&mut made("pottery", "bowl", "cream"), 10 + k);
         }
@@ -546,7 +560,10 @@ mod tests {
             for w in steer::words(en) {
                 assert!(!steer::EN_BANNED.contains(&w.as_str()), "{w}: {en}");
             }
-            assert!(!tr.contains('{') && !en.contains('{') && !tr.contains("  ") && !en.contains("  "), "{tr} | {en}");
+            assert!(
+                !tr.contains('{') && !en.contains('{') && !tr.contains("  ") && !en.contains("  "),
+                "{tr} | {en}"
+            );
             assert!(tr.ends_with('.') && en.ends_with('.') && !tr.contains('!') && !en.contains('?'), "{tr} | {en}");
             assert!(tr.chars().next().is_some_and(char::is_uppercase), "{tr}");
             assert!(en.chars().next().is_some_and(char::is_uppercase), "{en}");

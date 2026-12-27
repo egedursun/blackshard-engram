@@ -8,7 +8,6 @@ import { house, roomBox, type Box } from "./house";
 import { hint, label, show } from "./hud";
 import { loadLateItems, pieces, placements } from "./items/catalog";
 import type { HobbyView } from "./protocol/HobbyView";
-import { joinBatches } from "./items/late";
 import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
@@ -106,7 +105,7 @@ const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
-const items = joinBatches(buildBatches(itemPieces));
+const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
 const garden = gardenLayer();
 stage.scene.add(garden.group);
@@ -143,9 +142,8 @@ const lateItems = loadLateItems()
   .then((late) => {
     if (!late.length) return;
     const lp = pieces(late);
-    const b = buildBatches(lp);
-    items.add(b);
-    if (seasonSeen) b.setSeason(seasonSeen);
+    items.extend(lp);
+    if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(lp, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(lp, items.prototype)) ghostParts.set(k, v);
     const spots = lampSpots(lp, items.prototype);
@@ -228,8 +226,8 @@ function warmUp(robots: () => void): Warm {
   const later = () => [...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
   const add = (o: THREE.Object3D) => under.add(o);
   void assemble([warmMarks, () => warmCapsule(BRAND.cyan), title], add, pause)
-    .then(() => moves.catch(() => null))
     .then(() => lateItems)
+    .then(() => moves.catch(() => null))
     .then(() => assemble(later(), add, pause))
     .then(() => moves)
     .then((t) => litCopies(t.MOVES, add, pause))
