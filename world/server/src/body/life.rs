@@ -1358,7 +1358,7 @@ impl Stage {
                 }));
             }
         }
-        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+        out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
             actor: AGENT.to_string(),
             animation: anim,
             item,
@@ -1370,7 +1370,7 @@ impl Stage {
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             board,
             dress,
-        }));
+        })));
         if act.variant == Some(crate::rules::games::DUEL) {
             if let Some(copy) = act.copy {
                 self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, out);
@@ -1559,7 +1559,7 @@ impl Stage {
         }
     }
 
-    pub(super) fn life_gate(&mut self, now: i64, out: &mut Out) -> Option<Next> {
+    pub(super) fn life_gate(&mut self, now: i64, hold: bool, out: &mut Out) -> Option<Next> {
         if !self.life.loaded || !self.life.open {
             return None;
         }
@@ -1572,6 +1572,8 @@ impl Stage {
             let mine = act.by_job.as_deref() == Some(job.as_str());
             if act.engine || (!mine && !act.kind.short) {
                 self.life_cut(now, Some(&job), Reason::Cut, out);
+            } else if !hold {
+                return None;
             } else if !mine || act.seq < seq {
                 return Some(match act.phase {
                     Phase::Walking { arrive } => Next::Sleep(arrive, wake),
@@ -1579,6 +1581,9 @@ impl Stage {
                     Phase::Planned => Next::Wait(wake),
                 });
             }
+        }
+        if !hold {
+            return None;
         }
         let waiting = self
             .life
@@ -2159,6 +2164,14 @@ impl Stage {
             pos = stops.last().copied().unwrap_or(pos);
         }
         found
+    }
+
+    pub(crate) fn life_shut(&mut self, now: i64, out: &mut Out) {
+        if !self.life.loaded || !self.life.open {
+            return;
+        }
+        self.life_cut(now, None, Reason::Closed, out);
+        self.life_cancel_queue(now, Reason::Closed, out);
     }
 
     fn life_close(&mut self, now: i64, needs_at: i64, walk: bool, out: &mut Out) {
@@ -2800,7 +2813,7 @@ mod tests {
                     reply: None,
                     phase: crate::body::Phase::Waiting,
                 });
-                st.life_gate(now, out);
+                st.life_gate(now, true, out);
                 st.actors.get_mut(AGENT).unwrap().steps.clear();
             }),
         ];
@@ -3121,7 +3134,7 @@ mod tests {
         let mut events = out.events.clone();
         events.extend(run(&mut st, 0, 30_000, 500, None));
         let started = events.iter().find_map(|e| match e {
-            ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == RECORD_MOVE => Some(a.clone()),
+            ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == RECORD_MOVE => Some((**a).clone()),
             _ => None,
         });
         assert_eq!(started.and_then(|a| a.item), Some(shelf.id.clone()));
@@ -3530,7 +3543,7 @@ mod tests {
             for e in out.events {
                 if let ServerEvent::AnimationStart(a) = e {
                     if a.actor == AGENT {
-                        starts.push((a, here));
+                        starts.push((*a, here));
                     }
                 }
             }
@@ -4166,7 +4179,7 @@ mod tests {
 
     fn tv_start(events: &[ServerEvent]) -> Option<AnimationStart> {
         events.iter().find_map(|e| match e {
-            ServerEvent::AnimationStart(a) if a.animation == life::TV => Some(a.clone()),
+            ServerEvent::AnimationStart(a) if a.animation == life::TV => Some((**a).clone()),
             _ => None,
         })
     }
@@ -5004,7 +5017,7 @@ mod tests {
         events
             .iter()
             .find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.animation.starts_with(life::READ) => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.animation.starts_with(life::READ) => Some((**a).clone()),
                 _ => None,
             })
             .expect("a reading starts")

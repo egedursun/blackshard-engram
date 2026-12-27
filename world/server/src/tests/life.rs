@@ -118,6 +118,42 @@ fn life_rows(sc: &Scene) -> Vec<(String, String, bool, String)> {
         .collect()
 }
 
+async fn read_then_another_jobs_step(watched: bool) -> String {
+    let mut sc = scene(lively(1000, 10)).await;
+    quiet(&sc).await;
+    trigger_asks(&sc, json!({ "activities": [{ "type": "read" }] })).await;
+    sc.s.until("the reading", state("read", "running")).await;
+    if !watched {
+        sc.s.say(json!({ "type": "visibility", "visible": false })).await;
+        let (app, world) = (sc.w.app.clone(), sc.world);
+        eventually("nobody watches", || !app.holding(world)).await;
+    }
+    let other = Fake::job("trigger", owner());
+    sc.fake.job_start(&other).await.unwrap();
+    let answer = sc.fake.tool_start(&other, "w1", "web_search", json!({ "query": "hava" })).await.unwrap();
+    assert_eq!(answer["decision"], "run");
+    let (app, world) = (sc.w.app.clone(), sc.world);
+    let ended = move || {
+        let db = app.db();
+        db.query_row("SELECT status FROM life_activities WHERE world_id = ?1 AND type = 'read'", [world], |r| {
+            r.get::<_, String>(0)
+        })
+        .unwrap()
+    };
+    eventually("the reading ends one way or another", || ended() != "running").await;
+    sc.fake.tool_end(&other, "w1", "web_search", "done", "sonuç").await.unwrap();
+    sc.fake.job_end(&other, "done", "").await.unwrap();
+    ended()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_jobs_step_cuts_a_running_pastime_the_same_whether_or_not_a_screen_watches() {
+    let watched = read_then_another_jobs_step(true).await;
+    let unwatched = read_then_another_jobs_step(false).await;
+    assert_eq!(watched, "cut");
+    assert_eq!(unwatched, watched, "whether the house is on screen never decides what happens to the activity");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_the_started_sleep_counts_in_full() {
     let pace = 4;
