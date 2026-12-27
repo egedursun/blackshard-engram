@@ -868,6 +868,63 @@ async fn a_closed_world_never_wakes_and_opening_starts_the_count_again() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_blackshard_wake_takes_the_body_like_a_world_wake_and_two_wakes_never_double_up() {
+    let sc = open(steady(), None).await;
+    let job_of = |wire: &Value| {
+        sc.w.jobs(sc.world)
+            .into_iter()
+            .find(|j| j.blackshard_job_id.as_deref() == wire["id"].as_str())
+            .unwrap()
+    };
+    let theirs = Fake::job("wake", owner());
+    sc.fake.job_start(&theirs).await.unwrap();
+    let held = job_of(&theirs);
+    assert_eq!(
+        (held.kind, held.embodied),
+        (crate::protocol::JobKind::BlackshardWake, crate::protocol::Body::Agent),
+        "BlackShard's wake gets the body a World wake gets"
+    );
+    assert_eq!(
+        sc.w.app.wake_blocker(sc.world, now_ms()),
+        Some("embodied"),
+        "World's own wake waits while BlackShard's wake holds the body"
+    );
+    sc.fake.job_end(&theirs, "done", "").await.unwrap();
+    let started = Arc::new(Notify::new());
+    let hold = Arc::new(Notify::new());
+    sc.fake.wake_turn(Turn {
+        answer: "Uyandım.".into(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    let (app, world) = (sc.w.app.clone(), sc.world);
+    let ours = tokio::spawn(async move { app.run_wake(world).await });
+    started.notified().await;
+    eventually("World's wake holds the body", || {
+        sc.w.jobs(sc.world)
+            .iter()
+            .any(|j| j.kind == crate::protocol::JobKind::Wake && j.status == "running" && j.embodied == crate::protocol::Body::Agent)
+    })
+    .await;
+    let second = Fake::job("wake", owner());
+    sc.fake.job_start(&second).await.unwrap();
+    assert_eq!(
+        job_of(&second).embodied,
+        crate::protocol::Body::None,
+        "a second wake at the same time does not take the body from the first"
+    );
+    assert!(sc
+        .w
+        .jobs(sc.world)
+        .iter()
+        .any(|j| j.kind == crate::protocol::JobKind::Wake && j.status == "running" && j.embodied == crate::protocol::Body::Agent));
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+    hold.notify_one();
+    ours.await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_wake_whose_world_closes_while_its_prompt_is_built_is_never_sent() {
     let sc = open(waking(), None).await;
     no_quiet(&sc).await;

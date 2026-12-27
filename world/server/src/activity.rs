@@ -4,14 +4,26 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
 use crate::db::{now_ms, pack, unpack};
 use crate::life::parse_iso;
 use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, LifeStatus, StepSummary};
-use crate::rules::{Rules, SELF_SOURCE};
+use crate::rules::{Rules, PANEL_SOURCE, PERSON, SELF_SOURCE};
 use crate::store::Sql;
 use crate::text::Code;
 
 pub const KINDS: [&str; 4] = ["tool", "life", "leisure", "chore"];
-pub const ACTORS: [&str; 2] = ["agent", "robot"];
-pub const SOURCES: [&str; 8] = ["chat", "robot_report", "engram_reply", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
-pub const STATUSES: [&str; 6] = ["running", "done", "cut", "error", "denied", "cancelled"];
+pub const ACTORS: [&str; 3] = ["agent", "robot", PERSON];
+pub const SOURCES: [&str; 11] = [
+    "chat",
+    "robot_report",
+    "engram_reply",
+    "app_chat",
+    "trigger",
+    "wake",
+    "blackshard_wake",
+    "game",
+    "helper",
+    SELF_SOURCE,
+    PANEL_SOURCE,
+];
+pub const STATUSES: [&str; 7] = ["running", "done", "cut", "error", "denied", "declined", "cancelled"];
 pub const SORTS: [&str; 5] = ["newest", "oldest", "longest", "shortest", "relevance"];
 
 pub fn fold(text: &str) -> String {
@@ -134,7 +146,7 @@ pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
             row.book,
         ],
     )?;
-    if row.status == LifeStatus::Planned {
+    if row.status == LifeStatus::Planned || crate::life::is_staged(row.activity) {
         return Ok(());
     }
     let existing: Option<i64> = conn
@@ -354,7 +366,7 @@ pub fn recover(conn: &Connection) -> Sql<usize> {
 pub fn drinks(conn: &Connection, world_id: i64, kinds: &[&str], since: i64) -> Sql<Vec<i64>> {
     let marks = vec!["?"; kinds.len()].join(", ");
     let sql = format!(
-        "SELECT ended_at FROM life_activities WHERE world_id = ? AND engine = 0 AND started_at IS NOT NULL AND ended_at IS NOT NULL AND ended_at >= ? AND type IN ({marks}) ORDER BY ended_at"
+        "SELECT ended_at FROM life_activities WHERE world_id = ? AND started_at IS NOT NULL AND ended_at IS NOT NULL AND ended_at >= ? AND type IN ({marks}) ORDER BY ended_at"
     );
     let mut args: Vec<SqlValue> = vec![SqlValue::Integer(world_id), SqlValue::Integer(since)];
     args.extend(kinds.iter().map(|k| SqlValue::Text(k.to_string())));
@@ -745,6 +757,25 @@ pub fn delete_all(conn: &Connection, world_id: i64) -> Sql<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_source_a_row_can_carry_is_a_listed_source() {
+        use crate::protocol::JobKind;
+        let written: Vec<&str> = JobKind::ALL
+            .into_iter()
+            .filter(|k| *k != JobKind::Summary)
+            .map(JobKind::as_str)
+            .chain([SELF_SOURCE, PANEL_SOURCE])
+            .collect();
+        let mut listed = SOURCES.to_vec();
+        let mut wanted = written.clone();
+        listed.sort_unstable();
+        wanted.sort_unstable();
+        assert_eq!(
+            listed, wanted,
+            "a row's source is its job's kind, self or the panel; summaries run without tools and write none"
+        );
+    }
 
     #[test]
     fn a_step_summary_counts_what_each_tool_found_and_keeps_the_exit_code() {

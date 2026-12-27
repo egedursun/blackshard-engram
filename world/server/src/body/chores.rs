@@ -438,6 +438,7 @@ mod tests {
                 wear: None,
                 game: None,
                 watch: None,
+                place: None,
             })
             .collect();
         let ask = Ask {

@@ -29,9 +29,10 @@ type Kits = {
   contactsBetween?: (plan: unknown, from: number, to: number, tb: unknown) => { t: number; hit: string; speed: number }[];
   gameLoop?: () => number;
   laneCues?: (s: Pick<Spot, "id">, st: ItemFx) => { rolling: boolean; fallen: number; big: boolean; sweep: boolean } | null;
+  rangeCues?: (st: ItemFx) => { draw: number; loose: number; hit: number; nock: number; archer: { x: number; z: number }; target: { x: number; z: number } } | null;
 };
 
-const found = import.meta.glob(["../anim/kits/bar/moves.ts", "../anim/kits/bar/common.ts", "../items/drinks.ts", "../anim/kits/music/score.ts", "../anim/kits/gameroom/darts-game.ts", "../anim/kits/gameroom/pool-game.ts", "../anim/kits/gameroom/pool.ts", "../anim/kits/bowling/fx.ts"], { eager: true }) as Record<string, Kits>;
+const found = import.meta.glob(["../anim/kits/bar/moves.ts", "../anim/kits/bar/common.ts", "../items/drinks.ts", "../anim/kits/music/score.ts", "../anim/kits/gameroom/darts-game.ts", "../anim/kits/gameroom/pool-game.ts", "../anim/kits/gameroom/pool.ts", "../anim/kits/bowling/fx.ts", "../anim/kits/archery/fx.ts"], { eager: true }) as Record<string, Kits>;
 
 const kits: Kits = Object.assign({}, ...Object.values(found));
 
@@ -208,7 +209,7 @@ export function flowing(move: string | null, fx: ItemFx | null): boolean | null 
   return !!fx && fx.move === move && (chore ? chore.on(fx) : basinWater(fx));
 }
 
-export type Watcher = (s: Spot, fx: ItemFx, past: number[][][]) => { read: number[][]; hits: { sounds: string[]; gain: number }[] };
+export type Watcher = (s: Spot, fx: ItemFx, past: number[][][]) => { read: number[][]; hits: { sounds: string[]; gain: number; at?: { x: number; z: number } }[] };
 
 const moved = (a: number[] | undefined, b: number[] | undefined) => !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) > WATCH.still;
 
@@ -250,7 +251,23 @@ const bowling: Watcher = (s, fx, past) => {
   return { read, hits };
 };
 
+const archery: Watcher = (_s, fx, past) => {
+  const c = kits.rangeCues!(fx);
+  if (!c) return { read: [], hits: [] };
+  const read = [[c.draw, c.loose, c.hit, c.nock]];
+  const prev = past[0]?.[0];
+  if (!prev) return { read, hits: [] };
+  const fresh = (k: number) => read[0][k] >= 0 && read[0][k] !== prev[k];
+  const hits: { sounds: string[]; gain: number; at?: { x: number; z: number } }[] = [];
+  if (fresh(3)) hits.push({ ...WATCH.arrowNock, at: c.archer });
+  if (fresh(0)) hits.push({ ...WATCH.bowDraw, at: c.archer });
+  if (fresh(1)) hits.push({ ...WATCH.bowRelease, at: c.archer });
+  if (fresh(2)) hits.push({ ...WATCH.arrowHit, at: c.target });
+  return { read, hits };
+};
+
 export function watcherFor(move: string | null): Watcher | null {
+  if (move === "archery_game" && kits.rangeCues) return archery;
   if (move === "darts_game" && kits.gameDarts) return darts;
   if (move === "bowling_game" && kits.laneCues) return bowling;
   if (move === "pool_game" && kits.tableFor && kits.poolPlan && kits.demoPool && kits.contactsBetween && kits.gameLoop) return pool;

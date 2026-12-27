@@ -528,3 +528,49 @@ async fn an_approval_held_past_the_stream_deadlines_keeps_the_turn_and_it_finish
     );
     assert_eq!(answer["event"]["text"], "Bitti");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_you_do_in_the_panel_is_logged_once_as_yours_like_the_engrams_own_tool_steps() {
+    let sc = scene(paced(20)).await;
+    sc.fake.add_job(job("j-mine", "running"), "derleniyor\n", "k1");
+    sc.fake.add_run(helper("r-mine", "running"), json!([]), "k1");
+    assert_eq!(call(&sc, Method::POST, "/api/shells/j-mine/stop", None).await.0, 200);
+    assert_eq!(
+        call(&sc, Method::POST, "/api/helpers/r-mine/0/message", Some(json!({ "text": "acele etme" })))
+            .await
+            .0,
+        200
+    );
+    assert_eq!(call(&sc, Method::POST, "/api/helpers/r-mine/0/stop", None).await.0, 200);
+    assert_eq!(
+        call(&sc, Method::POST, "/api/game", Some(json!({ "kind": "chess", "color": "white" }))).await.0,
+        200
+    );
+    assert_eq!(call(&sc, Method::POST, "/api/game/move", Some(json!({ "from": 12, "to": 28 }))).await.0, 200);
+    let (status, _) = call(&sc, Method::POST, "/api/game/resume", None).await;
+    assert_ne!(status, 200, "resuming a game that is not paused is refused");
+    let rows: Vec<_> = sc.w.activity(sc.world).into_iter().filter(|a| a.actor == crate::rules::PERSON).collect();
+    let seen: Vec<(String, String, String)> = rows.iter().map(|a| (a.name.clone(), a.source.clone(), a.status.clone())).collect();
+    let panel = crate::rules::PANEL_SOURCE.to_string();
+    assert_eq!(
+        seen,
+        vec![
+            ("shell_stop".to_string(), panel.clone(), "done".to_string()),
+            ("agent_message".to_string(), panel.clone(), "done".to_string()),
+            ("agent_stop".to_string(), panel.clone(), "done".to_string()),
+            ("game".to_string(), panel.clone(), "done".to_string()),
+            ("game".to_string(), panel.clone(), "done".to_string()),
+            ("game".to_string(), panel.clone(), "error".to_string()),
+        ],
+        "one row per action, yours, from the panel, done or error"
+    );
+    let input = |n: usize| serde_json::from_str::<Value>(&rows[n].input).unwrap();
+    assert_eq!(input(1)["message"], "acele etme");
+    assert_eq!((input(3)["action"].clone(), input(3)["game"].clone()), (json!("start"), json!("chess")));
+    assert_eq!((input(4)["action"].clone(), input(4)["game"].clone()), (json!("move"), json!("chess")));
+    assert_eq!(input(5)["action"], "resume");
+    let (_, page) = call(&sc, Method::GET, "/api/activity?actor=person", None).await;
+    assert_eq!(page["total"], 6, "the log filters your own actions: {page}");
+    let (_, panel_page) = call(&sc, Method::GET, "/api/activity?source=panel", None).await;
+    assert_eq!(panel_page["total"], 6);
+}

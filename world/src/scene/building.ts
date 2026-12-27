@@ -28,7 +28,7 @@ export const DOUBLE_DOOR = 1.2;
 export const CUT_STRIP_W = 0.03;
 export const NO_CONTACT = new Set(["glass_wall", "bowling_lane", "bowling pisti"]);
 export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
-export const WALKABLE = new Set(["robot_bay", "jump_rope"]);
+export const WALKABLE = new Set(["robot_bay", "jump_rope", "yoga_mat"]);
 export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
 export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, lantern: 0.42, shoulder: 0.6, glass: 0.1, dome: 0.07, strip: 0.02 };
 export const GLASS_DOORS = new Set([TERRACE.room]);
@@ -67,7 +67,7 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   spa: { tr: "Spa merkezi", en: "Spa center" },
 };
 
-export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
+export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" | "mark" };
 
 type RugSpot = Rug & { room: string };
 
@@ -91,6 +91,10 @@ const RUG_SPOTS: RugSpot[] = [
   rug("muzik", [3.3, 2.54, 6.4, 7.24], "music", 0.22),
   rug("teras", [0.3, 4.93, 2.85, 6.68], "terrace", 0.2),
   rug("teras", [4.05, 1.43, 6.45, 3.43], "terrace", 0.2),
+  rug("okculuk", [0.36, 3.1, 10.13, 5.81], "turf", 0.06, "runner"),
+  rug("okculuk", [0.36, 6.13, 10.13, 8.84], "turf", 0.06, "runner"),
+  rug("okculuk", [0.36, 9.16, 10.13, 11.88], "turf", 0.06, "runner"),
+  rug("okculuk", [10.17, 2.98, 10.23, 12.0], "typing", 0, "mark"),
   { room: "lab", box: [3.41, 2.23, 10.51, 3.73], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
   rug("ayrilmis_1", [2.62, 4.04, 5.62, 6.04], "bar", 0.18),
   rug("ayrilmis_2", [3.27, 4.04, 6.27, 6.04], "bar", 0.18),
@@ -873,6 +877,10 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     const d = r.box[3] - r.box[1];
     const cx = (r.box[0] + r.box[2]) / 2;
     const cz = (r.box[1] + r.box[3]) / 2;
+    if (r.kind === "mark") {
+      flat.box(rugMat(r.color), r.box, RUG_STYLE.base, RUG_STYLE.inner);
+      continue;
+    }
     if (r.kind === "platform") {
       flat.add(rugMat(r.color), roundedRect(w, d, r.radius, 0.012), cx, 0.0, cz);
       flat.add(rugMat(r.inner, true), roundedRect(w - 0.1, d - 0.1, r.radius - 0.05, 0.003), cx, 0.012, cz);

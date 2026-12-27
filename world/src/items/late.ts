@@ -7,6 +7,7 @@ export const LATE_ROOMS: Record<string, () => Promise<LateGroup>> = {
   muzik: () => import("./music"),
   hobi: () => import("./hobby/index"),
   bowling: () => import("./bowling"),
+  okculuk: () => import("./archery"),
 };
 
 export function isLateRoom(room: string): boolean {
