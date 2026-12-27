@@ -1,55 +1,8 @@
-export const HOBBY_TONES = {
-  oak: "#c8a274",
-  oakDeep: "#a9814f",
-  walnut: "#6e4a30",
-  iron: "#3a3e45",
-  brass: "#c29a55",
-  plaster: "#e6ded0",
-  canvas: "#f3eee3",
-  paper: "#f6f1e6",
-  felt: "#4d7457",
-  clay: "#b5724f",
-  slip: "#9a5c40",
-  wheel: "#5f6b78",
-  glass: "#cfe3ea",
-  glow: "#ffd9a0",
-  indigo: "#3d4c78",
-  sage: "#8ba486",
-  cork: "#c79b67",
-  frame: "#2c2b30",
-  rail: "#8f9398",
-  ink: "#1f2228",
-  steel: "#9aa1a8",
-  yarn: ["#c2453b", "#d9a43a", "#4f8a64", "#3a557e", "#9a6aa0"],
-  paperStack: ["#d9534a", "#e8a23b", "#f0d35a", "#5aa36a", "#4e7fc1", "#8a63b5", "#f6f1e6"],
-  bricks: ["#c8443c", "#e8c241", "#3d6fb6", "#4e9a5e", "#f2efe8"],
-};
+import { HOBBY_THEME } from "../../scene/theme-hobby";
 
-export const PAINT_HEX: Record<string, string> = {
-  red: "#c8453c",
-  orange: "#e0823a",
-  yellow: "#e9c548",
-  green: "#5b9a5f",
-  teal: "#3f8f8a",
-  blue: "#4672b8",
-  purple: "#7d5aa8",
-  pink: "#d9809b",
-  white: "#f1ede4",
-  black: "#2d2e33",
-  terracotta: "#b86848",
-  cream: "#efe2c2",
-  mustard: "#d1a23a",
-  navy: "#2f3d63",
-  grey: "#8d9196",
-  plum: "#7a4064",
-  light: "#d8b98d",
-  honey: "#c08a4c",
-  dark: "#6d4a30",
-  gold: "#d4af5a",
-  silver: "#c8ccd2",
-  copper: "#c07a4c",
-  indigo: "#2e3a78",
-};
+export const HOBBY_TONES = HOBBY_THEME.tones;
+
+export const PAINT_HEX: Record<string, string> = HOBBY_THEME.paint;
 
 export const HOBBY_DIMS = {
   table: 0.74,

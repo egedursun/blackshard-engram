@@ -1,4 +1,4 @@
-import { CATEGORIES, HEARING, MIX, MIX_KEY, MUSIC_KEY, MUSIC_PREFS, OCCLUSION, type Category } from "./rules";
+import { CATEGORIES, HEARING, MIX, MIX_KEY, MUSIC_KEY, MUSIC_PREFS, OCCLUSION, REACH, type Category } from "./rules";
 
 export type Mix = { master: number; levels: Record<Category, number> };
 
@@ -10,7 +10,7 @@ export type Listener = Point & { width: number; room: string | null };
 
 export type Placement = Point & { room: string | null };
 
-export type Shape = { floor: number; cutoff: number };
+export type Shape = { floor: number; cutoff: number; reach?: number; walled?: boolean };
 
 export type Heard = { gain: number; cutoff: number; pan: number; occluded: boolean };
 
@@ -90,8 +90,18 @@ export function falloff(distance: number): number {
   return HEARING.ref / (HEARING.ref + HEARING.rolloff * (distance - HEARING.ref));
 }
 
-export function occludedBetween(listener: Listener, at: Placement): boolean {
+export function occludedBetween(listener: Listener, at: Placement, walled = false): boolean {
+  if (walled) return listener.room !== at.room;
   return listener.room !== null && at.room !== null && listener.room !== at.room;
+}
+
+export function within(distance: number, reach: number | undefined): number {
+  if (reach === undefined) return 1;
+  const from = reach * REACH.fadeFrom;
+  if (distance <= from) return 1;
+  if (distance >= reach) return 0;
+  const k = (reach - distance) / (reach - from);
+  return k * k * (3 - 2 * k);
 }
 
 export function panOf(listener: Listener, at: Point): number {
@@ -100,8 +110,10 @@ export function panOf(listener: Listener, at: Point): number {
 }
 
 export function hear(listener: Listener, at: Placement, shape: Shape): Heard {
-  const occluded = occludedBetween(listener, at);
-  const raw = falloff(hearingDistance(listener, at)) * (occluded ? OCCLUSION.gain : 1);
+  const occluded = occludedBetween(listener, at, shape.walled);
+  const distance = hearingDistance(listener, at);
+  const wall = occluded ? (shape.walled ? OCCLUSION.walled : OCCLUSION.gain) : 1;
+  const raw = falloff(distance) * wall * within(distance, shape.reach);
   return {
     gain: Math.min(1, Math.max(shape.floor, raw)),
     cutoff: occluded ? shape.cutoff : OCCLUSION.open,

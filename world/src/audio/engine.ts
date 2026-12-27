@@ -15,7 +15,9 @@ export type AudioHost = {
 
 export type RoomOf = (p: Point) => string | null;
 
-export type SourceOptions = { anchor?: string; at?: Point; floor?: number; cutoff?: number };
+export type SourceOptions = { anchor?: string; at?: Point; floor?: number; cutoff?: number; reach?: number; walled?: boolean; flat?: boolean };
+
+const FLAT: Heard = { gain: 1, cutoff: OCCLUSION.open, pan: 0, occluded: false };
 
 type Chain = { input: GainNode; level: GainNode; gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode | null };
 
@@ -32,11 +34,15 @@ export class Source {
     readonly category: Category,
     private readonly options: SourceOptions,
   ) {
-    this.heardNow = engine.hearAt(this.placement(), this.shape());
+    this.heardNow = this.hearNow();
+  }
+
+  private hearNow(): Heard {
+    return this.options.flat ? FLAT : this.engine.hearAt(this.placement(), this.shape());
   }
 
   shape(): Shape {
-    return { floor: this.options.floor ?? 0, cutoff: this.options.cutoff ?? OCCLUSION.cutoff };
+    return { floor: this.options.floor ?? 0, cutoff: this.options.cutoff ?? OCCLUSION.cutoff, reach: this.options.reach, walled: this.options.walled };
   }
 
   placement(): Placement {
@@ -109,7 +115,7 @@ export class Source {
   }
 
   update(): void {
-    this.heardNow = this.engine.hearAt(this.placement(), this.shape());
+    this.heardNow = this.hearNow();
     const h = this.heardNow;
     if (this.chain) {
       const ctx = this.engine.context();
