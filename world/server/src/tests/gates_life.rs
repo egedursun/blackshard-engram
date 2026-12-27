@@ -349,7 +349,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect();
     assert_eq!(
         bare,
-        ["bowling", "okculuk", "sera", "spa"],
+        ["okculuk", "sera", "spa"],
         "only the rooms still waiting for their items have no stand point"
     );
     for kind in kinds {
@@ -1518,4 +1518,59 @@ async fn a_chat_switch_with_now_leaves_the_piano_for_the_harp_and_the_note_names
     );
     assert!(leftovers(&sc.w, sc.world).is_empty());
     sc.fake.job_end(&next, "done", "").await.unwrap();
+}
+
+fn board_of(game: &str) -> crate::protocol::BoardView {
+    crate::protocol::BoardView {
+        game: game.to_string(),
+        color: "white".to_string(),
+        cells: Vec::new(),
+        mine: Vec::new(),
+        theirs: Vec::new(),
+        moved: None,
+        ply: 1,
+        skill: None,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_staged_game_cuts_every_activity_kind_and_goes_first() {
+    let sim = Sim::new(RULES).await;
+    sim.on(|st| st.life.settings.leisure = false);
+    let games: Vec<&str> = ["chess", "dama", "tavla"]
+        .into_iter()
+        .chain(life::STAGED_GAMES.iter().map(|(g, _)| *g))
+        .collect();
+    let kinds: Vec<life::Kind> = life::kinds().filter(|k| !life::is_staged(k.name)).collect();
+    assert!(kinds.len() > 60, "the whole table: {}", kinds.len());
+    let mut t = sim.t;
+    let mut problems = Vec::new();
+    for (n, kind) in kinds.iter().enumerate() {
+        let game = games[n % games.len()];
+        let job = format!("j{n}");
+        t = sim.free_at().max(t) + 1;
+        sim.tick(t, None);
+        let Some(id) = sim.ask(t, &job, false, None, false, &[req(kind.name)], false).first().map(|o| o.id) else {
+            problems.push(format!("{}: could not be asked for", kind.name));
+            continue;
+        };
+        let (now, _, _) = sim.until_running(t, id, None, false);
+        t = now;
+        sim.on(|st| st.board_sync(Some(board_of(game)), true, t, None, false, &mut Out::default()));
+        if sim.running().is_some_and(|a| a.id == id) {
+            problems.push(format!("{}: a {game} game left it running", kind.name));
+        }
+        let first = sim.on(|st| {
+            st.life
+                .running
+                .as_ref()
+                .map(|a| a.kind.name)
+                .or_else(|| st.life.queue.front().map(|a| a.kind.name))
+        });
+        if first != Some(life::staged_for(game)) {
+            problems.push(format!("{}: a {game} game did not go first ({first:?})", kind.name));
+        }
+        sim.on(|st| st.board_sync(None, true, t, None, false, &mut Out::default()));
+    }
+    assert_eq!(problems, Vec::<String>::new());
 }

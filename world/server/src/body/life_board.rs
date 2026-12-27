@@ -32,19 +32,27 @@ impl Stage {
             self.board_show(out);
             return;
         }
-        if queued || !self.life.open {
+        if !self.life.open {
             return;
         }
         let Some(kind) = kind.and_then(life::kind) else { return };
-        if self.life.running.as_ref().is_some_and(|a| a.engine) {
+        if self.life.running.as_ref().is_some_and(|a| !a.forced) {
             self.life_cut(now, None, Reason::Cut, out);
         }
-        let mut act = self.new_act(kind, None, None, now);
-        act.after = After::BodyFree;
-        act.source = SELF_SOURCE;
-        out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
-        out.events.push(ServerEvent::ActivityState(self.act_view(&act, LifeStatus::Planned, now, None)));
-        self.life.queue.push_back(act);
+        if queued {
+            if let Some(at) = self.life.queue.iter().position(|a| a.kind.name == kind.name) {
+                if let Some(act) = self.life.queue.remove(at) {
+                    self.life.queue.push_front(act);
+                }
+            }
+        } else {
+            let mut act = self.new_act(kind, None, None, now);
+            act.after = After::BodyFree;
+            act.source = SELF_SOURCE;
+            out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
+            out.events.push(ServerEvent::ActivityState(self.act_view(&act, LifeStatus::Planned, now, None)));
+            self.life.queue.push_front(act);
+        }
         self.life_begin(now, holder, hold, out);
     }
 
