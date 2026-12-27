@@ -40,6 +40,7 @@ fn ask(st: &mut Stage, name: &str, minutes: Option<u64>, now: i64) -> Outcome {
         wear: None,
         game: None,
         watch: None,
+        place: None,
     }];
     let ask = Ask {
         job: "j1",
@@ -172,6 +173,7 @@ fn a_glass_cut_while_drinking_counts_one_cut_on_the_way_does_not_and_nothing_els
         wear: None,
         game: None,
         watch: None,
+        place: None,
     }];
     let walking = Ask {
         job: "j1",
@@ -196,7 +198,7 @@ fn a_glass_cut_while_drinking_counts_one_cut_on_the_way_does_not_and_nothing_els
 }
 
 #[test]
-fn wine_the_engine_picks_on_its_own_leaves_the_level_at_zero_and_wine_the_clone_asks_for_raises_it() {
+fn wine_the_engine_picks_on_its_own_raises_the_level_like_wine_the_clone_asks_for() {
     let mut st = stage();
     let mut act = st.new_act(life::kind("wine").unwrap(), None, None, 0);
     act.engine = true;
@@ -207,19 +209,18 @@ fn wine_the_engine_picks_on_its_own_leaves_the_level_at_zero_and_wine_the_clone_
     };
     run(&mut st, 0, end + 1_000);
     assert!(st.life.running.is_none());
-    assert_eq!(st.drunk_level(end), 0);
-    assert_eq!(st.life.drunk, Drunk::default());
-    let asked = drink(&mut st, "wine", end + 10_000);
-    assert_eq!(st.drunk_level(asked), 1);
+    let mut asked = stage();
+    let at = drink(&mut asked, "wine", 0);
+    assert_eq!(asked.drunk_level(at), 1);
+    assert_eq!(st.drunk_level(end), asked.drunk_level(at), "the same glass counts the same whoever chose it");
     for kind in ALCOHOL_KINDS {
-        assert!(crate::drunk::counts(kind, false) && !crate::drunk::counts(kind, true));
+        assert!(crate::drunk::counts(kind));
     }
 }
 
 #[test]
-fn a_cigar_the_engine_picks_leaves_the_level_at_zero_and_a_cigar_the_clone_asks_for_counts_its_glass() {
-    assert!(crate::drunk::is_alcohol("cigar"));
-    assert!(crate::drunk::counts("cigar", false) && !crate::drunk::counts("cigar", true));
+fn a_cigar_the_engine_picks_counts_its_glass_like_a_cigar_the_clone_asks_for() {
+    assert!(crate::drunk::is_alcohol("cigar") && crate::drunk::counts("cigar"));
     assert!(!crate::drunk::is_alcohol("cigarette") && !crate::drunk::is_alcohol("tea") && !crate::drunk::is_alcohol("turkish_coffee"));
     let mut st = stage();
     let mut act = st.new_act(life::kind("cigar").unwrap(), None, None, 0);
@@ -231,10 +232,10 @@ fn a_cigar_the_engine_picks_leaves_the_level_at_zero_and_a_cigar_the_clone_asks_
     };
     run(&mut st, 0, end + 1_000);
     assert!(st.life.running.is_none());
-    assert_eq!(st.drunk_level(end), 0);
-    assert_eq!(st.life.drunk, Drunk::default());
-    let asked = drink(&mut st, "cigar", end + 10_000);
-    assert_eq!(st.drunk_level(asked), 1);
+    let mut asked = stage();
+    let at = drink(&mut asked, "cigar", 0);
+    assert_eq!(asked.drunk_level(at), 1);
+    assert_eq!(st.drunk_level(end), asked.drunk_level(at), "the same cigar counts the same whoever chose it");
 }
 
 #[test]
@@ -298,6 +299,7 @@ fn a_drunk_agent_walks_to_its_pastime_in_the_slowed_time_and_the_estimate_ends_w
             wear: None,
             game: None,
             watch: None,
+            place: None,
         }];
         let walking = Ask {
             job: "j1",
@@ -350,6 +352,7 @@ fn a_drink_made_at_the_bar_counts_and_the_world_picks_one_when_none_is_named() {
         book: None,
         game: None,
         watch: None,
+        place: None,
         wear: None,
     }];
     let ask = Ask {

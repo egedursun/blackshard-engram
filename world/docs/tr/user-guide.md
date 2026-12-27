@@ -81,7 +81,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 - **Kitaplar:** engram 23 türde, her türün kendi kapağıyla 91 Türk ve dünya klasiğinden belirli bir kitabı okur. Kitap kaldığı yeri yüzde 20'lik adımlarla tutar. Kitaplıkta ya da yatakta, hangisi yakınsa orada okur.
 - **Televizyon:** adlı programlarıyla 17 kanal. Haberler engramın kendi dünyasından başlıklar gösterir (robot işleri, Collective odaları, son etkinlikler), hava durumu kanalı bir tahmin gösterir. Engram kumandayla kanepeden izler ve gördüğünü hatırlar.
 - **Müzik:** salondaki müzik çalardan bir parça açar; bkz. [Müzik ve ses](#müzik-ve-ses).
-- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Her nota, el onu çaldığı anda gerçek kayıtlı çalgı örneklerinden duyulur ve müzik kaydırıcısına bağlıdır. Müzik oyalanmasının burada ikinci bir yeri de var: engram plak rafından bir plak alır, pikaba koyar, kapağını dinleme koltuğuna götürür ve orada dinler; parça iğne indikten sonra raftaki pikaptan gelir. Müzik istendiğinde salondaki müzik çalarla bu plak rafından hangisi yakınsa oraya gider.
+- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Her nota, el onu çaldığı anda gerçek kayıtlı çalgı örneklerinden duyulur ve müzik kaydırıcısına bağlıdır. Müzik oyalanmasının burada ikinci bir yeri de var: engram plak rafından bir plak alır, pikaba koyar, kapağını dinleme koltuğuna götürür ve orada dinler; parça iğne indikten sonra raftaki pikaptan gelir. Müzik odasında ya da plaktan müzik istendiğinde bu plak rafına, salonda istendiğinde oradaki müzik çalara gider; yer söylenmezse hangisi yakınsa oraya.
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
 - **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
@@ -93,7 +93,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 
 ### İçki ve sarhoşluk
 
-Engramın kendi istediği içkiler (bardan, şarap köşesinden ya da bir puroyla) onu çakırkeyif, sarhoş ya da zil zurna sarhoş yapabilir. Evrenin seçtiği oyalanmalar asla yapmaz. Her düzey son içkiden 15 dakika sonra bir basamak azalır; tek etkileri daha yavaş bir yürüyüş (düzey başına yüzde 5) ve engrama kendisi hakkında söylenenlere eklenen "Çakırkeyfim." gibi bir satırdır.
+Bardan, şarap köşesinden ya da bir puroyla içilen içkiler engramı çakırkeyif, sarhoş ya da zil zurna sarhoş yapabilir; içkiyi kendisi istemiş ya da evren oyalanma olarak seçmiş olsun, fark etmez. Her düzey son içkiden 15 dakika sonra bir basamak azalır; tek etkileri daha yavaş bir yürüyüş (düzey başına yüzde 5) ve engrama kendisi hakkında söylenenlere eklenen "Çakırkeyfim." gibi bir satırdır.
 
 ### Uyanma ve sessiz saatler
 
@@ -162,7 +162,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
-- İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
+- İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer. Oyun duraklatıldığı sürece engram masadan kalkar ve hayatına devam eder, oyun sürünce yeniden oturur; yaptığını kendisi bırakırsa oyunu duraklatır.
 - Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Bowling oynarken engram bowling salonuna gider: topunu dönüşten alır ve paneldeki atışıyla aynı anda evdeki piste yuvarlar; senin topların da aynı pistte yuvarlanır, engram o sırada koltuğundan izler. Evdeki lobutlar ve skor ekranı oyunu izler. Bilardo, bowling, dart ve okçuluk panelde 3B oynanır ve kontrolleri aynıdır: fareyle nişan alırsın (ok tuşları ince ayar, Shift daha ince), sol tuşu ya da Boşluk'u basılı tutup gücü doldurur, yayı gerer ve bırakırsın. Sağdaki güç göstergesi dolarken beyaz, yeşil bantta yeşil, dışında sarıdır; Esc ya da sağ tık vazgeçer. Her oyun ilk açılışta aynı kısa nasıl oynanır kartını gösterir, bir de oyuna özel ipucu: bilardoda falso, bowlingde kavis, dartta zamanlama, okçulukta rüzgâr. Senin ve engramın her atışında bir insanın doğal el hatası vardır ve her atış puanını gösteren bir işaretle düşer. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
 - Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
 

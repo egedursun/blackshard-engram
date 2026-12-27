@@ -13,6 +13,8 @@ import { say, type Lang } from "../life/words";
 import { beverage } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
 import { handedLine, workedLine } from "./chore-work";
+import { GAME_WORDS } from "./games/words";
+import type { GameKind } from "../protocol";
 
 export const ROOMS: Record<string, Name> = {
   salon: { tr: "Salon", en: "Living room" },
@@ -777,7 +779,56 @@ export function robotOf(r: { actor: string; input: string | null; robot_title?: 
   return typeof bay === "number" ? ROBOT_BAY[lang].replace("{n}", String(bay + 1)) : null;
 }
 
+const PERSON_LINES: Record<string, Line> = {
+  shell_stop: { tr: ["Bir komutu durdurdun", "Bir komutu durdurdun"], en: ["You stopped a command", "You stopped a command"] },
+  agent_stop: { tr: ["Bir robotu durdurdun", "Bir robotu durdurdun"], en: ["You stopped a robot", "You stopped a robot"] },
+  agent_message: { tr: ["Bir robota not gönderdin: “{x}”", "Bir robota not gönderdin"], en: ["You sent a robot a note: “{x}”", "You sent a robot a note"], keys: ["message"] },
+  task_update: { tr: ["Bir görevi güncelledin: “{x}”", "Bir görevi güncelledin"], en: ["You updated a task: “{x}”", "You updated a task"], keys: ["title"] },
+  rewind: { tr: ["Sohbeti geri sardın", "Sohbeti geri sardın"], en: ["You rewound the chat", "You rewound the chat"] },
+  artifact_save: { tr: ["Bir belgeyi düzenledin", "Bir belgeyi düzenledin"], en: ["You edited a document", "You edited a document"] },
+  artifact_cell: { tr: ["Bir tabloda bir hücreyi değiştirdin", "Bir tabloda bir hücreyi değiştirdin"], en: ["You changed a cell in a sheet", "You changed a cell in a sheet"] },
+  artifact_delete: { tr: ["Bir belgeyi sildin", "Bir belgeyi sildin"], en: ["You deleted a document", "You deleted a document"] },
+  made_forget: { tr: ["Kitaplıktaki listeden bir şeyi kaldırdın", "Kitaplıktaki listeden bir şeyi kaldırdın"], en: ["You removed something from the library list", "You removed something from the library list"] },
+};
+
+const PERSON_GAME: Record<string, Line> = {
+  start: { tr: ["{x} oyununu başlattın", "Bir oyun başlattın"], en: ["You started a game of {x}", "You started a game"] },
+  move: { tr: ["{x} oyununda sıranı oynadın", "Oyunda sıranı oynadın"], en: ["You took your turn in {x}", "You took your turn in the game"] },
+  discard: { tr: ["{x} oyununu kapattın", "Oyunu kapattın"], en: ["You closed the {x} game", "You closed the game"] },
+  roll: { tr: ["Zarları attın", "Zarları attın"], en: ["You rolled the dice", "You rolled the dice"] },
+  undo: { tr: ["Son hamleni geri aldın", "Son hamleni geri aldın"], en: ["You took back your last move", "You took back your last move"] },
+  confirm: { tr: ["Hamleni bitirdin", "Hamleni bitirdin"], en: ["You finished your move", "You finished your move"] },
+  ask: { tr: ["Engramdan sırasını yeniden istedin", "Engramdan sırasını yeniden istedin"], en: ["You asked the engram for its turn again", "You asked the engram for its turn again"] },
+  pause: { tr: ["{x} oyununu duraklattın", "Oyunu duraklattın"], en: ["You paused the {x} game", "You paused the game"] },
+  resume: { tr: ["{x} oyununa devam ettin", "Oyuna devam ettin"], en: ["You resumed the {x} game", "You resumed the game"] },
+  resign: { tr: ["{x} oyununda pes ettin", "Oyunda pes ettin"], en: ["You resigned the {x} game", "You resigned the game"] },
+  draw: { tr: ["Beraberlik önerdin", "Beraberlik önerdin"], en: ["You offered a draw", "You offered a draw"] },
+  "draw-accept": { tr: ["Beraberliği kabul ettin", "Beraberliği kabul ettin"], en: ["You accepted the draw", "You accepted the draw"] },
+  "draw-decline": { tr: ["Beraberliği reddettin", "Beraberliği reddettin"], en: ["You turned down the draw", "You turned down the draw"] },
+  offer_accept: { tr: ["Engramın {x} davetini kabul ettin", "Engramın oyun davetini kabul ettin"], en: ["You accepted the engram's invitation to {x}", "You accepted the engram's invitation to a game"] },
+  offer_decline: { tr: ["Engramın {x} davetini geri çevirdin", "Engramın oyun davetini geri çevirdin"], en: ["You turned down the engram's invitation to {x}", "You turned down the engram's invitation to a game"] },
+};
+
+const PERSON_OTHER: Name = { tr: "Panelden bir şey yaptın", en: "You did something in the panel" };
+
+export const PERSON_ACTIONS = { lines: Object.keys(PERSON_LINES), game: Object.keys(PERSON_GAME) };
+
+function personLine(r: Pick<ActivityRecord, "name" | "input">, lang: Lang): string {
+  const line = PERSON_LINES[r.name];
+  if (line) return fill(line, lang, line.keys ? argOf(r.input, line.keys) : null);
+  if (r.name !== "game") return PERSON_OTHER[lang];
+  const v = parse(r.input);
+  const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const said = PERSON_GAME[String(o.action ?? "")];
+  if (!said) return PERSON_OTHER[lang];
+  const kind = typeof o.game === "string" ? GAME_WORDS[lang].kind[o.game as GameKind] : undefined;
+  const g = kind && lang === "en" ? kind.toLocaleLowerCase("en-GB") : (kind ?? null);
+  const text = fill(said, lang, g);
+  return text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
 export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null; item?: string | null; robot_title?: string | null }, lang: Lang): string {
+  if (r.actor === "person") return personLine(r, lang);
   const robot = robotOf(r, lang);
   const handed = r.actor === "robot" && r.kind === "chore" ? handedLine(r, lang, robot ?? UNNAMED[lang]) : null;
   if (handed) return handed;

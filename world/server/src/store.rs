@@ -507,6 +507,17 @@ pub fn end_activity(conn: &Connection, job_id: &str, call_id: &str, status: &str
     Ok(changed == 1)
 }
 
+pub fn person_activity(conn: &Connection, world_id: i64, name: &str, input: &str, result: &str, status: &str) -> Sql<i64> {
+    let now = now_ms();
+    conn.execute(
+        "INSERT INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, result, status, started_at, ended_at) VALUES (?1, NULL, NULL, 'tool', ?2, NULL, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        params![world_id, name, crate::rules::PERSON, crate::rules::PANEL_SOURCE, pack(input), pack(result), status, now],
+    )?;
+    let id = conn.last_insert_rowid();
+    crate::activity::index(conn, id, name, input, result)?;
+    Ok(id)
+}
+
 pub fn decline_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<bool> {
     let changed = conn.execute(
         "UPDATE activity_log SET status = 'declined', ended_at = ?3 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
@@ -554,7 +565,7 @@ pub fn unbody_running(conn: &Connection) -> Sql<usize> {
     conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
 }
 
-pub const WORLD_KINDS: [JobKind; 5] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport, JobKind::Game];
+pub const WORLD_KINDS: [JobKind; 5] = JobKind::WORLD;
 
 pub fn close_world_jobs(conn: &Connection) -> Sql<Vec<String>> {
     let kinds: Vec<&str> = WORLD_KINDS.iter().map(|k| k.as_str()).collect();
