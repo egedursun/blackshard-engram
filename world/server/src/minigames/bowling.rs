@@ -128,6 +128,19 @@ pub struct Bowling {
     pub splits: [Vec<(usize, usize)>; 2],
     #[serde(default)]
     pub busy_until: i64,
+    #[serde(default)]
+    pub prev: Option<Mark>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Mark {
+    pub by: usize,
+    pub at: i64,
+    pub routine_ms: u32,
+    pub pins_from: f32,
+    pub ball_frames: u32,
+    pub pin_frames: u32,
+    pub x: f32,
 }
 
 pub fn clean(aim: Aim) -> Option<Aim> {
@@ -169,6 +182,7 @@ impl Bowling {
             last: None,
             splits: [Vec::new(), Vec::new()],
             busy_until: 0,
+            prev: None,
         }
     }
 
@@ -250,6 +264,15 @@ impl Bowling {
             },
             engram,
         };
+        self.prev = self.last.as_ref().map(|r| Mark {
+            by: r.by,
+            at: r.at,
+            routine_ms: r.routine_ms,
+            pins_from: r.travel.pins_from,
+            ball_frames: r.travel.ball.len() as u32,
+            pin_frames: r.travel.pins.len() as u32,
+            x: r.travel.ball.first().map(|b| b.0).unwrap_or(0.0),
+        });
         self.last = Some(roll.clone());
         roll
     }
@@ -529,6 +552,98 @@ pub fn view(b: &Bowling, player: impl Fn(usize) -> super::Player, owner: usize) 
         width: WIDTH_M,
         arrows: ARROWS_M,
         oil: OIL_M,
+    }
+}
+
+fn card_stage(c: &Card) -> crate::protocol::BowlCardStage {
+    crate::protocol::BowlCardStage {
+        frames: c.frames.clone(),
+        total: c.scored(),
+    }
+}
+
+fn score_stage(cards: &[Card; 2], engram: usize) -> crate::protocol::BowlScore {
+    crate::protocol::BowlScore {
+        owner: card_stage(&cards[1 - engram]),
+        engram: card_stage(&cards[engram]),
+    }
+}
+
+fn unrolled(cards: &[Card; 2], by: usize) -> [Card; 2] {
+    let mut out = cards.clone();
+    let card = &mut out[by];
+    if let Some(f) = card.frames.last_mut() {
+        f.pop();
+        if f.is_empty() {
+            card.frames.pop();
+        }
+    }
+    out
+}
+
+fn ms(s: f64) -> u32 {
+    (s * 1000.0).round().max(0.0) as u32
+}
+
+fn mm(v: f32) -> i32 {
+    if v.is_finite() {
+        (v as f64 * 1000.0).round() as i32
+    } else {
+        GONE
+    }
+}
+
+pub const GONE: i32 = i32::MIN;
+
+pub fn stage(b: &Bowling, engram: usize, from: i64, next_engram: bool, over: bool) -> crate::protocol::BowlStage {
+    use crate::protocol::{BowlMark, BowlRollStage, BowlStage};
+    let (frame, ball) = b.next_ball();
+    let last = b.last.as_ref().map(|r| {
+        let mut before = r.standing;
+        for d in &r.down {
+            before[*d] = true;
+        }
+        let first_pin = r
+            .travel
+            .events
+            .iter()
+            .filter(|e| matches!(e.cue, physics::Cue::Pin | physics::Cue::Crash))
+            .map(|e| e.t)
+            .fold(f32::INFINITY, f32::min);
+        BowlRollStage {
+            engram: r.by == engram,
+            at: r.at,
+            routine_ms: r.routine_ms,
+            seconds_ms: ms(r.travel.seconds as f64),
+            fps: (1.0 / FRAME_S).round() as u32,
+            pins_from_ms: ms(r.travel.pins_from as f64),
+            hit_ms: first_pin.is_finite().then(|| ms(first_pin as f64)),
+            gutter: r.travel.gutter,
+            before: before.to_vec(),
+            left: r.standing.to_vec(),
+            ball: r.travel.ball.iter().flat_map(|(x, y)| [mm(*x), mm(*y)]).collect(),
+            pins: r.travel.pins.iter().map(|f| f.iter().flat_map(|(x, y, t, d)| [mm(*x), mm(*y), mm(*t), mm(*d)]).collect()).collect(),
+        }
+    });
+    BowlStage {
+        from,
+        over,
+        next_engram,
+        frame: frame as u32,
+        ball: ball as u32,
+        standing: b.standing.to_vec(),
+        score: score_stage(&b.cards, engram),
+        before: b.last.as_ref().map(|r| score_stage(&unrolled(&b.cards, r.by), engram)),
+        last,
+        prev: b.prev.map(|m| BowlMark {
+            engram: m.by == engram,
+            at: m.at,
+            routine_ms: m.routine_ms,
+            pins_from_ms: ms(m.pins_from as f64),
+            ball_frames: m.ball_frames,
+            pin_frames: m.pin_frames,
+            x_mm: mm(m.x),
+        }),
     }
 }
 

@@ -232,6 +232,7 @@
     {"id": "board_game", "group": "idle_time", "item": "chess_table", "enter": 4.4, "loop": 4, "exit": 2.6, "held": "chess_white", "stops": ["chess_table"]},
     {"id": "darts_game", "group": "idle_time", "item": "dartboard", "enter": 1, "loop": 17.5, "exit": 1.4, "held": "dart", "stops": ["dartboard"]},
     {"id": "pool_game", "group": "idle_time", "item": "pool_table", "enter": 6.2, "loop": 11.167, "exit": 3, "held": "pool_cue"},
+    {"id": "bowling_game", "group": "idle_time", "item": "bowling_lane", "enter": 1, "loop": 24, "exit": 3.4, "held": "bowling_ball"},
     {"id": "drink.water", "group": "activity", "item": "synthesizer_food", "enter": 4.1, "loop": 3.6, "exit": 1.701, "held": "bev.water"},
     {"id": "drink.mineral_water", "group": "activity", "item": "synthesizer_food", "enter": 11.24, "loop": 3.6, "exit": 1.701, "held": "bev.mineral_water"},
     {"id": "drink.lemon_water", "group": "activity", "item": "synthesizer_food", "enter": 4.6, "loop": 3.6, "exit": 1.701, "held": "bev.lemon_water"},

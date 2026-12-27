@@ -359,6 +359,9 @@ pub struct BoardView {
 pub struct SkillStage {
     pub visits: Vec<VisitStage>,
     pub pool: Option<PoolStage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bowling: Option<BowlStage>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -390,6 +393,59 @@ pub struct PoolShotStage {
     pub angle_cdeg: i32,
     pub fps: u32,
     pub frames: Vec<Vec<i32>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlStage {
+    pub from: i64,
+    pub over: bool,
+    pub next_engram: bool,
+    pub frame: u32,
+    pub ball: u32,
+    pub standing: Vec<bool>,
+    pub score: BowlScore,
+    pub before: Option<BowlScore>,
+    pub last: Option<BowlRollStage>,
+    pub prev: Option<BowlMark>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlScore {
+    pub owner: BowlCardStage,
+    pub engram: BowlCardStage,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlCardStage {
+    pub frames: Vec<Vec<u32>>,
+    pub total: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlRollStage {
+    pub engram: bool,
+    pub at: i64,
+    pub routine_ms: u32,
+    pub seconds_ms: u32,
+    pub fps: u32,
+    pub pins_from_ms: u32,
+    pub hit_ms: Option<u32>,
+    pub gutter: bool,
+    pub before: Vec<bool>,
+    pub left: Vec<bool>,
+    pub ball: Vec<i32>,
+    pub pins: Vec<Vec<i32>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlMark {
+    pub engram: bool,
+    pub at: i64,
+    pub routine_ms: u32,
+    pub pins_from_ms: u32,
+    pub ball_frames: u32,
+    pub pin_frames: u32,
+    pub x_mm: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

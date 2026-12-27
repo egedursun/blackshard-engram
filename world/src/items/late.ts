@@ -7,6 +7,7 @@ export type LateGroup = { ITEMS: Record<string, ModelSpec>; DECOR: Record<string
 export const LATE_ROOMS: Record<string, () => Promise<LateGroup>> = {
   sinema: () => import("./cinema"),
   muzik: () => import("./music"),
+  bowling: () => import("./bowling"),
 };
 
 export function isLateRoom(room: string): boolean {

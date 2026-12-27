@@ -107,15 +107,18 @@ pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 pub const BOARD_GAME: &str = "board_game";
 pub const DARTS_GAME: &str = "darts_game";
 pub const POOL_GAME: &str = "pool_game";
+pub const BOWLING_GAME: &str = "bowling_game";
 
-pub const STAGED: [(&str, &str); 3] = [(BOARD_GAME, "chess_table"), (DARTS_GAME, "dartboard"), (POOL_GAME, "pool_table")];
+pub const STAGED: [(&str, &str); 4] = [(BOARD_GAME, "chess_table"), (DARTS_GAME, "dartboard"), (POOL_GAME, "pool_table"), (BOWLING_GAME, "bowling_lane")];
+
+pub const STAGED_GAMES: [(&str, &str); 3] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME)];
 
 pub fn staged_for(game: &str) -> &'static str {
-    match game {
-        "darts" => DARTS_GAME,
-        "pool" => POOL_GAME,
-        _ => BOARD_GAME,
-    }
+    STAGED_GAMES.iter().find(|(g, _)| *g == game).map(|(_, a)| *a).unwrap_or(BOARD_GAME)
+}
+
+pub fn skill_staged(game: &str) -> bool {
+    STAGED_GAMES.iter().any(|(g, _)| *g == game)
 }
 
 pub fn is_staged(name: &str) -> bool {
