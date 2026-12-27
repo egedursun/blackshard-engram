@@ -69,28 +69,46 @@ describe("the shared skill 3D host", () => {
     expect(r.rendered).toBe(0);
   });
 
-  it("frees everything its scene holds and gives the GL context back when it closes", async () => {
+  it("lets go of the resources it shares with the house and gives the GL context back when it closes", async () => {
     const canvas = document.createElement("canvas");
-    const r = Object.assign(fake(5), { lost: 0, forceContextLoss() {
-      r.lost++;
-    } });
-    const host = createHost({ canvas, name: "free", budget: 50, renderer: () => r as unknown as RendererLike });
-    const map = new THREE.Texture();
+    const shared = new THREE.MeshStandardMaterial();
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshStandardMaterial({ map });
-    const twin = new THREE.Mesh(geo, mat);
-    host.scene.add(new THREE.Group().add(new THREE.Mesh(geo, mat), twin));
-    const spies = [vi.spyOn(geo, "dispose"), vi.spyOn(mat, "dispose"), vi.spyOn(map, "dispose")];
+    const house = () => {};
+    shared.addEventListener("dispose", house);
+    const mine = () => {};
+    const r = Object.assign(fake(5), {
+      lost: 0,
+      forceContextLoss() {
+        r.lost++;
+      },
+      render() {
+        r.rendered++;
+        shared.addEventListener("dispose", mine);
+        geo.addEventListener("dispose", mine);
+      },
+    });
+    const host = createHost({ canvas, name: "free", budget: 50, renderer: () => r as unknown as RendererLike });
+    host.scene.add(new THREE.Mesh(geo, shared));
+    const disposed = [vi.spyOn(geo, "dispose"), vi.spyOn(shared, "dispose")];
     const closed = vi.fn();
     window.addEventListener(GAME_CANVAS_EVENT, closed);
     host.resize(100, 100);
+    await frame();
+    host.request();
+    await frame();
+    expect(r.rendered).toBe(2);
+    expect(shared.hasEventListener("dispose", mine)).toBe(true);
     host.dispose();
     host.dispose();
     window.removeEventListener(GAME_CANVAS_EVENT, closed);
     await frame();
-    for (const s of spies) expect(s).toHaveBeenCalledTimes(1);
+    expect(shared.hasEventListener("dispose", mine)).toBe(false);
+    expect(geo.hasEventListener("dispose", mine)).toBe(false);
+    expect(shared.hasEventListener("dispose", house)).toBe(true);
+    for (const s of disposed) expect(s).not.toHaveBeenCalled();
+    expect(THREE.EventDispatcher.prototype.addEventListener).toBe(THREE.Object3D.prototype.addEventListener);
     expect(r.lost).toBe(1);
-    expect(r.rendered).toBe(0);
+    expect(r.rendered).toBe(2);
     expect(closed.mock.calls.at(-1)?.[0].detail).toEqual({ open: false, busy: false });
     expect(window.__skill3d?.free).toBeUndefined();
   });
