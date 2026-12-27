@@ -155,6 +155,7 @@ world/desktop/src/
 ## Related documents
 
 - [HTTP API and protocol](http-api.md) for the endpoints, the WebSocket and the hooks
+- [Chores and robot hand-offs](chores.md) for the chore and hand-off states and their tests
 - [Security](security.md) for the threat model and protections
 - [Development](development.md) for running, testing and building
 - [Updates and releases](updates.md) for versions, the changelog and the updater

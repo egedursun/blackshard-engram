@@ -419,6 +419,7 @@ fn a_crash_recovers_chore_rows_with_saved_progress_as_cut_with_their_work_and_on
             happened: false,
             done: false,
             worked: Some(9_000),
+            began: false,
         }],
         2_000,
     )
@@ -483,6 +484,7 @@ async fn after_a_crash_with_no_shutdown_the_chores_come_back_cut_with_their_work
         happened: true,
         done: true,
         worked: None,
+        began: false,
     };
     crate::chores::apply(&sc.w.app.db(), world, &[meal, meal], sc.w.app.chores_now()).unwrap();
     let job = Fake::job("chat", owner());
@@ -563,4 +565,71 @@ async fn after_a_crash_with_no_shutdown_the_chores_come_back_cut_with_their_work
     tokio::task::spawn_blocking(move || second.shutdown_timeout(std::time::Duration::from_millis(100)))
         .await
         .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chore_handed_twice_goes_to_one_robot_the_second_answer_says_one_is_on_it_and_a_screen_joining_midway_sees_it_work() {
+    let mut sc = scene(Rules { pace_permille: 50, ..lively() }).await;
+    quiet(&sc).await;
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let twice = json!({ "activities": [{ "type": "dishes", "robot": true }, { "type": "dishes", "robot": true }] });
+    let (failed, answer) = sc.fake.world_tool("live", twice, &job).await;
+    assert!(!failed, "{answer}");
+    assert_eq!(answer["activities"].as_array().unwrap().len(), 1, "one hand-off for the same chore: {answer}");
+    let (failed, again) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "dishes", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{again}");
+    assert_eq!(
+        (again["activities"][0]["started"].as_bool(), again["activities"][0]["already"].as_bool()),
+        (Some(false), Some(true)),
+        "{again}"
+    );
+    let live =
+        sc.s.until("the robot at the sink", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == "dishes"
+                && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
+        })
+        .await;
+    assert_eq!(robot_rows(&sc).len(), 1, "one robot row");
+    let mut late = sc.w.screen(&sc.cookie).await;
+    let snapshot = late.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    let robot = snapshot["event"]["actors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["actor"] == live["event"]["actor"])
+        .cloned()
+        .unwrap_or_else(|| panic!("the robot is in the snapshot: {snapshot}"));
+    assert_eq!(robot["animation"]["item"], live["event"]["item"], "{robot}");
+    assert_eq!(robot["animation"]["first_cycle_ms"], live["event"]["first_cycle_ms"], "{robot}");
+    assert_eq!(robot["animation"]["start"], live["event"]["start"], "{robot}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_every_robot_out_more_chores_are_refused_whole_and_no_row_is_written_for_them() {
+    let sc = scene(Rules { pace_permille: 50, ..lively() }).await;
+    quiet(&sc).await;
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let ids: Vec<&str> = crate::rules::chores::CHORES.iter().map(|c| c.id).collect();
+    let docks = crate::layout::house().copies_of(crate::rules::ROBOT_HOME).count();
+    for part in ids[..docks].chunks(5) {
+        let some = json!({ "activities": part.iter().map(|c| json!({ "type": c, "robot": true })).collect::<Vec<_>>() });
+        let (failed, answer) = sc.fake.world_tool("live", some, &job).await;
+        assert!(!failed, "{answer}");
+    }
+    let more = json!({ "activities": ids[docks..].iter().map(|c| json!({ "type": c, "robot": true })).collect::<Vec<_>>() });
+    let (failed, refused) = sc.fake.world_tool("live", more, &job).await;
+    assert!(failed, "{refused}");
+    assert!(
+        refused.to_string().contains("Boşta robot yok") || refused.to_string().contains("No robot is idle"),
+        "{refused}"
+    );
+    assert_eq!(robot_rows(&sc).len(), docks, "nothing was written for the refused chores");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
 }
