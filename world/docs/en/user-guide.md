@@ -158,7 +158,7 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 | Darts | 301 or 501 at the real 2.37 m oche, three darts a visit; the last dart must land in a double or the inner bull, and going below zero, leaving 1 or reaching zero any other way is a bust that resets the visit. |
 | Pool | 8-ball with groups and fouls. |
 | Bowling | 10 frames, strikes and spares. |
-| Archery | 50 metres on the World Archery set system: sets of 3 arrows, 2 set points for a set won and 1 each for a tied set, first to 6; at 5–5 one arrow each decides, the closer to the centre winning. The wind changes every set. |
+| Archery | 50 metres on the World Archery set system: sets of 3 arrows, 2 set points for a set won and 1 each for a tied set, first to 6; at 5–5 one arrow each decides, the closer to the centre winning. The wind changes every set: a gauge shows where it blows, its strength and its gust range, streamers line the range, and after each arrow the gauge shows how far the wind moved it. |
 
 - An illegal move is refused with the reason.
 - The engram can offer you a game in the chat; you accept or decline.
