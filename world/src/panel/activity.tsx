@@ -78,7 +78,7 @@ import {
 
 import type { ActivityPage, ActivityRecord } from "../protocol";
 import { ConfirmAction } from "../ui/confirm-action";
-import { CodeBlock } from "../ui/chat/code-block";
+import { JsonBlock } from "../ui/json-view";
 import { IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { FloatingLayerContext } from "../ui/floating-layer";
@@ -97,7 +97,7 @@ import { Toggle } from "../ui/toggle";
 import { cn } from "../ui/utils";
 import { useUi } from "../ui/i18n";
 import { ACTIVITIES, ITEMS, itemName, TOOLS } from "../names";
-import { blank, PAGE, pageLabel, pretty, queryOf, span, type Filters } from "../life/format";
+import { blank, PAGE, pageLabel, queryOf, span, type Filters } from "../life/format";
 import { byDay, dayLabel, deepText, effectOf, roomOf, storyOf, timeOf, TOLD_KINDS } from "./story";
 import { label, options, say, type Lang } from "../life/words";
 import { ApiError } from "./client";
@@ -467,11 +467,11 @@ export function shownInput(text: string | null): string | null {
 }
 
 function Raw({ record, lang }: { record: ActivityRecord; lang: Lang }) {
-  const parts = [record.input, record.result].filter((x): x is string => !!x && x.trim() !== "" && x.trim() !== "{}").map((x) => pretty(x));
+  const parts = [record.input, record.result].filter((x): x is string => !!x && x.trim() !== "" && x.trim() !== "{}");
   if (!parts.length) return null;
   return (
     <Disclosure label={say("raw", lang)} tone="muted">
-      <CodeBlock code={parts.join("\n\n")} wrap />
+      <JsonBlock parts={parts} />
     </Disclosure>
   );
 }
