@@ -1,0 +1,292 @@
+{
+  "hobbies": [
+    {
+      "id": "knitting",
+      "item": "craft_table",
+      "display": "textile_ladder",
+      "works": [
+        "scarf",
+        "beanie",
+        "mittens",
+        "socks"
+      ],
+      "colours": [
+        "red",
+        "mustard",
+        "green",
+        "navy",
+        "grey",
+        "cream",
+        "plum"
+      ],
+      "said": true
+    },
+    {
+      "id": "sewing",
+      "item": "craft_table",
+      "display": "textile_ladder",
+      "works": [
+        "tote_bag",
+        "cushion_cover",
+        "apron",
+        "pouch"
+      ],
+      "colours": [
+        "red",
+        "mustard",
+        "green",
+        "navy",
+        "grey",
+        "cream",
+        "plum"
+      ],
+      "said": true
+    },
+    {
+      "id": "jewellery",
+      "item": "craft_table",
+      "display": "model_vitrine",
+      "works": [
+        "necklace",
+        "bracelet",
+        "ring",
+        "earrings"
+      ],
+      "colours": [
+        "gold",
+        "silver",
+        "copper"
+      ],
+      "said": false
+    },
+    {
+      "id": "calligraphy",
+      "item": "craft_table",
+      "display": "art_wall",
+      "works": [
+        "verse",
+        "quote",
+        "alphabet",
+        "monogram"
+      ],
+      "colours": [
+        "black",
+        "indigo"
+      ],
+      "said": false
+    },
+    {
+      "id": "origami",
+      "item": "craft_table",
+      "display": "origami_table",
+      "works": [
+        "crane",
+        "frog",
+        "fox",
+        "boat",
+        "star",
+        "flower",
+        "butterfly"
+      ],
+      "colours": [
+        "red",
+        "orange",
+        "yellow",
+        "green",
+        "blue",
+        "purple",
+        "white"
+      ],
+      "said": true
+    },
+    {
+      "id": "pottery",
+      "item": "pottery_wheel",
+      "display": "pottery_shelf",
+      "works": [
+        "vase",
+        "bowl",
+        "cup",
+        "jug",
+        "plate",
+        "teapot"
+      ],
+      "colours": [
+        "white",
+        "blue",
+        "green",
+        "terracotta",
+        "black",
+        "cream"
+      ],
+      "said": true
+    },
+    {
+      "id": "scale_model",
+      "item": "workbench",
+      "display": "model_vitrine",
+      "works": [
+        "ship",
+        "airplane",
+        "car",
+        "castle",
+        "lighthouse"
+      ],
+      "colours": [
+        "red",
+        "orange",
+        "yellow",
+        "green",
+        "teal",
+        "blue",
+        "purple",
+        "pink"
+      ],
+      "said": false
+    },
+    {
+      "id": "wood_carving",
+      "item": "workbench",
+      "display": "pottery_shelf",
+      "works": [
+        "bird",
+        "fish",
+        "bear",
+        "owl",
+        "cat"
+      ],
+      "colours": [
+        "light",
+        "honey",
+        "dark"
+      ],
+      "said": false
+    },
+    {
+      "id": "painting",
+      "item": "easel",
+      "display": "art_wall",
+      "works": [
+        "landscape",
+        "seascape",
+        "still_life",
+        "portrait",
+        "abstract",
+        "cityscape"
+      ],
+      "colours": [
+        "red",
+        "orange",
+        "yellow",
+        "green",
+        "teal",
+        "blue",
+        "purple",
+        "pink"
+      ],
+      "said": false
+    },
+    {
+      "id": "model_train",
+      "item": "train_table",
+      "display": null,
+      "works": [],
+      "colours": [],
+      "said": false
+    },
+    {
+      "id": "jigsaw",
+      "item": "puzzle_table",
+      "display": "art_wall",
+      "works": [
+        "mountains",
+        "harbour",
+        "flowers",
+        "space",
+        "city"
+      ],
+      "colours": [
+        "red",
+        "orange",
+        "yellow",
+        "green",
+        "teal",
+        "blue",
+        "purple",
+        "pink"
+      ],
+      "said": false
+    },
+    {
+      "id": "block_building",
+      "item": "puzzle_table",
+      "display": "model_vitrine",
+      "works": [
+        "house",
+        "tower",
+        "bridge",
+        "robot",
+        "rocket"
+      ],
+      "colours": [
+        "red",
+        "yellow",
+        "blue",
+        "green",
+        "white"
+      ],
+      "said": true
+    },
+    {
+      "id": "juggling",
+      "item": "juggling_spot",
+      "display": null,
+      "works": [],
+      "colours": [],
+      "said": false
+    },
+    {
+      "id": "yoga",
+      "item": "yoga_mat",
+      "display": null,
+      "works": [],
+      "colours": [],
+      "said": false
+    },
+    {
+      "id": "meditation",
+      "item": "meditation_cushion",
+      "display": null,
+      "works": [],
+      "colours": [],
+      "said": false
+    }
+  ],
+  "displays": [
+    {
+      "id": "art_wall",
+      "decor": "hobi tablo duvari",
+      "slots": 8
+    },
+    {
+      "id": "pottery_shelf",
+      "decor": "comlek rafi",
+      "slots": 8
+    },
+    {
+      "id": "model_vitrine",
+      "decor": "maket vitrini",
+      "slots": 6
+    },
+    {
+      "id": "origami_table",
+      "decor": "origami sehpasi",
+      "slots": 6
+    },
+    {
+      "id": "textile_ladder",
+      "decor": "orgu merdiveni",
+      "slots": 4
+    }
+  ]
+}

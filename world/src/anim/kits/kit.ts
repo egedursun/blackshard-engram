@@ -170,14 +170,14 @@ export function bend(f: Frame, joint: Parameters<typeof nudge>[1], x: number, y 
 
 export const LAP = { side: 0.12, up: 0.1, ahead: 0.24 };
 
-export type Seat = { x: number; y: number; heading: number; height: number; back?: number; feet?: number };
+export type Seat = { x: number; y: number; heading: number; height: number; back?: number; feet?: number; spread?: number };
 
 export function seated(seat: Seat, t: number): Frame {
   const p = seatBody(seat.height, seat.back);
   const breath = Math.sin((t / 4.2) * Math.PI * 2);
   nudge(p, "chest", -0.01 * breath);
   const f = frame(seat.x, seat.y, seat.heading, p);
-  f.feet = seatFeet(seat.feet);
+  f.feet = seatFeet(seat.feet, seat.spread);
   const lap = seatHips(seat.height) + DIM.hipHeight + LAP.up;
   f.hands.L = { p: body(f, [LAP.side, lap, LAP.ahead]), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.6, 0, -0.2] };
   f.hands.R = { p: body(f, [-LAP.side, lap, LAP.ahead]), w: 1, elbow: [-0.6, -1, -0.4], wrist: [0.6, 0, 0.2] };

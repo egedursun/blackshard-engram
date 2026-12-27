@@ -39,7 +39,7 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her ik
 | Bar | Arka bar, beş taburelik tezgâh, oturma köşeleri ve bir müzik kutusu |
 | Oyun odası | Retro bir oyun salonu: konsol, bilardo masası, masa tenisi, langırt, dart tahtası, iki oyun makinesi ve tilt |
 | Sinema odası | Projektörlü 5,2 metrelik geniş perde, üç kademede 24 koltuk, ön sırada şezlonglar ve kırmızı bir patlamış mısır arabası |
-| Hobi odası | Dördüncü sırada, şimdilik boş |
+| Hobi odası | El işi masası, çömlek çarkı, maket ve oyma tezgâhı, şövale, model tren masası, yapboz ve blok masası, hokkabazlık sehpası ve yoga matı, meditasyon minderi, bitkiler ve kâğıt fenerle sakin bir köşe; biten işler sanat duvarında, çömlek rafında, vitrinde, origami sehpasında ve örgü merdiveninde durur |
 | Bowling salonu | Güney sırasında, şimdilik boş |
 | Okçuluk alanı | Güney sırasında, şimdilik boş |
 | Sera | Güney sırasında üçgen çatılı cam sera, şimdilik boş |
@@ -70,7 +70,7 @@ Yedi ihtiyaç, her biri kendi hızında zamanla azalır: açlık (doludan boşa 
 
 Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, en düşük ihtiyaçtan başlayarak. Her hızı ve bu eşiği **Ayarlar › İhtiyaçlar**'da değiştirebilirsin (0 kapatır).
 
-Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersizi ya da bir oyalanmayı hemen keser; su içmek, duş, diş fırçalamak ve tuvalet önce biter. Yarım kalan, bir sonraki uyanmada anılır ve engram ona dönüp dönmeyeceğine kendisi karar verir.
+Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersizi ya da bir oyalanmayı hemen keser; su içmek, duş, diş fırçalamak ve tuvalet önce biter. Yarım kalan, bir sonraki işte (bir mesaj, bir uyanma, bir tetikleyici ya da bir robot raporu) bir kez anılır ve engram ona dönüp dönmeyeceğine kendisi karar verir.
 
 ### Oyalanmalar
 
@@ -85,6 +85,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
 - **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
+- **Hobi odası:** el işi masasında örgü, dikiş, takı, kaligrafi ve origami; çarkta çömlek; tezgâhta maket ve ahşap oyma; şövalede resim; model tren; yapboz ve blok; hokkabazlık; sakin köşede yoga ve meditasyon. Her biri 5-15 dakika sürer ve hiçbir ihtiyacı değiştirmez. Model tren, hokkabazlık, yoga ve meditasyon dışındaki her hobi odada biten bir iş bırakır: tablolar, kaligrafiler ve çerçeveli yapbozlar duvara, çömlekler ve oymalar rafa, maketler, blok yapılar ve takılar vitrine, origamiler sehpasına, örgüler ve dikiş işleri merdivene. Her yerin sınırlı yeri vardır; en yeni iş en eskisinin yerini alır. Engram ne yapacağını seçebilir ve işini hatırlar: "Çarkta mavi bir vazo yaptım; şimdi hobi odasındaki rafta duruyor."
 - **Sinema:** film, dizi ya da belgesel; her biri bir televizyon programı kadar sürer. Engram ne izleyeceğini adıyla söyleyebilir ya da tanınmış birini World'e seçtirebilir; dizide en son izlediği bölümden devam eder. Basamakları çıkar, iyi gören bir koltuk seçer, ışıklar kısılır; perdede türün görüntüsü oynar, adı yazılmaz. Boştaki bir robot yanına oturabilir. Patlamış mısır arabasında mısır yapıp yiyebilir de. İzlediğini hatırlar: "Sinemada Breaking Bad'in 2. sezon 3. bölümünü izledim."
 - **Oyun odası:** konsol oyunları, bilardo, dart, langırt, masa tenisi, oyun makineleri ve tilt; her biri 5-15 dakika, öğleden sonra ve akşam, gece hiç. Bilardo, masa tenisi ve langırt için boş bir robot bölmesinden çıkıp oynar; her oyun engramın hatırladığı adil bir sonuçla biter: "Masa tenisinde robotu 11-7 yendim."
 - **Şekerleme:** en yakın kanepede ya da rahat bir koltukta 5-30 dakika; yalnızca istenince.
@@ -181,7 +182,7 @@ Engram yatak odasındaki gardıropta kendisi giyinir. Altı üstten birini (tiş
 - **Müzik çalar.** World serbest lisanslı 175 parça çalar; parçalar uygulamayla bir kez indirilir: salondaki müzik çalar için 20 türde 161 parça ve 14 sakin arka plan parçası. Engram bir tür ya da parça isteyebilir ya da seçimi evrene bırakabilir; dinlediğini hatırlar. Ses çalardan gelir ve duvarların arkasından boğuk duyulur.
 - **Arka plan müziği.** Sessiz bir müzik günün saatini ve mevsimi izler; müzik çaların ve engramın sesinin altında kendini kısar.
 - **Ses kamerayı izler.** Uzaklaştıkça kısılır, ekrandaki yerine göre sağa sola kayar, başka odalardan boğuk gelir. Çeşme, akvaryum ya da buzdolabı gibi sürekli çalan sesler yalnızca kaynağının yakınında duyulur. Arka plan müziği ve oyun panelinin sesleri evin içine yerleştirilmez: kamera nerede olursa olsun aynı düzeyde çalar, müzik oyun sırasında da sürer.
-- **Ses efektleri.** Serbest lisanslı 184 kayıt evi canlandırır: ahşapta, karoda ve halıda ayak sesleri, robotların adımları ve servoları, su, makineler, kapılar, kamerayı izleyen bir oda sesi, terasta günün saatine göre kuşlar ya da cırcır böcekleri ve her hareketin sesi; yere bırakılan bir fincandan her içeceğin hazırlanışına ve giyilen bir kıyafete kadar. Her biri karışımdaki kendi kaydırıcısından çalar. Oyun panelinin kendi sesleri vardır: masa oyunlarında her hamle, bilardo ve bowlingde toplar ve lobutlar.
+- **Ses efektleri.** Serbest lisanslı 191 kayıt evi canlandırır: ahşapta, karoda ve halıda ayak sesleri, robotların adımları ve servoları, su, makineler, kapılar, kamerayı izleyen bir oda sesi, terasta günün saatine göre kuşlar ya da cırcır böcekleri ve her hareketin sesi; yere bırakılan bir fincandan her içeceğin hazırlanışına ve giyilen bir kıyafete kadar. Her biri karışımdaki kendi kaydırıcısından çalar. Oyun panelinin kendi sesleri vardır: masa oyunlarında her hamle, bilardo ve bowlingde toplar ve lobutlar.
 - **Ses karışımı.** **Ayarlar › Görünüm, ses ve dil**'de genel bir düzey, her ses türü için bir kaydırıcı (ses, ayak sesleri, su, makineler, robotlar, ortam, gündelik hayat, müzik ve ortam müziği), arka plan müziği ve pencere arkadayken müziğin sürmesi için anahtarlar bulunur. Bütün evreni susturmak için **Genel ses**'i sıfıra indir. **Bildirim sesleri** panelin kendi seslerini kapatır: bildirimler ve oyun panelindeki hamleler.
 - **Krediler.** Engram World Hakkında her parçayı ve her ses efektini yapanı, lisansı ve kaynağıyla listeler.
 
