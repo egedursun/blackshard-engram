@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { Actor } from "../../src/anim/actor";
-import { CATEGORIES, type Category } from "../../src/audio/rules";
+import { CATEGORIES, HEARING, REACH, type Category } from "../../src/audio/rules";
+import { hearingDistance } from "../../src/audio/mix";
 import { house } from "../../src/house";
 import { doorInfos } from "../../src/scene/building";
 import { SFX_CATALOGUE, SFX_CATEGORIES } from "../../src/sfx/catalogue";
 import { cueSounds, cuesFor, surfaceAt, type Seen } from "../../src/sfx/director";
-import { DOORS, HOUSE_HUM, ITEM_BEDS, OUTDOOR, ROOM_TONES, SFX, STEPS } from "../../src/sfx/rules";
+import { DOORS, HOUSE_HUM, ITEM_BEDS, OUTDOOR, ROOM_TONES, SFX, STEPS, WATCH } from "../../src/sfx/rules";
 import { seenOf } from "../../src/sfx/start";
 import { throwTimes } from "../../src/anim/kits/gameroom/darts";
 import { scriptOf } from "../../src/anim/kits/gameroom/pool";
@@ -281,13 +282,14 @@ describe("doors and ambience", () => {
     expect(r.played().filter((id) => id === DOORS.close)).toHaveLength(1);
   });
 
-  it("starts the house hum, the outside air and the always-running machines, and follows the camera's room", async () => {
+  it("starts the house hum, follows the camera's room, and runs the outside air and the always-running machines only near them", async () => {
     const r = sfxRig("night");
     await warm(r.bank, new Set([HOUSE_HUM.sound, OUTDOOR.air.sound, OUTDOOR.parts.night.sound, OUTDOOR.parts.morning.sound, ...Object.values(ITEM_BEDS).map((b) => b.sound), ...Object.values(ROOM_TONES).map((b) => b.sound)]));
     r.engine.listen(20, 4, 10);
     r.director.frame([], [], 0);
-    const on = r.playing();
-    for (const s of [HOUSE_HUM.sound, OUTDOOR.air.sound, OUTDOOR.parts.night.sound, ...Object.values(ITEM_BEDS).map((b) => b.sound), ROOM_TONES.komuta.sound]) expect(on, s).toContain(s);
+    expect(r.playing()).toContain(HOUSE_HUM.sound);
+    expect(r.playing()).toContain(ROOM_TONES.komuta.sound);
+    for (const s of [OUTDOOR.air.sound, OUTDOOR.parts.night.sound, ...Object.values(ITEM_BEDS).map((b) => b.sound)]) expect(r.playing(), s).not.toContain(s);
     expect(r.director.view().zone).toBe("komuta");
     r.engine.listen(14, 27, 10);
     r.director.frame([], [], 1);
@@ -295,11 +297,55 @@ describe("doors and ambience", () => {
     expect(r.playing()).toContain(ROOM_TONES.banyo.sound);
     r.advance(4000);
     expect(r.playing()).not.toContain(ROOM_TONES.komuta.sound);
-    r.director.setPart("morning");
+    const terrace = house.rooms[OUTDOOR.room];
+    r.engine.listen(terrace.x + terrace.w / 2, terrace.y + terrace.h / 2, 10);
     r.director.frame([], [], 2);
+    expect(r.playing()).toContain(OUTDOOR.air.sound);
+    expect(r.playing()).toContain(OUTDOOR.parts.night.sound);
+    r.director.setPart("morning");
+    r.director.frame([], [], 3);
     expect(r.playing()).toContain(OUTDOOR.parts.morning.sound);
     r.advance(10_000);
     expect(r.playing()).not.toContain(OUTDOOR.parts.night.sound);
+  });
+
+  it("never plays an ambient loop from beyond its reach, starts one only near its source and stops it on the way out", async () => {
+    const r = sfxRig("noon");
+    const beds = house.items.filter((i) => ITEM_BEDS[i.item]);
+    expect(beds.length).toBeGreaterThan(0);
+    await warm(r.bank, new Set([HOUSE_HUM.sound, OUTDOOR.air.sound, OUTDOOR.parts.noon.sound, ...beds.map((i) => ITEM_BEDS[i.item].sound)]));
+    let t = 0;
+    for (const item of beds) {
+      const b = ITEM_BEDS[item.item];
+      const [x0, z0, x1, z1] = item.box;
+      const c = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+      r.engine.listen(c.x + b.reach * REACH.wake + 1, c.z, HEARING.nearWidth);
+      r.director.frame([], [], (t += 1));
+      r.advance(10_000);
+      const far = hearingDistance(r.engine.listenerAt(), c);
+      expect(far).toBeGreaterThan(b.reach);
+      expect(r.director.view().ranged, `${item.id} from ${far.toFixed(1)} m`).not.toContain(b.sound);
+      r.engine.listen(c.x, c.z, HEARING.nearWidth);
+      r.director.frame([], [], (t += 1));
+      expect(r.director.view().ranged, item.id).toContain(b.sound);
+      r.engine.listen(c.x + b.reach * REACH.sleep + 1, c.z, HEARING.nearWidth);
+      r.director.frame([], [], (t += 1));
+      r.advance(10_000);
+      expect(r.director.view().ranged, item.id).not.toContain(b.sound);
+    }
+  });
+
+  it("plays a watched game cue only near its source, spatial and muffled from outside its room", async () => {
+    const r = sfxRig("noon");
+    const alley = house.rooms.bowling;
+    const lane = { x: alley.x + alley.w / 2, z: alley.y + alley.h / 2 };
+    await warm(r.bank, ["bowling-roll"]);
+    r.engine.listen(lane.x + WATCH.reach * REACH.wake + 2, lane.z, HEARING.nearWidth);
+    expect(r.player.once("bowling-roll", lane, 0.3, undefined, undefined, WATCH.reach)).toBe(false);
+    expect(r.played()).not.toContain("bowling-roll");
+    r.engine.listen(lane.x, lane.z, HEARING.nearWidth);
+    expect(r.player.once("bowling-roll", lane, 0.3, undefined, undefined, WATCH.reach)).toBe(true);
+    expect(r.played()).toContain("bowling-roll");
   });
 
   it("lowers its beds under the clone's voice and brings them back after", async () => {

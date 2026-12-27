@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { AudioEngine, type AudioHost } from "../../src/audio/engine";
-import { defaultMix, falloff, hear, readMix, writeMix } from "../../src/audio/mix";
+import { defaultMix, falloff, hear, hearingDistance, readMix, writeMix } from "../../src/audio/mix";
 import { roomOf } from "../../src/audio/rooms";
-import { CATEGORIES, FOCUS, HEARING, MIX, MIX_KEY, OCCLUSION, VOICE } from "../../src/audio/rules";
+import { CATEGORIES, FOCUS, HEARING, MIX, MIX_KEY, OCCLUSION, REACH, VOICE } from "../../src/audio/rules";
 import { FakeContext, MemoryStore, fakeHost, type FakeGain } from "./fake";
 
 const near = { x: 5, z: 16, width: HEARING.nearWidth, room: "salon" };
@@ -38,6 +38,33 @@ describe("distance attenuation", () => {
     expect(right.pan).toBeGreaterThan(0);
     expect(left.pan).toBeLessThan(0);
     expect(Math.abs(right.pan)).toBeLessThanOrEqual(HEARING.panMax);
+  });
+});
+
+describe("ranged ambient loops", () => {
+  const ranged = (reach: number) => ({ floor: 0, cutoff: OCCLUSION.cutoff, reach, walled: true });
+
+  it("plays a looped bed at no level beyond its reach and fades it out smoothly on the way there", () => {
+    const reach = 7;
+    const at = (d: number) => hear(near, { x: near.x + d, z: near.z, room: "salon" }, ranged(reach)).gain;
+    expect(at(0)).toBe(1);
+    const fading = [reach * REACH.fadeFrom, reach * 0.7, reach * 0.9, reach].map(at);
+    for (let i = 1; i < fading.length; i++) expect(fading[i]).toBeLessThan(fading[i - 1]);
+    for (const d of [reach, reach + 0.01, 20, 60]) expect(at(d), `${d} m`).toBe(0);
+    expect(hear({ ...near, width: 80 }, { x: near.x, z: near.z, room: "salon" }, ranged(reach)).gain).toBe(0);
+  });
+
+  it("muffles a looped bed from any other place, the corridor included, while a corridor bed is open in the corridor", () => {
+    const inSalon = hear(near, { x: 7, z: 16, room: null }, ranged(10));
+    expect(inSalon.occluded).toBe(true);
+    expect(inSalon.cutoff).toBe(OCCLUSION.cutoff);
+    const open = hear({ ...near, room: null }, { x: 7, z: 16, room: null }, ranged(10));
+    expect(open.occluded).toBe(false);
+    expect(inSalon.gain).toBeCloseTo(open.gain * OCCLUSION.walled, 6);
+  });
+
+  it("keeps the distance it fades by the same one the engine hears with", () => {
+    expect(hearingDistance(near, { x: near.x + 3, z: near.z })).toBeCloseTo(3, 6);
   });
 });
 

@@ -152,7 +152,7 @@ export class AmbientDirector {
     const media = this.make();
     media.preload = "auto";
     media.src = musicUrl(track);
-    const source = this.engine.source("ambient_music");
+    const source = this.engine.source("ambient_music", { flat: true });
     source.setScale(0, 0);
     source.attach(media);
     source.setScale(this.duck, AMBIENT.fadeInSeconds);

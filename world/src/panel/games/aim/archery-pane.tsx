@@ -19,6 +19,7 @@ import { publishPlaying } from "../skill3d/playing";
 import { ambience, cue, preloadArchery } from "./sounds";
 import { amplitude, makeSway } from "./sway";
 import { ImpactLayer, projectTo, useImpacts, type Impact } from "../skill3d/impact";
+import { HudFrame } from "../skill3d/hud-frame";
 import * as THREE from "three";
 import { windAt } from "./wind";
 import { num, useAimWords, type AimWords } from "./words";
@@ -669,21 +670,6 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
         />
-        <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col items-start gap-1" data-set-chip>
-          <span className={cn(CHIP, "px-2.5 py-1.5 text-xs font-semibold")}>{card.off ? w.shootOff : `${fillIn(w.setN, { n: setNo })} · ${fillIn(w.arrowOf, { n: arrowNo, of: view.arrows })}`}</span>
-          <PushChip push={lastPush} w={w} />
-        </div>
-        <div className="pointer-events-none absolute top-2.5 right-2.5">
-          <WindGauge
-            wind={view.wind}
-            w={w}
-            lang={lang}
-            gauge={gauge}
-            speedText={(el) => {
-              windText.current = el;
-            }}
-          />
-        </div>
         {aiming && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
             <span ref={(el) => {
@@ -692,34 +678,63 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
           </div>
         )}
         <ImpactLayer marks={marks} slots={impacts.slots} />
-        {banner && <Callout text={banner.text} tone={banner.tone} big at="top-1/3" />}
-        {note && <div className="pointer-events-none absolute inset-x-0 top-1/2 mt-8 flex justify-center"><span className={cn(CHIP, "text-warning")}>{note}</span></div>}
-        {aiming && <PowerMeter kind="archery" sweet={[BOW_INPUT.full, 1]} meter={meter} live />}
-        <div data-set-arrows className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-center gap-3">
-          {(["owner", "engram"] as const).map((who) => (
-            <span key={who} className="flex items-center gap-1">
-              <span className={cn("size-2.5", who === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
-              {Array.from({ length: card.off ? 1 : view.arrows }, (_, i) => {
-                const a = setArrows(who)[i];
-                return (
-                  <span key={i} className={cn("min-w-8 px-1.5 py-0.5 text-center font-mono text-sm font-semibold ring-1", a ? (who === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15")}>
-                    {a ? arrowLabel(a) : "·"}
-                  </span>
-                );
-              })}
-            </span>
-          ))}
-          <span className={cn(CHIP, "text-xs")}>
-            {w.setScore} <b className="text-dart-flight tabular-nums">{card.points[0]}</b>–<b className="text-dart-flight-them tabular-nums">{card.points[1]}</b>
-          </span>
-        </div>
-        {!yourTurn && live && game.thinking && !watching && !inFlight && (
-          <div className="pointer-events-none absolute inset-x-0 top-1/2 flex justify-center">
-            <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
-          </div>
-        )}
-        {watching && <SkipButton onSkip={skip} label={fillIn(w.skipLabel, { name })} />}
-        {aiming && !drawing && hint.open && <HintCard kind="archery" onDone={hint.done} />}
+        <HudFrame
+          topLeft={
+            <div className="flex max-w-full min-w-0 flex-col items-start gap-1">
+              <span data-set-chip className={cn(CHIP, "max-w-full min-w-0 px-2.5 py-1.5 text-xs font-semibold")}>
+                <span className="min-w-0 truncate">{card.off ? w.shootOff : `${fillIn(w.setN, { n: setNo })} · ${fillIn(w.arrowOf, { n: arrowNo, of: view.arrows })}`}</span>
+              </span>
+              <PushChip push={lastPush} w={w} />
+            </div>
+          }
+          topRight={
+            <WindGauge
+              wind={view.wind}
+              w={w}
+              lang={lang}
+              gauge={gauge}
+              speedText={(el) => {
+                windText.current = el;
+              }}
+            />
+          }
+          sub={
+            !yourTurn && live && game.thinking && !watching && !inFlight && (
+              <span className={cn(CHIP, "max-w-full min-w-0 text-dart-flight-them")} title={fillIn(w.thinking, { name })}>
+                <span className="min-w-0 truncate">{fillIn(w.thinking, { name })}</span>
+              </span>
+            )
+          }
+          center={
+            <>
+              {banner && <Callout text={banner.text} tone={banner.tone} big />}
+              {note && <span className={cn(CHIP, "max-w-full min-w-0 text-warning")}><span className="min-w-0 truncate">{note}</span></span>}
+              {aiming && !drawing && hint.open && <HintCard kind="archery" onDone={hint.done} />}
+            </>
+          }
+          side={aiming && <PowerMeter kind="archery" sweet={[BOW_INPUT.full, 1]} meter={meter} live />}
+          bottomLeft={
+            <div data-set-arrows className="flex max-w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+              {(["owner", "engram"] as const).map((who) => (
+                <span key={who} className="flex items-center gap-1" title={who === "owner" ? w.you : name}>
+                  <span className={cn("size-2.5", who === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
+                  {Array.from({ length: card.off ? 1 : view.arrows }, (_, i) => {
+                    const a = setArrows(who)[i];
+                    return (
+                      <span key={i} className={cn("min-w-7 px-1 py-0.5 text-center font-mono text-sm font-semibold ring-1", a ? (who === "owner" ? "bg-black/70 text-dart-flight ring-dart-flight/60" : "bg-black/70 text-dart-flight-them ring-dart-flight-them/60") : "bg-black/45 text-white/50 ring-white/15")}>
+                        {a ? arrowLabel(a) : "·"}
+                      </span>
+                    );
+                  })}
+                </span>
+              ))}
+              <span className={cn(CHIP, "text-xs")}>
+                {w.setScore} <b className="text-dart-flight tabular-nums">{card.points[0]}</b>–<b className="text-dart-flight-them tabular-nums">{card.points[1]}</b>
+              </span>
+            </div>
+          }
+          bottomRight={watching && <SkipButton onSkip={skip} label={fillIn(w.skipLabel, { name })} />}
+        />
         <p ref={liveText} aria-live="polite" className="sr-only" />
       </div>
       {over && winner && <p data-result-detail className="text-xs text-muted-foreground">{fillIn(winner === "owner" ? w.wonMatch : w.lostMatch, { name, a: Math.max(card.points[0], card.points[1]), b: Math.min(card.points[0], card.points[1]) })}</p>}

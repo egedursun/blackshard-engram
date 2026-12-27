@@ -26,11 +26,12 @@ type Kits = {
   tableFor?: (s: Spot) => unknown;
   poolPlan?: (board: unknown, tb: unknown) => unknown;
   demoPool?: (started: number, cycle: number, tb: unknown) => unknown;
-  ballsNow?: (plan: unknown, now: number, tb: unknown) => { id: number; x: number; z: number }[];
+  contactsBetween?: (plan: unknown, from: number, to: number, tb: unknown) => { t: number; hit: string; speed: number }[];
   gameLoop?: () => number;
+  laneCues?: (s: Pick<Spot, "id">, st: ItemFx) => { rolling: boolean; fallen: number; big: boolean; sweep: boolean } | null;
 };
 
-const found = import.meta.glob(["../anim/kits/bar/moves.ts", "../anim/kits/bar/common.ts", "../items/drinks.ts", "../anim/kits/music/score.ts", "../anim/kits/gameroom/darts-game.ts", "../anim/kits/gameroom/pool-game.ts", "../anim/kits/gameroom/pool.ts"], { eager: true }) as Record<string, Kits>;
+const found = import.meta.glob(["../anim/kits/bar/moves.ts", "../anim/kits/bar/common.ts", "../items/drinks.ts", "../anim/kits/music/score.ts", "../anim/kits/gameroom/darts-game.ts", "../anim/kits/gameroom/pool-game.ts", "../anim/kits/gameroom/pool.ts", "../anim/kits/bowling/fx.ts"], { eager: true }) as Record<string, Kits>;
 
 const kits: Kits = Object.assign({}, ...Object.values(found));
 
@@ -218,25 +219,40 @@ const darts: Watcher = (s, fx, past) => {
   return { read, hits };
 };
 
+const contactGain = (base: number, speed: number) => base * Math.min(1, Math.sqrt(Math.max(0, speed) / WATCH.full));
+
 const pool: Watcher = (s, fx, past) => {
   const tb = kits.tableFor!(s);
   const st = fx as ItemFx & { board?: unknown; started?: number };
   const plan = kits.poolPlan!(st.board, tb) ?? (fx.phase === "loop" ? kits.demoPool!(st.started ?? 0, fx.cycle, tb) : null);
   if (!plan) return { read: [], hits: [] };
   const now = (st.started ?? 0) + (fx.phase === "enter" ? fx.t : POOL.enter + fx.cycle * kits.gameLoop!() + fx.t);
-  const read = kits
-    .ballsNow!(plan, now, tb)
-    .slice()
-    .sort((a, b) => a.id - b.id)
-    .map((b) => [b.x, b.z, b.id]);
-  const [prev, before] = past;
-  const at = (rows: number[][] | undefined, id: number) => rows?.find((r) => r[2] === id);
-  const hits = prev && before ? read.flatMap((b) => (moved(b, at(prev, b[2])) && !moved(at(prev, b[2]), at(before, b[2])) ? [b[2] === 0 ? WATCH.cue : WATCH.clack] : [])) : [];
+  const before = past[0]?.[0]?.[0];
+  const read = [[now]];
+  if (before === undefined || now <= before || now - before > WATCH.span) return { read, hits: [] };
+  const hits = kits.contactsBetween!(plan, before, now, tb).flatMap((c) => {
+    const cue = c.hit === "cue" ? WATCH.cue : c.hit === "ball" ? WATCH.clack : null;
+    return cue ? [{ sounds: cue.sounds, gain: contactGain(cue.gain, c.speed) }] : [];
+  });
+  return { read, hits };
+};
+
+const bowling: Watcher = (s, fx, past) => {
+  const c = kits.laneCues!(s, fx);
+  if (!c) return { read: [], hits: [] };
+  const read = [[c.rolling ? 1 : 0, c.fallen, c.big ? 1 : 0, c.sweep ? 1 : 0]];
+  const prev = past[0]?.[0];
+  if (!prev) return { read, hits: [] };
+  const hits: { sounds: string[]; gain: number }[] = [];
+  if (read[0][0] === 1 && prev[0] === 0) hits.push(WATCH.bowlRoll);
+  if (read[0][1] > 0 && prev[1] === 0) hits.push(c.big ? WATCH.bowlStrike : WATCH.bowlPins);
+  if (read[0][3] === 1 && prev[3] === 0) hits.push(WATCH.bowlSweep);
   return { read, hits };
 };
 
 export function watcherFor(move: string | null): Watcher | null {
   if (move === "darts_game" && kits.gameDarts) return darts;
-  if (move === "pool_game" && kits.tableFor && kits.poolPlan && kits.demoPool && kits.ballsNow && kits.gameLoop) return pool;
+  if (move === "bowling_game" && kits.laneCues) return bowling;
+  if (move === "pool_game" && kits.tableFor && kits.poolPlan && kits.demoPool && kits.contactsBetween && kits.gameLoop) return pool;
   return null;
 }

@@ -32,7 +32,9 @@ const G = POOL_GAME;
 
 type At = { id: number; x: number; z: number };
 
-type Shot = { engram: boolean; at: number; d2: Vec2; fps: number; frames: At[][] };
+export type Contact = { t: number; hit: string; speed: number };
+
+type Shot = { engram: boolean; at: number; d2: Vec2; fps: number; frames: At[][]; hits: Contact[] };
 
 export type PoolPlan = { balls: At[]; shot: Shot | null };
 
@@ -60,7 +62,7 @@ export function poolPlan(board: Staged | null | undefined, tb: Pick<Table, "L">)
     const dx = Math.cos(a) * sx;
     const dz = Math.sin(a) * sz;
     const n = Math.hypot(dx, dz) || 1;
-    shot = { engram: s.engram, at: s.at / 1000 + (board.shift ?? 0), d2: [dx / n, dz / n], fps: s.fps, frames: s.frames.map(flat) };
+    shot = { engram: s.engram, at: s.at / 1000 + (board.shift ?? 0), d2: [dx / n, dz / n], fps: s.fps, frames: s.frames.map(flat), hits: s.hits.map((h) => ({ t: h.t_ms / 1000, hit: h.hit, speed: h.speed_mms / 1000 })) };
   }
   return { balls: stage.balls.map(([id, x, y]) => at(id, x, y)), shot };
 }
@@ -68,7 +70,7 @@ export function poolPlan(board: Staged | null | undefined, tb: Pick<Table, "L">)
 export function demoPool(started: number, cycle: number, tb: Pick<Table, "L">): PoolPlan {
   const sc = scriptOf(tb.L, "alone");
   const balls = sc.starts[0].map(([x, z], id) => ({ id, x, z }));
-  return { balls, shot: { engram: true, at: started + POOL.enter + cycle * gameLoop(), d2: sc.dirs[0], fps: 30, frames: [balls] } };
+  return { balls, shot: { engram: true, at: started + POOL.enter + cycle * gameLoop(), d2: sc.dirs[0], fps: 30, frames: [balls], hits: [] } };
 }
 
 function cueOf(balls: At[]): At | undefined {
@@ -180,15 +182,26 @@ export function gameLoop(): number {
 function demoLoop(tb: Table): number {
   const sc = scriptOf(tb.L, "alone");
   const balls = sc.starts[0].map(([x, z], id) => ({ id, x, z }));
-  const o = outOf(tb, { engram: true, at: 0, d2: sc.dirs[0], fps: 30, frames: [balls] });
+  const o = outOf(tb, { engram: true, at: 0, d2: sc.dirs[0], fps: 30, frames: [balls], hits: [] });
   const walk = o ? o.walk : 0;
   return 2 * walk + POOL.slotMarks[10] - POOL.slotMarks[1] + POOL.home;
+}
+
+function strikeOf(shot: Shot, tb: Table): number {
+  return shot.engram ? (outOf(tb, shot)?.strike ?? shot.at) : shot.at;
+}
+
+export function contactsBetween(plan: PoolPlan, from: number, to: number, tb: Table): Contact[] {
+  const shot = plan.shot;
+  if (!shot || !shot.hits.length || to <= from) return [];
+  const strike = strikeOf(shot, tb);
+  return shot.hits.filter((h) => strike + h.t > from && strike + h.t <= to);
 }
 
 export function ballsNow(plan: PoolPlan, now: number, tb: Table): At[] {
   const shot = plan.shot;
   if (!shot) return plan.balls;
-  const strike = shot.engram ? (outOf(tb, shot)?.strike ?? shot.at) : shot.at;
+  const strike = strikeOf(shot, tb);
   const u = now - strike;
   if (u < 0) return shot.frames[0];
   const i = Math.floor(u * shot.fps);
@@ -276,7 +289,7 @@ function demoOut(): Out | null {
   const tb = tableFor(s);
   const sc = scriptOf(tb.L, "alone");
   const balls = sc.starts[0].map(([x, z], id) => ({ id, x, z }));
-  return outOf(tb, { engram: true, at: 0, d2: sc.dirs[0], fps: 30, frames: [balls] });
+  return outOf(tb, { engram: true, at: 0, d2: sc.dirs[0], fps: 30, frames: [balls], hits: [] });
 }
 
 export function gameWalking(loopT: number): boolean {
@@ -291,7 +304,7 @@ export function gameSighting(loopT: number): boolean {
   const tb = tableFor(s);
   const sc = scriptOf(tb.L, "alone");
   const balls = sc.starts[0].map(([x, z], id) => ({ id, x, z }));
-  const o = outOf(tb, { engram: true, at: 0, d2: sc.dirs[0], fps: 30, frames: [balls] });
+  const o = outOf(tb, { engram: true, at: 0, d2: sc.dirs[0], fps: 30, frames: [balls], hits: [] });
   if (!o) return false;
   const u = POOL.slotMarks[1] + loopT - o.walk;
   return u >= POOL.slotMarks[1] && u < POOL.slotMarks[10];
