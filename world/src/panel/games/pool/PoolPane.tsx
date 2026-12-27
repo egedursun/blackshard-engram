@@ -348,7 +348,7 @@ export default function PoolPane({ game, view, name }: Props) {
     onRelease: (_now, held) => {
       stopHold();
       const p = powerOf(keyDraw(held));
-      if (p >= POWER.min) shoot(p);
+      if (p >= POWER.min && held >= POWER.hold) shoot(p);
       else cancelStroke();
     },
     onCancel: () => {
@@ -400,6 +400,7 @@ export default function PoolPane({ game, view, name }: Props) {
     if (mode === "top" && !(hand && s.nearCue(nx, ny))) {
       topAim.current = true;
       from.current = aim.current;
+      pointTo(nx, ny);
       drag.current.start(e.clientX, e.clientY, "hold");
       charge.start();
       return;

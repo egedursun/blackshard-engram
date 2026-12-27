@@ -112,7 +112,7 @@ export const REST = {
 };
 
 
-export const POWER = { lock: 8, pxFull: 170, maxDraw: 0.3, keyFill: 1.1, min: 0.04, warn: 0.6, sweet: [0.15, 0.6] as [number, number] };
+export const POWER = { lock: 8, pxFull: 170, maxDraw: 0.3, keyFill: 1.1, min: 0.04, hold: 0.25, warn: 0.6, sweet: [0.15, 0.6] as [number, number] };
 
 export const AIM = { drag: 0.25, fine: 0.02, key: 0.5, keyFine: 0.05, spinStep: 0.1, zoom: 0.0015 };
 

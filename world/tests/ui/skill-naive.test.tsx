@@ -155,7 +155,13 @@ describe("a first-time bowler who holds Roll longer for a faster ball", () => {
 describe("hold and release, the same gesture in every skill game", () => {
   it("strikes in pool when the left button is held still on the table and released, with the power of the hold", async () => {
     const { games, pad } = await open({ game: base({ pool: breakRack() }), offer: null });
-    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(500);
+    fireEvent.pointerDown(hit(pad), { ...px(0.3, 0.3), buttons: 1 });
+    clock.mockReturnValue(600);
+    fireEvent.pointerUp(pad, px(0.3, 0.3));
+    await settle(1);
+    expect(games.move, "a quick click never strikes").not.toHaveBeenCalled();
+    clock.mockReturnValue(1000);
     fireEvent.pointerDown(hit(pad), { ...px(0.3, 0.3), buttons: 1 });
     clock.mockReturnValue(1600);
     fireEvent.pointerUp(pad, px(0.3, 0.3));

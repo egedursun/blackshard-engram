@@ -233,7 +233,7 @@ export default function BowlingPane({ game, view, name }: Props) {
       stopHold();
       setCharging(false);
       setMeter(0);
-      shoot(meterAt(held));
+      if (held >= THROW.hold) shoot(meterAt(held));
     },
     onCancel: () => {
       stopHold();
