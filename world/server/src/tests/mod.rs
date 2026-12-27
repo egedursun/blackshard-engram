@@ -24,6 +24,7 @@ mod made;
 mod media;
 mod minigames;
 mod mirror;
+mod music;
 mod parity;
 mod perf;
 mod protocol;
