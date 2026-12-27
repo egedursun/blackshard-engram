@@ -75,6 +75,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                             }
                         },
                         GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
+                        crate::rules::hobby::WORK_KEY: { "type": "string", "enum": crate::hobby::all_works(), "description": crate::hobby::works_hint(lang) },
                         TRACK_KEY: { "type": "string", "description": music_catalogue(lang) }
                     },
                     "required": ["type"]
@@ -201,6 +202,11 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         };
         let variant = if name == life::MUSIC {
             music_variant(item)?
+        } else if crate::hobby::makes(name) {
+            match item.get(crate::rules::hobby::WORK_KEY) {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(v.as_str().and_then(|w| crate::hobby::work_id(name, w)).ok_or(Code::LiveBadInput)?),
+            }
         } else {
             match item.get("channel") {
                 Some(v) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
@@ -522,6 +528,7 @@ impl App {
                     LifeWrite::Screening(w) => crate::cinema::save(&tx, world, w),
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
                     LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
+                    LifeWrite::Work(work) => crate::hobby::save(&tx, world, work),
                     LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
                 }?;
             }
@@ -560,10 +567,11 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf, worked, watched) = {
+        let (settings, stored, drinks, shelf, worked, watched, works) = {
             let db = self.db();
             let shelf = crate::books::load(&db, world).unwrap_or_default();
             let watched = crate::cinema::load(&db, world).unwrap_or_default();
+            let works = crate::hobby::load(&db, world).unwrap_or_default();
             let worked = crate::chores::load(&db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
             let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
@@ -580,7 +588,7 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf, worked, watched)
+            (settings, stored, drinks, shelf, worked, watched, works)
         };
         let ids = Arc::clone(&self.life_ids);
         let bearded = self.bearded(world);
@@ -592,6 +600,7 @@ impl App {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
                 st.life_books(shelf);
+                st.life_works(works);
                 st.life_screenings(watched);
                 st.life_chores(worked);
             }
@@ -729,7 +738,7 @@ impl App {
     }
 
     pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> (NoteLines, crate::note::Told) {
-        if matches!(kind, JobKind::Summary | JobKind::Helper) {
+        if !crate::note::wants_note(kind) {
             return (NoteLines::default(), crate::note::Told::default());
         }
         let (values, awaited) = {
@@ -758,15 +767,9 @@ impl App {
         let interrupted = untold.iter().rev().find(|d| d.cut_by.as_deref() == Some(job_id)).map(told_of).or(awaited);
         let since: Vec<Told> = untold.iter().filter(|d| d.cut_by.as_deref() != Some(job_id)).map(told_of).collect();
         let ids: Vec<i64> = untold.iter().map(|d| d.id).collect();
-        let (leftovers, left_ids) = if kind == JobKind::Wake {
-            let found = activity::leftovers(&db, world).unwrap_or_default();
-            (
-                found.iter().map(told_of).collect::<Vec<Told>>(),
-                found.iter().map(|d| d.id).collect::<Vec<i64>>(),
-            )
-        } else {
-            (Vec::new(), Vec::new())
-        };
+        let found = activity::leftovers(&db, world).unwrap_or_default();
+        let leftovers: Vec<Told> = found.iter().map(told_of).collect();
+        let left_ids: Vec<i64> = found.iter().map(|d| d.id).collect();
         drop(db);
         let lines = life::note_lines(
             &NoteFacts {
@@ -1374,7 +1377,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            82
+            97
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

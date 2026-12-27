@@ -185,6 +185,7 @@ const beeps = every(pick("console-beep", 3), [4, 9], 0.2, 1.5);
 const papers = every("paper", [4, 7], 0.3, 1.2);
 const holo = bed("hologram-hum", 0.18, ["enter", "loop", "exit"], 1.2);
 const tapPhone = every("button", [1.6, 3.4], 0.14, 0.6);
+const deskSit = once("chair-sit", "enter", 1.9, 0.3);
 
 export const MOVE_CUES: Record<string, Cue[]> = {
   stretch: [once("cloth", "enter", 0.3, 0.25)],
@@ -271,6 +272,20 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   robot_dock_in: [once("robot-dock", "loop", 1.8, 0.38)],
   robot_lift_up: [once("robot-lift", "loop", 0, 0.34)],
   robot_lift_down: [once("robot-lift", "loop", 0, 0.34)],
+  knitting: [deskSit, every("knitting", [2.2, 4.2], 0.2, 1), rise],
+  sewing: [deskSit, every("cloth", [4, 7], 0.2, 1.5), rise],
+  jewellery: [deskSit, every("nail-clip", [5, 9], 0.14, 2), every("checker-place", [6, 11], 0.12, 4), rise],
+  calligraphy: [deskSit, every("makeup-brush", [3, 5], 0.18, 1), every("paper", [12, 18], 0.16, 6), rise],
+  origami: [deskSit, every(["paper", "paper-out"], [2.6, 4.6], 0.2, 0.8), rise],
+  pottery: [once("chair-sit", "enter", 2.6, 0.3), bed("pottery-wheel-loop", 0.18, ["loop"], 1.2), every("sponge-scrub", [10, 16], 0.12, 7), rise],
+  scale_model: [deskSit, every("checker-place", [3, 6], 0.16, 1.2), every("polish-bottle", [14, 22], 0.12, 7), rise],
+  wood_carving: [deskSit, every("whittle", [1.8, 3.4], 0.2, 0.8), rise],
+  painting: [every("makeup-brush", [2, 4], 0.18, 0.8)],
+  model_train: [bed("toy-train-loop", 0.16, ["loop"], 1), every("switch-click", [20, 30], 0.18, 2)],
+  jigsaw: [deskSit, every("checker-place", [2.6, 5], 0.18, 1), every("puzzle", [10, 15], 0.14, 4), rise],
+  block_building: [deskSit, every("chess-piece", [2.2, 4.4], 0.18, 1), rise],
+  juggling: [every("ball-catch", [0.3, 0.36], 0.12, 0.5)],
+  meditation: [once("cushion-sit", "enter", 1.6, 0.3), once("singing-bowl", "loop", 0.4, 0.16), rise],
 };
 
 export const FOOD = {
@@ -440,4 +455,5 @@ export const SILENT = [
   "water_wall",
   "showcase",
   "sculpture",
+  "yoga",
 ];

@@ -1,5 +1,6 @@
 import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
+import { HOBBY_DOING } from "../names";
 import { mealOfInput } from "../items/meals";
 import { snackOf, type Snack } from "../items/snacks";
 import wardrobe from "../protocol/wardrobe.json";
@@ -265,6 +266,21 @@ const LIFE_LINES: Record<string, Name> = {
   popcorn: { tr: "Sinemada patlamış mısır yapıp yedi", en: "Made popcorn in the cinema and ate it" },
   arcade: { tr: "Arcade makinesinde oynadı", en: "Played the arcade cabinet" },
   pinball: { tr: "Pinball oynadı", en: "Played pinball" },
+  knitting: { tr: "Örgü ördü", en: "Knitted" },
+  sewing: { tr: "Dikiş dikti", en: "Sewed" },
+  jewellery: { tr: "Takı yaptı", en: "Made jewellery" },
+  calligraphy: { tr: "Kaligrafi yaptı", en: "Did calligraphy" },
+  origami: { tr: "Origami katladı", en: "Folded origami" },
+  pottery: { tr: "Çarkta çömlek yaptı", en: "Threw a pot on the wheel" },
+  scale_model: { tr: "Maket yaptı", en: "Built a scale model" },
+  wood_carving: { tr: "Ahşap oydu", en: "Carved wood" },
+  painting: { tr: "Şövalede resim yaptı", en: "Painted at the easel" },
+  model_train: { tr: "Model treni çalıştırdı", en: "Ran the model train" },
+  jigsaw: { tr: "Yapboz yaptı", en: "Did a jigsaw" },
+  block_building: { tr: "Bloklarla yapı kurdu", en: "Built with blocks" },
+  juggling: { tr: "Hokkabazlık yaptı", en: "Juggled" },
+  yoga: { tr: "Yoga yaptı", en: "Did yoga" },
+  meditation: { tr: "Meditasyon yaptı", en: "Meditated" },
   darts: { tr: "Dart attı", en: "Threw darts" },
   pool: { tr: "Bilardo oynadı", en: "Played pool" },
   table_tennis: { tr: "Masa tenisi oynadı", en: "Played table tennis" },
@@ -383,6 +399,7 @@ const LIFE_NOW: Record<string, Name> = {
   popcorn: { tr: "Sinemada patlamış mısır yapıp yiyor", en: "Making popcorn in the cinema and eating it" },
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
+  ...HOBBY_DOING,
   darts: { tr: "Dart atıyor", en: "Throwing darts" },
   pool: { tr: "Bilardo oynuyor", en: "Playing pool" },
   table_tennis: { tr: "Masa tenisi oynuyor", en: "Playing table tennis" },
