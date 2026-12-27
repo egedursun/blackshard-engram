@@ -36,6 +36,8 @@ export const NEGLECT = {
   lumps: [3, 6, 9],
   lift: 0.004,
   glassH: 2.5,
+  fade: 1,
+  fadeReduced: 0.25,
 };
 
 export type Stages = Record<string, number>;
@@ -70,7 +72,7 @@ function rng(seed: number): () => number {
   };
 }
 
-type Piece = { geo: THREE.BufferGeometry; color: THREE.Color; m: THREE.Matrix4 };
+export type Piece = { geo: THREE.BufferGeometry; color: THREE.Color; m: THREE.Matrix4 };
 
 class Pieces {
   list: Piece[] = [];
@@ -82,21 +84,48 @@ class Pieces {
     const own = new THREE.Matrix4().compose(new THREE.Vector3(...local), new THREE.Quaternion().setFromEuler(rot), scale);
     this.list.push({ geo, color: new THREE.Color(color), m: base.multiply(own) });
   }
-  build(): THREE.BufferGeometry | null {
-    if (!this.list.length) return null;
-    const parts = this.list.map(({ geo, color, m }) => {
-      const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(m);
-      g.deleteAttribute("uv");
-      const n = g.getAttribute("position").count;
-      const c = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) c.set([color.r, color.g, color.b], i * 3);
-      g.setAttribute("color", new THREE.BufferAttribute(c, 3));
-      return g;
-    });
-    const out = mergeGeometries(parts, false);
-    for (const g of parts) g.dispose();
-    return out;
+}
+
+export function buildPieces(list: Piece[]): THREE.BufferGeometry | null {
+  if (!list.length) return null;
+  const parts = list.map(({ geo, color, m }) => {
+    const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(m);
+    g.deleteAttribute("uv");
+    const n = g.getAttribute("position").count;
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.set([color.r, color.g, color.b], i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    return g;
+  });
+  const out = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return out;
+}
+
+function keyOf(p: Piece): string {
+  let k = `${p.geo.id}:${p.color.getHexString()}`;
+  for (const e of p.m.elements) k += `:${Math.round(e * 1e5)}`;
+  return k;
+}
+
+export type PieceDiff = { kept: Piece[]; incoming: Piece[]; outgoing: Piece[] };
+
+export function diffPieces(was: Piece[], next: Piece[]): PieceDiff {
+  const left = new Map<string, Piece[]>();
+  for (const p of was) {
+    const k = keyOf(p);
+    const at = left.get(k);
+    if (at) at.push(p);
+    else left.set(k, [p]);
   }
+  const kept: Piece[] = [];
+  const incoming: Piece[] = [];
+  for (const p of next) {
+    const match = left.get(keyOf(p))?.pop();
+    (match ? kept : incoming).push(p);
+  }
+  const outgoing = [...left.values()].flat();
+  return { kept, incoming, outgoing };
 }
 
 export const NEGLECT_GEO = {
@@ -125,6 +154,7 @@ export const NEGLECT_GEO = {
   quad: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   bag: new THREE.BoxGeometry(1.8, 1.8, 1.8),
   fold: new THREE.BoxGeometry(2, 1, 1),
+  pane: new THREE.PlaneGeometry(1, 1),
 };
 
 const T = TONES.chores;
@@ -333,17 +363,19 @@ function mist(out: Pieces, stage: number): void {
   if (!b) return;
   const x = b[2] + 0.012;
   const len = b[3] - b[1];
-  out.add(new THREE.PlaneGeometry(1, 1), T.mist, new THREE.Vector3(x, NEGLECT.glassH / 2 + 0.05, (b[1] + b[3]) / 2), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(len, NEGLECT.glassH, 1));
+  out.add(NEGLECT_GEO.pane, T.mist, new THREE.Vector3(x, NEGLECT.glassH / 2 + 0.05, (b[1] + b[3]) / 2), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(len, NEGLECT.glassH, 1));
   const r = rng(101);
   for (let k = 0; k < NEGLECT.drips[stage - 1]; k++) {
     const h = 0.3 + r() * 0.9;
-    out.add(new THREE.PlaneGeometry(1, 1), T.mist, new THREE.Vector3(x + 0.002, 0.2 + r() * 1.2 + h / 2, b[1] + 0.2 + r() * (len - 0.4)), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(0.02, h, 1));
+    out.add(NEGLECT_GEO.pane, T.mist, new THREE.Vector3(x + 0.002, 0.2 + r() * 1.2 + h / 2, b[1] + 0.2 + r() * (len - 0.4)), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(0.02, h, 1));
   }
 }
 
+export type NeglectParts = { solid: Piece[]; film: Piece[]; glass: Piece[]; dust: number; mist: number };
+
 export type NeglectBuild = { solid: THREE.BufferGeometry | null; film: THREE.BufferGeometry | null; glass: THREE.BufferGeometry | null; dust: number; mist: number };
 
-export function neglectGeometry(s: Stages): NeglectBuild {
+export function neglectPieces(s: Stages): NeglectParts {
   const solid = new Pieces();
   const film = new Pieces();
   const glass = new Pieces();
@@ -361,23 +393,52 @@ export function neglectGeometry(s: Stages): NeglectBuild {
     dustFilm(film);
   }
   if (s.windows) mist(glass, s.windows);
-  return { solid: solid.build(), film: film.build(), glass: glass.build(), dust: s.dust ? NEGLECT.dust[s.dust - 1] : 0, mist: s.windows ? NEGLECT.mist[s.windows - 1] : 0 };
+  return { solid: solid.list, film: film.list, glass: glass.list, dust: s.dust ? NEGLECT.dust[s.dust - 1] : 0, mist: s.windows ? NEGLECT.mist[s.windows - 1] : 0 };
+}
+
+export function neglectGeometry(s: Stages): NeglectBuild {
+  const p = neglectPieces(s);
+  return { solid: buildPieces(p.solid), film: buildPieces(p.film), glass: buildPieces(p.glass), dust: p.dust, mist: p.mist };
+}
+
+type Tween = { mesh: THREE.Mesh; from: number; to: number };
+
+function materialOf(mesh: THREE.Mesh): THREE.MeshStandardMaterial {
+  return mesh.material as THREE.MeshStandardMaterial;
+}
+
+function place(mesh: THREE.Mesh, geo: THREE.BufferGeometry | null): void {
+  mesh.geometry.dispose();
+  mesh.geometry = geo ?? new THREE.BufferGeometry();
+  mesh.visible = !!geo;
 }
 
 export class NeglectLayer {
   group = new THREE.Group();
   private chores: ChoreView[] = [];
   private shown: Stages = {};
+  private parts: NeglectParts = neglectPieces({});
   private solid = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
   private film = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, depthWrite: false }));
   private glass = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  private fadeIn = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 0 }));
+  private fadeOut = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true }));
+  private fadeGlass = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }));
+  private tweens: Tween[] = [];
+  private stale: THREE.Mesh[] = [];
+  private t = 1;
+  private readonly duration: number;
 
-  constructor() {
+  constructor(options: { reducedMotion?: boolean } = {}) {
+    this.duration = options.reducedMotion ? NEGLECT.fadeReduced : NEGLECT.fade;
     this.group.name = "neglect";
     for (const [m, name] of [
       [this.solid, "neglect.solid"],
       [this.film, "neglect.film"],
       [this.glass, "neglect.glass"],
+      [this.fadeIn, "neglect.fade.in"],
+      [this.fadeOut, "neglect.fade.out"],
+      [this.fadeGlass, "neglect.fade.glass"],
     ] as [THREE.Mesh, string][]) {
       m.name = name;
       m.visible = false;
@@ -386,31 +447,101 @@ export class NeglectLayer {
     }
   }
 
-  set(chores: ChoreView[], now: number): boolean {
+  set(chores: ChoreView[], now: number, instant = false): boolean {
     this.chores = chores;
-    return this.tick(now);
+    return this.tick(now, instant);
   }
 
-  tick(now: number): boolean {
+  tick(now: number, instant = false): boolean {
     const next = stagesAt(this.chores, now);
     if (sameStages(next, this.shown)) return false;
+    this.finish();
+    const was = this.parts;
     this.shown = next;
-    const b = neglectGeometry(next);
-    for (const [mesh, geo] of [
-      [this.solid, b.solid],
-      [this.film, b.film],
-      [this.glass, b.glass],
-    ] as [THREE.Mesh, THREE.BufferGeometry | null][]) {
-      mesh.geometry.dispose();
-      mesh.geometry = geo ?? new THREE.BufferGeometry();
-      mesh.visible = !!geo;
+    this.parts = neglectPieces(next);
+    if (instant) this.snap();
+    else this.begin(was, this.parts);
+    return true;
+  }
+
+  get fading(): boolean {
+    return this.t < 1;
+  }
+
+  step(dt: number): boolean {
+    if (this.t >= 1) return false;
+    const t = this.t + dt / this.duration;
+    if (t >= 1) {
+      this.finish();
+      return true;
     }
-    (this.film.material as THREE.MeshStandardMaterial).opacity = b.dust;
-    (this.glass.material as THREE.MeshStandardMaterial).opacity = b.mist;
+    this.t = t;
+    const e = this.t * this.t * (3 - 2 * this.t);
+    for (let i = 0; i < this.tweens.length; i++) {
+      const w = this.tweens[i];
+      materialOf(w.mesh).opacity = w.from + (w.to - w.from) * e;
+    }
     return true;
   }
 
   stages(): Stages {
     return { ...this.shown };
+  }
+
+  private snap(): void {
+    place(this.solid, buildPieces(this.parts.solid));
+    place(this.film, buildPieces(this.parts.film));
+    place(this.glass, buildPieces(this.parts.glass));
+    materialOf(this.film).opacity = this.parts.dust;
+    materialOf(this.glass).opacity = this.parts.mist;
+  }
+
+  private begin(was: NeglectParts, next: NeglectParts): void {
+    this.tweens = [];
+    this.stale = [];
+    const solid = diffPieces(was.solid, next.solid);
+    if (solid.incoming.length || solid.outgoing.length) {
+      place(this.solid, buildPieces(solid.kept));
+      if (solid.incoming.length) this.stale.push(this.solid);
+      this.fade(this.fadeIn, solid.incoming, 0, 1);
+      this.fade(this.fadeOut, solid.outgoing, 1, 0);
+    }
+    const film = diffPieces(was.film, next.film);
+    if (film.incoming.length || film.outgoing.length) {
+      place(this.film, buildPieces(next.film.length ? next.film : was.film));
+      if (!next.film.length) this.stale.push(this.film);
+    }
+    this.tweens.push({ mesh: this.film, from: was.dust, to: next.dust });
+    const glass = diffPieces(was.glass, next.glass);
+    if (glass.incoming.length || glass.outgoing.length) {
+      if (!glass.kept.length) {
+        place(this.glass, buildPieces(next.glass.length ? next.glass : was.glass));
+        if (!next.glass.length) this.stale.push(this.glass);
+      } else {
+        place(this.glass, buildPieces(glass.kept));
+        if (glass.incoming.length) {
+          this.stale.push(this.glass);
+          this.fade(this.fadeGlass, glass.incoming, 0, next.mist);
+        } else this.fade(this.fadeGlass, glass.outgoing, was.mist, 0);
+      }
+    }
+    this.tweens.push({ mesh: this.glass, from: was.mist, to: next.mist });
+    this.t = 0;
+    this.step(0);
+  }
+
+  private fade(mesh: THREE.Mesh, pieces: Piece[], from: number, to: number): void {
+    place(mesh, buildPieces(pieces));
+    if (pieces.length) this.tweens.push({ mesh, from, to });
+  }
+
+  private finish(): void {
+    if (this.t >= 1) return;
+    this.t = 1;
+    for (const w of this.tweens) materialOf(w.mesh).opacity = w.to;
+    for (const m of this.stale) place(m, buildPieces(m === this.solid ? this.parts.solid : m === this.film ? this.parts.film : this.parts.glass));
+    for (const m of [this.fadeIn, this.fadeOut, this.fadeGlass]) if (m.visible) place(m, null);
+    this.tweens = [];
+    this.stale = [];
   }
 }

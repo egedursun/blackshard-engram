@@ -479,6 +479,7 @@ impl App {
                     LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
                     LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
+                    LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
                     LifeWrite::Chore(_) | LifeWrite::Worked { .. } => Ok(()),
                 }?;
             }
@@ -820,7 +821,9 @@ impl App {
                 .iter()
                 .filter_map(|k| {
                     let work = st.chore_work(k.name);
-                    st.robot_chore(*k, now, hold, out).map(|_| (k.name, work))
+                    let aid = st.robot_chore(*k, now, hold, out)?;
+                    st.errand_by(&aid, &job.id, source, out);
+                    Some((k.name, work))
                 })
                 .collect();
             Ok((o, s, c, st.life_values(now), sent))

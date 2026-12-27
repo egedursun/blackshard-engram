@@ -19,6 +19,7 @@ import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { ApiError } from "./client";
 import { EngramAvatar } from "../ui/engram-avatar";
+import { JsonText } from "../ui/json-view";
 import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram, avatarSeed } from "./engram";
 import { say, t, type Key } from "./strings";
@@ -210,7 +211,9 @@ export function SecretCard({ secret, renewed = false }: { secret: ConnectionSecr
       </p>
       <Disclosure label={tr("configShow")} tone="muted">
         <pre data-config-preview data-selectable aria-label={tr("configPreview")} className="overflow-x-auto rounded-xl bg-background/60 px-3.5 py-3 font-mono text-[11.5px] leading-[1.6] text-foreground/90 ring-1 ring-inset ring-border/60 scrollbar-thin">
-          <code>{preview}</code>
+          <code>
+            <JsonText text={preview} />
+          </code>
         </pre>
       </Disclosure>
       <Disclosure label={tr("formTitle")} tone="muted">
