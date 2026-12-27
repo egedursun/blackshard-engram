@@ -12,6 +12,11 @@ pub const SCHEMA_WORK: &str = "
 ALTER TABLE chores ADD COLUMN worked_ms INTEGER NOT NULL DEFAULT 0;
 ";
 
+pub const SCHEMA_BEGAN: &str = "
+ALTER TABLE chores ADD COLUMN began_tally INTEGER;
+ALTER TABLE chores ADD COLUMN late_since INTEGER;
+";
+
 type Sql<T> = rusqlite::Result<T>;
 
 pub const COUNT: usize = CHORES.len();
@@ -22,6 +27,8 @@ pub struct State {
     pub since: Option<i64>,
     pub done_at: i64,
     pub worked_ms: u64,
+    pub began: Option<u32>,
+    pub late_since: Option<i64>,
 }
 
 pub type States = [State; COUNT];
@@ -34,6 +41,7 @@ pub struct Event {
     pub happened: bool,
     pub done: bool,
     pub worked: Option<u64>,
+    pub began: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,11 +138,14 @@ pub fn is_chore(id: &str) -> bool {
 
 pub fn fresh(at: i64) -> States {
     [State {
-        tally: 0,
-        since: None,
         done_at: at,
-        worked_ms: 0,
+        ..State::default()
     }; COUNT]
+}
+
+fn late(c: &Chore, s: &State) -> u32 {
+    let tally = s.began.map_or(0, |b| s.tally.saturating_sub(b));
+    piles(c, &State { tally, ..State::default() })
 }
 
 pub fn piles(c: &Chore, s: &State) -> u32 {
@@ -176,19 +187,35 @@ pub fn event_of(row: &LifeRow) -> Option<Event> {
         happened,
         done,
         worked: None,
+        began: false,
     })
 }
 
 pub fn record(states: &mut States, e: &Event, now: i64) -> Vec<usize> {
     let mut changed = Vec::new();
+    if e.began {
+        if let Some(n) = index(e.activity) {
+            let s = &mut states[n];
+            if s.began != Some(s.tally) || s.late_since.is_some() {
+                s.began = Some(s.tally);
+                s.late_since = None;
+                changed.push(n);
+            }
+        }
+    }
     if e.done {
         if let Some(n) = index(e.activity) {
-            states[n] = State {
-                tally: 0,
-                since: None,
+            let s = states[n];
+            let tally = s.began.map_or(0, |b| s.tally.saturating_sub(b));
+            let mut next = State {
+                tally,
                 done_at: now,
-                worked_ms: 0,
+                ..State::default()
             };
+            if piles(&CHORES[n], &next) > 0 {
+                next.since = Some(s.late_since.unwrap_or(now));
+            }
+            states[n] = next;
             changed.push(n);
         }
     }
@@ -207,10 +234,14 @@ pub fn record(states: &mut States, e: &Event, now: i64) -> Vec<usize> {
             continue;
         }
         let before = piles(c, &states[n]);
+        let late_before = late(c, &states[n]);
         let s = &mut states[n];
         s.tally = s.tally.saturating_add(1);
         if before == 0 && piles(c, s) > 0 {
             s.since = Some(now);
+        }
+        if late_before == 0 && late(c, s) > 0 {
+            s.late_since = Some(now);
         }
         if !changed.contains(&n) {
             changed.push(n);
@@ -261,7 +292,7 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
         .optional()?
         .unwrap_or(0);
     let mut states = fresh(created);
-    let mut stmt = conn.prepare_cached("SELECT chore, tally, since, done_at, worked_ms FROM chores WHERE world_id = ?1")?;
+    let mut stmt = conn.prepare_cached("SELECT chore, tally, since, done_at, worked_ms, began_tally, late_since FROM chores WHERE world_id = ?1")?;
     let rows = stmt.query_map([world], |r| {
         Ok((
             r.get::<_, String>(0)?,
@@ -269,16 +300,21 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
             r.get::<_, Option<i64>>(2)?,
             r.get::<_, i64>(3)?,
             r.get::<_, i64>(4)?,
+            r.get::<_, Option<i64>>(5)?,
+            r.get::<_, Option<i64>>(6)?,
         ))
     })?;
+    let count = |n: i64| u32::try_from(n.max(0)).unwrap_or(u32::MAX);
     for row in rows {
-        let (id, tally, since, done_at, worked) = row?;
+        let (id, tally, since, done_at, worked, began, late_since) = row?;
         if let Some(n) = index(&id) {
             states[n] = State {
-                tally: u32::try_from(tally.max(0)).unwrap_or(u32::MAX),
+                tally: count(tally),
                 since,
                 done_at,
                 worked_ms: u64::try_from(worked.max(0)).unwrap_or(0),
+                began: began.map(count),
+                late_since,
             };
         }
     }
@@ -287,13 +323,13 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
 
 pub fn save(conn: &Connection, world: i64, states: &States, which: &[usize]) -> Sql<()> {
     let mut stmt = conn.prepare_cached(
-        "INSERT INTO chores (world_id, chore, tally, since, done_at, worked_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-         ON CONFLICT(world_id, chore) DO UPDATE SET tally = excluded.tally, since = excluded.since, done_at = excluded.done_at, worked_ms = excluded.worked_ms",
+        "INSERT INTO chores (world_id, chore, tally, since, done_at, worked_ms, began_tally, late_since) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT(world_id, chore) DO UPDATE SET tally = excluded.tally, since = excluded.since, done_at = excluded.done_at, worked_ms = excluded.worked_ms, began_tally = excluded.began_tally, late_since = excluded.late_since",
     )?;
     for n in which {
         let s = &states[*n];
         let worked = i64::try_from(s.worked_ms).unwrap_or(i64::MAX);
-        stmt.execute(params![world, CHORES[*n].id, s.tally, s.since, s.done_at, worked])?;
+        stmt.execute(params![world, CHORES[*n].id, s.tally, s.since, s.done_at, worked, s.began, s.late_since])?;
     }
     Ok(())
 }
@@ -420,6 +456,7 @@ mod tests {
                 happened: true,
                 done: true,
                 worked: None,
+                began: false,
             },
             now,
         )
@@ -505,6 +542,7 @@ mod tests {
                 happened: true,
                 done: true,
                 worked: None,
+                began: false,
             },
             10 * H,
         );
@@ -561,6 +599,7 @@ mod tests {
                 happened: true,
                 done: false,
                 worked: None,
+                began: false,
             },
             H,
         );
@@ -644,7 +683,8 @@ mod tests {
                 activity: "eat",
                 happened: true,
                 done: false,
-                worked: None
+                worked: None,
+                began: false
             })
         );
         let mut s = fresh(0);
@@ -681,6 +721,7 @@ mod tests {
                 happened: true,
                 done: true,
                 worked: None,
+                began: false,
             }],
             now,
         )
@@ -726,6 +767,108 @@ mod tests {
         assert_eq!(waited(3 * D, Lang::Tr), "3 gündür");
     }
 
+    fn began(states: &mut States, activity: &'static str, now: i64) -> Vec<usize> {
+        record(
+            states,
+            &Event {
+                activity,
+                happened: false,
+                done: false,
+                worked: None,
+                began: true,
+            },
+            now,
+        )
+    }
+
+    #[test]
+    fn a_meal_during_the_dishes_leaves_its_own_dishes_waiting_once_the_washing_is_done() {
+        let mut s = fresh(0);
+        did(&mut s, "eat", H);
+        did(&mut s, "eat", 2 * H);
+        assert_eq!(began(&mut s, "dishes", 3 * H), [index("dishes").unwrap()]);
+        assert!(began(&mut s, "dishes", 3 * H).is_empty(), "the same start twice changes nothing");
+        did(&mut s, "eat", 3 * H + 10);
+        did(&mut s, "dishes", 3 * H + 60_000);
+        let dishes = of(&s, "dishes");
+        assert_eq!(
+            (dishes.tally, dishes.since, dishes.done_at),
+            (1, Some(3 * H + 10), 3 * H + 60_000),
+            "the meal eaten while washing waits"
+        );
+        assert_eq!(due(&s, 3 * H + 60_000).iter().find(|d| d.chore.id == "dishes").map(|d| d.stage), Some(1));
+        assert_eq!(of(&s, "wipe_table").tally, 3, "the table was not wiped");
+        did(&mut s, "eat", 4 * H);
+        began(&mut s, "wipe_table", 5 * H);
+        did(&mut s, "wipe_table", 5 * H + 30_000);
+        assert_eq!(
+            (of(&s, "wipe_table").tally, of(&s, "wipe_table").since),
+            (0, None),
+            "every meal before the start is wiped away"
+        );
+        let mut s = fresh(0);
+        for k in 0..3 {
+            did(&mut s, "snack", k);
+        }
+        began(&mut s, "trash", 10);
+        did(&mut s, "snack", 11);
+        did(&mut s, "trash", 20);
+        assert_eq!((of(&s, "trash").tally, of(&s, "trash").since), (1, None), "one bite is not yet a bag");
+        did(&mut s, "fruit", 30);
+        assert_eq!(of(&s, "trash").since, Some(30), "the second bite fills it");
+    }
+
+    #[test]
+    fn a_chore_done_comes_due_again_with_the_very_next_meal() {
+        let mut s = fresh(0);
+        did(&mut s, "eat", H);
+        began(&mut s, "dishes", 2 * H);
+        did(&mut s, "dishes", 2 * H + 1);
+        assert!(!due(&s, 2 * H + 1).iter().any(|d| d.chore.id == "dishes"));
+        did(&mut s, "eat", 2 * H + 2);
+        let d = due(&s, 2 * H + 2).into_iter().find(|d| d.chore.id == "dishes").unwrap();
+        assert_eq!((d.stage, d.waited_ms, of(&s, "dishes").since), (1, 0, Some(2 * H + 2)));
+    }
+
+    #[test]
+    fn the_work_start_and_late_meals_are_kept_per_world_and_survive_a_restart() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+        let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+        let a = crate::store::add_world(&conn, c, Some("p")).unwrap();
+        let b = crate::store::add_world(&conn, c, Some("q")).unwrap();
+        let ev = |activity: &'static str, happened: bool, done: bool, began: bool| Event {
+            activity,
+            happened,
+            done,
+            worked: None,
+            began,
+        };
+        let t = load(&conn, a).unwrap()[0].done_at;
+        for w in [a, b] {
+            apply(&conn, w, &[ev("eat", true, true, false)], t + H).unwrap();
+        }
+        apply(&conn, a, &[ev("dishes", false, false, true)], t + 2 * H).unwrap();
+        apply(&conn, a, &[ev("eat", true, true, false)], t + 2 * H + 5).unwrap();
+        let kept = of(&load(&conn, a).unwrap(), "dishes");
+        assert_eq!(
+            (kept.began, kept.late_since),
+            (Some(1), Some(t + 2 * H + 5)),
+            "the start and the late meal are stored"
+        );
+        apply(&conn, a, &[ev("dishes", true, true, false)], t + 3 * H).unwrap();
+        let done = of(&load(&conn, a).unwrap(), "dishes");
+        assert_eq!((done.tally, done.since, done.began), (1, Some(t + 2 * H + 5), None));
+        let other = of(&load(&conn, b).unwrap(), "dishes");
+        assert_eq!(
+            (other.tally, other.since, other.began),
+            (1, Some(t + H), None),
+            "the other home's dishes are untouched"
+        );
+        let before = crate::db::MIGRATIONS.iter().position(|m| m.sql == SCHEMA_BEGAN).unwrap();
+        assert_eq!(crate::db::MIGRATIONS[before].version, 25);
+    }
+
     fn work(id: &str, worked: u64) -> Work {
         work_of(id, worked).unwrap()
     }
@@ -752,6 +895,7 @@ mod tests {
             happened: false,
             done: false,
             worked: Some(worked),
+            began: false,
         };
         assert_eq!(record(&mut s, &cut(worked), H), [index("dishes").unwrap()]);
         assert_eq!(of(&s, "dishes").worked_ms, worked);
@@ -775,7 +919,7 @@ mod tests {
                 tally: 0,
                 since: None,
                 done_at: 4 * H,
-                worked_ms: 0
+                ..State::default()
             }
         );
     }
@@ -847,7 +991,7 @@ mod tests {
                 tally: 2,
                 since: Some(500),
                 done_at: 100,
-                worked_ms: 0
+                ..State::default()
             }
         );
         let view = apply(
@@ -858,6 +1002,7 @@ mod tests {
                 happened: false,
                 done: false,
                 worked: Some(22_800),
+                began: false,
             }],
             1_000,
         )
@@ -872,6 +1017,7 @@ mod tests {
                 happened: true,
                 done: true,
                 worked: None,
+                began: false,
             }],
             2_000,
         )
@@ -942,6 +1088,7 @@ mod tests {
                 happened: false,
                 done: false,
                 worked: Some(22_800),
+                began: false,
             },
             0,
         );

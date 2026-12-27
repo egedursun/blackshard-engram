@@ -8,6 +8,7 @@ This is the documentation for Engram World, the home where a [BlackShard](../../
 |---|---|
 | [User guide](user-guide.md) | The house and its 17 rooms, needs, pastimes, waking and cryo, seasons, robots, the chat and its approval cards, games with you, looks, music and sound, and settings. |
 | [Architecture](architecture.md) | How the world server, the screen and the desktop app fit together with BlackShard, how a tool step becomes a walk, and where the code lives. |
+| [Chores and robot hand-offs](chores.md) | The states of a chore and of a robot hand-off, what moves each one, and the test behind every move. |
 | [HTTP API and protocol](http-api.md) | The screen and setup endpoints, the WebSocket messages, the hooks and world tools BlackShard calls, and what World calls in BlackShard. |
 | [Security](security.md) | Threat model, keys and sessions, the origin checks, the hooks, input limits, data at rest, reporting vulnerabilities. |
 | [Updates and releases](updates.md) | Versions and the one source of truth, the changelog, publishing a release, the update feed, what the app does, and the licenses in each release. |

@@ -486,6 +486,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 24,
         sql: crate::chores::SCHEMA_WORK,
     },
+    Migration {
+        version: 25,
+        sql: crate::chores::SCHEMA_BEGAN,
+    },
 ];
 
 #[derive(Debug)]
