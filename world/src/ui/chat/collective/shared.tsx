@@ -7,6 +7,8 @@ import { COLLECTIVE_WORDS, RULES, type CollectiveWords } from "./words";
 
 export const CollectiveTick = createContext<(chat: string) => number>(() => 0);
 
+export const CollectiveEpoch = createContext(0);
+
 export function useWords(): CollectiveWords {
   return COLLECTIVE_WORDS[useLang()];
 }
@@ -50,7 +52,7 @@ export type Loaded = { state: CollectiveState | null; error: string | null; relo
 export function useCollective(chat: string | null): Loaded {
   const api = useCollectiveApi();
   const lang = useLang();
-  const tick = useContext(CollectiveTick)(chat ?? "");
+  const tick = useContext(CollectiveTick)(chat ?? "") + useContext(CollectiveEpoch);
   const [state, setState] = useState<CollectiveState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [n, setN] = useState(0);

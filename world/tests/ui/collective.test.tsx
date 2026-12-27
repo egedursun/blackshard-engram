@@ -59,6 +59,7 @@ export function fakeApi(state: CollectiveState): CollectiveApi & { calls: string
     letters: vi.fn(async () => []),
     report: vi.fn(async () => ({ reference: "R-1", verified: 0 })),
     block: vi.fn(async () => undefined),
+    rooms: vi.fn(async () => ({ chat_id: CHAT, conversation_id: 1, rooms: [], changedAt: 0 })),
   };
 }
 

@@ -3,4 +3,4 @@ import type { CollectiveFile } from "./CollectiveFile";
 import type { CollectiveOffer } from "./CollectiveOffer";
 import type { CollectiveSent } from "./CollectiveSent";
 
-export type CollectiveView = { chat_id: string, kind: string, blackshard_id: string, peer: string | null, name: string | null, conversation: string | null, message: string | null, reply: string | null, specters: Array<string>, offer: CollectiveOffer | null, offer_id: string | null, state: string | null, cause: string | null, reason: string | null, delivers: string | null, files: Array<CollectiveFile>, sent: Array<CollectiveSent>, };
+export type CollectiveView = { chat_id: string, kind: string, blackshard_id: string, peer: string | null, name: string | null, conversation: string | null, message: string | null, reply: string | null, specters: Array<string>, offer: CollectiveOffer | null, offer_id: string | null, state: string | null, cause: string | null, reason: string | null, delivers: string | null, files: Array<CollectiveFile>, sent: Array<CollectiveSent>, room: string | null, at: number | null, };

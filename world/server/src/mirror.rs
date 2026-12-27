@@ -411,6 +411,8 @@ pub fn read_message(chat_id: &str, m: &Value) -> Option<Mirrored> {
         name: text_of(&origin, "name"),
         conversation: text_of(&origin, "conversation"),
         message: text_of(&origin, "message"),
+        room: text_of(&origin, "room"),
+        at: m.get("createdAt").or_else(|| m.get("created_at")).and_then(Value::as_i64),
         ..CollectiveView::default()
     };
     let plain = |view: CollectiveView, role: Role, stored: &'static str, text: String, status: MessageStatus| Mirrored {
@@ -421,7 +423,7 @@ pub fn read_message(chat_id: &str, m: &Value) -> Option<Mirrored> {
         view,
     };
     match (role, kind) {
-        (_, "remote_contact") => None,
+        (_, "remote_contact" | "remote_room") => None,
         ("user", "collective_reply") => {
             view.kind = "reply".into();
             view.reply = text_of(&origin, "reply");
@@ -939,6 +941,29 @@ mod tests {
         assert_eq!(read_message("chat", &typed).unwrap().stored_role, APP_PERSON_ROLE);
         let dropped = json!({ "id": "m4", "seq": 6, "role": "user", "status": "done", "text": "ulaşılamadı", "content": { "origin": { "kind": "collective_dropped", "name": "Ayşe", "reason": "unreachable" } } });
         assert_eq!(read_message("chat", &dropped).unwrap().role, Role::Notice);
+    }
+
+    #[test]
+    fn a_room_reply_keeps_its_room_and_time_and_the_room_record_of_the_key_is_skipped() {
+        let reply = json!({ "id": "m1", "seq": 3, "role": "user", "status": "done", "text": "Ölçüm.", "createdAt": 1234, "content": { "text": "Ölçüm.", "origin": { "kind": "collective_reply", "peer": "p", "name": "Ayşe", "conversation": "k", "message": "t", "reply": "r", "room": "room1" } } });
+        let m = read_message("chat", &reply).unwrap();
+        assert_eq!(
+            (m.view.room.as_deref(), m.view.at, m.view.reply.as_deref()),
+            (Some("room1"), Some(1234), Some("r"))
+        );
+        let dropped = json!({ "id": "m2", "seq": 4, "role": "user", "status": "done", "text": "", "content": { "origin": { "kind": "collective_dropped", "peer": "p", "name": "Ayşe", "reason": "unreachable", "room": "room1" } } });
+        assert_eq!(read_message("chat", &dropped).unwrap().view.room.as_deref(), Some("room1"));
+        let plain = json!({ "id": "m3", "seq": 5, "role": "user", "status": "done", "text": "x", "content": { "text": "x", "origin": { "kind": "collective_reply", "peer": "p", "name": "Ayşe" } } });
+        assert_eq!(read_message("chat", &plain).unwrap().view.room, None, "a 1:1 reply has no room");
+        for tool in ["engram_room_open", "engram_room_ask"] {
+            let record = json!({ "id": "m4", "seq": 6, "role": "assistant", "status": "done", "text": "", "content": { "blocks": [{ "type": "tool", "id": "b", "name": tool, "input": {}, "status": "done", "result": "{}" }], "origin": { "kind": "remote_room", "via": "api" } } });
+            assert!(
+                read_message("chat", &record).is_none(),
+                "the key's own {tool} call is already in the World chat and never shows as a silent turn"
+            );
+        }
+        let old: CollectiveView = serde_json::from_str(r#"{"chat_id":"c","kind":"reply","blackshard_id":"b","peer":null,"name":null,"conversation":null,"message":null,"reply":null,"specters":[],"offer":null,"offer_id":null,"state":null,"cause":null,"reason":null,"delivers":null,"files":[]}"#).unwrap();
+        assert_eq!((old.room, old.at), (None, None), "a reply stored before rooms reads back");
     }
 
     #[test]

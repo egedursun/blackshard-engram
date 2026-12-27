@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { COLLECTIVE_WORDS } from "../src/ui/chat/collective/words";
+import { ROOM_WORDS } from "../src/ui/chat/collective/room-words";
 import { formatCredits, formatDateTime } from "../src/ui/chat/collective/shared";
 import { inWorld } from "./collective-terms";
 
@@ -41,6 +42,14 @@ const HOME: [string, string][] = [
 
 const WORLD_ONLY = ["world.reply", "world.typed", "world.decided.accepted", "world.decided.declined", "world.notice", "world.files", "world.fileNote", "world.waitingApproval", "world.payLimit.where"];
 
+const ROOM_HOME: [string, string][] = [
+  ["frame.", "chat.talk.room.frame."],
+  ["toLine", "chat.talk.room.toLine"],
+  ["loadFailed.", "collective.loadFailed."],
+];
+
+const ROOM_ONLY = ["earlier"];
+
 const WHERE: Record<string, Record<"tr" | "en", [string, string]>> = {
   "world.blockBody": { en: ["the chat settings", "BlackShard's chat settings"], tr: ["sohbet ayarlarındaki", "BlackShard'da sohbet ayarlarındaki"] },
 };
@@ -70,8 +79,8 @@ function said(value: unknown, lang: "tr" | "en"): string[] {
   });
 }
 
-function home(path: string): string | null {
-  const rule = HOME.find(([from]) => (from.endsWith(".") ? path.startsWith(from) : path === from));
+function home(path: string, rules: [string, string][] = HOME): string | null {
+  const rule = rules.find(([from]) => (from.endsWith(".") ? path.startsWith(from) : path === from));
   return rule ? rule[1] + path.slice(rule[0].length) : null;
 }
 
@@ -93,6 +102,24 @@ describe("World's Collective words are BlackShard's words, word for word", () =>
           return got.every((s, i) => s === expected[i]) ? [] : [`${p}: ${got.find((s, i) => s !== expected[i])}`];
         });
       expect(differ).toEqual([]);
+    });
+
+    it(`says every room window string exactly as BlackShard's room window does, in ${lang}`, () => {
+      const mine = leaves(ROOM_WORDS[lang]);
+      expect(mine.map(([p]) => p).filter((p) => home(p, ROOM_HOME) === null).sort()).toEqual([...ROOM_ONLY].sort());
+      const differ = mine
+        .filter(([p]) => home(p, ROOM_HOME) !== null)
+        .flatMap(([p, v]) => {
+          const theirs = at(BLACKSHARD[lang], home(p, ROOM_HOME)!);
+          if (theirs === undefined) return [`${p}: BlackShard has no ${home(p, ROOM_HOME)}`];
+          if (typeof theirs !== typeof v) return [`${p}: BlackShard's ${home(p, ROOM_HOME)} is a ${typeof theirs}`];
+          const expected = said(theirs, lang).map((s) => inWorld(s, lang));
+          const got = said(v, lang);
+          return got.every((s, i) => s === expected[i]) ? [] : [`${p}: ${got.find((s, i) => s !== expected[i])}`];
+        });
+      expect(differ).toEqual([]);
+      const frame = at(BLACKSHARD[lang], "chat.talk.room.frame") as Tree;
+      expect(Object.keys(ROOM_WORDS[lang].frame).sort(), "every string of BlackShard's room frame has its World twin").toEqual(Object.keys(frame).sort());
     });
 
     it(`names where BlackShard keeps what World points to, and that place exists in BlackShard, in ${lang}`, () => {

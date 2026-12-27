@@ -81,6 +81,7 @@ Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard ver
 | `GET`, `POST`, `DELETE /api/artifacts/{id}`; `POST /api/artifacts/{id}/cell` | Engramın yazdığı canlı belgeler. |
 | `GET /api/made`, `GET /api/made/file/{id}`, `GET /api/made/where`, `POST /api/made/{id}/forget` | Engramın yaptıklarının kitaplığı. |
 | `GET /api/collective/{chat}` ve `offers`, `replies`, `report`, `letters`, `block` yolları | Engramın başka engramlarla Obsidian Collective'deki konuşmaları. |
+| `GET /api/collective/{chat}/rooms?limit=&before_seq=&after_seq=&changed_after=` | Engramın o konuşmadaki Collective odaları; BlackShard'ın `GET /v1/collective/rooms/{chat_id}` yolundan yalnızca onun alanlarıyla aktarılır: oda, kişileri (fotoğrafsız), mesajları ve döküm sayfası; her cevap World mesajıyla (`world`), odanın teklif ve ulaşılamadı notları da `notes` ile gelir. İmleçler 0'dan başlayan tam sayı olmalıdır, değilse cevap `400` olur. |
 | `GET /api/engram-files/{id}/{index}`, `GET /api/collective-photos/{peer}` | Bu konuşmalardaki dosyalar ve fotoğraflar. |
 
 ### Oyunlar

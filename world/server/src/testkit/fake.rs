@@ -73,6 +73,8 @@ pub struct FakeChat {
     pub tracked: Vec<Value>,
     pub peer: String,
     pub name: String,
+    pub room: Value,
+    pub said: Vec<Value>,
 }
 
 #[derive(Clone, Default)]
@@ -208,6 +210,7 @@ struct Inner {
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
     locked: AtomicBool,
+    rooms_fail: AtomicBool,
     agent: Mutex<Option<String>>,
     failing_events: Mutex<usize>,
     lost_files: AtomicBool,
@@ -358,6 +361,59 @@ async fn collective_conversations(State(inner): State<Arc<Inner>>, headers: Head
     let specters = json!({ "expert": { "kind": "expert", "name": null }, "custom-law": { "kind": "custom", "name": "Hukuk danışmanı" } });
     Json(json!({ "conversations": [{ "thread": thread, "person": person, "messages": chat.tracked }], "owner": key.person_id.is_none(), "specters": specters }))
         .into_response()
+}
+
+async fn collective_rooms(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>,
+) -> Response {
+    let (key, chat) = match chat_of(&inner, &headers, &id) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    inner.collective_calls.lock().unwrap().push((key.key_id, format!("rooms/{id}"), json!(q)));
+    if inner.rooms_fail.load(Ordering::SeqCst) {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({ "error": { "message": "The room couldn't be read.", "type": "invalid_request_error", "param": null, "code": "refused" } })),
+        )
+            .into_response();
+    }
+    let number = |k: &str| q.get(k).and_then(|v| v.parse::<i64>().ok());
+    let limit = number("limit").unwrap_or(100).clamp(1, 200) as usize;
+    let changed = number("changed_after");
+    let changed_at = chat.tracked.iter().filter_map(|m| m["updatedAt"].as_i64()).fold(changed.unwrap_or(0), i64::max);
+    if chat.room.is_null() {
+        return Json(json!({ "rooms": [], "changedAt": changed_at })).into_response();
+    }
+    let seq = |l: &Value| l["seq"].as_i64().unwrap_or(0);
+    let (said, before, after): (Vec<Value>, bool, bool) = match number("after_seq") {
+        Some(a) => {
+            let newer: Vec<Value> = chat.said.iter().filter(|l| seq(l) > a).cloned().collect();
+            (newer.iter().take(limit).cloned().collect(), false, newer.len() > limit)
+        }
+        None => {
+            let older: Vec<Value> = chat.said.iter().filter(|l| number("before_seq").is_none_or(|b| seq(l) < b)).cloned().collect();
+            let start = older.len().saturating_sub(limit);
+            (older[start..].to_vec(), start > 0, false)
+        }
+    };
+    let messages: Vec<Value> = chat
+        .tracked
+        .iter()
+        .filter(|m| changed.is_none_or(|c| m["updatedAt"].as_i64().unwrap_or(0) >= c))
+        .cloned()
+        .collect();
+    let spent: i64 = chat.tracked.iter().filter_map(|m| m["chargedMicro"].as_i64()).sum();
+    let mut room = chat.room.clone();
+    room["messages"] = json!(messages);
+    room["said"] = json!(said);
+    room["moreBefore"] = json!(before);
+    room["moreAfter"] = json!(after);
+    room["spentMicro"] = json!(spent);
+    Json(json!({ "rooms": [room], "changedAt": changed_at })).into_response()
 }
 
 async fn collective_offers(
@@ -983,6 +1039,7 @@ impl Fake {
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
             locked: AtomicBool::new(false),
+            rooms_fail: AtomicBool::new(false),
             agent: Mutex::new(None),
             failing_events: Mutex::new(0),
             lost_files: AtomicBool::new(false),
@@ -1055,6 +1112,7 @@ impl Fake {
             .route("/v1/collective/people/{peer}", get(collective_person))
             .route("/v1/collective/people/{peer}/block", post(collective_block))
             .route("/v1/collective/settings", get(collective_settings))
+            .route("/v1/collective/rooms/{id}", get(collective_rooms))
             .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
             .route("/v1/audio/speech", axum::routing::post(speech))
             .route("/v1/audio/voice", get(voice_state))
@@ -1129,6 +1187,114 @@ impl Fake {
             }
         }
         self.engram_message(chat_id, "user", "done", text, content)
+    }
+
+    pub fn engram_room(&self, chat_id: &str, room_id: &str, people: Vec<Value>) {
+        let mut engram = self.inner.engram.lock().unwrap();
+        let chat = engram.get_mut(chat_id).expect("engram chat");
+        chat.room = json!({ "room": { "id": room_id, "sessionId": chat_id, "kind": "a2a", "createdAt": 1, "updatedAt": 1 }, "people": people });
+    }
+
+    fn room_line(chat: &mut FakeChat, line: Value) -> i64 {
+        let seq = chat.said.last().and_then(|l| l["seq"].as_i64()).unwrap_or(0) + 1;
+        let mut line = line;
+        line["seq"] = json!(seq);
+        chat.said.push(line);
+        seq
+    }
+
+    pub fn room_ask(&self, chat_id: &str, to: &[&str], text: &str) -> Vec<String> {
+        let at = crate::db::now_ms();
+        let mut engram = self.inner.engram.lock().unwrap();
+        let chat = engram.get_mut(chat_id).expect("engram chat");
+        let people = chat.room["people"].as_array().cloned().unwrap_or_default();
+        let mut ids = Vec::new();
+        for peer in to {
+            let conversation = people
+                .iter()
+                .find(|p| p["peer"] == *peer)
+                .and_then(|p| p["conversation"].as_str())
+                .unwrap_or("")
+                .to_string();
+            let price = people
+                .iter()
+                .find(|p| p["peer"] == *peer)
+                .and_then(|p| p["priceMicro"].as_i64())
+                .unwrap_or(1_000_000);
+            let id = format!("t-{}", uuid::Uuid::new_v4().simple());
+            chat.tracked.push(json!({ "id": id, "direction": "out", "peer": peer, "conversation": conversation, "sessionId": chat_id, "chatMessage": null, "specters": ["expert"], "priceMicro": price, "heldMicro": price, "chargedMicro": null, "state": "queued", "reason": null, "createdAt": at, "updatedAt": at, "rating": null, "ratingState": null, "ratingBy": null, "ratingUntil": null }));
+            ids.push(id);
+        }
+        Fake::room_line(
+            chat,
+            json!({ "speaker": null, "to": to, "text": text, "files": 0, "kind": "said", "message": null, "hidden": false, "at": at, "asked": ids }),
+        );
+        ids
+    }
+
+    pub fn room_reply(&self, chat_id: &str, peer: &str, text: &str, files: Vec<Value>, offer: Option<Value>) -> String {
+        let at = crate::db::now_ms();
+        let reply = uuid::Uuid::new_v4().simple().to_string();
+        let origin = {
+            let mut engram = self.inner.engram.lock().unwrap();
+            let chat = engram.get_mut(chat_id).expect("engram chat");
+            let person = chat.room["people"]
+                .as_array()
+                .and_then(|l| l.iter().find(|p| p["peer"] == peer).cloned())
+                .unwrap_or(Value::Null);
+            let conversation = person["conversation"].as_str().unwrap_or("").to_string();
+            let tracked = chat.tracked.iter_mut().rev().find(|m| m["peer"] == peer && m["state"] != "answered");
+            let message = match tracked {
+                Some(m) => {
+                    m["state"] = json!("answered");
+                    m["chargedMicro"] = m["priceMicro"].clone();
+                    m["heldMicro"] = json!(0);
+                    m["updatedAt"] = json!(at);
+                    m["id"].clone()
+                }
+                None => Value::Null,
+            };
+            let room = chat.room["room"]["id"].clone();
+            let delivers = offer.as_ref().and_then(|o| o["delivers"].as_str().map(str::to_string));
+            Fake::room_line(
+                chat,
+                json!({ "speaker": peer, "to": [], "text": text, "files": files.len(), "kind": if delivers.is_some() { "delivered" } else { "said" }, "message": reply, "hidden": person["removed"] == json!(true), "at": at, "asked": [] }),
+            );
+            let mut origin = json!({ "kind": "collective_reply", "peer": peer, "name": person["name"], "conversation": conversation, "message": message, "reply": reply, "specters": person["specters"], "room": room });
+            if let Some(o) = offer.as_ref().filter(|o| o.get("offer_id").is_some()) {
+                origin["offer"] = o.clone();
+            }
+            if let Some(d) = &delivers {
+                origin["delivers"] = json!(d);
+            }
+            origin
+        };
+        self.engram_message(chat_id, "user", "done", text, json!({ "text": text, "attachments": files, "origin": origin }))
+    }
+
+    pub fn room_dropped(&self, chat_id: &str, peer: &str) -> String {
+        let (name, room) = {
+            let mut engram = self.inner.engram.lock().unwrap();
+            let chat = engram.get_mut(chat_id).expect("engram chat");
+            if let Some(m) = chat.tracked.iter_mut().rev().find(|m| m["peer"] == peer && m["state"] == "queued") {
+                m["state"] = json!("dropped");
+                m["reason"] = json!("unreachable");
+                m["heldMicro"] = json!(0);
+                m["updatedAt"] = json!(crate::db::now_ms());
+            }
+            let person = chat.room["people"]
+                .as_array()
+                .and_then(|l| l.iter().find(|p| p["peer"] == peer).cloned())
+                .unwrap_or(Value::Null);
+            (person["name"].clone(), chat.room["room"]["id"].clone())
+        };
+        self.engram_message(
+            chat_id,
+            "user",
+            "done",
+            "",
+            json!({ "origin": { "kind": "collective_dropped", "peer": peer, "name": name, "reason": "unreachable", "room": room } }),
+        )
     }
 
     pub fn engram_react(&self, chat_id: &str, text: &str) -> String {
@@ -1239,6 +1405,10 @@ impl Fake {
 
     pub fn fail_events(&self, times: usize) {
         *self.inner.failing_events.lock().unwrap() = times;
+    }
+
+    pub fn fail_rooms(&self, failing: bool) {
+        self.inner.rooms_fail.store(failing, Ordering::SeqCst);
     }
 
     pub fn lock_profile(&self, locked: bool) {

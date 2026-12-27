@@ -464,6 +464,62 @@ async fn engram(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
     Json(json!({ "chat": chat, "message": id })).into_response()
 }
 
+async fn room(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
+    let Some(chat) = spec["chat"].as_str() else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if let Some(people) = spec["people"].as_array() {
+        for p in people {
+            let photo = p["photo"].as_bool().unwrap_or(false).then(Fake::portrait);
+            c.fake
+                .collective_person(p["peer"].as_str().unwrap_or(""), p["name"].as_str().unwrap_or(""), photo.as_deref());
+        }
+        let first = &people[0];
+        c.fake.engram_chat(
+            spec["key"].as_str().unwrap_or("e2e-key"),
+            chat,
+            first["peer"].as_str().unwrap_or(""),
+            first["name"].as_str().unwrap_or(""),
+        );
+        let listed: Vec<Value> = people
+            .iter()
+            .map(|p| json!({ "peer": p["peer"], "name": p["name"], "conversation": p["conversation"], "specters": ["expert"], "names": p["names"], "priceMicro": p["priceMicro"].as_i64().unwrap_or(1_000_000), "removed": p["removed"].as_bool().unwrap_or(false), "joinedAt": 1 }))
+            .collect();
+        c.fake.engram_room(chat, spec["room"].as_str().unwrap_or(""), listed);
+    }
+    let mut asked = Vec::new();
+    if let Some(ask) = spec.get("ask").filter(|a| a.is_object()) {
+        let to: Vec<String> = ask["to"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect();
+        let refs: Vec<&str> = to.iter().map(String::as_str).collect();
+        asked = c.fake.room_ask(chat, &refs, ask["text"].as_str().unwrap_or(""));
+    }
+    if let Some(reply) = spec.get("reply").filter(|r| r.is_object()) {
+        c.fake.room_reply(
+            chat,
+            reply["peer"].as_str().unwrap_or(""),
+            reply["text"].as_str().unwrap_or(""),
+            Vec::new(),
+            None,
+        );
+    }
+    if let Some(peer) = spec["dropped"].as_str() {
+        c.fake.room_dropped(chat, peer);
+    }
+    if let Some(failing) = spec["fail"].as_bool() {
+        c.fake.fail_rooms(failing);
+    }
+    if spec["changed"].as_bool().unwrap_or(false) {
+        c.fake.feed("resource.changed", Some(chat), json!({ "resource": "collective", "id": null }));
+    }
+    Json(json!({ "asked": asked })).into_response()
+}
+
 async fn chores(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
     let world = spec["world"].as_i64().unwrap_or(1);
     let now = c.app.chores_now();
@@ -644,6 +700,7 @@ async fn main() {
         .route("/seed", post(seed))
         .route("/engram", post(engram))
         .route("/chores", post(chores))
+        .route("/room", post(room))
         .with_state(control);
     tokio::spawn(async move {
         let _ = axum::serve(control_listener, router).await;

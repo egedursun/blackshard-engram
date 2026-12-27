@@ -12,7 +12,7 @@ use crate::testkit::{eventually, Fake, FakeRobot, FakeRun, FakeTool, Screen, Tur
 
 const CHAT: &str = "chatayse01";
 
-fn rules() -> Rules {
+pub(super) fn rules() -> Rules {
     Rules {
         stop_wait_ms: 400,
         job_end_wait_ms: 1_500,
@@ -32,7 +32,7 @@ fn contact(chat: Option<&str>) -> FakeTool {
     }
 }
 
-async fn settled_in(s: &mut Screen, from: usize, text: &str) -> Value {
+pub(super) async fn settled_in(s: &mut Screen, from: usize, text: &str) -> Value {
     let check = |v: &Value| {
         v["event"]["type"] == "message"
             && v["event"]["role"] == "agent"
@@ -51,7 +51,7 @@ async fn settled_in(s: &mut Screen, from: usize, text: &str) -> Value {
     }
 }
 
-async fn ask(sc: &mut Scene, text: &str, conversation: Option<i64>, answer: &str) -> i64 {
+pub(super) async fn ask(sc: &mut Scene, text: &str, conversation: Option<i64>, answer: &str) -> i64 {
     let from = sc.s.seen.len();
     let mut asked = json!({ "type": "send", "text": text });
     if let Some(c) = conversation {
@@ -415,7 +415,7 @@ async fn a_deleted_chat_written_again_brings_none_of_the_old_messages_back() {
     eventually("the new reply", || engram_count(&sc, again) == 1).await;
 }
 
-async fn api(sc: &Scene, cookie: &str, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
+pub(super) async fn api(sc: &Scene, cookie: &str, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
     let mut request = sc.w.http.request(method, sc.w.url(path)).header("cookie", format!("engram_world={cookie}"));
     if let Some(body) = body {
         request = request.json(&body);
@@ -600,11 +600,11 @@ async fn a_collective_change_from_blackshard_refreshes_the_chat_without_any_othe
     assert_eq!(state["specters"]["custom-law"]["name"], "Hukuk danışmanı");
 }
 
-fn person(n: usize) -> Value {
+pub(super) fn person(n: usize) -> Value {
     json!({ "id": format!("{n:02x}").repeat(16), "name": format!("Kişi {n}") })
 }
 
-fn room_tool(name: &str, input: Value, result: Value) -> FakeTool {
+pub(super) fn room_tool(name: &str, input: Value, result: Value) -> FakeTool {
     FakeTool {
         name: name.into(),
         input,
@@ -612,10 +612,10 @@ fn room_tool(name: &str, input: Value, result: Value) -> FakeTool {
     }
 }
 
-const ROOM: &str = "r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0";
-const ROOM_CHAT: &str = "roomchat01";
+pub(super) const ROOM: &str = "r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0";
+pub(super) const ROOM_CHAT: &str = "roomchat01";
 
-async fn opened(sc: &mut Scene, people: usize) -> i64 {
+pub(super) async fn opened(sc: &mut Scene, people: usize) -> i64 {
     sc.fake.engram_chat("k1", ROOM_CHAT, &"a".repeat(32), "Ayşe");
     let add: Vec<Value> = (0..people)
         .map(|n| json!({ "id": format!("{n:02x}").repeat(16), "specters": ["expert"], "price": 1 }))
@@ -867,7 +867,7 @@ async fn a_collective_photo_comes_through_blackshard_only_for_a_signed_in_world(
     assert_eq!(sc.fake.collective_calls().len(), before, "a stranger never reaches BlackShard");
 }
 
-fn watchful() -> Rules {
+pub(super) fn watchful() -> Rules {
     Rules {
         collective_wait_s: 1,
         collective_retry_ms: 100,

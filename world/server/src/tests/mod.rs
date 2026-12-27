@@ -33,6 +33,7 @@ mod protocol;
 mod rebinding;
 mod recovery;
 mod restart;
+mod rooms;
 mod screen;
 mod setup;
 mod slowloris;

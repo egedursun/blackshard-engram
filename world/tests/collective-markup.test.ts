@@ -12,6 +12,10 @@ type Pair = { blackshard: [string, string]; world: [string, string]; extra?: Rec
 const PAIRS: Pair[] = [
   { blackshard: [`${BS}components/chat/collective/contact-frame.tsx`, "ContactFrame"], world: [`${WORLD}contact-frame.tsx`, "ContactFrame"] },
   { blackshard: [`${BS}components/chat/collective/transcript-dialog.tsx`, "TranscriptDialog"], world: [`${WORLD}contact-frame.tsx`, "ContactDialog"], },
+  { blackshard: [`${BS}components/chat/collective/room-frame.tsx`, "RoomFrame"], world: [`${WORLD}room-frame.tsx`, "RoomFrame"] },
+  { blackshard: [`${BS}components/chat/collective/transcript-dialog.tsx`, "TranscriptDialog"], world: [`${WORLD}room-frame.tsx`, "RoomDialog"] },
+  { blackshard: [`${BS}pages/chat/room/room-parts.tsx`, "FaceStack"], world: [`${WORLD}room-frame.tsx`, "FaceStack"] },
+  { blackshard: [`${BS}components/chat/collective/transcript-dialog.tsx`, "TranscriptEmpty"], world: [`${WORLD}room-frame.tsx`, "TranscriptEmpty"] },
   { blackshard: [`${BS}components/chat/collective/offers.tsx`, "StateBadge"], world: [`${WORLD}offers.tsx`, "StateBadge"] },
   { blackshard: [`${BS}components/chat/collective/offers.tsx`, "Spec"], world: [`${WORLD}offers.tsx`, "Spec"] },
   { blackshard: [`${BS}components/chat/collective/offers.tsx`, "Fact"], world: [`${WORLD}offers.tsx`, "Fact"] },

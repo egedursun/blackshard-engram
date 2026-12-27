@@ -1,8 +1,9 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_SECURITY_POLICY, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -15,6 +16,7 @@ use crate::app::{App, Session};
 use crate::http::{failure, signed_in};
 use crate::log::Field;
 use crate::mirror::{self, ChatRow};
+use crate::protocol::{CollectiveView, MessageView};
 use crate::rules::{BLACKSHARD_COLLECTIVE, BLACKSHARD_FILES, PHOTO_CACHE_SECONDS, PHOTO_MAX_BYTES, RATING_MAX, RATING_MIN};
 use crate::text::{text, Code};
 
@@ -136,6 +138,140 @@ pub async fn state(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): 
         "pay_limit_micro": limit,
     }))
     .into_response()
+}
+
+pub const ROOM_QUERY: [&str; 4] = ["limit", "before_seq", "after_seq", "changed_after"];
+pub const ROOM_KEYS: [&str; 4] = ["id", "kind", "createdAt", "updatedAt"];
+pub const ROOM_PERSON_KEYS: [&str; 8] = ["peer", "name", "conversation", "specters", "names", "priceMicro", "removed", "joinedAt"];
+pub const ROOM_LINE_KEYS: [&str; 10] = ["seq", "speaker", "to", "text", "files", "kind", "message", "hidden", "at", "asked"];
+pub const TALK_KEYS: [&str; 18] = [
+    "id",
+    "direction",
+    "peer",
+    "conversation",
+    "sessionId",
+    "chatMessage",
+    "specters",
+    "priceMicro",
+    "heldMicro",
+    "chargedMicro",
+    "state",
+    "reason",
+    "createdAt",
+    "updatedAt",
+    "rating",
+    "ratingState",
+    "ratingBy",
+    "ratingUntil",
+];
+pub const ROOM_PAGE_KEYS: [&str; 3] = ["moreBefore", "moreAfter", "spentMicro"];
+const ROOM_NOTES: [&str; 3] = ["offer", "decision", "dropped"];
+
+fn picked(v: &Value, keys: &[&str]) -> Value {
+    Value::Object(keys.iter().filter_map(|k| v.get(*k).map(|x| (k.to_string(), x.clone()))).collect())
+}
+
+fn listed(v: Option<&Value>, keys: &[&str]) -> Vec<Value> {
+    v.and_then(Value::as_array)
+        .map(|l| l.iter().map(|x| picked(x, keys)).collect())
+        .unwrap_or_default()
+}
+
+fn mirrored_of(app: &App, row: &ChatRow) -> Vec<MessageView> {
+    let db = app.db();
+    let ids: Vec<i64> = db
+        .prepare("SELECT message_id FROM engram_messages WHERE conversation_id = ?1 AND chat_id = ?2 ORDER BY message_id")
+        .and_then(|mut stmt| stmt.query_map(rusqlite::params![row.conversation_id, row.chat_id], |r| r.get(0))?.collect())
+        .unwrap_or_default();
+    ids.into_iter().filter_map(|id| crate::store::message(&db, id).ok().flatten()).collect()
+}
+
+fn view(m: &MessageView) -> Option<&CollectiveView> {
+    m.collective.as_deref()
+}
+
+fn room_of(v: &Value, mirrored: &[MessageView]) -> Value {
+    let id = v.pointer("/room/id").and_then(Value::as_str).unwrap_or("");
+    let people = listed(v.get("people"), &ROOM_PERSON_KEYS);
+    let conversations: Vec<&str> = people.iter().filter_map(|p| p.get("conversation").and_then(Value::as_str)).collect();
+    let said: Vec<Value> = listed(v.get("said"), &ROOM_LINE_KEYS)
+        .into_iter()
+        .map(|mut line| {
+            let reply = line.get("message").and_then(Value::as_str).map(str::to_string);
+            let world = reply.and_then(|r| {
+                mirrored
+                    .iter()
+                    .find(|m| view(m).is_some_and(|c| c.kind == "reply" && c.reply.as_deref() == Some(r.as_str())))
+            });
+            line["world"] = json!(world);
+            line
+        })
+        .collect();
+    let notes: Vec<&MessageView> = mirrored
+        .iter()
+        .filter(|m| {
+            view(m).is_some_and(|c| {
+                ROOM_NOTES.contains(&c.kind.as_str())
+                    && (c.room.as_deref() == Some(id) || c.conversation.as_deref().is_some_and(|k| conversations.contains(&k)))
+            })
+        })
+        .collect();
+    let mut out = picked(v, &ROOM_PAGE_KEYS);
+    out["room"] = picked(v.get("room").unwrap_or(&Value::Null), &ROOM_KEYS);
+    out["people"] = json!(people);
+    out["messages"] = json!(listed(v.get("messages"), &TALK_KEYS));
+    out["said"] = json!(said);
+    out["notes"] = json!(notes);
+    out
+}
+
+pub async fn rooms(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): Path<String>, Query(asked): Query<HashMap<String, String>>) -> Response {
+    let mut query: Vec<String> = Vec::new();
+    for key in ROOM_QUERY {
+        if let Some(value) = asked.get(key) {
+            match value.trim().parse::<u64>() {
+                Ok(n) if i64::try_from(n).is_ok() => query.push(format!("{key}={n}")),
+                _ => return failure(Code::BadRequest),
+            }
+        }
+    }
+    let r = match reach(&app, &headers, &chat) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    let path = format!(
+        "{BLACKSHARD_COLLECTIVE}rooms/{}{}{}",
+        r.row.chat_id,
+        if query.is_empty() { "" } else { "?" },
+        query.join("&")
+    );
+    match call(
+        &app,
+        &r,
+        reqwest::Method::GET,
+        &path,
+        None,
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await
+    {
+        Answer::Ok(v) => {
+            let mirrored = mirrored_of(&app, &r.row);
+            let rooms: Vec<Value> = v
+                .get("rooms")
+                .and_then(Value::as_array)
+                .map(|l| l.iter().map(|room| room_of(room, &mirrored)).collect())
+                .unwrap_or_default();
+            Json(json!({
+                "chat_id": r.row.chat_id,
+                "conversation_id": r.row.conversation_id,
+                "rooms": rooms,
+                "changedAt": v.get("changedAt").and_then(Value::as_i64).unwrap_or(0),
+            }))
+            .into_response()
+        }
+        Answer::Failed(response) => response,
+    }
 }
 
 pub async fn working(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Response {

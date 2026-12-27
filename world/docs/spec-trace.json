@@ -563,7 +563,7 @@
    "text": "The screen computes no state: it draws server events and sends the person's input.",
    "impl": [
     {
-     "at": "src/panel/store.ts:140",
+     "at": "src/panel/store.ts:142",
      "has": "export function apply"
     },
     {
@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1550",
+     "at": "server/src/protocol.rs:1554",
      "has": "pub fn export"
     }
    ],
@@ -3115,7 +3115,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:1108",
+     "at": "server/src/protocol.rs:1112",
      "has": "pub enum ScreenMessage"
     },
     {
@@ -8312,7 +8312,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1231",
+     "at": "src/panel/controller.ts:1233",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8339,7 +8339,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1302",
+     "at": "src/panel/controller.ts:1304",
      "has": "stop(): void {"
     }
    ],
@@ -8637,7 +8637,7 @@
      "has": "attachments_max:"
     },
     {
-     "at": "src/panel/store.ts:317",
+     "at": "src/panel/store.ts:319",
      "has": "export function fileProblem"
     }
    ],
@@ -8679,11 +8679,11 @@
    "text": "The screen refuses files whose total exceeds 45 MB before uploading; the server also refuses (files_too_large / 413).",
    "impl": [
     {
-     "at": "src/panel/store.ts:317",
+     "at": "src/panel/store.ts:319",
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:1142",
+     "at": "src/panel/controller.ts:1144",
      "has": "async attach(files: File[]):"
     },
     {
@@ -9412,11 +9412,11 @@
      "has": "pub fn deliver"
     },
     {
-     "at": "src/panel/store.ts:243",
+     "at": "src/panel/store.ts:245",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:770",
+     "at": "src/panel/controller.ts:772",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -11215,7 +11215,7 @@
      "has": "CREATE TABLE messages ("
     },
     {
-     "at": "server/src/protocol.rs:176",
+     "at": "server/src/protocol.rs:180",
      "has": "pub enum MessageStatus"
     }
    ],
@@ -11497,7 +11497,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1156",
+     "at": "server/src/protocol.rs:1160",
      "has": "pub struct LoginRequest"
     },
     {
@@ -11898,7 +11898,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:607",
+     "at": "server/src/http.rs:608",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -12106,11 +12106,11 @@
    "text": "When the screen sees a skipped seq it asks for a new snapshot, and the server resends one.",
    "impl": [
     {
-     "at": "src/panel/store.ts:143",
+     "at": "src/panel/store.ts:145",
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:766",
+     "at": "src/panel/controller.ts:768",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12133,7 +12133,7 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:769",
+     "at": "server/src/protocol.rs:773",
      "has": "pub struct Snapshot"
     },
     {
@@ -12157,7 +12157,7 @@
    "text": "Server event actor_move with path, start and duration.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:297",
+     "at": "server/src/protocol.rs:301",
      "has": "pub struct ActorMove"
     },
     {
@@ -12186,7 +12186,7 @@
    "text": "Server event actor_teleport.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:307",
+     "at": "server/src/protocol.rs:311",
      "has": "pub struct ActorTeleport"
     },
     {
@@ -12213,7 +12213,7 @@
    "text": "Server event animation_start.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:317",
+     "at": "server/src/protocol.rs:321",
      "has": "pub struct AnimationStart"
     },
     {
@@ -12241,7 +12241,7 @@
    "text": "Server event animation_stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:531",
+     "at": "server/src/protocol.rs:535",
      "has": "pub struct AnimationStop"
     },
     {
@@ -12269,7 +12269,7 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:548",
+     "at": "server/src/protocol.rs:552",
      "has": "pub struct ItemState"
     },
     {
@@ -12302,7 +12302,7 @@
    "text": "Server event needs.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:698",
+     "at": "server/src/protocol.rs:702",
      "has": "pub struct NeedsView"
     },
     {
@@ -12323,7 +12323,7 @@
    "text": "Server event activity_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:744",
+     "at": "server/src/protocol.rs:748",
      "has": "pub struct ActivityView"
     },
     {
@@ -12350,7 +12350,7 @@
    "text": "Server event robot_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:664",
+     "at": "server/src/protocol.rs:668",
      "has": "pub struct RobotState"
     },
     {
@@ -12384,7 +12384,7 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:675",
+     "at": "server/src/protocol.rs:679",
      "has": "pub enum CapsuleColor"
     },
     {
@@ -12412,7 +12412,7 @@
    "text": "Server event approval, shown by the screen as a waiting-approval warning.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:555",
+     "at": "server/src/protocol.rs:559",
      "has": "pub struct ApprovalView"
     },
     {
@@ -12420,7 +12420,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/panel/store.ts:168",
+     "at": "src/panel/store.ts:170",
      "has": "case \"approval\": {"
     }
    ],
@@ -12439,7 +12439,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1057",
+     "at": "server/src/protocol.rs:1061",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12447,7 +12447,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/panel/store.ts:263",
+     "at": "src/panel/store.ts:265",
      "has": "case \"chat_delta\": {"
     }
    ],
@@ -12466,11 +12466,11 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:984",
+     "at": "server/src/protocol.rs:988",
      "has": "pub struct MessageView"
     },
     {
-     "at": "src/panel/store.ts:229",
+     "at": "src/panel/store.ts:231",
      "has": "case \"message\": {"
     }
    ],
@@ -12489,7 +12489,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:872",
+     "at": "server/src/protocol.rs:876",
      "has": "pub struct ConversationView"
     },
     {
@@ -12497,7 +12497,7 @@
      "has": "app.emit("
     },
     {
-     "at": "src/panel/store.ts:186",
+     "at": "src/panel/store.ts:188",
      "has": "case \"conversation\": {"
     }
    ],
@@ -12517,7 +12517,7 @@
    "text": "Server event connection (API alive, hook state, warning).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:216",
+     "at": "server/src/protocol.rs:220",
      "has": "pub struct ConnectionView"
     },
     {
@@ -12525,7 +12525,7 @@
      "has": "pub fn broadcast_connection"
     },
     {
-     "at": "src/panel/store.ts:159",
+     "at": "src/panel/store.ts:161",
      "has": "case \"connection\":"
     }
    ],
@@ -12544,7 +12544,7 @@
    "text": "Server event world_state (open/closed and reason).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:199",
+     "at": "server/src/protocol.rs:203",
      "has": "pub struct WorldView"
     },
     {
@@ -12552,7 +12552,7 @@
      "has": "pub fn emit_state"
     },
     {
-     "at": "src/panel/store.ts:163",
+     "at": "src/panel/store.ts:165",
      "has": "case \"world_state\":"
     }
    ],
@@ -12573,7 +12573,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1109",
+     "at": "server/src/protocol.rs:1113",
      "has": "Visibility {"
     },
     {
@@ -12601,7 +12601,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1112",
+     "at": "server/src/protocol.rs:1116",
      "has": "Send {"
     },
     {
@@ -12609,7 +12609,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1243",
+     "at": "src/panel/controller.ts:1245",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12628,7 +12628,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1124",
+     "at": "server/src/protocol.rs:1128",
      "has": "SendNow {"
     },
     {
@@ -12636,7 +12636,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1243",
+     "at": "src/panel/controller.ts:1245",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12655,7 +12655,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1136",
+     "at": "server/src/protocol.rs:1140",
      "has": "Stop {"
     },
     {
@@ -12663,7 +12663,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1251",
+     "at": "src/panel/controller.ts:1253",
      "has": "this.say("
     }
    ],
@@ -12682,7 +12682,7 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1141",
+     "at": "server/src/protocol.rs:1145",
      "has": "ConversationOpen {"
     },
     {
@@ -12690,7 +12690,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:679",
+     "at": "src/panel/controller.ts:681",
      "has": "this.say("
     }
    ],
@@ -12709,7 +12709,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1100",
+     "at": "server/src/protocol.rs:1104",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -12730,7 +12730,7 @@
    "text": "The screen computes its clock offset and plays walks and animations on server time.",
    "impl": [
     {
-     "at": "src/panel/store.ts:145",
+     "at": "src/panel/store.ts:147",
      "has": "s.offset ="
     },
     {
@@ -13099,7 +13099,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:596",
+     "at": "server/src/http.rs:597",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     },
     {
@@ -14859,11 +14859,11 @@
    "text": "When the agent writes by itself and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:243",
+     "at": "src/panel/store.ts:245",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:770",
+     "at": "src/panel/controller.ts:772",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14893,7 +14893,7 @@
    "text": "When a trigger answers and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:242",
+     "at": "src/panel/store.ts:244",
      "has": "else if (m.role === \"agent\" && m.origin === \"trigger\")"
     },
     {
@@ -14918,11 +14918,11 @@
    "text": "When an approval is waiting and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:173",
+     "at": "src/panel/store.ts:175",
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:809",
+     "at": "src/panel/controller.ts:811",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14961,7 +14961,7 @@
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1236",
+     "at": "src/panel/controller.ts:1238",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -17113,7 +17113,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1102",
+     "at": "server/src/protocol.rs:1106",
      "has": "pub server_time: i64,"
     },
     {
@@ -17831,7 +17831,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:629",
+     "at": "server/src/http.rs:630",
      "has": "pub struct TlsListener"
     },
     {
@@ -18350,7 +18350,7 @@
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:1102",
+     "at": "server/src/protocol.rs:1106",
      "has": "pub server_time: i64,"
     }
    ],
@@ -24342,7 +24342,7 @@
    "text": "A row opens when engram_contact ends with a chat_id; its World chat is the calling job's, and for a robot the chat of the job that started it.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:561",
+     "at": "server/src/mirror.rs:563",
      "has": "pub fn contact_ended(self: &Arc<Self>"
     },
     {
@@ -24364,7 +24364,7 @@
    "text": "A new row skips messages older than the tool's start; a result without chat_id opens no row and raises no error.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:797",
+     "at": "server/src/mirror.rs:799",
      "has": "if made >= row.created_at {"
     },
     {
@@ -24387,7 +24387,7 @@
    "text": "Reading pages /v1/conversations/{chat_id}/messages after last_seq until more ends, on job start and end, world open, BlackShard reconnect and chat open; streaming messages are not taken.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:740",
+     "at": "server/src/mirror.rs:742",
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
@@ -24432,11 +24432,11 @@
    "text": "Each message lands once by its BlackShard id, waits until the world's own answer in that chat ends, and never starts a request.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:478",
+     "at": "server/src/mirror.rs:480",
      "has": "pub fn store_mirrored(conn: &Connection"
     },
     {
-     "at": "server/src/mirror.rs:747",
+     "at": "server/src/mirror.rs:749",
      "has": "return Read::Deferred;"
     }
    ],
@@ -24455,7 +24455,7 @@
    "text": "Files show by name; the world server fetches one with its own key only when opened, never for another world.",
    "impl": [
     {
-     "at": "server/src/collective.rs:417",
+     "at": "server/src/collective.rs:553",
      "has": "pub async fn file(State(app)"
     },
     {
@@ -24478,7 +24478,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:798",
+     "at": "src/panel/controller.ts:800",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
@@ -24521,7 +24521,7 @@
      "has": "export function AcceptDialog("
     },
     {
-     "at": "server/src/collective.rs:191",
+     "at": "server/src/collective.rs:327",
      "has": "pub async fn offer(State(app)"
     }
    ],
@@ -24661,7 +24661,7 @@
    "text": "A 404 forgets the row and keeps the messages, a 401 raises today's key warning, and an unreachable BlackShard is retried on the next read.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:776",
+     "at": "server/src/mirror.rs:778",
      "has": "self.kept(\"engram_chat_forget\", forget(&self.db(), world, &row.chat_id));"
     }
    ],
@@ -24678,7 +24678,7 @@
    "text": "Two worlds writing to the same person each show only their own reply.",
    "impl": [
     {
-     "at": "server/src/collective.rs:44",
+     "at": "server/src/collective.rs:46",
      "has": "fn reach(app: &App, headers: &HeaderMap, chat: &str)"
     }
    ],
@@ -24695,7 +24695,7 @@
    "text": "World follows BlackShard's key-scoped resource.changed event for collective; on it, that chat's state and mirror refresh by themselves.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:640",
+     "at": "server/src/mirror.rs:642",
      "has": "pub fn watch_collective(self: &Arc<Self>, world: i64)"
     },
     {
@@ -24716,7 +24716,7 @@
    "text": "Custom Specter names come from the specters field of the conversations route, falling back to the id.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/shared.tsx:14",
+     "at": "src/ui/chat/collective/shared.tsx:16",
      "has": "export function specterNameOf("
     }
    ],
@@ -24739,7 +24739,7 @@
      "has": "CREATE TABLE engram_rooms ("
     },
     {
-     "at": "server/src/mirror.rs:602",
+     "at": "server/src/mirror.rs:604",
      "has": "fn room_ended(&self"
     },
     {
@@ -24845,7 +24845,7 @@
    "text": "AnimationStart gains optional people and lit fields, which the server computes from the stored room and the call's add, remove and to.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:325",
+     "at": "server/src/protocol.rs:329",
      "has": "pub people: Option<u32>,"
     },
     {

@@ -8,7 +8,7 @@ import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
 import { EngramFrames, FRAME_TOOLS } from "../ui/chat/engram/frames";
 import { linkedIn, MadeDone, MadePending, shownInText } from "./made";
 import { AgentRuns } from "./crew";
-import { Contacts } from "./collective";
+import { Contacts, Rooms } from "./collective";
 import { FileStack, MadeMetaProvider, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { AskedCard } from "../ui/chat/asked-card";
@@ -213,6 +213,7 @@ export const AgentWork = memo(function AgentWork({ job, live, silent = false, te
       {!live && !silent && <Sources list={cites.list} />}
       <Artifacts records={whole} loading={loading} live={live} />
       <Contacts records={records ?? []} />
+      <Rooms records={records ?? []} />
     </>
   );
 });
