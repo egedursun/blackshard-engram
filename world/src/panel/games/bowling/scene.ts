@@ -15,7 +15,7 @@ import { BOWL_TONES } from "../../../scene/theme";
 
 export type BowlEvent = { t: number; cue: string; n: number; speed: number };
 
-export type Roll = { ball: number[]; pins: number[][]; pinsFrom: number; fps: number; events: BowlEvent[]; stand: number; left: boolean; by: "owner" | "engram"; before: boolean[] };
+export type Roll = { ball: number[]; pins: number[][]; pinsFrom: number; fps: number; events: BowlEvent[]; stand: number; left: boolean; by: "owner" | "engram"; before: boolean[]; routine?: number };
 
 export type Phase = { kind: "idle" } | { kind: "release"; t: number } | { kind: "approach"; t: number; total: number; engram: boolean } | { kind: "roll"; t: number } | { kind: "sweep"; t: number };
 
@@ -290,7 +290,7 @@ export class BowlingScene {
     this.standing = [...roll.before];
     if (roll.by === "engram" && this.phase.kind !== "approach") {
       this.stand = roll.stand;
-      this.beginApproach(BOWL_PACE.approach);
+      this.beginApproach(roll.routine || BOWL_PACE.approach);
     } else if (this.phase.kind !== "approach") this.startRoll();
   }
 
