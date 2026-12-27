@@ -190,6 +190,7 @@ export const ACTIVITIES: Record<string, Name> = {
   board_game: { tr: "Seninle satranç masasında", en: "At the chess table with you" },
   darts_game: { tr: "Seninle dart tahtasında", en: "At the dartboard with you" },
   pool_game: { tr: "Seninle bilardo masasında", en: "At the pool table with you" },
+  bowling_game: { tr: "Seninle bowling salonunda", en: "In the bowling alley with you" },
   game_dama: { tr: "Seninle dama", en: "Turkish draughts with you" },
   game_tavla: { tr: "Seninle tavla", en: "Backgammon with you" },
   game_darts: { tr: "Seninle dart", en: "Darts with you" },

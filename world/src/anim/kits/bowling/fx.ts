@@ -225,3 +225,16 @@ export function bowlingFx(live: Live) {
   };
 }
 
+
+export type LaneCues = { rolling: boolean; fallen: number; big: boolean; sweep: boolean };
+
+export function laneCues(live: Pick<Live, "id">, st: Pick<FxState, "board" | "started" | "phase" | "t" | "cycle" | "move">): LaneCues | null {
+  const show = showFor(live, st);
+  if (!show) return null;
+  const plan = (st.board ? planOf(st.board) : null) ?? demoPlan(st.started ?? 0, st.cycle);
+  const f = plan.last?.full;
+  const down = f ? f.before.filter((b, k) => b && !f.left[k]).length : 0;
+  const fallen = show.pins.filter((p) => p.opacity > 0.5 && p.tilt > 0.6).length;
+  const laneBall = !!show.ball && show.ball.z < BALL_HOME[2] - 0.6;
+  return { rolling: laneBall || !!show.owner, fallen, big: down >= 7, sweep: show.sweep > 0.05 };
+}
