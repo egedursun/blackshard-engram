@@ -361,7 +361,7 @@ pub struct SkillStage {
     pub pool: Option<PoolStage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub bowling: Option<BowlStage>,
+    pub bowling: Option<Box<BowlStage>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

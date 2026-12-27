@@ -840,7 +840,9 @@ impl App {
 
 fn finishing(conn: &Connection, world: i64, now: i64) -> Option<Game> {
     store::latest(conn, world).ok().flatten().filter(|g| {
-        g.status == GameStatus::Over && crate::life::skill_staged(g.kind.as_str()) && g.board.busy_until().is_some_and(|b| now < b + crate::rules::minigames::STAGE_LINGER_MS)
+        g.status == GameStatus::Over
+            && crate::life::skill_staged(g.kind.as_str())
+            && g.board.busy_until().is_some_and(|b| now < b + crate::rules::minigames::STAGE_LINGER_MS)
     })
 }
 

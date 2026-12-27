@@ -109,7 +109,12 @@ pub const DARTS_GAME: &str = "darts_game";
 pub const POOL_GAME: &str = "pool_game";
 pub const BOWLING_GAME: &str = "bowling_game";
 
-pub const STAGED: [(&str, &str); 4] = [(BOARD_GAME, "chess_table"), (DARTS_GAME, "dartboard"), (POOL_GAME, "pool_table"), (BOWLING_GAME, "bowling_lane")];
+pub const STAGED: [(&str, &str); 4] = [
+    (BOARD_GAME, "chess_table"),
+    (DARTS_GAME, "dartboard"),
+    (POOL_GAME, "pool_table"),
+    (BOWLING_GAME, "bowling_lane"),
+];
 
 pub const STAGED_GAMES: [(&str, &str); 3] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME)];
 
