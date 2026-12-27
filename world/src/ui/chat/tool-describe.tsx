@@ -23,7 +23,7 @@ export interface StepLook {
 }
 
 export function isFailed(status: string): boolean {
-  return status === "error" || status === "denied";
+  return status === "error" || status === "denied" || status === "declined";
 }
 
 export function isWebTool(name: string): boolean {
@@ -407,6 +407,7 @@ export function toolFailure(name: string, raw: string | null | undefined, lang: 
   const lower = body.toLowerCase();
   const clip = (value: string | null) => (value ? value.slice(0, 600) : null);
   if (status === "denied") return { summary: E.denied, detail: clip(body) };
+  if (status === "declined") return { summary: E.declined, detail: clip(body) };
   if (name === "web_search") return { summary: /no results/.test(lower) ? E.noResults : E.enginesDown, detail: clip(body) };
   if (name === "web_fetch") return { summary: /blocked|private network/.test(lower) ? E.privateBlocked : /javascript|sign-in/.test(lower) ? E.noText : E.pageFailed, detail: clip(body) };
   if (name.startsWith("doc_")) return { summary: E.docFailed, detail: clip(body) };
@@ -436,8 +437,9 @@ export function traceHeader(steps: readonly { name: string; status: string }[], 
   const running = steps.find((s) => s.status === "running");
   const failed = steps.filter((s) => s.status === "error").length;
   const denied = steps.filter((s) => s.status === "denied").length;
+  const declined = steps.filter((s) => s.status === "declined").length;
   const stopped = steps.filter((s) => s.status === "cancelled" || s.status === "cut").length;
-  const ran = steps.length - denied - stopped;
+  const ran = steps.length - denied - declined - stopped;
   const count = (test: (name: string) => boolean) => steps.filter((s) => test(s.name)).length;
   const searches = count(isSearchTool);
   const looked = count(isPhotoTool);
@@ -473,7 +475,7 @@ export function traceHeader(steps: readonly { name: string; status: string }[], 
   const sameTool = steps.length > 0 && steps.every((s) => s.name === steps[0].name) ? ONE_TOOL[steps[0].name] : undefined;
   const doneTitle = sameTool ?? (only(looked) ? C.photosViewed : only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : only(worldSteps) ? L.doneWorld : L.done);
   const service = running && isServiceTool(running.name) ? serviceParts(running.name, lang) : null;
-  const title = running ? (liveTitle[worldTool(running.name) ?? running.name] ?? (service ? L.usingService(service.server) : L.researching)) : live ? L.recalling : ran > 0 || !steps.length ? doneTitle : denied > 0 && stopped === 0 ? L.deniedAll : denied > 0 ? L.notRun : L.stoppedAll;
-  const detail = [L.steps(steps.length), summary, failed > 0 ? L.errors(failed) : "", denied > 0 && title !== L.deniedAll ? L.denied(denied) : ""].filter(Boolean).join(" · ");
+  const title = running ? (liveTitle[worldTool(running.name) ?? running.name] ?? (service ? L.usingService(service.server) : L.researching)) : live ? L.recalling : ran > 0 || !steps.length ? doneTitle : declined > 0 && denied === 0 && stopped === 0 ? L.declinedAll : denied > 0 && declined === 0 && stopped === 0 ? L.deniedAll : denied + declined > 0 ? L.notRun : L.stoppedAll;
+  const detail = [L.steps(steps.length), summary, failed > 0 ? L.errors(failed) : "", denied > 0 && title !== L.deniedAll ? L.denied(denied) : "", declined > 0 && title !== L.declinedAll ? L.declined(declined) : ""].filter(Boolean).join(" · ");
   return { title, detail };
 }

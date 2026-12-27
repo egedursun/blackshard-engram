@@ -916,6 +916,7 @@ pub const SPEAKER_HEARD: &str = "talking_with";
 pub const SELF_SOURCE: &str = "self";
 pub const PANEL_SOURCE: &str = "panel";
 pub const PERSON: &str = "person";
+pub const UNTOLD_RESULT_KEYS: [&str; 1] = ["gained"];
 pub const NONE_AFFECTED: &str = "none";
 pub const PROFILE_URI: &str = "blackshard://profile";
 pub const EXPIRED_KEY_CODE: &str = "expired_api_key";

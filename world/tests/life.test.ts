@@ -6,10 +6,10 @@ import { label, options, pickLang, say } from "../src/life/words";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-function serverSources(): string[] {
+function serverList(name: string): string[] {
   const rust = (f: string) => readFileSync(join(__dirname, "../server/src", f), "utf8");
   const consts = Object.fromEntries([...rust("rules.rs").matchAll(/pub const ([A-Z_]+): &str = "([^"]+)";/g)].map((m) => [m[1], m[2]]));
-  const body = /pub const SOURCES: [^=]+= \[([\s\S]*?)\];/.exec(rust("activity.rs"))![1];
+  const body = new RegExp(`pub const ${name}: [^=]+= \\[([\\s\\S]*?)\\];`).exec(rust("activity.rs"))![1];
   return [...body.matchAll(/"([^"]+)"|\b([A-Z][A-Z_]+)\b/g)].map((m) => m[1] ?? consts[m[2]]);
 }
 
@@ -95,8 +95,8 @@ describe("activity log text", () => {
         expect(label(group, key, "en")).not.toBe(key);
       }
     }
-    expect(options("status")).toEqual(["running", "done", "cut", "error", "denied", "cancelled"]);
-    expect(options("source")).toEqual(serverSources());
+    expect(options("status")).toEqual(serverList("STATUSES"));
+    expect(options("source")).toEqual(serverList("SOURCES"));
     expect(say("removeAsk", "tr")).toContain("BlackShard'daki hafızayı etkilemez");
     expect(pickLang("?lang=en", "tr-TR")).toBe("en");
     expect(pickLang("", "en-US")).toBe("en");

@@ -159,6 +159,7 @@ const choices: Record<string, Record<string, Pair>> = {
     cut: { tr: "Kesildi", en: "Cut" },
     error: { tr: "Hata", en: "Error" },
     denied: { tr: "Reddedildi", en: "Denied" },
+    declined: { tr: "Onaylanmadı", en: "Not approved" },
     cancelled: { tr: "İptal", en: "Cancelled" },
   },
   sort: {
