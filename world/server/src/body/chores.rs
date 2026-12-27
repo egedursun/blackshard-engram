@@ -8,6 +8,7 @@ use crate::path::distance;
 use crate::protocol::{AnimationStart, Point, ServerEvent};
 use crate::rules::chores::ROBOT_JOB;
 use crate::rules::ROBOT_PREFIX;
+use crate::text::Code;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Errand {
@@ -25,6 +26,13 @@ pub struct RobotChore {
     pub bay: usize,
     pub asked: i64,
     pub by: Option<Asker>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Handed {
+    pub chore: &'static str,
+    pub work: Option<Work>,
+    pub started: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -224,7 +232,51 @@ impl Stage {
         }
     }
 
-    pub(crate) fn robot_chore(&mut self, kind: Kind, now: i64, hold: bool, out: &mut Out) -> Option<String> {
+    pub(crate) fn can_hand(&self, kinds: &[Kind], mine: &[&str], now: i64) -> Result<(), Code> {
+        if kinds.is_empty() {
+            return Ok(());
+        }
+        if !self.at_station(crate::rules::AGENT) {
+            return Err(Code::LiveStation);
+        }
+        let fresh = kinds.iter().filter(|k| !self.chore_taken(k.name) && !mine.contains(&k.name)).count();
+        if self.idle_robots(now) < fresh {
+            return Err(Code::LiveNoRobot);
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn hand_chores(
+        &mut self,
+        kinds: &[Kind],
+        mine: &[&str],
+        job: &str,
+        source: &str,
+        now: i64,
+        hold: bool,
+        out: &mut Out,
+    ) -> Result<Vec<Handed>, Code> {
+        self.can_hand(kinds, mine, now)?;
+        Ok(kinds
+            .iter()
+            .map(|k| {
+                let work = self.chore_work(k.name);
+                let started = !self.chore_taken(k.name)
+                    && !mine.contains(&k.name)
+                    && match self.robot_chore(*k, now, hold, out) {
+                        Some(aid) => {
+                            self.errand_by(&aid, job, source, out);
+                            true
+                        }
+                        None => false,
+                    };
+                Handed { chore: k.name, work, started }
+            })
+            .collect())
+    }
+
+    pub(super) fn robot_chore(&mut self, kind: Kind, now: i64, hold: bool, out: &mut Out) -> Option<String> {
         self.robot_chore_on(kind, life::spots_of(kind.name, None), now, hold, out)
     }
 
@@ -1041,6 +1093,30 @@ mod tests {
                 assert_eq!(shown(&st, &r.actor, mid), Some(r), "{name}: and the robot playing against it");
             }
         }
+    }
+
+    #[test]
+    fn no_robot_leaves_for_a_chore_unless_the_engram_gave_the_order_at_the_robot_station() {
+        let mut st = stage();
+        let idle = st.idle_robots(0);
+        let kinds = [life::kind("dishes").unwrap(), life::kind("trash").unwrap()];
+        let mut out = Out::default();
+        assert_eq!(st.hand_chores(&kinds, &[], JOB, "chat", 0, true, &mut out), Err(Code::LiveStation));
+        assert_eq!(st.idle_robots(0), idle, "no robot left its dock");
+        assert!(out.events.is_empty() && out.life.is_empty());
+        let station = st
+            .copies
+            .iter()
+            .position(|c| c.kind == crate::tools::item_of(crate::robots::AGENT_RUN).unwrap())
+            .unwrap();
+        st.actors.get_mut(crate::rules::AGENT).unwrap().copy = Some(station);
+        let handed = st.hand_chores(&kinds, &["trash"], JOB, "chat", 0, true, &mut out).unwrap();
+        assert_eq!(
+            handed.iter().map(|h| (h.chore, h.started)).collect::<Vec<_>>(),
+            [("dishes", true), ("trash", false)],
+            "the order at the station sends the robots, and a chore the engram takes in the same call stays the engram's"
+        );
+        assert_eq!(st.idle_robots(0), idle - 1);
     }
 
     #[test]
