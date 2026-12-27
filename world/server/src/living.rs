@@ -729,7 +729,7 @@ impl App {
     }
 
     pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> (NoteLines, crate::note::Told) {
-        if matches!(kind, JobKind::Summary | JobKind::Helper) {
+        if !crate::note::wants_note(kind) {
             return (NoteLines::default(), crate::note::Told::default());
         }
         let (values, awaited) = {
@@ -758,15 +758,9 @@ impl App {
         let interrupted = untold.iter().rev().find(|d| d.cut_by.as_deref() == Some(job_id)).map(told_of).or(awaited);
         let since: Vec<Told> = untold.iter().filter(|d| d.cut_by.as_deref() != Some(job_id)).map(told_of).collect();
         let ids: Vec<i64> = untold.iter().map(|d| d.id).collect();
-        let (leftovers, left_ids) = if kind == JobKind::Wake {
-            let found = activity::leftovers(&db, world).unwrap_or_default();
-            (
-                found.iter().map(told_of).collect::<Vec<Told>>(),
-                found.iter().map(|d| d.id).collect::<Vec<i64>>(),
-            )
-        } else {
-            (Vec::new(), Vec::new())
-        };
+        let found = activity::leftovers(&db, world).unwrap_or_default();
+        let leftovers: Vec<Told> = found.iter().map(told_of).collect();
+        let left_ids: Vec<i64> = found.iter().map(|d| d.id).collect();
         drop(db);
         let lines = life::note_lines(
             &NoteFacts {
