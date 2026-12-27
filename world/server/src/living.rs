@@ -944,13 +944,17 @@ impl App {
             };
             let mine: Vec<&str> = asked.iter().map(|r| r.kind.name).collect();
             let sent = st.hand_chores(&robots, &mine, &job.id, source, now, hold, out)?;
+            let seat_left = (stop || first) && st.life.running.as_ref().is_some_and(|a| life::is_staged(a.kind.name));
             let (o, s, c) = st.life_request(&ask, now, out);
-            Ok((o, s, c, st.life_values(now), sent))
+            Ok((o, s, c, st.life_values(now), sent, seat_left))
         });
+        if handed.as_ref().is_ok_and(|h| h.5) {
+            let _ = self.game_pause(world, crate::minigames::PauseBy::Engram, None);
+        }
         if let Some(call) = &order {
             self.body_tool_end(world, &job.id, call, LIVE, if handed.is_ok() { "done" } else { "error" }, "");
         }
-        let (outcomes, stopped, cut, values, sent) = handed?;
+        let (outcomes, stopped, cut, values, sent, _) = handed?;
         let lang = self.lang(connection_id);
         let mut rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
         rows.extend(sent.iter().map(|h| {
