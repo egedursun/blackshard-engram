@@ -484,8 +484,20 @@ fn record_json(r: &ActivityRecord) -> Value {
         "started_at": iso(r.started_at),
         "ended_at": r.ended_at.map(iso),
         "input": r.input,
-        "result": r.result,
+        "result": r.result.as_deref().map(told_result),
     })
+}
+
+fn told_result(result: &str) -> String {
+    match serde_json::from_str::<Value>(result) {
+        Ok(Value::Object(mut fields)) if crate::rules::UNTOLD_RESULT_KEYS.iter().any(|k| fields.contains_key(*k)) => {
+            for k in crate::rules::UNTOLD_RESULT_KEYS {
+                fields.remove(k);
+            }
+            Value::Object(fields).to_string()
+        }
+        _ => result.to_string(),
+    }
 }
 
 impl App {

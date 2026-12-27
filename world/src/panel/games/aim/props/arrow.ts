@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { G, mat, put, shared } from "../../../../items/kit";
 import { PROP_TONES as T } from "./tones";
 import { ARROW as A } from "./sizes";
+import { PANE_ARROW as PANE } from "../rules";
 
 const ALONG: [number, number, number] = [-Math.PI / 2, 0, 0];
 
@@ -48,6 +49,49 @@ export function arrow(tone: string, name = "arrow"): THREE.Group {
     holder.rotation.z = Math.PI / 2 + (k * Math.PI * 2) / 3;
     holder.position.z = -(v.from + v.len);
     put(holder, geo, k === 0 ? cock : vane, [s.r * 0.9, 0, 0], { rot: [Math.PI / 2, 0, 0], name: `${name}.vane`, shadow: false });
+    g.add(holder);
+  }
+  return g;
+}
+
+export function paneArrowLength(): number {
+  return PANE.length;
+}
+
+export function paneArrow(tone: string, name = "arrow"): THREE.Group {
+  const g = new THREE.Group();
+  g.name = name;
+  const P = PANE;
+  const carbon = mat(T.carbon, { rough: 0.4, metal: 0.2 });
+  const wrap = mat(T.wrap, { rough: 0.55 });
+  const steel = mat(T.pile, { rough: 0.25, metal: 0.85 });
+  const tint = mat(tone, { rough: 0.45, side: THREE.DoubleSide });
+  const s = P.shaft.sides;
+  const headFrom = P.length - P.head.len;
+  const shaftLen = headFrom - P.head.collar - P.nock.len * 0.6;
+  put(g, G.cyl(P.shaft.r, P.shaft.r, shaftLen, s), carbon, [0, 0, -P.nock.len * 0.6 - shaftLen / 2], { rot: ALONG, name: `${name}.shaft`, shadow: false });
+  const v = P.vane;
+  const wrapLen = v.from + v.len + 0.012 - P.nock.len;
+  put(g, G.cyl(P.shaft.r * 1.12, P.shaft.r * 1.12, wrapLen, s), wrap, [0, 0, -P.nock.len - wrapLen / 2], { rot: ALONG, name: `${name}.wrap`, shadow: false });
+  const crestAt = P.nock.len + wrapLen + P.crest.gap;
+  put(g, G.cyl(P.shaft.r * 1.12, P.shaft.r * 1.12, P.crest.len, s), tint, [0, 0, -crestAt - P.crest.len / 2], { rot: ALONG, name: `${name}.crest`, shadow: false });
+  put(g, G.cyl(P.shaft.r * 1.25, P.shaft.r * 1.25, P.head.collar, s), steel, [0, 0, -headFrom + P.head.collar / 2], { rot: ALONG, name: `${name}.collar`, shadow: false });
+  put(g, G.cyl(0.0008, P.head.r, P.head.len, P.head.sides), steel, [0, 0, -headFrom - P.head.len / 2], { rot: ALONG, name: `${name}.point`, shadow: false });
+  const n = P.nock;
+  put(g, G.cyl(n.r, P.shaft.r * 1.1, n.len, s), tint, [0, 0, -n.len / 2], { rot: ALONG, name: `${name}.nock`, shadow: false });
+  for (const side of [-1, 1]) put(g, G.box(n.r * 0.55, n.r * 1.7, n.len * 0.5), tint, [side * n.r * 0.6, 0, n.len * 0.1], { name: `${name}.nock`, shadow: false });
+  const geo = G.facetPrism(`pane.vane:${v.len}:${v.high}`, [
+    [0, 0],
+    [v.high * 0.55, v.len * 0.12],
+    [v.high, v.len * 0.62],
+    [v.high, v.len],
+    [0, v.len],
+  ], v.thick);
+  for (let k = 0; k < 3; k++) {
+    const holder = new THREE.Group();
+    holder.rotation.z = Math.PI / 2 + (k * Math.PI * 2) / 3;
+    holder.position.z = -(v.from + v.len);
+    put(holder, geo, tint, [P.shaft.r * 0.9, 0, 0], { rot: [Math.PI / 2, 0, 0], name: `${name}.vane`, shadow: false });
     g.add(holder);
   }
   return g;

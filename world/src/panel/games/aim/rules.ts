@@ -65,15 +65,35 @@ export const BOW_SCENE = {
   aimFov: 7,
   far: 220,
   rest: { pos: [-0.27, -0.36, -0.95] as [number, number, number], rot: [-0.25, 0.2, 0.25] as [number, number, number] },
-  chase: { back: 0.42, up: 0.075, side: 0.015, fov: 42 },
-  close: { distance: 2.4, fov: 30, side: 0.35, up: 0.25, zoomFov: 13, zoomIn: 0.35 },
-  over: { eye: [1.9, 1.62, 5.6] as [number, number, number], look: [-2.45, 1.3, -14] as [number, number, number], fov: 17 },
+  chase: { back: 0.5, up: 0.14, side: 0.33, ahead: 2, fov: 40, gap: 0.9, settle: [0.82, 1] as [number, number], end: [0.06, 0.18, 2.9] as [number, number, number], behind: { from: 0.4, to: 0.78, back: 1.3, up: 0.2, side: 0.04 } },
+  close: { distance: 2.4, fov: 30, side: 0.6, up: 0.3, zoomFov: 14, zoomIn: 0.5 },
+  view: { fov: 44, near: 0.01, far: 6, shift: [0.055, -0.02, 0] as [number, number, number], cant: -0.17, clear: 6 },
+  loose: { hold: 0.2, fov: 13, kick: 0.45, roll: 0.14, kickTime: 0.26, push: 0.08, drop: 0.05, shake: 0.0035 },
+  string: { amp: 0.014, hz: 13, decay: 0.09 },
+  quiver: { time: 0.55, hz: 10, amp: 0.045 },
+  trail: { points: 48, width: 0.024, tail: 0.3, px: 0.0045, linger: 0.9 },
+  streamers: [10, 20, 30, 40],
+  over: { eye: [2.4, 1.6, 0.25] as [number, number, number], look: [-0.1, 1.38, -0.45] as [number, number, number], fov: 34 },
   archer: { at: [0, 0, 0.25] as [number, number, number] },
   drift: { count: 90, height: [0.15, 1.3] as [number, number], spread: 14, depth: 46 },
   arrows: 10,
 };
 
 export const WIND_STEP = 5;
+
+export const BOW_PHYSICS = { speed: 56, drag: 0.00167, distance: 50, gravity: 9.81, brace: 0.31, drawMin: 0.36 };
+
+export const PANE_ARROW = {
+  length: 0.74,
+  bury: 0.08,
+  shaft: { r: 0.0072, sides: 6 },
+  head: { len: 0.062, r: 0.0165, collar: 0.014, sides: 4 },
+  vane: { len: 0.135, high: 0.03, thick: 0.0018, from: 0.032 },
+  nock: { len: 0.028, r: 0.0098 },
+  crest: { len: 0.045, gap: 0.012 },
+};
+
+export const WIND_HUD = { full: 6, bars: 5, ring: 22 };
 
 export const BOW_INPUT = {
   drawTime: 0.8,

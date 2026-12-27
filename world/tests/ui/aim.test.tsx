@@ -210,7 +210,7 @@ describe("darts and archery: routines, rules and the score sheets", () => {
   it("keeps the set score sheet from the arrows shown so far: totals, +2/+1 set points and the shoot-off", () => {
     const wind: WindView = { speed: 3, from: 90, gust: 0.25, phases: [0, 1, 2], periods: [3.1, 5.3, 8.7], weights: [0.5, 0.3, 0.2], wobble: 8, elapsed: 0 };
     let at = 0;
-    const a = (points: number): ArrowView => ({ x: 0, y: 0, points, inner: points === 10, at: ++at, aim_x: 0, aim_y: 0, draw: 1, speed: 56, wind: 0, flight: 0.93 });
+    const a = (points: number): ArrowView => ({ x: 0, y: 0, points, inner: points === 10, at: ++at, aim_x: 0, aim_y: 0, draw: 1, speed: 56, wind: 0, flight: 0.93, head: 0, push_x: 0, push_y: 0 });
     const view: ArcheryView = {
       sets: [
         { first: "owner", owner: [a(10), a(9), a(9)], engram: [a(8), a(8), a(9)], totals: [28, 25], points: [2, 0], wind },
