@@ -28,6 +28,7 @@ export type WorldProbe = {
   gpu?: Gpu;
   tv?: ScreenStats;
   game?: ScreenStats;
+  memory?: { geometries: number; textures: number; programs: number };
 };
 
 declare global {

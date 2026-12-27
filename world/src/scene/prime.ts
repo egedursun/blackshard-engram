@@ -134,25 +134,39 @@ export async function drawnSoon(root: THREE.Object3D, pause: () => Promise<void>
   return out;
 }
 
-export function only<T>(scene: THREE.Object3D, part: readonly THREE.Object3D[], run: () => T): T {
-  const kept: [THREE.Object3D, boolean, boolean][] = [];
-  const mats: THREE.Material[] = [];
-  const lights: THREE.Object3D[] = [];
+export function lightsOf(scene: THREE.Object3D): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
   scene.traverse((o) => {
-    if (o === scene) return;
-    if ((o as THREE.Light).isLight) {
-      lights.push(o);
-      return;
-    }
-    kept.push([o, o.visible, o.frustumCulled]);
-    o.visible = false;
+    if ((o as THREE.Light).isLight) out.push(o);
   });
-  const show = (o: THREE.Object3D | null) => {
-    for (let p = o; p && p !== scene; p = p.parent) p.visible = true;
+  return out;
+}
+
+export function only<T>(scene: THREE.Object3D, part: readonly THREE.Object3D[], run: () => T, lights: readonly THREE.Object3D[] = lightsOf(scene)): T {
+  const path = new Set<THREE.Object3D>();
+  const climb = (o: THREE.Object3D | null) => {
+    for (let p = o; p && p !== scene && !path.has(p); p = p.parent) path.add(p);
   };
-  for (const l of lights) show(l.parent);
+  for (const l of lights) climb(l.parent);
+  for (const o of part) climb(o);
+  const kept: [THREE.Object3D, boolean][] = [];
+  const hide = (o: THREE.Object3D) => {
+    if (path.has(o) || (o as THREE.Light).isLight) return;
+    kept.push([o, o.visible]);
+    o.visible = false;
+  };
+  for (const c of scene.children) hide(c);
+  for (const o of path) {
+    if (!o.visible) {
+      kept.push([o, false]);
+      o.visible = true;
+    }
+    for (const c of o.children) hide(c);
+  }
+  const culled: [THREE.Object3D, boolean][] = [];
+  const mats: THREE.Material[] = [];
   for (const o of part) {
-    show(o);
+    culled.push([o, o.frustumCulled]);
     o.frustumCulled = false;
     const m = (o as THREE.Mesh).material;
     if (m) for (const x of Array.isArray(m) ? m : [m]) if (!x.visible) mats.push(x);
@@ -161,10 +175,8 @@ export function only<T>(scene: THREE.Object3D, part: readonly THREE.Object3D[], 
   try {
     return run();
   } finally {
-    for (const [o, v, c] of kept) {
-      o.visible = v;
-      o.frustumCulled = c;
-    }
+    for (const [o, v] of kept) o.visible = v;
+    for (const [o, c] of culled) o.frustumCulled = c;
     for (const m of mats) m.visible = false;
   }
 }
@@ -187,8 +199,11 @@ export class Primer {
     private readonly now: () => number = () => performance.now(),
   ) {}
 
+  private lights: THREE.Object3D[] = [];
+
   load(targets: readonly THREE.Object3D[]): void {
     this.queue = [...targets];
+    this.lights = lightsOf(this.scene);
     this.loaded = true;
   }
 
@@ -223,7 +238,9 @@ export class Primer {
     const finish = () => {
       c.done = true;
     };
-    Promise.all(part.map((o) => this.renderer.compileAsync(o, this.camera, this.scene))).then(finish, finish);
+    const batch = new THREE.Object3D();
+    batch.children = part;
+    this.renderer.compileAsync(batch, this.camera, this.scene).then(finish, finish);
     return c;
   }
 
@@ -238,7 +255,7 @@ export class Primer {
     const auto = this.scene.matrixWorldAutoUpdate;
     this.scene.matrixWorldAutoUpdate = false;
     try {
-      only(this.scene, part, () => r.render(this.scene, this.camera));
+      only(this.scene, part, () => r.render(this.scene, this.camera), this.lights);
     } finally {
       this.scene.matrixWorldAutoUpdate = auto;
       r.setViewport(view);

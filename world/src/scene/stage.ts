@@ -32,7 +32,7 @@ export type Stage = {
 export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY): Stage {
   const preset = QUALITY_PRESETS[quality];
   useSmoothShadows();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true, stencil: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", stencil: true });
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
   renderer.setClearColor(RENDER.backdrop[1], 0);

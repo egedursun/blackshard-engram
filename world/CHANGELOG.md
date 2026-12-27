@@ -120,6 +120,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Chores come round more often: one load of dishes, table wiping, laundry, folding and ironing per meal, sleep, shower or wash, a trash bag every two snacks or meals, sweeping, dusting and mopping every 12 hours, and the bathroom and the windows every day. Where a chore's neglect stages were longer than its new interval, they now fall at one and two intervals past due.
 
 ### Fixed
+- **The house no longer lags for its first minutes.** After the world opened, the shader warm-up walked the whole scene and gathered its lights again for every object it warmed, so it could warm only one object every few frames. In a lived-in house it held WebKit near 40 fps, with about 20 ms of script a frame, for some five minutes. It now warms a whole batch with one call and touches only that batch, and it ends within seconds. The house also no longer keeps a copy of every frame it draws, and it draws at about 30 fps while its window is in the background.
 - **Clothes and chores move cleanly again.**
   - With a backpack on, long hair lies over the pack again instead of passing through it. The hair's new fold joint had hidden the hair from the backpack check.
   - Making the bed: the engram bends at the hips with nearly straight knees instead of a half squat. A skirt, dress or bathrobe no longer dips into the duvet, and long hair stays out of a sweater's collar.

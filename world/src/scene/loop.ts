@@ -6,6 +6,8 @@ export const REST = { frames: 30, peek: 250 };
 
 export const YIELD = { capMs: 100 };
 
+export const BLURRED = { frameMs: 20 };
+
 export type Yield = "none" | "cap" | "hold";
 
 export class FrameLoop {
@@ -15,6 +17,7 @@ export class FrameLoop {
   private idle = false;
   private timer: unknown = null;
   private yielded: Yield = "none";
+  private focused = true;
 
   constructor(
     private readonly ask: Ask,
@@ -59,7 +62,22 @@ export class FrameLoop {
       return;
     }
     this.idle = false;
+    if (!this.focused) {
+      this.timer = this.wait(() => {
+        this.timer = null;
+        this.ask(this.tick);
+      }, BLURRED.frameMs);
+      return;
+    }
     this.ask(this.tick);
+  }
+
+  get blurred(): boolean {
+    return !this.focused;
+  }
+
+  setFocused(focused: boolean): void {
+    this.focused = focused;
   }
 
   wake(): void {
