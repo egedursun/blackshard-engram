@@ -5,6 +5,7 @@ import { useLang, type Lang } from "../i18n";
 import { cn } from "../utils";
 import { LinkFailed, useOpenLink } from "./open-link";
 import { HighlightedCode } from "./highlighted-code";
+import { JsonText } from "../json-view";
 import { actionLabel, isFailed, kindLabel, toolFailure, type TraceStepLike } from "./tool-describe";
 import { agentHits, fetched, host, imageHits, inputQueries, parseJson, passages, readableUrl, searchHits, webHits } from "./tool-results";
 import { formatCount, formatDay, TOOL_WORDS } from "./tool-words";
@@ -329,7 +330,7 @@ export function ToolDetails({ step }: { step: TraceStepLike }) {
                 <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <pre data-selectable tabIndex={0} className="mt-1.5 max-h-40 overflow-auto rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] leading-4 break-words whitespace-pre-wrap text-muted-foreground scrollbar-thin outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                {failure.detail}
+                <JsonText text={failure.detail} />
               </pre>
             </details>
           )}

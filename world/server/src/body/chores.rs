@@ -22,6 +22,29 @@ pub struct RobotChore {
     pub copy: &'static Item,
     pub stops: Vec<Point>,
     pub phase: Errand,
+    pub bay: usize,
+    pub asked: i64,
+    pub by: Option<Asker>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asker {
+    pub job: String,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ErrandRow {
+    pub job: String,
+    pub key: String,
+    pub source: String,
+    pub chore: &'static str,
+    pub item: String,
+    pub bay: usize,
+    pub status: &'static str,
+    pub started_at: i64,
+    pub ended_at: Option<i64>,
+    pub result: Option<String>,
 }
 
 impl Stage {
@@ -71,7 +94,48 @@ impl Stage {
         if let Errand::Working { start, .. } = e.phase {
             let ran_ms = u64::try_from((now - start).max(0)).unwrap_or(0) * 1000 / self.rules.pace_permille.max(1);
             self.chore_ran(e.kind.name, ran_ms, out);
+            self.errand_told(&e, "cut", now, out);
+        } else {
+            self.errand_told(&e, "cancelled", now, out);
         }
+    }
+
+    pub(crate) fn errand_by(&mut self, aid: &str, job: &str, source: &str, out: &mut Out) {
+        let Some(e) = self.life.errands.iter_mut().find(|e| e.aid == aid) else {
+            return;
+        };
+        e.by = Some(Asker {
+            job: job.to_string(),
+            source: source.to_string(),
+        });
+        let e = e.clone();
+        self.errand_told(&e, "running", e.asked, out);
+    }
+
+    fn errand_told(&self, e: &RobotChore, status: &'static str, at: i64, out: &mut Out) {
+        let Some(by) = &e.by else { return };
+        let ended = status != "running";
+        let result = ended.then(|| {
+            let mut r = serde_json::json!({ "status": status, "affects": life::affects(e.kind.name), "robot": true, "bay": e.bay });
+            if status == "cut" {
+                if let Some(w) = self.chore_work(e.kind.name) {
+                    r["work"] = serde_json::json!(w);
+                }
+            }
+            r.to_string()
+        });
+        out.life.push(LifeWrite::Errand(Box::new(ErrandRow {
+            job: by.job.clone(),
+            key: format!("{}@{}", e.aid, e.asked),
+            source: by.source.clone(),
+            chore: e.kind.name,
+            item: e.copy.item.clone(),
+            bay: e.bay,
+            status,
+            started_at: e.asked,
+            ended_at: ended.then_some(at),
+            result,
+        })));
     }
 
     pub(crate) fn idle_robots(&self, now: i64) -> usize {
@@ -100,6 +164,9 @@ impl Stage {
             copy,
             stops,
             phase: Errand::Walking { arrive },
+            bay: leave.dock,
+            asked: now,
+            by: None,
         });
         Some(aid)
     }
@@ -154,6 +221,7 @@ impl Stage {
         let mut kept = Vec::new();
         for mut e in list {
             if !self.actors.get(&e.aid).is_some_and(|a| a.back.is_none()) {
+                self.errand_told(&e, "cancelled", now, out);
                 continue;
             }
             match e.phase {
@@ -172,6 +240,7 @@ impl Stage {
                     }
                     self.robot_home(&e.aid, false, visible, end.max(now - 1), out);
                     self.chore_done(e.kind.name);
+                    self.errand_told(&e, "done", end, out);
                     out.life.push(LifeWrite::Chore(e.kind.name));
                 }
                 _ => kept.push(e),

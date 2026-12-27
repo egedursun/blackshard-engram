@@ -167,6 +167,14 @@ pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, 
     if let Some(anim) = phone_of(name) {
         return known(Rule::InPlace { anim: anim.to_string() });
     }
+    if name == crate::living::LIVE && job != JobKind::Helper && !crate::living::robot_chores(input).is_empty() {
+        if let Some(kind) = item_of(crate::robots::AGENT_RUN) {
+            return known(Rule::Item {
+                kind,
+                anim: crate::robots::AGENT_RUN.to_string(),
+            });
+        }
+    }
     if [crate::living::LIVE, crate::living::ACTIVITY, crate::minigames::TOOL].contains(&name) {
         return known(Rule::Continue);
     }
@@ -281,6 +289,37 @@ mod tests {
             every_tool().iter().collect::<std::collections::HashSet<_>>().len(),
             "every tool is mapped once"
         );
+    }
+
+    #[test]
+    fn handing_a_chore_to_a_robot_walks_to_the_robot_station_like_agent_run_and_other_live_calls_stay_put() {
+        let station = Rule::Item {
+            kind: "robot_station",
+            anim: "agent_run".into(),
+        };
+        let chores = json!({ "activities": [{ "type": "dishes", "robot": true }, { "type": "trash", "robot": true }] });
+        for job in [JobKind::Chat, JobKind::Wake, JobKind::RobotReport, JobKind::Trigger] {
+            assert_eq!(rule("live", chores.clone(), job), station, "{job:?}");
+        }
+        assert_eq!(
+            rule(
+                "live",
+                json!({ "activities": [{ "type": "coffee" }, { "type": "sweep", "robot": true }] }),
+                JobKind::Chat
+            ),
+            station
+        );
+        assert_eq!(rule("live", json!({ "activities": [{ "type": "sweep" }] }), JobKind::Chat), Rule::Continue);
+        assert_eq!(
+            rule("live", json!({ "activities": [{ "type": "coffee", "robot": true }] }), JobKind::Chat),
+            Rule::Continue
+        );
+        assert_eq!(
+            rule("live", chores, JobKind::Helper),
+            Rule::Continue,
+            "a helper's live is refused where it stands"
+        );
+        assert_eq!(rule("agent_run", json!({}), JobKind::Chat), station);
     }
 
     #[test]

@@ -107,6 +107,8 @@ const pairs = {
   showAll: { tr: "Tümünü göster ({n})", en: "Show all ({n})" },
   showFewer: { tr: "Daha az göster", en: "Show fewer" },
   byRobot: { tr: "Robot", en: "Robot" },
+  askedBy: { tr: "Engram istedi", en: "Asked by the engram" },
+  aRobot: { tr: "Bir robot", en: "A robot" },
   dayCount: { tr: "{n} kayıt", en: "{n} records" },
   dayOne: { tr: "1 kayıt", en: "1 record" },
   overview: { tr: "Bu listede", en: "In this list" },
@@ -114,6 +116,8 @@ const pairs = {
   statTools: { tr: "Araç kullanımı", en: "Tool uses" },
   statLife: { tr: "Karşılanan ihtiyaç", en: "Needs met" },
   statLeisure: { tr: "Oyalanma", en: "Pastimes" },
+  statChores: { tr: "Ev işi", en: "Chores" },
+  statRobots: { tr: "Robot işi", en: "Robot work" },
   statTime: { tr: "Toplam süre", en: "Time in total" },
   statFailed: { tr: "{n} hata ya da ret", en: "{n} errors or refusals" },
 } satisfies Record<string, Pair>;
