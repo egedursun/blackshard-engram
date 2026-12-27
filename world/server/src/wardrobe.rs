@@ -8,7 +8,7 @@ use crate::protocol::Physique;
 use crate::rules::wardrobe::{
     Legacy, LegacyTone, Modelled, Piece, Slot, Style, Swatch, ARM_BULK_PERMILLE, BALD, BAREFOOT, BEARD, BEARDS, BELLY_DROP_PERMILLE, BELLY_HEIGHT_PERMILLE,
     BELLY_OUT_PERMILLE, BELLY_SINK_PERMILLE, BELLY_WIDTH_PERMILLE, BODIES, BODY, BROWSE_BEATS, BUILD, BUILDS, COLOURS, DEEPER_PERMILLE, DRESS_ANIM,
-    DRESS_ORDER, DRESS_SWAP_PERMILLE, EYE, EYES, FACE_FEMALE, FACE_MALE, HAIR, HAIR_COLOURS, HAIR_STYLES, IDENTITY, JACKET, JACKET_TRIM, LEGACY_FEMALE,
+    DRESS_ORDER, DRESS_SWAP_PERMILLE, EXTRA, EYE, EYES, FACE_FEMALE, FACE_MALE, HAIR, HAIR_COLOURS, HAIR_STYLES, IDENTITY, JACKET, JACKET_TRIM, LEGACY_FEMALE,
     LEGACY_MALE, LIGHTER_PERMILLE, MAX_EXTRAS, MEDIUM, NO_BEARD, NO_SOCKS, PATTERNS, PIECES, PLAIN, SHORTCUTS, SKIN, SKINS, STAND_BACK_PERMILLE,
     STUBBLE_PERMILLE, TONE_SHADES_MAX, TRAINERS, TRAINER_SOLE, TROUSERS, TSHIRT,
 };
@@ -855,6 +855,29 @@ fn change_words(from: &Look, to: &Look, part: &str) -> Vec<String> {
     }
 }
 
+fn steps_of(now: &Look, to: &Look, part: &str) -> Vec<(String, Look)> {
+    if part != EXTRA {
+        let mut next = now.clone();
+        put_on(&mut next, to, part);
+        return vec![(part.to_string(), next)];
+    }
+    let mut out = Vec::new();
+    let mut next = now.clone();
+    for gone in now.extras.iter().filter(|w| !to.extras.iter().any(|t| t.piece == w.piece)) {
+        next.extras.retain(|w| w.piece != gone.piece);
+        out.push((format!("{EXTRA}:{}", gone.piece), next.clone()));
+    }
+    for w in to.extras.iter().filter(|w| !now.extras.contains(w)) {
+        next.extras.retain(|x| x.piece != w.piece);
+        next.extras.push(w.clone());
+        out.push((format!("{EXTRA}:{}", w.piece), next.clone()));
+    }
+    if let Some(last) = out.last_mut() {
+        last.1.extras = to.extras.clone();
+    }
+    out
+}
+
 pub fn dressing(from: &Look, to: &Look) -> Dressing {
     let mut beats: Vec<DressBeat> = Vec::new();
     let changed: Vec<String> = DRESS_ORDER
@@ -868,13 +891,15 @@ pub fn dressing(from: &Look, to: &Look) -> Dressing {
         if part_of(&now, part) == part_of(to, part) {
             continue;
         }
-        put_on(&mut now, to, part);
-        held.push(part.to_string());
-        if validate(&now).is_ok() && drawable(&now) {
-            beats.push(DressBeat {
-                slots: std::mem::take(&mut held),
-                look: now.clone(),
-            });
+        for (slot, next) in steps_of(&now, to, part) {
+            now = next;
+            held.push(slot);
+            if validate(&now).is_ok() && drawable(&now) {
+                beats.push(DressBeat {
+                    slots: std::mem::take(&mut held),
+                    look: now.clone(),
+                });
+            }
         }
     }
     match beats.last_mut() {
@@ -1266,6 +1291,35 @@ mod tests {
         assert_eq!(validate(&look), Ok(()));
         look.shoes = worn("scarf", Some("red"));
         assert_eq!(validate(&look), Err(Fault::Piece(Slot::Shoes)));
+    }
+
+    #[test]
+    fn each_accessory_goes_on_or_comes_off_in_its_own_beat_named_by_its_piece() {
+        let male = legacy(Physique::Male);
+        let mut next = male.clone();
+        next.extras = vec![worn("watch", Some("black")), worn("headphones", Some("red"))];
+        next.head = Some(worn("beanie", Some("navy")));
+        next.eyewear = Some(worn("sunglasses", Some("black")));
+        let plan = dressing(&male, &next);
+        assert_eq!(
+            plan.beats.iter().map(|b| b.slots.join("+")).collect::<Vec<_>>(),
+            ["extra:watch", "extra:headphones", "head", "eyewear"]
+        );
+        assert_eq!(plan.beats[0].look.extras.iter().map(|w| w.piece.as_str()).collect::<Vec<_>>(), ["watch"]);
+        assert_eq!(plan.beats.last().unwrap().look, next);
+        let mut swap = next.clone();
+        swap.extras = vec![worn("watch", Some("black")), worn("tie", Some("red"))];
+        let again = dressing(&next, &swap);
+        assert_eq!(
+            again.beats.iter().map(|b| b.slots.join("+")).collect::<Vec<_>>(),
+            ["extra:headphones", "extra:tie"],
+            "the headphones come off, then the tie goes on"
+        );
+        assert_eq!(again.beats[0].look.extras.iter().map(|w| w.piece.as_str()).collect::<Vec<_>>(), ["watch"]);
+        assert_eq!(again.beats.last().unwrap().look, swap);
+        for b in plan.beats.iter().chain(&again.beats) {
+            assert!(validate(&b.look).is_ok() && drawable(&b.look), "{:?}", b.slots);
+        }
     }
 
     #[test]

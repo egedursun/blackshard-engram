@@ -184,14 +184,15 @@ export function dressingHits(fx: Pick<ItemFx, "dress">, cycle: number): Hit[] {
   const b = beatOf(fx, cycle)!;
   const out: Hit[] = [];
   const railed = D.railed.includes(b.family);
+  const worn = D.worn.includes(b.family) || (!!b.kind && D.rustled.includes(b.kind));
   if (b.off) {
-    if (D.worn.includes(b.family)) out.push(hit(swap - D.lead, D.swap));
+    if (worn) out.push(hit(swap - D.lead, D.swap));
     if (railed) out.push(hit(WARDROBE.dropMarks[1], D.hang));
   } else {
     if (railed) out.push(hit(WARDROBE.beatMarks[1], D.take));
-    if (D.worn.includes(b.family)) out.push(hit(swap - D.lead, D.swap));
+    if (worn) out.push(hit(swap - D.lead, D.swap));
   }
-  if (D.combed.includes(b.family)) out.push(hit(WARDROBE.beatMarks[3], D.comb), hit(swap, D.comb));
+  if (D.combed.includes(b.slot)) out.push(hit(WARDROBE.beatMarks[3], D.comb), hit(swap, D.comb));
   return out;
 }
 

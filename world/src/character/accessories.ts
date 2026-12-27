@@ -234,7 +234,7 @@ function watch(t: Tailor): void {
   const strap = metal(t, W.strap, 0.7);
   const steel = metal(t, W.steel, 0.25);
   const dial = metal(t, W.dial, 0.2);
-  const y = ref.y + ref.h / 2 + W.up;
+  const y = Math.max(fore.y - fore.h / 2 + W.wrist, cuff ? cuff.y + cuff.h / 2 + W.band.h / 2 + W.clear : -Infinity);
   const bw = Math.max(fore.w, ref.w) + W.band.grow;
   const bd = Math.max(fore.d, ref.d) + W.band.grow;
   put(fa, bw, W.band.h, bd, strap, fore.x, y, fore.z, "body.watch", 0.004);
