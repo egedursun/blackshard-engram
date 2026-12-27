@@ -305,7 +305,7 @@ impl Stage {
                 cut: false,
             }));
         }
-        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+        out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
             actor: aid,
             animation: anim.to_string(),
             item: Some(copy.id.clone()),
@@ -317,7 +317,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
-        }));
+        })));
     }
 
     pub(crate) fn partner_out(&mut self, act: &super::life::Act, seat: &'static Item, now: i64, hold: bool, out: &mut Out) {
@@ -386,7 +386,7 @@ impl Stage {
                 cut: false,
             }));
         }
-        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+        out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
             actor: aid,
             animation: anim.to_string(),
             item: Some(p.seat.id.clone()),
@@ -398,7 +398,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
-        }));
+        })));
     }
 
     pub(crate) fn opponent_home(&mut self, now: i64, out: &mut Out) {

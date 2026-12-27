@@ -55,18 +55,20 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
     case "snapshot": {
       const agent = e.actors.find((a) => !a.robot && a.actor === AGENT) ?? e.actors.find((a) => !a.robot);
       const titles = new Map(e.jobs.map((j) => [j.job_id, j.title] as const));
+      const homeward = new Set((e.docks ?? []).flatMap((d) => d.moves.filter((m) => m.kind === "settle" && m.actor).map((m) => m.actor as string)));
+      const walking = e.activity?.status === "walking" ? e.activity : null;
       return {
         ready: true,
         open: e.world.open,
         name: e.world.name,
-        animation: agent?.animation?.animation ?? (e.activity && (e.activity.status === "running" || e.activity.status === "walking") ? e.activity.animation : null),
+        animation: walking ? walking.animation : (agent?.animation?.animation ?? (e.activity && e.activity.status === "running" ? e.activity.animation : null)),
         dressing: !!agent?.animation?.dress?.beats.length || (!!e.activity?.dressing && (e.activity.status === "running" || e.activity.status === "walking")),
         restyle: agent?.animation?.dress ? restyled(agent.animation.dress) : !!e.activity?.restyle,
         answering: e.chat.answering !== null,
         approval: e.approvals.some((a) => a.state === "waiting"),
         waiting: e.approvals.filter((a) => a.state === "waiting").map((a) => `${a.job_id}/${a.call_id ?? a.tool}`),
         needs: e.needs?.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) ?? null,
-        robots: e.actors.filter((a) => a.robot).map((a) => ({ id: a.actor, title: a.title ?? (a.job_id ? (titles.get(a.job_id) ?? null) : null) })),
+        robots: e.actors.filter((a) => a.robot && !homeward.has(a.actor)).map((a) => ({ id: a.actor, title: a.title ?? (a.job_id ? (titles.get(a.job_id) ?? null) : null) })),
         calendar: e.calendar ?? null,
         chores: e.chores?.chores ?? null,
       };

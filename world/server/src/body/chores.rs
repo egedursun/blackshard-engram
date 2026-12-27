@@ -171,6 +171,7 @@ impl Stage {
             self.errand_cut(&aid, now, out);
         }
         self.chores_keep(now, out);
+        self.life_shut(now, out);
     }
 
     pub(crate) fn errand_by(&mut self, aid: &str, job: &str, source: &str, out: &mut Out) {
@@ -340,7 +341,7 @@ impl Stage {
                 dress: None,
             });
         }
-        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+        out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
             actor: e.aid.clone(),
             animation: anim,
             item: Some(e.copy.id.clone()),
@@ -352,7 +353,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
-        }));
+        })));
         end
     }
 
@@ -462,7 +463,7 @@ mod tests {
         out.events
             .iter()
             .find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == animation => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == animation => Some((**a).clone()),
                 _ => None,
             })
             .unwrap_or_else(|| panic!("{actor} never started {animation}"))
@@ -607,7 +608,7 @@ mod tests {
         let mut out = Out::default();
         st.errands_tick(arrive, true, &mut out);
         let started = out.events.iter().find_map(|e| match e {
-            ServerEvent::AnimationStart(a) if a.actor == aid => Some(a.clone()),
+            ServerEvent::AnimationStart(a) if a.actor == aid => Some((**a).clone()),
             _ => None,
         });
         let started = started.expect("the move starts on arrival");
@@ -795,9 +796,27 @@ mod tests {
         let mut out = Out::default();
         st.life_shutdown(fresh.start + 12_200, &mut out);
         assert_eq!(
-            out.life,
-            [LifeWrite::Worked { chore: "dishes", ms: 10_000 }],
+            out.life[0],
+            LifeWrite::Worked { chore: "dishes", ms: 10_000 },
             "the engram's own chore keeps its progress too"
+        );
+        let cut: Vec<&crate::activity::LifeRow> = out
+            .life
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == "dishes" => Some(&**r),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            cut.iter().map(|r| r.status).collect::<Vec<_>>(),
+            [LifeStatus::Cut],
+            "and the shutdown ends it the way a world close does"
+        );
+        assert!(
+            out.life.iter().all(|w| !matches!(w, LifeWrite::Worked { ms, .. } if *ms < 10_000)),
+            "the cut never takes back the progress kept: {:?}",
+            out.life
         );
     }
 
@@ -805,7 +824,7 @@ mod tests {
         let mut t = from;
         loop {
             if let Some(a) = out.events.iter().find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == name => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.actor == actor && a.animation == name => Some((**a).clone()),
                 _ => None,
             }) {
                 return (a, out);
@@ -1076,7 +1095,7 @@ mod tests {
             let (live, out) = until_started(&mut st, out, 2_000, crate::rules::AGENT, &anim);
             assert!(live.item.is_some(), "{name} plays at its item");
             let rival = out.events.iter().find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.actor.starts_with(ROBOT_PREFIX) && a.animation == life::robot_anim(name) => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.actor.starts_with(ROBOT_PREFIX) && a.animation == life::robot_anim(name) => Some((**a).clone()),
                 _ => None,
             });
             let mid = live.start + live.first_cycle_ms / 2;

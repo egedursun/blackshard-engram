@@ -754,6 +754,44 @@ async fn a_reconnecting_screen_sees_the_approval_wait_exactly_as_the_live_screen
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn world_refusing_one_of_its_own_tools_shrugs_as_when_it_refuses_a_hooked_one() {
+    let mut sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let from = sc.s.seen.len();
+    let (failed, answer) = sc
+        .fake
+        .world_tool(crate::living::LIVE, json!({ "activities": [{ "type": "no_such_thing" }] }), &job)
+        .await;
+    assert!(failed, "{answer}");
+    sc.s.until("a shrug", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "denied"
+    })
+    .await;
+    assert!(sc.s.seen.len() > from);
+    let db = sc.w.app.db();
+    let row = crate::store::job_by_blackshard(&db, sc.c, job["id"].as_str().unwrap()).unwrap().unwrap();
+    crate::store::start_activity(
+        &db,
+        &crate::store::NewActivity {
+            world_id: sc.world,
+            job_id: &row.id,
+            call_id: "c-x",
+            name: "shell_run",
+            item: None,
+            actor: AGENT,
+            source: "chat",
+            input: "{}",
+            status: "denied",
+        },
+    )
+    .unwrap();
+    crate::store::end_activity(&db, &row.id, "c-x", "error", "late end").unwrap();
+    let status: String = db.query_row("SELECT status FROM activity_log WHERE call_id = 'c-x'", [], |r| r.get(0)).unwrap();
+    assert_eq!(status, "denied", "a refused step stays refused whatever end comes after it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_robots_are_never_held_on_phones() {
     let mut sc = scene(paced(20)).await;
     let started = std::sync::Arc::new(tokio::sync::Notify::new());

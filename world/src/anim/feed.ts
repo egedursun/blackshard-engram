@@ -69,7 +69,7 @@ export class Feed {
       this.lights.set(d.dock, d.light);
       if (d.occupied && !this.resident.has(d.dock)) this.addResident(d.dock, -Infinity);
     }
-    for (const d of s.docks) for (const m of d.moves) this.dockMove(d.dock, m);
+    for (const d of s.docks) for (const m of d.moves) if (m.kind !== "settle") this.dockMove(d.dock, m);
     for (const a of s.actors) {
       if (a.title) this.titles.set(a.actor, a.title);
       const from = a.walking?.path[0] ?? a.at;
@@ -79,6 +79,7 @@ export class Feed {
       if (a.animation && FEED.once.includes(a.animation.animation) && a.animation.first_cycle_ms > 0)
         this.timed({ type: "animation_stop", e: { actor: a.actor, animation: a.animation.animation, at: a.animation.start + a.animation.first_cycle_ms, cut: false } });
     }
+    for (const d of s.docks) for (const m of d.moves) if (m.kind === "settle") this.dockMove(d.dock, m);
   }
 
   event(ev: ServerEvent): void {

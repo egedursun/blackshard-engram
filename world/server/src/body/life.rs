@@ -1358,7 +1358,7 @@ impl Stage {
                 }));
             }
         }
-        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+        out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
             actor: AGENT.to_string(),
             animation: anim,
             item,
@@ -1370,7 +1370,7 @@ impl Stage {
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             board,
             dress,
-        }));
+        })));
         if act.variant == Some(crate::rules::games::DUEL) {
             if let Some(copy) = act.copy {
                 self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, out);
@@ -1480,7 +1480,7 @@ impl Stage {
     }
 
     fn leftover(&self, act: &Act, reason: Reason, out: &mut Out) {
-        if act.forced || act.engine {
+        if act.forced || act.engine || life::is_staged(act.kind.name) {
             return;
         }
         let why = match (reason, act.phase) {
@@ -1559,7 +1559,7 @@ impl Stage {
         }
     }
 
-    pub(super) fn life_gate(&mut self, now: i64, out: &mut Out) -> Option<Next> {
+    pub(super) fn life_gate(&mut self, now: i64, hold: bool, out: &mut Out) -> Option<Next> {
         if !self.life.loaded || !self.life.open {
             return None;
         }
@@ -1572,6 +1572,8 @@ impl Stage {
             let mine = act.by_job.as_deref() == Some(job.as_str());
             if act.engine || (!mine && !act.kind.short) {
                 self.life_cut(now, Some(&job), Reason::Cut, out);
+            } else if !hold {
+                return None;
             } else if !mine || act.seq < seq {
                 return Some(match act.phase {
                     Phase::Walking { arrive } => Next::Sleep(arrive, wake),
@@ -1579,6 +1581,9 @@ impl Stage {
                     Phase::Planned => Next::Wait(wake),
                 });
             }
+        }
+        if !hold {
+            return None;
         }
         let waiting = self
             .life
@@ -1837,6 +1842,7 @@ impl Stage {
         input["forced"] = serde_json::json!(true);
         act.input = input.to_string();
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
+        out.events.push(ServerEvent::ActivityState(self.act_view(&act, LifeStatus::Planned, now, None)));
         self.life_start(act, now, hold, out);
     }
 
@@ -1876,6 +1882,7 @@ impl Stage {
             self.choose_look(&mut act, Some(&crate::wardrobe::dressing(&look, &next)));
         }
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
+        out.events.push(ServerEvent::ActivityState(self.act_view(&act, LifeStatus::Planned, now, None)));
         self.life_start(act, now, hold, out);
     }
 
@@ -2157,6 +2164,14 @@ impl Stage {
             pos = stops.last().copied().unwrap_or(pos);
         }
         found
+    }
+
+    pub(crate) fn life_shut(&mut self, now: i64, out: &mut Out) {
+        if !self.life.loaded || !self.life.open {
+            return;
+        }
+        self.life_cut(now, None, Reason::Closed, out);
+        self.life_cancel_queue(now, Reason::Closed, out);
     }
 
     fn life_close(&mut self, now: i64, needs_at: i64, walk: bool, out: &mut Out) {
@@ -2798,7 +2813,7 @@ mod tests {
                     reply: None,
                     phase: crate::body::Phase::Waiting,
                 });
-                st.life_gate(now, out);
+                st.life_gate(now, true, out);
                 st.actors.get_mut(AGENT).unwrap().steps.clear();
             }),
         ];
@@ -3008,9 +3023,9 @@ mod tests {
         let events = run(&mut st, 1_000, 2_000, 500, None);
         let first = states(&events);
         assert_eq!(
-            first[0],
-            ("drink".to_string(), LifeStatus::Walking),
-            "lowest first, table order on a tie: {first:?}"
+            first[..2],
+            [("drink".to_string(), LifeStatus::Planned), ("drink".to_string(), LifeStatus::Walking)],
+            "lowest first, table order on a tie, planned and then on its way like an asked one: {first:?}"
         );
         assert!(st.life.running.as_ref().unwrap().forced);
         let events = run(&mut st, 2_000, 200_000, 1_000, None);
@@ -3119,7 +3134,7 @@ mod tests {
         let mut events = out.events.clone();
         events.extend(run(&mut st, 0, 30_000, 500, None));
         let started = events.iter().find_map(|e| match e {
-            ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == RECORD_MOVE => Some(a.clone()),
+            ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == RECORD_MOVE => Some((**a).clone()),
             _ => None,
         });
         assert_eq!(started.and_then(|a| a.item), Some(shelf.id.clone()));
@@ -3528,7 +3543,7 @@ mod tests {
             for e in out.events {
                 if let ServerEvent::AnimationStart(a) = e {
                     if a.actor == AGENT {
-                        starts.push((a, here));
+                        starts.push((*a, here));
                     }
                 }
             }
@@ -4164,7 +4179,7 @@ mod tests {
 
     fn tv_start(events: &[ServerEvent]) -> Option<AnimationStart> {
         events.iter().find_map(|e| match e {
-            ServerEvent::AnimationStart(a) if a.animation == life::TV => Some(a.clone()),
+            ServerEvent::AnimationStart(a) if a.animation == life::TV => Some((**a).clone()),
             _ => None,
         })
     }
@@ -4602,6 +4617,36 @@ mod tests {
     }
 
     #[test]
+    fn every_start_path_announces_its_plan_and_a_game_seat_cut_by_a_job_is_never_left_over() {
+        let mut st = still();
+        let mut out = Out::default();
+        st.start_idle(0, false, &mut out);
+        let planned = out
+            .events
+            .iter()
+            .any(|e| matches!(e, ServerEvent::ActivityState(a) if a.status == LifeStatus::Planned));
+        assert!(planned, "the engine's own pick announces its plan as an asked one does");
+        let mut forced = still();
+        let mut out = Out::default();
+        forced.start_forced(0, 0, false, &mut out);
+        assert!(out
+            .events
+            .iter()
+            .any(|e| matches!(e, ServerEvent::ActivityState(a) if a.status == LifeStatus::Planned)));
+        let mut seat = still();
+        let act = seat.new_act(life::kind(crate::life::BOARD_GAME).unwrap(), None, None, 0);
+        seat.life_start(act, 0, false, &mut Out::default());
+        run(&mut seat, 0, 5_000, 500, None);
+        assert!(matches!(seat.life.running.as_ref().map(|a| a.phase), Some(Phase::Running { .. })));
+        let mut out = Out::default();
+        seat.life_cut(5_000, Some("j2"), Reason::Cut, &mut out);
+        assert!(
+            !out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { .. })),
+            "the game resumes on its own, so its seat is nothing left unfinished"
+        );
+    }
+
+    #[test]
     fn a_wardrobe_pastime_the_engine_picks_changes_the_look_like_one_the_clone_asks_for() {
         let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
         let picked = (0..5_000u64).find_map(|seed| {
@@ -4972,7 +5017,7 @@ mod tests {
         events
             .iter()
             .find_map(|e| match e {
-                ServerEvent::AnimationStart(a) if a.animation.starts_with(life::READ) => Some(a.clone()),
+                ServerEvent::AnimationStart(a) if a.animation.starts_with(life::READ) => Some((**a).clone()),
                 _ => None,
             })
             .expect("a reading starts")

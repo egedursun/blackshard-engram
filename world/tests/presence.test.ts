@@ -78,3 +78,24 @@ describe("the status card speaks in plain words", () => {
     expect(parseView("?anim=coffee", false).hud).toBe(true);
   });
 });
+
+describe("a reconnecting screen's status line matches the live one", () => {
+  const base = { type: "snapshot", world: { world_id: 1, name: "Lumen", open: true, reason: null }, connection: null, jobs: [], items: [], approvals: [], needs: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 } };
+  const agent = (animation: string | null) => ({ actor: "agent", robot: false, job_id: null, at: { x: 0, y: 0 }, walking: null, animation: animation ? { actor: "agent", animation, item: null, start: 0, first_cycle_ms: 1 } : null, title: null });
+  const walkingTo = { activity_id: 3, activity: "dishes", variant: null, leisure: false, animation: "dishes", status: "walking", item: "kitchen_sink", stops: [], forced: false, engine: false, source: "chat", started_at: null, ends_at: null, gained: null, at: 0 };
+
+  it("says what the engram walks to do, as the live screen does", () => {
+    const live = reduce(reduce(EMPTY, env({ ...base, actors: [agent(null)], activity: null, docks: [] } as never)), env({ type: "activity_state", ...walkingTo } as never));
+    const again = reduce(EMPTY, env({ ...base, actors: [agent("idle")], activity: walkingTo, docks: [] } as never));
+    expect(again.animation).toBe("dishes");
+    expect(again.animation).toBe(live.animation);
+  });
+
+  it("does not count a robot already on its way home, as the live screen stopped counting it", () => {
+    const robot = { actor: "robot-2", robot: true, job_id: "r2", at: { x: 0, y: 0 }, walking: null, animation: null, title: null };
+    const docks = [{ dock: "robot_bay_1", index: 0, light: "docked", occupied: true, robots: ["robot-2"], moves: [{ kind: "settle", actor: "robot-2", start: 10, duration_ms: 0, title: null }] }];
+    const again = reduce(EMPTY, env({ ...base, actors: [agent(null), robot], activity: null, docks } as never));
+    expect(again.robots).toEqual([]);
+  });
+});
+

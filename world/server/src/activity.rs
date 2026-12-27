@@ -333,31 +333,137 @@ fn recover_robots(conn: &Connection, now: i64) -> Sql<()> {
     Ok(())
 }
 
-pub fn recover(conn: &Connection) -> Sql<usize> {
+struct Open {
+    id: i64,
+    world: i64,
+    kind: String,
+    status: String,
+    forced: bool,
+    engine: bool,
+    started_at: Option<i64>,
+    planned_ms: i64,
+    requested_at: i64,
+    input: String,
+}
+
+fn last_alive(conn: &Connection, world: i64) -> Sql<Option<i64>> {
+    conn.query_row("SELECT max(updated_at) FROM needs WHERE world_id = ?1", [world], |r| r.get(0))
+}
+
+fn recovered_need(conn: &Connection, o: &Open, need: usize, ended: i64, rules: &Rules) -> Sql<Option<f64>> {
+    let key = crate::needs::KEYS[need];
+    let stored: Option<(f64, i64)> = conn
+        .query_row(
+            "SELECT value, updated_at FROM needs WHERE world_id = ?1 AND need = ?2",
+            params![o.world, key],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((value, at)) = stored else { return Ok(None) };
+    let full = rules.need_full as f64;
+    let to = match crate::life::gain_ms(&o.kind, rules) {
+        Some(whole) => {
+            let end = o.started_at.unwrap_or(ended) + o.planned_ms;
+            let left = (end - ended).max(0) as f64;
+            value + left * full / crate::needs::paced(whole, rules).max(1.0)
+        }
+        None => full,
+    }
+    .min(full)
+    .max(value);
+    conn.execute(
+        "UPDATE needs SET value = ?3, updated_at = ?4 WHERE world_id = ?1 AND need = ?2",
+        params![o.world, key, to, at.max(ended)],
+    )?;
+    Ok(Some(to - value))
+}
+
+pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
     let now = now_ms();
     recover_robots(conn, now)?;
-    let open: Vec<(i64, i64, String, String, bool, bool)> = {
-        let mut stmt =
-            conn.prepare("SELECT id, world_id, type, status, forced, engine FROM life_activities WHERE status IN ('planned', 'walking', 'running')")?;
+    let open: Vec<Open> = {
+        let mut stmt = conn.prepare(
+            "SELECT id, world_id, type, status, forced, engine, started_at, coalesce(planned_ms, 0), coalesce(requested_at, coalesce(started_at, 0)), coalesce(input, '{}') FROM life_activities WHERE status IN ('planned', 'walking', 'running')",
+        )?;
         let rows = stmt.query_map([], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? == 1, r.get::<_, i64>(5)? == 1))
+            Ok(Open {
+                id: r.get(0)?,
+                world: r.get(1)?,
+                kind: r.get(2)?,
+                status: r.get(3)?,
+                forced: r.get::<_, i64>(4)? == 1,
+                engine: r.get::<_, i64>(5)? == 1,
+                started_at: r.get(6)?,
+                planned_ms: r.get(7)?,
+                requested_at: r.get(8)?,
+                input: r.get(9)?,
+            })
         })?;
         rows.collect::<Sql<_>>()?
     };
-    for (id, world, kind, status, forced, engine) in &open {
-        let next = if status == "running" { LifeStatus::Cut } else { LifeStatus::Cancelled };
-        let work = if next == LifeStatus::Cut { kept_work(conn, *world, kind)? } else { None };
+    for o in &open {
+        let running = o.status == "running";
+        let next = if running { LifeStatus::Cut } else { LifeStatus::Cancelled };
+        let floor = o.started_at.unwrap_or(o.requested_at).min(now);
+        let ended = last_alive(conn, o.world)?.unwrap_or(now).clamp(floor, now);
+        let kind = crate::life::kind(&o.kind);
+        let need = kind.and_then(|k| match k.class {
+            crate::life::Class::Need(n) => Some(n),
+            _ => None,
+        });
+        let gained = match need.filter(|_| running) {
+            Some(n) => recovered_need(conn, o, n, ended, rules)?,
+            None => None,
+        };
+        let work = if running { kept_work(conn, o.world, &o.kind)? } else { None };
+        let mut result = serde_json::json!({ "status": next.as_str(), "affects": crate::life::affects(&o.kind) });
+        if let Some(g) = gained {
+            result["gained"] = serde_json::json!(g.round() as i64);
+        }
+        if let Some(w) = &work {
+            result["work"] = serde_json::json!(w);
+        }
+        if o.forced {
+            result["forced"] = serde_json::json!(true);
+        }
+        let asked: serde_json::Value = serde_json::from_str(&o.input).unwrap_or_default();
+        for key in crate::rules::KEPT_INPUT_KEYS {
+            if let Some(v) = asked.get(key) {
+                result[key] = v.clone();
+            }
+        }
+        let result = result.to_string();
         conn.execute(
-            "UPDATE life_activities SET status = ?2, ended_at = ?3, shown = coalesce(?4, shown) WHERE id = ?1",
-            params![id, next.as_str(), now, work.map(|w| w.stored())],
+            "UPDATE life_activities SET status = ?2, ended_at = ?3, gained = ?4, shown = coalesce(?5, shown) WHERE id = ?1",
+            params![o.id, next.as_str(), ended, gained, work.map(|w| w.stored())],
         )?;
-        let result = work.map(|w| pack(&serde_json::json!({ "status": "cut", "affects": crate::life::affects(kind), "work": w }).to_string()));
-        conn.execute(
-            "UPDATE activity_log SET status = ?2, ended_at = ?3, result = coalesce(?4, result) WHERE life_id = ?1",
-            params![id, log_status(next), now, result],
+        let logged = conn.execute(
+            "UPDATE activity_log SET status = ?2, ended_at = ?3, result = ?4 WHERE life_id = ?1",
+            params![o.id, log_status(next), ended, pack(&result)],
         )?;
-        if !forced && !engine {
-            add_leftover(conn, *world, *id, "closed")?;
+        if logged == 0 {
+            conn.execute(
+                "INSERT INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, result, status, forced, started_at, ended_at, life_id)
+                 SELECT world_id, by_job, NULL, kind, type, item, 'agent', source, ?2, ?3, ?4, forced, coalesce(started_at, requested_at), ?5, id FROM life_activities WHERE id = ?1",
+                params![o.id, pack(&o.input), pack(&result), log_status(next), ended],
+            )?;
+            index(conn, conn.last_insert_rowid(), &o.kind, &o.input, &result)?;
+        }
+        if running {
+            if let Some(k) = kind.filter(|k| k.class != crate::life::Class::Chore) {
+                let event = crate::chores::Event {
+                    activity: k.name,
+                    happened: true,
+                    done: false,
+                    worked: None,
+                    began: false,
+                };
+                crate::chores::apply(conn, o.world, &[event], ended)?;
+            }
+        }
+        let met = running && need.is_some();
+        if !o.forced && !o.engine && !met {
+            add_leftover(conn, o.world, o.id, "closed")?;
         }
     }
     Ok(open.len())

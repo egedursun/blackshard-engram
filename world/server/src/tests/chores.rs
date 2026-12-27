@@ -433,7 +433,7 @@ fn a_crash_recovers_chore_rows_with_saved_progress_as_cut_with_their_work_and_on
         )
         .unwrap();
     }
-    crate::activity::recover(&conn).unwrap();
+    crate::activity::recover(&conn, &crate::rules::RULES).unwrap();
     let (status, result) = logged(&conn, "worked");
     assert_eq!(status, "cut", "a robot that had worked is cut, not cancelled");
     let result = result.unwrap();
@@ -453,7 +453,11 @@ fn a_crash_recovers_chore_rows_with_saved_progress_as_cut_with_their_work_and_on
     );
     assert_eq!(logged(&conn, "902").0, "cancelled", "the engram on its way had not started");
     let (status, result) = logged(&conn, "903");
-    assert_eq!((status.as_str(), result), ("cut", None), "a chore cut in its enter keeps no work to tell");
+    assert_eq!(status, "cut");
+    assert!(
+        result.as_ref().is_some_and(|r| r.get("work").is_none() && r["status"] == "cut"),
+        "a chore cut in its enter keeps no work to tell, and its row says how it ended as a live cut does: {result:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -629,4 +633,133 @@ async fn with_every_robot_out_more_chores_are_refused_whole_and_no_row_is_writte
     );
     assert_eq!(robot_rows(&sc).len(), docks, "nothing was written for the refused chores");
     sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+fn meal_row(conn: &rusqlite::Connection, world: i64) -> (String, Option<i64>, Value) {
+    let (status, ended, result): (String, Option<i64>, Option<Vec<u8>>) = conn
+        .query_row(
+            "SELECT status, ended_at, result FROM activity_log WHERE world_id = ?1 AND name = 'eat'",
+            [world],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    let result = result.map(|b| serde_json::from_str(&crate::db::unpack(&b)).unwrap()).unwrap_or(Value::Null);
+    (status, ended, result)
+}
+
+fn hunger(conn: &rusqlite::Connection, world: i64) -> f64 {
+    conn.query_row("SELECT value FROM needs WHERE world_id = ?1 AND need = 'hunger'", [world], |r| r.get(0))
+        .unwrap()
+}
+
+fn meal_leftovers(conn: &rusqlite::Connection, world: i64) -> i64 {
+    conn.query_row(
+        "SELECT count(*) FROM leftovers l JOIN life_activities a ON a.id = l.activity_id WHERE l.world_id = ?1 AND a.type = 'eat'",
+        [world],
+        |r| r.get(0),
+    )
+    .unwrap()
+}
+
+async fn eating(sc: &mut Scene) {
+    sc.w.app.set_need(sc.world, "hunger", 20.0);
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "eat" }] }), &job).await;
+    assert!(!failed, "{answer}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    sc.s.until("the meal", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "eat" && v["event"]["status"] == "running"
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shutdown_mid_meal_ends_it_like_a_world_close_and_the_restart_leaves_it_as_it_is() {
+    let rules = Rules { life_write_ms: 50, ..lively() };
+    let mut sc = scene(rules).await;
+    quiet(&sc).await;
+    eating(&mut sc).await;
+    let before = crate::db::now_ms();
+    sc.w.app.life_shutdown();
+    let after = crate::db::now_ms();
+    let conn = crate::db::open(&sc.w.app.data_dir.join(crate::rules::DB_FILE)).unwrap();
+    let (status, ended, result) = meal_row(&conn, sc.world);
+    assert_eq!(status, "cut");
+    let exit = crate::anims::timing("eat").exit_ms as i64;
+    assert!(
+        ended.is_some_and(|e| e >= before && e <= after + exit),
+        "it ends at the shutdown, with its way out"
+    );
+    assert!(
+        result["gained"].as_i64().is_some_and(|g| g > 0),
+        "the started meal is met, as when the world closes: {result}"
+    );
+    assert!(hunger(&conn, sc.world) > 99.0);
+    assert!(waiting(&sc.w.app, sc.world).contains(&"dishes".to_string()), "the meal leaves its dishes");
+    assert_eq!(meal_leftovers(&conn, sc.world), 0, "a met need is never left over");
+    let again = reopened(&sc, rules);
+    assert_eq!(
+        meal_row(&again.db(), sc.world),
+        (status, ended, result),
+        "the restart finds nothing left to recover"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_crash_mid_meal_the_restart_ends_it_when_the_world_was_last_alive_and_meets_it_like_a_live_cut() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(crate::rules::DB_FILE);
+    let rules = Rules { life_write_ms: 50, ..lively() };
+    let first = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let w = crate::testkit::start_on(rules, path.clone(), &first).await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut s = w.screen(&cookie).await;
+    super::answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    let mut sc = Scene { w, fake, c, world, cookie, s };
+    quiet(&sc).await;
+    eating(&mut sc).await;
+    eventually("the needs are written while it eats", || {
+        sc.w.app
+            .db()
+            .query_row("SELECT max(updated_at) FROM needs WHERE world_id = ?1", [world], |r| r.get::<_, Option<i64>>(0))
+            .unwrap()
+            .is_some()
+    })
+    .await;
+    let Scene { w, fake, .. } = sc;
+    tokio::task::spawn_blocking(move || first.shutdown_timeout(std::time::Duration::from_millis(100)))
+        .await
+        .unwrap();
+    drop(w);
+    drop(fake);
+    let alive: i64 = {
+        let conn = crate::db::open(&path).unwrap();
+        assert_eq!(meal_row(&conn, world).0, "running", "the crash left the meal open");
+        conn.query_row("SELECT max(updated_at) FROM needs WHERE world_id = ?1", [world], |r| r.get(0))
+            .unwrap()
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let booted = crate::db::now_ms();
+    let second = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let w = crate::testkit::start_on(rules, path.clone(), &second).await;
+    let conn = w.app.db();
+    let (status, ended, result) = meal_row(&conn, world);
+    assert_eq!(status, "cut");
+    assert!(
+        ended.is_some_and(|e| e >= alive && e < booted),
+        "it ends when the world was last alive ({alive}), never at the boot ({booted}): {ended:?}"
+    );
+    assert!(result["gained"].as_i64().is_some_and(|g| g > 0), "the started meal is met: {result}");
+    assert!(hunger(&conn, world) > 99.0);
+    assert_eq!(meal_leftovers(&conn, world), 0, "a met need is never left over, as on a live cut");
+    drop(conn);
+    assert!(waiting(&w.app, world).contains(&"dishes".to_string()), "the meal leaves its dishes");
+    drop(w);
+    tokio::task::spawn_blocking(move || second.shutdown_timeout(std::time::Duration::from_millis(100)))
+        .await
+        .unwrap();
 }

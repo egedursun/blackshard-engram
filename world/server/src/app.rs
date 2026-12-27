@@ -103,13 +103,13 @@ struct Parts {
     chat: crate::protocol::ChatState,
 }
 
-fn recover(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+fn recover(conn: &Connection, rules: &Rules) -> rusqlite::Result<Vec<String>> {
     conn.execute_batch("BEGIN")?;
     let done = (|| {
         store::unbody_running(conn)?;
         let closed = store::close_world_jobs(conn)?;
         crate::messages::recover(conn)?;
-        crate::activity::recover(conn)?;
+        crate::activity::recover(conn, rules)?;
         Ok(closed)
     })();
     match done {
@@ -263,7 +263,7 @@ impl App {
         let sealer = Sealer::from_master(&vault.master_for(&data_dir, sealed.as_deref())?)?;
         let healthy = crate::db::checked(&conn);
         log::write(log.as_ref(), "database_checked", &[("ok", Field::Num(i64::from(healthy)))]);
-        let closed = recover(&conn).map_err(|e| e.to_string())?;
+        let closed = recover(&conn, &rules).map_err(|e| e.to_string())?;
         let admin = crate::setup::admin_secret(&data_dir).map(|t| digest(&t)).unwrap_or_else(|_| digest(&secret()));
         crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
         let life_ids = crate::activity::next_life_id(&conn).map_err(|e| e.to_string())?;
