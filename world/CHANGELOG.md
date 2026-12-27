@@ -79,6 +79,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The engram can hand a chore to an idle robot, which walks to it, does it and takes it off the list. Robots never do chores on their own.
 
 ### Changed
+- The startup JavaScript budget rises from 2.75 MiB to 2.765 MiB (+15.4 KiB): the cinema, music room, hobby room, bowling alley and window-sky registries that every screen needs at first paint pushed startup to 2,886,074 bytes; all room models, moves and sounds stay lazy.
 
 - **A richer window sky.** The window strip along the north and west walls no longer shows bare stars most of the time. A nebula in violet, cyan and pink fills every pane, and the stars twinkle in five colours. Ninety planets, moons, ringed giants and spiral galaxies are spread around the sky at the windows' height, so every large window shows at least one at any moment and some window always shows both a planet and a galaxy. Shooting stars and passing ships still cross on top. It is all drawn in the existing sky shader, with no new draw calls. Silent on purpose.
 
