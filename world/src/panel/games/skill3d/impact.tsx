@@ -6,7 +6,7 @@ export type ImpactTone = "mine" | "theirs";
 
 export type Impact = { key: string; label: string; points?: string; tone: ImpactTone; fresh: boolean; miss?: boolean };
 
-export const IMPACT = { max: 10, fresh: 23, old: 11, char: { fresh: 12.2, old: 6.2 } };
+export const IMPACT = { max: 10, fresh: 23, old: 8, char: { fresh: 12.2, old: 5.6 } };
 
 function octagon(r: number): string {
   return Array.from({ length: 8 }, (_, i) => {
@@ -47,10 +47,10 @@ export function ImpactLayer({ marks, slots }: { marks: Impact[]; slots: React.Mu
       {marks.slice(0, IMPACT.max).map((m, i) => {
         const r = m.fresh ? IMPACT.fresh : IMPACT.old;
         const ink = m.tone === "mine" ? "text-dart-flight" : "text-dart-flight-them";
-        const size = m.fresh ? 20 : 10;
+        const size = m.fresh ? 20 : 9;
         const tail = m.fresh && m.points !== undefined ? ` ${m.points}` : "";
         const width = (m.label.length + tail.length) * (m.fresh ? IMPACT.char.fresh : IMPACT.char.old) + (m.fresh ? 14 : 6);
-        const height = m.fresh ? 28 : 14;
+        const height = m.fresh ? 28 : 13;
         const x = r * 0.75;
         const y = -r - height + 4;
         return (

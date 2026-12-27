@@ -54,6 +54,9 @@ export const BOW_SWAY = { cm: 24, cap: 90, settle: [0.4, 1.2] as [number, number
 export const BOW_SCENE = {
   distance: 50,
   face: 1.22,
+  faceLift: 0.03,
+  band: 0.012,
+  faceLine: 0.0035,
   centre: 1.3,
   tilt: 0.2,
   lanes: [-7.5, -5, -2.5, 0, 2.5, 5, 7.5],
@@ -63,7 +66,7 @@ export const BOW_SCENE = {
   far: 220,
   rest: { pos: [-0.27, -0.36, -0.95] as [number, number, number], rot: [-0.25, 0.2, 0.25] as [number, number, number] },
   chase: { back: 0.42, up: 0.075, side: 0.015, fov: 42 },
-  close: { distance: 2.4, fov: 30, side: 0.35, up: 0.25 },
+  close: { distance: 2.4, fov: 30, side: 0.35, up: 0.25, zoomFov: 13, zoomIn: 0.35 },
   over: { eye: [1.9, 1.62, 5.6] as [number, number, number], look: [-2.45, 1.3, -14] as [number, number, number], fov: 17 },
   archer: { at: [0, 0, 0.25] as [number, number, number] },
   drift: { count: 90, height: [0.15, 1.3] as [number, number], spread: 14, depth: 46 },
@@ -94,4 +97,4 @@ export const ROUTINE = {
   behind: 3,
 };
 
-export const RESULT_MS = { darts: 500, archery: 650, reduced: 300, card: 1100, impact: 1600, timing: 1800 };
+export const RESULT_MS = { darts: 500, archery: 1400, reduced: 300, card: 1100, impact: 1600, timing: 1800 };
