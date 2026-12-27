@@ -75,6 +75,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The panel redraws less while the engram lives and works. On a needs update the status card redraws only the meter that changed, and a new activity leaves the needs alone: 41 components a tick become 13 and 4. While robots or commands run, only their time lines tick each second; the whole background panel, its rows and its dialogs used to redraw every second, even when it was folded.
 - Darts is now a 3D game at the game room's board, at the real 2.37 m oche with the bull 1.73 m up: you move the mouse to aim, hold to fill a power meter and release in its green band; the hand sways more the longer you hold and the release sets how high the dart lands. 301 or 501 finish on a double, with the checkout route shown on the board. Both players' throws carry human hand error calibrated to amateur play (about a 51 three-dart average and T20 8–12% for the engram).
 - Archery is now a 3D 50 m range on the World Archery set system: your target fills the view, you move the mouse to hold the sight on it, hold to draw the bow, and release at full draw; the arrow drops and drifts with wind that changes every set and shows on the flags. Both archers' arrows carry human hand error calibrated to amateur scores (about 7 per arrow for the engram).
 - Darts and archery play smoothly and briskly: one camera you aim in, a big callout where every dart or arrow lands, the score and the visit or set on the board itself, a first-time card that shows the three controls, and an engram turn of a few seconds that Skip or Enter jumps past. The pane always keeps up with the game instead of replaying old throws.
@@ -120,6 +121,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - **The house no longer lags for its first minutes.** After the world opened, the shader warm-up walked the whole scene and gathered its lights again for every object it warmed, so it could warm only one object every few frames. In a lived-in house it held WebKit near 40 fps, with about 20 ms of script a frame, for some five minutes. It now warms a whole batch with one call and touches only that batch, and it ends within seconds. The house also no longer keeps a copy of every frame it draws, and it draws at about 30 fps while its window is in the background.
+- **Clothes and chores move cleanly again.**
+  - With a backpack on, long hair lies over the pack again instead of passing through it. The hair's new fold joint had hidden the hair from the backpack check.
+  - Making the bed: the engram bends at the hips with nearly straight knees instead of a half squat. A skirt, dress or bathrobe no longer dips into the duvet, and long hair stays out of a sweater's collar.
+  - Mopping: the hands stay where they are while the mop lifts to the bucket, so the left hand no longer rises into the collar.
+  - On the corridor bench, the hands leave the lap as the leg crosses, so a bathrobe's cuffs stay out of its skirt.
+  - Changing the bin bag: the hands smooth a slightly shorter arc of the rim, so a watch on the left wrist stays clear of the kitchen counter.
+  - Sending a file at the mail tube: a large build's right forearm no longer passes through the tube's ring.
+- The guide's house plan no longer lists laundry as a bathroom pastime. Laundry became a chore, and the plan's cards and pastime count now match the server's rules again.
 - Robots do the chores the engram hands them. The engram used to send its agent_run helpers to do chores; a helper can't use live, so each robot left its bay, was refused and went back without doing anything, and the engram then said robots can't do chores. The live description, the engram's robot facts and the helper's refusal now say plainly that a chore goes to a house robot only through the engram's own live call with robot: true.
 - **Pool and bowling respond to a first-time player.**
   - The how-to card no longer covers the game and swallows every press until Got it is clicked. Short pulsing tips sit on the table instead, and they leave after your first shot.
@@ -187,6 +196,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
 - **The activity log and the Info guide.** Every log entry reads as a sentence: a nap or a read names its seat, World's own tools and the games with you have their own lines, a running cryo or robot move says what is happening, music names the track and the TV the programme or channel. The log's name filter offers only what the log can hold. Info's room cards come from the house itself, with every room and the corridors, and use the same room names as the log; the status card wraps a long engram name; and the header chip says when job and tool steps are off or not arriving instead of "Connected".
 - Each chat has its own "Who are you?" name, as each chat in BlackShard does. A new chat starts with nobody named; the name you type is kept for that chat and locked against the engram, and a name the engram learns when someone introduces themselves stays in the chat where it was said, shown under the title and in the chat list with who set it. A name no longer follows you into the next chat, and a running board game names whom it was started with. The world-wide name saved before moves to your latest chat. Needs a BlackShard with `blackshard.speaker` support.
+- Closing a 3D game (pool, bowling, darts or archery) gives its graphics context back at once and lets go of everything it shared with the house. Every open used to leave a live context behind, kept alive by the listeners its renderer left on the materials and shapes the games share with the house.
 
 ## [0.0.1]
 

@@ -68,7 +68,7 @@ export const TRASH = {
   rest: { right: 0.2, forward: 0.06, y: 0.9, drop: 1.0, lean: 0.4 },
   hopper: { y: 1.48, z: 0.13 },
   slide: 0.4,
-  sweep: { from: 0.55, to: 1.15 },
+  sweep: { from: 0.55, to: 1.05 },
   elbowL: [0.6, -0.9, -0.2] as Vec3,
   elbowR: [-0.2, -1, -0.3] as Vec3,
   pick: [-0.7, -0.7, -0.3] as Vec3,

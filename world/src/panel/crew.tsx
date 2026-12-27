@@ -195,8 +195,9 @@ export function RobotDialog({ robot, name, onClose }: { robot: CrewView; name: s
   );
 }
 
-function AgentRow({ row, now, onOpen }: { row: CrewRow; now: number; onOpen: (r: CrewView) => void }) {
+function AgentRow({ row, onOpen }: { row: CrewRow; onOpen: (r: CrewView) => void }) {
   const tr = useTr();
+  const now = useNow(row.robot !== null && rowStatus(row.robot.status) === "running");
   const lang = usePanel((p) => p.ui.lang);
   const [open, setOpen] = useState(false);
   const live = row.robot !== null;
@@ -235,7 +236,6 @@ export function AgentRunCard({ rows, background }: { rows: CrewRow[]; background
   const tr = useTr();
   const [open, setOpen] = useState<CrewView | null>(null);
   const running = rows.some((r) => r.status === "running");
-  const now = useNow(running);
   if (!rows.length) return null;
   const finished = rows.filter((r) => r.status !== "running").length;
   const title = running ? (rows.length === 1 ? tr("crewWorkingOne") : tr("crewWorkingMany", { n: rows.length })) : finished === 1 ? tr("crewFinishedOne") : tr("crewFinishedMany", { n: finished });
@@ -257,7 +257,7 @@ export function AgentRunCard({ rows, background }: { rows: CrewRow[]; background
       </div>
       <ul className="space-y-1.5 p-2.5">
         {rows.map((row) => (
-          <AgentRow key={row.key} row={row} now={now} onOpen={setOpen} />
+          <AgentRow key={row.key} row={row} onOpen={setOpen} />
         ))}
       </ul>
       {shown && <RobotDialog robot={shown} name={robotName(shown.title, shown.index ?? 0, tr)} onClose={() => setOpen(null)} />}

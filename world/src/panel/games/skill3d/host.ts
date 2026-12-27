@@ -8,7 +8,7 @@ export type SkillTokens = { mine: string; theirs: string; backdrop: string; text
 
 export type Stats = { calls: number; triangles: number; frames: number; budget: number };
 
-export type RendererLike = Pick<THREE.WebGLRenderer, "setPixelRatio" | "setSize" | "render" | "dispose" | "info"> & Partial<Pick<THREE.WebGLRenderer, "outputColorSpace" | "toneMapping" | "toneMappingExposure" | "shadowMap" | "setClearColor">>;
+export type RendererLike = Pick<THREE.WebGLRenderer, "setPixelRatio" | "setSize" | "render" | "dispose" | "info"> & Partial<Pick<THREE.WebGLRenderer, "outputColorSpace" | "toneMapping" | "toneMappingExposure" | "shadowMap" | "setClearColor" | "forceContextLoss">>;
 
 export type HostOptions = {
   canvas: HTMLCanvasElement;
@@ -71,6 +71,22 @@ function announce(state: GameCanvas): void {
   window.dispatchEvent(new CustomEvent<GameCanvas>(GAME_CANVAS_EVENT, { detail: state }));
 }
 
+export type Hook = [THREE.EventDispatcher<{ dispose: object }>, (e: unknown) => void];
+
+export function hooked<T>(into: Hook[], run: () => T): T {
+  const proto = THREE.EventDispatcher.prototype as unknown as { addEventListener(this: Hook[0], type: string, fn: Hook[1]): void };
+  const add = proto.addEventListener;
+  proto.addEventListener = function (type, fn) {
+    if (type === "dispose" && !this.hasEventListener("dispose", fn)) into.push([this, fn]);
+    add.call(this, type, fn);
+  };
+  try {
+    return run();
+  } finally {
+    proto.addEventListener = add;
+  }
+}
+
 function webgl(canvas: HTMLCanvasElement): RendererLike {
   return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
 }
@@ -92,6 +108,7 @@ export function createHost(o: HostOptions): SkillHost {
   scene.background = new THREE.Color(tokens.backdrop);
   const camera = new THREE.PerspectiveCamera(HOST.fov, 1, HOST.near, HOST.far);
   const owned = new Set<{ dispose(): void }>();
+  const hooks: Hook[] = [];
   const track = <T extends { dispose(): void }>(r: T): T => {
     owned.add(r);
     return r;
@@ -99,9 +116,12 @@ export function createHost(o: HostOptions): SkillHost {
   if (o.environment ?? true) {
     const real = renderer as THREE.WebGLRenderer;
     if (typeof (real as { getContext?: unknown }).getContext === "function") {
-      const pmrem = new THREE.PMREMGenerator(real);
-      const env = pmrem.fromScene(new RoomEnvironment(), HOST.envBlur).texture;
-      pmrem.dispose();
+      const env = hooked(hooks, () => {
+        const pmrem = new THREE.PMREMGenerator(real);
+        const made = pmrem.fromScene(new RoomEnvironment(), HOST.envBlur).texture;
+        pmrem.dispose();
+        return made;
+      });
       scene.environment = track(env);
       scene.environmentIntensity = HOST.envIntensity;
     }
@@ -141,7 +161,7 @@ export function createHost(o: HostOptions): SkillHost {
   const draw = () => {
     if (lost || disposed || width === 0 || height === 0) return;
     renderer.info.reset();
-    renderer.render(scene, camera);
+    hooked(hooks, () => renderer.render(scene, camera));
     stats.calls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;
     stats.frames++;
@@ -234,6 +254,9 @@ export function createHost(o: HostOptions): SkillHost {
       for (const r of owned) r.dispose();
       owned.clear();
       renderer.dispose();
+      for (const [target, fn] of hooks) target.removeEventListener("dispose", fn);
+      hooks.length = 0;
+      renderer.forceContextLoss?.();
       announce({ open: false, busy: false });
       if (typeof window !== "undefined" && window.__skill3d) delete window.__skill3d[o.name];
     },

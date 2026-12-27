@@ -190,6 +190,18 @@ function TaskLine({ task, lang, onStatus, onCancel }: { task: TaskItem; lang: La
   );
 }
 
+function RobotTime({ robot, lang }: { robot: CrewView; lang: Lang }) {
+  const tr = useTr();
+  const now = useNow(rowStatus(robot.status) === "running");
+  return <>{robotLine(robot, now, tr, lang)}</>;
+}
+
+function JobTime({ job, lang }: { job: ShellJobView; lang: Lang }) {
+  const tr = useTr();
+  const now = useNow(job.status === "running");
+  return <>{jobLine(job, now, tr, lang)}</>;
+}
+
 export function BackgroundPanel() {
   const tr = useTr();
   const w = useControlWords();
@@ -199,7 +211,6 @@ export function BackgroundPanel() {
   const robots = view?.robots ?? [];
   const jobs = view?.jobs ?? [];
   const working = robots.filter((r) => r.status === "running").length + jobs.filter((j) => j.status === "running").length;
-  const now = useNow(working > 0);
   const [open, setOpen] = useState(false);
   const [robot, setRobot] = useState<CrewView | null>(null);
   const [job, setJob] = useState<ShellJobView | null>(null);
@@ -293,7 +304,7 @@ export function BackgroundPanel() {
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] leading-5 [overflow-wrap:anywhere] text-foreground/90">{name}</span>
                           <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
-                            <RobotStatusIcon status={rowStatus(r.status)} className="size-3" /> {robotLine(r, now, tr, lang)}
+                            <RobotStatusIcon status={rowStatus(r.status)} className="size-3" /> <RobotTime robot={r} lang={lang} />
                           </span>
                         </span>
                       </Button>
@@ -312,7 +323,7 @@ export function BackgroundPanel() {
                       <span className="min-w-0 flex-1">
                         <span className="block font-mono text-[12.5px] leading-5 [overflow-wrap:anywhere] text-foreground/90">{firstLine(j.command)}</span>
                         <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
-                          <JobIcon job={j} /> {jobLine(j, now, tr, lang)}
+                          <JobIcon job={j} /> <JobTime job={j} lang={lang} />
                         </span>
                       </span>
                     </Button>

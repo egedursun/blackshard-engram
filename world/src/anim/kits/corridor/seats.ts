@@ -158,7 +158,7 @@ function benchLoop(s: Spot, f: Frame, t: number): Frame {
   const seat = seatSpot(s);
   const hipY = seatHips(seat.height) + DIM.hipHeight;
   const cross = bump(t, 0.9, 5.2, 3.1);
-  const tie = bump(t, 1.6, 4.5, 2.1);
+  const tie = bump(t, 1.0, 5.1, 3.3);
   const r = f.feet.R;
   if (r && cross > 0) {
     const top: Vec3 = [B.knee.x, hipY + B.knee.up, B.knee.z];
