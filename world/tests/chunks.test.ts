@@ -94,4 +94,13 @@ describe("the screen's code is split so no chunk is too big", () => {
     for (const kind of ["meal.hamburger", "meal.hamburger.piece", "bev.vessel.teacup", "bev.teapot", ...SNACKS.map((x) => kindOf(x))]) expect(hasProp(kind), kind).toBe(true);
     expect(readFileSync(join(ROOT, "src/main.ts"), "utf8")).toMatch(/\.then\(\(\) => moves\.catch\(\(\) => null\)\)\s+\.then\(\(\) => assemble\(later\(\), add, pause\)\)/);
   });
+
+  it("loads the greenhouse glass shell after the house is built, outside the startup JavaScript", () => {
+    const scene = (config as unknown as { build: { rolldownOptions: { output: { codeSplitting: { groups: { name: string; test: RegExp }[] } } } } }).build.rolldownOptions.output.codeSplitting.groups.find((g) => g.name === "scene")!;
+    expect(scene.test.test("/w/src/scene/greenhouse.ts")).toBe(false);
+    expect(LAZY.some((r) => r.test("/w/src/scene/greenhouse.ts"))).toBe(true);
+    const building = readFileSync(join(ROOT, "src/scene/building.ts"), "utf8");
+    expect(building).toMatch(/import\("\.\/greenhouse"\)/);
+    expect(building).not.toMatch(/from "\.\/greenhouse"/);
+  });
 });
