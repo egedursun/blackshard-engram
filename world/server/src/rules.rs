@@ -915,6 +915,7 @@ pub const SPEAKER_TOOL: &str = "speaker_set";
 pub const SPEAKER_HEARD: &str = "talking_with";
 pub const SELF_SOURCE: &str = "self";
 pub const KEPT_INPUT_KEYS: [&str; 5] = ["book", "channel", "change", "watch", "game"];
+pub const PLACE_KEY: &str = "place";
 pub const PANEL_SOURCE: &str = "panel";
 pub const PERSON: &str = "person";
 pub const UNTOLD_RESULT_KEYS: [&str; 1] = ["gained"];
