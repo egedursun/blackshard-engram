@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:541",
+     "at": "src/main.ts:542",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:541",
+     "at": "src/main.ts:542",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:541",
+     "at": "src/main.ts:542",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:617",
+     "at": "src/main.ts:622",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:541",
+     "at": "src/main.ts:542",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:543",
+     "at": "src/main.ts:544",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13193,21 +13193,26 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:643",
+     "at": "src/main.ts:648",
      "has": "if (controls.follow) {"
     },
     {
-     "at": "src/live/follow.ts:4",
+     "at": "src/live/follow.ts:53",
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:554",
+     "at": "src/main.ts:555",
      "has": "if (controls.follow && lead)"
+    },
+    {
+     "at": "src/live/follow.ts:59",
+     "has": "export function liftStep"
     }
    ],
    "rust": [],
    "vitest": [
-    "tests/live/screen.test.ts::the camera follows the live agent"
+    "tests/live/screen.test.ts::the camera follows the live agent",
+    "tests/follow-centre.test.ts::walking keeps the lift steady frame to frame"
    ],
    "status": "OK"
   },
@@ -13524,7 +13529,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:683",
+     "at": "src/main.ts:688",
      "has": "const hook"
     }
    ],
@@ -14335,7 +14340,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:547",
+     "at": "src/main.ts:548",
      "has": "building.update("
     }
    ],
@@ -14534,7 +14539,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:506",
+     "at": "src/main.ts:507",
      "has": "const live"
     },
     {
@@ -14542,7 +14547,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:549",
+     "at": "src/main.ts:550",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17482,11 +17487,11 @@
      "has": "canvas.addEventListener("
     },
     {
-     "at": "src/live/follow.ts:4",
+     "at": "src/live/follow.ts:53",
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:554",
+     "at": "src/main.ts:555",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17877,7 +17882,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:541",
+     "at": "src/main.ts:542",
      "has": "if (live && world) {"
     }
    ],
