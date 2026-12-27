@@ -47,7 +47,7 @@ All of these need the session cookie, except where noted.
 | `GET`, `PATCH /api/settings` | This person's settings: walk mode and speed, copies of each item (1 to 4), needs, leisure, waking, quiet hours, summaries, context size, time zone, and whether BlackShard chats show in the world. |
 | `GET`, `PATCH /api/preferences` | Interface preferences: notification sounds, the language, which notifications to show, the reasoning effort and reading replies aloud. |
 | `GET`, `PATCH /api/answering` | Which Specter answers in this world and how much it researches. |
-| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | The activity log: every tool step, need and pastime. |
+| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | The activity log: every tool step, need and pastime. A call to one of World's own tools (`live`, `game`, `chat_history`, `wake_settings`) is a tool step like any of BlackShard's; reading the log with `activity` adds nothing to it. |
 
 ### Conversations and files
 

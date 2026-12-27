@@ -47,7 +47,7 @@ Belirtilenler dışında hepsi oturum çerezi ister.
 | `GET`, `PATCH /api/settings` | Bu kişinin ayarları: yürüme biçimi ve hızı, her eşyanın kopya sayısı (1-4), ihtiyaçlar, oyalanma, uyanma, sessiz saatler, özetler, bağlam boyutu, saat dilimi ve BlackShard sohbetlerinin evrende görünüp görünmediği. |
 | `GET`, `PATCH /api/preferences` | Arayüz tercihleri: bildirim sesleri, dil, hangi bildirimlerin gösterileceği, akıl yürütme düzeyi ve cevapların sesli okunması. |
 | `GET`, `PATCH /api/answering` | Bu evrende hangi Specter'ın cevap verdiği ve ne kadar araştırdığı. |
-| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | Etkinlik günlüğü: her araç adımı, ihtiyaç ve oyalanma. |
+| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | Etkinlik günlüğü: her araç adımı, ihtiyaç ve oyalanma. World'ün kendi araçlarına (`live`, `game`, `chat_history`, `wake_settings`) yapılan bir çağrı da BlackShard'ın araçları gibi bir araç adımıdır; günlüğü `activity` ile okumak ona bir şey eklemez. |
 
 ### Sohbetler ve dosyalar
 

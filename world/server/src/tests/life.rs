@@ -406,6 +406,53 @@ async fn acceptance_20_a_robot_calling_live_is_refused() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn every_world_tool_call_logs_one_tool_row_and_step_like_a_hooked_tool() {
+    let mut sc = scene(lively(1000, 10)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let calls = [
+        (crate::living::CHAT_HISTORY, json!({ "query": "kahve" }), "done"),
+        (crate::living::LIVE, json!({ "activities": [{ "type": "coffee" }] }), "done"),
+        (crate::minigames::TOOL, json!({ "action": "state" }), "error"),
+        (crate::living::WAKE_SETTINGS, json!({ "enabled": true }), "error"),
+    ];
+    for (tool, args, _) in &calls {
+        sc.fake.world_tool(tool, args.clone(), &job).await;
+    }
+    let bot = Fake::helper(owner(), "parent", 0);
+    sc.fake.job_start(&bot).await.unwrap();
+    let (failed, _) = sc
+        .fake
+        .world_tool(crate::living::LIVE, json!({ "activities": [{ "type": "coffee" }] }), &bot)
+        .await;
+    assert!(failed);
+    let rows: Vec<_> = sc.w.activity(sc.world).into_iter().filter(|a| a.call_id.is_some()).collect();
+    for (tool, args, status) in &calls {
+        let mine: Vec<_> = rows.iter().filter(|a| a.name == *tool && a.actor == AGENT).collect();
+        assert_eq!(mine.len(), 1, "{tool}: one row per call: {rows:#?}");
+        let row = mine[0];
+        assert_eq!((row.source.as_str(), row.status.as_str()), ("trigger", *status), "{tool}");
+        assert_eq!(serde_json::from_str::<Value>(&row.input).unwrap(), *args, "{tool}");
+        assert!(row.ended_at.is_some(), "{tool}");
+    }
+    sc.fake.world_tool(crate::living::ACTIVITY, json!({}), &job).await;
+    assert!(
+        sc.w.activity(sc.world).iter().all(|a| a.name != crate::living::ACTIVITY),
+        "reading the record writes nothing to it"
+    );
+    let robot: Vec<_> = rows.iter().filter(|a| a.actor == "robot").collect();
+    assert_eq!(robot.len(), 1, "{rows:#?}");
+    assert_eq!(
+        (robot[0].name.as_str(), robot[0].source.as_str(), robot[0].status.as_str()),
+        ("live", "helper", "error")
+    );
+    sc.s.until("the step of a World tool", |v| {
+        v["event"]["type"] == "step" && v["event"]["name"] == crate::living::CHAT_HISTORY && v["event"]["status"] == "done"
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and_is_logged() {
     let mut sc = scene(lively(1000, 1)).await;
     quiet(&sc).await;
