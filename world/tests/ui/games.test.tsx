@@ -79,7 +79,7 @@ function dartsView(over: Partial<DartsView> = {}): DartsView {
 
 function archeryView(): ArcheryView {
   const wind: WindView = { speed: 3.4, from: 90, gust: 0.25, phases: [0, 1, 2], periods: [3.1, 5.3, 8.7], weights: [0.5, 0.3, 0.2], wobble: 8, elapsed: 0 };
-  const arrow: ArrowView = { x: 1, y: 1, points: 10, inner: true, at: 1, aim_x: 0, aim_y: 0, draw: 1, speed: 56, wind: 0, flight: 0.93 };
+  const arrow: ArrowView = { x: 1, y: 1, points: 10, inner: true, at: 1, aim_x: 0, aim_y: 0, draw: 1, speed: 56, wind: 0, flight: 0.93, head: 0, push_x: 0, push_y: 0 };
   return { sets: [{ first: "owner", owner: [arrow], engram: [], totals: [10, 0], points: null, wind }], points: [0, 0], totals: [10, 0], shoot_off: null, wind, last: { by: "owner", arrow }, arrows: 3, to_win: 6, distance: 50, face: 122 };
 }
 

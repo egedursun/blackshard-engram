@@ -158,7 +158,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 | Dart | Gerçek 2,37 metrelik oche'den 301 ya da 501, turda üç dart; son dart bir çifte ya da iç boğaya düşmelidir. Sıfırın altına inmek, 1 bırakmak ya da sıfıra başka yoldan inmek turu sayılmaz yapar. |
 | Bilardo | 8 top, gruplar ve fauller. |
 | Bowling | 10 frame, strike ve spare. |
-| Okçuluk | World Archery set sistemiyle 50 metre: setler 3 oktur, seti kazanan 2, berabere biten sette ikisi de 1 set puanı alır, 6'ya ilk ulaşan kazanır; 5–5'te birer ok atılır ve merkeze yakın olan kazanır. Rüzgâr her sette değişir. |
+| Okçuluk | World Archery set sistemiyle 50 metre: setler 3 oktur, seti kazanan 2, berabere biten sette ikisi de 1 set puanı alır, 6'ya ilk ulaşan kazanır; 5–5'te birer ok atılır ve merkeze yakın olan kazanır. Rüzgâr her sette değişir: gösterge nereye ve ne kadar sert estiğini ve esinti aralığını gösterir, menzil boyunca flamalar dalgalanır ve her oktan sonra gösterge rüzgârın oku ne kadar taşıdığını yazar. |
 
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.

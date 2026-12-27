@@ -8,11 +8,13 @@ import { cn } from "../../../ui/utils";
 import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
-import { createArcheryScene, type ArcheryScene, type BowFrame, type Season, type Tone } from "./archery-scene";
+import { createArcheryScene, type ArcheryScene, type BowFrame, type Flight, type Season, type Tone } from "./archery-scene";
+import { airOf, clonePlan, flightIn, makePlan, predict, speedOf, type Plan } from "./flight";
+import { PushChip, useGauge, WindGauge, type Push } from "./wind-gauge";
 import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
 import { useCharge } from "../skill3d/charge";
 import { bowRoutine, ease, hashOf, stepAt, type Routine } from "./routine";
-import { AIM_BUDGET, BOW_INPUT, BOW_SCENE, BOW_SWAY, RESULT_MS, ROUTINE, WIND_STEP } from "./rules";
+import { AIM_BUDGET, BOW_INPUT, BOW_SCENE, BOW_SWAY, RESULT_MS, ROUTINE } from "./rules";
 import { publishPlaying } from "../skill3d/playing";
 import { ambience, cue, preloadArchery } from "./sounds";
 import { amplitude, makeSway } from "./sway";
@@ -68,15 +70,21 @@ export function cardOf(view: ArcheryView, shots: Shot[], shown: number): Card {
   return card;
 }
 
-type Play = { shot: Shot; routine: Routine | null; t0: number; replay: boolean; preset: number | null; cued: Set<string> };
+type Play = { shot: Shot; routine: Routine | null; t0: number; replay: boolean; preset: number | null; cued: Set<string>; plan: Plan; alt: Plan | null; takeover: number; built: boolean };
 
-type Input = { phase: "idle" | "draw" | "sent"; px: number; py: number; has: boolean; target: [number, number]; aim: [number, number]; pressedAt: number; fullAt: number; draw: number; last: number; sentAt: number; sentTo: [number, number]; sentPower: number };
+type Input = { phase: "idle" | "draw" | "sent"; px: number; py: number; has: boolean; target: [number, number]; aim: [number, number]; pressedAt: number; fullAt: number; draw: number; last: number; sentAt: number; sentTo: [number, number]; sentPower: number; pred: Plan };
 
 const CHIP = "inline-flex items-center gap-1.5 bg-black/65 px-2 py-1 text-[11px] text-white ring-1 ring-white/15";
 
 const REACH = 75;
 
-const FRESH: Input = { phase: "idle", px: 0, py: 0, has: false, target: [0, 0], aim: [0, 0], pressedAt: 0, fullAt: 0, draw: 0, last: 0, sentAt: 0, sentTo: [0, 0], sentPower: 1 };
+const FRESH: Omit<Input, "pred"> = { phase: "idle", px: 0, py: 0, has: false, target: [0, 0], aim: [0, 0], pressedAt: 0, fullAt: 0, draw: 0, last: 0, sentAt: 0, sentTo: [0, 0], sentPower: 1 };
+
+const BLEND_MS = 220;
+
+export function pushOf(a: ArrowView): { x: number; y: number } {
+  return { x: a.push_x ?? 0, y: a.push_y ?? 0 };
+}
 
 function arrowLabel(a: ArrowView): string {
   return a.points === 0 ? "M" : a.inner ? "X" : String(a.points);
@@ -101,16 +109,19 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const [watching, setWatching] = useState(false);
   const [active, setActive] = useState<"owner" | "engram" | null>(null);
   const [drawing, setDrawing] = useState(false);
+  const [inFlight, setInFlight] = useState(false);
   const hint = useFirstHint("archery");
   const shownRef = useRef(total);
   const queue = useRef<Play[]>([]);
   const playing = useRef<Play | null>(null);
-  const input = useRef<Input>({ ...FRESH, target: [0, 0], aim: [0, 0], sentTo: [0, 0] });
+  const input = useRef<Input>({ ...FRESH, target: [0, 0], aim: [0, 0], sentTo: [0, 0], pred: makePlan() });
   const scene = useRef<ArcheryScene | null>(null);
   const receivedAt = useRef(performance.now());
   const meter = usePowerMeter([BOW_INPUT.full, 1]);
   const ring = useRef<HTMLElement | null>(null);
   const windText = useRef<HTMLElement | null>(null);
+  const gauge = useGauge();
+  const sentCues = useMemo(() => new Set<string>(), []);
   const liveText = useRef<HTMLParagraphElement | null>(null);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
   const stuck = useRef<BowFrame["stuck"]>([]);
@@ -118,7 +129,6 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const shownWind = useRef("");
   const live = game.status === "playing" || game.status === "ready";
   const yourTurn = live && game.turn === "owner";
-  const toward = Math.round(((view.wind.from + 180) % 360) / WIND_STEP) * WIND_STEP;
   const sway = useMemo(() => makeSway(game.game_id * 104729 + total, BOW_SWAY.cm, BOW_SWAY.cap, { settle: BOW_SWAY.settle, steady: BOW_SWAY.steady, grow: BOW_SWAY.grow, sag: BOW_SWAY.sag, sagFrom: BOW_SWAY.sagFrom }), [game.game_id, total]);
   const look = useMemo(() => lookFor(character.get()), []);
   const sound = useRef<ReturnType<typeof ambience> | null>(null);
@@ -130,7 +140,9 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     };
   });
   const frame = useRef<BowFrame>({ view: "aim", draw: 0, aim: [0, 0], nocked: true, stuck: [], flying: null, archer: null, wind: { speed: 0, from: 0 }, time: 0, still: false });
-  const flyingRef = useRef<NonNullable<BowFrame["flying"]>>({ to: [0, 0], s: 0, tone: "mine", from: "owner" });
+  const flyingRef = useRef<Flight>({ plan: makePlan(), alt: null, mix: 1, t: 0, tone: "mine", from: "owner" });
+  const trailRef = useRef<{ flight: Flight; fade: number }>({ flight: flyingRef.current, fade: 0 });
+  const quiverRef = useRef<{ index: number; t: number }>({ index: 0, t: 0 });
   const archerRef = useRef<NonNullable<BowFrame["archer"]>>({ raise: 0, draw: 0, nocked: true });
   const stepRef = useRef<(now: number) => boolean>(() => false);
   const tick = useMemo(() => (_dt: number, now: number) => stepRef.current(now), []);
@@ -207,6 +219,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     const next = queue.current.shift();
     if (!next) return;
     next.t0 = next.preset ?? now;
+    next.takeover = now;
     const flight = Math.max(0.3, next.shot.flight || 0.93);
     if (host?.reduced) next.t0 = now - ((next.routine?.release ?? 0) + flight) * 1000;
     playing.current = next;
@@ -220,6 +233,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     queue.current = [];
     for (const p of all) reveal(p.shot, true);
     setWatching(false);
+    setInFlight(false);
     setActive(null);
     wake();
   };
@@ -232,6 +246,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       setShown(total);
       restick(total);
       setWatching(false);
+      setInFlight(false);
       setActive(null);
       wake();
       return;
@@ -240,8 +255,9 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     for (let i = have; i < total; i++) {
       const s = shots[i];
       const preset = s.by === "owner" && input.current.phase === "sent" ? input.current.sentAt : null;
+      const alt = preset !== null ? clonePlan(input.current.pred) : null;
       if (preset !== null) input.current.phase = "idle";
-      queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, i), s.flight || 0.93) : null, t0: 0, replay: false, preset, cued: new Set() });
+      queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, i), s.flight || 0.93) : null, t0: 0, replay: false, preset, cued: new Set(), plan: makePlan(), alt, takeover: 0, built: false });
     }
     while (queue.current.length > ROUTINE.behind) {
       const q = queue.current.shift();
@@ -255,9 +271,9 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     wake();
   }, [live, game.turn, host]);
 
-  const once = (p: Play, key: string, f: () => void) => {
-    if (p.cued.has(key)) return;
-    p.cued.add(key);
+  const once = (cued: Set<string>, key: string, f: () => void) => {
+    if (cued.has(key)) return;
+    cued.add(key);
     f();
   };
 
@@ -268,6 +284,56 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     const scale = REACH / Math.max(1, r.width / 2);
     inp.target[0] = Math.max(-89, Math.min(89, (inp.px - r.left - r.width / 2) * scale));
     inp.target[1] = Math.max(-89, Math.min(89, -(inp.py - r.top - r.height / 2) * scale));
+  };
+
+  const build = (sc: ArcheryScene, out: Plan, who: "owner" | "engram", a: ArrowView) => {
+    const push = pushOf(a);
+    sc.launch(who, out.from);
+    sc.faceInto(out.to, a.x, a.y);
+    sc.faceInto(out.still, a.x - push.x, a.y - push.y);
+    out.speed = a.speed > 1 ? a.speed : speedOf(a.draw || 1);
+    out.head = a.head ?? 0;
+    out.time = Math.max(0.3, a.flight || flightIn(out.speed, out.head));
+    return out;
+  };
+
+  const flying = (plan: Plan, alt: Plan | null, mix: number, t: number, tone: Tone, from: "owner" | "engram") => {
+    const fl = flyingRef.current;
+    fl.plan = plan;
+    fl.alt = alt;
+    fl.mix = mix;
+    fl.t = Math.min(t, plan.time);
+    fl.tone = tone;
+    fl.from = from;
+    return fl;
+  };
+
+  const flightView = (f: BowFrame, fl: Flight, ft: number, who: "owner" | "engram", aim: [number, number], reduced: boolean) => {
+    const hold = BOW_SCENE.loose.hold;
+    f.flying = reduced ? null : fl;
+    f.trail = null;
+    if (ft < hold && !reduced) {
+      if (who === "owner") {
+        const k = ease(ft / hold);
+        f.view = "aim";
+        f.aim = aim;
+        f.draw = 0;
+        f.nocked = false;
+        f.loose = ft;
+        f.fov = BOW_INPUT.drawFov + (BOW_SCENE.loose.fov - BOW_INPUT.drawFov) * k;
+        f.archer = null;
+      } else {
+        f.view = "engram";
+        archerRef.current.raise = 1;
+        archerRef.current.draw = 0;
+        archerRef.current.nocked = false;
+        archerRef.current.after = ft;
+        f.archer = archerRef.current;
+      }
+      return;
+    }
+    f.view = "chase";
+    f.archer = null;
   };
 
   stepRef.current = (now: number): boolean => {
@@ -285,12 +351,18 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     f.still = reduced;
     f.stuck = stuck.current;
     f.flying = null;
+    f.trail = null;
+    f.quiver = null;
+    f.loose = -1;
     f.fov = undefined;
+    f.orbit = undefined;
+    archerRef.current.after = -1;
     const shownSpeed = num(wn.speed, lang);
     if (windText.current && shownWind.current !== shownSpeed) {
       shownWind.current = shownSpeed;
       windText.current.textContent = view.wind.speed < 0.05 ? w.calm : `${shownSpeed} m/s`;
     }
+    if (view.wind.speed >= 0.05) gauge.live.set(wn.speed, wn.from);
     sound.current?.set(wn.speed);
     const p = playing.current;
     if (!p) {
@@ -300,20 +372,19 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       }
       f.archer = null;
       if (inp.phase === "sent") {
-        const t = (now - inp.sentAt) / 1000;
-        f.view = "aim";
-        f.fov = BOW_INPUT.drawFov;
-        f.aim = inp.sentTo;
-        f.draw = t < BOW_INPUT.afterLoose ? 1 : 0;
-        f.nocked = false;
-        if (!reduced && t < 0.93) {
-          flyingRef.current.to = inp.sentTo;
-          flyingRef.current.s = t / 0.93;
-          flyingRef.current.tone = "mine";
-          flyingRef.current.from = "owner";
-          f.flying = flyingRef.current;
+        const ft = (now - inp.sentAt) / 1000;
+        const plan = inp.pred;
+        if (ft > 0.08) once(sentCues, "whoosh", () => cue("whoosh"));
+        if (ft < plan.time) flightView(f, flying(plan, null, 1, ft, "mine", "owner"), ft, "owner", inp.sentTo, reduced);
+        else {
+          f.view = "close";
+          f.focus = inp.sentTo;
+          f.nocked = false;
         }
-        if (now - inp.sentAt > BOW_INPUT.wait) inp.phase = "idle";
+        if (now - inp.sentAt > BOW_INPUT.wait) {
+          inp.phase = "idle";
+          setInFlight(false);
+        }
         paint(s, f);
         return true;
       }
@@ -361,56 +432,74 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     }
     const t = (now - p.t0) / 1000;
     const shot = p.shot;
-    const tone: Tone = shot.by === "owner" ? "mine" : "theirs";
+    const who = shot.by;
+    const tone: Tone = who === "owner" ? "mine" : "theirs";
     const beat = (reduced ? RESULT_MS.reduced : RESULT_MS.archery) / 1000;
-    const flight = Math.max(0.3, shot.flight || 0.93);
+    if (!p.built) {
+      build(s, p.plan, who, shot);
+      if (p.alt) p.alt.from.copy(p.plan.from);
+      p.built = true;
+    }
+    const flight = p.plan.time;
     let release = 0;
-    if (!p.routine) {
-      f.view = "aim";
-      f.fov = BOW_INPUT.drawFov;
-      f.aim = [shot.aim_x, shot.aim_y];
-      f.draw = p.preset !== null && t < BOW_INPUT.afterLoose ? 1 : 0;
-      f.nocked = false;
-      f.archer = null;
-    } else {
+    const aim: [number, number] = p.preset !== null ? [inp.sentTo[0], inp.sentTo[1]] : [shot.aim_x, shot.aim_y];
+    if (p.routine) {
       const r = p.routine;
       release = r.release;
-      const at = stepAt(r, t);
-      const raise = at.name === "nock" ? 0 : at.name === "raise" ? ease(at.k) : 1;
-      const draw = at.name === "nock" || at.name === "raise" ? 0 : at.name === "draw" ? ease(at.k) : at.name === "hold" ? 1 : 0;
-      if (at.name === "nock") once(p, "nock", () => cue("nock"));
-      if (at.name === "draw") once(p, "draw", () => cue("draw", { gain: 0.45 }));
-      if (t >= r.release) once(p, "loose", () => cue("loose"));
-      archerRef.current.raise = raise;
-      archerRef.current.draw = draw;
-      archerRef.current.nocked = t < r.release;
-      f.archer = archerRef.current;
-      f.nocked = false;
-      f.view = t < r.release ? "engram" : "close";
-      f.focus = [0, 0];
+      if (t < r.release) {
+        const at = stepAt(r, t);
+        const raise = at.name === "nock" ? 0 : at.name === "raise" ? ease(at.k) : 1;
+        const draw = at.name === "nock" || at.name === "raise" ? 0 : at.name === "draw" ? ease(at.k) : 1;
+        if (at.name === "nock") once(p.cued, "nock", () => cue("nock"));
+        if (at.name === "draw") once(p.cued, "draw", () => cue("draw", { gain: 0.45 }));
+        archerRef.current.raise = raise;
+        archerRef.current.draw = draw;
+        archerRef.current.nocked = true;
+        f.archer = archerRef.current;
+        f.nocked = false;
+        f.view = "engram";
+        f.focus = [0, 0];
+      }
     }
     const ft = t - release;
-    if (ft >= 0 && ft < flight && !reduced) {
-      if (ft > flight * 0.25) once(p, "whoosh", () => cue("whoosh"));
-      flyingRef.current.to = [shot.x, shot.y];
-      flyingRef.current.s = ft / flight;
-      flyingRef.current.tone = tone;
-      flyingRef.current.from = shot.by;
-      f.flying = flyingRef.current;
+    if (ft >= 0) {
+      if (p.routine) once(p.cued, "loose", () => cue("loose"));
+      if (ft > 0.08 && !(p.preset !== null && sentCues.has("whoosh"))) once(p.cued, "whoosh", () => cue("whoosh"));
+    }
+    if (ft >= 0 && ft < flight) {
+      const mix = p.alt ? ease((now - p.takeover) / BLEND_MS) : 1;
+      flightView(f, flying(p.plan, p.alt, mix, ft, tone, who), ft, who, aim, reduced);
     }
     if (ft >= flight) {
       const k = reduced ? 1 : ease(Math.min(1, (ft - flight) / BOW_SCENE.close.zoomIn));
-      spot.focus[0] = shot.x * k;
-      spot.focus[1] = shot.y * k;
+      spot.focus[0] = shot.x;
+      spot.focus[1] = shot.y;
       f.view = "close";
       f.focus = spot.focus;
       f.fov = BOW_SCENE.close.fov + (BOW_SCENE.close.zoomFov - BOW_SCENE.close.fov) * k;
+      f.orbit = k;
       f.archer = null;
+      f.nocked = false;
+      if (!reduced && ft - flight < BOW_SCENE.trail.linger) {
+        trailRef.current.flight = flying(p.plan, null, 1, flight, tone, who);
+        trailRef.current.fade = (ft - flight) / BOW_SCENE.trail.linger;
+        f.trail = trailRef.current;
+      }
     }
     if (ft >= flight && !p.replay) reveal(shot, false);
     if (ft >= flight && p.replay && !stuck.current.some((x) => x.x === shot.x && x.y === shot.y)) f.stuck = [...stuck.current, { x: shot.x, y: shot.y, tone }];
+    if (ft >= flight && ft - flight < BOW_SCENE.quiver.time) {
+      const list = f.stuck;
+      const index = list.findIndex((x) => x.x === shot.x && x.y === shot.y);
+      if (index >= 0) {
+        quiverRef.current.index = index;
+        quiverRef.current.t = ft - flight;
+        f.quiver = quiverRef.current;
+      }
+    }
     if (ft >= flight + beat) {
       playing.current = null;
+      setInFlight(false);
       if (queue.current.length) startNext(now);
       else {
         setWatching(false);
@@ -467,10 +556,23 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     inp.sentAt = now;
     inp.sentTo = [x, y];
     inp.sentPower = power;
+    sentCues.clear();
+    const sc = scene.current;
+    if (sc) {
+      const wn = windAt(view.wind, (view.wind.elapsed + (now - receivedAt.current)) / 1000);
+      const guess = predict([x, y], power, airOf(wn.speed, wn.from));
+      sc.launch("owner", inp.pred.from);
+      sc.faceInto(inp.pred.still, ...guess.still);
+      sc.faceInto(inp.pred.to, ...guess.to);
+      inp.pred.time = guess.time;
+      inp.pred.speed = guess.speed;
+      inp.pred.head = guess.head;
+    }
     inp.draw = 0;
     inp.fullAt = 0;
     meter.set(0);
     setDrawing(false);
+    setInFlight(true);
     if (power < 1) {
       setNote(w.weak);
       later(1200, () => setNote(null));
@@ -479,7 +581,10 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     cue("loose");
     wake();
     void store.shoot({ x, y, power }).then((ok) => {
-      if (!ok && input.current.phase === "sent") input.current.phase = "idle";
+      if (!ok && input.current.phase === "sent") {
+        input.current.phase = "idle";
+        setInFlight(false);
+      }
     });
   };
 
@@ -529,7 +634,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const replay = () => {
     const s = shots[shots.length - 1];
     if (!s || playing.current || queue.current.length) return;
-    queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, s.index), s.flight || 0.93) : null, t0: 0, replay: true, preset: null, cued: new Set() });
+    queue.current.push({ shot: s, routine: s.by === "engram" ? bowRoutine(hashOf(game.game_id, s.index), s.flight || 0.93) : null, t0: 0, replay: true, preset: null, cued: new Set(), plan: makePlan(), alt: null, takeover: 0, built: false });
     wake();
   };
 
@@ -541,7 +646,8 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const shownSet = card.sets[card.sets.length - 1];
   const turnOf = watching ? "engram" : (game.turn ?? "owner");
   const arrowNo = shownSet ? Math.min(view.arrows, shownSet[turnOf].length + 1) : 1;
-  const aiming = yourTurn && !watching;
+  const aiming = yourTurn && !watching && !inFlight;
+  const lastPush: Push | null = lastShown && lastShown.speed > 1 ? { ...pushOf(lastShown), by: lastShown.by } : null;
   const setArrows = (who: "owner" | "engram") => (card.off ? card.off[who] : (shownSet?.[who] ?? []));
   return (
     <div data-skill="archery" data-playing={watching ? "yes" : "no"} className="space-y-3">
@@ -563,24 +669,20 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
         />
-        <div className="pointer-events-none absolute top-2.5 left-2.5" data-set-chip>
+        <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col items-start gap-1" data-set-chip>
           <span className={cn(CHIP, "px-2.5 py-1.5 text-xs font-semibold")}>{card.off ? w.shootOff : `${fillIn(w.setN, { n: setNo })} · ${fillIn(w.arrowOf, { n: arrowNo, of: view.arrows })}`}</span>
+          <PushChip push={lastPush} w={w} />
         </div>
-        <div className="pointer-events-none absolute top-2.5 right-2.5" data-wind>
-          <span className={CHIP}>
-            <span className="text-white/70">{w.wind}</span>
-            <span aria-hidden="true" className="inline-block text-[13px] text-warning" style={{ transform: `rotate(${toward}deg)` }}>
-              ↑
-            </span>
-            <b ref={(el) => {
-                windText.current = el;
-              }} className="tabular-nums">
-              {view.wind.speed < 0.05 ? w.calm : `${num(view.wind.speed, lang)} m/s`}
-            </b>
-            <span className="text-white/70">
-              {w.gust} ±{Math.round(view.wind.gust * 100)}%
-            </span>
-          </span>
+        <div className="pointer-events-none absolute top-2.5 right-2.5">
+          <WindGauge
+            wind={view.wind}
+            w={w}
+            lang={lang}
+            gauge={gauge}
+            speedText={(el) => {
+              windText.current = el;
+            }}
+          />
         </div>
         {aiming && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center">

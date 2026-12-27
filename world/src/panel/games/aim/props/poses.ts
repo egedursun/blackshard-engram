@@ -6,6 +6,7 @@ import type { Look } from "../../../../character/outfit";
 import { createBow, nockAt, type BowRig } from "./bow";
 import { pointHand, reach } from "./reach";
 import { BOW } from "./sizes";
+import { BOW_SCENE } from "../rules";
 
 export const ARCHER = {
   facing: Math.PI / 2,
@@ -19,6 +20,7 @@ export const ARCHER = {
   reach: 0.97,
   palm: 0.06,
   low: { ahead: 0.32, down: 0.62, out: 0.1, tilt: 0.75 },
+  through: { time: 0.12, back: 0.11, up: 0.015, out: 0.05 },
 };
 
 export const THROWER = {
@@ -77,7 +79,19 @@ function basis(dir: THREE.Vector3): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
-export type Archer = { rig: Rig; bow: BowRig; frame: THREE.Group; set(raise: number, draw: number): void; arrowWorld(): { from: THREE.Vector3; dir: THREE.Vector3 } };
+export type Archer = { rig: Rig; bow: BowRig; frame: THREE.Group; set(raise: number, draw: number, after?: number): void; arrowWorld(): { from: THREE.Vector3; dir: THREE.Vector3 } };
+
+export function kickAt(after: number): number {
+  if (after < 0) return 0;
+  const k = Math.min(1, after / BOW_SCENE.loose.kickTime);
+  return 1 - (1 - k) * (1 - k) * (1 - k);
+}
+
+export function humAt(after: number): number {
+  if (after < 0) return 0;
+  const s = BOW_SCENE.string;
+  return s.amp * Math.exp(-after / s.decay) * Math.sin(Math.PI * 2 * s.hz * after);
+}
 
 export function makeArcher(o: { look?: Look; target?: THREE.Vector3; tone?: string | null; flat?: (g: THREE.Object3D, name: string) => THREE.Object3D } = {}): Archer {
   const rig = buildRig(o.look ?? lookFor("male"), { merged: true });
@@ -87,7 +101,9 @@ export function makeArcher(o: { look?: Look; target?: THREE.Vector3; tone?: stri
   rig.root.add(frame);
   const bowRig = createBow({ arrowTone: o.tone ?? null, stabiliser: true, lod: true, flat: o.flat });
   frame.add(bowRig.group);
-  const set = (raise: number, draw: number) => {
+  const kickQ = new THREE.Quaternion();
+  const kickAxis = new THREE.Vector3(1, 0, 0);
+  const set = (raise: number, draw: number, after = -1) => {
     base(rig, ARCHER.facing, archerPose());
     const head = rig.joints.head;
     const chin = head.localToWorld(new THREE.Vector3(...ARCHER.chin));
@@ -103,21 +119,26 @@ export function makeArcher(o: { look?: Look; target?: THREE.Vector3; tone?: stri
     const L = ARCHER.low;
     const lowPivot = hips.clone().addScaledVector(dir, L.ahead).addScaledVector(UP, -L.down + 0.95 * 0.5).addScaledVector(right, L.out);
     const k = THREE.MathUtils.smoothstep(raise, 0, 1);
-    const pivot = lowPivot.clone().lerp(aimPivot, k);
+    const kick = kickAt(after);
+    const pivot = lowPivot.clone().lerp(aimPivot, k).addScaledVector(dir, BOW_SCENE.loose.push * kick).addScaledVector(UP, -BOW_SCENE.loose.drop * kick);
     const lowDir = dir.clone().addScaledVector(UP, -L.tilt).normalize();
-    const q = basis(lowDir).slerp(basis(dir), k);
+    const q = basis(lowDir).slerp(basis(dir), k).multiply(kickQ.setFromAxisAngle(kickAxis, -BOW_SCENE.loose.kick * kick));
     frame.position.copy(rig.root.worldToLocal(pivot.clone()));
     frame.quaternion.copy(rig.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
     rig.root.updateMatrixWorld(true);
     const brace = nockAt(0);
     const anchor = frame.worldToLocal(chin.clone());
-    const nock = brace.clone().lerp(anchor, k * draw);
-    bowRig.set((nock.z - BOW.brace) / (BOW.draw - 0.044 - BOW.brace), nock);
+    const loosed = after >= 0;
+    const nock = loosed ? brace.clone().setZ(brace.z + humAt(after)) : brace.clone().lerp(anchor, k * draw);
+    bowRig.set(loosed ? 0 : (nock.z - BOW.brace) / (BOW.draw - 0.044 - BOW.brace), nock);
     const wristL = pivot.clone().add(new THREE.Vector3(0, 0, -ARCHER.palm).applyQuaternion(q));
     reach(rig, "L", wristL, wristL.clone().addScaledVector(UP, -0.4).addScaledVector(right, 0.1));
     pointHand(rig, "L", new THREE.Vector3(0, -0.15, -1).applyQuaternion(q));
-    const nockWorld = frame.localToWorld(nock.clone());
-    const wristR = nockWorld.clone().addScaledVector(dir, -ARCHER.wristBack).addScaledVector(UP, -ARCHER.wristDrop).addScaledVector(right, ARCHER.wristOut);
+    const held = loosed ? frame.localToWorld(anchor.clone()) : frame.localToWorld(nock.clone());
+    const nockWorld = held;
+    const through = loosed ? Math.min(1, after / ARCHER.through.time) : 0;
+    const eased = 1 - (1 - through) * (1 - through);
+    const wristR = nockWorld.clone().addScaledVector(dir, -ARCHER.wristBack - ARCHER.through.back * eased).addScaledVector(UP, -ARCHER.wristDrop + ARCHER.through.up * eased).addScaledVector(right, ARCHER.wristOut + ARCHER.through.out * eased);
     reach(rig, "R", wristR, nockWorld.clone().addScaledVector(dir, -0.35).addScaledVector(right, -0.35).addScaledVector(UP, -0.16));
     pointHand(rig, "R", dir.clone().addScaledVector(right, -0.6));
     rig.root.updateMatrixWorld(true);
