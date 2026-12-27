@@ -85,7 +85,7 @@ const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM = { under: -40 };
 const REST_LATE = 16;
 
-const moves = loadMoves();
+const moves = loadMoves(() => loadLateItems().catch(() => []).then(() => import("./anim/kits")));
 const panelled = wantsPanel(window.location.search);
 layoutFor(document, panelled);
 const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
@@ -157,8 +157,22 @@ const lateItems = loadLateItems()
       focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
     }
     loop.wake();
+    return import("./cinema/stage").then((m) => {
+      const c = m.mountCinema();
+      if (!c) return;
+      cinema = c;
+      cinemaDemo = { channel: m.SHOW.channel, program: opts.cinema ?? m.SHOW.demo, lines: { tr: [], en: [] } };
+      cinemaStill = opts.cinema ? { channel: m.SHOW.channel, program: opts.cinema, since: 0, lines: [], lang: tvLang } : null;
+      stage.scene.add(c.group);
+      screen.link(c.screen);
+      c.screen.onLoad(() => (opts.frozenAt === null ? loop.wake() : render()));
+      loop.wake();
+    });
   })
   .catch(() => {});
+let cinema: import("./cinema/stage").CinemaStage | null = null;
+let cinemaDemo: TvView | null = null;
+let cinemaStill: Show | null = null;
 const screen = new ScreenLayer();
 stage.scene.add(screen.group);
 const tvLang = pickLang(window.location.search, navigator.language);
@@ -228,6 +242,7 @@ function warmUp(robots: () => void): Warm {
   void assemble([warmMarks, () => warmCapsule(BRAND.cyan), title], add, pause)
     .then(() => lateItems)
     .then(() => moves.catch(() => null))
+    .then(() => lateItems)
     .then(() => assemble(later(), add, pause))
     .then(() => moves)
     .then((t) => litCopies(t.MOVES, add, pause))
@@ -508,6 +523,7 @@ function stepScreen(time: number): void {
   const view = { camera: stage.camera, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth), hidden: (id: string) => ghosts.has(id) };
   screen.step(time, view);
   gameScreen.step(time, view);
+  cinema?.step(time, view);
 }
 
 function render(): void {
@@ -545,9 +561,10 @@ function render(): void {
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     screen.set(director.show(lead?.items ?? null, time, tvLang, null) ?? tvStill);
     gameScreen.set(games.show(lead?.items ?? null, time, tvLang, null) ?? gameStill);
+    cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
@@ -589,6 +606,7 @@ function render(): void {
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     screen.set(director.show(lead?.items ?? null, time, tvLang, tvDemo) ?? tvStill);
     gameScreen.set(games.show(lead?.items ?? null, time, tvLang, gameDemo) ?? gameStill);
+    cinema?.set(lead?.items ?? null, time, tvLang, cinemaDemo, cinemaStill);
     stepScreen(time);
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
@@ -661,7 +679,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats }, game: { ...gameScreen.stats } });
+  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats }, game: { ...gameScreen.stats }, cinema: cinema ? { ...cinema.stats, screen: { ...cinema.screen.stats } } : null });
   const memory = (hook.memory ??= { geometries: 0, textures: 0, programs: 0 });
   memory.geometries = stage.renderer.info.memory.geometries;
   memory.textures = stage.renderer.info.memory.textures;

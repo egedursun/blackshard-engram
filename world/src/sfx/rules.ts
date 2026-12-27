@@ -146,6 +146,34 @@ export const OUTDOOR = {
 const sitSoft = once("cushion-sit", "enter", 1.4, 0.4);
 const sitHard = once("chair-sit", "enter", 1.4, 0.35);
 const rise = once("cloth", "exit", 0.1, 0.25);
+
+const CINEMA_WATCH = [once("cushion-sit", "enter", 8.6, 0.32), bed("hologram-hum", 0.07, ["loop"], 2.0), every("film-reel", [8, 14], 0.06, 4), once("cloth", "exit", 0.3, 0.22)];
+
+const score = (sounds: string[], gap: [number, number], gain: number) => every(sounds, gap, gain, gap[0]);
+
+export const CINEMA_CHANNEL = "cinema";
+
+export const CINEMA_SCORE: Record<string, Cue[]> = {
+  action: [bed("plasma-hum", 0.04, ["loop"], 2.5), score(["piano-48"], [4, 7], 0.04)],
+  comedy: [score(["flute-72", "flute-81"], [4, 7], 0.04)],
+  drama: [score(["piano-48", "piano-60"], [5, 9], 0.045)],
+  sci_fi: [bed("plasma-hum", 0.045, ["loop"], 2.5), score(["synth-keys"], [7, 11], 0.035)],
+  fantasy: [score(["harp-60", "harp-72"], [4, 7], 0.045)],
+  horror: [bed("crickets-night", 0.045, ["loop"], 2.5), score(["violin-60"], [9, 14], 0.03)],
+  thriller: [bed("tone-tech", 0.05, ["loop"], 2.5), score(["piano-48"], [6, 10], 0.035)],
+  crime: [score(["piano-48", "guitar-48"], [6, 9], 0.04)],
+  romance: [score(["piano-72", "violin-76"], [5, 8], 0.04)],
+  animation: [score(["flute-81", "harp-72"], [3, 5], 0.04)],
+  western: [bed("outdoor-air", 0.04, ["loop"], 2.5), score(["guitar-48", "guitar-60", "guitar-64"], [4, 7], 0.045)],
+  musical: [score(["piano-60", "piano-72", "piano-84"], [1.5, 3], 0.04)],
+  period: [score(["harp-48", "violin-69"], [5, 8], 0.04)],
+  nature: [bed("birds-day", 0.05, ["loop"], 2.5)],
+  ocean: [bed("aquarium-loop", 0.05, ["loop"], 2.5)],
+  space: [bed("plasma-hum", 0.05, ["loop"], 2.5), score(["synth-keys"], [8, 12], 0.035)],
+  history: [score(["violin-60", "harp-48"], [6, 10], 0.04)],
+  science: [score(["synth-keys"], [6, 10], 0.04), score(["console-beep-1"], [8, 14], 0.02)],
+  travel: [bed("outdoor-air", 0.05, ["loop"], 2.5), score(["guitar-60"], [6, 9], 0.035)],
+};
 const pages = every(pick("page-turn", 3), [6, 11], 0.35, 3);
 const close = once("book-close", "exit", 0.4, 0.35);
 const sips = every("sip", [5, 9], 0.3, 2);
@@ -211,6 +239,11 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   turkish_coffee: [bed("simmer-loop", 0.26, ["enter"], 1.2), once("pour-cup", "enter", 9.6, 0.34), sips, once("cup-set", "exit", 5.2, 0.32)],
   ice_cream: [once("fridge-open", "enter", 1.4, 0.3), once("scoop", "enter", 3, 0.36), once("fridge-close", "enter", 5.4, 0.3), every("chew-soft", [7, 12], 0.22, 2.5)],
   video_game: [every("handheld-press", [1.2, 2.6], 0.2, 0.8)],
+  film: CINEMA_WATCH,
+  series: CINEMA_WATCH,
+  documentary: CINEMA_WATCH,
+  "cinema.robot": [once("cushion-sit", "enter", 8.6, 0.22)],
+  popcorn: [once("door-open", "enter", 0.85, 0.12), bed("popcorn-loop", 0.26, ["enter", "loop"], 0.6), once("scoop", "enter", 1.7, 0.3), once("door-close", "enter", 3.4, 0.12), once("chew-crunch", "loop", 1.45, 0.3)],
   arcade: [every("arcade-bleeps", [2.6, 5.5], 0.22, 1.5)],
   agent_wait: [tapPhone],
   agent_stop: [once("button", "loop", 0.4, 0.3)],

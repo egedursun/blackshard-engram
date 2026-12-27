@@ -28,6 +28,7 @@ export type WorldProbe = {
   gpu?: Gpu;
   tv?: ScreenStats;
   game?: ScreenStats;
+  cinema?: { level: number; beam: boolean; veil: number; screen: ScreenStats } | null;
   memory?: { geometries: number; textures: number; programs: number };
 };
 

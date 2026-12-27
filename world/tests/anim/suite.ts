@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { angleGap } from "../../src/items/place";
 import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import type { Kit, MoveDef } from "../../src/anim/kits/types";
-import { CUT_MAX } from "../../src/anim/play";
+import { exitSeconds } from "../../src/anim/play";
 import { bodiesFor, itemsFor, runFor, sweep, FACING_TOL } from "./harness";
 import { pending } from "./pending";
 
@@ -94,7 +94,7 @@ export function sweepSuite(name: string, kits: Kit[]): void {
           problems.push(...fmt(r).map((p) => `${body} cut ${at.toFixed(2)}: ${p}`));
           const after = r.frames.map((f, i) => ({ f, t: r.times[i] })).filter((x) => x.t >= at);
           const done = after.find((x) => x.f.phase === "done" || x.f.phase === "idle");
-          if (!done || done.t - at > CUT_MAX + 1 / 30 + 1e-6) problems.push(`cut ${at.toFixed(2)}: exit took ${done ? (done.t - at).toFixed(2) : "forever"}`);
+          if (!done || done.t - at > exitSeconds(m, true) + 1 / 30 + 1e-6) problems.push(`cut ${at.toFixed(2)}: exit took ${done ? (done.t - at).toFixed(2) : "forever"}`);
           const last = r.held[r.held.length - 1];
           if (last.kinds.some((k) => k.opacity > 0.001)) problems.push(`cut ${at.toFixed(2)}: still holding ${last.kinds.map((k) => k.kind).join(",")}`);
           let prev = new Map<string, number>();

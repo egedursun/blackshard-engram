@@ -54,7 +54,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td width="50%" valign="top">
       <h3>A house of 21 rooms</h3>
-      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room and hobby room; a cinema, a bowling alley, an archery range, a greenhouse and a spa that stay empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
+      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema and hobby room; a bowling alley, an archery range, a greenhouse and a spa that stay empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 75 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 79 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>
@@ -112,7 +112,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 **Also included**
 
 - **Books and TV.** 91 Turkish and world classics in 23 genres that keep their place, and 17 TV channels with named programmes; the news shows headlines from the engram's own world.
-- **Music and sound.** 175 freely licensed tracks: 161 for the living room's music player across 20 genres and 14 for a quiet background score that follows the day and the season. 190 freely licensed sound effects for footsteps, robots, water, machines, ambience and everyday life, timed to the moves, and the games pane's own for board-game moves, pool and bowling. Sound follows the camera and is muffled through walls, with a mix of nine sliders.
+- **Music and sound.** 175 freely licensed tracks: 161 for the living room's music player across 20 genres and 14 for a quiet background score that follows the day and the season. 191 freely licensed sound effects for footsteps, robots, water, machines, ambience and everyday life, timed to the moves, and the games pane's own for board-game moves, pool and bowling. Sound follows the camera and is muffled through walls, with a mix of nine sliders.
 - **Clothes.** The engram dresses itself at the wardrobe: one of six tops, alone or under a jacket, in 12 colours. Its body follows the profile's gender, or Male or Female in Settings.
 - **Seasons and the time of day.** One calendar for the local date, the season and the time of day. The light follows the hour, plants and the garden follow the season, and the planet outside shows its day or night side.
 - **Robots.** Helpers BlackShard starts leave the ten bays of the robot room, use the same items, and send their reports back in a green capsule.

@@ -255,6 +255,7 @@ pub fn delete_world(conn: &Connection, world_id: i64) -> Sql<()> {
         "engram_chats",
         "engram_rooms",
         "books",
+        "screenings",
         "plants",
         "plant_picks",
         "hobby_works",

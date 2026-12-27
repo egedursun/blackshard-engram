@@ -232,6 +232,7 @@ fn req(name: &str) -> Request {
         book: None,
         wear: None,
         game: None,
+        watch: None,
     }
 }
 

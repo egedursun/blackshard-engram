@@ -62,6 +62,13 @@ pub struct Waiting {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Showing {
+    pub show: crate::cinema::Screening,
+    pub row: Option<usize>,
+    pub beside: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Seen {
     pub at: Point,
     pub doing: Doing,
@@ -70,6 +77,8 @@ pub struct Seen {
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
     pub works: crate::hobby::Works,
+    pub screenings: Vec<crate::cinema::Watched>,
+    pub showing: Option<Showing>,
     pub chores: Vec<crate::chores::Due>,
     pub fleet: Fleet,
     pub waiting: Waiting,
@@ -414,6 +423,7 @@ fn robot_words(r: &Robot, lang: Lang) -> String {
         RobotDoing::Waiting => w(lang, HereWords::RobotWaiting).to_string(),
         RobotDoing::Approval => w(lang, HereWords::RobotApproval).to_string(),
         RobotDoing::Standing => w(lang, HereWords::RobotStanding).to_string(),
+        RobotDoing::Playing(id) if item_kind(id) == Some(crate::rules::cinema::SEAT) => w(lang, HereWords::RobotWatching).to_string(),
         RobotDoing::Playing(id) => fill(
             w(lang, HereWords::RobotPlaying),
             &[("item", &item_kind(id).map(|k| name_of(k, lang)).unwrap_or_default())],
@@ -515,6 +525,21 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
             Lang::En => en,
         });
     }
+    if let Some(s) = &seen.showing {
+        let mut said = vec![crate::cinema::on_screen(&s.show)];
+        said.extend(s.row.map(crate::cinema::row_line));
+        said.extend(s.beside.map(|b| crate::cinema::beside_line(&bay_name(b, Lang::Tr), &bay_name(b, Lang::En))));
+        out.extend(said.into_iter().map(|(tr, en)| match lang {
+            Lang::Tr => tr,
+            Lang::En => en,
+        }));
+    }
+    if let Some((tr, en)) = crate::cinema::series_line(&seen.screenings) {
+        out.push(match lang {
+            Lang::Tr => tr,
+            Lang::En => en,
+        });
+    }
     out.extend(crate::chores::lines(&seen.chores, region(seen.at), lang));
     let works = if region(seen.at) == crate::rules::hobby::ROOM {
         crate::hobby::shelf_lines(&seen.works)
@@ -562,6 +587,8 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             works: crate::hobby::Works::default(),
+            screenings: Vec::new(),
+            showing: None,
             chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
@@ -609,6 +636,8 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             works: crate::hobby::Works::default(),
+            screenings: Vec::new(),
+            showing: None,
             chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
@@ -624,6 +653,8 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             works: crate::hobby::Works::default(),
+            screenings: Vec::new(),
+            showing: None,
             chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
@@ -1164,6 +1195,8 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     works: crate::hobby::Works::default(),
+                    screenings: Vec::new(),
+                    showing: None,
                     chores: Vec::new(),
                     fleet: Fleet::default(),
                     waiting: Waiting::default(),
@@ -1179,6 +1212,8 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 works: crate::hobby::Works::default(),
+                screenings: Vec::new(),
+                showing: None,
                 chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
@@ -1197,6 +1232,8 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     works: crate::hobby::Works::default(),
+                    screenings: Vec::new(),
+                    showing: None,
                     fleet: Fleet::default(),
                     chores: Vec::new(),
                     waiting: Waiting::default(),
@@ -1212,6 +1249,8 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 works: crate::hobby::Works::default(),
+                screenings: Vec::new(),
+                showing: None,
                 fleet: Fleet::default(),
                 chores: Vec::new(),
                 waiting: Waiting::default(),
@@ -1226,6 +1265,8 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 works: crate::hobby::Works::default(),
+                screenings: Vec::new(),
+                showing: None,
                 chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),

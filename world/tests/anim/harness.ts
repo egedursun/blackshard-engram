@@ -5,7 +5,7 @@ import { move } from "../../src/anim/kits";
 import type { MoveDef, Spot } from "../../src/anim/kits/types";
 import type { BookView } from "../../src/protocol/BookView";
 import type { DressView } from "../../src/protocol/DressView";
-import { cutSeconds } from "../../src/anim/play";
+import { exitSeconds } from "../../src/anim/play";
 import { AFTER_LIVE } from "../../src/anim/actor";
 import { IN_PLACE_SPOT } from "../../src/anim/scripts";
 import { copiesOf, spot } from "../../src/anim/spots";
@@ -159,7 +159,7 @@ export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number 
   const loops = opts.loops ?? LOOPS;
   const stop = opts.stop === undefined ? m.enter + m.loop * loops : opts.stop;
   if (stop !== null) actor.push({ type: "animation_stop", at: stop, animation: m.id, cut: !!opts.cut });
-  const end = stop === null ? m.enter + m.loop * loops : stop + (opts.cut ? cutSeconds(m) : m.exit) + AFTER_LIVE;
+  const end = stop === null ? m.enter + m.loop * loops : stop + exitSeconds(m, !!opts.cut) + AFTER_LIVE;
   return { actor, item: itemId, spot: s, end, stop, cut: !!opts.cut };
 }
 

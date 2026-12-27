@@ -14,7 +14,7 @@ import type { ItemFx } from "../anim/actor";
 import { aheadHits, aheadMove, dressingHits, flowing, watcherFor } from "./ahead";
 import { CHORE_CUES, CHORE_EDGES, CHORE_FLOWS, edgeHit, type Edge } from "./chores";
 import { hitsFor, timedFor, type Hit } from "./games";
-import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CINEMA_CHANNEL, CINEMA_SCORE, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
 
 export type Later = (run: () => void, ms: number) => void;
 
@@ -37,9 +37,11 @@ export function variantCues(move: string): Cue[] | null {
   return base && items.has(move) ? MOVE_CUES[base] : null;
 }
 
-export function cuesFor(move: string | null): Cue[] {
+export function cuesFor(move: string | null, program?: string | null): Cue[] {
   if (!move) return [];
   const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move);
+  const score = program && MOVE_CUES[move] && !move.includes(".") ? CINEMA_SCORE[program] : undefined;
+  if (own && score) return [...own, ...score];
   if (own) return own;
   const item = items.get(move);
   return item ? ITEM_CUES[item] ?? [] : [];
@@ -51,7 +53,7 @@ export function timedMove(move: string): boolean {
 }
 
 export function cueSounds(): string[] {
-  const cues = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES), ...Object.values(AHEAD).map((a) => a.cues)].flat();
+  const cues = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES), ...Object.values(AHEAD).map((a) => a.cues), ...Object.values(CINEMA_SCORE)].flat();
   const out = new Set<string>([...STEPS.wood, ...STEPS.tile, ...STEPS.carpet, ...STEPS.robot, ...ROBOT.servos, DOORS.open, DOORS.close, HOUSE_HUM.sound, OUTDOOR.air.sound]);
   for (const c of cues) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const b of [...Object.values(ITEM_BEDS), ...Object.values(ROOM_TONES), ...Object.values(OUTDOOR.parts)]) out.add(b.sound);
@@ -372,7 +374,7 @@ export class SfxDirector {
     }
     const at: Point = { x: a.x, z: a.y };
     const phase = PHASES.includes(a.phase) ? (a.phase as When) : null;
-    const cues = phase ? cuesFor(a.move) : [];
+    const cues = phase ? cuesFor(a.move, a.play?.fx.tv?.channel === CINEMA_CHANNEL ? a.play.fx.tv.program : null) : [];
     const wanted = new Set<Bed>();
     for (const c of cues) {
       if (c.kind === "once") this.onceCue(t, c, phase!, at, now);

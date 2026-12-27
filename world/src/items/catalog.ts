@@ -13,9 +13,8 @@ import * as gameroom from "./gameroom";
 import * as gameroomGear from "./gameroom-gear";
 import * as library from "./library";
 import * as muster from "./muster";
-import * as music from "./music";
 import * as pantry from "./pantry";
-import { LATE_ROOMS, isLateRoom, type LateGroup } from "./late";
+import { LATE_ROOMS, isLateRoom } from "./late";
 import { placeItem, placeObstacle } from "./place";
 import * as priv from "./private";
 import * as robots from "./robots";
@@ -25,7 +24,7 @@ import * as terrace from "./terrace";
 import * as tv from "./tv";
 import * as workshop from "./workshop";
 
-const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, barroom, court, gameroom, gameroomGear, corridorDecor, pantry, greenhouse, music, chores];
+const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, barroom, court, gameroom, gameroomGear, corridorDecor, pantry, greenhouse, chores];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));
@@ -92,12 +91,6 @@ export function placements(): Placement[] {
 
 let late: Promise<Placement[]> | null = null;
 
-export function registerLate(g: LateGroup): void {
-  Object.assign(ITEM_MODELS, g.ITEMS);
-  Object.assign(DECOR_MODELS, g.DECOR);
-  version++;
-}
-
 export function lateRooms(): string[] {
   return Object.keys(LATE_ROOMS).filter((room) => house.rooms[room] && (house.items.some((i) => i.room === room) || house.obstacles.some((o) => lateRoomAt(o.box) === room)));
 }
@@ -106,8 +99,11 @@ export function loadLateItems(): Promise<Placement[]> {
   late ??= (async () => {
     const before = new Set(placements().map((p) => p.id));
     for (const room of lateRooms()) {
-      registerLate(await LATE_ROOMS[room]());
+      const g = await LATE_ROOMS[room]();
+      Object.assign(ITEM_MODELS, g.ITEMS);
+      Object.assign(DECOR_MODELS, g.DECOR);
     }
+    version++;
     return placements().filter((p) => !before.has(p.id));
   })();
   return late;

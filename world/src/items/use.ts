@@ -59,6 +59,8 @@ export const USE: Record<string, UseSide | null> = {
   foosball_table: { face: FRONT, ahead: "foos.field", moves: ["foosball", "foosball.duel"] },
   game_console: { face: FRONT, ahead: "tv.screen" },
   pinball_machine: { face: FRONT, ahead: "pin.lockdown" },
+  cinema_seat: { face: ON, behind: "cinema.seat.back" },
+  popcorn_machine: { face: FRONT, ahead: "popcorn.glass.door" },
   ping_pong_table: { face: FRONT, ahead: "tt.top", moves: ["table_tennis", "table_tennis.duel"] },
   pool_table: { face: FRONT, ahead: "pool.bed", moves: ["pool", "pool.duel"] },
   jump_rope: null,

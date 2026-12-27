@@ -94,6 +94,10 @@ const leisure: [string, string][] = [
   ["video_game", "game_console"],
   ["arcade", "arcade_cabinet"],
   ["pinball", "pinball_machine"],
+  ["film", "cinema_seat"],
+  ["series", "cinema_seat"],
+  ["documentary", "cinema_seat"],
+  ["popcorn", "popcorn_machine"],
   ["darts", "dartboard"],
   ["pool", "pool_table"],
   ["pool.duel", "pool_table"],
@@ -196,6 +200,7 @@ const robot: [string, string][] = [
   ["pool.robot", "pool_table"],
   ["table_tennis.robot", "ping_pong_table"],
   ["foosball.robot", "foosball_table"],
+  ["cinema.robot", "cinema_seat"],
   ["robot_lift_down", "robot_bay"],
 ];
 

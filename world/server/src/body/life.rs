@@ -61,6 +61,7 @@ pub struct Act {
     pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<Played>,
     pub made: Option<crate::hobby::Made>,
+    pub watch: Option<crate::cinema::Screening>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +72,7 @@ pub struct Request {
     pub book: Option<Asked>,
     pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<games::Asked>,
+    pub watch: Option<crate::cinema::Asked>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +83,7 @@ pub struct Outcome {
     pub after: After,
     pub expected_end: Option<i64>,
     pub book: Option<Reading>,
+    pub watch: Option<crate::cinema::Screening>,
     pub opponent: Option<Option<usize>>,
     pub behind: Option<Behind>,
     pub work: Option<crate::chores::Work>,
@@ -99,6 +102,7 @@ pub enum LifeWrite {
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
+    Screening(Box<crate::cinema::Watched>),
     Chore(&'static str),
     Began(&'static str),
     Worked { chore: &'static str, ms: u64 },
@@ -154,10 +158,19 @@ pub struct Life {
     pub long_at: Option<i64>,
     pub books: Vec<Shelved>,
     pub works: crate::hobby::Works,
+    pub screenings: Vec<crate::cinema::Watched>,
     pub bearded: bool,
     pub opponent: Option<String>,
+    pub partner: Option<Partner>,
     pub seen: bool,
     pub ways: Option<Field>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Partner {
+    pub seat: &'static Item,
+    pub stand: Point,
+    pub ready: i64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -452,6 +465,10 @@ impl Stage {
             .filter(|a| matches!(a.phase, Phase::Running { .. }))
             .and_then(|a| a.made.as_ref());
         self.life.works.view(making)
+    }
+
+    pub(crate) fn life_screenings(&mut self, watched: Vec<crate::cinema::Watched>) {
+        self.life.screenings = watched;
     }
 
     fn drank(&mut self, act: &Act, at: i64) {
@@ -965,7 +982,7 @@ impl Stage {
 
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
         let exit = anims::timing(&life::anim_of(act.kind.name, act.variant)).exit_ms;
-        if cut {
+        if cut && !crate::cinema::is_watch(act.kind.name) {
             self.scaled(anims::cut_ms(&life::anim_of(act.kind.name, act.variant), self.rules.exit_cut_ms as i64))
         } else {
             self.scaled(exit)
@@ -1002,6 +1019,9 @@ impl Stage {
             if let Some(g) = &act.game {
                 r["game"] = serde_json::to_value(g).unwrap_or_default();
             }
+            if let Some(w) = &act.watch {
+                r["watch"] = serde_json::to_value(w).unwrap_or_default();
+            }
             r.to_string()
         });
         LifeRow {
@@ -1035,6 +1055,7 @@ impl Stage {
                 .game
                 .as_ref()
                 .map(Played::stored)
+                .or_else(|| act.watch.as_ref().map(crate::cinema::Screening::stored))
                 .or_else(|| act.show.as_ref().map(crate::tv::Show::stored))
                 .or_else(|| act.made.as_ref().map(crate::hobby::Made::stored))
                 .or_else(|| work.as_ref().map(crate::chores::Work::stored)),
@@ -1162,6 +1183,17 @@ impl Stage {
                 Some((k, _)) => pool.get(k).copied(),
                 None => pool.first().copied(),
             }
+        } else if crate::cinema::is_watch(act.kind.name) {
+            let recent: Vec<&str> = if act.engine {
+                self.life.recent.spots.iter().map(String::as_str).collect()
+            } else {
+                Vec::new()
+            };
+            let taken: Vec<&str> = self.seats_taken().into_iter().chain(recent.iter().copied()).collect();
+            let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
+            crate::cinema::pick_seat(&taken, &mut rng)
+                .or_else(|| crate::cinema::pick_seat(&self.seats_taken(), &mut rng))
+                .or(act.copy)
         } else if act.copy.is_some() {
             act.copy
         } else if copies.len() <= 1 {
@@ -1206,6 +1238,9 @@ impl Stage {
             }
             None => arrive,
         };
+        if crate::cinema::is_watch(act.kind.name) {
+            self.partner_out(&act, copy, now, hold, out);
+        }
         act.phase = Phase::Walking { arrive };
         act.begun_at = Some(now);
         self.tell(&act, LifeStatus::Walking, now, None, None, out);
@@ -1257,7 +1292,8 @@ impl Stage {
         let screen = (act.kind.name == crate::rules::games::VIDEO_GAME)
             .then_some(act.variant)
             .flatten()
-            .map(games::screen);
+            .map(games::screen)
+            .or_else(|| act.watch.as_ref().and_then(crate::cinema::screen_show));
         let shown = act.show.clone().or(screen);
         let anim = life::anim_of(act.kind.name, act.variant);
         let timing = anims::timing(&anim);
@@ -1317,6 +1353,9 @@ impl Stage {
                 self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, out);
             }
         }
+        if crate::cinema::is_watch(act.kind.name) {
+            self.partner_play(at, end, out);
+        }
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         let making = act.made.is_some();
         self.life.running = Some(act);
@@ -1348,6 +1387,11 @@ impl Stage {
             }
         }
         self.opponent_home(end, out);
+        if let Some(w) = act.watch.as_ref() {
+            let at = self.lnow(end);
+            let kept = crate::cinema::record(&mut self.life.screenings, w, at);
+            out.life.push(LifeWrite::Screening(Box::new(kept)));
+        }
         let read_at = self.lnow(end);
         if let Some(r) = act.book.as_mut() {
             if let Some(s) = books::advance(&mut self.life.books, &r.book, read_at) {
@@ -1640,6 +1684,7 @@ impl Stage {
             wear: None,
             game: None,
             made: None,
+            watch: None,
         }
     }
 
@@ -1675,6 +1720,29 @@ impl Stage {
             act.input = input.to_string();
         }
         act.game = Some(Played::new(act.kind.name, genre, title));
+    }
+
+    fn choose_watch(&self, act: &mut Act, asked: Option<&crate::cinema::Asked>, now: i64) {
+        if !crate::cinema::is_watch(act.kind.name) {
+            return;
+        }
+        let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
+        let Some(show) = crate::cinema::screening(act.kind.name, asked, &self.life.screenings, &mut rng) else {
+            return;
+        };
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input["watch"] = serde_json::to_value(&show).unwrap_or_default();
+        act.input = input.to_string();
+        act.watch = Some(show);
+    }
+
+    fn seats_taken(&self) -> Vec<&'static str> {
+        self.actors
+            .values()
+            .filter(|a| a.robot)
+            .filter_map(|a| a.playing.as_ref().and_then(|p| p.seat))
+            .chain(self.life.partner.map(|p| p.seat.id.as_str()))
+            .collect()
     }
 
     fn choose_book(&self, act: &mut Act, asked: Option<&Asked>, now: i64) {
@@ -1778,6 +1846,7 @@ impl Stage {
         self.choose_book(&mut act, None, now);
         self.choose_game(&mut act, None);
         self.choose_made(&mut act);
+        self.choose_watch(&mut act, None, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -1925,6 +1994,7 @@ impl Stage {
             self.choose_look(&mut act, r.wear.as_deref());
             self.choose_game(&mut act, r.game.as_ref());
             self.choose_made(&mut act);
+            self.choose_watch(&mut act, r.watch.as_ref(), now);
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds
@@ -1941,7 +2011,7 @@ impl Stage {
                 from: self.shelf_point(&b),
                 ..b
             });
-            ids.push((act.id, act.kind, act.after, told));
+            ids.push((act.id, act.kind, act.after, told, act.watch.clone()));
             if first {
                 fronts.push(act);
             } else {
@@ -1972,9 +2042,10 @@ impl Stage {
         let opponent = self.life.opponent.as_ref().and_then(|aid| self.actors.get(aid)).and_then(|a| a.dock);
         let outcomes = ids
             .into_iter()
-            .map(|(id, kind, after, book)| Outcome {
+            .map(|(id, kind, after, book, watch)| Outcome {
                 id,
                 kind,
+                watch,
                 started: self.life.running.as_ref().is_some_and(|a| a.id == id),
                 opponent: self
                     .life
@@ -2229,6 +2300,10 @@ mod played;
 mod hobby;
 
 #[cfg(test)]
+#[path = "life_cinema.rs"]
+mod screened;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::anims::{LOOK_AROUND, STRETCH, YAWN};
@@ -2272,6 +2347,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             },
             now,
             &mut out,
@@ -2412,6 +2488,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             },
             40_000,
             &mut out,
@@ -2447,6 +2524,7 @@ mod tests {
                         book: None,
                         wear: None,
                         game: None,
+                        watch: None,
                     },
                     0,
                     &mut asked,
@@ -2496,6 +2574,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             },
             0,
             &mut out,
@@ -2563,6 +2642,7 @@ mod tests {
             book: None,
             wear: None,
             game: None,
+            watch: None,
         }];
         let walk = Ask {
             job: "j1",
@@ -2731,6 +2811,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             })
             .collect();
         let ask = Ask {
@@ -2927,6 +3008,7 @@ mod tests {
                     book: None,
                     wear: None,
                     game: None,
+                    watch: None,
                 },
                 0,
                 &mut out,
@@ -4016,6 +4098,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             },
             1_000,
             &mut out,
@@ -4054,6 +4137,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             },
             1_000,
             &mut out,
@@ -4327,6 +4411,7 @@ mod tests {
                 book,
                 wear: None,
                 game: None,
+                watch: None,
             },
             from,
             &mut out,
@@ -4354,6 +4439,7 @@ mod tests {
                 minutes: None,
                 book: None,
                 game: None,
+                watch: None,
                 wear: wear.map(Box::new),
             },
             from,
@@ -4504,6 +4590,7 @@ mod tests {
                 minutes: None,
                 book: None,
                 game: None,
+                watch: None,
                 wear: Some(Box::new(crate::wardrobe::dressing(&today, &next))),
             };
             request(&mut st, "j", r, 1_000, &mut out);
@@ -4550,6 +4637,7 @@ mod tests {
             minutes: None,
             book: None,
             game: None,
+            watch: None,
             wear: wear.map(Box::new),
         };
         let mut out = Out::default();
@@ -4627,6 +4715,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             },
             400_500,
             &mut out,
@@ -4685,6 +4774,7 @@ mod tests {
             minutes: None,
             book: None,
             game: None,
+            watch: None,
             wear: None,
         };
         let o = request(&mut st, "j1", r, 0, &mut out).remove(0);
@@ -4748,6 +4838,7 @@ mod tests {
                 book,
                 wear: None,
                 game: None,
+                watch: None,
             },
             0,
             &mut out,
@@ -4788,6 +4879,7 @@ mod tests {
                 book: None,
                 wear: None,
                 game: None,
+                watch: None,
             },
             0,
             &mut out,

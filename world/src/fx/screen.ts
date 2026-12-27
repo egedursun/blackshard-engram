@@ -9,7 +9,7 @@ export const SCREEN = { cols: 128, rows: 72, fps: 12, nearPx: 60, max: 65535, li
 
 export type ScreenView = { camera: THREE.Camera; perPx: number; hidden: (owner: string) => boolean };
 
-export type ScreenSpot = { name: string; kind: string; at: readonly [number, number, number]; w: number; h: number };
+export type ScreenSpot = { name: string; kind: string; at: readonly [number, number, number]; w: number; h: number; cols?: number; rows?: number; material?: () => THREE.Material; order?: number };
 
 export function tvSpot(): ScreenSpot {
   return { name: "fx.tv", kind: TV_KIND, at: screenLocal(), w: TV.active.w, h: TV.active.h };
@@ -87,7 +87,7 @@ type Panel = { owner: string; mesh: THREE.Mesh; box: THREE.Box3 };
 
 export class ScreenLayer {
   readonly group = new THREE.Group();
-  readonly raster = new Raster(SCREEN.cols, SCREEN.rows);
+  readonly raster: Raster;
   readonly stats: ScreenStats = { on: false, shown: false, seen: false, near: false, paints: 0, channel: null, program: null };
   private readonly panels: Panel[] = [];
   private readonly frustum = new THREE.Frustum();
@@ -108,13 +108,15 @@ export class ScreenLayer {
     readonly spot: ScreenSpot = tvSpot(),
   ) {
     this.group.name = spot.name;
-    const geo = screenGeometry(SCREEN.cols, SCREEN.rows, spot.w, spot.h);
+    this.raster = new Raster(spot.cols ?? SCREEN.cols, spot.rows ?? SCREEN.rows);
+    const geo = screenGeometry(this.raster.w, this.raster.h, spot.w, spot.h);
     for (const p of itemPlacements().filter((q) => q.kind === spot.kind)) {
       const holder = new THREE.Group();
       holder.position.set(p.x, 0, p.z);
       holder.rotation.y = p.yaw;
-      const mesh = new THREE.Mesh(geo, screenMaterial());
+      const mesh = new THREE.Mesh(geo, spot.material?.() ?? screenMaterial());
       mesh.name = `${spot.name}.screen`;
+      mesh.renderOrder = spot.order ?? 0;
       const [x, y, z] = spot.at;
       mesh.position.set(x, y, z + SCREEN.lift);
       mesh.visible = false;

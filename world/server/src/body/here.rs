@@ -45,13 +45,19 @@ impl Stage {
     }
 
     fn fleet(&self) -> Fleet {
-        let opponent = self.life.opponent.as_ref().and_then(|aid| self.actors.get(aid)).and_then(|a| {
-            Some(Opponent {
-                bay: a.dock?,
-                item: self.life.running.as_ref().and_then(|r| r.copy).map(|c| c.id.as_str())?,
-                seated: a.playing.as_ref().is_some_and(|p| p.seat.is_some()),
-            })
-        });
+        let opponent = self
+            .life
+            .opponent
+            .as_ref()
+            .filter(|_| self.life.partner.is_none())
+            .and_then(|aid| self.actors.get(aid))
+            .and_then(|a| {
+                Some(Opponent {
+                    bay: a.dock?,
+                    item: self.life.running.as_ref().and_then(|r| r.copy).map(|c| c.id.as_str())?,
+                    seated: a.playing.as_ref().is_some_and(|p| p.seat.is_some()),
+                })
+            });
         Fleet {
             bays: self.docks.len(),
             idle: self.docks.iter().filter(|d| d.occupied).count(),
@@ -67,6 +73,23 @@ impl Stage {
             }),
             queue: self.life.queue.iter().map(|a| (a.kind.name, a.variant)).collect(),
         }
+    }
+
+    fn showing(&self) -> Option<crate::here::Showing> {
+        let act = self.life.running.as_ref().filter(|a| matches!(a.phase, Phase::Running { .. }))?;
+        let show = act.watch.clone()?;
+        let beside = self
+            .life
+            .partner
+            .and(self.life.opponent.as_ref())
+            .and_then(|aid| self.actors.get(aid))
+            .filter(|a| a.playing.as_ref().is_some_and(|p| p.seat.is_some()))
+            .and_then(|a| a.dock);
+        Some(crate::here::Showing {
+            show,
+            row: act.copy.and_then(crate::cinema::row_of),
+            beside,
+        })
     }
 
     pub(crate) fn seen(&self, now: i64) -> Seen {
@@ -123,6 +146,8 @@ impl Stage {
             drunk: self.drunk_level(now),
             books: self.life.books.clone(),
             works: self.life.works.clone(),
+            screenings: self.life.screenings.clone(),
+            showing: self.showing(),
             chores: Vec::new(),
             fleet: self.fleet(),
             waiting: self.waiting(),
@@ -140,6 +165,8 @@ pub fn asleep(now: i64) -> Seen {
         drunk: 0,
         books: Vec::new(),
         works: crate::hobby::Works::default(),
+        screenings: Vec::new(),
+        showing: None,
         chores: Vec::new(),
         fleet: docked(),
         waiting: Waiting::default(),

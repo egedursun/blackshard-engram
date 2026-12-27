@@ -505,6 +505,10 @@ pub const MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 26,
+        sql: crate::cinema::SCHEMA,
+    },
+    Migration {
+        version: 27,
         sql: SCHEMA_HOBBY,
     },
 ];
@@ -914,6 +918,7 @@ mod tests {
             "engram_rooms",
             "world_looks",
             "books",
+            "screenings",
             "plants",
             "hobby_works",
             "plant_picks",
