@@ -129,7 +129,7 @@ export function serverNote(server: string | undefined): Plugin {
 }
 
 export const ROOM_DRAWS: Record<string, number> = {
-  house: 403,
+  house: 445,
   salon: 132,
   yatak: 127,
   banyo: 117,
@@ -146,7 +146,7 @@ export const ROOM_DRAWS: Record<string, number> = {
   teras: 100,
   oyun: 112,
   sinema: 112,
-  hobi: 112,
+  hobi: 118,
   bowling: 112,
 };
 
