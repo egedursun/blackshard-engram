@@ -4,7 +4,10 @@ import { move } from "../../src/anim/kits";
 import { DARTS, DART_TIMES, stuckPose } from "../../src/anim/kits/gameroom/darts";
 import { DARTS_GAME, boardSpot, gameDarts, planOf, throwsOf } from "../../src/anim/kits/gameroom/darts-game";
 import { POOL, tableFor } from "../../src/anim/kits/gameroom/pool";
-import { POOL_GAME, ballsNow, poolPlan, slotOf } from "../../src/anim/kits/gameroom/pool-game";
+import { POOL_GAME, ballsNow, contactsBetween, poolPlan, slotOf } from "../../src/anim/kits/gameroom/pool-game";
+import { watcherFor } from "../../src/sfx/ahead";
+import { WATCH } from "../../src/sfx/rules";
+import type { ItemFx } from "../../src/anim/actor";
 import { copiesOf, spot } from "../../src/anim/spots";
 import { GAMEROOM_GEAR } from "../../src/items/gameroom-gear";
 import { buildLive } from "../../src/fx/live";
@@ -45,7 +48,7 @@ function poolView(): BoardView {
     ply: 1,
     skill: {
       visits: [],
-      pool: { width_mm: 2240, height_mm: 1120, balls: [[0, 1000, 560], [1, 1680, 560]], shot: { engram: true, at: 8000, angle_cdeg: 0, fps: 30, frames } },
+      pool: { width_mm: 2240, height_mm: 1120, balls: [[0, 1000, 560], [1, 1680, 560]], shot: { engram: true, at: 8000, angle_cdeg: 0, fps: 30, frames, hits: [{ t_ms: 0, hit: "cue", speed_mms: 1500 }, { t_ms: 250, hit: "ball", speed_mms: 1200 }] } },
     },
   };
 }
@@ -156,6 +159,32 @@ describe("pool against the owner at the game room's table", () => {
     expect(ball.position.z).toBeCloseTo(end.z, 6);
     live.update({ move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time: 0, robot: false });
     expect(rack.map((o) => o.position.y)).toEqual(before);
+  });
+
+  it("sounds each contact of the server's shot once, however fast the house redraws, and stays quiet while the balls rest", () => {
+    const s = spot(TABLE);
+    const tb = tableFor(s);
+    const board = { view: poolView(), at: null, shift: 0 };
+    const plan = poolPlan(board, tb)!;
+    const strike = slotOf(tb, plan)!.strike;
+    expect(contactsBetween(plan, strike - 1, strike + 1, tb).map((c) => c.hit)).toEqual(["cue", "ball"]);
+    const watch = watcherFor(POOL_GAME.id)!;
+    const run = (fps: number, from: number, to: number) => {
+      let past: number[][][] = [];
+      const heard: string[][] = [];
+      for (let t = from; t <= to; t += 1 / fps) {
+        const fx = { board, started: 0, phase: "enter", t, cycle: 0 } as unknown as ItemFx;
+        const { read, hits } = watch(s, fx, past);
+        past = [read, ...past].slice(0, 2);
+        for (const h of hits) heard.push(h.sounds);
+      }
+      return heard;
+    };
+    for (const fps of [24, 60, 144]) {
+      const heard = run(fps, strike - 0.5, strike + 3);
+      expect(heard, `${fps} fps`).toEqual([WATCH.cue.sounds, WATCH.clack.sounds]);
+    }
+    expect(run(60, strike + 1, strike + 6)).toEqual([]);
   });
 
   it("waits and watches the cue ball while the owner shoots", () => {

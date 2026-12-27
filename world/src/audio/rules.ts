@@ -34,6 +34,13 @@ export const OCCLUSION = {
   gain: 0.5,
   cutoff: 800,
   open: 20000,
+  walled: 0.25,
+};
+
+export const REACH = {
+  fadeFrom: 0.5,
+  wake: 1,
+  sleep: 1.15,
 };
 
 export const VOICE = {
