@@ -1815,11 +1815,14 @@ impl Fake {
         if turn.ignore_stop {
             if let Some(late) = &turn.late_tool {
                 let call_id = format!("late-{}", uuid::Uuid::new_v4().simple());
-                let run = self
-                    .tool_start(job, &call_id, &late.name, late.input.clone())
-                    .await
-                    .map(|a| a["decision"] == "run")
-                    .unwrap_or(true);
+                let run = if crate::living::WORLD_TOOLS.contains(&late.name.as_str()) {
+                    !self.world_tool(&late.name, late.input.clone(), job).await.0
+                } else {
+                    self.tool_start(job, &call_id, &late.name, late.input.clone())
+                        .await
+                        .map(|a| a["decision"] == "run")
+                        .unwrap_or(true)
+                };
                 if run {
                     self.inner.ran.fetch_add(1, Ordering::SeqCst);
                 }
