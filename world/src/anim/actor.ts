@@ -136,15 +136,56 @@ type Turn = { by: number; lead: 0 | 1 };
 
 type Walk = Extract<Segment, { kind: "walk" }>;
 
+export const ROUND = { from: 2.0, per: 0.8, most: 1.0, least: 0.05, turn: (10 * Math.PI) / 180, share: 0.45, samples: 4, tries: 3 };
+
+const roundings = new Map<string, Point[]>();
+
+function fillet(a: Point, v: Point, b: Point, radius: number): Point[] | null {
+  const la = Math.hypot(a.x - v.x, a.y - v.y);
+  const lb = Math.hypot(b.x - v.x, b.y - v.y);
+  if (la < 1e-6 || lb < 1e-6) return null;
+  const ua = { x: (a.x - v.x) / la, y: (a.y - v.y) / la };
+  const ub = { x: (b.x - v.x) / lb, y: (b.y - v.y) / lb };
+  const turn = Math.PI - Math.acos(Math.max(-1, Math.min(1, ua.x * ub.x + ua.y * ub.y)));
+  if (turn < ROUND.turn) return null;
+  const g = houseGrid();
+  let cut = Math.min(radius * Math.tan(turn / 2), ROUND.share * la, ROUND.share * lb);
+  for (let k = 0; k < ROUND.tries && cut >= ROUND.least; k++, cut /= 2) {
+    const p = { x: v.x + ua.x * cut, y: v.y + ua.y * cut };
+    const q = { x: v.x + ub.x * cut, y: v.y + ub.y * cut };
+    const arc = Array.from({ length: ROUND.samples + 1 }, (_, i) => {
+      const t = i / ROUND.samples;
+      const u = 1 - t;
+      return { x: u * u * p.x + 2 * u * t * v.x + t * t * q.x, y: u * u * p.y + 2 * u * t * v.y + t * t * q.y };
+    });
+    if (arc.every((c, i) => i === 0 || lineClear(g, arc[i - 1], c))) return arc;
+  }
+  return null;
+}
+
+function rounded(points: Point[], speed: number): Point[] {
+  const radius = Math.min(ROUND.most, Math.max(0, (speed - ROUND.from) * ROUND.per));
+  if (radius < ROUND.least || points.length < 3) return points;
+  const key = `${radius.toFixed(3)}|${points.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(";")}`;
+  const hit = roundings.get(key);
+  if (hit) return hit;
+  const out: Point[] = [points[0]];
+  for (let i = 1; i + 1 < points.length; i++) out.push(...(fillet(points[i - 1], points[i], points[i + 1], radius) ?? [points[i]]));
+  out.push(points[points.length - 1]);
+  if (roundings.size > 256) roundings.clear();
+  roundings.set(key, out);
+  return out;
+}
+
 function plan(seg: Walk): { path: ReturnType<typeof pathOf>; speed: Speed; at(k: number): number } {
-  const path = pathOf(seg.points);
   const total = seg.t1 - seg.t0;
+  const path = pathOf(rounded(seg.points, pathOf(seg.points).length / Math.max(total, 1e-6)));
   const kept = seg.carry ? carried(total, path.length, seg.carry.speed, seg.carry.pivot) : null;
   const least = seg.brisk ? GAIT_IK.rampBrisk : undefined;
   return { path, speed: kept ? kept.speed : trapezoidSpeed(total, path.length, least), at: (k) => (kept ? kept.at(k) : trapezoid(k, total, path.length, least)) * path.length };
 }
 
-export const JOIN = { near: 0.6, within: 3, on: 0.02, reach: 1.2 };
+export const JOIN = { near: 0.6, within: 3, reach: 1.2 };
 
 function bridge(p: Point, q: Point): Point[] {
   const g = houseGrid();
@@ -158,7 +199,7 @@ function bridge(p: Point, q: Point): Point[] {
 }
 
 function joined(p: Point, pts: Point[]): Point[] {
-  let best = { d: Infinity, i: 0 };
+  let best = { d: Infinity, i: 0, k: 0, len: 0 };
   let run = 0;
   for (let i = 0; i + 1 < pts.length && run <= JOIN.within; i++) {
     const a = pts[i];
@@ -168,12 +209,17 @@ function joined(p: Point, pts: Point[]): Point[] {
     const len = Math.hypot(dx, dy);
     const k = len > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (len * len))) : 0;
     const d = Math.hypot(p.x - (a.x + dx * k), p.y - (a.y + dy * k));
-    if (d < best.d) best = { d, i };
+    if (d < best.d) best = { d, i, k, len };
     run += len;
   }
-  const rest = pts.slice(best.d < JOIN.near ? best.i + 1 : 1);
-  if (!rest.length || best.d < JOIN.on) return [p, ...rest];
-  return [...bridge(p, rest[0]), ...rest.slice(1)];
+  if (pts.length < 2) return [p];
+  if (best.d < JOIN.near) return [p, ...pts.slice(best.i + 1)];
+  const a = pts[best.i];
+  const b = pts[best.i + 1];
+  const ahead = best.len > 0 ? Math.min(1, best.k + best.d / best.len) : 1;
+  const q = { x: a.x + (b.x - a.x) * ahead, y: a.y + (b.y - a.y) * ahead };
+  const rest = pts.slice(ahead >= 1 ? best.i + 2 : best.i + 1);
+  return [...bridge(p, q), ...rest];
 }
 
 export const PIVOT = { slack: 0.35, least: 0.6, early: 0.5 };
@@ -444,7 +490,7 @@ export class Actor {
           let pivot = this.pivots.get(i);
           if (pivot === undefined) {
             const at = this.rawFrame(segs[segs.length - 1], free);
-            const heading = pathTrack(pathOf([{ x: at.x, y: at.y }, ...e.path.slice(1)])).at(0).heading;
+            const heading = pathTrack(pathOf(joined({ x: at.x, y: at.y }, e.path))).at(0).heading;
             const goal = standing(at.x, at.y, heading, free, standBody(free));
             const turn = turnOf(at, goal);
             const base = prev.kind === "play" && free < t0 && playEnd((segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>).play)! > free ? segs[segs.length - 1] : null;

@@ -19,7 +19,7 @@ The house fills the left of the window and the panel the right.
 
 ## The house
 
-A single-storey station of 17 rooms, close to square, around a central corridor. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy. The guide in About Engram World draws the same house as a floor plan: point at a room to see its size, needs, pastimes and items, and click it to jump to its card.
+A single-storey station of 21 rooms in five rows, close to square, with a 2.84 m corridor between every two rooms. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy. The guide in About Engram World draws the same house as a floor plan: point at a room to see its size, needs, pastimes and items, and click it to jump to its card.
 
 | Room | What is there |
 |---|---|
@@ -38,10 +38,14 @@ A single-storey station of 17 rooms, close to square, around a central corridor.
 | Terrace | Under a glass dome: an ashtray stand, a cigar chair, a samovar, a stove for Turkish coffee on hot sand and an ice-cream counter |
 | Bar | A back-bar, a counter with five stools, lounge corners and a jukebox |
 | Game room | A retro arcade lounge: console, pool table, table tennis, foosball, dartboard, two arcade cabinets and pinball |
-| Cinema room | In the south row, empty for now |
-| Hobby room | In the south row, empty for now |
+| Cinema room | In the fourth row, empty for now |
+| Hobby room | In the fourth row, empty for now |
+| Bowling alley | In the south row, empty for now |
+| Archery range | In the south row, empty for now |
+| Greenhouse | A gabled glass greenhouse in the south row, empty for now |
+| Spa center | In the south row, empty for now |
 
-The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, and an indoor garden court with lawns, trees, a fountain and benches. Outside the glass, the planet turns with the day and wears the season. The window strip along the north and west walls looks out on a slowly turning sky: a soft nebula in violet, cyan and pink, twinkling stars, a distant ringed gas giant and a spiral galaxy pass the panes, a shooting star crosses every few minutes and now and then a far-off ship drifts by.
+The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, an indoor garden court with lawns, trees, a fountain and benches, and four lounge corners at the east end, furnished with plants and club chairs until the rooms planned for them arrive. Outside the glass, the planet turns with the day and wears the season. The window strip along the north and west walls looks out on a slowly turning sky: a soft nebula in violet, cyan and pink, twinkling stars, a distant ringed gas giant and a spiral galaxy pass the panes, a shooting star crosses every few minutes and now and then a far-off ship drifts by.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="The whole house from above" width="100%" />

@@ -228,9 +228,13 @@ export function itemBoxes(key?: string): Box[] {
   return house.items.filter((i) => !key || i.room === key).map((i) => i.box);
 }
 
+export function spaceRects(): { key: string; x: number; y: number; w: number; h: number }[] {
+  return Object.entries(house.spaces).map(([key, r]) => ({ key, x: r.x, y: r.y, w: r.w, h: r.h }));
+}
+
 export function corridorSpot(step = 0.5): { x: number; y: number } {
   const b = bounds();
-  const rooms = Object.values(house.rooms);
+  const rooms = [...Object.values(house.rooms), ...Object.values(house.spaces)];
   const things = itemBoxes(CORRIDOR);
   let best = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, d: -1 };
   for (let x = b[0] + step; x < b[2]; x += step)

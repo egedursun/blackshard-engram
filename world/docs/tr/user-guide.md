@@ -19,7 +19,7 @@ Ev pencerenin solunu, panel sağını kaplar.
 
 ## Ev
 
-Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyon. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
+Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her iki odanın arasında 2,84 metrelik bir koridor vardır. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
 
 | Oda | İçinde ne var |
 |---|---|
@@ -38,10 +38,14 @@ Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyo
 | Teras | Cam bir kubbe altında: kül tablası standı, puro koltuğu, semaver, kumda Türk kahvesi ocağı ve dondurma tezgâhı |
 | Bar | Arka bar, beş taburelik tezgâh, oturma köşeleri ve bir müzik kutusu |
 | Oyun odası | Retro bir oyun salonu: konsol, bilardo masası, masa tenisi, langırt, dart tahtası, iki oyun makinesi ve tilt |
-| Sinema odası | Güney sırasında, şimdilik boş |
-| Hobi odası | Güney sırasında, şimdilik boş |
+| Sinema odası | Dördüncü sırada, şimdilik boş |
+| Hobi odası | Dördüncü sırada, şimdilik boş |
+| Bowling salonu | Güney sırasında, şimdilik boş |
+| Okçuluk alanı | Güney sırasında, şimdilik boş |
+| Sera | Güney sırasında üçgen çatılı cam sera, şimdilik boş |
+| Spa merkezi | Güney sırasında, şimdilik boş |
 
-Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, bir de çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında yumuşak bir bulutsu ve titreşen yıldızlar vardır; uzaktaki halkalı bir gaz devi ve sarmal bir galaksi camların önünden geçer, birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
+Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe, bir de doğu ucunda, gelecek odalar gelene kadar bitkiler ve kulüp koltuklarıyla döşenmiş dört dinlenme köşesi vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında yumuşak bir bulutsu ve titreşen yıldızlar vardır; uzaktaki halkalı bir gaz devi ve sarmal bir galaksi camların önünden geçer, birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="Yukarıdan bütün ev" width="100%" />

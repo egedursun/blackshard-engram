@@ -48,13 +48,13 @@ describe("Atölye built from the layout", () => {
 
   it("uses the Atölye doors and the top window", () => {
     expect(doors.map((d) => d.side).sort()).toEqual(["bottom", "left"]);
-    expect(windows).toEqual([{ side: "top", from: 32.34, to: 40.44 }]);
+    expect(windows).toEqual([{ side: "top", from: 32.94, to: 41.04 }]);
   });
 
   it("walks from the room door to the nearest typewriter stand", () => {
     expect(entrance.side).toBe("bottom");
     expect(route[0]).toEqual(start);
-    expect(start.x).toBeCloseTo((39.54 + 40.94) / 2, 9);
+    expect(start.x).toBeCloseTo((40.14 + 41.54) / 2, 9);
     expect(route[route.length - 1]).toEqual(typewriter.stand);
     for (const t of typewriters) expect(pathLength(routes[t.id])).toBeGreaterThanOrEqual(pathLength(route) - 1e-9);
   });

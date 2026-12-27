@@ -13,6 +13,7 @@ import {
   ChefHat,
   Cigarette,
   Clapperboard,
+  CircleDot,
   Coffee,
   CookingPot,
   Cpu,
@@ -96,7 +97,7 @@ import { cn } from "../ui/utils";
 import { fill, type PlanCopy } from "./info-copy";
 import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
-import { CORRIDOR, HOUSE_STATS, ROOM_FACTS, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, windowsOf, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
+import { CORRIDOR, HOUSE_STATS, ROOM_FACTS, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, spaceRects, windowsOf, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
 
@@ -118,6 +119,10 @@ export const ROOM_ICON: Record<string, LucideIcon> = {
   oyun: Gamepad2,
   sinema: Clapperboard,
   hobi: Palette,
+  bowling: CircleDot,
+  okculuk: Target,
+  sera: Sprout,
+  spa: Droplets,
   koridor: Waypoints,
 };
 
@@ -365,6 +370,9 @@ export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
       >
         <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/[0.07]" : "fill-foreground/[0.03]")} />
         <path d={lines.join("")} className="stroke-foreground/[0.05]" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        {spaceRects().map((r) => (
+          <polygon key={r.key} data-space={r.key} points={pts(r.x, r.y, r.w, r.h)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/[0.06] stroke-foreground/40" : "fill-foreground/[0.025] stroke-foreground/20")} strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+        ))}
         {itemBoxes(CORRIDOR).map((box, i) => (
           <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/40" : "fill-foreground/[0.09]")} />
         ))}

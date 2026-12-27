@@ -31,6 +31,10 @@ export const ROOMS: Record<string, Name> = {
   oyun: { tr: "Oyun odası", en: "Game room" },
   sinema: { tr: "Sinema odası", en: "Cinema room" },
   hobi: { tr: "Hobi odası", en: "Hobby room" },
+  bowling: { tr: "Bowling salonu", en: "Bowling alley" },
+  okculuk: { tr: "Okçuluk alanı", en: "Archery range" },
+  sera: { tr: "Sera", en: "Greenhouse" },
+  spa: { tr: "Spa merkezi", en: "Spa center" },
   koridor: { tr: "Koridor", en: "Corridor" },
 };
 

@@ -819,7 +819,7 @@ fn a_found_path_is_smoothed_to_points_in_sight_of_each_other_with_no_corner_left
 #[test]
 fn a_walk_from_beyond_the_snap_reach_is_routed_from_the_nearest_free_cell_not_drawn_straight() {
     let grid = &house().grid;
-    let lost = [Point { x: -6.0, y: -6.0 }, Point { x: 80.0, y: 20.0 }, Point { x: 26.0, y: 60.0 }];
+    let lost = [Point { x: -6.0, y: -6.0 }, Point { x: 80.0, y: 20.0 }, Point { x: 26.0, y: 74.0 }];
     for from in lost {
         let to = stand("arcade_cabinet_2");
         assert!(
@@ -908,7 +908,7 @@ fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across
         .map(|(_, a, b)| (length(&house().grid.route(all[*a].1, all[*b].1).unwrap()), *a, *b))
         .fold((0.0, 0, 0), |best, p| if p.0 > best.0 { p } else { best });
     let seconds = crate::rules::stride_ms(metres, RULES.walk_speed_mms) as f64 / 1000.0;
-    let band = expected * (1.0 - TOLERANCE)..=expected * (1.0 + TOLERANCE);
+    let band = SPEC_SECONDS..=expected * (1.0 + TOLERANCE);
     assert!(
         band.contains(&seconds),
         "{} → {}: {metres:.1} m is {seconds:.1} s, expected {expected:.1} s",

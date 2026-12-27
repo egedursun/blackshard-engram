@@ -53,8 +53,8 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>A house of 17 rooms</h3>
-      <p>A single-storey, nearly square station around a central corridor: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar and game room, with a cinema and a hobby room that stay empty for now, and an indoor garden court. Every BlackShard tool has its item in a room.</p>
+      <h3>A house of 21 rooms</h3>
+      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar and game room; a cinema, a hobby room, a bowling alley, an archery range, a greenhouse and a spa that stay empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
@@ -62,7 +62,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/house.jpg" alt="The whole house from above, with its 17 rooms and the garden court" /></td>
+    <td valign="top"><img src="docs/screenshots/house.jpg" alt="The whole house from above, with its rooms, corridors and the garden court" /></td>
     <td valign="top"><img src="docs/screenshots/chat.jpg" alt="A conversation with the engram, its research steps, and the engram in the house" /></td>
   </tr>
   <tr>
@@ -108,7 +108,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 - **Several people.** Everyone who signs in with their own BlackShard key gets their own world, and worlds never see each other.
 
 <p align="center">
-  <img src="docs/screenshots/bar.jpg" alt="The bar in the east wing, with its back-bar, counter and stools" width="49%" />
+  <img src="docs/screenshots/bar.jpg" alt="The bar in the north row, with its back-bar, counter and stools" width="49%" />
   <img src="docs/screenshots/garden.jpg" alt="The indoor garden court with its lawns, trees, fountain and benches" width="49%" />
 </p>
 

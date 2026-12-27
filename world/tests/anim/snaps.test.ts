@@ -188,13 +188,13 @@ describe("the gait at walking and at running speed", () => {
 });
 
 export const REPLAN = {
-  from: { x: 22, y: 16 },
-  to: { x: 22, y: 21 },
+  from: { x: 21.5, y: 16 },
+  to: { x: 21.5, y: 21 },
   next: [
-    { to: { x: 22, y: 24 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
-    { to: { x: 25.5, y: 19 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
-    { to: { x: 19.5, y: 12 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
-    { to: { x: 21.4, y: 15.2 }, at: [0.3, 1.1, 1.2, 1.3] },
+    { to: { x: 21.5, y: 24 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 25, y: 19 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 19, y: 12 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 20.9, y: 15.2 }, at: [0.3, 1.1, 1.2, 1.3] },
   ],
   around: { deg: 90, seconds: 0.6 },
 };
@@ -265,7 +265,7 @@ describe("a walk held for an exit and halted, or replaced, before it begins", ()
         actor.push({ type: "animation_stop", at, animation: "think" });
         actor.push({ type: "animation_start", start: at, animation: "stopped", item: null });
       }
-      if (next === "walk") actor.push({ type: "actor_move", start: at, duration: 2, path: [REPLAN.from, { x: 25, y: 16 }] });
+      if (next === "walk") actor.push({ type: "actor_move", start: at, duration: 2, path: [REPLAN.from, { x: 24.5, y: 16 }] });
       expect(actorProblems(actor, at + 3)).toEqual([]);
     });
 });
