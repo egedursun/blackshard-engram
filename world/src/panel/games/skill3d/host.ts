@@ -16,6 +16,7 @@ export type HostOptions = {
   shadows?: boolean;
   environment?: boolean;
   pixelRatio?: number;
+  far?: boolean;
   renderer?: (canvas: HTMLCanvasElement) => RendererLike;
   onBudget?: (s: Stats) => void;
 };
@@ -81,12 +82,12 @@ export function hooked<T>(into: Hook[], run: () => T): T {
   }
 }
 
-function webgl(canvas: HTMLCanvasElement): RendererLike {
-  return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
+function webgl(canvas: HTMLCanvasElement, far: boolean): RendererLike {
+  return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power", logarithmicDepthBuffer: far });
 }
 
 export function createHost(o: HostOptions): SkillHost {
-  const renderer = (o.renderer ?? webgl)(o.canvas);
+  const renderer = o.renderer ? o.renderer(o.canvas) : webgl(o.canvas, o.far ?? false);
   const ratio = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, o.pixelRatio ?? HOST.pixelRatio);
   renderer.setPixelRatio(ratio);
   if ("outputColorSpace" in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;

@@ -5,7 +5,9 @@ import type { BowlingView } from "../../../protocol/BowlingView";
 import type { RollView } from "../../../protocol/RollView";
 import { BOWL_TONES } from "../../../scene/theme";
 import { octagon } from "../skill3d/outline";
-import { Callout, Chip, Coach, Meter, SkipButton, fillMeter, useHint, type Tone } from "../skill3d/hud";
+import { Chip, type Tone } from "../skill3d/hud";
+import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
+import { useCharge } from "../skill3d/charge";
 import { publishPlaying } from "../skill3d/playing";
 import { Button } from "../../../ui/button";
 import { Keys } from "../../../ui/kbd";
@@ -83,10 +85,9 @@ export default function BowlingPane({ game, view, name }: Props) {
   latest.current = { view, game };
   const lay = useRef(20);
   const target = useRef(16);
-  const drag = useRef<{ kind: "ball" | "aim"; x: number; lay: number } | null>(null);
-  const charge = useRef<{ at: number; raf: number } | null>(null);
-  const meter = useRef<SVGRectElement>(null);
-  const readout = useRef<HTMLSpanElement>(null);
+  const drag = useRef<{ kind: "ball" | "aim"; x: number; y: number; lay: number; live: boolean } | null>(null);
+  const holding = useRef<number | null>(null);
+  const meter = usePowerMeter(THROW.sweet);
   const note = useRef<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [phase, setPhase] = useState<Phase["kind"]>("idle");
@@ -98,7 +99,7 @@ export default function BowlingPane({ game, view, name }: Props) {
   const [shown, setShown] = useState<boolean[]>(view.standing);
   const [board, setBoard] = useState<BowlingView>(view);
   const [fresh, setFresh] = useState<{ who: "owner" | "engram"; frame: number } | null>(null);
-  const [seen, saw] = useHint("bowling");
+  const hint = useFirstHint("bowling");
   const rolling = useRef(false);
   const pad = useRef<HTMLDivElement>(null);
   useEffect(() => pad.current?.focus({ preventScroll: true }), []);
@@ -147,7 +148,7 @@ export default function BowlingPane({ game, view, name }: Props) {
   useEffect(
     () => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
-      if (charge.current) cancelAnimationFrame(charge.current.raf);
+      if (holding.current !== null) cancelAnimationFrame(holding.current);
       publishPlaying(null);
     },
     [],
@@ -204,37 +205,42 @@ export default function BowlingPane({ game, view, name }: Props) {
     if (!rolling.current && phase === "idle" && queue.current.length === 0 && (!view.last || played.current === rollKey(view))) setBoard(view);
   }, [view, phase]);
 
-  const setMeter = (v: number) => fillMeter(meter.current, v, readout.current, `${Math.round(v * 100)}%\n${w.speedOf(kmh(v))}`);
+  const setMeter = (v: number) => meter.set(v, `${Math.round(v * 100)}%\n${w.speedOf(kmh(v))}`);
 
-  const startCharge = () => {
-    if (!mine || charge.current) return;
-    setCharging(true);
-    const at = performance.now();
-    const run = () => {
-      const c = charge.current;
-      if (!c) return;
-      const v = meterAt((performance.now() - c.at) / 1000);
-      setMeter(v);
-      const s = scene.current;
-      if (s) {
-        s.power = v;
-        s.refresh();
-      }
-      c.raf = requestAnimationFrame(run);
-    };
-    charge.current = { at, raf: requestAnimationFrame(run) };
+  const stopHold = () => {
+    if (holding.current !== null) cancelAnimationFrame(holding.current);
+    holding.current = null;
   };
 
-  const endCharge = (send: boolean) => {
-    const c = charge.current;
-    if (!c) return;
-    cancelAnimationFrame(c.raf);
-    charge.current = null;
-    setCharging(false);
-    const level = meterAt((performance.now() - c.at) / 1000);
-    setMeter(0);
-    if (send) shoot(level);
-  };
+  const charge = useCharge({
+    canStart: () => mine,
+    onStart: () => {
+      setCharging(true);
+      const run = () => {
+        if (!charge.active()) return;
+        const v = meterAt(charge.held(performance.now()));
+        setMeter(v);
+        const s = scene.current;
+        if (s) {
+          s.power = v;
+          s.refresh();
+        }
+        holding.current = requestAnimationFrame(run);
+      };
+      holding.current = requestAnimationFrame(run);
+    },
+    onRelease: (_now, held) => {
+      stopHold();
+      setCharging(false);
+      setMeter(0);
+      if (held >= THROW.hold) shoot(meterAt(held));
+    },
+    onCancel: () => {
+      stopHold();
+      setCharging(false);
+      setMeter(0);
+    },
+  });
 
   const shoot = (level: number) => {
     const s = scene.current;
@@ -246,7 +252,7 @@ export default function BowlingPane({ game, view, name }: Props) {
       s.release();
     }
     setWaiting(true);
-    saw();
+    hint.done();
     const stand = Math.max(1, Math.min(39, lay.current + THROW.offset));
     void store.shoot({ x: stand, y: target.current, power: t.power, spin: THROW.hooks[hook], left, stroke: { steer: 0, jerk: 0, over: 0, timing: t.timing, keys: false } }).then((ok) => {
       if (ok) return;
@@ -287,14 +293,13 @@ export default function BowlingPane({ game, view, name }: Props) {
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const { nx, ny } = norm(e);
     if (s.nearBall(nx, ny)) {
-      drag.current = { kind: "ball", x: e.clientX, lay: lay.current };
+      drag.current = { kind: "ball", x: e.clientX, y: e.clientY, lay: lay.current, live: true };
       cursor("moving");
       return;
     }
-    drag.current = { kind: "aim", x: e.clientX, lay: lay.current };
+    drag.current = { kind: "aim", x: e.clientX, y: e.clientY, lay: lay.current, live: false };
     cursor("aim");
-    const t = s.targetFor(nx, ny);
-    if (t !== null) aimTo(t);
+    charge.start();
   };
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -311,18 +316,24 @@ export default function BowlingPane({ game, view, name }: Props) {
       if (p) moveLay(s.boardOf(p.x));
       return;
     }
+    if (!d.live) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < THROW.lock) return;
+      d.live = true;
+      charge.cancel();
+    }
     const t = s.targetFor(norm(e).nx, norm(e).ny);
     if (t !== null) aimTo(t);
   };
 
   const onUp = () => {
     drag.current = null;
+    if (charge.active()) charge.release();
   };
 
   useEffect(() => {
     const off = () => {
       drag.current = null;
-      endCharge(false);
+      charge.cancel();
     };
     window.addEventListener("blur", off);
     return () => window.removeEventListener("blur", off);
@@ -348,15 +359,11 @@ export default function BowlingPane({ game, view, name }: Props) {
       const l = k === "a" || k === "A" || k === "ArrowLeft";
       aimTo(target.current + (l ? 1 : -1) * dir);
     } else if (k === "h" || k === "H") setHook((h) => (h + 1) % 3);
-    else if (k === "Escape") endCharge(false);
-    else if (k === " ") {
-      e.preventDefault();
-      if (!e.repeat) startCharge();
-    }
+    else charge.keyDown(e);
   };
 
   const onKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === " ") endCharge(true);
+    charge.keyUp(e);
   };
 
   const replay = () => {
@@ -409,13 +416,13 @@ export default function BowlingPane({ game, view, name }: Props) {
         <canvas ref={canvas} className="block h-full w-full" />
         <div className="absolute top-2 left-2 flex flex-col items-start gap-1">{chip}</div>
         <div className="absolute top-2 right-2 flex gap-1">
-          {phase !== "idle" && phase !== "release" && <SkipButton label={w.skip} onSkip={skip} />}
           <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="h-7 w-8 bg-black/60 ring-white/10 disabled:opacity-40">
             <RotateCcw className="size-3.5" />
           </Button>
         </div>
         <PinDiagram standing={shown} w={w} />
-        {(mine || charging) && <Meter data="power" label={w.power} fill={meter} readout={readout} zone={[THROW.over, 1]} zoneTone="warn" live={mine} />}
+        {(mine || charging) && <PowerMeter kind="bowling" sweet={THROW.sweet} meter={meter} live={mine} />}
+        {phase !== "idle" && phase !== "release" && <SkipButton onSkip={skip} label={w.skip} />}
         {mine && (
           <div className="absolute right-2 bottom-2">
             <Button
@@ -424,16 +431,16 @@ export default function BowlingPane({ game, view, name }: Props) {
               onPointerDown={(e) => {
                 e.stopPropagation();
                 (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-                startCharge();
+                charge.start();
               }}
-              onPointerUp={() => endCharge(true)}
-              onPointerCancel={() => endCharge(false)}
-              onLostPointerCapture={() => endCharge(false)}
+              onPointerUp={() => charge.release()}
+              onPointerCancel={() => charge.cancel()}
+              onLostPointerCapture={() => charge.cancel()}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.repeat) startCharge();
+                if (e.key === "Enter" && !e.repeat) charge.start();
               }}
               onKeyUp={(e) => {
-                if (e.key === "Enter") endCharge(true);
+                if (e.key === "Enter") charge.release();
               }}
               className={cn("h-10 gap-2 px-5 text-sm font-semibold shadow-lg", charging && "ring-2 ring-success/70")}
             >
@@ -443,7 +450,7 @@ export default function BowlingPane({ game, view, name }: Props) {
           </div>
         )}
         {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} big={toast.big} at="bottom-16" />}
-        {mine && !seen && !charging && <Coach tips={[{ icon: "move", label: w.coachMove }, { icon: "drag", label: w.coachAim }, { icon: "hold", label: w.coachRoll }]} at="top-[29%]" />}
+        {mine && hint.open && !charging && <HintCard kind="bowling" onDone={hint.done} />}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">

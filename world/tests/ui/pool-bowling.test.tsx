@@ -134,8 +134,8 @@ describe("the pool pane", () => {
     expect(pane.textContent).toContain("Stripes (9–15)");
     expect(r.$("[data-spin]")).not.toBeNull();
     expect(r.$('[data-meter="power"]')!.textContent).toContain("Power");
-    expect([...document.querySelectorAll("[data-coach]")].map((c) => c.textContent).join(" ")).toContain("Pull the cue down, release: strike");
-    expect(pane.textContent).toContain("pull it down and release to strike");
+    expect(r.$('[data-hint-card][data-kind="pool"]')!.textContent).toContain("hold, release to strike");
+    expect(pane.textContent).toContain("Power: hold, release to strike");
     expect(document.querySelector('input[type="range"]')).toBeNull();
     const table = r.$('[aria-label^="Pool table"]')!;
     fireEvent.keyDown(table, { key: "w" });
@@ -152,7 +152,7 @@ describe("the pool pane", () => {
     expect(sent.x).toBeCloseTo(0.5, 5);
     expect(sent.stroke.keys).toBe(true);
     expect(sent.power).toBeCloseTo(powerOf(keyDraw(0.5)), 5);
-    expect(r.$("[data-coach]")).toBeNull();
+    expect(r.$("[data-hint-card]")).toBeNull();
   });
 
   it("asks for ball in hand and for the called pocket in Turkish", async () => {
@@ -175,7 +175,7 @@ describe("the bowling pane", () => {
     expect(sheet.querySelectorAll('[data-frame="10"] [data-box]').length).toBe(6);
     expect(document.querySelector('input[type="range"]')).toBeNull();
     expect(r.$('[data-action="roll"]')!.textContent).toContain("Roll");
-    expect(r.$("[data-coach]")!.textContent).toContain("Hold Roll: power, release: throw");
+    expect(r.$('[data-hint-card][data-kind="bowling"]')!.textContent).toContain("hold, release to roll");
     const lane = r.$('[aria-label^="Bowling lane"]')!;
     fireEvent.keyDown(lane, { key: "ArrowLeft" });
     fireEvent.keyDown(lane, { key: "a" });
