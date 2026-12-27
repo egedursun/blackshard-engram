@@ -103,6 +103,37 @@ describe("the activity log window", () => {
     expect(detail.textContent).toContain("Sohbet");
   });
 
+  it("colours the raw input and result like BlackShard's code view, folds long values and keeps plain text plain", async () => {
+    const { r, win } = await opened();
+    const long = "kaynak ".repeat(60).trim();
+    r.api.record.mockResolvedValueOnce(rec(1, { input: '{"query":"deniz feneri","limit":5,"exact":false,"since":null}', result: JSON.stringify({ hits: { total: 1 }, text: long }) }));
+    fireEvent.click(win.querySelector('[data-record="1"]')!);
+    await settle();
+    const detail = win.querySelector('[data-detail="1"]') as HTMLElement;
+    expect(detail.querySelector("[data-json-block]")).toBeNull();
+    fireEvent.click(within(detail).getByRole("button", { name: /Ham veri/ }));
+    const raw = detail.querySelector("[data-json-block]") as HTMLElement;
+    const [input, result] = [...raw.querySelectorAll<HTMLElement>("[data-json]")];
+    const of = (root: Element, cls: string) => [...root.querySelectorAll(`span.${cls}`)].map((n) => n.textContent);
+    expect(of(input, "text-code-key")).toEqual(['"query"', '"limit"', '"exact"', '"since"']);
+    expect(of(input, "text-code-string")).toEqual(['"deniz feneri"']);
+    expect(of(input, "text-code-number")).toEqual(["5"]);
+    expect(of(input, "text-code-boolean")).toEqual(["false"]);
+    expect(of(input, "text-code-null")).toEqual(["null"]);
+    expect(of(result, "text-code-number")).toEqual(["1"]);
+    expect(result.querySelector('[data-json-long="closed"]')!.textContent).not.toContain(long);
+    fireEvent.click(within(result).getByRole("button", { name: /karakter daha göster/ }));
+    expect(result.querySelector('[data-json-long="open"]')!.textContent).toContain(long);
+    expect(within(raw).getByRole("button", { name: "Kopyala" })).toBeTruthy();
+    r.api.record.mockResolvedValueOnce(rec(2, { kind: "tool", input: '{"query":"uyku"}', result: "Bulunan **üç** kaynak." }));
+    fireEvent.click(win.querySelector('[data-record="2"]')!);
+    await settle();
+    const second = win.querySelector('[data-detail="2"]') as HTMLElement;
+    fireEvent.click(within(second).getByRole("button", { name: /Ham veri/ }));
+    expect(second.querySelector("[data-json-block] [data-json-plain]")!.textContent).toBe("Bulunan **üç** kaynak.");
+    expect(second.querySelector("[data-json-block] [data-json-plain] span")).toBeNull();
+  });
+
   it("groups the list under one heading per day, sums it up until a record is picked, and tells each record as a sentence", async () => {
     const day = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
     const recs = [

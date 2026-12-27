@@ -16058,7 +16058,7 @@
      "has": "Some(\"connection-add\") => {"
     },
     {
-     "at": "src/panel/setup.tsx:185",
+     "at": "src/panel/setup.tsx:186",
      "has": "export function SecretCard"
     }
    ],
@@ -16249,7 +16249,7 @@
      "has": "pub async fn checks_of"
     },
     {
-     "at": "src/panel/setup.tsx:375",
+     "at": "src/panel/setup.tsx:378",
      "has": "export function Checklist"
     },
     {
@@ -16257,11 +16257,11 @@
      "has": "HookState::Linked if link.their_protocol"
     },
     {
-     "at": "src/panel/setup.tsx:340",
+     "at": "src/panel/setup.tsx:343",
      "has": "const API_TEXT: Record<ApiCheck, Key>"
     },
     {
-     "at": "src/panel/setup.tsx:366",
+     "at": "src/panel/setup.tsx:369",
      "has": "export function hooksDetail"
     },
     {

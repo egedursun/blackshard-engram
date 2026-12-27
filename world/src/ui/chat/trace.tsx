@@ -5,7 +5,7 @@ import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Disclosure } from "../disclosure";
 import { InlineError } from "../inline-error";
-import { CodeBlock } from "./code-block";
+import { JsonBlock } from "../json-view";
 import type { StepSummary } from "../../protocol";
 import { describeStep, isFailed, traceHeader } from "./tool-describe";
 import { hasTypedDetails, ToolDetails } from "./tool-views";
@@ -128,12 +128,6 @@ export function summaryOf(value: unknown, version: (n: number) => string): strin
   return typeof target.version === "number" ? `${title} · ${version(target.version)}` : title;
 }
 
-function readableRaw(text: string): string {
-  const v = parsed(text);
-  if (typeof v === "string") return v;
-  return JSON.stringify(v, null, 2).replace(/\\n/g, "\n").replace(/\\"/g, '"');
-}
-
 export function Section({ label, text, empty, result }: { label: string; text: string | null; empty: string; result?: boolean }) {
   const t = useUi();
   const value = parsed(text);
@@ -231,7 +225,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
             )}
             <ToolImages step={{ ...step, input: body.input, result: body.result }} />
             <Disclosure label={t.trace.raw} tone="muted">
-              <CodeBlock code={[body.input, body.result].filter((x): x is string => !!x && x.trim() !== "").map(readableRaw).join("\n\n")} wrap className="[&_pre]:max-h-60 [&_pre]:text-[11.5px] [&_pre]:leading-[18px]" />
+              <JsonBlock parts={[body.input, body.result]} className="[&_pre]:max-h-60 [&_pre]:text-[11.5px] [&_pre]:leading-[18px]" />
             </Disclosure>
           </div>
         )}
