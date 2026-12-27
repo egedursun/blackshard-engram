@@ -34,7 +34,7 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her ik
 | Yatak odası | Yatak, kriyo kapsülü, gardırop, ayna, akvaryum, asma koltuk, teleskop ve şarap köşesi |
 | Banyo | Lavabo, duş, tuvalet ve çamaşır makinesi |
 | Spor odası | Koşu bandı, ağırlık sehpası, barfiks demiri, kum torbası ve atlama ipi |
-| Müzik odası | Kuyruklu piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi |
+| Müzik odası | Kuyruklu piyano, arp, gitar, keman ve flüt; nota sehpaları ve gitar amfisi; pikaplı plak rafı, hoparlörler ve iki koltuklu dinleme köşesi; akustik paneller ve soyut posterler |
 | Teras | Cam bir kubbe altında: kül tablası standı, puro koltuğu, semaver, kumda Türk kahvesi ocağı ve dondurma tezgâhı |
 | Bar | Arka bar, beş taburelik tezgâh, oturma köşeleri ve bir müzik kutusu |
 | Oyun odası | Retro bir oyun salonu: konsol, bilardo masası, masa tenisi, langırt, dart tahtası, iki oyun makinesi ve tilt |
@@ -81,7 +81,7 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 - **Kitaplar:** engram 23 türde, her türün kendi kapağıyla 91 Türk ve dünya klasiğinden belirli bir kitabı okur. Kitap kaldığı yeri yüzde 20'lik adımlarla tutar. Kitaplıkta ya da yatakta, hangisi yakınsa orada okur.
 - **Televizyon:** adlı programlarıyla 17 kanal. Haberler engramın kendi dünyasından başlıklar gösterir (robot işleri, Collective odaları, son etkinlikler), hava durumu kanalı bir tahmin gösterir. Engram kumandayla kanepeden izler ve gördüğünü hatırlar.
 - **Müzik:** salondaki müzik çalardan bir parça açar; bkz. [Müzik ve ses](#müzik-ve-ses).
-- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Her nota, el onu çaldığı anda gerçek kayıtlı çalgı örneklerinden duyulur ve müzik kaydırıcısına bağlıdır.
+- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Her nota, el onu çaldığı anda gerçek kayıtlı çalgı örneklerinden duyulur ve müzik kaydırıcısına bağlıdır. Müzik oyalanmasının burada ikinci bir yeri de var: engram plak rafından bir plak alır, pikaba koyar, kapağını dinleme koltuğuna götürür ve orada dinler; parça iğne indikten sonra raftaki pikaptan gelir. Müzik istendiğinde salondaki müzik çalarla bu plak rafından hangisi yakınsa oraya gider.
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
 - **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.

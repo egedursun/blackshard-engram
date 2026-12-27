@@ -39,6 +39,7 @@ mod tests {
             variant: Some(meal.into()),
             shown: None,
             book: None,
+            copy: None,
         }
     }
 

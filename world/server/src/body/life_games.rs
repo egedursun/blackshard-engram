@@ -248,6 +248,7 @@ fn another_robots_job_leaves_the_duel_and_its_queue_and_the_opponent_taking_a_jo
                 variant: Some("duel".into()),
                 shown: cut[0].shown.clone(),
                 book: None,
+                copy: None,
             }],
             ..life::NoteFacts::default()
         },
