@@ -140,6 +140,8 @@ export const ITEM_ICON: Record<string, Glyph> = {
   tv: Tv,
   swivel_chair: Armchair,
   music_player: Disc3,
+  record_shelf: Disc3,
+  listening_chair: Armchair,
   glass_wall: Star,
   plant_wall: Leaf,
   bookshelf: Library,

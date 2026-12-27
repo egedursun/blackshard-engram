@@ -178,6 +178,11 @@ describe("house plan: a corridor between every two rooms", () => {
     expect(lane.stand[1]).toBeGreaterThan(lane.box[3]);
   });
 
+  it("furnishes the music room with no bare floor wider than 3 x 3 m around its rug", () => {
+    const r = house.rooms.muzik;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+  });
+
   it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {
     expect(spaces.filter((s) => house.spaces[s.id].kind === "court")).toHaveLength(1);
     expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(4);
