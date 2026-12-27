@@ -211,6 +211,7 @@ export const RUG_TONES = {
   felt: { color: "#a493b8", inner: "#b8aac8" },
   mat: { color: "#8fa6c9", inner: "#a5b9d6" },
   terrace: { color: "#d9a184", inner: "#e6b89c" },
+  turf: { color: "#7a9a6a", inner: "#7a9a6a" },
 };
 
 export const LIGHTS = {
@@ -545,6 +546,29 @@ export const TONES = {
       beam: "#fff2d8",
       veil: "#000000",
     },
+  archery: {
+    boss: "#c9b27a",
+    bossDeep: "#a88f58",
+    stand: "#7a5b3c",
+    standDeep: "#5f4630",
+    plate: "#f4f4ef",
+    net: "#2d3a3a",
+    netFrame: "#4a5a58",
+    netCord: "#3c4b4a",
+    post: "#5c6b74",
+    rope: BRAND.warning,
+    rack: "#8a6a4c",
+    rackDeep: "#6d523a",
+    felt: "#2f3444",
+    quiver: "#6f7891",
+    quiverRim: "#a3abb8",
+    owner: BRAND.cyan,
+    engram: BRAND.pink,
+    turf: "#7a9a6a",
+    turfInner: "#86a676",
+    line: "#f4f4ef",
+    panel: "#1f2633",
+  },
   bowling: {
     frame: "#232036",
     frameLight: "#34304f",

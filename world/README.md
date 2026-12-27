@@ -54,7 +54,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td width="50%" valign="top">
       <h3>A house of 21 rooms</h3>
-      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room and bowling alley; an archery range, a greenhouse and a spa that stay empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
+      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room, bowling alley and archery range; a greenhouse and a spa that stay empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 79 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 78 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>

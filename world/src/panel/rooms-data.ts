@@ -27,6 +27,7 @@ export const STAGED_RULES: readonly (readonly [activity: string, item: string])[
   ["darts_game", "dartboard"],
   ["pool_game", "pool_table"],
   ["bowling_game", "bowling_lane"],
+  ["archery_game", "bow_rack"],
 ];
 
 export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [["music", "record_shelf"]];
