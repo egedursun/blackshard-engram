@@ -78,6 +78,21 @@ const PASTIMES: [string, string, string][] = [
   ["table_tennis.duel", "ping_pong_table", "Masa tenisi"],
   ["foosball", "foosball_table", "Langırt"],
   ["foosball.duel", "foosball_table", "Langırt"],
+  ["knitting", "craft_table", "El işi masası"],
+  ["sewing", "craft_table", "El işi masası"],
+  ["jewellery", "craft_table", "El işi masası"],
+  ["calligraphy", "craft_table", "El işi masası"],
+  ["origami", "craft_table", "El işi masası"],
+  ["pottery", "pottery_wheel", "Çömlek çarkı"],
+  ["scale_model", "workbench", "Maket ve oyma tezgâhı"],
+  ["wood_carving", "workbench", "Maket ve oyma tezgâhı"],
+  ["painting", "easel", "Şövale"],
+  ["model_train", "train_table", "Model tren masası"],
+  ["jigsaw", "puzzle_table", "Yapboz ve blok masası"],
+  ["block_building", "puzzle_table", "Yapboz ve blok masası"],
+  ["juggling", "juggling_spot", "Hokkabazlık alanı"],
+  ["yoga", "yoga_mat", "Yoga matı"],
+  ["meditation", "meditation_cushion", "Meditasyon minderi"],
 ];
 
 const STEP = 1 / 30;

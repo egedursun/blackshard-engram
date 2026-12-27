@@ -106,6 +106,21 @@ const leisure: [string, string][] = [
   ["table_tennis.duel", "ping_pong_table"],
   ["foosball", "foosball_table"],
   ["foosball.duel", "foosball_table"],
+  ["knitting", "craft_table"],
+  ["sewing", "craft_table"],
+  ["jewellery", "craft_table"],
+  ["calligraphy", "craft_table"],
+  ["origami", "craft_table"],
+  ["pottery", "pottery_wheel"],
+  ["scale_model", "workbench"],
+  ["wood_carving", "workbench"],
+  ["painting", "easel"],
+  ["model_train", "train_table"],
+  ["jigsaw", "puzzle_table"],
+  ["block_building", "puzzle_table"],
+  ["juggling", "juggling_spot"],
+  ["yoga", "yoga_mat"],
+  ["meditation", "meditation_cushion"],
 ];
 
 const chores: [string, string][] = [
