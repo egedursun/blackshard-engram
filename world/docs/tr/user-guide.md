@@ -70,7 +70,7 @@ Yedi ihtiyaç, her biri kendi hızında zamanla azalır: açlık (doludan boşa 
 
 Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, en düşük ihtiyaçtan başlayarak. Her hızı ve bu eşiği **Ayarlar › İhtiyaçlar**'da değiştirebilirsin (0 kapatır).
 
-Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersizi ya da bir oyalanmayı hemen keser; su içmek, duş, diş fırçalamak ve tuvalet önce biter. Yarım kalan, bir sonraki uyanmada anılır ve engram ona dönüp dönmeyeceğine kendisi karar verir.
+Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersizi ya da bir oyalanmayı hemen keser; su içmek, duş, diş fırçalamak ve tuvalet önce biter. Yarım kalan, bir sonraki işte (bir mesaj, bir uyanma, bir tetikleyici ya da bir robot raporu) bir kez anılır ve engram ona dönüp dönmeyeceğine kendisi karar verir.
 
 ### Oyalanmalar
 

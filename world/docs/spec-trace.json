@@ -119,7 +119,7 @@
    "text": "The world keeps an activity record.",
    "impl": [
     {
-     "at": "server/src/living.rs:969",
+     "at": "server/src/living.rs:963",
      "has": "pub fn activity_page"
     },
     {
@@ -3515,7 +3515,7 @@
      "has": "pub fn robot_refusal"
     },
     {
-     "at": "server/src/living.rs:832",
+     "at": "server/src/living.rs:826",
      "has": "return Err(Code::LiveRobot);"
     }
    ],
@@ -4801,7 +4801,7 @@
    "text": "The agent never sees the number, only the sentence.",
    "impl": [
     {
-     "at": "server/src/living.rs:895",
+     "at": "server/src/living.rs:889",
      "has": "let (tr, en) ="
     },
     {
@@ -4947,7 +4947,7 @@
    ],
    "rust": [
     "server/src/needs.rs::labels_follow_the_four_bands",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake",
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job",
     "server/src/tests/gates_life.rs::every_need_says_the_spec_sentence_for_each_of_its_four_bands",
     "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
@@ -5187,7 +5187,7 @@
    ],
    "rust": [
     "server/src/life.rs::a_forced_activity_is_told_as_the_agents_own_act",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -5649,7 +5649,7 @@
    "id": "R7.2-18",
    "section": "7.2",
    "quote": "Kesilen ve iptal edilenler \"yarım kalan\" olarak saklanır, sonraki uyanmanın notunda bir kez verilir.",
-   "text": "Cut pastimes and cancelled activities are stored as leftovers and told once in the next wake's note; a started need activity is met and leaves none.",
+   "text": "Cut pastimes and cancelled activities are stored as leftovers and told once in the note of the next job in which the engram thinks or acts, whatever its kind; a started need activity is met and leaves none.",
    "impl": [
     {
      "at": "server/src/body/life.rs:1431",
@@ -5660,17 +5660,18 @@
      "has": "pub fn add_leftover"
     },
     {
-     "at": "server/src/living.rs:759",
-     "has": "let (leftovers, left_ids) = if kind =="
+     "at": "server/src/living.rs:761",
+     "has": "let left_ids: Vec<i64> = found.iter()"
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake",
-    "server/src/tests/life.rs::acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_its_first_tool_and_the_queue_goes_on"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job",
+    "server/src/tests/life.rs::acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_its_first_tool_and_the_queue_goes_on",
+    "server/src/tests/facts.rs::one_builder_gives_every_thinking_kind_the_same_live_state_block_leftovers_included"
    ],
    "vitest": [],
    "status": "OK",
-   "decision": "Owner decision 2026-12-26: a need activity that has reached its running phase counts as complete when it is cut. Eat, drink, shower, brush and toilet give their full effect; sleep and exercise give the full gain of their planned span. One cut before it runs (walking or entering) is cancelled and gives nothing. No partial counting."
+   "decision": "Owner decision 2026-12-26: a need activity that has reached its running phase counts as complete when it is cut. Eat, drink, shower, brush and toilet give their full effect; sleep and exercise give the full gain of their planned span. One cut before it runs (walking or entering) is cancelled and gives nothing. No partial counting. Owner principle 2026-12-27: every job in which the engram thinks or acts (World chat, robot report, World and BlackShard wake, trigger, engram reply, app chat) sees the same live-state facts from one builder, so leftovers are told once to the next such job, not only to a wake."
   },
   {
    "id": "R7.2-19",
@@ -7034,7 +7035,7 @@
      "has": "act.source ="
     },
     {
-     "at": "server/src/living.rs:847",
+     "at": "server/src/living.rs:841",
      "has": "let source"
     }
    ],
@@ -8094,7 +8095,7 @@
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/living.rs:969",
+     "at": "server/src/living.rs:963",
      "has": "pub fn activity_page"
     }
    ],
@@ -8141,7 +8142,7 @@
      "has": "function Detail"
     },
     {
-     "at": "server/src/living.rs:974",
+     "at": "server/src/living.rs:968",
      "has": "pub fn activity_record"
     }
    ],
@@ -8197,7 +8198,7 @@
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/living.rs:980",
+     "at": "server/src/living.rs:974",
      "has": "pub fn activity_delete"
     },
     {
@@ -8943,7 +8944,7 @@
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/note.rs:94",
+     "at": "server/src/note.rs:101",
      "has": "pub async fn note_for"
     }
    ],
@@ -8960,7 +8961,7 @@
    "text": "Summary and robot (helper) jobs get no note.",
    "impl": [
     {
-     "at": "server/src/note.rs:89",
+     "at": "server/src/note.rs:96",
      "has": "pub fn wants_note"
     },
     {
@@ -8992,7 +8993,7 @@
    ],
    "rust": [
     "server/src/life.rs::the_note_lists_needs_then_activities_with_only_the_last_engine_pastime_then_the_interruption_then_leftovers",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -9014,7 +9015,7 @@
    ],
    "rust": [
     "server/src/life.rs::the_note_lists_needs_then_activities_with_only_the_last_engine_pastime_then_the_interruption_then_leftovers",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -9032,7 +9033,7 @@
    ],
    "rust": [
     "server/src/life.rs::the_note_lists_needs_then_activities_with_only_the_last_engine_pastime_then_the_interruption_then_leftovers",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -9053,7 +9054,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -9065,7 +9066,7 @@
    "text": "Last, the newest 5 summaries from the person's other conversations (not the current one).",
    "impl": [
     {
-     "at": "server/src/note.rs:59",
+     "at": "server/src/note.rs:66",
      "has": "fn summaries"
     },
     {
@@ -9077,7 +9078,7 @@
      "has": "note_summaries:"
     },
     {
-     "at": "server/src/note.rs:34",
+     "at": "server/src/note.rs:36",
      "has": "pub const PARTS"
     }
    ],
@@ -9095,7 +9096,7 @@
    "text": "The note starts with one line saying it is information, not an instruction.",
    "impl": [
     {
-     "at": "server/src/note.rs:128",
+     "at": "server/src/note.rs:135",
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
@@ -10051,7 +10052,7 @@
      "has": "pub fn caller_job"
     },
     {
-     "at": "server/src/living.rs:810",
+     "at": "server/src/living.rs:804",
      "has": "pub(crate) async fn caller"
     },
     {
@@ -10329,7 +10330,7 @@
    "text": "Each result activity has affects: the need key it meets or none.",
    "impl": [
     {
-     "at": "server/src/living.rs:934",
+     "at": "server/src/living.rs:928",
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
@@ -10351,11 +10352,11 @@
    "text": "live returns at once with started, queued, expected_end, starts_after_this_job, stopped and seven need sentences.",
    "impl": [
     {
-     "at": "server/src/living.rs:901",
+     "at": "server/src/living.rs:895",
      "has": "Ok(CallToolResult::structured(json!({"
     },
     {
-     "at": "server/src/living.rs:930",
+     "at": "server/src/living.rs:924",
      "has": "fn outcome_json"
     },
     {
@@ -10380,7 +10381,7 @@
    "text": "live works only in the agent's own jobs (embodied or bodiless); a robot is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:831",
+     "at": "server/src/living.rs:825",
      "has": "if job.kind == JobKind::Helper {"
     },
     {
@@ -10448,7 +10449,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     {
-     "at": "server/src/living.rs:890",
+     "at": "server/src/living.rs:884",
      "has": "let Some"
     },
     {
@@ -10734,7 +10735,7 @@
    "text": "The activity tool is read-only.",
    "impl": [
     {
-     "at": "server/src/living.rs:984",
+     "at": "server/src/living.rs:978",
      "has": "async fn activity_call"
     }
    ],
@@ -11103,7 +11104,7 @@
    ],
    "rust": [
     "server/src/tests/life.rs::closing_cuts_the_activity_turns_the_queue_into_leftovers_and_puts_the_agent_in_the_capsule",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -11955,7 +11956,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "server/src/living.rs:969",
+     "at": "server/src/living.rs:963",
      "has": "pub fn activity_page"
     }
    ],
@@ -12991,7 +12992,7 @@
      "has": "async fn activity_clear"
     },
     {
-     "at": "server/src/living.rs:969",
+     "at": "server/src/living.rs:963",
      "has": "pub fn activity_page"
     }
    ],
@@ -15465,7 +15466,7 @@
    "text": "Without a known caller, live, activity, chat_history and wake_settings return errors.",
    "impl": [
     {
-     "at": "server/src/living.rs:811",
+     "at": "server/src/living.rs:805",
      "has": "let wire"
     },
     {
@@ -15598,7 +15599,7 @@
    "text": "The server answers the note within about 1 second and skips parts that are late.",
    "impl": [
     {
-     "at": "server/src/note.rs:102",
+     "at": "server/src/note.rs:109",
      "has": "pub async fn note_until"
     },
     {
@@ -15606,11 +15607,11 @@
      "has": "note_ms:"
     },
     {
-     "at": "server/src/note.rs:109",
+     "at": "server/src/note.rs:116",
      "has": "tokio::task::spawn_blocking(move || part(&app, &row)"
     },
     {
-     "at": "server/src/note.rs:110",
+     "at": "server/src/note.rs:117",
      "has": "let done = tokio::time::timeout_at(deadline, &mut running)"
     },
     {
@@ -16649,7 +16650,7 @@
      "has": "pub async fn chat_history_call"
     },
     {
-     "at": "server/src/living.rs:970",
+     "at": "server/src/living.rs:969",
      "has": "activity:"
     }
    ],
@@ -16736,7 +16737,7 @@
    "text": "A robot calling live is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:831",
+     "at": "server/src/living.rs:825",
      "has": "if job.kind == JobKind::Helper {"
     }
    ],
@@ -16859,7 +16860,7 @@
    "text": "'Make a coffee' starts coffee, returns affects: none, is logged, and changes none of the seven needs; same for every 7.3 pastime.",
    "impl": [
     {
-     "at": "server/src/living.rs:829",
+     "at": "server/src/living.rs:823",
      "has": "async fn live"
     },
     {
@@ -17678,7 +17679,7 @@
    ],
    "rust": [
     "server/src/life.rs::the_note_lists_needs_then_activities_with_only_the_last_engine_pastime_then_the_interruption_then_leftovers",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -17695,7 +17696,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job"
    ],
    "vitest": [],
    "status": "OK"
@@ -17842,7 +17843,7 @@
      "has": "preview_chars:"
     },
     {
-     "at": "server/src/living.rs:970",
+     "at": "server/src/living.rs:969",
      "has": "activity:"
     }
    ],
@@ -24745,12 +24746,12 @@
    "text": "The job-starting note lists the five newest rooms of the World conversation with their ids and names, for chat, robot_report and wake jobs only, within the one-second note limit.",
    "impl": [
     {
-     "at": "server/src/note.rs:72",
+     "at": "server/src/note.rs:79",
      "has": "fn rooms(app: &App, job: &JobRow)"
     },
     {
-     "at": "server/src/note.rs:34",
-     "has": "pub const PARTS: &[Part] = &[here, life, crate::minigames::play::note, map, summaries, rooms];"
+     "at": "server/src/note.rs:36",
+     "has": "pub const PARTS: &[Part] = &[LIVE[0], LIVE[1], LIVE[2], map, summaries, rooms];"
     }
    ],
    "rust": [

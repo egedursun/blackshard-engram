@@ -70,7 +70,7 @@ Seven needs run down over time, each at its own pace: hunger (2 hours from full 
 
 When a need drops below 10, the world starts the activity on its own, the lowest need first. You can change each pace and this threshold in **Settings › Needs** (0 turns it off).
 
-A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. What was left unfinished is mentioned at the next wake, and the engram decides whether to go back to it.
+A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. What was left unfinished is mentioned once to the next job, whether a message, a wake, a trigger or a robot report, and the engram decides whether to go back to it.
 
 ### Pastimes
 
