@@ -248,7 +248,9 @@ describe("the game pane", () => {
   it("shoots arrows in English: the set table, the wind, and a keyboard draw that lets down when released early", async () => {
     const view: GameView = { ...chess(), kind: "archery", chess: null, archery: archeryView() };
     const { r, games } = await open("en", { game: view, offer: null });
+    expect(r.$('[data-skill-loading="archery"], [data-skill="archery"]')).not.toBeNull();
     await vi.waitFor(() => expect(r.$('[data-skill="archery"]')).not.toBeNull());
+    expect(r.$("[data-skill-loading]")).toBeNull();
     const pane = r.$('[data-skill="archery"]')!;
     expect(pane.textContent).toContain("Set 1 · arrow 2/3");
     expect(pane.textContent).toContain("First to 6 set points wins");

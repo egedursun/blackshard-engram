@@ -165,6 +165,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     playing.current = next;
     if (next.dart.by === "owner") input.current.phase = "idle";
     setWatching(next.dart.by === "engram");
+    if (next.dart.by === "engram") setCallout(null);
     setActive(next.replay ? null : next.dart.visit);
   };
 

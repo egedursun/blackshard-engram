@@ -193,6 +193,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     if (host?.reduced) next.t0 = now - ((next.routine?.release ?? 0) + flight) * 1000;
     playing.current = next;
     setWatching(next.shot.by === "engram");
+    if (next.shot.by === "engram") setCallout(null);
     setActive(next.replay ? null : next.shot.by);
   };
 
