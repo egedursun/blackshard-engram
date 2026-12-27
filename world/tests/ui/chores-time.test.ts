@@ -33,4 +33,17 @@ describe("chore times in the counter list", () => {
       ["Cleaning the windows", "in 2 days", false, 0],
     ]);
   });
+
+  it("tells a chore left unfinished with the share already done, so a restart shows the work left", () => {
+    const now = 10 * D;
+    const chores = [
+      { chore: "dishes", since: now - H, stages: [now - H, now + D, now + 2 * D], done: 40 },
+      { chore: "trash", since: now - H, stages: [now - H, now + D, now + 2 * D] },
+    ];
+    expect(choreRows(chores, now, "tr").map((r) => [r.label, r.part])).toEqual([
+      ["Bulaşık", "Yarım kaldı · %40"],
+      ["Çöp atma", undefined],
+    ]);
+    expect(choreRows(chores, now, "en")[0].part).toBe("Left unfinished · 40%");
+  });
 });

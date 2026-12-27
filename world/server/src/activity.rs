@@ -189,6 +189,11 @@ pub fn save_errand(conn: &Connection, world_id: i64, row: &crate::body::chores::
             "UPDATE activity_log SET status = ?3, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
             params![row.job, row.key, row.status, row.result.as_deref().map(pack), ended],
         )?;
+    } else if let Some(result) = row.result.as_deref() {
+        conn.execute(
+            "UPDATE activity_log SET result = ?3 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
+            params![row.job, row.key, pack(result)],
+        )?;
     }
     index_call(conn, &row.job, &row.key)
 }
@@ -281,28 +286,61 @@ pub fn tell_leftovers(conn: &Connection, world_id: i64, activities: &[i64]) -> S
     Ok(told)
 }
 
+fn kept_work(conn: &Connection, world: i64, chore: &str) -> Sql<Option<crate::chores::Work>> {
+    let worked: Option<i64> = conn
+        .query_row("SELECT worked_ms FROM chores WHERE world_id = ?1 AND chore = ?2", params![world, chore], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(crate::chores::work_of(chore, u64::try_from(worked.unwrap_or(0).max(0)).unwrap_or(0)))
+}
+
+fn recover_robots(conn: &Connection, now: i64) -> Sql<()> {
+    let running: Vec<(i64, Option<Vec<u8>>)> = {
+        let mut stmt = conn.prepare(&format!("SELECT id, result FROM activity_log WHERE status = 'running' AND {ROBOT_CHORE}"))?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<Sql<_>>()?
+    };
+    for (id, result) in running {
+        let kept = result
+            .and_then(|b| serde_json::from_str::<serde_json::Value>(&unpack(&b)).ok())
+            .filter(|v| v.get("work").is_some());
+        match kept {
+            Some(mut v) => {
+                v["status"] = serde_json::json!("cut");
+                conn.execute(
+                    "UPDATE activity_log SET status = 'cut', result = ?2, ended_at = ?3 WHERE id = ?1",
+                    params![id, pack(&v.to_string()), now],
+                )?
+            }
+            None => conn.execute("UPDATE activity_log SET status = 'cancelled', ended_at = ?2 WHERE id = ?1", params![id, now])?,
+        };
+    }
+    Ok(())
+}
+
 pub fn recover(conn: &Connection) -> Sql<usize> {
     let now = now_ms();
-    conn.execute(
-        &format!("UPDATE activity_log SET status = 'cancelled', ended_at = ?1 WHERE status = 'running' AND {ROBOT_CHORE}"),
-        [now],
-    )?;
-    let open: Vec<(i64, i64, String, bool, bool)> = {
-        let mut stmt = conn.prepare("SELECT id, world_id, status, forced, engine FROM life_activities WHERE status IN ('planned', 'walking', 'running')")?;
+    recover_robots(conn, now)?;
+    let open: Vec<(i64, i64, String, String, bool, bool)> = {
+        let mut stmt =
+            conn.prepare("SELECT id, world_id, type, status, forced, engine FROM life_activities WHERE status IN ('planned', 'walking', 'running')")?;
         let rows = stmt.query_map([], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? == 1, r.get::<_, i64>(4)? == 1))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? == 1, r.get::<_, i64>(5)? == 1))
         })?;
         rows.collect::<Sql<_>>()?
     };
-    for (id, world, status, forced, engine) in &open {
+    for (id, world, kind, status, forced, engine) in &open {
         let next = if status == "running" { LifeStatus::Cut } else { LifeStatus::Cancelled };
+        let work = if next == LifeStatus::Cut { kept_work(conn, *world, kind)? } else { None };
         conn.execute(
-            "UPDATE life_activities SET status = ?2, ended_at = ?3 WHERE id = ?1",
-            params![id, next.as_str(), now],
+            "UPDATE life_activities SET status = ?2, ended_at = ?3, shown = coalesce(?4, shown) WHERE id = ?1",
+            params![id, next.as_str(), now, work.map(|w| w.stored())],
         )?;
+        let result = work.map(|w| pack(&serde_json::json!({ "status": "cut", "affects": crate::life::affects(kind), "work": w }).to_string()));
         conn.execute(
-            "UPDATE activity_log SET status = ?2, ended_at = ?3 WHERE life_id = ?1",
-            params![id, log_status(next), now],
+            "UPDATE activity_log SET status = ?2, ended_at = ?3, result = coalesce(?4, result) WHERE life_id = ?1",
+            params![id, log_status(next), now, result],
         )?;
         if !forced && !engine {
             add_leftover(conn, *world, *id, "closed")?;

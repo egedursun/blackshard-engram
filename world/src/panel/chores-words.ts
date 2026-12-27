@@ -21,6 +21,7 @@ export const CHORE_WORDS = {
   choresNone: { tr: "Bekleyen ev işi yok", en: "No chores waiting" },
   choresUpcoming: { tr: "Sırası yaklaşanlar", en: "Coming up" },
   choreStage: { tr: "Birikme {n}/3", en: "Build-up {n} of 3" },
+  chorePart: { tr: "Yarım kaldı · %{n}", en: "Left unfinished · {n}%" },
   choreWaitedNow: { tr: "az önce", en: "just now" },
   choreWaitedMinute: { tr: "1 dakikadır", en: "1 minute" },
   choreWaitedMinutes: { tr: "{n} dakikadır", en: "{n} minutes" },

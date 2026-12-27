@@ -612,6 +612,9 @@ pub struct ChoreView {
     pub chore: String,
     pub since: i64,
     pub stages: Vec<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub done: Option<u8>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, TS)]
