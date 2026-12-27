@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 58] = [
+const PASTIMES: [(&str, &str, u64); 62] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -82,9 +82,15 @@ const PASTIMES: [(&str, &str, u64); 58] = [
     ("table_tennis", "ping_pong_table", 600),
     ("arcade", "arcade_cabinet", 600),
     ("pinball", "pinball_machine", 600),
+    ("film", "cinema_seat", 120),
+    ("series", "cinema_seat", 120),
+    ("documentary", "cinema_seat", 120),
+    ("popcorn", "popcorn_machine", 60),
 ];
 
 const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
+
+const BY_VIEW: [&str; 3] = ["film", "series", "documentary"];
 
 const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
     ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),
@@ -244,13 +250,13 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
         assert!(life::is_leisure(kind), "{kind}");
         assert!(house().copies_of(item).next().is_some(), "{kind}: {item} is in the layout");
     }
-    for kind in MANY {
+    for kind in MANY.iter().chain(BY_VIEW.iter()) {
         let item = life::item_of(kind, None).unwrap();
         assert!(house().copies_of(item).count() > 1, "{kind} has more than one copy");
     }
     let single: Vec<&str> = PASTIMES
         .iter()
-        .filter(|(k, i, _)| !MANY.contains(k) && house().copies_of(i).count() > 1)
+        .filter(|(k, i, _)| !MANY.contains(k) && !BY_VIEW.contains(k) && house().copies_of(i).count() > 1)
         .map(|(k, _, _)| *k)
         .collect();
     assert!(single.is_empty(), "only the listed pastimes have several copies: {single:?}");
@@ -328,7 +334,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect();
     assert_eq!(
         bare,
-        ["bowling", "hobi", "okculuk", "sera", "sinema", "spa"],
+        ["bowling", "hobi", "okculuk", "sera", "spa"],
         "only the rooms still waiting for their items have no stand point"
     );
     for kind in kinds {
