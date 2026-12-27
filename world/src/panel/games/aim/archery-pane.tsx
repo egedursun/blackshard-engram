@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FastForward } from "lucide-react";
 import type { ArcheryView, ArrowView, GameView } from "../../../protocol";
 import { lookFor } from "../../../character/outfit";
 import { character } from "../../../settings/character";
@@ -10,7 +9,8 @@ import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
 import { createArcheryScene, type ArcheryScene, type BowFrame, type Season, type Tone } from "./archery-scene";
-import { FirstHint, Meter, useFirstHint } from "./hint";
+import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
+import { useCharge } from "../skill3d/charge";
 import { bowRoutine, ease, hashOf, stepAt, type Routine } from "./routine";
 import { AIM_BUDGET, BOW_INPUT, BOW_SCENE, BOW_SWAY, RESULT_MS, ROUTINE, WIND_STEP } from "./rules";
 import { publishPlaying } from "../skill3d/playing";
@@ -96,7 +96,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const total = shots.length;
   const [shown, setShown] = useState(total);
   const [marks, setMarks] = useState<Impact[]>([]);
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ text: string; tone: "mine" | "theirs" | "plain" } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
   const [active, setActive] = useState<"owner" | "engram" | null>(null);
@@ -108,8 +108,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const input = useRef<Input>({ ...FRESH, target: [0, 0], aim: [0, 0], sentTo: [0, 0] });
   const scene = useRef<ArcheryScene | null>(null);
   const receivedAt = useRef(performance.now());
-  const meterFill = useRef<HTMLElement | null>(null);
-  const meterZone = useRef<HTMLElement | null>(null);
+  const meter = usePowerMeter([BOW_INPUT.full, 1]);
   const ring = useRef<HTMLElement | null>(null);
   const windText = useRef<HTMLElement | null>(null);
   const liveText = useRef<HTMLParagraphElement | null>(null);
@@ -198,7 +197,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     if (!shot.off && set) {
       const after = shots.slice(0, shownRef.current).filter((s) => !s.off && s.set === shot.set);
       if (after.length === view.arrows * 2 && set.points) {
-        setBanner(set.points[0] > set.points[1] ? w.setWon : set.points[0] < set.points[1] ? fillIn(w.setLost, { name }) : w.setTied);
+        setBanner(set.points[0] > set.points[1] ? { text: w.setWon, tone: "mine" } : set.points[0] < set.points[1] ? { text: fillIn(w.setLost, { name }), tone: "theirs" } : { text: w.setTied, tone: "plain" });
         later(RESULT_MS.card, () => setBanner(null));
       }
     }
@@ -338,11 +337,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
         f.fov = BOW_INPUT.aimFov + (BOW_INPUT.drawFov - BOW_INPUT.aimFov) * inp.draw;
         f.aim = [inp.aim[0] + sx * inp.draw, inp.aim[1] + sy * inp.draw];
         f.nocked = true;
-        if (meterFill.current) meterFill.current.style.width = `${(inp.draw * 100).toFixed(1)}%`;
-        if (meterZone.current) {
-          const zone = inp.draw >= BOW_INPUT.full ? "sweet" : inp.draw >= BOW_INPUT.letDown ? "high" : "low";
-          if (meterZone.current.dataset.zone !== zone) meterZone.current.dataset.zone = zone;
-        }
+        meter.set(inp.draw, undefined, hold > BOW_SWAY.steady ? "high" : undefined);
         if (ring.current) ring.current.style.width = `${Math.round(Math.min(64, 14 + 10 * amp * Math.max(0.3, inp.draw)))}px`;
         paint(s, f);
         return true;
@@ -429,10 +424,10 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
 
   const canShoot = () => yourTurn && !playing.current && !queue.current.length && input.current.phase === "idle" && !busy;
 
-  const startDraw = () => {
+  const startDraw = (now: number) => {
     const inp = input.current;
     inp.phase = "draw";
-    inp.pressedAt = performance.now();
+    inp.pressedAt = now;
     inp.fullAt = 0;
     inp.draw = 0;
     cue("draw", { gain: 0.5 });
@@ -447,16 +442,16 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     inp.phase = "idle";
     inp.draw = 0;
     inp.fullAt = 0;
+    meter.set(0);
     setDrawing(false);
     setNote(w.letDown);
     later(1200, () => setNote(null));
     wake();
   };
 
-  const loose = () => {
+  const loose = (now: number) => {
     const inp = input.current;
     if (inp.phase !== "draw") return;
-    const now = performance.now();
     inp.draw = Math.max(inp.draw, drawAt((now - inp.pressedAt) / 1000));
     if (inp.draw < BOW_INPUT.letDown) {
       letDown();
@@ -474,6 +469,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     inp.sentPower = power;
     inp.draw = 0;
     inp.fullAt = 0;
+    meter.set(0);
     setDrawing(false);
     if (power < 1) {
       setNote(w.weak);
@@ -487,6 +483,8 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     });
   };
 
+  const charge = useCharge({ canStart: canShoot, onStart: startDraw, onRelease: loose, onCancel: letDown });
+
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const inp = input.current;
     inp.px = e.clientX;
@@ -496,17 +494,11 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   };
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button === 2) {
-      letDown();
-      return;
-    }
-    if (!canShoot()) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
     const inp = input.current;
     inp.px = e.clientX;
     inp.py = e.clientY;
     inp.has = true;
-    startDraw();
+    if (charge.pointerDown(e) && e.button === 0) e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
@@ -527,21 +519,11 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
       wake();
       return;
     }
-    if (e.key === "Escape") {
-      letDown();
-      return;
-    }
-    if (e.key === " " && !e.repeat && canShoot()) {
-      e.preventDefault();
-      startDraw();
-    }
+    charge.keyDown(e);
   };
 
   const onKeyUp = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (e.key === " ") {
-      e.preventDefault();
-      loose();
-    }
+    charge.keyUp(e);
   };
 
   const replay = () => {
@@ -575,8 +557,8 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
           className={cn("block h-[360px] w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring", aiming && "cursor-none")}
           onPointerMove={onMove}
           onPointerDown={onDown}
-          onPointerUp={loose}
-          onPointerCancel={letDown}
+          onPointerUp={() => charge.release()}
+          onPointerCancel={() => charge.cancel()}
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
@@ -608,13 +590,9 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
           </div>
         )}
         <ImpactLayer marks={marks} slots={impacts.slots} />
-        {banner && <div data-banner className="pointer-events-none absolute inset-x-10 top-1/3 bg-black/75 px-4 py-2.5 text-center text-lg font-extrabold text-white ring-1 ring-white/20">{banner}</div>}
+        {banner && <Callout text={banner.text} tone={banner.tone} big at="top-1/3" />}
         {note && <div className="pointer-events-none absolute inset-x-0 top-1/2 mt-8 flex justify-center"><span className={cn(CHIP, "text-warning")}>{note}</span></div>}
-        {aiming && <Meter label={w.draw} sweet={[BOW_INPUT.full, 1]} fill={(el) => {
-              meterFill.current = el;
-            }} zone={(el) => {
-              meterZone.current = el;
-            }} />}
+        {aiming && <PowerMeter kind="archery" sweet={[BOW_INPUT.full, 1]} meter={meter} live />}
         <div data-set-arrows className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-center gap-3">
           {(["owner", "engram"] as const).map((who) => (
             <span key={who} className="flex items-center gap-1">
@@ -638,23 +616,8 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
             <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
           </div>
         )}
-        {watching && (
-          <Button size="sm" variant="secondary" className="absolute right-2.5 bottom-12" onClick={skip} aria-label={fillIn(w.skipLabel, { name })} data-action="skip">
-            <FastForward aria-hidden="true" />
-            {w.skip}
-          </Button>
-        )}
-        {aiming && !drawing && hint.open && (
-          <FirstHint
-            w={w}
-            onDone={hint.done}
-            rows={[
-              { title: w.hintAim, how: w.hintAimHow, key: "← →", icon: "move" },
-              { title: w.hintDraw, how: w.hintDrawHow, key: "Space", icon: "hold" },
-              { title: w.hintLoose, how: w.hintLooseHow, key: "Space", icon: "release" },
-            ]}
-          />
-        )}
+        {watching && <SkipButton onSkip={skip} label={fillIn(w.skipLabel, { name })} />}
+        {aiming && !drawing && hint.open && <HintCard kind="archery" onDone={hint.done} />}
         <p ref={liveText} aria-live="polite" className="sr-only" />
       </div>
       {over && winner && <p data-result-detail className="text-xs text-muted-foreground">{fillIn(winner === "owner" ? w.wonMatch : w.lostMatch, { name, a: Math.max(card.points[0], card.points[1]), b: Math.min(card.points[0], card.points[1]) })}</p>}

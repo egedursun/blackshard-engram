@@ -9,7 +9,9 @@ import { cn } from "../../../ui/utils";
 import { POOL_TONES, TONES } from "../../../scene/theme";
 import { ballTone } from "../../../scene/pool-canvas";
 import { octagon } from "../skill3d/outline";
-import { Callout, Chip, Coach, Meter, SkipButton, fillMeter, useHint, type Tone } from "../skill3d/hud";
+import { Chip, type Tone } from "../skill3d/hud";
+import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
+import { useCharge } from "../skill3d/charge";
 import { publishPlaying } from "../skill3d/playing";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
@@ -168,8 +170,7 @@ export default function PoolPane({ game, view, name }: Props) {
   const from = useRef(0);
   const grab = useRef<{ x: number; y: number } | null | false>(false);
   const topAim = useRef(false);
-  const charge = useRef<{ at: number; raf: number } | null>(null);
-  const rail = useRef<SVGRectElement>(null);
+  const holding = useRef<number | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [phase, setPhase] = useState<Phase["kind"]>("idle");
   const [spin, setSpin] = useState({ x: 0, y: 0 });
@@ -180,10 +181,10 @@ export default function PoolPane({ game, view, name }: Props) {
   const [board, setBoard] = useState<PoolView>(view);
   const [toast, setToast] = useState<Toast | null>(null);
   const [waiting, setWaiting] = useState(false);
-  const [seen, saw] = useHint("pool");
+  const hint = useFirstHint("pool");
+  const meter = usePowerMeter(POWER.sweet);
   const rolling = useRef(false);
   const pad = useRef<HTMLDivElement>(null);
-  const readout = useRef<HTMLSpanElement>(null);
   useEffect(() => pad.current?.focus({ preventScroll: true }), []);
   const ready = game.status === "playing" || (game.status as string) === "ready";
   const mine = game.turn === "owner" && ready && phase === "idle" && !game.outcome && !waiting;
@@ -208,7 +209,7 @@ export default function PoolPane({ game, view, name }: Props) {
     };
   });
 
-  const setRail = (draw: number) => fillMeter(rail.current, powerOf(draw), readout.current);
+  const setRail = (draw: number) => meter.set(powerOf(draw));
 
   const cursor = (c: string) => pad.current?.setAttribute("data-cursor", c);
 
@@ -250,7 +251,7 @@ export default function PoolPane({ game, view, name }: Props) {
   useEffect(
     () => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
-      if (charge.current) cancelAnimationFrame(charge.current.raf);
+      if (holding.current !== null) cancelAnimationFrame(holding.current);
       publishPlaying(null);
     },
     [],
@@ -299,7 +300,7 @@ export default function PoolPane({ game, view, name }: Props) {
     setRail(0);
     setDrawing(false);
     setWaiting(true);
-    saw();
+    hint.done();
     void store
       .shoot({
         x: aim.current,
@@ -323,10 +324,49 @@ export default function PoolPane({ game, view, name }: Props) {
     return { nx: ((e.clientX - r.left) / r.width) * 2 - 1, ny: -(((e.clientY - r.top) / r.height) * 2 - 1) };
   };
 
+  const stopHold = () => {
+    if (holding.current !== null) cancelAnimationFrame(holding.current);
+    holding.current = null;
+  };
+
+  const charge = useCharge({
+    canStart: () => mine && !busy,
+    onStart: (at) => {
+      setDrawing(true);
+      const run = () => {
+        const s = scene.current;
+        if (!s || !charge.active()) return;
+        const d = keyDraw(charge.held(performance.now()));
+        s.draw = d;
+        setRail(d);
+        s.refresh();
+        holding.current = requestAnimationFrame(run);
+      };
+      void at;
+      holding.current = requestAnimationFrame(run);
+    },
+    onRelease: (_now, held) => {
+      stopHold();
+      const p = powerOf(keyDraw(held));
+      if (p >= POWER.min) shoot(p);
+      else cancelStroke();
+    },
+    onCancel: () => {
+      stopHold();
+      const s = scene.current;
+      if (s) {
+        s.draw = 0;
+        s.refresh();
+      }
+      setRail(0);
+      setDrawing(false);
+    },
+  });
+
   const cancelStroke = () => {
     drag.current.end();
-    if (charge.current) cancelAnimationFrame(charge.current.raf);
-    charge.current = null;
+    charge.cancel();
+    stopHold();
     const s = scene.current;
     if (s) {
       s.draw = 0;
@@ -359,7 +399,9 @@ export default function PoolPane({ game, view, name }: Props) {
     }
     if (mode === "top" && !(hand && s.nearCue(nx, ny))) {
       topAim.current = true;
-      pointTo(nx, ny);
+      from.current = aim.current;
+      drag.current.start(e.clientX, e.clientY, "hold");
+      charge.start();
       return;
     }
     const region = s.regionAt(nx, ny, hand);
@@ -369,7 +411,8 @@ export default function PoolPane({ game, view, name }: Props) {
       return;
     }
     from.current = aim.current;
-    drag.current.start(e.clientX, e.clientY, region === "pull" ? "pick" : "aim");
+    drag.current.start(e.clientX, e.clientY, region === "pull" ? "pick" : "hold");
+    charge.start();
     cursor(region === "pull" ? "pull" : "aiming");
   };
 
@@ -393,7 +436,7 @@ export default function PoolPane({ game, view, name }: Props) {
       grab.current = false;
       if (p) setPlace(p);
     }
-    if (drag.current.active || charge.current) cancelStroke();
+    if (drag.current.active || charge.active()) cancelStroke();
   };
 
   const hover = (e: PointerEvent<HTMLDivElement>) => {
@@ -434,12 +477,14 @@ export default function PoolPane({ game, view, name }: Props) {
       }
       return;
     }
+    const st = drag.current.move(e.clientX, e.clientY);
+    const settled = st && st.mode !== "pick" && st.mode !== "hold";
+    if (settled && charge.active()) charge.cancel();
     if (topAim.current) {
-      pointTo(norm(e).nx, norm(e).ny);
+      if (settled) pointTo(norm(e).nx, norm(e).ny);
       return;
     }
-    const st = drag.current.move(e.clientX, e.clientY);
-    if (!st) return;
+    if (!st || !settled) return;
     if (st.mode === "aim") {
       cursor("aiming");
       aimTo(from.current - st.dx * (e.shiftKey ? AIM.fine : AIM.drag));
@@ -456,6 +501,12 @@ export default function PoolPane({ game, view, name }: Props) {
 
   const onUp = (e: PointerEvent<HTMLDivElement>) => {
     topAim.current = false;
+    if (charge.active()) {
+      drag.current.end();
+      charge.release();
+      hover(e);
+      return;
+    }
     if (grab.current !== false) {
       const p = grab.current;
       grab.current = false;
@@ -505,31 +556,12 @@ export default function PoolPane({ game, view, name }: Props) {
       const c = k.toLowerCase();
       setSpin((s) => clampSpin({ x: s.x + (c === "d" ? AIM.spinStep : c === "a" ? -AIM.spinStep : 0), y: s.y + (c === "w" ? AIM.spinStep : c === "s" ? -AIM.spinStep : 0) }));
     } else if (/^[1-6]$/.test(k) && calling) setCalled(Number(k));
-    else if (k === "Escape") cancelStroke();
-    else if (k === " " && !e.repeat && charge.current === null) {
-      e.preventDefault();
-      const at = performance.now();
-      setDrawing(true);
-      const run = () => {
-        const c = charge.current;
-        const s = scene.current;
-        if (!c || !s) return;
-        const d = keyDraw((performance.now() - c.at) / 1000);
-        s.draw = d;
-        setRail(d);
-        s.refresh();
-        c.raf = requestAnimationFrame(run);
-      };
-      charge.current = { at, raf: requestAnimationFrame(run) };
-    } else if (k === " ") e.preventDefault();
+    else if (k === "Escape" && !charge.active()) cancelStroke();
+    else charge.keyDown(e);
   };
 
   const onKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== " " || charge.current === null) return;
-    const c = charge.current;
-    cancelAnimationFrame(c.raf);
-    charge.current = null;
-    shoot(powerOf(keyDraw((performance.now() - c.at) / 1000)));
+    charge.keyUp(e);
   };
 
   const onWheel = (e: WheelEvent<HTMLDivElement>) => {
@@ -600,7 +632,6 @@ export default function PoolPane({ game, view, name }: Props) {
         <canvas ref={canvas} className="block h-full w-full" />
         <div className="absolute top-2 left-2 flex flex-col items-start gap-1">{chip}</div>
         <div className="absolute top-2 right-2 flex gap-1">
-          {phase !== "idle" && <SkipButton label={w.skip} onSkip={skip} />}
           <span className="inline-flex overflow-hidden rounded-lg bg-black/60 ring-1 ring-white/10">
             <Button variant="ghost" size="icon-sm" aria-label={w.view3d} title={`${w.view3d} (T)`} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "behind" && "bg-white/15")}>
               <Eye className="size-3.5" />
@@ -614,11 +645,10 @@ export default function PoolPane({ game, view, name }: Props) {
           </Button>
         </div>
         {phase === "idle" && mine && <SpinPicker x={spin.x} y={spin.y} live={!drawing} w={w} onSet={(x, y) => setSpin(clampSpin({ x, y }))} />}
-        {(mine || waiting) && phase === "idle" && <Meter data="power" label={w.power} fill={rail} readout={readout} zone={[POWER.warn, 1]} zoneTone="warn" live={mine} onDown={onRail} />}
+        {(mine || waiting) && phase === "idle" && <PowerMeter kind="pool" sweet={POWER.sweet} meter={meter} live={mine} onDown={onRail} />}
+        {phase !== "idle" && <SkipButton onSkip={skip} label={w.skip} />}
         {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} />}
-        {mine && !seen && !drawing && <Coach tips={[...(hand ? [{ icon: "move" as const, label: w.coachHand }] : []), { icon: "drag", label: w.coachAim }]} />}
-        {mine && !seen && !drawing && mode === "behind" && <Coach tips={[{ icon: "pull", label: w.coachPull }]} at="bottom-24" />}
-        {mine && !seen && !drawing && mode === "top" && <Coach tips={[{ icon: "pull", label: w.coachRail }]} at="bottom-24" />}
+        {mine && hint.open && !drawing && <HintCard kind="pool" onDone={hint.done} />}
       </div>
       <Groups view={board} w={w} name={name} turn={turn} />
       {board.last && phase === "idle" && (

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { FastForward } from "lucide-react";
 import type { DartView, DartsView, GameView } from "../../../protocol";
 import { lookFor } from "../../../character/outfit";
 import { character } from "../../../settings/character";
@@ -11,7 +10,8 @@ import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
 import { checkout } from "./checkout";
 import { createDartsScene, type DartsFrame, type DartsScene, type Tone } from "./darts-scene";
-import { FirstHint, Meter, useFirstHint } from "./hint";
+import { Callout, HintCard, PowerMeter, SkipButton, useFirstHint, usePowerMeter } from "../skill3d/controls";
+import { useCharge } from "../skill3d/charge";
 import { dartsRoutine, ease, followRoutine, hashOf, stepAt, type Routine } from "./routine";
 import { AIM_BUDGET, DART_INPUT, DART_SCENE, DART_SWAY, RESULT_MS, ROUTINE } from "./rules";
 import { cueDart, preloadDarts } from "./sounds";
@@ -106,8 +106,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   const playing = useRef<Play | null>(null);
   const input = useRef<Input>({ ...FRESH, aim: [...FRESH.aim] });
   const scene = useRef<DartsScene | null>(null);
-  const meterFill = useRef<HTMLElement | null>(null);
-  const meterZone = useRef<HTMLElement | null>(null);
+  const meter = usePowerMeter(DART_INPUT.sweet);
   const liveText = useRef<HTMLParagraphElement | null>(null);
   const status = game.status;
   const live = status === "playing" || status === "ready";
@@ -295,11 +294,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
         const v = inp.phase === "charge" ? meterAt(held) : 0;
         f.hand = { from: "aim", to: "cocked", k: inp.phase === "charge" ? Math.min(1, held / 0.25) : 0 };
         f.holding = true;
-        if (meterFill.current) meterFill.current.style.width = `${(v * 100).toFixed(1)}%`;
-        if (meterZone.current) {
-          const zone = inp.phase !== "charge" ? "low" : v >= DART_INPUT.sweet[0] && v <= DART_INPUT.sweet[1] ? "sweet" : v > DART_INPUT.sweet[1] ? "high" : "low";
-          if (meterZone.current.dataset.zone !== zone) meterZone.current.dataset.zone = zone;
-        }
+        meter.set(v);
         paint(s, f);
         return true;
       }
@@ -372,19 +367,17 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
 
   const canThrow = () => yourTurn && !playing.current && !queue.current.length && input.current.phase === "idle" && !busy;
 
-  const startCharge = () => {
+  const startCharge = (now: number) => {
     const inp = input.current;
     inp.phase = "charge";
-    inp.pressedAt = performance.now();
+    inp.pressedAt = now;
     setCharging(true);
     wake();
   };
 
-  const release = () => {
+  const release = (now: number, held: number) => {
     const inp = input.current;
     if (inp.phase !== "charge") return;
-    const now = performance.now();
-    const held = (now - inp.pressedAt) / 1000;
     const power = meterAt(held);
     const [sx, sy] = sway(now / 1000, held);
     const shook = held > DART_SWAY.steady + DART_INPUT.shaky;
@@ -410,8 +403,11 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     const inp = input.current;
     if (inp.phase === "charge") inp.phase = "idle";
     setCharging(false);
+    meter.set(0);
     wake();
   };
+
+  const charge = useCharge({ canStart: canThrow, onStart: startCharge, onRelease: release, onCancel: cancel });
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const inp = input.current;
@@ -422,20 +418,14 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
   };
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button === 2) {
-      cancel();
-      return;
-    }
-    if (!canThrow()) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
     const inp = input.current;
     inp.px = e.clientX;
     inp.py = e.clientY;
     inp.moved = true;
-    startCharge();
+    if (charge.pointerDown(e) && e.button === 0) e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
-  const onUp = () => release();
+  const onUp = () => charge.release();
 
   const onKey = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (e.key === "Enter" && watching) {
@@ -455,21 +445,11 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
       wake();
       return;
     }
-    if (e.key === "Escape") {
-      cancel();
-      return;
-    }
-    if (e.key === " " && !e.repeat && canThrow()) {
-      e.preventDefault();
-      startCharge();
-    }
+    charge.keyDown(e);
   };
 
   const onKeyUp = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (e.key === " ") {
-      e.preventDefault();
-      release();
-    }
+    charge.keyUp(e);
   };
 
   const replay = () => {
@@ -514,7 +494,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
           onPointerMove={onMove}
           onPointerDown={onDown}
           onPointerUp={onUp}
-          onPointerCancel={cancel}
+          onPointerCancel={() => charge.cancel()}
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
@@ -536,22 +516,13 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
           </div>
         )}
         {timing && (
-          <div key={timing.key} data-timing={timing.good ? "good" : "off"} className="pointer-events-none absolute bottom-[5.5rem] left-3">
+          <div key={timing.key} data-timing={timing.good ? "good" : "off"} className="pointer-events-none absolute bottom-12 left-2.5">
             <span className={cn(CHIP, "animate-land-in px-2.5 py-1 text-xs font-semibold motion-reduce:animate-none", timing.good ? "text-success ring-success/60" : "text-warning ring-warning/60")}>{timing.text}</span>
           </div>
         )}
         <ImpactLayer marks={marks} slots={impacts.slots} />
-        {bust && (
-          <div data-bust className="pointer-events-none absolute inset-x-10 top-1/3 bg-black/75 px-4 py-2.5 text-center ring-1 ring-warning/60">
-            <p className="text-xl font-extrabold text-warning">{w.bustTitle}</p>
-            <p className="text-xs text-white/80">{w.bustSub}</p>
-          </div>
-        )}
-        {aiming && <Meter className="left-3 right-[42%]" label={w.power} sweet={DART_INPUT.sweet} fill={(el) => {
-              meterFill.current = el;
-            }} zone={(el) => {
-              meterZone.current = el;
-            }} />}
+        {bust && <Callout text={w.bustTitle} sub={w.bustSub} tone="warn" big at="top-1/3" />}
+        {aiming && <PowerMeter kind="darts" sweet={DART_INPUT.sweet} meter={meter} live />}
         <div data-visit className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
           {[0, 1, 2].map((i) => {
             const h = visitHits[i];
@@ -572,23 +543,8 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
             <span className={cn(CHIP, "text-dart-flight-them")}>{fillIn(w.thinking, { name })}</span>
           </div>
         )}
-        {watching && (
-          <Button size="sm" variant="secondary" className="absolute right-2.5 bottom-12" onClick={skip} aria-label={fillIn(w.skipLabel, { name })} data-action="skip">
-            <FastForward aria-hidden="true" />
-            {w.skip}
-          </Button>
-        )}
-        {aiming && !charging && hint.open && (
-          <FirstHint
-            w={w}
-            onDone={hint.done}
-            rows={[
-              { title: w.hintAim, how: w.hintAimHow, key: "← →", icon: "move" },
-              { title: w.hintCharge, how: w.hintChargeHow, key: "Space", icon: "hold" },
-              { title: w.hintThrow, how: w.hintThrowHow, key: "Space", icon: "release" },
-            ]}
-          />
-        )}
+        {watching && <SkipButton onSkip={skip} label={fillIn(w.skipLabel, { name })} />}
+        {aiming && !charging && hint.open && <HintCard kind="darts" onDone={hint.done} />}
         <p ref={liveText} aria-live="polite" className="sr-only" />
       </div>
       {over && lastVisit && !lastVisit.bust && winner && (

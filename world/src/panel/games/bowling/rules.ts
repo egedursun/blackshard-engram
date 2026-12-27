@@ -104,6 +104,8 @@ export const APPROACH = {
 export const THROW = {
   fill: 1.2,
   over: 0.9,
+  sweet: [0.7, 0.9] as [number, number],
+  lock: 8,
   window: 60,
   msPerOver: 1500,
   speed: [5.4, 8.9] as [number, number],
