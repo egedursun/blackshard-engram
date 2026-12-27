@@ -138,6 +138,7 @@ const choices: Record<string, Record<string, Pair>> = {
   actor: {
     agent: { tr: "Engram", en: "Engram" },
     robot: { tr: "Robot", en: "Robot" },
+    person: { tr: "Sen", en: "You" },
   },
   source: {
     chat: { tr: "Sohbet", en: "Chat" },
@@ -150,6 +151,7 @@ const choices: Record<string, Record<string, Pair>> = {
     game: { tr: "Oyun", en: "Game" },
     helper: { tr: "Robot işi", en: "Robot job" },
     self: { tr: "Kendiliğinden", en: "On its own" },
+    panel: { tr: "Panel", en: "Panel" },
   },
   status: {
     running: { tr: "Sürüyor", en: "Running" },
