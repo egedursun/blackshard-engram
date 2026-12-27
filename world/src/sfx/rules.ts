@@ -47,6 +47,7 @@ export const SFX = {
   jitter: 0.08,
   release: 0.12,
   spanFade: 0.15,
+  loopReach: 10,
 };
 
 const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${base}-${i + 1}`);
@@ -105,10 +106,10 @@ export const GAME_SOUNDS = {
   cache: 64,
 };
 
-export const ITEM_BEDS: Record<string, { sound: string; gain: number }> = {
-  aquarium: { sound: "aquarium-loop", gain: 0.22 },
-  water_wall: { sound: "fountain-loop", gain: 0.3 },
-  fridge: { sound: "fridge-hum", gain: 0.12 },
+export const ITEM_BEDS: Record<string, { sound: string; gain: number; reach: number }> = {
+  aquarium: { sound: "aquarium-loop", gain: 0.22, reach: 6 },
+  water_wall: { sound: "fountain-loop", gain: 0.3, reach: 7 },
+  fridge: { sound: "fridge-hum", gain: 0.12, reach: 4 },
 };
 
 export const HOUSE_HUM = { sound: "house-hum", gain: 0.1 };
@@ -141,6 +142,7 @@ export const OUTDOOR = {
     night: { sound: "crickets-night", gain: 0.18 },
   } as Record<DayPart, { sound: string; gain: number }>,
   fade: 4,
+  reach: 12,
 };
 
 const sitSoft = once("cushion-sit", "enter", 1.4, 0.4);
@@ -396,7 +398,7 @@ export const SHIFT_MAX = 6;
 
 export const CHORD = { minorRoots: [2, 4, 9], minor: [0, 3, 7], major: [0, 4, 7], octave: 12 };
 
-export const WATCH = { still: 0.0008, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 } };
+export const WATCH = { still: 0.0008, full: 2, span: 0.5, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 } };
 
 export const ITEM_CUES: Record<string, Cue[]> = {
   orb_cabinet: [holo, beeps],

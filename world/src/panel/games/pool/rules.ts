@@ -120,6 +120,12 @@ export const ROUTINE = { orbit: [0.3, 0.5], settle: [0.1, 0.18], sweep: [0.22, 0
 
 export const PACE = { thrust: 0.09, thrustM: 0.02, cueHold: 0.35, beat: 0.45, skip: 5, flash: 0.7, overviewRate: 3.2, aimRate: 7, toast: 1700, tailSpeed: 0.3, tailRate: 3 };
 
+export const CONTACT = { full: 2, floor: 0.12 };
+
+export function contactGain(speed: number): number {
+  return Math.min(1, CONTACT.floor + Math.sqrt(Math.max(0, speed) / CONTACT.full));
+}
+
 export const SOUNDS: Record<string, string[]> = {
   strike: ["pool-strike-1", "pool-strike-2"],
   clack: ["pool-clack"],

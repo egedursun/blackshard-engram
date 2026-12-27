@@ -81,6 +81,30 @@ pub struct Event {
     pub speed: f32,
 }
 
+pub fn audible(events: &[Event]) -> Vec<&Event> {
+    let mut last: Vec<(Hit, u8, u8, f32)> = Vec::new();
+    let mut out = Vec::new();
+    for e in events {
+        let contact = matches!(e.hit, Hit::Ball | Hit::Rail);
+        if contact && (e.speed as f64) < CLICK_MPS {
+            continue;
+        }
+        if contact {
+            let key = (e.hit, e.a, e.b);
+            if let Some(seen) = last.iter_mut().find(|(h, a, b, _)| (*h, *a, *b) == key) {
+                if ((e.t - seen.3) as f64) <= CLICK_GAP_S {
+                    continue;
+                }
+                seen.3 = e.t;
+            } else {
+                last.push((e.hit, e.a, e.b, e.t));
+            }
+        }
+        out.push(e);
+    }
+    out
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Shot {
     pub frames: Vec<Vec<(usize, f32, f32)>>,
@@ -357,6 +381,7 @@ pub fn simulate(balls: &mut [Ball; BALLS], strike: Strike) -> Shot {
     let mut t = 0.0;
     let mut next_frame = FRAME_S;
     let mut last_rail = [-1.0f64; BALLS];
+    let mut rail_click = [-1.0f64; BALLS];
     let mut last_pair = vec![-1.0f64; BALLS * BALLS];
     while t < MAX_S {
         let mut moving = false;
@@ -405,13 +430,16 @@ pub fn simulate(balls: &mut [Ball; BALLS], strike: Strike) -> Shot {
                     if shot.first.is_some() {
                         shot.rail_after_contact = true;
                     }
-                    shot.events.push(Event {
-                        t: t as f32,
-                        hit: Hit::Rail,
-                        a: i as u8,
-                        b: 0,
-                        speed: vn as f32,
-                    });
+                    if vn >= CLICK_MPS && t - rail_click[i] > CLICK_GAP_S {
+                        rail_click[i] = t;
+                        shot.events.push(Event {
+                            t: t as f32,
+                            hit: Hit::Rail,
+                            a: i as u8,
+                            b: 0,
+                            speed: vn as f32,
+                        });
+                    }
                 }
             }
             if balls[i].x < -0.2 || balls[i].x > W_M + 0.2 || balls[i].y < -0.2 || balls[i].y > H_M + 0.2 {
@@ -443,7 +471,7 @@ pub fn simulate(balls: &mut [Ball; BALLS], strike: Strike) -> Shot {
                     if shot.first.is_none() && (i == CUE || j == CUE) {
                         shot.first = Some(if i == CUE { j } else { i });
                     }
-                    if t - last_pair[i * BALLS + j] > 0.02 {
+                    if vn >= CLICK_MPS && t - last_pair[i * BALLS + j] > CLICK_GAP_S {
                         last_pair[i * BALLS + j] = t;
                         shot.events.push(Event {
                             t: t as f32,
@@ -489,6 +517,60 @@ mod tests {
             side,
             top,
         }
+    }
+
+    fn contacts(shot: &Shot) -> Vec<&Event> {
+        shot.events.iter().filter(|e| matches!(e.hit, Hit::Ball | Hit::Rail)).collect()
+    }
+
+    fn no_quick_repeats(events: &[&Event]) {
+        for (k, e) in events.iter().enumerate() {
+            assert!((e.speed as f64) >= CLICK_MPS, "a contact under the click speed made a sound: {e:?}");
+            for later in &events[k + 1..] {
+                if (later.hit, later.a, later.b) == (e.hit, e.a, e.b) {
+                    assert!((later.t - e.t) as f64 > CLICK_GAP_S, "the same contact clicked twice in {} s", later.t - e.t);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn one_collision_makes_one_contact_sound_and_a_slow_roll_into_a_resting_cluster_does_not_crackle() {
+        let mut b = table(&[(0, 0.5, 0.56), (1, 1.0, 0.56)]);
+        let shot = simulate(&mut b, hit(0.0, 0.3, 0.0, 0.0));
+        let balls: Vec<_> = contacts(&shot).into_iter().filter(|e| e.hit == Hit::Ball).collect();
+        let first = balls.first().map(|e| e.t).unwrap();
+        let near: Vec<_> = balls.iter().filter(|e| e.t < first + 0.3).collect();
+        assert_eq!(near.len(), 1, "{balls:?}");
+        let d = 2.0 * BALL_M + 0.0002;
+        let mut c = table(&[
+            (0, 0.6, 0.56),
+            (1, 1.2, 0.56),
+            (2, 1.2 + d, 0.56),
+            (3, 1.2 + d / 2.0, 0.56 + d * 0.866),
+            (4, 1.2 + d / 2.0, 0.56 - d * 0.866),
+        ]);
+        let soft = simulate(&mut c, hit(0.0, 0.02, 0.0, 0.0));
+        let all = contacts(&soft);
+        no_quick_repeats(&all);
+        assert!(all.len() <= 6, "a soft nudge into a cluster made {} contact sounds", all.len());
+        let mut r = crate::minigames::pool::rack();
+        let broke = simulate(&mut r, hit(0.0, 0.95, 0.0, 0.0));
+        no_quick_repeats(&contacts(&broke));
+    }
+
+    #[test]
+    fn stored_shots_with_contact_chatter_are_thinned_to_one_audible_sound_per_impact() {
+        let e = |t: f32, hit: Hit, a: u8, b: u8, speed: f32| Event { t, hit, a, b, speed };
+        let mut noisy = vec![e(0.0, Hit::Cue, 0, 0, 2.0), e(0.5, Hit::Ball, 0, 1, 1.2)];
+        for k in 0..40 {
+            noisy.push(e(0.52 + k as f32 * 0.021, Hit::Ball, 1, 2, 0.01));
+        }
+        noisy.push(e(0.55, Hit::Ball, 0, 1, 0.4));
+        noisy.push(e(1.4, Hit::Rail, 1, 0, 0.8));
+        noisy.push(e(2.0, Hit::Pocket, 1, 3, 0.5));
+        let kept: Vec<(Hit, f32)> = audible(&noisy).into_iter().map(|e| (e.hit, e.t)).collect();
+        assert_eq!(kept, vec![(Hit::Cue, 0.0), (Hit::Ball, 0.5), (Hit::Rail, 1.4), (Hit::Pocket, 2.0)]);
     }
 
     #[test]

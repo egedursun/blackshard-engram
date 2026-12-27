@@ -1,5 +1,6 @@
 import type { AudioEngine, Source } from "../audio/engine";
-import type { Point } from "../audio/mix";
+import { hearingDistance, type Point } from "../audio/mix";
+import { REACH } from "../audio/rules";
 import { animations } from "../anim/animations";
 import { EXTRA_IDS } from "../anim/ekb";
 import { house, inside } from "../house";
@@ -75,6 +76,11 @@ export function surfaceAt(x: number, y: number): "wood" | "tile" | "carpet" {
   return SURFACE[kind];
 }
 
+function outside(): Point {
+  const terrace = house.rooms[OUTDOOR.room];
+  return { x: terrace.x + terrace.w / 2, z: terrace.y + terrace.h / 2 };
+}
+
 function centre(box: [number, number, number, number]): Point {
   return { x: (box[0] + box[2]) / 2, z: (box[1] + box[3]) / 2 };
 }
@@ -102,6 +108,7 @@ export class Loop {
     readonly base: number,
     private readonly fade: number,
     duck: number,
+    private readonly reach?: number,
   ) {
     this.level = base * duck;
     const buffer = player.bank.ready(sound);
@@ -139,7 +146,7 @@ export class Loop {
   }
 
   private begin(buffer: AudioBuffer): void {
-    const made = this.player.start(this.sound, buffer, this.at, true);
+    const made = this.player.start(this.sound, buffer, this.at, true, undefined, this.reach);
     if (!made) return;
     this.source = made.source;
     this.node = made.node;
@@ -190,15 +197,15 @@ export class Player {
     this.later(() => l.stop(SFX.spanFade), seconds * 1000);
   }
 
-  loop(sound: string, at: Point | null, base: number, fade: number, duck = 1): Loop {
-    return new Loop(this, sound, at, base, fade, duck);
+  loop(sound: string, at: Point | null, base: number, fade: number, duck = 1, reach?: number): Loop {
+    return new Loop(this, sound, at, base, fade, duck, at ? (reach ?? SFX.loopReach) : undefined);
   }
 
-  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean, rate?: number): { source: Source; node: AudioBufferSourceNode } | null {
+  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean, rate?: number, reach?: number): { source: Source; node: AudioBufferSourceNode } | null {
     const meta = soundById(sound);
     const ctx = this.engine.context();
     if (!meta || !ctx) return null;
-    const source = this.engine.source(meta.category, at ? { at } : {});
+    const source = this.engine.source(meta.category, at ? (reach === undefined ? { at } : { at, reach, walled: true }) : {});
     const input = source.input();
     if (!input) {
       source.dispose();
@@ -246,13 +253,20 @@ type Track = {
 
 const PHASES: readonly string[] = ["enter", "loop", "exit"];
 
+type Ranged = { sound: string; at: Point; gain: number; reach: number; fade: number; loop: Loop | null };
+
+export function inReach(listener: Parameters<typeof hearingDistance>[0], r: Pick<Ranged, "at" | "reach">, running: boolean): boolean {
+  return hearingDistance(listener, r.at) < r.reach * (running ? REACH.sleep : REACH.wake);
+}
+
 export class SfxDirector {
   private tracks = new Map<string, Track>();
   private doorWas: number[] = [];
   private doorDir: number[] = [];
   private zone: { room: string | null; loop: Loop | null } = { room: null, loop: null };
   private fixed: Loop[] = [];
-  private part: { part: DayPart; loop: Loop | null };
+  private ranged: Ranged[] = [];
+  private part: { part: DayPart; bed: Ranged | null };
   private duck = 1;
   private started = false;
   private readonly doors = doorInfos();
@@ -263,34 +277,51 @@ export class SfxDirector {
     private readonly player: Player,
     part: DayPart,
   ) {
-    this.part = { part, loop: null };
+    this.part = { part, bed: null };
   }
 
   start(): void {
     if (this.started) return;
     this.started = true;
     this.fixed.push(this.player.loop(HOUSE_HUM.sound, null, HOUSE_HUM.gain, ZONE.fade));
-    const terrace = house.rooms[OUTDOOR.room];
-    const outside: Point = { x: terrace.x + terrace.w / 2, z: terrace.y + terrace.h / 2 };
-    this.fixed.push(this.player.loop(OUTDOOR.air.sound, outside, OUTDOOR.air.gain, ZONE.fade));
+    this.ranged.push({ sound: OUTDOOR.air.sound, at: outside(), gain: OUTDOOR.air.gain, reach: OUTDOOR.reach, fade: ZONE.fade, loop: null });
     for (const item of house.items) {
       const b = ITEM_BEDS[item.item];
-      if (b) this.fixed.push(this.player.loop(b.sound, centre(item.box), b.gain, ZONE.fade));
+      if (b) this.ranged.push({ sound: b.sound, at: centre(item.box), gain: b.gain, reach: b.reach, fade: ZONE.fade, loop: null });
     }
     this.setPart(this.part.part, true);
   }
 
   setPart(part: DayPart, force = false): void {
     if (!force && part === this.part.part) return;
-    this.part.loop?.stop(OUTDOOR.fade);
+    const was = this.part.bed;
+    if (was) {
+      was.loop?.stop(OUTDOOR.fade);
+      this.ranged = this.ranged.filter((r) => r !== was);
+    }
     const p = OUTDOOR.parts[part];
-    const terrace = house.rooms[OUTDOOR.room];
-    this.part = { part, loop: this.player.loop(p.sound, { x: terrace.x + terrace.w / 2, z: terrace.y + terrace.h / 2 }, p.gain, OUTDOOR.fade, this.duck) };
+    const bed: Ranged = { sound: p.sound, at: outside(), gain: p.gain, reach: OUTDOOR.reach, fade: OUTDOOR.fade, loop: null };
+    this.ranged.push(bed);
+    this.part = { part, bed };
+    if (this.started) this.reached();
   }
 
-  view(): { actors: number; beds: string[]; zone: string | null; part: DayPart; duck: number; fixed: string[] } {
+  view(): { actors: number; beds: string[]; zone: string | null; part: DayPart; duck: number; fixed: string[]; ranged: string[] } {
     const beds = [...this.tracks.values()].flatMap((t) => [...t.beds.values(), ...(t.flow ? [t.flow] : [])].map((l) => l.sound));
-    return { actors: this.tracks.size, beds, zone: this.zone.room, part: this.part.part, duck: this.duck, fixed: this.fixed.map((l) => l.sound) };
+    const ranged = this.ranged.filter((r) => r.loop).map((r) => r.sound);
+    return { actors: this.tracks.size, beds, zone: this.zone.room, part: this.part.part, duck: this.duck, fixed: this.fixed.map((l) => l.sound), ranged };
+  }
+
+  private reached(): void {
+    const listener = this.player.engine.listenerAt();
+    for (const r of this.ranged) {
+      const near = inReach(listener, r, r.loop !== null);
+      if (near && !r.loop) r.loop = this.player.loop(r.sound, r.at, r.gain, r.fade, this.duck, r.reach);
+      else if (!near && r.loop) {
+        r.loop.stop(r.fade);
+        r.loop = null;
+      }
+    }
   }
 
   frame(actors: Seen[], doors: number[], now: number): void {
@@ -298,6 +329,7 @@ export class SfxDirector {
     if (!this.started) this.start();
     this.ducking();
     this.zoned();
+    this.reached();
     const here = new Set<string>();
     for (const a of actors) {
       here.add(a.name);
@@ -317,10 +349,11 @@ export class SfxDirector {
     this.tracks.clear();
     for (const l of this.fixed) l.stop(0);
     this.fixed = [];
+    for (const r of this.ranged) r.loop?.stop(0);
+    this.ranged = [];
     this.zone.loop?.stop(0);
     this.zone = { room: null, loop: null };
-    this.part.loop?.stop(0);
-    this.part = { part: this.part.part, loop: null };
+    this.part = { part: this.part.part, bed: null };
     this.started = false;
   }
 
@@ -328,7 +361,7 @@ export class SfxDirector {
     const duck = this.player.engine.playing("voice") ? SFX.voiceDuck : 1;
     if (duck === this.duck) return;
     this.duck = duck;
-    const all = [...this.fixed, this.zone.loop, this.part.loop, ...[...this.tracks.values()].flatMap((t) => [...t.beds.values(), t.flow])];
+    const all = [...this.fixed, ...this.ranged.map((r) => r.loop), this.zone.loop, ...[...this.tracks.values()].flatMap((t) => [...t.beds.values(), t.flow])];
     for (const l of all) l?.duckTo(duck, SFX.duckSeconds);
   }
 

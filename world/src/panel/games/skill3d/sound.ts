@@ -89,7 +89,7 @@ function ready(id: string): { k: Known; engine: AudioEngine; ctx: AudioContext }
 }
 
 function begin(k: Known, engine: AudioEngine, ctx: AudioContext, buf: AudioBuffer, o: CueOptions, loop: boolean): Made | null {
-  const source = engine.source(k.category, {});
+  const source = engine.source(k.category, { flat: true });
   const input = source.input();
   if (!input) {
     source.dispose();

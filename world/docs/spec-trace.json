@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1436",
+     "at": "server/src/protocol.rs:1444",
      "has": "pub fn export"
     }
    ],
@@ -3115,7 +3115,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:994",
+     "at": "server/src/protocol.rs:1002",
      "has": "pub enum ScreenMessage"
     },
     {
@@ -11496,7 +11496,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1042",
+     "at": "server/src/protocol.rs:1050",
      "has": "pub struct LoginRequest"
     },
     {
@@ -12132,7 +12132,7 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:675",
+     "at": "server/src/protocol.rs:683",
      "has": "pub struct Snapshot"
     },
     {
@@ -12240,7 +12240,7 @@
    "text": "Server event animation_stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:437",
+     "at": "server/src/protocol.rs:445",
      "has": "pub struct AnimationStop"
     },
     {
@@ -12268,7 +12268,7 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:454",
+     "at": "server/src/protocol.rs:462",
      "has": "pub struct ItemState"
     },
     {
@@ -12301,7 +12301,7 @@
    "text": "Server event needs.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:604",
+     "at": "server/src/protocol.rs:612",
      "has": "pub struct NeedsView"
     },
     {
@@ -12322,7 +12322,7 @@
    "text": "Server event activity_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:650",
+     "at": "server/src/protocol.rs:658",
      "has": "pub struct ActivityView"
     },
     {
@@ -12349,7 +12349,7 @@
    "text": "Server event robot_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:570",
+     "at": "server/src/protocol.rs:578",
      "has": "pub struct RobotState"
     },
     {
@@ -12383,7 +12383,7 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:581",
+     "at": "server/src/protocol.rs:589",
      "has": "pub enum CapsuleColor"
     },
     {
@@ -12411,7 +12411,7 @@
    "text": "Server event approval, shown by the screen as a waiting-approval warning.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:461",
+     "at": "server/src/protocol.rs:469",
      "has": "pub struct ApprovalView"
     },
     {
@@ -12438,7 +12438,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:944",
+     "at": "server/src/protocol.rs:952",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12465,7 +12465,7 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:871",
+     "at": "server/src/protocol.rs:879",
      "has": "pub struct MessageView"
     },
     {
@@ -12488,7 +12488,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:759",
+     "at": "server/src/protocol.rs:767",
      "has": "pub struct ConversationView"
     },
     {
@@ -12572,7 +12572,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:995",
+     "at": "server/src/protocol.rs:1003",
      "has": "Visibility {"
     },
     {
@@ -12600,7 +12600,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:998",
+     "at": "server/src/protocol.rs:1006",
      "has": "Send {"
     },
     {
@@ -12627,7 +12627,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1010",
+     "at": "server/src/protocol.rs:1018",
      "has": "SendNow {"
     },
     {
@@ -12654,7 +12654,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1022",
+     "at": "server/src/protocol.rs:1030",
      "has": "Stop {"
     },
     {
@@ -12681,7 +12681,7 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1027",
+     "at": "server/src/protocol.rs:1035",
      "has": "ConversationOpen {"
     },
     {
@@ -12708,7 +12708,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:986",
+     "at": "server/src/protocol.rs:994",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -13611,7 +13611,7 @@
      "has": "engine.setMaster(v)"
     },
     {
-     "at": "src/audio/engine.ts:315",
+     "at": "src/audio/engine.ts:321",
      "has": "setMaster(value: number): void {"
     }
    ],
@@ -17107,7 +17107,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:988",
+     "at": "server/src/protocol.rs:996",
      "has": "pub server_time: i64,"
     },
     {
@@ -18344,7 +18344,7 @@
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:988",
+     "at": "server/src/protocol.rs:996",
      "has": "pub server_time: i64,"
     }
    ],

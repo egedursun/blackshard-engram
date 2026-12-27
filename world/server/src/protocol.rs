@@ -390,6 +390,14 @@ pub struct PoolShotStage {
     pub angle_cdeg: i32,
     pub fps: u32,
     pub frames: Vec<Vec<i32>>,
+    pub hits: Vec<PoolHitStage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PoolHitStage {
+    pub t_ms: i32,
+    pub hit: String,
+    pub speed_mms: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

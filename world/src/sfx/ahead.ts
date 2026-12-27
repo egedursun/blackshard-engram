@@ -26,7 +26,7 @@ type Kits = {
   tableFor?: (s: Spot) => unknown;
   poolPlan?: (board: unknown, tb: unknown) => unknown;
   demoPool?: (started: number, cycle: number, tb: unknown) => unknown;
-  ballsNow?: (plan: unknown, now: number, tb: unknown) => { id: number; x: number; z: number }[];
+  contactsBetween?: (plan: unknown, from: number, to: number, tb: unknown) => { t: number; hit: string; speed: number }[];
   gameLoop?: () => number;
 };
 
@@ -218,25 +218,26 @@ const darts: Watcher = (s, fx, past) => {
   return { read, hits };
 };
 
+const contactGain = (base: number, speed: number) => base * Math.min(1, Math.sqrt(Math.max(0, speed) / WATCH.full));
+
 const pool: Watcher = (s, fx, past) => {
   const tb = kits.tableFor!(s);
   const st = fx as ItemFx & { board?: unknown; started?: number };
   const plan = kits.poolPlan!(st.board, tb) ?? (fx.phase === "loop" ? kits.demoPool!(st.started ?? 0, fx.cycle, tb) : null);
   if (!plan) return { read: [], hits: [] };
   const now = (st.started ?? 0) + (fx.phase === "enter" ? fx.t : POOL.enter + fx.cycle * kits.gameLoop!() + fx.t);
-  const read = kits
-    .ballsNow!(plan, now, tb)
-    .slice()
-    .sort((a, b) => a.id - b.id)
-    .map((b) => [b.x, b.z, b.id]);
-  const [prev, before] = past;
-  const at = (rows: number[][] | undefined, id: number) => rows?.find((r) => r[2] === id);
-  const hits = prev && before ? read.flatMap((b) => (moved(b, at(prev, b[2])) && !moved(at(prev, b[2]), at(before, b[2])) ? [b[2] === 0 ? WATCH.cue : WATCH.clack] : [])) : [];
+  const before = past[0]?.[0]?.[0];
+  const read = [[now]];
+  if (before === undefined || now <= before || now - before > WATCH.span) return { read, hits: [] };
+  const hits = kits.contactsBetween!(plan, before, now, tb).flatMap((c) => {
+    const cue = c.hit === "cue" ? WATCH.cue : c.hit === "ball" ? WATCH.clack : null;
+    return cue ? [{ sounds: cue.sounds, gain: contactGain(cue.gain, c.speed) }] : [];
+  });
   return { read, hits };
 };
 
 export function watcherFor(move: string | null): Watcher | null {
   if (move === "darts_game" && kits.gameDarts) return darts;
-  if (move === "pool_game" && kits.tableFor && kits.poolPlan && kits.demoPool && kits.ballsNow && kits.gameLoop) return pool;
+  if (move === "pool_game" && kits.tableFor && kits.poolPlan && kits.demoPool && kits.contactsBetween && kits.gameLoop) return pool;
   return null;
 }
