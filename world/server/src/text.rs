@@ -849,10 +849,29 @@ pub const MUSIC_HEAD: (&str, &str) = (
     "The tracks on the salon's music player and the music room's record player, by genre (track — artist):",
 );
 
-pub const MUSIC_PLACE_HINT: (&str, &str) = (
-    "music için yer: record_shelf ya da muzik müzik odasındaki plak rafı ve pikap, music_player ya da salon salondaki müzik çalar. Verilmezse o an yakın olanı.",
-    "For music, the place: record_shelf or muzik is the music room's record shelf and record player, music_player or salon the salon's music player. Without it, whichever is nearer at the time.",
+pub const PLACE_HINT: (&str, &str) = (
+    "Birden çok yerde yapılan bir etkinliğin yeri, bir eşya ya da bir oda. {places}. Verilmezse o an yakın olanı; burada olmayan bir yer reddedilir.",
+    "Where an activity with more than one place happens, as an item or a room. {places}. Without it, whichever is nearer at the time; a place not listed here is refused.",
 );
+
+pub const PLACE_KIND: (&str, &str) = ("{kind} için {values}", "For {kind}: {values}");
+
+pub fn place_hint(lang: Lang) -> String {
+    let named = |p: &str| match crate::text::here::item_name(p) {
+        Some(n) => lang.pick(n),
+        None => lang.pick(crate::text::here::room(p).name),
+    };
+    let kinds: Vec<String> = crate::life::kinds()
+        .filter_map(|k| {
+            let places = crate::life::places(k.name);
+            (!places.is_empty()).then(|| {
+                let values: Vec<String> = places.iter().map(|p| format!("{p} ({})", named(p))).collect();
+                lang.pick(PLACE_KIND).replace("{kind}", k.name).replace("{values}", &values.join(", "))
+            })
+        })
+        .collect();
+    lang.pick(PLACE_HINT).replace("{places}", &kinds.join(". "))
+}
 
 pub const MUSIC_GENRE_HINT: (&str, &str) = (
     "music için katalogdaki türlerden biri. track da genre da yoksa evren bir parça seçer.",
@@ -1584,7 +1603,8 @@ mod tests {
         all.push(("RECORD_NOUN".into(), RECORD_NOUN.0, RECORD_NOUN.1));
         all.push(("MUSIC_HEAD".into(), MUSIC_HEAD.0, MUSIC_HEAD.1));
         all.push(("MUSIC_GENRE_HINT".into(), MUSIC_GENRE_HINT.0, MUSIC_GENRE_HINT.1));
-        all.push(("MUSIC_PLACE_HINT".into(), MUSIC_PLACE_HINT.0, MUSIC_PLACE_HINT.1));
+        all.push(("PLACE_HINT".into(), PLACE_HINT.0, PLACE_HINT.1));
+        all.push(("PLACE_KIND".into(), PLACE_KIND.0, PLACE_KIND.1));
         for w in [
             MemoryWords::System,
             MemoryWords::Input,
