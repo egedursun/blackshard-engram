@@ -6,6 +6,7 @@ const CORRIDOR = 2.84;
 const WALK = 1.8;
 const NOOK = 1.5;
 const BARE = 3.0;
+const AISLE = 2.0;
 const HOUSE_RATIO = 1.15;
 const ROOM_RATIO = 2.0;
 const DOOR_OUT = 1.0;
@@ -167,6 +168,31 @@ describe("house plan: a corridor between every two rooms", () => {
       const inRoom = i.box[0] >= r.x - EPS && i.box[2] <= r.x + r.w + EPS && i.box[1] >= r.y - EPS && i.box[3] <= r.y + r.h + EPS;
       expect(inRoom, i.id).toBe(true);
     }
+  });
+
+  it("furnishes the bowling alley with no bare floor wider than 3 x 3 m and keeps the game lane's approach clear but for its ball return", () => {
+    const r = house.rooms.bowling;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+    const lane = house.items.find((i) => i.item === "bowling_lane")!;
+    const approach: Box = [lane.box[0], lane.box[3] + 0.12, lane.box[2], r.y + r.h];
+    expect(things.filter((t) => strict(t.box, approach)).map((t) => t.id)).toEqual(["top donus"]);
+    expect(lane.stand[1]).toBeGreaterThan(lane.box[3]);
+  });
+
+  it("furnishes the hobby room with no bare floor wider than 3 x 3 m and keeps its 2 m door-to-door aisle clear", () => {
+    const r = house.rooms.hobi;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+    const doors = house.doors.filter((d) => d.room === "hobi");
+    expect(doors.map((d) => d.side).sort()).toEqual(["alt", "üst"]);
+    const mid = (doors[0].a + doors[0].b) / 2;
+    const aisle: Box = [mid - AISLE / 2, r.y, mid + AISLE / 2, r.y + r.h];
+    expect(things.filter((t) => strict(t.box, aisle)).map((t) => t.id)).toEqual([]);
+    for (const i of house.items.filter((x) => x.room === "hobi")) expect(i.stand[0] < aisle[0] || i.stand[0] > aisle[2], i.id).toBe(true);
+  });
+
+  it("furnishes the music room with no bare floor wider than 3 x 3 m around its rug", () => {
+    const r = house.rooms.muzik;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
   });
 
   it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {

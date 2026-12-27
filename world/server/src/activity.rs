@@ -224,6 +224,7 @@ pub struct LifeDone {
     pub variant: Option<String>,
     pub shown: Option<String>,
     pub book: Option<String>,
+    pub copy: Option<String>,
 }
 
 fn done_of(r: &Row) -> Sql<LifeDone> {
@@ -245,6 +246,7 @@ fn done_of(r: &Row) -> Sql<LifeDone> {
         variant: r.get(10)?,
         shown: r.get(11)?,
         book: r.get(12)?,
+        copy: r.get(13)?,
     })
 }
 
@@ -252,7 +254,7 @@ const DONE_COLUMNS: &str = "l.id, l.type, l.status, l.forced, l.engine, l.starte
 
 pub fn untold(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {DONE_COLUMNS}, NULL, l.variant, l.shown, l.book FROM life_activities l WHERE l.world_id = ?1 AND l.noted_at IS NULL AND l.status IN ('done', 'cut', 'cancelled') ORDER BY coalesce(l.ended_at, l.requested_at), l.id"
+        "SELECT {DONE_COLUMNS}, NULL, l.variant, l.shown, l.book, l.copy FROM life_activities l WHERE l.world_id = ?1 AND l.noted_at IS NULL AND l.status IN ('done', 'cut', 'cancelled') ORDER BY coalesce(l.ended_at, l.requested_at), l.id"
     ))?;
     let rows = stmt.query_map([world_id], done_of)?;
     rows.collect()
@@ -268,7 +270,7 @@ pub fn mark_noted(conn: &Connection, ids: &[i64]) -> Sql<()> {
 
 pub fn leftovers(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {DONE_COLUMNS}, o.reason, l.variant, l.shown, l.book FROM leftovers o JOIN life_activities l ON l.id = o.activity_id WHERE o.world_id = ?1 AND o.told_at IS NULL ORDER BY o.rowid"
+        "SELECT {DONE_COLUMNS}, o.reason, l.variant, l.shown, l.book, l.copy FROM leftovers o JOIN life_activities l ON l.id = o.activity_id WHERE o.world_id = ?1 AND o.told_at IS NULL ORDER BY o.rowid"
     ))?;
     let rows = stmt.query_map([world_id], done_of)?;
     rows.collect()

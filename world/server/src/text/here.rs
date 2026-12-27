@@ -51,7 +51,7 @@ pub const ROOMS: [Room; 22] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 92] = [
+pub const ITEMS: [(&str, &str, &str); 104] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -88,6 +88,15 @@ pub const ITEMS: [(&str, &str, &str); 92] = [
     ("dartboard", "dart tahtası", "dartboard"),
     ("arcade_cabinet", "arcade makinesi", "arcade cabinet"),
     ("pinball_machine", "pinball makinesi", "pinball machine"),
+    ("craft_table", "el işi masası", "craft table"),
+    ("easel", "şövale", "easel"),
+    ("juggling_spot", "hokkabazlık alanı", "juggling spot"),
+    ("meditation_cushion", "meditasyon minderi", "meditation cushion"),
+    ("pottery_wheel", "çömlek çarkı", "pottery wheel"),
+    ("puzzle_table", "yapboz ve blok masası", "jigsaw and block table"),
+    ("train_table", "model tren masası", "model train table"),
+    ("workbench", "maket ve oyma tezgâhı", "modelling and carving bench"),
+    ("yoga_mat", "yoga matı", "yoga mat"),
     ("jump_rope", "ip atlama alanı", "jump rope area"),
     ("kanban", "kanban panosu", "kanban board"),
     ("kitchen_island", "mutfak adası", "kitchen island"),
@@ -99,6 +108,8 @@ pub const ITEMS: [(&str, &str, &str); 92] = [
     ("microfilm", "mikrofilm okuyucu", "microfilm reader"),
     ("mirror", "boy aynası", "full-length mirror"),
     ("music_player", "müzik çalar", "music player"),
+    ("record_shelf", "plak rafı", "record shelf"),
+    ("listening_chair", "dinleme koltuğu", "listening chair"),
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
@@ -144,9 +155,10 @@ pub const ITEMS: [(&str, &str, &str); 92] = [
     ("cinema_seat", "sinema koltuğu", "cinema seat"),
     ("cinema_screen", "sinema perdesi", "cinema screen"),
     ("popcorn_machine", "patlamış mısır makinesi", "popcorn machine"),
+    ("bowling_lane", "bowling pisti", "bowling lane"),
 ];
 
-pub const DOING: [(&str, &str, &str); 86] = [
+pub const DOING: [(&str, &str, &str); 103] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -165,6 +177,11 @@ pub const DOING: [(&str, &str, &str); 86] = [
         "I am playing with the cube puzzle on the coffee table",
     ),
     ("music", "müzik açıp dans ediyorum", "I am dancing to music"),
+    (
+        crate::rules::music::RECORD_MOVE,
+        "müzik odasında pikaba plak koyup dinliyorum",
+        "I am listening to a record in the music room",
+    ),
     ("stargaze", "cam duvardan uzayı izliyorum", "I am watching space through the glass wall"),
     ("plants", "bitki duvarını suluyorum", "I am watering the plant wall"),
     ("handheld", "tekli koltukta oyun oynuyorum", "I am playing a handheld game in the armchair"),
@@ -203,6 +220,7 @@ pub const DOING: [(&str, &str, &str); 86] = [
     ),
     ("darts_game", "dart tahtasında dart oynuyorum", "I am playing darts at the dartboard"),
     ("pool_game", "bilardo masasında bilardo oynuyorum", "I am playing pool at the pool table"),
+    ("bowling_game", "bowling salonunda bowling oynuyorum", "I am bowling in the bowling alley"),
     ("planet", "gezegen maketini çeviriyorum", "I am spinning the planet model"),
     ("gallery", "tablolara bakıyorum", "I am looking at the paintings"),
     ("garden", "iç bahçede oturuyorum", "I am sitting in the indoor garden"),
@@ -261,6 +279,21 @@ pub const DOING: [(&str, &str, &str); 86] = [
     ("table_tennis", "masa tenisi oynuyorum", "I am playing table tennis"),
     ("arcade", "arcade makinesinde oynuyorum", "I am playing on the arcade cabinet"),
     ("pinball", "pinball oynuyorum", "I am playing pinball"),
+    ("knitting", "örgü örüyorum", "I am knitting"),
+    ("sewing", "dikiş dikiyorum", "I am sewing"),
+    ("jewellery", "takı yapıyorum", "I am making jewellery"),
+    ("calligraphy", "kaligrafi yapıyorum", "I am doing calligraphy"),
+    ("origami", "origami katlıyorum", "I am folding origami"),
+    ("pottery", "çarkta çömlek yapıyorum", "I am throwing a pot on the wheel"),
+    ("scale_model", "maket yapıyorum", "I am building a scale model"),
+    ("wood_carving", "ahşap oyuyorum", "I am carving wood"),
+    ("painting", "şövalede resim yapıyorum", "I am painting at the easel"),
+    ("model_train", "model treni çalıştırıyorum", "I am running the model train"),
+    ("jigsaw", "yapboz yapıyorum", "I am doing a jigsaw"),
+    ("block_building", "bloklarla yapı kuruyorum", "I am building with blocks"),
+    ("juggling", "hokkabazlık yapıyorum", "I am juggling"),
+    ("yoga", "yoga yapıyorum", "I am doing yoga"),
+    ("meditation", "meditasyon yapıyorum", "I am meditating"),
     ("film", "sinemada film izliyorum", "I am watching a film in the cinema"),
     ("series", "sinemada dizi izliyorum", "I am watching a series in the cinema"),
     ("documentary", "sinemada belgesel izliyorum", "I am watching a documentary in the cinema"),
@@ -459,10 +492,11 @@ pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
     Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
 }
 
-pub const QUEUED: [(&str, &str, &str); 3] = [
+pub const QUEUED: [(&str, &str, &str); 4] = [
     ("board_game", "masa oyunu", "a board game"),
     ("darts_game", "dart oyunu", "a game of darts"),
     ("pool_game", "bilardo oyunu", "a game of pool"),
+    ("bowling_game", "bowling oyunu", "a game of bowling"),
 ];
 
 pub fn queued_name(kind: &str) -> Option<(&'static str, &'static str)> {

@@ -19,7 +19,7 @@ export type Extra = {
 
 export type Facing = "cardinal" | "exact";
 
-export type Front = "wall" | "stand" | "none" | "north" | "south" | "east" | "west";
+export type Front = "wall" | "stand" | "pose" | "none" | "north" | "south" | "east" | "west";
 
 export type ModelSpec = {
   build: (s: Size) => THREE.Group;

@@ -34,13 +34,13 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her ik
 | Yatak odası | Yatak, kriyo kapsülü, gardırop, ayna, akvaryum, asma koltuk, teleskop ve şarap köşesi |
 | Banyo | Lavabo, duş, tuvalet ve çamaşır makinesi |
 | Spor odası | Koşu bandı, ağırlık sehpası, barfiks demiri, kum torbası ve atlama ipi |
-| Müzik odası | Kuyruklu piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi |
+| Müzik odası | Kuyruklu piyano, arp, gitar, keman ve flüt; nota sehpaları ve gitar amfisi; pikaplı plak rafı, hoparlörler ve iki koltuklu dinleme köşesi; akustik paneller ve soyut posterler |
 | Teras | Cam bir kubbe altında: kül tablası standı, puro koltuğu, semaver, kumda Türk kahvesi ocağı ve dondurma tezgâhı |
 | Bar | Arka bar, beş taburelik tezgâh, oturma köşeleri ve bir müzik kutusu |
 | Oyun odası | Retro bir oyun salonu: konsol, bilardo masası, masa tenisi, langırt, dart tahtası, iki oyun makinesi ve tilt |
 | Sinema odası | Projektörlü 5,2 metrelik geniş perde, üç kademede 24 koltuk, ön sırada şezlonglar ve kırmızı bir patlamış mısır arabası |
-| Hobi odası | Dördüncü sırada, şimdilik boş |
-| Bowling salonu | Güney sırasında, şimdilik boş |
+| Hobi odası | El işi masası, çömlek çarkı, maket ve oyma tezgâhı, şövale, model tren masası, yapboz ve blok masası, hokkabazlık sehpası ve yoga matı, meditasyon minderi, bitkiler ve kâğıt fenerle sakin bir köşe; biten işler sanat duvarında, çömlek rafında, vitrinde, origami sehpasında ve örgü merdiveninde durur |
+| Bowling salonu | Güney sırasında: iki pist, top dönüşü ve rafı, skor ekranları ve oturma köşesi; seninle bowling oynarken engram burada atar |
 | Okçuluk alanı | Güney sırasında, şimdilik boş |
 | Sera | Güney sırasında üçgen çatılı cam sera, şimdilik boş |
 | Spa merkezi | Güney sırasında, şimdilik boş |
@@ -70,7 +70,7 @@ Yedi ihtiyaç, her biri kendi hızında zamanla azalır: açlık (doludan boşa 
 
 Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, en düşük ihtiyaçtan başlayarak. Her hızı ve bu eşiği **Ayarlar › İhtiyaçlar**'da değiştirebilirsin (0 kapatır).
 
-Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersizi ya da bir oyalanmayı hemen keser; su içmek, duş, diş fırçalamak ve tuvalet önce biter. Yarım kalan, bir sonraki uyanmada anılır ve engram ona dönüp dönmeyeceğine kendisi karar verir.
+Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersizi ya da bir oyalanmayı hemen keser; su içmek, duş, diş fırçalamak ve tuvalet önce biter. Yarım kalan, bir sonraki işte (bir mesaj, bir uyanma, bir tetikleyici ya da bir robot raporu) bir kez anılır ve engram ona dönüp dönmeyeceğine kendisi karar verir.
 
 ### Oyalanmalar
 
@@ -81,10 +81,11 @@ Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3)
 - **Kitaplar:** engram 23 türde, her türün kendi kapağıyla 91 Türk ve dünya klasiğinden belirli bir kitabı okur. Kitap kaldığı yeri yüzde 20'lik adımlarla tutar. Kitaplıkta ya da yatakta, hangisi yakınsa orada okur.
 - **Televizyon:** adlı programlarıyla 17 kanal. Haberler engramın kendi dünyasından başlıklar gösterir (robot işleri, Collective odaları, son etkinlikler), hava durumu kanalı bir tahmin gösterir. Engram kumandayla kanepeden izler ve gördüğünü hatırlar.
 - **Müzik:** salondaki müzik çalardan bir parça açar; bkz. [Müzik ve ses](#müzik-ve-ses).
-- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Her nota, el onu çaldığı anda gerçek kayıtlı çalgı örneklerinden duyulur ve müzik kaydırıcısına bağlıdır.
+- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Her nota, el onu çaldığı anda gerçek kayıtlı çalgı örneklerinden duyulur ve müzik kaydırıcısına bağlıdır. Müzik oyalanmasının burada ikinci bir yeri de var: engram plak rafından bir plak alır, pikaba koyar, kapağını dinleme koltuğuna götürür ve orada dinler; parça iğne indikten sonra raftaki pikaptan gelir. Müzik istendiğinde salondaki müzik çalarla bu plak rafından hangisi yakınsa oraya gider.
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
 - **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
+- **Hobi odası:** el işi masasında örgü, dikiş, takı, kaligrafi ve origami; çarkta çömlek; tezgâhta maket ve ahşap oyma; şövalede resim; model tren; yapboz ve blok; hokkabazlık; sakin köşede yoga ve meditasyon. Her biri 5-15 dakika sürer ve hiçbir ihtiyacı değiştirmez. Model tren, hokkabazlık, yoga ve meditasyon dışındaki her hobi odada biten bir iş bırakır: tablolar, kaligrafiler ve çerçeveli yapbozlar duvara, çömlekler ve oymalar rafa, maketler, blok yapılar ve takılar vitrine, origamiler sehpasına, örgüler ve dikiş işleri merdivene. Her yerin sınırlı yeri vardır; en yeni iş en eskisinin yerini alır. Engram ne yapacağını seçebilir ve işini hatırlar: "Çarkta mavi bir vazo yaptım; şimdi hobi odasındaki rafta duruyor."
 - **Sinema:** film, dizi ya da belgesel; her biri bir televizyon programı kadar sürer. Engram ne izleyeceğini adıyla söyleyebilir ya da tanınmış birini World'e seçtirebilir; dizide en son izlediği bölümden devam eder. Basamakları çıkar, iyi gören bir koltuk seçer, ışıklar kısılır; perdede türün görüntüsü oynar, adı yazılmaz. Boştaki bir robot yanına oturabilir. Patlamış mısır arabasında mısır yapıp yiyebilir de. İzlediğini hatırlar: "Sinemada Breaking Bad'in 2. sezon 3. bölümünü izledim."
 - **Oyun odası:** konsol oyunları, bilardo, dart, langırt, masa tenisi, oyun makineleri ve tilt; her biri 5-15 dakika, öğleden sonra ve akşam, gece hiç. Bilardo, masa tenisi ve langırt için boş bir robot bölmesinden çıkıp oynar; her oyun engramın hatırladığı adil bir sonuçla biter: "Masa tenisinde robotu 11-7 yendim."
 - **Şekerleme:** en yakın kanepede ya da rahat bir koltukta 5-30 dakika; yalnızca istenince.
@@ -162,7 +163,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 - Kurala aykırı hamle nedeniyle birlikte reddedilir.
 - Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
 - İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
-- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Bilardo, bowling, dart ve okçuluk panelde 3B oynanır ve kontrolleri aynıdır: fareyle nişan alırsın (ok tuşları ince ayar, Shift daha ince), sol tuşu ya da Boşluk'u basılı tutup gücü doldurur, yayı gerer ve bırakırsın. Sağdaki güç göstergesi dolarken beyaz, yeşil bantta yeşil, dışında sarıdır; Esc ya da sağ tık vazgeçer. Her oyun ilk açılışta aynı kısa nasıl oynanır kartını gösterir, bir de oyuna özel ipucu: bilardoda falso, bowlingde kavis, dartta zamanlama, okçulukta rüzgâr. Senin ve engramın her atışında bir insanın doğal el hatası vardır ve her atış puanını gösteren bir işaretle düşer. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
+- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Oyun paneli her hamleyi sesle duyurur: konan ya da alınan taş, şah, zar, konan, kırılan ya da toplanan pul, beraberlik teklifi ve oyunun sonu. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır. Bowling oynarken engram bowling salonuna gider: topunu dönüşten alır ve paneldeki atışıyla aynı anda evdeki piste yuvarlar; senin topların da aynı pistte yuvarlanır, engram o sırada koltuğundan izler. Evdeki lobutlar ve skor ekranı oyunu izler. Bilardo, bowling, dart ve okçuluk panelde 3B oynanır ve kontrolleri aynıdır: fareyle nişan alırsın (ok tuşları ince ayar, Shift daha ince), sol tuşu ya da Boşluk'u basılı tutup gücü doldurur, yayı gerer ve bırakırsın. Sağdaki güç göstergesi dolarken beyaz, yeşil bantta yeşil, dışında sarıdır; Esc ya da sağ tık vazgeçer. Her oyun ilk açılışta aynı kısa nasıl oynanır kartını gösterir, bir de oyuna özel ipucu: bilardoda falso, bowlingde kavis, dartta zamanlama, okçulukta rüzgâr. Senin ve engramın her atışında bir insanın doğal el hatası vardır ve her atış puanını gösteren bir işaretle düşer. Engramın sırasını Geç düğmesiyle ya da Enter'la hızlı geçebilirsin.
 - Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
 
 <p align="center">
@@ -180,8 +181,8 @@ Engram yatak odasındaki gardıropta kendisi giyinir. Altı üstten birini (tiş
 
 - **Müzik çalar.** World serbest lisanslı 175 parça çalar; parçalar uygulamayla bir kez indirilir: salondaki müzik çalar için 20 türde 161 parça ve 14 sakin arka plan parçası. Engram bir tür ya da parça isteyebilir ya da seçimi evrene bırakabilir; dinlediğini hatırlar. Ses çalardan gelir ve duvarların arkasından boğuk duyulur.
 - **Arka plan müziği.** Sessiz bir müzik günün saatini ve mevsimi izler; müzik çaların ve engramın sesinin altında kendini kısar.
-- **Ses kamerayı izler.** Uzaklaştıkça kısılır, ekrandaki yerine göre sağa sola kayar, başka odalardan boğuk gelir.
-- **Ses efektleri.** Serbest lisanslı 184 kayıt evi canlandırır: ahşapta, karoda ve halıda ayak sesleri, robotların adımları ve servoları, su, makineler, kapılar, kamerayı izleyen bir oda sesi, terasta günün saatine göre kuşlar ya da cırcır böcekleri ve her hareketin sesi; yere bırakılan bir fincandan her içeceğin hazırlanışına ve giyilen bir kıyafete kadar. Her biri karışımdaki kendi kaydırıcısından çalar. Oyun panelinin kendi sesleri vardır: masa oyunlarında her hamle, bilardo ve bowlingde toplar ve lobutlar.
+- **Ses kamerayı izler.** Uzaklaştıkça kısılır, ekrandaki yerine göre sağa sola kayar, başka odalardan boğuk gelir. Çeşme, akvaryum ya da buzdolabı gibi sürekli çalan sesler yalnızca kaynağının yakınında duyulur. Arka plan müziği ve oyun panelinin sesleri evin içine yerleştirilmez: kamera nerede olursa olsun aynı düzeyde çalar, müzik oyun sırasında da sürer.
+- **Ses efektleri.** Serbest lisanslı 191 kayıt evi canlandırır: ahşapta, karoda ve halıda ayak sesleri, robotların adımları ve servoları, su, makineler, kapılar, kamerayı izleyen bir oda sesi, terasta günün saatine göre kuşlar ya da cırcır böcekleri ve her hareketin sesi; yere bırakılan bir fincandan her içeceğin hazırlanışına ve giyilen bir kıyafete kadar. Her biri karışımdaki kendi kaydırıcısından çalar. Oyun panelinin kendi sesleri vardır: masa oyunlarında her hamle, bilardo ve bowlingde toplar ve lobutlar.
 - **Ses karışımı.** **Ayarlar › Görünüm, ses ve dil**'de genel bir düzey, her ses türü için bir kaydırıcı (ses, ayak sesleri, su, makineler, robotlar, ortam, gündelik hayat, müzik ve ortam müziği), arka plan müziği ve pencere arkadayken müziğin sürmesi için anahtarlar bulunur. Bütün evreni susturmak için **Genel ses**'i sıfıra indir. **Bildirim sesleri** panelin kendi seslerini kapatır: bildirimler ve oyun panelindeki hamleler.
 - **Krediler.** Engram World Hakkında her parçayı ve her ses efektini yapanı, lisansı ve kaynağıyla listeler.
 

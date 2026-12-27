@@ -258,6 +258,7 @@ pub fn delete_world(conn: &Connection, world_id: i64) -> Sql<()> {
         "screenings",
         "plants",
         "plant_picks",
+        "hobby_works",
     ] {
         conn.execute(&format!("DELETE FROM {table} WHERE world_id = ?1"), [world_id])?;
     }

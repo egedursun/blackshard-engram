@@ -47,7 +47,7 @@ All of these need the session cookie, except where noted.
 | `GET`, `PATCH /api/settings` | This person's settings: walk mode and speed, copies of each item (1 to 4), needs, leisure, waking, quiet hours, summaries, context size, time zone, and whether BlackShard chats show in the world. |
 | `GET`, `PATCH /api/preferences` | Interface preferences: notification sounds, the language, which notifications to show, the reasoning effort and reading replies aloud. |
 | `GET`, `PATCH /api/answering` | Which Specter answers in this world and how much it researches. |
-| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | The activity log: every tool step, need and pastime. |
+| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | The activity log: every tool step, need and pastime. A call to one of World's own tools (`live`, `game`, `chat_history`, `wake_settings`) is a tool step like any of BlackShard's; reading the log with `activity` adds nothing to it. |
 
 ### Conversations and files
 
@@ -170,7 +170,7 @@ With **Report job and tool steps** on, BlackShard calls these for every job:
 | Tool | When | World's answer |
 |---|---|---|
 | `hook_info` | When BlackShard connects | `{ protocol: 1 }` |
-| `hook_job_start` | A job starts | `{ note }`: first what the engram is doing, since when and what is queued next, then where it is, what is around it, what it wears, the date, the season and the time of day, its needs, and last the house map. Budget 1 second. |
+| `hook_job_start` | A job starts | `{ note }`: first what the engram is doing, since when and what is queued next, then where it is, what is around it, what it wears, the date, the season and the time of day, its needs, and last the house map. Every job in which the engram thinks or acts gets the same live-state part. Budget 1 second. |
 | `hook_tool_start` | Before a tool runs | `{ decision: "run" }` once the body reaches the item, or `{ decision: "deny", reason }`. |
 | `hook_approval` | An approval waits or is settled | Acknowledged; the lock over the item follows it. |
 | `hook_tool_end` | A tool finished, failed or was cancelled | Acknowledged; the animation ends. |

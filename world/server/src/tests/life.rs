@@ -161,6 +161,31 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_the_started_sle
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_logged_row_of_a_need_carries_the_same_gain_as_the_live_event_done_or_cut() {
+    let mut sc = scene(lively(4, 10)).await;
+    quiet(&sc).await;
+    sc.w.app.set_need(sc.world, "hunger", 30.0);
+    trigger_asks(&sc, json!({ "activities": [{ "type": "eat" }] })).await;
+    let done = sc.s.until("the meal", state("eat", "done")).await;
+    sc.w.app.set_need(sc.world, "sleep", 40.0);
+    trigger_asks(&sc, json!({ "activities": [{ "type": "sleep", "minutes": 60 }] })).await;
+    sc.s.until("the sleep", state("sleep", "running")).await;
+    sc.s.say(json!({ "type": "send", "text": "uyan" })).await;
+    let cut = sc.s.until("the cut sleep", state("sleep", "cut")).await;
+    for (name, event) in [("eat", done), ("sleep", cut)] {
+        let live = event["event"]["gained"].as_f64().unwrap();
+        assert!(live > 0.0, "{name}: {event}");
+        let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == name).unwrap();
+        let result: Value = serde_json::from_str(row.result.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            result["gained"].as_i64(),
+            Some(live.round() as i64),
+            "{name}: the log shows what the screen was told: {result}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_nap_is_woken_by_a_message_and_the_clone_hears_that_it_woke_and_how_long_a_whole_nap_lasted() {
     let mut sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
@@ -403,6 +428,53 @@ async fn acceptance_20_a_robot_calling_live_is_refused() {
     assert!(life_rows(&sc).is_empty());
     let (failed, _) = sc.fake.world_tool("activity", json!({}), &bot).await;
     assert!(!failed, "robots may read the record");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_world_tool_call_logs_one_tool_row_and_step_like_a_hooked_tool() {
+    let mut sc = scene(lively(1000, 10)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let calls = [
+        (crate::living::CHAT_HISTORY, json!({ "query": "kahve" }), "done"),
+        (crate::living::LIVE, json!({ "activities": [{ "type": "coffee" }] }), "done"),
+        (crate::minigames::TOOL, json!({ "action": "state" }), "error"),
+        (crate::living::WAKE_SETTINGS, json!({ "enabled": true }), "error"),
+    ];
+    for (tool, args, _) in &calls {
+        sc.fake.world_tool(tool, args.clone(), &job).await;
+    }
+    let bot = Fake::helper(owner(), "parent", 0);
+    sc.fake.job_start(&bot).await.unwrap();
+    let (failed, _) = sc
+        .fake
+        .world_tool(crate::living::LIVE, json!({ "activities": [{ "type": "coffee" }] }), &bot)
+        .await;
+    assert!(failed);
+    let rows: Vec<_> = sc.w.activity(sc.world).into_iter().filter(|a| a.call_id.is_some()).collect();
+    for (tool, args, status) in &calls {
+        let mine: Vec<_> = rows.iter().filter(|a| a.name == *tool && a.actor == AGENT).collect();
+        assert_eq!(mine.len(), 1, "{tool}: one row per call: {rows:#?}");
+        let row = mine[0];
+        assert_eq!((row.source.as_str(), row.status.as_str()), ("trigger", *status), "{tool}");
+        assert_eq!(serde_json::from_str::<Value>(&row.input).unwrap(), *args, "{tool}");
+        assert!(row.ended_at.is_some(), "{tool}");
+    }
+    sc.fake.world_tool(crate::living::ACTIVITY, json!({}), &job).await;
+    assert!(
+        sc.w.activity(sc.world).iter().all(|a| a.name != crate::living::ACTIVITY),
+        "reading the record writes nothing to it"
+    );
+    let robot: Vec<_> = rows.iter().filter(|a| a.actor == "robot").collect();
+    assert_eq!(robot.len(), 1, "{rows:#?}");
+    assert_eq!(
+        (robot[0].name.as_str(), robot[0].source.as_str(), robot[0].status.as_str()),
+        ("live", "helper", "error")
+    );
+    sc.s.until("the step of a World tool", |v| {
+        v["event"]["type"] == "step" && v["event"]["name"] == crate::living::CHAT_HISTORY && v["event"]["status"] == "done"
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1047,7 +1119,7 @@ async fn a_life_part_that_misses_the_note_leaves_its_activities_untold_for_the_n
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake() {
+async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_to_the_next_job() {
     let mut sc = scene(lively(10, 10)).await;
     patch(&sc, json!({ "leisure": false })).await;
     sc.w.app.set_need(sc.world, "hygiene", 5.0);
@@ -1073,20 +1145,18 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     let note = sc.fake.job_start(&chat).await.unwrap()["note"].as_str().unwrap().to_string();
     assert!(note.contains("Kestirirken uyandım."), "{note}");
     assert!(!note.contains("duş aldım"), "each activity is told once");
-    assert!(!note.contains("Yarım kalan"), "leftovers wait for a wake");
-    let (unsent, _) = sc.w.app.life_note(sc.world, "late-wake", JobKind::Wake);
-    assert_eq!(unsent.tr.iter().filter(|l| l.starts_with("Yarım kalan")).count(), 1);
-    let (wake, told) = sc.w.app.life_note(sc.world, "some-wake", JobKind::Wake);
-    let lines: Vec<&String> = wake.tr.iter().filter(|l| l.starts_with("Yarım kalan")).collect();
-    assert_eq!(lines.len(), 1, "a note that never went out told nothing: {:?}", wake.tr);
-    assert!(
-        wake.tr.last().unwrap().starts_with("Yarım kalan"),
-        "the leftovers close the note with nothing after them: {:?}",
-        wake.tr
+    let lines: Vec<&str> = note.lines().collect();
+    let left: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].starts_with("Yarım kalan")).collect();
+    assert_eq!(left.len(), 1, "the next job hears the leftovers, whatever its kind: {note}");
+    assert_eq!(
+        lines.get(left[0] + 1).copied(),
+        Some(""),
+        "the leftovers close the life part with nothing after them: {note}"
     );
-    sc.w.app.life_told(sc.world, &told);
-    let (twice, _) = sc.w.app.life_note(sc.world, "next-wake", JobKind::Wake);
-    assert!(!twice.tr.iter().any(|l| l.starts_with("Yarım kalan")), "leftovers are told once");
+    for kind in [JobKind::Wake, JobKind::Chat, JobKind::BlackshardWake, JobKind::EngramReply] {
+        let (twice, _) = sc.w.app.life_note(sc.world, "next-job", kind);
+        assert!(!twice.tr.iter().any(|l| l.starts_with("Yarım kalan")), "leftovers are told once: {kind:?}");
+    }
     assert!(sc.w.app.life_note(sc.world, "x", JobKind::Helper).0.tr.is_empty());
     sc.fake.job_end(&chat, "done", "").await.unwrap();
 }

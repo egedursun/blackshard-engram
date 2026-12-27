@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 62] = [
+pub const LEISURE: [(&str, &str); 77] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -96,6 +96,21 @@ pub const LEISURE: [(&str, &str); 62] = [
     ("table_tennis", "ping_pong_table"),
     ("arcade", "arcade_cabinet"),
     ("pinball", "pinball_machine"),
+    ("knitting", "craft_table"),
+    ("sewing", "craft_table"),
+    ("jewellery", "craft_table"),
+    ("calligraphy", "craft_table"),
+    ("origami", "craft_table"),
+    ("pottery", "pottery_wheel"),
+    ("scale_model", "workbench"),
+    ("wood_carving", "workbench"),
+    ("painting", "easel"),
+    ("model_train", "train_table"),
+    ("jigsaw", "puzzle_table"),
+    ("block_building", "puzzle_table"),
+    ("juggling", "juggling_spot"),
+    ("yoga", "yoga_mat"),
+    ("meditation", "meditation_cushion"),
     ("film", "cinema_seat"),
     ("series", "cinema_seat"),
     ("documentary", "cinema_seat"),
@@ -107,22 +122,38 @@ pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 pub const BOARD_GAME: &str = "board_game";
 pub const DARTS_GAME: &str = "darts_game";
 pub const POOL_GAME: &str = "pool_game";
+pub const BOWLING_GAME: &str = "bowling_game";
 
-pub const STAGED: [(&str, &str); 3] = [(BOARD_GAME, "chess_table"), (DARTS_GAME, "dartboard"), (POOL_GAME, "pool_table")];
+pub const STAGED: [(&str, &str); 4] = [
+    (BOARD_GAME, "chess_table"),
+    (DARTS_GAME, "dartboard"),
+    (POOL_GAME, "pool_table"),
+    (BOWLING_GAME, "bowling_lane"),
+];
+
+pub const STAGED_GAMES: [(&str, &str); 3] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME)];
 
 pub fn staged_for(game: &str) -> &'static str {
-    match game {
-        "darts" => DARTS_GAME,
-        "pool" => POOL_GAME,
-        _ => BOARD_GAME,
-    }
+    STAGED_GAMES.iter().find(|(g, _)| *g == game).map(|(_, a)| *a).unwrap_or(BOARD_GAME)
+}
+
+pub fn skill_staged(game: &str) -> bool {
+    STAGED_GAMES.iter().any(|(g, _)| *g == game)
 }
 
 pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)
 }
 
-pub const STOPS: [(&str, &[(&str, bool)]); 9] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 10] = [
+    (
+        crate::rules::music::RECORD_MOVE,
+        &[
+            (crate::rules::music::RECORD, false),
+            (crate::rules::music::CHAIR, false),
+            (crate::rules::music::RECORD, false),
+        ],
+    ),
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
     ("read.bed", &[("bed", true)]),
@@ -215,6 +246,8 @@ pub fn is_chore(name: &str) -> bool {
 pub fn variant_key(name: &str) -> &'static str {
     if name == MUSIC {
         TRACK_KEY
+    } else if crate::hobby::makes(name) {
+        crate::rules::hobby::WORK_KEY
     } else {
         choices::key(name).unwrap_or(EXERCISE)
     }
@@ -297,6 +330,7 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         EXERCISE => Some((rules.minutes_min, rules.exercise_minutes_max)),
         NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
         _ if crate::games::is_game(name) => Some((games::MINUTES_MIN, games::MINUTES_MAX)),
+        _ if crate::hobby::is_hobby(name) => Some((crate::rules::hobby::MINUTES_MIN, crate::rules::hobby::MINUTES_MAX)),
         _ => None,
     }
 }
@@ -486,6 +520,9 @@ pub fn pick_leisure(last: Option<&str>, roll: usize, bearded: bool, long_ok: boo
 }
 
 pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
+    if name == MUSIC {
+        return crate::rules::music::SPOTS.iter().flat_map(|kind| copies(kind)).collect();
+    }
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
     }
@@ -499,8 +536,30 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
     house().raw.items.iter().filter(|i| i.item == item).collect()
 }
 
+pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> String {
+    if name == MUSIC && copy.is_some_and(|c| c.item == crate::rules::music::RECORD) {
+        return crate::rules::music::RECORD_MOVE.to_string();
+    }
+    anim_of(name, variant)
+}
+
+pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
+    match copy {
+        Some(c) if name == MUSIC => Some(c.item.as_str()),
+        _ => item_of(name, variant),
+    }
+}
+
+pub fn at_record(copy: Option<&str>) -> bool {
+    copy.and_then(|id| house().item(id)).is_some_and(|i| i.item == crate::rules::music::RECORD)
+}
+
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
-    let key = if name == READ { anim_of(READ, Some(&copy.item)) } else { name.to_string() };
+    let key = if name == READ {
+        anim_of(READ, Some(&copy.item))
+    } else {
+        act_anim(name, None, Some(copy))
+    };
     let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };
@@ -601,6 +660,7 @@ pub struct Told {
     pub variant: Option<String>,
     pub shown: Option<String>,
     pub book: Option<String>,
+    pub copy: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -696,6 +756,15 @@ fn played_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Strin
     crate::games::told(&played).map(|line| vec![line])
 }
 
+fn made_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if !crate::hobby::makes(&t.kind) || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let made = crate::hobby::Made::parse(t.shown.as_deref()?)?;
+    let lines = crate::hobby::told(&made);
+    (!lines.is_empty()).then_some(lines)
+}
+
 fn screened_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
     if !crate::cinema::is_watch(&t.kind) || t.status != "done" || words.is_some() {
         return None;
@@ -709,6 +778,7 @@ fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
         .or_else(|| screened_lines(t, words))
         .or_else(|| played_lines(t, words))
+        .or_else(|| made_lines(t, words))
         .or_else(|| read_lines(t, words))
         .or_else(|| crate::chores::told_lines(t, words, told_line))
         .unwrap_or_else(|| told_line(t, words).into_iter().collect())
@@ -800,13 +870,14 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let track = (t.kind == MUSIC && t.status != "cancelled")
         .then(|| t.variant.as_deref().and_then(crate::music::track))
         .flatten();
-    let heard = track.map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist));
+    let record = at_record(t.copy.as_deref());
+    let heard = track.map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist, record));
     let (past, noun) = match &heard {
         Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
         None => (past, p.noun),
     };
     let doing = match track {
-        Some(m) => crate::text::MUSIC_DOING.0.replace("{title}", &m.title),
+        Some(m) => crate::text::music_doing(&m.title, record),
         None => doing_tr(&t.kind, t.variant.as_deref()),
     };
     let mut tr = turkish(&fill(tt, past.0, noun.0, minutes, rt, pt), noun.0, &doing);
@@ -981,10 +1052,16 @@ mod tests {
             if k.name == NAP {
                 variants.extend(NAP_SEATS.iter().map(|s| Some(*s)));
             }
-            for v in &variants {
+            let spots: Vec<Option<String>> = if k.name == MUSIC {
+                spots_of(MUSIC, None).iter().map(|c| Some(c.id.clone())).collect()
+            } else {
+                vec![None]
+            };
+            for (v, copy) in variants.iter().flat_map(|v| spots.iter().map(move |c| (v, c))) {
                 for status in ["done", "cut", "cancelled", "running"] {
                     let mut t = told(k.name, status, false, false, 5 * 60_000);
                     t.variant = v.map(str::to_string);
+                    t.copy = copy.clone();
                     t.reason = Some("cut".into());
                     let facts = NoteFacts {
                         since: if status == "running" { Vec::new() } else { vec![t.clone()] },
@@ -996,11 +1073,16 @@ mod tests {
                 }
                 let seen = crate::here::Seen {
                     at: Point { x: 6.0, y: 22.7 },
-                    doing: crate::here::Doing::Life(k.name),
+                    doing: crate::here::Doing::Life(if at_record(copy.as_deref()) {
+                        crate::rules::music::RECORD_MOVE
+                    } else {
+                        k.name
+                    }),
                     item: None,
                     robots: Vec::new(),
                     drunk: 0,
                     books: Vec::new(),
+                    works: crate::hobby::Works::default(),
                     screenings: Vec::new(),
                     showing: None,
                     fleet: crate::here::Fleet::default(),
@@ -1126,6 +1208,51 @@ mod tests {
         assert_eq!(anim_of(MUSIC, Some(&t.id)), "music");
     }
 
+    #[test]
+    fn music_at_the_record_shelf_moves_sits_and_is_told_from_the_music_room() {
+        use crate::rules::music::{CHAIR, PLAYER, RECORD, RECORD_MOVE};
+        let t = crate::music::of_genre("jazz")[0];
+        let shelf = copies(RECORD)[0];
+        let player = copies(PLAYER)[0];
+        let chair = copies(CHAIR)[0];
+        assert_eq!(shelf.room, "muzik");
+        assert_eq!(chair.room, "muzik");
+        let spots: Vec<&str> = spots_of(MUSIC, Some(&t.id)).iter().map(|c| c.item.as_str()).collect();
+        assert_eq!(spots, vec![PLAYER, RECORD]);
+        assert_eq!(act_anim(MUSIC, Some(&t.id), Some(shelf)), RECORD_MOVE);
+        assert_eq!(act_anim(MUSIC, Some(&t.id), Some(player)), "music");
+        assert_eq!(act_anim(MUSIC, Some(&t.id), None), "music");
+        assert!(crate::anims::get(RECORD_MOVE).is_some());
+        assert_eq!(stops(MUSIC, shelf), vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
+        assert_eq!(stops(MUSIC, player), vec![point(player.stand)]);
+        assert_eq!(log_item(MUSIC, Some(&t.id), Some(shelf)), Some(RECORD));
+        assert_eq!(log_item(MUSIC, Some(&t.id), Some(player)), Some(PLAYER));
+        let heard = |copy: Option<&str>, status: &str| {
+            let mut told = told(MUSIC, status, false, false, 45_000);
+            told.variant = Some(t.id.clone());
+            told.copy = copy.map(str::to_string);
+            let lines = note_lines(
+                &NoteFacts {
+                    since: vec![told],
+                    ..NoteFacts::default()
+                },
+                &RULES,
+            );
+            (lines.tr[0].clone(), lines.en[0].clone())
+        };
+        let (tr, en) = heard(Some(&shelf.id), "done");
+        assert_eq!(tr, format!("Müzik odasında pikaba bir plak koyup caz dinledim: {}, {}.", t.title, t.artist));
+        assert_eq!(
+            en,
+            format!("I put a record on in the music room and listened to jazz: {}, {}.", t.title, t.artist)
+        );
+        let (tr, _) = heard(Some(&player.id), "done");
+        assert_eq!(tr, format!("Salonda caz dinledim: {}, {}.", t.title, t.artist));
+        let (tr, en) = heard(Some(&shelf.id), "cut");
+        assert_eq!(tr, format!("Müzik odasında pikapta çalan “{}” yarıda kaldı.", t.title));
+        assert_eq!(en, format!("The {} playing on the record player in the music room was cut short.", t.title));
+    }
+
     fn tv(status: &str, program: &str, shown: Option<String>) -> Told {
         Told {
             kind: TV.to_string(),
@@ -1137,6 +1264,7 @@ mod tests {
             variant: Some(program.to_string()),
             shown,
             book: None,
+            copy: None,
         }
     }
 
@@ -1275,6 +1403,7 @@ mod tests {
             variant: None,
             shown: None,
             book: None,
+            copy: None,
         }
     }
 
@@ -1460,7 +1589,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 85);
+        assert_eq!(all.len(), 100);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);

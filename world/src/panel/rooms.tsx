@@ -140,6 +140,8 @@ export const ITEM_ICON: Record<string, Glyph> = {
   tv: Tv,
   swivel_chair: Armchair,
   music_player: Disc3,
+  record_shelf: Disc3,
+  listening_chair: Armchair,
   glass_wall: Star,
   plant_wall: Leaf,
   bookshelf: Library,
@@ -207,6 +209,7 @@ export const ITEM_ICON: Record<string, Glyph> = {
   dartboard: Target,
   game_console: Gamepad2,
   cinema_seat: Armchair,
+  bowling_lane: CircleDot,
   cinema_screen: Projector,
   popcorn_machine: Popcorn,
   bar_counter: Martini,
@@ -215,6 +218,15 @@ export const ITEM_ICON: Record<string, Glyph> = {
   guitar: Guitar,
   violin: Music2,
   flute: Wind,
+  craft_table: PenTool,
+  pottery_wheel: Hexagon,
+  workbench: Wrench,
+  easel: Palette,
+  train_table: Waypoints,
+  puzzle_table: Boxes,
+  yoga_mat: PersonStanding,
+  meditation_cushion: Sparkles,
+  juggling_spot: CircleDot,
 };
 
 const TOOLS_SHOWN = 4;

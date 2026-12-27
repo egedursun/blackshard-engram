@@ -10,7 +10,7 @@ import type { SkillHost } from "../skill3d/host";
 import { playCue, preloadCues } from "../skill3d/sound";
 import { ballAtlas, ballMaterial, buildBalls, buildCue, buildLamp, buildRest, buildTable, cueMaterial, pockets, tableToScene } from "./props";
 import { stanceFor, strokePose, type Stance } from "./pose";
-import { CAMERA, GUIDE, LIGHT, PACE, ROUTINE, SOUNDS, TABLE } from "./rules";
+import { CAMERA, GUIDE, LIGHT, PACE, ROUTINE, SOUNDS, TABLE, contactGain, voiceGate } from "./rules";
 
 export type Ball = { id: number; x: number; y: number };
 
@@ -579,11 +579,13 @@ export class PoolScene {
     this.refresh();
   }
 
+  private clacks = voiceGate();
+
   private sounds(r: Replay, from: number, to: number): void {
     const quiet = this.speed > 1;
     for (const e of r.events) {
       if (e.t < from || e.t >= to) continue;
-      const g = Math.min(1, 0.25 + e.speed / 4);
+      const g = contactGain(e.speed);
       if (e.hit === "pocket") {
         playCue(SOUNDS.pocket[0], { gain: 0.6 });
         this.flashAt(e.b);
@@ -591,7 +593,7 @@ export class PoolScene {
       }
       if (quiet) continue;
       if (e.hit === "cue" && !this.struck) playCue(SOUNDS.strike[(Math.random() * SOUNDS.strike.length) | 0], { gain: g });
-      else if (e.hit === "ball") playCue(SOUNDS.clack[0], { gain: g, rate: 0.95 + Math.random() * 0.1 });
+      else if (e.hit === "ball" && this.clacks(e.t)) playCue(SOUNDS.clack[0], { gain: g, rate: 0.95 + Math.random() * 0.1 });
       else if (e.hit === "rail") playCue(SOUNDS.cushion[0], { gain: g * 0.8 });
     }
   }
