@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export const COPLANAR = { gap: 3e-4, area: 4e-6, normal: 1e-3, down: -0.995 };
+export const COPLANAR = { gap: 3e-4, area: 4e-6, normal: 1e-3, down: -0.995, range: 0.008 };
 
 export type Face = { mesh: string; part: number; material: THREE.Material; look: string; n: THREE.Vector3; d: number; pts: THREE.Vector3[]; both: boolean };
 
@@ -140,7 +140,7 @@ function near([x, y, z]: [number, number, number]): string[] {
   return out;
 }
 
-export function clashes(faces: Face[]): Clash[] {
+export function clashes(faces: Face[], gap = COPLANAR.gap): Clash[] {
   const buckets = new Map<string, Face[]>();
   for (const f of faces) {
     const k = cell(f.n).join(",");
@@ -150,7 +150,7 @@ export function clashes(faces: Face[]): Clash[] {
   }
   const found = new Map<string, Clash>();
   const done = new Set<string>();
-  const box = (f: Face) => new THREE.Box3().setFromPoints(f.pts).expandByScalar(COPLANAR.gap);
+  const box = (f: Face) => new THREE.Box3().setFromPoints(f.pts).expandByScalar(gap);
   for (const [k, own] of buckets) {
     const s = own[0].n;
     const other = [...near(cell(s)), ...near(cell(s.clone().negate()))];
@@ -167,7 +167,7 @@ export function clashes(faces: Face[]): Clash[] {
       const ds = list.map((e) => along(e.f));
       const boxes = list.map((e) => box(e.f));
       for (let i = 0; i < list.length; i++)
-        for (let j = i + 1; j < list.length && ds[j] - ds[i] < COPLANAR.gap; j++) {
+        for (let j = i + 1; j < list.length && ds[j] - ds[i] < gap; j++) {
           if (!self && list[i].side === list[j].side) continue;
           const f = list[i].f;
           const g = list[j].f;

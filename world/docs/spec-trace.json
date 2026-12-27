@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:473",
+     "at": "src/main.ts:475",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:473",
+     "at": "src/main.ts:475",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:473",
+     "at": "src/main.ts:475",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:546",
+     "at": "src/main.ts:549",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:473",
+     "at": "src/main.ts:475",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:475",
+     "at": "src/main.ts:477",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13183,7 +13183,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:572",
+     "at": "src/main.ts:575",
      "has": "if (controls.follow) {"
     },
     {
@@ -13191,7 +13191,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:486",
+     "at": "src/main.ts:488",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13256,7 +13256,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:321",
+     "at": "src/main.ts:323",
      "has": "const houseView"
     }
    ],
@@ -13514,7 +13514,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:612",
+     "at": "src/main.ts:615",
      "has": "const hook"
     }
    ],
@@ -13564,7 +13564,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:294",
+     "at": "src/main.ts:296",
      "has": "const motion"
     }
    ],
@@ -14321,11 +14321,11 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:942",
+     "at": "src/scene/building.ts:946",
      "has": "update("
     },
     {
-     "at": "src/main.ts:479",
+     "at": "src/main.ts:481",
      "has": "building.update("
     }
    ],
@@ -14434,7 +14434,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:942",
+     "at": "src/scene/building.ts:946",
      "has": "update("
     }
    ],
@@ -14524,7 +14524,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:439",
+     "at": "src/main.ts:441",
      "has": "const live"
     },
     {
@@ -14532,7 +14532,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:481",
+     "at": "src/main.ts:483",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14826,7 +14826,7 @@
    "text": "Space is seen through the windows. The day/night part is superseded by MEVSIM.md (25 Dec 2026): the light follows the server calendar.",
    "impl": [
     {
-     "at": "src/scene/space.ts:41",
+     "at": "src/scene/space.ts:73",
      "has": "export function skyAngle"
     }
    ],
@@ -17476,7 +17476,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:486",
+     "at": "src/main.ts:488",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17867,7 +17867,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:473",
+     "at": "src/main.ts:475",
      "has": "if (live && world) {"
     }
    ],

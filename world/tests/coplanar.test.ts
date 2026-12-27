@@ -5,6 +5,8 @@ import { FLUSH, layered } from "../src/items/kit";
 import { ISO } from "../src/scene/camera";
 import { COPLANAR, clashes, facesOf, type Clash } from "./coplanar";
 import { builtAll } from "./models";
+import { faces as targetFaces, range } from "../src/panel/games/aim/archery-scene";
+import { BOW_SCENE } from "../src/panel/games/aim/rules";
 
 function report(owner: string, list: Clash[]): string[] {
   return list.map((c) => `${owner}: ${c.a} | ${c.b} ${(c.area * 1e4).toFixed(2)} cm² gap ${(c.gap * 1e3).toFixed(2)} mm`);
@@ -54,5 +56,28 @@ describe("coplanar faces (z-fighting)", () => {
   it("builds no held prop with two overlapping faces on one plane", () => {
     const bad = Object.entries(PROP_BUILDS).flatMap(([kind, build]) => report(`prop ${kind}`, clashes(facesOf([build()]))));
     expect(bad).toEqual([]);
+  });
+
+  it("keeps the archery target faces off the boss and its straw bands, at a gap the 50 m range can resolve", () => {
+    const r = range();
+    const target = targetFaces();
+    expect(report("archery range", clashes(facesOf([r.still, r.shade, target])))).toEqual([]);
+    const near = new THREE.Group();
+    near.position.set(0, -BOW_SCENE.centre, BOW_SCENE.distance);
+    near.add(r.shade, target);
+    expect(report("archery target", clashes(facesOf([near]), COPLANAR.range))).toEqual([]);
+    expect(BOW_SCENE.faceLift).toBeGreaterThan(COPLANAR.range * 2);
+  });
+
+  it("catches a target face laid flush on its boss", () => {
+    const g = new THREE.Group();
+    const boss = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 0.3), new THREE.MeshStandardMaterial({ color: "#c9b27a" }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshStandardMaterial({ color: "#f6c33b" }));
+    boss.name = "boss";
+    face.name = "face";
+    boss.position.z = -0.15;
+    face.position.z = 0.004;
+    g.add(boss, face);
+    expect(clashes(facesOf([g]), COPLANAR.range).map((c) => `${c.a}|${c.b}`)).toEqual(["boss|face"]);
   });
 });

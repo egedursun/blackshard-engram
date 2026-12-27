@@ -217,7 +217,7 @@ impl Archery {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rules::archery::CALIBRATION_ARROW;
+    use crate::rules::archery::{CALIBRATION_ARROW, CALIBRATION_OWNER_ARROW, OWNER_SWAY_CM};
 
     pub struct Seeded(pub u64);
 
@@ -375,26 +375,39 @@ mod tests {
         assert!(mean(-drift) > mean(0.0) + 0.3);
     }
 
-    #[test]
-    fn the_owner_carries_only_the_tremor_so_a_clean_shot_groups_tight() {
-        let mut rng = Seeded(5);
-        let mut s = 0.0;
-        for _ in 0..4000 {
+    fn mean_arrow(n: usize, by: Player, rng: &mut Seeded, sway: (f64, f64)) -> f64 {
+        let mut points = 0;
+        for _ in 0..n {
             let mut a = Archery::with_wind(0, Wind::calm(0));
-            let arrow = a.shoot(
-                Aim {
-                    x: 0.0,
-                    y: 0.0,
-                    power: 1.0,
-                    spin: 0.0,
-                },
-                Player::Owner,
-                &mut rng,
-                0,
-            );
-            s += arrow.dist().powi(2);
+            let aim = Aim {
+                x: rng.normal() * sway.0,
+                y: rng.normal() * sway.1,
+                power: 1.0,
+                spin: 0.0,
+            };
+            points += a.shoot(aim, by, rng, 0).points;
         }
-        let rms = (s / 4000.0).sqrt();
-        assert!(rms > 6.0 && rms < 12.0, "{rms}");
+        points as f64 / n as f64
+    }
+
+    #[test]
+    fn the_owner_at_natural_inputs_scores_like_a_club_archer_and_a_steady_release_pays() {
+        let mut rng = Seeded(0x0bad_cafe_d00d_f00d);
+        let natural = mean_arrow(20_000, Player::Owner, &mut rng, OWNER_SWAY_CM);
+        assert!(
+            (CALIBRATION_OWNER_ARROW.0..=CALIBRATION_OWNER_ARROW.1).contains(&natural),
+            "owner mean arrow {natural}"
+        );
+        let steady = mean_arrow(20_000, Player::Owner, &mut rng, (0.0, 0.0));
+        assert!(
+            steady > natural + 0.6,
+            "a release timed on a still sight scores clearly better: {steady} vs {natural}"
+        );
+        assert!(steady < 9.2, "but a human release still spreads: {steady}");
+        let engram = mean_arrow(20_000, Player::Engram, &mut rng, (0.0, 0.0));
+        assert!(
+            (natural - engram).abs() < 0.8,
+            "the owner and the engram are an even match: {natural} vs {engram}"
+        );
     }
 }
