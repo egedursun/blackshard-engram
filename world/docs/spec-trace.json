@@ -6181,7 +6181,7 @@
    "id": "R7.3-15",
    "section": "7.3",
    "quote": "wardrobe | Gardırop | 30 sn",
-   "text": "Pastime wardrobe uses the Gardırop; a visit that only browses lasts 9 s, and dressing lasts the 3.4 s door opening plus one 2.8 s beat per changed place.",
+   "text": "Pastime wardrobe uses the Gardırop; a visit that only browses lasts 9 s, and dressing lasts the 3.4 s door opening plus one 2.8 s beat per changed place, with each accessory put on or taken off in a beat of its own.",
    "impl": [
     {
      "at": "server/src/life.rs:54",
@@ -6200,7 +6200,7 @@
      "has": "(\"wardrobe\", 9 * 1000),"
     },
     {
-     "at": "server/src/wardrobe.rs:910",
+     "at": "server/src/wardrobe.rs:935",
      "has": "pub fn dress_ms(beats: usize) -> i64 {"
     }
    ],
@@ -19496,7 +19496,7 @@
      "has": "\"id\": \"wardrobe\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:857",
+     "at": "src/anim/kits/private/room.ts:914",
      "has": "{ kind: \"wardrobe\", moves: [{ id:"
     }
    ],
@@ -19527,7 +19527,7 @@
      "has": "\"id\": \"mirror\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:858",
+     "at": "src/anim/kits/private/room.ts:915",
      "has": "{ kind: \"mirror\", moves: [{ id:"
     }
    ],
@@ -19558,7 +19558,7 @@
      "has": "\"id\": \"aquarium\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:859",
+     "at": "src/anim/kits/private/room.ts:916",
      "has": "{ kind: \"aquarium\", moves: [{ id:"
     }
    ],
@@ -19589,7 +19589,7 @@
      "has": "\"id\": \"swing\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:854",
+     "at": "src/anim/kits/private/room.ts:911",
      "has": "export const swing: MoveDef = { id: \"swing\""
     }
    ],
@@ -19620,7 +19620,7 @@
      "has": "\"id\": \"telescope\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:860",
+     "at": "src/anim/kits/private/room.ts:917",
      "has": "{ kind: \"telescope\", moves: [{ id:"
     }
    ],

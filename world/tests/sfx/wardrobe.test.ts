@@ -50,6 +50,32 @@ describe("the wardrobe's dressing beats", () => {
     for (const c of [DRESSING_SOUNDS.take, DRESSING_SOUNDS.hang, DRESSING_SOUNDS.swap, DRESSING_SOUNDS.comb]) for (const s of c.sounds) expect(soundById(s)?.loop, s).toBe(false);
   });
 
+  it("rustles cloth as a hat, scarf, tie, pack or headphones go on, keeps glasses, jewellery and the watch silent, and never rattles the rail for them", () => {
+    let look: Look = { ...SERVED.male, head: null, eyewear: null, extras: [] };
+    const steps: [string, Partial<Look>, string[]][] = [
+      ["head", { head: worn("hat", "brown") }, ["cloth"]],
+      ["head", { head: worn("beanie", "red") }, ["cloth"]],
+      ["head", { head: worn("cap", "grey") }, ["cloth"]],
+      ["eyewear", { eyewear: worn("glasses", "black") }, []],
+      ["eyewear", { eyewear: worn("sunglasses", "black") }, []],
+      ["extra:scarf", { extras: [worn("scarf", "red")] }, ["cloth"]],
+      ["extra:tie", { extras: [worn("tie", "navy")] }, ["cloth"]],
+      ["extra:necklace", { extras: [worn("necklace", "yellow")] }, []],
+      ["extra:earrings", { extras: [worn("earrings", "yellow")] }, []],
+      ["extra:watch", { extras: [worn("watch", "black")] }, []],
+      ["extra:backpack", { extras: [worn("backpack", "green")] }, ["cloth"]],
+      ["extra:headphones", { extras: [worn("headphones", "black")] }, ["cloth"]],
+      ["skin", {}, []],
+    ];
+    const dress: DressView = {
+      beats: steps.map(([slot, change]) => {
+        look = { ...look, ...change };
+        return { slots: [slot], look };
+      }),
+    };
+    steps.forEach(([slot, , want], n) => expect(names(n, dress), slot).toEqual(want));
+  });
+
   it("times each sound to the beat's own marks: the reach into the rail, the swap and the piece hung back", () => {
     const swap = DRESSING.swap * WARDROBE.loop;
     const on = dressingHits({ dress: PLAN }, 0);

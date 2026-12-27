@@ -287,8 +287,9 @@ export const DRESSING_SOUNDS = {
   comb: { sounds: ["comb"], gain: 0.28 },
   lead: 0.15,
   worn: ["over", "arms", "legs", "feet"],
-  railed: ["over", "arms", "legs", "feet", "eyes", "neck"],
-  combed: ["head"],
+  railed: ["over", "arms", "legs", "feet"],
+  combed: ["hair"],
+  rustled: ["wear_hat", "wear_beanie", "wear_cap", "wear_scarf", "wear_tie", "wear_backpack", "wear_headphones"],
   browse: { take: [0.05, 1.6], hang: [4.95], swap: [2.3] },
 };
 

@@ -50,7 +50,7 @@ export const WARDROBE = {
   dressAt: [-0.8, 0.86],
 };
 
-export type DressFamily = "over" | "arms" | "legs" | "feet" | "head" | "chin" | "eyes" | "neck";
+export type DressFamily = "over" | "arms" | "legs" | "feet" | "head" | "chin" | "eyes" | "neck" | "ears" | "wrist" | "back";
 
 export const DRESS_FAMILY: Record<string, DressFamily> = {
   body: "head",
@@ -72,7 +72,19 @@ export const DRESS_FAMILY: Record<string, DressFamily> = {
 
 const IDENTITY_SLOTS = { body: true, build: true, skin: true, eyes: true };
 
-export const DRESS_HELD: Partial<Record<DressFamily, string>> = { over: "jacket", arms: "jacket", legs: "trousers", feet: "shoes", eyes: "jacket", neck: "jacket" };
+export const DRESS_HELD: Partial<Record<DressFamily, string>> = { over: "jacket", arms: "jacket", legs: "trousers", feet: "shoes" };
+
+export const EXTRA_SLOT = "extra:";
+
+export const EXTRA_FAMILY: Record<string, DressFamily> = { scarf: "neck", tie: "neck", necklace: "neck", earrings: "ears", headphones: "ears", watch: "wrist", backpack: "back" };
+
+export const WEAR_PROP = "wear_";
+
+export const WEAR_HELD = ["hat", "beanie", "cap", "glasses", "sunglasses", "scarf", "tie", "necklace", "earrings", "watch", "backpack", "headphones"];
+
+export const WEAR_HAND: Record<string, Side> = { earrings: "L", watch: "R", backpack: "L" };
+
+type Side = "L" | "R";
 
 type Key = { L: Vec3; R: Vec3; lean?: number; crouch?: number; shrug?: number; up?: number };
 
@@ -133,6 +145,27 @@ export const DRESS_KEYS: Record<DressFamily, Key[]> = {
     { L: [-0.1, 0.24, 1.32], R: [0.1, 0.24, 1.32] },
     { L: [-0.2, 0.17, 1.0], R: [0.2, 0.17, 1.0] },
   ],
+  ears: [
+    { L: [-0.12, 0.3, 1.45], R: [0.12, 0.3, 1.45] },
+    { L: [-0.19, 0.14, 1.7], R: [0.19, 0.14, 1.7], up: 0.6 },
+    { L: [-0.155, 0.07, 1.62], R: [0.155, 0.07, 1.62], up: 0.6 },
+    { L: [-0.14, 0.2, 1.42], R: [0.14, 0.2, 1.42], up: 0.3 },
+    { L: [-0.2, 0.17, 1.0], R: [0.2, 0.17, 1.0] },
+  ],
+  wrist: [
+    { L: [-0.04, 0.3, 1.34], R: [0.04, 0.3, 1.36] },
+    { L: [-0.05, 0.32, 1.18], R: [0.06, 0.3, 1.3] },
+    { L: [-0.03, 0.32, 1.18], R: [-0.08, 0.3, 1.25] },
+    { L: [-0.05, 0.32, 1.18], R: [-0.11, 0.3, 1.24] },
+    { L: [-0.2, 0.17, 1.0], R: [0.2, 0.17, 1.0] },
+  ],
+  back: [
+    { L: [-0.12, 0.3, 1.45], R: [0.12, 0.3, 1.45] },
+    { L: [-0.22, 0.2, 1.42], R: [0.2, 0.22, 1.4], shrug: 1 },
+    { L: [-0.21, 0.16, 1.38], R: [0.21, 0.16, 1.38], shrug: 1 },
+    { L: [-0.1, 0.14, 1.3], R: [0.1, 0.14, 1.3], shrug: 0.4 },
+    { L: [-0.2, 0.17, 1.0], R: [0.2, 0.17, 1.0] },
+  ],
 };
 
 function wardrobeGeo(ctx: Ctx) {
@@ -156,7 +189,25 @@ export function rackShift(t: number): number {
   return 0;
 }
 
-export type DressMotion = { family: DressFamily; off: boolean; tint: string | null };
+export type DressMotion = { slot: string; family: DressFamily; off: boolean; tint: string | null; kind: string | null; hand: Side | null };
+
+function pieceOf(slot: string): string | null {
+  return slot.startsWith(EXTRA_SLOT) ? slot.slice(EXTRA_SLOT.length) : null;
+}
+
+export function familyOf(slot: string): DressFamily {
+  const piece = pieceOf(slot);
+  if (piece !== null) return EXTRA_FAMILY[piece] ?? "neck";
+  return DRESS_FAMILY[slot] ?? "over";
+}
+
+export function heldOf(slot: string, look: Dressed, before: Dressed | null): { kind: string | null; hand: Side | null } {
+  const accessory = slot === "head" || slot === "eyewear" || slot === "extra" || pieceOf(slot) !== null;
+  if (!accessory) return { kind: DRESS_HELD[familyOf(slot)] ?? null, hand: null };
+  const piece = (slotWorn(look, slot) ?? (before ? slotWorn(before, slot) : null))?.piece ?? null;
+  if (!piece || !WEAR_HELD.includes(piece)) return { kind: null, hand: null };
+  return { kind: WEAR_PROP + piece, hand: WEAR_HAND[piece] ?? null };
+}
 
 export function beatOf(ctx: Pick<Ctx, "dress">, cycle: number): DressMotion | null {
   const beats = ctx.dress?.beats ?? [];
@@ -164,9 +215,8 @@ export function beatOf(ctx: Pick<Ctx, "dress">, cycle: number): DressMotion | nu
   const n = Math.min(cycle, beats.length - 1);
   const b = beats[n];
   const slot = b.slots[0] ?? "top";
-  const family = DRESS_FAMILY[slot] ?? "over";
   const before = n > 0 ? beats[n - 1].look : null;
-  return { family, off: !wornIn(b.look, slot), tint: tintOf(b.look, slot) ?? (before ? tintOf(before, slot) : null) };
+  return { slot, family: familyOf(slot), off: !wornIn(b.look, slot), tint: tintOf(b.look, slot) ?? (before ? tintOf(before, slot) : null), ...heldOf(slot, b.look, before) };
 }
 
 function slotWorn(look: Dressed, slot: string): Worn | null {
@@ -189,8 +239,10 @@ function slotWorn(look: Dressed, slot: string): Worn | null {
       return look.eyewear ?? null;
     case "extra":
       return look.extras[look.extras.length - 1] ?? null;
-    default:
-      return null;
+    default: {
+      const piece = pieceOf(slot);
+      return piece === null ? null : (look.extras.find((w) => w.piece === piece) ?? null);
+    }
   }
 }
 
@@ -269,22 +321,18 @@ function handL(f: Frame): Vec3 {
 
 function dressBeat(ctx: Ctx, t: number, cycle: number, beat: DressMotion): Frame {
   const keys = DRESS_KEYS[beat.family];
-  const kind = DRESS_HELD[beat.family] ?? null;
+  const kind = beat.kind;
   const tint = beat.tint ? { tint: beat.tint } : {};
   const q = seg(t, WARDROBE.beatMarks);
   const pick = cycle % WARDROBE.garments.length;
   const top = garmentTop(ctx, pick, 0);
   const grab: Vec3 = [top[0], top[1] - 0.12, top[2]];
   const between = (f: Frame, opacity: number): Frame => {
-    if (kind && opacity > 0.001) {
-      const L = f.hands.L!.p;
-      const R = f.hands.R!.p;
-      f.held = [{ kind, hand: null, at: [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 + (f.rootY ?? 0), (L[2] + R[2]) / 2], opacity, ...tint }];
-    }
+    if (kind && opacity > 0.001) f.held = [holding(f, kind, beat.hand, opacity, tint)];
     return f;
   };
   const swapT = DRESSING.swap * WARDROBE.loop;
-  if (beat.off) return undress(ctx, t, keys, kind, tint);
+  if (beat.off) return undress(ctx, t, keys, kind, beat.hand, tint);
   const first = keys[0];
   const last = keys[keys.length - 1];
   if (q.i <= 2 && !kind) {
@@ -320,24 +368,33 @@ function dressBeat(ctx: Ctx, t: number, cycle: number, beat: DressMotion): Frame
     const f = posed(ctx, t, keyAt(keys, q.k));
     const swap = (swapT - WARDROBE.beatMarks[3]) / (WARDROBE.beatMarks[4] - WARDROBE.beatMarks[3]);
     between(f, 1 - smooth(q.k / swap));
-    lookTo(f, beat.family === "head" || beat.family === "chin" || beat.family === "eyes" ? [f.x, 1.2, f.y] : handL(f), 0.4);
+    lookTo(f, FACING.includes(beat.family) ? [f.x, 1.2, f.y] : beat.family === "wrist" ? handOf(f, "R") : handL(f), 0.4);
     return f;
   }
   return step(posed(ctx, t, last), rest(ctx, t), q.k);
 }
 
-function undress(ctx: Ctx, t: number, keys: Key[], kind: string | null, tint: { tint?: string }): Frame {
+const FACING: DressFamily[] = ["head", "chin", "eyes", "ears", "back"];
+
+function handOf(f: Frame, side: Side): Vec3 {
+  const p = f.hands[side]!.p;
+  return [p[0], p[1] + (f.rootY ?? 0), p[2]];
+}
+
+function holding(f: Frame, kind: string, hand: Side | null, opacity: number, tint: { tint?: string }): Held {
+  if (hand) return { kind, hand, opacity, ...tint };
+  const L = f.hands.L!.p;
+  const R = f.hands.R!.p;
+  return { kind, hand: null, at: [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 + (f.rootY ?? 0), (L[2] + R[2]) / 2], opacity, ...tint };
+}
+
+function undress(ctx: Ctx, t: number, keys: Key[], kind: string | null, hand: Side | null, tint: { tint?: string }): Frame {
   const q = seg(t, WARDROBE.offMarks);
   const swap = (DRESSING.swap * WARDROBE.loop - WARDROBE.offMarks[1]) / (WARDROBE.offMarks[2] - WARDROBE.offMarks[1]);
   const drop = spotOf(ctx).model(WARDROBE.dropAt[0], WARDROBE.dropAt[1], WARDROBE.dropAt[2]);
-  const carry = (f: Frame, at: Vec3, opacity = 1) => {
-    if (kind) f.held = [{ kind, hand: null, at, opacity, ...tint }];
+  const carry = (f: Frame, opacity: number) => {
+    if (kind) f.held = [holding(f, kind, hand, opacity, tint)];
     return f;
-  };
-  const mid = (f: Frame): Vec3 => {
-    const L = f.hands.L!.p;
-    const R = f.hands.R!.p;
-    return [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 + (f.rootY ?? 0), (L[2] + R[2]) / 2];
   };
   if (q.i === 0) {
     const f = step(rest(ctx, t), posed(ctx, t, keys[keys.length - 1]), q.k);
@@ -346,7 +403,7 @@ function undress(ctx: Ctx, t: number, keys: Key[], kind: string | null, tint: { 
   }
   if (q.i === 1) {
     const f = posed(ctx, t, keyAt(keys, 1 - q.k));
-    if (q.k > swap) carry(f, mid(f), smooth((q.k - swap) / WARDROBE.fade));
+    if (q.k > swap) carry(f, smooth((q.k - swap) / WARDROBE.fade));
     lookTo(f, handL(f), 0.4);
     return f;
   }
@@ -519,8 +576,8 @@ function wardrobeFx(live: Live) {
         for (let n = 0; n < beats && n <= st.cycle; n++) {
           if (n % WARDROBE.garments.length !== i) continue;
           const b = st.dress!.beats[n];
-          const family = DRESS_FAMILY[b.slots[0] ?? "top"] ?? "over";
-          if (!DRESS_HELD[family] || !wornIn(b.look, b.slots[0] ?? "top")) continue;
+          const slot = b.slots[0] ?? "top";
+          if (!DRESS_HELD[familyOf(slot)] || !wornIn(b.look, slot)) continue;
           if (n < st.cycle || st.phase !== "loop" || st.t >= WARDROBE.beatMarks[1]) gone = true;
         }
         gr.visible = !(gone && st.phase !== "enter");

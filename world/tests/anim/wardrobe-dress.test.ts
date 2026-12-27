@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { move } from "../../src/anim/kits";
-import { DRESS_FAMILY, DRESS_KEYS, WARDROBE } from "../../src/anim/kits/private/room";
+import { DRESS_FAMILY, DRESS_KEYS, EXTRA_FAMILY, EXTRA_SLOT, WARDROBE, WEAR_HELD, WEAR_PROP, beatOf, familyOf } from "../../src/anim/kits/private/room";
 import { DRESSING, swapAt } from "../../src/anim/dress";
 import { BEARD_STYLES, BUILDS, HAIR_STYLES, OUTFITS, SERVED, lookFor, outfitOf, type BodyType } from "../../src/character/outfit";
 import type { DressView, Look, Worn } from "../../src/protocol";
@@ -41,7 +41,7 @@ const ITEM = itemsFor(m)[0];
 describe("dressing at the wardrobe: one visible beat per changed place", () => {
   it("gives every place a motion of its own and the hair and beard theirs", () => {
     expect(Object.keys(DRESS_FAMILY).sort()).toEqual([...wardrobe.dressing.order].sort());
-    expect(new Set(Object.values(DRESS_FAMILY)).size).toBe(Object.keys(DRESS_KEYS).length);
+    expect(new Set([...Object.values(DRESS_FAMILY), ...Object.values(EXTRA_FAMILY)]).size).toBe(Object.keys(DRESS_KEYS).length);
     expect(m.loop).toBe(WARDROBE.loop);
     expect(WARDROBE.loopMarks[WARDROBE.loopMarks.length - 1]).toBeCloseTo(DRESSING.browse * WARDROBE.loop, 6);
   });
@@ -107,5 +107,77 @@ describe("dressing at the wardrobe: one visible beat per changed place", () => {
     const out: string[] = [];
     for (const body of bodiesFor(m)) out.push(...problems(body, variants(body), (build) => loopPlaces(m, ITEM, body, build, undefined, PLAN), ITEM ?? "in place"));
     expect(out.slice(0, 12)).toEqual([]);
+  });
+});
+
+const ACCESSORIES: [string, string, Partial<Look>][] = [
+  ["head", "hat", { head: worn("hat", "brown") }],
+  ["head", "beanie", { head: worn("beanie", "red") }],
+  ["head", "cap", { head: worn("cap", "grey") }],
+  ["eyewear", "glasses", { eyewear: worn("glasses", "black") }],
+  ["eyewear", "sunglasses", { eyewear: worn("sunglasses", "black") }],
+  [EXTRA_SLOT + "scarf", "scarf", { extras: [worn("scarf", "red")] }],
+  [EXTRA_SLOT + "tie", "tie", { extras: [worn("tie", "navy")] }],
+  [EXTRA_SLOT + "necklace", "necklace", { extras: [worn("necklace", "yellow")] }],
+  [EXTRA_SLOT + "earrings", "earrings", { extras: [worn("earrings", "yellow")] }],
+  [EXTRA_SLOT + "watch", "watch", { extras: [worn("watch", "black")] }],
+  [EXTRA_SLOT + "backpack", "backpack", { extras: [worn("backpack", "green")] }],
+  [EXTRA_SLOT + "headphones", "headphones", { extras: [worn("headphones", "black")] }],
+];
+
+const FAMILY: Record<string, string> = { hat: "head", beanie: "head", cap: "head", glasses: "eyes", sunglasses: "eyes", scarf: "neck", tie: "neck", necklace: "neck", earrings: "ears", headphones: "ears", watch: "wrist", backpack: "back" };
+
+function accessories(body: BodyType): DressView {
+  let look: Look = { ...SERVED[body], head: null, eyewear: null, extras: [] };
+  return {
+    beats: ACCESSORIES.map(([slot, , change]) => {
+      look = { ...look, ...change };
+      return { slots: [slot], look };
+    }),
+  };
+}
+
+describe("putting on each accessory at the wardrobe", () => {
+  it("brings each accessory itself out of the wardrobe, never a garment, and moves it to its own place on the body", () => {
+    expect([...WEAR_HELD].sort()).toEqual(ACCESSORIES.map(([, piece]) => piece).sort());
+    const plan = accessories("female");
+    const run = runFor(m, ITEM, { body: "female", loops: plan.beats.length, dress: plan });
+    const play = { move: m, start: 0 };
+    ACCESSORIES.forEach(([slot, piece], n) => {
+      expect(familyOf(slot), piece).toBe(FAMILY[piece]);
+      const beat = beatOf({ dress: plan }, n)!;
+      expect([beat.family, beat.kind, beat.off], piece).toEqual([FAMILY[piece], WEAR_PROP + piece, false]);
+      const start = m.enter + n * m.loop;
+      const taken = run.actor.at(start + 0.6).frame.held;
+      expect(taken.map((h) => h.kind), piece).toEqual([WEAR_PROP + piece]);
+      const at = swapAt(play, n);
+      expect(run.actor.at(at - 0.3).frame.held.map((h) => h.kind), piece).toEqual([WEAR_PROP + piece]);
+      expect(run.actor.at(at + 0.05).worn, piece).toBe(plan.beats[n].look);
+      expect(run.actor.at(at + 0.4).frame.held, piece).toEqual([]);
+    });
+  });
+
+  it("takes an accessory off into the same hand and puts it away as its own piece", () => {
+    const plan = accessories("male");
+    const off: DressView = { beats: [...plan.beats, { slots: [EXTRA_SLOT + "headphones"], look: { ...plan.beats[plan.beats.length - 1].look, extras: [] } }] };
+    const b = beatOf({ dress: off }, off.beats.length - 1)!;
+    expect([b.family, b.kind, b.off]).toEqual(["ears", WEAR_PROP + "headphones", true]);
+  });
+
+  it("stays clear, on target and within human limits for every accessory on both bodies", () => {
+    const out: string[] = [];
+    for (const body of bodiesFor(m)) {
+      const plan = accessories(body);
+      const r = sweep(m, runFor(m, ITEM, { body, loops: plan.beats.length, dress: plan }));
+      const beat = (t: number) => ACCESSORIES[Math.floor((t - m.enter) / m.loop)]?.[1] ?? "walk";
+      out.push(...r.hits.slice(0, 6).map((h) => `${body} ${beat(h.t)} hit ${h.body}/${h.part} at ${h.t.toFixed(2)}`));
+      out.push(...r.jumps.slice(0, 4).map((j) => `${body} ${beat(j.t)} jump ${j.joint} ${j.d.toFixed(3)} at ${j.t.toFixed(2)}`));
+      out.push(...r.reach.slice(0, 4).map((x) => `${body} ${beat(x.t)} reach ${x.side} ${x.e.toFixed(3)} at ${x.t.toFixed(2)}`));
+      out.push(...r.limits.slice(0, 4).map((x) => `${body} ${beat(x.t)} limit ${x.what} at ${x.t.toFixed(2)}`));
+      const q = quality(m, ITEM, body, plan);
+      out.push(...q.limits.map((x) => `${body} ${x}`));
+      if (q.seam > QUALITY.seam) out.push(`${body} seam ${q.seam.toFixed(3)}`);
+    }
+    expect(out).toEqual([]);
   });
 });
