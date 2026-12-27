@@ -43,7 +43,6 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["aquarium", "aquarium"],
   ["swing", "hanging_chair"],
   ["telescope", "telescope"],
-  ["laundry", "washing_machine"],
   ["chess", "chess_table"],
   ["planet", "planet_model"],
   ["gallery", "gallery"],
