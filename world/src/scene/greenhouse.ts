@@ -2,11 +2,13 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DOOR_SIDE, house, type Box, type HouseRoom, type Side } from "../house";
 import { TONES } from "./theme";
+import { GREENHOUSE_ROOM } from "./building";
 import * as Facet from "../items/facet";
+
+export { GREENHOUSE_ROOM };
 
 const T = TONES.greenhouse;
 
-export const GREENHOUSE_ROOM = "sera";
 
 export const SHELL = {
   wallT: 0.16,

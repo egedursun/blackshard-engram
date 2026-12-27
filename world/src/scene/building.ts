@@ -12,7 +12,6 @@ import { G, markGeometry } from "../items/kit";
 import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, WINDOW_GLOW, type FloorPattern, type Quality } from "./theme";
 import { FACET } from "../items/blocky-rules";
 import * as Facet from "../items/facet";
-import { GREENHOUSE_ROOM, greenhouseShell } from "./greenhouse";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -34,6 +33,7 @@ export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
 export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, lantern: 0.42, shoulder: 0.6, glass: 0.1, dome: 0.07, strip: 0.02 };
 export const GLASS_DOORS = new Set([TERRACE.room]);
 export const COURT = "avlu";
+export const GREENHOUSE_ROOM = "sera";
 export const RESERVED = "ayrilmis";
 
 const OUTER = houseBounds();
@@ -71,31 +71,33 @@ export type Rug = { box: Box; color: string; inner: string; radius: number; kind
 
 type RugSpot = Rug & { room: string };
 
+const rug = (room: string, box: Box, tone: keyof typeof RUG_TONES, radius: number, kind: Rug["kind"] = "rug"): RugSpot => ({ room, box, ...RUG_TONES[tone], radius, kind });
+
 const RUG_SPOTS: RugSpot[] = [
-  { room: "bar", box: [0.2, 3.85, 2.6, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { room: "bar", box: [4.9, 3.85, 7.3, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { room: "bar", box: [3.25, 3.2, 4.25, 8.95], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.12, kind: "runner" },
-  { room: "kutuphane", box: [1.7, 2.05, 3.9, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
-  { room: "kutuphane", box: [8.1, 2.05, 10.3, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
-  { room: "salon", box: [0.9, 1.59, 5.0, 4.99], color: RUG_TONES.salon.color, inner: RUG_TONES.salon.inner, radius: 0.25, kind: "rug" },
-  { room: "yatak", box: [2.75, 3.58, 5.35, 5.63], color: RUG_TONES.bedroom.color, inner: RUG_TONES.bedroom.inner, radius: 0.22, kind: "rug" },
-  { room: "gorusme", box: [0.8, 3.88, 2.7, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { room: "gorusme", box: [4.3, 3.88, 6.2, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { room: "gorusme", box: [7.8, 3.88, 9.7, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { room: "gorusme", box: [11.3, 3.88, 13.2, 5.98], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
-  { room: "oyun", box: [0.22, 2.0, 4.4, 5.2], color: RUG_TONES.arcade.color, inner: RUG_TONES.arcade.inner, radius: 0.2, kind: "rug" },
-  { room: "oyun", box: [7.4, 1.1, 10.6, 4.95], color: RUG_TONES.felt.color, inner: RUG_TONES.felt.inner, radius: 0.2, kind: "rug" },
-  { room: "oyun", box: [5.6, 8.02, 11.2, 11.22], color: RUG_TONES.mat.color, inner: RUG_TONES.mat.inner, radius: 0.12, kind: "rug" },
-  { room: "muzik", box: [3.3, 2.54, 6.4, 7.24], color: RUG_TONES.music.color, inner: RUG_TONES.music.inner, radius: 0.22, kind: "rug" },
-  { room: "teras", box: [0.3, 4.93, 2.85, 6.68], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
-  { room: "teras", box: [4.05, 1.43, 6.45, 3.43], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
+  rug("bar", [0.2, 3.85, 2.6, 5.35], "bar", 0.18),
+  rug("bar", [4.9, 3.85, 7.3, 5.35], "bar", 0.18),
+  rug("bar", [3.25, 3.2, 4.25, 8.95], "bar", 0.12, "runner"),
+  rug("kutuphane", [1.7, 2.05, 3.9, 6.15], "library", 0.2),
+  rug("kutuphane", [8.1, 2.05, 10.3, 6.15], "library", 0.2),
+  rug("salon", [0.9, 1.59, 5.0, 4.99], "salon", 0.25),
+  rug("yatak", [2.75, 3.58, 5.35, 5.63], "bedroom", 0.22),
+  rug("gorusme", [0.8, 3.88, 2.7, 5.98], "meeting", 0.12),
+  rug("gorusme", [4.3, 3.88, 6.2, 5.98], "meeting", 0.12),
+  rug("gorusme", [7.8, 3.88, 9.7, 5.98], "meeting", 0.12),
+  rug("gorusme", [11.3, 3.88, 13.2, 5.98], "meeting", 0.12),
+  rug("oyun", [0.22, 2.0, 4.4, 5.2], "arcade", 0.2),
+  rug("oyun", [7.4, 1.1, 10.6, 4.95], "felt", 0.2),
+  rug("oyun", [5.6, 8.02, 11.2, 11.22], "mat", 0.12),
+  rug("muzik", [3.3, 2.54, 6.4, 7.24], "music", 0.22),
+  rug("teras", [0.3, 4.93, 2.85, 6.68], "terrace", 0.2),
+  rug("teras", [4.05, 1.43, 6.45, 3.43], "terrace", 0.2),
   { room: "lab", box: [3.41, 2.23, 10.51, 3.73], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
-  { room: "ayrilmis_1", box: [2.62, 4.04, 5.62, 6.04], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { room: "ayrilmis_2", box: [3.27, 4.04, 6.27, 6.04], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { room: "ayrilmis_3", box: [3.42, 2.6, 6.42, 4.6], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { room: "ayrilmis_3", box: [3.42, 7.64, 6.42, 9.64], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { room: "ayrilmis_4", box: [2.38, 2.6, 5.38, 4.6], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
-  { room: "ayrilmis_4", box: [2.38, 7.64, 5.38, 9.64], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  rug("ayrilmis_1", [2.62, 4.04, 5.62, 6.04], "bar", 0.18),
+  rug("ayrilmis_2", [3.27, 4.04, 6.27, 6.04], "bar", 0.18),
+  rug("ayrilmis_3", [3.42, 2.6, 6.42, 4.6], "bar", 0.18),
+  rug("ayrilmis_3", [3.42, 7.64, 6.42, 9.64], "bar", 0.18),
+  rug("ayrilmis_4", [2.38, 2.6, 5.38, 4.6], "bar", 0.18),
+  rug("ayrilmis_4", [2.38, 7.64, 5.38, 9.64], "bar", 0.18),
 ];
 
 export const RUNNER = { inset: 3.6, width: 0.7, lead: { inset: 2.8, width: 0.75 }, spine: { room: "lab", next: "teras", from: 0.88, to: 6.28 } };
@@ -688,7 +690,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     for (const [a, b] of roofBeams(shell)) tops.add(shellFrame, beam(a, b, TERRACE.rib * 2), 0, 0, 0);
   }
   const greenhouse = house.rooms[GREENHOUSE_ROOM];
-  if (greenhouse) group.add(greenhouseShell(greenhouse));
+  if (greenhouse) void import("./greenhouse").then((m) => group.add(m.greenhouseShell(greenhouse)));
   for (const p of pieces) {
     if (shell && onTerraceGlass(p.box)) continue;
     if (p.kind === "glass-partition") {
