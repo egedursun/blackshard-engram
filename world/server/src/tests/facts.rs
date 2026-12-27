@@ -218,7 +218,7 @@ async fn every_job_kind_on_the_wire_gets_the_same_needs_chores_activity_room_and
             assert!(note.contains(fact), "{kind:?} lacks {fact}:\n{note}");
         }
         assert!(
-            note.lines().any(|l| l.ends_with("dayım.") || l.contains("dayım. Yanımda: ")),
+            note.lines().any(|l| crate::text::here::ROOMS.iter().any(|r| l.starts_with(r.here.0))),
             "{kind:?} lacks its room:\n{note}"
         );
     }

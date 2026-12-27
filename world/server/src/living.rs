@@ -435,6 +435,7 @@ fn told_of(d: &LifeDone) -> Told {
         variant: d.variant.clone(),
         shown: d.shown.clone(),
         book: d.book.clone(),
+        copy: d.copy.clone(),
     }
 }
 
@@ -746,6 +747,7 @@ impl App {
                         variant: a.variant.map(str::to_string),
                         shown: None,
                         book: a.book.as_ref().map(crate::books::Reading::stored),
+                        copy: a.copy.map(|c| c.id.clone()),
                     }),
                 ),
                 None => (None, None),
@@ -820,6 +822,31 @@ impl App {
         Some(found.unwrap_or_else(|code| refused(code, self.lang(connection_id))))
     }
 
+    async fn order_at_station(self: &Arc<Self>, job: &JobRow, robots: &[life::Kind]) -> Result<String, Code> {
+        let world = job.world_id;
+        let ready = self.with_stage(world, |st, _| {
+            let fresh = robots.iter().filter(|k| !st.chore_taken(k.name)).count();
+            st.idle_robots(now_ms()) >= fresh
+        });
+        if !ready {
+            return Err(Code::LiveNoRobot);
+        }
+        let kind = crate::tools::item_of(crate::robots::AGENT_RUN).ok_or(Code::LiveStation)?;
+        let rule = crate::tools::Rule::Item {
+            kind,
+            anim: crate::robots::AGENT_RUN.to_string(),
+        };
+        let call = format!("{LIVE}-order-{}", uuid::Uuid::new_v4());
+        let waiting = self
+            .body_tool(world, crate::rules::AGENT, &job.id, job.title.as_deref(), &call, &rule)
+            .ok_or(Code::LiveStation)?;
+        match waiting.await {
+            Ok(crate::body::Reply::Run) => Ok(call),
+            Ok(crate::body::Reply::Deny(code)) => Err(code),
+            Err(_) => Err(Code::LiveStation),
+        }
+    }
+
     async fn live(self: &Arc<Self>, connection_id: i64, args: &Value, meta: Option<&Value>) -> Result<CallToolResult, Code> {
         let job = self.caller(connection_id, meta).await?;
         if job.kind == JobKind::Helper {
@@ -839,7 +866,12 @@ impl App {
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;
         let source = job.kind.as_str();
-        let (outcomes, stopped, cut, values, sent) = self.with_stage(world, |st, out| {
+        let order = if robots.is_empty() {
+            None
+        } else {
+            Some(self.order_at_station(&job, &robots).await?)
+        };
+        let handed = self.with_stage(world, |st, out| {
             let now = now_ms();
             let ask = Ask {
                 job: &job.id,
@@ -851,38 +883,24 @@ impl App {
                 holder: holder.as_deref(),
                 hold,
             };
-            let fresh = robots.iter().filter(|k| !st.chore_taken(k.name)).count();
-            if st.idle_robots(now) < fresh {
-                return Err(Code::LiveNoRobot);
-            }
+            let mine: Vec<&str> = asked.iter().map(|r| r.kind.name).collect();
+            let sent = st.hand_chores(&robots, &mine, &job.id, source, now, hold, out)?;
             let (o, s, c) = st.life_request(&ask, now, out);
-            let sent: Vec<(&'static str, Option<crate::chores::Work>, bool)> = robots
-                .iter()
-                .map(|k| {
-                    if st.chore_taken(k.name) {
-                        return (k.name, st.chore_work(k.name), false);
-                    }
-                    let work = st.chore_work(k.name);
-                    match st.robot_chore(*k, now, hold, out) {
-                        Some(aid) => {
-                            st.errand_by(&aid, &job.id, source, out);
-                            (k.name, work, true)
-                        }
-                        None => (k.name, work, false),
-                    }
-                })
-                .collect();
             Ok((o, s, c, st.life_values(now), sent))
-        })?;
+        });
+        if let Some(call) = &order {
+            self.body_tool_end(world, &job.id, call, LIVE, if handed.is_ok() { "done" } else { "error" }, "");
+        }
+        let (outcomes, stopped, cut, values, sent) = handed?;
         let lang = self.lang(connection_id);
         let mut rows: Vec<Value> = outcomes.iter().zip(&asked).map(|(o, r)| self.outcome_json(o, r, lang)).collect();
-        rows.extend(sent.iter().map(|(k, work, started)| {
-            let mut row = json!({ "type": k, "affects": life::affects(k), "robot": true, "started": started });
-            if !started {
+        rows.extend(sent.iter().map(|h| {
+            let mut row = json!({ "type": h.chore, "affects": life::affects(h.chore), "robot": true, "started": h.started });
+            if !h.started {
                 row["already"] = json!(true);
             }
-            if let Some(w) = work {
-                work_json(&mut row, w, k, lang);
+            if let Some(w) = &h.work {
+                work_json(&mut row, w, h.chore, lang);
             }
             row
         }));
