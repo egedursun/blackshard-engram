@@ -13,6 +13,8 @@ import { BOWL_PACE, LANE } from "../../src/panel/games/bowling/rules";
 import type { BoardView } from "../../src/protocol/BoardView";
 import type { BowlRollStage } from "../../src/protocol/BowlRollStage";
 import type { Staged } from "../../src/anim/kits/types";
+import { watcherFor } from "../../src/sfx/ahead";
+import { WATCH } from "../../src/sfx/rules";
 
 const LANE_ID = copiesOf("bowling_lane")[0].id;
 const S = spot(LANE_ID);
@@ -174,6 +176,29 @@ describe("the bowling alley mirrors the game on the house lane", () => {
     expect(segAt(sc, 41).kind).toBe("seat");
     expect(ownerBall(sc, 41)).not.toBeNull();
     expect(ownerBall(sc, 40 + rollEnd(p.last!) + 1)).toBeNull();
+  });
+
+  it("sounds the house lane's roll, pins and sweep once each per ball, however fast the house redraws", () => {
+    const watch = watcherFor("bowling_game")!;
+    expect(watch).not.toBeNull();
+    for (const fps of [30, 60, 144]) {
+      const actor = new Actor({ start: { x: S.stand.x, y: S.stand.y, heading: S.look } });
+      const v = view(roll(false, 5_000, [0, 1, 2]), true);
+      actor.push({ type: "animation_start", start: 0, animation: "bowling_game", item: LANE_ID, board: { view: v, at: null, shift: 0 } });
+      let past: number[][][] = [];
+      const heard: string[] = [];
+      for (let t = 0; t < 20; t += 1 / fps) {
+        const fx = actor.at(t).items.find((x) => x.id === LANE_ID);
+        if (!fx) continue;
+        const { read, hits } = watch(S, fx, past);
+        past = [read, ...past].slice(0, 2);
+        for (const h of hits) heard.push(h.sounds[0]);
+      }
+      const count = (id: string) => heard.filter((x) => x === id).length;
+      expect(count(WATCH.bowlRoll.sounds[0]), `${fps} fps`).toBe(1);
+      expect(count(WATCH.bowlPins.sounds[0]) + count(WATCH.bowlStrike.sounds[0]), `${fps} fps`).toBe(1);
+      expect(count(WATCH.bowlSweep.sounds[0]), `${fps} fps`).toBeLessThanOrEqual(1);
+    }
   });
 
   it("drives the whole loop through the actor at the lane without an error", () => {
