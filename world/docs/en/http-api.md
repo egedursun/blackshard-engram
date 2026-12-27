@@ -170,7 +170,7 @@ With **Report job and tool steps** on, BlackShard calls these for every job:
 | Tool | When | World's answer |
 |---|---|---|
 | `hook_info` | When BlackShard connects | `{ protocol: 1 }` |
-| `hook_job_start` | A job starts | `{ note }`: first what the engram is doing, since when and what is queued next, then where it is, what is around it, what it wears, the date, the season and the time of day, its needs, and last the house map. Budget 1 second. |
+| `hook_job_start` | A job starts | `{ note }`: first what the engram is doing, since when and what is queued next, then where it is, what is around it, what it wears, the date, the season and the time of day, its needs, and last the house map. Every job in which the engram thinks or acts gets the same live-state part. Budget 1 second. |
 | `hook_tool_start` | Before a tool runs | `{ decision: "run" }` once the body reaches the item, or `{ decision: "deny", reason }`. |
 | `hook_approval` | An approval waits or is settled | Acknowledged; the lock over the item follows it. |
 | `hook_tool_end` | A tool finished, failed or was cancelled | Acknowledged; the animation ends. |

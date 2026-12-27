@@ -8,6 +8,7 @@ import * as command from "./command";
 import * as corridor from "./corridor";
 import * as gameroom from "./gameroom";
 import * as general from "./general";
+import * as hobby from "./hobby";
 import * as library from "./library";
 import * as meeting from "./meeting";
 import * as music from "./music";
@@ -29,6 +30,7 @@ import "../../fx/props/command";
 import "../../fx/props/corridor";
 import "../../fx/props/darts-pool";
 import "../../fx/props/gamepad";
+import "../../fx/props/hobby";
 import "../../fx/props/library";
 import "../../fx/props/meeting";
 import "../../fx/props/music";
@@ -40,7 +42,7 @@ import "../../fx/props/workshop";
 
 useBake(fitBake as Table);
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care, chores, cinema, bowling, archery].flatMap((g) => g.KITS).concat(BAR_KITS);
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care, chores, cinema, hobby, bowling, archery].flatMap((g) => g.KITS).concat(BAR_KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 

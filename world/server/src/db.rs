@@ -407,6 +407,19 @@ SELECT w.id, c.chore, 0, NULL, CAST((julianday('now') - 2440587.5) * 86400000 AS
 FROM worlds w, (SELECT 'sweep' AS chore UNION ALL SELECT 'dust' UNION ALL SELECT 'mop' UNION ALL SELECT 'clean_bathroom' UNION ALL SELECT 'windows') c;
 ";
 
+const SCHEMA_HOBBY: &str = "
+CREATE TABLE hobby_works (
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    display TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    hobby TEXT NOT NULL,
+    work TEXT NOT NULL,
+    colour TEXT NOT NULL,
+    made_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, display, slot)
+);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -493,6 +506,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 26,
         sql: crate::cinema::SCHEMA,
+    },
+    Migration {
+        version: 27,
+        sql: SCHEMA_HOBBY,
     },
 ];
 
@@ -903,6 +920,7 @@ mod tests {
             "books",
             "screenings",
             "plants",
+            "hobby_works",
             "plant_picks",
         ] {
             let found: i64 = conn

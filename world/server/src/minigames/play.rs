@@ -11,11 +11,9 @@ use super::{store, Board, DrawVerb, Game, GameKind, GameMove, GameOptions, GameP
 use crate::app::App;
 use crate::db::now_ms;
 use crate::log::Field;
-use crate::note::Said;
 use crate::protocol::{JobKind, MessageStatus, MessageView, Role, ServerEvent};
 use crate::request::Sent;
 use crate::rules::minigames::{CONTEXT_MESSAGES, ORIGIN, TICK_MS, TOLD_RESULTS, TURN_ASKS};
-use crate::store::JobRow;
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Code, Lang};
 
@@ -35,17 +33,6 @@ pub fn clock(app: Arc<App>) {
             app.games_tick();
         }
     });
-}
-
-pub fn note(app: &App, job: &JobRow) -> Option<Said> {
-    if !matches!(
-        job.kind,
-        JobKind::Chat | JobKind::RobotReport | JobKind::Wake | JobKind::Game | JobKind::Trigger | JobKind::EngramReply
-    ) {
-        return None;
-    }
-    let lines = app.game_note(job.world_id, job.kind != JobKind::Game);
-    (!lines.is_empty()).then(|| Said::text(lines.join("\n")))
 }
 
 fn live_worlds(conn: &Connection) -> rusqlite::Result<Vec<i64>> {

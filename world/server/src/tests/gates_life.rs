@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 58] = [
+const PASTIMES: [(&str, &str, u64); 77] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -82,9 +82,30 @@ const PASTIMES: [(&str, &str, u64); 58] = [
     ("table_tennis", "ping_pong_table", 600),
     ("arcade", "arcade_cabinet", 600),
     ("pinball", "pinball_machine", 600),
+    ("knitting", "craft_table", 600),
+    ("sewing", "craft_table", 600),
+    ("jewellery", "craft_table", 600),
+    ("calligraphy", "craft_table", 600),
+    ("origami", "craft_table", 600),
+    ("pottery", "pottery_wheel", 600),
+    ("scale_model", "workbench", 600),
+    ("wood_carving", "workbench", 600),
+    ("painting", "easel", 600),
+    ("model_train", "train_table", 600),
+    ("jigsaw", "puzzle_table", 600),
+    ("block_building", "puzzle_table", 600),
+    ("juggling", "juggling_spot", 600),
+    ("yoga", "yoga_mat", 600),
+    ("meditation", "meditation_cushion", 600),
+    ("film", "cinema_seat", 120),
+    ("series", "cinema_seat", 120),
+    ("documentary", "cinema_seat", 120),
+    ("popcorn", "popcorn_machine", 60),
 ];
 
 const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
+
+const SEATED: [&str; 3] = ["film", "series", "documentary"];
 
 const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
     ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),
@@ -233,7 +254,7 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
         assert_eq!(LEISURE[n], (*kind, *item), "{kind}");
         assert_eq!(LEISURE_MS[n], (*kind, secs * 1000), "{kind}");
         assert_eq!(life::planned_ms(kind, None, &RULES), secs * 1000, "{kind}");
-        if crate::games::is_game(kind) {
+        if crate::games::is_game(kind) || crate::hobby::is_hobby(kind) {
             assert_eq!(life::minutes_range(kind, &RULES), Some((5, 15)), "{kind}");
             assert_eq!(life::planned_ms(kind, Some(7), &RULES), 7 * 60 * 1000, "{kind}: the asked minutes");
         } else {
@@ -250,7 +271,7 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
     }
     let single: Vec<&str> = PASTIMES
         .iter()
-        .filter(|(k, i, _)| !MANY.contains(k) && house().copies_of(i).count() > 1)
+        .filter(|(k, i, _)| !MANY.contains(k) && !SEATED.contains(k) && house().copies_of(i).count() > 1)
         .map(|(k, _, _)| *k)
         .collect();
     assert!(single.is_empty(), "only the listed pastimes have several copies: {single:?}");
@@ -328,7 +349,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect();
     assert_eq!(
         bare,
-        ["hobi", "sera", "spa"],
+        ["sera", "spa"],
         "only the rooms still waiting for their items have no stand point"
     );
     for kind in kinds {

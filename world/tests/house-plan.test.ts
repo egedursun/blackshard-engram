@@ -6,6 +6,7 @@ const CORRIDOR = 2.84;
 const WALK = 1.8;
 const NOOK = 1.5;
 const BARE = 3.0;
+const AISLE = 2.0;
 const HOUSE_RATIO = 1.15;
 const ROOM_RATIO = 2.0;
 const DOOR_OUT = 1.0;
@@ -190,6 +191,22 @@ describe("house plan: a corridor between every two rooms", () => {
     const rack = house.items.find((i) => i.item === "bow_rack")!;
     const front: Box = [rack.box[0], rack.box[3], rack.box[2], rack.box[3] + 0.8];
     expect(things.filter((t) => strict(t.box, front)).map((t) => t.id)).toEqual([]);
+  });
+
+  it("furnishes the hobby room with no bare floor wider than 3 x 3 m and keeps its 2 m door-to-door aisle clear", () => {
+    const r = house.rooms.hobi;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+    const doors = house.doors.filter((d) => d.room === "hobi");
+    expect(doors.map((d) => d.side).sort()).toEqual(["alt", "üst"]);
+    const mid = (doors[0].a + doors[0].b) / 2;
+    const aisle: Box = [mid - AISLE / 2, r.y, mid + AISLE / 2, r.y + r.h];
+    expect(things.filter((t) => strict(t.box, aisle)).map((t) => t.id)).toEqual([]);
+    for (const i of house.items.filter((x) => x.room === "hobi")) expect(i.stand[0] < aisle[0] || i.stand[0] > aisle[2], i.id).toBe(true);
+  });
+
+  it("furnishes the music room with no bare floor wider than 3 x 3 m around its rug", () => {
+    const r = house.rooms.muzik;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
   });
 
   it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {

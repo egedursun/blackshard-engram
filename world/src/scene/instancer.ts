@@ -38,6 +38,7 @@ export type Batches = {
   seasonal(): number;
   moving(seen: Seen): boolean;
   prototype(key: string): THREE.Object3D;
+  extend(more: Piece[]): void;
 };
 
 function clean(g: THREE.BufferGeometry, m: THREE.Matrix4 | null): THREE.BufferGeometry {
@@ -256,29 +257,27 @@ export function buildBatches(pieces: Piece[]): Batches {
   let spun: THREE.Sphere[] | null = null;
   const color = new THREE.Color();
   const seasonal: { batch: number; instance: number; role: Role; base: THREE.Color; k: number }[] = [];
-  for (const [key, list] of byKey) {
-    const slots = variantSlots.get(key)!;
-    for (const piece of list) {
-      const mine = owned.get(piece.owner) ?? [];
-      for (const s of slots) {
-        const b = batches[s.batch];
-        const instance = b.mesh.addInstance(b.ids[s.geometry]);
-        if (s.pivot) {
-          b.mesh.setMatrixAt(instance, piece.matrix.clone().multiply(s.pivot));
-          spinning.push({ batch: s.batch, instance, base: piece.matrix, pivot: s.pivot, speed: s.spin });
-        } else b.mesh.setMatrixAt(instance, piece.matrix);
-        if (s.tints) b.mesh.setColorAt(instance, color.set(s.tints[piece.index % s.tints.length]));
-        if (s.season) {
-          const base = s.tints ? new THREE.Color(s.tints[piece.index % s.tints.length]) : (s.base ?? WHITE).clone();
-          seasonal.push({ batch: s.batch, instance, role: s.season, base, k: seasonal.length });
-          b.mesh.setColorAt(instance, base);
-        }
-        mine.push({ batch: s.batch, instance, detail: s.detail });
-        stats.instances++;
+  const place = (piece: Piece, slots: Slot[]) => {
+    const mine = owned.get(piece.owner) ?? [];
+    for (const s of slots) {
+      const b = batches[s.batch];
+      const instance = b.mesh.addInstance(b.ids[s.geometry]);
+      if (s.pivot) {
+        b.mesh.setMatrixAt(instance, piece.matrix.clone().multiply(s.pivot));
+        spinning.push({ batch: s.batch, instance, base: piece.matrix, pivot: s.pivot, speed: s.spin });
+      } else b.mesh.setMatrixAt(instance, piece.matrix);
+      if (s.tints) b.mesh.setColorAt(instance, color.set(s.tints[piece.index % s.tints.length]));
+      if (s.season) {
+        const base = s.tints ? new THREE.Color(s.tints[piece.index % s.tints.length]) : (s.base ?? WHITE).clone();
+        seasonal.push({ batch: s.batch, instance, role: s.season, base, k: seasonal.length });
+        b.mesh.setColorAt(instance, base);
       }
-      owned.set(piece.owner, mine);
+      mine.push({ batch: s.batch, instance, detail: s.detail });
+      stats.instances++;
     }
-  }
+    owned.set(piece.owner, mine);
+  };
+  for (const [key, list] of byKey) for (const piece of list) place(piece, variantSlots.get(key)!);
 
   const ghosts = new Map<string, THREE.Object3D>();
   const ghostMats = new Map<string, THREE.Material>();
@@ -371,6 +370,59 @@ export function buildBatches(pieces: Piece[]): Batches {
     },
     prototype(key) {
       return protos.get(key)!;
+    },
+    extend(more) {
+      const keyed = new Map<string, Piece[]>();
+      for (const p of more) keyed.set(p.key, [...(keyed.get(p.key) ?? []), p]);
+      for (const [key, list] of keyed) {
+        let slots = variantSlots.get(key);
+        if (!slots) {
+          const proto = list[0].build();
+          protos.set(key, proto);
+          const merged = merge(partsOf(proto).map(classify));
+          slots = [];
+          for (const m of merged) {
+            const verts = m.geometry.attributes.position.count;
+            let b = batchIndex.get(m.material.uuid);
+            if (b === undefined) {
+              b = batches.length;
+              batchIndex.set(m.material.uuid, b);
+              const mesh = new THREE.BatchedMesh(1, verts, 0, m.material);
+              mesh.name = `batch.${(m.material as THREE.MeshStandardMaterial).name || m.material.type}`;
+              mesh.receiveShadow = true;
+              mesh.sortObjects = m.material.transparent;
+              group.add(mesh);
+              batches.push({ mesh, ids: [] });
+              stats.batches++;
+            } else {
+              const mesh = batches[b].mesh as THREE.BatchedMesh & { _maxVertexCount: number };
+              mesh.setGeometrySize(mesh._maxVertexCount + verts, 0);
+            }
+            const bm = batches[b];
+            bm.mesh.castShadow ||= m.shadow && !m.material.transparent;
+            bm.ids.push(bm.mesh.addGeometry(m.geometry));
+            slots.push({ batch: b, geometry: bm.ids.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base });
+          }
+          variantSlots.set(key, slots);
+          stats.variants++;
+          stats.geometries += merged.length;
+          stats.geometriesByKey[key] = merged.length;
+        }
+        stats.copiesByKey[key] = (stats.copiesByKey[key] ?? 0) + list.length;
+        for (const s of slots) {
+          const mesh = batches[s.batch].mesh as THREE.BatchedMesh & { _maxInstanceCount: number };
+          mesh.setInstanceCount(mesh._maxInstanceCount + list.length);
+        }
+        for (const piece of list) place(piece, slots);
+      }
+      for (const p of more) pieceByOwner.set(p.owner, [...(pieceByOwner.get(p.owner) ?? []), p]);
+      for (const b of batches) {
+        b.mesh.boundingSphere = null;
+        b.mesh.boundingBox = null;
+      }
+      spun = null;
+      stats.pieces += more.length;
+      if (!detailOn) for (const p of more) for (const o of owned.get(p.owner) ?? []) if (o.detail) batches[o.batch].mesh.setVisibleAt(o.instance, false);
     },
   };
 }

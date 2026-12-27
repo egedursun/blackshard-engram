@@ -26,6 +26,7 @@ pub mod games;
 pub mod greenhouse;
 pub mod here;
 pub mod history;
+pub mod hobby;
 pub mod hooks;
 pub mod http;
 pub mod layout;

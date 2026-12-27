@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 204 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 210 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1021,6 +1021,7 @@ The app ships 204 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx-games/arrow-nock | Arrow nock clicking onto a bowstring | life | CompoundBow_CloseTarget.wav | MHockett | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/MHockett/sounds/249160/) |
 | sfx/arrow-nock | Arrow nock clicking onto a bowstring | life | CompoundBow_CloseTarget.wav | MHockett | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/MHockett/sounds/249160/) |
 | sfx-games/arrow-whoosh | Arrow whooshing past | life | S27-05 Five arrows whoosh by.wav | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/craigsmith/sounds/675821/) |
+| sfx/ball-catch | A small ball caught in the hand | life | BallCatch.wav | ToastHatter | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/ToastHatter/sounds/514989/) |
 | sfx/beer-cap | Bottle opener lifting a beer cap, with the hiss | life | Unsealing of a beer bottle | Selector | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Selector/sounds/400923/) |
 | sfx/bin-lid | Kitchen pedal bin lid closing | life | Pedal_dust_bin_opening_closing_lid_plastic_liner_bag.wav | nickmaysoundmusic | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/nickmaysoundmusic/sounds/503568/) |
 | sfx/bite | Crisp apple bite | life | apple-biting-chewing.aif | alienistcog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/alienistcog/sounds/124390/) |
@@ -1079,6 +1080,7 @@ The app ships 204 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/jar-close | Screwing a plastic jar lid shut | life | Glass Jar Plastic Lid Handling Open Close Room 2i4Mk2 MKE600 9632 | mikepopescu | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/mikepopescu/sounds/720041/) |
 | sfx/jar-open | Unscrewing a plastic jar lid | life | Glass Jar Plastic Lid Handling Open Close Room 2i4Mk2 MKE600 9632 | mikepopescu | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/mikepopescu/sounds/720041/) |
 | sfx/jump-rope | Jump rope swish and tap | life | 09_Jump rope-01.wav | 16GStepankovaS | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/16GStepankovaS/sounds/499391/) |
+| sfx/knitting | Metal knitting needles clicking | life | Knitting with Metal Needles | HanulSkyGirl | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/HanulSkyGirl/sounds/505487/) |
 | sfx/lighter | Lighter flick and flame | life | lighter flick | SamsterBirdies | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/SamsterBirdies/sounds/398977/) |
 | sfx/magnet | Magnet snapping onto a metal board | life | Magnet on refrigerator.wav | SpliceSound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/SpliceSound/sounds/260129/) |
 | sfx/makeup-brush | Soft makeup brush stroke on skin | life | Makeup brush skin.m4a | tea333 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/tea333/sounds/575858/) |
@@ -1110,6 +1112,7 @@ The app ships 204 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/scrub-brush | Scrubbing brush on ceramic | life | toilet scrub.wav | semccab | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/semccab/sounds/154369/) |
 | sfx/shaker | Cocktail shaker with ice, shaken (loop) | life | Cocktail Shaker.wav | KenRT | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/KenRT/sounds/319995/) |
 | sfx/sheets | Bed sheets / blanket rustle | life | Movement in bed, blanket.wav | vovere | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/vovere/sounds/388454/) |
+| sfx/singing-bowl | Small singing bowl struck once and ringing out | life | Small bowl.wav | airtaxi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/airtaxi/sounds/76888/) |
 | sfx/sip | A sip and swallow | life | Drink Sip and Swallow | OwlStorm | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/OwlStorm/sounds/320139/) |
 | sfx/spoon-stir | Teaspoon stirring in a glass | life | Spoon Stirring Glass.WAV | Solar01 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Solar01/sounds/665189/) |
 | sfx/squeegee | Squeegee drawn down a window | life | Squeegee Window.WAV | 13GPanska_David_Koci | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/13GPanska_David_Koci/sounds/377854/) |
@@ -1119,6 +1122,7 @@ The app ships 204 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/trash-bag | Plastic garbage bag handled and tied | life | Tying Trash Bag.wav | MTJohnson | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/MTJohnson/sounds/444423/) |
 | sfx/wardrobe | Sliding wardrobe door | life | Wardrobe_Sliding_Door_open_close_Slow_metal_006.aif | tompallant | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/tompallant/sounds/208722/) |
 | sfx/weights | Barbell plates clank | life | Metal Dumbbell Workout – Reps, Plate Chatter & Handle Friction (192 kHz Foley) - 260216_004 | TSP-Talk | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/TSP-Talk/sounds/845523/) |
+| sfx/whittle | Knife whittling a piece of wood | life | R22-41-Whittle Wood with Knife.wav | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/craigsmith/sounds/481889/) |
 | sfx/wrapper | Snack wrapper crinkle | life | wrapper crinkle.mp3 | aerolus | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/aerolus/sounds/508268/) |
 | sfx/arcade-bleeps | Arcade game bleeps | machines | Arcade Bleep Sound | Kodack | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Kodack/sounds/258020/) |
 | sfx/arcade-button-1 | Arcade cabinet button press | machines | Street Fighter Arcade Buttons.wav | portwain | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/portwain/sounds/261178/) |
@@ -1147,11 +1151,13 @@ The app ships 204 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/plasma-hum | Deep energy core hum | machines | ambient spacecraft hum | AlaskaRobotics | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/AlaskaRobotics/sounds/221570/) |
 | sfx/pneumatic-tube | Pneumatic tube capsule send | machines | Suction tube with fade in and pop | Hazelr1ver | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Hazelr1ver/sounds/855977/) |
 | sfx/popcorn-loop | Popcorn popping in a hot kettle | machines | popcorn popping.WAV | goose278 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/goose278/sounds/198381/) |
+| sfx/pottery-wheel-loop | Pottery wheel motor spinning (loop) | machines | ceramics_wheel.wav | vasifer | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/vasifer/sounds/262251/) |
 | sfx/scanner | Body scanner sweep | machines | Sci Fi Scanner (Loopable) | neopolitansixth | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/neopolitansixth/sounds/547257/) |
 | sfx/switch-click | Toggle switches flipped | machines | Tape Deck Buttons and Switches | Nekkowe | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Nekkowe/sounds/403247/) |
 | sfx/synth-keys | Soft synthesizer pad | machines | Sad Pads.wav | breo2012 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/breo2012/sounds/268618/) |
 | sfx/tap-pull | Beer tap handle pushed back, mechanical clunk | machines | Pouring a Beer from the Tap | zembacraftworks | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/zembacraftworks/sounds/428334/) |
 | sfx/telescope-motor | Small motor drive whirr | machines | Zoom Camera | sheepfilms | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/sheepfilms/sounds/154795/) |
+| sfx/toy-train-loop | Model train running on its track (loop) | machines | toy train_loop.wav | BeroundSound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/BeroundSound/sounds/696150/) |
 | sfx/treadmill-loop | Treadmill motor and belt | machines | Under Desk Treadmill Full Speed | NRsaw08 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/NRsaw08/sounds/835937/) |
 | sfx/trimmer | Electric beard trimmer running (loop) | machines | Beard Trimmer Shaver | mickdow | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/mickdow/sounds/592224/) |
 | sfx/typewriter-bell | Typewriter carriage return with bell | machines | Typewriter bell & carriage reset | knufds | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/knufds/sounds/345955/) |
