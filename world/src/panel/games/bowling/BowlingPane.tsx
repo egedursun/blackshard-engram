@@ -33,7 +33,7 @@ export function nextRackOf(queue: { roll: RollView }[], view: BowlingView): Rack
 }
 
 function rollOf(r: RollView): Roll {
-  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before, after: r.before.map((up, i) => up && !r.down.includes(i)) };
+  return { ball: r.ball, pins: r.pins, pinsFrom: r.pins_from, fps: r.fps, events: r.events, stand: r.stand, left: r.left, by: r.by === "owner" ? "owner" : "engram", before: r.before, after: r.before.map((up, i) => up && !r.down.includes(i)), routine: r.routine_ms / 1000 };
 }
 
 export function calloutFor(r: RollView, w: BowlWords, note: string | null): Toast {

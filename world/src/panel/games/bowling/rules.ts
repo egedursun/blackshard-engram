@@ -118,7 +118,7 @@ export const THROW = {
 
 export const AIM_GUIDE = { count: 26, from: 0.35, spread: 1.15, chevronW: 0.07, chevronL: 0.085, chevronT: 0.03, grow: [1.2, 3.2] as [number, number], hook: { from: 7.2, at: 17.5, base: 1.5, perPower: 1.3 }, fadeHook: 0.75, grab: 0.35 };
 
-export const BOWL_PACE = { ball: 1.25, slowBefore: 0.35, release: 0.3, approach: 1.2, pinHold: 1.3, callAfter: 0.55, sweep: 1.8, skip: 6, restZ: 0.55, sweepUp: 0.9, toast: 1600 };
+export const BOWL_PACE = { ball: 1.25, slowBefore: 0.35, release: 0.3, approach: 1.2, pinHold: 1.3, callAfter: 0.55, sweep: 1.8, hold: 0.54, skip: 6, restZ: 0.55, sweepUp: 0.9, toast: 1600 };
 
 export const PINSETTER = { settle: 0.12, lift: [0.12, 0.3] as [number, number], drop: [0.2, 0.4] as [number, number], push: [0.4, 0.7] as [number, number], rise: [0.7, 0.85] as [number, number], set: [0.82, 1] as [number, number], liftM: 0.3, barLow: 0.11, front: 0.35, pit: 0.5, nudge: 0.09 };
 

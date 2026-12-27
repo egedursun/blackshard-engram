@@ -11,6 +11,7 @@ mod engram;
 mod facts;
 mod gates_chat;
 mod gates_life;
+mod hobby;
 mod jobs;
 mod keepalive;
 mod limits;

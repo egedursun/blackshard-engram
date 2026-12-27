@@ -110,7 +110,8 @@ async function buildEverything(): Promise<void> {
   vi.resetModules();
   const { useMoves } = await import("../src/anim/moves");
   useMoves(await import("../src/anim/kits"));
-  const { placed, placedExtra, extrasOf, placements } = await import("../src/items/catalog");
+  const { placed, placedExtra, extrasOf, placements, loadLateItems } = await import("../src/items/catalog");
+  await loadLateItems();
   const { buildLive } = await import("../src/fx/live");
   const { PROP_BUILDS } = await import("../src/fx/props");
   const { warmCapsule } = await import("../src/fx/capsule");
@@ -127,6 +128,9 @@ async function buildEverything(): Promise<void> {
     extrasOf(p).forEach((e, k) => placedExtra(e, `${p.id}.extra${k}`));
   }
   for (const make of Object.values(PROP_BUILDS)) make();
+  const { buildWork } = await import("../src/hobby/models");
+  const { HOBBIES } = await import("../src/hobby/state");
+  for (const h of HOBBIES) for (const work of h.works) for (const colour of h.colours) buildWork({ hobby: h.id, work, colour, made_at: 1 });
   warmCapsule("#ffffff");
   warmMarks();
 }

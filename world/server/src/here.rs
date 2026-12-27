@@ -76,6 +76,7 @@ pub struct Seen {
     pub robots: Vec<Robot>,
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
+    pub works: crate::hobby::Works,
     pub screenings: Vec<crate::cinema::Watched>,
     pub showing: Option<Showing>,
     pub chores: Vec<crate::chores::Due>,
@@ -540,6 +541,15 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
         });
     }
     out.extend(crate::chores::lines(&seen.chores, region(seen.at), lang));
+    let works = if region(seen.at) == crate::rules::hobby::ROOM {
+        crate::hobby::shelf_lines(&seen.works)
+    } else {
+        crate::hobby::summary(&seen.works).into_iter().collect()
+    };
+    out.extend(works.into_iter().map(|(tr, en)| match lang {
+        Lang::Tr => tr,
+        Lang::En => en,
+    }));
     out.push(robots_line(seen, lang));
     out.extend(fleet_lines(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
@@ -576,12 +586,60 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            works: crate::hobby::Works::default(),
             screenings: Vec::new(),
             showing: None,
             chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
+    }
+
+    #[test]
+    fn in_the_hobby_room_the_engram_hears_each_piece_on_each_display_and_elsewhere_one_compact_line() {
+        let mut works = crate::hobby::Works::default();
+        let mut made = |h: &str, w: &str, c: &str, at: i64| {
+            let mut m = crate::hobby::Made {
+                hobby: h.into(),
+                work: w.into(),
+                colour: c.into(),
+                display: None,
+                slot: None,
+                replaced: None,
+            };
+            works.place(&mut m, at);
+        };
+        made("pottery", "vase", "blue", 1);
+        made("painting", "seascape", "teal", 2);
+        let inside = lines(
+            &Seen {
+                at: stand("pottery_wheel_1"),
+                works: works.clone(),
+                ..bedroom()
+            },
+            &male(),
+            &today(),
+            &RULES,
+        );
+        assert!(
+            inside.tr.contains(&"Hobi odasında rafta yaptığım işler: mavi bir vazo.".to_string()),
+            "{:?}",
+            inside.tr
+        );
+        assert!(
+            inside.en.contains(&"My own work on the wall in the hobby room: a seascape.".to_string()),
+            "{:?}",
+            inside.en
+        );
+        let away = lines(&Seen { works, ..bedroom() }, &male(), &today(), &RULES);
+        assert!(
+            away.tr.contains(&"Hobi odasında yaptığım işler: duvarda 1 tablo; rafta 1 çömlek.".to_string()),
+            "{:?}",
+            away.tr
+        );
+        assert!(!away.tr.iter().any(|l| l.contains("mavi bir vazo")));
+        let none = lines(&bedroom(), &male(), &today(), &RULES);
+        assert!(!none.tr.iter().any(|l| l.contains("Hobi odasında")));
     }
 
     fn shower() -> Seen {
@@ -598,6 +656,7 @@ pub(crate) mod tests {
             }],
             drunk: 0,
             books: Vec::new(),
+            works: crate::hobby::Works::default(),
             screenings: Vec::new(),
             showing: None,
             chores: Vec::new(),
@@ -614,6 +673,7 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            works: crate::hobby::Works::default(),
             screenings: Vec::new(),
             showing: None,
             chores: Vec::new(),
@@ -1155,6 +1215,7 @@ pub(crate) mod tests {
                     robots: near.clone(),
                     drunk: 0,
                     books: Vec::new(),
+                    works: crate::hobby::Works::default(),
                     screenings: Vec::new(),
                     showing: None,
                     chores: Vec::new(),
@@ -1171,6 +1232,7 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                works: crate::hobby::Works::default(),
                 screenings: Vec::new(),
                 showing: None,
                 chores: Vec::new(),
@@ -1190,6 +1252,7 @@ pub(crate) mod tests {
                     robots: Vec::new(),
                     drunk: 0,
                     books: Vec::new(),
+                    works: crate::hobby::Works::default(),
                     screenings: Vec::new(),
                     showing: None,
                     fleet: Fleet::default(),
@@ -1206,6 +1269,7 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                works: crate::hobby::Works::default(),
                 screenings: Vec::new(),
                 showing: None,
                 fleet: Fleet::default(),
@@ -1221,6 +1285,7 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                works: crate::hobby::Works::default(),
                 screenings: Vec::new(),
                 showing: None,
                 chores: Vec::new(),

@@ -25,6 +25,7 @@ pub const ACTIVITY: &str = "activity";
 pub const CHAT_HISTORY: &str = "chat_history";
 pub const WAKE_SETTINGS: &str = "wake_settings";
 pub const WORLD_TOOLS: [&str; 5] = [LIVE, ACTIVITY, CHAT_HISTORY, WAKE_SETTINGS, crate::minigames::TOOL];
+pub const UNLOGGED_TOOLS: [&str; 1] = [ACTIVITY];
 
 fn schema(value: Value) -> Arc<Map<String, Value>> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -75,6 +76,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                             }
                         },
                         GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
+                        crate::rules::hobby::WORK_KEY: { "type": "string", "enum": crate::hobby::all_works(), "description": crate::hobby::works_hint(lang) },
                         TRACK_KEY: { "type": "string", "description": music_catalogue(lang) }
                     },
                     "required": ["type"]
@@ -201,6 +203,11 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         };
         let variant = if name == life::MUSIC {
             music_variant(item)?
+        } else if crate::hobby::makes(name) {
+            match item.get(crate::rules::hobby::WORK_KEY) {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(v.as_str().and_then(|w| crate::hobby::work_id(name, w)).ok_or(Code::LiveBadInput)?),
+            }
         } else {
             match item.get("channel") {
                 Some(v) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
@@ -522,6 +529,7 @@ impl App {
                     LifeWrite::Screening(w) => crate::cinema::save(&tx, world, w),
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
                     LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
+                    LifeWrite::Work(work) => crate::hobby::save(&tx, world, work),
                     LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
                 }?;
             }
@@ -560,10 +568,11 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf, worked, watched) = {
+        let (settings, stored, drinks, shelf, worked, watched, works) = {
             let db = self.db();
             let shelf = crate::books::load(&db, world).unwrap_or_default();
             let watched = crate::cinema::load(&db, world).unwrap_or_default();
+            let works = crate::hobby::load(&db, world).unwrap_or_default();
             let worked = crate::chores::load(&db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
             let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
@@ -580,7 +589,7 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf, worked, watched)
+            (settings, stored, drinks, shelf, worked, watched, works)
         };
         let ids = Arc::clone(&self.life_ids);
         let bearded = self.bearded(world);
@@ -592,6 +601,7 @@ impl App {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
                 st.life_books(shelf);
+                st.life_works(works);
                 st.life_screenings(watched);
                 st.life_chores(worked);
             }
@@ -805,21 +815,70 @@ impl App {
 
     pub(crate) async fn caller(self: &Arc<Self>, connection_id: i64, meta: Option<&Value>) -> Result<JobRow, Code> {
         let wire = caller_job(meta).ok_or(Code::WorldNotOpen)?;
-        self.note("world_tool", &[("job", Field::Id(&wire.id)), ("connection", Field::Num(connection_id))]);
+        self.robot_revive(connection_id, &wire).map_err(|_| Code::Storage)?;
         let job = self.ensure_job(connection_id, &wire).map_err(|_| Code::Storage)?.ok_or(Code::WorldNotOpen)?;
         Ok(job)
     }
 
+    fn world_tool_row(&self, job: &JobRow, call_id: &str, tool: &str, args: &Value, status: &'static str) -> bool {
+        if UNLOGGED_TOOLS.contains(&tool) {
+            return false;
+        }
+        let started = store::start_activity(
+            &self.db(),
+            &store::NewActivity {
+                world_id: job.world_id,
+                job_id: &job.id,
+                call_id,
+                name: tool,
+                item: None,
+                actor: if job.kind == JobKind::Helper { "robot" } else { crate::rules::AGENT },
+                source: job.kind.as_str(),
+                input: &args.to_string(),
+                status,
+            },
+        );
+        let started = self.kept("world_tool_row", started).unwrap_or(false);
+        self.emit_step(&job.id, call_id);
+        started
+    }
+
     pub async fn world_tool(self: &Arc<Self>, connection_id: i64, tool: &str, args: &Value, meta: Option<&Value>) -> Option<CallToolResult> {
+        if !WORLD_TOOLS.contains(&tool) {
+            return None;
+        }
+        let lang = self.lang(connection_id);
+        let job = match self.caller(connection_id, meta).await {
+            Ok(job) => job,
+            Err(code) => return Some(refused(code, lang)),
+        };
+        self.note("world_tool", &[("job", Field::Id(&job.id)), ("connection", Field::Num(connection_id))]);
+        let call_id = format!("{tool}-{}", uuid::Uuid::new_v4().simple());
+        if self.late_call(&job) {
+            self.world_tool_row(&job, &call_id, tool, args, "denied");
+            return Some(refused(Code::PersonStopped, lang));
+        }
+        let logged = self.world_tool_row(&job, &call_id, tool, args, "running");
         let found = match tool {
             LIVE => self.live(connection_id, args, meta).await,
             ACTIVITY => self.activity_call(connection_id, args, meta).await,
             CHAT_HISTORY => self.chat_history_call(connection_id, args, meta).await,
             WAKE_SETTINGS => self.wake_settings_call(connection_id, args, meta).await,
-            crate::minigames::TOOL => self.game_call(connection_id, args, meta).await,
-            _ => return None,
+            _ => self.game_call(connection_id, args, meta).await,
         };
-        Some(found.unwrap_or_else(|code| refused(code, self.lang(connection_id))))
+        let found = found.unwrap_or_else(|code| refused(code, lang));
+        if logged {
+            let status = if found.is_error == Some(true) { "error" } else { "done" };
+            let result = found
+                .content
+                .iter()
+                .filter_map(|c| c.as_text().map(|t| t.text.as_str()))
+                .collect::<Vec<_>>()
+                .join("\n");
+            self.kept("world_tool_row", store::end_activity(&self.db(), &job.id, &call_id, status, &result));
+            self.emit_step(&job.id, &call_id);
+        }
+        Some(found)
     }
 
     async fn order_at_station(self: &Arc<Self>, job: &JobRow, robots: &[life::Kind]) -> Result<String, Code> {
@@ -1368,7 +1427,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            82
+            97
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

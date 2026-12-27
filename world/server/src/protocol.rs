@@ -359,6 +359,9 @@ pub struct BoardView {
 pub struct SkillStage {
     pub visits: Vec<VisitStage>,
     pub pool: Option<PoolStage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bowling: Option<Box<BowlStage>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -390,6 +393,59 @@ pub struct PoolShotStage {
     pub angle_cdeg: i32,
     pub fps: u32,
     pub frames: Vec<Vec<i32>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlStage {
+    pub from: i64,
+    pub over: bool,
+    pub next_engram: bool,
+    pub frame: u32,
+    pub ball: u32,
+    pub standing: Vec<bool>,
+    pub score: BowlScore,
+    pub before: Option<BowlScore>,
+    pub last: Option<BowlRollStage>,
+    pub prev: Option<BowlMark>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlScore {
+    pub owner: BowlCardStage,
+    pub engram: BowlCardStage,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlCardStage {
+    pub frames: Vec<Vec<u32>>,
+    pub total: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlRollStage {
+    pub engram: bool,
+    pub at: i64,
+    pub routine_ms: u32,
+    pub seconds_ms: u32,
+    pub fps: u32,
+    pub pins_from_ms: u32,
+    pub hit_ms: Option<u32>,
+    pub gutter: bool,
+    pub before: Vec<bool>,
+    pub left: Vec<bool>,
+    pub ball: Vec<i32>,
+    pub pins: Vec<Vec<i32>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BowlMark {
+    pub engram: bool,
+    pub at: i64,
+    pub routine_ms: u32,
+    pub pins_from_ms: u32,
+    pub ball_frames: u32,
+    pub pin_frames: u32,
+    pub x_mm: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -692,6 +748,25 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub greenhouse: Option<GreenhouseView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hobby: Option<HobbyView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkView {
+    pub display: String,
+    pub slot: u8,
+    pub hobby: String,
+    pub work: String,
+    pub colour: String,
+    pub made_at: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HobbyView {
+    pub works: Vec<WorkView>,
+    pub making: Option<WorkView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -978,6 +1053,7 @@ pub enum ServerEvent {
     Calendar(CalendarView),
     Game(Box<crate::minigames::GamePane>),
     Greenhouse(GreenhouseView),
+    Hobby(HobbyView),
     Sent(SentView),
     Chores(ChoresView),
 }
@@ -1464,6 +1540,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::rules::beverages::export(dir)?;
     crate::minigames::export(&config)?;
     crate::rules::greenhouse::export(dir)?;
+    crate::rules::hobby::export(dir)?;
     crate::rules::snacks::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
