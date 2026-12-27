@@ -3,15 +3,15 @@ import type { Vec3 } from "../../../character/pose";
 import { RANGE } from "../../../items/archery/dims";
 import { rackSlots } from "../../../items/archery/models";
 import { ease, stepAt } from "../../../panel/games/aim/routine";
-import type { Frame } from "../../frame";
+import { restHands, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { clamp01, easedSpeed, pathOf, seated, sitPhase, smooth, spotOf, standing, walkAlong } from "../kit";
 import { fadeHeld, local, lookTo } from "../private/util";
 import { stepPath } from "../gameroom/steps";
 import type { Ctx, Info, MoveDef, Origin, Phase } from "../types";
-import { aimOf, aimedBow, arrowHeld, bowHeld, bowWorld, braced, drawHand, holdBow, nockedArrow, originFor, upright, v3, type Aim, type BowPose } from "./bow";
+import { ARCHER as A, aimOf, aimedBow, arrowHeld, bowHeld, bowWorld, braced, drawElbow, drawHand, drawPalm, holdBow, nockedArrow, originFor, upright, v3, type Aim, type BowPose } from "./bow";
 import { ARCHERY_HOUSE, demoPlan, geoOf, planOf, type Geo, type Plan } from "./plan";
-import { cachedScript, flyingAt, segAt, type Seg } from "./script";
+import { cachedScript, flyingAt, segAt, walkTime, type Seg } from "./script";
 
 const H = ARCHERY_HOUSE;
 
@@ -21,6 +21,9 @@ export const ARCHERY_MOVE = {
   carry: { side: 0.21, up: 0.93, ahead: 0.1, lean: 0.32 },
   seat: { side: 0.27, up: 0.62, ahead: 0.12, lean: 0.05 },
   grab: 0.45,
+  near: 0.38,
+  preDraw: 0.3,
+  steps: [0.22, 0.62, 0.86] as [number, number, number],
   lift: 1.2,
   put: 2.0,
   stance: { spread: 0.19, back: 0.02, yaw: 0.12 },
@@ -83,7 +86,7 @@ function readyFrame(g: Geo, t: number, nocked: boolean): { f: Frame; a: Aim; b: 
   const a = aimOf(f, target(g));
   const b = aimedBow(a, 0, 0);
   holdBow(f, b);
-  if (nocked) drawHand(f, a, b);
+  if (nocked) drawHand(f, a, b, 0, 1, 0);
   f.held = bowHeld(f, b, nocked);
   if (nocked) f.held.push(nockedArrow(f, b));
   return { f, a, b };
@@ -122,8 +125,8 @@ function fetching(g: Geo, now: number, s: Extract<Seg, { kind: "fetch" }>, t: nu
     arrow = { at: hand.clone(), dir: onBow };
   }
   const palm = hand.clone().addScaledVector(new THREE.Vector3(0, 1, 0), -0.02);
-  f.hands.R = { p: v3(palm), w: 1, elbow: [-1, -0.5, 0.2], wrist: [0, 0.4, 0.9] };
-  if (u >= 0.95) drawHand(f, a, b, 0, 1);
+  if (u > 0.82) palm.lerp(drawPalm(a, b), smooth((u - 0.82) / 0.18));
+  f.hands.R = { p: v3(palm), w: smooth(Math.min(1, u / 0.14)), elbow: A.elbowLow, wrist: [0, 0.4, 0.9] };
   if (arrow) f.held.push(arrowHeld(f, arrow.at, arrow.dir));
   lookTo(f, u < 0.5 ? v3(quiverPoint(g, 0)) : v3(rest), 0.75);
   return f;
@@ -141,8 +144,12 @@ function shooting(g: Geo, now: number, s: Extract<Seg, { kind: "shot" }>, t: num
   let back = 0;
   if (r && u < rel) {
     const at = stepAt(r, u);
-    raise = at.name === "nock" ? 0 : at.name === "raise" ? ease(at.k) : 1;
-    draw = at.name === "nock" || at.name === "raise" ? 0 : at.name === "draw" ? ease(at.k) : 1;
+    const nockEnd = r.steps[0].to;
+    const raiseEnd = r.steps[1].to;
+    raise = at.name === "nock" || at.name === "raise" ? clamp01(u / raiseEnd) : 1;
+    void nockEnd;
+    const pre = M.preDraw * raise;
+    draw = at.name === "nock" || at.name === "raise" ? pre : at.name === "draw" ? pre + (1 - pre) * ease(at.k) : 1;
   } else {
     const after = u - rel;
     strung = false;
@@ -153,12 +160,18 @@ function shooting(g: Geo, now: number, s: Extract<Seg, { kind: "shot" }>, t: num
   const b = aimedBow(a, raise, strung ? draw : 0);
   holdBow(f, b);
   if (strung) {
-    drawHand(f, a, b);
+    drawHand(f, a, b, 0, 1, raise);
     f.held = bowHeld(f, b, true);
     f.held.push(nockedArrow(f, b));
   } else {
-    const hold = aimedBow(a, raise, 0);
-    drawHand(f, a, hold, back, 1 - smooth(clamp01((u - rel - H.follow) / H.lower)));
+    const after = u - rel;
+    const k = smooth(clamp01((after - H.follow) / H.lower));
+    const from = drawPalm(a, aimedBow(a, 1, 1), back);
+    const rest = new THREE.Vector3(...restHands(f).R.p);
+    const e0 = drawElbow(1);
+    const e1 = A.elbowRest;
+    f.hands.R = { p: v3(from.lerp(rest, k)), w: 1, elbow: [e0[0] + (e1[0] - e0[0]) * k, e0[1] + (e1[1] - e0[1]) * k, e0[2] + (e1[2] - e0[2]) * k], wrist: [0, 0.4 * (1 - k), 0.9 * (1 - k)] };
+    if (k >= 0.999) delete f.hands.R;
     f.held = bowHeld(f, b, false);
   }
   return f;
@@ -273,8 +286,18 @@ export function slotPose(g: Geo): BowPose {
   return braced(new THREE.Vector3(...p), q);
 }
 
+function rackFeet(g: Geo, t: number, k: number): Frame {
+  const fwd = { x: Math.sin(g.start.heading), y: Math.cos(g.start.heading) };
+  const near: Origin = { x: g.start.x + fwd.x * M.near, y: g.start.y + fwd.y * M.near, heading: g.start.heading };
+  const make = (o: Origin) => stood(o, t);
+  if (k < M.steps[0]) return stepPath([g.start, near], k / M.steps[0], make);
+  if (k < M.steps[1]) return stood(near, t);
+  if (k < M.steps[2]) return stepPath([near, g.start], (k - M.steps[1]) / (M.steps[2] - M.steps[1]), make);
+  return stood(g.start, t);
+}
+
 function racking(g: Geo, t: number, k: number): Frame {
-  const f = stood(g.start, t);
+  const f = rackFeet(g, t, k);
   const rack = slotPose(g);
   const carry = carryBow(f);
   const G = 0.25;
@@ -295,7 +318,8 @@ function racking(g: Geo, t: number, k: number): Frame {
     const from = rack.origin.clone().add(new THREE.Vector3(0, 0.1, 0)).add(new THREE.Vector3(out.x, 0, out.z));
     pose = braced(from.lerp(carry.origin, q), rack.q.clone().slerp(carry.q, q));
   }
-  holdBow(f, held ? pose : rack, w);
+  const grip: Vec3 = k < 0.6 ? A.riser : [0, A.riser[1] + (A.grip[1] - A.riser[1]) * smooth((k - 0.6) / 0.4), A.riser[2] + (A.grip[2] - A.riser[2]) * smooth((k - 0.6) / 0.4)];
+  holdBow(f, held ? pose : rack, w, grip);
   f.held = held ? bowHeld(f, pose, false) : [];
   lookTo(f, v3(bowWorld(rack, [0, 0, 0])), 0.7 * (1 - smooth(clamp01((k - 0.6) / 0.4))));
   return f;
@@ -330,9 +354,20 @@ function exitFrame(ctx: Ctx, r: Range, t: number, info: Info): Frame {
   const start: Origin = sittingNow ? g.seatFront : { x: from.x, y: from.y, heading: from.heading };
   const rise = sittingNow ? H.rise : 0;
   if (t < rise) return seatedBow(sitPhase(stood(g.seatFront, t), seatOf(g), 1 - t / rise, t));
-  const pts = [start, ...(Math.hypot(start.x - g.wait.x, start.y - g.wait.y) > 0.4 ? [g.wait] : []), g.gallery, g.start];
-  const seg2: Extract<Seg, { kind: "walk" }> = { kind: "walk", t0: rise, t1: walkFor, path: pts, from: start, to: g.start };
-  return walking(seg2, t, t);
+  const dist = (o: Origin) => Math.hypot(start.x - o.x, start.y - o.y);
+  if (dist(g.start) < 0.7) return stepPath([start, g.start], clamp01((t - rise) / Math.max(0.3, walkFor - rise)), (o) => carrying(stood(o, t)));
+  const stops = [...(dist(g.line) < 0.8 ? [g.front] : []), ...(dist(g.wait) > 0.15 ? [g.wait] : []), g.gallery, g.start];
+  const pts = [start, ...stops.map((o, k) => (stops[k + 1] ? { ...o, heading: Math.atan2(stops[k + 1].x - o.x, stops[k + 1].y - o.y) } : o))];
+  const legs = pts.slice(1).map((to, i) => ({ from: i === 0 ? start : pts[i], to, s: walkTime([i === 0 ? start : pts[i], to], i === 0 ? start : pts[i], to) }));
+  const total = legs.reduce((a, l) => a + l.s, 0);
+  const scale = (walkFor - rise) / total;
+  let t0 = rise;
+  for (const [i, l] of legs.entries()) {
+    const t1 = t0 + l.s * scale;
+    if (t < t1 || i === legs.length - 1) return walking({ kind: "walk", t0, t1, path: [l.from, l.to], from: l.from, to: l.to }, t, t);
+    t0 = t1;
+  }
+  return stood(g.start, t);
 }
 
 function body(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
@@ -349,15 +384,16 @@ export const archeryMove: MoveDef = {
   id: M.id,
   group: "idle_time",
   item: "bow_rack",
-  held: "recurve.0",
+  held: "recurve",
   enter: H.enter,
   loop: H.demo.cycle,
   exit: H.exit,
   stops: ["bow_rack", "archery_target"],
   facing: "free",
   walkOut: true,
+  exitBlend: 0.08,
   allow: [
-    { body: /^hand\.[LR]$/, part: /^archery\.rack\.bow/ },
+    { body: /^(hand|forearm)\.[LR]$/, part: /^archery\.rack\.bow/ },
     { body: /^(hand|forearm)\.[LR]$/, part: /^archery\.quiver\.arrow/ },
   ],
   frame: archeryFrame,

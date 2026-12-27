@@ -11,12 +11,15 @@ export const ARCHER = {
   reach: 0.575,
   arrowUp: BOW.rest.y + 0.006,
   grip: [0, -0.03, 0.014] as Vec3,
+  riser: [0, 0.33, -0.04] as Vec3,
   chin: [0, -0.035, 0.075] as Vec3,
   low: { ahead: 0.22, down: 0.06, out: 0.08, tilt: 0.75 },
-  draw: { back: 0.035, down: 0.04, out: 0.03 },
-  follow: { back: 0.085, out: 0.035, down: 0.02 },
+  draw: { back: 0.02, down: 0.05, out: 0.035 },
+  follow: { back: 0.05, out: 0.03, down: 0.02 },
   elbowBow: [0.25, -1, -0.15] as Vec3,
-  elbowDraw: [-1, 0.12, -0.2] as Vec3,
+  elbowDraw: [-0.5, 0.18, -0.85] as Vec3,
+  elbowLow: [-0.5, -1, -0.6] as Vec3,
+  elbowRest: [-0.45, -1, -0.35] as Vec3,
   rest: [BOW.rest.x, BOW.rest.y, -0.032] as Vec3,
   fingers: 0.022,
 };
@@ -66,7 +69,7 @@ export function originFor(palm: Vec3, q: THREE.Quaternion): THREE.Vector3 {
 
 export function bowHeld(f: Pick<Frame, "heading">, b: BowPose, strung: boolean, opacity = 1): Held[] {
   const k = stateOf(b.draw);
-  const out: Held[] = [{ kind: `recurve.${k}`, hand: null, opacity, at: v3(b.origin), rot: bodyRot({ at: v3(b.origin), quat: b.q, grip: v3(b.origin) }, f.heading) }];
+  const out: Held[] = [{ kind: "recurve", pose: k, hand: null, opacity, at: v3(b.origin), rot: bodyRot({ at: v3(b.origin), quat: b.q, grip: v3(b.origin) }, f.heading) }];
   const nock = bowWorld(b, strung ? b.nock : nockAt(0));
   for (const tip of TIPS[k]) {
     const a = bowWorld(b, tip);
@@ -126,13 +129,29 @@ export function aimedBow(a: Aim, raise: number, draw: number): BowPose {
   return { origin, q, nock, draw: drawOf(nock) };
 }
 
-export function holdBow(f: Frame, b: BowPose, w = 1): Frame {
-  const palm = bowWorld(b, A.grip);
+export function holdBow(f: Frame, b: BowPose, w = 1, grip: Vec3 = A.grip): Frame {
+  const palm = bowWorld(b, grip);
   reachTo(f, "L", v3(palm), w, { elbow: A.elbowBow, wrist: [0.3, 0.2, -0.9] });
   return f;
 }
 
-export function drawHand(f: Frame, a: Aim, b: BowPose, back = 0, w = 1): Frame {
+export function drawElbow(lift: number): Vec3 {
+  const k = THREE.MathUtils.smoothstep(lift, 0, 1);
+  return [A.elbowLow[0] + (A.elbowDraw[0] - A.elbowLow[0]) * k, A.elbowLow[1] + (A.elbowDraw[1] - A.elbowLow[1]) * k, A.elbowLow[2] + (A.elbowDraw[2] - A.elbowLow[2]) * k];
+}
+
+export function drawPalm(a: Aim, b: BowPose, back = 0): THREE.Vector3 {
+  const nock = bowWorld(b, b.nock);
+  const D = A.draw;
+  const F = A.follow;
+  return nock
+    .clone()
+    .addScaledVector(a.dir, -D.back - F.back * back)
+    .addScaledVector(UP, -D.down - F.down * back)
+    .addScaledVector(a.side, D.out + F.out * back);
+}
+
+export function drawHand(f: Frame, a: Aim, b: BowPose, back = 0, w = 1, lift = 1): Frame {
   const nock = bowWorld(b, b.nock);
   const D = A.draw;
   const F = A.follow;
@@ -141,7 +160,7 @@ export function drawHand(f: Frame, a: Aim, b: BowPose, back = 0, w = 1): Frame {
     .addScaledVector(a.dir, -D.back - F.back * back)
     .addScaledVector(UP, -D.down - F.down * back)
     .addScaledVector(a.side, D.out + F.out * back);
-  reachTo(f, "R", v3(p), w, { elbow: A.elbowDraw, wrist: [0, 0.4, 0.9] });
+  reachTo(f, "R", v3(p), w, { elbow: drawElbow(lift), wrist: [0, 0.4, 0.9] });
   return f;
 }
 

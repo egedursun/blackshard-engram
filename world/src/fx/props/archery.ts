@@ -11,17 +11,20 @@ import { addProps } from "./index";
 
 export const ARCHERY_PROPS = { string: BOW.string / 2, states: BOW_STATES.length };
 
-function recurve(k: number): PropBuild {
-  return () => {
-    const o = new THREE.Group();
-    o.name = `prop.recurve.${k}`;
-    o.add(houseBow(BOW_STATES[k], false, `prop.recurve.${k}.body`).group);
-    return o;
-  };
+function recurve(): THREE.Group {
+  const o = new THREE.Group();
+  o.name = "prop.recurve";
+  BOW_STATES.forEach((d, k) => {
+    const state = houseBow(d, false, `prop.recurve.${k}`).group;
+    state.visible = k === 0;
+    o.add(state);
+  });
+  o.userData.states = true;
+  return o;
 }
 
 export const PROPS: Record<string, PropBuild> = {
-  ...Object.fromEntries(BOW_STATES.map((_, k) => [`recurve.${k}`, recurve(k)])),
+  recurve,
   "bow.string": () => {
     const o = new THREE.Group();
     o.name = "prop.bow.string";

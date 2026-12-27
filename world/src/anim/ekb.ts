@@ -210,6 +210,7 @@ export const EXTRA_IDS: EkbLine[] = [
   { id: "darts_game", group: "idle_time", item: "dartboard", section: "B.1" },
   { id: "pool_game", group: "idle_time", item: "pool_table", section: "B.1" },
   { id: "bowling_game", group: "idle_time", item: "bowling_lane", section: "B.1" },
+  { id: "archery_game", group: "idle_time", item: "bow_rack", section: "B.1" },
   ...BEVERAGES.map((b): EkbLine => ({ id: moveOf(b), group: b.served === "cold" ? "activity" : "idle_time", item: b.served === "cold" ? "synthesizer_food" : "coffee_machine", section: "B.1" })),
   ...CORNER_WINES.map((id): EkbLine => ({ id: `wine.${id}`, group: "idle_time", item: "wine_corner", section: "B.1" })),
   ...SNACKS.map((s): EkbLine => ({ id: moveId(s), group: "idle_time", item: s.item, section: "B.1" })),

@@ -66,10 +66,13 @@ export function scriptOf(plan: Plan, g: Geo, ls: number): Script {
     else add({ kind: "stand", t0: t, t1: until, at });
   };
   const walk = (path: Origin[]) => {
-    const to = path[path.length - 1];
-    const pts = [at, ...path];
-    add({ kind: "walk", t0: t, t1: t + walkTime(pts, at, to), path: pts, from: at, to });
-    at = to;
+    path.forEach((stop, k) => {
+      const next = path[k + 1];
+      const to = next ? { ...stop, heading: Math.atan2(next.x - stop.x, next.y - stop.y) } : stop;
+      const pts = [at, to];
+      add({ kind: "walk", t0: t, t1: t + walkTime(pts, at, to), path: pts, from: at, to });
+      at = to;
+    });
   };
   const toWait = () => {
     if (place === "wait") return;

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { flatten } from "../../panel/games/aim/common";
 import { arrow } from "../../panel/games/aim/props/arrow";
 import { bow, type Bow } from "../../panel/games/aim/props/bow";
+import { AIM_TONES } from "../../scene/theme";
 import { FLUSH, G, mat, put, shared } from "../kit";
 import type { Size } from "../spec";
 import { FACE_ZONES, RANGE, RANGE_TONES as T, zoneOf, type FaceZone } from "./dims";
@@ -97,9 +98,9 @@ export function facesAt(parent: THREE.Object3D, faces: { r: number; x: number; l
   const draw = (list: { a: number; b: number; x: number }[], m: THREE.Material, name: string, part: string) => {
     if (list.length) put(parent, merged(`${key}:${part}`, list), m, [0, 0, 0], { name, shadow: false });
   };
-  for (const z of FACE_ZONES) draw(pick((r) => r.zone[z]), mat(T[z], { rough: 0.85 }), "archery.face", z);
-  draw(pick((r) => r.dark), mat(T.faceBlack, { rough: 0.8 }), "archery.face.line", "dark");
-  draw(pick((r) => r.light), mat(T.faceWhite, { rough: 0.8 }), "archery.face.line", "light");
+  for (const z of FACE_ZONES) draw(pick((r) => r.zone[z]), mat(AIM_TONES[z], { rough: 0.85 }), "archery.face", z);
+  draw(pick((r) => r.dark), mat(AIM_TONES.faceBlack, { rough: 0.8 }), "archery.face.line", "dark");
+  draw(pick((r) => r.light), mat(AIM_TONES.faceWhite, { rough: 0.8 }), "archery.face.line", "light");
 }
 
 export function bossFrame(s: Pick<Size, "d">): THREE.Matrix4 {

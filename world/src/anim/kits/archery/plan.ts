@@ -12,13 +12,13 @@ import type { Origin, Spot, Staged } from "../types";
 
 export const ARCHERY_HOUSE = {
   enter: 2.2,
-  exit: 8.0,
+  exit: 11.5,
   open: 0.3,
-  twist: 0.22,
+  twist: 0.12,
   walk: 1.05,
   pivot: 0.35,
   step: 0.6,
-  fetch: 1.7,
+  fetch: 2.1,
   settle: 0.35,
   follow: 0.55,
   lower: 0.7,
@@ -26,9 +26,9 @@ export const ARCHERY_HOUSE = {
   sit: 1.25,
   react: 0.5,
   sitAfter: 1.6,
-  wait: { right: 1.1, back: 0.8 },
+  wait: { right: 1.25, back: 0.8 },
   step0: { back: 0.55 },
-  gallery: { right: 0.9, ahead: 2.15 },
+  gallery: { right: 1.15, ahead: 2.15 },
   flight: RANGE.flight,
   demo: { cycle: 16, owner: 3.0, engram: 9.6, flight: 0.93, ends: 3 },
 };

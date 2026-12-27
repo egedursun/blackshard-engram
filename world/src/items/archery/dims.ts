@@ -10,7 +10,7 @@ export const RANGE = {
   stand: { leg: 0.06, rail: 0.06, rear: 0.42, plate: [0.3, 0.16, 0.025] as [number, number, number], digit: 0.012 },
   arrow: { stuck: 12, sink: 0.16, droop: 0.06, spread: 0.012, edge: 0.98 },
   rack: { plinth: 0.1, trough: 0.08, troughD: 0.24, troughZ: 0.04, post: 0.07, h: 1.55, rail: 1.32, railD: 0.07, lean: 0.08, gap: 0.42, sink: 0.03, z: -0.04, riserBack: -0.1 },
-  quiver: { tube: 0.06, top: 0.98, bottom: 0.34, legs: 3, splay: 0.12, nock: 1.1, arrows: 6, fan: 0.024 },
+  quiver: { tube: 0.055, top: 0.86, bottom: 0.3, legs: 3, splay: 0.1, nock: 0.98, arrows: 6, fan: 0.024 },
   net: { h: 2.62, post: 0.06, every: 1.6, cord: 0.01, mesh: 0.3, curtain: 0.012, skirt: 0.35, header: 0.1 },
   fence: { h: 1.1, post: 0.05, every: 1.6, rail: 0.04, cord: 0.008, mesh: 0.16 },
   divider: { h: 0.92, post: 0.045, every: 1.44, rope: 0.016, low: 0.46, foot: 0.14 },

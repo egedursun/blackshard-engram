@@ -75,6 +75,7 @@ export function heldLayer(): HeldLayer {
         count.set(h.kind, n + 1);
         const o = get(h.kind, n);
         o.matrix.copy(heldMatrix(s, h));
+        if (o.userData.states) o.children.forEach((c, i) => (c.visible = i === Math.round(h.pose ?? 0)));
         o.matrixWorldNeedsUpdate = true;
         const opacity = Math.min(1, h.opacity) * s.opacity;
         tint(o, h.tint ?? null);
