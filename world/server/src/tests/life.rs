@@ -546,6 +546,18 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
             assert!(failed && answer.as_str().unwrap_or_default().contains("kirli sakal varken"), "{name}: {answer}");
             continue;
         }
+        if name == crate::rules::karaoke::KARAOKE {
+            let (failed, answer) = sc
+                .fake
+                .world_tool("live", json!({ "activities": [{ "type": name }], "stop": true }), &job)
+                .await;
+            let refused = crate::text::say(crate::text::Code::KaraokeNoSong, crate::text::Lang::Tr);
+            assert!(
+                failed && answer.as_str() == Some(refused.as_str()),
+                "karaoke needs a sung song in the song book, and this one is empty: {answer}"
+            );
+            continue;
+        }
         let answer = ask(&sc, &job, json!({ "activities": [{ "type": name }], "stop": true })).await;
         assert_eq!(answer["activities"][0]["affects"], "none", "{name}");
         if answer["activities"][0]["started"] != true {
@@ -568,7 +580,10 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
         );
     }
     let logged: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.kind_is_leisure()).map(|a| a.name).collect();
-    for (name, _) in crate::life::LEISURE.iter().filter(|(n, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(n)) {
+    for (name, _) in crate::life::LEISURE
+        .iter()
+        .filter(|(n, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(n) && *n != crate::rules::karaoke::KARAOKE)
+    {
         assert!(logged.iter().any(|l| l == name), "{name} is logged");
     }
 }
@@ -1479,6 +1494,13 @@ async fn a_reloaded_world_counts_the_engines_wine_like_the_wine_the_clone_chose(
     sc.fake.job_end(&first, "done", "").await.unwrap();
     seed(&sc, "wine", "trigger", false, false, now - 50_000);
     sc.w.app.body.guard().remove(&sc.world);
+    sc.w.app
+        .db()
+        .execute(
+            "DELETE FROM life_timers WHERE world_id = ?1 AND timer = ?2",
+            rusqlite::params![sc.world, crate::drunk::TIMER],
+        )
+        .unwrap();
     let second = Fake::job("trigger", owner());
     let both = note(&sc.fake.job_start(&second).await.unwrap());
     assert!(both.contains("\nSarhoşum.\n"), "the clone's glass adds to it the same way: {both}");

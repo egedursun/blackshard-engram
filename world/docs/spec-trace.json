@@ -10,7 +10,7 @@
    "text": "When the agent uses a tool, the character walks to that tool's item, the tool runs on arrival and its animation plays.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     },
     {
@@ -164,7 +164,7 @@
    "text": "The world wakes the agent on its own (self-started wakes).",
    "impl": [
     {
-     "at": "server/src/wake.rs:377",
+     "at": "server/src/wake.rs:378",
      "has": "let asked"
     }
    ],
@@ -312,7 +312,7 @@
    "text": "A bodiless job of the same person runs without waiting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -369,7 +369,7 @@
    "text": "A job is one BlackShard thinking turn; it is stored once per BlackShard job id.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:588",
+     "at": "server/src/hooks.rs:591",
      "has": "pub fn ensure_job"
     },
     {
@@ -605,7 +605,7 @@
      "has": "pub fn router"
     },
     {
-     "at": "server/src/hooks.rs:709",
+     "at": "server/src/hooks.rs:712",
      "has": "fn get_info"
     }
    ],
@@ -735,7 +735,7 @@
      "has": "\"api\" => match"
     },
     {
-     "at": "server/src/hooks.rs:596",
+     "at": "server/src/hooks.rs:599",
      "has": "let plan"
     },
     {
@@ -757,7 +757,7 @@
    "text": "For a matched api job, owner.key_id and owner.person_id are recorded on the sending person's key/world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:609",
+     "at": "server/src/hooks.rs:612",
      "has": "Some((_, pending)) =>"
     },
     {
@@ -841,7 +841,7 @@
      "has": "\"helper\" => Plan {"
     },
     {
-     "at": "server/src/hooks.rs:653",
+     "at": "server/src/hooks.rs:656",
      "has": "let parent"
     }
    ],
@@ -900,7 +900,7 @@
      "has": "if owner.kind.as_deref() =="
     },
     {
-     "at": "server/src/hooks.rs:623",
+     "at": "server/src/hooks.rs:626",
      "has": "Who::Profile =>"
     },
     {
@@ -987,7 +987,7 @@
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:477",
+     "at": "server/src/hooks.rs:480",
      "has": "let (Some(job), Some(part)) = (job,"
     }
    ],
@@ -1163,7 +1163,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:544",
+     "at": "server/src/hooks.rs:547",
      "has": "let actor"
     }
    ],
@@ -1185,7 +1185,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:544",
+     "at": "server/src/hooks.rs:547",
      "has": "let actor"
     }
    ],
@@ -1364,7 +1364,7 @@
    "text": "A bodiless job holds no item, joins no queue and never waits.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:544",
+     "at": "server/src/hooks.rs:547",
      "has": "let actor"
     }
    ],
@@ -1453,7 +1453,7 @@
      "has": "- src/memory.rs: conversation summaries"
     },
     {
-     "at": "server/src/wake.rs:377",
+     "at": "server/src/wake.rs:378",
      "has": "let asked"
     },
     {
@@ -1667,7 +1667,7 @@
      "has": "fn advance"
     },
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -1707,7 +1707,7 @@
    "text": "On hook_tool_start the server looks up the tool's rule.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:482",
+     "at": "server/src/hooks.rs:485",
      "has": "let mapped"
     },
     {
@@ -2260,7 +2260,7 @@
      "has": "Mapped {"
     },
     {
-     "at": "server/src/hooks.rs:502",
+     "at": "server/src/hooks.rs:505",
      "has": "if mapped.unknown {"
     }
    ],
@@ -5437,7 +5437,7 @@
    "text": "Long activities: a due wake is skipped for that turn.",
    "impl": [
     {
-     "at": "server/src/wake.rs:185",
+     "at": "server/src/wake.rs:186",
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
@@ -5462,7 +5462,7 @@
    "text": "Short activities: a due wake is skipped too.",
    "impl": [
     {
-     "at": "server/src/wake.rs:185",
+     "at": "server/src/wake.rs:186",
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
@@ -7751,7 +7751,7 @@
    "text": "Wakes missed while closed are not made up.",
    "impl": [
     {
-     "at": "server/src/wake.rs:185",
+     "at": "server/src/wake.rs:186",
      "has": "if !self.life_wake_allowed(world) {"
     }
    ],
@@ -7844,7 +7844,7 @@
    "text": "In a closed world the person's jobs keep running in BlackShard and are logged.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -7952,11 +7952,11 @@
    "text": "What the agent writes on its own is collected in a separate self-started conversation and the person can reply there.",
    "impl": [
     {
-     "at": "server/src/wake.rs:429",
+     "at": "server/src/wake.rs:434",
      "has": "pub fn deliver"
     },
     {
-     "at": "server/src/wake.rs:107",
+     "at": "server/src/wake.rs:108",
      "has": "pub fn self_started"
     }
    ],
@@ -8425,7 +8425,7 @@
      "has": "pub fn is_halted"
     },
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -8919,11 +8919,11 @@
    "text": "After 3 wake errors in a row the interval becomes 30 minutes until a success.",
    "impl": [
     {
-     "at": "server/src/wake.rs:68",
+     "at": "server/src/wake.rs:69",
      "has": "pub fn gap_ms"
     },
     {
-     "at": "server/src/wake.rs:413",
+     "at": "server/src/wake.rs:418",
      "has": "let settings"
     }
    ],
@@ -9120,7 +9120,7 @@
    "text": "Wakes copy BlackShard's proactive.rs scheme and use the wording of ai.json's proactive section.",
    "impl": [
     {
-     "at": "server/src/wake.rs:235",
+     "at": "server/src/wake.rs:236",
      "has": "pub fn wake_prompt"
     },
     {
@@ -9143,7 +9143,7 @@
    "text": "The wake interval is a number and a unit (minute, hour, day, week, month).",
    "impl": [
     {
-     "at": "server/src/wake.rs:54",
+     "at": "server/src/wake.rs:55",
      "has": "pub fn after"
     },
     {
@@ -9186,7 +9186,7 @@
    "text": "The first wake comes one interval after the world opens; reopening restarts the count.",
    "impl": [
     {
-     "at": "server/src/wake.rs:191",
+     "at": "server/src/wake.rs:192",
      "has": "pub fn wake_tick"
     }
    ],
@@ -9204,7 +9204,7 @@
    "text": "A wake needs the world to be open.",
    "impl": [
     {
-     "at": "server/src/wake.rs:166",
+     "at": "server/src/wake.rs:167",
      "has": "pub fn wake_blocker"
     }
    ],
@@ -9221,7 +9221,7 @@
    "text": "A wake needs the person to have written to the agent in the last 7 days.",
    "impl": [
     {
-     "at": "server/src/wake.rs:116",
+     "at": "server/src/wake.rs:117",
      "has": "pub fn recent_person"
     },
     {
@@ -9242,7 +9242,7 @@
    "text": "A wake needs no job holding the body.",
    "impl": [
     {
-     "at": "server/src/wake.rs:176",
+     "at": "server/src/wake.rs:177",
      "has": "let embodied"
     }
    ],
@@ -9277,11 +9277,11 @@
    "text": "A wake needs the person's previous wake to have finished.",
    "impl": [
     {
-     "at": "server/src/wake.rs:170",
+     "at": "server/src/wake.rs:171",
      "has": "if self.wakes.of(world).running {"
     },
     {
-     "at": "server/src/wake.rs:225",
+     "at": "server/src/wake.rs:226",
      "has": "let claimed"
     }
    ],
@@ -9298,11 +9298,11 @@
    "text": "Otherwise the turn is skipped and skipped turns never pile up.",
    "impl": [
     {
-     "at": "server/src/wake.rs:213",
+     "at": "server/src/wake.rs:214",
      "has": "st.next_at ="
     },
     {
-     "at": "server/src/wake.rs:221",
+     "at": "server/src/wake.rs:222",
      "has": "let Some"
     }
    ],
@@ -9319,11 +9319,11 @@
    "text": "The wake request carries the self-started conversation's history followed by the wake message.",
    "impl": [
     {
-     "at": "server/src/wake.rs:309",
+     "at": "server/src/wake.rs:310",
      "has": "pub fn wake_messages"
     },
     {
-     "at": "server/src/wake.rs:352",
+     "at": "server/src/wake.rs:353",
      "has": "pub async fn run_wake"
     }
    ],
@@ -9340,7 +9340,7 @@
    "text": "The wake message tells the time, last writer and when, latest conversation's summary and unsummarised tail, other-conversation count, earlier self-started texts, that it is at home, and the rule.",
    "impl": [
     {
-     "at": "server/src/wake.rs:235",
+     "at": "server/src/wake.rs:236",
      "has": "pub fn wake_prompt"
     }
    ],
@@ -9358,7 +9358,7 @@
    "text": "Wakes keep their tools and live both in normal and quiet hours (no tool_choice none).",
    "impl": [
     {
-     "at": "server/src/wake.rs:377",
+     "at": "server/src/wake.rs:378",
      "has": "let asked"
     }
    ],
@@ -9376,7 +9376,7 @@
    "text": "In normal hours the rule says everything written reaches the person as is, and stay_silent with no text sends nothing.",
    "impl": [
     {
-     "at": "server/src/wake.rs:294",
+     "at": "server/src/wake.rs:295",
      "has": "let rule"
     }
    ],
@@ -9393,7 +9393,7 @@
    "text": "In quiet hours the rule says nothing written reaches the person and stay_silent sends nothing.",
    "impl": [
     {
-     "at": "server/src/wake.rs:294",
+     "at": "server/src/wake.rs:295",
      "has": "let rule"
     }
    ],
@@ -9410,7 +9410,7 @@
    "text": "In normal hours the wake text lands in the self-started conversation and a notification is shown.",
    "impl": [
     {
-     "at": "server/src/wake.rs:429",
+     "at": "server/src/wake.rs:434",
      "has": "pub fn deliver"
     },
     {
@@ -9437,7 +9437,7 @@
    "text": "In normal hours the phone's reach_out animation plays for a delivered wake text.",
    "impl": [
     {
-     "at": "server/src/wake.rs:446",
+     "at": "server/src/wake.rs:451",
      "has": "let Some"
     },
     {
@@ -9464,7 +9464,7 @@
    "text": "In quiet hours the wake text is never shown or stored; it is written to the server log.",
    "impl": [
     {
-     "at": "server/src/wake.rs:391",
+     "at": "server/src/wake.rs:396",
      "has": "} else if quiet_now {"
     }
    ],
@@ -9481,11 +9481,11 @@
    "text": "An empty answer (or a stay_silent call written as text) means silence in both modes.",
    "impl": [
     {
-     "at": "server/src/wake.rs:90",
+     "at": "server/src/wake.rs:91",
      "has": "pub fn spoken"
     },
     {
-     "at": "server/src/wake.rs:389",
+     "at": "server/src/wake.rs:390",
      "has": "if text.is_empty() {"
     }
    ],
@@ -9503,11 +9503,11 @@
    "text": "Neither the wake prompt nor a silent turn is stored; only the agent's sent text is.",
    "impl": [
     {
-     "at": "server/src/wake.rs:352",
+     "at": "server/src/wake.rs:353",
      "has": "pub async fn run_wake"
     },
     {
-     "at": "server/src/wake.rs:429",
+     "at": "server/src/wake.rs:434",
      "has": "pub fn deliver"
     }
    ],
@@ -9545,7 +9545,7 @@
      "has": "pub fn quiet"
     },
     {
-     "at": "server/src/wake.rs:347",
+     "at": "server/src/wake.rs:348",
      "has": "pub fn is_quiet_now"
     },
     {
@@ -9609,11 +9609,11 @@
    "text": "When owned by a person in the world, reach_out texts from BlackShard wakes, triggers and robots, and a trigger's final answer, are copied to the self-started conversation.",
    "impl": [
     {
-     "at": "server/src/wake.rs:460",
+     "at": "server/src/wake.rs:507",
      "has": "pub fn route_reach"
     },
     {
-     "at": "server/src/wake.rs:483",
+     "at": "server/src/wake.rs:530",
      "has": "pub fn route_trigger"
     }
    ],
@@ -10029,7 +10029,7 @@
    "text": "Unlike BlackShard, the world wakes only people who wrote in the last 7 days (not those with open tasks).",
    "impl": [
     {
-     "at": "server/src/wake.rs:116",
+     "at": "server/src/wake.rs:117",
      "has": "pub fn recent_person"
     },
     {
@@ -10836,11 +10836,11 @@
    "text": "wake_settings fields: enabled, every, unit (minute..month), quiet_from/quiet_to 0-23.",
    "impl": [
     {
-     "at": "server/src/wake.rs:540",
+     "at": "server/src/wake.rs:587",
      "has": "pub fn parse_patch"
     },
     {
-     "at": "server/src/wake.rs:509",
+     "at": "server/src/wake.rs:556",
      "has": "pub fn set_wake"
     },
     {
@@ -10861,11 +10861,11 @@
    "text": "Fields not given stay; the call returns the current settings.",
    "impl": [
     {
-     "at": "server/src/wake.rs:509",
+     "at": "server/src/wake.rs:556",
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/wake.rs:496",
+     "at": "server/src/wake.rs:543",
      "has": "pub fn wake_view"
     }
    ],
@@ -10882,7 +10882,7 @@
    "text": "wake_settings works only in chat and robot_report jobs.",
    "impl": [
     {
-     "at": "server/src/wake.rs:525",
+     "at": "server/src/wake.rs:572",
      "has": "if !matches!(job.kind, JobKind::Chat |"
     },
     {
@@ -10939,7 +10939,7 @@
      "has": "wake_settings:"
     },
     {
-     "at": "server/src/wake.rs:533",
+     "at": "server/src/wake.rs:580",
      "has": "crate::tools::phone_of("
     }
    ],
@@ -11668,7 +11668,7 @@
      "has": "pub fn world_by_person"
     },
     {
-     "at": "server/src/hooks.rs:621",
+     "at": "server/src/hooks.rs:624",
      "has": "Who::Person(person) =>"
     }
    ],
@@ -11706,7 +11706,7 @@
      "has": "(_, Some(key)) if !key.is_empty() =>"
     },
     {
-     "at": "server/src/hooks.rs:622",
+     "at": "server/src/hooks.rs:625",
      "has": "Who::Key(key_id) =>"
     }
    ],
@@ -11811,7 +11811,7 @@
    "text": "When the person has no valid key left, the world's records stop.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:503",
+     "at": "server/src/hooks.rs:506",
      "has": "self.note("
     }
    ],
@@ -12025,12 +12025,8 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown-blocks.tsx:171",
-     "has": "skipHtml"
-    },
-    {
-     "at": "src/ui/chat/links.ts:5",
-     "has": "export function safeHref"
+     "at": "src/ui/chat/markdown.tsx:57",
+     "has": "export const Markdown"
     },
     {
      "at": "src/ui/chat/files.ts:14",
@@ -12042,8 +12038,7 @@
     "tests/ui/markdown.test.tsx::never turns the agent's tags, attributes or entities into markup",
     "tests/ui/markdown.test.tsx::drops links that are not http, https, mailto or our own files",
     "tests/ui/markdown.test.tsx::shows images only from our own files, never from elsewhere",
-    "tests/ui/panel.test.tsx::never lets the agent's text run as HTML",
-    "tests/parity/markdown.test.tsx::opens a link the same way, and says so the same way when it could not"
+    "tests/ui/panel.test.tsx::never lets the agent's text run as HTML"
    ],
    "status": "OK"
   },
@@ -15479,7 +15474,7 @@
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -15501,7 +15496,7 @@
      "has": "let wire"
     },
     {
-     "at": "server/src/wake.rs:523",
+     "at": "server/src/wake.rs:570",
      "has": "pub async fn wake_settings_call"
     }
    ],
@@ -15666,7 +15661,7 @@
    "text": "A tool start from an unknown job creates the job from the event's data.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:588",
+     "at": "server/src/hooks.rs:591",
      "has": "pub fn ensure_job"
     }
    ],
@@ -15975,7 +15970,7 @@
      "has": "pub fn held"
     },
     {
-     "at": "server/src/hooks.rs:561",
+     "at": "server/src/hooks.rs:564",
      "has": "self.metrics.held("
     }
    ],
@@ -16035,7 +16030,7 @@
    "text": "A metric for wake results.",
    "impl": [
     {
-     "at": "server/src/wake.rs:382",
+     "at": "server/src/wake.rs:383",
      "has": "self.metrics.wake("
     },
     {
@@ -16700,11 +16695,11 @@
    "text": "A wake in quiet hours runs its tools and live, but its text is never shown to the person.",
    "impl": [
     {
-     "at": "server/src/wake.rs:352",
+     "at": "server/src/wake.rs:353",
      "has": "pub async fn run_wake"
     },
     {
-     "at": "server/src/wake.rs:347",
+     "at": "server/src/wake.rs:348",
      "has": "pub fn is_quiet_now"
     }
    ],
@@ -16807,7 +16802,7 @@
    "text": "Wrong MCP header gets 401; one person's key can't open another's world; a revoked key can't; a new key for the same person moves to the same world after the first message.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:747",
+     "at": "server/src/hooks.rs:750",
      "has": "return Ok(failed(Code::McpUnauthorized,"
     },
     {
@@ -17404,7 +17399,7 @@
      "has": "wake_backoff_ms:"
     },
     {
-     "at": "server/src/wake.rs:68",
+     "at": "server/src/wake.rs:69",
      "has": "pub fn gap_ms"
     }
    ],
@@ -17657,7 +17652,7 @@
      "has": "pub fn life_wake_allowed"
     },
     {
-     "at": "server/src/wake.rs:166",
+     "at": "server/src/wake.rs:167",
      "has": "pub fn wake_blocker"
     }
    ],
@@ -24594,7 +24589,7 @@
    "text": "A new engram_reply job kind has a body at priority 1 and is matched before the owner, whatever the show-app-chats setting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:598",
+     "at": "server/src/hooks.rs:601",
      "has": "kind: JobKind::EngramReply,"
     },
     {

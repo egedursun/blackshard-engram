@@ -1145,3 +1145,102 @@ async fn blackshard_wakes_triggers_and_robots_that_reach_out_and_a_triggers_fina
     .await;
     assert_eq!(answer["event"]["conversation_id"], own, "the person can answer there");
 }
+
+fn silent_rows(sc: &Scene) -> Vec<(String, String, String)> {
+    sc.w.activity(sc.world)
+        .into_iter()
+        .filter(|a| a.name == crate::wake::SILENCE_TOOL)
+        .map(|a| (a.source, a.status, a.actor))
+        .collect()
+}
+
+async fn woke(sc: &Scene, turn: Turn) {
+    let before = wakes(&sc.fake).len();
+    sc.fake.wake_turn(turn);
+    sc.w.app.run_wake(sc.world).await;
+    assert_eq!(wakes(&sc.fake).len(), before + 1, "the wake was asked");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wake_that_stays_silent_logs_one_silent_row_whether_or_not_it_called_stay_silent() {
+    let sc = open(steady(), None).await;
+    let silent = |sc: &Scene| silent_rows(sc).len();
+    woke(
+        &sc,
+        Turn {
+            answer: String::new(),
+            ..Turn::default()
+        },
+    )
+    .await;
+    assert_eq!(
+        silent_rows(&sc),
+        vec![("wake".to_string(), "done".to_string(), crate::rules::AGENT.to_string())],
+        "an empty answer is a silent wake"
+    );
+    woke(
+        &sc,
+        Turn {
+            answer: String::new(),
+            tools: vec![FakeTool {
+                name: crate::wake::SILENCE_TOOL.into(),
+                input: json!({ "reason": "uyuyor" }),
+                result: "{}".into(),
+            }],
+            ..Turn::default()
+        },
+    )
+    .await;
+    assert_eq!(silent(&sc), 2, "calling stay_silent and answering nothing is still one row for that wake");
+    woke(
+        &sc,
+        Turn {
+            answer: String::new(),
+            tools: vec![FakeTool {
+                name: "web_search".into(),
+                input: json!({ "query": "hava" }),
+                result: "güneşli".into(),
+            }],
+            ..Turn::default()
+        },
+    )
+    .await;
+    assert_eq!(silent(&sc), 3, "a wake that used tools and then wrote nothing is silent too");
+    assert!(sc.w.activity(sc.world).iter().any(|a| a.name == "web_search"), "its tool rows stay");
+    woke(
+        &sc,
+        Turn {
+            answer: "Aklıma geldin.".into(),
+            ..Turn::default()
+        },
+    )
+    .await;
+    assert_eq!(silent(&sc), 3, "a wake that wrote something is not silent");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn blackshards_own_wake_that_reaches_nobody_logs_the_same_silent_row_and_one_that_writes_none() {
+    let sc = open(steady(), None).await;
+    let quiet = Fake::job("wake", owner());
+    sc.fake.job_start(&quiet).await.unwrap();
+    sc.fake.job_end(&quiet, "done", "").await.unwrap();
+    assert_eq!(
+        silent_rows(&sc),
+        vec![("blackshard_wake".to_string(), "done".to_string(), crate::rules::AGENT.to_string())]
+    );
+    let chose = Fake::job("wake", owner());
+    sc.fake.job_start(&chose).await.unwrap();
+    sc.fake.tool_start(&chose, "s1", crate::wake::SILENCE_TOOL, json!({})).await.unwrap();
+    sc.fake.tool_end(&chose, "s1", crate::wake::SILENCE_TOOL, "done", "{}").await.unwrap();
+    sc.fake.job_end(&chose, "silent", "").await.unwrap();
+    assert_eq!(silent_rows(&sc).len(), 2, "its own stay_silent call is the one row");
+    let spoke = Fake::job("wake", owner());
+    sc.fake.job_start(&spoke).await.unwrap();
+    sc.fake
+        .tool_start(&spoke, "r1", crate::wake::REACH_TOOL, json!({ "message": "selam" }))
+        .await
+        .unwrap();
+    sc.fake.tool_end(&spoke, "r1", crate::wake::REACH_TOOL, "done", "{}").await.unwrap();
+    sc.fake.job_end(&spoke, "done", "selam").await.unwrap();
+    assert_eq!(silent_rows(&sc).len(), 2, "a wake that reached out is not silent");
+}
