@@ -161,8 +161,12 @@ function itemsOf(key: string): RoomItem[] {
   return out;
 }
 
+export const NEED_PLACES: readonly (readonly [need: string, item: string])[] = [["hunger", "studio_stove"]];
+
 function needsOf(kinds: Set<string>): string[] {
-  return LIFE_RULES.filter(([, , item]) => (item ? [item] : EXERCISE_RULES.map(([, e]) => e)).some((k) => kinds.has(k))).map(([, need]) => need);
+  const out = LIFE_RULES.filter(([, , item]) => (item ? [item] : EXERCISE_RULES.map(([, e]) => e)).some((k) => kinds.has(k))).map(([, need]) => need);
+  for (const [need, item] of NEED_PLACES) if (kinds.has(item) && !out.includes(need)) out.push(need);
+  return out;
 }
 
 function pastimesOf(kinds: Set<string>): string[] {

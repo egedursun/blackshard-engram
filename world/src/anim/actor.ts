@@ -719,6 +719,7 @@ export class Actor {
         board: seg.play.board ?? null,
         dress: seg.play.ctx.dress ?? null,
         walk: seg.play.ctx.walk ?? null,
+        dish: seg.play.ctx.dish ?? null,
         started: seg.play.start,
         flash,
         lock,

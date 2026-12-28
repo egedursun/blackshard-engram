@@ -95,6 +95,7 @@ export type FxState = {
   dress?: DressView | null;
   started?: number;
   walk?: number | null;
+  dish?: string | null;
   move: string | null;
   phase: Phase | "idle";
   t: number;

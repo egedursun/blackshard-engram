@@ -5,6 +5,7 @@ import { HELD_CLOTH } from "../held";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
 import { FOOD, forkModel, spoonModel, vessel } from "./meals";
+import { basketMesh } from "../../items/mutfak/studio";
 
 export const COOK_PROP = {
   bits: { n: 11, spread: 0.05, s: 0.016 },
@@ -209,6 +210,12 @@ function skewer(): THREE.Group {
   return o;
 }
 
+function fryBasket(): THREE.Group {
+  const o = g("cook.basket");
+  basketMesh(o, "prop.basket");
+  return o;
+}
+
 function reused(name: string, kind: Parameters<typeof vessel>[1]): () => THREE.Group {
   return () => {
     const o = g(name);
@@ -239,7 +246,7 @@ export const COOK_PROPS: Record<string, PropBuild> = {
   "cook.board": reused("cook.board", "board"),
   "cook.pot": reused("cook.pot", "pot"),
   "cook.pan": reused("cook.pan", "pan"),
-  "cook.basket": reused("cook.basket", "basket"),
+  "cook.basket": fryBasket,
   "cook.spoon": () => {
     const o = g("cook.spoon");
     spoonModel(o, FOOD.steel);

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { G, M, block, group, mat, put } from "../kit";
 import { baseCabinet } from "../salon";
 import type { Size } from "../spec";
-import { COUNTER, FRYER, MUTFAK_TONES as T, OVEN, PANTRY_SHELF, STOVE, TOP } from "./dims";
+import { COUNTER, MUTFAK_TONES as T, STOVE, TOP } from "./dims";
 
 export const P = {
   steel: () => mat(T.steel, { rough: 0.3, metal: 0.75 }),
@@ -49,7 +49,7 @@ export const P = {
 };
 
 function counterTop(g: THREE.Object3D, s: Size, material: THREE.Material, name: string): void {
-  block(g, s.w, COUNTER.top, s.d, material, [0, TOP - COUNTER.top + 0.004, 0], { name });
+  block(g, s.w - 0.004, COUNTER.top, s.d + 0.008, material, [0, TOP - COUNTER.top + 0.004, 0], { name });
 }
 
 export function counterModel(s: Size): THREE.Group {
@@ -89,89 +89,26 @@ export function stoveModel(s: Size): THREE.Group {
   return g;
 }
 
-export function fryerModel(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  baseCabinet(g, s.w, s.d);
-  counterTop(g, s, P.steel(), "fryer.top");
-  const F = FRYER;
-  const body = group(g, [FRYER.x, TOP + 0.004, 0.04], 0, "fryer.body");
-  const wz = F.well.z;
-  const front = F.d / 2 - (wz + F.well.d / 2);
-  const back = wz - F.well.d / 2 + F.d / 2;
-  const side = (F.w - F.well.w) / 2;
-  block(body, F.w, F.oil - 0.01, F.d, P.steel(), [0, 0, 0], { name: "fryer.shell", r: 0.012 });
-  block(body, F.w, F.h - F.oil + 0.01, front, P.steel(), [0, F.oil - 0.01, F.d / 2 - front / 2], { name: "fryer.shell" });
-  block(body, F.w, F.h - F.oil + 0.01, back, P.steel(), [0, F.oil - 0.01, -F.d / 2 + back / 2], { name: "fryer.shell" });
-  for (const sx of [-1, 1]) block(body, side, F.h - F.oil + 0.01, F.well.d, P.steel(), [sx * (F.w / 2 - side / 2), F.oil - 0.01, wz], { name: "fryer.shell" });
-  block(body, F.well.w, 0.006, F.well.d, P.oil(), [0, F.oil - 0.012, F.well.z], { name: "fryer.oil", sharp: true });
-  for (const sz of [-1, 1]) block(body, F.well.w + 0.02, 0.012, 0.012, P.steelDeep(), [0, F.h - 0.004, F.well.z + sz * (F.well.d / 2 + 0.004)], { name: "fryer.rim", sharp: true });
-  for (const sx of [-1, 1]) block(body, 0.012, 0.012, F.well.d + 0.02, P.steelDeep(), [sx * (F.well.w / 2 + 0.004), F.h - 0.004, F.well.z], { name: "fryer.rim", sharp: true });
-  block(body, F.w - 0.04, 0.012, 0.05, M.dark(), [0, F.h, F.d / 2 - 0.035], { name: "fryer.panel", sharp: true });
-  put(body, G.facet(0.016, 0.016, 0.018, 8), P.knob(), [0, F.h + 0.02, F.d / 2 - 0.035], { name: "fryer.knob" });
-  block(body, 0.02, 0.004, 0.012, M.glow("#ff6a3d", 1.2), [-0.12, F.h + 0.012, F.d / 2 - 0.035], { name: "glow.fryer.light", sharp: true });
-  block(body, 0.05, 0.004, 0.012, M.glow("#7ee081", 1.0), [-0.06, F.h + 0.012, F.d / 2 - 0.035], { name: "glow.fryer.ready", sharp: true });
-  return g;
-}
 
-export function ovenModel(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  const O = OVEN;
-  const front = s.d / 2 - 0.02;
-  block(g, s.w, O.plinth, s.d - 0.06, M.dark(), [0, 0, -0.03], { name: "studio_oven.plinth" });
-  block(g, s.w, O.top - O.plinth, s.d - 0.02, P.cabinet(), [0, O.plinth, -0.01], { name: "studio_oven.column" });
-  block(g, s.w - 0.06, O.low - O.plinth - 0.06, 0.012, P.cabinetDeep(), [0, O.plinth + 0.03, front + 0.004], { name: "studio_oven.drawer", sharp: true });
-  block(g, 0.2, 0.016, 0.02, P.handle(), [0, O.low - 0.08, front + 0.016], { name: "studio_oven.drawer.pull", r: 0.006 });
-  block(g, s.w - 0.08, O.cavity.h, 0.02, P.steelDeep(), [0, O.cavity.y, front - 0.01], { name: "studio_oven.cavity", sharp: true });
-  block(g, s.w - 0.14, 0.012, 0.02, P.ovenGlow(), [0, O.cavity.y + O.cavity.h - 0.03, front - 0.005], { name: "glow.studio_oven.lamp", sharp: true });
-  block(g, s.w - 0.12, 0.008, 0.02, P.steel(), [0, O.rack, front - 0.004], { name: "studio_oven.rack", sharp: true });
-  const door = group(g, [0, O.hinge, front + 0.004], 0, "studio_oven.door");
-  block(door, s.w - 0.04, O.door.h, O.door.t, P.steel(), [0, 0, O.door.t / 2], { name: "studio_oven.door.frame", r: 0.01 });
-  block(door, s.w - 0.18, O.door.h - 0.16, 0.006, P.ovenGlass(), [0, 0.06, O.door.t + 0.002], { name: "studio_oven.door.glass", sharp: true });
-  block(door, s.w - 0.16, 0.022, 0.02, P.handle(), [0, O.door.h - 0.05, O.door.t + 0.012], { name: "studio_oven.door.handle", r: 0.008 });
-  block(g, s.w - 0.06, O.panel.h, 0.012, M.dark(), [0, O.panel.y, front + 0.004], { name: "studio_oven.panel", sharp: true });
-  block(g, 0.14, 0.04, 0.004, M.glow("#ffb35c", 1.1), [0.12, O.panel.y + 0.05, front + 0.012], { name: "glow.studio_oven.clock", sharp: true });
-  for (const dx of [-0.2, -0.1]) put(g, G.facet(0.02, 0.02, 0.02, 8), P.knob(), [dx, O.panel.y + 0.07, front + 0.018], { rot: [Math.PI / 2, 0, 0], name: "studio_oven.knob" });
-  block(g, s.w - 0.06, O.top - O.panel.y - O.panel.h - 0.06, 0.012, P.cabinetDeep(), [0, O.panel.y + O.panel.h + 0.03, front + 0.004], { name: "studio_oven.upper", sharp: true });
-  return g;
-}
 
-function jar(g: THREE.Object3D, x: number, y: number, z: number, fill: string, h: number, name: string): void {
-  block(g, 0.08, h, 0.08, mat(fill, { rough: 0.8 }), [x, y, z], { name, r: 0.012 });
-  block(g, 0.082, h * 0.25, 0.082, P.jar(), [x, y + h * 0.72, z], { name, r: 0.01 });
-  block(g, 0.086, 0.02, 0.086, P.shelf(), [x, y + h, z], { name, r: 0.006 });
-}
 
-export function pantryModel(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  const S = PANTRY_SHELF;
-  const back = -s.d / 2;
-  const wood = P.shelf();
-  for (const sx of [-1, 0, 1]) block(g, 0.04, S.h, s.d, wood, [sx * (s.w / 2 - 0.02), 0, 0], { name: "studio_pantry.post" });
-  block(g, s.w, S.h - 0.1, 0.012, P.cabinetDeep(), [0, 0.05, back + 0.006], { name: "studio_pantry.back", sharp: true });
-  const fills = ["#e9c46a", "#d9a05b", "#8fb36a", "#c2563a", "#f1e3c2", "#7a4b2a", "#e8d9a8", "#b7d38d"];
-  S.shelves.forEach((y, row) => {
-    block(g, s.w - 0.02, S.t, s.d - 0.02, wood, [0, y, 0], { name: "studio_pantry.shelf" });
-    const n = 8;
-    for (let k = 0; k < n; k++) {
-      const x = -s.w / 2 + 0.12 + (k * (s.w - 0.24)) / (n - 1);
-      if ((k + row) % 4 === 3) {
-        block(g, 0.16, 0.2, 0.14, P.flour(), [x, y + S.t, 0.02], { name: "studio_pantry.sack", r: 0.03 });
-        block(g, 0.1, 0.03, 0.004, mat(fills[(k + row) % fills.length], { rough: 0.7 }), [x, y + S.t + 0.08, 0.092], { name: "studio_pantry.label", sharp: true });
-      } else jar(g, x, y + S.t, 0.0, fills[(k * 3 + row) % fills.length], 0.12 + ((k + row) % 3) * 0.03, "studio_pantry.jar");
-    }
-  });
-  block(g, s.w - 0.02, S.t, s.d - 0.02, wood, [0, S.h - S.t, 0], { name: "studio_pantry.top" });
-  return g;
-}
+
+export const CRATE = { h: 0.18, end: 0.022, slat: 0.014, floor: 0.012 };
 
 export function produceCrate(g: THREE.Object3D, at: [number, number, number], w: number, d: number, name: string): THREE.Group {
   const c = group(g, at, 0, name);
   const wood = P.crate();
-  for (const sx of [-1, 1]) block(c, 0.02, 0.16, d, P.crateDeep(), [sx * (w / 2 - 0.01), 0, 0], { name: `${name}.end` });
-  for (const sz of [-1, 1]) for (const y of [0.02, 0.1]) block(c, w, 0.05, 0.015, wood, [0, y, sz * (d / 2 - 0.0075)], { name: `${name}.slat` });
-  block(c, w - 0.02, 0.012, d - 0.02, P.crateDeep(), [0, 0.01, 0], { name: `${name}.floor`, sharp: true });
+  const C = CRATE;
+  for (const sx of [-1, 1]) {
+    block(c, C.end, C.h, d, P.crateDeep(), [sx * (w / 2 - C.end / 2), 0, 0], { name: `${name}.end` });
+    block(c, C.end + 0.004, 0.03, d * 0.36, P.crateDeep(), [sx * (w / 2 - C.end / 2), C.h - 0.05, 0], { name: `${name}.grip`, sharp: true });
+  }
+  for (const sz of [-1, 1]) for (const y of [0.012, 0.07, 0.128]) block(c, w - 2 * C.end - 0.002, 0.045, C.slat, wood, [0, y, sz * (d / 2 - C.slat / 2)], { name: `${name}.slat` });
+  block(c, w - 2 * C.end - 0.002, C.floor, d - 2 * C.slat - 0.002, P.crateDeep(), [0, 0.012, 0], { name: `${name}.floor`, sharp: true });
   return c;
 }
+
+export const CRATE_FLOOR = 0.024;
 
 export function tableTopPlate(g: THREE.Object3D, at: [number, number, number]): void {
   put(g, G.facet(0.12, 0.11, 0.014, 10), P.plate(), [at[0], at[1] + 0.007, at[2]], { name: "studio.plate" });
