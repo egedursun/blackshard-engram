@@ -1555,7 +1555,7 @@ pub(crate) mod tests {
         for shortcut in ["pyjamas", "suit"] {
             looks.push(crate::wardrobe::dressed(&male(), shortcut, "navy").unwrap());
         }
-        for one in ["dress", "jumpsuit", "bathrobe"] {
+        for one in ["dress", "jumpsuit", "bathrobe", "swimsuit"] {
             let mut dressed = male();
             dressed.one_piece = Some(crate::wardrobe::Worn {
                 piece: one.into(),
@@ -1568,6 +1568,21 @@ pub(crate) mod tests {
             dressed.bottom = None;
             looks.push(dressed);
         }
+        let mut swim = male();
+        swim.outer = None;
+        swim.top = Some(crate::wardrobe::Worn {
+            piece: "swim_shirt".into(),
+            colour: Some("blue".into()),
+            pattern: "striped".into(),
+            tone: None,
+        });
+        swim.bottom = Some(crate::wardrobe::Worn {
+            piece: "swim_shorts".into(),
+            colour: Some("orange".into()),
+            pattern: "dotted".into(),
+            tone: None,
+        });
+        looks.push(swim);
         let mut decked = male();
         let item = |piece: &str, colour: Option<&str>| crate::wardrobe::Worn {
             piece: piece.into(),

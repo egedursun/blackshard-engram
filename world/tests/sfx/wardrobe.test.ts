@@ -76,6 +76,22 @@ describe("the wardrobe's dressing beats", () => {
     steps.forEach(([slot, , want], n) => expect(names(n, dress), slot).toEqual(want));
   });
 
+  it("takes the swimsuit, the swim shirt and the swim shorts off the rail with the same hangers and cloth as any garment", () => {
+    let look: Look = SERVED.female;
+    const steps: [string, Partial<Look>][] = [
+      ["one_piece", { one_piece: worn("swimsuit", "navy"), top: null, outer: null, bottom: null }],
+      ["top", { one_piece: null, top: worn("swim_shirt", "blue") }],
+      ["bottom", { bottom: worn("swim_shorts", "orange") }],
+    ];
+    const dress: DressView = {
+      beats: steps.map(([slot, change]) => {
+        look = { ...look, ...change };
+        return { slots: [slot], look };
+      }),
+    };
+    steps.forEach(([slot], n) => expect(names(n, dress), slot).toEqual(["hangers", "cloth"]));
+  });
+
   it("times each sound to the beat's own marks: the reach into the rail, the swap and the piece hung back", () => {
     const swap = DRESSING.swap * WARDROBE.loop;
     const on = dressingHits({ dress: PLAN }, 0);

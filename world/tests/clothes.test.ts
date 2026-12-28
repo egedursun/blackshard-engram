@@ -66,6 +66,12 @@ describe("tops", () => {
     expect(named(r("shirt").root, "body.collar.point").length).toBe(2);
     expect(named(r("shirt").root, "body.top.button").length).toBeGreaterThan(4);
     expect(named(r("tank_top").root, "body.top.strap").length).toBe(2);
+    const swim = r("swim_shirt");
+    const green = hex(named(swim.root, "body.chest")[0]);
+    expect(named(swim.root, "body.top.seam").length).toBe(4);
+    for (const m of [...named(swim.root, "body.top.seam"), ...named(swim.root, "body.collar"), ...named(swim.root, "body.jacket.band")]) expect(hex(m)).not.toBe(green);
+    expect(new Set(named(swim.root, "body.top.seam").map(hex)).size).toBe(1);
+    expect(named(r("tshirt").root, "body.top.seam").length).toBe(0);
     const sweater = named(r("sweater").root, "body.collar")[0];
     const crew = named(r("tshirt").root, "body.collar")[0];
     expect(size(sweater).y).toBeGreaterThan(size(crew).y);
@@ -96,6 +102,19 @@ describe("tops", () => {
         const sleeve = size(named(tee.root, "body.upperArm", "upperArm.R")[0]);
         expect(sleeve.x, `${body} ${build}`).toBeCloseTo(arm.x, 6);
         expect(sleeve.y).toBeLessThan(arm.y);
+      }
+  });
+
+  it("prints the top on the large build's belly and arm bulk, keeping a placket down the belly only where the top has one", () => {
+    for (const body of BODIES)
+      for (const [piece, cut] of Object.entries(TOPS)) {
+        const r = rigOf(body, { top: { piece, colour: "red", pattern: "striped", tone: null }, outer: null }, "large");
+        const belly = named(r.root, "body.belly");
+        expect(belly.length, `${body} ${piece}`).toBeGreaterThan(0);
+        for (const m of belly) expect((m.material as THREE.MeshStandardMaterial).userData.pattern, `${body} ${piece}`).toBe("striped");
+        for (const m of named(r.root, "body.upperArm.bulk")) expect(hex(m), `${body} ${piece}`).toBe(cut.sleeve === "none" ? OUTFITS[body].skin.color : "#c23b3b");
+        const strips = named(r.root, "body.top.inner", "body.belly.tuck");
+        expect(strips.length > 0, `${body} ${piece}`).toBe(cut.placket);
       }
   });
 
@@ -140,6 +159,12 @@ describe("bottoms", () => {
     expect(count("skirt", "body.bottom.waist")).toBe(1);
     expect(count("leggings", "body.bottom.belt")).toBe(0);
     expect(count("leggings", "body.bottom.waist")).toBe(1);
+    expect(count("swim_shorts", "body.bottom.cord")).toBe(4);
+    expect(count("swim_shorts", "body.bottom.stripe")).toBe(2);
+    expect(count("swim_shorts", "body.bottom.waist")).toBe(1);
+    expect(count("swim_shorts", "body.bottom.belt")).toBe(0);
+    expect(count("swim_shorts", "body.bottom.pocket")).toBe(0);
+    expect(count("shorts", "body.bottom.stripe")).toBe(0);
   });
 
   it("hangs the skirt as one A-line panel whose front stays flush with the thighs and which follows the thighs forward", () => {
@@ -226,8 +251,8 @@ describe("one-pieces and sets", () => {
         expect(hex(named(r.root, "body.chest")[0]), `${body} ${piece}`).toBe("#3a63b8");
         expect(hex(named(r.root, "body.hips")[0]), `${body} ${piece}`).toBe("#3a63b8");
         const shins = named(r.root, "body.shin", "shin.L").map(hex);
-        expect(shins.includes(skin), `${body} ${piece}`).toBe(cut.bottom.leg === "skirt");
-        expect(named(r.root, "body.bottom.waist").length, `${body} ${piece}`).toBe(1);
+        expect(shins.includes(skin), `${body} ${piece}`).toBe(cut.bottom.leg === "skirt" || cut.bottom.leg === "brief");
+        expect(named(r.root, "body.bottom.waist").length, `${body} ${piece}`).toBe(cut.waist === "none" ? 0 : 1);
       }
     }
   });
@@ -245,6 +270,28 @@ describe("one-pieces and sets", () => {
     const cuffs = named(robe.root, "body.cuff", "forearm.L");
     expect(cuffs.length).toBe(1);
     expect(hex(cuffs[0])).not.toBe(hex(named(robe.root, "body.forearm", "forearm.L")[0]));
+  });
+
+  it("cuts the swimsuit high at the leg with bare arms and thighs, shoulder straps and a trimmed leg opening, on all six bodies", () => {
+    for (const body of BODIES)
+      for (const build of BUILDS) {
+        const what = `${body} ${build}`;
+        const skin = OUTFITS[body].skin.color;
+        const r = rigOf(body, { one_piece: { piece: "swimsuit", colour: "red", pattern: "dotted", tone: null }, top: null, outer: null, bottom: null }, build);
+        const suit = named(r.root, "body.chest")[0];
+        expect(hex(suit), what).toBe("#c23b3b");
+        expect((suit.material as THREE.MeshStandardMaterial).userData.pattern, what).toBe("dotted");
+        for (const name of ["body.waist", "body.hips", "body.jacket.hem"]) expect(hex(named(r.root, name)[0]), `${what} ${name}`).toBe("#c23b3b");
+        for (const [name, joint] of [["body.thigh", "thigh.L"], ["body.thigh", "thigh.R"], ["body.knee", "shin.L"], ["body.shin", "shin.L"], ["body.upperArm", "upperArm.L"], ["body.shoulder", "upperArm.R"], ["body.forearm", "forearm.L"]])
+          for (const m of named(r.root, name, joint)) expect(hex(m), `${what} ${name}@${joint}`).toBe(skin);
+        for (const m of named(r.root, "body.upperArm.bulk")) expect(hex(m), `${what} bulk`).toBe(skin);
+        expect(named(r.root, "body.top.strap").length, what).toBe(2);
+        const leg = named(r.root, "body.bottom.leg", "hips");
+        expect(leg.length, what).toBe(1);
+        const hips = named(r.root, "body.hips")[0];
+        expect(leg[0].position.y - size(leg[0]).y / 2, what).toBeCloseTo(hips.position.y - size(hips).y / 2, 6);
+        expect(hex(leg[0])).not.toBe("#c23b3b");
+      }
   });
 
   it("hangs the bathrobe and the dress as one wrapped piece to below the knee, solid front and back", () => {

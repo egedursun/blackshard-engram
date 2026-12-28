@@ -10,19 +10,20 @@ export type Band = "none" | "hem" | "rib";
 
 export type Cuff = "none" | "slim" | "shirt" | "rib" | "robe";
 
-export type TopCut = { sleeve: Sleeve; collar: Collar; band: Band; cuff: Cuff; placket: boolean; pocket: "none" | "chest" | "pouch"; strings: boolean; piping: boolean; rough: number };
+export type TopCut = { sleeve: Sleeve; collar: Collar; band: Band; cuff: Cuff; placket: boolean; pocket: "none" | "chest" | "pouch"; strings: boolean; piping: boolean; seams: boolean; rough: number };
 
 export const TOPS: Record<string, TopCut> = {
-  tshirt: { sleeve: "short", collar: "crew", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, rough: 0.9 },
-  long_sleeve: { sleeve: "long", collar: "crew", band: "hem", cuff: "slim", placket: false, pocket: "none", strings: false, piping: false, rough: 0.9 },
-  shirt: { sleeve: "long", collar: "shirt", band: "none", cuff: "shirt", placket: true, pocket: "chest", strings: false, piping: false, rough: 0.82 },
-  sweater: { sleeve: "long", collar: "rib", band: "rib", cuff: "rib", placket: false, pocket: "none", strings: false, piping: false, rough: 0.97 },
-  hoodie: { sleeve: "long", collar: "hood", band: "rib", cuff: "rib", placket: false, pocket: "pouch", strings: true, piping: false, rough: 0.95 },
-  tank_top: { sleeve: "none", collar: "scoop", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, rough: 0.9 },
-  pyjama_top: { sleeve: "long", collar: "shirt", band: "hem", cuff: "slim", placket: true, pocket: "chest", strings: false, piping: true, rough: 0.78 },
+  tshirt: { sleeve: "short", collar: "crew", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, seams: false, rough: 0.9 },
+  long_sleeve: { sleeve: "long", collar: "crew", band: "hem", cuff: "slim", placket: false, pocket: "none", strings: false, piping: false, seams: false, rough: 0.9 },
+  shirt: { sleeve: "long", collar: "shirt", band: "none", cuff: "shirt", placket: true, pocket: "chest", strings: false, piping: false, seams: false, rough: 0.82 },
+  sweater: { sleeve: "long", collar: "rib", band: "rib", cuff: "rib", placket: false, pocket: "none", strings: false, piping: false, seams: false, rough: 0.97 },
+  hoodie: { sleeve: "long", collar: "hood", band: "rib", cuff: "rib", placket: false, pocket: "pouch", strings: true, piping: false, seams: false, rough: 0.95 },
+  tank_top: { sleeve: "none", collar: "scoop", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, seams: false, rough: 0.9 },
+  pyjama_top: { sleeve: "long", collar: "shirt", band: "hem", cuff: "slim", placket: true, pocket: "chest", strings: false, piping: true, seams: false, rough: 0.78 },
+  swim_shirt: { sleeve: "short", collar: "crew", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, seams: true, rough: 0.6 },
 };
 
-export type Leg = "full" | "tight" | "short" | "skirt";
+export type Leg = "full" | "tight" | "short" | "skirt" | "brief";
 
 export type BottomCut = { leg: Leg; hem: "none" | "roll" | "rib" | "pipe"; stripe: boolean; seam: boolean; pockets: boolean; belt: boolean; crease: boolean; cord: boolean; ankle: boolean; elastic: boolean; rough: number };
 
@@ -33,6 +34,7 @@ export const BOTTOMS: Record<string, BottomCut> = {
   shorts: { leg: "short", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, elastic: false, rough: 0.9 },
   skirt: { leg: "skirt", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: false, elastic: false, rough: 0.86 },
   pyjama_bottoms: { leg: "full", hem: "pipe", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: true, ankle: false, elastic: true, rough: 0.78 },
+  swim_shorts: { leg: "short", hem: "pipe", stripe: true, seam: false, pockets: false, belt: false, crease: false, cord: true, ankle: false, elastic: true, rough: 0.62 },
   leggings: { leg: "tight", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: true, elastic: true, rough: 0.55 },
 };
 
@@ -40,25 +42,30 @@ export const REST = { margin: 0.0015, give: 0.005, tries: 8, shares: [1, 0.6, 0.
 
 export const PATTERN = { scale: { striped: 0.036, checked: 0.06, dotted: 0.034, camo: 0.045 }, level: 0.9, dot: 0.22, camo: [0.46, 0.56], second: 640, shade: 450, khaki: "#b3a46e", tint: 550 };
 
-export type Waist = "seam" | "belt" | "sash";
+export type Waist = "seam" | "belt" | "sash" | "none";
 
 export type OneCut = { top: TopCut; bottom: BottomCut; waist: Waist };
 
 export const ONES: Record<string, OneCut> = {
   dress: {
-    top: { sleeve: "short", collar: "scoop", band: "none", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, rough: 0.8 },
+    top: { sleeve: "short", collar: "scoop", band: "none", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, seams: false, rough: 0.8 },
     bottom: { ...BOTTOMS.skirt, rough: 0.8 },
     waist: "seam",
   },
   jumpsuit: {
-    top: { sleeve: "short", collar: "shirt", band: "none", cuff: "none", placket: true, pocket: "chest", strings: false, piping: false, rough: 0.9 },
+    top: { sleeve: "short", collar: "shirt", band: "none", cuff: "none", placket: true, pocket: "chest", strings: false, piping: false, seams: false, rough: 0.9 },
     bottom: { leg: "full", hem: "roll", stripe: false, seam: true, pockets: true, belt: false, crease: false, cord: false, ankle: false, elastic: false, rough: 0.9 },
     waist: "belt",
   },
   bathrobe: {
-    top: { sleeve: "long", collar: "shawl", band: "none", cuff: "robe", placket: false, pocket: "none", strings: false, piping: false, rough: 0.99 },
+    top: { sleeve: "long", collar: "shawl", band: "none", cuff: "robe", placket: false, pocket: "none", strings: false, piping: false, seams: false, rough: 0.99 },
     bottom: { ...BOTTOMS.skirt, rough: 0.99 },
     waist: "sash",
+  },
+  swimsuit: {
+    top: { sleeve: "none", collar: "scoop", band: "none", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, seams: false, rough: 0.55 },
+    bottom: { leg: "brief", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: false, elastic: false, rough: 0.55 },
+    waist: "none",
   },
 };
 
@@ -79,6 +86,8 @@ export const CUT = {
   hood: { w: 0.5, h: 0.04, d: 0.05, gap: 0.006, sink: 0.014, rim: 0.012, roll: 0.016, inner: 0.004 },
   string: { w: 0.011, h: 0.095, d: 0.006, x: 0.03, tip: 0.016 },
   strap: { w: 0.04, h: 0.008, x: 0.62 },
+  raglan: { w: 0.008, d: 0.002, from: 0.36, drop: 0.11, side: 0.006 },
+  brief: { h: 0.014, grow: 0.004 },
   scoop: { steps: [{ w: 0.58, h: 0.045 }, { w: 0.38, h: 0.085 }], back: 0.05, d: 0.002, top: 0.003 },
   contrast: 0.62,
   trim: 700,

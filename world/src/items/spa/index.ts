@@ -1,7 +1,7 @@
 import { OPEN_FRONT } from "../access-rules";
 import type { ModelSpec } from "../spec";
 import { bambooPlanter, lantern, mosaicPanel, oilTrolley, planterIsland, robeBench, showerColumn, sideTable, towelShelf, towelWarmer, waterWall } from "./decor";
-import { chairModel, loungerModel, poolModel, saunaModel, steamModel, tableModel, tubModel } from "./models";
+import { chairModel, changingModel, loungerModel, poolModel, saunaModel, steamModel, tableModel, tubModel } from "./models";
 
 export const ITEMS: Record<string, ModelSpec> = {
   swimming_pool: { build: poolModel, flat: true },
@@ -11,6 +11,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   pool_lounger: { build: loungerModel },
   massage_table: { build: tableModel },
   massage_chair: { build: chairModel },
+  changing_cabin: { build: changingModel, access: OPEN_FRONT },
 };
 
 export const DECOR: Record<string, ModelSpec> = {

@@ -144,6 +144,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   bar: { tr: "Barda bir içki hazırlayıp içiyor", en: "Making a drink at the bar" },
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Barda ${d.tr} hazırlayıp içiyor`, en: `Making ${/^[aeiou]/i.test(d.en) ? "an" : "a"} ${d.en} at the bar` }])),
   wardrobe: { tr: "Gardırobunu karıştırıyor", en: "Picking something to wear" },
+  "wardrobe.cabin": { tr: "Soyunma kabininde giyineceklerine bakıyor", en: "Picking something to wear in the changing cabin" },
   mirror: { tr: "Aynaya bakıyor", en: "Looking in the mirror" },
   aquarium: { tr: "Akvaryumu izliyor", en: "Watching the aquarium" },
   swing: { tr: "Asılı koltukta sallanıyor", en: "Swinging in the hanging chair" },

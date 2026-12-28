@@ -355,6 +355,7 @@ const LIFE_NOW: Record<string, Name> = {
   wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
   bar: { tr: "Barda bir içki hazırlayıp içiyor", en: "Making a drink at the bar" },
   wardrobe: { tr: "Gardırobu karıştırıyor", en: "Browsing the wardrobe" },
+  "wardrobe.cabin": { tr: "Soyunma kabininde giyineceklerine bakıyor", en: "Picking something to wear in the changing cabin" },
   mirror: { tr: "Aynada kendine bakıyor", en: "Checking itself in the mirror" },
   aquarium: { tr: "Balıkları besliyor", en: "Feeding the fish" },
   swing: { tr: "Asılı koltukta sallanıyor", en: "Swinging in the hanging chair" },

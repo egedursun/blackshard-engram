@@ -350,6 +350,10 @@ CREATE TABLE world_looks (
 );
 ";
 
+const SCHEMA_DRY_LOOK: &str = "
+ALTER TABLE world_looks ADD COLUMN dry TEXT;
+";
+
 const SCHEMA_PICTURES: &str = "
 ALTER TABLE activity_log ADD COLUMN images TEXT;
 ";
@@ -514,6 +518,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 28,
         sql: crate::timers::SCHEMA,
+    },
+    Migration {
+        version: 29,
+        sql: SCHEMA_DRY_LOOK,
     },
 ];
 

@@ -144,9 +144,12 @@ impl Stage {
             });
             let sip = a.variant.filter(|v| crate::text::here::doing_named(a.kind.name, v).is_some());
             let dressing = a.wear.as_ref().filter(|d| !d.beats.is_empty());
+            let cabin = a.copy.is_some_and(|c| c.item == crate::rules::spa::CABIN);
             let cooked = food.filter(|_| crate::cooking::studio_copy(a.copy) && crate::rules::cooking::on_menu(food.unwrap_or_default()));
             let doing = match (food, sip) {
                 _ if cooked.is_some() => Doing::Cooking(cooked.unwrap_or_default(), !self.mid_cook(a, now)),
+                _ if dressing.is_some_and(|d| d.restyle()) && cabin => Doing::Life(crate::rules::spa::RESTYLING_CABIN),
+                _ if dressing.is_some() && cabin => Doing::Life(crate::rules::spa::DRESSING_CABIN),
                 _ if dressing.is_some_and(|d| d.restyle()) => Doing::Life(crate::rules::wardrobe::RESTYLING),
                 _ if dressing.is_some() => Doing::Life(crate::rules::wardrobe::DRESSING),
                 (Some(f), _) => Doing::Eating(f),

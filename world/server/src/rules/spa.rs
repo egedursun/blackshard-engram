@@ -7,6 +7,10 @@ pub const STEAM_ROOM: &str = "steam_room";
 pub const TUB: &str = "jacuzzi";
 pub const TABLE: &str = "massage_table";
 pub const CHAIR_SEAT: &str = "massage_chair";
+pub const CABIN: &str = "changing_cabin";
+pub const CABIN_MOVE: &str = "wardrobe.cabin";
+pub const DRESSING_CABIN: &str = "wardrobe.cabin_dressing";
+pub const RESTYLING_CABIN: &str = "wardrobe.cabin_restyling";
 
 pub const SWIM: &str = "swim";
 pub const POOLSIDE: &str = "poolside";
@@ -37,4 +41,19 @@ pub const fn base_min(kind: usize) -> u64 {
 
 pub fn is_kind(name: &str) -> bool {
     KINDS.contains(&name)
+}
+
+pub const WATER: [&str; 2] = [SWIM, JACUZZI];
+
+pub fn in_water(name: &str) -> bool {
+    WATER.contains(&name)
+}
+
+pub const SUIT: &str = "swimsuit";
+pub const SWIM_TOP: &str = "swim_shirt";
+pub const SWIM_BOTTOM: &str = "swim_shorts";
+pub const SWIMWEAR: [&str; 3] = [SUIT, SWIM_TOP, SWIM_BOTTOM];
+
+pub fn is_swimwear(piece: &str) -> bool {
+    SWIMWEAR.contains(&piece)
 }

@@ -55,6 +55,7 @@ export const USE: Record<string, UseSide | null> = {
   jacuzzi: null,
   massage_table: null,
   massage_chair: null,
+  changing_cabin: null,
   cryo_pod: null,
   dna_helix: { face: FRONT, ahead: "helix.console" },
   drawing_table: { face: FRONT, ahead: "drawing.sheet" },

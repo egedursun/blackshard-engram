@@ -222,3 +222,266 @@ fn spa_walks_inside_a_clip_follow_the_walk_speed_setting_at_the_slowest_default_
         }
     }
 }
+
+fn dry_look(body: crate::protocol::Physique) -> crate::wardrobe::Look {
+    let mut look = crate::wardrobe::legacy(body);
+    look.body = Some(body);
+    look
+}
+
+fn wet_look(dry: &crate::wardrobe::Look) -> crate::wardrobe::Look {
+    crate::swimwear::into_swimwear(dry, &mut |_| 0).expect("swimwear is in the catalogue and drawable")
+}
+
+fn worn(st: &mut Stage, out: Out, rows: &mut Vec<crate::activity::LifeRow>) {
+    for w in out.life {
+        match w {
+            LifeWrite::Look(l) => st.life.look = Some(*l),
+            LifeWrite::Row(r) => rows.push(*r),
+            _ => {}
+        }
+    }
+}
+
+fn wear_tick(st: &mut Stage, t: i64, rows: &mut Vec<crate::activity::LifeRow>) {
+    let mut out = Out::default();
+    st.life_tick(&tick(t), &mut out);
+    worn(st, out, rows);
+}
+
+fn ask_wear(st: &mut Stage, place: &'static str, wear: crate::wardrobe::Dressing, now: i64, rows: &mut Vec<crate::activity::LifeRow>) {
+    let asked = [Request {
+        kind: life::kind(life::WARDROBE).unwrap(),
+        variant: None,
+        minutes: None,
+        book: None,
+        game: None,
+        wear: Some(Box::new(wear)),
+        watch: None,
+        place: Some(place),
+    }];
+    let ask = Ask {
+        job: "j1",
+        source: "chat",
+        embodied: true,
+        asked: &asked,
+        stop: false,
+        now: false,
+        holder: Some("j1"),
+        hold: true,
+    };
+    let mut out = Out::default();
+    st.life_request(&ask, now, &mut out);
+    worn(st, out, rows);
+}
+
+#[test]
+fn the_changing_cabin_is_a_second_wardrobe_place_with_the_same_move_and_timing() {
+    let places = life::places(life::WARDROBE);
+    assert!(places.contains(&life::WARDROBE) && places.contains(&spa::CABIN), "{places:?}");
+    assert!(life::all_places().contains(&spa::CABIN), "the live tool offers the cabin as a place");
+    let cabin = life::at_place(life::WARDROBE, None, spa::CABIN);
+    assert_eq!(cabin.len(), 1);
+    assert_eq!(life::act_anim(life::WARDROBE, None, Some(cabin[0])), spa::CABIN_MOVE);
+    assert!(
+        life::default_spots(life::WARDROBE, None).iter().all(|c| c.item == life::WARDROBE),
+        "unasked, the engram still dresses at the wardrobe"
+    );
+    let (a, b) = (anims::get(crate::rules::wardrobe::DRESS_ANIM).unwrap(), anims::get(spa::CABIN_MOVE).unwrap());
+    assert_eq!(
+        (a.enter, a.cycle, a.exit),
+        (b.enter, b.cycle, b.exit),
+        "the cabin dresses on the wardrobe's own clock"
+    );
+}
+
+#[test]
+fn dressing_in_the_cabin_and_at_the_wardrobe_ends_in_the_same_look_rows_and_facts() {
+    let run = |place: &'static str| {
+        let mut st = stage();
+        let dry = dry_look(crate::protocol::Physique::Female);
+        st.life.look = Some(dry.clone());
+        let mut rows = Vec::new();
+        ask_wear(&mut st, place, crate::wardrobe::dressing(&dry, &wet_look(&dry)), 1_000, &mut rows);
+        let mut t = 1_000;
+        while (st.life.running.is_some() || !st.life.queue.is_empty()) && t < 1_800_000 {
+            t += 500;
+            wear_tick(&mut st, t, &mut rows);
+        }
+        let done = rows.iter().rev().find(|r| r.status == LifeStatus::Done).cloned().expect("the change is done");
+        let mut input: serde_json::Value = serde_json::from_str(&done.input).unwrap();
+        input.as_object_mut().unwrap().remove(crate::rules::PLACE_KEY);
+        let look = st.life.look.clone().unwrap();
+        let span = done.ended_at.unwrap() - done.started_at.unwrap();
+        let said = |lang| {
+            let d = crate::wardrobe::describe(&look, lang);
+            (d.body, d.skin, d.eyes, d.hair, d.beard, d.worn)
+        };
+        (
+            look.clone(),
+            said(crate::text::Lang::Tr),
+            said(crate::text::Lang::En),
+            input,
+            done.activity,
+            done.item,
+            done.result,
+            span,
+        )
+    };
+    let (wardrobe, cabin) = (run(life::WARDROBE), run(spa::CABIN));
+    assert!(crate::swimwear::wearing(&cabin.0), "the cabin put the swimsuit on");
+    assert_eq!(wardrobe.0, cabin.0, "the same look");
+    assert_eq!((&wardrobe.1, &wardrobe.2), (&cabin.1, &cabin.2), "the same facts about what is worn");
+    assert_eq!((&wardrobe.3, wardrobe.4, &wardrobe.6), (&cabin.3, cabin.4, &cabin.6), "the same log row");
+    assert_eq!(
+        (wardrobe.5, cabin.5),
+        (Some(life::WARDROBE), Some(spa::CABIN)),
+        "each row names where it happened"
+    );
+    assert_eq!(wardrobe.7, cabin.7, "the same timing");
+}
+
+fn follow(st: &mut Stage, from: i64, until_ms: i64, seen: &mut Vec<(&'static str, Option<String>, bool)>) -> i64 {
+    let mut rows = Vec::new();
+    let mut t = from;
+    while t < until_ms {
+        t += 500;
+        wear_tick(st, t, &mut rows);
+        let now = running(st).map(|a| {
+            (
+                a.kind.name,
+                a.copy.map(|c| c.item.clone()),
+                crate::swimwear::wearing(st.life.look.as_ref().unwrap()),
+            )
+        });
+        if let Some(n) = now {
+            if seen.last().map(|s| (s.0, s.1.clone())) != Some((n.0, n.1.clone())) {
+                seen.push(n.clone());
+            }
+            if n.0 == spa::SWIM || n.0 == spa::JACUZZI {
+                assert!(n.2, "{}: the swimwear is on for the whole time in the water", n.0);
+            }
+        }
+        if running(st).is_none() && st.life.queue.is_empty() && seen.len() >= 3 && !crate::swimwear::wearing(st.life.look.as_ref().unwrap()) {
+            break;
+        }
+    }
+    t
+}
+
+#[test]
+fn swimming_and_the_jacuzzi_change_into_swimwear_in_the_cabin_and_back_after() {
+    for body in [crate::protocol::Physique::Female, crate::protocol::Physique::Male] {
+        for kind in spa::WATER {
+            let mut st = stage();
+            let dry = dry_look(body);
+            st.life.look = Some(dry.clone());
+            assert!(ask(&mut st, kind, None, 1_000), "{kind}");
+            let mut seen = Vec::new();
+            follow(&mut st, 1_000, 7_200_000, &mut seen);
+            let cabin = Some(spa::CABIN.to_string());
+            let kinds: Vec<(&str, Option<String>)> = seen.iter().map(|s| (s.0, s.1.clone())).collect();
+            assert_eq!(
+                kinds.first(),
+                Some(&(life::WARDROBE, cabin.clone())),
+                "{body:?} {kind}: it changes in the cabin first: {seen:?}"
+            );
+            assert_eq!(kinds.get(1).map(|k| k.0), Some(kind), "{body:?} {kind}: {seen:?}");
+            assert_eq!(
+                kinds.get(2),
+                Some(&(life::WARDROBE, cabin)),
+                "{body:?} {kind}: and back in the cabin after: {seen:?}"
+            );
+            assert_eq!(st.life.look.as_ref(), Some(&dry), "{body:?} {kind}: back in the same clothes");
+            assert!(st.life.dry.is_none(), "{body:?} {kind}: nothing is left to change back");
+        }
+    }
+}
+
+#[test]
+fn a_swim_cut_by_another_pastime_still_changes_back_before_it() {
+    let mut st = stage();
+    let dry = dry_look(crate::protocol::Physique::Male);
+    st.life.look = Some(dry.clone());
+    assert!(ask(&mut st, spa::SWIM, None, 1_000));
+    let mut rows = Vec::new();
+    let mut t = 1_000;
+    while running(&st).is_none_or(|a| a.kind.name != spa::SWIM) {
+        t += 500;
+        wear_tick(&mut st, t, &mut rows);
+        assert!(t < 600_000, "the swim starts");
+    }
+    let asked = [Request {
+        kind: life::kind("coffee").unwrap(),
+        variant: None,
+        minutes: None,
+        book: None,
+        game: None,
+        wear: None,
+        watch: None,
+        place: None,
+    }];
+    let ask_now = Ask {
+        job: "j2",
+        source: "chat",
+        embodied: true,
+        asked: &asked,
+        stop: false,
+        now: true,
+        holder: Some("j2"),
+        hold: true,
+    };
+    let mut out = Out::default();
+    st.life_request(&ask_now, t, &mut out);
+    worn(&mut st, out, &mut rows);
+    let mut order: Vec<(&str, Option<String>)> = Vec::new();
+    while t < 3_600_000 {
+        t += 500;
+        wear_tick(&mut st, t, &mut rows);
+        if let Some(a) = running(&st) {
+            let k = (a.kind.name, a.copy.map(|c| c.item.clone()));
+            if order.last() != Some(&k) {
+                order.push(k);
+            }
+            if a.kind.name == "coffee" {
+                assert!(!crate::swimwear::wearing(st.life.look.as_ref().unwrap()), "the coffee is had in dry clothes");
+                break;
+            }
+        }
+    }
+    assert_eq!(order.first(), Some(&(life::WARDROBE, Some(spa::CABIN.to_string()))), "{order:?}");
+    assert_eq!(st.life.look.as_ref(), Some(&dry));
+}
+
+#[test]
+fn after_a_restart_the_engram_never_stays_in_swimwear_out_of_the_water() {
+    for kept in [true, false] {
+        let mut st = stage();
+        let dry = dry_look(crate::protocol::Physique::Female);
+        st.life.look = Some(wet_look(&dry));
+        st.life.dry = kept.then(|| dry.clone());
+        let mut out = Out::default();
+        st.life_tick(
+            &Tick {
+                now: 1_000,
+                skew: 0,
+                open: true,
+                hold: false,
+                visible: true,
+                alive: true,
+                holder: None,
+                running_jobs: &[],
+                offset_ms: 0,
+            },
+            &mut out,
+        );
+        let act = st.life.running.as_ref().expect("a change starts at once");
+        assert_eq!(act.kind.name, life::WARDROBE);
+        assert_eq!(act.copy.map(|c| c.item.as_str()), Some(spa::CABIN));
+        let to = &act.wear.as_ref().unwrap().look;
+        assert!(!crate::swimwear::wearing(to), "kept {kept}: it changes into dry clothes");
+        if kept {
+            assert_eq!(to, &dry, "the clothes it wore before");
+        }
+    }
+}

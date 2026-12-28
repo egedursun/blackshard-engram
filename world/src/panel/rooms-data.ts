@@ -30,7 +30,12 @@ export const STAGED_RULES: readonly (readonly [activity: string, item: string])[
   ["archery_game", "bow_rack"],
 ];
 
-export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [["music", "record_shelf"]];
+export const MEAL_SPOTS: readonly string[] = ["studio_stove"];
+
+export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [
+  ["music", "record_shelf"],
+  ["wardrobe", "changing_cabin"],
+];
 
 export const ASKED_RULES: readonly (readonly [activity: string, item: string])[] = [["nap", NAP_SEATS[0]]];
 
@@ -162,7 +167,7 @@ function itemsOf(key: string): RoomItem[] {
 }
 
 function needsOf(kinds: Set<string>): string[] {
-  return LIFE_RULES.filter(([, , item]) => (item ? [item] : EXERCISE_RULES.map(([, e]) => e)).some((k) => kinds.has(k))).map(([, need]) => need);
+  return LIFE_RULES.filter(([a, , item]) => (item ? [item, ...(a === "eat" ? MEAL_SPOTS : [])] : EXERCISE_RULES.map(([, e]) => e)).some((k) => kinds.has(k))).map(([, need]) => need);
 }
 
 function pastimesOf(kinds: Set<string>): string[] {

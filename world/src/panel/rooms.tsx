@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import {
+  DoorOpen,
   Activity,
   Archive,
   Armchair,
@@ -250,6 +251,7 @@ export const ITEM_ICON: Record<string, Glyph> = {
   jacuzzi: Droplets,
   massage_table: HeartPulse,
   massage_chair: Armchair,
+  changing_cabin: DoorOpen,
   jukebox: Disc3,
   studio_fridge: Refrigerator,
   studio_pantry: Archive,

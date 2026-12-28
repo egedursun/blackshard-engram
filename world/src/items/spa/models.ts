@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G, M, mat, put } from "../kit";
 import type { Size } from "../spec";
-import { CABIN, CHAIR, LOUNGER, POOL, SAUNA, SPA_TONES as T, STEAM, TABLE, TUB } from "./dims";
+import { CABIN, CHAIR, CHANGING, LOUNGER, POOL, SAUNA, SPA_TONES as T, STEAM, TABLE, TUB } from "./dims";
 
 export const P = {
   travertine: () => mat(T.travertine, { rough: 0.62 }),
@@ -186,7 +186,7 @@ export function tubModel(s: Size): THREE.Group {
   return g;
 }
 
-function cabinShell(g: THREE.Group, s: Size, back: THREE.Material, glass: THREE.Material, prefix: string): void {
+function cabinShell(g: THREE.Group, s: Size, back: THREE.Material, glass: THREE.Material, prefix: string, doorX: number = CABIN.door.x): void {
   const bx = s.w / 2;
   const bz = s.d / 2;
   const w = CABIN.wall;
@@ -199,8 +199,8 @@ function cabinShell(g: THREE.Group, s: Size, back: THREE.Material, glass: THREE.
   put(g, G.box(f, h, f), fr, [bx - f / 2, h / 2, bz - f / 2], { name: `${prefix}.post` });
   slab(g, -bx + w, 0, bz - f, bx - f, 0.06, bz, fr, `${prefix}.sill`);
   slab(g, bx - f, 0, -bz + w, bx, 0.06, bz - f, fr, `${prefix}.sill`);
-  const dx0 = CABIN.door.x - CABIN.door.w / 2;
-  const dx1 = CABIN.door.x + CABIN.door.w / 2;
+  const dx0 = doorX - CABIN.door.w / 2;
+  const dx1 = doorX + CABIN.door.w / 2;
   const gt = 0.012;
   slab(g, -bx + w, 0.06, bz - f / 2 - gt / 2, dx0 - 0.05, h - 0.08, bz - f / 2 + gt / 2, glass, `${prefix}.glass`);
   slab(g, dx1 + 0.05, 0.06, bz - f / 2 - gt / 2, bx - f, h - 0.08, bz - f / 2 + gt / 2, glass, `${prefix}.glass`);
@@ -295,6 +295,32 @@ export function saunaModel(s: Size): THREE.Group {
   slab(g, -1.18, 1.7, -bz + w + 0.036, -1.12, 1.71, -bz + w + 0.04, P.slateDeep(), "sauna.gauge.needle");
   slab(g, -0.6, 1.62, -bz + w, -0.5, 1.86, -bz + w + 0.05, P.brass(), "sauna.timer");
   slab(g, -0.585, 1.66, -bz + w + 0.05, -0.515, 1.82, -bz + w + 0.056, mat(T.oil, { rough: 0.4 }), "sauna.timer.sand");
+  return g;
+}
+
+export function changingModel(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "changing_cabin";
+  cabinShell(g, s, P.cedar(), M.glass(), "changing", CHANGING.door);
+  const bx = s.w / 2;
+  const bz = s.d / 2;
+  const w = CABIN.wall;
+  const B = CHANGING.bench;
+  for (let x = -bx + w + 0.04; x < bx - CABIN.frame - 0.09; x += 0.11) slab(g, x, 0.002, -bz + w + 0.02, x + 0.08, 0.022, bz - CABIN.frame - 0.005, P.cedarDeep(), "changing.floor");
+  for (let k = 0; k < 3; k++) slab(g, -bx + w, B.h - 0.035, -bz + w + 0.04 + k * (B.d / 3), -bx + w + B.w, B.h, -bz + w + 0.04 + (k + 1) * (B.d / 3) - 0.01, k === 1 ? P.cedarLight() : P.cedar(), "changing.bench");
+  slab(g, -bx + w + 0.04, 0.02, -bz + w + 0.06, -bx + w + B.w - 0.04, B.h - 0.035, -bz + w + 0.1, P.cedarDeep(), "changing.bench.leg");
+  slab(g, -bx + w + 0.04, 0.02, -bz + w + B.d - 0.06, -bx + w + B.w - 0.04, B.h - 0.035, -bz + w + B.d - 0.02, P.cedarDeep(), "changing.bench.leg");
+  const M0 = CHANGING.mirror;
+  slab(g, -bx + w, M0.y - 0.03, M0.z - M0.w / 2 - 0.03, -bx + w + 0.02, M0.y + M0.h + 0.03, M0.z + M0.w / 2 + 0.03, P.cedarDeep(), "changing.mirror.frame");
+  slab(g, -bx + w + 0.02, M0.y, M0.z - M0.w / 2, -bx + w + 0.026, M0.y + M0.h, M0.z + M0.w / 2, P.steel(), "changing.mirror");
+  for (const x of CHANGING.hooks) {
+    slab(g, x - 0.015, 1.62, -bz + w, x + 0.015, 1.66, -bz + w + 0.07, P.brass(), "changing.hook");
+  }
+  slab(g, CHANGING.hooks[0] - 0.13, 1.08, -bz + w + 0.03, CHANGING.hooks[0] + 0.13, 1.64, -bz + w + 0.07, P.towel(T.towelSea), "changing.towel");
+  const sh = CHANGING.shelf;
+  slab(g, -bx + w, sh.y - 0.03, -bz + w + 0.05, -bx + w + 0.26, sh.y, -bz + w + 0.47, P.cedarLight(), "changing.shelf");
+  for (let k = 0; k < 3; k++) slab(g, -bx + w + 0.03, sh.y + k * 0.055, -bz + w + 0.09, -bx + w + 0.23, sh.y + (k + 1) * 0.055 - 0.005, -bz + w + 0.43, P.towel(k === 1 ? T.towelSand : T.towel), "changing.towels", true);
+  slab(g, -bx + w + 0.02, CABIN.h - 0.14, -bz + w, bx - CABIN.frame - 0.004, CABIN.h - 0.12, -bz + w + 0.02, P.amber(), "glow.changing.light");
   return g;
 }
 

@@ -95,6 +95,23 @@ export const SAUNA = {
   seat: { x: 0.12, z: -0.86 },
 };
 
+export const CHANGING = {
+  item: "changing_cabin",
+  door: 0.3,
+  bench: { w: 0.38, d: 0.8, h: 0.45 },
+  mirror: { z: 0.22, y: 0.95, w: 0.46, h: 0.8 },
+  hooks: [-0.62, -0.5] as number[],
+  shelf: { y: 1.72 },
+  pose: { x: 0.3, z: 0.02 },
+  out: 1.0,
+  wait: 0.3,
+  handle: { x: 0.56, y: 1.05, z: 0.7, openX: 0.52, openZ: 0.6 },
+  rod: 1.6,
+  hangerZ: -0.42,
+  garments: [0.16, 0.23, 0.3, 0.37, 0.44] as number[],
+  drop: { x: -0.55, y: 0.5, z: -0.2 },
+};
+
 export const STEAM = {
   item: "steam_room",
   bench: { top: 0.46, back: { z: [-1.17, -0.67] as [number, number], x: [-1.52, 1.52] as [number, number] }, side: { x: [-1.52, -1.02] as [number, number], z: [-0.67, 0.55] as [number, number] } },

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BUBBLES, CABIN, CHAIR, POOL, RIPPLE, SAUNA, SAUNA_FX, SPA_TONES as T, STEAM, STEAM_FX, TUB } from "../../../items/spa/dims";
+import { BUBBLES, CABIN, CHAIR, CHANGING, POOL, RIPPLE, SAUNA, SAUNA_FX, SPA_TONES as T, STEAM, STEAM_FX, TUB } from "../../../items/spa/dims";
 import { smooth } from "../../sequence";
 import { clamp01 } from "../kit";
 import type { FxState, FxUpdate, Live } from "../types";
@@ -63,16 +63,16 @@ function using(s: FxState, move: string): number {
 }
 
 export function doorFx(live: Live): FxUpdate {
-  const prefix = live.kind === "sauna" ? "sauna" : "steam";
+  const prefix = live.kind === "sauna" ? "sauna" : live.kind === CHANGING.item ? "changing" : "steam";
   const door = live.part(`${prefix}.door`);
   const p = live.place;
-  const centre = { x: CABIN.door.x, z: p.d / 2 };
+  const centre = { x: live.kind === CHANGING.item ? CHANGING.door : CABIN.door.x, z: p.d / 2 };
   return (s: FxState) => {
     if (!door) return;
     const a = s.actor;
     const at = a ? local(live, a.x, a.y) : null;
     const open = at ? doorOpen({ x: at.x, y: at.z }, { x: centre.x, y: centre.z }) : 0;
-    door.rotation.y = -DOOR_SWING * smooth(open);
+    door.rotation.y = (live.kind === CHANGING.item ? 1 : -1) * DOOR_SWING * smooth(open);
   };
 }
 
