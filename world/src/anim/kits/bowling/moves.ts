@@ -14,22 +14,23 @@ const H = BOWL_HOUSE;
 
 export const BOWL_MOVE = {
   id: "bowling_game",
-  carry: { up: 1.0, ahead: 0.33, grip: 0.1 },
+  carry: { up: 1.12, ahead: 0.42, grip: 0.1, elbow: [-0.9, -0.6, -0.3] as Vec3 },
   swing: [
-    [0, [0, 1.0, 0.33]],
-    [0.2, [0.12, 0.96, 0.42]],
-    [0.42, [0.2, 0.8, 0.08]],
-    [0.66, [0.2, 0.98, -0.32]],
-    [0.88, [0.2, 0.48, 0.14]],
+    [0, [0, 1.12, 0.42]],
+    [0.08, [0.08, 1.0, 0.47]],
+    [0.2, [0.2, 0.96, 0.47]],
+    [0.42, [0.27, 0.8, 0.08]],
+    [0.66, [0.27, 0.98, -0.32]],
+    [0.88, [0.26, 0.48, 0.14]],
     [1, [H.side, H.release, H.reach]],
   ] as [number, Vec3][],
   balance: [-0.42, 1.0, 0.18] as Vec3,
   followUp: [0.18, 1.45, 0.7] as Vec3,
-  crouch: { from: 0.55, depth: 0.7, lean: 2.1, hips: -0.42, rise: 0.8 },
+  crouch: { from: 0.55, depth: 0.7, lean: 1.7, hips: -0.42, rise: 0.8, roll: 0.25 },
   palm: [0, 0.095, -0.035] as Vec3,
   steps: { r1: [0, 0.2], l2: [0.2, 0.45], r3: [0.45, 0.72], slide: [0.72, 1] } as Record<string, [number, number]>,
   feet: { r1: 0.3, l2: 0.56, r3: 0.95, slide: 1.4, x: STANCE.footX, trail: 0.06, toe: 0.05, lift: 0.07, off: 0.15 },
-  pick: { depth: 0.35, lean: 2.0, head: -0.4, fall: 0.8, lift: 0.7 },
+  pick: { depth: 0.35, lean: 2.3, head: -0.4, fall: 0.8, lift: 0.7, back: 0.06, ahead: 0.33 },
   watch: 0.6,
 };
 
@@ -71,8 +72,8 @@ function ballHeld(at: Vec3): Held {
 function carry(f: Frame): Frame {
   const C = B.carry;
   const ball = local(f, 0, C.up, C.ahead);
-  reachTo(f, "R", local(f, C.grip, C.up, C.ahead), 1, { elbow: [-0.9, -0.6, -0.3], wrist: [0, 0, 0.4] });
-  reachTo(f, "L", local(f, -C.grip, C.up - 0.01, C.ahead), 1, { elbow: [0.9, -0.6, -0.3], wrist: [0, 0, -0.4] });
+  reachTo(f, "R", local(f, C.grip, C.up, C.ahead), 1, { elbow: C.elbow, wrist: [0, 0, 0.4] });
+  reachTo(f, "L", local(f, -C.grip, C.up - 0.01, C.ahead), 1, { elbow: [-C.elbow[0], C.elbow[1], C.elbow[2]], wrist: [0, 0, -0.4] });
   f.held = [ballHeld(ball)];
   return f;
 }
@@ -153,6 +154,7 @@ function pickBody(k: number): Pose {
   const P = B.pick;
   const p = crouchBody(P.depth * k, P.lean);
   nudge(p, "head", P.head * k);
+  p.hips = [p.hips[0], p.hips[1], p.hips[2] - P.back * k];
   return p;
 }
 
@@ -163,16 +165,20 @@ function picking(g: Geo, s: Extract<Seg, { kind: "pick" }>, now: number): Frame 
   const f = frame(g.ret.x, g.ret.y, g.ret.heading, pickBody(bend));
   f.feet = plantedFeet();
   const C = B.carry;
-  const chest = local(f, 0, C.up, C.ahead);
   const onRet = g.ball;
   const lifted = q < H.grip ? 0 : 1 - bend;
+  const ahead = B.pick.ahead + (C.ahead - B.pick.ahead) * lifted;
+  const chest = local(f, 0, C.up, ahead);
   const ball: Vec3 = [onRet[0] + (chest[0] - onRet[0]) * lifted, onRet[1] + (chest[1] - onRet[1]) * lifted, onRet[2] + (chest[2] - onRet[2]) * lifted];
   const reach = q < H.grip ? smooth(q / H.grip) : 1;
   const side = local(f, 1, 0, 0);
   const dx = (side[0] - f.x) * (ALLEY.ball.r + 0.005);
   const dz = (side[2] - f.y) * (ALLEY.ball.r + 0.005);
-  reachTo(f, "R", [ball[0] + dx, ball[1] + 0.01, ball[2] + dz], reach, { elbow: [-0.9, -0.7, -0.2], wrist: [0, 0, 0.4] });
-  reachTo(f, "L", [ball[0] - dx, ball[1] + 0.01, ball[2] - dz], reach, { elbow: [0.9, -0.7, -0.2], wrist: [0, 0, -0.4] });
+  const mix = (a: Vec3, b: Vec3): Vec3 => [a[0] + (b[0] - a[0]) * lifted, a[1] + (b[1] - a[1]) * lifted, a[2] + (b[2] - a[2]) * lifted];
+  const r = mix([ball[0] + dx, ball[1] + 0.01, ball[2] + dz], local(f, C.grip, C.up, ahead));
+  const l = mix([ball[0] - dx, ball[1] + 0.01, ball[2] - dz], local(f, -C.grip, C.up - 0.01, ahead));
+  reachTo(f, "R", r, reach, { elbow: mix([-0.9, -0.7, -0.2], C.elbow), wrist: [0, 0, 0.4] });
+  reachTo(f, "L", l, reach, { elbow: mix([0.9, -0.7, -0.2], [-C.elbow[0], C.elbow[1], C.elbow[2]]), wrist: [0, 0, -0.4] });
   lookTo(f, ball, 0.8 * (1 - lifted * 0.6));
   f.held = q >= H.grip ? [ballHeld(ball)] : [];
   return f;
@@ -220,6 +226,10 @@ function delivery(g: Geo, from: Origin, to: Origin, u: number, t: number, follow
   const rise = back > 0 ? smooth(clamp01(back / (H.recover * C.rise))) : 0;
   const depth = C.depth * sink * (1 - rise);
   const f = frame(root.x, root.y, root.heading, depth > 0.001 ? crouchBody(depth, C.lean) : calmBody(t));
+  if (depth > 0.001) {
+    nudge(f.body, "spine", 0, 0, C.roll * depth);
+    nudge(f.body, "chest", 0, 0, C.roll * depth);
+  }
   const ft = footTrack(fu);
   const base = { x: from.x, y: from.y, heading: g.heading };
   const at = (dist: number, side: number, lift: number): Vec3 => {
