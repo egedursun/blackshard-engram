@@ -457,6 +457,9 @@ impl App {
                     let ended = self.finish_job(job.world_id, &job.id, status, final_text, false)?;
                     if ended && job.status == "running" {
                         self.route_trigger(job, status, final_text);
+                        if job.kind == JobKind::BlackshardWake && matches!(status, "done" | "silent") && !self.spoke_on_its_own(job) {
+                            self.kept_silent(job);
+                        }
                     }
                     self.robot_ended(job, status, final_text, event_ms(envelope.at.as_deref()))?;
                     let conversation = store::job_conversation(&self.db(), job)?;

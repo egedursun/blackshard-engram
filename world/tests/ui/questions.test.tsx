@@ -176,9 +176,10 @@ describe("images a tool looked at show in its step", () => {
     const result = JSON.stringify({ photos: [{ photo_id: "p1", user_caption: "Fener", taken_on: "2024-06-01", score: 0.82 }] });
     const r = await traced([record({ id: 6, name: "search_photos", input: JSON.stringify({ query: "lighthouse" }), result })]);
     openStep(r, "search_photos");
-    expect(r.$$("[data-photo-grid] figure").map((f) => f.getAttribute("data-photo"))).toEqual(["unseen"]);
-    expect(r.$("[data-photo-grid]")!.textContent).toContain("82%");
-    expect(r.$("[data-photo-grid] img")).toBeNull();
+    const step = r.$('[data-tool="search_photos"]')!;
+    expect(step.querySelectorAll("figure")).toHaveLength(1);
+    expect(step.querySelector("figure")!.textContent).toContain("82%");
+    expect(step.querySelector("figure img")).toBeNull();
   });
 
   it("shows what image_view and a screenshot saw as thumbnails that open large", async () => {

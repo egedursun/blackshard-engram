@@ -6,7 +6,7 @@ import { Markdown } from "../../src/ui/chat/markdown";
 import { humanTitle, MediaProvider } from "../../src/ui/chat/media";
 import { Trace } from "../../src/ui/chat/trace";
 import { seriousViolations } from "./axe";
-import { msg, rig, settle, snapshot } from "./rig";
+import { downloadOf, msg, rig, settle, snapshot } from "./rig";
 
 const files = [
   { file_id: "d1", url: "/api/files/d1", kind: "image" as const, name: "fener.png", mime: "image/png", size: 4096 },
@@ -46,8 +46,8 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     await act(async () => fireEvent.click(button));
     expect(play).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Pause akşam" })).toBeTruthy();
-    expect(screen.getByText("Song · MP3 · 2.9 MB")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Download akşam.mp3" }).getAttribute("download")).toBe("akşam.mp3");
+    expect(screen.getByText("MP3 · 3 MB")).toBeTruthy();
+    expect(downloadOf(document.querySelector("[data-song]")!)).toBe("/api/files/s1");
     play.mockRestore();
   });
 
@@ -57,17 +57,18 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     expect(card.textContent).toContain("bütçe.xlsx");
     expect(card.textContent).toContain("XLSX · 18 KB");
     expect(card.textContent).not.toContain("XLSX · 18 KB · XLSX");
-    expect(card.querySelector("a[download]")!.getAttribute("href")).toBe("/api/files/p1");
+    expect(downloadOf(card)).toBe("/api/files/p1");
   });
 
   it("keeps tool steps folded, names them for people and loads the whole input when opened", async () => {
     const load = vi.fn(async () => ({ input: '{"query":"uzun"}', result: "tam sonuç" }));
     render(<Trace live={false} load={load} steps={[{ id: 7, name: "web_search", title: "Web araması", status: "done", took: "3 s", input: '{"query":"ku', result: "kısa", shortened: true }]} />);
-    const head = screen.getByRole("button", { name: /Researched the web · 1 step$/ });
+    const head = screen.getByRole("button", { name: /Researched the web · 1 step/ });
     expect(head.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("button", { name: /Searched the web/ })).toBeNull();
-    expect(document.querySelector('[data-tool="web_search"]')!.getAttribute("data-tool-status")).toBe("done");
+    expect(document.querySelector('[data-tool="web_search"]')).toBeNull();
     fireEvent.click(head);
+    expect(document.querySelector('[data-tool="web_search"]')!.getAttribute("data-tool-status")).toBe("done");
     fireEvent.click(screen.getByRole("button", { name: /Searched the web/ }));
     await act(async () => await Promise.resolve());
     expect(load).toHaveBeenCalledWith(7);
@@ -76,17 +77,16 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     expect(detail.querySelector("[data-typed]")!.textContent).not.toContain('"query"');
   });
 
-  it("shows tool results as a human summary and keeps ids and escapes out of sight", () => {
+  it("shows a finished writing step like BlackShard: its title, and nothing to open with ids or escapes", () => {
     render(<Trace live={false} steps={[{ id: 8, name: "artifact_create", title: "Belge oluşturma", status: "done", took: "2 s", input: JSON.stringify({ title: "Plan", kind: "document", content: "# Plan\n\n## Bir\n- madde" }), result: '{"artifact":{"id":"a1","title":"Plan","version":1}}', shortened: false }]} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Wrote · 1 step$/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Wrote “Plan”/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Wrote · 1 step/ }));
+    const row = screen.getByRole("button", { name: /Wrote “Plan”/ });
+    fireEvent.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("false");
     const step = document.querySelector('[data-tool="artifact_create"]')!;
-    expect(step.querySelector("[data-summary]")!.textContent).toBe("Plan · version 1");
-    const shown = [...step.querySelectorAll("[data-fields], [data-summary]")].map((n) => n.textContent).join(" ");
-    expect(shown).not.toContain("a1");
-    expect(shown).not.toContain("\\n");
-    expect(step.querySelector("[data-fields]")!.textContent).toContain("# Plan");
-    expect(screen.getByRole("button", { name: "Raw data" }).getAttribute("aria-expanded")).toBe("false");
+    expect(step.textContent).not.toContain("a1");
+    expect(step.textContent).not.toContain("\\n");
+    expect(screen.queryByRole("button", { name: "Raw data" })).toBeNull();
   });
 
   it("counts a sheet in lines like BlackShard and humanises song titles", () => {
@@ -129,7 +129,7 @@ describe("the panel wires media, steps and drafts", () => {
     const sent = r.$("[data-sent]")!;
     expect(sent.textContent).toContain("teklif.pdf");
     expect(sent.textContent).toContain("PDF · 2 KB");
-    expect(sent.querySelector("a[download]")!.getAttribute("href")).toBe("/api/attachments/5");
+    expect(downloadOf(sent)).toBe("/api/attachments/5");
   });
 
   it("shows images the person sent as thumbnails that open in the lightbox", async () => {

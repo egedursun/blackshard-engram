@@ -10,6 +10,19 @@ const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
 export const GATE = "engram-world-build-gate";
 
+const BLACKSHARD_SRC = fileURLToPath(new URL("../src/", import.meta.url));
+
+export function blackshardSide(): Plugin {
+  return {
+    name: "engram-world-blackshard-side",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (!importer || !importer.startsWith(BLACKSHARD_SRC) || source.startsWith(".") || source.startsWith("/") || source.startsWith("@/") || source.startsWith("\0")) return null;
+      return this.resolve(source, join(ROOT, "src", "main.ts"), { ...options, skipSelf: true });
+    },
+  };
+}
+
 export function buildGate(problems: () => Promise<string[]>): Plugin {
   let pending: Promise<string[]> = Promise.resolve([]);
   return {
@@ -37,7 +50,7 @@ export const STARTUP_JS_MAX = 2.765 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|spa)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/]room-(frame|live|words)\.tsx?$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|spa)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/]room-(frame|live|words)\.tsx?$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -280,7 +293,8 @@ export default defineConfig({
   test: {
     testTimeout: 180000,
     projects: [
-      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
+      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], exclude: ["tests/parity/**", "**/node_modules/**"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
+      { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.{ts,tsx}"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url)) }, { find: /^@tauri-apps\/.*$/, replacement: fileURLToPath(new URL("./tests/parity/tauri.ts", import.meta.url)) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
       { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },

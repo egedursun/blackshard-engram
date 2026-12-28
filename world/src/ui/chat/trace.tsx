@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useReducer, useState, type ComponentType, type ReactNode } from "react";
 import { AlertCircle, Ban, Check, ChevronDown, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
@@ -7,7 +7,13 @@ import { Disclosure } from "../disclosure";
 import { InlineError } from "../inline-error";
 import { JsonBlock } from "../json-view";
 import type { StepSummary } from "../../protocol";
-import { describeStep, isFailed, traceHeader } from "./tool-describe";
+import { describeStep, isFailed, isWorldTool, serviceParts } from "./tool-describe";
+import { worldTool } from "../../names";
+import { t } from "./blackshard/i18n";
+import type { ChatToolBlock, Photo } from "./blackshard/api";
+import type { ToolLabel } from "./blackshard/use-tools";
+import { isAgentTool, isArtifactTool, isCollectiveTool, isDocumentTool, isWorkTool } from "./trace-kinds";
+import { TOOL_WORDS } from "./tool-words";
 import { hasTypedDetails, ToolDetails } from "./tool-views";
 import { withoutMisnamed } from "./tool-results";
 import { hasPictures, ToolImages, toolImageUrl, type ToolImageRef } from "./tool-images";
@@ -150,53 +156,36 @@ export function Section({ label, text, empty, result }: { label: string; text: s
   );
 }
 
-const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: number) => Promise<StepBody> }) {
+const Step = memo(function Step({ step, bodyFailed = false, onRetry, onOpen }: { step: TraceStep; bodyFailed?: boolean; onRetry?: () => void; onOpen?: (id: number) => void }) {
   const t = useUi();
   const lang = useLang();
   const [open, setOpen] = useState(false);
-  const [full, setFull] = useState<{ status: string; body: StepBody } | null>(null);
-  const [bodyFailed, setBodyFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const running = step.status === "running";
   const failed = isFailed(step.status);
-  const fresh = full !== null && full.status === step.status;
-  useEffect(() => {
-    if (!open || !step.shortened || fresh || !load) return;
-    let live = true;
-    const status = step.status;
-    load(step.id).then(
-      (b) => {
-        if (!live) return;
-        setFull({ status, body: b });
-        setBodyFailed(false);
-      },
-      () => live && setBodyFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [open, step.id, step.status, step.shortened, fresh, load, attempt]);
-  const body = fresh ? full.body : { input: step.input, result: step.result };
+  const fresh = !step.shortened;
+  const body = { input: step.input, result: step.result };
   const like = { name: step.name, status: step.status, input: body.input, result: body.result };
-  const look = describeStep({ ...like, shortened: full ? false : step.shortened, summary: step.summary, pictures: step.images?.length }, lang);
+  const look = describeStep({ ...like, shortened: step.shortened, summary: step.summary, pictures: step.images?.length }, lang);
   const Icon = look.icon ?? step.icon ?? Wrench;
-  const typed = !step.shortened || fresh ? hasTypedDetails(like) || hasPictures({ ...like, images: step.images }) : false;
+  const typed = fresh ? hasTypedDetails(like) || hasPictures({ ...like, images: step.images }) : false;
   return (
     <li data-trace-step={step.name} data-tool={step.name} data-tool-status={step.status} data-state={step.status} className="relative">
       <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            if (!open) onOpen?.(step.id);
+            setOpen((o) => !o);
+          }}
           aria-expanded={open}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] outline-none hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className={cn("grid size-6 shrink-0 place-items-center rounded-md ring-1 ring-inset", failed ? "bg-destructive/10 text-destructive ring-destructive/30" : look.tone)}>
-            <Icon className="size-3.5" aria-hidden="true" />
+            <Icon className="size-3.5" />
           </span>
-          <span data-step-title className="line-clamp-2 min-w-0 flex-1 leading-5 [overflow-wrap:anywhere] text-foreground/85">
+          <span data-step-title className="min-w-0 flex-1 truncate text-foreground/85">
             {look.title}
           </span>
-          {step.took && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{step.took}</span>}
           {running ? (
             <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" aria-label={t.trace.running} />
           ) : step.status === "cancelled" || step.status === "cut" ? (
@@ -204,14 +193,14 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
           ) : failed ? (
             <AlertCircle className="size-3.5 shrink-0 text-destructive" aria-label={t.trace.failed} />
           ) : (
-            <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+            <Check className="size-3.5 shrink-0 text-success" />
           )}
-          <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+          <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
         {open && (
           <div className="space-y-3 border-t border-border/50 px-3 py-3">
             {bodyFailed && !fresh && (
-              <InlineError data-step-failed message={t.trace.bodyFailed} onRetry={() => setAttempt((n) => n + 1)} />
+              <InlineError data-step-failed message={t.trace.bodyFailed} onRetry={onRetry} />
             )}
             {typed ? (
               <div data-typed>
@@ -260,14 +249,134 @@ function Pictures({ steps, onMore }: { steps: TraceStep[]; onMore: () => void })
   );
 }
 
+function blockOf(step: TraceStep): ChatToolBlock {
+  const status = step.status === "running" ? "running" : step.status === "done" ? "done" : "error";
+  const input = parsed(step.input);
+  return { type: "tool", id: String(step.id), name: step.name, input: input && typeof input === "object" ? input : {}, status, result: step.result ?? undefined };
+}
+
+function worldOnly(step: TraceStep): boolean {
+  return isWorldTool(step.name) || !["running", "done", "error"].includes(step.status) || step.shortened || Boolean(step.images?.length);
+}
+
+const NO_PHOTOS: Map<string, Photo> = new Map();
+
+type CardView = ComponentType<{ block: ChatToolBlock; photos: Map<string, Photo>; label?: ToolLabel | null }>;
+
+let Card: CardView | null = null;
+const waiting = new Set<() => void>();
+
+export const traceReady: Promise<void> = import("./trace/tool-card").then((m) => {
+  Card = m.ToolCard;
+  for (const wake of waiting) wake();
+  waiting.clear();
+});
+
+function useCard(): CardView | null {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const view = Card;
+  useEffect(() => {
+    if (view) return;
+    if (Card) {
+      redraw();
+      return;
+    }
+    waiting.add(redraw);
+    return () => {
+      waiting.delete(redraw);
+    };
+  }, [view]);
+  return view;
+}
+
+type Bodies = { bodies: Map<number, { status: string; body: StepBody }>; failed: Set<number>; retry: () => void };
+
+function useBodies(steps: TraceStep[], open: boolean, load?: (id: number) => Promise<StepBody>): Bodies {
+  const [bodies, setBodies] = useState<Map<number, { status: string; body: StepBody }>>(() => new Map());
+  const [failed, setFailed] = useState<Set<number>>(() => new Set());
+  const [attempt, setAttempt] = useState(0);
+  const wanted = open && load ? steps.filter((s) => s.shortened && s.status !== "running" && bodies.get(s.id)?.status !== s.status && !failed.has(s.id)) : [];
+  const key = wanted.map((s) => `${s.id}:${s.status}`).join(",");
+  useEffect(() => {
+    if (!key || !load) return;
+    let live = true;
+    for (const s of wanted) {
+      const status = s.status;
+      load(s.id).then(
+        (body) => {
+          if (!live) return;
+          setBodies((m) => new Map(m).set(s.id, { status, body }));
+        },
+        () => live && setFailed((f) => new Set(f).add(s.id)),
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [key, attempt]);
+  return { bodies, failed, retry: () => (setFailed(new Set()), setAttempt((n) => n + 1)) };
+}
+
+function headerOf(steps: TraceStep[], blocks: ChatToolBlock[], live: boolean): { title: string; detail: string } {
+  const L = t.chat.trace;
+  const W = TOOL_WORDS[useLang()].trace;
+  const liveTitle = L.live as Record<string, string>;
+  const ours = blocks.filter((b) => !isWorldTool(b.name));
+  const running = steps.find((b) => b.status === "running");
+  const failed = steps.filter((b) => b.status === "error").length;
+  const denied = steps.filter((s) => s.status === "denied").length;
+  const declined = steps.filter((s) => s.status === "declined").length;
+  const stopped = steps.filter((s) => s.status === "cancelled" || s.status === "cut").length;
+  const worldSteps = steps.filter((s) => isWorldTool(s.name)).length;
+  const searches = ours.filter((b) => b.name === "SearchIndexTool" || b.name === "MsearchTool").length;
+  const looked = ours.filter((b) => b.name === "view_photos" || b.name === "search_photos" || b.name === "list_photos" || b.name === "see_own_face" || b.name === "see_own_body").length;
+  const webSteps = ours.filter((b) => b.name === "web_search" || b.name === "web_fetch").length;
+  const docSteps = ours.filter((b) => isDocumentTool(b.name)).length;
+  const agentSteps = ours.filter((b) => isAgentTool(b.name)).length;
+  const artifactSteps = ours.filter((b) => isArtifactTool(b.name)).length;
+  const workSteps = ours.filter((b) => isWorkTool(b.name)).length;
+  const serviceSteps = ours.filter((b) => b.name.includes("__")).length;
+  const collectiveSteps = ours.filter((b) => isCollectiveTool(b.name)).length;
+  const memorySteps = ours.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps - collectiveSteps;
+  const summary = [searches > 0 ? L.searches(searches) : null, looked > 0 ? L.photoSteps(looked) : null, agentSteps > 0 ? L.agentSteps(agentSteps) : null, artifactSteps > 0 ? L.artifactSteps(artifactSteps) : null, workSteps > 0 ? L.workSteps(workSteps) : null, docSteps > 0 ? L.docSteps(docSteps) : null, webSteps > 0 ? L.webSteps(webSteps) : null, collectiveSteps > 0 ? L.collectiveSteps(collectiveSteps) : null, worldSteps > 0 ? W.worldSteps(worldSteps) : null, serviceSteps > 0 ? L.serviceSteps(serviceSteps) : null].filter(Boolean).join(" · ");
+  const only = (count: number) => count > 0 && count === steps.length;
+  const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : only(worldSteps) ? W.doneWorld : L.done;
+  const ran = steps.length - denied - declined - stopped;
+  const service = running && running.name.includes("__") && !isWorldTool(running.name) ? serviceParts(running.name, useLang()) : null;
+  const title = running
+    ? (liveTitle[worldTool(running.name) ?? running.name] ?? (service ? L.usingService(service.server) : L.researching))
+    : live
+      ? t.chat.page.recalling
+      : ran > 0
+        ? doneTitle
+        : declined > 0 && denied === 0 && stopped === 0
+          ? W.declinedAll
+          : denied > 0 && declined === 0 && stopped === 0
+            ? W.deniedAll
+            : denied + declined > 0
+              ? W.notRun
+              : W.stoppedAll;
+  const detail = [L.steps(steps.length), summary, failed > 0 ? L.errors(failed) : "", denied > 0 && title !== W.deniedAll ? W.denied(denied) : "", declined > 0 && title !== W.declinedAll ? W.declined(declined) : ""].filter(Boolean).join(" · ");
+  return { title, detail };
+}
+
 export function Trace({ steps: given, live, load, error }: { steps: TraceStep[]; live: boolean; load?: (id: number) => Promise<StepBody>; error?: boolean }) {
-  const t = useUi();
-  const lang = useLang();
+  const ui = useUi();
   const [open, setOpen] = useState(false);
-  const steps = withoutMisnamed(given);
+  const ToolCard = useCard();
+  const { bodies, failed: unloaded, retry } = useBodies(given, open, load);
+  const [held, setHeld] = useState<Set<number>>(() => new Set());
+  const full = given.map((s) => {
+    const b = bodies.get(s.id);
+    return b && b.status === s.status ? { ...s, input: b.body.input, result: b.body.result, shortened: false } : s;
+  });
+  const steps = withoutMisnamed(full);
+  const blocks = steps.map(blockOf);
+  const head = headerOf(steps, blocks, live);
   if (!steps.length && !error) return null;
   const running = steps.some((s) => s.status === "running");
-  const head = traceHeader(steps, live, lang);
+  const title = error && !steps.length ? ui.trace.loadFailed : head.title;
+  const detail = error && !steps.length ? null : head.detail;
   return (
     <div data-trace data-tool-trace className="rounded-xl bg-background/25 ring-1 ring-inset ring-border/60">
       <button
@@ -277,20 +386,26 @@ export function Trace({ steps: given, live, load, error }: { steps: TraceStep[];
         className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left outline-none transition-colors hover:bg-accent/25 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="grid size-6 shrink-0 place-items-center rounded-md bg-gradient-to-br from-brand-violet/25 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-          {running || live ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+          {running || live ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
         </span>
-        <span data-trace-title className="min-w-0 flex-1 text-[12.5px] leading-5 [overflow-wrap:anywhere] text-foreground/85">
-          {error && !steps.length ? t.trace.loadFailed : head.title}
-          {!(error && !steps.length) && <span className="text-muted-foreground"> · {head.detail}</span>}
+        <span data-trace-title className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/85" title={detail ? `${title} · ${detail}` : title}>
+          {title}
+          {detail && <span className="text-muted-foreground"> · {detail}</span>}
         </span>
-        <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+        <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {!open && <Pictures steps={steps} onMore={() => setOpen(true)} />}
-      {steps.length > 0 && (
-        <ol hidden={!open} data-trace-timeline className="relative space-y-2 border-t border-border/50 px-3 py-3 before:absolute before:top-4 before:bottom-4 before:left-[23px] before:w-px before:bg-border/70">
-          {steps.map((s) => (
-            <Step key={s.id} step={s} load={load} />
-          ))}
+      {open && steps.length > 0 && (
+        <ol data-trace-timeline className="relative space-y-2 border-t border-border/50 px-3 py-3 before:absolute before:top-4 before:bottom-4 before:left-[23px] before:w-px before:bg-border/70">
+          {steps.map((s, i) =>
+            worldOnly(s) || held.has(s.id) ? (
+              <Step key={s.id} step={s} bodyFailed={unloaded.has(s.id)} onRetry={retry} onOpen={(id) => s.shortened && setHeld((h) => new Set(h).add(id))} />
+            ) : (
+              <li key={s.id} data-trace-step={s.name} data-tool={s.name} data-tool-status={s.status} className="relative">
+                {ToolCard ? <ToolCard block={blocks[i]} photos={NO_PHOTOS} label={null} /> : <div aria-hidden="true" className="h-10 rounded-xl bg-background/30 ring-1 ring-inset ring-border/60" />}
+              </li>
+            ),
+          )}
         </ol>
       )}
     </div>

@@ -13,7 +13,7 @@ import { Segmented } from "../segmented";
 import { ConfirmAction } from "../confirm-action";
 import { IconTile } from "../icon-tile";
 import { BlockSkeleton, Delayed } from "../skeleton";
-import { CodeBlock } from "./code-block";
+import { CodeBlock } from "./code";
 import { Markdown } from "./markdown";
 import { CopyButton } from "./controls";
 import { SelectionAsk, useAsk } from "./selection-ask";

@@ -7,7 +7,7 @@ import { FileCard, type MadeMeta } from "../../src/ui/chat/media";
 import { frameWidth } from "../../src/ui/chat/made-cards";
 import { LangContext } from "../../src/ui/i18n";
 import { seriousViolations } from "./axe";
-import { msg, rig, settle, snapshot } from "./rig";
+import { msg, openTrace, rig, settle, snapshot } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "agent_run", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
 
@@ -116,7 +116,7 @@ describe("drawings and songs from their records", () => {
     const song = record({ id: 4, name: "compose", input: JSON.stringify({ title: "Akşam", style: "lo-fi" }), result: JSON.stringify({ song_id: "s1", title: "Akşam", length: "3:12", bpm: 96, key: "C minor" }) });
     const running = record({ id: 5, name: "compose", status: "running", ended_at: null, input: JSON.stringify({ title: "Gece" }) });
     const r = await withSteps([song, running], { text: "Besteledim." });
-    expect(r.$("[data-song]")!.textContent).toContain("Şarkı · 3:12 · 96 BPM · C minor");
+    expect(r.$("[data-song]")!.textContent).toContain("03:12 · 96 BPM · C minor");
     expect(r.$("[data-song]")!.textContent!.split("3:12").length).toBe(3);
     const play = vi.spyOn(window.HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Çal: Akşam" })));
@@ -204,6 +204,7 @@ describe("artifacts, trace and files", () => {
 
   it("draws the timeline rule behind the trace's steps", async () => {
     const r = await withSteps([record({ id: 3, name: "web_search", input: JSON.stringify({ query: "fener" }), result: "{}" })]);
+    openTrace();
     expect(r.$("[data-trace-timeline]")!.className).toContain("before:w-px");
   });
 

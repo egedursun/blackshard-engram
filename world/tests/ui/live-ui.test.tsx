@@ -10,6 +10,7 @@ import { ValueRow } from "../../src/ui/copy-value";
 import { StatusCard } from "../../src/ui/status-card";
 import { Trace } from "../../src/ui/chat/trace";
 import { LangContext } from "../../src/ui/i18n";
+import { setLanguage } from "../../src/ui/chat/blackshard/i18n";
 import { msg, rig, settle, snapshot } from "./rig";
 
 beforeAll(async () => {
@@ -107,13 +108,14 @@ describe("a message the agent writes on its own", () => {
 
 describe("small things the live audit found", () => {
   it("does not call a denied step an error or say the tools ran when none did", () => {
+    setLanguage("tr");
     render(
       <LangContext.Provider value="tr">
         <Trace live={false} steps={[{ id: 1, name: "web_search", title: "Web araması", status: "denied", took: "0 s", input: "{}", result: null, shortened: false }]} />
       </LangContext.Provider>,
     );
     const head = document.querySelector("[data-trace] button")!.textContent!;
-    expect(head).toBe("Reddedildi · 1 adım");
+    expect(head).toBe("Reddedildi · 1 adım · 1 internet adımı");
     expect(head).not.toContain("hata");
     expect(head).not.toContain("Çalıştı");
   });
