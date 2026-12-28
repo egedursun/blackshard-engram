@@ -139,7 +139,8 @@ function truss(g: THREE.Object3D): void {
   put(g, G.bev(R.x * 2, 0.025, 0.025), P.trussDeep(), [0, R.y - R.s / 2 - 0.02, R.z], { name: "karaoke.truss.chord" });
   STAGE.cans.forEach((x, k) => {
     const c = group(g, [x, R.y - R.s / 2 - 0.05, R.z], 0, `karaoke.can.${k}`);
-    c.rotation.x = 0.62;
+    c.rotation.x = R.aim;
+    c.rotation.z = -Math.atan2(x, R.drop);
     put(c, G.bev(0.16, 0.24, 0.16, 0.02), P.can(), [0, -0.12, 0], { name: "karaoke.can.body" });
     put(c, G.bev(0.13, 0.01, 0.13), P.lens(), [0, -0.245, 0], { name: `karaoke.lens.${k}`, shadow: false });
   });

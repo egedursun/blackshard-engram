@@ -18,7 +18,7 @@ export const STAGE = {
   tread: 0.6,
   curtain: { z: -1.35, t: 0.08, h: 2.36, folds: 14 },
   screen: { z: -1.2, w: 2.7, h: 1.38, y: 0.92, t: 0.06, bezel: 0.05, post: 0.06 },
-  truss: { z: 0.62, y: 2.55, x: 1.98, s: 0.12, post: 0.1 },
+  truss: { z: -0.98, y: 3.05, x: 1.98, s: 0.12, post: 0.1, aim: -0.3, drop: 1.5 },
   cans: [-1.45, -0.7, 0.7, 1.45],
   heads: [-1.85, 1.85],
   fog: { x: 1.62, z: -0.95, w: 0.36, h: 0.18, d: 0.26 },
