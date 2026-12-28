@@ -1276,6 +1276,33 @@ pub(crate) mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_thread_another_engram_started_and_the_engrams_offer_in_it_reach_the_owners_key_and_withdraw_through_collective() {
+        let w = world("offers-agent-thread").await;
+        let id = hex(80);
+        let open = wire(&id, CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Open, C, 5);
+        w.server.offers.lock().unwrap().push(open.clone());
+        {
+            let conn = w.owner.data.conn().unwrap();
+            offers::upsert(&conn, &open).unwrap();
+            offers::set_session(&conn, &id, &w.incoming).unwrap();
+        }
+        let access = crate::serve::surface::Access::of(Arc::clone(&w.owner.data), None, true).unwrap();
+        assert!(crate::serve::collective::agent_thread_list(&access).unwrap()["threads"].as_array().unwrap().is_empty(), "a thread nobody said an engram started stays in BlackShard");
+        assert!(crate::serve::collective::withdraw(w.app.handle(), &access, &id).await.is_err());
+        assert!(w.fake.seen("POST", &collective_protocol::offers::paths::withdraw(&id)).is_empty(), "and its offer is never withdrawn from outside");
+        threads::set_sent_by(&w.owner.data.conn().unwrap(), &w.incoming, SentBy::Agent).unwrap();
+        let listed = crate::serve::collective::agent_thread_list(&access).unwrap();
+        assert_eq!(listed["threads"][0]["thread"]["sessionId"], w.incoming.as_str(), "{listed}");
+        assert_eq!(listed["threads"][0]["offers"][0]["id"], id.as_str());
+        assert_eq!(listed["threads"][0]["offers"][0]["direction"], "in", "the offer is the engram's own");
+        let done = crate::serve::collective::withdraw(w.app.handle(), &access, &id).await.unwrap();
+        assert_eq!(done["offer"]["state"], "withdrawn", "{done}");
+        assert_eq!(w.fake.seen("POST", &collective_protocol::offers::paths::withdraw(&id)).len(), 1, "the withdrawal goes to Collective once");
+        assert_eq!(offers::get(&w.owner.data.conn().unwrap(), &id).unwrap().unwrap().state, OfferState::Withdrawn);
+        assert!(crate::serve::collective::withdraw(w.app.handle(), &access, &id).await.is_err(), "an offer that is no longer open stays as it is");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn the_owner_withdraws_an_open_offer_and_deleting_the_gelen_conversation_refunds_an_accepted_one() {
         let w = world("offers-withdraw").await;
         let id = hex(70);

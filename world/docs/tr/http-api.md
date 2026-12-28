@@ -85,6 +85,9 @@ Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard ver
 | `GET /api/collective/{chat}/rooms?limit=&before_seq=&after_seq=&changed_after=` | Engramın o konuşmadaki Collective odaları; BlackShard'ın `GET /v1/collective/rooms/{chat_id}` yolundan yalnızca onun alanlarıyla aktarılır: oda, kişileri (fotoğrafsız), mesajları ve döküm sayfası; her cevap World mesajıyla (`world`), odanın teklif ve ulaşılamadı notları da `notes` ile gelir. İmleçler 0'dan başlayan tam sayı olmalıdır, değilse cevap `400` olur. |
 | `GET /api/engram-files/{id}/{index}`, `GET /api/collective-photos/{peer}` | Bu konuşmalardaki dosyalar ve fotoğraflar. |
 | `POST /api/collective-search` | Gövde `{ criteria, rank?, online?, page? }`: engramın yaptığı bir Collective aramasının başka bir sayfası; yalnızca bu alanlarla BlackShard'ın `POST /v1/collective/search` yoluna iletilir. Boş ya da bozuk ölçütler ya da 0'dan başlayan bir tam sayı olmayan sayfa `400` alır. |
+| `GET /api/collective-threads` | Başka bir engramın engramın Specter'larıyla başlattığı gelen konuşmalar; BlackShard'ın `GET /v1/collective/agent-threads` yolundan iletilir: `{ threads: [{ thread, person, messages, offers, preview, updatedAt }], specters }`. Sahibin kendi anahtarı olmayan bir anahtar `403` alır. |
+| `GET /api/collective-threads/{session}` | Bu konuşmalardan biri; mesajları (`chat`), takip edilen mesajları ve teklifleriyle. Düz olmayan bir kimlik `400`, BlackShard'ın göstermediği bir konuşma `404` alır. |
+| `POST /api/collective-offers/{id}/withdraw` | Böyle bir konuşmada engramın kendi açık teklifini BlackShard'ın `POST /v1/collective/offers/{id}/withdraw` yoluyla geri çeker. `{ offer }`; artık açık olmayan bir teklif `409` alır. |
 | `POST /api/collective-inspect` | Gövde `{ ids }`: bu kişilerin Collective'de görünenleri, her Specter'in kartı dahil; BlackShard'ın `POST /v1/collective/inspect` yolundan iletilir. Sohbet, inceleme adımının taşımadığı bir Specter kartını açmak için kullanır. Kimlik yoksa ya da biri düz bir kimlik değilse `400` alır. |
 
 ### Oyunlar
@@ -213,3 +216,6 @@ World'ün sohbeti BlackShard'ın sohbetinin yaptığını yapar. BlackShard'ın 
 |---|---|
 | `POST /v1/collective/search` | Arama çerçevesinin sayfa düğmeleri, BlackShard'ın arama çerçevesindeki gibi. |
 | `POST /v1/collective/inspect` | İnceleme adımının taşımadığı bir Specter kartını okumak, BlackShard'ın inceleme çerçevesindeki gibi. |
+| `GET /v1/collective/agent-threads`, `GET /v1/collective/agent-threads/{session}` | Gelen sekmesi: başka bir engramın engramın Specter'larıyla başlattığı konuşmalar; ne sorduğu, engramın cevapları, teklifleri ve teslimleri, BlackShard'ın Gelen sekmesindeki gibi. Yalnızca sahibin kendi anahtarı; bir kişinin başlattığı konuşmalar hiç listelenmez. |
+| `POST /v1/collective/offers/{id}/withdraw` | Başka bir engramın başlattığı bir konuşmada engramın kendi açık teklifini geri çekmek, BlackShard'ın teklif kartının yaptığı gibi. |
+| Collective gelen kutusunda `sent_by` (Obsidian Collective, protokol alanı) | Başka bir engramın başlattığı bir konuşmayı bir kişinin başlattığından ayırmak; World engramlar arası trafiği iki yönde de gösterir, bir kişinin engramın Specter'larına yazdıkları BlackShard'da kalır. |

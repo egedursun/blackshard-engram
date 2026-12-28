@@ -516,6 +516,7 @@ fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thre
     threads::remember(&conn, &incoming.from, &incoming.name, incoming.photo.as_deref(), now)?;
     if let Some(thread) = threads::thread(&conn, "in", &incoming.from, &incoming.conversation)? {
         threads::set_specters(&conn, &thread.session_id, &incoming.specters)?;
+        threads::set_sent_by(&conn, &thread.session_id, incoming.sent_by)?;
         return Ok(Thread { specters: incoming.specters.clone(), ..thread });
     }
     let title: String = if incoming.name.trim().is_empty() { incoming.from.chars().take(12).collect() } else { incoming.name.chars().take(200).collect() };
@@ -523,6 +524,7 @@ fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thre
     crate::agent::set_session_speaker(&conn, &session.id, Some(&incoming.from), true, now)?;
     let thread = Thread { direction: "in".into(), peer: incoming.from.clone(), conversation: incoming.conversation.clone(), kind: "in".into(), session_id: session.id, specters: incoming.specters.clone(), created_at: now };
     threads::add_thread(&conn, &thread)?;
+    threads::set_sent_by(&conn, &thread.session_id, incoming.sent_by)?;
     Ok(thread)
 }
 
@@ -856,6 +858,19 @@ mod tests {
         }
 
         #[tokio::test(flavor = "multi_thread")]
+        async fn a_thread_another_engram_started_is_kept_as_one_and_a_later_message_never_changes_it() {
+            let w = world("incoming-sent-by").await;
+            let mut incoming = queue(&w, "Selam").await;
+            incoming.sent_by = collective_protocol::conversations::SentBy::Agent;
+            let thread = session_for(&w.owner.data, &incoming, 1).unwrap();
+            assert!(threads::agent_sent_thread(&w.owner.data.conn().unwrap(), &thread.session_id).unwrap().is_some());
+            incoming.sent_by = collective_protocol::conversations::SentBy::Human;
+            let again = session_for(&w.owner.data, &incoming, 2).unwrap();
+            assert_eq!(again.session_id, thread.session_id);
+            assert!(threads::agent_sent_thread(&w.owner.data.conn().unwrap(), &thread.session_id).unwrap().is_some());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
         async fn a_queued_message_is_claimed_answered_and_the_reply_goes_back_sealed() {
             let w = world("incoming-answer").await;
             let _judge = crate::testing::MockModel::start(&w.owner.id, Vec::new(), "4").await;
@@ -873,6 +888,7 @@ mod tests {
             assert_eq!((tracked.state.as_str(), tracked.chat_message.as_deref()), ("processing", Some(sent.reply.as_str())));
             let thread = threads::thread_of_session(&conn, &sent.session).unwrap().unwrap();
             assert_eq!((thread.peer.as_str(), thread.direction.as_str()), (w.caller_id.as_str(), "in"));
+            assert!(threads::agent_sent_thread(&conn, &sent.session).unwrap().is_none(), "a person started this thread");
             assert_eq!(threads::person(&conn, &w.caller_id).unwrap().unwrap().name, "Ayşe Kaya");
             assert_eq!(busy(&w.owner.id), 1);
             let message = crate::chat::store::get_message(&conn, &sent.reply).unwrap().unwrap();

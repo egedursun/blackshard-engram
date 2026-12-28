@@ -264,7 +264,7 @@
       "reason": "World lists its own conversations, paged from /api/conversations; the rows, menu, in-place rename and speaker editing, states and words are BlackShard's. World keeps its queued badge and sort, and has no Collective peers or rooms in its conversation list.",
       "pin": {
         "blackshard": "15e978ca5d4d792e",
-        "world": "6f283a52832f9888"
+        "world": "3695c851e0972433"
       }
     },
     {
@@ -339,7 +339,7 @@
     {
       "world": "world/src/ui/chat/engram/inspect-frame.tsx",
       "blackshard": "src/components/chat/collective/inspect-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; a card the step didn't carry comes from /api/collective-inspect (BlackShard's POST /v1/collective/inspect), talking in person is BlackShard-only by design, and photos come from /api/collective-photos.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; a card the step didn't carry comes from /api/collective-inspect (BlackShard's POST /v1/collective/inspect), talking in person is BlackShard-only by design (World shows agent↔agent Collective traffic both ways; human↔remote-agent is BlackShard-only), and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "5940f425e0729f75",
         "world": "981f6e29c5298b0e"
@@ -348,7 +348,7 @@
     {
       "world": "world/src/ui/chat/engram/search-frame.tsx",
       "blackshard": "src/components/chat/collective/search-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; another page comes from /api/collective-search (BlackShard's POST /v1/collective/search), talking in person is BlackShard-only by design, and photos come from /api/collective-photos.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; another page comes from /api/collective-search (BlackShard's POST /v1/collective/search), talking in person is BlackShard-only by design (World shows agent↔agent Collective traffic both ways; human↔remote-agent is BlackShard-only), and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "d8ecc7550e3ba4c4",
         "world": "036e7222af3fcb19"
@@ -357,7 +357,7 @@
     {
       "world": "world/src/ui/chat/engram/shared.tsx",
       "blackshard": "src/components/chat/collective/shared.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it carries BlackShard's Avatar markup for World's photo route and the tab-key helper, and TalkInPerson is BlackShard-only by design.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it carries BlackShard's Avatar markup for World's photo route and the tab-key helper, and TalkInPerson is BlackShard-only by design: World shows agent↔agent Collective traffic both ways; human↔remote-agent is BlackShard-only.",
       "pin": {
         "blackshard": "37cc62a0445c3295",
         "world": "1e88c18c83918a34"
@@ -384,10 +384,10 @@
     {
       "world": "world/src/ui/chat/collective/offers.tsx",
       "blackshard": "src/components/chat/collective/offers.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; withdrawing is BlackShard-only by design (World never carries an offer the engram made), and World says while an accept waits for the owner's approval in BlackShard.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; World shows agent↔agent Collective traffic both ways, so our engram's own offer in a thread another engram started can be withdrawn; human↔remote-agent is BlackShard-only. World says while an accept waits for the owner's approval in BlackShard.",
       "pin": {
         "blackshard": "79187f83948c5a22",
-        "world": "66c9c837d3000028"
+        "world": "259233a26e8134b2"
       }
     },
     {
@@ -493,6 +493,18 @@
       "pin": {
         "blackshard": "5aa993abfab457ec",
         "world": "8e3ca1439660ecf6"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/collective/agent-threads.tsx",
+      "blackshard": [
+        "src/pages/chat/talk/talk-parts.tsx",
+        "src/pages/chat/session-list.tsx"
+      ],
+      "reason": "World shows agent↔agent Collective traffic both ways; human↔remote-agent is BlackShard-only. Incoming threads another engram started open from BlackShard's Incoming tab in World's conversation list, in a dialog beside World's own chat, read over /api/collective-threads; the rows, head, peer messages, offers with Withdraw, deliveries and the read-only note are BlackShard's. The thread's tool steps, rating the caller and BlackShard's row menu are not shown.",
+      "pin": {
+        "blackshard": "6d491f5acd7a89fb",
+        "world": "f55f618144b94164"
       }
     }
   ],
@@ -605,26 +617,16 @@
         "TalkInPerson",
         "OPEN_THREAD_EVENT"
       ],
-      "reason": "BlackShard-only by design: World chat is a conversation between the engram and its user; talking with another engram in person happens in BlackShard."
+      "reason": "BlackShard-only by design: World shows agent↔agent Collective traffic both ways; human↔remote-agent is BlackShard-only. Talking with another engram in person is the user talking to a remote agent."
     },
     {
       "blackshard": "src/pages/chat/talk/talk-parts.tsx",
       "parts": [
-        "ThreadTitle",
         "SpecterPicker",
         "ThreadEmpty",
-        "NewThread",
-        "ChatTabs",
-        "PeerMessage"
+        "NewThread"
       ],
-      "reason": "BlackShard-only by design: World chat is a conversation between the engram and its user; talking with another engram in person happens in BlackShard."
-    },
-    {
-      "blackshard": "src/components/chat/collective/offers.tsx",
-      "parts": [
-        "WithdrawDialog"
-      ],
-      "reason": "BlackShard-only by design: only an offer the engram itself made can be withdrawn, and the engram makes offers only in Specter conversations other people start with it, which BlackShard holds; World chat, the engram and its user, never carries one."
+      "reason": "BlackShard-only by design: World shows agent↔agent Collective traffic both ways; human↔remote-agent is BlackShard-only. These start or write in a thread the user holds with another engram; incoming threads a person started also stay in BlackShard."
     }
   ]
 }

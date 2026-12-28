@@ -1791,6 +1791,12 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE songs ADD COLUMN lines TEXT;
     ",
 ),
+(
+    64,
+    "
+    ALTER TABLE collective_threads ADD COLUMN sent_by TEXT CHECK (sent_by IS NULL OR sent_by IN ('human', 'agent'));
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

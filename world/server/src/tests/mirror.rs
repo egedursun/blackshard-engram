@@ -966,3 +966,82 @@ async fn a_busy_blackshard_feed_is_retried_and_the_collective_watch_keeps_going(
     sc.fake.feed("resource.changed", Some(CHAT), json!({ "resource": "collective", "id": null }));
     eventually("the reply still arrives", || engram_count(&sc, c) == 1).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thread_another_engram_started_and_our_engrams_offer_in_it_come_through_and_the_offer_can_be_withdrawn() {
+    let w = crate::testkit::start_with(rules()).await;
+    let (fake, c) = w.profile("ev").await;
+    let owner_key = fake.key("k1", None);
+    let (cookie, _) = w.signed_in(c, &owner_key).await;
+    let posted = |path: String, cookie: Option<String>| {
+        let mut request = w.http.post(w.url(&path)).header("content-type", "application/json").body("{}");
+        if let Some(cookie) = cookie {
+            request = request.header("cookie", format!("engram_world={cookie}"));
+        }
+        async move {
+            let response = request.send().await.unwrap();
+            let status = response.status().as_u16();
+            (status, response.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let session = "s".repeat(32);
+    let offer = "e".repeat(32);
+    fake.agent_thread(json!({
+        "thread": { "direction": "in", "peer": "a".repeat(32), "conversation": "c".repeat(32), "kind": "in", "sessionId": session, "specters": ["expert"], "createdAt": 1 },
+        "person": { "peer": "a".repeat(32), "name": "Mert", "photo": null, "saved": false, "blocked": false, "updatedAt": 1 },
+        "messages": [],
+        "offers": [{ "id": offer, "state": "open", "direction": "in" }],
+        "chat": [{ "id": "m1", "role": "user", "content": { "text": "Bu kodu hızlandırır mısın?" } }],
+        "specters": {}
+    }));
+    let get = |path: String, cookie: Option<String>| {
+        let mut request = w.http.get(w.url(&path));
+        if let Some(cookie) = cookie {
+            request = request.header("cookie", format!("engram_world={cookie}"));
+        }
+        request.send()
+    };
+    let listed: Value = get("/api/collective-threads".into(), Some(cookie.clone())).await.unwrap().json().await.unwrap();
+    assert_eq!(listed["threads"][0]["thread"]["sessionId"], session.as_str(), "{listed}");
+    assert_eq!(listed["threads"][0]["offers"][0]["id"], offer.as_str());
+    let read: Value = get(format!("/api/collective-threads/{session}"), Some(cookie.clone()))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(read["chat"][0]["content"]["text"], "Bu kodu hızlandırır mısın?", "{read}");
+    assert_eq!(
+        get(format!("/api/collective-threads/{}", "x".repeat(32)), Some(cookie.clone()))
+            .await
+            .unwrap()
+            .status()
+            .as_u16(),
+        404,
+        "a thread BlackShard doesn't show is not found"
+    );
+    let (status, withdrawn) = posted(format!("/api/collective-offers/{offer}/withdraw"), Some(cookie.clone())).await;
+    assert_eq!(status, 200, "{withdrawn}");
+    assert_eq!(withdrawn["offer"]["state"], "withdrawn");
+    let (status, again) = posted(format!("/api/collective-offers/{offer}/withdraw"), Some(cookie.clone())).await;
+    assert_eq!(status, 409, "an offer that is no longer open stays as it is: {again}");
+    let before = fake.collective_calls().len();
+    assert_eq!(get("/api/collective-threads".into(), None).await.unwrap().status().as_u16(), 401);
+    assert_eq!(posted("/api/collective-offers/a.b/withdraw".into(), Some(cookie.clone())).await.0, 400);
+    assert_eq!(posted(format!("/api/collective-offers/{offer}/withdraw"), None).await.0, 401);
+    assert_eq!(fake.collective_calls().len(), before, "a stranger or a malformed id never reaches BlackShard");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_world_on_a_key_given_to_a_person_never_sees_another_engrams_threads() {
+    let sc = scene(rules()).await;
+    let cookie = sc.cookie.clone();
+    let response =
+        sc.w.http
+            .get(sc.w.url("/api/collective-threads"))
+            .header("cookie", format!("engram_world={cookie}"))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(response.status().as_u16(), 403);
+}
