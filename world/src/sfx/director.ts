@@ -17,7 +17,7 @@ import type { ItemFx } from "../anim/actor";
 import { aheadHits, aheadMove, dressingHits, flowing, watcherFor } from "./ahead";
 import { CHORE_CUES, CHORE_EDGES, CHORE_FLOWS, edgeHit, type Edge } from "./chores";
 import { hitsFor, timedFor, type Hit } from "./games";
-import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CINEMA_CHANNEL, CINEMA_SCORE, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CINEMA_CHANNEL, CINEMA_SCORE, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, MOPS, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
 
 export type Later = (run: () => void, ms: number) => void;
 
@@ -69,6 +69,8 @@ export function cueSounds(): string[] {
   for (const f of [...Object.values(FLOWS), ...Object.values(CHORE_FLOWS)]) out.add(f.sound);
   for (const c of Object.values(CHORE_CUES).flat()) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const e of Object.values(CHORE_EDGES).flat()) for (const s of e.sounds) out.add(s);
+  out.add(MOPS.hum.sound);
+  for (const c of [MOPS.chime, MOPS.undock, MOPS.scan, MOPS.stroke]) for (const s of c.sounds) out.add(s);
   return [...out].sort();
 }
 
@@ -112,6 +114,8 @@ export class Loop {
     private readonly fade: number,
     duck: number,
     private readonly reach?: number,
+    private readonly anchor?: string,
+    private readonly rate?: number,
   ) {
     this.level = base * duck;
     const buffer = player.bank.ready(sound);
@@ -149,7 +153,7 @@ export class Loop {
   }
 
   private begin(buffer: AudioBuffer): void {
-    const made = this.player.start(this.sound, buffer, this.at, true, undefined, this.reach);
+    const made = this.player.start(this.sound, buffer, this.at, true, this.rate, this.reach, this.anchor);
     if (!made) return;
     this.source = made.source;
     this.node = made.node;
@@ -215,11 +219,15 @@ export class Player {
     return new Loop(this, sound, at, base, fade, duck, at ? (reach ?? SFX.loopReach) : undefined);
   }
 
-  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean, rate?: number, reach?: number): { source: Source; node: AudioBufferSourceNode } | null {
+  follow(sound: string, anchor: string, base: number, fade: number, duck: number, reach: number, rate?: number): Loop {
+    return new Loop(this, sound, null, base, fade, duck, reach, anchor, rate);
+  }
+
+  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean, rate?: number, reach?: number, anchor?: string): { source: Source; node: AudioBufferSourceNode } | null {
     const meta = soundById(sound);
     const ctx = this.engine.context();
     if (!meta || !ctx) return null;
-    const source = this.engine.source(meta.category, at ? (reach === undefined ? { at } : { at, reach, walled: true }) : {});
+    const source = this.engine.source(meta.category, anchor ? { anchor, reach, walled: true } : at ? (reach === undefined ? { at } : { at, reach, walled: true }) : {});
     const input = source.input();
     if (!input) {
       source.dispose();
@@ -231,6 +239,7 @@ export class Player {
       node.loop = true;
       node.loopStart = 0;
       node.loopEnd = Math.min(buffer.duration, meta.loop_seconds ?? meta.seconds);
+      if (rate !== undefined) node.playbackRate.value = rate;
     } else node.playbackRate.value = rate ?? 1 + (this.random() * 2 - 1) * SFX.jitter;
     node.connect(input);
     if (!looped)
