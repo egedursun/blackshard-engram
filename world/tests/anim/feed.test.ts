@@ -5,6 +5,7 @@ import { BAYS, dockedAt } from "../../src/anim/bays";
 import { move } from "../../src/anim/kits";
 import { pathOf, WALK } from "../../src/anim/kits/kit";
 import { spot } from "../../src/anim/spots";
+import { rule } from "../rules";
 import type { DockMove, RobotState, ServerEvent, Snapshot } from "../../src/protocol";
 
 const EPOCH = 1_000_000;
@@ -31,12 +32,14 @@ function leave(f: Feed, bay: string, robot: string, at: number, fetched: boolean
   const s = spot(bay);
   const lift = fetched ? LIFT : 0;
   const start = EPOCH + at;
+  const stride = strideMs(pathOf([s.pose, s.lookAt]).length, WALK);
+  const exit = fetched ? stride : EXIT;
   const moves: DockMove[] = [];
   if (fetched) moves.push({ kind: "fetch", actor: robot, start, duration_ms: lift, title: null });
-  moves.push({ kind: "exit", actor: robot, start: start + lift, duration_ms: EXIT, title: null });
+  moves.push({ kind: "exit", actor: robot, start: start + lift, duration_ms: exit, title: null });
   const events: ServerEvent[] = [
-    { type: "actor_move", actor: robot, path: [s.pose, s.lookAt], start: start + lift, duration_ms: EXIT, hold_ms: 0, teleport: false },
-    { type: "animation_start", actor: robot, animation: "think", item: null, start: start + lift + EXIT, first_cycle_ms: 0 },
+    { type: "actor_move", actor: robot, path: [s.pose, s.lookAt], start: start + lift, duration_ms: exit, hold_ms: exit - stride, teleport: false },
+    { type: "animation_start", actor: robot, animation: "think", item: null, start: start + lift + exit, first_cycle_ms: 0 },
     { type: "robot_state", ...dock(bay, BAYS.indexOf(bay), false, moves, [robot]) },
   ];
   for (const e of events) f.event(e);
@@ -71,6 +74,33 @@ function steps(f: Feed, name: string, t0: number, t1: number): number {
   return worst;
 }
 
+function strideMs(metres: number, v: number): number {
+  const ramp = rule("WALK_RAMP_MS") / 1000;
+  const seconds = metres < v * ramp ? 2 * Math.sqrt((metres * ramp) / v) : metres / v + ramp;
+  return Math.max(Math.ceil(seconds * 1000), rule("WALK_MIN_MS"));
+}
+
+describe("a robot steps out of its dock at the walking speed setting, as the engram walks", () => {
+  for (const v of [rule("walk_speed_min_mms") / 1000, 2, 3.3, rule("walk_speed_max_mms") / 1000])
+    it(`at ${v} m/s the step onto the middle path takes the server's stride, and the robot is there when the server says`, () => {
+      const f = new Feed(EPOCH);
+      f.snapshot(snapshot(() => true));
+      const bay = BAYS[2];
+      const s = spot(bay);
+      const out = move(FEED.moves.out);
+      const anim = Math.round((out.loop + out.exit) * 1000);
+      const stride = strideMs(pathOf([s.pose, s.lookAt]).length, v);
+      const start = EPOCH + 1000;
+      f.event({ type: "actor_move", actor: "robot:v", path: [s.pose, s.lookAt], start, duration_ms: anim + stride, hold_ms: anim, teleport: false });
+      f.event({ type: "robot_state", ...dock(bay, BAYS.indexOf(bay), false, [{ kind: "exit", actor: "robot:v", start, duration_ms: anim + stride, title: null }], ["robot:v"]) });
+      const c = f.cast.get("robot:v")!;
+      const ready = 1 + out.loop + out.exit;
+      expect(near(c.actor.frameAt(ready + (stride / 1000) * 0.4), s.lookAt), "still on its way").toBe(false);
+      expect(near(c.actor.frameAt(ready + stride / 1000 + 0.05), s.lookAt)).toBe(true);
+      expect(f.lag.get("robot:v")).toBeCloseTo(Math.max(0, ready + stride / 1000 - (1 + (anim + stride) / 1000)), 5);
+    });
+});
+
 describe("server robot events drive the dock, lift and capsule moves", () => {
   it("a robot leaving its occupied dock is the docked robot itself: dock_out, then the walk to the middle path", () => {
     const f = new Feed(EPOCH);
@@ -87,7 +117,7 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     const a = c.actor.at(1 + out.loop * 0.5);
     expect(a.move).toBe(FEED.moves.out);
     expect(near(c.actor.frameAt(1 + out.loop - 0.01), s.pose)).toBe(true);
-    const walk = pathOf([s.pose, s.lookAt]).length / WALK;
+    const walk = strideMs(pathOf([s.pose, s.lookAt]).length, WALK) / 1000;
     const arrive = 1 + out.loop + out.exit + walk;
     expect(near(c.actor.frameAt(arrive + 0.05), s.lookAt)).toBe(true);
     expect(f.lag.get("robot:j1")).toBeCloseTo(arrive - 3, 5);
@@ -108,7 +138,7 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     expect(Math.abs(c.actor.frameAt(0.5 + up.loop).rootY ?? 0)).toBeLessThan(0.05);
     const s = spot(bay);
     const done = 0.5 + up.loop + up.exit;
-    const walk = pathOf([s.front(0, 0, 0.25), s.lookAt].map((p) => (Array.isArray(p) ? { x: p[0], y: p[2] } : p))).length / WALK;
+    const walk = strideMs(pathOf([s.pose, s.lookAt]).length, WALK) / 1000;
     expect(near(c.actor.frameAt(done + walk + 0.3), s.lookAt)).toBe(true);
     expect(steps(f, "robot:j2", c.since, done + walk + 1)).toBeLessThan(STEP_MAX);
   });

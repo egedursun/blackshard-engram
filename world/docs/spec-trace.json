@@ -55,7 +55,7 @@
      "has": "event("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -567,7 +567,7 @@
      "has": "export function apply"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -1841,11 +1841,11 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
@@ -2887,7 +2887,7 @@
    "text": "The screen draws the walk from the server's path, start and duration.",
    "impl": [
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -2895,7 +2895,7 @@
      "has": "const state"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
@@ -3606,7 +3606,7 @@
      "has": "self.dock_move("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -3836,7 +3836,7 @@
      "has": "function statusBoard"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -3933,15 +3933,15 @@
      "has": "Some(st) => (st.has(from) &&"
     },
     {
-     "at": "server/src/body/robots.rs:721",
+     "at": "server/src/body/robots.rs:724",
      "has": "pub(crate) fn at_station"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -4029,7 +4029,7 @@
      "has": "self.capsule("
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -12169,7 +12169,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12198,7 +12198,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12225,7 +12225,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -12253,7 +12253,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12362,7 +12362,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     },
     {
@@ -12396,7 +12396,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     }
    ],
@@ -12742,7 +12742,7 @@
      "has": "return Date.now() + this.state.offset;"
     },
     {
-     "at": "src/anim/feed.ts:55",
+     "at": "src/anim/feed.ts:54",
      "has": "sec(ms: number): number {"
     },
     {
@@ -15143,13 +15143,15 @@
     "server/src/body/life_pace.rs::an_activity_starts_at_the_new_arrival_never_at_the_old_one_and_its_length_does_not_change",
     "server/src/body/life_pace.rs::a_speed_change_leaves_a_running_activitys_length_and_need_gain_unchanged",
     "server/src/body/life_pace.rs::a_chore_robot_walking_to_its_chore_starts_work_at_the_new_arrival_and_the_dock_exit_keeps_the_new_speed",
-    "server/src/body/robots.rs::the_dock_and_lift_take_as_long_as_their_animations_on_the_screen"
+    "server/src/body/robots.rs::the_dock_and_lift_take_as_long_as_their_animations_on_the_screen",
+    "server/src/body/life_robot_pace.rs::every_robot_walk_kind_walks_at_exactly_the_engrams_speed_setting"
    ],
    "vitest": [
     "tests/ui/settings-ux.test.tsx::bounds the walk speed by the server's rule, whose max the per-frame root limit allows",
     "tests/anim/snaps.test.ts::shares its ramps, top speed and shortest walk with the server's rules",
     "tests/anim/snaps.test.ts::peaks at or under the speed setting on every walk of 0.05 to 12 m at every setting from min to max, and reaches it below the top speed",
-    "tests/walk-sync.test.ts::a walk the server retimed mid-stride after the walk speed changed keeps out of every box and ends on time, also for a screen that joins after"
+    "tests/walk-sync.test.ts::a walk the server retimed mid-stride after the walk speed changed keeps out of every box and ends on time, also for a screen that joins after",
+    "tests/live/bus.test.ts::a walk told on time while typing plays its full server duration, never squeezed"
    ],
    "status": "OK",
    "decision": "Reviewer decision (2026-12-25): the 0.08 m per-frame root limit at 60 fps stays, and the top of the range is derived from it in rules.rs. The server times every walk with the client's accel/decel profile (WALK_RAMP_MS and the rules beside it), so a walk never peaks above its setting and the peak ratio is 1.0: 4.8 m/s, close to the spec's 5. A stored faster speed reads back as 4.8."
@@ -16976,11 +16978,11 @@
      "has": "pub(crate) fn robot_home"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -18150,7 +18152,7 @@
      "has": "fn lift_cost"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     }
    ],
@@ -24867,7 +24869,7 @@
      "has": "pub fn seats(stored: Option<&RoomRow>, tool: &str, input: &Value)"
     },
     {
-     "at": "src/anim/feed.ts:261",
+     "at": "src/anim/feed.ts:260",
      "has": "seats: q.e.people === undefined ? null"
     }
    ],

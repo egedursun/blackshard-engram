@@ -671,6 +671,9 @@ impl Stage {
                 p.ready = new;
             }
         }
+        for (_, p) in self.life.listeners.iter_mut().filter(|(who, p)| who == aid && p.ready == old) {
+            p.ready = new;
+        }
         let Some(a) = self.actors.get(aid) else { return };
         let (Some(d), Some(settle)) = (a.dock, a.back) else { return };
         let moves = &self.docks[d].moves;

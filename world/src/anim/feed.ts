@@ -6,7 +6,6 @@ import { Actor, SEGMENT_BLEND, type ActorEvent } from "./actor";
 import { dockedAt } from "./bays";
 import { IN_PLACE } from "./ekb";
 import { hasMove, move } from "./moves";
-import { pathOf, WALK } from "./kits/kit";
 import { nearestOf, spot } from "./spots";
 
 export const FEED = {
@@ -243,7 +242,7 @@ export class Feed {
     if (!x || x.duration <= 0 || e.duration_ms <= 0 || e.teleport) return false;
     const first = e.path[0];
     if (!first || Math.hypot(first.x - x.stand.x, first.y - x.stand.y) > FEED.pathMatch || e.start < x.start) return false;
-    const natural = pathOf(e.path).length / WALK;
+    const natural = Math.max(e.duration_ms - (e.hold_ms ?? 0), 1) / 1000;
     const start = Math.max(x.ready, this.sec(e.start));
     c.actor.push({ type: "actor_move", start, duration: natural, path: e.path });
     this.lag.set(name, Math.max(0, start + natural - this.sec(e.start + e.duration_ms)));
