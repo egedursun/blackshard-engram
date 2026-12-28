@@ -217,8 +217,7 @@ describe("10. accessibility", () => {
     r.push(snapshot());
     await act(() => r.c.select(1));
     await settle();
-    expect(r.$('li[data-id="2"] h3')!.textContent).toBe("Küçük başlık");
-    expect(r.$('li[data-id="2"] h4')).toBeNull();
+    expect(r.$('li[data-id="2"] h4')!.textContent).toBe("Küçük başlık");
     act(() => fireEvent.click(r.$("[data-robots-toggle]")!));
     expect(r.$("[data-robot-report] h3")).not.toBeNull();
     expect(document.querySelectorAll("header").length).toBeLessThanOrEqual(2);

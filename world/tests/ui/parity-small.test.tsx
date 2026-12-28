@@ -15,13 +15,13 @@ afterEach(() => {
 });
 
 describe("links, images and tables in answers", () => {
-  it("keeps an outside image as a link and gives table cells room", async () => {
+  it("keeps an outside image as a link and gives table cells room on narrow screens, as BlackShard does", async () => {
     const r = await rig({ messages: [msg({ message_id: 2, text: "![deniz](https://example.com/x.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |" })] });
     r.push(snapshot());
-    const link = r.$("a[data-image-link]")!;
+    const link = screen.getByRole("link", { name: "deniz" });
     expect(link.getAttribute("href")).toBe("https://example.com/x.png");
-    expect(link.textContent).toBe("Görsel: deniz");
-    expect(r.$("td")!.className).toContain("min-w-[7rem]");
+    expect(link.querySelector("img")).toBeNull();
+    expect(r.$("td")!.className).toContain("max-md:min-w-[9rem]");
   });
 
   it("says so when the desktop couldn't open a link", async () => {
@@ -31,7 +31,7 @@ describe("links, images and tables in answers", () => {
     await act(async () => fireEvent.click(screen.getByRole("link", { name: "harita" })));
     await settle();
     expect(opened).toEqual(["https://example.com/harita"]);
-    expect(r.$("[data-link-failed]")!.textContent).toContain("Bağlantı açılamadı");
+    expect(screen.getByRole("alert").textContent).toContain("Bağlantı açılamadı");
   });
 });
 

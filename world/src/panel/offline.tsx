@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { RotateCcw, ServerOff, WifiOff } from "lucide-react";
 
 import { Button } from "../ui/button";
-import { CodeBlock } from "../ui/chat/code-block";
+import { CodeBlock } from "../ui/chat/code";
 import { Disclosure } from "../ui/disclosure";
 import { desktopBridge } from "./desktop";
 import { useController, usePanel, useTr } from "./hooks";

@@ -4,7 +4,7 @@ import { AppWindow, Cable, KeyRound, Loader2, LogIn, Pencil, RefreshCw, Settings
 import type { Code } from "../protocol";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
-import { CodeBlock } from "../ui/chat/code-block";
+import { CodeBlock } from "../ui/chat/code";
 import { Disclosure } from "../ui/disclosure";
 import { PasswordInput } from "../ui/password-input";
 import { Select } from "../ui/select";

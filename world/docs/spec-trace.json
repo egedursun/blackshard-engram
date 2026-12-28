@@ -7862,7 +7862,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:269",
+     "at": "src/panel/app.tsx:273",
      "has": "export function PanelApp"
     },
     {
@@ -12025,8 +12025,12 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown.tsx:111",
-     "has": "export const Markdown"
+     "at": "src/ui/chat/markdown-blocks.tsx:171",
+     "has": "skipHtml"
+    },
+    {
+     "at": "src/ui/chat/links.ts:5",
+     "has": "export function safeHref"
     },
     {
      "at": "src/ui/chat/files.ts:14",
@@ -12038,7 +12042,8 @@
     "tests/ui/markdown.test.tsx::never turns the agent's tags, attributes or entities into markup",
     "tests/ui/markdown.test.tsx::drops links that are not http, https, mailto or our own files",
     "tests/ui/markdown.test.tsx::shows images only from our own files, never from elsewhere",
-    "tests/ui/panel.test.tsx::never lets the agent's text run as HTML"
+    "tests/ui/panel.test.tsx::never lets the agent's text run as HTML",
+    "tests/parity/markdown.test.tsx::opens a link the same way, and says so the same way when it could not"
    ],
    "status": "OK"
   },
@@ -13411,11 +13416,11 @@
      "has": "pub fn problems"
     },
     {
-     "at": "vite.config.ts:13",
+     "at": "vite.config.ts:26",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:244",
+     "at": "vite.config.ts:257",
      "has": "plugins:"
     },
     {
@@ -13503,11 +13508,11 @@
      "has": "export function itemSpec"
     },
     {
-     "at": "vite.config.ts:13",
+     "at": "vite.config.ts:26",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:244",
+     "at": "vite.config.ts:257",
      "has": "plugins:"
     },
     {

@@ -1,29 +1,14 @@
 {
-  "about": "World's chat is a copy of BlackShard's chat. Every file under world/src/ui/chat is listed here exactly once: a copy (byte for byte BlackShard's file after the adapters below), a port (World's version of BlackShard files it cannot copy yet; pinned to the content both sides had when last compared, so any change on either side fails the check until someone carries it over and re-pins), or World-only. npm run chat:copies checks, npm run chat:sync copies BlackShard's files over the copies and re-applies the adapters, npm run chat:pin -- <file> records a reviewed port.",
-  "adapters": [
-    {
-      "id": "i18n-hook",
-      "find": "import \\{ t \\} from \"@/i18n\";",
-      "replace": "import { useUi } from \"@/i18n\";",
-      "reason": "BlackShard reads strings from a global t; World reads them from the useUi() hook because each world switches language on its own."
-    },
-    {
-      "id": "i18n-chat-page",
-      "find": "\\bt\\.chat\\.page\\b",
-      "replace": "useUi().page",
-      "reason": "BlackShard's chat page strings (t.chat.page) are World's page group."
-    },
-    {
-      "id": "i18n-chat-voice",
-      "find": "\\bt\\.chat\\.settings\\.voice\\b",
-      "replace": "useUi().voice",
-      "reason": "BlackShard's voice settings strings (t.chat.settings.voice) are World's voice group."
-    }
-  ],
+  "about": "World's chat is a copy of BlackShard's chat. Every file under world/src/ui/chat is listed here exactly once: a copy (byte for byte BlackShard's file, its imports pointed at the World files listed for them and at the modules below), a port (World's version of BlackShard files it cannot copy yet; pinned to the content both sides had when last compared, so any change on either side fails the check until someone carries it over and re-pins), or World-only. npm run chat:copies checks, npm run chat:sync copies BlackShard's files over the copies and re-applies the adapters, npm run chat:pin -- <file> records a reviewed port.",
+  "adapters": [],
   "modules": {
     "src/i18n/index.tsx": {
-      "world": "world/src/ui/i18n.tsx",
-      "reason": "World's strings live in one file with the same groups the copies read."
+      "world": "world/src/ui/chat/blackshard/i18n.ts",
+      "reason": "BlackShard's global t, shaped like BlackShard's message tree for the keys the copies read and filled with World's words. The panel sets its language before it draws, and the World code that hosts a copy redraws it when the language changes."
+    },
+    "src/lib/api.ts": {
+      "world": "world/src/ui/chat/blackshard/api.ts",
+      "reason": "BlackShard's IPC client; World answers the calls the copies make (opening a link) with the desktop app's opener, or a new browser tab."
     },
     "src/lib/utils.ts": {
       "world": "world/src/ui/utils.ts",
@@ -62,6 +47,22 @@
     {
       "world": "world/src/ui/chat/auto-speak-toggle.tsx",
       "blackshard": "src/pages/chat/auto-speak-toggle.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/links.ts",
+      "blackshard": "src/components/chat/links.ts"
+    },
+    {
+      "world": "world/src/ui/chat/use-open-link.tsx",
+      "blackshard": "src/components/chat/use-open-link.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/code.tsx",
+      "blackshard": "src/components/code.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/markdown-blocks.tsx",
+      "blackshard": "src/components/chat/markdown.tsx"
     }
   ],
   "ports": [
@@ -75,7 +76,7 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it reads and edits artifacts through /api/artifacts and keeps viewer, body and office previews in one file.",
       "pin": {
         "blackshard": "d0aa5f945ea0adf6",
-        "world": "040627faa33fb820"
+        "world": "c33e5bff16a71710"
       }
     },
     {
@@ -90,7 +91,7 @@
     {
       "world": "world/src/ui/chat/code-block.tsx",
       "blackshard": "src/components/code.tsx",
-      "reason": "World's code block wraps the copied highlighter without BlackShard's app-wide code component and its IPC copy helpers.",
+      "reason": "Only World's JSON view still uses it, for its highlighted JSON body; chat code blocks are the copied code.tsx.",
       "pin": {
         "blackshard": "74588e2e8ec8dfe5",
         "world": "914dcb8b1234fbbd"
@@ -147,19 +148,10 @@
     {
       "world": "world/src/ui/chat/markdown.tsx",
       "blackshard": "src/components/chat/markdown.tsx",
-      "reason": "World's reply files are stored by World and linked as /api/files, so links resolve through World's file list.",
+      "reason": "Loads the copied markdown renderer after the screen starts (to keep it out of the startup JavaScript), gives it the reply's citations, and turns links to files World stored for the reply into song, drawing and file cards where BlackShard shows them as tool cards.",
       "pin": {
         "blackshard": "4f27cd4be71fd372",
-        "world": "0c616699947783b1"
-      }
-    },
-    {
-      "world": "world/src/ui/chat/markdown-blocks.tsx",
-      "blackshard": "src/components/chat/markdown.tsx",
-      "reason": "The block renderers of BlackShard's markdown.tsx, split out so World can map its stored files onto song, drawing and file cards.",
-      "pin": {
-        "blackshard": "4f27cd4be71fd372",
-        "world": "710a7b9c7fe9c0b4"
+        "world": "3433052492717908"
       }
     },
     {
@@ -468,6 +460,18 @@
     {
       "world": "world/src/ui/chat/collective/words.ts",
       "reason": "World's words for the Collective cards in both languages."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/i18n.ts",
+      "reason": "Stands in for BlackShard's @/i18n in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/api.ts",
+      "reason": "Stands in for BlackShard's @/lib/api in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/file-link.tsx",
+      "reason": "Turns a link to a file World stored for a reply into its song, drawing or file card; BlackShard shows the same files as tool cards."
     }
   ]
 }
