@@ -11,6 +11,7 @@ pub mod darts;
 pub mod games;
 pub mod greenhouse;
 pub mod hobby;
+pub mod karaoke;
 pub mod meals;
 pub mod minigames;
 pub mod music;
@@ -473,7 +474,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 87] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 88] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -561,6 +562,7 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 87] = [
     ("plant_walk", [0, 2, 3, 2]),
     ("dance", [0, 3, 4, 3]),
     ("dance_practice", [0, 3, 3, 2]),
+    ("karaoke", [0, 1, 3, 6]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -640,7 +642,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 87] = [
+pub const LEISURE_MS: [(&str, u64); 88] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -728,6 +730,7 @@ pub const LEISURE_MS: [(&str, u64); 87] = [
     ("plant_walk", 50 * 1000),
     ("dance", DANCE_MS),
     ("dance_practice", DANCE_MS),
+    ("karaoke", karaoke::BASE_MS),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

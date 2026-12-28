@@ -46,6 +46,7 @@ A single-storey station of 23 rooms in five rows, close to square, with a 2.84 m
 | Dance studio | At the east end of the first row: maple parquet, a wall-length mirror along the full-height north wall with speakers at its corners, a ballet barre on the mirror and a freestanding one in the middle, a sound system with tower speakers, a bench, stools, a wall of dance posters with a shelf, a water station, a towel rack, stretching mats, a mat rack and a stretching corner |
 | Greenhouse | A gabled glass greenhouse in the south row: eight cedar raised beds and four potted plants, each with its own tool cart, a potting bench, a seedling shelf, a tool cabinet, a garden tap and a rain-water tank, soil sacks and a wall tool rack, a pond where the brick paths cross, a bench, a bistro corner, hanging baskets, climbers and flower boxes along the glass |
 | Spa center | In the south row, empty for now |
+| Karaoke room | At the east end of the south row: a lobby with a bar counter, a jukebox, a song board and a settee with song books, and through the arch a square hall with a small stage, a microphone stand, a screen where the lyrics scroll, a lighting truss, two booths, high tables, a drinks table and a mirrored cube; the engram sings its own songs here and idle robots may listen from the booths |
 
 The corridor holds the chess table, a planet model, galleries, showcases, a sculpture, a water wall, window seats and benches, an indoor garden court with lawns, trees, a fountain and benches, a planet lounge with club chairs and plants beside the dance studio, and two lounge corners at the east end, furnished with plants and club chairs until the rooms planned for them arrive. Outside the glass, the planet turns with the day and wears the season. The window strip along the north and west walls looks out on a slowly turning sky: a nebula in violet, cyan and pink fills every pane, the stars twinkle in several colours, and a procession of planets, moons, ringed giants and spiral galaxies passes the panes, so the large windows always show at least one of them; a shooting star crosses every few minutes and now and then a far-off ship drifts by.
 
@@ -76,7 +77,7 @@ A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pas
 
 ### Pastimes
 
-With no work to do, the engram passes the time with one of its 88 pastimes, none of which changes a need. Every few minutes (1 to 3 by default) it picks one, weighted by the time of day; it naps only when asked, and you can ask it for any of them. Long pastimes come at most once an hour.
+With no work to do, the engram passes the time with one of its 89 pastimes, none of which changes a need. Every few minutes (1 to 3 by default) it picks one, weighted by the time of day; it naps only when asked, and you can ask it for any of them. Long pastimes come at most once an hour.
 
 - **Hot drinks and wine:** one of 23 hot drinks from the coffee machine, or red, white or rosé at the bedroom's wine corner, each made in its own vessel.
 - **Around the house:** lounging on the sofa, a spin on the swivel chair, a puzzle, stargazing, the plants, a handheld game, the wardrobe, the mirror, the aquarium, the hanging chair, the telescope, the chess table, the planet model, the galleries, the garden, the water wall, the showcases, the sculpture, a window seat, a bench, a console and the planters.

@@ -13,6 +13,7 @@ use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::path::{along, distance, length, segment_to_rect, to_segment, Field};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
 use crate::rules::chores::CHORE_FIXTURES;
+use crate::rules::karaoke::KARAOKE;
 use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM, WOKEN_BY_A_JOB};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,6 +166,8 @@ pub struct Life {
     pub works: crate::hobby::Works,
     pub garden: crate::greenhouse::Garden,
     pub screenings: Vec<crate::cinema::Watched>,
+    pub songs: crate::karaoke::Book,
+    pub listeners: Vec<(String, Partner)>,
     pub bearded: bool,
     pub look: Option<crate::wardrobe::Look>,
     pub opponent: Option<String>,
@@ -1156,6 +1159,7 @@ impl Stage {
                 .as_ref()
                 .map(Played::stored)
                 .or_else(|| act.watch.as_ref().map(crate::cinema::Screening::stored))
+                .or_else(|| self.sung_of(act).map(|s| s.stored()))
                 .or_else(|| act.show.as_ref().map(crate::tv::Show::stored))
                 .or_else(|| act.made.as_ref().map(crate::hobby::Made::stored))
                 .or_else(|| act.tended.as_ref().map(crate::greenhouse::Tended::stored))
@@ -1300,6 +1304,9 @@ impl Stage {
     }
 
     fn life_start(&mut self, mut act: Act, now: i64, hold: bool, out: &mut Out) {
+        if act.kind.name == KARAOKE && self.sung_of(&act).is_none() {
+            return;
+        }
         let copies = life::spots_of(act.kind.name, act.variant);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
@@ -1371,6 +1378,9 @@ impl Stage {
             self.partner_out(&act, copy, now, hold, out);
         } else if act.kind.name == crate::rules::dance::DANCE {
             self.watcher_out(&act, now, hold, out);
+        }
+        if act.kind.name == KARAOKE {
+            self.listeners_out(&act, now, hold, out);
         }
         act.phase = Phase::Walking { arrive };
         act.begun_at = Some(now);
@@ -1490,6 +1500,9 @@ impl Stage {
         if crate::cinema::is_watch(act.kind.name) || act.kind.name == crate::rules::dance::DANCE {
             self.partner_play(at, end, out);
         }
+        if act.kind.name == KARAOKE {
+            self.listeners_play(at, end, out);
+        }
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         let making = act.made.is_some();
         self.life.running = Some(act);
@@ -1522,6 +1535,10 @@ impl Stage {
         }
         self.garden_done(&mut act, end, out);
         self.opponent_home(end, out);
+        self.listeners_home(end, false, out);
+        if let Some(id) = act.variant.filter(|_| act.kind.name == KARAOKE) {
+            self.life.songs.sang(id);
+        }
         if let Some(w) = act.watch.as_ref() {
             let at = self.lnow(end);
             let kept = crate::cinema::record(&mut self.life.screenings, w, at);
@@ -1642,6 +1659,7 @@ impl Stage {
         let Some(act) = self.life.running.take() else { return };
         self.life.awaited_by = None;
         self.opponent_home(now, out);
+        self.listeners_home(now, true, out);
         match act.phase {
             Phase::Running { start, end } => {
                 self.drank(&act, now, out);
@@ -1792,9 +1810,15 @@ impl Stage {
         let id = self.life_id();
         let variant = if life::plays_music(kind.name) {
             life::music_pick(variant, id.wrapping_add(now))
+        } else if kind.name == KARAOKE {
+            self.song_for(variant, id, now)
         } else {
             variant
         };
+        let sung = variant
+            .filter(|_| kind.name == KARAOKE)
+            .and_then(|v| self.life.songs.song(v))
+            .map(|s| needs::paced(crate::karaoke::planned_ms(s).max(0) as u64, &self.rules).round() as i64);
         let mut input = serde_json::json!({ "type": kind.name });
         if let Some(m) = minutes {
             input["minutes"] = serde_json::json!(m);
@@ -1814,13 +1838,15 @@ impl Stage {
             id,
             kind,
             variant,
-            planned_ms: needs::paced(
-                spanned
-                    .or_else(|| self.chore_ms(kind.name))
-                    .unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)),
-                &self.rules,
-            )
-            .round() as i64,
+            planned_ms: sung.unwrap_or_else(|| {
+                needs::paced(
+                    spanned
+                        .or_else(|| self.chore_ms(kind.name))
+                        .unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)),
+                    &self.rules,
+                )
+                .round() as i64
+            }),
             by_job: None,
             source: SELF_SOURCE,
             forced: false,
@@ -1843,6 +1869,26 @@ impl Stage {
             watch: None,
             tended: None,
         }
+    }
+
+    fn song_for(&self, asked: Option<&'static str>, id: i64, now: i64) -> Option<&'static str> {
+        if let Some(song) = asked.and_then(|v| self.life.songs.song(v)) {
+            return Some(song.id);
+        }
+        let mut rng = life::Seeded::slot(self.rules.life_seed ^ id as u64, self.life.world, now);
+        crate::karaoke::pick(&self.life.songs, None, &mut rng).map(|s| s.id)
+    }
+
+    pub(crate) fn sung_of(&self, act: &Act) -> Option<crate::karaoke::Sung> {
+        (act.kind.name == KARAOKE)
+            .then_some(act.variant)
+            .flatten()
+            .and_then(|v| self.life.songs.song(v))
+            .map(crate::karaoke::Sung::of)
+    }
+
+    pub(crate) fn set_songs(&mut self, songs: Option<Vec<crate::karaoke::Song>>, now: i64) {
+        self.life.songs.fill(songs, now);
     }
 
     fn choose_made(&mut self, act: &mut Act) {
@@ -2020,12 +2066,19 @@ impl Stage {
         }
         let here = self.actors.get(AGENT).map(|a| a.position(now));
         let long_ok = self.life.long_at.is_none_or(|at| now - at >= rules.leisure_long_gap_ms);
-        let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, self.life.bearded, &rules, here, long_ok)
-            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, self.life.bearded, &rules, here, long_ok));
+        let sings = !self.life.songs.songs.is_empty();
+        let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, self.life.bearded, &rules, here, long_ok, sings)
+            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, self.life.bearded, &rules, here, long_ok, sings));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
             None => (
-                life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len()), self.life.bearded, long_ok),
+                life::pick_leisure(
+                    self.life.last_leisure,
+                    self.life.rng.below(life::LEISURE.len()),
+                    self.life.bearded,
+                    long_ok,
+                    sings,
+                ),
                 None,
             ),
         };
@@ -3477,7 +3530,7 @@ mod tests {
         let mut rng = life::Seeded::new(rules.life_seed, 3);
         for hour in [2, 9, 15, 21] {
             for _ in 0..500 {
-                let (name, _) = life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, false).unwrap();
+                let (name, _) = life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, false, true).unwrap();
                 assert!(!life::is_long(name, &rules), "{name} picked inside the hour");
             }
         }
@@ -3595,7 +3648,7 @@ mod tests {
         let count = |hour: u32, name: &str| {
             let mut rng = life::Seeded::new(rules.life_seed, 1);
             (0..3000)
-                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, true).map(|p| p.0) == Some(name))
+                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true).map(|p| p.0) == Some(name))
                 .count()
         };
         assert!(count(8, "coffee") > count(2, "coffee") * 3, "coffee belongs to the morning");
@@ -3744,7 +3797,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x84cc_a4cd_e157_be95;
+    const SEEDED_DAY: u64 = 0xa2c3_a08b_d91c_1508;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -4238,6 +4291,9 @@ mod tests {
                 st.life.settings.forced_below = 0;
                 st.life.leisure_at = Some(i64::MAX / 4);
                 let mut t = 30_000;
+                if name == KARAOKE {
+                    st.set_songs(Some(vec![crate::karaoke::sample()]), t);
+                }
                 let mut act = st.new_act(life::kind(name).unwrap(), None, None, t);
                 act.engine = true;
                 act.copy = Some(copy);

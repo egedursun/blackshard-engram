@@ -46,6 +46,7 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 23 odalı bir istasyon; her ik
 | Dans stüdyosu | İlk sıranın doğu ucunda: akçaağaç parke, tam yükseklikteki kuzey duvar boyunca köşelerinde hoparlörler olan duvar boyu ayna, aynanın önünde ve ortada birer bale barı, kule hoparlörlü ses sistemi, bank, tabureler, raflı dans posterleri duvarı, su istasyonu, havlu askısı, esneme matları, mat rafı ve esneme köşesi |
 | Sera | Güney sırasında üçgen çatılı cam sera: her birinin kendi alet arabası olan sekiz sedir yükseltilmiş yatak ve dört saksı bitkisi, saksı tezgâhı, fide rafı, alet dolabı, bahçe musluğu ve yağmur deposu, toprak çuvalları ve duvar alet askısı, tuğla yolların kesiştiği yerde bir havuz, bir bank, bir bistro köşesi, asma sepetler, sarmaşıklar ve cam boyunca çiçek kasaları |
 | Spa merkezi | Güney sırasında, şimdilik boş |
+| Karaoke odası | Güney sırasının doğu ucunda: bar tezgahı, müzik kutusu, şarkı panosu ve şarkı defterli kanepesiyle bir lobi; kemerin ardında küçük bir sahne, mikrofon sehpası, şarkı sözlerinin aktığı ekran, ışık kafesi, iki loca, yüksek masalar, içecek masası ve dönen ayna küple kare bir salon; engram burada kendi şarkılarını söyler, boştaki robotlar localardan dinleyebilir |
 
 Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe, dans stüdyosunun yanında kulüp koltukları ve bitkilerle bir gezegen köşesi, bir de doğu ucunda, gelecek odalar gelene kadar bitkiler ve kulüp koltuklarıyla döşenmiş iki dinlenme köşesi vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında bir bulutsu her camı doldurur, yıldızlar farklı renklerde titreşir; gezegenler, aylar, halkalı devler ve sarmal galaksiler camların önünden sırayla geçer, böylece büyük pencerelerde her an en az biri görünür; birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
 
@@ -76,7 +77,7 @@ Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersiz
 
 ### Oyalanmalar
 
-Yapacak iş yokken engram, hiçbiri bir ihtiyacı değiştirmeyen 88 oyalanmasından biriyle vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) günün saatine göre ağırlıklandırarak birini seçer; yalnızca sen istersen kestirir, istediğin herhangi birini de ondan isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
+Yapacak iş yokken engram, hiçbiri bir ihtiyacı değiştirmeyen 89 oyalanmasından biriyle vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) günün saatine göre ağırlıklandırarak birini seçer; yalnızca sen istersen kestirir, istediğin herhangi birini de ondan isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
 
 - **Sıcak içecekler ve şarap:** kahve makinesinden 23 sıcak içecekten biri ya da yatak odasının şarap köşesinde kırmızı, beyaz veya roze; her biri kendi kabında hazırlanır.
 - **Evin içinde:** kanepede uzanmak, döner sandalyede bir tur, yapboz, yıldızları seyretmek, bitkiler, el konsolu, gardırop, ayna, akvaryum, asma koltuk, teleskop, satranç masası, gezegen modeli, galeriler, bahçe, su duvarı, vitrinler, heykel, pencere oturağı, bank, konsol ve saksılar.

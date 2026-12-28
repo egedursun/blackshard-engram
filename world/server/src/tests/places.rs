@@ -30,7 +30,17 @@ async fn quiet(sc: &Scene) {
     assert_eq!(answer.status(), 200);
 }
 
-async fn done_at(sc: &Scene, job: &Value, kind: &str, place: &str) -> (String, Value) {
+async fn drained(sc: &mut Scene) {
+    while sc
+        .s
+        .next_before(tokio::time::Instant::now() + std::time::Duration::from_millis(5))
+        .await
+        .is_some()
+    {}
+    sc.s.seen.clear();
+}
+
+async fn done_at(sc: &mut Scene, job: &Value, kind: &str, place: &str) -> (String, Value) {
     let ran = |a: &crate::store::ActivityRow| a.name == kind && (a.status == "done" || a.status == "cut");
     let before = sc.w.activity(sc.world).iter().filter(|a| ran(a)).count();
     let (failed, answer) = sc
@@ -42,6 +52,7 @@ async fn done_at(sc: &Scene, job: &Value, kind: &str, place: &str) -> (String, V
         sc.w.activity(sc.world).iter().filter(|a| ran(a)).count() > before
     })
     .await;
+    drained(sc).await;
     let row = sc.w.activity(sc.world).into_iter().rfind(|a| ran(a)).unwrap();
     (row.item.unwrap_or_default(), serde_json::from_str(&row.input).unwrap_or_default())
 }
@@ -103,13 +114,13 @@ fn every_kind_with_more_than_one_spot_offers_places_that_name_every_spot_and_the
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_live_call_naming_each_place_of_a_kind_with_many_spots_lands_there_and_an_unknown_place_is_refused() {
-    let sc = scene(lively()).await;
+    let mut sc = scene(lively()).await;
     quiet(&sc).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     for k in life::kinds() {
         for place in life::places(k.name) {
-            let (item, input) = done_at(&sc, &job, k.name, place).await;
+            let (item, input) = done_at(&mut sc, &job, k.name, place).await;
             let there: Vec<&str> = life::at_place(k.name, None, place).iter().map(|c| c.item.as_str()).collect();
             assert!(there.contains(&item.as_str()), "{} asked at {place} happened at {item}", k.name);
             assert!(
