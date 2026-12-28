@@ -378,7 +378,7 @@ fn recovered_need(conn: &Connection, o: &Open, need: usize, ended: i64, rules: &
     Ok(Some(to - value))
 }
 
-fn mid_cook(o: &Open, ended: i64, rules: &Rules) -> bool {
+fn mid_cook(o: &Open, ended: i64, rules: &Rules, speed: u64) -> bool {
     if !crate::cooking::is_meal(&o.kind) {
         return false;
     }
@@ -386,7 +386,7 @@ fn mid_cook(o: &Open, ended: i64, rules: &Rules) -> bool {
     let studio = asked[crate::rules::PLACE_KEY].as_str().is_some_and(crate::cooking::studio_place);
     let method = asked[crate::choices::MEAL].as_str().and_then(|m| crate::cooking::method(Some(m)));
     match (studio, method, o.started_at) {
-        (true, Some(m), Some(start)) => ended - start < crate::cooking::enter_ms(m) * rules.pace_permille as i64 / 1000,
+        (true, Some(m), Some(start)) => ended - start < crate::cooking::enter_ms(m, speed) * rules.pace_permille as i64 / 1000,
         _ => false,
     }
 }
@@ -417,7 +417,8 @@ pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
     for o in &open {
         let floor = o.started_at.unwrap_or(o.requested_at).min(now);
         let ended = last_alive(conn, o.world)?.unwrap_or(now).clamp(floor, now);
-        let running = o.status == "running" && !mid_cook(o, ended, rules);
+        let speed = crate::store::body_settings(conn, o.world, rules).map_or(rules.walk_speed_mms, |s| s.speed_mms);
+        let running = o.status == "running" && !mid_cook(o, ended, rules, speed);
         let next = if running { LifeStatus::Cut } else { LifeStatus::Cancelled };
         let kind = crate::life::kind(&o.kind);
         let need = kind.and_then(|k| match k.class {

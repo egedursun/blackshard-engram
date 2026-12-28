@@ -357,6 +357,7 @@ impl Stage {
             dress: None,
             track: None,
             dish: None,
+            walk_mms: None,
         })));
         end
     }

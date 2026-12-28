@@ -47,25 +47,29 @@ pub fn stops(m: Method) -> Vec<Point> {
     rules::stations(m).into_iter().filter_map(station).map(|i| point(i.stand)).collect()
 }
 
-pub fn enter_ms(m: Method) -> i64 {
-    crate::anims::get(m.move_id()).and_then(|a| a.enter).map_or(0, |s| (s * 1000.0).round() as i64)
+pub fn paced(m: Method, speed_mms: u64) -> crate::anims::Paced {
+    crate::anims::paced(m.move_id(), speed_mms).unwrap_or(crate::anims::Paced {
+        enter_ms: 0,
+        exit_ms: 0,
+        marks: vec![0],
+        legs: Vec::new(),
+    })
 }
 
-pub fn eat_enter_ms() -> i64 {
-    crate::anims::get(crate::choices::EAT)
-        .and_then(|a| a.enter)
-        .map_or(0, |s| (s * 1000.0).round() as i64)
+pub fn enter_ms(m: Method, speed_mms: u64) -> i64 {
+    paced(m, speed_mms).enter_ms
 }
 
-pub fn marks_ms(m: Method) -> Vec<i64> {
-    crate::anims::get(m.move_id())
-        .map(|a| a.marks.iter().map(|s| (s * 1000.0).round() as i64).collect())
-        .unwrap_or_default()
+pub fn exit_ms(m: Method, speed_mms: u64) -> i64 {
+    paced(m, speed_mms).exit_ms
 }
 
-pub fn stop_index(m: Method, move_ms: i64) -> usize {
-    let marks = marks_ms(m);
-    marks.iter().rposition(|at| *at <= move_ms).unwrap_or(0)
+pub fn eat_enter_ms(speed_mms: u64) -> i64 {
+    crate::anims::paced(crate::choices::EAT, speed_mms).map_or(0, |p| p.enter_ms)
+}
+
+pub fn stop_index(m: Method, move_ms: i64, speed_mms: u64) -> usize {
+    paced(m, speed_mms).marks.iter().rposition(|at| *at <= move_ms).unwrap_or(0)
 }
 
 pub fn picks(hour: u32) -> Vec<(&'static str, u64)> {

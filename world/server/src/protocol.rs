@@ -348,6 +348,9 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub dish: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub walk_mms: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

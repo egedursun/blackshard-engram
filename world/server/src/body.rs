@@ -219,6 +219,7 @@ pub fn asleep_agent(now: i64) -> ActorView {
             dress: None,
             track: None,
             dish: None,
+            walk_mms: None,
         }),
         title: None,
     }
@@ -476,6 +477,7 @@ impl Stage {
             dress: p.dress.clone(),
             track: p.track.map(str::to_string),
             dish: p.dish.map(str::to_string),
+            walk_mms: None,
         }
     }
 
@@ -494,6 +496,7 @@ impl Stage {
             dress: None,
             track: None,
             dish: None,
+            walk_mms: None,
         };
         let Some(a) = self.actors.get_mut(aid) else { return };
         a.approval = call.map(str::to_string);

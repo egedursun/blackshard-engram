@@ -35,23 +35,23 @@ export function methodOfMove(id: string | null): string | null {
   return COOKING.methods.find((m) => m.move === id)?.id ?? null;
 }
 
-export function doorOpen(st: Pick<FxState, "move" | "phase" | "t">): number {
+export function doorOpen(st: Pick<FxState, "move" | "phase" | "t" | "walk">): number {
   const method = methodOfMove(st.move);
   if (method !== "oven" || st.phase !== "enter") return 0;
   let k = 0;
-  for (const s of stepTimeline("oven", dishesOf("oven")[0].id)) {
+  for (const s of stepTimeline("oven", dishesOf("oven")[0].id, st.walk ?? null)) {
     if (s.move === "oven_in") k = Math.max(k, bump(st.t - s.at, 0.3, 3.3, 1.8));
     if (s.move === "oven_out") k = Math.max(k, bump(st.t - s.at, 0.2, 2.6, 1.6));
   }
   return smooth(clamp01(k));
 }
 
-export function burnerOn(st: Pick<FxState, "move" | "phase" | "t">): number {
+export function burnerOn(st: Pick<FxState, "move" | "phase" | "t" | "walk">): number {
   const method = methodOfMove(st.move);
   if (!method || st.phase !== "enter") return 0;
   let on = -1;
   let off = Infinity;
-  for (const s of stepTimeline(method, dishesOf(method)[0].id)) {
+  for (const s of stepTimeline(method, dishesOf(method)[0].id, st.walk ?? null)) {
     if ((s.move === "vessel_on" || s.move === "finish") && on < 0) on = s.at + 1.6;
     if (s.move === "knob" && s.station === "studio_stove") off = s.at + 1.0;
     if (s.move === "plate" && off === Infinity && on >= 0) off = s.at;
@@ -74,7 +74,7 @@ export function cookFx(live: Live) {
   return (st: FxState) => {
     const method = isCookMove(st.move) ? methodOfMove(st.move) : null;
     if (chair) {
-      const c = cookChair(method ?? "pan", method ? st.phase : "idle", st.t, st.cut, st.stopped);
+      const c = cookChair(method ?? "pan", method ? st.phase : "idle", st.t, st.cut, st.stopped, st.walk ?? null);
       chair.position.set(c.x, 0, c.y);
       chair.rotation.y = c.heading;
     }

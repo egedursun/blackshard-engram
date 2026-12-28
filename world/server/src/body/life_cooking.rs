@@ -130,8 +130,8 @@ fn a_meal_asked_in_the_cooking_studio_cooks_the_named_dish_there_plays_its_metho
     assert_eq!(start.animation, "cook.pan");
     assert_eq!(start.dish.as_deref(), Some("omelette"));
     let (s, e) = running(&st);
-    let cook = st.scaled(crate::cooking::enter_ms(Method::Pan));
-    let synth = st.scaled(crate::cooking::eat_enter_ms());
+    let cook = st.scaled(crate::cooking::enter_ms(Method::Pan, RULES.walk_speed_mms));
+    let synth = st.scaled(crate::cooking::eat_enter_ms(RULES.walk_speed_mms));
     assert!(e - s >= cook, "the meal outlasts its cooking: {} vs {cook}", e - s);
     assert_eq!(
         (e - s) - cook,
@@ -214,7 +214,7 @@ fn a_meal_cut_while_cooking_never_happened_and_one_cut_while_eating_did() {
         ask(&mut st, Some("lasagne"), Some(ROOM), 0, &mut out);
         let at = arrive(&mut st, &mut out);
         let (s, _) = running(&st);
-        let cook = st.scaled(crate::cooking::enter_ms(Method::Oven));
+        let cook = st.scaled(crate::cooking::enter_ms(Method::Oven, RULES.walk_speed_mms));
         let when = if cut_eating { s + cook + 2_000 } else { s + cook / 2 };
         run(&mut st, at, when, &mut out);
         let act = st.life.running.as_ref().unwrap();
@@ -312,34 +312,103 @@ fn the_engine_sometimes_cooks_a_hungry_meal_in_the_studio_instead_of_the_synthes
 }
 
 #[test]
-fn every_cooking_leg_lasts_on_the_server_exactly_as_long_as_in_the_clip_at_the_real_pace_and_keeps_the_engram_at_its_station() {
+fn every_cooking_and_eating_leg_lasts_on_the_server_exactly_as_long_as_in_the_clip_at_the_slowest_default_and_fastest_walking_speed() {
     assert_eq!(RULES.pace_permille, 1000);
-    for m in Method::ALL {
-        let a = crate::anims::get(m.move_id()).unwrap();
-        let ms = |v: f64| (v * 1000.0).round() as i64;
-        let enter: Vec<&crate::anims::Leg> = a.legs.iter().filter(|l| l.phase == "enter").collect();
-        let exit: Vec<&crate::anims::Leg> = a.legs.iter().filter(|l| l.phase == "exit").collect();
-        assert!(enter.len() > 6 && exit.len() == 3, "{m:?}");
-        assert_eq!(enter.iter().map(|l| ms(l.dur)).sum::<i64>(), crate::cooking::enter_ms(m), "{m:?} enter");
-        assert_eq!(exit.iter().map(|l| ms(l.dur)).sum::<i64>(), ms(a.exit.unwrap()), "{m:?} exit");
-        let dish = MENU.iter().find(|d| d.method == m).unwrap();
+    let speeds = [RULES.walk_speed_min_mms, RULES.walk_speed_mms, RULES.walk_speed_max_mms];
+    let ms = |v: f64| (v * 1000.0).round() as i64;
+    for id in Method::ALL.iter().map(|m| m.move_id()).chain([crate::choices::EAT]) {
+        let a = crate::anims::get(id).unwrap();
+        assert_eq!(a.paced.iter().map(|p| p.walk_mms).collect::<Vec<_>>(), speeds, "{id}");
+        for row in &a.paced {
+            let p = crate::anims::paced(id, row.walk_mms).unwrap();
+            assert_eq!(
+                p.legs,
+                row.legs.iter().map(|v| ms(*v)).collect::<Vec<_>>(),
+                "{id} legs at {} mm/s",
+                row.walk_mms
+            );
+            assert_eq!((p.enter_ms, p.exit_ms), (ms(row.enter), ms(row.exit)), "{id} at {} mm/s", row.walk_mms);
+        }
+        let walks: Vec<&crate::anims::Leg> = a.legs.iter().filter(|l| l.kind == crate::anims::WALK_LEG).collect();
+        assert!(!walks.is_empty() && walks.iter().all(|l| l.ease_mm.is_some()), "{id}");
+        let slow = crate::anims::paced(id, speeds[0]).unwrap();
+        let fast = crate::anims::paced(id, speeds[2]).unwrap();
+        for (k, l) in a.legs.iter().enumerate() {
+            if l.kind == crate::anims::WALK_LEG && l.min_ms == Some(0) {
+                assert!(slow.legs[k] > fast.legs[k], "{id} walk {k} follows the speed");
+            } else if l.kind != crate::anims::WALK_LEG {
+                assert_eq!(slow.legs[k], fast.legs[k], "{id} leg {k} ({}) keeps its length", l.kind);
+            }
+        }
+    }
+    let eating = needs::paced(120_000, &RULES).round() as i64 - crate::cooking::eat_enter_ms(RULES.walk_speed_mms);
+    for speed in speeds {
+        for m in Method::ALL {
+            let dish = MENU.iter().find(|d| d.method == m).unwrap();
+            let mut st = stage(Rules { cook_permille: 0, ..RULES });
+            st.settings.speed_mms = speed;
+            let mut out = Out::default();
+            ask(&mut st, Some(dish.id), Some(ROOM), 0, &mut out);
+            arrive(&mut st, &mut out);
+            let (start, end) = running(&st);
+            let act = st.life.running.clone().unwrap();
+            assert_eq!(act.walk_mms, Some(speed), "{m:?}");
+            assert_eq!(started(&out).walk_mms, Some(speed as u32), "{m:?} sends its speed");
+            let enter = crate::cooking::enter_ms(m, speed);
+            assert_eq!(st.cook_end(&act), Some(start + enter), "{m:?} at {speed} mm/s");
+            assert_eq!(end - start - enter, eating, "{m:?} eats as long at {speed} mm/s");
+            let p = crate::cooking::paced(m, speed);
+            let a = crate::anims::get(m.move_id()).unwrap();
+            let mut at = 0;
+            for (l, d) in a.legs.iter().zip(&p.legs).filter(|(l, _)| l.phase == "enter") {
+                if l.kind != crate::anims::WALK_LEG {
+                    let stand = point(crate::cooking::station(&l.station).unwrap().stand);
+                    assert_eq!(st.cook_stop(&act, start + at + d / 2), Some(stand), "{m:?} {} at {speed} mm/s", l.kind);
+                }
+                at += d;
+            }
+            assert_eq!(at, enter);
+            assert_eq!(st.act_exit_ms(&act), p.exit_ms, "{m:?} exit at {speed} mm/s");
+        }
         let mut st = stage(Rules { cook_permille: 0, ..RULES });
+        st.settings.speed_mms = speed;
         let mut out = Out::default();
-        ask(&mut st, Some(dish.id), Some(ROOM), 0, &mut out);
+        ask(&mut st, Some("omelette"), None, 0, &mut out);
         arrive(&mut st, &mut out);
         let (start, end) = running(&st);
-        let act = st.life.running.clone().unwrap();
-        assert_eq!(st.cook_end(&act), Some(start + crate::cooking::enter_ms(m)), "{m:?} cooks at the clip's pace");
-        assert!(end - start > crate::cooking::enter_ms(m), "{m:?}");
-        let mut at = 0;
-        for l in &enter {
-            let mid = start + at + ms(l.dur) / 2;
-            if l.kind != "walk" {
-                let stand = point(crate::cooking::station(&l.station).unwrap().stand);
-                assert_eq!(st.cook_stop(&act, mid), Some(stand), "{m:?} {} at {} ms", l.kind, at);
-            }
-            at += ms(l.dur);
-        }
-        assert_eq!(at, crate::cooking::enter_ms(m));
+        assert_eq!(st.life.running.as_ref().unwrap().walk_mms, Some(speed));
+        assert_eq!(started(&out).walk_mms, Some(speed as u32));
+        assert_eq!(
+            end - start - crate::cooking::eat_enter_ms(speed),
+            eating,
+            "the synthesizer meal eats as long at {speed} mm/s"
+        );
     }
+}
+
+#[test]
+fn a_drunk_engram_cooks_at_its_slowed_walking_speed_and_keeps_it_for_the_whole_meal() {
+    let mut st = stage(Rules { cook_permille: 0, ..RULES });
+    st.life.drunk = crate::drunk::Drunk { level: 3, since: 0 };
+    let slowed = st.speed_of(AGENT, 0);
+    assert!(slowed < st.settings.speed_mms);
+    let mut out = Out::default();
+    ask(&mut st, Some("omelette"), Some(ROOM), 0, &mut out);
+    arrive(&mut st, &mut out);
+    let act = st.life.running.clone().unwrap();
+    assert_eq!(act.walk_mms, Some(slowed));
+    let (start, _) = running(&st);
+    st.settings.speed_mms = RULES.walk_speed_max_mms;
+    assert_eq!(st.cook_end(&act), Some(start + crate::cooking::enter_ms(Method::Pan, slowed)));
+}
+
+fn started(out: &Out) -> AnimationStart {
+    out.events
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            ServerEvent::AnimationStart(a) if a.actor == AGENT => Some((**a).clone()),
+            _ => None,
+        })
+        .unwrap()
 }

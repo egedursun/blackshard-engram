@@ -46,6 +46,7 @@ export type Ctx = {
   dress?: DressView | null;
   track?: string | null;
   dish?: string | null;
+  walk?: number | null;
   started?: number;
 };
 
@@ -57,7 +58,7 @@ export type Beat = { id: string; at: number };
 
 export type Allow = { body: RegExp; part: RegExp };
 
-export type LegTime = { phase: "enter" | "exit"; kind: string; station: string; dur: number };
+export type LegTime = { phase: "enter" | "exit"; kind: string; station: string; dur: number; ease_mm?: number; min_ms?: number; grain_ms?: number };
 
 export type MoveDef = {
   id: string;
@@ -81,6 +82,7 @@ export type MoveDef = {
   open?: number;
   upright?: number;
   startAt?: (s: Spot) => Origin;
+  paced?: (walkMms: number) => MoveDef;
   frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame;
 };
 
@@ -92,6 +94,7 @@ export type FxState = {
   board?: Staged | null;
   dress?: DressView | null;
   started?: number;
+  walk?: number | null;
   move: string | null;
   phase: Phase | "idle";
   t: number;

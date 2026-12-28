@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { COOKING, dishOf, dishesOf } from "../src/cooking/menu";
 import { move } from "../src/anim/moves";
 import { copiesOf } from "../src/anim/spots";
-import { exitOf, legTimes, planOf, walkTime, EASED_PEAK } from "../src/anim/kits/cooking/moves";
+import { exitOf, legTimes, planOf, walkSpec, walkTime, EASED_PEAK } from "../src/anim/kits/cooking/moves";
+import { PACED_SPEEDS } from "../src/anim/paced";
+import { cookCues } from "../src/sfx/cooking";
+import { cuesFor } from "../src/sfx/director";
 import { stationOrigin } from "../src/anim/kits/cooking/scene";
 import { Actor } from "../src/anim/actor";
 import { loadLateItems } from "../src/items/catalog";
@@ -18,16 +21,16 @@ beforeAll(async () => {
   await loadLateItems();
 });
 
-const TABLE = JSON.parse(readFileSync(join(__dirname, "../assets/animations.json"), "utf8")).animations as { id: string; enter: number; loop: number; exit: number; marks: number[]; legs: LegTime[] }[];
-const STAGE_WALK = rule("walk_speed_mms") / 1000;
+type Paced = { walk_mms: number; enter: number; exit: number; legs: number[] };
+const TABLE = JSON.parse(readFileSync(join(__dirname, "../assets/animations.json"), "utf8")).animations as { id: string; enter: number; loop: number; exit: number; marks: number[]; legs: LegTime[]; paced: Paced[] }[];
 const FPS = rule("FRAME_HZ");
 const SEAM = 0.6;
 const REACH: Record<string, number> = { studio_oven: 0.45 };
 const TURN = 0.7;
 
-function frameAt(id: string, dish: string, phase: "enter" | "exit", t: number, from: Frame | null = null): Frame {
+function frameAt(id: string, dish: string, phase: "enter" | "exit", t: number, from: Frame | null = null, walk: number | null = null): Frame {
   const spot = copiesOf("studio_stove")[0];
-  const ctx = { move: id, copy: 0, spot, stops: [], origin: stationOrigin("studio_fridge"), robot: false, dish };
+  const ctx = { move: id, copy: 0, spot, stops: [], origin: stationOrigin("studio_fridge"), robot: false, dish, walk };
   const stopped = phase === "exit" ? { phase: "loop" as const, t: 1 } : null;
   return move(id).frame(ctx as never, phase, t, { cycle: 0, cut: false, from, stopped });
 }
@@ -53,6 +56,41 @@ function facing(f: Frame, b: number[]): number {
   return (d * 180) / Math.PI;
 }
 
+describe("the eat move walks at the stage's walking speed too", () => {
+  it("lists the slowest, default and fastest stage speeds the server allows", () => {
+    expect(PACED_SPEEDS).toEqual([rule("walk_speed_min_mms"), rule("walk_speed_mms"), rule("walk_speed_max_mms")]);
+  });
+
+  for (const id of ["eat", "eat.omelette"]) {
+    it(`${id} matches the server's eat legs at every speed, scaling only the walk from the synthesizer to the table, and its sounds after the walk move with it`, () => {
+      const row = TABLE.find((r) => r.id === "eat")!;
+      expect(row.paced.map((p) => p.walk_mms)).toEqual(PACED_SPEEDS);
+      for (const p of row.paced) {
+        const def = move(id).paced!(p.walk_mms);
+        expect(def.id).toBe(id);
+        expect([def.enter, def.exit]).toEqual([p.enter, p.exit]);
+        expect(def.legs!.map((l) => l.dur)).toEqual(p.legs);
+      }
+      const slow = PACED_SPEEDS[0];
+      const at = (v: number | null, sound: string) => cuesFor(id, null, v).flatMap((c) => (c.kind === "once" && c.when === "enter" && c.sounds.includes(sound) ? [c.at] : []));
+      const by = Math.round((move("eat").paced!(slow).enter - move("eat").enter) * 100) / 100;
+      expect(at(slow, "chair-sit").map((x, k) => Math.round((x - at(null, "chair-sit")[k]) * 100) / 100)).toEqual(at(null, "chair-sit").map(() => by));
+      expect(at(slow, "food-synth")).toEqual(at(null, "food-synth"));
+    });
+  }
+
+  it("plays a paced eat on the actor when the server sends a walking speed", () => {
+    const spot = copiesOf("synthesizer_food")[0];
+    for (const v of PACED_SPEEDS) {
+      const actor = new Actor({ start: { x: spot.stand.x, y: spot.stand.y, heading: spot.look } });
+      actor.push({ type: "animation_start", start: 0, animation: "eat", item: spot.id, walk: v });
+      const enter = move("eat").paced!(v).enter;
+      expect(actor.at(enter - 0.05).phase).toBe("enter");
+      expect(actor.at(enter + 0.05).phase).toBe("loop");
+    }
+  });
+});
+
 describe("the cooking moves run at the server's pace and the stage's walking speed", () => {
   for (const m of COOKING.methods) {
     it(`${m.move} lasts exactly as long as the server's timing table, phase by phase and leg by leg`, () => {
@@ -67,27 +105,52 @@ describe("the cooking moves run at the server's pace and the stage's walking spe
       expect(sum("exit")).toBe(row.exit);
     });
 
-    it(`${m.move} walks between its stations no faster than the stage's walking speed and never crawls`, () => {
-      const plan = planOf(m.id);
+    it(`${m.move} matches the server's leg table at the slowest, default and fastest walking speed, scaling only the walks`, () => {
+      const row = TABLE.find((r) => r.id === m.move)!;
+      expect(row.paced.map((p) => p.walk_mms)).toEqual(PACED_SPEEDS);
+      const base = legTimes(m.id);
+      for (const p of row.paced) {
+        const def = move(m.move).paced!(p.walk_mms);
+        const legs = legTimes(m.id, p.walk_mms);
+        expect(legs.map((l) => l.dur)).toEqual(p.legs);
+        expect([def.enter, def.exit]).toEqual([p.enter, p.exit]);
+        expect(def.legs).toEqual(legs);
+        legs.forEach((l, k) => {
+          if (l.kind !== "walk") expect(l.dur).toBe(base[k].dur);
+          else expect(l.ease_mm).toBe(base[k].ease_mm);
+        });
+        expect(planOf(m.id, p.walk_mms).enter).toBe(p.enter);
+        expect(exitOf(m.id, p.walk_mms)).toBe(p.exit);
+      }
+      const cues = (v: number) => (cookCues(m.move, v) ?? []).flatMap((c) => (c.kind === "once" && c.when === "exit" ? [c.at] : []));
+      expect(Math.max(...cues(PACED_SPEEDS[0]))).toBeGreaterThan(Math.max(...cues(PACED_SPEEDS[2])));
+    });
+
+    it(`${m.move} walks between its stations at the stage's walking speed, slowest, default and fastest: never faster and never crawling`, () => {
       const dish = dishesOf(m.id)[0].id;
       const problems: string[] = [];
-      const walks = spans(legTimes(m.id), "enter").filter((s) => s.leg.kind === "walk");
-      const legs = plan.legs.filter((l) => l.kind === "walk");
-      walks.forEach((w, k) => {
-        const l = legs[k];
-        if (l.kind !== "walk") return;
-        expect(w.leg.dur).toBe(walkTime(l.from, l.to, l.path));
-        let peak = 0;
-        let prev = frameAt(m.move, dish, "enter", w.at + SEAM);
-        for (let t = w.at + SEAM + 1 / FPS; t < w.at + w.leg.dur; t += 1 / FPS) {
-          const f = frameAt(m.move, dish, "enter", t);
-          peak = Math.max(peak, Math.hypot(f.x - prev.x, f.y - prev.y) * FPS);
-          prev = f;
-        }
-        const length = makePath(l.path).length;
-        if (peak > STAGE_WALK * 1.03) problems.push(`walk ${k} to ${w.leg.station} peaks at ${peak.toFixed(2)} m/s over ${length.toFixed(2)} m`);
-        if (length > 1 && peak < STAGE_WALK * 0.6) problems.push(`walk ${k} to ${w.leg.station} crawls at ${peak.toFixed(2)} m/s`);
-      });
+      for (const v of PACED_SPEEDS) {
+        const plan = planOf(m.id, v);
+        const speed = v / 1000;
+        const walks = spans(legTimes(m.id, v), "enter").filter((s) => s.leg.kind === "walk");
+        const legs = plan.legs.filter((l) => l.kind === "walk");
+        walks.forEach((w, k) => {
+          const l = legs[k];
+          if (l.kind !== "walk") return;
+          expect(w.leg.dur).toBe(walkTime(walkSpec(l.from, l.to, l.path), v));
+          let peak = 0;
+          const a = w.at + Math.min(SEAM, w.leg.dur / 4);
+          let prev = frameAt(m.move, dish, "enter", a, null, v);
+          for (let t = a + 1 / FPS; t < w.at + w.leg.dur; t += 1 / FPS) {
+            const f = frameAt(m.move, dish, "enter", t, null, v);
+            peak = Math.max(peak, Math.hypot(f.x - prev.x, f.y - prev.y) * FPS);
+            prev = f;
+          }
+          const length = makePath(l.path).length;
+          if (peak > speed * 1.03) problems.push(`${v} mm/s: walk ${k} to ${w.leg.station} peaks at ${peak.toFixed(2)} m/s over ${length.toFixed(2)} m`);
+          if (length > 1 && peak < speed * 0.6) problems.push(`${v} mm/s: walk ${k} to ${w.leg.station} crawls at ${peak.toFixed(2)} m/s`);
+        });
+      }
       expect(EASED_PEAK).toBe(1.5);
       expect(problems).toEqual([]);
     });

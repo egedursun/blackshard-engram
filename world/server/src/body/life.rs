@@ -69,6 +69,7 @@ pub struct Act {
     pub made: Option<crate::hobby::Made>,
     pub watch: Option<crate::cinema::Screening>,
     pub tended: Option<crate::greenhouse::Tended>,
+    pub walk_mms: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1084,14 +1085,18 @@ impl Stage {
     }
 
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
-        let exit = anims::timing(&life::act_anim(act.kind.name, act.variant, act.copy)).exit_ms;
+        let exit = self.act_exit_ms(act);
         if cut && !crate::cinema::is_watch(act.kind.name) {
-            self.scaled(anims::cut_ms(
-                &life::act_anim(act.kind.name, act.variant, act.copy),
-                self.rules.exit_cut_ms as i64,
-            ))
+            self.scaled(anims::cut_of(exit, self.rules.exit_cut_ms as i64))
         } else {
             self.scaled(exit)
+        }
+    }
+
+    pub(crate) fn act_exit_ms(&self, act: &Act) -> i64 {
+        match crate::cooking::method(act.variant).filter(|_| crate::cooking::is_meal(act.kind.name) && crate::cooking::studio_copy(act.copy)) {
+            Some(m) => crate::cooking::exit_ms(m, self.walk_of(act)),
+            None => anims::timing(&life::act_anim(act.kind.name, act.variant, act.copy)).exit_ms,
         }
     }
 
@@ -1303,7 +1308,22 @@ impl Stage {
             return None;
         }
         let m = crate::cooking::method(act.variant)?;
-        Some(start + self.scaled(crate::cooking::enter_ms(m)))
+        Some(start + self.scaled(crate::cooking::enter_ms(m, self.walk_of(act))))
+    }
+
+    pub(crate) fn walk_of(&self, act: &Act) -> u64 {
+        act.walk_mms.unwrap_or(self.settings.speed_mms)
+    }
+
+    pub(crate) fn meal_enter_delta(&self, kind: &str, variant: Option<&'static str>, copy: &Item, speed_mms: u64) -> i64 {
+        if !crate::cooking::is_meal(kind) {
+            return 0;
+        }
+        let base = self.scaled(crate::cooking::eat_enter_ms(self.rules.walk_speed_mms));
+        match crate::cooking::method(variant).filter(|_| crate::cooking::at_studio(copy)) {
+            Some(m) => self.scaled(crate::cooking::enter_ms(m, speed_mms)) - base,
+            None => self.scaled(crate::cooking::eat_enter_ms(speed_mms)) - base,
+        }
     }
 
     pub(crate) fn mid_cook(&self, act: &Act, at: i64) -> bool {
@@ -1315,7 +1335,7 @@ impl Stage {
         self.cook_end(act)?;
         let m = crate::cooking::method(act.variant)?;
         let pace = self.rules.pace_permille.max(1) as i64;
-        let k = crate::cooking::stop_index(m, (t - start) * 1000 / pace);
+        let k = crate::cooking::stop_index(m, (t - start) * 1000 / pace, self.walk_of(act));
         act.stops.get(k.min(act.stops.len().saturating_sub(2))).copied()
     }
 
@@ -1392,8 +1412,10 @@ impl Stage {
             act.variant = life::read_spot(Some(copy.item.as_str()));
         }
         act.stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
-        if let Some(m) = crate::cooking::method(act.variant).filter(|_| crate::cooking::is_meal(act.kind.name) && crate::cooking::at_studio(copy)) {
-            act.planned_ms += self.scaled(crate::cooking::enter_ms(m)) - self.scaled(crate::cooking::eat_enter_ms());
+        if crate::cooking::is_meal(act.kind.name) {
+            let speed = self.speed_of(AGENT, now);
+            act.walk_mms = Some(speed);
+            act.planned_ms += self.meal_enter_delta(act.kind.name, act.variant, copy, speed);
         }
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
@@ -1484,7 +1506,7 @@ impl Stage {
             .or_else(|| act.watch.as_ref().and_then(crate::cinema::screen_show));
         let shown = act.show.clone().or(screen);
         let anim = life::act_anim(act.kind.name, act.variant, act.copy);
-        let timing = anims::timing(&anim);
+        let exit_ms = self.rules.pace_permille as i64 * self.act_exit_ms(&act) / 1000;
         let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
         let dress = act.wear.as_deref().map(crate::wardrobe::view_of);
@@ -1507,7 +1529,7 @@ impl Stage {
                 item: act.copy.map(|c| c.id.as_str()),
                 start: at,
                 first_end: end,
-                exit_ms: self.rules.pace_permille as i64 * timing.exit_ms / 1000,
+                exit_ms,
                 ended: false,
                 ended_at: None,
                 failed: false,
@@ -1543,6 +1565,7 @@ impl Stage {
             dress,
             track: track.map(str::to_string),
             dish: dish.map(str::to_string),
+            walk_mms: act.walk_mms.map(|v| v as u32),
         })));
         if robot_side(&act) {
             if let Some(copy) = act.copy {
@@ -1923,6 +1946,7 @@ impl Stage {
             made: None,
             watch: None,
             tended: None,
+            walk_mms: None,
         }
     }
 
@@ -2447,9 +2471,7 @@ impl Stage {
                 Class::Need(n) => values[n],
                 Class::Leisure | Class::Chore => 0.0,
             };
-            let cooking = crate::cooking::method(act.variant)
-                .filter(|_| crate::cooking::is_meal(act.kind.name) && crate::cooking::at_studio(copy))
-                .map_or(0, |m| self.scaled(crate::cooking::enter_ms(m)) - self.scaled(crate::cooking::eat_enter_ms()));
+            let cooking = self.meal_enter_delta(act.kind.name, act.variant, copy, self.speed_of(AGENT, now));
             let end = t + self.duration_from(act.kind, act.planned_ms + cooking, v);
             found.push((act.id, Some(end)));
             t = end + self.exit_of(act, false);

@@ -1,6 +1,8 @@
 import { COOKING, dishesOf, type CookMethod } from "../cooking/menu";
 import { COOK, exitOf, planOf, stepTimeline } from "../anim/kits/cooking/moves";
 import { MOVE_CUES, once, type Cue } from "./rules";
+import { paceOf, walkMs } from "../anim/paced";
+import type { LegTime } from "../anim/kits/types";
 
 export type CookHit = { sound: string; at: number; gain: number };
 
@@ -88,10 +90,10 @@ function eatLoop(): Cue[] {
   return (MOVE_CUES.eat ?? []).filter((c) => c.kind === "every");
 }
 
-export function methodCues(m: CookMethod): Cue[] {
-  const plan = planOf(m.id);
+export function methodCues(m: CookMethod, walkMms: number | null = null): Cue[] {
+  const plan = planOf(m.id, walkMms);
   const out: Cue[] = [];
-  for (const s of stepTimeline(m.id, dishesOf(m.id)[0].id)) for (const h of stepSounds(s.move, m.id)) out.push(once(h.sound, "enter", Math.round((s.at + h.at) * 100) / 100, h.gain));
+  for (const s of stepTimeline(m.id, dishesOf(m.id)[0].id, walkMms)) for (const h of stepSounds(s.move, m.id)) out.push(once(h.sound, "enter", Math.round((s.at + h.at) * 100) / 100, h.gain));
   out.push(once("chair-sit", "enter", Math.round((plan.enter - COOK.dine + 2.9) * 100) / 100, 0.3));
   out.push(...eatLoop());
   out.push(once("chair-sit", "exit", 0.4, 0.22));
@@ -102,8 +104,33 @@ export function methodCues(m: CookMethod): Cue[] {
 
 export const COOK_CUES: Record<string, Cue[]> = Object.fromEntries(COOKING.methods.map((m) => [m.move, methodCues(m)]));
 
-export function cookCues(move: string | null): Cue[] | null {
-  return move ? (COOK_CUES[move] ?? null) : null;
+const PACED_CUES = new Map<string, Cue[]>();
+
+export function cookCues(move: string | null, walkMms: number | null = null): Cue[] | null {
+  if (!move || !COOK_CUES[move]) return null;
+  const v = paceOf(walkMms);
+  if (v === paceOf(null)) return COOK_CUES[move];
+  const key = `${move}:${v}`;
+  let hit = PACED_CUES.get(key);
+  if (!hit) {
+    hit = methodCues(COOKING.methods.find((m) => m.move === move)!, v);
+    PACED_CUES.set(key, hit);
+  }
+  return hit;
+}
+
+export function eatCueShift(move: string, walkMms: number | null | undefined, legs: LegTime[] | undefined): { after: number; by: number } | null {
+  if ((move !== "eat" && !move.startsWith("eat.")) || !legs) return null;
+  const walk = legs.find((l) => l.phase === "enter" && l.kind === "walk");
+  if (!walk || walk.ease_mm === undefined) return null;
+  const spec = { easeMm: walk.ease_mm, minMs: walk.min_ms ?? 0, grainMs: walk.grain_ms ?? 100 };
+  const by = (walkMs(spec, walkMms) - walkMs(spec, null)) / 1000;
+  return by === 0 ? null : { after: legs[0].dur, by };
+}
+
+export function shiftCues(cues: Cue[], shift: { after: number; by: number } | null): Cue[] {
+  if (!shift) return cues;
+  return cues.map((c) => (c.kind === "once" && c.when === "enter" && c.at >= shift.after ? { ...c, at: Math.round((c.at + shift.by) * 100) / 100 } : c));
 }
 
 export const NEW_COOK_SOUNDS = ["chop", "sizzle", "fryer", "oven-door", "whisk"];

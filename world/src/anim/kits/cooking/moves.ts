@@ -6,7 +6,8 @@ import { blend, toWorld, type Frame, type Held } from "../../frame";
 import { ARM_LOWER, ARM_UPPER, fk, jointPoint } from "../../ik";
 import { walkRoute } from "../../spots";
 import { house } from "../../../house";
-import { add3, clamp01, held, WALK } from "../kit";
+import { add3, clamp01, held } from "../kit";
+import { paceOf, walkMs, type WalkSpec } from "../../paced";
 import { MOVE, origin, posed, travel } from "../corridor/common";
 import { makePath, sample } from "../../path";
 import { hold, lookAt } from "../plant/common";
@@ -22,14 +23,18 @@ export const COOK = { dine: 4.0, leave: 3.0, loop: 3.2, set: 1.4, sinkGap: 0.3 }
 
 export const EASED_PEAK = 1.5;
 
-export function walkTime(from: Origin, to: Origin, points: Point[]): number {
+export function walkSpec(from: Origin, to: Origin, points: Point[]): WalkSpec {
   const path = makePath(points);
-  if (path.length < MOVE.twoSteps && points.length <= 2) return Math.max(0.6, Math.ceil(path.length * 2 * 10) / 10);
+  if (path.length < MOVE.twoSteps && points.length <= 2) return { easeMm: 0, minMs: Math.max(600, Math.ceil(path.length * 20) * 100), grainMs: 100 };
   const h0 = sample(path, Math.min(path.length, 0.05)).heading;
   const h1 = sample(path, Math.max(0, path.length - 0.05)).heading;
   const ta = gap(from.heading, h0) > MOVE.turnGap ? MOVE.turnShare : 0;
   const tb = gap(to.heading, h1) > MOVE.turnGap ? MOVE.turnShare : 0;
-  return Math.ceil(((EASED_PEAK * path.length) / WALK / (1 - ta - tb)) * 10) / 10;
+  return { easeMm: Math.round((EASED_PEAK * path.length * 1000) / (1 - ta - tb)), minMs: 0, grainMs: 100 };
+}
+
+export function walkTime(spec: WalkSpec, walk: number): number {
+  return walkMs(spec, walk) / 1000;
 }
 
 function gap(a: number, b: number): number {
@@ -38,11 +43,11 @@ function gap(a: number, b: number): number {
 }
 
 export type Leg =
-  | { kind: "walk"; from: Origin; to: Origin; path: Point[]; dur: number; carry: Carry }
+  | { kind: "walk"; from: Origin; to: Origin; path: Point[]; dur: number; carry: Carry; spec: WalkSpec }
   | { kind: "step"; step: string; station: string; dur: number; index: number }
   | { kind: "sit"; dur: number };
 
-export type Plan = { method: CookMethod; legs: Leg[]; enter: number; marks: number[]; exitPath: Point[]; exitWalk: number };
+export type Plan = { method: CookMethod; walk: number; legs: Leg[]; enter: number; marks: number[]; exitPath: Point[]; exitWalk: number; exitSpec: WalkSpec };
 
 const plans = new Map<string, Plan>();
 
@@ -70,10 +75,10 @@ export function routeIn(a: Point, b: Point): Point[] {
   return clearOfLine(walkRoute(a, b));
 }
 
-function walkLeg(from: Origin, to: Origin, carry: Carry): Leg {
+function walkLeg(from: Origin, to: Origin, carry: Carry, walk: number): Leg {
   const path = routeIn({ x: from.x, y: from.y }, { x: to.x, y: to.y });
-  const dur = walkTime(from, to, path);
-  return { kind: "walk", from, to, path, dur, carry };
+  const spec = walkSpec(from, to, path);
+  return { kind: "walk", from, to, path, dur: walkTime(spec, walk), carry, spec };
 }
 
 export function tableSpot() {
@@ -86,8 +91,10 @@ export function studioPlan(): ChairPlan {
   return { ...p, side: { ...p.side, y: st.y }, cutSide: 1, cutWide: 0.5 };
 }
 
-export function planOf(methodId: string): Plan {
-  const hit = plans.get(methodId);
+export function planOf(methodId: string, walkMms: number | null = null): Plan {
+  const walk = paceOf(walkMms);
+  const key = `${methodId}:${walk}`;
+  const hit = plans.get(key);
   if (hit) return hit;
   const method = methodOf(methodId);
   const seq = method.sequence;
@@ -105,7 +112,7 @@ export function planOf(methodId: string): Plan {
       if (pos) {
         const nextMove = s.moves[0];
         const carry = i === 1 || (i === 2 && seq[1].at === "studio_sink") ? "whole" : CONSUMES.has(nextMove) || (nextMove === "arrange" && methodId === "grill") ? "board" : nextMove === "oven_in" ? "tray" : null;
-        const leg = walkLeg(pos, o, carry);
+        const leg = walkLeg(pos, o, carry, walk);
         legs.push(leg);
         t += leg.dur;
       }
@@ -118,7 +125,7 @@ export function planOf(methodId: string): Plan {
     t += dur;
   }
   const side = stationOrigin("studio_table");
-  const carryLeg = walkLeg(pos!, side, "plate");
+  const carryLeg = walkLeg(pos!, side, "plate", walk);
   legs.push(carryLeg);
   t += carryLeg.dur;
   marks.push(Math.round(t * 1000) / 1000);
@@ -126,14 +133,15 @@ export function planOf(methodId: string): Plan {
   t += COOK.dine;
   const sink = stationOrigin("studio_sink");
   const exitPath = routeIn({ x: side.x, y: side.y }, { x: sink.x, y: sink.y });
-  const exitWalk = walkTime(side, sink, exitPath);
-  const plan: Plan = { method, legs, enter: Math.round(t * 1000) / 1000, marks, exitPath, exitWalk };
-  plans.set(methodId, plan);
+  const exitSpec = walkSpec(side, sink, exitPath);
+  const exitWalk = walkTime(exitSpec, walk);
+  const plan: Plan = { method, walk, legs, enter: Math.round(t * 1000) / 1000, marks, exitPath, exitWalk, exitSpec };
+  plans.set(key, plan);
   return plan;
 }
 
-export function exitOf(methodId: string): number {
-  const p = planOf(methodId);
+export function exitOf(methodId: string, walkMms: number | null = null): number {
+  const p = planOf(methodId, walkMms);
   return Math.round((COOK.leave + p.exitWalk + COOK.set) * 1000) / 1000;
 }
 
@@ -266,6 +274,11 @@ function enterFrame(sc: Sc, plan: Plan, t: number, info: Info): Frame {
   const out = blend(prev, f, q);
   out.hands = mixHands(prev, f, q);
   out.held = crossfade(prev.held, f.held, q);
+  if (plan.legs[k].kind === "walk") {
+    out.x = f.x;
+    out.y = f.y;
+    out.feet = f.feet;
+  }
   return out;
 }
 
@@ -396,7 +409,7 @@ function exitFrame(sc: Sc, plan: Plan, t: number, info: Info): Frame {
   const seated = info.stopped && (info.stopped.phase === "loop" || (info.stopped.phase === "enter" && info.stopped.t >= plan.enter - COOK.dine));
   if (info.cut && seated) {
     const stopped = info.stopped!.phase === "enter" ? { phase: "enter" as const, t: info.stopped!.t - (plan.enter - COOK.dine) } : info.stopped;
-    const tt = (t * COOK.leave) / exitOf(plan.method.id);
+    const tt = (t * COOK.leave) / exitOf(plan.method.id, plan.walk);
     const f = deskFrame(tableSpot(), studioPlan(), "exit", tt, COOK.dine, COOK.leave, { ...info, stopped }, work(sc));
     f.held = fadeAll(info.from?.held ?? [], 1 - smooth01(tt / 0.6));
     return f;
@@ -404,7 +417,7 @@ function exitFrame(sc: Sc, plan: Plan, t: number, info: Info): Frame {
   if (info.cut) {
     const from = info.from;
     const home = from ? origin(from.x, from.y, from.heading) : stationOrigin("studio_sink");
-    const k = smooth01(t / exitOf(plan.method.id));
+    const k = smooth01(t / exitOf(plan.method.id, plan.walk));
     const f = from ? blend(from, posed(home, t), k) : posed(home, t);
     f.held = fadeAll(from?.held ?? [], 1 - k);
     return f;
@@ -466,8 +479,8 @@ function withinReach(f: Frame): Frame {
   return f;
 }
 
-export function legTimes(methodId: string): LegTime[] {
-  const plan = planOf(methodId);
+export function legTimes(methodId: string, walkMms: number | null = null): LegTime[] {
+  const plan = planOf(methodId, walkMms);
   const stationOf = (k: number): string => {
     for (let i = k; i < plan.legs.length; i++) {
       const l = plan.legs[i];
@@ -476,13 +489,13 @@ export function legTimes(methodId: string): LegTime[] {
     }
     return "studio_table";
   };
-  const enter = plan.legs.map((l, k): LegTime => ({ phase: "enter", kind: l.kind === "step" ? l.step : l.kind, station: stationOf(l.kind === "walk" ? k + 1 : k), dur: l.dur }));
-  return [...enter, { phase: "exit", kind: "leave", station: "studio_table", dur: COOK.leave }, { phase: "exit", kind: "walk", station: "studio_sink", dur: plan.exitWalk }, { phase: "exit", kind: "set", station: "studio_sink", dur: COOK.set }];
+  const enter = plan.legs.map((l, k): LegTime => (l.kind === "walk" ? { phase: "enter", kind: "walk", station: stationOf(k + 1), dur: l.dur, ease_mm: l.spec.easeMm, min_ms: l.spec.minMs, grain_ms: l.spec.grainMs } : { phase: "enter", kind: l.kind === "step" ? l.step : l.kind, station: stationOf(k), dur: l.dur }));
+  return [...enter, { phase: "exit", kind: "leave", station: "studio_table", dur: COOK.leave }, { phase: "exit", kind: "walk", station: "studio_sink", dur: plan.exitWalk, ease_mm: plan.exitSpec.easeMm, min_ms: plan.exitSpec.minMs, grain_ms: plan.exitSpec.grainMs }, { phase: "exit", kind: "set", station: "studio_sink", dur: COOK.set }];
 }
 
 function frameOf(methodId: string) {
   return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
-    const plan = planOf(methodId);
+    const plan = planOf(methodId, ctx.walk ?? null);
     const sc = scOf(ctx.dish ?? dishesOf(methodId)[0]?.id, methodId);
     const f = phase === "enter" ? withinReach(enterFrame(sc, plan, t, info)) : phase === "loop" ? loopFrame(sc, plan, t, info) : withinReach(exitFrame(sc, plan, t, info));
     f.held = (phase === "exit" ? f.held : f.held.filter((h) => h.opacity > 0.001)).sort((a, b) => a.opacity - b.opacity);
@@ -490,19 +503,25 @@ function frameOf(methodId: string) {
   };
 }
 
-function moveOf(methodId: string): MoveDef {
-  const plan = planOf(methodId);
-  return {
+const paced = new Map<string, MoveDef>();
+
+function moveOf(methodId: string, walkMms: number | null = null): MoveDef {
+  const plan = planOf(methodId, walkMms);
+  const key = `${methodId}:${plan.walk}`;
+  const hit = paced.get(key);
+  if (hit) return hit;
+  const def: MoveDef = {
     id: methodOf(methodId).move,
     group: "activity",
     item: "studio_stove",
     held: null,
     enter: plan.enter,
     loop: COOK.loop,
-    exit: exitOf(methodId),
+    exit: exitOf(methodId, plan.walk),
     stops: plan.method.stations.filter((s) => s !== "studio_pantry"),
     marks: plan.marks,
-    legs: legTimes(methodId),
+    legs: legTimes(methodId, plan.walk),
+    paced: (v) => moveOf(methodId, v),
     startAt: () => stationOrigin("studio_fridge"),
     facing: "free",
     exitBlend: 0.25,
@@ -514,6 +533,8 @@ function moveOf(methodId: string): MoveDef {
     ],
     frame: frameOf(methodId),
   };
+  paced.set(key, def);
+  return def;
 }
 
 export const COOK_MOVES: MoveDef[] = COOKING.methods.map((m) => moveOf(m.id));
@@ -522,8 +543,8 @@ export function cookMoveOf(id: string | null): MoveDef | null {
   return COOK_MOVES.find((m) => m.id === id) ?? null;
 }
 
-export function cookChair(methodId: string, phase: Phase | "idle", t: number, cut: boolean, stopped: Info["stopped"] = null): Origin {
-  const plan = planOf(methodId);
+export function cookChair(methodId: string, phase: Phase | "idle", t: number, cut: boolean, stopped: Info["stopped"] = null, walkMms: number | null = null): Origin {
+  const plan = planOf(methodId, walkMms);
   const chair = studioPlan();
   const sitAt = plan.enter - COOK.dine;
   if (phase === "idle") return chair.tucked;
@@ -533,7 +554,7 @@ export function cookChair(methodId: string, phase: Phase | "idle", t: number, cu
     const seated = stopped && (stopped.phase === "loop" || (stopped.phase === "enter" && stopped.t >= sitAt));
     if (!seated) return chair.tucked;
     const mapped = stopped.phase === "enter" ? { phase: "enter" as const, t: stopped.t - sitAt } : stopped;
-    return chairAt(chair, "exit", (t * COOK.leave) / exitOf(methodId), COOK.dine, COOK.leave, { cut: true, stopped: mapped });
+    return chairAt(chair, "exit", (t * COOK.leave) / exitOf(methodId, plan.walk), COOK.dine, COOK.leave, { cut: true, stopped: mapped });
   }
   return t < COOK.leave ? chairAtSit(chair, COOK.dine * (1 - t / COOK.leave)) : chair.tucked;
 }
@@ -542,8 +563,8 @@ function chairAtSit(chair: ChairPlan, lt: number): Origin {
   return chairAt(chair, "enter", lt, COOK.dine, COOK.leave, { cut: false, stopped: null });
 }
 
-export function stepTimeline(methodId: string, dishId: string): { step: string; move: string; at: number; dur: number; station: string }[] {
-  const plan = planOf(methodId);
+export function stepTimeline(methodId: string, dishId: string, walkMms: number | null = null): { step: string; move: string; at: number; dur: number; station: string }[] {
+  const plan = planOf(methodId, walkMms);
   const sc = scOf(dishId, methodId);
   let t = 0;
   const out: { step: string; move: string; at: number; dur: number; station: string }[] = [];
