@@ -11,6 +11,7 @@ pub enum Reason {
     Device,
     Unlock,
     Wake,
+    Shell,
 }
 
 impl Reason {
@@ -19,6 +20,7 @@ impl Reason {
             Reason::Device => "device",
             Reason::Unlock => "unlock",
             Reason::Wake => "wake",
+            Reason::Shell => "shell",
         }
     }
 }

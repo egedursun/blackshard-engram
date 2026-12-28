@@ -75,6 +75,12 @@ export const TAP = {
   silentChecks: 5,
 };
 
+export const SHELL = {
+  command: "screen_audio",
+  audiblePeak: 0.001,
+  everyMs: 2_000,
+};
+
 export const REPORT = {
   route: "/api/audio-state",
   quietMs: 1_000,

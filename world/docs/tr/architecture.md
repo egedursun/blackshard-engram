@@ -139,6 +139,7 @@ world/desktop/src/
 ├── screen.rs      Paketlenmiş ekranı, ses efektlerini ve müziği sabit bir CSP ile sunmak
 ├── bridge.rs      Ekranın çağırabildiği komutlar: anahtarlar, bildirimler, yönetici belirteci, dil
 ├── devices.rs     macOS çıkış aygıtı değişikliklerini, uyanmayı ve kilit açılmasını duyar ve ekrana sesini yeniden kurmasını söyler
+├── stuck.rs       Sayfa ses üretirken WebKit'in ses çıkışının takıldığını fark eder ve adım adım kurtarır
 ├── menu.rs        Tepsi ve uygulama menüleri
 ├── updater.rs     Güncelleme denetimi ve kurulumu
 ├── launch.rs      Oturum açılışında başlatma

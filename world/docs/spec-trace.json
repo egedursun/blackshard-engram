@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:633",
+     "at": "src/main.ts:636",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:633",
+     "at": "src/main.ts:636",
      "has": "if (live && world) {"
     },
     {
@@ -1516,7 +1516,7 @@
      "has": "tauri ="
     },
     {
-     "at": "desktop/src/shell.rs:450",
+     "at": "desktop/src/shell.rs:451",
      "has": "pub fn launch"
     },
     {
@@ -1538,15 +1538,15 @@
    "text": "Closing the window hides it and the server keeps running behind a tray icon.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:193",
+     "at": "desktop/src/shell.rs:194",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1085",
+     "at": "desktop/src/shell.rs:1086",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:692",
+     "at": "desktop/src/shell.rs:693",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1085",
+     "at": "desktop/src/shell.rs:1086",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1129",
+     "at": "desktop/src/shell.rs:1130",
      "has": "pub fn stop"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:633",
+     "at": "src/main.ts:636",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:722",
+     "at": "src/main.ts:725",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:633",
+     "at": "src/main.ts:636",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:635",
+     "at": "src/main.ts:638",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -11584,11 +11584,11 @@
    "text": "The screen keeps the person's key in the OS keychain in the desktop app, and only for the browser session in a browser.",
    "impl": [
     {
-     "at": "desktop/src/bridge.rs:50",
+     "at": "desktop/src/bridge.rs:51",
      "has": "let entry"
     },
     {
-     "at": "desktop/src/bridge.rs:466",
+     "at": "desktop/src/bridge.rs:467",
      "has": "fn screen_key_store"
     },
     {
@@ -13197,7 +13197,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:751",
+     "at": "src/main.ts:754",
      "has": "if (controls.follow) {"
     },
     {
@@ -13205,7 +13205,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:652",
+     "at": "src/main.ts:655",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13275,7 +13275,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:477",
+     "at": "src/main.ts:478",
      "has": "const houseView"
     }
    ],
@@ -13533,7 +13533,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:790",
+     "at": "src/main.ts:793",
      "has": "const hook"
     }
    ],
@@ -13567,7 +13567,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:99",
+     "at": "src/main.ts:100",
      "has": "const media"
     },
     {
@@ -13583,7 +13583,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:450",
+     "at": "src/main.ts:451",
      "has": "const motion"
     }
    ],
@@ -14344,7 +14344,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:639",
+     "at": "src/main.ts:642",
      "has": "building.update("
     }
    ],
@@ -14543,7 +14543,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:598",
+     "at": "src/main.ts:601",
      "has": "const live"
     },
     {
@@ -14551,7 +14551,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:644",
+     "at": "src/main.ts:647",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17505,7 +17505,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:652",
+     "at": "src/main.ts:655",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17896,7 +17896,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:633",
+     "at": "src/main.ts:636",
      "has": "if (live && world) {"
     }
    ],
@@ -17945,11 +17945,11 @@
    "text": "Closing the window keeps the server running; quitting the app stops it.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:193",
+     "at": "desktop/src/shell.rs:194",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1085",
+     "at": "desktop/src/shell.rs:1086",
      "has": "pub fn on_event"
     }
    ],

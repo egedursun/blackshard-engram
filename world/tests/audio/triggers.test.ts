@@ -78,7 +78,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("the sound rebuilds itself on every route change it can see", () => {
   it("on the desktop's wake, unlock and device events, naming the reason, a wake or unlock winning over device noise around it", () => {
-    for (const reason of ["wake", "unlock", "device"]) {
+    for (const reason of ["wake", "unlock", "shell", "device"]) {
       const r = rig();
       const first = r.ctx();
       r.shell(reason);

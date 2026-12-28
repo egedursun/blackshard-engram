@@ -1,6 +1,6 @@
 import type { AudioReport } from "../protocol/AudioReport";
 import type { AudioCause, AudioEngine } from "./engine";
-import { REPORT, TAP } from "./rules";
+import { REPORT, SHELL, TAP } from "./rules";
 
 export type Send = (report: AudioReport) => void;
 
@@ -43,4 +43,28 @@ export function postReport(fetcher: typeof fetch = fetch): Send {
       void 0;
     }
   };
+}
+
+export function audibleIn(r: AudioReport): boolean {
+  return r.shown && r.focused && Math.max(r.fade_peak, r.keep_peak) >= SHELL.audiblePeak;
+}
+
+export type ShellInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+export function tellShell(engine: Pick<AudioEngine, "observe" | "report">, invoke: ShellInvoke, now: () => number = () => performance.now()): () => void {
+  let last: boolean | null = null;
+  let at = Number.NEGATIVE_INFINITY;
+  return engine.observe((cause: AudioCause) => {
+    if (cause !== "check") return;
+    const audible = audibleIn(engine.report(cause));
+    const t = now();
+    if (audible === last && !(audible && t - at >= SHELL.everyMs)) return;
+    last = audible;
+    at = t;
+    try {
+      void Promise.resolve(invoke(SHELL.command, { audible })).catch(() => undefined);
+    } catch {
+      void 0;
+    }
+  });
 }
