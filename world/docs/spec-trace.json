@@ -55,7 +55,7 @@
      "has": "event("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -185,11 +185,11 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:373",
+     "at": "server/src/profile.rs:408",
      "has": "pub async fn refresh_profile"
     },
     {
-     "at": "server/src/profile.rs:356",
+     "at": "server/src/profile.rs:391",
      "has": "pub async fn refresh_any"
     }
    ],
@@ -567,7 +567,7 @@
      "has": "export function apply"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -1625,7 +1625,7 @@
    "text": "Texts sent to the agent follow BlackShard's language.",
    "impl": [
     {
-     "at": "server/src/profile.rs:265",
+     "at": "server/src/profile.rs:300",
      "has": "pub fn lang_of_world"
     }
    ],
@@ -1841,11 +1841,11 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
@@ -1997,7 +1997,7 @@
    "text": "A different tool on the same item does not walk.",
    "impl": [
     {
-     "at": "server/src/body.rs:818",
+     "at": "server/src/body.rs:805",
      "has": "let Some"
     }
    ],
@@ -2041,7 +2041,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:818",
+     "at": "server/src/body.rs:805",
      "has": "let Some"
     }
    ],
@@ -2887,7 +2887,7 @@
    "text": "The screen draws the walk from the server's path, start and duration.",
    "impl": [
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -2895,7 +2895,7 @@
      "has": "const state"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
@@ -3062,7 +3062,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:744",
+     "at": "src/panel/strings.ts:749",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3107,7 +3107,7 @@
    "text": "The approval itself is decided only by BlackShard: the world's card offers BlackShard's own answers (Deny, Allow, Always allow in this chat, Always allow with its rule) and passes the person's choice to BlackShard's approval route with the world's key, then follows BlackShard's verdict from the hooks; a BlackShard that can't take the answer says so in Turkish and English. The screen's socket can never carry an approval.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:47",
+     "at": "src/panel/strings.ts:52",
      "has": "approvalHint:"
     },
     {
@@ -3606,7 +3606,7 @@
      "has": "self.dock_move("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -3836,7 +3836,7 @@
      "has": "function statusBoard"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -3933,15 +3933,15 @@
      "has": "Some(st) => (st.has(from) &&"
     },
     {
-     "at": "server/src/body/robots.rs:730",
+     "at": "server/src/body/robots.rs:733",
      "has": "pub(crate) fn at_station"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -4029,7 +4029,7 @@
      "has": "self.capsule("
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -7510,11 +7510,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:411",
+     "at": "src/panel/conversation.tsx:415",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:406",
+     "at": "src/panel/conversation.tsx:410",
      "has": "function Warning"
     }
    ],
@@ -7888,11 +7888,11 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     {
-     "at": "src/panel/conversation-list.tsx:67",
+     "at": "src/panel/conversation-list.tsx:69",
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:453",
+     "at": "src/panel/conversation.tsx:488",
      "has": "export function Conversation"
     },
     {
@@ -7900,7 +7900,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:352",
+     "at": "src/panel/conversation.tsx:356",
      "has": "function Queue"
     },
     {
@@ -8173,7 +8173,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "src/panel/conversation-list.tsx:114",
+     "at": "src/panel/conversation-list.tsx:121",
      "has": "const search"
     }
    ],
@@ -8227,7 +8227,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:172",
+     "at": "src/panel/strings.ts:177",
      "has": "deleteBody:"
     },
     {
@@ -9594,7 +9594,7 @@
      "has": "let sending"
     },
     {
-     "at": "server/src/profile.rs:161",
+     "at": "server/src/profile.rs:185",
      "has": "let result"
     }
    ],
@@ -11902,7 +11902,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:616",
+     "at": "server/src/http.rs:619",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -12169,7 +12169,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12198,7 +12198,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12225,7 +12225,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -12253,7 +12253,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12362,7 +12362,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     },
     {
@@ -12396,7 +12396,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     }
    ],
@@ -12742,7 +12742,7 @@
      "has": "return Date.now() + this.state.offset;"
     },
     {
-     "at": "src/anim/feed.ts:55",
+     "at": "src/anim/feed.ts:54",
      "has": "sec(ms: number): number {"
     },
     {
@@ -13103,7 +13103,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:605",
+     "at": "server/src/http.rs:608",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     },
     {
@@ -15419,7 +15419,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:406",
+     "at": "src/panel/conversation.tsx:410",
      "has": "function Warning"
     }
    ],
@@ -16240,7 +16240,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:447",
+     "at": "src/panel/strings.ts:452",
      "has": "stepPersonMore:"
     }
    ],
@@ -16976,11 +16976,11 @@
      "has": "pub(crate) fn robot_home"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -17845,7 +17845,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:638",
+     "at": "server/src/http.rs:641",
      "has": "pub struct TlsListener"
     },
     {
@@ -18150,7 +18150,7 @@
      "has": "fn lift_cost"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     }
    ],
@@ -24469,7 +24469,7 @@
    "text": "Files show by name; the world server fetches one with its own key only when opened, never for another world.",
    "impl": [
     {
-     "at": "server/src/collective.rs:637",
+     "at": "server/src/collective.rs:689",
      "has": "pub async fn file(State(app)"
     },
     {
@@ -24656,7 +24656,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:173",
+     "at": "src/panel/strings.ts:178",
      "has": "deleteEngram:"
     }
    ],
@@ -24867,7 +24867,7 @@
      "has": "pub fn seats(stored: Option<&RoomRow>, tool: &str, input: &Value)"
     },
     {
-     "at": "src/anim/feed.ts:261",
+     "at": "src/anim/feed.ts:260",
      "has": "seats: q.e.people === undefined ? null"
     }
    ],

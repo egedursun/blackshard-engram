@@ -253,7 +253,7 @@ export const SessionItem = memo(function SessionItem({
 
 export type SessionGroups = [string, SessionRow[]][];
 
-export function groupSessions(W: Words, list: SessionRow[], now = Date.now(), oldestFirst = false): SessionGroups {
+export function groupSessions<T extends { updatedAt: number } = SessionRow>(W: Words, list: T[], now = Date.now(), oldestFirst = false): [string, T[]][] {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   const today = start.getTime();
@@ -265,7 +265,7 @@ export function groupSessions(W: Words, list: SessionRow[], now = Date.now(), ol
     [G.lastWeek, (ms) => ms >= today - 7 * day && ms < today - day],
     [G.older, (ms) => ms < today - 7 * day],
   ];
-  const groups = buckets.map(([label, test]) => [label, list.filter((s) => test(s.updatedAt))] as [string, SessionRow[]]).filter(([, items]) => items.length > 0);
+  const groups = buckets.map(([label, test]) => [label, list.filter((s) => test(s.updatedAt))] as [string, T[]]).filter(([, items]) => items.length > 0);
   return oldestFirst ? groups.reverse() : groups;
 }
 

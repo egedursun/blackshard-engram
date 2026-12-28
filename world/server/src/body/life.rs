@@ -2695,6 +2695,10 @@ mod spa_center;
 mod pace_follows_walk;
 
 #[cfg(test)]
+#[path = "life_robot_pace.rs"]
+mod robots_keep_the_engrams_pace;
+
+#[cfg(test)]
 #[path = "life_frozen.rs"]
 mod frozen;
 

@@ -21,6 +21,7 @@ function messagesFor(lang: Lang) {
       computerLive: { actions: tools.actions },
       artifacts: ui.artifacts,
     },
+    archive: ui.archive,
     format: { justNow: ui.sessions.justNow, secondsAgo: ui.sessions.secondsAgo, minutesAgo: ui.sessions.minutesAgo, hoursAgo: ui.sessions.hoursAgo },
   };
 }

@@ -169,6 +169,8 @@ pub struct Incoming {
     pub offer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<String>,
+    #[serde(default)]
+    pub sent_by: SentBy,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -306,6 +308,17 @@ mod tests {
         }
         let older: Older = serde_json::from_value(wire).unwrap();
         assert_eq!((older.id.len(), older.bytes), (32, 5), "an older server ignores the field");
+    }
+
+    #[test]
+    fn an_incoming_message_says_who_sent_it_and_an_older_server_reads_as_a_person() {
+        let incoming = Incoming { id: "a".repeat(32), conversation: "b".repeat(32), from: "c".repeat(32), from_key: "d".repeat(64), name: "Deniz".into(), photo: None, specters: vec!["expert".into()], price_micro: 0, bytes: 5, parts: 1, queued_at: 1, started: false, offer: None, follows: None, sent_by: SentBy::Agent };
+        let wire = serde_json::to_value(&incoming).unwrap();
+        assert_eq!(wire["sent_by"], serde_json::json!("agent"));
+        assert_eq!(serde_json::from_value::<Incoming>(wire.clone()).unwrap(), incoming);
+        let mut older = wire;
+        older.as_object_mut().unwrap().remove("sent_by");
+        assert_eq!(serde_json::from_value::<Incoming>(older).unwrap().sent_by, SentBy::Human, "a server that does not say reads as a person");
     }
 
     #[test]

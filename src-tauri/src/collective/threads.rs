@@ -73,6 +73,24 @@ pub fn agent_threads(conn: &Connection, session: &str) -> AppResult<Vec<Thread>>
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+pub fn set_sent_by(conn: &Connection, session: &str, sent_by: collective_protocol::conversations::SentBy) -> AppResult<()> {
+    if sent_by != collective_protocol::conversations::SentBy::Agent {
+        return Ok(());
+    }
+    conn.execute("UPDATE collective_threads SET sent_by = 'agent' WHERE session_id = ?1 AND direction = 'in' AND kind = 'in' AND sent_by IS NULL", params![session])?;
+    Ok(())
+}
+
+pub fn agent_sent_threads(conn: &Connection) -> AppResult<Vec<Thread>> {
+    let mut stmt = conn.prepare(&format!("{THREAD} WHERE direction = 'in' AND kind = 'in' AND room IS NULL AND sent_by = 'agent' ORDER BY created_at DESC"))?;
+    let rows = stmt.query_map([], thread_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn agent_sent_thread(conn: &Connection, session: &str) -> AppResult<Option<Thread>> {
+    Ok(conn.query_row(&format!("{THREAD} WHERE session_id = ?1 AND direction = 'in' AND kind = 'in' AND room IS NULL AND sent_by = 'agent'"), params![session], thread_row).optional()?)
+}
+
 pub fn clone_threads_with(conn: &Connection, peer: &str) -> AppResult<Vec<Thread>> {
     let mut stmt = conn.prepare(&format!("{THREAD} WHERE direction = 'out' AND kind = 'a2a' AND room IS NULL AND peer = ?1 ORDER BY created_at DESC"))?;
     let rows = stmt.query_map(params![peer], thread_row)?;

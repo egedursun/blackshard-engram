@@ -4,6 +4,11 @@ export type Lang = "tr" | "en";
 
 export const STRINGS = {
   conversations: { tr: "Sohbetler", en: "Conversations" },
+  tabsLabel: { tr: "Sohbet türü", en: "Chat type" },
+  tabOwn: { tr: "Kendi", en: "Mine" },
+  tabIn: { tr: "Gelen", en: "Incoming" },
+  tabHintOwn: { tr: "Kendi sohbetlerin", en: "Your own chats" },
+  tabHintIn: { tr: "Specter'larına gelen konuşmalar; salt okunur", en: "Conversations with your Specters; read-only" },
   conversation: { tr: "Sohbet", en: "Conversation" },
   search: { tr: "Sohbetlerde ara", en: "Search conversations" },
   searchShort: { tr: "Ara", en: "Search" },
