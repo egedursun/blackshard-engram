@@ -16,6 +16,9 @@ pub const PROGRESS_EVENT: &str = "music://progress";
 pub const MODEL: &str = "ace-step-1.5";
 pub const REVISION: &str = "4dd08792cb0b1ac5f35a3094a7e3667e57a9537a";
 pub const RECOMMENDED_MEMORY: u64 = 24 * 1024 * 1024 * 1024;
+pub const MAX_LINES: usize = 400;
+pub const MAX_LINE_CHARS: usize = 300;
+const LINE_SLACK_MS: i64 = 1_000;
 const CPU_RUNTIME_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const CUDA_RUNTIME_BYTES: u64 = 7 * 1024 * 1024 * 1024;
 
@@ -474,6 +477,33 @@ pub struct Composed {
     pub keyscale: Option<String>,
     pub timesignature: Option<String>,
     pub bytes: i64,
+    pub lines: Vec<LyricLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricLine {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+}
+
+pub fn lines_of(reply: &Value, duration_ms: i64) -> Vec<LyricLine> {
+    let Some(items) = reply.get("lines").and_then(Value::as_array) else { return Vec::new() };
+    if items.len() > MAX_LINES {
+        return Vec::new();
+    }
+    let mut out: Vec<LyricLine> = Vec::with_capacity(items.len());
+    for item in items {
+        let text = item.get("text").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+        let (Some(start), Some(end)) = (item.get("start_ms").and_then(Value::as_i64), item.get("end_ms").and_then(Value::as_i64)) else { return Vec::new() };
+        let tag = text.starts_with('[') && text.ends_with(']');
+        if text.is_empty() || tag || start < 0 || end < start || start > duration_ms || end > duration_ms + LINE_SLACK_MS || out.last().is_some_and(|l| start < l.start_ms) {
+            return Vec::new();
+        }
+        out.push(LyricLine { start_ms: start, end_ms: end.min(duration_ms), text: text.chars().take(MAX_LINE_CHARS).collect() });
+    }
+    out
 }
 
 pub struct Request<'a> {
@@ -521,8 +551,10 @@ pub fn compose<R: Runtime>(app: &AppHandle<R>, profile: &str, engine: &Engine, m
     }
     let word = |k: &str| reply.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
     let seconds = reply.get("seconds").and_then(Value::as_f64).unwrap_or(0.0);
+    let duration_ms = (seconds * 1000.0).round().max(1.0) as i64;
     Ok(Composed {
-        duration_ms: (seconds * 1000.0).round().max(1.0) as i64,
+        duration_ms,
+        lines: if request.lyrics.is_some() { lines_of(&reply, duration_ms) } else { Vec::new() },
         bpm: reply.get("bpm").and_then(Value::as_i64).filter(|b| *b > 0),
         keyscale: word("keyscale"),
         timesignature: word("timesignature"),
@@ -562,6 +594,34 @@ mod tests {
         assert_eq!(names.len(), ASSETS.len(), "partial downloads would collide");
         assert!(expected_bytes() > 10_000_000_000);
     }
+
+    #[test]
+    fn sung_lines_are_kept_only_when_every_line_is_timed_in_order_inside_the_song() {
+        let line = |a: i64, b: i64, t: &str| json!({ "start_ms": a, "end_ms": b, "text": t });
+        let good = json!({ "lines": [line(0, 2_000, " Deniz "), line(2_000, 5_000, "kenarında"), line(9_000, 10_400, "yaz")] });
+        assert_eq!(
+            lines_of(&good, 10_000),
+            vec![LyricLine { start_ms: 0, end_ms: 2_000, text: "Deniz".into() }, LyricLine { start_ms: 2_000, end_ms: 5_000, text: "kenarında".into() }, LyricLine { start_ms: 9_000, end_ms: 10_000, text: "yaz".into() }],
+            "a last line a little past the end is held to the song's length"
+        );
+        for bad in [
+            json!({ "lines": [line(3_000, 4_000, "b"), line(1_000, 2_000, "a")] }),
+            json!({ "lines": [line(1_000, 500, "a")] }),
+            json!({ "lines": [line(-1, 500, "a")] }),
+            json!({ "lines": [line(0, 500, "  ")] }),
+            json!({ "lines": [line(0, 500, "[Chorus]")] }),
+            json!({ "lines": [line(0, 12_000, "a")] }),
+            json!({ "lines": [{ "start_ms": 0, "text": "a" }] }),
+            json!({ "lines": "[00:01.00]a" }),
+            json!({}),
+        ] {
+            assert!(lines_of(&bad, 10_000).is_empty(), "{bad}");
+        }
+        let many: Vec<Value> = (0..=MAX_LINES as i64).map(|i| line(i, i, "a")).collect();
+        assert!(lines_of(&json!({ "lines": many }), 10_000).is_empty());
+        let long = "a".repeat(MAX_LINE_CHARS + 50);
+        assert_eq!(lines_of(&json!({ "lines": [line(0, 1, &long)] }), 10).first().map(|l| l.text.chars().count()), Some(MAX_LINE_CHARS));
+    }
 }
 
 #[cfg(test)]
@@ -583,7 +643,8 @@ for line in sys.stdin:
         print(json.dumps({'event': 'error', 'id': rid, 'kind': 'runtime', 'message': 'decoder failed\nstack'}), flush=True)
         continue
     open(r['output'], 'wb').write(b'RIFF' + b'0' * 40)
-    print(json.dumps({'event': 'done', 'id': rid, 'seconds': 31.25 if r['instrumental'] else 12.0, 'bpm': r['bpm'] or 0, 'keyscale': ' C major ', 'timesignature': ''}), flush=True)
+    lines = [] if r['instrumental'] else [{'start_ms': 1500, 'end_ms': 4200, 'text': ' la la '}]
+    print(json.dumps({'event': 'done', 'id': rid, 'seconds': 31.25 if r['instrumental'] else 12.0, 'bpm': r['bpm'] or 0, 'keyscale': ' C major ', 'timesignature': '', 'lines': lines}), flush=True)
 "#;
 
     mod integration {
@@ -612,6 +673,8 @@ for line in sys.stdin:
             assert_eq!((song.duration_ms, song.bpm, song.keyscale.as_deref(), song.timesignature.as_deref(), song.bytes), (31_250, Some(120), Some("C major"), None, 44));
             let sung = compose(&handle, "profil", &engine, models.path(), "j", &request("pop", Some("la la"), None)).unwrap();
             assert_eq!((sung.duration_ms, sung.bpm), (12_000, None), "a zero tempo is unknown");
+            assert_eq!(sung.lines, vec![LyricLine { start_ms: 1500, end_ms: 4200, text: "la la".into() }], "the sung lines come back with their times");
+            assert!(song.lines.is_empty(), "an instrumental has no lines");
             assert!(matches!(compose(&handle, "profil", &engine, models.path(), "j", &request("bad", None, None)), Err(AppError::Validation(m)) if m == crate::t!("core.music.bad_request", detail = "no style")));
             let Err(AppError::Model(message)) = compose(&handle, "profil", &engine, models.path(), "j", &request("broken", None, None)) else { panic!("an engine failure is a model error") };
             assert!(message.contains("decoder failed") && !message.contains("stack"));

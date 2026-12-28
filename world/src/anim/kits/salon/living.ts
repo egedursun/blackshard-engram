@@ -108,7 +108,7 @@ function onDeck(s: Spot, f: Frame, t: number): Frame {
   return f;
 }
 
-function musicDance(f: Frame, t: number): Frame {
+export function musicDance(f: Frame, t: number): Frame {
   const M = MUSIC;
   const beat = (t / M.beat) * Math.PI * 2;
   const sway = Math.sin(beat / 2);

@@ -449,6 +449,106 @@ impl Stage {
         })));
     }
 
+    pub(crate) fn listeners_out(&mut self, act: &super::life::Act, now: i64, hold: bool, out: &mut Out) {
+        if !hold || !self.life.listeners.is_empty() {
+            return;
+        }
+        use crate::rules::karaoke::{BOOTH, LISTENERS_MAX, LISTENER_PERMILLE, LISTENER_PREFIX};
+        let mut rng = crate::life::Seeded::slot(self.rules.life_seed ^ (act.id as u64).rotate_left(23), self.life.world, now);
+        for (n, seat) in crate::life::copies(BOOTH).into_iter().take(LISTENERS_MAX).enumerate() {
+            if rng.below(1000) as u64 >= LISTENER_PERMILLE {
+                continue;
+            }
+            let Some(d) = self.idle_dock(now) else { break };
+            let aid = format!("{ROBOT_PREFIX}{LISTENER_PREFIX}{}-{n}", act.id);
+            if self.actors.contains_key(&aid) {
+                continue;
+            }
+            let to = point(seat.stand);
+            let start = now.max(self.docks[d].free_at).max(self.stagger_at(hold));
+            let leave = self.dock_exit(&aid, d, false, start, None, None, hold, out);
+            let path = self.route(self.docks[d].out, to);
+            let ready = self.walk(&aid, path, leave.leave, out);
+            self.tell_dock(d, now, out);
+            self.life.listeners.push((
+                aid,
+                super::life::Partner {
+                    seat,
+                    stand: to,
+                    ready,
+                    anim: crate::rules::karaoke::ROBOT_MOVE,
+                },
+            ));
+        }
+    }
+
+    pub(crate) fn listeners_play(&mut self, at: i64, end: i64, out: &mut Out) {
+        let anim = crate::rules::karaoke::ROBOT_MOVE;
+        let exit_ms = self.scaled(anims::timing(anim).exit_ms);
+        for (aid, p) in self.life.listeners.clone() {
+            let start = at.max(p.ready);
+            if start >= end {
+                continue;
+            }
+            let Some(a) = self.actors.get_mut(&aid) else { continue };
+            a.at = p.stand;
+            a.facing = super::heading_of(p.stand, point(p.seat.pose_look)).or(a.facing);
+            let old = a.playing.replace(super::Playing {
+                id: anim.to_string(),
+                call_id: None,
+                job: None,
+                copy: None,
+                seat: Some(p.seat.id.as_str()),
+                item: None,
+                start,
+                first_end: end,
+                exit_ms,
+                ended: false,
+                ended_at: None,
+                failed: false,
+                tool: false,
+                told: false,
+                tv: None,
+                book: None,
+                board: None,
+                dress: None,
+                track: None,
+            });
+            if let Some(old) = old {
+                out.events.push(ServerEvent::AnimationStop(AnimationStop {
+                    actor: aid.clone(),
+                    animation: old.id,
+                    at: start,
+                    cut: false,
+                }));
+            }
+            out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
+                actor: aid,
+                animation: anim.to_string(),
+                item: Some(p.seat.id.clone()),
+                start,
+                first_cycle_ms: end - start,
+                people: None,
+                lit: None,
+                tv: None,
+                book: None,
+                board: None,
+                dress: None,
+                track: None,
+            })));
+        }
+    }
+
+    pub(crate) fn listeners_home(&mut self, now: i64, cut: bool, out: &mut Out) {
+        let visible = self.life.seen;
+        for (aid, _) in std::mem::take(&mut self.life.listeners) {
+            if cut {
+                self.end_play(&aid, true, now, out);
+            }
+            self.robot_home(&aid, false, visible, now, out);
+        }
+    }
+
     pub(crate) fn opponent_home(&mut self, now: i64, out: &mut Out) {
         self.life.partner = None;
         let Some(aid) = self.life.opponent.take() else { return };

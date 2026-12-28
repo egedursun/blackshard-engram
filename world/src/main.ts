@@ -33,6 +33,9 @@ import { BRAND, qualityFrom } from "./scene/theme";
 import { detectQuality } from "./scene/gpu";
 import { demoLabel } from "./hud";
 import { demoScript } from "./anim/demo";
+import { KaraokePlayer } from "./karaoke/player";
+import { DEMO_SONG } from "./karaoke/demo";
+import { setKaraoke } from "./karaoke/now";
 import { FEED } from "./anim/feed";
 import { parseView, type Focus } from "./view";
 import { buildWorld } from "./world";
@@ -297,6 +300,16 @@ if (live || choresFixed) {
 }
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
+if (live) {
+  const singing = new KaraokePlayer(null, () => new Audio());
+  bus.on((batch) => {
+    for (const env of batch) {
+      const e = env.event;
+      if (e.type === "activity_state") singing.activity(e);
+      else if (e.type === "snapshot") singing.snapshot(e.activity);
+    }
+  });
+} else if (opts.demo?.anim === "karaoke") setKaraoke(DEMO_SONG);
 let gardenView: GreenhouseView | null = null;
 let gardenShow: (() => void) | null = null;
 bus.on((batch) => {

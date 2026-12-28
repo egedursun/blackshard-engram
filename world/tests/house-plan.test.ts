@@ -251,9 +251,32 @@ describe("house plan: a corridor between every two rooms", () => {
     }
   });
 
+  it("splits the karaoke room into a square hall and a lobby, furnishes both with no bare floor wider than 3 x 3 m and keeps the way from the door through the arch to the stage clear", () => {
+    const r = house.rooms.karaoke;
+    const box: Box = [r.x, r.y, r.x + r.w, r.y + r.h];
+    const inner = walls.filter((w) => w[0] >= box[0] - EPS && w[2] <= box[2] + EPS && w[1] > box[1] + 1 && w[3] < box[3] - 1);
+    expect(inner).toHaveLength(2);
+    const [y0, y1] = [inner[0][1], inner[0][3]];
+    expect(inner.every((w) => w[1] === y0 && w[3] === y1)).toBe(true);
+    const arch = Math.max(...inner.map((w) => w[0])) - Math.min(...inner.map((w) => w[2]));
+    expect(arch).toBeGreaterThanOrEqual(1.6);
+    const lobby: Box = [box[0], box[1], box[2], y0];
+    const hall: Box = [box[0], y1, box[2], box[3]];
+    expect(ratio(hall)).toBeLessThanOrEqual(1.1);
+    for (const b of [lobby, hall]) expect(largestEmptySquare(b)).toBeLessThanOrEqual(BARE + EPS);
+    expect(house.doors.filter((d) => d.room === "karaoke").map((d) => d.side)).toEqual(["sol"]);
+    const stage = house.items.find((i) => i.item === "karaoke_stage")!;
+    expect(stage.box[1] >= hall[1] && stage.box[3] <= hall[3]).toBe(true);
+    const front: Box = [stage.box[2], stage.stand[1] - 0.6, stage.stand[0] + 0.3, stage.stand[1] + 0.6];
+    expect(things.filter((t) => strict(t.box, front)).map((t) => t.id)).toEqual([]);
+    const gap: Box = [Math.min(...inner.map((w) => w[2])), y0 - DOOR_IN, Math.max(...inner.map((w) => w[0])), y1 + DOOR_IN];
+    expect(things.filter((t) => strict(t.box, gap)).map((t) => t.id)).toEqual([]);
+    expect(house.items.filter((i) => i.room === "karaoke").map((i) => i.item).sort()).toEqual(["bar_counter", "jukebox", "karaoke_booth", "karaoke_booth", "karaoke_stage"]);
+  });
+
   it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {
     expect(spaces.filter((s) => house.spaces[s.id].kind === "court")).toHaveLength(1);
-    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(2);
+    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(1);
     for (const s of spaces) expect(largestEmptySquare(s.box), s.id).toBeLessThanOrEqual(BARE + EPS);
   });
 });

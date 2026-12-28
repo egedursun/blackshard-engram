@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 212 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 214 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1016,6 +1016,7 @@ The app ships 212 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/step-wood-2 | Footstep on a wooden plank floor | footsteps | Footsteps Wood Creaky Slippers | Artem_Zaitsev | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Artem_Zaitsev/sounds/835154/) |
 | sfx/step-wood-3 | Footstep on a wooden plank floor | footsteps | Footsteps Wood Creaky Slippers | Artem_Zaitsev | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Artem_Zaitsev/sounds/835154/) |
 | sfx/step-wood-4 | Footstep on a wooden plank floor | footsteps | Footsteps Wood Creaky Slippers | Artem_Zaitsev | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Artem_Zaitsev/sounds/835154/) |
+| sfx/applause-small | A few people clapping briefly | life | Claps Few People | Wakerone | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Wakerone/sounds/417554/) |
 | sfx-games/arrow-hit | Arrow hitting a target | life | arrow_.hits_target.wav | cyoung510 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/cyoung510/sounds/521242/) |
 | sfx/arrow-hit | Arrow hitting a target | life | arrow_.hits_target.wav | cyoung510 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/cyoung510/sounds/521242/) |
 | sfx-games/arrow-nock | Arrow nock clicking onto a bowstring | life | CompoundBow_CloseTarget.wav | MHockett | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/MHockett/sounds/249160/) |
@@ -1085,6 +1086,7 @@ The app ships 212 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/magnet | Magnet snapping onto a metal board | life | Magnet on refrigerator.wav | SpliceSound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/SpliceSound/sounds/260129/) |
 | sfx/makeup-brush | Soft makeup brush stroke on skin | life | Makeup brush skin.m4a | tea333 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/tea333/sounds/575858/) |
 | sfx/marker | Marker writing on a whiteboard | life | Writing on whiteboard | giddster | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/giddster/sounds/360484/) |
+| sfx/mic-stand | Microphone lifted from a mic stand clip, a short handling clunk | life | fumbling with microphone | bowlingballout | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/bowlingballout/sounds/842525/) |
 | sfx/muddle | Pestle pressing in a mortar, soft thumps | life | Thai_MorTar_Pestle.wav | werapol | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/werapol/sounds/337619/) |
 | sfx/nail-clip | Nail clipper cutting a nail, single click | life | cutting nail | sangtao | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/sangtao/sounds/189676/) |
 | sfx/page-turn-1 | Book page turned | life | Page turns and book close/open | exterminat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/exterminat/sounds/164806/) |

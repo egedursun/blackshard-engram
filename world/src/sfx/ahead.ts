@@ -30,9 +30,10 @@ type Kits = {
   gameLoop?: () => number;
   laneCues?: (s: Pick<Spot, "id">, st: ItemFx) => { rolling: boolean; fallen: number; big: boolean; sweep: boolean } | null;
   rangeCues?: (st: ItemFx) => { draw: number; loose: number; hit: number; nock: number; archer: { x: number; z: number }; target: { x: number; z: number } } | null;
+  singHeld?: (phase: ItemFx["phase"], t: number, cut: boolean, stopped: ItemFx["stopped"]) => number;
 };
 
-const found = import.meta.glob(["../anim/kits/bar/moves.ts", "../anim/kits/bar/common.ts", "../items/drinks.ts", "../anim/kits/music/score.ts", "../anim/kits/gameroom/darts-game.ts", "../anim/kits/gameroom/pool-game.ts", "../anim/kits/gameroom/pool.ts", "../anim/kits/bowling/fx.ts", "../anim/kits/archery/fx.ts"], { eager: true }) as Record<string, Kits>;
+const found = import.meta.glob(["../anim/kits/bar/moves.ts", "../anim/kits/bar/common.ts", "../items/drinks.ts", "../anim/kits/music/score.ts", "../anim/kits/gameroom/darts-game.ts", "../anim/kits/gameroom/pool-game.ts", "../anim/kits/gameroom/pool.ts", "../anim/kits/bowling/fx.ts", "../anim/kits/archery/fx.ts", "../anim/kits/karaoke/moves.ts"], { eager: true }) as Record<string, Kits>;
 
 const kits: Kits = Object.assign({}, ...Object.values(found));
 
@@ -251,6 +252,18 @@ const bowling: Watcher = (s, fx, past) => {
   return { read, hits };
 };
 
+const mic: Watcher = (_s, fx, past) => {
+  const read = [[fx.phase === "idle" ? 0 : kits.singHeld!(fx.phase, fx.t, fx.cut, fx.stopped)]];
+  const prev = past[0]?.[0];
+  return { read, hits: prev && prev[0] !== read[0][0] ? [WATCH.micStand] : [] };
+};
+
+const applause: Watcher = (_s, fx, past) => {
+  const read = [[fx.phase === "exit" && !fx.cut ? 1 : 0]];
+  const prev = past[0]?.[0];
+  return { read, hits: prev && prev[0] === 0 && read[0][0] === 1 ? [WATCH.applause] : [] };
+};
+
 const archery: Watcher = (_s, fx, past) => {
   const c = kits.rangeCues!(fx);
   if (!c) return { read: [], hits: [] };
@@ -270,6 +283,8 @@ export function watcherFor(move: string | null): Watcher | null {
   if (move === "archery_game" && kits.rangeCues) return archery;
   if (move === "darts_game" && kits.gameDarts) return darts;
   if (move === "bowling_game" && kits.laneCues) return bowling;
+  if (move === "karaoke" && kits.singHeld) return mic;
+  if (move === "karaoke.robot") return applause;
   if (move === "pool_game" && kits.tableFor && kits.poolPlan && kits.demoPool && kits.contactsBetween && kits.gameLoop) return pool;
   return null;
 }

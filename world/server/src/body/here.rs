@@ -92,6 +92,19 @@ impl Stage {
         })
     }
 
+    fn singing(&self) -> Option<crate::here::Singing> {
+        let act = self.life.running.as_ref().filter(|a| matches!(a.phase, Phase::Running { .. }))?;
+        let sung = self.sung_of(act)?;
+        let listeners = self
+            .life
+            .listeners
+            .iter()
+            .filter_map(|(aid, _)| self.actors.get(aid))
+            .filter(|a| a.playing.as_ref().is_some_and(|p| p.seat.is_some()))
+            .count();
+        Some(crate::here::Singing { sung, listeners })
+    }
+
     pub(crate) fn seen(&self, now: i64) -> Seen {
         let mut robots: Vec<(&String, Robot)> = self
             .actors
@@ -139,6 +152,9 @@ impl Stage {
                 (None, None) if a.kind.name == crate::life::MUSIC && a.copy.is_some_and(|c| c.item == crate::rules::music::RECORD) => {
                     Doing::Life(crate::rules::music::RECORD_MOVE)
                 }
+                (None, None) if a.kind.name == crate::life::MUSIC && a.copy.is_some_and(|c| c.item == crate::rules::karaoke::JUKEBOX) => {
+                    Doing::Life(crate::rules::music::JUKEBOX_MOVE)
+                }
                 (None, None) => Doing::Life(a.kind.name),
             };
             (doing, act_item)
@@ -163,6 +179,7 @@ impl Stage {
             garden_at: self.lnow(now),
             screenings: self.life.screenings.clone(),
             showing: self.showing(),
+            singing: self.singing(),
             chores: Vec::new(),
             fleet: self.fleet(),
             waiting: self.waiting(),
@@ -184,6 +201,7 @@ pub fn asleep(now: i64) -> Seen {
         garden_at: 0,
         screenings: Vec::new(),
         showing: None,
+        singing: None,
         chores: Vec::new(),
         fleet: docked(),
         waiting: Waiting::default(),

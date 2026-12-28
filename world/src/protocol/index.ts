@@ -110,6 +110,8 @@ export type { HopView } from "./HopView";
 export type { ItemState } from "./ItemState";
 export type { JobKind } from "./JobKind";
 export type { JobView } from "./JobView";
+export type { KaraokeLine } from "./KaraokeLine";
+export type { KaraokeView } from "./KaraokeView";
 export type { Lang } from "./Lang";
 export type { Language } from "./Language";
 export type { LastArrow } from "./LastArrow";

@@ -34,7 +34,7 @@ export const PARTITIONS: Record<string, "wall" | "glass"> = {
   "cam bolme": "glass",
 };
 
-export const WALK_IN = new Set(["robot_bay", "jump_rope"]);
+export const WALK_IN = new Set(["robot_bay", "jump_rope", "dance_mark"]);
 
 export function itemSpec(kind: string): ModelSpec {
   const s = ITEM_MODELS[kind];
