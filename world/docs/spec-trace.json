@@ -13164,7 +13164,7 @@
    "vitest": [
     "tests/ui/status.test.tsx::shows robots at work as one chip and the needs as meters that open with their sentences",
     "tests/presence.test.ts::follows the agent, robots, approvals and needs from the server's events",
-    "tests/ui/status.test.tsx::never shows an id for any tool or activity"
+    "tests/ui/status.test.tsx::never shows an id for any tool or activity, unless the id is a reviewed everyday word used as a whole word in a full phrase"
    ],
    "status": "OK",
    "decision": "On 2026-12-24 the owner asked for the needs to be visualised on the live screen: \"ihtiyaçlar gerekiyorsa onlar görselleştirilecek o aktif animasyonlu ekran düzgün kullanılacak\". The status card's need meters stand; spec 15's sentence stays as written."
