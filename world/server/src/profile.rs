@@ -15,7 +15,9 @@ use crate::app::{lock, App};
 use crate::db::now_ms;
 use crate::log::Field;
 use crate::protocol::{EngramView, Gender};
-use crate::rules::{ENGRAM_DIR, ENGRAM_ROUTE, MCP_PATH, PHOTO_MAX_BYTES, PROFILE_KEYS_MAX, PROFILE_PHOTO_URI, PROFILE_URI};
+use crate::rules::{
+    ENGRAM_DIR, ENGRAM_ROUTE, MCP_PATH, PHOTO_MAX_BYTES, PROFILE_KEYS_MAX, PROFILE_PHOTO_FULL_URI, PROFILE_PHOTO_URI, PROFILE_URI, SMALL_PHOTO_STAMP,
+};
 use crate::store::{self, Sql};
 use crate::text::Lang;
 
@@ -38,8 +40,14 @@ pub struct Photo {
 #[derive(Default)]
 pub struct Profiles {
     known: Mutex<HashMap<i64, Profile>>,
-    photos: Mutex<HashMap<i64, i64>>,
+    photos: Mutex<HashMap<i64, Kept>>,
     readers: Mutex<HashMap<(i64, String), Reader>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kept {
+    pub at: i64,
+    pub full: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -140,7 +148,7 @@ pub fn connection_of_world(conn: &Connection, world_id: i64) -> Sql<Option<i64>>
         .optional()
 }
 
-pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration, known_photo: Option<i64>) -> Option<(Profile, Option<Photo>)> {
+pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration, known_photo: Option<Kept>) -> Option<(Profile, Option<(Photo, bool)>)> {
     let reading = async {
         let mut config = StreamableHttpClientTransportConfig::with_uri(format!("{}{MCP_PATH}", base_url.trim_end_matches('/')));
         config.retry_config = Arc::new(NoResume);
@@ -159,12 +167,26 @@ pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Durat
         });
         let profile = profile.and_then(|text| parse(&text, now_ms()));
         let photo = match profile.as_ref().and_then(|p| p.photo_at) {
-            Some(at) if known_photo != Some(at) => client
-                .peer()
-                .read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))
-                .await
-                .ok()
-                .and_then(|r| photo_of(r.contents)),
+            Some(at) if known_photo.is_none_or(|k| k.at != at || !k.full) => {
+                let fresh = known_photo.is_none_or(|k| k.at != at);
+                let full = client
+                    .peer()
+                    .read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_FULL_URI))
+                    .await
+                    .ok()
+                    .and_then(|r| photo_of(r.contents));
+                match full {
+                    Some(photo) => Some((photo, true)),
+                    None if fresh => client
+                        .peer()
+                        .read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))
+                        .await
+                        .ok()
+                        .and_then(|r| photo_of(r.contents))
+                        .map(|photo| (photo, false)),
+                    None => None,
+                }
+            }
             _ => None,
         };
         let _ = client.cancel().await;
@@ -186,11 +208,11 @@ impl Profiles {
         lock(&self.known).insert(connection_id, profile);
     }
 
-    fn photo_at(&self, connection_id: i64) -> Option<i64> {
+    fn photo_at(&self, connection_id: i64) -> Option<Kept> {
         lock(&self.photos).get(&connection_id).copied()
     }
 
-    fn set_photo_at(&self, connection_id: i64, at: Option<i64>) {
+    fn set_photo_at(&self, connection_id: i64, at: Option<Kept>) {
         match at {
             Some(at) => lock(&self.photos).insert(connection_id, at),
             None => lock(&self.photos).remove(&connection_id),
@@ -295,7 +317,7 @@ impl App {
         std::fs::rename(&staging, &path)
     }
 
-    fn photo_stamp(&self, connection_id: i64) -> Option<i64> {
+    fn photo_stamp(&self, connection_id: i64) -> Option<String> {
         let path = self.photo_path(connection_id);
         let meta = std::fs::metadata(&path).ok()?;
         let changed = meta
@@ -304,7 +326,11 @@ impl App {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as i64)
             .unwrap_or(0);
-        Some(self.profiles.photo_at(connection_id).filter(|at| *at > 0).unwrap_or(changed))
+        Some(match self.profiles.photo_at(connection_id).filter(|k| k.at > 0) {
+            Some(Kept { at, full: true }) => at.to_string(),
+            Some(Kept { at, full: false }) => format!("{at}{SMALL_PHOTO_STAMP}"),
+            None => changed.to_string(),
+        })
     }
 
     pub fn engram_view(&self, connection_id: i64) -> Option<EngramView> {
@@ -364,8 +390,8 @@ impl App {
                 let _ = std::fs::remove_file(self.photo_path(connection_id));
                 self.profiles.set_photo_at(connection_id, None);
             }
-            (Some(at), Some(photo)) => match self.keep_photo(connection_id, &photo) {
-                Ok(()) => self.profiles.set_photo_at(connection_id, Some(at)),
+            (Some(at), Some((photo, full))) => match self.keep_photo(connection_id, &photo) {
+                Ok(()) => self.profiles.set_photo_at(connection_id, Some(Kept { at, full })),
                 Err(_) => self.note("photo_unsaved", &[("connection", Field::Num(connection_id))]),
             },
             (Some(_), None) => {}
