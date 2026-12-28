@@ -67,7 +67,7 @@ pub const ROOMS: [Room; 26] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 135] = [
+pub const ITEMS: [(&str, &str, &str); 136] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -138,6 +138,7 @@ pub const ITEMS: [(&str, &str, &str); 135] = [
     ("pull_up_bar", "barfiks barı", "pull-up bar"),
     ("punch_bag", "kum torbası", "punching bag"),
     ("robot_bay", "robot yuvası", "robot bay"),
+    ("mop_dock", "paspas robotu yuvası", "mop robot dock"),
     ("robot_station", "robot istasyonu", "robot station"),
     ("samovar", "semaver", "samovar"),
     ("sand_stove", "kum ocağı", "hot-sand stove"),

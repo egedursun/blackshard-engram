@@ -37,6 +37,13 @@ export const CHORE_WORDS = {
   choreLeftHour: { tr: "1 saat sonra", en: "in 1 hour" },
   choreLeftHours: { tr: "{n} saat sonra", en: "in {n} hours" },
   choreLeftDays: { tr: "{n} gün sonra", en: "in {n} days" },
+  mopsTitle: { tr: "Paspas robotları", en: "Mop robots" },
+  mopsBusy: { tr: "{n}/{m} temizlikte", en: "{n} of {m} cleaning" },
+  mopName: { tr: "Paspas robotu {n}", en: "Mop robot {n}" },
+  mopCharging: { tr: "yuvasında şarj oluyor", en: "charging in its dock" },
+  mopReady: { tr: "yuvasında hazır", en: "ready in its dock" },
+  mopRound: { tr: "{rooms} · turda", en: "{rooms} · on its round" },
+  mopHeld: { tr: "ev kapalı, bekliyor", en: "waiting while the house is closed" },
 };
 
 export type ChoreWord = keyof typeof CHORE_WORDS;

@@ -819,9 +819,11 @@ impl App {
         let look = self.look_of(world);
         let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
+        crate::mops::warm();
         let quiet = open && self.is_quiet_now(world);
         self.with_stage(world, |st, out| {
             st.life.drones.quiet = quiet;
+            st.mops.set_quiet(quiet, now);
             st.life.bearded = bearded;
             st.life.look = Some(look);
             st.life.held = held;
@@ -840,6 +842,19 @@ impl App {
                 out,
             )
         });
+        let rounds = self.body.guard().get_mut(&world).map(|st| st.mops.take_rounds()).unwrap_or_default();
+        for r in rounds {
+            self.note(
+                "mop_round",
+                &[
+                    ("world", Field::Num(world)),
+                    ("robot", Field::Num(r.robot as i64 + 1)),
+                    ("tasks", Field::Num(r.tasks as i64)),
+                    ("quiet", Field::Num(i64::from(r.quiet))),
+                    ("rooms", Field::Word(r.rooms.first().copied().unwrap_or(""))),
+                ],
+            );
+        }
     }
 
     pub fn set_life_settings(self: &Arc<Self>, world: i64, settings: LifeSettings) -> Result<(), Code> {

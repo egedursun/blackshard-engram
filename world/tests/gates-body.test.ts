@@ -90,6 +90,7 @@ describe("rooms and their items (spec 16.1)", () => {
       "console",
       "gallery",
       "garden_bench",
+      "mop_dock",
       "planet_model",
       "planter",
       "sculpture",
