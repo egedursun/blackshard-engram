@@ -1468,7 +1468,6 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
     pub fn body_tool(
         self: &Arc<Self>,
         world: i64,
