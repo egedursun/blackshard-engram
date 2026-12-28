@@ -8,6 +8,7 @@ const DANCE_MARK =
   "A dance mark is a square of tape on the parquet in front of the studio mirror, the same seen from every side; the dancer stands on it facing the mirror, because the moves are danced to the mirror and the mirror shows the dancer's face and front to the camera, while a dancer turned toward the camera would turn away from the mirror the room is built around.";
 
 export const SURFACE_EXCEPTIONS: Record<string, string> = {
+  studio_stove_1: "The cooking studio's stove sits in the cook line in the middle of the room and is worked on its top, which the camera sees from above; the cook stands on the north side of the line facing south toward the camera, so the face, both hands, the pan or pot and the food all read toward the camera, while a stove turned toward the camera would put the cook's back to it and the line between the cook and the food.",
   dance_mark_1: DANCE_MARK,
   dance_mark_2: DANCE_MARK,
   ironing_board_1: "The ironing board stands in the laundry corner against the bedroom's south wall, between the nightstand and the cryo pod, and is worked on its top, which the camera sees from above; the character irons and folds from the north side facing the camera, with the right hand on the iron, while the south side would put the board against the wall.",

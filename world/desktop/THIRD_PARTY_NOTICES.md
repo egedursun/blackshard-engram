@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 214 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 219 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1047,6 +1047,7 @@ The app ships 214 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/chess-piece | Wooden chess piece placed | life | chess pieces.wav | simone_ds | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/simone_ds/sounds/366065/) |
 | sfx/chew-crunch | Crunchy chewing (apple), for crisp food | life | apple-biting-chewing.aif | alienistcog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/alienistcog/sounds/124390/) |
 | sfx/chew-soft | Soft chewing (pasta), for soft food | life | MASTIGANDO MACARRÃO | JulioUrbano | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/JulioUrbano/sounds/429515/) |
+| sfx/chop | A knife chopping vegetables on a wooden board, a quick run of cuts | life | cutting peppers chopping board knife | spanrucker | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/spanrucker/sounds/272220/) |
 | sfx/cloth | Clothes / fabric rustle | life | cloth1.ogg | Kenney (kenney.nl) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://kenney.nl/assets/rpg-audio) |
 | sfx/cloth-wipe | Cloth wipe across a surface | life | wipe and scrub.wav | polyn | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/polyn/sounds/540972/) |
 | sfx/comb | Brush pulled through hair | life | hair brush | sangtao | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/sangtao/sounds/189677/) |
@@ -1070,6 +1071,7 @@ The app ships 214 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/foosball-spin | Foosball rods turning and sliding | life | sound 3 - table football.wav | musicboy9000 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/musicboy9000/sounds/232835/) |
 | sfx/fridge-close | Fridge door closing | life | Fridge door1.wav | babuhr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/babuhr/sounds/513340/) |
 | sfx/fridge-open | Fridge door opening | life | Fridge door1.wav | babuhr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/babuhr/sounds/513340/) |
+| sfx/fryer | A deep fryer basket bubbling in hot oil | life | deep-fryer_sizzle.wav | Audeption | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Audeption/sounds/455653/) |
 | sfx/game-draw | Draw result: neutral, resolved marimba chime, G5 then C5 with C6 | life | Marimba_hit_Outrigger_G4_loud_01.wav + Marimba_hit_Outrigger_C4_loud_01.wav + Marimba_hit_Outrigger_C6_loud_01.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/game-loss | Loss: gentle descending harp notes C5 A4 F4, resolving on the tonic | life | KSHarp_C5_mf.wav + KSHarp_A4_mf.wav + KSHarp_F4_mf.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/game-win | Win: short rising harp arpeggio, F4 A4 C5 F6 (F major) | life | KSHarp_F4_mf.wav + KSHarp_A4_mf.wav + KSHarp_C5_mf.wav + KSHarp_F6_mf.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
@@ -1089,6 +1091,7 @@ The app ships 214 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/mic-stand | Microphone lifted from a mic stand clip, a short handling clunk | life | fumbling with microphone | bowlingballout | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/bowlingballout/sounds/842525/) |
 | sfx/muddle | Pestle pressing in a mortar, soft thumps | life | Thai_MorTar_Pestle.wav | werapol | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/werapol/sounds/337619/) |
 | sfx/nail-clip | Nail clipper cutting a nail, single click | life | cutting nail | sangtao | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/sangtao/sounds/189676/) |
+| sfx/oven-door | An oven door opened and closed | life | Oven door - open and close | bolkmar | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/bolkmar/sounds/503477/) |
 | sfx/page-turn-1 | Book page turned | life | Page turns and book close/open | exterminat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/exterminat/sounds/164806/) |
 | sfx/page-turn-2 | Book page turned | life | Page turns and book close/open | exterminat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/exterminat/sounds/164806/) |
 | sfx/page-turn-3 | Book page turned | life | Page turns and book close/open | exterminat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/exterminat/sounds/164806/) |
@@ -1116,6 +1119,7 @@ The app ships 214 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/sheets | Bed sheets / blanket rustle | life | Movement in bed, blanket.wav | vovere | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/vovere/sounds/388454/) |
 | sfx/singing-bowl | Small singing bowl struck once and ringing out | life | Small bowl.wav | airtaxi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/airtaxi/sounds/76888/) |
 | sfx/sip | A sip and swallow | life | Drink Sip and Swallow | OwlStorm | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/OwlStorm/sounds/320139/) |
+| sfx/sizzle | Food sizzling in a hot frying pan | life | SHORT-SIZZLE-FRY-PAN.wav | newagesoup | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/newagesoup/sounds/351406/) |
 | sfx/spoon-stir | Teaspoon stirring in a glass | life | Spoon Stirring Glass.WAV | Solar01 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Solar01/sounds/665189/) |
 | sfx/squeegee | Squeegee drawn down a window | life | Squeegee Window.WAV | 13GPanska_David_Koci | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/13GPanska_David_Koci/sounds/377854/) |
 | sfx/stone | Smooth stone set down on stone | life | chess_move_on_alabaster.wav | mh2o | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/mh2o/sounds/351518/) |
@@ -1124,6 +1128,7 @@ The app ships 214 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/trash-bag | Plastic garbage bag handled and tied | life | Tying Trash Bag.wav | MTJohnson | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/MTJohnson/sounds/444423/) |
 | sfx/wardrobe | Sliding wardrobe door | life | Wardrobe_Sliding_Door_open_close_Slow_metal_006.aif | tompallant | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/tompallant/sounds/208722/) |
 | sfx/weights | Barbell plates clank | life | Metal Dumbbell Workout – Reps, Plate Chatter & Handle Friction (192 kHz Foley) - 260216_004 | TSP-Talk | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/TSP-Talk/sounds/845523/) |
+| sfx/whisk | A whisk beating in a bowl | life | Beating Eggs.wav | touchysound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/touchysound/sounds/132474/) |
 | sfx/whittle | Knife whittling a piece of wood | life | R22-41-Whittle Wood with Knife.wav | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/craigsmith/sounds/481889/) |
 | sfx/wrapper | Snack wrapper crinkle | life | wrapper crinkle.mp3 | aerolus | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/aerolus/sounds/508268/) |
 | sfx/arcade-bleeps | Arcade game bleeps | machines | Arcade Bleep Sound | Kodack | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Kodack/sounds/258020/) |

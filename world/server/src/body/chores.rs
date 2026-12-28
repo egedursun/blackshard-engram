@@ -340,6 +340,7 @@ impl Stage {
                 board: None,
                 dress: None,
                 track: None,
+                dish: None,
             });
         }
         out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
@@ -355,6 +356,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            dish: None,
         })));
         end
     }

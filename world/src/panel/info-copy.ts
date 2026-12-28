@@ -161,7 +161,7 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "24", label: "oda, kütüphaneden spa merkezine" },
+      rooms: { value: "25", label: "oda, kütüphaneden spa merkezine" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
       pastimes: { value: "89", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
@@ -328,6 +328,7 @@ const tr: InfoCopy = {
       spa: "Güney sırasında, seranın doğusunda; duvarları ve kapısı hazır, içi sonra döşenecek",
       makine: "İkinci sıranın doğu ucunda, müzik odasının doğusunda; su geri dönüşüm tankları, oksijen arıtıcı, güvertedeki güneş panellerinden gelen gücü dağıtan pano ve akü bankası kendiliğinden çalışır, ışıkları ve göstergeleri canlıdır. Engram kontrol konsolunda göstergelere bakar ya da makinelerin arasında dolaşır; bakımı engram kendisi yapar ya da robota verir; geciken bakım göstergeleri biraz düşürür",
       dans: "İlk sıranın doğu ucunda, barın doğusunda; duvar boyu ayna, akçaağaç parke, duvarda ve ortada iki bale barı, ses sistemi, oturma bankı, tabureler, posterler, su ve havlu köşesi, esneme matları. Engram müzik sistemindeki şarkılarla aynanın karşısında serbest dans eder ya da barda ısınıp bir kombinasyon çalışır; şarkı stüdyonun ses sisteminden çalar, hareketler şarkının ölçülmüş temposuna uyar. Boştaki bir robot bankta oturup izleyebilir",
+      mutfak: "Dördüncü sıranın doğu ucunda, oyun odasının doğusunda; kare bir mutfak atölyesi ve köşesinde buzdolabı ve kiler raflarıyla küçük bir kiler. Ortadaki tezgâh dizisinde fritöz, evye, kesme tahtalı hazırlık tezgâhı ve ocak var; kuzey duvarında duvar fırını, açık raflar, tabak dolabı ve tava askısı, güneyde altı kişilik yemek masası, bistro masası, pencere minderi ve meyve tezgâhı. Engram bazen yemeğini sentezleyiciden almak yerine burada kendisi pişirir: menüdeki 42 yemekten birini sekiz yöntemden biriyle hazırlar, masada yer ve tabağı evyeye bırakır. Kirli tabak mutfak adasındaki yığına eklenir",
       karaoke: "Güney sırasının doğu ucunda, spa merkezinin doğusunda; kapıdan bir lobiye girilir: bar tezgahı, müzik kutusu, şarkı panosu ve şarkı defterleriyle bir kanepe. Kemerden geçince kare bir salon: perdeli küçük sahne, mikrofon sehpası, şarkı sözlerinin aktığı ekran, ışık kafesi, iki loca, yüksek masalar ve dönen ayna küp. Engram kendisi söylemek için bestelediği şarkılardan birini söyler, boştaki robotlar localardan dinleyip sonunda alkışlar",
       koridor: "Her iki odanın arasında bir koridor; satranç, galeri, iç bahçe, seyir koltuğu ve doğu ucundaki dinlenme köşeleri gibi mola yerleri",
     },
@@ -512,7 +513,7 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "24", label: "rooms, from the library to the spa center" },
+      rooms: { value: "25", label: "rooms, from the library to the spa center" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
       pastimes: { value: "89", label: "pastimes that touch no need" },
@@ -679,6 +680,7 @@ const en: InfoCopy = {
       spa: "In the south row, east of the greenhouse; walls and door ready, the fittings come later",
       makine: "At the east end of the second row, east of the music room; the water recycling tanks, the oxygen scrubber, the panel that shares out the power from the solar panels on deck and the battery bank run by themselves, with live lights and gauges. The engram reads the gauges at the control console or walks round the machines; the engram does the maintenance itself or hands it to a robot, and an overdue job pulls its gauge down a little",
       dans: "At the east end of the first row, east of the bar; a wall-length mirror, maple parquet, two ballet barres on the wall and in the middle, a sound system, a bench, stools, posters, a water and towel corner and stretching mats. The engram dances freely to songs from the music system in front of the mirror, or warms up at the barre and drills a combination; the song plays from the studio's sound system and the moves follow its measured tempo. An idle robot may sit on the bench and watch",
+      mutfak: "At the east end of the fourth row, east of the game room; a square cooking studio with a small walk-in pantry in its corner, holding the fridge and the pantry shelves. The cook line in the middle has a fryer, a sink, a prep counter with a cutting board and a stove; along the north wall stand a wall oven, open shelves, a dish cabinet and a pan rail, and to the south a dining table for six, a bistro table, a window bench and a produce stand. Now and then the engram cooks here instead of taking its meal from the synthesizer: it makes one of 42 dishes on the menu by one of eight methods, eats at the table and leaves the plate at the sink. The dirty plate joins the pile on the kitchen island",
       karaoke: "At the east end of the south row, east of the spa center; the door opens on a lobby with a bar counter, a jukebox, a song board and a settee with song books. Through the arch is a square hall: a small stage with a curtain, a microphone stand, a screen where the lyrics scroll, a lighting truss, two booths, high tables and a mirrored cube that turns. The engram sings one of the songs it composed to sing itself; idle robots listen from the booths and clap at the end",
       koridor: "A corridor between every two rooms, with places to pause such as chess, the gallery, the garden, the window seat and the lounge corners at the east end",
     },

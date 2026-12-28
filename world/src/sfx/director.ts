@@ -1,4 +1,5 @@
 import type { AudioEngine, Source } from "../audio/engine";
+import { COOK_CUES, cookCues } from "./cooking";
 import { hearingDistance, type Point } from "../audio/mix";
 import { REACH } from "../audio/rules";
 import { animations } from "../anim/animations";
@@ -40,7 +41,7 @@ export function variantCues(move: string): Cue[] | null {
 
 export function cuesFor(move: string | null, program?: string | null): Cue[] {
   if (!move) return [];
-  const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move);
+  const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move) ?? cookCues(move);
   const score = program && MOVE_CUES[move] && !move.includes(".") ? CINEMA_SCORE[program] : undefined;
   if (own && score) return [...own, ...score];
   if (own) return own;
@@ -54,7 +55,7 @@ export function timedMove(move: string): boolean {
 }
 
 export function cueSounds(): string[] {
-  const cues = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES), ...Object.values(AHEAD).map((a) => a.cues), ...Object.values(CINEMA_SCORE)].flat();
+  const cues = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES), ...Object.values(AHEAD).map((a) => a.cues), ...Object.values(CINEMA_SCORE), ...Object.values(COOK_CUES)].flat();
   const out = new Set<string>([...STEPS.wood, ...STEPS.tile, ...STEPS.carpet, ...STEPS.robot, ...ROBOT.servos, DOORS.open, DOORS.close, HOUSE_HUM.sound, OUTDOOR.air.sound]);
   for (const c of cues) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const b of [...Object.values(ITEM_BEDS), ...Object.values(ROOM_TONES), ...Object.values(OUTDOOR.parts)]) out.add(b.sound);

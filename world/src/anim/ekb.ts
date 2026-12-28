@@ -237,6 +237,8 @@ export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
 }
 
+export const COOK_MOVE_IDS = ["cook.pan", "cook.pot", "cook.oven", "cook.grill", "cook.dough", "cook.wrap", "cook.fry", "cook.prep"];
+
 export const EXTRA_IDS: EkbLine[] = [
   { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
   { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
@@ -249,6 +251,7 @@ export const EXTRA_IDS: EkbLine[] = [
   ...SNACKS.map((s): EkbLine => ({ id: moveId(s), group: "idle_time", item: s.item, section: "B.1" })),
   ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
+  ...COOK_MOVE_IDS.map((id): EkbLine => ({ id, group: "activity", item: "studio_stove", section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];

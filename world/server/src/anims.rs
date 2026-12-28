@@ -62,6 +62,8 @@ pub struct Anim {
     pub exit: Option<f64>,
     #[serde(default)]
     pub beats: Vec<Beat>,
+    #[serde(default)]
+    pub marks: Vec<f64>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

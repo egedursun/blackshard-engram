@@ -14,6 +14,7 @@ export type Entry = {
   exit?: number;
   held: string | null;
   stops?: string[];
+  marks?: number[];
   beats?: { id: string; at: number }[];
 };
 
@@ -33,6 +34,7 @@ export function entryOf(m: MoveDef): Entry {
   const { held: _drop, ...timed } = e;
   const out: Entry = { ...timed, held: m.held ?? _drop };
   if (m.stops?.length) out.stops = [...m.stops];
+  if (m.marks?.length) out.marks = m.marks.map(r);
   if (m.beats?.length) out.beats = m.beats.map((b) => ({ id: b.id, at: b.at }));
   return out;
 }

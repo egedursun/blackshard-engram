@@ -227,6 +227,7 @@ const IDLE_WALK_M: f64 = 25.0;
 const FAR_POOL: usize = 8;
 const HOOK_M: f64 = 0.9;
 const WINDOW_GAP_M: f64 = 1.0;
+const COOK_SALT: u64 = 0x636f_6f6b;
 
 #[derive(Clone, Copy)]
 pub struct Ask<'a> {
@@ -1091,6 +1092,7 @@ impl Stage {
 
     fn row(&self, act: &Act, status: LifeStatus, ended_at: Option<i64>, gained: Option<f64>, cut_by: Option<String>) -> LifeRow {
         let started_at = match act.phase {
+            Phase::Running { .. } if status == LifeStatus::Cut && ended_at.is_some_and(|at| self.mid_cook(act, at)) => None,
             Phase::Running { start, .. } => Some(start),
             _ => None,
         };
@@ -1290,6 +1292,28 @@ impl Stage {
         }
     }
 
+    pub(crate) fn cook_end(&self, act: &Act) -> Option<i64> {
+        let Phase::Running { start, .. } = act.phase else { return None };
+        if !crate::cooking::is_meal(act.kind.name) || !crate::cooking::studio_copy(act.copy) {
+            return None;
+        }
+        let m = crate::cooking::method(act.variant)?;
+        Some(start + self.scaled(crate::cooking::enter_ms(m)))
+    }
+
+    pub(crate) fn mid_cook(&self, act: &Act, at: i64) -> bool {
+        self.cook_end(act).is_some_and(|end| at < end)
+    }
+
+    fn cook_stop(&self, act: &Act, t: i64) -> Option<Point> {
+        let Phase::Running { start, .. } = act.phase else { return None };
+        self.cook_end(act)?;
+        let m = crate::cooking::method(act.variant)?;
+        let pace = self.rules.pace_permille.max(1) as i64;
+        let k = crate::cooking::stop_index(m, (t - start) * 1000 / pace);
+        act.stops.get(k.min(act.stops.len().saturating_sub(2))).copied()
+    }
+
     fn stop_at(act: &Act, t: i64) -> Point {
         match act.phase {
             Phase::Running { start, .. } if crate::dance::is_kind(act.kind.name) && !act.stops.is_empty() => {
@@ -1307,7 +1331,11 @@ impl Stage {
         if act.kind.name == KARAOKE && self.sung_of(&act).is_none() {
             return;
         }
-        let copies = life::spots_of(act.kind.name, act.variant);
+        let copies = if act.copy.is_some() {
+            life::spots_of(act.kind.name, act.variant)
+        } else {
+            life::default_spots(act.kind.name, act.variant)
+        };
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
         let copy = if reading {
@@ -1351,7 +1379,10 @@ impl Stage {
         if act.kind.name == life::READ {
             act.variant = life::read_spot(Some(copy.item.as_str()));
         }
-        act.stops = life::stops(act.kind.name, copy);
+        act.stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
+        if let Some(m) = crate::cooking::method(act.variant).filter(|_| crate::cooking::is_meal(act.kind.name) && crate::cooking::at_studio(copy)) {
+            act.planned_ms += self.scaled(crate::cooking::enter_ms(m)) - self.scaled(crate::cooking::eat_enter_ms());
+        }
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
         let stand = act.stops[0];
@@ -1442,6 +1473,9 @@ impl Stage {
         let item = act.copy.map(|c| c.id.clone());
         let dress = act.wear.as_deref().map(crate::wardrobe::view_of);
         let track = act.variant.filter(|_| crate::dance::is_kind(act.kind.name));
+        let dish = act
+            .variant
+            .filter(|_| crate::cooking::is_meal(act.kind.name) && crate::cooking::studio_copy(act.copy));
         let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.walk = None;
@@ -1468,6 +1502,7 @@ impl Stage {
                 board: board.clone(),
                 dress: dress.clone(),
                 track,
+                dish,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1491,6 +1526,7 @@ impl Stage {
             board,
             dress,
             track: track.map(str::to_string),
+            dish: dish.map(str::to_string),
         })));
         if act.variant == Some(crate::rules::games::DUEL) {
             if let Some(copy) = act.copy {
@@ -1624,13 +1660,13 @@ impl Stage {
         }
     }
 
-    fn leftover(&self, act: &Act, reason: Reason, out: &mut Out) {
+    fn leftover(&self, act: &Act, reason: Reason, now: i64, out: &mut Out) {
         if act.forced || act.engine || life::is_staged(act.kind.name) {
             return;
         }
         let why = match (reason, act.phase) {
             (Reason::Stopped, _) => return,
-            (_, Phase::Running { .. }) if matches!(act.kind.class, Class::Need(_)) => return,
+            (_, Phase::Running { .. }) if matches!(act.kind.class, Class::Need(_)) && !self.mid_cook(act, now) => return,
             (Reason::Closed, _) => "closed",
             (Reason::Cut, Phase::Running { .. }) => "cut",
             (Reason::Cut, _) => "cancelled",
@@ -1666,13 +1702,16 @@ impl Stage {
                 if act.made.is_some() {
                     out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
                 }
+                let cooking = self.mid_cook(&act, now);
                 let gained = match act.kind.class {
+                    Class::Need(_) if cooking => None,
                     Class::Need(n) => Some(self.meet_need(&act, n, end - start, values[n])),
                     Class::Leisure | Class::Chore => None,
                 };
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
+                let at = self.cook_stop(&act, now).unwrap_or_else(|| Self::stop_at(&act, now));
                 if let Some(a) = self.actors.get_mut(AGENT) {
-                    a.at = Self::stop_at(&act, now);
+                    a.at = at;
                 }
                 self.cut(AGENT, now, out);
                 self.play(AGENT, IDLE, None, None, now, out);
@@ -1692,7 +1731,7 @@ impl Stage {
                 self.tell(&act, LifeStatus::Cancelled, now, None, by.map(str::to_string), out);
             }
         }
-        self.leftover(&act, reason, out);
+        self.leftover(&act, reason, now, out);
         self.write_needs(now, out);
         out.kicks.push(AGENT.to_string());
     }
@@ -1701,7 +1740,7 @@ impl Stage {
         let all: Vec<Act> = self.life.queue.drain(..).collect();
         for act in all {
             self.tell(&act, LifeStatus::Cancelled, now, None, None, out);
-            self.leftover(&act, reason, out);
+            self.leftover(&act, reason, now, out);
         }
     }
 
@@ -2008,6 +2047,16 @@ impl Stage {
             .collect()
     }
 
+    fn cooks_now(&self, now: i64) -> bool {
+        let mut rng = life::Seeded::slot(self.rules.life_seed ^ COOK_SALT, self.life.world, now);
+        !crate::cooking::stove().is_empty() && (rng.below(1000) as u64) < self.rules.cook_permille
+    }
+
+    fn cook_variant(&mut self, now: i64) -> Option<&'static str> {
+        let hour = self.hour_at(now);
+        self.life.rng.weighted(&crate::cooking::picks(hour))
+    }
+
     fn random_variant(&mut self, kind: Kind, now: i64) -> Option<&'static str> {
         if crate::greenhouse::is_kind(kind.name) {
             let at = self.lnow(now);
@@ -2042,9 +2091,14 @@ impl Stage {
         let Some(kind) = life::kinds().find(|k| k.class == Class::Need(need)) else {
             return;
         };
-        let variant = self.random_variant(kind, now);
+        let cook = crate::cooking::is_meal(kind.name) && self.cooks_now(now);
+        let variant = if cook { self.cook_variant(now) } else { self.random_variant(kind, now) };
         let full = life::gain_ms(kind.name, &self.rules);
         let mut act = self.new_act(kind, variant, None, now);
+        if cook {
+            let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
+            choose_place(&mut act, Some(crate::rules::cooking::ROOM), here);
+        }
         if let Some(full) = full {
             act.planned_ms = needs::paced(full, &self.rules).round() as i64;
         }
@@ -2245,6 +2299,7 @@ impl Stage {
             }
             let variant = match r.variant {
                 Some(v) => Some(v),
+                None if crate::cooking::is_meal(r.kind.name) && r.place.is_some_and(crate::cooking::studio_place) => self.cook_variant(now),
                 None => self.random_variant(r.kind, now),
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
@@ -2363,20 +2418,23 @@ impl Stage {
                 continue;
             }
             let Some(copy) = act.copy.or_else(|| {
-                life::spots_of(act.kind.name, act.variant)
+                life::default_spots(act.kind.name, act.variant)
                     .into_iter()
                     .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
             }) else {
                 found.push((act.id, None));
                 continue;
             };
-            let stops = life::stops(act.kind.name, copy);
+            let stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
             t += walk_ms(pos, stops[0]);
             let v = match act.kind.class {
                 Class::Need(n) => values[n],
                 Class::Leisure | Class::Chore => 0.0,
             };
-            let end = t + self.duration_from(act.kind, act.planned_ms, v);
+            let cooking = crate::cooking::method(act.variant)
+                .filter(|_| crate::cooking::is_meal(act.kind.name) && crate::cooking::at_studio(copy))
+                .map_or(0, |m| self.scaled(crate::cooking::enter_ms(m)) - self.scaled(crate::cooking::eat_enter_ms()));
+            let end = t + self.duration_from(act.kind, act.planned_ms + cooking, v);
             found.push((act.id, Some(end)));
             t = end + self.exit_of(act, false);
             pos = stops.last().copied().unwrap_or(pos);
@@ -2581,6 +2639,10 @@ mod screened;
 #[cfg(test)]
 #[path = "life_dance.rs"]
 mod danced;
+
+#[cfg(test)]
+#[path = "life_cooking.rs"]
+mod cooked;
 
 #[cfg(test)]
 #[path = "life_facts.rs"]

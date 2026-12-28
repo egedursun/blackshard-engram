@@ -65,19 +65,20 @@ pub fn plant_chore(id: &str) -> bool {
     PLANT_CHORES.contains(&id)
 }
 
-pub const MEALS: &[&str] = &["eat"];
+pub const MEALS: &[&str] = &["eat", crate::rules::cooking::COOKED];
+pub const TABLE_MEALS: &[&str] = &["eat"];
 pub const SLEEPS: &[&str] = &["sleep"];
 pub const SHOWERS: &[&str] = &["shower"];
 pub const WASHES: &[&str] = &["laundry"];
 pub const FOLDS: &[&str] = &["fold"];
-pub const BITES: &[&str] = &["eat", "snack", "fruit"];
+pub const BITES: &[&str] = &["eat", crate::rules::cooking::COOKED, "snack", "fruit"];
 
 pub const SHOWERS_PER_WASH: u32 = 1;
 pub const BITES_PER_BAG: u32 = 2;
 
 pub const CHORES: [Chore; 15] = [
     after("dishes", MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
-    after("wipe_table", MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
+    after("wipe_table", TABLE_MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
     after("make_bed", SLEEPS, 1, [0, 0], [6 * HOUR_MS, 18 * HOUR_MS], &["yatak"]),
     after("laundry", SHOWERS, SHOWERS_PER_WASH, [2, 3], [DAY_MS, 2 * DAY_MS], &["banyo"]),
     after("fold", WASHES, 1, [0, 0], [DAY_MS, 2 * DAY_MS], &["yatak"]),

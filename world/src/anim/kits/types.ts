@@ -45,6 +45,7 @@ export type Ctx = {
   board?: Staged | null;
   dress?: DressView | null;
   track?: string | null;
+  dish?: string | null;
   started?: number;
 };
 
@@ -65,6 +66,7 @@ export type MoveDef = {
   loop: number;
   exit: number;
   stops?: string[];
+  marks?: number[];
   beats?: Beat[];
   placed?: "item" | "origin";
   facing?: "pose" | "camera" | "item" | "free";

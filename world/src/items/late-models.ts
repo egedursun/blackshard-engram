@@ -7,6 +7,7 @@ import * as hobby from "./hobby/index";
 import * as karaoke from "./karaoke/index";
 import * as makine from "./makine/index";
 import * as music from "./music";
+import * as mutfak from "./mutfak/index";
 import type { LateGroup } from "./late";
 
-export const LATE_MODELS: LateGroup[] = [cinema, music, hobby, bowling, archery, greenhouse, makine, dans, karaoke];
+export const LATE_MODELS: LateGroup[] = [cinema, music, hobby, bowling, archery, greenhouse, makine, dans, karaoke, mutfak];
