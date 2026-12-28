@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { houseBounds } from "../src/house";
+import { house, houseBounds } from "../src/house";
 import { SKY_PERIOD } from "../src/layout";
 import { WALL_T, buildBuilding, skyOpenings } from "../src/scene/building";
 import { ISO } from "../src/scene/camera";
@@ -32,8 +32,11 @@ function seesPlanet(o: Opening, angle = 0): boolean {
 describe("space environment", () => {
   const openings = skyOpenings();
 
-  it("has one window opening per window on the full-height top and left walls", () => {
-    expect(openings.length).toBe(17);
+  it("has one window opening per window on the full-height top and left walls, none behind the dance studio's mirror wall", () => {
+    expect(openings.length).toBe(16);
+    const dans = house.rooms.dans;
+    expect(openings.filter((o) => o.side === "top" && o.b > dans.x && o.a < dans.x + dans.w)).toEqual([]);
+    expect(house.windows.filter((w) => w.side === "right" && w.b > dans.y && w.a < dans.y + dans.h)).toHaveLength(1);
     for (const o of openings) expect(["top", "left"]).toContain(o.side);
     expect(openings.filter((o) => o.y0 === 0)).toHaveLength(1);
   });

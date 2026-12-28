@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
@@ -278,11 +278,23 @@ describe("the scene renders nothing per second when idle and nothing visible mov
     void at;
   });
 
+  it("watches every layer the screen loads that can move by itself, so none freezes while the loop rests", () => {
+    const main = readFileSync(join(ROOT, "src/main.ts"), "utf8");
+    const watched: Record<string, string> = { "./scene/building": "building", "./scene/instancer": "items", "./fx/screen": "screen", "./cinema/stage": "cinema", "./items/makine/live": "station", "./items/spa/water": "spa" };
+    const source = (m: string) => [".ts", ".tsx", "/index.ts"].map((x) => join(ROOT, "src", m.slice(2) + x)).filter((f) => existsSync(f)).map((f) => readFileSync(f, "utf8")).join("\n");
+    const modules = [...new Set([...main.matchAll(/(?:from |import\()"(\.\/[^"]+)"/g)].map((m) => m[1]))].filter((m) => m !== "./scene/motion");
+    expect(modules.filter((m) => /moving\(seen/.test(source(m))).sort()).toEqual(Object.keys(watched).sort());
+    const list = /stillness\.step\(stage\.camera, \[[^\]]*\], \[(.*?)\]\) \|\|/.exec(main)![1];
+    for (const name of Object.values(watched)) expect(list, name).toMatch(new RegExp(`\\b${name}\\b`));
+    expect(source("./scene/views")).not.toMatch(/moving\(seen/);
+    expect(main).toMatch(/views\?\.dueMs\(stage\.camera\)/);
+  });
+
   it("routes every live frame through the motion check and wakes on input, events and settings", () => {
     const main = readFileSync(join(ROOT, "src/main.ts"), "utf8");
-    expect(main).toMatch(/const moved = stillness\.step\(stage\.camera, \[\.\.\.world\.watched\(\), \.\.\.boardWatch\], \[building, items, screen, \.\.\.\(cinema \? \[cinema\] : \[\]\), \.\.\.\(station \? \[station\] : \[\]\)\]\)/);
-    expect(main).toMatch(/if \(!moved && loop\.idling\) \{\n\s+frameCount\(lead\?\.phase \?\? "idle", frames, false\);\n\s+loop\.next\(true, Math\.min\(world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE, screen\.dueMs\(time\)\)\);\n\s+return;/);
-    expect(main).toMatch(/loop\.next\(!moved, Math\.min\(world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE, screen\.dueMs\(time\)\)\)/);
+    expect(main).toMatch(/const moved = stillness\.step\(stage\.camera, \[\.\.\.world\.watched\(\), \.\.\.boardWatch\], \[building, items, screen, \.\.\.\(cinema \? \[cinema\] : \[\]\), \.\.\.\(station \? \[station\] : \[\]\), \.\.\.\(spa \? \[spa\] : \[\]\)\]\)/);
+    expect(main).toMatch(/const fresh = views\?\.due\(stage\.camera\) \?\? false;\n\s+if \(!moved && !fresh && loop\.idling\) \{\n\s+frameCount\(lead\?\.phase \?\? "idle", frames, false\);\n\s+loop\.next\(true, Math\.min\(world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE, screen\.dueMs\(time\), views\?\.dueMs\(stage\.camera\) \?\? Infinity\)\);\n\s+return;/);
+    expect(main).toMatch(/loop\.next\(!moved, Math\.min\(world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE, screen\.dueMs\(time\), views\?\.dueMs\(stage\.camera\) \?\? Infinity\)\)/);
     for (const e of ["pointerdown", "pointermove", "wheel", "dblclick"]) expect(main).toContain(`"${e}"`);
     expect(main).toMatch(/window\.addEventListener\("keydown", wake\)/);
     expect(main).toMatch(/document\.addEventListener\(SCENE_INSET_EVENT, wake\)/);
