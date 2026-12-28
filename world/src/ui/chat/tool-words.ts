@@ -724,7 +724,7 @@ const tr: ToolWords = {
     personRead: "Bir kişiyi okudu",
     personReadNamed: (name: string) => `${name} hakkında okudu`,
     artifactWriting: "Yazıyor",
-    artifactWrote: (title: string) => `“${title}” yazdı`,
+    artifactWrote: (title: string) => `«${title}» yazdı`,
     artifactReading: "Yazdığını okuyor",
     artifactRead: "Yazdığını okudu",
     artifactEditing: "Yazdığını düzeltiyor",
