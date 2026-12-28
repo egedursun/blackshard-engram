@@ -9,7 +9,7 @@ import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 import { chain, dirOf, ease, EAST, keyed, NORTH, pt, SOUTH, upright, WEST } from "./common";
 
 export const LOUNGE = { sit: 2.4, swing: 2.2, settle: 0.6, loop: 14, exit: 4.6 };
-export const MASSAGE = { lean: 1.2, climb: 2.0, lie: 2.2, settle: 0.6, loop: 10, exit: 5.0, press: 1.25 };
+export const MASSAGE = { lean: 1.2, climb: 2.0, lie: 2.2, settle: 0.6, loop: 10, exit: 5.0, press: 1.25, ankle: 0.13, toe: 1.35 };
 export const MASSAGE_ROBOT = { enter: MASSAGE.lean + MASSAGE.climb + MASSAGE.lie + MASSAGE.settle, reach: 1.4, exit: 2.0 };
 export const CHAIR_MOVE = { sit: 2.6, recline: 1.0, loop: 10, exit: 3.0 };
 
@@ -101,8 +101,8 @@ function prone(s: Spot, t: number, press: number): Frame {
   const body = emptyPose();
   const top = TABLE.top;
   body.joints.hips = [Math.PI / 2, 0, 0];
-  body.joints.neck = [0.18, 0, 0];
-  body.joints.head = [0.12, 0, 0];
+  body.joints.neck = [0.18, -0.2, 0];
+  body.joints.head = [0.12, -0.15, 0];
   const breath = Math.sin((t / 5.2) * Math.PI * 2);
   body.hips = [0, top + 0.12 - 0.95 + 0.004 * breath - 0.008 * press, 0];
   const f = frame(p.x, p.y, dirOf(s, WEST), body);
@@ -110,7 +110,7 @@ function prone(s: Spot, t: number, press: number): Frame {
     ["L", 1],
     ["R", -1],
   ] as const) {
-    f.feet[side] = { p: [k * 0.1, top + 0.07, -0.88], knee: [0, -1, 0] };
+    f.feet[side] = { p: [k * 0.1, top + MASSAGE.ankle, -0.86], knee: [0, -1, 0], toe: MASSAGE.toe };
     f.hands[side] = { p: toWorld(f, [k * 0.28, top + 0.08, 0.1]), w: 1, elbow: [k * 0.8, 0.5, 0] };
   }
   return f;
@@ -205,9 +205,9 @@ export const massage: MoveDef = {
 
 export function kneadAt(t: number): { x: number; press: number } {
   const x = keyed(t, [
-    [0, TABLE.body - 0.3],
-    [5, TABLE.body - 0.1],
-    [10, TABLE.body - 0.3],
+    [0, TABLE.body - 0.4],
+    [5, TABLE.body - 0.22],
+    [10, TABLE.body - 0.4],
   ]);
   return { x, press: pressOf(t) };
 }

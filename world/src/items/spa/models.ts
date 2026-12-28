@@ -383,15 +383,14 @@ export function tableModel(s: Size): THREE.Group {
   slab(g, -hw + 0.04, top - TABLE.pad - 0.05, -hd + 0.04, hw - 0.04, top - TABLE.pad, hd - 0.04, P.cedar(), "table.frame");
   slab(g, -hw, top - TABLE.pad, -hd, hw, top, hd, P.leather(), "table.pad", true);
   slab(g, -hw + 0.01, top - TABLE.pad - 0.006, -hd - 0.004, hw - 0.01, top - TABLE.pad + 0.01, hd + 0.004, P.leatherDeep(), "table.welt");
-  slab(g, hw - 0.62, top, -hd + 0.06, hw - 0.06, top + 0.012, hd - 0.06, P.towel(), "table.sheet");
   const C = TABLE.cradle;
   const cx0 = -hw + C.end;
   const cx1 = cx0 + C.len;
   const hole = C.hole / 2;
   slab(g, cx0, top, -C.w / 2, cx1, top + 0.012, C.w / 2, P.leatherDeep(), "table.cradle.base");
-  slab(g, cx0, top + 0.012, -C.w / 2, cx1, top + C.h, -hole, P.towel(T.towelSand), "table.cradle", true);
-  slab(g, cx0, top + 0.012, hole, cx1, top + C.h, C.w / 2, P.towel(T.towelSand), "table.cradle", true);
-  slab(g, cx0, top + 0.012, -hole, cx0 + 0.07, top + C.h, hole, P.towel(T.towelSand), "table.cradle", true);
+  slab(g, cx0, top + 0.012, -C.w / 2, cx1, top + C.h, -hole, P.towel(), "table.cradle", true);
+  slab(g, cx0, top + 0.012, hole, cx1, top + C.h, C.w / 2, P.towel(), "table.cradle", true);
+  slab(g, cx0, top + 0.012, -hole, cx0 + 0.07, top + C.h, hole, P.towel(), "table.cradle", true);
   return g;
 }
 

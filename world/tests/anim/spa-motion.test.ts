@@ -49,6 +49,15 @@ const joint = (af: ActorFrame, j: string) => {
   return new THREE.Vector3().setFromMatrixPosition(af.skeleton[j as keyof typeof af.skeleton]).applyMatrix4(place);
 };
 
+function facing(af: ActorFrame, j: string): THREE.Vector3 {
+  const place = new THREE.Matrix4().compose(new THREE.Vector3(af.x, af.rootY, af.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), af.heading), new THREE.Vector3(1, 1, 1));
+  const x = new THREE.Vector3();
+  const y = new THREE.Vector3();
+  const z = new THREE.Vector3();
+  place.multiply(af.skeleton[j as keyof typeof af.skeleton]).extractBasis(x, y, z);
+  return z.normalize();
+}
+
 function local(s: Spot, w: THREE.Vector3): THREE.Vector3 {
   const o = s.model(0, 0, 0);
   const ex = s.model(1, 0, 0);
@@ -265,6 +274,8 @@ describe("spa heads rest at the head end", () => {
     box.max.y += 0.3;
     r.frames.forEach((af, i) => {
       if (af.phase !== "loop") return;
+      expect(facing(af, "chest").y, `the chest faces the table (prone) at ${r.times[i].toFixed(2)}`).toBeLessThan(-0.9);
+      expect(facing(af, "head").y, `the face looks down into the cradle at ${r.times[i].toFixed(2)}`).toBeLessThan(-0.8);
       const h = joint(af, "head");
       expect(box.containsPoint(h), `head ${h.toArray().map((v) => v.toFixed(2))} at ${r.times[i].toFixed(2)} vs ${box.min.toArray().map((v) => v.toFixed(2))}..${box.max.toArray().map((v) => v.toFixed(2))}`).toBe(true);
     });
@@ -272,7 +283,7 @@ describe("spa heads rest at the head end", () => {
     expect(feet.x, "feet at the far end").toBeGreaterThan(TABLE.body + 0.4);
   });
 
-  it("massage robot: kneads from the shoulders down, never on the head", () => {
+  it("massage robot: kneads the upper back from the shoulders down, never the head", () => {
     const m = move("massage");
     const s = copiesOf(m.item!)[0];
     const person = sweep(m, runFor(m, s.id, { stop: null, loops: 1 }));
