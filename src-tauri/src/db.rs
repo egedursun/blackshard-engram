@@ -1784,6 +1784,13 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE artifacts ADD COLUMN key_id TEXT;
     ",
 ),
+(
+    63,
+    "
+    ALTER TABLE songs ADD COLUMN recorded INTEGER CHECK (recorded IS NULL OR recorded IN (0, 1));
+    ALTER TABLE songs ADD COLUMN lines TEXT;
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

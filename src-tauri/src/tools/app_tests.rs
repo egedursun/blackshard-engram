@@ -128,7 +128,7 @@ mod integration {
             let conn = d.data.conn().unwrap();
             std::fs::create_dir_all(crate::agent::songs::dir(&d.data)).unwrap();
             std::fs::write(crate::agent::songs::dir(&d.data).join(format!("{song}.mp3")), b"mp3").unwrap();
-            crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Yaz", style: "pop", lyrics: Some("[Verse]\nDeniz"), language: Some("tr"), voice: "own", about: Some("yaz"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 3, message_id: None }, 5).unwrap();
+            crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Yaz", style: "pop", lyrics: Some("[Verse]\nDeniz"), language: Some("tr"), voice: "own", about: Some("yaz"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 3, message_id: None, recorded: None, lines: &[] }, 5).unwrap();
             std::fs::create_dir_all(crate::agent::drawings::dir(&d.data)).unwrap();
             image::RgbImage::new(4, 4).save(crate::agent::drawings::dir(&d.data).join(format!("{drawing}.png"))).unwrap();
             crate::agent::drawings::insert(&conn, &crate::agent::drawings::NewDrawing { id: &drawing, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Fener", prompt: "a lighthouse", depicts: None, seed: 1, model: "m", revision: "r", width: 4, height: 4, steps: 1, file_name: &format!("{drawing}.png"), byte_size: 3, message_id: None }, 5).unwrap();
@@ -260,7 +260,7 @@ mod integration {
             let conn = d.data.conn().unwrap();
             std::fs::create_dir_all(crate::agent::songs::dir(&d.data)).unwrap();
             std::fs::write(crate::agent::songs::dir(&d.data).join(format!("{song}.mp3")), b"mp3").unwrap();
-            crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Yaz akşamı", style: "turkish folk", lyrics: Some("[Verse]\nDeniz kenarında yaz akşamı"), language: Some("tr"), voice: "own", about: Some("Bodrum"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 3, message_id: None }, 5).unwrap();
+            crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Yaz akşamı", style: "turkish folk", lyrics: Some("[Verse]\nDeniz kenarında yaz akşamı"), language: Some("tr"), voice: "own", about: Some("Bodrum"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 3, message_id: None, recorded: None, lines: &[] }, 5).unwrap();
             std::fs::create_dir_all(crate::agent::drawings::dir(&d.data)).unwrap();
             image::RgbImage::new(4, 4).save(crate::agent::drawings::dir(&d.data).join(format!("{drawing}.png"))).unwrap();
             crate::agent::drawings::insert(&conn, &crate::agent::drawings::NewDrawing { id: &drawing, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Fener", prompt: "a lighthouse on a cliff in charcoal", depicts: Some("Bozcaada"), seed: 1, model: "m", revision: "r", width: 4, height: 4, steps: 1, file_name: &format!("{drawing}.png"), byte_size: 3, message_id: None }, 5).unwrap();
@@ -522,7 +522,8 @@ for line in sys.stdin:
         print(json.dumps({'event': 'error', 'id': rid, 'kind': 'bad_request', 'message': 'no style'}), flush=True)
         continue
     open(r['output'], 'wb').write(b'ID3' + b'0' * 40)
-    print(json.dumps({'event': 'done', 'id': rid, 'seconds': r['duration'] or 42.4, 'bpm': r['bpm'] or 96, 'keyscale': ' A minor ', 'timesignature': r['timesignature'] or '4'}), flush=True)
+    lines = [] if r['instrumental'] else [{'start_ms': 3000, 'end_ms': 9000, 'text': 'Deniz kenarı'}]
+    print(json.dumps({'event': 'done', 'id': rid, 'seconds': r['duration'] or 42.4, 'bpm': r['bpm'] or 96, 'keyscale': ' A minor ', 'timesignature': r['timesignature'] or '4', 'lines': lines}), flush=True)
 "#;
 
         fn names(d: &Desk) -> Vec<String> {
@@ -610,10 +611,16 @@ for line in sys.stdin:
             let id = song["song_id"].as_str().unwrap().to_string();
             let kept = crate::agent::songs::get(&d.data.conn().unwrap(), &crate::agent::Viewer::default(), &id).unwrap().unwrap();
             assert_eq!((kept.language.as_deref(), kept.voice.as_str(), kept.about.as_deref(), kept.duration_ms), (Some("tr"), "own", Some("Bodrum yazı"), 42_400));
+            assert_eq!(kept.recorded, Some(false), "sung in its own voice without a recording, and kept as such");
+            assert_eq!(kept.lines, Some(vec![crate::agent::songs::LyricLine { start_ms: 3000, end_ms: 9000, text: "Deniz kenarı".into() }]));
+            let shown = serde_json::to_value(&kept).unwrap();
+            assert_eq!((shown["recorded"].as_bool(), shown["lines"][0]["startMs"].as_i64()), (Some(false), Some(3000)), "the state list carries both");
             assert!(crate::agent::songs::file_path(&d.data, &kept).is_file());
             let (ok, made) = d.call("compose", json!({ "title": "Ezgi", "style": "ambient", "instrumental": true, "duration": 30, "lyrics": "yok sayılır" })).await;
             assert!(ok, "{made}");
             assert_eq!((json_in(&made)["sung_with"].as_str(), json_in(&made)["length"].as_str()), (Some("no singing"), Some("0:30")));
+            let plain = crate::agent::songs::get(&d.data.conn().unwrap(), &crate::agent::Viewer::default(), json_in(&made)["song_id"].as_str().unwrap()).unwrap().unwrap();
+            assert_eq!((plain.recorded, plain.lines), (None, None), "an instrumental has no voice and no lines");
             let before = std::fs::read_dir(crate::agent::songs::dir(&d.data)).unwrap().count();
             let (ok, said) = d.call("compose", json!({ "title": "Bozuk", "style": "bad", "instrumental": true })).await;
             assert!(!ok && said == crate::t!("core.music.bad_request", detail = "no style"), "{said}");

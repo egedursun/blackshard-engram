@@ -44,9 +44,13 @@ pub struct Song {
     pub byte_size: i64,
     pub message_id: Option<String>,
     pub created_at: i64,
+    pub recorded: Option<bool>,
+    pub lines: Option<Vec<LyricLine>>,
 }
 
-const COLUMNS: &str = "id, session_id, speaker, source, reason, title, style, lyrics, language, voice, about, bpm, keyscale, timesignature, duration_ms, seed, model, revision, file_name, byte_size, message_id, created_at";
+pub use crate::musicgen::LyricLine;
+
+const COLUMNS: &str = "id, session_id, speaker, source, reason, title, style, lyrics, language, voice, about, bpm, keyscale, timesignature, duration_ms, seed, model, revision, file_name, byte_size, message_id, created_at, recorded, lines";
 
 fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Song> {
     Ok(Song {
@@ -72,6 +76,8 @@ fn map(r: &rusqlite::Row<'_>) -> rusqlite::Result<Song> {
         byte_size: r.get(19)?,
         message_id: r.get(20)?,
         created_at: r.get(21)?,
+        recorded: r.get(22)?,
+        lines: r.get::<_, Option<String>>(23)?.and_then(|t| serde_json::from_str(&t).ok()),
     })
 }
 
@@ -109,6 +115,8 @@ pub struct NewSong<'a> {
     pub file_name: &'a str,
     pub byte_size: i64,
     pub message_id: Option<&'a str>,
+    pub recorded: Option<bool>,
+    pub lines: &'a [LyricLine],
 }
 
 fn filled(value: Option<&str>) -> Option<String> {
@@ -123,8 +131,8 @@ pub fn insert(conn: &Connection, new: &NewSong<'_>, now: i64) -> AppResult<Song>
         _ => None,
     };
     conn.execute(
-        "INSERT INTO songs (id, session_id, speaker, speaker_key, source, reason, title, style, lyrics, language, voice, about, bpm, keyscale, timesignature, duration_ms, seed, model, revision, file_name, byte_size, message_id, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
+        "INSERT INTO songs (id, session_id, speaker, speaker_key, source, reason, title, style, lyrics, language, voice, about, bpm, keyscale, timesignature, duration_ms, seed, model, revision, file_name, byte_size, message_id, created_at, recorded, lines)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
         params![
             new.id,
             session,
@@ -148,7 +156,9 @@ pub fn insert(conn: &Connection, new: &NewSong<'_>, now: i64) -> AppResult<Song>
             new.file_name,
             new.byte_size,
             new.message_id,
-            now
+            now,
+            new.recorded,
+            (!new.lines.is_empty()).then(|| serde_json::to_string(new.lines).ok()).flatten()
         ],
     )?;
     get_any(conn, new.id)?.ok_or_else(|| crate::error::AppError::Internal(crate::t!("core.agent.not_saved")))
@@ -468,7 +478,7 @@ mod tests {
                 std::fs::create_dir_all(dir(&data)).unwrap();
                 std::fs::write(dir(&data).join(&file_name), b"mp3").unwrap();
                 let voice = if lyrics.is_some() { "own" } else { "none" };
-                insert(&conn, &NewSong { id, session: None, speaker, source: "api", reason: "request", title: "Çay", style: "warm folk ballad", lyrics, language: Some("tr"), voice, about: None, bpm: Some(90), keyscale: Some("A minor"), timesignature: Some("4"), duration_ms: 120_000, seed: 7, model: "m", revision: "r", file_name: &file_name, byte_size: 3, message_id: None }, 1).unwrap()
+                insert(&conn, &NewSong { id, session: None, speaker, source: "api", reason: "request", title: "Çay", style: "warm folk ballad", lyrics, language: Some("tr"), voice, about: None, bpm: Some(90), keyscale: Some("A minor"), timesignature: Some("4"), duration_ms: 120_000, seed: 7, model: "m", revision: "r", file_name: &file_name, byte_size: 3, message_id: None, recorded: None, lines: &[] }, 1).unwrap()
             };
             let (deniz, open) = ("a".repeat(32), "b".repeat(32));
             add(&deniz, Some("Deniz"), Some("[Verse]\nSabah çayı"));
@@ -492,7 +502,7 @@ mod tests {
             let (mine, hers) = ("c".repeat(32), "d".repeat(32));
             {
                 let conn = data.conn().unwrap();
-                let add = |id: &str, speaker: Option<&str>, title: &str, style: &str| insert(&conn, &NewSong { id, session: None, speaker, source: "chat", reason: "request", title, style, lyrics: Some("[Verse]\nDeniz kenarı"), language: Some("tr"), voice: "own", about: Some("deniz kıyısında bir yaz"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 60_000, seed: 1, model: "m", revision: "r", file_name: &format!("{id}.mp3"), byte_size: 3, message_id: None }, 5).unwrap();
+                let add = |id: &str, speaker: Option<&str>, title: &str, style: &str| insert(&conn, &NewSong { id, session: None, speaker, source: "chat", reason: "request", title, style, lyrics: Some("[Verse]\nDeniz kenarı"), language: Some("tr"), voice: "own", about: Some("deniz kıyısında bir yaz"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 60_000, seed: 1, model: "m", revision: "r", file_name: &format!("{id}.mp3"), byte_size: 3, message_id: None, recorded: None, lines: &[] }, 5).unwrap();
                 add(&mine, None, "Yaz Şarkısı", "summer pop");
                 add(&hers, Some("Ayşe"), "Ayşe için ninni", "lullaby");
             }

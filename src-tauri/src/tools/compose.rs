@@ -243,6 +243,8 @@ async fn compose<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolR
                 file_name: &file_name,
                 byte_size: composed.bytes,
                 message_id: message.as_deref(),
+                recorded: (voice == "own").then_some(recorded),
+                lines: &composed.lines,
             },
             crate::commands::now_ms(),
         )
