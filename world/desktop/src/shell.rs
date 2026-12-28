@@ -1024,6 +1024,7 @@ pub fn watch_unlock<R: Runtime>(app: &AppHandle<R>) {
             let _ = app.run_on_main_thread(move || {
                 tell_shown(&handle);
                 tell_device(&handle, crate::devices::current(), crate::devices::Reason::Unlock);
+                recycle_gpu(&handle, crate::stuck::Why::Unlock);
             });
         });
         let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(name)), None, None, &block) };
@@ -1046,6 +1047,7 @@ pub fn watch_wake<R: Runtime>(app: &AppHandle<R>) {
             let _ = app.run_on_main_thread(move || {
                 tell_shown(&handle);
                 tell_device(&handle, crate::devices::current(), crate::devices::Reason::Wake);
+                recycle_gpu(&handle, crate::stuck::Why::Wake);
             });
         });
         let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block) };
@@ -1113,7 +1115,15 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
         }
         RunEvent::WindowEvent {
             label,
-            event: WindowEvent::Resized(_) | WindowEvent::Focused(_),
+            event: WindowEvent::Focused(focused),
+            ..
+        } if label == MAIN => {
+            tell_shown(app);
+            focus_moved(app, focused, std::time::Instant::now());
+        }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Resized(_),
             ..
         } if label == MAIN => {
             tell_shown(app);
@@ -1138,6 +1148,7 @@ pub fn watch_stuck<R: Runtime>(app: &AppHandle<R>) -> bool {
     if !app.manage(crate::stuck::AudioWatch::default()) {
         return false;
     }
+    app.manage(crate::stuck::Recycler::default());
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut every = tokio::time::interval(crate::stuck::STUCK_EVERY);
@@ -1209,12 +1220,7 @@ pub fn stuck_act<R: Runtime>(
                     let _ = window.reload();
                 }
                 Step::Gpu => {
-                    crate::stuck::end_gpu(gpu);
-                    let later = window.clone();
-                    std::thread::spawn(move || {
-                        std::thread::sleep(crate::stuck::RELOAD_AFTER_GPU);
-                        let _ = later.reload();
-                    });
+                    recycle_pid(app, gpu, crate::stuck::Why::Stuck);
                 }
             }
             Some(step.word())
@@ -1229,6 +1235,55 @@ pub fn stuck_act<R: Runtime>(
         }
         Verdict::Fine | Verdict::Waiting => None,
     }
+}
+
+pub fn recycle_gpu<R: Runtime>(app: &AppHandle<R>, why: crate::stuck::Why) -> bool {
+    let Some(recycler) = app.try_state::<crate::stuck::Recycler>() else {
+        return false;
+    };
+    let Some(window) = app.get_webview_window(MAIN) else { return false };
+    if is_resting(&window) || !recycler.allow(std::time::Instant::now()) {
+        return false;
+    }
+    let handle = app.clone();
+    window
+        .with_webview(move |webview| {
+            let [gpu, _] = crate::stuck::pids(webview_ptr(&webview));
+            recycle_pid(&handle, gpu, why);
+        })
+        .is_ok()
+}
+
+pub fn recycle_pid<R: Runtime>(app: &AppHandle<R>, gpu: i32, why: crate::stuck::Why) -> bool {
+    if !crate::stuck::end_gpu(gpu) {
+        return false;
+    }
+    log_line(
+        app,
+        logs::line_with("audio_gpu_recycled", &[("reason", why.word().into()), ("gpu", gpu.into())]),
+    );
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(crate::stuck::RECYCLE_SETTLE);
+        let later = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            if let Some(window) = later.get_webview_window(MAIN) {
+                let _ = window.eval(crate::devices::device_script(crate::devices::current(), crate::devices::Reason::Shell));
+            }
+        });
+    });
+    true
+}
+
+pub fn focus_moved<R: Runtime>(app: &AppHandle<R>, focused: bool, now: std::time::Instant) -> bool {
+    let Some(recycler) = app.try_state::<crate::stuck::Recycler>() else {
+        return false;
+    };
+    if !focused {
+        recycler.left(now);
+        return false;
+    }
+    recycler.returned(now) && recycle_gpu(app, crate::stuck::Why::Return)
 }
 
 pub struct DeviceWatch(std::sync::Mutex<Option<crate::devices::Devices>>);

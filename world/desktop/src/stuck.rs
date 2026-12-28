@@ -4,7 +4,54 @@ use std::time::{Duration, Instant};
 pub const STUCK_EVERY: Duration = Duration::from_secs(2);
 pub const STUCK_CHECKS: u32 = 3;
 pub const AUDIBLE_FRESH: Duration = Duration::from_secs(5);
-pub const RELOAD_AFTER_GPU: Duration = Duration::from_millis(500);
+pub const RECYCLE_AWAY: Duration = Duration::from_secs(30);
+pub const RECYCLE_GAP: Duration = Duration::from_secs(15);
+pub const RECYCLE_SETTLE: Duration = Duration::from_millis(300);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    Return,
+    Wake,
+    Unlock,
+    Stuck,
+}
+
+impl Why {
+    pub fn word(self) -> &'static str {
+        match self {
+            Why::Return => "return",
+            Why::Wake => "wake",
+            Why::Unlock => "unlock",
+            Why::Stuck => "stuck",
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Recycler {
+    away: Mutex<Option<Instant>>,
+    last: Mutex<Option<Instant>>,
+}
+
+impl Recycler {
+    pub fn left(&self, now: Instant) {
+        self.away.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert(now);
+    }
+
+    pub fn returned(&self, now: Instant) -> bool {
+        let away = self.away.lock().unwrap_or_else(|e| e.into_inner()).take();
+        away.is_some_and(|at| now.duration_since(at) >= RECYCLE_AWAY)
+    }
+
+    pub fn allow(&self, now: Instant) -> bool {
+        let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+        if last.is_some_and(|at| now.duration_since(at) < RECYCLE_GAP) {
+            return false;
+        }
+        *last = Some(now);
+        true
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -13,7 +60,7 @@ pub enum Step {
     Gpu,
 }
 
-pub const STEPS: [Step; 3] = [Step::Resume, Step::Reload, Step::Gpu];
+pub const STEPS: [Step; 3] = [Step::Resume, Step::Gpu, Step::Reload];
 
 impl Step {
     pub fn word(self) -> &'static str {

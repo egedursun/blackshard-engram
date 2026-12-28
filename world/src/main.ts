@@ -625,6 +625,7 @@ const hearFrom = (lead: { x: number; y: number } | null) => {
 const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
+stage.restored(() => loop.wake());
 const ghosts = new Map<string, THREE.Object3D>();
 const stillness = new Motion();
 let seenGhosts = "";
