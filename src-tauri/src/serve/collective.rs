@@ -42,6 +42,9 @@ pub(super) fn routes<R: Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>> {
         .route("/v1/collective/rooms/{chat}", get(rooms_route::<R>))
         .route("/v1/collective/search", post(search_route::<R>))
         .route("/v1/collective/inspect", post(inspect_route::<R>))
+        .route("/v1/collective/agent-threads", get(agent_threads_route::<R>))
+        .route("/v1/collective/agent-threads/{session}", get(agent_thread_route::<R>))
+        .route("/v1/collective/offers/{id}/withdraw", post(withdraw_route::<R>))
 }
 
 fn missing() -> Refusal {
@@ -562,6 +565,93 @@ pub fn settings(access: &Access) -> Done<Value> {
         return Err(owner_only());
     }
     Ok(json!({ "payLimitMicro": offers::pay_limit(&access.data) }))
+}
+
+fn own_specters(access: &Access) -> Value {
+    let Ok(conn) = access.data.conn() else { return json!({}) };
+    let Ok(book) = crate::specters::load(&conn) else { return json!({}) };
+    let known: serde_json::Map<String, Value> = book.specters.iter().map(|s| (s.id.clone(), json!({ "kind": s.kind, "name": s.name }))).collect();
+    Value::Object(known)
+}
+
+pub fn agent_thread_list(access: &Access) -> Done<Value> {
+    if !access.owner {
+        return Err(owner_only());
+    }
+    let conn = access.data.conn()?;
+    let mut list = Vec::new();
+    for thread in threads::agent_sent_threads(&conn)? {
+        let person = threads::person(&conn, &thread.peer)?;
+        let messages = threads::tracked_conversation(&conn, &thread.peer, &thread.conversation)?;
+        let offers = offers::views_for(&conn, access.profile(), &thread.session_id)?;
+        let last = crate::chat::store::messages(&conn, &thread.session_id)?.pop();
+        let preview = last.as_ref().and_then(|m| crate::chat::store::preview_of(&m.content));
+        let updated_at = last.as_ref().map_or(thread.created_at, |m| m.updated_at);
+        list.push(json!({ "thread": thread, "person": person, "messages": messages, "offers": offers, "preview": preview, "updatedAt": updated_at }));
+    }
+    list.sort_by_key(|v| std::cmp::Reverse(v["updatedAt"].as_i64().unwrap_or(0)));
+    Ok(json!({ "threads": list, "specters": own_specters(access) }))
+}
+
+pub fn agent_thread(access: &Access, session: &str) -> Done<Value> {
+    if !access.owner {
+        return Err(owner_only());
+    }
+    if !crate::chat::store::is_id(session) {
+        return Err(missing());
+    }
+    let conn = access.data.conn()?;
+    let thread = threads::agent_sent_thread(&conn, session)?.ok_or_else(missing)?;
+    let person = threads::person(&conn, &thread.peer)?;
+    let messages = threads::tracked_conversation(&conn, &thread.peer, &thread.conversation)?;
+    let offers = offers::views_for(&conn, access.profile(), session)?;
+    let chat = crate::chat::store::messages(&conn, session)?;
+    Ok(json!({ "thread": thread, "person": person, "messages": messages, "offers": offers, "chat": chat, "specters": own_specters(access) }))
+}
+
+pub async fn withdraw<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str) -> Done<Value> {
+    if !access.owner {
+        return Err(owner_only());
+    }
+    let id = crate::collective::client::record_id(id).map_err(|_| missing())?.to_string();
+    let session = {
+        let conn = access.data.conn()?;
+        let kept = offers::get(&conn, &id)?.ok_or_else(missing)?;
+        let session = kept.session_id.clone().filter(|s| threads::agent_sent_thread(&conn, s).ok().flatten().is_some()).ok_or_else(missing)?;
+        if kept.owner != access.data.profile_id {
+            return Err(missing());
+        }
+        if kept.state != collective_protocol::offers::OfferState::Open {
+            return Err(not_open());
+        }
+        session
+    };
+    let state = state_of(app)?;
+    let done = offers::withdraw(app, &state, &access.data, &id).await.map_err(refused)?;
+    told(app, access, &session);
+    let conn = access.data.conn()?;
+    Ok(json!({ "offer": offers::view(&conn, access.profile(), done) }))
+}
+
+async fn agent_threads_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap) -> Response {
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(agent_thread_list(&a)),
+        Err(r) => r,
+    }
+}
+
+async fn agent_thread_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Path(session): Path<String>) -> Response {
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(agent_thread(&a, &session)),
+        Err(r) => r,
+    }
+}
+
+async fn withdraw_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(withdraw(&ctx.app, &a, &id).await),
+        Err(r) => r,
+    }
 }
 
 async fn conversations_route<R: Runtime>(

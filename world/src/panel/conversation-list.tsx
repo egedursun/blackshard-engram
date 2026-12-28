@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyRound, LogOut, PanelLeftClose } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
@@ -11,6 +11,8 @@ import { useController, usePanel, useTr } from "./hooks";
 import { say, type Key } from "./strings";
 import { keysOf } from "./shortcuts";
 import { plain } from "./plain";
+import { AgentThreads, ChatTabs, type ChatTab } from "./agent-tabs";
+import { agentOf, engramOf } from "./engram";
 
 export const PREVIEW_CHARS = 140;
 
@@ -78,6 +80,11 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
   const searching = usePanel((p) => p.ui.searching);
   const listError = usePanel((p) => p.ui.listError);
   const [query, setQuery] = useState("");
+  const agentsShown = usePanel((p) => p.ui.keyPerson === false);
+  const [tab, setTab] = useState<ChatTab>("own");
+  const incoming = agentsShown && tab === "in";
+  const engramName = usePanel(agentOf);
+  const engramPhoto = usePanel((p) => engramOf(p)?.photo ?? null);
   const pickedRef = useRef(onPicked);
   pickedRef.current = onPicked;
   const picked = useCallback(() => pickedRef.current?.(), []);
@@ -142,6 +149,12 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
           }}
         />
       </div>
+      {agentsShown && (
+        <div data-chat-tabs className="px-4 pb-3">
+          <ChatTabs value={tab} onChange={setTab} />
+        </div>
+      )}
+      {!incoming && (
       <div className="flex gap-2 px-4 pb-3">
         <SearchField value={query} onChange={search} placeholder={tr("searchShort")} label={tr("search")} className="min-w-0 flex-1" />
         <Select value={sort} onChange={(e) => c.setSort(e.target.value as Sort)} aria-label={tr("sortBy")} className="w-[104px] shrink-0">
@@ -149,7 +162,13 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
           <option value="oldest">{tr("oldest")}</option>
         </Select>
       </div>
+      )}
       <div data-session-scroll className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]" aria-labelledby="panel-list-title" onKeyDown={moveFocus}>
+        {incoming ? (
+          <Suspense fallback={null}>
+            <AgentThreads me={{ name: engramName, photo: engramPhoto, seed: engramName }} now={c.now()} />
+          </Suspense>
+        ) : (
         <SessionList
           sessions={rows}
           hasMore={hasMore}
@@ -174,6 +193,7 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
           onRetry={() => void c.loadList(false)}
           onClearQuery={() => search("")}
         />
+        )}
       </div>
       <Account />
     </div>

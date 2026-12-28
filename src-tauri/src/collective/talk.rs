@@ -295,7 +295,7 @@ mod tests {
             let stored = parts.lock().unwrap().values().next().unwrap().clone();
             assert!(!String::from_utf8_lossy(&stored).contains("Merhaba"), "Collective only ever sees the sealed letter");
 
-            let incoming = Incoming { id: id.clone(), conversation: "ab12".repeat(8).as_str().into(), from: p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz".into(), photo: None, specters: vec!["bond".into()], price_micro: 2_000_000, bytes: stored.len() as u64, parts: 1, queued_at: 1, started: false, offer: None, follows: None };
+            let incoming = Incoming { id: id.clone(), conversation: "ab12".repeat(8).as_str().into(), from: p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz".into(), photo: None, specters: vec!["bond".into()], price_micro: 2_000_000, bytes: stored.len() as u64, parts: 1, queued_at: 1, started: false, offer: None, follows: None, sent_by: Default::default() };
             fake.json("GET", paths::INBOX, serde_json::json!({ "messages": [incoming] }));
             let waiting = inbox(&them).await.unwrap();
             assert_eq!(waiting.len(), 1);

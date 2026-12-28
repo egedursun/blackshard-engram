@@ -330,7 +330,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
             None => {}
         }
         let key = talk::profile(&me, &turn.peer).await.map(|p| p.public_key).unwrap_or_default();
-        let stand_in = Incoming { id: turn.id.clone(), conversation: String::new(), from: turn.peer.clone(), from_key: key, name: String::new(), photo: None, specters: Vec::new(), price_micro: 0, bytes: 0, parts: 0, queued_at: now, started: true, offer: None, follows: None };
+        let stand_in = Incoming { id: turn.id.clone(), conversation: String::new(), from: turn.peer.clone(), from_key: key, name: String::new(), photo: None, specters: Vec::new(), price_micro: 0, bytes: 0, parts: 0, queued_at: now, started: true, offer: None, follows: None, sent_by: Default::default() };
         with_desk(&data.profile_id, |d| d.running.insert(turn.id.clone(), stand_in));
         let app = app.clone();
         let data = Arc::clone(data);
@@ -516,6 +516,7 @@ fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thre
     threads::remember(&conn, &incoming.from, &incoming.name, incoming.photo.as_deref(), now)?;
     if let Some(thread) = threads::thread(&conn, "in", &incoming.from, &incoming.conversation)? {
         threads::set_specters(&conn, &thread.session_id, &incoming.specters)?;
+        threads::set_sent_by(&conn, &thread.session_id, incoming.sent_by)?;
         return Ok(Thread { specters: incoming.specters.clone(), ..thread });
     }
     let title: String = if incoming.name.trim().is_empty() { incoming.from.chars().take(12).collect() } else { incoming.name.chars().take(200).collect() };
@@ -523,6 +524,7 @@ fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thre
     crate::agent::set_session_speaker(&conn, &session.id, Some(&incoming.from), true, now)?;
     let thread = Thread { direction: "in".into(), peer: incoming.from.clone(), conversation: incoming.conversation.clone(), kind: "in".into(), session_id: session.id, specters: incoming.specters.clone(), created_at: now };
     threads::add_thread(&conn, &thread)?;
+    threads::set_sent_by(&conn, &thread.session_id, incoming.sent_by)?;
     Ok(thread)
 }
 
@@ -843,7 +845,7 @@ mod tests {
             let conversation = "ab12".repeat(8);
             talk::send(&w.caller, talk::Outgoing { id: &id, to: &w.owner.id, to_key: &to_key, conversation: &conversation, specters: &["bond".to_string()], price_micro: 0, letter: &Letter::text(text), sent_by: collective_protocol::conversations::SentBy::Human }).await.unwrap();
             let bytes = w.parts.lock().unwrap().iter().find(|(k, _)| k.contains(&id)).map(|(_, v)| v.len()).unwrap_or(0) as u64;
-            Incoming { id, conversation, from: w.caller_id.clone(), from_key: hex::encode(w.caller.key.verifying_key().to_bytes()), name: "Ayşe Kaya".into(), photo: None, specters: vec!["bond".into()], price_micro: 0, bytes, parts: 1, queued_at: 1, started: false, offer: None, follows: None }
+            Incoming { id, conversation, from: w.caller_id.clone(), from_key: hex::encode(w.caller.key.verifying_key().to_bytes()), name: "Ayşe Kaya".into(), photo: None, specters: vec!["bond".into()], price_micro: 0, bytes, parts: 1, queued_at: 1, started: false, offer: None, follows: None, sent_by: Default::default() }
         }
 
         async fn until(what: &str, mut done: impl FnMut() -> bool) {
@@ -853,6 +855,19 @@ mod tests {
                 tokio::task::yield_now().await;
                 tokio::time::sleep(std::time::Duration::from_millis(10)).await;
             }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_thread_another_engram_started_is_kept_as_one_and_a_later_message_never_changes_it() {
+            let w = world("incoming-sent-by").await;
+            let mut incoming = queue(&w, "Selam").await;
+            incoming.sent_by = collective_protocol::conversations::SentBy::Agent;
+            let thread = session_for(&w.owner.data, &incoming, 1).unwrap();
+            assert!(threads::agent_sent_thread(&w.owner.data.conn().unwrap(), &thread.session_id).unwrap().is_some());
+            incoming.sent_by = collective_protocol::conversations::SentBy::Human;
+            let again = session_for(&w.owner.data, &incoming, 2).unwrap();
+            assert_eq!(again.session_id, thread.session_id);
+            assert!(threads::agent_sent_thread(&w.owner.data.conn().unwrap(), &thread.session_id).unwrap().is_some());
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -873,6 +888,7 @@ mod tests {
             assert_eq!((tracked.state.as_str(), tracked.chat_message.as_deref()), ("processing", Some(sent.reply.as_str())));
             let thread = threads::thread_of_session(&conn, &sent.session).unwrap().unwrap();
             assert_eq!((thread.peer.as_str(), thread.direction.as_str()), (w.caller_id.as_str(), "in"));
+            assert!(threads::agent_sent_thread(&conn, &sent.session).unwrap().is_none(), "a person started this thread");
             assert_eq!(threads::person(&conn, &w.caller_id).unwrap().unwrap().name, "Ayşe Kaya");
             assert_eq!(busy(&w.owner.id), 1);
             let message = crate::chat::store::get_message(&conn, &sent.reply).unwrap().unwrap();

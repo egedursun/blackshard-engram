@@ -41,7 +41,7 @@ const HOME: [string, string][] = [
   ["specters.kinds.", "collective.specters.kinds."],
 ];
 
-const WORLD_ONLY = ["world.reply", "world.typed", "world.decided.accepted", "world.decided.declined", "world.notice", "world.files", "world.fileNote", "world.waitingApproval", "world.payLimit.where"];
+const WORLD_ONLY = ["world.emptyAgents", "world.reply", "world.typed", "world.decided.accepted", "world.decided.declined", "world.notice", "world.files", "world.fileNote", "world.waitingApproval", "world.payLimit.where"];
 
 const ROOM_HOME: [string, string][] = [
   ["frame.", "chat.talk.room.frame."],

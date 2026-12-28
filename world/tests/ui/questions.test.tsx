@@ -34,7 +34,7 @@ describe("a question from the engram waits in the chat like in BlackShard", () =
     expect(bar.textContent).toContain("Birini seç");
     expect(bar.textContent).toContain("Sade, şekersiz");
     expect(r.$('[data-question-other]')!.getAttribute("placeholder")).toBe("Kendi cevabını yaz");
-    expect(r.$$('[role="radio"]').map((e) => e.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    expect([...bar.querySelectorAll('[role="radio"]')].map((e) => e.getAttribute("aria-checked"))).toEqual(["false", "false"]);
     expect(r.$$("[data-question-tab]")).toHaveLength(0);
     expect(await seriousViolations()).toEqual([]);
     click(option(r, "Çay"));

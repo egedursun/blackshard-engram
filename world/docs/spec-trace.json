@@ -3062,7 +3062,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:744",
+     "at": "src/panel/strings.ts:749",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3107,7 +3107,7 @@
    "text": "The approval itself is decided only by BlackShard: the world's card offers BlackShard's own answers (Deny, Allow, Always allow in this chat, Always allow with its rule) and passes the person's choice to BlackShard's approval route with the world's key, then follows BlackShard's verdict from the hooks; a BlackShard that can't take the answer says so in Turkish and English. The screen's socket can never carry an approval.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:47",
+     "at": "src/panel/strings.ts:52",
      "has": "approvalHint:"
     },
     {
@@ -7888,7 +7888,7 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     {
-     "at": "src/panel/conversation-list.tsx:67",
+     "at": "src/panel/conversation-list.tsx:69",
      "has": "export function ConversationList"
     },
     {
@@ -8173,7 +8173,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "src/panel/conversation-list.tsx:114",
+     "at": "src/panel/conversation-list.tsx:121",
      "has": "const search"
     }
    ],
@@ -8227,7 +8227,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:172",
+     "at": "src/panel/strings.ts:177",
      "has": "deleteBody:"
     },
     {
@@ -11902,7 +11902,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:616",
+     "at": "server/src/http.rs:619",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -13103,7 +13103,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:605",
+     "at": "server/src/http.rs:608",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     },
     {
@@ -16240,7 +16240,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:447",
+     "at": "src/panel/strings.ts:452",
      "has": "stepPersonMore:"
     }
    ],
@@ -17845,7 +17845,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:638",
+     "at": "server/src/http.rs:641",
      "has": "pub struct TlsListener"
     },
     {
@@ -24469,7 +24469,7 @@
    "text": "Files show by name; the world server fetches one with its own key only when opened, never for another world.",
    "impl": [
     {
-     "at": "server/src/collective.rs:637",
+     "at": "server/src/collective.rs:689",
      "has": "pub async fn file(State(app)"
     },
     {
@@ -24656,7 +24656,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:173",
+     "at": "src/panel/strings.ts:178",
      "has": "deleteEngram:"
     }
    ],

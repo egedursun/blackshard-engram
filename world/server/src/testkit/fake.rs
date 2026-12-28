@@ -247,6 +247,7 @@ struct Inner {
     feed_asks: Mutex<Vec<HashMap<String, String>>>,
     engram: Mutex<HashMap<String, FakeChat>>,
     collective_calls: Mutex<Vec<(String, String, Value)>>,
+    agent_threads: Mutex<Vec<Value>>,
     people: Mutex<HashMap<String, Value>>,
     message_reads: AtomicUsize,
     engram_files: Mutex<HashMap<String, KeptFile>>,
@@ -451,6 +452,9 @@ async fn collective_offer(
     headers: HeaderMap,
     axum::extract::Path((id, verb)): axum::extract::Path<(String, String)>,
 ) -> Response {
+    if verb == "withdraw" {
+        return agent_withdraw(&inner, &headers, &id);
+    }
     let (key, chat) = match chat_with_offer(&inner, &headers, &id) {
         Ok(found) => found,
         Err(refused) => return refused,
@@ -569,6 +573,73 @@ async fn collective_inspect(State(inner): State<Arc<Inner>>, headers: HeaderMap,
         .map(|id| json!({ "id": id, "found": true, "name": "Ayşe", "specters": [{ "id": "s1", "kind": "expert", "card": "## Kariyer\nŞef." }] }))
         .collect();
     Json(json!({ "people": people, "extra": "kept out" })).into_response()
+}
+
+fn agent_withdraw(inner: &Inner, headers: &HeaderMap, id: &str) -> Response {
+    let Some(key) = inner.key_of(headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    inner
+        .collective_calls
+        .lock()
+        .unwrap()
+        .push((key.key_id, format!("offers/{id}/withdraw"), json!({})));
+    let mut threads = inner.agent_threads.lock().unwrap();
+    let Some(offer) = threads
+        .iter_mut()
+        .flat_map(|t| t["offers"].as_array_mut().into_iter().flatten())
+        .find(|o| o["id"] == id)
+    else {
+        return missing();
+    };
+    if offer["state"] != "open" {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({ "error": { "message": "This offer isn't open.", "type": "invalid_request_error", "param": null, "code": "not_open" } })),
+        )
+            .into_response();
+    }
+    offer["state"] = json!("withdrawn");
+    Json(json!({ "offer": offer.clone() })).into_response()
+}
+
+async fn collective_agent_threads(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    inner.collective_calls.lock().unwrap().push((key.key_id, "agent-threads".into(), Value::Null));
+    let threads: Vec<Value> = inner
+        .agent_threads
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|t| json!({ "thread": t["thread"], "person": t["person"], "messages": t["messages"], "offers": t["offers"] }))
+        .collect();
+    Json(json!({ "threads": threads, "specters": {} })).into_response()
+}
+
+async fn collective_agent_thread(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Path(session): axum::extract::Path<String>) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    inner
+        .collective_calls
+        .lock()
+        .unwrap()
+        .push((key.key_id, format!("agent-threads/{session}"), Value::Null));
+    match inner
+        .agent_threads
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|t| t["thread"]["sessionId"] == session.as_str())
+    {
+        Some(t) => Json(t.clone()).into_response(),
+        None => missing(),
+    }
 }
 
 async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
@@ -1106,6 +1177,7 @@ impl Fake {
             feed_asks: Mutex::new(Vec::new()),
             engram: Mutex::new(HashMap::new()),
             collective_calls: Mutex::new(Vec::new()),
+            agent_threads: Mutex::new(Vec::new()),
             people: Mutex::new(HashMap::new()),
             message_reads: AtomicUsize::new(0),
             engram_files: Mutex::new(HashMap::new()),
@@ -1137,6 +1209,8 @@ impl Fake {
             .route("/v1/conversations/{id}/messages", get(chat_messages))
             .route("/v1/collective/conversations/{id}", get(collective_conversations))
             .route("/v1/collective/offers", get(collective_offers))
+            .route("/v1/collective/agent-threads", get(collective_agent_threads))
+            .route("/v1/collective/agent-threads/{session}", get(collective_agent_thread))
             .route("/v1/collective/offers/{id}/{verb}", post(collective_offer))
             .route("/v1/collective/messages/{id}/{verb}", post(collective_message))
             .route("/v1/collective/report", post(collective_report))
@@ -1358,6 +1432,10 @@ impl Fake {
             .lock()
             .unwrap()
             .insert(peer.to_string(), json!({ "id": peer, "name": name, "photo": photo }));
+    }
+
+    pub fn agent_thread(&self, thread: Value) {
+        self.inner.agent_threads.lock().unwrap().push(thread);
     }
 
     pub fn collective_calls(&self) -> Vec<(String, String, Value)> {

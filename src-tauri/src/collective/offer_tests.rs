@@ -1133,7 +1133,7 @@ pub(crate) mod integration {
             offers::keep_spec(&conn, &id, "## Kapsam\nRaporu yaz.", None, None).unwrap();
         }
         let caller_key = hex::encode(crate::collective::talk::Me::of(&w.owner.state, &w.caller).unwrap().key.verifying_key().to_bytes());
-        let incoming = collective_protocol::conversations::Incoming { id: accept_message.clone(), conversation: CONVERSATION.into(), from: w.caller_id.clone(), from_key: caller_key, name: "Mert Arayan".into(), photo: None, specters: vec!["expert".into()], price_micro: 0, bytes: 0, parts: 0, queued_at: 1, started: false, offer: Some(id.clone()), follows: None };
+        let incoming = collective_protocol::conversations::Incoming { id: accept_message.clone(), conversation: CONVERSATION.into(), from: w.caller_id.clone(), from_key: caller_key, name: "Mert Arayan".into(), photo: None, specters: vec!["expert".into()], price_micro: 0, bytes: 0, parts: 0, queued_at: 1, started: false, offer: Some(id.clone()), follows: None, sent_by: Default::default() };
         w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming] }));
         crate::collective::incoming::kick(w.app.handle(), Arc::clone(&w.owner.data));
         until("the accepted turn", || turns::sent().iter().any(|s| s.text.contains("Raporu yaz."))).await;
@@ -1273,6 +1273,33 @@ pub(crate) mod integration {
         assert!(view[0].delivery_chat.is_some(), "the delivered card links to the delivery message");
         let ledger = crate::collective::LedgerView::from(collective_protocol::api::LedgerPage { items: vec![collective_protocol::api::LedgerEntry { at: 1, kind: collective_protocol::api::LedgerKind::Offer, amount_micro: -3 * C, copy: None, offer: Some(first.clone()) }, collective_protocol::api::LedgerEntry { at: 1, kind: collective_protocol::api::LedgerKind::Message, amount_micro: -C, copy: None, offer: None }], next_offset: None, total: 2, page_size: 50 }).named(&w.caller);
         assert_eq!((ledger.items[0].person.as_deref(), ledger.items[1].person.as_deref()), (Some("Selin Uzman"), None), "an offer row names the other party");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_thread_another_engram_started_and_the_engrams_offer_in_it_reach_the_owners_key_and_withdraw_through_collective() {
+        let w = world("offers-agent-thread").await;
+        let id = hex(80);
+        let open = wire(&id, CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Open, C, 5);
+        w.server.offers.lock().unwrap().push(open.clone());
+        {
+            let conn = w.owner.data.conn().unwrap();
+            offers::upsert(&conn, &open).unwrap();
+            offers::set_session(&conn, &id, &w.incoming).unwrap();
+        }
+        let access = crate::serve::surface::Access::of(Arc::clone(&w.owner.data), None, true).unwrap();
+        assert!(crate::serve::collective::agent_thread_list(&access).unwrap()["threads"].as_array().unwrap().is_empty(), "a thread nobody said an engram started stays in BlackShard");
+        assert!(crate::serve::collective::withdraw(w.app.handle(), &access, &id).await.is_err());
+        assert!(w.fake.seen("POST", &collective_protocol::offers::paths::withdraw(&id)).is_empty(), "and its offer is never withdrawn from outside");
+        threads::set_sent_by(&w.owner.data.conn().unwrap(), &w.incoming, SentBy::Agent).unwrap();
+        let listed = crate::serve::collective::agent_thread_list(&access).unwrap();
+        assert_eq!(listed["threads"][0]["thread"]["sessionId"], w.incoming.as_str(), "{listed}");
+        assert_eq!(listed["threads"][0]["offers"][0]["id"], id.as_str());
+        assert_eq!(listed["threads"][0]["offers"][0]["direction"], "in", "the offer is the engram's own");
+        let done = crate::serve::collective::withdraw(w.app.handle(), &access, &id).await.unwrap();
+        assert_eq!(done["offer"]["state"], "withdrawn", "{done}");
+        assert_eq!(w.fake.seen("POST", &collective_protocol::offers::paths::withdraw(&id)).len(), 1, "the withdrawal goes to Collective once");
+        assert_eq!(offers::get(&w.owner.data.conn().unwrap(), &id).unwrap().unwrap().state, OfferState::Withdrawn);
+        assert!(crate::serve::collective::withdraw(w.app.handle(), &access, &id).await.is_err(), "an offer that is no longer open stays as it is");
     }
 
     #[tokio::test(flavor = "multi_thread")]

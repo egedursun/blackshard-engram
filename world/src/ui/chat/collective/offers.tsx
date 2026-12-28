@@ -285,13 +285,51 @@ export function AcceptDialog({ chat, offer, open, onOpenChange, onAccepted }: { 
   );
 }
 
-export function OfferCard({ chat, offer, onChanged, className }: { chat: string; offer: OfferView; onChanged?: () => void; className?: string }) {
+function WithdrawDialog({ offer, open, onOpenChange, onDone, withdraw }: { offer: OfferView; open: boolean; onOpenChange: (open: boolean) => void; onDone?: (offer: OfferView) => void; withdraw: (id: string) => Promise<OfferView> }) {
+  const w = useWords();
+  const W = w.offers.withdrawConfirm;
+  const action = useAction();
+  useEffect(() => {
+    if (open) action.clear();
+  }, [open, action.clear]);
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !action.busy && onOpenChange(next)}>
+      <AlertDialogContent data-withdraw-dialog>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{W.title}</AlertDialogTitle>
+          <AlertDialogDescription>{W.body}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <InlineError message={action.error} />
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={action.busy}>{w.world.cancel}</AlertDialogCancel>
+          <Button
+            variant="destructive"
+            disabled={action.busy}
+            data-withdraw-confirm
+            onClick={() =>
+              void action.run(async () => {
+                const done = await withdraw(offer.id);
+                onDone?.(done);
+                onOpenChange(false);
+              })
+            }
+          >
+            {action.busy && <Loader2 className="animate-spin" />} {W.action}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function OfferCard({ chat, offer, onChanged, className, withdraw }: { chat: string; offer: OfferView; onChanged?: () => void; className?: string; withdraw?: (id: string) => Promise<OfferView> }) {
   const w = useWords();
   const lang = useLang();
   const api = useCollectiveApi();
   const O = w.offers;
   const owner = offer.direction === "in";
   const [accepting, setAccepting] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [shown, setShown] = useState<OfferView>(offer);
   useEffect(() => setShown(offer), [offer]);
   const decline = useAction();
@@ -335,10 +373,10 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
           {by && <p className="font-medium text-foreground/80">{by}</p>}
         </div>
       </div>
-      {(shown.state === "open" || shown.state === "delivered") && !owner && (
+      {((shown.state === "open" && (!owner || withdraw)) || (shown.state === "delivered" && !owner)) && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 px-3.5 py-2.5 max-md:flex-col-reverse max-md:items-stretch">
           <InlineError message={decline.error} className="mr-auto" />
-          {shown.state === "open" && (
+          {shown.state === "open" && !owner && (
           <>
           <Button
             size="sm"
@@ -358,7 +396,13 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
           </Button>
           </>
           )}
+          {shown.state === "open" && owner && (
+            <Button size="sm" variant="outline" data-offer-withdraw onClick={() => setWithdrawing(true)}>
+              <Undo2 /> {O.withdraw}
+            </Button>
+          )}
           {shown.state === "delivered" &&
+            !owner &&
             (shown.deliveryChat ? (
               <Button size="sm" variant="ghost" data-offer-delivery-link className="text-brand-lavender" onClick={() => goToDelivery(shown)}>
                 <ArrowDownToLine /> {O.deliveredLink}
@@ -369,6 +413,7 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
         </footer>
       )}
       {!owner && <AcceptDialog chat={chat} offer={shown} open={accepting} onOpenChange={setAccepting} onAccepted={changed} />}
+      {owner && withdraw && <WithdrawDialog offer={shown} open={withdrawing} onOpenChange={setWithdrawing} onDone={changed} withdraw={withdraw} />}
     </section>
   );
 }
@@ -440,6 +485,17 @@ export function OfferStateNote({ messageId, name, state, cause }: { messageId?: 
         {text}
       </Pill>
     </li>
+  );
+}
+
+export function DeliveredStamp({ offerId, earnedMicro }: { offerId: string; earnedMicro: number | null }) {
+  const w = useWords();
+  const lang = useLang();
+  const M = w.offers.marker;
+  return (
+    <Pill tone="success" icon={PackageCheck} onClick={() => scrollToAnchor(offerAnchor(offerId))} title={w.offers.header.show}>
+      {earnedMicro !== null ? M.delivered(w.credits(formatCredits(earnedMicro, lang))) : M.deliveredPlain}
+    </Pill>
   );
 }
 

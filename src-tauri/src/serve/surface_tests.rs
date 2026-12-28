@@ -868,6 +868,52 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn the_owner_key_reads_threads_another_engram_started_and_never_one_a_person_started() {
+        let s = Served::new("surface-agent-threads").await;
+        let data = s.t.data();
+        let me = data.profile_id.clone();
+        let (agent, person, offer, person_offer) = {
+            let conn = data.conn().unwrap();
+            let thread = |peer: char, conversation: char, by: collective_protocol::conversations::SentBy| {
+                let session = crate::chat::store::create_session(&conn, "Gelen", 1).unwrap().id;
+                crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: peer.to_string().repeat(32), conversation: conversation.to_string().repeat(32), kind: "in".into(), session_id: session.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+                crate::collective::threads::set_sent_by(&conn, &session, by).unwrap();
+                crate::testing::chat_turn(&conn, &session, "Bu kodu hızlandırır mısın?", "Teklif yazdım.", 2);
+                session
+            };
+            let agent = thread('a', 'c', collective_protocol::conversations::SentBy::Agent);
+            let person = thread('b', 'd', collective_protocol::conversations::SentBy::Human);
+            crate::collective::threads::set_sent_by(&conn, &agent, collective_protocol::conversations::SentBy::Human).unwrap();
+            let offer = |id: char, conversation: char, caller: char, session: &str| {
+                let id = id.to_string().repeat(32);
+                conn.execute("INSERT INTO collective_offers (id, conversation, owner, caller, specters, price_micro, delivery_hours, state, created_at, expires_at, updated_at) VALUES (?1, ?2, ?3, ?4, '[\"expert\"]', 120000000, 36, 'open', 1, 9999999999999, 1)", rusqlite::params![id, conversation.to_string().repeat(32), me, caller.to_string().repeat(32)]).unwrap();
+                crate::collective::offers::set_session(&conn, &id, session).unwrap();
+                id
+            };
+            let o = offer('e', 'c', 'a', &agent);
+            let p = offer('f', 'd', 'b', &person);
+            (agent, person, o, p)
+        };
+        let (status, listed) = s.get("/v1/collective/agent-threads").await;
+        assert_eq!(status, 200, "{listed}");
+        let sessions: Vec<&str> = listed["threads"].as_array().unwrap().iter().map(|t| t["thread"]["sessionId"].as_str().unwrap()).collect();
+        assert_eq!(sessions, vec![agent.as_str()], "only the thread another engram started, and a later message never changes who started it: {listed}");
+        assert_eq!(listed["threads"][0]["offers"][0]["id"], offer.as_str(), "with the offer our engram made there");
+        let (status, read) = s.get(&format!("/v1/collective/agent-threads/{agent}")).await;
+        assert_eq!(status, 200, "{read}");
+        assert_eq!(read["chat"].as_array().unwrap().len(), 2, "what the other engram asked and our engram's answer: {read}");
+        assert_eq!(read["offers"][0]["direction"], "in", "the offer is our engram's own");
+        assert_eq!(s.get(&format!("/v1/collective/agent-threads/{person}")).await.0, 404, "a thread a person started stays in BlackShard");
+        assert_eq!(s.post(&format!("/v1/collective/offers/{person_offer}/withdraw"), json!({})).await.0, 404, "and so does withdrawing its offer");
+        let (status, text) = s.post(&format!("/v1/collective/offers/{offer}/withdraw"), json!({})).await;
+        assert!(status != 200 && status != 404 && status != 403, "withdrawing our engram's open offer in an engram's thread goes on to Collective, which this profile never joined: {status} {text}");
+        let named = crate::serve::store::create_key(&data.conn().unwrap(), "Ayşe'nin", crate::serve::store::KeyLimits { rate_limit: None, expires_at: None }, 1).unwrap();
+        crate::serve::store::set_key_speaker(&data.conn().unwrap(), &named.key.id, Some("Ayşe")).unwrap();
+        let theirs = s.http.get(format!("{}/v1/collective/agent-threads", s.base)).bearer_auth(&named.secret).send().await.unwrap();
+        assert_eq!(theirs.status(), 403, "a key that carries someone's name never sees them");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn collective_conversations_stay_out_of_every_surface() {
         let s = Served::new("surface-mcp-job").await;
         let data = s.t.data();

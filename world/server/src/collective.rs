@@ -512,6 +512,58 @@ fn search_of(asked: &Value) -> Option<Value> {
     Some(json!({ "criteria": criteria, "rank": rank, "online": online, "page": page }))
 }
 
+async fn through(app: &App, headers: &HeaderMap, method: reqwest::Method, path: &str, body: Option<Value>) -> Response {
+    let reach = match reach_world(app, headers) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    match call_at(
+        app,
+        (&reach.0, &reach.1, reach.2),
+        method,
+        path,
+        body,
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await
+    {
+        Answer::Ok(v) => Json(v).into_response(),
+        Answer::Failed(response) => response,
+    }
+}
+
+pub async fn agent_threads(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    through(&app, &headers, reqwest::Method::GET, &format!("{BLACKSHARD_COLLECTIVE}agent-threads"), None).await
+}
+
+pub async fn agent_thread(State(app): State<Arc<App>>, headers: HeaderMap, Path(session): Path<String>) -> Response {
+    if !plain_id(&session) {
+        return failure(Code::BadRequest);
+    }
+    through(
+        &app,
+        &headers,
+        reqwest::Method::GET,
+        &format!("{BLACKSHARD_COLLECTIVE}agent-threads/{session}"),
+        None,
+    )
+    .await
+}
+
+pub async fn withdraw(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    if !plain_id(&id) {
+        return failure(Code::BadRequest);
+    }
+    through(
+        &app,
+        &headers,
+        reqwest::Method::POST,
+        &format!("{BLACKSHARD_COLLECTIVE}offers/{id}/withdraw"),
+        Some(json!({})),
+    )
+    .await
+}
+
 pub async fn search(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Response {
     let Some(asked) = serde_json::from_slice::<Value>(&body).ok().as_ref().and_then(search_of) else {
         return failure(Code::BadRequest);

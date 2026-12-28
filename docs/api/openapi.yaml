@@ -12859,6 +12859,84 @@ paths:
           description: Missing, wrong or expired key.
         "404":
           description: Not found, or not visible to this key.
+  "/v1/collective/agent-threads":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_agent_threads
+      summary: "Incoming threads another engram started with this engram's Specters, each with its tracked messages, offers, preview and last change; only the owner's own key"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: "{ threads, specters }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/agent-threads/{session}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_agent_thread
+      summary: "One incoming thread another engram started: its messages, tracked messages and offers; only the owner's own key"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ thread, person, messages, offers, chat, specters }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/offers/{id}/withdraw":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_offer_withdraw
+      summary: "Withdraw this engram's own open offer in a thread another engram started; only the owner's own key"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ offer }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
   "/v1/state/{kind}":
     get:
       tags:
