@@ -14,7 +14,7 @@ const noop = () => undefined;
 function state(items: CollectiveLedgerItem[]): State {
   const balance = { balanceMicro: 5 * micro, reservedMicro: 0, availableMicro: 5 * micro, copies: 1, bytes: 1_000_000_000, indexBytes: 0, purchasedMicro: 5 * micro, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 };
   return {
-    status: { configured: true, started: true, running: false, lastSyncAt: Date.now(), bytes: 1_000_000_000, note: null, lastError: null, creditKey: "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC", passwordWaiting: false, waitingKey: null },
+    status: { configured: true, started: true, running: false, lastSyncAt: Date.now(), bytes: 1_000_000_000, note: null, lastError: null, creditKey: "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC", passwordWaiting: false, waitingKey: null, engineLimit: null },
     credits: { balance, ledger: { items, nextOffset: null, total: items.length, pageSize: 50 } },
     prices: { storageMonthMicroPerGb: micro, serverShareMonthMicro: 30 * micro, trafficMicroPerGb: 4 * micro, reservationMicroPerGb: 3 * micro, indexMonthMicroPerGb: 4 * micro, indexReservationMicroPerGb: 12 * micro, indexDiskPpm: 1_400_000 },
     checkout: "hosted",

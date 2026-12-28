@@ -335,8 +335,34 @@ pub fn tracked_conversation(conn: &Connection, peer: &str, conversation: &str) -
 }
 
 pub fn set_state(conn: &Connection, id: &str, state: &str, reason: Option<&str>, now: i64) -> AppResult<()> {
-    conn.execute("UPDATE collective_messages SET state = ?2, reason = COALESCE(?3, reason), updated_at = ?4 WHERE id = ?1", params![id, state, reason, now])?;
+    conn.execute("UPDATE collective_messages SET state = ?2, reason = COALESCE(?3, NULLIF(reason, 'away')), updated_at = ?4 WHERE id = ?1", params![id, state, reason, now])?;
     Ok(())
+}
+
+pub struct WaitingOut {
+    pub id: String,
+    pub peer: String,
+    pub session_id: String,
+}
+
+/// Messages this copy sent that still wait for an answer: those waiting since before `before`,
+/// and those already marked as waiting on someone who can't answer right now.
+pub fn waiting_out(conn: &Connection, before: i64) -> AppResult<Vec<WaitingOut>> {
+    let mut stmt = conn.prepare("SELECT id, peer, session_id FROM collective_messages WHERE direction = 'out' AND state IN ('queued', 'processing') AND (updated_at <= ?1 OR reason = 'away') ORDER BY updated_at")?;
+    let rows = stmt.query_map(params![before], |r| Ok(WaitingOut { id: r.get(0)?, peer: r.get(1)?, session_id: r.get(2)? }))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Marks a waiting message as waiting on someone who can't answer right now, or clears that once
+/// they can. Someone who can't answer isn't answering, so the message shows as waiting, not as
+/// being answered. Returns whether anything changed.
+pub fn set_away(conn: &Connection, id: &str, away: bool, now: i64) -> AppResult<bool> {
+    let changed = if away {
+        conn.execute("UPDATE collective_messages SET state = 'queued', reason = 'away', updated_at = ?2 WHERE id = ?1 AND direction = 'out' AND state IN ('queued', 'processing') AND (reason IS NULL OR reason <> 'away' OR state <> 'queued')", params![id, now])?
+    } else {
+        conn.execute("UPDATE collective_messages SET reason = NULL, updated_at = ?2 WHERE id = ?1 AND reason = 'away'", params![id, now])?
+    };
+    Ok(changed > 0)
 }
 
 pub fn set_chat_message(conn: &Connection, id: &str, chat_message: &str, now: i64) -> AppResult<()> {
@@ -407,6 +433,7 @@ mod tests {
         const M1: &str = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
         const O1: &str = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1";
         const O2: &str = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
+        const O3: &str = "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3";
         const NONE: &str = "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0";
         const OTHER: &str = "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0";
 
@@ -494,6 +521,22 @@ mod tests {
             add_tokens(&conn, &caller, 1, 9 * hour).unwrap();
             assert_eq!(tokens_this_hour(&conn, Some(&caller), 5 * hour).unwrap(), 0, "hours older than two are dropped");
             assert_eq!(hour_of(2 * hour - 1), 1);
+
+            track(&conn, message(O3, "out", &caller, &agent, &[], 0), 20).unwrap();
+            set_state(&conn, O3, "processing", None, 21).unwrap();
+            assert!(waiting_out(&conn, 20).unwrap().is_empty(), "a message is not looked at before it has waited");
+            assert_eq!(waiting_out(&conn, 21).unwrap().iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), vec![O3]);
+            assert!(set_away(&conn, O3, true, 22).unwrap());
+            assert!(!set_away(&conn, O3, true, 23).unwrap(), "marking twice changes nothing");
+            let away = tracked(&conn, O3).unwrap().unwrap();
+            assert_eq!((away.state.as_str(), away.reason.as_deref()), ("queued", Some("away")), "someone who can't answer isn't answering");
+            assert_eq!(waiting_out(&conn, 0).unwrap().len(), 1, "a message marked away is looked at again whatever its age");
+            assert!(set_away(&conn, O3, false, 24).unwrap());
+            assert_eq!(tracked(&conn, O3).unwrap().unwrap().reason, None);
+            set_away(&conn, O3, true, 25).unwrap();
+            set_state(&conn, O3, "answered", None, 26).unwrap();
+            assert_eq!(tracked(&conn, O3).unwrap().unwrap().reason, None, "a new state ends the away mark");
+            assert!(!set_away(&conn, O3, true, 27).unwrap(), "an answered message is never marked");
         }
     }
 }

@@ -323,6 +323,11 @@ export const collective: Messages["collective"] = {
     keyRotated: { title: "This profile's credit key was renewed", body: `The key was renewed somewhere else, so the old one is no longer accepted. Enter the new key; sync continues where it stopped. Meanwhile no server share is charged and storage is paid from the new key. If the new key isn't entered within ${R.balanceGraceDays} days of the renewal, your copy on Collective is deleted.`, find: "I can't find the new key" },
     lastError: { title: "The last sync didn't finish" },
     passwordWaiting: { title: "Your password change is waiting", body: "Your new password hasn't reached Collective yet. It's sent on its own once you're online; until then Collective accepts your old password." },
+    engineLimit: {
+      title: "Your model reached its usage limit",
+      reset: (at: string) => `Collective messages wait in your inbox until the limit resets (${at}); then they're answered in turn. None is lost. Until then your copy shows as offline in the Collective.`,
+      retry: (at: string) => `Collective messages wait in your inbox, and BlackShard tries your model again at ${at}. None is lost. Until then your copy shows as offline in the Collective.`,
+    },
   },
   recovery: {
     steps: { email: "Email", code: "Code", keys: "Your keys" },

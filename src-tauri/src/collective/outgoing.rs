@@ -13,10 +13,14 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::user_data::UserData;
 
+const AWAY_AFTER_MS: i64 = 60_000;
+const AWAY_EVERY_MS: i64 = 60_000;
+
 #[derive(Default)]
 struct Pull {
     pulling: bool,
     again: bool,
+    away_at: i64,
 }
 
 fn pulls() -> &'static Mutex<HashMap<String, Pull>> {
@@ -60,6 +64,54 @@ pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
             }
         }
     });
+}
+
+/// Tells the sender, for each message still waiting for an answer, whether the person it went to
+/// can answer right now. A copy is online for the Collective only while its BlackShard is open and
+/// its model works; one whose model reached its usage limit reports itself offline until the limit
+/// lifts. Messages to someone offline show as waiting on them, not as being answered, and the mark
+/// clears once they are back. One Collective inspection a minute at most, and only while something
+/// has waited a minute.
+pub async fn check_away<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>) {
+    let now = crate::commands::now_ms();
+    let due = with_pull(&data.profile_id, |p| {
+        if p.away_at != 0 && now - p.away_at < AWAY_EVERY_MS {
+            return false;
+        }
+        p.away_at = now;
+        true
+    });
+    if !due {
+        return;
+    }
+    let pending = match data.conn() {
+        Ok(conn) => threads::waiting_out(&conn, now - AWAY_AFTER_MS).unwrap_or_default(),
+        Err(_) => return,
+    };
+    let mut peers: Vec<String> = Vec::new();
+    for waiting in &pending {
+        if !peers.contains(&waiting.peer) && peers.len() < collective_protocol::discovery::MAX_INSPECT {
+            peers.push(waiting.peer.clone());
+        }
+    }
+    if peers.is_empty() {
+        return;
+    }
+    let Ok(seen) = super::discovery::inspect(state, data, peers).await else { return };
+    let online: HashMap<String, bool> = seen.people.into_iter().filter(|p| p.found && !p.specters.is_empty()).map(|p| (p.id, p.specters.iter().any(|s| s.online))).collect();
+    let Ok(conn) = data.conn() else { return };
+    let mut sessions: Vec<&str> = Vec::new();
+    for waiting in &pending {
+        let Some(&up) = online.get(&waiting.peer) else { continue };
+        if threads::set_away(&conn, &waiting.id, !up, now).unwrap_or(false) {
+            sessions.push(&waiting.session_id);
+        }
+    }
+    drop(conn);
+    if !sessions.is_empty() {
+        super::changed_in(data, &sessions);
+        emit(app, &data.profile_id);
+    }
 }
 
 pub fn reason_name(reason: DropReason) -> &'static str {
@@ -503,6 +555,47 @@ mod tests {
             assert!(fake.all().iter().skip(before).all(|s| !s.path.starts_with(collective_protocol::conversations::paths::INBOX)), "deleting an outgoing conversation never drops anything from an inbox");
         }
     
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_message_to_someone_who_cant_answer_shows_as_waiting_on_them_until_they_are_back() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("away-check");
+            p.state.sign_in(&p.id, testkit::PASSWORD, 9).unwrap();
+            crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            let app = p.app();
+            let peer = "d".repeat(32);
+            let session = crate::chat::store::create_session(&p.data.conn().unwrap(), "Deniz", 1).unwrap().id;
+            let (old, fresh) = ("e1".repeat(16), "e2".repeat(16));
+            let now = crate::commands::now_ms();
+            for (id, at) in [(&old, now - 5 * AWAY_AFTER_MS), (&fresh, now)] {
+                let conn = p.data.conn().unwrap();
+                threads::track(&conn, NewTracked { id, direction: "out", peer: &peer, conversation: &"ab".repeat(16), session_id: &session, chat_message: None, specters: &["expert".to_string()], price_micro: 0, state: "processing" }, at).unwrap();
+            }
+            let online = |on: bool| serde_json::json!({ "people": [{ "id": peer, "found": true, "name": "Deniz", "photo": null, "specters": [{ "id": "expert", "kind": "expert", "name": null, "description": null, "card": "", "price_micro": 0, "model": null, "workspace": false, "prestige": null, "online": on }] }] });
+            fake.json("POST", collective_protocol::discovery::paths::INSPECT, online(false));
+            check_away(app.handle(), &p.state, &p.data).await;
+            let state_of = |id: &str| {
+                let t = threads::tracked(&p.data.conn().unwrap(), id).unwrap().unwrap();
+                (t.state, t.reason)
+            };
+            assert_eq!(state_of(&old), ("queued".to_string(), Some("away".to_string())), "an offline person isn't answering: the message waits on them");
+            assert_eq!(state_of(&fresh), ("processing".to_string(), None), "a message that has only just gone out isn't looked at yet");
+            assert_eq!(fake.seen("POST", collective_protocol::discovery::paths::INSPECT)[0].json()["ids"], serde_json::json!([peer]));
+            check_away(app.handle(), &p.state, &p.data).await;
+            assert_eq!(fake.seen("POST", collective_protocol::discovery::paths::INSPECT).len(), 1, "at most one inspection a minute");
+            with_pull(&p.id, |pull| pull.away_at = 0);
+            fake.json("POST", collective_protocol::discovery::paths::INSPECT, online(true));
+            check_away(app.handle(), &p.state, &p.data).await;
+            assert_eq!(state_of(&old).1, None, "once they are back the mark goes");
+            threads::set_away(&p.data.conn().unwrap(), &old, true, now).unwrap();
+            threads::set_state(&p.data.conn().unwrap(), &old, "answered", None, now).unwrap();
+            with_pull(&p.id, |pull| pull.away_at = 0);
+            let before = fake.seen("POST", collective_protocol::discovery::paths::INSPECT).len();
+            threads::set_state(&p.data.conn().unwrap(), &fresh, "answered", None, now).unwrap();
+            check_away(app.handle(), &p.state, &p.data).await;
+            assert_eq!(fake.seen("POST", collective_protocol::discovery::paths::INSPECT).len(), before, "nothing waiting, nothing asked");
+            assert_eq!(state_of(&old), ("answered".to_string(), None));
+        }
+
         fn event(id: i64, message: &str, conversation: &str, with: &str, happened: Happened) -> serde_json::Value {
             serde_json::to_value(Event { id, message: message.into(), conversation: conversation.into(), with: with.into(), at: id, happened }).unwrap()
         }

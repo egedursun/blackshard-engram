@@ -18,6 +18,46 @@ use crate::user_data::UserData;
 pub const CONCURRENT: usize = crate::rules::LOCAL.concurrent_turns as usize;
 pub const CHANGED_EVENT: &str = "collective://threads";
 const LIMITS: &str = "collective.incoming";
+const ENGINE_LIMIT: &str = "collective.engine_limit";
+const RETRY_FIRST_MS: i64 = 5_000;
+const LIMIT_FIRST_MS: i64 = 60_000;
+const RETRY_MAX_MS: i64 = 30 * 60_000;
+const RESET_GRACE_MS: i64 = 60_000;
+
+/// The model this copy answers with reached its usage limit. Until `until`, no message is claimed
+/// and no engine is started for the Collective; the messages wait in the inbox on the server.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineLimit {
+    pub until: i64,
+    pub reset_known: bool,
+    pub engine: String,
+    pub since: i64,
+}
+
+pub fn engine_limit(data: &UserData) -> Option<EngineLimit> {
+    let raw = data.conn().ok().and_then(|c| crate::db::get_setting(&c, ENGINE_LIMIT).ok().flatten())?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Whether incoming messages are held because the model reached its usage limit.
+pub fn limited(data: &UserData, now: i64) -> bool {
+    engine_limit(data).is_some_and(|l| l.until > now)
+}
+
+fn keep_engine_limit(data: &UserData, limit: Option<&EngineLimit>) {
+    let Ok(conn) = data.conn() else { return };
+    let kept = match limit {
+        Some(limit) => crate::db::set_setting(&conn, ENGINE_LIMIT, &serde_json::to_string(limit).unwrap_or_default()),
+        None => crate::db::delete_setting(&conn, ENGINE_LIMIT),
+    };
+    crate::noted::kept("collective_engine_limit", kept);
+}
+
+/// The wait before trying again after `tries` failures in a row: doubling from `first`, never past half an hour.
+pub fn backoff(first: i64, tries: u32) -> i64 {
+    first.saturating_mul(1_i64 << tries.saturating_sub(1).min(20)).min(RETRY_MAX_MS)
+}
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +103,9 @@ struct Desk {
     again: bool,
     recovered: bool,
     wake_at: i64,
+    retry_at: i64,
+    failures: HashMap<String, (u32, i64)>,
+    limit_streak: u32,
 }
 
 fn desks() -> &'static Mutex<HashMap<String, Desk>> {
@@ -136,6 +179,69 @@ fn wake_next_hour<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     });
 }
 
+/// Pulls again at `at`; one timer per profile, the earliest wins.
+fn retry_at<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, at: i64) {
+    let now = crate::commands::now_ms();
+    let schedule = with_desk(&data.profile_id, |d| {
+        if d.retry_at > now && d.retry_at <= at {
+            return false;
+        }
+        d.retry_at = at;
+        true
+    });
+    if !schedule {
+        return;
+    }
+    let (app, profile, data) = (app.clone(), data.profile_id.clone(), Arc::downgrade(data));
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis((at - now).max(0) as u64 + 50)).await;
+        let Some(data) = data.upgrade() else { return };
+        let due = with_desk(&profile, |d| {
+            let due = d.retry_at == at;
+            if due {
+                d.retry_at = 0;
+            }
+            due
+        });
+        if due {
+            kick(&app, data);
+        }
+    });
+}
+
+/// A message or owner turn that failed waits before it is tried again, longer each time.
+fn failed<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, id: &str) {
+    let now = crate::commands::now_ms();
+    let at = with_desk(&data.profile_id, |d| {
+        let entry = d.failures.entry(id.to_string()).or_insert((0, 0));
+        entry.0 = entry.0.saturating_add(1);
+        entry.1 = now + backoff(RETRY_FIRST_MS, entry.0);
+        entry.1
+    });
+    retry_at(app, data, at);
+}
+
+fn waiting_after_failure(profile: &str, id: &str, now: i64) -> Option<i64> {
+    with_desk(profile, |d| d.failures.get(id).map(|f| f.1)).filter(|at| *at > now)
+}
+
+/// The model reached its usage limit: hold every incoming message until the engine says the limit
+/// lifts (a minute after, to be safe), or, when it doesn't say, for a wait that doubles each time
+/// the limit is still there. The copy reports itself offline meanwhile, so callers see it can't answer.
+fn hold_for_limit<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, message: &crate::chat::store::Message, now: i64) {
+    let streak = with_desk(&data.profile_id, |d| {
+        d.limit_streak = d.limit_streak.saturating_add(1);
+        d.limit_streak
+    });
+    let reset = message.content.get("limitUntil").and_then(Value::as_i64).filter(|at| *at > now);
+    let until = reset.map(|at| at + RESET_GRACE_MS).unwrap_or_else(|| now + backoff(LIMIT_FIRST_MS, streak));
+    let engine = message.provider.clone().unwrap_or_default();
+    keep_engine_limit(data, Some(&EngineLimit { until, reset_known: reset.is_some(), engine, since: now }));
+    crate::logs::line("collective_engine_limit", &[("wait_s", json!((until - now) / 1000)), ("reset_known", json!(reset.is_some()))]);
+    super::online::recheck(&data.profile_id);
+    retry_at(app, data, until);
+}
+
 fn emit<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
     crate::alerts::emit_for(app, profile, CHANGED_EVENT, ());
 }
@@ -182,6 +288,15 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
     }
     let limits = limits(data);
     let now = crate::commands::now_ms();
+    if let Some(limit) = engine_limit(data) {
+        if limit.until > now {
+            retry_at(app, data, limit.until);
+            return false;
+        }
+        keep_engine_limit(data, None);
+        super::online::recheck(&data.profile_id);
+        emit(app, &data.profile_id);
+    }
     let held = std::sync::atomic::AtomicBool::new(false);
     let allowed = |peer: &str, session: Option<&str>| -> Option<bool> {
         let conn = data.conn().ok()?;
@@ -205,6 +320,10 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
         if with_desk(&data.profile_id, |d| d.running.contains_key(&turn.id)) {
             continue;
         }
+        if let Some(at) = waiting_after_failure(&data.profile_id, &turn.id, now) {
+            retry_at(app, data, at);
+            continue;
+        }
         match allowed(&turn.peer, Some(&turn.session_id)) {
             Some(true) => break,
             Some(false) => continue,
@@ -221,6 +340,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
                     let _ = threads::set_state(&conn, &turn.id, "queued", None, crate::commands::now_ms());
                 }
                 with_desk(&data.profile_id, |d| d.running.remove(&turn.id));
+                failed(&app, &data, &turn.id);
             }
         });
     }
@@ -235,6 +355,10 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
             continue;
         }
         if !serves(data, &incoming.from, &incoming.specters) {
+            continue;
+        }
+        if let Some(at) = waiting_after_failure(&data.profile_id, &incoming.id, now) {
+            retry_at(app, data, at);
             continue;
         }
         let session = data.conn().ok().and_then(|c| threads::thread(&c, "in", &incoming.from, &incoming.conversation).ok().flatten()).map(|t| t.session_id);
@@ -263,6 +387,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
                     d.asked.remove(&incoming.id);
                     d.running.remove(&incoming.id)
                 });
+                failed(&app, &data, &incoming.id);
             }
         });
     }
@@ -573,8 +698,17 @@ async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tr
             crate::noted::kept("collective_failed_turn_rows", conn.execute("DELETE FROM chat_messages WHERE session_id = ?1 AND seq IN (?2, ?2 - 1)", params![message.session_id, message.seq]));
             crate::noted::kept("collective_thread_state", threads::set_state(&conn, &tracked.id, "queued", None, now));
         }
+        if message.content.get("issue").and_then(Value::as_str) == Some("limit") {
+            hold_for_limit(app, data, message, now);
+        } else {
+            failed(app, data, &tracked.id);
+        }
         return;
     }
+    with_desk(&data.profile_id, |d| {
+        d.failures.remove(&tracked.id);
+        d.limit_streak = 0;
+    });
     let caller_key = with_desk(&data.profile_id, |d| d.running.get(&tracked.id).map(|i| i.from_key.clone()));
     let mut letter = reply_letter(&message.content);
     letter.head.usage = message.usage.clone();
@@ -637,6 +771,16 @@ mod tests {
         let limits = Limits::default();
         assert!(limits.is_sound());
         assert!(!Limits { total_tokens: 1, ..limits }.is_sound());
+    }
+
+    #[test]
+    fn a_failure_waits_longer_each_time_and_never_past_half_an_hour() {
+        let waits: Vec<i64> = (1..=12).map(|n| backoff(RETRY_FIRST_MS, n)).collect();
+        assert_eq!(&waits[..4], &[5_000, 10_000, 20_000, 40_000]);
+        assert!(waits.windows(2).all(|w| w[1] >= w[0]), "{waits:?}");
+        assert_eq!(*waits.last().unwrap(), RETRY_MAX_MS);
+        assert_eq!(backoff(LIMIT_FIRST_MS, u32::MAX), RETRY_MAX_MS, "no overflow however long it goes on");
+        assert_eq!(backoff(RETRY_FIRST_MS, 0), RETRY_FIRST_MS);
     }
 
     mod integration {
@@ -790,6 +934,123 @@ mod tests {
             until("the requeue", || !w.fake.seen("POST", &collective_protocol::conversations::paths::requeue(&incoming.id)).is_empty()).await;
             until("the desk to empty", || busy(&w.owner.id) == 0).await;
             turns::refuse(false);
+        }
+
+        fn turns_for(incoming: &Incoming) -> Vec<turns::Sent> {
+            turns::sent().into_iter().filter(|s| s.origin.as_ref().and_then(|o| o["message"].as_str()) == Some(incoming.id.as_str())).collect()
+        }
+
+        fn claims(w: &World, incoming: &Incoming) -> usize {
+            w.fake.seen("POST", &collective_protocol::conversations::paths::claim(&incoming.id)).len()
+        }
+
+        fn requeues(w: &World, incoming: &Incoming) -> usize {
+            w.fake.seen("POST", &collective_protocol::conversations::paths::requeue(&incoming.id)).len()
+        }
+
+        async fn settled(w: &World) {
+            until("the desk to settle", || busy(&w.owner.id) == 0 && with_desk(&w.owner.id, |d| !d.pulling)).await;
+        }
+
+        /// The engine ends the turn the way a real one does when it fails: an error message with what it said.
+        async fn end_in_error(w: &World, incoming: &Incoming, turn: usize, content: Value) {
+            until("the turn", || turns_for(incoming).len() > turn).await;
+            let reply = turns_for(incoming)[turn].reply.clone();
+            let before = requeues(w, incoming);
+            let message = {
+                let conn = w.owner.data.conn().unwrap();
+                conn.execute("UPDATE chat_messages SET status = 'error', error = ?2, content = ?3 WHERE id = ?1", params![reply, "You've hit your Claude usage limit.", content.to_string()]).unwrap();
+                crate::chat::store::get_message(&conn, &reply).unwrap().unwrap()
+            };
+            after_turn(w.app.handle(), &w.owner.data, &message);
+            until("the requeue", || requeues(w, incoming) > before).await;
+            settled(w).await;
+        }
+
+        async fn nudge(w: &World, times: usize) {
+            for _ in 0..times {
+                kick(w.app.handle(), Arc::clone(&w.owner.data));
+                settled(w).await;
+            }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_engine_at_its_usage_limit_holds_the_message_until_the_reset_instead_of_claiming_it_again_and_again() {
+            let w = world("incoming-engine-limit").await;
+            let _judge = crate::testing::MockModel::start(&w.owner.id, Vec::new(), "4").await;
+            let incoming = queue(&w, "Deniz, orada mısın?").await;
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
+            w.fake.json("POST", "/v1/messages/{id}/requeue", Value::Null);
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            let now = crate::commands::now_ms();
+            let reset = now + 2 * 3_600_000;
+            end_in_error(&w, &incoming, 0, json!({ "blocks": [], "issue": "limit", "limitUntil": reset })).await;
+            let limit = engine_limit(&w.owner.data).expect("the limit is kept");
+            assert_eq!((limit.until, limit.reset_known), (reset + RESET_GRACE_MS, true), "it waits for the engine's own reset time");
+            assert!(limited(&w.owner.data, crate::commands::now_ms()));
+            assert!(!crate::collective::online::ready(&w.owner.data).await, "the copy reports it can't answer while its model is at its limit");
+            assert_eq!(with_desk(&w.owner.id, |d| d.retry_at), limit.until, "the desk wakes at the reset");
+            assert_eq!(threads::tracked(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().unwrap().state, "queued");
+            nudge(&w, 20).await;
+            assert_eq!(claims(&w, &incoming), 1, "the message is released once and left in the inbox, not claimed and released every second");
+            assert_eq!(turns_for(&incoming).len(), 1, "no engine is started again before the reset");
+            assert_eq!(requeues(&w, &incoming), 1);
+
+            keep_engine_limit(&w.owner.data, Some(&EngineLimit { until: crate::commands::now_ms() - 1, ..limit }));
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            until("the claim after the reset", || claims(&w, &incoming) == 2).await;
+            until("the turn after the reset", || turns_for(&incoming).len() == 2).await;
+            assert!(engine_limit(&w.owner.data).is_none(), "a lifted limit is forgotten");
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [] }));
+            let message = crate::chat::store::get_message(&w.owner.data.conn().unwrap(), &turns_for(&incoming)[1].reply).unwrap().unwrap();
+            after_turn(w.app.handle(), &w.owner.data, &message);
+            until("the answer", || threads::tracked(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().unwrap().state == "answered").await;
+            settled(&w).await;
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_limit_without_a_reset_time_and_any_repeated_failure_back_off_with_growing_waits() {
+            let w = world("incoming-backoff").await;
+            let _judge = crate::testing::MockModel::start(&w.owner.id, Vec::new(), "4").await;
+            let incoming = queue(&w, "Bir soru").await;
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
+            w.fake.json("POST", "/v1/messages/{id}/requeue", Value::Null);
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            let mut waits = Vec::new();
+            for turn in 0..3 {
+                let before = crate::commands::now_ms();
+                end_in_error(&w, &incoming, turn, json!({ "blocks": [], "issue": "limit" })).await;
+                let limit = engine_limit(&w.owner.data).unwrap();
+                assert!(!limit.reset_known);
+                waits.push(limit.until - before);
+                nudge(&w, 10).await;
+                assert_eq!(claims(&w, &incoming), turn + 1, "nothing is claimed while the wait lasts");
+                keep_engine_limit(&w.owner.data, Some(&EngineLimit { until: crate::commands::now_ms() - 1, ..limit }));
+                kick(w.app.handle(), Arc::clone(&w.owner.data));
+            }
+            assert!(waits[0] >= LIMIT_FIRST_MS && waits[1] > waits[0] && waits[2] > waits[1], "each wait is longer: {waits:?}");
+
+            let mut gaps = Vec::new();
+            for turn in 3..6 {
+                end_in_error(&w, &incoming, turn, json!({ "blocks": [] })).await;
+                assert!(engine_limit(&w.owner.data).is_none(), "a plain failure is not a usage limit");
+                let (tries, at) = with_desk(&w.owner.id, |d| d.failures[&incoming.id]);
+                gaps.push((tries, at - crate::commands::now_ms()));
+                nudge(&w, 10).await;
+                assert_eq!(claims(&w, &incoming), turn + 1, "a failed message waits before it is claimed again");
+                with_desk(&w.owner.id, |d| d.failures.get_mut(&incoming.id).unwrap().1 = 0);
+                kick(w.app.handle(), Arc::clone(&w.owner.data));
+            }
+            assert_eq!(gaps.iter().map(|g| g.0).collect::<Vec<_>>(), vec![1, 2, 3]);
+            assert!(gaps[0].1 > 0 && gaps[1].1 > gaps[0].1 && gaps[2].1 > gaps[1].1, "each wait is longer: {gaps:?}");
+            until("the seventh turn", || turns_for(&incoming).len() == 7).await;
+            assert_eq!(claims(&w, &incoming), 7, "six failures over 66 nudges claimed the message and started the engine only seven times");
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [] }));
+            let message = crate::chat::store::get_message(&w.owner.data.conn().unwrap(), &turns_for(&incoming)[6].reply).unwrap().unwrap();
+            after_turn(w.app.handle(), &w.owner.data, &message);
+            until("the answer", || threads::tracked(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().unwrap().state == "answered").await;
+            assert!(with_desk(&w.owner.id, |d| !d.failures.contains_key(&incoming.id) && d.limit_streak == 0), "an answer clears the waits");
+            settled(&w).await;
         }
 
         #[tokio::test(flavor = "multi_thread")]

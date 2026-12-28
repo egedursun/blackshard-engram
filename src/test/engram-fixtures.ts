@@ -106,7 +106,7 @@ export function engramBackend(over: Record<string, unknown> = {}) {
     api_providers: [],
     engrave_status: engraveIdle,
     automation_stats: { openTasks: 0, activeTriggers: 0, nextRunAt: null, proactive: false, reached: 0 },
-    collective_status: { configured: false, started: false, running: false, lastSyncAt: null, bytes: 0, note: null, lastError: null, creditKey: null, passwordWaiting: false, waitingKey: null },
+    collective_status: { configured: false, started: false, running: false, lastSyncAt: null, bytes: 0, note: null, lastError: null, creditKey: null, passwordWaiting: false, waitingKey: null, engineLimit: null },
     specters_get: { specters: [], paused: false },
     agent_memory_stats: { summaries: 0, notes: 0, documents: 0, images: 0, artifacts: 0, people: 0, latest: null },
     post_counts: { memories: 0, writings: 0, anecdotes: 0, people: 0, experiences: 0, lastAt: null },

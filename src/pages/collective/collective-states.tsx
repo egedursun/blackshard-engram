@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Ban, CloudOff, Coins, GitBranch, KeyRound, LifeBuoy, Loader2, PauseCircle, Plus, RefreshCw, ShieldAlert, Trash2, Wallet, WifiOff, type LucideIcon } from "lucide-react";
+import { Ban, CloudOff, Coins, Gauge, GitBranch, KeyRound, LifeBuoy, Loader2, PauseCircle, Plus, RefreshCw, ShieldAlert, Trash2, Wallet, WifiOff, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveNote } from "@/lib/api";
 import { t } from "@/i18n";
+import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -127,6 +128,7 @@ export function CollectiveStates({ state, onBuy }: { state: CollectiveState; onB
         />
       )}
       {status?.passwordWaiting && <StateCard tone="info" icon={PauseCircle} title={S.passwordWaiting.title} body={S.passwordWaiting.body} />}
+      {status?.engineLimit && <StateCard tone="warning" icon={Gauge} title={S.engineLimit.title} body={(status.engineLimit.resetKnown ? S.engineLimit.reset : S.engineLimit.retry)(formatDateTime(status.engineLimit.until))} />}
     </>
   );
 }
