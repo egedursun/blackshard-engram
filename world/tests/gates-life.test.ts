@@ -36,6 +36,8 @@ const PASTIMES: [string, string, string][] = [
   ["window_seat", "window_seat", "Seyir koltuğu"],
   ["bench", "bench", "Koridor bankı"],
   ["console", "console", "Konsol"],
+  ["gauges", "control_console", "Kontrol konsolu"],
+  ["plant_walk", "water_recycler", "Su geri dönüşüm tankları"],
   ["planter", "planter", "Saksılık"],
   ["nap.sofa", "sofa", "Köşe koltuk"],
   ["nap.armchair", "armchair", "Tekli koltuk"],

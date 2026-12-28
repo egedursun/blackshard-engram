@@ -15,6 +15,7 @@ pub mod minigames;
 pub mod music;
 pub mod pool;
 pub mod snacks;
+pub mod station;
 pub mod tv;
 pub mod wardrobe;
 
@@ -471,7 +472,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 77] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 79] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -549,6 +550,8 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 77] = [
     ("series", [1, 2, 4, 7]),
     ("documentary", [1, 3, 4, 4]),
     ("popcorn", [1, 1, 3, 5]),
+    ("gauges", [1, 3, 3, 2]),
+    ("plant_walk", [0, 2, 3, 2]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -628,7 +631,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 77] = [
+pub const LEISURE_MS: [(&str, u64); 79] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -706,6 +709,8 @@ pub const LEISURE_MS: [(&str, u64); 77] = [
     ("series", TV_MS),
     ("documentary", TV_MS),
     ("popcorn", cinema::POPCORN_MS),
+    ("gauges", 60 * 1000),
+    ("plant_walk", 50 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

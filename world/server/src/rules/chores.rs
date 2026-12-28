@@ -57,6 +57,14 @@ const fn every(id: &'static str, every: u64, stage_ms: [u64; 2], rooms: &'static
     }
 }
 
+pub const PLANT_ROOM: &str = "makine";
+pub const PLANT: &[&str] = &[PLANT_ROOM];
+pub const ROBOT_ONLY: [&str; 3] = ["scrubber_filter", "tank_check", "power_check"];
+
+pub fn robot_only(id: &str) -> bool {
+    ROBOT_ONLY.contains(&id)
+}
+
 pub const MEALS: &[&str] = &["eat"];
 pub const SLEEPS: &[&str] = &["sleep"];
 pub const SHOWERS: &[&str] = &["shower"];
@@ -67,7 +75,7 @@ pub const BITES: &[&str] = &["eat", "snack", "fruit"];
 pub const SHOWERS_PER_WASH: u32 = 1;
 pub const BITES_PER_BAG: u32 = 2;
 
-pub const CHORES: [Chore; 12] = [
+pub const CHORES: [Chore; 15] = [
     after("dishes", MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
     after("wipe_table", MEALS, 1, [2, 3], [12 * HOUR_MS, DAY_MS], &["salon"]),
     after("make_bed", SLEEPS, 1, [0, 0], [6 * HOUR_MS, 18 * HOUR_MS], &["yatak"]),
@@ -80,9 +88,12 @@ pub const CHORES: [Chore; 12] = [
     every("mop", 12 * HOUR_MS, [DAY_MS, 3 * DAY_MS], &["salon"]),
     every("clean_bathroom", DAY_MS, [DAY_MS, 3 * DAY_MS], &["banyo"]),
     every("windows", DAY_MS, [2 * DAY_MS, 5 * DAY_MS], &["salon"]),
+    every("scrubber_filter", 2 * DAY_MS, [DAY_MS, 2 * DAY_MS], PLANT),
+    every("tank_check", DAY_MS, [DAY_MS, 2 * DAY_MS], PLANT),
+    every("power_check", DAY_MS, [DAY_MS, 2 * DAY_MS], PLANT),
 ];
 
-pub const CHORE_MS: [(&str, u64); 12] = [
+pub const CHORE_MS: [(&str, u64); 15] = [
     ("dishes", 60 * 1000),
     ("wipe_table", 30 * 1000),
     ("make_bed", 30 * 1000),
@@ -95,6 +106,9 @@ pub const CHORE_MS: [(&str, u64); 12] = [
     ("mop", 60 * 1000),
     ("clean_bathroom", 60 * 1000),
     ("windows", 45 * 1000),
+    ("scrubber_filter", 45 * 1000),
+    ("tank_check", 30 * 1000),
+    ("power_check", 40 * 1000),
 ];
 
 pub const MIN_SLICE_MS: u64 = 8 * 1000;
@@ -109,7 +123,7 @@ pub const BASKET: &str = "laundry_basket";
 
 pub const CHORE_FIXTURES: [&str; 6] = [CLOSET, SINK, BIN, CHUTE, BOARD, BASKET];
 
-pub const CHORE_ITEMS: [(&str, &str); 12] = [
+pub const CHORE_ITEMS: [(&str, &str); 15] = [
     ("dishes", SINK),
     ("wipe_table", SINK),
     ("make_bed", "bed"),
@@ -122,6 +136,9 @@ pub const CHORE_ITEMS: [(&str, &str); 12] = [
     ("mop", CLOSET),
     ("clean_bathroom", BASKET),
     ("windows", CLOSET),
+    ("scrubber_filter", "oxygen_scrubber"),
+    ("tank_check", "water_recycler"),
+    ("power_check", "power_panel"),
 ];
 
 pub const CHORE_STOPS: [(&str, &[(&str, bool)]); 9] = [

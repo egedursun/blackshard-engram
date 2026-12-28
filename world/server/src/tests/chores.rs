@@ -85,7 +85,16 @@ async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_
     );
     assert_eq!(
         upcoming(&first, &first["event"]["chores"]["chores"]),
-        ["dust", "mop", "sweep", "clean_bathroom", "windows"],
+        [
+            "dust",
+            "mop",
+            "sweep",
+            "clean_bathroom",
+            "power_check",
+            "tank_check",
+            "windows",
+            "scrubber_filter"
+        ],
         "only the timed chores count down"
     );
     did(&mut sc, "eat").await;
@@ -686,7 +695,7 @@ async fn a_shutdown_mid_meal_ends_it_like_a_world_close_and_the_restart_leaves_i
     let conn = crate::db::open(&sc.w.app.data_dir.join(crate::rules::DB_FILE)).unwrap();
     let (status, ended, result) = meal_row(&conn, sc.world);
     assert_eq!(status, "cut");
-    let exit = crate::anims::timing("eat").exit_ms as i64;
+    let exit = crate::anims::timing("eat").exit_ms;
     assert!(
         ended.is_some_and(|e| e >= before && e <= after + exit),
         "it ends at the shutdown, with its way out"

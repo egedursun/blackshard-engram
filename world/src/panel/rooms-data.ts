@@ -112,6 +112,8 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["series", "cinema_seat"],
   ["documentary", "cinema_seat"],
   ["popcorn", "popcorn_machine"],
+  ["gauges", "control_console"],
+  ["plant_walk", "water_recycler"],
 ];
 
 export const CORRIDOR = "koridor";

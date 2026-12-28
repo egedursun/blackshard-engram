@@ -21,6 +21,7 @@ const winterNoon: CalendarView = {
   daylight: 1,
   dusk: 0,
   day_fraction: 13.1 / 24,
+  station: { water: 88, oxygen: 20.9, battery: 86, solar_kw: 13.6, draw_kw: 4.7, state: "charging" },
 };
 
 const springMorning: CalendarView = { ...winterNoon, date: "2027-03-01", time: "08:20", weekday: 1, season: "spring", part: "morning", mix: { winter: 0.5, spring: 0.5, summer: 0, autumn: 0 }, daylight: 0.9, dusk: 0.4, day_fraction: 8.33 / 24 };

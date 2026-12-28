@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 22] = [
+pub const ROOMS: [Room; 23] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -48,10 +48,15 @@ pub const ROOMS: [Room; 22] = [
     ),
     place("sera", ("Seradayım.", "I am in the greenhouse."), ("sera", "greenhouse")),
     place("spa", ("Spa merkezindeyim.", "I am in the spa center."), ("spa merkezi", "spa center")),
+    place(
+        "makine",
+        ("Yaşam destek odasındayım.", "I am in the life support room."),
+        ("yaşam destek odası", "life support room"),
+    ),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 106] = [
+pub const ITEMS: [(&str, &str, &str); 111] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -158,9 +163,14 @@ pub const ITEMS: [(&str, &str, &str); 106] = [
     ("bowling_lane", "bowling pisti", "bowling lane"),
     ("bow_rack", "yay rafı", "bow rack"),
     ("archery_target", "okçuluk hedefi", "archery target"),
+    ("control_console", "kontrol konsolu", "control console"),
+    ("power_panel", "güç dağıtım panosu", "power distribution panel"),
+    ("water_recycler", "su geri dönüşüm tankları", "water recycling tanks"),
+    ("oxygen_scrubber", "oksijen arıtıcı", "oxygen scrubber"),
+    ("battery_bank", "akü bankası", "battery bank"),
 ];
 
-pub const DOING: [(&str, &str, &str); 105] = [
+pub const DOING: [(&str, &str, &str); 110] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -298,6 +308,27 @@ pub const DOING: [(&str, &str, &str); 105] = [
     ("juggling", "hokkabazlık yapıyorum", "I am juggling"),
     ("yoga", "yoga yapıyorum", "I am doing yoga"),
     ("meditation", "meditasyon yapıyorum", "I am meditating"),
+    (
+        "gauges",
+        "yaşam destek odasında kontrol konsolundaki göstergelere bakıyorum",
+        "I am reading the gauges at the control console in the life support room",
+    ),
+    (
+        "plant_walk",
+        "yaşam destek odasında makinelerin arasında dolaşıyorum",
+        "I am walking round the machines in the life support room",
+    ),
+    (
+        "scrubber_filter",
+        "oksijen arıtıcının filtresini değiştiriyorum",
+        "I am swapping the oxygen scrubber's filter",
+    ),
+    ("tank_check", "su tanklarını kontrol ediyorum", "I am checking the water tanks"),
+    (
+        "power_check",
+        "güç dağıtım panosunu kontrol ediyorum",
+        "I am checking the power distribution panel",
+    ),
     ("film", "sinemada film izliyorum", "I am watching a film in the cinema"),
     ("series", "sinemada dizi izliyorum", "I am watching a series in the cinema"),
     ("documentary", "sinemada belgesel izliyorum", "I am watching a documentary in the cinema"),

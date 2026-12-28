@@ -64,6 +64,8 @@ const leisure: [string, string][] = [
   ["window_seat", "window_seat"],
   ["bench", "bench"],
   ["console", "console"],
+  ["gauges", "control_console"],
+  ["plant_walk", "water_recycler"],
   ["planter", "planter"],
   ["nap.sofa", "sofa"],
   ["nap.armchair", "armchair"],
@@ -136,6 +138,9 @@ const chores: [string, string][] = [
   ["mop", "cleaning_closet"],
   ["clean_bathroom", "laundry_basket"],
   ["windows", "cleaning_closet"],
+  ["scrubber_filter", "oxygen_scrubber"],
+  ["tank_check", "water_recycler"],
+  ["power_check", "power_panel"],
 ];
 
 const tools: [string, string][] = [
@@ -259,5 +264,6 @@ export const MULTI_STOP: Record<string, string[]> = {
   mop: ["cleaning_closet", "kitchen_island", "cleaning_closet"],
   clean_bathroom: ["laundry_basket", "shower", "laundry_basket"],
   windows: ["cleaning_closet", "glass_wall", "cleaning_closet"],
+  plant_walk: ["water_recycler", "oxygen_scrubber", "battery_bank", "power_panel", "water_recycler"],
   make_bed: ["bed", "bed.alt"],
 };
