@@ -8,6 +8,7 @@ function messagesFor(lang: Lang) {
     common: ui.common,
     ui: { loadError: ui.loadError },
     body: { directions: tools.toolCard.directions },
+    questions: { player: ui.player },
     people: { anecdote: { caption: tools.toolCard.toldBy } },
     chat: {
       linkFailed: ui.links.failed,

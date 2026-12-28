@@ -13,7 +13,7 @@ import { formatBytes } from "../media";
 import { ConfirmAction } from "../../confirm-action";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../dialog";
 import { errorOf, useCollectiveApi, type ComplaintCategory, type KeptLetter } from "./api";
-import { formatCredits, formatDateTime, useWords } from "./shared";
+import { formatCredits, formatDateTime, reasonOf, useWords } from "./shared";
 
 const CATEGORIES: ComplaintCategory[] = ["harassment", "fraud", "impersonation", "illegal", "copyright", "other"];
 
@@ -200,7 +200,7 @@ export function BlockButton({ chat, name, peer, blocked, onDone }: { chat: strin
       await api.block(chat, peer, false);
       onDone?.();
     } catch (err) {
-      setError(errorOf(err, lang));
+      setError(reasonOf(err, lang, w.talk.loadFailed.unblock));
     } finally {
       setBusy(false);
     }
@@ -212,7 +212,7 @@ export function BlockButton({ chat, name, peer, blocked, onDone }: { chat: strin
         <span className="max-md:sr-only">{blocked ? W.unblock : W.block}</span>
       </Button>
       <InlineError data-block-error message={error} onRetry={() => void unblock()} className="order-last basis-full justify-end" />
-      <ConfirmAction open={asking} copy={{ title: W.blockTitle(name), body: W.blockBody, action: W.block, cancel: W.cancel, content: { "data-block-dialog": true }, confirm: { "data-block-confirm": true } }} run={block} failure={(err) => errorOf(err, lang)} onClose={() => setAsking(false)} />
+      <ConfirmAction open={asking} copy={{ title: W.blockTitle(name), body: W.blockBody, action: W.block, cancel: W.cancel, content: { "data-block-dialog": true }, confirm: { "data-block-confirm": true } }} run={block} failure={(err) => reasonOf(err, lang, w.talk.loadFailed.block)} onClose={() => setAsking(false)} />
     </>
   );
 }

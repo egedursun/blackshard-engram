@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Ban, Brain, FilePen, FileSearch, Laptop, MessagesSquare, Repeat2, ShieldCheck, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
 
 import type { AnswerSettings, ChatTuning } from "../protocol";
 import type { Noun } from "../ui/i18n";
 import { Alert } from "../ui/alert";
 import { Choice, Field, Group, Note, Stepper, ToggleRow } from "../ui/fields";
-import { SpecterArt } from "../ui/chat/engram/specter-art";
 import { EmptyState } from "../ui/empty-state";
 import { IconTile } from "../ui/icon-tile";
 import { LoadError } from "../ui/load-error";
@@ -18,6 +17,8 @@ import { controls, type PermissionRule, type Permissions, type Specter, type Spe
 import { useControlWords, type ControlWords } from "./controls-words";
 import { usePanel } from "./hooks";
 import { problemText } from "./problem";
+
+const SpecterArt = lazy(() => import("../ui/chat/engram/specter-art").then((m) => ({ default: m.SpecterArt })));
 
 export const RULES_PAGE = 8;
 
@@ -129,7 +130,9 @@ export function SpecterPicker({ value, onChange }: { value: string | null; onCha
                       }
                       meta={
                         <Thumb dim={!ready}>
-                          <SpecterArt kind={s.kind} seed={s.id} label={specterName(s, w)} className="absolute inset-0 size-full" />
+                          <Suspense fallback={null}>
+                            <SpecterArt kind={s.kind} seed={s.id} label={specterName(s, w)} className="absolute inset-0 size-full" />
+                          </Suspense>
                         </Thumb>
                       }
                     />

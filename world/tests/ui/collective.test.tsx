@@ -6,7 +6,7 @@ import { LangContext } from "../../src/ui/i18n";
 import { CollectiveApiContext, type CollectiveApi, type CollectiveState, type OfferView, type TalkMessage } from "../../src/ui/chat/collective/api";
 import { ContactFrame, entriesOf } from "../../src/ui/chat/collective/contact-frame";
 import { CollectiveNote } from "../../src/ui/chat/collective/talk-parts";
-import { fullTime } from "../../src/ui/chat/clock";
+import { clockText } from "../../src/ui/chat/collective/shared";
 import { msg, rig, settle, snapshot } from "./rig";
 import { COLLECTIVE_WORDS } from "../../src/ui/chat/collective/words";
 
@@ -157,7 +157,7 @@ describe("Collective in the world chat", () => {
     await within(dialog).findByText("Teklif");
     expect(dialog.textContent).toContain("Ayşe");
     expect(within(dialog).getByText("rapor.pdf")).toBeTruthy();
-    expect(dialog.querySelector('[data-received-file="file"]')).not.toBeNull();
+    expect(dialog.querySelector("[data-received] [data-file-card]")).not.toBeNull();
     expect(within(dialog).getByRole("button", { name: /Kabul et · 3,5 kredi/ })).toBeTruthy();
     expect(dialog.querySelector("[data-rating-strip], [data-rating-picker]")).not.toBeNull();
   });
@@ -263,8 +263,8 @@ describe("A Collective engram's reply in the chat is a notice that opens its con
     const entry = dialog.querySelector('[data-entry="reply"]')!;
     expect(entry.querySelector("strong")!.textContent).toBe("hazır");
     expect(entry.querySelector("pre")!.textContent).toContain("const toplam = 3;");
-    expect((entry.querySelector('[data-received-file="image"] img') as HTMLImageElement).getAttribute("src")).toBe("/api/engram-files/7/0");
-    expect(entry.querySelector('[data-received-file="file"]')!.textContent).toContain("rapor.pdf");
+    expect((entry.querySelector("[data-received] img") as HTMLImageElement).getAttribute("src")).toBe("/api/engram-files/7/0");
+    expect(entry.querySelector("[data-received] [data-file-card]")!.textContent).toContain("rapor.pdf");
   });
 
   it("the offer in the conversation shows that it is loading instead of vanishing", async () => {
@@ -294,7 +294,7 @@ describe("A Collective engram's reply in the chat is a notice that opens its con
   it("the person's photo comes with the notice", async () => {
     const api = fakeApi(stateOf({ offers: [], conversations: [{ ...stateOf().conversations[0], person: { peer: PEER, name: "Ayşe", photo: "QUJD", saved: false, blocked: false, updatedAt: 1 } }] }));
     await chat(api, [reply({ collective: { ...reply().collective!, offer_id: null } })]);
-    await waitFor(() => expect(row(7).querySelector("[data-reply-notice] [data-engram-photo] img")!.getAttribute("src")).toBe("data:image/jpeg;base64,QUJD"));
+    await waitFor(() => expect(row(7).querySelector("[data-reply-notice] img")!.getAttribute("src")).toBe("data:image/jpeg;base64,QUJD"));
   });
 
   it("the conversation it opens starts with what the agent asked when the contact is in the chat", async () => {
@@ -390,7 +390,7 @@ describe("The contact frame", () => {
     await screen.findByText(/Hukuk danışmanı, custom-x, Expert/);
   });
 
-  it("shows the exchange in markdown with the full time on hover, and a failed load with a retry", async () => {
+  it("shows the exchange in markdown with the time of each message, and a failed load with a retry", async () => {
     const api = fakeApi(stateOf());
     const input = JSON.stringify({ to: PEER, specters: ["expert"], message: "**Merhaba** Ayşe", price: 1 });
     const result = JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: CHAT });
@@ -399,7 +399,7 @@ describe("The contact frame", () => {
     const dialog = await found("[data-contact-dialog]");
     expect(dialog.querySelector('[data-entry="reply"] em')!.textContent).toBe("yardım");
     expect(dialog.querySelector('[data-entry="sent"] strong')!.textContent).toBe("Merhaba");
-    expect(dialog.querySelector('[data-entry="reply"] time[data-clock]')!.getAttribute("title")).toBe(fullTime("tr", Date.UTC(2026, 11, 24, 9, 0)));
+    expect(dialog.querySelector('[data-entry="reply"] p')!.textContent).toContain(clockText(Date.UTC(2026, 11, 24, 9, 0), "tr"));
     cleanup();
     const broken = fakeApi(stateOf());
     (broken.state as ReturnType<typeof vi.fn>).mockRejectedValue(new TypeError("Failed to fetch"));

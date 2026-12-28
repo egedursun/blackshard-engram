@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlarmClock, AlertCircle, Bot, ChevronDown, Hand, MessageSquareOff, PencilLine, PenLine, RotateCcw, Send } from "lucide-react";
 
 import type { MessageView } from "../protocol";
@@ -15,13 +15,15 @@ import { useController, usePanel, useTr } from "./hooks";
 import { say, type Key } from "./strings";
 import { AgentWork, SentFiles } from "./work";
 import { CollectiveTicks } from "./collective";
-import { NoticeLine } from "../ui/chat/collective/engram-message";
-import { ReplyNotice } from "../ui/chat/collective/reply-notice";
 import { Clock, fullTime } from "../ui/chat/clock";
 import { RewindButton } from "./rewind";
 import { ListenButton } from "../ui/chat/listen-button";
 import { spokenText, useVoice } from "./voice";
 import { RECEIVED } from "../audio/rules";
+
+const ReplyNotice = lazy(() => import("../ui/chat/collective/reply-notice").then((m) => ({ default: m.ReplyNotice })));
+
+const NoticeLine = lazy(() => import("../ui/chat/collective/engram-message").then((m) => ({ default: m.NoticeLine })));
 
 function Countdown({ at }: { at: number }) {
   const c = useController();
@@ -381,7 +383,11 @@ function EngramNotice({ m }: { m: MessageView }) {
   const chat = m.collective?.chat_id ?? null;
   const newest = usePanel((p) => [...p.state.messages].reverse().find((x) => x.role === "engram" && x.collective?.chat_id === chat) ?? null);
   const autoPlay = autoSpeak && newest && c.now() - newest.created_at < RECEIVED.freshMs ? newest.message_id : null;
-  return <ReplyNotice m={m} messages={messages} autoPlay={autoPlay} />;
+  return (
+    <Suspense fallback={null}>
+      <ReplyNotice m={m} messages={messages} autoPlay={autoPlay} />
+    </Suspense>
+  );
 }
 
 export const MessageRow = memo(function MessageRow({ id, head = true, tail = true }: { id: number; head?: boolean; tail?: boolean }) {
@@ -399,7 +405,9 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
         </CollectiveTicks>
       ) : m.role === "notice" ? (
         <CollectiveTicks>
-          <NoticeLine m={m} />
+          <Suspense fallback={null}>
+            <NoticeLine m={m} />
+          </Suspense>
         </CollectiveTicks>
       ) : m.role === "person" ? (
         <PersonMessage m={m} head={head} tail={tail} />

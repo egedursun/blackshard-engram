@@ -3,18 +3,15 @@ import { ChevronRight, MessagesSquare, Paperclip } from "lucide-react";
 
 import type { MessageView } from "../../../protocol";
 import { useLang } from "../../i18n";
-import { cn } from "../../utils";
-import { EngramAvatar } from "../../engram-avatar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../dialog";
 import { InlineError } from "../../inline-error";
-import { Clock } from "../clock";
 import { Markdown } from "../markdown";
 import { shortId } from "../engram/shared";
-import { photoOf, useCollectiveApi, type OfferView, type TalkMessage } from "./api";
+import { photoOf, type OfferView, type TalkMessage } from "./api";
 import { DeliveryChip, deliveryAnchor, OfferCard, OfferSlot, OfferStateNote, OffersScope } from "./offers";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
 import { BlockButton, PayLimitNote, ReportButton } from "./report";
-import { formatCredits, specterNameOf, useCollective, useWords, type Loaded } from "./shared";
+import { clockText, formatCredits, PeerAvatar, reasonOf, specterNameOf, useCancel, useCollective, useWords, type Loaded } from "./shared";
 import { CollectiveNote, DeliveryNote, PeerBubble, ReceivedFiles, TypedMessage } from "./talk-parts";
 
 export type ContactInput = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
@@ -61,14 +58,13 @@ export function entriesOf(messages: readonly MessageView[], chat: string, tracke
 
 export function ContactPane({ chat, to, open, onClose, messages, loaded, first, autoPlay = null }: { chat: string; to: string; open: boolean; onClose: () => void; messages: readonly MessageView[]; loaded: Loaded; first?: First; autoPlay?: number | null }) {
   const w = useWords();
-  const api = useCollectiveApi();
+  const lang = useLang();
   const talk = loaded.state?.conversations.find((c) => c.thread.peer === to) ?? loaded.state?.conversations[0] ?? null;
   const person = talk?.person ?? null;
   const peer = talk?.thread.peer ?? to;
   const name = person?.name || shortId(peer);
   const spent = (talk?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
   const specterText = (first?.specters ?? talk?.thread.specters ?? []).map((s) => specterNameOf(w, s, loaded.state?.specters)).join(", ");
-  const cancel = (id: string) => void api.cancel(chat, id).then(loaded.reload, () => undefined);
   return (
     <OffersScope chat={chat} loaded={loaded}>
       <ContactDialog
@@ -84,11 +80,12 @@ export function ContactPane({ chat, to, open, onClose, messages, loaded, first, 
         spent={spent}
         tracked={talk?.messages ?? []}
         entries={entriesOf(messages, chat, talk?.messages ?? [], first)}
-        avatar={<EngramAvatar name={name} seed={peer || undefined} photo={photoOf(person?.photo, peer)} className="size-8 rounded-lg text-[11.5px]" />}
+        avatar={<PeerAvatar seed={peer || "?"} name={name} src={photoOf(person?.photo, peer)} className="size-8 rounded-lg text-[11.5px]" />}
         photo={photoOf(person?.photo, peer)}
         autoPlay={autoPlay}
+        error={loaded.failure !== undefined ? reasonOf(loaded.failure, lang, w.talk.loadFailed.conversation) : null}
+        onRetry={loaded.reload}
         onChanged={loaded.reload}
-        onCancel={cancel}
       />
     </OffersScope>
   );
@@ -104,12 +101,12 @@ export function framedOffer(offers: readonly OfferView[], messages: readonly Tal
 export function ContactFrame({ input, result, running, failed, at, messages }: { input: string; result: string | null; running: boolean; failed: boolean; at: number; messages: readonly MessageView[] }) {
   const w = useWords();
   const lang = useLang();
-  const api = useCollectiveApi();
   const C = w.talk.contact;
   const i = parseObject(input) as ContactInput;
   const r = parseObject(result) as ContactResult;
   const chat = typeof r.chat_id === "string" ? r.chat_id : null;
   const loaded = useCollective(chat);
+  const cancelling = useCancel(chat, loaded.reload);
   const [open, setOpen] = useState(false);
   const to = typeof i.to === "string" ? i.to : "";
   const text = typeof i.message === "string" ? i.message : "";
@@ -127,8 +124,8 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
   const framed = framedOffer(loaded.state?.offers ?? [], talk?.messages ?? [], r, to);
   if (failed) return null;
   const specterText = specters.map((s) => specterNameOf(w, s, loaded.state?.specters)).join(", ");
-  const avatar = (size: string) => <EngramAvatar name={name} seed={to || undefined} photo={photoOf(person?.photo, to)} className={cn(size, "rounded-lg text-[11.5px]")} />;
-  const cancel = (id: string) => chat && void api.cancel(chat, id).then(loaded.reload, () => undefined);
+  const avatar = (size: string) => <PeerAvatar seed={to || "?"} name={name} src={photoOf(person?.photo, to)} className={`${size} rounded-lg text-[11.5px]`} />;
+  const loadError = loaded.failure !== undefined ? reasonOf(loaded.failure, lang, w.talk.loadFailed.conversation) : null;
   return (
     <>
       <section data-contact-frame aria-label={C.title} className="max-w-2xl overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/60">
@@ -163,8 +160,8 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/50 px-3 py-1.5">
           {chat && rateable(tracked) ? <RatingPicker chat={chat} message={tracked} onRated={loaded.reload} /> : <span />}
-          {tracked ? <DeliveryNote message={tracked} onCancel={cancel} /> : running ? <p className="text-right text-[11px] text-muted-foreground">{w.talk.status.sending}</p> : null}
-          <InlineError data-collective-error message={loaded.error} onRetry={loaded.reload} className="basis-full" />
+          {tracked ? <DeliveryNote message={tracked} onCancel={cancelling.cancel} /> : running ? <p className="text-right text-[11px] text-muted-foreground">{w.talk.status.sending}</p> : null}
+          <InlineError data-collective-error message={loadError ?? cancelling.error} onRetry={loadError ? loaded.reload : undefined} className="basis-full" />
         </div>
       </section>
       {chat && <ContactPane chat={chat} to={to} open={open} onClose={() => setOpen(false)} messages={messages} loaded={loaded} first={first} />}
@@ -188,10 +185,12 @@ function ContactDialog(props: {
   avatar: ReactNode;
   photo: string | null;
   autoPlay: number | null;
+  error: string | null;
+  onRetry: () => void;
   onChanged: () => void;
-  onCancel: (id: string) => void;
 }) {
-  const { open, onClose, chat, name, peer, blocked, owner, payLimit, specters, spent, tracked, entries, avatar, photo, autoPlay, onChanged, onCancel } = props;
+  const { open, onClose, chat, name, peer, blocked, owner, payLimit, specters, spent, tracked, entries, avatar, photo, autoPlay, error, onRetry, onChanged } = props;
+  const cancelling = useCancel(chat, onChanged);
   const w = useWords();
   const lang = useLang();
   const C = w.talk.contact;
@@ -217,11 +216,12 @@ function ContactDialog(props: {
           {owner && payLimit !== null && <PayLimitNote micro={payLimit} />}
           {latest && <RatingStrip key={latest.id} chat={chat} message={latest} className="shrink-0" onRated={onChanged} />}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
+            <InlineError data-collective-error message={error ?? cancelling.error} onRetry={error ? onRetry : undefined} />
             {entries.map((e) =>
               e.side === "sent" ? (
                 <div key={e.key} data-entry="sent" className="ml-auto max-w-[85%] space-y-1">
                   <p className="text-right text-[11px] text-muted-foreground">
-                    {C.agent} · <Clock at={e.at} />
+                    {C.agent} · {clockText(e.at, lang)}
                   </p>
                   <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
                     <Markdown text={e.text} breaks />
@@ -233,16 +233,16 @@ function ContactDialog(props: {
                   )}
                   {e.tracked && (
                     <div className="flex items-center justify-end gap-1.5">
-                      <DeliveryNote message={e.tracked} onCancel={onCancel} />
+                      <DeliveryNote message={e.tracked} onCancel={cancelling.cancel} />
                     </div>
                   )}
                 </div>
               ) : e.side === "reply" ? (
                 <div key={e.key} data-entry="reply" className="group flex max-w-[85%] gap-2.5 outline-none">
-                  <EngramAvatar name={name} seed={peer || undefined} photo={photo} className="mt-0.5 size-7 rounded-full text-[11px]" />
+                  <PeerAvatar seed={peer} name={name} src={photo} className="mt-0.5 size-7 rounded-full text-[11px]" />
                   <div id={e.message.collective?.delivers ? deliveryAnchor(e.message.collective.delivers) : undefined} className="min-w-0 flex-1 space-y-1 outline-none">
                     <p className="text-[11px] text-muted-foreground">
-                      {name} · <Clock at={e.at} />
+                      {name} · {clockText(e.at, lang)}
                     </p>
                     {e.message.collective?.delivers && <DeliveryChip />}
                     <ReceivedFiles message={e.message.message_id} files={e.message.collective?.files ?? []} autoPlay={autoPlay === e.message.message_id} />
