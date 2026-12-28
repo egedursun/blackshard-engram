@@ -231,6 +231,8 @@ struct Inner {
     profile: Mutex<Value>,
     profile_reads: AtomicUsize,
     photo: Mutex<Option<Vec<u8>>>,
+    photo_full: Mutex<Option<Vec<u8>>>,
+    small_photo_only: AtomicBool,
     photo_reads: AtomicUsize,
     summary_turns: Mutex<VecDeque<Turn>>,
     wake_turns: Mutex<VecDeque<Turn>>,
@@ -898,13 +900,18 @@ impl rmcp::ServerHandler for ProfileServer {
     }
 
     async fn read_resource(&self, request: ReadResourceRequestParams, _context: RequestContext<RoleServer>) -> Result<ReadResourceResponse, rmcp::ErrorData> {
-        if request.uri == crate::rules::PROFILE_PHOTO_URI {
-            let Some(bytes) = self.inner.photo.lock().unwrap().clone() else {
+        let full = request.uri == crate::rules::PROFILE_PHOTO_FULL_URI;
+        if full && self.inner.small_photo_only.load(Ordering::SeqCst) {
+            return Err(rmcp::ErrorData::resource_not_found("unknown resource", None));
+        }
+        if full || request.uri == crate::rules::PROFILE_PHOTO_URI {
+            let kept = if full { &self.inner.photo_full } else { &self.inner.photo };
+            let Some(bytes) = kept.lock().unwrap().clone() else {
                 return Err(rmcp::ErrorData::resource_not_found("no photo", None));
             };
             self.inner.photo_reads.fetch_add(1, Ordering::SeqCst);
             let blob = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
-            return Ok(ReadResourceResult::new(vec![ResourceContents::blob(blob, crate::rules::PROFILE_PHOTO_URI).with_mime_type("image/jpeg")]).into());
+            return Ok(ReadResourceResult::new(vec![ResourceContents::blob(blob, request.uri.to_string()).with_mime_type("image/jpeg")]).into());
         }
         if request.uri != crate::rules::PROFILE_URI {
             return Err(rmcp::ErrorData::resource_not_found("unknown resource", None));
@@ -1063,6 +1070,8 @@ impl Fake {
             profile: Mutex::new(json!({ "name": "Deniz", "birthDate": "1990-04-02", "gender": "female", "language": "tr", "textIndex": "deniz-text" })),
             profile_reads: AtomicUsize::new(0),
             photo: Mutex::new(None),
+            photo_full: Mutex::new(None),
+            small_photo_only: AtomicBool::new(false),
             photo_reads: AtomicUsize::new(0),
             summary_turns: Mutex::new(VecDeque::new()),
             wake_turns: Mutex::new(VecDeque::new()),
@@ -1450,7 +1459,24 @@ impl Fake {
         } else {
             Value::Null
         };
+        *self.inner.photo_full.lock().unwrap() = photo.clone();
         *self.inner.photo.lock().unwrap() = photo;
+    }
+
+    pub fn set_full_photo(&self, photo: Option<Vec<u8>>) {
+        *self.inner.photo_full.lock().unwrap() = photo;
+    }
+
+    pub fn small_photo_only(&self, only: bool) {
+        self.inner.small_photo_only.store(only, Ordering::SeqCst);
+    }
+
+    pub fn jpeg_sized(width: u16, height: u16) -> Vec<u8> {
+        let mut out = vec![0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08];
+        out.extend_from_slice(&height.to_be_bytes());
+        out.extend_from_slice(&width.to_be_bytes());
+        out.extend_from_slice(&[0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9]);
+        out
     }
 
     pub fn photo_reads(&self) -> usize {

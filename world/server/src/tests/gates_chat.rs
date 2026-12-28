@@ -421,7 +421,8 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
         for (i, _) in live.match_indices("read_resource(") {
             assert!(
                 live[i..].starts_with("read_resource(ReadResourceRequestParams::new(PROFILE_URI))")
-                    || live[i..].starts_with("read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))"),
+                    || live[i..].starts_with("read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))")
+                    || live[i..].starts_with("read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_FULL_URI))"),
                 "{}",
                 file.display()
             );
@@ -457,9 +458,24 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
         ]),
         "/v1/questions only lists and answers the world's own ask_user questions; /v1/approvals/ only passes the person's answer to an approval in the world's own key's work (BlackShard checks owns_work and answers 404 approval_gone for anything else)"
     );
-    assert_eq!(resources, 2, "the profile and its photo are the only resources the world reads");
+    assert_eq!(
+        resources, 3,
+        "the profile and its photo, full size or small, are the only resources the world reads"
+    );
     assert_eq!(crate::rules::PROFILE_URI, "blackshard://profile");
     assert_eq!(crate::rules::PROFILE_PHOTO_URI, "blackshard://profile/photo");
+    assert_eq!(crate::rules::PROFILE_PHOTO_FULL_URI, "blackshard://profile/photo/full");
+    let blackshard = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src-tauri/src/serve/mcp.rs")).unwrap();
+    for (name, uri) in [
+        ("PROFILE_URI", crate::rules::PROFILE_URI),
+        ("PROFILE_PHOTO_URI", crate::rules::PROFILE_PHOTO_URI),
+        ("PROFILE_PHOTO_FULL_URI", crate::rules::PROFILE_PHOTO_FULL_URI),
+    ] {
+        assert!(
+            blackshard.contains(&format!("pub const {name}: &str = \"{uri}\";")),
+            "BlackShard serves {uri} as {name}"
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

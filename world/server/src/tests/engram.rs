@@ -224,6 +224,84 @@ async fn the_engram_name_and_photo_reach_the_sign_in_list_the_screen_and_setup_a
     assert_eq!(gone.status(), 404);
 }
 
+fn jpeg_edges(bytes: &[u8]) -> Option<(u16, u16)> {
+    let mut i = 2;
+    while i + 9 < bytes.len() {
+        let marker = bytes[i + 1];
+        let len = u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]) as usize;
+        if (0xc0..=0xc2).contains(&marker) {
+            return Some((
+                u16::from_be_bytes([bytes[i + 7], bytes[i + 8]]),
+                u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]),
+            ));
+        }
+        i += 2 + len;
+    }
+    None
+}
+
+async fn served_photo(w: &crate::testkit::TestWorld, c: i64, cookie: &str) -> (String, Vec<u8>) {
+    let url = w.app.engram_view(c).unwrap().photo.unwrap();
+    let bytes = w
+        .http
+        .get(w.url(&url))
+        .header("cookie", format!("{}={cookie}", crate::rules::COOKIE))
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap()
+        .to_vec();
+    (url, bytes)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_photo_route_serves_blackshards_full_size_photo_so_a_large_display_is_never_an_enlarged_256_px_avatar() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    fake.set_photo(Some(Fake::jpeg_sized(256, 256)), 5);
+    fake.set_full_photo(Some(Fake::jpeg_sized(1024, 1024)));
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(c, &key).await;
+    eventually("the photo is kept", || w.app.photo(c).is_some()).await;
+    let (url, bytes) = served_photo(&w, c, &cookie).await;
+    assert_eq!(url, format!("/api/engram/{c}/photo?v=5"));
+    assert_eq!(jpeg_edges(&bytes), Some((1024, 1024)), "the full-size photo is served, not the 256 px avatar");
+    assert_eq!(bytes, Fake::jpeg_sized(1024, 1024));
+    assert_eq!(fake.photo_reads(), 1, "the small photo is not read when the full one came");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_an_older_blackshard_the_small_photo_is_kept_and_the_full_one_replaces_it_once_blackshard_serves_it() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    fake.small_photo_only(true);
+    fake.set_photo(Some(Fake::jpeg_sized(256, 256)), 5);
+    fake.set_full_photo(Some(Fake::jpeg_sized(1024, 1024)));
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(c, &key).await;
+    eventually("the photo is kept", || w.app.photo(c).is_some()).await;
+    let (small_url, small) = served_photo(&w, c, &cookie).await;
+    assert_eq!(jpeg_edges(&small), Some((256, 256)), "an older BlackShard still gives its photo");
+    assert_eq!(small_url, format!("/api/engram/{c}/photo?v=5{}", crate::rules::SMALL_PHOTO_STAMP));
+    let reads = fake.photo_reads();
+    w.app.refresh_profile(c, &key).await.unwrap();
+    assert_eq!(fake.photo_reads(), reads, "the small photo is not read again while BlackShard has no full one");
+    fake.small_photo_only(false);
+    w.app.refresh_profile(c, &key).await.unwrap();
+    assert_eq!(fake.photo_reads(), reads + 1);
+    let (full_url, full) = served_photo(&w, c, &cookie).await;
+    assert_eq!(jpeg_edges(&full), Some((1024, 1024)));
+    assert_eq!(
+        full_url,
+        format!("/api/engram/{c}/photo?v=5"),
+        "a new address makes the screen load the sharper photo"
+    );
+    w.app.refresh_profile(c, &key).await.unwrap();
+    assert_eq!(fake.photo_reads(), reads + 1, "an unchanged full photo is not read again");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn without_a_photo_resource_the_engram_still_has_its_name_and_no_photo() {
     let w = start().await;
