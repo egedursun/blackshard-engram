@@ -25,6 +25,7 @@ const BLACKSHARD: Record<"tr" | "en", Tree> = {
 
 const HOME: [string, string][] = [
   ["offers.", "chat.offers."],
+  ["talk.loadFailed.", "collective.loadFailed."],
   ["talk.", "chat.talk."],
   ["collective.", "chat.collective."],
   ["world.report.", "chat.talk.report."],

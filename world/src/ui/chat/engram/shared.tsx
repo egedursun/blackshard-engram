@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Copy, Star, UserRound } from "lucide-react";
 
 import { useLang, type Lang } from "../../i18n";
-import { EngramAvatar } from "../../engram-avatar";
+import { ShardAvatar } from "../../icons";
 import { cn } from "../../utils";
 import { useCopy } from "../use-copy";
 import { locale as localeOf } from "../tool-words";
@@ -45,11 +45,14 @@ export function describeSpecter(W: EngramWords, kind: string, description?: stri
   return description?.trim() || null;
 }
 
-export function shortId(id: string): string {
-  return id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
-}
+import { shortId } from "./ids";
+
+export { shortId };
 
 export function PersonAvatar({ seed, name, photo, className }: { seed: string; name: string | null | undefined; photo?: string | null; className?: string }) {
+  const lang = useLang();
+  const [broken, setBroken] = useState<string | null>(null);
+  if (photo && broken !== photo) return <img data-engram-photo src={photo} alt="" aria-hidden="true" onError={() => setBroken(photo)} className={cn("size-11 shrink-0 rounded-xl bg-muted object-cover ring-1 ring-inset ring-white/10", className)} />;
   if (!name?.trim()) {
     return (
       <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl border border-dashed border-border bg-muted/40 text-muted-foreground", className)}>
@@ -57,7 +60,23 @@ export function PersonAvatar({ seed, name, photo, className }: { seed: string; n
       </span>
     );
   }
-  return <EngramAvatar seed={seed} name={name} photo={photo} className={className} />;
+  return <ShardAvatar seed={seed} initial={Array.from(name.trim())[0].toLocaleUpperCase(localeOf(lang))} className={className} />;
+}
+
+export function usePhoto(photo: string | null): [string | null, () => void] {
+  const [broken, setBroken] = useState<string | null>(null);
+  return [photo && broken !== photo ? photo : null, () => setBroken(photo)];
+}
+
+const TAB_STEP: Record<string, number | "first" | "last"> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: "first", End: "last" };
+
+export function onTabKeys(e: KeyboardEvent<HTMLElement>, at: number, count: number, select: (index: number) => void) {
+  const step = TAB_STEP[e.key];
+  if (step === undefined || count === 0) return;
+  const next = step === "first" ? 0 : step === "last" ? count - 1 : (((at + step) % count) + count) % count;
+  e.preventDefault();
+  select(next);
+  e.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
 }
 
 export function CopyId({ id, className }: { id: string; className?: string }) {
@@ -75,7 +94,7 @@ export function CopyId({ id, className }: { id: string; className?: string }) {
       className={cn("group/id inline-flex max-w-full cursor-pointer items-center gap-1 rounded font-mono outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
     >
       <span className="truncate">{copied ? P.copied : shortId(id)}</span>
-      {copied ? <Check className="size-3 shrink-0 text-success" aria-hidden="true" /> : <Copy className="hidden size-3 shrink-0 group-hover/id:inline-block group-focus-visible/id:inline-block" aria-hidden="true" />}
+      {copied ? <Check className="size-3 shrink-0 text-success" /> : <Copy className="hidden size-3 shrink-0 group-hover/id:inline-block group-focus-visible/id:inline-block" />}
     </button>
   );
 }
@@ -139,7 +158,7 @@ export function PrestigeBadge({ prestige, className }: { prestige: SearchPrestig
   if (!prestige || prestige === "new") return <span className={cn("rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25", className)}>{P.isNew}</span>;
   return (
     <span title={P.prestigeHint(formatCount(prestige.raters, lang))} className={cn("inline-flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums", className)}>
-      <Star className="size-3 fill-warning text-warning" aria-hidden="true" />
+      <Star className="size-3 fill-warning text-warning" />
       {P.prestige(formatScore(prestige.score, lang), formatCount(prestige.raters, lang))}
     </span>
   );

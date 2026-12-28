@@ -51,14 +51,14 @@ function QueryBar({ query, typing, running, count }: { query: string; typing: bo
       <span className="relative grid size-4 shrink-0 place-items-center text-brand-lavender">
         {running ? (
           <>
-            <Radar className="size-3.5 opacity-40" aria-hidden="true" />
+            <Radar className="size-3.5 opacity-40" />
             <span aria-hidden="true" className="absolute inset-0 animate-sweep rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,color-mix(in_oklab,var(--brand-violet),transparent_40%)_60deg,transparent_90deg)] motion-reduce:animate-none" />
           </>
         ) : (
-          <Search className="size-3.5" aria-hidden="true" />
+          <Search className="size-3.5" />
         )}
       </span>
-      <p data-search-query className="min-w-0 flex-1 truncate text-[12.5px] text-foreground" aria-label={P.query} title={query}>
+      <p data-search-query className="min-w-0 flex-1 truncate text-[12.5px] text-foreground" aria-label={P.query}>
         {query || <span className="text-muted-foreground">…</span>}
         {(typing || running) && <span aria-hidden="true" className="ml-px inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-caret bg-brand-lavender motion-reduce:animate-none" />}
       </p>
@@ -79,9 +79,7 @@ function Result({ person, terms, partialOf, order, animate }: { person: SearchPe
       <div className="flex items-center gap-2.5">
         <PersonAvatar seed={person.id} name={name} photo={personPhotoUrl(person.id)} className="size-7 rounded-lg text-[11px]" />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[13.5px] font-semibold text-[color-mix(in_oklab,var(--brand-violet),white_45%)]" title={name}>
-            {name}
-          </p>
+          <p className="truncate text-[13.5px] font-semibold text-[color-mix(in_oklab,var(--brand-violet),white_45%)]">{name}</p>
           <p className="truncate font-mono text-[11px] text-brand-cyan/80">
             <CopyId id={person.id} />
             {specters.map((s) => (
@@ -108,7 +106,7 @@ function Result({ person, terms, partialOf, order, animate }: { person: SearchPe
         )}
       </div>
       {others.length > 0 && (
-        <p className="mt-1 text-[11.5px] text-muted-foreground [overflow-wrap:anywhere]" aria-label={P.fields}>
+        <p className="mt-1 truncate text-[11.5px] text-muted-foreground" aria-label={P.fields}>
           {P.alsoMatched(others.map((f) => f.name ?? String(f.id)).join(" · "))}
         </p>
       )}
@@ -139,11 +137,11 @@ export function SearchFrame({ step }: { step: FrameStep }) {
   return (
     <section data-engram-frame="search" aria-label={P.title} className="max-w-2xl rounded-2xl bg-background/30 p-2.5 ring-1 ring-inset ring-border/60">
       <QueryBar query={typed.shown} typing={!typed.done} running={running} count={view ? P.results(formatCount(view.total, lang)) : null} />
-      {notes.length > 0 && <p className="mt-1.5 px-1 text-[11.5px] text-muted-foreground [overflow-wrap:anywhere]">{notes.join(" · ")}</p>}
+      {notes.length > 0 && <p className="mt-1.5 truncate px-1 text-[11.5px] text-muted-foreground">{notes.join(" · ")}</p>}
       {showResults && view.partial && <p className="mt-2 rounded-lg bg-warning/[0.06] px-3 py-1.5 text-[12px] text-warning ring-1 ring-inset ring-warning/20">{P.partial}</p>}
       {showResults && view.people.length === 0 && <p className="mt-2.5 px-1 text-[12.5px] text-muted-foreground">{P.empty}</p>}
       {showResults && view.people.length > 0 && (
-        <ul className="mt-1 divide-y divide-border/40 px-1">
+        <ul className="mt-1 divide-y divide-border/40 px-1 transition-opacity">
           {(open ? view.people : view.people.slice(0, FIRST)).map((p, i) => (
             <Result key={p.id} person={p} terms={terms} partialOf={view.partial ? view.criteria : null} order={open && i >= FIRST ? i - FIRST : i} animate={live || (open && i >= FIRST)} />
           ))}

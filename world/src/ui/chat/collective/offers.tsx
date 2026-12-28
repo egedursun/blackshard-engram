@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDownToLine, Ban, CalendarClock, ChevronDown, CircleCheck, CircleSlash, Clock3, FileSignature, Hourglass, Loader2, PackageCheck, Undo2, Wallet } from "lucide-react";
 
 import { useLang } from "../../i18n";
@@ -17,30 +17,73 @@ export const LIVE: readonly OfferState[] = ["open", "accepted"];
 
 export const WAIT_NOTE_MS = 1200;
 
-export function deliveryAnchor(offer: string): string {
-  return `offer-delivery-${offer}`;
+export function offerAnchor(id: string): string {
+  return `offer-${id}`;
+}
+
+export function messageAnchor(id: string): string {
+  return `chat-message-${id}`;
 }
 
 function reducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
-function scrollToDelivery(offer: string) {
-  const target = document.getElementById(deliveryAnchor(offer));
+export function scrollToAnchor(id: string) {
+  const target = document.getElementById(id);
   if (!target) return;
   target.scrollIntoView?.({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
 }
 
-const OffersContext = createContext<{ chat: string; loaded: Loaded } | null>(null);
+export const OPEN_DELIVERY_EVENT = "engram-world:open-delivery";
+
+export type OpenDelivery = { chat: string; offer: string; taken: boolean };
+
+export function deliveryAnchor(offer: string): string {
+  return `offer-delivery-${offer}`;
+}
+
+export function goToDelivery(offer: OfferView) {
+  if (document.getElementById(deliveryAnchor(offer.id))) return scrollToAnchor(deliveryAnchor(offer.id));
+  if (!offer.deliveryChat) return;
+  const ask = new CustomEvent<OpenDelivery>(OPEN_DELIVERY_EVENT, { detail: { chat: offer.deliveryChat, offer: offer.id, taken: false } });
+  window.dispatchEvent(ask);
+  if (!ask.detail.taken) scrollToAnchor(messageAnchor(offer.deliveryChat));
+}
+
+type Scope = { chat: string; loaded: Loaded; framed: ReadonlyMap<string, number>; frame: (id: string) => () => void };
+
+const OffersContext = createContext<Scope | null>(null);
 
 export function OffersScope({ chat, loaded, children }: { chat: string; loaded: Loaded; children: ReactNode }) {
-  return <OffersContext.Provider value={{ chat, loaded }}>{children}</OffersContext.Provider>;
+  const outer = useContext(OffersContext);
+  const [framed, setFramed] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const frame = useCallback((id: string) => {
+    const shift = (by: number) =>
+      setFramed((prev) => {
+        const next = new Map(prev);
+        const count = (next.get(id) ?? 0) + by;
+        if (count > 0) next.set(id, count);
+        else next.delete(id);
+        return next;
+      });
+    shift(1);
+    return () => shift(-1);
+  }, []);
+  const shared = outer && outer.chat === chat;
+  const value = useMemo(() => (shared ? { ...outer, loaded } : { chat, loaded, framed, frame }), [shared, outer, chat, loaded, framed, frame]);
+  return <OffersContext.Provider value={value}>{children}</OffersContext.Provider>;
 }
 
 export function useOffersScope() {
   return useContext(OffersContext);
+}
+
+export function useFramed(id: string | null) {
+  const frame = useContext(OffersContext)?.frame;
+  useEffect(() => (id && frame ? frame(id) : undefined), [id, frame]);
 }
 
 export function deadlineFor(deliveryHours: number, from = Date.now()): number {
@@ -269,7 +312,7 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
     onChanged?.();
   };
   return (
-    <section data-offer={shown.id} aria-label={`${O.title} · ${O.states[shown.state]}`} className={cn("w-full max-w-2xl overflow-hidden rounded-2xl bg-card/70 ring-1 ring-inset ring-brand-violet/25 outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>
+    <section id={offerAnchor(shown.id)} data-offer={shown.id} aria-label={`${O.title} · ${O.states[shown.state]}`} className={cn("w-full max-w-2xl overflow-hidden rounded-2xl bg-card/70 ring-1 ring-inset ring-brand-violet/25 outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>
       <header className="flex items-center gap-2.5 border-b border-border/50 bg-brand-violet/[0.06] px-3.5 py-2.5">
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
           <FileSignature className="size-3.5" aria-hidden="true" />
@@ -301,7 +344,7 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
             size="sm"
             variant="ghost"
             data-offer-decline
-            disabled={decline.busy || accepting}
+            disabled={decline.busy}
             onClick={() =>
               void decline.run(async () => {
                 changed(await api.decline(chat, shown.id));
@@ -310,14 +353,14 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
           >
             {decline.busy && <Loader2 className="animate-spin" />} {O.decline}
           </Button>
-          <Button size="sm" data-offer-accept disabled={decline.busy || accepting} onClick={() => setAccepting(true)}>
+          <Button size="sm" data-offer-accept disabled={decline.busy} onClick={() => setAccepting(true)}>
             <CircleCheck /> {O.accept(price)}
           </Button>
           </>
           )}
           {shown.state === "delivered" &&
             (shown.deliveryChat ? (
-              <Button size="sm" variant="ghost" data-offer-delivery-link className="text-brand-lavender" onClick={() => scrollToDelivery(shown.id)}>
+              <Button size="sm" variant="ghost" data-offer-delivery-link className="text-brand-lavender" onClick={() => goToDelivery(shown)}>
                 <ArrowDownToLine /> {O.deliveredLink}
               </Button>
             ) : (
@@ -345,22 +388,45 @@ export function OfferSlot({ id, className }: { id: string; className?: string })
   );
 }
 
-export function Pill({ tone, icon: Icon, children }: { tone: "violet" | "success" | "warning" | "muted"; icon: typeof Clock3; children: ReactNode }) {
-  const tones = { violet: "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25", success: "bg-success/10 text-success ring-success/25", warning: "bg-warning/10 text-warning ring-warning/25", muted: "bg-accent/60 text-muted-foreground ring-border/60" };
+export function ReplyOffer({ id }: { id: string }) {
+  const w = useWords();
+  const O = w.offers;
+  const scope = useOffersScope();
+  const offer = scope?.loaded.state?.offers.find((o) => o.id === id);
+  if (!offer || !scope?.framed.has(id)) return <OfferSlot id={id} />;
   return (
-    <span className={cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone])}>
+    <Pill tone="violet" icon={FileSignature} onClick={() => scrollToAnchor(offerAnchor(id))} title={O.header.show}>
+      {`${O.title} · ${O.states[offer.state]}`}
+    </Pill>
+  );
+}
+
+export function Pill({ tone, icon: Icon, children, onClick, title }: { tone: "violet" | "success" | "warning" | "muted"; icon: typeof Clock3; children: ReactNode; onClick?: () => void; title?: string }) {
+  const tones = { violet: "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25", success: "bg-success/10 text-success ring-success/25", warning: "bg-warning/10 text-warning ring-warning/25", muted: "bg-accent/60 text-muted-foreground ring-border/60" };
+  const body = (
+    <>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+    </>
+  );
+  const cls = cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone]);
+  return onClick ? (
+    <button type="button" onClick={onClick} title={title} className={cn(cls, "cursor-pointer outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:px-4")}>
+      {body}
+    </button>
+  ) : (
+    <span className={cls} title={title}>
+      {body}
     </span>
   );
 }
 
-export function OfferStateNote({ name, state, cause }: { name: string; state: string; cause?: string | null }) {
+export function OfferStateNote({ messageId, name, state, cause }: { messageId?: string; name: string; state: string; cause?: string | null }) {
   const w = useWords();
   const M = w.offers.marker;
   if (state === "accepted" || state === "declined") {
     return (
-      <li data-offer-note={state} className="flex justify-center outline-none">
+      <li id={messageId ? messageAnchor(messageId) : undefined} data-offer-note={state} className="flex justify-center outline-none">
         <Pill tone={state === "accepted" ? "violet" : "muted"} icon={state === "accepted" ? CircleCheck : CircleSlash}>
           {state === "accepted" ? w.world.decided.accepted(name) : w.world.decided.declined(name)}
         </Pill>
@@ -369,7 +435,7 @@ export function OfferStateNote({ name, state, cause }: { name: string; state: st
   }
   const text = state === "withdrawn" ? M.withdrawn(name) : state === "expired" ? M.expired(name) : M.refunded[refundReason(cause)](name);
   return (
-    <li data-offer-note={state} className="flex justify-center outline-none">
+    <li id={messageId ? messageAnchor(messageId) : undefined} data-offer-note={state} className="flex justify-center outline-none">
       <Pill tone={state === "refunded" ? "warning" : "muted"} icon={state === "refunded" ? Wallet : state === "expired" ? CalendarClock : Undo2}>
         {text}
       </Pill>
