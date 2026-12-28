@@ -138,6 +138,7 @@ world/desktop/src/
 ├── server.rs      Starting and stopping the embedded server, port and data folder
 ├── screen.rs      Serving the bundled screen, the sound effects and the music with a fixed CSP
 ├── bridge.rs      Commands the screen may call: keys, notifications, admin token, language
+├── devices.rs     Hears macOS output device changes and tells the screen to rebuild its sound
 ├── menu.rs        The tray and app menus
 ├── updater.rs     Update checks and installs
 ├── launch.rs      Start at login

@@ -138,6 +138,7 @@ world/desktop/src/
 ├── server.rs      Gömülü sunucuyu başlatmak ve durdurmak, port ve veri klasörü
 ├── screen.rs      Paketlenmiş ekranı, ses efektlerini ve müziği sabit bir CSP ile sunmak
 ├── bridge.rs      Ekranın çağırabildiği komutlar: anahtarlar, bildirimler, yönetici belirteci, dil
+├── devices.rs     macOS çıkış aygıtı değişikliklerini duyar ve ekrana sesini yeniden kurmasını söyler
 ├── menu.rs        Tepsi ve uygulama menüleri
 ├── updater.rs     Güncelleme denetimi ve kurulumu
 ├── launch.rs      Oturum açılışında başlatma

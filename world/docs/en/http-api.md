@@ -64,7 +64,7 @@ All of these need the session cookie, except where noted.
 | `POST /api/transcribe?lang=` | Dictation: a recording (up to 25 MiB) is passed to BlackShard's transcription and the text comes back for your draft. |
 | `GET`, `POST /api/messages/{id}/speech`; `POST /api/messages/{id}/speech/play`; `GET /api/voice`; `POST /api/voice/stop` | Reading replies aloud in the engram's voice, through BlackShard. |
 | `POST /api/questions/{id}/answer` | Answer a question the engram asked with choices. |
-| `POST /api/audio-state` | No session needed. The screen reports its sound state (the audio context's state and sample rate, the window's visibility and focus, the fade levels, how many media are attached and playing, and the last resume result) when it changes and at most once a second on clicks. The server writes it to the log as an `audio_state` line of known words and numbers only. |
+| `POST /api/audio-state` | No session needed. The screen reports its sound state (the audio context's state and sample rate, the window's visibility and focus, the fade levels, how many media are attached and playing, the last resume result, the RMS level and peak measured just before the speakers on the effects and music paths, the loudest chain, the output sink kind and whether music plays straight from its element) when it changes and at most once a second on clicks. The server writes it to the log as an `audio_state` line of known words and numbers only. |
 
 ### BlackShard controls
 
