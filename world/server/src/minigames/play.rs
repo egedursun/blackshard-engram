@@ -146,7 +146,7 @@ impl App {
         let color = self.game_color(world, start.kind, start.color);
         let mut game = Game::fresh(start.kind, color, Player::Owner, now_ms());
         game.status = GameStatus::Ready;
-        game.options = options;
+        game.configure(options);
         game.world = world;
         game.conversation = self.game_conversation(world, start.conversation_id);
         game.with = self.speaker_in(game.conversation);
@@ -209,7 +209,7 @@ impl App {
             game.level = offer.level;
             game.level_from = offer.level_from;
             game.status = GameStatus::Ready;
-            game.options = offer.options;
+            game.configure(offer.options);
             game.id = offer.id;
             game.world = world;
             game.conversation = offer.conversation.or_else(|| self.game_conversation(world, conversation));
@@ -244,6 +244,12 @@ impl App {
                     (_, _, _, Some(text)) => t.play(text).map(|_| ()).map_err(|_| Code::GameIllegal),
                     _ => Err(Code::BadRequest),
                 },
+                Board::Go(_) => {
+                    let text = mv.text.clone().ok_or(Code::BadRequest)?;
+                    g.play(&text).map_err(|_| Code::GameIllegal)?;
+                    g.moved(Player::Owner);
+                    Ok(())
+                }
                 Board::Chess(_) | Board::Dama(_) => {
                     let text = match (&mv.text, mv.from, mv.to, &mv.path) {
                         (Some(t), _, _, _) => t.clone(),
@@ -480,7 +486,7 @@ impl App {
         let color = self.game_color(world, kind, None);
         let mut offer = Game::fresh(kind, color, Player::Engram, now_ms());
         offer.status = GameStatus::Offered;
-        offer.options = options;
+        offer.configure(options);
         offer.world = world;
         offer.conversation = conversation;
         offer.with = self.speaker_in(conversation);

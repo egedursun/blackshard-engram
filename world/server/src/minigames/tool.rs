@@ -38,7 +38,8 @@ pub fn tool(lang: Lang) -> Tool {
                 "type": "object",
                 "description": lang.pick(game_words(GameWords::OptionsField)),
                 "properties": {
-                    "start": { "type": "integer", "enum": crate::rules::minigames::DART_STARTS }
+                    "start": { "type": "integer", "enum": crate::rules::minigames::DART_STARTS },
+                    "size": { "type": "integer", "enum": crate::rules::minigames::GO_SIZES }
                 },
                 "additionalProperties": false
             },
