@@ -108,7 +108,7 @@ function onDeck(s: Spot, f: Frame, t: number): Frame {
   return f;
 }
 
-export function musicDance(f: Frame, t: number): Frame {
+export function musicDance(f: Frame, t: number, ahead = 0.2): Frame {
   const M = MUSIC;
   const beat = (t / M.beat) * Math.PI * 2;
   const sway = Math.sin(beat / 2);
@@ -124,8 +124,8 @@ export function musicDance(f: Frame, t: number): Frame {
     if (ft) ft.p = [ft.p[0], ft.p[1] + 0.004 * lift, ft.p[2]];
   }
   const swing = Math.sin(beat / 2 + 0.6);
-  f.hands.L = grip(body(f, [0.2 + 0.03 * swing, 1.0 + 0.05 * Math.max(0, swing), 0.2]), { elbow: [0.9, -1, -0.2], wrist: [-0.4, 0, -0.3] });
-  f.hands.R = grip(body(f, [-0.2 + 0.03 * swing, 1.0 + 0.05 * Math.max(0, -swing), 0.2]), { elbow: [-0.9, -1, -0.2], wrist: [-0.4, 0, 0.3] });
+  f.hands.L = grip(body(f, [0.2 + 0.03 * swing, 1.0 + 0.05 * Math.max(0, swing), ahead]), { elbow: [0.9, -1, -0.2], wrist: [-0.4, 0, -0.3] });
+  f.hands.R = grip(body(f, [-0.2 + 0.03 * swing, 1.0 + 0.05 * Math.max(0, -swing), ahead]), { elbow: [-0.9, -1, -0.2], wrist: [-0.4, 0, 0.3] });
   return f;
 }
 

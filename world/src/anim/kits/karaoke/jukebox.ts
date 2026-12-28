@@ -15,6 +15,7 @@ export const JUKE = {
   settle: 0.3,
   keyZ: 0.28,
   elbow: [-0.9, -0.7, 0.2] as [number, number, number],
+  ahead: 0.26,
 };
 
 export function keyPoint(s: Spot): [number, number, number] {
@@ -26,7 +27,7 @@ function room(s: Spot): number {
 }
 
 function dancing(s: Spot, t: number): Frame {
-  return musicDance(standing(s.stand.x, s.stand.y, room(s), t), t);
+  return musicDance(standing(s.stand.x, s.stand.y, room(s), t), t, JUKE.ahead);
 }
 
 function enterFrame(s: Spot, t: number): Frame {

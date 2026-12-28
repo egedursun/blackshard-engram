@@ -24,7 +24,28 @@ export function singLevel(st: Pick<FxState, "move" | "phase" | "t" | "cut">): nu
   if (st.move !== "karaoke" || st.phase === "idle") return 0;
   if (st.phase === "loop") return 1;
   if (st.phase === "enter") return smooth(clamp01((st.t - SING.grab[0]) / (SING.grab[1] - SING.grab[0])));
-  return st.cut ? 1 - smooth(clamp01(st.t / 0.8)) : 1 - smooth(clamp01((st.t - SING.bow) / SING.put));
+  return st.cut ? 1 - smooth(clamp01(st.t / SING.fade)) : 1 - smooth(clamp01((st.t - SING.bow) / SING.put));
+}
+
+const SPIN = (2 * Math.PI * DISCO.turns) / SING.loop;
+const RISE = SING.enter - SING.grab[0];
+
+function risen(t: number): { a: number; v: number } {
+  const u = clamp01((t - SING.grab[0]) / RISE) * RISE;
+  return { a: (SPIN * u * u) / (2 * RISE), v: (SPIN * u) / RISE };
+}
+
+export function discoAngle(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "stopped">): number {
+  if (st.move !== "karaoke" || st.phase === "idle") return 0;
+  const top = risen(SING.enter).a;
+  if (st.phase === "enter") return risen(st.t).a;
+  if (st.phase === "loop") return top + SPIN * st.t;
+  const from = st.stopped?.phase === "enter" ? risen(st.stopped.t) : { a: top + SPIN * (st.stopped?.t ?? 0), v: SPIN };
+  const span = st.cut ? SING.fade : SING.bow + SING.put;
+  const lead = from.v * span;
+  const rest = 2 * Math.PI * Math.ceil((from.a + lead / 2) / (2 * Math.PI) - 1e-9);
+  const s = clamp01(st.t / span);
+  return from.a + (rest - from.a) * s * s * (3 - 2 * s) + lead * s * (1 - s) * (1 - s);
 }
 
 export function songMs(st: Pick<FxState, "time" | "started">, leadMs: number): number {
@@ -68,14 +89,14 @@ export function stageFx(live: Live) {
   const spots = live.extras.map((e) => e.getObjectByName("karaoke.disco.spots")).find((o): o is THREE.Object3D => !!o) ?? null;
   const spotMeshes = meshes(spots);
   const tinted = [...lenses.filter((m): m is Glowing => !!m), ...glows.flatMap((g) => meshes(g)), ...spotMeshes];
-  own(tinted);
+  own([...tinted, ...(rest ? [rest] : [])]);
   const screen = lyricScreen(live.part("karaoke.screen.face") as THREE.Mesh | null);
   const colors = BEAMS.map((c) => new THREE.Color(c));
   return (st: FxState) => {
     const level = singLevel(st);
     const on = level > 0.001;
     const held = singHeld(st.phase, st.t, st.cut, st.stopped);
-    if (rest) show(rest, st.move !== "karaoke" || held < 0.5, 1);
+    if (rest) show(rest, true, st.move === "karaoke" ? 1 - held : 1);
     const time = st.time;
     const step = Math.floor(time / LIGHTS.cycle);
     lenses.forEach((m, k) => {
@@ -99,9 +120,10 @@ export function stageFx(live: Live) {
       y.rotation.z = on ? 0.3 * Math.sin(time * 0.6 + k) * level : 0;
     });
     for (const g of glows) for (const m of meshes(g)) m.material.emissiveIntensity = 0.7 + level * (0.9 + 0.5 * Math.max(0, Math.sin(time * 4)));
-    if (disco) disco.rotation.y = on ? time * DISCO.spin * Math.PI * 2 * 0.25 : disco.rotation.y;
+    const turn = discoAngle(st);
+    if (disco) disco.rotation.y = turn;
     if (spots) {
-      spots.rotation.y = time * DISCO.spin;
+      spots.rotation.y = turn;
       for (const m of spotMeshes) {
         m.visible = on;
         if (on) m.material.opacity = 0.18 + 0.22 * level;
