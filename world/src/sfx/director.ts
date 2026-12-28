@@ -152,6 +152,16 @@ export class Loop {
     this.node = made.node;
     made.source.setScale(0, 0);
     made.source.setScale(this.level * trimOf(this.sound), this.fade);
+    made.source.whenRebuilt(() => this.again(made, buffer));
+  }
+
+  private again(made: { source: Source; node: AudioBufferSourceNode }, buffer: AudioBuffer): void {
+    if (this.stopped || this.source !== made.source) return;
+    halt(made.node);
+    made.source.dispose();
+    this.source = null;
+    this.node = null;
+    this.begin(buffer);
   }
 }
 

@@ -52,10 +52,10 @@ fn development_takes_the_screen_port_from_the_dev_url() {
 #[test]
 fn the_window_tells_the_screen_when_it_is_shown_hidden_or_minimized() {
     assert_eq!(
-        shell::shown_script(false),
-        "window.dispatchEvent(new CustomEvent('engram-window', { detail: { visible: false } }))"
+        shell::shown_script(false, false),
+        "window.dispatchEvent(new CustomEvent('engram-window', { detail: { visible: false, focused: false } }))"
     );
-    assert!(shell::shown_script(true).contains("visible: true"));
+    assert!(shell::shown_script(true, true).contains("visible: true, focused: true"));
     let app = mock_builder().build(mock_context(noop_assets())).unwrap();
     let handle = app.handle().clone();
     assert_eq!(shell::tell_shown(&handle), None);

@@ -152,6 +152,7 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         logs::catch_panics(Arc::clone(&screen.log));
     }
     watch_signals(app);
+    watch_unlock(app);
     #[cfg(target_os = "macos")]
     if let Ok(bar) = menu::app(app, lang) {
         let _ = app.set_menu(bar);
@@ -993,20 +994,41 @@ fn show<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
     window.unminimize()?;
     window.show()?;
     window.set_focus()?;
-    let _ = window.eval(shown_script(true));
+    let _ = window.eval(shown_script(true, true));
     Ok(window)
 }
 
-pub fn shown_script(visible: bool) -> String {
-    format!("window.dispatchEvent(new CustomEvent('{SHOWN_EVENT}', {{ detail: {{ visible: {visible} }} }}))")
+pub fn shown_script(visible: bool, focused: bool) -> String {
+    format!("window.dispatchEvent(new CustomEvent('{SHOWN_EVENT}', {{ detail: {{ visible: {visible}, focused: {focused} }} }}))")
 }
 
 pub fn tell_shown<R: Runtime>(app: &AppHandle<R>) -> Option<bool> {
     let window = app.get_webview_window(MAIN)?;
     let shown = window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false);
-    window.eval(shown_script(shown)).ok()?;
+    let focused = shown && window.is_focused().unwrap_or(false);
+    window.eval(shown_script(shown, focused)).ok()?;
     Some(shown)
 }
+
+#[cfg(target_os = "macos")]
+pub fn watch_unlock<R: Runtime>(app: &AppHandle<R>) {
+    use objc2_foundation::{NSDistributedNotificationCenter, NSNotification, NSString};
+    let center = NSDistributedNotificationCenter::defaultCenter();
+    for name in crate::rules::SCREEN_BACK {
+        let app = app.clone();
+        let block = block2::RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                tell_shown(&handle);
+            });
+        });
+        let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(name)), None, None, &block) };
+        std::mem::forget(token);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn watch_unlock<R: Runtime>(_app: &AppHandle<R>) {}
 
 pub fn reveal<R: Runtime>(app: &AppHandle<R>) {
     if app.get_webview_window(MAIN).is_none() && app.try_state::<Screen>().is_none() {

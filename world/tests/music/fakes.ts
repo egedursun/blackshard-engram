@@ -56,6 +56,14 @@ export class FakeMedia {
   emit(type: string): void {
     for (const fn of [...(this.handlers.get(type) ?? [])]) fn();
   }
+  cloneNode(): FakeMedia {
+    const next = new FakeMedia();
+    next.src = this.src;
+    next.preload = this.preload;
+    next.readyState = this.readyState;
+    next.duration = this.duration;
+    return next;
+  }
   drop(code = 2): void {
     this.error = { code };
     this.paused = true;

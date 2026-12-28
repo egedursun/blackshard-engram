@@ -152,25 +152,33 @@ export class MusicPlayer {
     const media = this.make();
     media.preload = "auto";
     media.src = musicUrl(track);
+    const source = this.engine.source("music", { at });
     if (from > 0) {
       const seek = () => {
         media.removeEventListener("loadedmetadata", seek);
-        if (Number.isFinite(media.duration) && from >= media.duration) media.pause();
+        if (Number.isFinite(media.duration) && from >= media.duration) source.pause();
         else media.currentTime = from;
       };
       if (media.readyState >= 1) seek();
       else media.addEventListener("loadedmetadata", seek);
     }
-    const source = this.engine.source("music", { at });
     source.setScale(0, 0);
     source.attach(media);
     const p: Playing = { activity, track, media, source, done: false, ended: () => this.ended(p), unresume: () => undefined, cancel: () => undefined, record, next: null };
     media.addEventListener("ended", p.ended);
     p.unresume = resumeOnDrop(media, () => this.ended(p));
+    source.whenRebuilt((next) => {
+      if (!next) return;
+      p.unresume();
+      p.media.removeEventListener("ended", p.ended);
+      p.media = next;
+      next.addEventListener("ended", p.ended);
+      p.unresume = resumeOnDrop(next, () => this.ended(p));
+    });
     this.now = p;
     const start = () => {
       source.setScale(1, PLAYER.fadeInSeconds);
-      void media.play()?.catch?.(() => undefined);
+      void source.play()?.catch?.(() => undefined);
     };
     if (wait > 0) p.cancel = this.clock.after(start, wait);
     else start();

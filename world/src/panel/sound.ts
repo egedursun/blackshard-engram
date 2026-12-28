@@ -55,7 +55,7 @@ export class SoundPlayer {
     this.last.set(cue, now);
     const ctx = this.context();
     if (!ctx) return false;
-    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+    if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
     const start = ctx.currentTime + 0.01;
     for (const n of CUES[cue]) {
       const osc = ctx.createOscillator();
