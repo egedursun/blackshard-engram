@@ -11,7 +11,8 @@ type Call = (...args: unknown[]) => Promise<unknown>;
 const calls = new Map<string, Call>();
 
 export const api: Record<string, Call> = new Proxy({} as Record<string, Call>, {
-  get(_, key: string) {
+  get(target, key: string) {
+    if (key in target) return target[key];
     if (!calls.has(key))
       calls.set(key, async (...args: unknown[]) => {
         if (key === "openExternal") {
@@ -28,5 +29,9 @@ export const api: Record<string, Call> = new Proxy({} as Record<string, Call>, {
 });
 
 export function fileUrl(path: string): string {
-  return `blackshard-file://${path}`;
+  return path.startsWith("/") && typeof window !== "undefined" && window.location.protocol.startsWith("http") ? path : `blackshard-file://${path}`;
+}
+
+export function toBackendError(e: unknown): { code: string; message: string } {
+  return { code: "unknown", message: e instanceof Error ? e.message : String(e) };
 }

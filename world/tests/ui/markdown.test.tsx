@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { safeLink, type FileRef } from "../../src/ui/chat/files";
 import { Markdown } from "../../src/ui/chat/markdown";
+import { downloadOf } from "./rig";
 
 const files: FileRef[] = [
   { file_id: "img1", url: "/api/files/img1", kind: "image", name: "Fener.png", mime: "image/png", size: 10 },
@@ -43,9 +44,8 @@ describe("agent text is untrusted HTML", () => {
     expect(box.querySelector('img[data-file="image"]')!.getAttribute("alt")).toBe("Fener");
     const audio = box.querySelector('[data-file="audio"] audio')!;
     expect([audio.getAttribute("src"), audio.getAttribute("preload")]).toEqual([null, "none"]);
-    expect(box.querySelector('[data-file="audio"] a[download]')!.getAttribute("href")).toBe("/api/files/song1");
-    const doc = box.querySelector('[data-file="document"] a[download]')!;
-    expect([doc.getAttribute("href"), doc.getAttribute("download")]).toEqual(["/api/files/doc1", "Fiyatlar.csv"]);
+    expect(downloadOf(box.querySelector('[data-file="audio"]')!)).toBe("/api/files/song1");
+    expect(downloadOf(box.querySelector('[data-file="document"]')!)).toBe("/api/files/doc1");
     expect(box.querySelector("[data-file-name]")!.textContent).toBe("Fiyatlar.csv");
     expect(box.querySelector("[data-drawing]")!.textContent).toContain("Fener");
     expect(box.querySelector("[data-song] button")!.getAttribute("aria-label")).toBe("Play Şarkı");

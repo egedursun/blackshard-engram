@@ -9,7 +9,6 @@ const WORLD_WORDING: Record<string, string> = {
   "trace.recalling": "World says what the engram does in its own words while the answer is still coming.",
   "trace.researching": "The same, for a step World has no live title for.",
   "toolCard.kinds.contact": "A Collective contact is an engram contact in World.",
-  "toolCard.artifactWrote": "World's strings use typographic quotes, never guillemets (the quotes rule in World's audit).",
 };
 
 const SAMPLES: unknown[][] = [[1], [3], [1200], ["Ayşe"], [2, "iki"], ["Ayşe", "Fener"]];

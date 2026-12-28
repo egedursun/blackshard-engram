@@ -267,8 +267,8 @@ describe("6.11. auto-open", () => {
 });
 
 describe("13. quotes", () => {
-  it("uses typographic quotes and no guillemets in the strings", () => {
-    const sources = ["src/panel/strings.ts", "src/ui/i18n.tsx", "src/ui/chat/tool-words.ts", "src/panel/info-copy.ts"].map((f) => readFileSync(join(ROOT, f), "utf8"));
+  it("uses typographic quotes and no guillemets in the strings outside the chat, whose words follow BlackShard's", () => {
+    const sources = ["src/panel/strings.ts", "src/ui/i18n.tsx", "src/panel/info-copy.ts"].map((f) => readFileSync(join(ROOT, f), "utf8"));
     for (const s of sources) expect(s).not.toMatch(/[«»]/);
     expect(t("en", "approvalRobot", { title: "A" })).toBe("On behalf of the robot “A”");
   });

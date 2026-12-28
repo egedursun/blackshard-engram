@@ -25,5 +25,12 @@ export function shape(el: Element, ignore: (name: string, el: Element) => boolea
 export function sideBySide(blackshard: ReactElement, world: ReactElement): { blackshard: HTMLElement; world: HTMLElement } {
   const b = render(<div data-side="blackshard">{blackshard}</div>);
   const w = render(<LangContext.Provider value="en"><div data-side="world">{world}</div></LangContext.Provider>);
-  return { blackshard: b.container.querySelector("[data-side]")!.firstElementChild as HTMLElement, world: w.container.querySelector("[data-side]")!.firstElementChild as HTMLElement };
+  return {
+    get blackshard() {
+      return b.container.querySelector("[data-side]")!.firstElementChild as HTMLElement;
+    },
+    get world() {
+      return w.container.querySelector("[data-side]")!.firstElementChild as HTMLElement;
+    },
+  };
 }

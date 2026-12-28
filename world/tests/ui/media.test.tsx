@@ -6,7 +6,7 @@ import { Markdown } from "../../src/ui/chat/markdown";
 import { humanTitle, MediaProvider } from "../../src/ui/chat/media";
 import { Trace } from "../../src/ui/chat/trace";
 import { seriousViolations } from "./axe";
-import { msg, rig, settle, snapshot } from "./rig";
+import { downloadOf, msg, rig, settle, snapshot } from "./rig";
 
 const files = [
   { file_id: "d1", url: "/api/files/d1", kind: "image" as const, name: "fener.png", mime: "image/png", size: 4096 },
@@ -46,8 +46,8 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     await act(async () => fireEvent.click(button));
     expect(play).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Pause akşam" })).toBeTruthy();
-    expect(screen.getByText("Song · MP3 · 2.9 MB")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Download akşam.mp3" }).getAttribute("download")).toBe("akşam.mp3");
+    expect(screen.getByText("MP3 · 3 MB")).toBeTruthy();
+    expect(downloadOf(document.querySelector("[data-song]")!)).toBe("/api/files/s1");
     play.mockRestore();
   });
 
@@ -57,7 +57,7 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     expect(card.textContent).toContain("bütçe.xlsx");
     expect(card.textContent).toContain("XLSX · 18 KB");
     expect(card.textContent).not.toContain("XLSX · 18 KB · XLSX");
-    expect(card.querySelector("a[download]")!.getAttribute("href")).toBe("/api/files/p1");
+    expect(downloadOf(card)).toBe("/api/files/p1");
   });
 
   it("keeps tool steps folded, names them for people and loads the whole input when opened", async () => {
@@ -129,7 +129,7 @@ describe("the panel wires media, steps and drafts", () => {
     const sent = r.$("[data-sent]")!;
     expect(sent.textContent).toContain("teklif.pdf");
     expect(sent.textContent).toContain("PDF · 2 KB");
-    expect(sent.querySelector("a[download]")!.getAttribute("href")).toBe("/api/attachments/5");
+    expect(downloadOf(sent)).toBe("/api/attachments/5");
   });
 
   it("shows images the person sent as thumbnails that open in the lightbox", async () => {

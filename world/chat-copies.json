@@ -174,7 +174,7 @@
       "reason": "The pending drawing and song cards; World follows progress from its socket instead of BlackShard's IPC progress events.",
       "pin": {
         "blackshard": "9276cfa6d61f6492",
-        "world": "f539e27832d2d9aa"
+        "world": "d579e91348dc8db2"
       }
     },
     {
@@ -196,7 +196,7 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; songs and drawings play from /api/files and /api/made/file, and a song loads only when played.",
       "pin": {
         "blackshard": "6c35c8e9bb58bf3e",
-        "world": "af797ab57de93c4c"
+        "world": "2b9e663b12d005f0"
       }
     },
     {

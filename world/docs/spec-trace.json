@@ -7999,16 +7999,16 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:375",
+     "at": "src/ui/chat/media.tsx:415",
      "has": "data-file=\"image\""
     },
     {
-     "at": "src/ui/chat/media.tsx:606",
-     "has": "<span data-song data-attachment-card"
+     "at": "src/ui/chat/media.tsx:646",
+     "has": "<div data-song data-attachment-card"
     },
     {
-     "at": "src/ui/chat/media.tsx:213",
-     "has": "<span data-file-card"
+     "at": "src/ui/chat/media.tsx:215",
+     "has": "<div data-file-card"
     }
    ],
    "rust": [
@@ -8023,7 +8023,9 @@
     "tests/ui/parity-core.test.tsx::shows a video thumbnail that opens a player and an audio player for recordings",
     "tests/ui/parity-core.test.tsx::shows one card at its newest version and opens the latest content from BlackShard",
     "tests/ui/chat-media-kinds.test.tsx::covers exactly the kinds BlackShard's chat renders, so a new kind cannot land in one app only",
-    "tests/chat-copies.test.ts::matches every copy to its BlackShard file and every port to the BlackShard files it was last reviewed against"
+    "tests/chat-copies.test.ts::matches every copy to its BlackShard file and every port to the BlackShard files it was last reviewed against",
+    "tests/parity/song.test.tsx::a finished song",
+    "tests/parity/attachments.test.tsx::a document"
    ],
    "status": "OK"
   },

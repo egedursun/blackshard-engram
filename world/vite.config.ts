@@ -294,7 +294,7 @@ export default defineConfig({
     testTimeout: 180000,
     projects: [
       { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], exclude: ["tests/parity/**", "**/node_modules/**"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
-      { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.{ts,tsx}"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url)) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
+      { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.{ts,tsx}"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url)) }, { find: /^@tauri-apps\/.*$/, replacement: fileURLToPath(new URL("./tests/parity/tauri.ts", import.meta.url)) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
       { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },
