@@ -1116,6 +1116,7 @@ pub enum ServerEvent {
     Progress(crate::progress::ProgressView),
     Collective(CollectiveChanged),
     Calendar(CalendarView),
+    Station(StationView),
     Game(Box<crate::minigames::GamePane>),
     Greenhouse(GreenhouseView),
     Hobby(HobbyView),

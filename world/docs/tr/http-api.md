@@ -131,6 +131,7 @@ Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard ver
 | `approval`, `question`, `step`, `progress`, `capsule` | Bekleyen bir onay, seçenekli bir soru, bir araç adımı, bir aracın ilerlemesi, bir rapor kapsülü. |
 | `needs`, `activity_state` | İhtiyaçlar ve o anki etkinlik ya da oyalanma. |
 | `calendar`, `greenhouse` | Tarih, mevsim, günün saati ve bitkiler. |
+| `station` | Yaşam destek değerleri ve normal değerleri; bir ev işi değiştiğinde ev işleri görünümüyle birlikte gelir, böylece göstergeler lambayla aynı anda değişir; takvim de onları her dakika taşır. |
 | `collective`, `game` | Bir Obsidian Collective konuşması ve oyun paneli. |
 
 Türler bir kez `world/server/src/protocol.rs`'te tanımlanır ve `world/src/protocol/`'e üretilir.

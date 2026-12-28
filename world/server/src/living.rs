@@ -525,7 +525,7 @@ fn told_result(result: &str) -> String {
     }
 }
 
-pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now: i64) -> rusqlite::Result<Option<crate::protocol::ChoresView>> {
+pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now: i64) -> rusqlite::Result<Option<crate::chores::States>> {
     let chores: Vec<_> = writes
         .iter()
         .filter_map(|w| match w {
@@ -572,30 +572,42 @@ pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now:
             LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
         }?;
     }
-    Ok(match crate::chores::apply(tx, world, &chores, now)? {
-        None if frozen => Some(crate::chores::view(&crate::chores::load(tx, world)?)),
-        view => view,
+    Ok(match crate::chores::apply_kept(tx, world, &chores, now)? {
+        None if frozen => Some(crate::chores::load(tx, world)?),
+        kept => kept,
     })
 }
 
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
+        let offset_ms = self.body.guard().get(&world).map_or(0, |st| st.life.offset_ms);
+        for event in self.life_events(world, writes, offset_ms) {
+            self.emit(world, event);
+        }
+    }
+
+    pub(crate) fn life_events(&self, world: i64, writes: Vec<LifeWrite>, offset_ms: i64) -> Vec<crate::protocol::ServerEvent> {
+        let now = self.chores_now();
         let db = self.db();
         let saved = db.unchecked_transaction().and_then(|tx| {
-            let view = store_life(&tx, world, &writes, self.chores_now())?;
+            let kept = store_life(&tx, world, &writes, now)?;
             tx.commit()?;
-            Ok(view)
+            Ok(kept)
         });
         drop(db);
         match saved {
-            Ok(Some(view)) => self.emit(world, crate::protocol::ServerEvent::Chores(view)),
-            Ok(None) => {}
+            Ok(Some(states)) => vec![
+                crate::protocol::ServerEvent::Chores(crate::chores::view(&states)),
+                crate::protocol::ServerEvent::Station(crate::station::kept_at(&states, now, offset_ms)),
+            ],
+            Ok(None) => Vec::new(),
             Err(_) => {
                 self.metrics.store_failed("life_write");
                 self.note(
                     "life_write_failed",
                     &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
                 );
+                Vec::new()
             }
         }
     }

@@ -118,6 +118,12 @@ pub fn view(at: NaiveDateTime, at_ms: i64, upkeep: &Upkeep, cal: &CalendarRules,
     }
 }
 
+pub fn kept_at(states: &crate::chores::States, now_ms: i64, offset_ms: i64) -> StationView {
+    let local = chrono::DateTime::from_timestamp_millis(now_ms + offset_ms).unwrap_or_default().naive_utc();
+    let r = &crate::rules::station::STATION;
+    view(local, now_ms, &Upkeep::of(states, r), &crate::rules::calendar::CALENDAR, r)
+}
+
 fn number(x: f64, decimals: usize, lang: Lang) -> String {
     let s = format!("{x:.decimals$}");
     match lang {

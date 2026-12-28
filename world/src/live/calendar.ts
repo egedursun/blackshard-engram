@@ -1,4 +1,4 @@
-import type { CalendarView, ServerEnvelope } from "../protocol";
+import type { CalendarView, ServerEnvelope, StationView } from "../protocol";
 
 export const RESTING: CalendarView = {
   date: "2026-07-15",
@@ -22,6 +22,16 @@ export function calendarIn(env: ServerEnvelope): CalendarView | null {
   const { type, ...view } = e;
   void type;
   return view;
+}
+
+export function stationIn(env: ServerEnvelope): StationView | null {
+  const e = env.event;
+  if (e.type === "station") {
+    const { type, ...view } = e;
+    void type;
+    return view;
+  }
+  return calendarIn(env)?.station ?? null;
 }
 
 const NUMBERS = ["daylight", "dusk", "day_fraction"] as const;
