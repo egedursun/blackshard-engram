@@ -129,6 +129,23 @@ fn agree(st: &Stage, now: i64, at: &str) {
                 );
             }
         }
+        Doing::Dancing(kind, _, stop) => {
+            let p = plays.unwrap_or_else(|| panic!("{at} at {now}: the facts say {kind}, the body plays no activity"));
+            let act = running(st).unwrap_or_else(|| panic!("{at} at {now}: the facts say {kind} with no activity running"));
+            assert_eq!(
+                p.id,
+                life::act_anim(act.kind.name, act.variant, act.copy),
+                "{at} at {now}: the facts say {kind}, the body plays {}",
+                p.id
+            );
+            let item = act.copy.map(|c| life::stop_items(act.kind.name, c)[*stop]);
+            assert_eq!(seen.item, item.map(|i| i.id.as_str()), "{at} at {now}: the facts put {kind} at {:?}", seen.item);
+            assert!(
+                distance(body.position(now), point(item.unwrap().stand)) < 1e-6,
+                "{at} at {now}: the body is not at the stop the facts name"
+            );
+            assert!(!walks, "{at} at {now}: the facts say {kind}, the body is walking");
+        }
         Doing::Eating(_) => {
             let p = plays.unwrap_or_else(|| panic!("{at} at {now}: the facts say eating, the body plays no activity"));
             assert_eq!(
@@ -149,7 +166,7 @@ fn agree(st: &Stage, now: i64, at: &str) {
     }
     if let Some(p) = plays {
         assert!(
-            matches!(seen.doing, Doing::Life(_) | Doing::Eating(_) | Doing::Drinking(..)),
+            matches!(seen.doing, Doing::Life(_) | Doing::Dancing(..) | Doing::Eating(_) | Doing::Drinking(..)),
             "{at} at {now}: the body plays {}, the facts say {:?}",
             p.id,
             seen.doing

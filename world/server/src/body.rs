@@ -86,6 +86,7 @@ struct Playing {
     book: Option<crate::protocol::BookView>,
     board: Option<crate::protocol::BoardView>,
     dress: Option<crate::wardrobe::DressView>,
+    track: Option<&'static str>,
 }
 
 enum Target {
@@ -215,6 +216,7 @@ pub fn asleep_agent(now: i64) -> ActorView {
             book: None,
             board: None,
             dress: None,
+            track: None,
         }),
         title: None,
     }
@@ -470,6 +472,7 @@ impl Stage {
             book: p.book.clone(),
             board: p.board.clone(),
             dress: p.dress.clone(),
+            track: p.track.map(str::to_string),
         }
     }
 
@@ -486,6 +489,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
+            track: None,
         };
         let Some(a) = self.actors.get_mut(aid) else { return };
         a.approval = call.map(str::to_string);
@@ -557,6 +561,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
+            track: None,
         };
         actor.playing = Some(playing.clone());
         if let Some(old) = old {

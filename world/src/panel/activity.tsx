@@ -213,6 +213,8 @@ const NAME_ICON: Record<string, LucideIcon> = {
   block_building: Boxes,
   juggling: CircleDot,
   yoga: PersonStanding,
+  dance: Music4,
+  dance_practice: PersonStanding,
   meditation: Sparkles,
   water_plants: Droplets,
   prune: Scissors,

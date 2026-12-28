@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 23] = [
+pub const ROOMS: [Room; 24] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -53,10 +53,11 @@ pub const ROOMS: [Room; 23] = [
         ("Yaşam destek odasındayım.", "I am in the life support room."),
         ("yaşam destek odası", "life support room"),
     ),
+    place("dans", ("Dans stüdyosundayım.", "I am in the dance studio."), ("dans stüdyosu", "dance studio")),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 112] = [
+pub const ITEMS: [(&str, &str, &str); 116] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -169,9 +170,13 @@ pub const ITEMS: [(&str, &str, &str); 112] = [
     ("water_recycler", "su geri dönüşüm tankları", "water recycling tanks"),
     ("oxygen_scrubber", "oksijen arıtıcı", "oxygen scrubber"),
     ("battery_bank", "akü bankası", "battery bank"),
+    ("dance_mark", "dans işareti", "dance mark"),
+    ("ballet_barre", "bale barı", "ballet barre"),
+    ("studio_sound", "stüdyo ses sistemi", "studio sound system"),
+    ("studio_bench", "stüdyo bankı", "studio bench"),
 ];
 
-pub const DOING: [(&str, &str, &str); 116] = [
+pub const DOING: [(&str, &str, &str); 118] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -325,6 +330,12 @@ pub const DOING: [(&str, &str, &str); 116] = [
         "I am swapping the oxygen scrubber's filter",
     ),
     ("tank_check", "su tanklarını kontrol ediyorum", "I am checking the water tanks"),
+    ("dance", "dans stüdyosunda dans ediyorum", "I am dancing in the dance studio"),
+    (
+        "dance_practice",
+        "dans stüdyosunda dans çalışıyorum",
+        "I am practising dance in the dance studio",
+    ),
     (
         "power_check",
         "güç dağıtım panosunu kontrol ediyorum",
@@ -527,6 +538,33 @@ pub const DOING_NAMED: [(&str, &str, &str); 3] = [
     ),
     ("wine", "şarap köşesinde {drink} içiyorum", "I am having a glass of {drink} at the wine corner"),
 ];
+
+pub const DANCING: [(&str, usize, &str, &str); 3] = [
+    (
+        "dance",
+        0,
+        "dans stüdyosunda aynanın karşısında “{title}” ({artist}) eşliğinde dans ediyorum",
+        "I am dancing in front of the mirror in the dance studio to {title} by {artist}",
+    ),
+    (
+        "dance_practice",
+        0,
+        "dans stüdyosunda bale barında “{title}” ({artist}) eşliğinde ısınıyorum",
+        "I am warming up at the ballet barre in the dance studio to {title} by {artist}",
+    ),
+    (
+        "dance_practice",
+        1,
+        "dans stüdyosunda aynanın karşısında “{title}” ({artist}) eşliğinde dans çalışıyorum",
+        "I am practising a dance combination in front of the mirror in the dance studio to {title} by {artist}",
+    ),
+];
+
+pub fn dancing(kind: &str, stop: usize, title: &str, artist: &str) -> Option<(String, String)> {
+    let (_, _, tr, en) = DANCING.iter().find(|(k, s, _, _)| *k == kind && *s == stop)?;
+    let fill = |t: &str| t.replace("{title}", title).replace("{artist}", artist);
+    Some((fill(tr), fill(en)))
+}
 
 pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
     let (_, tr, en) = DOING_NAMED.iter().find(|(k, _, _)| *k == kind)?;

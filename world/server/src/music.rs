@@ -14,6 +14,10 @@ pub struct Track {
     pub artist: String,
     pub genre: Option<String>,
     pub seconds: f64,
+    #[serde(default)]
+    pub bpm: Option<f64>,
+    #[serde(default)]
+    pub beat: Option<f64>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]

@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 85] = [
+const PASTIMES: [(&str, &str, u64); 87] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -109,9 +109,22 @@ const PASTIMES: [(&str, &str, u64); 85] = [
     ("pick_flowers", "plant_bed", 600),
     ("gauges", "control_console", 60),
     ("plant_walk", "water_recycler", 50),
+    ("dance", "dance_mark", 600),
+    ("dance_practice", "ballet_barre", 600),
 ];
 
-const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
+const MANY: [&str; 10] = [
+    "showcase",
+    "gallery",
+    "window_seat",
+    "bench",
+    "console",
+    "planter",
+    "garden",
+    "arcade",
+    "dance",
+    "dance_practice",
+];
 
 const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;
 
@@ -265,7 +278,7 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
         assert_eq!(LEISURE[n], (*kind, *item), "{kind}");
         assert_eq!(LEISURE_MS[n], (*kind, secs * 1000), "{kind}");
         assert_eq!(life::planned_ms(kind, None, &RULES), secs * 1000, "{kind}");
-        if crate::games::is_game(kind) || crate::hobby::is_hobby(kind) || crate::greenhouse::is_kind(kind) {
+        if crate::games::is_game(kind) || crate::hobby::is_hobby(kind) || crate::greenhouse::is_kind(kind) || crate::dance::is_kind(kind) {
             assert_eq!(life::minutes_range(kind, &RULES), Some((5, 15)), "{kind}");
             assert_eq!(life::planned_ms(kind, Some(7), &RULES), 7 * 60 * 1000, "{kind}: the asked minutes");
         } else {

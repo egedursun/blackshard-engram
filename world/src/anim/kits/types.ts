@@ -44,6 +44,7 @@ export type Ctx = {
   book?: BookView | null;
   board?: Staged | null;
   dress?: DressView | null;
+  track?: string | null;
   started?: number;
 };
 

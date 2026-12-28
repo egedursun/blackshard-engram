@@ -13,7 +13,8 @@ import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
-import { DETAIL, buildBatches, setGlow } from "./scene/instancer";
+import { DETAIL, buildBatches, setGlow, type Piece } from "./scene/instancer";
+import type { Mirror } from "./scene/mirror";
 import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots, type Pools } from "./scene/pools";
 import { mixMoved } from "./scene/seasonal";
@@ -136,10 +137,12 @@ function sky(dt: number): boolean {
 const bounds = ownerBounds(itemPieces, items.prototype);
 const ghostParts = ownerParts(itemPieces, items.prototype);
 const ghosting = new Ghosting(ghostParts);
+let latePieces: Piece[] = [];
 const lateItems = loadLateItems()
   .then((late) => {
     if (!late.length) return;
     const lp = pieces(late);
+    latePieces = lp;
     items.extend(lp);
     if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(lp, items.prototype)) bounds.set(k, v);
@@ -372,6 +375,27 @@ if (house.rooms.makine)
       if (opts.frozenAt === null) loop.wake();
       else render();
     });
+let mirror: Mirror | null = null;
+if (house.rooms.dans && world)
+  void lateItems
+    .then(() => import("./scene/mirror"))
+    .then(({ buildMirror }) => {
+      const m = buildMirror();
+      if (!m) return;
+      m.addPieces(latePieces, items.prototype);
+      stage.scene.add(m.group);
+      mirror = m;
+      if (opts.frozenAt === null) loop.wake();
+      else render();
+    });
+function mirrorStep(): void {
+  if (!mirror || !world) return;
+  stage.camera.updateMatrixWorld();
+  mirror.update(
+    [...world.bodies.values()].flatMap((b) => [b.rig.root, b.held.group]),
+    stage.camera,
+  );
+}
 let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
 bus.on((batch) => {
   for (const env of batch) {
@@ -621,6 +645,7 @@ function render(): void {
       return;
     }
     warm?.primer.step();
+    mirrorStep();
     stage.renderer.render(stage.scene, stage.camera);
     if (!warmed) {
       warmed = true;
@@ -658,6 +683,7 @@ function render(): void {
     gameScreen.set(games.show(lead?.items ?? null, time, tvLang, gameDemo) ?? gameStill);
     cinema?.set(lead?.items ?? null, time, tvLang, cinemaDemo, cinemaStill);
     stepScreen(time);
+    mirrorStep();
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
     if (opts.frozenAt === null) loop.next();

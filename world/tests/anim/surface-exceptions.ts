@@ -4,7 +4,12 @@ const CINEMA_SEAT =
 const PLANT_BED =
   "The greenhouse beds and pots are worked on their soil, which the camera sees from above: every station stands with its tool cart and its aisle on the north side, so the engram waters, prunes, sows, repots, harvests and picks standing north of the plant facing south toward the camera, with the face, the hands, the tool and the plant in view, while the south side would turn the engram's back to the camera.";
 
+const DANCE_MARK =
+  "A dance mark is a square of tape on the parquet in front of the studio mirror, the same seen from every side; the dancer stands on it facing the mirror, because the moves are danced to the mirror and the mirror shows the dancer's face and front to the camera, while a dancer turned toward the camera would turn away from the mirror the room is built around.";
+
 export const SURFACE_EXCEPTIONS: Record<string, string> = {
+  dance_mark_1: DANCE_MARK,
+  dance_mark_2: DANCE_MARK,
   ironing_board_1: "The ironing board stands in the laundry corner against the bedroom's south wall, between the nightstand and the cryo pod, and is worked on its top, which the camera sees from above; the character irons and folds from the north side facing the camera, with the right hand on the iron, while the south side would put the board against the wall.",
   kitchen_sink_1: "The sink is built into the kitchen's east counter run between the corner and the hob, so it can only face west; the character washes and wets the sponge from the west side, turned toward the camera, with the dish stack, the rack and the sponge on the counter in view.",
   bar_counter_1: "The bar counter runs along the back-bar on the bar's north side, so the bartender's side can only face north; the engram makes every drink standing on the north side facing the camera, then carries it round the open end to a stool and swivels toward the camera to drink.",
