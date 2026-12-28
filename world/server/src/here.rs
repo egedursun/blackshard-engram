@@ -15,6 +15,7 @@ pub enum Doing {
     Standing,
     Walking { to: Option<Point> },
     Life(&'static str),
+    Dancing(&'static str, Option<&'static str>, usize),
     Eating(&'static str),
     Drinking(&'static str, &'static str),
     Sitting,
@@ -381,6 +382,16 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
         Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
             None => w(lang, HereWords::Standing).to_string(),
+        },
+        Doing::Dancing(kind, song, stop) => match song
+            .and_then(crate::music::track)
+            .and_then(|t| crate::text::here::dancing(kind, *stop, &t.title, &t.artist))
+        {
+            Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
+            None => match doing(kind) {
+                Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
+                None => w(lang, HereWords::Standing).to_string(),
+            },
         },
         Doing::Life(kind) => match seen.item.and_then(|id| crate::text::greenhouse::room_doing(kind, id)).or_else(|| doing(kind)) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
@@ -874,7 +885,7 @@ pub(crate) mod tests {
                 "İstasyon: hepsi normalde.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, bowling salonu, okçuluk alanı, sera, spa merkezi, yaşam destek odası.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, bowling salonu, okçuluk alanı, sera, spa merkezi, yaşam destek odası, dans stüdyosu.",
             ]
         );
         assert_eq!(
@@ -887,7 +898,7 @@ pub(crate) mod tests {
                 "The station: all normal.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, bowling alley, archery range, greenhouse, spa center, life support room.",
+                "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, bowling alley, archery range, greenhouse, spa center, life support room, dance studio.",
             ]
         );
     }

@@ -38,6 +38,8 @@ const PASTIMES: [string, string, string][] = [
   ["console", "console", "Konsol"],
   ["gauges", "control_console", "Kontrol konsolu"],
   ["plant_walk", "water_recycler", "Su geri dönüşüm tankları"],
+  ["dance", "dance_mark", "Dans işareti"],
+  ["dance_practice", "ballet_barre", "Bale barı"],
   ["planter", "planter", "Saksılık"],
   ["nap.sofa", "sofa", "Köşe koltuk"],
   ["nap.armchair", "armchair", "Tekli koltuk"],
@@ -104,7 +106,7 @@ const PASTIMES: [string, string, string][] = [
 ];
 
 const STEP = 1 / 30;
-const MARKERS = ["jump_rope"];
+const MARKERS = ["jump_rope", "dance_mark"];
 
 const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const inside = (p: { x: number; y: number }, b: number[]) => p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3];

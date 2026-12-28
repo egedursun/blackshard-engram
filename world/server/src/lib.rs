@@ -16,6 +16,7 @@ pub mod continuity;
 pub mod controls;
 pub mod conversations;
 pub mod crew;
+pub mod dance;
 pub mod db;
 pub mod dictation;
 pub mod drunk;

@@ -297,6 +297,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
+            track: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -318,19 +319,58 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
+            track: None,
         })));
     }
 
     pub(crate) fn partner_out(&mut self, act: &super::life::Act, seat: &'static Item, now: i64, hold: bool, out: &mut Out) {
+        let taken: Vec<&str> = vec![seat.id.as_str()];
+        let Some(place) = crate::cinema::beside(seat, &taken) else { return };
+        self.companion_out(
+            act,
+            place,
+            crate::rules::cinema::COMPANION_PERMILLE,
+            crate::rules::cinema::ROBOT_MOVE,
+            now,
+            hold,
+            out,
+        );
+    }
+
+    pub(crate) fn watcher_out(&mut self, act: &super::life::Act, now: i64, hold: bool, out: &mut Out) {
+        let Some(bench) = crate::life::copies(crate::rules::dance::BENCH).first().copied() else {
+            return;
+        };
+        let place = (bench, point(bench.stand));
+        self.companion_out(
+            act,
+            place,
+            crate::rules::dance::COMPANION_PERMILLE,
+            crate::rules::dance::ROBOT_MOVE,
+            now,
+            hold,
+            out,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn companion_out(
+        &mut self,
+        act: &super::life::Act,
+        (next, to): (&'static Item, Point),
+        permille: u64,
+        anim: &'static str,
+        now: i64,
+        hold: bool,
+        out: &mut Out,
+    ) {
         if self.life.opponent.is_some() || !hold {
             return;
         }
         let mut rng = crate::life::Seeded::slot(self.rules.life_seed ^ (act.id as u64).rotate_left(17), self.life.world, now);
-        if rng.below(1000) as u64 >= crate::rules::cinema::COMPANION_PERMILLE {
+        if rng.below(1000) as u64 >= permille {
             return;
         }
-        let taken: Vec<&str> = vec![seat.id.as_str()];
-        let Some((next, to)) = crate::cinema::beside(seat, &taken) else { return };
         let Some(d) = self.idle_dock(now) else { return };
         let aid = format!("{ROBOT_PREFIX}{OPPONENT}{}", act.id);
         if self.actors.contains_key(&aid) {
@@ -342,7 +382,12 @@ impl Stage {
         let ready = self.walk(&aid, path, leave.leave, out);
         self.tell_dock(d, now, out);
         self.life.opponent = Some(aid);
-        self.life.partner = Some(super::life::Partner { seat: next, stand: to, ready });
+        self.life.partner = Some(super::life::Partner {
+            seat: next,
+            stand: to,
+            ready,
+            anim,
+        });
     }
 
     pub(crate) fn partner_play(&mut self, at: i64, end: i64, out: &mut Out) {
@@ -354,7 +399,7 @@ impl Stage {
             self.opponent_home(at, out);
             return;
         }
-        let anim = crate::rules::cinema::ROBOT_MOVE;
+        let anim = p.anim;
         let exit_ms = self.scaled(anims::timing(anim).exit_ms);
         let Some(a) = self.actors.get_mut(&aid) else { return };
         a.at = p.stand;
@@ -378,6 +423,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
+            track: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -399,6 +445,7 @@ impl Stage {
             book: None,
             board: None,
             dress: None,
+            track: None,
         })));
     }
 

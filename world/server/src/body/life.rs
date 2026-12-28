@@ -178,6 +178,7 @@ pub struct Partner {
     pub seat: &'static Item,
     pub stand: Point,
     pub ready: i64,
+    pub anim: &'static str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1287,6 +1288,9 @@ impl Stage {
 
     fn stop_at(act: &Act, t: i64) -> Point {
         match act.phase {
+            Phase::Running { start, .. } if crate::dance::is_kind(act.kind.name) && !act.stops.is_empty() => {
+                act.stops[crate::dance::stop(act.kind.name, act.variant, t - start).min(act.stops.len() - 1)]
+            }
             Phase::Running { start, end } if act.stops.len() > 1 && end > start => {
                 let k = ((t - start) as f64 / (end - start) as f64 * act.stops.len() as f64).floor() as usize;
                 act.stops[k.min(act.stops.len() - 1)]
@@ -1365,6 +1369,8 @@ impl Stage {
         };
         if crate::cinema::is_watch(act.kind.name) {
             self.partner_out(&act, copy, now, hold, out);
+        } else if act.kind.name == crate::rules::dance::DANCE {
+            self.watcher_out(&act, now, hold, out);
         }
         act.phase = Phase::Walking { arrive };
         act.begun_at = Some(now);
@@ -1425,6 +1431,7 @@ impl Stage {
         let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
         let dress = act.wear.as_deref().map(crate::wardrobe::view_of);
+        let track = act.variant.filter(|_| crate::dance::is_kind(act.kind.name));
         let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.walk = None;
@@ -1450,6 +1457,7 @@ impl Stage {
                 book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
                 board: board.clone(),
                 dress: dress.clone(),
+                track,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1472,13 +1480,14 @@ impl Stage {
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             board,
             dress,
+            track: track.map(str::to_string),
         })));
         if act.variant == Some(crate::rules::games::DUEL) {
             if let Some(copy) = act.copy {
                 self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, out);
             }
         }
-        if crate::cinema::is_watch(act.kind.name) {
+        if crate::cinema::is_watch(act.kind.name) || act.kind.name == crate::rules::dance::DANCE {
             self.partner_play(at, end, out);
         }
         self.tell(&act, LifeStatus::Running, at, None, None, out);
@@ -1570,8 +1579,24 @@ impl Stage {
         }
     }
 
+    pub(crate) fn dance_stop(&self, now: i64) -> Option<usize> {
+        let act = self.life.running.as_ref()?;
+        let Phase::Running { start, .. } = act.phase else { return None };
+        (crate::dance::is_kind(act.kind.name) && !act.stops.is_empty())
+            .then(|| crate::dance::stop(act.kind.name, act.variant, now - start).min(act.stops.len() - 1))
+    }
+
+    fn dance_at(&mut self, now: i64) {
+        let Some(k) = self.dance_stop(now) else { return };
+        let Some(to) = self.life.running.as_ref().map(|a| a.stops[k]) else { return };
+        if let Some(a) = self.actors.get_mut(AGENT).filter(|a| a.walk.is_none()) {
+            a.at = to;
+        }
+    }
+
     pub(crate) fn life_progress(&mut self, now: i64, out: &mut Out) {
         self.dress_due(now, out);
+        self.dance_at(now);
         loop {
             let Some(phase) = self.life.running.as_ref().map(|a| a.phase) else { return };
             match phase {
@@ -1765,7 +1790,7 @@ impl Stage {
             .filter(|_| minutes.is_none())
             .and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
         let id = self.life_id();
-        let variant = if kind.name == life::MUSIC {
+        let variant = if life::plays_music(kind.name) {
             life::music_pick(variant, id.wrapping_add(now))
         } else {
             variant
@@ -2499,6 +2524,10 @@ mod garden;
 #[cfg(test)]
 #[path = "life_cinema.rs"]
 mod screened;
+
+#[cfg(test)]
+#[path = "life_dance.rs"]
+mod danced;
 
 #[cfg(test)]
 #[path = "life_facts.rs"]
@@ -3715,7 +3744,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0xd1d4_0c23_76b6_a7d4;
+    const SEEDED_DAY: u64 = 0x84cc_a4cd_e157_be95;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

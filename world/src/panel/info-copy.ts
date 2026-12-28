@@ -161,10 +161,10 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "22", label: "oda, kütüphaneden spa merkezine" },
+      rooms: { value: "23", label: "oda, kütüphaneden spa merkezine" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "86", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "88", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -285,7 +285,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 86 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 88 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -327,6 +327,7 @@ const tr: InfoCopy = {
       sera: "Güney sırasında, üçgen çatılı cam sera; on iki bitki, sulama, budama, ekim, saksı değiştirme, hasat ve çiçek toplama, bir bank ve bistro köşesi. Toplanan çiçekler salondaki vazoya, ürün mutfak adasındaki sepete gider",
       spa: "Güney sırasında, seranın doğusunda; duvarları ve kapısı hazır, içi sonra döşenecek",
       makine: "İkinci sıranın doğu ucunda, müzik odasının doğusunda; su geri dönüşüm tankları, oksijen arıtıcı, güvertedeki güneş panellerinden gelen gücü dağıtan pano ve akü bankası kendiliğinden çalışır, ışıkları ve göstergeleri canlıdır. Engram kontrol konsolunda göstergelere bakar ya da makinelerin arasında dolaşır; bakımı engram kendisi yapar ya da robota verir; geciken bakım göstergeleri biraz düşürür",
+      dans: "İlk sıranın doğu ucunda, barın doğusunda; duvar boyu ayna, akçaağaç parke, duvarda ve ortada iki bale barı, ses sistemi, oturma bankı, tabureler, posterler, su ve havlu köşesi, esneme matları. Engram müzik sistemindeki şarkılarla aynanın karşısında serbest dans eder ya da barda ısınıp bir kombinasyon çalışır; şarkı stüdyonun ses sisteminden çalar, hareketler şarkının ölçülmüş temposuna uyar. Boştaki bir robot bankta oturup izleyebilir",
       koridor: "Her iki odanın arasında bir koridor; satranç, galeri, iç bahçe, seyir koltuğu ve doğu ucundaki dinlenme köşeleri gibi mola yerleri",
     },
     plan: {
@@ -510,10 +511,10 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "22", label: "rooms, from the library to the spa center" },
+      rooms: { value: "23", label: "rooms, from the library to the spa center" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "86", label: "pastimes that touch no need" },
+      pastimes: { value: "88", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -634,7 +635,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope, the piano: 86 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 88 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -676,6 +677,7 @@ const en: InfoCopy = {
       sera: "A gabled glass greenhouse in the south row; twelve plants for watering, pruning, sowing, repotting, harvesting and picking flowers, a bench and a bistro corner. Picked flowers go to the living-room vase and the harvest to the basket on the kitchen island",
       spa: "In the south row, east of the greenhouse; walls and door ready, the fittings come later",
       makine: "At the east end of the second row, east of the music room; the water recycling tanks, the oxygen scrubber, the panel that shares out the power from the solar panels on deck and the battery bank run by themselves, with live lights and gauges. The engram reads the gauges at the control console or walks round the machines; the engram does the maintenance itself or hands it to a robot, and an overdue job pulls its gauge down a little",
+      dans: "At the east end of the first row, east of the bar; a wall-length mirror, maple parquet, two ballet barres on the wall and in the middle, a sound system, a bench, stools, posters, a water and towel corner and stretching mats. The engram dances freely to songs from the music system in front of the mirror, or warms up at the barre and drills a combination; the song plays from the studio's sound system and the moves follow its measured tempo. An idle robot may sit on the bench and watch",
       koridor: "A corridor between every two rooms, with places to pause such as chess, the gallery, the garden, the window seat and the lounge corners at the east end",
     },
     plan: {

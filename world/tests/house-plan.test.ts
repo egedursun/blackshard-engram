@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOOR_SIDE, house, houseBounds, overlaps, type Box } from "../src/house";
-import { corridorRects, courtRects, WALL_T } from "../src/scene/building";
+import { corridorRects, courtRects, floorRects, wallPieces, WALL_T } from "../src/scene/building";
 
 const CORRIDOR = 2.84;
 const WALK = 1.8;
@@ -216,9 +216,44 @@ describe("house plan: a corridor between every two rooms", () => {
     expect(house.items.filter((i) => i.room === "makine").map((i) => i.item).sort()).toEqual(["battery_bank", "control_console", "oxygen_scrubber", "power_panel", "water_recycler"]);
   });
 
+  it("furnishes the dance studio with no bare floor wider than 3 x 3 m, the mirror along its full-height wall, a door onto the corridor and every use point it dances at", () => {
+    const r = house.rooms.dans;
+    expect(r.w / r.h).toBeGreaterThan(0.85);
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+    expect(house.doors.filter((d) => d.room === "dans").map((d) => d.side)).toEqual(["alt"]);
+    expect(house.items.filter((i) => i.room === "dans").map((i) => i.item).sort()).toEqual(["ballet_barre", "ballet_barre", "dance_mark", "dance_mark", "studio_bench", "studio_sound"]);
+    const mirror = house.obstacles.find((o) => o.name === "ayna duvari")!;
+    expect(mirror.box[2] - mirror.box[0]).toBeCloseTo(r.w, 6);
+    expect(house.walls.some((w) => w.height === "full" && w.box[3] === mirror.box[1] && w.box[0] <= mirror.box[0] && w.box[2] >= mirror.box[2])).toBe(true);
+  });
+
+  it("lays the studio's parquet over its whole box, walls its west side against the corridor and lets no corridor floor reach into it", () => {
+    const r = house.rooms.dans;
+    const box: Box = [r.x, r.y, r.x + r.w, r.y + r.h];
+    const floor = floorRects().filter((f) => f.box[0] < box[2] - EPS && f.box[2] > box[0] + EPS && f.box[1] < box[3] - EPS && f.box[3] > box[1] + EPS);
+    expect(floor).toHaveLength(1);
+    expect(floor[0].box).toEqual(box);
+    expect(floor[0].pattern.kind).toBe("plank");
+    const west = house.walls.find((w) => w.box[2] === r.x && w.box[0] < r.x && w.box[1] <= r.y && w.box[3] >= r.y + r.h);
+    expect(west, "the west wall").toBeTruthy();
+    expect(wallPieces().some((p) => p.box[2] === r.x && p.box[1] <= r.y + EPS && p.box[3] >= r.y + r.h - EPS)).toBe(true);
+    for (const o of house.obstacles.filter((x) => ["su istasyonu", "havlu askisi", "studyo duvari"].includes(x.name))) expect(o.box[0], o.name).toBeGreaterThanOrEqual(r.x - EPS);
+  });
+
+  it("keeps the corridor lounge that stood on the studio's spot whole in the corridor beside it, planet model and all", () => {
+    expect(house.items.find((i) => i.item === "planet_model")?.room).toBe("koridor");
+    const r = house.rooms.dans;
+    const outside = (b: Box) => b[2] <= r.x + EPS || b[0] >= r.x + r.w - EPS || b[1] >= r.y + r.h - EPS;
+    for (const name of ["bar koltugu", "karsi koltuk", "lounge sehpasi"]) {
+      const o = house.obstacles.filter((x) => x.name === name && x.box[0] > 56 && x.box[1] < 2);
+      expect(o, name).toHaveLength(1);
+      expect(outside(o[0].box), name).toBe(true);
+    }
+  });
+
   it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {
     expect(spaces.filter((s) => house.spaces[s.id].kind === "court")).toHaveLength(1);
-    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(3);
+    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(2);
     for (const s of spaces) expect(largestEmptySquare(s.box), s.id).toBeLessThanOrEqual(BARE + EPS);
   });
 });

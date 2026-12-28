@@ -1053,6 +1053,22 @@
       ]
     },
     {
+      "name": "dance",
+      "table": "pastime",
+      "item": "dance_mark",
+      "moves": [
+        "dance"
+      ]
+    },
+    {
+      "name": "dance_practice",
+      "table": "pastime",
+      "item": "ballet_barre",
+      "moves": [
+        "dance_practice"
+      ]
+    },
+    {
       "name": "nap",
       "table": "asked",
       "item": "sofa",
@@ -1225,5 +1241,5 @@
       ]
     }
   ],
-  "pastimes": 86
+  "pastimes": 88
 }

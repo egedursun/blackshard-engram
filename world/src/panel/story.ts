@@ -39,6 +39,7 @@ export const ROOMS: Record<string, Name> = {
   sera: { tr: "Sera", en: "Greenhouse" },
   spa: { tr: "Spa merkezi", en: "Spa center" },
   makine: { tr: "Yaşam destek odası", en: "Life support room" },
+  dans: { tr: "Dans stüdyosu", en: "Dance studio" },
   koridor: { tr: "Koridor", en: "Corridor" },
 };
 
@@ -273,6 +274,8 @@ const LIFE_LINES: Record<string, Name> = {
   popcorn: { tr: "Sinemada patlamış mısır yapıp yedi", en: "Made popcorn in the cinema and ate it" },
   gauges: { tr: "Yaşam destek odasında göstergelere baktı", en: "Read the gauges in the life support room" },
   plant_walk: { tr: "Yaşam destek odasında makinelerin arasında dolaştı", en: "Walked round the machines in the life support room" },
+  dance: { tr: "Dans stüdyosunda dans etti", en: "Danced in the dance studio" },
+  dance_practice: { tr: "Dans stüdyosunda bale barında ısınıp dans çalıştı", en: "Warmed up at the ballet barre and practised dance in the dance studio" },
   arcade: { tr: "Arcade makinesinde oynadı", en: "Played the arcade cabinet" },
   pinball: { tr: "Pinball oynadı", en: "Played pinball" },
   knitting: { tr: "Örgü ördü", en: "Knitted" },
@@ -418,6 +421,8 @@ const LIFE_NOW: Record<string, Name> = {
   popcorn: { tr: "Sinemada patlamış mısır yapıp yiyor", en: "Making popcorn in the cinema and eating it" },
   gauges: { tr: "Yaşam destek odasında göstergelere bakıyor", en: "Reading the gauges in the life support room" },
   plant_walk: { tr: "Yaşam destek odasında makinelerin arasında dolaşıyor", en: "Walking round the machines in the life support room" },
+  dance: { tr: "Dans stüdyosunda dans ediyor", en: "Dancing in the dance studio" },
+  dance_practice: { tr: "Dans stüdyosunda dans çalışıyor", en: "Practising dance in the dance studio" },
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
   ...HOBBY_DOING,

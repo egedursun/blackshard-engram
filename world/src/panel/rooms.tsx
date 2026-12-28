@@ -130,6 +130,7 @@ export const ROOM_ICON: Record<string, LucideIcon> = {
   sera: Sprout,
   spa: Droplets,
   makine: Gauge,
+  dans: Music4,
   koridor: Waypoints,
 };
 
@@ -240,6 +241,10 @@ export const ITEM_ICON: Record<string, Glyph> = {
   water_recycler: Cylinder,
   oxygen_scrubber: Wind,
   battery_bank: BatteryCharging,
+  dance_mark: Footprints,
+  ballet_barre: PersonStanding,
+  studio_sound: AudioWaveform,
+  studio_bench: Armchair,
 };
 
 const TOOLS_SHOWN = 4;

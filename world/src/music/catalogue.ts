@@ -13,6 +13,8 @@ export type Track = {
   genre: Genre | null;
   ambient: Ambient | null;
   seconds: number;
+  bpm?: number;
+  beat?: number;
   bytes: number;
   sha256: string;
   licence: string;
