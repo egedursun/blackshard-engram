@@ -4,11 +4,11 @@ import { AudioEngine, type AudioHost } from "../src/audio/engine";
 import { roomOf } from "../src/audio/rooms";
 import { move } from "../src/anim/moves";
 import { copiesOf } from "../src/anim/spots";
-import { singLevel, songMs } from "../src/anim/kits/karaoke/fx";
+import { discoAngle, singLevel, songMs } from "../src/anim/kits/karaoke/fx";
 import { LISTEN, SING, singHeld } from "../src/anim/kits/karaoke/moves";
 import type { Ctx, Info } from "../src/anim/kits/types";
 import { house } from "../src/house";
-import { STAGE, SINGER } from "../src/items/karaoke/dims";
+import { DISCO, STAGE, SINGER } from "../src/items/karaoke/dims";
 import { discoAt } from "../src/items/karaoke/index";
 import { itemPlacements } from "../src/items/catalog";
 import { DEMO_SONG } from "../src/karaoke/demo";
@@ -178,6 +178,35 @@ describe("the karaoke moves", () => {
     expect(Math.hypot(cut.x - clap.x, cut.y - clap.y) + Math.abs(cut.heading - clap.heading)).toBeGreaterThan(0);
     const home = m.frame(ctx, "exit", m.exit - 0.01, info());
     expect(Math.hypot(home.x - s.stand.x, home.y - s.stand.y)).toBeLessThan(0.05);
+  });
+
+  it("turns the mirrored ball with the song, whole turns a loop, from where it hangs still and back to it on every way out", () => {
+    const turn = 2 * Math.PI;
+    const at = (phase: "enter" | "loop" | "exit" | "idle", t: number, cut = false, stopped: Info["stopped"] = null) => discoAngle({ move: "karaoke", phase, t, cut, stopped });
+    const still = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    expect(at("idle", 0)).toBe(0);
+    expect(discoAngle({ move: "film", phase: "loop", t: 1, cut: false, stopped: null })).toBe(0);
+    expect(at("enter", SING.grab[0])).toBe(0);
+    expect(at("loop", 0)).toBeCloseTo(at("enter", SING.enter), 9);
+    expect(at("loop", SING.loop) - at("loop", 0)).toBeCloseTo(turn * DISCO.turns, 9);
+    const ways: [boolean, NonNullable<Info["stopped"]>][] = [
+      [false, { phase: "loop", t: 0 }],
+      [false, { phase: "loop", t: SING.loop * 0.6 }],
+      [true, { phase: "loop", t: SING.loop * 0.3 }],
+      [true, { phase: "enter", t: SING.grab[0] - 0.5 }],
+      [true, { phase: "enter", t: (SING.grab[0] + SING.enter) / 2 }],
+    ];
+    for (const [cut, stopped] of ways) {
+      const from = stopped.phase === "loop" ? at("loop", stopped.t) : at("enter", stopped.t);
+      expect(at("exit", 0, cut, stopped)).toBeCloseTo(from, 9);
+      expect(still(at("exit", cut ? SING.fade : SING.bow + SING.put, cut, stopped))).toBeLessThan(1e-9);
+      let last = from;
+      for (let t = 0; t <= SING.exit; t += 1 / 60) {
+        const a = at("exit", t, cut, stopped);
+        expect(a).toBeGreaterThanOrEqual(last - 1e-12);
+        last = a;
+      }
+    }
   });
 
   it("hangs the mirrored cube over the middle of the hall, in front of the stage", () => {
