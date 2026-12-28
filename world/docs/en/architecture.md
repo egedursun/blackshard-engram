@@ -51,7 +51,7 @@ On macOS the app holds an activity token while the server runs, so App Nap does 
 5. `hook_approval` shows a lock over the item while BlackShard waits for your approval. `hook_tool_end` stops the animation. `hook_job_end` ends the job.
 6. The answer shows in the panel when the last animation ends. Every step goes into the activity log.
 
-If no screen is visible, tools never wait: the body is placed straight at the item. If the world is closed, tools run in BlackShard as usual and only the activity log records them.
+If no screen is visible, tools never wait: the body is placed straight at the item. Handing chores to robots is the exception, because the order belongs at the robot station: the engram walks there in the walk's real time and gives the order on arrival, whether or not a screen is watching. A window that comes back to the front counts as visible as soon as it has focus, before any click. If the world is closed, tools run in BlackShard as usual and only the activity log records them.
 
 Helpers that BlackShard starts with `agent_run` get a robot body instead of the engram's. A robot leaves one of the ten bays in the robot room, or comes up from the store below when all ten are busy, and its report flies back to the engram in a green capsule.
 

@@ -976,7 +976,7 @@ impl App {
         };
         let call = format!("{LIVE}-order-{}", uuid::Uuid::new_v4());
         let waiting = self
-            .body_tool(world, crate::rules::AGENT, &job.id, job.title.as_deref(), &call, &rule)
+            .body_tool(world, crate::rules::AGENT, &job.id, job.title.as_deref(), &call, &rule, true)
             .ok_or(Code::LiveStation)?;
         match waiting.await {
             Ok(crate::body::Reply::Run) => Ok(call),

@@ -51,7 +51,7 @@ macOS'ta uygulama, sunucu çalıştığı sürece bir etkinlik belirteci tutar; 
 5. `hook_approval`, BlackShard senin onayını beklerken eşyanın üstünde bir kilit gösterir. `hook_tool_end` animasyonu durdurur. `hook_job_end` işi bitirir.
 6. Cevap, son animasyon bitince panelde görünür. Her adım etkinlik günlüğüne yazılır.
 
-Hiçbir ekran görünmüyorsa araçlar hiç beklemez: beden doğrudan eşyaya konur. Evren kapalıysa araçlar BlackShard'da her zamanki gibi çalışır ve yalnızca etkinlik günlüğü onları kaydeder.
+Hiçbir ekran görünmüyorsa araçlar hiç beklemez: beden doğrudan eşyaya konur. Ev işini robotlara vermek bunun istisnasıdır, çünkü emir robot istasyonunda verilir: engram oraya yürüyüşün gerçek süresinde yürür ve emri varınca verir; bir ekranın izleyip izlemediği fark etmez. Öne getirilen bir pencere, odağı aldığı anda, hiçbir tıklama beklemeden görünür sayılır. Evren kapalıysa araçlar BlackShard'da her zamanki gibi çalışır ve yalnızca etkinlik günlüğü onları kaydeder.
 
 BlackShard'ın `agent_run` ile başlattığı yardımcılar engramın bedeni yerine bir robot bedeni alır. Robot, robot odasındaki on bölmeden birinden çıkar ya da onu da doluysa alttaki depodan asansörle gelir; raporu yeşil bir kapsülle engrama uçar.
 
