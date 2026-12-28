@@ -511,6 +511,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 27,
         sql: SCHEMA_HOBBY,
     },
+    Migration {
+        version: 28,
+        sql: crate::timers::SCHEMA,
+    },
 ];
 
 #[derive(Debug)]

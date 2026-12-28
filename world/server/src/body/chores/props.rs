@@ -187,11 +187,11 @@ impl Sim {
                     began: false,
                 }),
                 LifeWrite::Needs { frozen, .. } => {
-                    if work::freeze(&self.conn, self.world, *frozen).unwrap() {
+                    if crate::timers::freeze(&self.conn, self.world, *frozen).unwrap() {
                         self.panel = Some(work::view(&work::load(&self.conn, self.world).unwrap()));
                     }
                 }
-                LifeWrite::Book(_) | LifeWrite::Screening(_) | LifeWrite::Look(_) | LifeWrite::Work(_) | LifeWrite::Garden(_) => {}
+                LifeWrite::Book(_) | LifeWrite::Screening(_) | LifeWrite::Look(_) | LifeWrite::Work(_) | LifeWrite::Garden(_) | LifeWrite::Drunk(_) => {}
             }
         }
         for e in &events {

@@ -7,6 +7,8 @@ pub struct Drunk {
     pub since: i64,
 }
 
+pub const TIMER: &str = "drunk";
+
 pub fn is_alcohol(kind: &str) -> bool {
     ALCOHOL_KINDS.contains(&kind)
 }
@@ -40,6 +42,17 @@ impl Drunk {
         let at = at.max(self.since);
         let level = (self.level_at(at, rules) + 1).min(DRUNK_TOP);
         *self = Drunk { level, since: at };
+    }
+
+    pub fn stored(conn: &rusqlite::Connection, world: i64) -> rusqlite::Result<Option<Drunk>> {
+        Ok(crate::timers::get(conn, world, TIMER)?.map(|(level, since)| Drunk {
+            level: u64::try_from(level.max(0)).unwrap_or(0),
+            since,
+        }))
+    }
+
+    pub fn save(&self, conn: &rusqlite::Connection, world: i64) -> rusqlite::Result<()> {
+        crate::timers::set(conn, world, TIMER, i64::try_from(self.level).unwrap_or(i64::MAX), self.since)
     }
 
     pub fn of_drinks(times: &[i64], rules: &Rules) -> Drunk {

@@ -104,7 +104,7 @@ Now and then the engram wakes by itself and looks for something to do: every 5 m
 
 ### Closing and cryo
 
-30 seconds after the last screen closes, the world closes: the engram walks into the cryo pod, the running activity stops, and its needs and the house chores freeze. A chore that was waiting comes back at the same stage, and a timed chore such as sweeping or the life support checks comes due later by exactly the time the world was closed. If the computer sleeps or the clock stops for more than a minute, that time counts as closed too, so the engram never comes back starving or to a dirty house.
+30 seconds after the last screen closes, the world closes: the engram walks into the cryo pod, the running activity stops, and its needs, the house chores, the greenhouse and its drunkenness freeze. A chore that was waiting comes back at the same stage, and a timed chore such as sweeping or the life support checks comes due later by exactly the time the world was closed. Every plant keeps the water it had, and a tipsy engram is still as tipsy when it steps out of the pod. The life support machines run on their own, so their gauges keep moving while the world is closed. If the computer sleeps or the clock stops for more than a minute, that time counts as closed too, so the engram never comes back starving or to a dirty house.
 
 ### Seasons and the time of day
 
