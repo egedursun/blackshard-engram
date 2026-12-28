@@ -165,6 +165,10 @@ export class GameStore {
     return this.run(() => this.api.move({ path }));
   }
 
+  go(text: string): Promise<boolean> {
+    return this.run(() => this.api.move({ text }));
+  }
+
   hop(from: number, to: number): Promise<boolean> {
     return this.run(() => this.api.move({ from, to }));
   }
@@ -186,7 +190,7 @@ export class GameStore {
 
 export function plies(pane: GamePane): number {
   const g = pane.game;
-  return g?.chess?.history.length ?? g?.dama?.history.length ?? g?.tavla?.history.length ?? 0;
+  return g?.chess?.history.length ?? g?.dama?.history.length ?? g?.tavla?.history.length ?? g?.go?.history.length ?? 0;
 }
 
 export const GameContext = createContext<GameStore | null>(null);

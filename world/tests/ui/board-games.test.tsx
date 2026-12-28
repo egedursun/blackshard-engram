@@ -46,6 +46,7 @@ function base(over: Partial<GameView> = {}): GameView {
     chess: null,
     dama: null,
     tavla: null,
+    go: null,
     darts: null,
     archery: null,
     bowling: null,

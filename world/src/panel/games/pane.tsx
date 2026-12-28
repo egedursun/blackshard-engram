@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, BowArrow, CircleDot, Crown, Dices, Disc3, Flag, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
+import { ArrowLeft, BowArrow, CircleDot, Crown, Dices, Disc3, Flag, Grid3x3, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
 
 import type { GameKind, GameView } from "../../protocol";
 import { MoreBelow } from "../../ui/board-controls";
@@ -15,8 +15,9 @@ import { useController, usePanel } from "../hooks";
 import { ChessBoardView, chessCells, chessLead } from "./chess";
 import { shadeOf, useLang, useName, useWords } from "./common";
 import { DamaBoardView, mustCapture } from "./dama";
+import { GO_SIZES, GoBoardView, GoControls, GoSizeChoice, goNumber } from "./go";
 import { hasHistory, HistoryNav, MoveList, ReviewBanner } from "./history";
-import { chessLine, damaLine, tavlaLine } from "./line";
+import { chessLine, damaLine, goLine, tavlaLine } from "./line";
 import { SkillPane } from "./skill";
 import { DART_STARTS, DartStartChoice } from "./aim/darts-setup";
 import { usePlaying } from "./skill3d/playing";
@@ -24,8 +25,8 @@ import { useGame, useGameStore } from "./store";
 import { TavlaBoardView } from "./tavla";
 import { fillIn } from "./words";
 
-const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow };
-const BOARD_KINDS = ["chess", "dama", "tavla"] as const;
+const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, go: Grid3x3, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow };
+const BOARD_KINDS = ["chess", "dama", "tavla", "go"] as const;
 const SKILL_KINDS = ["darts", "pool", "bowling", "archery"] as const;
 
 function isSkill(kind: GameKind): boolean {
@@ -48,6 +49,7 @@ function Thinking() {
 
 function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top: boolean }) {
   const w = useWords();
+  const lang = useLang();
   const name = useName();
   const review = useGame((s) => s.review);
   const color = who === "owner" ? game.owner_color : game.owner_color === "white" ? "black" : "white";
@@ -79,6 +81,14 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
   } else if (game.tavla) {
     const i = who === "owner" ? 0 : 1;
     extra = <span className="text-xs text-muted-foreground tabular-nums">{w.pips} {game.tavla.pips[i]} · {w.off} {game.tavla.off[i]}</span>;
+  } else if (game.go) {
+    const i = who === "owner" ? 0 : 1;
+    extra = (
+      <span data-go-seat={who} className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+        <span>{fillIn(w.prisoners, { n: game.go.captures[i] })}</span>
+        {color === "white" && <span className="bg-accent px-1.5 py-0.5 text-[11px]">{fillIn(w.komiChip, { komi: goNumber(game.go.komi, lang) })}</span>}
+      </span>
+    );
   } else {
     const i = who === "owner" ? 0 : 1;
     const big = (label: string, n: number) => (
@@ -141,6 +151,12 @@ function StatusLine({ game }: { game: GameView }) {
   } else if (game.draw?.by === "owner") {
     text = fillIn(w.drawOffered, { name });
     tone = "wait";
+  } else if (game.go?.scoring && game.status === "playing" && !game.stalled) {
+    text = game.turn === "owner" ? w.scoringYou : game.thinking ? fillIn(w.thinking, { name }) : fillIn(w.scoringThem, { name });
+    tone = game.turn === "owner" ? "turn" : "calm";
+  } else if (game.turn === "owner" && game.go && game.go.passes === 1 && game.go.history[game.go.history.length - 1]?.by === "engram") {
+    text = `${w.yourTurn} · ${fillIn(w.passedThem, { name })}`;
+    tone = "turn";
   } else if (game.turn === "owner") {
     const check = game.chess?.check !== null && game.chess?.check !== undefined;
     const yours = isSkill(game.kind) ? w.yourShot : w.yourTurn;
@@ -209,6 +225,11 @@ function MoveLine({ game }: { game: GameView }) {
     const i = all.map((f) => f.by).lastIndexOf("engram");
     if (i >= 0) text = tavlaLine(w, name, all[i]);
     last = i >= 0 && i === all.length - 1;
+  } else if (game.go) {
+    const all = game.go.history;
+    const i = all.map((f) => f.by).lastIndexOf("engram");
+    if (i >= 0) text = goLine(w, name, all[i]);
+    last = i >= 0 && i === all.length - 1 && all[i].at !== null;
   }
   if (!text) return null;
   return (
@@ -243,10 +264,11 @@ function Score({ game }: { game: GameView }) {
   );
 }
 
-function resultText(game: GameView, w: ReturnType<typeof useWords>, name: string): { head: string; end: string } {
+function resultText(game: GameView, w: ReturnType<typeof useWords>, name: string, lang: "tr" | "en"): { head: string; end: string } {
   const o = game.outcome!;
   const head = o.winner === "owner" ? w.wonYou : o.winner === "engram" ? fillIn(w.wonThem, { name }) : w.drawn;
-  const end = `${w.end[o.end] ?? o.end}${game.kind === "tavla" && o.winner ? ` · ${o.points} ${w.points}` : ""}`;
+  const margin = o.end === "score" && game.go?.count ? ` · ${fillIn(w.goBy, { points: goNumber(game.go.count.margin, lang) })}` : "";
+  const end = `${w.end[o.end] ?? o.end}${game.kind === "tavla" && o.winner ? ` · ${o.points} ${w.points}` : ""}${margin}`;
   return { head, end };
 }
 
@@ -256,8 +278,9 @@ function Result({ game }: { game: GameView }) {
   const store = useGameStore();
   const busy = useGame((s) => s.busy);
   const conversation = usePanel((c) => c.state.selected);
+  const lang = useLang();
   if (!game.outcome) return null;
-  const { head, end } = resultText(game, w, name);
+  const { head, end } = resultText(game, w, name, lang);
   const tone = game.outcome.winner === "owner" ? "win" : game.outcome.winner === "engram" ? "loss" : "draw";
   return (
     <section data-result={tone} aria-label={head} className="mb-4 animate-result-in bg-gradient-to-br from-brand-violet/[0.2] to-brand-cyan/[0.08] p-4 ring-1 ring-brand-violet/40 motion-reduce:animate-none">
@@ -273,7 +296,7 @@ function Result({ game }: { game: GameView }) {
           <Play aria-hidden="true" />
           {w.newGame}
         </Button>
-        <Button variant="secondary" onClick={() => void store.start(game.kind, null, conversation, game.options.start !== undefined ? game.options : undefined)} disabled={busy} data-action="rematch">
+        <Button variant="secondary" onClick={() => void store.start(game.kind, null, conversation, Object.keys(game.options).length > 0 ? game.options : undefined)} disabled={busy} data-action="rematch">
           <RotateCw aria-hidden="true" />
           {w.rematch}
         </Button>
@@ -286,8 +309,9 @@ function LastGame({ game }: { game: GameView }) {
   const w = useWords();
   const name = useName();
   const store = useGameStore();
+  const lang = useLang();
   if (!game.outcome) return null;
-  const { head, end } = resultText(game, w, name);
+  const { head, end } = resultText(game, w, name, lang);
   const Icon = KIND_ICON[game.kind];
   return (
     <section data-last-game className="mt-5 flex items-center gap-3 bg-background/40 px-3 py-2.5 ring-1 ring-border/70">
@@ -335,6 +359,7 @@ function Picker({ again }: { again: boolean }) {
   const conversation = usePanel((c) => c.state.selected);
   const [side, setSide] = useState<"white" | "black" | "auto">("auto");
   const [dartStart, setDartStart] = useState<number>(DART_STARTS[0]);
+  const [goSize, setGoSize] = useState<number>(GO_SIZES[GO_SIZES.length - 1]);
   const kind = picking ?? "chess";
   const skill = isSkill(kind);
   const card = (k: GameKind) => {
@@ -354,7 +379,7 @@ function Picker({ again }: { again: boolean }) {
         <h3 className="text-sm font-semibold text-foreground">{again ? w.newGame : w.pick}</h3>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{fillIn(w.pickHint, { name })}</p>
       </div>
-      <Button className="w-full" onClick={() => void store.start(kind, side === "auto" ? null : side, conversation, kind === "darts" ? { start: dartStart } : undefined)} disabled={busy} data-action="start-game">
+      <Button className="w-full" onClick={() => void store.start(kind, side === "auto" ? null : side, conversation, kind === "darts" ? { start: dartStart } : kind === "go" ? { size: goSize } : undefined)} disabled={busy} data-action="start-game">
         <Play aria-hidden="true" />
         {w.start} · {w.kind[kind]}
       </Button>
@@ -368,10 +393,11 @@ function Picker({ again }: { again: boolean }) {
         />
       </div>
       {kind === "darts" && <DartStartChoice value={dartStart} onChange={setDartStart} />}
+      {kind === "go" && <GoSizeChoice value={goSize} onChange={setGoSize} />}
       <div role="radiogroup" aria-label={w.pick} className="space-y-3">
         <div>
           <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{w.boardGames}</h4>
-          <div className="grid grid-cols-3 gap-2">{BOARD_KINDS.map(card)}</div>
+          <div className="grid grid-cols-2 gap-2">{BOARD_KINDS.map(card)}</div>
         </div>
         <div>
           <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{w.skillGames}</h4>
@@ -396,7 +422,8 @@ function Offer() {
     <div data-offer className="mb-4 animate-result-in bg-gradient-to-br from-brand-violet/[0.18] to-brand-cyan/[0.08] p-4 ring-1 ring-brand-violet/35 motion-reduce:animate-none">
       <div className="flex items-start gap-3">
         <IconTile icon={Icon} tone="cyan" className="size-9" />
-        <p className="self-center text-sm leading-relaxed text-foreground">{fillIn(w.offer, { name, game: w.kind[offer.kind].toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") })}</p>
+        <p className="self-center text-sm leading-relaxed text-foreground">{fillIn(w.offer, { name, game: w.kind[offer.kind].toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") })}
+          {offer.options.size !== undefined && <span data-offer-size className="ml-1.5 text-muted-foreground">({fillIn(w.sizeLabel, { n: offer.options.size })})</span>}</p>
       </div>
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={() => void store.answer(false, conversation)} disabled={busy} data-action="decline">
@@ -586,9 +613,11 @@ export function GamePane() {
                   {game.chess && <ChessBoardView game={game} view={game.chess} />}
                   {game.dama && <DamaBoardView game={game} view={game.dama} />}
                   {game.tavla && <TavlaBoardView game={game} view={game.tavla} />}
+                  {game.go && <GoBoardView game={game} view={game.go} />}
                   {isSkill(game.kind) && <SkillPane game={game} w={w} name={name} />}
                 </div>
                 <Seat who="owner" game={game} top={false} />
+                {game.go && <GoControls game={game} view={game.go} />}
               </div>
               <div className="mt-2 space-y-1">
                 <StatusLine game={game} />

@@ -37,8 +37,8 @@ export function useFresh(count: number, id: number, live: boolean, replay: numbe
   return mem.fresh;
 }
 
-export function addMark<K>(m: Map<K, Set<Mark>>, key: K, mark: Mark): void {
-  const set = m.get(key) ?? new Set<Mark>();
+export function addMark<K, M = Mark>(m: Map<K, Set<M>>, key: K, mark: M): void {
+  const set = m.get(key) ?? new Set<M>();
   set.add(mark);
   m.set(key, set);
 }
