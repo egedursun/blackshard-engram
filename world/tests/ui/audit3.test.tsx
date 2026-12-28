@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LangContext } from "../../src/ui/i18n";
-import { MediaProvider, ChatImage, LIGHTBOX_MIN_PX } from "../../src/ui/chat/media";
+import { MediaProvider, ChatImage } from "../../src/ui/chat/media";
 import { Trace } from "../../src/ui/chat/trace";
 import { traceHeader } from "../../src/ui/chat/tool-describe";
 import { t } from "../../src/panel/strings";
@@ -236,7 +236,7 @@ describe("minors. photo tool pictures", () => {
     expect(photos.querySelectorAll("[data-tool-image] img")).toHaveLength(7);
   });
 
-  it("opens a small picture in a lightbox sized like BlackShard's, never at its tiny natural size", () => {
+  it("opens a small picture in a lightbox at its own size, as BlackShard does", async () => {
     render(
       <LangContext.Provider value="tr">
         <MediaProvider>
@@ -245,13 +245,16 @@ describe("minors. photo tool pictures", () => {
       </LangContext.Provider>,
     );
     act(() => fireEvent.click(screen.getByRole("button", { name: /Kendi yüzüne bakma/ })));
-    const img = document.querySelector<HTMLImageElement>("[data-lightbox-image]")!;
+    const img = await waitFor(() => {
+      const found = document.querySelector<HTMLImageElement>("[data-lightbox-image]");
+      if (!found) throw new Error("no viewer yet");
+      return found;
+    });
     Object.defineProperty(img, "naturalWidth", { value: 256 });
     Object.defineProperty(img, "naturalHeight", { value: 256 });
     act(() => fireEvent.load(img));
-    expect(Number(img.getAttribute("data-lightbox-width"))).toBe(LIGHTBOX_MIN_PX);
+    expect(Number(img.getAttribute("data-lightbox-width"))).toBe(256);
     expect(img.getAttribute("data-lightbox-ratio")).toBe("1");
-    expect(LIGHTBOX_MIN_PX).toBeGreaterThanOrEqual(640);
   });
 });
 

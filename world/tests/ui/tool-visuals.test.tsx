@@ -101,6 +101,7 @@ describe("drawings and songs from their records", () => {
     expect(card.getAttribute("aria-label")).toBe("Fener çizimini büyüt");
     expect(await seriousViolations()).toEqual([]);
     act(() => fireEvent.click(card));
+    await screen.findByRole("dialog");
     act(() => fireEvent.click(r.$("[data-lightbox-details]")!));
     expect(r.$("[data-made-dialog]")!.textContent).toContain("gece");
   });

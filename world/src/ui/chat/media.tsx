@@ -1,16 +1,16 @@
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AudioLines, ChevronLeft, ChevronRight, Download, File, FileText, FileX, Film, ImageOff, Info, Loader2, Maximize2, Music, Package, Pause, Play, RotateCw, VolumeX } from "lucide-react";
+import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AudioLines, Download, File, FileText, FileX, Film, ImageOff, Info, Loader2, Maximize2, Music, Package, Pause, Play, RotateCw, VolumeX } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
-import { Button } from "../button";
-import { LightboxShell } from "../lightbox-shell";
 import { Tip } from "../tip";
 import { Dialog, DialogContent, DialogTitle } from "../dialog";
 import { DrawingView, gone, SongShell } from "./made-cards";
+
+const Lightbox = lazy(() => import("./viewer").then((m) => ({ default: m.Lightbox })));
+const VideoDialog = lazy(() => import("./viewer").then((m) => ({ default: m.VideoDialog })));
 import { formatBytes as bytesOf, formatClock as clockOf } from "./blackshard/format";
 
-const SWIPE_PX = 48;
 
 export type MadeMeta = { tool: "draw" | "compose"; id?: string | null; orientation?: string | null; title: string; prompt: string | null; style: string | null; lyrics: string | null; width: number | null; height: number | null; length: string | null; bpm: number | null; key: string | null; meter: string | null; seed: number | null; voice?: string | null; bytes?: number | null };
 
@@ -166,7 +166,7 @@ type Registry = { register: (entry: MediaEntry) => () => void; open: (id: string
 
 const MediaContext = createContext<Registry | null>(null);
 
-function DownloadAction({ url, name, className }: { url: string; name: string; className?: string }) {
+export function DownloadAction({ url, name, className }: { url: string; name: string; className?: string }) {
   const t = useUi();
   const save = () => {
     const a = document.createElement("a");
@@ -316,13 +316,15 @@ export function MediaProvider({ children }: { children: ReactNode }) {
       <div ref={root} className="contents">
         {children}
       </div>
-      {list && <Lightbox entries={list} index={index} onIndex={setIndex} onClose={() => setList(null)} />}
+      {list && (
+        <Suspense fallback={null}>
+          <Lightbox entries={list} index={index} onIndex={setIndex} onClose={() => setList(null)} />
+        </Suspense>
+      )}
     </MediaContext.Provider>
   );
 }
 
-export const LIGHTBOX_MAX_PX = 1400;
-export const LIGHTBOX_MIN_PX = 720;
 
 export function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode } {
   const registry = useContext(MediaContext);
@@ -332,7 +334,14 @@ export function useMedia(entry: MediaEntry): { open: () => void; standalone: Rea
   const key = `${entry.id}|${entry.url}|${entry.name}|${entry.details ? 1 : 0}`;
   useEffect(() => (registry ? registry.register(latest.current) : undefined), [registry, key]);
   const open = useCallback(() => (registry ? registry.open(latest.current.id) : setAlone(true)), [registry]);
-  return { open, standalone: alone ? <Lightbox entries={[entry]} index={0} onIndex={() => undefined} onClose={() => setAlone(false)} /> : null };
+  return {
+    open,
+    standalone: alone ? (
+      <Suspense fallback={null}>
+        <Lightbox entries={[entry]} index={0} onIndex={() => undefined} onClose={() => setAlone(false)} />
+      </Suspense>
+    ) : null,
+  };
 }
 
 export const IMAGE_EAGER_MS = 3_000;
@@ -516,47 +525,6 @@ export function AudioPlayer({ url, name, size, className, autoPlay = false }: { 
   );
 }
 
-function VideoDialog({ url, name, onClose }: { url: string; name: string; onClose: () => void }) {
-  const t = useUi();
-  const [failed, setFailed] = useState(false);
-  return (
-    <LightboxShell
-      label={t.media.videoViewer}
-      onClose={onClose}
-      leading={
-        <p className="min-w-0 text-[14px] font-medium [overflow-wrap:anywhere] text-foreground" title={name}>
-          {name}
-        </p>
-      }
-      actions={
-        <Button asChild variant="outline" size="sm">
-          <a href={url} download={name} aria-label={t.media.downloadNamed(name)}>
-            <Download /> {t.media.download}
-          </a>
-        </Button>
-      }
-    >
-      <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-8">
-        {failed ? (
-          <p role="status" className="max-w-sm text-center text-[14px] leading-6 text-muted-foreground">
-            {t.media.videoFailed}
-          </p>
-        ) : (
-          <video
-            data-video-player
-            src={url}
-            controls
-            autoPlay
-            playsInline
-            onPlay={(e) => exclusive(e.currentTarget)}
-            onError={() => setFailed(true)}
-            className="max-h-[calc(100vh-9rem)] max-w-[min(1400px,calc(100vw-4rem))] rounded-xl bg-black shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        )}
-      </div>
-    </LightboxShell>
-  );
-}
 
 export function VideoCard({ url, name, size, className }: { url: string; name: string; size?: number; className?: string }) {
   const t = useUi();
@@ -585,7 +553,11 @@ export function VideoCard({ url, name, size, className }: { url: string; name: s
           </span>
         </span>
       </button>
-      {open && <VideoDialog url={url} name={name} onClose={() => setOpen(false)} />}
+      {open && (
+        <Suspense fallback={null}>
+          <VideoDialog url={url} name={name} onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -729,129 +701,6 @@ export function SongCard({ url, name, size, seconds, meta: given, fromRecord = f
   );
 }
 
-function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[]; index: number; onIndex: (index: number) => void; onClose: () => void }) {
-  const t = useUi();
-  const lang = useLang();
-  const entry = entries[Math.min(index, entries.length - 1)];
-  const [loaded, setLoaded] = useState(false);
-  const [broken, setBroken] = useState(false);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const many = entries.length > 1;
-  const step = useCallback(
-    (delta: -1 | 1) => {
-      const next = index + delta;
-      if (next >= 0 && next < entries.length) onIndex(next);
-    },
-    [entries.length, index, onIndex],
-  );
-  const [size, setSize] = useState<{ ratio: number; width: number } | null>(null);
-  useEffect(() => {
-    setLoaded(false);
-    setBroken(false);
-    setSize(null);
-    for (const n of [entries[index - 1], entries[index + 1]]) if (n) new Image().src = n.url;
-  }, [entries, index]);
-  const position = many ? t.media.position(index + 1, entries.length) : null;
-  return (
-    <LightboxShell
-      label={t.media.viewer}
-      onClose={onClose}
-      onStep={many ? step : undefined}
-      leading={
-        <div className="min-w-0">
-          <p className="truncate text-[14px] font-medium text-foreground" title={entry.name}>
-            {entry.name}
-          </p>
-          <p data-lightbox-meta className="text-[12px] [overflow-wrap:anywhere] text-muted-foreground tabular-nums">{[entry.date ? mediaDate(lang, entry.date) : null, entry.size ? formatBytes(entry.size, lang) : null, position].filter(Boolean).join(" · ")}</p>
-        </div>
-      }
-      actions={
-        <>
-          {entry.details && (
-            <Button
-              variant="ghost"
-              size="sm"
-              data-lightbox-details
-              onClick={() => {
-                const details = entry.details;
-                onClose();
-                details?.();
-              }}
-            >
-              <Info /> {t.media.details}
-            </Button>
-          )}
-          {!broken && (
-            <Button asChild variant="outline" size="sm">
-              <a href={entry.url} download={entry.name} aria-label={t.media.downloadNamed(entry.name)}>
-                <Download /> {t.media.download}
-              </a>
-            </Button>
-          )}
-        </>
-      }
-    >
-      <div
-        className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-20 pb-8 select-none"
-        onPointerDown={(e) => {
-          start.current = { x: e.clientX, y: e.clientY };
-        }}
-        onPointerUp={(e) => {
-          const from = start.current;
-          start.current = null;
-          if (!from || !many) return;
-          const dx = e.clientX - from.x;
-          if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(e.clientY - from.y)) step(dx < 0 ? 1 : -1);
-        }}
-      >
-        {many && (
-          <Button variant="ghost" size="icon" className="absolute top-1/2 left-4 -translate-y-1/2" onClick={() => step(-1)} disabled={index === 0} aria-label={t.media.previous}>
-            <ChevronLeft />
-          </Button>
-        )}
-        {broken ? (
-          <div role="status" className="flex max-w-sm flex-col items-center gap-3 rounded-2xl bg-card/60 px-6 py-8 text-center ring-1 ring-inset ring-border/70">
-            <ImageOff className="size-5 text-muted-foreground" aria-hidden="true" />
-            <p className="text-[15px] font-medium text-foreground">{t.media.missingTitle}</p>
-            <p className="text-[13px] leading-5 text-muted-foreground">{t.media.missingBody}</p>
-          </div>
-        ) : (
-          <div className="relative grid max-h-full max-w-full place-items-center">
-            {!loaded && (
-              <span role="status" className="absolute inset-0 grid place-items-center text-muted-foreground">
-                <Loader2 className="size-6 animate-spin" aria-hidden="true" />
-                <span className="sr-only">{t.media.loading}</span>
-              </span>
-            )}
-            <img
-              key={entry.id}
-              src={entry.url}
-              alt={entry.name}
-              draggable={false}
-              onLoad={(e) => {
-                const img = e.currentTarget;
-                const vector = /\.svg($|\?)/i.test(entry.url) || /svg/.test(entry.name);
-                setSize({ ratio: img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 4 / 3, width: vector || !img.naturalWidth ? LIGHTBOX_MAX_PX : Math.max(img.naturalWidth, LIGHTBOX_MIN_PX) });
-                setLoaded(true);
-              }}
-              onError={() => setBroken(true)}
-              data-lightbox-image
-              data-lightbox-width={size?.width}
-              data-lightbox-ratio={size?.ratio}
-              style={size ? { width: `min(${size.width}px, ${LIGHTBOX_MAX_PX}px, calc(100vw - 10rem), calc((100vh - 9rem) * ${size.ratio}))`, aspectRatio: String(size.ratio) } : undefined}
-              className={cn("block h-auto rounded-xl object-contain shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-inset ring-border/70 transition-opacity duration-300", loaded ? "opacity-100" : "size-40 opacity-0")}
-            />
-          </div>
-        )}
-        {many && (
-          <Button variant="ghost" size="icon" className="absolute top-1/2 right-4 -translate-y-1/2" onClick={() => step(1)} disabled={index === entries.length - 1} aria-label={t.media.next}>
-            <ChevronRight />
-          </Button>
-        )}
-      </div>
-    </LightboxShell>
-  );
-}
 
 const SHOWN_IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
 const SHOWN_VIDEO = /^video\/(mp4|webm|ogg|quicktime)$/;

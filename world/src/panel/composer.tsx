@@ -182,6 +182,7 @@ export function Composer() {
       stop: tr("stop"),
       stopping: tr("stopping"),
       removeFile: tr("removeFile"),
+      removeFileNamed: (name: string) => tr("removeFileNamed", { name }),
       preparing: tr("preparing"),
       hint: tr("newLineHint"),
       files: tr("attachedFiles"),

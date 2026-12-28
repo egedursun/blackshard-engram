@@ -3,13 +3,13 @@ import { AlertTriangle, ArrowUp, Check, ListPlus, Loader2, Mic, Paperclip, Squar
 
 import { cn } from "../utils";
 import { Keys } from "../kbd";
-import { ChatImage, iconOf } from "./media";
+import { iconOf } from "./media";
 import { filesOf } from "./files";
 import { Tip } from "../tip";
 import { InlineError } from "../inline-error";
+import { formatClock } from "./blackshard/format";
 
-const iconButton =
-  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-[color,background-color,scale] duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+const iconButton = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 export const MAX_HEIGHT = 240;
 export const NARROW_REM = 26;
@@ -49,6 +49,7 @@ export type ComposerLabels = {
   stop: string;
   stopping: string;
   removeFile: string;
+  removeFileNamed: (name: string) => string;
   preparing: string;
   hint: string;
   files: string;
@@ -67,32 +68,27 @@ export type Dictation = {
   onSend: () => void;
 };
 
-function clock(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
 function Recording({ mic }: { mic: Dictation }) {
   const r = mic.recording!;
   return (
-    <div data-recording role="group" aria-label={mic.labels.recording} className="flex items-center gap-3 px-2 py-1.5">
-      <span className="relative flex size-2.5 shrink-0" aria-hidden="true">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive/60 motion-reduce:animate-none" />
+    <div data-recording className="flex items-center gap-3 px-2 py-1.5">
+      <span className="relative flex size-2.5">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive/60" />
         <span className="relative inline-flex size-2.5 rounded-full bg-destructive" />
       </span>
-      <span data-recording-clock className="text-[13px] text-foreground/90 tabular-nums" role="timer" aria-label={`${mic.labels.recording} ${clock(r.elapsedMs)}`}>
-        {clock(r.elapsedMs)}
+      <span data-recording-clock className="text-[13px] tabular-nums text-foreground/90">
+        {formatClock(r.elapsedMs)}
       </span>
       <div className="flex h-8 min-w-0 flex-1 items-center gap-[2px] overflow-hidden" aria-hidden="true">
         {r.levels.map((v, i) => (
           <span key={i} className="w-[3px] shrink-0 rounded-full bg-brand-cyan/70" style={{ height: `${Math.max(12, Math.min(100, v * 160))}%` }} />
         ))}
       </div>
-      <button type="button" data-action="discard-recording" onClick={mic.onDiscard} aria-label={mic.labels.discard} title={mic.labels.discard} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground ring-1 ring-inset ring-border outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
-        <X className="size-4" aria-hidden="true" />
+      <button type="button" data-action="discard-recording" onClick={mic.onDiscard} aria-label={mic.labels.discard} title={mic.labels.discard} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none ring-1 ring-inset ring-border transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
+        <X className="size-4" />
       </button>
       <button type="button" data-action="send-recording" onClick={mic.onSend} aria-label={mic.labels.send} title={mic.labels.send} className="grid size-9 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground outline-none transition-[filter] hover:from-primary-hover-from hover:to-primary-hover-to focus-visible:ring-2 focus-visible:ring-ring">
-        <Check className="size-4" aria-hidden="true" />
+        <Check className="size-4" />
       </button>
     </div>
   );
@@ -100,41 +96,32 @@ function Recording({ mic }: { mic: Dictation }) {
 
 function Chip({ file, labels, onRemove }: { file: ComposerFile; labels: ComposerLabels; onRemove: (key: ComposerFile["key"]) => void }) {
   const Icon = iconOf(file.name, file.mime ?? "");
-  const removable = file.ready || file.failed;
+  const uploading = !file.ready && !file.failed;
   return (
-    <li
-      data-chip
-      data-chip-failed={file.failed || undefined}
-      className={cn("group relative flex animate-result-in items-center gap-2.5 rounded-xl bg-background/60 py-1.5 pr-1.5 pl-1.5 ring-1 ring-inset motion-reduce:animate-none", file.failed ? "max-w-[300px] ring-destructive/40" : "max-w-[260px] ring-border/70")}
-      title={file.failed ? `${file.name} · ${file.note}` : file.name}
-    >
+    <div data-chip data-chip-failed={file.failed || undefined} className={cn("group relative flex items-center gap-2 rounded-xl bg-background/60 py-1.5 pr-2 pl-1.5 ring-1 ring-inset", file.failed ? "max-w-[300px] ring-destructive/40" : "max-w-[240px] ring-border/70")} title={file.failed ? `${file.name} · ${file.note}` : file.name}>
       {file.preview && !file.failed ? (
-        <ChatImage id={`pending-${file.key}`} url={file.preview} name={file.name} className="size-10 shrink-0 rounded-lg" imageClassName="size-10 object-cover" />
+        <img src={file.preview} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
       ) : (
-        <span data-chip-icon className={cn("grid size-10 shrink-0 place-items-center rounded-lg ring-1 ring-inset", file.failed ? "bg-destructive/10 text-destructive ring-destructive/25" : "bg-brand-violet/12 text-brand-lavender ring-brand-violet/20")}>
-          {file.failed ? <AlertTriangle className="size-4" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
+        <span data-chip-icon className={cn("grid size-9 shrink-0 place-items-center rounded-lg", file.failed ? "bg-destructive/10 text-destructive" : "bg-brand-violet/12 text-brand-lavender")}>
+          {file.failed ? <AlertTriangle className="size-4" /> : <Icon className="size-4" />}
         </span>
       )}
-      <span className="min-w-0 flex-1">
-        <span data-chip-name className="text-[12.5px] leading-4 font-medium [overflow-wrap:anywhere] text-foreground/90 line-clamp-2">
+      <span className="min-w-0">
+        <span data-chip-name className="block truncate text-[12.5px] text-foreground/90">
           {file.name}
         </span>
-        <span data-chip-note className={cn("mt-0.5 flex items-center gap-1 text-[11px] leading-4 tabular-nums", file.failed ? "text-destructive" : "text-muted-foreground")} role={file.failed ? "alert" : undefined}>
-          {!file.ready && !file.failed && <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />}
-          <span className="min-w-0 [overflow-wrap:anywhere]">{file.ready || file.failed ? file.note : labels.preparing}</span>
+        <span data-chip-note className={cn("block truncate text-[11px]", file.failed ? "text-destructive" : "text-muted-foreground")}>
+          {uploading ? labels.preparing : file.note}
         </span>
       </span>
-      <button
-        type="button"
-        onClick={() => onRemove(file.key)}
-        disabled={!removable}
-        aria-label={`${labels.removeFile}: ${file.name}`}
-        title={`${labels.removeFile}: ${file.name}`}
-        className="hit-44 relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-40"
-      >
-        <X className="size-3.5" aria-hidden="true" />
-      </button>
-    </li>
+      {uploading ? (
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={labels.preparing} />
+      ) : (
+        <button type="button" onClick={() => onRemove(file.key)} aria-label={labels.removeFileNamed(file.name)} title={labels.removeFileNamed(file.name)} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -206,24 +193,22 @@ export function Composer({
           e.preventDefault();
           send(false);
         }}
-        className="@container/composer rounded-2xl bg-card/70 p-2 shadow-[0_12px_32px_-20px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/80 backdrop-blur-xl transition-[box-shadow] duration-200 focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_12%,transparent)]"
+        className="@container/composer rounded-2xl bg-card/70 p-2 ring-1 ring-inset ring-border/80 backdrop-blur-xl transition-shadow focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_12%,transparent)]"
       >
         {files.length > 0 && (
-          <ul className="flex flex-wrap gap-2 px-1 pt-1 pb-2" aria-label={labels.files}>
+          <div className="flex flex-wrap gap-2 px-1 pt-1 pb-2">
             {files.map((p) => (
               <Chip key={p.key} file={p} labels={labels} onRemove={onRemove} />
             ))}
-          </ul>
+          </div>
         )}
         {mic?.recording ? (
           <Recording mic={mic} />
         ) : (
         <div className="flex items-end gap-1.5">
-          <Tip content={attachOff ?? labels.attach} align="start">
-            <button type="button" onClick={() => picker.current?.click()} disabled={attachOff !== null} aria-label={attachOff ?? labels.attach} title={attachOff ?? undefined} className={iconButton}>
-              <Paperclip className="size-[18px]" aria-hidden="true" />
-            </button>
-          </Tip>
+          <button type="button" onClick={() => picker.current?.click()} disabled={attachOff !== null} aria-label={attachOff ?? labels.attach} title={attachOff ?? labels.attach} className={iconButton}>
+            <Paperclip className="size-[18px]" />
+          </button>
           <input
             ref={picker}
             type="file"
@@ -264,14 +249,12 @@ export function Composer({
             placeholder={placeholderOf(labels, running !== null, narrow)}
             aria-label={labels.label ?? labels.placeholder}
             aria-describedby={hintId}
-            className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none scrollbar-thin placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80"
+            className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed"
           />
-          {mic?.available && (
-            <Tip content={mic.sending ? mic.labels.sending : mic.labels.start}>
-              <button type="button" data-action="dictate" onClick={mic.onStart} disabled={mic.sending || attachOff !== null} aria-label={mic.sending ? mic.labels.sending : mic.labels.start} className={cn(iconButton, running && "@max-[26rem]/composer:hidden")}>
-                {mic.sending ? <Loader2 className="size-[18px] animate-spin" aria-hidden="true" /> : <Mic className="size-[18px]" aria-hidden="true" />}
-              </button>
-            </Tip>
+          {mic?.available && !running && (
+            <button type="button" data-action="dictate" onClick={mic.onStart} disabled={mic.sending || attachOff !== null} aria-label={mic.sending ? mic.labels.sending : mic.labels.start} title={mic.sending ? mic.labels.sending : mic.labels.start} className={iconButton}>
+              {mic.sending ? <Loader2 className="size-[18px] animate-spin" /> : <Mic className="size-[18px]" />}
+            </button>
           )}
           {running && (
             <Tip content={labels.sendNowHint}>
@@ -288,33 +271,34 @@ export function Composer({
             </Tip>
           )}
           {running && (
-            <Tip content={running.stopping ? labels.stopping : labels.stop}>
-              <button
-                type="button"
-                data-action="stop"
-                onClick={onStop}
-                disabled={running.stopping}
-                aria-label={running.stopping ? labels.stopping : labels.stop}
-                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-foreground text-background outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
-              >
-                {running.stopping ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Square className="size-3.5 fill-current" aria-hidden="true" />}
-              </button>
-            </Tip>
-          )}
-          <Tip content={running ? labels.queue : labels.send}>
             <button
-              type="submit"
-              data-action="send"
-              disabled={!canSend}
-              aria-label={running ? labels.queue : labels.send}
-              className={cn(
-                "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-primary-foreground outline-none transition-[filter,scale,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:active:scale-100",
-                running ? "bg-secondary text-secondary-foreground ring-1 ring-inset ring-border hover:bg-accent" : "bg-gradient-to-br from-primary-from to-primary-to shadow-[0_8px_20px_-10px_var(--brand-violet)] hover:from-primary-hover-from hover:to-primary-hover-to",
-              )}
+              type="button"
+              data-action="stop"
+              onClick={onStop}
+              disabled={running.stopping}
+              aria-label={running.stopping ? labels.stopping : labels.stop}
+              title={running.stopping ? labels.stopping : labels.stop}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-foreground text-background outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
             >
-              {running ? <ListPlus className="size-[18px]" aria-hidden="true" /> : <ArrowUp className="size-[18px]" aria-hidden="true" />}
+              {running.stopping ? <Loader2 className="size-4 animate-spin" /> : <Square className="size-3.5 fill-current" />}
             </button>
-          </Tip>
+          )}
+          <button
+            type="button"
+            onClick={() => send(false)}
+            data-action="send"
+            disabled={!canSend}
+            aria-label={running ? labels.queue : labels.send}
+            title={running ? labels.queue : labels.send}
+            className={cn(
+              running
+                ? "grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-secondary text-secondary-foreground ring-1 ring-inset ring-border outline-none transition-all hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground"
+                : "h-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground outline-none transition-all hover:from-primary-hover-from hover:to-primary-hover-to focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground",
+              !running && "grid w-9",
+            )}
+          >
+            {running ? <ListPlus className="size-[18px]" /> : <ArrowUp className="size-[18px]" />}
+          </button>
         </div>
         )}
         <InlineError data-mic-error message={mic?.error} className="px-2 pt-1.5 pb-0.5" />

@@ -135,7 +135,7 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; attachments upload to /api/attachments and there are no BlackShard-only engrave or documents limits.",
       "pin": {
         "blackshard": "f992273a18a3150b",
-        "world": "177fa0f8a60b230d"
+        "world": "d3f3a9677bf0a4b9"
       }
     },
     {
@@ -174,7 +174,7 @@
       "reason": "The pending drawing and song cards; World follows progress from its socket instead of BlackShard's IPC progress events.",
       "pin": {
         "blackshard": "9276cfa6d61f6492",
-        "world": "d579e91348dc8db2"
+        "world": "84215715c1ebede3"
       }
     },
     {
@@ -196,7 +196,7 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; songs and drawings play from /api/files and /api/made/file, and a song loads only when played.",
       "pin": {
         "blackshard": "6c35c8e9bb58bf3e",
-        "world": "2b9e663b12d005f0"
+        "world": "07724b3ea43db71f"
       }
     },
     {
@@ -446,6 +446,18 @@
       "pin": {
         "blackshard": "b2efdd4ebc7eb2c1",
         "world": "b5572a7f01cb0810"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/viewer.tsx",
+      "blackshard": [
+        "src/components/chat/chat-media.tsx",
+        "src/components/media-player.tsx"
+      ],
+      "reason": "BlackShard's image viewer (ChatLightbox) and video player (VideoDialog), loaded only when one opens so they stay out of the startup JavaScript. World downloads through the browser, keeps World's own words for a file that is gone, and layers above World's panel.",
+      "pin": {
+        "blackshard": "e1dbd32277afee8d",
+        "world": "d9dda45162e5406a"
       }
     }
   ],

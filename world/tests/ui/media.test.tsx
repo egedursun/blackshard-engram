@@ -18,7 +18,7 @@ const files = [
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "web_search", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j1", started_at: 1_000, ended_at: 4_000, input: '{"query":"fener"}', result: "3 sonuç", shortened: false, ...over });
 
 describe("media in agent messages, ported from BlackShard's chat", () => {
-  it("shows drawings in a lightbox that steps with the arrow keys and closes with Escape", () => {
+  it("shows drawings in a lightbox that steps with the arrow keys and closes with Escape", async () => {
     render(
       <MediaProvider>
         <Markdown text={"![Fener](/api/files/d1)\n\n![Deniz](/api/files/d2)"} files={files} />
@@ -26,11 +26,11 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     );
     expect(document.querySelectorAll('[data-drawing="file"]').length).toBe(2);
     fireEvent.click(screen.getByRole("button", { name: "Enlarge the drawing Fener" }));
-    const box = screen.getByRole("dialog", { name: "Image viewer" });
-    expect(within(box).getByText(/1 of 2/)).toBeTruthy();
-    expect(within(box).getByRole("link", { name: "Download Fener" }).getAttribute("href")).toBe("/api/files/d1");
+    const box = await screen.findByRole("dialog", { name: "Image in this chat" });
+    expect(within(box).getAllByText(/1 of 2/).length).toBeGreaterThan(0);
+    expect(downloadOf(box)).toBe("/api/files/d1");
     fireEvent.keyDown(window, { key: "ArrowRight" });
-    expect(within(box).getByText(/2 of 2/)).toBeTruthy();
+    expect(within(box).getAllByText(/2 of 2/).length).toBeGreaterThan(0);
     expect(box.querySelector("img")!.getAttribute("src")).toBe("/api/files/d2");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -138,7 +138,7 @@ describe("the panel wires media, steps and drafts", () => {
     const img = r.$('[data-sent-file="image"] img')!;
     expect(img.getAttribute("src")).toBe("/api/attachments/6");
     fireEvent.click(screen.getByRole("button", { name: "Büyüt: deniz.jpg" }));
-    expect(screen.getByRole("dialog", { name: "Görsel görüntüleyici" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Sohbetteki görsel" })).toBeTruthy();
   });
 
   it("keeps a draft for each conversation", async () => {
