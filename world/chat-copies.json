@@ -301,7 +301,7 @@
       "reason": "Draws each BlackShard step with the copied ToolCard under BlackShard's header and timeline. World keeps its own row, with the same markup, only for what BlackShard's chat never has: World's own tools, steps that were denied, not approved or stopped, steps whose result the list shortened until their full text arrives, and the pictures World's hook carried. It loads shortened steps when the trace opens.",
       "pin": {
         "blackshard": "da38b8a686ed21e5",
-        "world": "b86b5a7d7bf33fc9"
+        "world": "bbb76bf5f3e4a046"
       }
     },
     {
@@ -437,6 +437,15 @@
       "pin": {
         "blackshard": "45c63cc96d24000e",
         "world": "e1388c8096f0bb44"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/trace-kinds.ts",
+      "blackshard": "src/components/chat/trace/tool-describe.tsx",
+      "reason": "The five step kind checks of BlackShard's tool-describe, kept light so the folded trace header can count steps at startup while the copied step card loads later; tests/parity/trace-kinds.test.ts holds them to BlackShard's for every tool BlackShard names.",
+      "pin": {
+        "blackshard": "b2efdd4ebc7eb2c1",
+        "world": "b5572a7f01cb0810"
       }
     }
   ],
