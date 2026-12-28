@@ -10,6 +10,8 @@ export type HouseWall = { box: Box; outer: Side | null; height: "full" | "cut" }
 export type HouseDoor = { room: string; side: "üst" | "alt" | "sol" | "sağ"; a: number; b: number };
 export type HouseWindow = { side: Side; a: number; b: number };
 export type HouseObstacle = { name: string; box: Box };
+export type HouseView = { room: string; side: "üst" | "sol"; a: number; b: number; wa: number; wb: number; sill: number; head: number };
+export type HouseSkylight = { room: string; box: Box };
 export type HouseItem = {
   id: string;
   item: string;
@@ -32,6 +34,8 @@ export type House = {
   items: HouseItem[];
   obstacles: HouseObstacle[];
   windows: HouseWindow[];
+  views: HouseView[];
+  skylights: HouseSkylight[];
   actor_radius: number;
   grid: number;
   wall_cut_height: number;
