@@ -102,6 +102,42 @@ def text(request, key):
     return value.strip() if isinstance(value, str) else ""
 
 
+def sung_lines(dit, extra, seconds, language, steps):
+    names = ("pred_latents", "encoder_hidden_states", "encoder_attention_mask", "context_latents", "lyric_token_idss")
+    parts = [extra.get(name) for name in names]
+    if any(part is None for part in parts):
+        return []
+    latents, hidden, mask, context, tokens = (part[0:1] for part in parts)
+    try:
+        stamps = dit.get_lyric_timestamp(
+            pred_latent=latents,
+            encoder_hidden_states=hidden,
+            encoder_attention_mask=mask,
+            context_latents=context,
+            lyric_token_ids=tokens,
+            total_duration_seconds=float(seconds),
+            vocal_language=language or "en",
+            inference_steps=int(steps or 8),
+            seed=42,
+        )
+    except Exception:
+        traceback.print_exc()
+        return []
+    if not stamps or not stamps.get("success"):
+        return []
+    lines = []
+    for sentence in stamps.get("sentence_timestamps") or []:
+        words = str(getattr(sentence, "text", "") or "").strip()
+        if not words or (words.startswith("[") and words.endswith("]")):
+            continue
+        start = max(0, int(round(float(sentence.start) * 1000)))
+        end = max(start, int(round(float(sentence.end) * 1000)))
+        if lines and start < lines[-1]["start_ms"]:
+            return []
+        lines.append({"start_ms": start, "end_ms": end, "text": words})
+    return lines
+
+
 def compose(request, progress):
     import numpy as np
     import soundfile as sf
@@ -153,8 +189,9 @@ def compose(request, progress):
         stage = "plan" if value < 0.5 else "sing" if value < 0.8 else "mix"
         progress(stage, 0.05 + 0.9 * min(1.0, max(0.0, value)))
 
+    params = GenerationParams(**options)
     try:
-        result = generate_music(dit, lm, GenerationParams(**options), GenerationConfig(batch_size=1, use_random_seed=False, seeds=[seed]), save_dir=None, progress=report)
+        result = generate_music(dit, lm, params, GenerationConfig(batch_size=1, use_random_seed=False, seeds=[seed]), save_dir=None, progress=report)
     except RuntimeError as error:
         if "out of memory" in str(error).lower():
             raise MusicError("memory", str(error)) from error
@@ -178,6 +215,8 @@ def compose(request, progress):
     partial = output + ".partial"
     sf.write(partial, samples, rate, format="MP3", subtype="MPEG_LAYER_III")
     os.replace(partial, output)
+    seconds = round(len(samples) / rate, 2)
+    lines = [] if instrumental else sung_lines(dit, result.extra_outputs or {}, seconds, language, getattr(params, "inference_steps", 8))
     if _state["device"] == "mps":
         torch.mps.empty_cache()
     params = audio.get("params") or {}
@@ -195,7 +234,8 @@ def compose(request, progress):
     progress("done", 1.0)
     return {
         "path": output,
-        "seconds": round(len(samples) / rate, 2),
+        "seconds": seconds,
+        "lines": lines,
         "bpm": bpm_value,
         "keyscale": str(pick("keyscale") or ""),
         "timesignature": str(pick("timesignature") or ""),
