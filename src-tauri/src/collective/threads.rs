@@ -74,8 +74,10 @@ pub fn agent_threads(conn: &Connection, session: &str) -> AppResult<Vec<Thread>>
 }
 
 pub fn set_sent_by(conn: &Connection, session: &str, sent_by: collective_protocol::conversations::SentBy) -> AppResult<()> {
-    let by = if sent_by == collective_protocol::conversations::SentBy::Agent { "agent" } else { "human" };
-    conn.execute("UPDATE collective_threads SET sent_by = COALESCE(sent_by, ?2) WHERE session_id = ?1 AND direction = 'in' AND kind = 'in'", params![session, by])?;
+    if sent_by != collective_protocol::conversations::SentBy::Agent {
+        return Ok(());
+    }
+    conn.execute("UPDATE collective_threads SET sent_by = 'agent' WHERE session_id = ?1 AND direction = 'in' AND kind = 'in' AND sent_by IS NULL", params![session])?;
     Ok(())
 }
 
