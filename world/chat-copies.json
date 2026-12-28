@@ -140,7 +140,7 @@
       "reason": "BlackShard's artifact card, kept light for startup; it reads World's tool records and opens the lazy viewer, docked beside the panel.",
       "pin": {
         "blackshard": "af86bb3ba083a89a",
-        "world": "df0059cea783460a"
+        "world": "7a2a22ecbcdef142"
       }
     },
     {
@@ -489,10 +489,10 @@
         "src/components/chat/artifacts/artifact-viewer.tsx",
         "src/components/chat/artifacts/artifact-live.tsx"
       ],
-      "reason": "BlackShard's viewer and live view in World's dock or modal. World reads and edits artifacts through /api/artifacts, downloads through the browser, and has no version history, library button or chat link in the viewer; a request on a selection is sent as a quoted chat message. It loads only when opened.",
+      "reason": "BlackShard's viewer and live view in World's dock or modal. World reads and edits artifacts through /api/artifacts, downloads through the browser, and has no library button or chat link in the viewer; versions come from /api/artifacts/{id}/versions and restore through /api/artifacts/{id}/restore, and an older version of writing this world didn't make can be read but not restored; a request on a selection is sent as a quoted chat message. It loads only when opened.",
       "pin": {
         "blackshard": "5aa993abfab457ec",
-        "world": "8e3ca1439660ecf6"
+        "world": "91ec7325aa10ec3f"
       }
     }
   ],

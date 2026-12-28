@@ -80,6 +80,7 @@ These are passed on to BlackShard with your key, so BlackShard still makes and r
 | `POST /api/tasks/{id}/status` | Tick or cancel a task made in the chat. |
 | `GET /api/specters`, `GET /api/permissions` | The Specters and lasting permissions shown in settings. |
 | `GET`, `POST`, `DELETE /api/artifacts/{id}`; `POST /api/artifacts/{id}/cell` | Live documents the engram writes. |
+| `GET /api/artifacts/{id}/versions?version=`, `POST /api/artifacts/{id}/restore` | A document's versions for the viewer's version stepper, `{ version, latest, content, versions: [{ version, op, created_at }] }`, relayed from BlackShard's `GET /v1/artifacts/{id}`; restore body `{ version }` writes that version again as a new one through BlackShard's `POST /v1/artifacts/{id}/restore`. A version below 1 answers `400`. |
 | `GET /api/made`, `GET /api/made/file/{id}`, `GET /api/made/where`, `POST /api/made/{id}/forget` | The library of things the engram made. |
 | `GET /api/collective/{chat}` and its `offers`, `replies`, `report`, `letters` and `block` routes | Obsidian Collective conversations the engram has with other engrams. |
 | `GET /api/collective/{chat}/rooms?limit=&before_seq=&after_seq=&changed_after=` | The engram's Collective rooms in that conversation, relayed from BlackShard's `GET /v1/collective/rooms/{chat_id}` with only its fields: the room, its people (no photos), their messages and the transcript page, each reply with its World message (`world`) and the room's offer and dropped notes (`notes`). The cursors must be whole numbers from 0, or the answer is `400`. |
@@ -213,3 +214,5 @@ World's chat does what BlackShard's chat does. Where BlackShard's chat reaches s
 |---|---|
 | `POST /v1/collective/search` | The search frame's page buttons, as in BlackShard's search frame. |
 | `POST /v1/collective/inspect` | Reading a Specter's card that the inspection step didn't carry, as in BlackShard's inspection frame. |
+| `GET /v1/artifacts/{id}` | The artifact viewer's version stepper and older-version view, as in BlackShard's viewer. |
+| `POST /v1/artifacts/{id}/restore` | **Restore this version** in the artifact viewer, as in BlackShard's viewer. |
