@@ -15,6 +15,7 @@ import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches, setGlow, type Piece } from "./scene/instancer";
 import type { Mirror } from "./scene/mirror";
+import type { Views } from "./scene/views";
 import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots, type Pools } from "./scene/pools";
 import { mixMoved } from "./scene/seasonal";
@@ -443,6 +444,20 @@ if (house.rooms.dans && world)
       if (opts.frozenAt === null) loop.wake();
       else render();
     });
+let views: Views | null = null;
+void lateItems
+  .then(() => import("./scene/views"))
+  .then(({ buildViews }) => {
+    const v = buildViews(stage.renderer, stage.scene, building.space, opts.reducedMotion);
+    stage.scene.add(v.group);
+    for (const [k, parts] of v.owners) ghostParts.set(k, parts);
+    views = v;
+    if (opts.frozenAt === null) loop.wake();
+    else render();
+  });
+function viewsStep(): void {
+  views?.step(stage.camera, (id) => ghosts.has(id));
+}
 function mirrorStep(): void {
   if (!mirror || !world) return;
   stage.camera.updateMatrixWorld();
@@ -600,6 +615,7 @@ const hearFrom = (lead: { x: number; y: number } | null) => {
 const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
+stage.restored(() => loop.wake());
 const ghosts = new Map<string, THREE.Object3D>();
 const stillness = new Motion();
 let seenGhosts = "";
@@ -701,13 +717,15 @@ function render(): void {
     const ghostKey = [...ghosts.keys()].join(",");
     const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
-    if (!moved && loop.idling) {
+    const fresh = views?.due(stage.camera) ?? false;
+    if (!moved && !fresh && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
-      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), (mops?.due(mopsNow()) ?? Infinity) + REST_LATE));
+      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, (mops?.due(mopsNow()) ?? Infinity) + REST_LATE));
       return;
     }
     warm?.primer.step();
     mirrorStep();
+    viewsStep();
     stage.renderer.render(stage.scene, stage.camera);
     if (!warmed) {
       warmed = true;
@@ -720,7 +738,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
-    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), (mops?.due(mopsNow()) ?? Infinity) + REST_LATE));
+    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, (mops?.due(mopsNow()) ?? Infinity) + REST_LATE));
     return;
   }
   if (opts.demo && world && !demo) {
@@ -748,6 +766,7 @@ function render(): void {
     cinema?.set(lead?.items ?? null, time, tvLang, cinemaDemo, cinemaStill);
     stepScreen(time);
     mirrorStep();
+    viewsStep();
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
     if (opts.frozenAt === null) loop.next();
@@ -792,6 +811,7 @@ function render(): void {
   show(hud, `${label(state)}\n${hint()}`);
   items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
   stepScreen(time);
+  viewsStep();
   stage.renderer.render(stage.scene, stage.camera);
   frameCount(state.phase);
   if (opts.frozenAt === null) loop.next();

@@ -14971,7 +14971,7 @@
    ]
   }
  ],
- "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları.",
+ "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları. views: pencere düşmeyen odaların üst ya da sol iç duvarındaki manzara panelleri; a-b duvarın tam boy yükselen parçası, wa-wb uzayı gösteren camı, sill-head camın alt ve üst yüksekliği. skylights: tavan pencereleri, box ışığın yere düştüğü alan.",
  "actor_radius": 0.3,
  "grid": 0.1,
  "wall_cut_height": 0.35,
@@ -15145,6 +15145,138 @@
    "side": "right",
    "a": 19.06,
    "b": 20.86
+  }
+ ],
+ "views": [
+  {
+   "room": "robot",
+   "side": "sol",
+   "a": 18.15,
+   "b": 20.3,
+   "wa": 18.45,
+   "wb": 20.0,
+   "sill": 0.95,
+   "head": 2.55
+  },
+  {
+   "room": "inceleme",
+   "side": "üst",
+   "a": 31.04,
+   "b": 33.18,
+   "wa": 31.35,
+   "wb": 32.9,
+   "sill": 0.95,
+   "head": 2.55
+  },
+  {
+   "room": "muzik",
+   "side": "üst",
+   "a": 48.04,
+   "b": 53.1,
+   "wa": 48.6,
+   "wb": 52.8,
+   "sill": 2.42,
+   "head": 2.85
+  },
+  {
+   "room": "muzik",
+   "side": "sol",
+   "a": 12.16,
+   "b": 17.95,
+   "wa": 12.6,
+   "wb": 17.6,
+   "sill": 2.42,
+   "head": 2.85
+  },
+  {
+   "room": "banyo",
+   "side": "sol",
+   "a": 25.02,
+   "b": 26.62,
+   "wa": 25.3,
+   "wb": 26.35,
+   "sill": 0.95,
+   "head": 2.55
+  },
+  {
+   "room": "spor",
+   "side": "üst",
+   "a": 19.42,
+   "b": 21.95,
+   "wa": 19.75,
+   "wb": 21.65,
+   "sill": 0.95,
+   "head": 2.55
+  },
+  {
+   "room": "gorusme",
+   "side": "sol",
+   "a": 25.0,
+   "b": 30.6,
+   "wa": 25.35,
+   "wb": 30.25,
+   "sill": 0.95,
+   "head": 2.55
+  },
+  {
+   "room": "lab",
+   "side": "üst",
+   "a": 46.6,
+   "b": 51.3,
+   "wa": 46.95,
+   "wb": 50.95,
+   "sill": 0.95,
+   "head": 2.55
+  },
+  {
+   "room": "hobi",
+   "side": "sol",
+   "a": 39.6,
+   "b": 42.4,
+   "wa": 39.9,
+   "wb": 42.1,
+   "sill": 0.95,
+   "head": 2.55
+  },
+  {
+   "room": "oyun",
+   "side": "sol",
+   "a": 34.32,
+   "b": 37.2,
+   "wa": 34.75,
+   "wb": 36.9,
+   "sill": 2.32,
+   "head": 2.85
+  },
+  {
+   "room": "oyun",
+   "side": "üst",
+   "a": 43.4,
+   "b": 46.85,
+   "wa": 43.8,
+   "wb": 46.5,
+   "sill": 2.32,
+   "head": 2.85
+  }
+ ],
+ "skylights": [
+  {
+   "room": "sinema",
+   "box": [
+    32.2,
+    35.3,
+    35.0,
+    37.3
+   ]
+  },
+  {
+   "room": "sera",
+   "box": [
+    34.82,
+    54.14,
+    37.82,
+    57.14
+   ]
   }
  ]
 }
