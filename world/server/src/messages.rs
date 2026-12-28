@@ -73,6 +73,15 @@ pub fn reset(conn: &Connection, id: i64, status: MessageStatus) -> Sql<()> {
     index(conn, id, "")
 }
 
+pub fn newest_in(conn: &Connection, conversation: i64) -> Sql<Option<i64>> {
+    conn.query_row(
+        "SELECT id FROM messages WHERE conversation_id = ?1 ORDER BY seq DESC LIMIT 1",
+        [conversation],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
 pub fn job_of(conn: &Connection, id: i64) -> Sql<Option<String>> {
     conn.query_row("SELECT job_id FROM messages WHERE id = ?1", [id], |r| r.get(0))
         .optional()

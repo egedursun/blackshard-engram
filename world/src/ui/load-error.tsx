@@ -32,7 +32,7 @@ export function LoadNotice({ title, detail, onRetry, onDismiss, className }: { t
         <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
         <span className="min-w-0 flex-1 font-medium text-foreground/90">{title}</span>
         {onRetry && (
-          <button type="button" onClick={onRetry} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={onRetry} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
             <RotateCcw className="size-3" aria-hidden="true" />
             {t.common.retry}
           </button>
@@ -52,7 +52,7 @@ export function DetailFold({ detail, className, ...rest }: { detail: string; cla
   const t = useUi();
   return (
     <details data-detail={rest["data-detail"] || undefined} className={cn("group text-[12px] text-muted-foreground", className)}>
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 [&::-webkit-details-marker]:hidden">
         {t.loadError.detail}
         <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       </summary>

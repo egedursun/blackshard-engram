@@ -549,6 +549,26 @@ async fn collective_person(State(inner): State<Arc<Inner>>, headers: HeaderMap, 
     }
 }
 
+async fn collective_search(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    inner.collective_calls.lock().unwrap().push((key.key_id, "search".into(), body.clone()));
+    let page = body["page"].as_u64().unwrap_or(0);
+    Json(json!({ "total": 40, "partial": false, "criteria": 1, "page": page + 1, "pages": 3, "people": [{ "id": "e".repeat(32), "name": format!("Sayfa {}", page + 1), "prestige": "new", "specters": [], "matched_fields": [], "card_quotes": [], "criteria_met": 1 }] })).into_response()
+}
+
+async fn collective_inspect(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    inner.collective_calls.lock().unwrap().push((key.key_id, "inspect".into(), body.clone()));
+    let people: Vec<Value> = body["ids"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|id| json!({ "id": id, "found": true, "name": "Ayşe", "specters": [{ "id": "s1", "kind": "expert", "card": "## Kariyer\nŞef." }] }))
+        .collect();
+    Json(json!({ "people": people, "extra": "kept out" })).into_response()
+}
+
 async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
     let Some(key) = inner.key_of(&headers) else { return unauthorized() };
     if key.person_id.is_some() {
@@ -1116,6 +1136,8 @@ impl Fake {
             .route("/v1/collective/people/{peer}/block", post(collective_block))
             .route("/v1/collective/settings", get(collective_settings))
             .route("/v1/collective/rooms/{id}", get(collective_rooms))
+            .route("/v1/collective/search", post(collective_search))
+            .route("/v1/collective/inspect", post(collective_inspect))
             .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
             .route("/v1/audio/speech", axum::routing::post(speech))
             .route("/v1/audio/voice", get(voice_state))

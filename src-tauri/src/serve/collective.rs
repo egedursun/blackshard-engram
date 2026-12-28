@@ -40,6 +40,8 @@ pub(super) fn routes<R: Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>> {
         .route("/v1/collective/people/{peer}/block", post(block_route::<R>))
         .route("/v1/collective/settings", get(settings_route::<R>))
         .route("/v1/collective/rooms/{chat}", get(rooms_route::<R>))
+        .route("/v1/collective/search", post(search_route::<R>))
+        .route("/v1/collective/inspect", post(inspect_route::<R>))
 }
 
 fn missing() -> Refusal {
@@ -406,6 +408,50 @@ pub async fn person<R: Runtime>(app: &AppHandle<R>, access: &Access, peer: &str)
     }
 }
 
+fn invalid(message: String) -> Refusal {
+    Refusal::new(400, "invalid_request", message)
+}
+
+pub async fn search<R: Runtime>(app: &AppHandle<R>, access: &Access, body: &Value) -> Done<Value> {
+    if access.viewer.as_specter() {
+        return Err(missing());
+    }
+    let request: collective_protocol::discovery::SearchRequest = serde_json::from_value(body.clone())
+        .map_err(|_| invalid(crate::t!("core.serve.invalid_json")))?;
+    let state = state_of(app)?;
+    let result = crate::collective::discovery::search(&state, &access.data, &request)
+        .await
+        .map_err(refused)?;
+    Ok(crate::tools::collective::for_agent(&result, crate::i18n::current()))
+}
+
+pub async fn inspect<R: Runtime>(app: &AppHandle<R>, access: &Access, body: &Value) -> Done<Value> {
+    if access.viewer.as_specter() {
+        return Err(missing());
+    }
+    let max = collective_protocol::discovery::MAX_INSPECT;
+    let mut ids: Vec<String> = body
+        .get("ids")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(Value::as_str)
+                .map(|i| i.trim().to_lowercase())
+                .filter(|i| crate::profiles::is_valid_id(i))
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.dedup();
+    if ids.is_empty() || ids.len() > max {
+        return Err(invalid(crate::t!("core.collective.search.bad_ids", max = max)));
+    }
+    let state = state_of(app)?;
+    let found = crate::collective::discovery::inspect(&state, &access.data, ids)
+        .await
+        .map_err(refused)?;
+    serde_json::to_value(found).map_err(|e| Refusal::from(crate::error::AppError::Internal(e.to_string())))
+}
+
 fn cursor(args: &Value, key: &str) -> Done<Option<i64>> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -664,6 +710,28 @@ async fn rooms_route<R: Runtime>(
 async fn settings_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap) -> Response {
     match access(&ctx, &headers, 0).await {
         Ok(a) => answer_with(settings(&a)),
+        Err(r) => r,
+    }
+}
+
+async fn search_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, body: Bytes) -> Response {
+    let body = match body_of(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(search(&ctx.app, &a, &body).await),
+        Err(r) => r,
+    }
+}
+
+async fn inspect_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, body: Bytes) -> Response {
+    let body = match body_of(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(inspect(&ctx.app, &a, &body).await),
         Err(r) => r,
     }
 }

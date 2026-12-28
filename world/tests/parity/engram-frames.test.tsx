@@ -6,7 +6,8 @@ import { messagesFor, setDeviceLanguage } from "@/i18n";
 import { InspectFrame as BlackshardInspect } from "@/components/chat/collective/inspect-frame";
 import { SearchFrame as BlackshardSearch } from "@/components/chat/collective/search-frame";
 import { SpecterArt as BlackshardArt } from "@/pages/collective/specter-art";
-import { answers } from "./blackshard-api";
+import { answers, asked, resetAnswers } from "./blackshard-api";
+import { CollectiveApiContext, CollectiveError, type CollectiveApi, type SearchQuery } from "../../src/ui/chat/collective/api";
 import { setLanguage } from "../../src/ui/chat/blackshard/i18n";
 import { InspectFrame as WorldInspect } from "../../src/ui/chat/engram/inspect-frame";
 import { SearchFrame as WorldSearch } from "../../src/ui/chat/engram/search-frame";
@@ -31,11 +32,20 @@ function withoutTalk(el: Element): Element {
   return copy;
 }
 
-function sides(lang: Lang, theirs: ReactElement, ours: ReactElement) {
+function worldApi(over: Partial<CollectiveApi> = {}): CollectiveApi {
+  const no = async () => {
+    throw new Error("not in this test");
+  };
+  return { state: no, accept: no, decline: no, rate: no, cancel: no, letters: no, report: no, block: no, rooms: no, search: no, inspect: no, ...over } as CollectiveApi;
+}
+
+function sides(lang: Lang, theirs: ReactElement, ours: ReactElement, api: CollectiveApi = worldApi()) {
   const b = render(<div data-side="blackshard">{theirs}</div>);
   const w = render(
     <LangContext.Provider value={lang}>
-      <div data-side="world">{ours}</div>
+      <CollectiveApiContext.Provider value={api}>
+        <div data-side="world">{ours}</div>
+      </CollectiveApiContext.Provider>
     </LangContext.Provider>,
   );
   return {
@@ -188,13 +198,16 @@ describe("World's Collective search frame looks and works as BlackShard's", () =
     vi.useFakeTimers();
     try {
       const running = searchSteps("running", null);
-      const v = sides("en", running.theirs, running.ours);
+      const api = worldApi();
+      const v = sides("en", running.theirs, running.ours, api);
       same(v.w(), v.b());
       const done = searchSteps("done", searchView(1));
       v.bView.rerender(<div data-side="blackshard">{done.theirs}</div>);
       v.wView.rerender(
         <LangContext.Provider value="en">
-          <div data-side="world">{done.ours}</div>
+          <CollectiveApiContext.Provider value={api}>
+            <div data-side="world">{done.ours}</div>
+          </CollectiveApiContext.Provider>
         </LangContext.Provider>,
       );
       await act(async () => {
@@ -241,6 +254,146 @@ describe("World's Collective search frame looks and works as BlackShard's", () =
     same(n.w(), n.b());
     answers.spectersLookup = lookup;
     void v;
+  });
+});
+
+describe("World's search frame pages through Collective as BlackShard's does", () => {
+  beforeEach(() => {
+    resetAnswers();
+    answers.spectersLookup = lookup;
+  });
+
+  for (const lang of ["en", "tr"] as const) {
+    it(`opens the full list, turns to page 2 and back, in ${lang}`, async () => {
+      useLang(lang);
+      const firstPage = searchView(5, { total: 40, pages: 3, page: 1 });
+      const secondPage = { ...searchView(4, { total: 40, pages: 3, page: 2 }), people: [0, 1, 2, 3].map((i) => person(i + 5, { name: ["Ece Tan", "Kerem Ay", "Nil Su", "Ozan Er", "Sena İz"][i] })) };
+      const pages: Record<number, unknown> = { 0: firstPage, 1: secondPage };
+      answers.collectiveSearch = async (request: unknown) => pages[(request as SearchQuery).page];
+      const ours: SearchQuery[] = [];
+      const api = worldApi({ search: async (request) => (ours.push(request), pages[request.page]) });
+      const s = searchSteps("done", firstPage);
+      const v = sides(lang, s.theirs, s.ours, api);
+      await settle();
+      await act(async () => {
+        fireEvent.click(within(v.b()).getByRole("button", { expanded: false }));
+        fireEvent.click(within(v.w()).getByRole("button", { expanded: false }));
+      });
+      same(v.w(), v.b());
+      expect(v.w().querySelector("nav[data-pagination]")).toBeTruthy();
+      const page = (el: HTMLElement, n: string) => within(el.querySelector("nav")!).getByRole("button", { name: n });
+      await act(async () => {
+        fireEvent.click(page(v.b(), "2"));
+        fireEvent.click(page(v.w(), "2"));
+      });
+      await settle();
+      same(v.w(), v.b());
+      expect(v.w().textContent).toContain("Ece Tan");
+      await act(async () => {
+        fireEvent.click(page(v.b(), "1"));
+        fireEvent.click(page(v.w(), "1"));
+      });
+      await settle();
+      same(v.w(), v.b());
+      const theirs = asked.filter((a) => a.name === "collectiveSearch").map((a) => a.args[0]);
+      expect(ours).toEqual(theirs);
+      expect(ours.map((r) => r.page)).toEqual([1, 0]);
+      expect(ours[0]).toEqual({ criteria: searchInput.criteria, rank: searchInput.rank, online: true, page: 1 });
+    });
+  }
+
+  it("a page that fails to load says so with a retry, and the retry loads it", async () => {
+    const firstPage = searchView(5, { total: 40, pages: 3, page: 1 });
+    const secondPage = searchView(4, { total: 40, pages: 3, page: 2 });
+    let fail = true;
+    answers.collectiveSearch = async () => {
+      if (fail) throw new Error("Collective is busy, try again in a minute.");
+      return secondPage;
+    };
+    const api = worldApi({
+      search: async () => {
+        if (fail) throw new CollectiveError(409, null, "Collective is busy, try again in a minute.");
+        return secondPage;
+      },
+    });
+    const s = searchSteps("done", firstPage);
+    const v = sides("en", s.theirs, s.ours, api);
+    await settle();
+    await act(async () => {
+      fireEvent.click(within(v.b()).getByRole("button", { expanded: false }));
+      fireEvent.click(within(v.w()).getByRole("button", { expanded: false }));
+    });
+    const page = (el: HTMLElement, n: string) => within(el.querySelector("nav")!).getByRole("button", { name: n });
+    await act(async () => {
+      fireEvent.click(page(v.b(), "2"));
+      fireEvent.click(page(v.w(), "2"));
+    });
+    await settle();
+    same(v.w(), v.b());
+    expect(within(v.w()).getByRole("alert").textContent).toContain("Collective is busy");
+    fail = false;
+    await act(async () => {
+      fireEvent.click(within(within(v.b()).getByRole("alert")).getByRole("button"));
+      fireEvent.click(within(within(v.w()).getByRole("alert")).getByRole("button"));
+    });
+    await settle();
+    same(v.w(), v.b());
+    expect(v.w().querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe("World's inspection frame fetches a card the step didn't carry, as BlackShard does", () => {
+  beforeEach(() => {
+    resetAnswers();
+    answers.spectersLookup = lookup;
+  });
+
+  for (const lang of ["en", "tr"] as const) {
+    it(`reads the card from Collective, in ${lang}`, async () => {
+      useLang(lang);
+      const bare = { people: inspectPeople.people.map((p) => ({ ...p, specters: p.specters.map((sp) => ({ ...sp, card: undefined })) })) };
+      const full = { people: [inspectPeople.people[0]] };
+      answers.collectiveInspect = async () => full;
+      const ours: string[][] = [];
+      const api = worldApi({ inspect: async (ids) => (ours.push(ids), full) });
+      const s = inspectSteps("done", bare);
+      const v = sides(lang, s.theirs, s.ours, api);
+      await settle();
+      same(v.w(), v.b());
+      const read = (el: HTMLElement) => within(el).getAllByRole("button").find((b) => b.getAttribute("aria-expanded") === "false" && !b.getAttribute("aria-label"))!;
+      await act(async () => {
+        fireEvent.click(read(v.b()));
+        fireEvent.click(read(v.w()));
+      });
+      await settle();
+      same(v.w(), v.b());
+      expect(v.w().textContent).toContain("Head chef.");
+      const theirs = asked.filter((a) => a.name === "collectiveInspect").map((a) => a.args[0]);
+      expect(ours).toEqual(theirs);
+      expect(ours).toEqual([["p00aaaaaaaaaaaaaaaaaaaaaaaaaaaa"]]);
+    });
+  }
+
+  it("a card that can't be fetched reads as empty on both sides", async () => {
+    answers.collectiveInspect = async () => {
+      throw new Error("down");
+    };
+    const api = worldApi({
+      inspect: async () => {
+        throw new CollectiveError(503, null, null);
+      },
+    });
+    const bare = { people: inspectPeople.people.map((p) => ({ ...p, specters: p.specters.map((sp) => ({ ...sp, card: undefined })) })) };
+    const s = inspectSteps("done", bare);
+    const v = sides("en", s.theirs, s.ours, api);
+    await settle();
+    const read = (el: HTMLElement) => within(el).getAllByRole("button").find((b) => b.getAttribute("aria-expanded") === "false" && !b.getAttribute("aria-label"))!;
+    await act(async () => {
+      fireEvent.click(read(v.b()));
+      fireEvent.click(read(v.w()));
+    });
+    await settle();
+    same(v.w(), v.b());
   });
 });
 

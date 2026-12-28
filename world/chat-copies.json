@@ -320,19 +320,19 @@
     {
       "world": "world/src/ui/chat/engram/inspect-frame.tsx",
       "blackshard": "src/components/chat/collective/inspect-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; it reads a Specter card only when the step carries it (BlackShard's remote API has no card route) and has no talk-in-person route, and photos come from /api/collective-photos.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; a card the step didn't carry comes from /api/collective-inspect (BlackShard's POST /v1/collective/inspect), it has no talk-in-person route yet, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "5940f425e0729f75",
-        "world": "0810da915191dc28"
+        "world": "981f6e29c5298b0e"
       }
     },
     {
       "world": "world/src/ui/chat/engram/search-frame.tsx",
       "blackshard": "src/components/chat/collective/search-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; BlackShard's remote API has no search paging or talk-in-person route yet, so World shows neither, and photos come from /api/collective-photos.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; another page comes from /api/collective-search (BlackShard's POST /v1/collective/search), it has no talk-in-person route yet, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "d8ecc7550e3ba4c4",
-        "world": "f4f0cbea099b591f"
+        "world": "036e7222af3fcb19"
       }
     },
     {
