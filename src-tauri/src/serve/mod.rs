@@ -1443,6 +1443,51 @@ S(('127.0.0.1', port), H).serve_forever()
         }
 
         #[tokio::test(flavor = "multi_thread")]
+        async fn the_full_size_photo_is_the_same_square_crop_at_its_own_size_up_to_1024_px_and_the_small_one_stays_256() {
+            use base64::Engine as _;
+            let p = testkit::profile("serve-mcp-photo-full");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let picture = |w: u32, h: u32| {
+                let image = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([(x % 256) as u8, (y % 256) as u8, 90]));
+                let mut out = std::io::Cursor::new(Vec::new());
+                image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+                out.into_inner()
+            };
+            let crop = crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 0.75, height: 1.0 };
+            crate::profile_photo::save(&p.data, &picture(1600, 1200), crop, None, None, 1_700_000_000_000).unwrap();
+            let server = serve(p, Config { enabled: true, openai: false, ..Config::default() }).await;
+            let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } } });
+            let (_, session, _) = rpc(&server, &secret, None, init).await;
+            let session = session.as_deref();
+            let _ = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+            let edges = |id: u64, uri: &'static str| {
+                let server = &server;
+                let secret = &secret;
+                async move {
+                    let (_, _, read) = rpc(server, secret, session, json!({ "jsonrpc": "2.0", "id": id, "method": "resources/read", "params": { "uri": uri } })).await;
+                    let blob = &read["result"]["contents"][0];
+                    assert_eq!((blob["mimeType"].as_str(), blob["uri"].as_str()), (Some("image/jpeg"), Some(uri)), "{read}");
+                    let bytes = base64::engine::general_purpose::STANDARD.decode(blob["blob"].as_str().unwrap_or_default()).unwrap();
+                    assert_eq!(image::guess_format(&bytes).unwrap(), image::ImageFormat::Jpeg);
+                    let shown = image::load_from_memory(&bytes).unwrap();
+                    (shown.width(), shown.height())
+                }
+            };
+
+            let (_, _, resources) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 2, "method": "resources/list" })).await;
+            let listed = resources["result"]["resources"].as_array().and_then(|r| r.iter().find(|x| x["uri"] == mcp::PROFILE_PHOTO_FULL_URI).cloned()).unwrap_or_default();
+            assert_eq!(listed["mimeType"], "image/jpeg", "the full-size photo is listed: {resources}");
+            assert_eq!(mcp::PROFILE_PHOTO_FULL_URI, "blackshard://profile/photo/full");
+            assert_eq!(crate::profile_photo::FULL_EDGE, 1024);
+            assert_eq!(edges(3, mcp::PROFILE_PHOTO_FULL_URI).await, (1024, 1024), "a 1200 px crop is served at 1024 px");
+            assert_eq!(edges(4, mcp::PROFILE_PHOTO_URI).await, (256, 256), "the small photo is unchanged");
+
+            crate::profile_photo::save(&server._profile.data, &picture(960, 720), crop, None, None, 1_700_000_100_000).unwrap();
+            assert_eq!(edges(5, mcp::PROFILE_PHOTO_FULL_URI).await, (720, 720), "a 720 px crop is never enlarged");
+            assert_eq!(edges(6, mcp::PROFILE_PHOTO_URI).await, (256, 256));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
         async fn the_profile_photo_is_listed_with_its_date_served_as_a_small_jpeg_bumped_by_a_new_crop_and_a_broken_one_says_so() {
             use base64::Engine as _;
             let p = testkit::profile("serve-mcp-photo");

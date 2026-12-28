@@ -188,3 +188,30 @@ async fn the_agents_tasks_are_listed_read_only_with_their_status() {
     assert_eq!(page["items"][0]["status"], "in_progress");
     assert_eq!(page["items"][0]["details"], "Cuma'ya kadar");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_library_lists_every_kind_together_newest_first_and_searches_them_all() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn {
+        answer: "Yazdım ve çizdim".into(),
+        tools: vec![created("a1", "Akşam notları", "bir\niki")],
+        files: vec![FakeFile {
+            ext: "png".into(),
+            mime: "image/png".into(),
+            label: "Deniz feneri".into(),
+            bytes: vec![137, 80, 78, 71],
+        }],
+        ..Turn::default()
+    });
+    asked(&mut sc, "yaz").await;
+    let (status, page, _) = call(&sc, "/api/made?kind=all").await;
+    assert_eq!((status, page["kind"].clone(), page["total"].clone()), (200, json!("all"), json!(2)));
+    let made: Vec<Value> = page["items"].as_array().unwrap().iter().map(|v| v["made"].clone()).collect();
+    assert!(made.contains(&json!("artifacts")) && made.contains(&json!("drawings")));
+    let times: Vec<i64> = page["items"].as_array().unwrap().iter().map(|v| v["updated_at"].as_i64().unwrap()).collect();
+    assert!(times.windows(2).all(|w| w[0] >= w[1]));
+    let (_, found, _) = call(&sc, "/api/made?kind=all&query=feneri").await;
+    assert_eq!((found["total"].clone(), found["items"][0]["made"].clone()), (json!(1), json!("drawings")));
+    let (_, first, _) = call(&sc, "/api/made?kind=all&limit=1").await;
+    assert_eq!((first["items"].as_array().unwrap().len(), first["next_offset"].clone()), (1, json!(1)));
+}

@@ -224,9 +224,9 @@ describe("10. accessibility", () => {
     expect(r.$("[data-robot-report] h3")).not.toBeNull();
     expect(document.querySelectorAll("header").length).toBeLessThanOrEqual(2);
     expect(await seriousViolations()).toEqual([]);
-    const lib = readFileSync(join(ROOT, "src/panel/library.tsx"), "utf8");
-    expect(lib).toContain("goToChatNamed: (title: string) => `Go to chat: ${title}`");
-    expect(lib).toContain("goToChatNamed: (title: string) => `Sohbete git: ${title}`");
+    const words = readFileSync(join(ROOT, "src/ui/i18n.tsx"), "utf8");
+    expect(words).toContain('goToChat: "Go to the chat it was written in"');
+    expect(words).toContain('goToChat: "Yazıldığı sohbete git"');
     expect(readFileSync(join(ROOT, "src/panel/activity.tsx"), "utf8")).not.toMatch(/<header/);
   });
 });

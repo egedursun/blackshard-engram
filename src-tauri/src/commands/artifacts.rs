@@ -62,6 +62,24 @@ pub(crate) async fn save_artifact<R: tauri::Runtime>(app: &AppHandle<R>, state: 
     Ok(saved)
 }
 
+pub(crate) fn read_artifact(conn: &rusqlite::Connection, id: &str, version: Option<i64>) -> AppResult<ArtifactView> {
+    valid(id)?;
+    view(conn, id, version)
+}
+
+pub(crate) async fn restore_artifact<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, id: String, version: i64) -> AppResult<ArtifactView> {
+    valid(&id)?;
+    let data = Arc::clone(&tenant);
+    let (restored, change) = blocking(move || {
+        let conn = data.conn()?;
+        let artifact = artifacts::restore(&conn, &id, version, now_ms())?;
+        Ok((view(&conn, &artifact.id, None)?, artifact.change()))
+    })
+    .await?;
+    changed_in(app, state, &tenant, change);
+    Ok(restored)
+}
+
 pub(crate) async fn set_sheet_cell<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, id: String, row: usize, col: usize, value: String) -> AppResult<ArtifactView> {
     valid(&id)?;
     let data = Arc::clone(&tenant);
