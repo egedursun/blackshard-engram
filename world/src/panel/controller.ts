@@ -1204,7 +1204,7 @@ export class PanelController {
     if (owner === this.state.selected) {
       const rest = this.ui.draft.trim();
       this.patch({ draft: rest ? `${rest} ${text}` : text });
-      this.focusComposer();
+      if (!this.send(false)) this.focusComposer();
       return;
     }
     const kept = this.drafts.get(owner) ?? { text: "", pending: [] };
