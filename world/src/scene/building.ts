@@ -66,6 +66,7 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   sera: { tr: "Sera", en: "Greenhouse" },
   spa: { tr: "Spa merkezi", en: "Spa center" },
   makine: { tr: "Yaşam destek odası", en: "Life support room" },
+  karaoke: { tr: "Karaoke odası", en: "Karaoke room" },
 };
 
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" | "mark" };
@@ -100,8 +101,8 @@ const RUG_SPOTS: RugSpot[] = [
   rug("ayrilmis_1", [2.62, 4.04, 5.62, 6.04], "bar", 0.18),
   rug("ayrilmis_3", [3.42, 2.6, 6.42, 4.6], "bar", 0.18),
   rug("ayrilmis_3", [3.42, 7.64, 6.42, 9.64], "bar", 0.18),
-  rug("ayrilmis_4", [2.38, 2.6, 5.38, 4.6], "bar", 0.18),
-  rug("ayrilmis_4", [2.38, 7.64, 5.38, 9.64], "bar", 0.18),
+  rug("karaoke", [2.2, 5.3, 5.56, 8.4], "karaoke", 0.12),
+  rug("karaoke", [0.9, 2.95, 4.8, 3.9], "lobby", 0.12, "runner"),
 ];
 
 export const RUNNER = { inset: 3.6, width: 0.7, lead: { inset: 2.8, width: 0.75 }, spine: { room: "lab", next: "teras", from: 0.88, to: 6.28 } };

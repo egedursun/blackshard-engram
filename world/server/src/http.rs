@@ -557,6 +557,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/made", get(crate::made::made))
         .route("/api/made/file/{id}", get(crate::made::made_file))
         .route("/api/made/where", get(crate::made::made_where))
+        .route("/api/karaoke/{id}", get(crate::karaoke::song_view))
         .route("/api/tool-images/{record}/{n}", get(crate::pictures::tool_image))
         .route("/api/questions/{id}/answer", post(crate::asking::answer))
         .merge(crate::minigames::routes::routes())

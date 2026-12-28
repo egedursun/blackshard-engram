@@ -47,6 +47,7 @@ import {
   Leaf,
   Library,
   Magnet,
+  MicVocal,
   Martini,
   MousePointer2,
   Music,
@@ -130,6 +131,7 @@ export const ROOM_ICON: Record<string, LucideIcon> = {
   sera: Sprout,
   spa: Droplets,
   makine: Gauge,
+  karaoke: MicVocal,
   koridor: Waypoints,
 };
 
@@ -236,6 +238,9 @@ export const ITEM_ICON: Record<string, Glyph> = {
   meditation_cushion: Sparkles,
   juggling_spot: CircleDot,
   control_console: Gauge,
+  karaoke_stage: MicVocal,
+  karaoke_booth: Sofa,
+  jukebox: Disc3,
   power_panel: Zap,
   water_recycler: Cylinder,
   oxygen_scrubber: Wind,

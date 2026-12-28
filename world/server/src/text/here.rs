@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 23] = [
+pub const ROOMS: [Room; 24] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -37,6 +37,11 @@ pub const ROOMS: [Room; 23] = [
     place("sinema", ("Sinema odasındayım.", "I am in the cinema room."), ("sinema odası", "cinema room")),
     place("hobi", ("Hobi odasındayım.", "I am in the hobby room."), ("hobi odası", "hobby room")),
     place(
+        "karaoke",
+        ("Karaoke odasındayım.", "I am in the karaoke room."),
+        ("karaoke odası", "karaoke room"),
+    ),
+    place(
         "bowling",
         ("Bowling salonundayım.", "I am in the bowling alley."),
         ("bowling salonu", "bowling alley"),
@@ -56,7 +61,7 @@ pub const ROOMS: [Room; 23] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 112] = [
+pub const ITEMS: [(&str, &str, &str); 115] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -168,10 +173,13 @@ pub const ITEMS: [(&str, &str, &str); 112] = [
     ("power_panel", "güç dağıtım panosu", "power distribution panel"),
     ("water_recycler", "su geri dönüşüm tankları", "water recycling tanks"),
     ("oxygen_scrubber", "oksijen arıtıcı", "oxygen scrubber"),
+    ("karaoke_stage", "karaoke sahnesi", "karaoke stage"),
+    ("karaoke_booth", "karaoke locası", "karaoke booth"),
+    ("jukebox", "müzik kutusu", "jukebox"),
     ("battery_bank", "akü bankası", "battery bank"),
 ];
 
-pub const DOING: [(&str, &str, &str); 116] = [
+pub const DOING: [(&str, &str, &str); 118] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -195,6 +203,11 @@ pub const DOING: [(&str, &str, &str); 116] = [
         crate::rules::music::RECORD_MOVE,
         "müzik odasında pikaba plak koyup dinliyorum",
         "I am listening to a record in the music room",
+    ),
+    (
+        crate::rules::music::JUKEBOX_MOVE,
+        "karaoke lobisinde müzik kutusundan müzik açıp dans ediyorum",
+        "I am dancing to the jukebox in the karaoke lobby",
     ),
     ("stargaze", "cam duvardan uzayı izliyorum", "I am watching space through the glass wall"),
     ("plants", "bitki duvarını suluyorum", "I am watering the plant wall"),
@@ -319,6 +332,7 @@ pub const DOING: [(&str, &str, &str); 116] = [
         "yaşam destek odasında makinelerin arasında dolaşıyorum",
         "I am walking round the machines in the life support room",
     ),
+    ("karaoke", "karaoke sahnesinde şarkı söylüyorum", "I am singing on the karaoke stage"),
     (
         "scrubber_filter",
         "oksijen arıtıcının filtresini değiştiriyorum",

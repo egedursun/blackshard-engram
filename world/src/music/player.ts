@@ -22,6 +22,13 @@ export function recordSpot(id: string | null): Point | null {
   return { x: (x0 + x1) / 2, z: (y0 + y1) / 2 };
 }
 
+export function jukeboxSpot(id: string | null): Point | null {
+  const item = id ? house.items.find((i) => i.id === id && i.item === PLAYER.jukebox) : undefined;
+  if (!item) return null;
+  const [x0, y0, x1, y1] = item.box;
+  return { x: (x0 + x1) / 2, z: (y0 + y1) / 2 };
+}
+
 export function needleWait(a: Pick<ActivityView, "item" | "started_at" | "at">): number {
   if (!recordSpot(a.item)) return 0;
   const ran = a.started_at === null ? 0 : Math.max(0, a.at - a.started_at);
@@ -66,7 +73,7 @@ export class MusicPlayer {
       if (!track || track.genre === null) return;
       this.stop();
       const record = recordSpot(a.item);
-      this.play(a.activity_id, track, record ?? this.at, needleWait(a), record !== null, playedFor(a));
+      this.play(a.activity_id, track, record ?? jukeboxSpot(a.item) ?? this.at, needleWait(a), record !== null, playedFor(a));
       return;
     }
     if (!mine || !this.now) return;

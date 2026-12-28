@@ -1,4 +1,4 @@
-import { roomBox, type Box } from "../house";
+import { house, roomBox, type Box } from "../house";
 import type { BodyType } from "../character/outfit";
 import type { Flight } from "../fx/capsule";
 import { Actor } from "./actor";
@@ -49,6 +49,17 @@ export function animScript(d: AnimDemo): Script {
   const focus = anchor ? focusOf(points, anchor.box) : focusOf([start], null, IN_PLACE_FRAME);
   const length = d.stop != null ? d.stop + m.exit + 0.5 : m.enter + m.loop * DEMO.loops + m.exit;
   const cast: Cast[] = [{ name: "agent", actor }];
+  const audience = AUDIENCE[m.id];
+  if (d.partner && audience)
+    house.items
+      .filter((i) => i.item === audience.item)
+      .forEach((i, k) => {
+        const seat = spot(i.id);
+        const robot = new Actor({ start: { x: seat.stand.x, y: seat.stand.y, heading: seat.look }, robot: true });
+        robot.push({ type: "animation_start", start: audience.after + k * 1.2, animation: audience.move, item: i.id });
+        if (d.stop !== undefined && d.stop !== null) robot.push({ type: "animation_stop", at: d.stop, animation: audience.move, cut: !!d.cut });
+        cast.push({ name: `robot${k}`, actor: robot });
+      });
   const other = partnerOf(m.id);
   if (d.partner && other && s) {
     const pm = move(other);
@@ -59,6 +70,8 @@ export function animScript(d: AnimDemo): Script {
   }
   return { cast, flights: [], focus, top: DEMO.top, length, label: m.id };
 }
+
+export const AUDIENCE: Record<string, { move: string; item: string; after: number }> = { karaoke: { move: "karaoke.robot", item: "karaoke_booth", after: 1.5 } };
 
 export function partnerOf(id: string): string | null {
   const m = /^(.+)\.duel$/.exec(id);

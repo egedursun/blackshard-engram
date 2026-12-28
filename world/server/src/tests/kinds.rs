@@ -162,6 +162,7 @@ fn every_kind_named_in_a_list_is_in_the_table() {
     let kinds: BTreeSet<&str> = life::kinds().map(|k| k.name).collect();
     let moves = [
         crate::rules::music::RECORD_MOVE,
+        crate::rules::music::JUKEBOX_MOVE,
         crate::rules::wardrobe::DRESSING,
         crate::rules::wardrobe::RESTYLING,
     ];

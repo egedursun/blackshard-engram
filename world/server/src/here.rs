@@ -69,6 +69,12 @@ pub struct Showing {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Singing {
+    pub sung: crate::karaoke::Sung,
+    pub listeners: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Seen {
     pub at: Point,
     pub doing: Doing,
@@ -81,6 +87,7 @@ pub struct Seen {
     pub garden_at: i64,
     pub screenings: Vec<crate::cinema::Watched>,
     pub showing: Option<Showing>,
+    pub singing: Option<Singing>,
     pub chores: Vec<crate::chores::Due>,
     pub fleet: Fleet,
     pub waiting: Waiting,
@@ -430,6 +437,9 @@ fn robot_words(r: &Robot, lang: Lang) -> String {
         RobotDoing::Approval => w(lang, HereWords::RobotApproval).to_string(),
         RobotDoing::Standing => w(lang, HereWords::RobotStanding).to_string(),
         RobotDoing::Playing(id) if item_kind(id) == Some(crate::rules::cinema::SEAT) => w(lang, HereWords::RobotWatching).to_string(),
+        RobotDoing::Playing(id) if item_kind(id) == Some(crate::rules::karaoke::BOOTH) => lang
+            .pick(crate::text::karaoke::karaoke_words(crate::text::karaoke::KaraokeWords::RobotListening))
+            .to_string(),
         RobotDoing::Playing(id) => fill(
             w(lang, HereWords::RobotPlaying),
             &[("item", &item_kind(id).map(|k| name_of(k, lang)).unwrap_or_default())],
@@ -540,6 +550,13 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
             Lang::En => en,
         }));
     }
+    if let Some(s) = &seen.singing {
+        let said = std::iter::once(crate::karaoke::singing_line(&s.sung)).chain(crate::karaoke::listeners_line(s.listeners));
+        out.extend(said.map(|(tr, en)| match lang {
+            Lang::Tr => tr,
+            Lang::En => en,
+        }));
+    }
     if let Some((tr, en)) = crate::cinema::series_line(&seen.screenings) {
         out.push(match lang {
             Lang::Tr => tr,
@@ -611,6 +628,7 @@ pub(crate) mod tests {
             garden_at: 0,
             screenings: Vec::new(),
             showing: None,
+            singing: None,
             chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
@@ -683,6 +701,7 @@ pub(crate) mod tests {
             garden_at: 0,
             screenings: Vec::new(),
             showing: None,
+            singing: None,
             chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
@@ -702,6 +721,7 @@ pub(crate) mod tests {
             garden_at: 0,
             screenings: Vec::new(),
             showing: None,
+            singing: None,
             chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
@@ -874,7 +894,7 @@ pub(crate) mod tests {
                 "İstasyon: hepsi normalde.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, bowling salonu, okçuluk alanı, sera, spa merkezi, yaşam destek odası.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, karaoke odası, bowling salonu, okçuluk alanı, sera, spa merkezi, yaşam destek odası.",
             ]
         );
         assert_eq!(
@@ -887,7 +907,7 @@ pub(crate) mod tests {
                 "The station: all normal.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, bowling alley, archery range, greenhouse, spa center, life support room.",
+                "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, karaoke room, bowling alley, archery range, greenhouse, spa center, life support room.",
             ]
         );
     }
@@ -1282,6 +1302,7 @@ pub(crate) mod tests {
                     garden_at: 0,
                     screenings: Vec::new(),
                     showing: None,
+                    singing: None,
                     chores: Vec::new(),
                     fleet: Fleet::default(),
                     waiting: Waiting::default(),
@@ -1301,6 +1322,7 @@ pub(crate) mod tests {
                 garden_at: 0,
                 screenings: Vec::new(),
                 showing: None,
+                singing: None,
                 chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
@@ -1323,6 +1345,7 @@ pub(crate) mod tests {
                     garden_at: 0,
                     screenings: Vec::new(),
                     showing: None,
+                    singing: None,
                     fleet: Fleet::default(),
                     chores: Vec::new(),
                     waiting: Waiting::default(),
@@ -1342,6 +1365,7 @@ pub(crate) mod tests {
                 garden_at: 0,
                 screenings: Vec::new(),
                 showing: None,
+                singing: None,
                 fleet: Fleet::default(),
                 chores: Vec::new(),
                 waiting: Waiting::default(),
@@ -1360,6 +1384,7 @@ pub(crate) mod tests {
                 garden_at: 0,
                 screenings: Vec::new(),
                 showing: None,
+                singing: None,
                 chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),

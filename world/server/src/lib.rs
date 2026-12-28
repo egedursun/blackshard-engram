@@ -29,6 +29,7 @@ pub mod history;
 pub mod hobby;
 pub mod hooks;
 pub mod http;
+pub mod karaoke;
 pub mod layout;
 pub mod life;
 pub mod links;

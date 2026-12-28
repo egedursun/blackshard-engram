@@ -224,6 +224,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   handheld: [once("cushion-sit", "enter", 2.2, 0.35), every("handheld-game", [2.8, 5], 0.2, 0.6, "handheld-press")],
   read: [once("cushion-sit", "enter", 5.2, 0.35), pages, close],
   "read.bed": [once("sheets", "enter", 4.2, 0.3), pages, close],
+  "music.jukebox": [once("button", "enter", 0.8, 0.28), once("button", "enter", 1.1, 0.28)],
   "music.record_shelf": [once("paper", "enter", 1.0, 0.3), once("button", "enter", 3.55, 0.3), once("cushion-sit", "enter", 7.25, 0.35), rise, once("paper", "exit", 5.0, 0.3)],
   wine: [once("pour-glass", "enter", 4.4, 0.38), sips, once("glass-set", "exit", 6.8, 0.32)],
   wardrobe: [once("wardrobe", "enter", 0.83, 0.38), once("wardrobe", "exit", 1.74, 0.38)],
@@ -253,6 +254,8 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   series: CINEMA_WATCH,
   documentary: CINEMA_WATCH,
   "cinema.robot": [once("cushion-sit", "enter", 8.6, 0.22)],
+  karaoke: [once("button", "enter", 5.15, 0.16), once("button", "enter", 5.6, 0.16)],
+  "karaoke.robot": [once("cushion-sit", "enter", 3.9, 0.2)],
   popcorn: [once("door-open", "enter", 0.85, 0.12), bed("popcorn-loop", 0.26, ["enter", "loop"], 0.6), once("scoop", "enter", 1.7, 0.3), once("door-close", "enter", 3.4, 0.12), once("chew-crunch", "loop", 1.45, 0.3)],
   arcade: [every("arcade-bleeps", [2.6, 5.5], 0.22, 1.5)],
   agent_wait: [tapPhone],
@@ -428,7 +431,7 @@ export const SHIFT_MAX = 6;
 
 export const CHORD = { minorRoots: [2, 4, 9], minor: [0, 3, 7], major: [0, 4, 7], octave: 12 };
 
-export const WATCH = { still: 0.0008, full: 2, span: 0.5, reach: 14, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 }, bowlRoll: { sounds: ["bowling-roll"], gain: 0.32 }, bowlStrike: { sounds: ["bowling-strike"], gain: 0.5 }, bowlPins: { sounds: ["bowling-pins"], gain: 0.42 }, bowlSweep: { sounds: ["bowling-sweep"], gain: 0.18 }, arrowNock: { sounds: ["arrow-nock"], gain: 0.22 }, bowDraw: { sounds: ["bow-draw"], gain: 0.3 }, bowRelease: { sounds: ["bow-release"], gain: 0.42 }, arrowHit: { sounds: ["arrow-hit"], gain: 0.4 } };
+export const WATCH = { still: 0.0008, full: 2, span: 0.5, reach: 14, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 }, bowlRoll: { sounds: ["bowling-roll"], gain: 0.32 }, bowlStrike: { sounds: ["bowling-strike"], gain: 0.5 }, bowlPins: { sounds: ["bowling-pins"], gain: 0.42 }, bowlSweep: { sounds: ["bowling-sweep"], gain: 0.18 }, arrowNock: { sounds: ["arrow-nock"], gain: 0.22 }, bowDraw: { sounds: ["bow-draw"], gain: 0.3 }, bowRelease: { sounds: ["bow-release"], gain: 0.42 }, arrowHit: { sounds: ["arrow-hit"], gain: 0.4 }, micStand: { sounds: ["mic-stand"], gain: 0.34 }, applause: { sounds: ["applause-small"], gain: 0.42 } };
 
 export const ITEM_CUES: Record<string, Cue[]> = {
   orb_cabinet: [holo, beeps],

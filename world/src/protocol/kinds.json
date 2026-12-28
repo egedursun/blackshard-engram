@@ -391,7 +391,8 @@
       "item": "music_player",
       "moves": [
         "music",
-        "music.record_shelf"
+        "music.record_shelf",
+        "music.jukebox"
       ]
     },
     {
@@ -1053,6 +1054,14 @@
       ]
     },
     {
+      "name": "karaoke",
+      "table": "pastime",
+      "item": "karaoke_stage",
+      "moves": [
+        "karaoke"
+      ]
+    },
+    {
       "name": "nap",
       "table": "asked",
       "item": "sofa",
@@ -1225,5 +1234,5 @@
       ]
     }
   ],
-  "pastimes": 86
+  "pastimes": 87
 }

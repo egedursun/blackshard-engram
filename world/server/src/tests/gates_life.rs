@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 85] = [
+const PASTIMES: [(&str, &str, u64); 86] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -109,9 +109,10 @@ const PASTIMES: [(&str, &str, u64); 85] = [
     ("pick_flowers", "plant_bed", 600),
     ("gauges", "control_console", 60),
     ("plant_walk", "water_recycler", 50),
+    ("karaoke", "karaoke_stage", 240),
 ];
 
-const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
+const MANY: [&str; 9] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade", "bar"];
 
 const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;
 
@@ -193,6 +194,9 @@ impl Sim {
     #[allow(clippy::too_many_arguments)]
     fn ask(&self, now: i64, job: &str, embodied: bool, holder: Option<&str>, hold: bool, asked: &[Request], stop: bool) -> Vec<Outcome> {
         self.on(|st| {
+            if asked.iter().any(|r| r.kind.name == crate::rules::karaoke::KARAOKE) {
+                st.set_songs(Some(vec![crate::karaoke::sample()]), now);
+            }
             let mut out = Out::default();
             let ask = Ask {
                 job,
@@ -434,6 +438,11 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
                 (from as i64..=to as i64).contains(&(end - start)),
                 "{kind}: {} ms is outside its span",
                 end - start
+            ),
+            None if kind == crate::rules::karaoke::KARAOKE => assert_eq!(
+                end - start,
+                crate::karaoke::planned_ms(&crate::karaoke::sample()),
+                "{kind}: the walk up and the song, counted from arrival"
             ),
             None => assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted"),
         }
@@ -965,6 +974,8 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
         .unwrap()
         .0;
     sc.w.app.set_need(sc.world, "hunger", 30.0);
+    sc.fake
+        .add_made("songs", super::karaoke::song("3a1b2c3d4e5f60718293a4b5c6d7e8f9", "Uzak", "own", Some(true)));
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     ask(&sc, &job, json!({ "activities": [{ "type": far }, { "type": "eat" }] })).await;

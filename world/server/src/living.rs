@@ -18,7 +18,7 @@ use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, Body, JobKind
 use crate::rules::music::{GENRE_KEY, TRACK_KEY};
 use crate::rules::{Rules, PLACE_KEY};
 use crate::store::{self, JobRow};
-use crate::text::{music_catalogue, place_hint, say, Code, Lang, MUSIC_GENRE_HINT};
+use crate::text::{music_catalogue, place_hint, say, Code, Lang, KARAOKE_SONG_HINT, MUSIC_GENRE_HINT};
 
 pub const LIVE: &str = "live";
 pub const ACTIVITY: &str = "activity";
@@ -79,6 +79,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                         crate::rules::hobby::WORK_KEY: { "type": "string", "enum": crate::hobby::all_works(), "description": crate::hobby::works_hint(lang) },
                         crate::rules::greenhouse::PLANT_KEY: { "type": "string", "enum": crate::greenhouse::plant_ids(), "description": crate::greenhouse::plants_hint(lang) },
                         TRACK_KEY: { "type": "string", "description": music_catalogue(lang) },
+                        crate::rules::karaoke::SONG_KEY: { "type": "string", "maxLength": crate::rules::karaoke::TITLE_CHARS, "description": lang.pick(KARAOKE_SONG_HINT) },
                         PLACE_KEY: { "type": "string", "enum": life::all_places(), "description": place_hint(lang) }
                     },
                     "required": ["type"]
@@ -255,6 +256,9 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             Some(v) if crate::cinema::is_watch(name) && !v.is_null() => Some(asked_watch(name, v)?),
             _ => None,
         };
+        if name == crate::rules::karaoke::KARAOKE {
+            song_asked(item)?;
+        }
         let place = place_of(kind.name, item)?;
         asked.push(Request {
             kind,
@@ -268,6 +272,36 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         });
     }
     Ok((asked, stop))
+}
+
+pub fn song_asked(item: &Value) -> Result<Option<String>, Code> {
+    match item.get(crate::rules::karaoke::SONG_KEY) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(t)) if !t.trim().is_empty() && t.chars().count() <= crate::rules::karaoke::TITLE_CHARS => Ok(Some(t.trim().to_string())),
+        Some(_) => Err(Code::LiveBadInput),
+    }
+}
+
+pub fn songs_asked(args: &Value) -> Result<Vec<Option<String>>, Code> {
+    let list = args.get("activities").and_then(Value::as_array).cloned().unwrap_or_default();
+    list.iter()
+        .filter(|item| robot_of(item) != Ok(true))
+        .filter(|item| item.get("type").and_then(Value::as_str) == Some(crate::rules::karaoke::KARAOKE))
+        .map(song_asked)
+        .collect()
+}
+
+pub fn sing_requests(asked: &mut [Request], titles: &[Option<String>], book: &crate::karaoke::Book) -> Result<(), Code> {
+    let mut titles = titles.iter();
+    for r in asked.iter_mut().filter(|r| r.kind.name == crate::rules::karaoke::KARAOKE) {
+        if book.songs.is_empty() {
+            return Err(Code::KaraokeNoSong);
+        }
+        if let Some(title) = titles.next().and_then(|t| t.as_deref()) {
+            r.variant = Some(crate::karaoke::named(book, title).ok_or(Code::KaraokeUnknownSong)?.id);
+        }
+    }
+    Ok(())
 }
 
 fn robot_of(item: &Value) -> Result<bool, Code> {
@@ -707,10 +741,59 @@ impl App {
         });
     }
 
+    async fn song_book(self: &Arc<Self>, world: i64, titles: &[Option<String>]) -> crate::karaoke::Book {
+        let book = self.body.guard().get(&world).map(|st| st.life.songs.clone()).unwrap_or_default();
+        let missing = book.songs.is_empty() || titles.iter().flatten().any(|t| crate::karaoke::named(&book, t).is_none());
+        if !missing {
+            return book;
+        }
+        let Some((base, key)) = self.reach_world(world) else { return book };
+        let songs = crate::karaoke::fetch(&self.http, &base, &key, self.rules.upstream_json_bytes).await;
+        let now = now_ms();
+        let mut guard = self.body.guard();
+        match guard.get_mut(&world) {
+            Some(st) => {
+                st.set_songs(songs, now);
+                st.life.songs.clone()
+            }
+            None => book,
+        }
+    }
+
+    fn songs_due(self: &Arc<Self>, world: i64, now: i64) {
+        let due = self.body.guard().get_mut(&world).is_some_and(|st| {
+            let due = st.life.loaded && st.life.songs.stale(now);
+            if due {
+                st.life.songs.asking = true;
+            }
+            due
+        });
+        if !due {
+            return;
+        }
+        let reach = self.reach_world(world).filter(|_| tokio::runtime::Handle::try_current().is_ok());
+        let Some((base, key)) = reach else {
+            if let Some(st) = self.body.guard().get_mut(&world) {
+                st.set_songs(None, now);
+            }
+            return;
+        };
+        let app = Arc::clone(self);
+        crate::app::spawn_off(async move {
+            let songs = crate::karaoke::fetch(&app.http, &base, &key, app.rules.upstream_json_bytes).await;
+            if let Some(st) = app.body.guard().get_mut(&world) {
+                st.set_songs(songs, now_ms());
+            }
+        });
+    }
+
     pub fn life_tick_world(self: &Arc<Self>, world: i64) {
         let Some(row) = store::world(&self.db(), world).ok().flatten() else { return };
         self.life_ensure(world);
         let open = self.is_open(world);
+        if open {
+            self.songs_due(world, now_ms());
+        }
         let visible = self.screens(world).1 > 0;
         let alive = self.link(row.connection_id).is_some_and(|l| l.alive);
         let (holder, running) = self.holder_of(world);
@@ -1012,6 +1095,12 @@ impl App {
         let first = parse_now(args)?;
         let world = job.world_id;
         allowed(&asked, self.bearded(world))?;
+        if asked.iter().any(|r| r.kind.name == crate::rules::karaoke::KARAOKE) {
+            let titles = songs_asked(args)?;
+            self.life_ensure(world);
+            let book = self.song_book(world, &titles).await;
+            sing_requests(&mut asked, &titles, &book)?;
+        }
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);
         let hold = self.holding(world);
