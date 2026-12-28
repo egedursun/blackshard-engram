@@ -28,7 +28,7 @@ export const SWIM = {
   pull: 0.95,
   head: 0.07,
   bob: 0.05,
-  reach: 0.62,
+  reach: 0.49,
   exit: 23.6,
 };
 
@@ -104,12 +104,12 @@ export function swimmer(s: Spot, x: number, z: number, heading: number, ph: numb
   const at = (side: number, along: number, front: number, from: Vec3, axis: Vec3): Vec3 => [from[0] + side, from[1] + axis[1] * along + n[1] * front, from[2] + axis[2] * along + n[2] * front];
   const S: Vec3 = [H[0], H[1] + d[1] * 0.47, H[2] + d[2] * 0.47];
   const armKeys: [number, Vec3][] = [
-    [0, [0.13, SWIM.reach, 0.24]],
+    [0, [0.25, SWIM.reach, 0.26]],
     [0.16, [0.44, 0.48, 0.16]],
     [0.3, [0.14, 0.08, 0.3]],
     [0.42, [0.09, 0.3, 0.16]],
-    [0.56, [0.12, SWIM.reach, 0.24]],
-    [1, [0.13, SWIM.reach, 0.24]],
+    [0.56, [0.25, SWIM.reach, 0.26]],
+    [1, [0.25, SWIM.reach, 0.26]],
   ];
   const arm = keyed3(ph, armKeys);
   const elbowUp: Vec3 = [0, Math.sin(theta) * 0.6, -Math.cos(theta) * 0.6];
@@ -122,12 +122,12 @@ export function swimmer(s: Spot, x: number, z: number, heading: number, ph: numb
   }
   const back: Vec3 = [0, -d[1], -d[2]];
   const legKeys: [number, Vec3][] = [
-    [0, [0.09, 0.88, 0.0]],
-    [0.3, [0.11, 0.84, 0.0]],
+    [0, [0.13, 0.88, 0.0]],
+    [0.3, [0.14, 0.84, 0.0]],
     [0.48, [0.24, 0.5, -0.16]],
     [0.58, [0.4, 0.7, -0.04]],
-    [0.7, [0.09, 0.88, 0.0]],
-    [1, [0.09, 0.88, 0.0]],
+    [0.7, [0.13, 0.88, 0.0]],
+    [1, [0.13, 0.88, 0.0]],
   ];
   const leg = keyed3(ph, legKeys);
   for (const [side, k] of [
@@ -304,7 +304,7 @@ export const swim: MoveDef = {
   walkOut: true,
   exitBlend: 0.04,
   allow: [
-    { body: /^(foot|shin)\.[LR]$/, part: /^pool\.(coping|coping\.edge|coping\.seam|grate|step|step\.nosing|floor|lane|lane\.end)$/ },
+    { body: /^(foot|shin)\.[LR]$/, part: /^pool\.(coping|coping\.edge|coping\.seam|grate|step|step\.nosing|floor|lane|lane\.end|wall|waterline)$/ },
   ],
   frame: swimFrame,
 };

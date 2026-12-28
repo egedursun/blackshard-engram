@@ -257,7 +257,7 @@ export function saunaModel(s: Size): THREE.Group {
   slab(g, sx0 - 0.06, 0.02, sz1 + 0.04, sx0 - 0.02, 1.0, sz1 + 0.08, P.cedarDeep(), "sauna.guard");
   slab(g, sx0 - 0.06, 0.92, sz1 + 0.04, sx1, 0.96, sz1 + 0.08, P.cedarDeep(), "sauna.guard");
   const B = SAUNA.bucket;
-  const by = SAUNA.lower.top;
+  const by = SAUNA.upper.top;
   slab(g, B.x - B.s / 2, by, B.z - B.s / 2, B.x + B.s / 2, by + B.h, B.z + B.s / 2, P.cedarLight(), "sauna.bucket", true);
   for (const y of [by + 0.04, by + B.h - 0.04]) slab(g, B.x - B.s / 2 - 0.004, y, B.z - B.s / 2 - 0.004, B.x + B.s / 2 + 0.004, y + 0.016, B.z + B.s / 2 + 0.004, P.brass(), "sauna.bucket.band");
   slab(g, B.x - B.s / 2 + 0.02, by + B.h - 0.03, B.z - B.s / 2 + 0.02, B.x + B.s / 2 - 0.02, by + B.h - 0.025, B.z + B.s / 2 - 0.02, P.sheet(), "glow.sauna.bucket.water");

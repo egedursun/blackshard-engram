@@ -4,7 +4,6 @@ import type { Point } from "../../../layout";
 import { toWorld, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { held, seated, sitPhase, spotOf, type Seat } from "../kit";
-import { reachTo } from "../private/util";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 import { chain, dirOf, ease, keyed, NORTH, pt, SOUTH, total, upright, walkLegs } from "./common";
 
@@ -106,9 +105,14 @@ export function cabinFrame(c: Cabin) {
   };
 }
 
-export function lap(f: Frame, side: "L" | "R", lift: number): Vec3 {
-  const k = side === "L" ? 1 : -1;
-  return toWorld(f, [k * 0.15, lift + 0.07, 0.24]).map((v, i) => (i === 1 ? v + (f.rootY ?? 0) : v)) as Vec3;
+export function toward(f: Frame, side: "L" | "R", world: Vec3, w: number, elbow: Vec3, lift = 0): void {
+  const rest = f.hands[side];
+  if (!rest || w <= 0) return;
+  const y = f.rootY ?? 0;
+  const q = Math.min(1, w);
+  const p: Vec3 = [rest.p[0] + (world[0] - rest.p[0]) * q, rest.p[1] + (world[1] - y - rest.p[1]) * q + lift * Math.sin(Math.PI * q), rest.p[2] + (world[2] - rest.p[2]) * q];
+  const e = rest.elbow ?? elbow;
+  f.hands[side] = { ...rest, p, elbow: [e[0] + (elbow[0] - e[0]) * q, e[1] + (elbow[1] - e[1]) * q, e[2] + (elbow[2] - e[2]) * q], w: 1 };
 }
 
 function saunaPose(s: Spot, t: number, f: Frame): Frame {
@@ -122,8 +126,8 @@ function saunaPose(s: Spot, t: number, f: Frame): Frame {
   ]);
   nudge(f.body, "hips", -0.18 * rest);
   nudge(f.body, "neck", 0.1 * rest);
-  const bucket = s.model(SAUNA.bucket.x, SAUNA.lower.top + SAUNA.bucket.h + 0.04, SAUNA.bucket.z);
-  const stones = s.model((SAUNA.stove.x[0] + SAUNA.stove.x[1]) / 2 - 0.12, SAUNA.stove.h + SAUNA.stove.stones + 0.12, (SAUNA.stove.z[0] + SAUNA.stove.z[1]) / 2 + 0.05);
+  const bucket = s.model(SAUNA.bucket.x, SAUNA.upper.top + SAUNA.bucket.h - 0.02, SAUNA.bucket.z);
+  const stones = s.model(SAUNA.stove.x[0] - 0.06, SAUNA.stove.h + SAUNA.stove.stones + 0.22, SAUNA.seat.z + 0.12);
   const reach = keyed(t, [
     [B.scoop[0], 0],
     [B.scoop[0] + 0.8, 1],
@@ -139,24 +143,22 @@ function saunaPose(s: Spot, t: number, f: Frame): Frame {
     [B.back[0] + 0.7, 0],
   ]);
   const leanIn = Math.max(reach * 0.5, toStones);
-  nudge(f.body, "spine", 0.22 * leanIn, -0.25 * toStones);
-  nudge(f.body, "chest", 0.08 * leanIn, -0.2 * toStones);
-  const restR = lap(f, "R", lift);
-  const target: Vec3 = [bucket[0] + (stones[0] - bucket[0]) * toStones, bucket[1] + (stones[1] - bucket[1]) * toStones, bucket[2] + (stones[2] - bucket[2]) * toStones];
-  const R: Vec3 = [restR[0] + (target[0] - restR[0]) * reach, restR[1] + (target[1] - restR[1]) * reach, restR[2] + (target[2] - restR[2]) * reach];
-  reachTo(f, "R", R, 1, { elbow: [-1, -0.4, -0.3] });
-  if (t >= B.scoop[0] + 0.7 && t <= B.back[0] + 0.9) f.held = [held("sauna_ladle", "R")];
+  nudge(f.body, "spine", 0.22 * leanIn, 0.25 * toStones);
+  nudge(f.body, "chest", 0.08 * leanIn, 0.2 * toStones);
+  const arc = 0.14 * Math.sin(Math.PI * toStones);
+  const target: Vec3 = [bucket[0] + (stones[0] - bucket[0]) * toStones, bucket[1] + (stones[1] - bucket[1]) * toStones + arc, bucket[2] + (stones[2] - bucket[2]) * toStones];
+  toward(f, "L", target, reach, [1, -0.2, -0.3], 0.05);
+  if (t >= B.scoop[0] + 0.7 && t <= B.back[0] + 0.9) f.held = [held("sauna_ladle", "L")];
   const wipe = keyed(t, [
     [B.wipe[0], 0],
     [B.wipe[0] + 0.8, 1],
     [B.wipe[1] - 0.8, 1],
     [B.wipe[1], 0],
   ]);
-  const restL = lap(f, "L", lift);
   const sweep = Math.sin(((t - B.wipe[0]) / (B.wipe[1] - B.wipe[0])) * Math.PI * 2) * 0.08 * wipe;
-  const brow = toWorld(f, [0.06 - sweep, lift + 0.8, 0.2]);
+  const brow = toWorld(f, [-0.06 + sweep, lift + 0.8, 0.2]);
   brow[1] += f.rootY ?? 0;
-  reachTo(f, "L", [restL[0] + (brow[0] - restL[0]) * wipe, restL[1] + (brow[1] - restL[1]) * wipe, restL[2] + (brow[2] - restL[2]) * wipe], 1, { elbow: [1, -0.5, -0.2] });
+  toward(f, "R", brow, wipe, [-1, -0.3, -0.5], 0.06);
   nudge(f.body, "head", -0.1 * wipe);
   return f;
 }
@@ -176,10 +178,9 @@ function steamPose(s: Spot, t: number, f: Frame): Frame {
     ["L", 1],
     ["R", -1],
   ] as const) {
-    const rest = lap(f, side, lift);
     const face = toWorld(f, [k * 0.07, lift + 0.72 - slide, 0.2]);
     face[1] += f.rootY ?? 0;
-    reachTo(f, side, [rest[0] + (face[0] - rest[0]) * wipe, rest[1] + (face[1] - rest[1]) * wipe, rest[2] + (face[2] - rest[2]) * wipe], 1, { elbow: [k * (0.4 + 0.6 * wipe), -1, -0.2] });
+    toward(f, side, face, wipe, [k, -0.3, -0.5], 0.06);
   }
   const neck = keyed(t, [
     [B.neck[0], 0],

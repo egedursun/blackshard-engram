@@ -89,7 +89,7 @@ export const SAUNA = {
   upper: { z: [-1.17, -0.62] as [number, number], top: 0.92, x: [-1.52, 0.6] as [number, number] },
   lower: { z: [-0.62, -0.17] as [number, number], top: 0.46, x: [-1.52, 0.6] as [number, number] },
   stove: { x: [0.78, 1.3] as [number, number], z: [-1.15, -0.62] as [number, number], h: 0.72, stones: 0.2 },
-  bucket: { x: 0.42, z: -0.4, s: 0.2, h: 0.18 },
+  bucket: { x: 0.44, z: -0.73, s: 0.2, h: 0.18 },
   seat: { x: 0.12, z: -0.86 },
 };
 

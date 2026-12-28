@@ -10,7 +10,7 @@ import { chain, dirOf, ease, EAST, keyed, NORTH, pt, SOUTH, upright, WEST } from
 
 export const LOUNGE = { sit: 2.4, swing: 2.2, settle: 0.6, loop: 14, exit: 4.6 };
 export const MASSAGE = { lean: 1.2, climb: 2.0, lie: 2.2, settle: 0.6, loop: 10, exit: 5.0, press: 1.25 };
-export const MASSAGE_ROBOT = { enter: MASSAGE.lean + MASSAGE.climb + MASSAGE.lie + MASSAGE.settle, reach: 1.4, exit: 2.0, x: -0.15 };
+export const MASSAGE_ROBOT = { enter: MASSAGE.lean + MASSAGE.climb + MASSAGE.lie + MASSAGE.settle, reach: 1.4, exit: 2.0 };
 export const CHAIR_MOVE = { sit: 2.6, recline: 1.0, loop: 10, exit: 3.0 };
 
 const SURFACE = LOUNGER.seat + LOUNGER.pad;
@@ -36,7 +36,9 @@ function reclined(s: Spot, t: number, arm: number): Frame {
   const restR: Vec3 = toWorld(f, [-0.26, hips - 0.02, 0.08]);
   const headR: Vec3 = toWorld(f, [-0.1, hips + 0.62, -0.5]);
   reachTo(f, "L", L, 1, { elbow: [1, -0.4, -0.2] });
-  reachTo(f, "R", [restR[0] + (headR[0] - restR[0]) * arm, restR[1] + (headR[1] - restR[1]) * arm, restR[2] + (headR[2] - restR[2]) * arm], 1, { elbow: [-1, 0.2 + 0.6 * arm, -0.2] });
+  const out = toWorld(f, [-0.24 * Math.sin(Math.PI * arm), 0, 0]);
+  const swing: Vec3 = [out[0] - f.x, 0.14 * Math.sin(Math.PI * arm), out[2] - f.y];
+  reachTo(f, "R", [restR[0] + (headR[0] - restR[0]) * arm + swing[0], restR[1] + (headR[1] - restR[1]) * arm + swing[1], restR[2] + (headR[2] - restR[2]) * arm + swing[2]], 1, { elbow: [-1, 0.2 + 0.6 * arm, -0.2] });
   const breath = Math.sin((t / 4.8) * Math.PI * 2);
   nudge(f.body, "chest", -0.012 * breath);
   return f;
@@ -89,8 +91,8 @@ export const poolside: MoveDef = {
   exit: LOUNGE.exit,
   facing: "free",
   walkOut: true,
-  exitBlend: 0.05,
-  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR])$/, part: /^lounger\./ }],
+  exitBlend: 0.12,
+  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR]|body\.hair\..+)$/, part: /^lounger\./ }],
   frame: loungeFrame,
 };
 
@@ -109,7 +111,7 @@ function prone(s: Spot, t: number, press: number): Frame {
     ["R", -1],
   ] as const) {
     f.feet[side] = { p: [k * 0.1, top + 0.07, -0.88], knee: [0, -1, 0] };
-    f.hands[side] = { p: toWorld(f, [k * 0.25, top + 0.06, -0.08]), w: 1, elbow: [k * 0.6, 0.6, 0] };
+    f.hands[side] = { p: toWorld(f, [k * 0.28, top + 0.08, 0.1]), w: 1, elbow: [k * 0.8, 0.5, 0] };
   }
   return f;
 }
@@ -135,13 +137,13 @@ function allFours(s: Spot, t: number): Frame {
 
 function leaning(s: Spot, t: number): Frame {
   const f = upright(pt(s, 0, 0.62), dirOf(s, NORTH), t);
-  nudge(f.body, "hips", 0.35);
-  nudge(f.body, "spine", 0.15);
+  nudge(f.body, "hips", 0.45);
+  nudge(f.body, "spine", 0.18);
   for (const [side, k] of [
     ["L", 1],
     ["R", -1],
   ] as const)
-    f.hands[side] = { p: toWorld(f, [k * 0.24, TABLE.top + 0.03, 0.32]), w: 1, elbow: [k * 0.6, -0.6, -0.4] };
+    f.hands[side] = { p: toWorld(f, [k * 0.24, TABLE.top + 0.05, 0.22]), w: 1, elbow: [k * 0.6, -0.6, -0.4] };
   return f;
 }
 
@@ -152,7 +154,6 @@ export function pressOf(t: number): number {
 function massageFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const stand = upright(s.stand, s.look, t);
-  void info;
   if (phase === "enter")
     return chain(
       [
@@ -164,6 +165,18 @@ function massageFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       t,
     );
   if (phase === "loop") return prone(s, t, pressOf(t));
+  const st = info.stopped;
+  if (st && st.phase === "enter" && st.t < MASSAGE.lean + MASSAGE.climb) {
+    const from = info.from;
+    return chain(
+      [
+        { dur: 1.2, frame: (k, tt) => ease(from ?? leaning(s, tt), leaning(s, tt), k) },
+        { dur: 1.0, frame: (k, tt) => ease(leaning(s, tt), upright(s.stand, s.look, tt), k) },
+        { dur: 2.8, frame: (_k, tt) => upright(s.stand, s.look, tt) },
+      ],
+      t,
+    );
+  }
   return chain(
     [
       { dur: 2.0, frame: (k, tt) => ease(prone(s, tt, 0), allFours(s, tt), k) },
@@ -184,16 +197,17 @@ export const massage: MoveDef = {
   exit: MASSAGE.exit,
   facing: "free",
   walkOut: true,
-  exitBlend: 0.05,
-  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR])$/, part: /^table\.(pad|welt|sheet|bolster|frame)$/ }],
+  exitBlend: 0.12,
+  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR]|body\..+)$/, part: /^table\.(pad|welt|sheet|bolster|frame)$/ }],
   frame: massageFrame,
 };
 
+
 export function kneadAt(t: number): { x: number; press: number } {
   const x = keyed(t, [
-    [0, -0.42],
+    [0, -0.3],
     [5, 0.05],
-    [10, -0.42],
+    [10, -0.3],
   ]);
   return { x, press: pressOf(t) };
 }
@@ -201,7 +215,7 @@ export function kneadAt(t: number): { x: number; press: number } {
 function robotAt(s: Spot, t: number, w: number, k: number): Frame {
   const alt = s.alt!;
   const f = upright(alt.stand, alt.look, t);
-  const lean = 0.42 * w;
+  const lean = 0.72 * w;
   nudge(f.body, "hips", lean * 0.6);
   nudge(f.body, "spine", lean * 0.4);
   const { x, press } = kneadAt(k);
@@ -211,7 +225,7 @@ function robotAt(s: Spot, t: number, w: number, k: number): Frame {
     ["R", -1],
   ] as const) {
     const circle = 0.03 * Math.sin((k / MASSAGE.press) * Math.PI * 2 + (sgn > 0 ? 0 : Math.PI));
-    const target = s.model(x + circle, y, sgn * 0.11);
+    const target = s.model(x + sgn * 0.1 + circle, y, -0.13);
     reachTo(f, side, target, w, { elbow: [sgn * 0.8, -0.5, -0.3] });
   }
   return f;
@@ -219,7 +233,6 @@ function robotAt(s: Spot, t: number, w: number, k: number): Frame {
 
 function robotFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
-  void info;
   if (phase === "enter") {
     const w = keyed(t, [
       [0, 0],
@@ -229,11 +242,17 @@ function robotFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return robotAt(s, t, w, 0);
   }
   if (phase === "loop") return robotAt(s, t, 1, t);
-  const w = keyed(t, [
-    [0, 1],
-    [1.2, 0],
-  ]);
-  return robotAt(s, t, w, 0);
+  const st = info.stopped;
+  const w0 = st && st.phase === "enter" ? keyed(st.t, [
+    [0, 0],
+    [MASSAGE_ROBOT.enter - MASSAGE_ROBOT.reach, 0],
+    [MASSAGE_ROBOT.enter, 1],
+  ]) : 1;
+  const k0 = st && st.phase === "loop" ? st.t : 0;
+  return robotAt(s, t, w0 * (1 - keyed(t, [
+    [0, 0],
+    [1.2, 1],
+  ])), k0);
 }
 
 export const massageRobot: MoveDef = {
@@ -246,7 +265,7 @@ export const massageRobot: MoveDef = {
   loop: MASSAGE.loop,
   exit: MASSAGE_ROBOT.exit,
   facing: "free",
-  exitBlend: 0.05,
+  exitBlend: 0.12,
   allow: [{ body: /^(hand|forearm)\.[LR]$/, part: /^table\./ }],
   frame: robotFrame,
 };
@@ -281,7 +300,6 @@ function chairFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const stand = upright(s.stand, s.look, t);
   const seat = chairSeat(s);
-  void info;
   if (phase === "enter")
     return chain(
       [
@@ -291,6 +309,17 @@ function chairFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       t,
     );
   if (phase === "loop") return inChair(s, t, Math.sin((t / 1.7) * Math.PI * 2) * Math.sin((rollerAt(t) + 0.1) * Math.PI));
+  const st = info.stopped;
+  if (st && st.phase === "enter" && st.t < CHAIR_MOVE.sit) {
+    const k0 = st.t / CHAIR_MOVE.sit;
+    return chain(
+      [
+        { dur: Math.max(0.4, 2.2 * k0), frame: (k, tt) => sitPhase(stand, seat, k0 * (1 - k), tt, true) },
+        { dur: 3, frame: (_k, tt) => upright(s.stand, s.look, tt) },
+      ],
+      t,
+    );
+  }
   return chain(
     [
       { dur: 0.8, frame: (k, tt) => ease(inChair(s, tt, 0), seated(seat, tt), k) },
@@ -310,7 +339,7 @@ export const massageChair: MoveDef = {
   exit: CHAIR_MOVE.exit,
   facing: "free",
   walkOut: true,
-  exitBlend: 0.05,
+  exitBlend: 0.12,
   allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR])$/, part: /^chair\./ }],
   frame: chairFrame,
 };
