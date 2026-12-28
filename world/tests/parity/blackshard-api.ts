@@ -8,6 +8,15 @@ export function failNext(): void {
 
 type Call = (...args: unknown[]) => Promise<unknown>;
 
+export const asked: { name: string; args: unknown[] }[] = [];
+
+export const answers: Record<string, (...args: unknown[]) => unknown> = {};
+
+export function resetAnswers(): void {
+  for (const k of Object.keys(answers)) delete answers[k];
+  asked.length = 0;
+}
+
 const calls = new Map<string, Call>();
 
 export const api: Record<string, Call> = new Proxy({} as Record<string, Call>, {
@@ -15,6 +24,9 @@ export const api: Record<string, Call> = new Proxy({} as Record<string, Call>, {
     if (key in target) return target[key];
     if (!calls.has(key))
       calls.set(key, async (...args: unknown[]) => {
+        asked.push({ name: key, args });
+        const answer = answers[key];
+        if (answer) return answer(...args);
         if (key === "openExternal") {
           if (failing) {
             failing = false;
@@ -22,6 +34,7 @@ export const api: Record<string, Call> = new Proxy({} as Record<string, Call>, {
           }
           opened.push(String(args[0]));
         }
+        if (/^on[A-Z]/.test(key)) return () => undefined;
         return undefined;
       });
     return calls.get(key);

@@ -1,11 +1,11 @@
-import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Brush, FilePen, FilePlus2, FileSearch, Globe, Library, MessageCircleQuestion, Music, Search, SquareTerminal, Users, type LucideIcon } from "lucide-react";
 
 import type { ActivityRecord, AttachmentView } from "../protocol";
 import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifact";
 import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
-import { EngramFrames, FRAME_TOOLS } from "../ui/chat/engram/frames";
+import { FRAME_TOOLS } from "../ui/chat/engram/frame-tools";
 import { linkedIn, MadeDone, MadePending, shownInText } from "./made";
 import { AgentRuns } from "./crew";
 import { Contacts, Rooms } from "./collective";
@@ -21,6 +21,8 @@ import { t } from "./strings";
 import { allSteps } from "./steps";
 import { previewOfSent } from "./previews";
 import { LONG_DOCUMENT } from "./composer";
+
+const EngramFrames = lazy(() => import("../ui/chat/engram/frames").then((m) => ({ default: m.EngramFrames })));
 
 export function toolIcon(name: string): LucideIcon | undefined {
   if (name === "draw" || name.startsWith("drawing_")) return Brush;
@@ -199,7 +201,11 @@ export const AgentWork = memo(function AgentWork({ job, live, silent = false, te
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
       {(records ?? []).filter((r) => r.name.replace(/^.*__/, "") === "ask_user" && r.status !== "running").map((r) => <AskedCard key={r.id} step={r} />)}
-      <EngramFrames steps={whole} />
+      {whole.some((s) => FRAME_TOOLS.includes(s.name)) && (
+        <Suspense fallback={null}>
+          <EngramFrames steps={whole} />
+        </Suspense>
+      )}
       {runs.length > 0 && <AgentRuns job={job} live={live} records={runs} />}
       {pending.map((r) => (
         <MadePending key={r.id} job={job} record={r} />

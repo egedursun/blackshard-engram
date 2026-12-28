@@ -285,7 +285,7 @@ describe("who answers in this world and how it researches", () => {
     expect(bond.disabled).toBe(true);
     expect(bond.textContent).toContain("Kartı henüz yazılmadı");
     expect(dialog.querySelectorAll("[data-specters] [data-specter-art]")).toHaveLength(4);
-    expect(dialog.querySelectorAll('[data-specters] [data-specter-art] svg[role="img"]')).toHaveLength(3);
+    await waitFor(() => expect(dialog.querySelectorAll('[data-specters] [data-specter-art] svg[role="img"]')).toHaveLength(3));
     expect(within(dialog).getByRole("radio", { name: /Mentor/ }).textContent).toContain("İş ve kariyer");
     act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /Expert/ })));
     expect(r.$("[data-specter-while]")!.textContent).toContain("Expert seçiliyken");

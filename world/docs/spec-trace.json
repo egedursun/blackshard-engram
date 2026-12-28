@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:200",
+     "at": "src/panel/message-row.tsx:202",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -4261,7 +4261,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:240",
+     "at": "src/panel/message-row.tsx:242",
      "has": "robotsReported"
     }
    ],
@@ -7999,11 +7999,11 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:424",
+     "at": "src/ui/chat/media.tsx:425",
      "has": "data-file=\"image\""
     },
     {
-     "at": "src/ui/chat/media.tsx:618",
+     "at": "src/ui/chat/media.tsx:645",
      "has": "<div data-song data-attachment-card"
     },
     {
@@ -8775,7 +8775,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:69",
+     "at": "src/panel/message-row.tsx:71",
      "has": "function ErrorNote"
     }
    ],
@@ -24473,7 +24473,7 @@
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:62",
+     "at": "src/ui/chat/collective/talk-parts.tsx:65",
      "has": "export function ReceivedFiles("
     }
    ],
@@ -24531,7 +24531,7 @@
    "text": "The offer card shows spec, price, delivery time, validity and state; accepting asks first with price, deadline and the no-refund rule, and the buttons close once pressed.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/offers.tsx:186",
+     "at": "src/ui/chat/collective/offers.tsx:229",
      "has": "export function AcceptDialog("
     },
     {
@@ -24555,7 +24555,7 @@
    "text": "Mirrored engram replies can be rated like in BlackShard's chat.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/rating.tsx:103",
+     "at": "src/ui/chat/collective/rating.tsx:104",
      "has": "export function RatingPicker("
     }
    ],
@@ -24572,7 +24572,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:215",
+     "at": "src/ui/chat/collective/contact-frame.tsx:214",
      "has": "{owner && <BlockButton"
     }
    ],
@@ -24730,7 +24730,7 @@
    "text": "Custom Specter names come from the specters field of the conversations route, falling back to the id.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/shared.tsx:16",
+     "at": "src/ui/chat/collective/shared.tsx:18",
      "has": "export function specterNameOf("
     }
    ],

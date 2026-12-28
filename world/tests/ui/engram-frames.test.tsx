@@ -1,4 +1,4 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { seriousViolations } from "./axe";
@@ -37,6 +37,7 @@ async function opened(records: Record<string, unknown>[], lang: "tr" | "en" = "t
   r.push(snapshot());
   await act(() => r.c.select(1));
   await settle();
+  if (records.some((x) => x.status !== "error")) await waitFor(() => expect(r.$("[data-engram-frame]")).toBeTruthy());
   return r;
 }
 
@@ -62,11 +63,11 @@ describe("Collective search and inspection frames read like BlackShard's", () =>
   it("shows each person's Collective photo in the search and the inspection, and no photo for someone not found", async () => {
     const r = await opened([search, inspect]);
     const people = r.$$("[data-search-person]");
-    expect(people.map((p) => p.querySelector("[data-engram-photo] img")?.getAttribute("src"))).toEqual([`/api/collective-photos/${PEER}`, `/api/collective-photos/${OTHER}`, "/api/collective-photos/0011223344556677889900aabbccddee"]);
+    expect(people.map((p) => p.querySelector("img[data-engram-photo]")?.getAttribute("src"))).toEqual([`/api/collective-photos/${PEER}`, `/api/collective-photos/${OTHER}`, "/api/collective-photos/0011223344556677889900aabbccddee"]);
     const seen = r.$$("[data-inspect-person]");
-    expect(seen[0].querySelector("[data-engram-photo] img")!.getAttribute("src")).toBe(`/api/collective-photos/${PEER}`);
+    expect(seen[0].querySelector("img[data-engram-photo]")!.getAttribute("src")).toBe(`/api/collective-photos/${PEER}`);
     expect(seen[1].querySelector("[data-engram-photo]")).toBeNull();
-    act(() => fireEvent.error(people[0].querySelector("[data-engram-photo] img")!));
+    act(() => fireEvent.error(people[0].querySelector("img[data-engram-photo]")!));
     expect(people[0].querySelector("[data-engram-photo]")).toBeNull();
     expect(people[0].textContent).toContain("Elif Aksoy");
   });
