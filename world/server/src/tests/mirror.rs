@@ -867,6 +867,62 @@ async fn a_collective_photo_comes_through_blackshard_only_for_a_signed_in_world(
     assert_eq!(sc.fake.collective_calls().len(), before, "a stranger never reaches BlackShard");
 }
 
+async fn posted(sc: &Scene, path: &str, body: &str, cookie: Option<&str>) -> (u16, Value) {
+    let mut request = sc.w.http.post(sc.w.url(path)).header("content-type", "application/json").body(body.to_string());
+    if let Some(cookie) = cookie {
+        request = request.header("cookie", format!("engram_world={cookie}"));
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_collective_search_page_and_a_specters_card_come_through_blackshard_only_for_a_signed_in_world() {
+    let sc = scene(rules()).await;
+    let cookie = sc.cookie.clone();
+    let (status, page) = posted(
+        &sc,
+        "/api/collective-search",
+        r#"{"criteria":["şef İstanbul"],"rank":[{"text":"sıcak","weight":2}],"online":true,"page":1,"extra":"dropped"}"#,
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, 200, "{page}");
+    assert_eq!(page["page"], 2);
+    assert_eq!(page["people"][0]["name"], "Sayfa 2");
+    let sent = sc.fake.collective_calls().into_iter().rfind(|c| c.1 == "search").unwrap().2;
+    assert_eq!(
+        sent,
+        json!({ "criteria": ["şef İstanbul"], "rank": [{ "text": "sıcak", "weight": 2.0 }], "online": true, "page": 1 }),
+        "only the search's own fields reach BlackShard"
+    );
+    let peer = "a".repeat(32);
+    let (status, found) = posted(&sc, "/api/collective-inspect", &json!({ "ids": [peer] }).to_string(), Some(&cookie)).await;
+    assert_eq!(status, 200, "{found}");
+    assert_eq!(
+        found,
+        json!({ "people": [{ "id": peer, "found": true, "name": "Ayşe", "specters": [{ "id": "s1", "kind": "expert", "card": "## Kariyer\nŞef." }] }] })
+    );
+    let before = sc.fake.collective_calls().len();
+    for (path, body) in [
+        ("/api/collective-search", r#"{"criteria":[]}"#),
+        ("/api/collective-search", r#"{"criteria":["a"],"page":-1}"#),
+        ("/api/collective-search", "kırık"),
+        ("/api/collective-inspect", r#"{"ids":[]}"#),
+        ("/api/collective-inspect", r#"{"ids":["a/b"]}"#),
+    ] {
+        assert_eq!(posted(&sc, path, body, Some(&cookie)).await.0, 400, "{path} {body}");
+    }
+    assert_eq!(posted(&sc, "/api/collective-search", r#"{"criteria":["a"]}"#, None).await.0, 401);
+    assert_eq!(posted(&sc, "/api/collective-inspect", &json!({ "ids": [peer] }).to_string(), None).await.0, 401);
+    assert_eq!(
+        sc.fake.collective_calls().len(),
+        before,
+        "a malformed ask or a stranger never reaches BlackShard"
+    );
+}
+
 pub(super) fn watchful() -> Rules {
     Rules {
         collective_wait_s: 1,

@@ -134,7 +134,7 @@ describe("the screen around the panel (spec 9.1, 15, 16.4)", () => {
     expect(requestPermission).toHaveBeenCalledTimes(1);
   });
 
-  it("never edits a sent message in place or regenerates an answer; edit again only copies the text into the composer", async () => {
+  it("never edits a sent message in place and offers Regenerate only on the newest finished answer; edit again only copies the text into the composer", async () => {
     const r = await rig({
       messages: [
         msg({ message_id: 5, seq: 1, role: "person", text: "selam" }),

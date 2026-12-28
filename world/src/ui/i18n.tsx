@@ -19,6 +19,7 @@ const en = {
   },
   search: { clear: "Clear search" },
   loadError: {
+    section: "Couldn't load this section",
     hint: "This part couldn't be read just now. Trying again usually fixes it.",
     detail: "Technical detail",
     valueUnknown: "Couldn't load",
@@ -300,6 +301,7 @@ const tr: typeof en = {
   },
   search: { clear: "Aramayı temizle" },
   loadError: {
+    section: "Bu bölüm yüklenemedi",
     hint: "Bu bölüm şu an okunamadı. Yeniden denemek çoğu zaman yeter.",
     detail: "Teknik ayrıntı",
     valueUnknown: "Yüklenemedi",

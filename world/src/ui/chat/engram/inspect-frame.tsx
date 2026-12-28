@@ -6,7 +6,8 @@ import { cn } from "../../utils";
 import { Markdown } from "../markdown";
 import { CopyId, creditsText, describeSpecter, onTabKeys, PersonAvatar, PrestigeBadge, usePhoto, shortId, specterTitle, useEngramWords, useLive, type SearchPrestige } from "./shared";
 import { parseJson } from "../tool-results";
-import { personPhotoUrl } from "../collective/api";
+import { personPhotoUrl, useCollectiveApi } from "../collective/api";
+import { Delayed, PanelSkeleton } from "../../skeleton";
 import { SpecterArt, type SpecterKind } from "./specter-art";
 import type { FrameStep } from "./search-frame";
 
@@ -68,12 +69,31 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
   const W = useEngramWords();
   const I = W.collective.inspect;
   const price = usePrice();
+  const api = useCollectiveApi();
   const [reading, setReading] = useState(false);
-  const card = typeof specter.card === "string" ? specter.card : null;
+  const given = typeof specter.card === "string" ? specter.card : null;
+  const [card, setCard] = useState<string | null>(given);
+  const [loading, setLoading] = useState(false);
   const kind: SpecterKind = KINDS.has(specter.kind as SpecterKind) ? (specter.kind as SpecterKind) : "custom";
-  const parts = useMemo(() => specter.card_sections?.map((s) => s.title).filter(Boolean) ?? outline(card ?? ""), [specter.card_sections, card]);
-  const blank = specter.card_words !== undefined ? specter.card_words === 0 : (card ?? "").trim() === "";
+  const parts = useMemo(() => specter.card_sections?.map((s) => s.title).filter(Boolean) ?? outline(given ?? ""), [specter.card_sections, given]);
+  const blank = specter.card_words !== undefined ? specter.card_words === 0 : (given ?? "").trim() === "";
   const about = describeSpecter(W, specter.kind, specter.description);
+  const toggle = () => {
+    const next = !reading;
+    setReading(next);
+    if (!next || card !== null || loading) return;
+    setLoading(true);
+    api
+      .inspect([seed])
+      .then(
+        (r) => {
+          const person = r.people[0] as { specters?: { id?: string; card?: string | null }[] } | undefined;
+          setCard(person?.specters?.find((x) => x.id === specter.id)?.card ?? "");
+        },
+        () => setCard(""),
+      )
+      .finally(() => setLoading(false));
+  };
   return (
     <div data-specter-panel className={cn("rounded-xl ring-1 ring-inset transition-colors", "bg-background/40 ring-border/50")}>
       <div className="flex gap-3 p-2.5 max-sm:flex-col">
@@ -99,18 +119,24 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
             <span className="text-foreground/80">{I.knows}:</span> {parts.length > 0 ? parts.join(" · ") : "—"}
           </p>
         )}
-        {!blank && card !== null && (
-          <button type="button" aria-expanded={reading} onClick={() => setReading((r) => !r)} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring">
+        {!blank && (
+          <button type="button" aria-expanded={reading} onClick={toggle} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring">
             {reading ? I.hide : I.read}
             <ChevronDown className={cn("size-3.5 transition-transform", reading && "rotate-180")} />
           </button>
         )}
       </div>
-      {reading && card !== null && (
+      {reading && !blank && (
         <div className="border-t border-border/40 px-3 pt-2 pb-3">
           <p className="mb-2 text-[11.5px] leading-4 text-muted-foreground">{I.cardNote}</p>
           <div className="max-h-[26rem] overflow-y-auto pr-1 scrollbar-thin">
-            <Markdown text={card} className="text-[12.5px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[13.5px] [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-[13.5px] [&_h3]:text-foreground [&_h4]:mt-2 [&_h4]:mb-1 [&_h4]:text-[12.5px] [&_h4]:text-muted-foreground [&_li]:my-0.5 [&>*:first-child]:mt-0" />
+            {card === null ? (
+              <Delayed>
+                <PanelSkeleton lines={6} />
+              </Delayed>
+            ) : (
+              <Markdown text={card} className="text-[12.5px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[13.5px] [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-[13.5px] [&_h3]:text-foreground [&_h4]:mt-2 [&_h4]:mb-1 [&_h4]:text-[12.5px] [&_h4]:text-muted-foreground [&_li]:my-0.5 [&>*:first-child]:mt-0" />
+            )}
           </div>
         </div>
       )}

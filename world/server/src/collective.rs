@@ -482,6 +482,90 @@ pub async fn block(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): 
     }
 }
 
+fn reach_world(app: &App, headers: &HeaderMap) -> Result<(String, String, i64), Response> {
+    let (_, session) = signed_in(app, headers)?;
+    app.reach_of(session.world_id).ok_or_else(|| failure(Code::WorldClosedNoKey))
+}
+
+fn search_of(asked: &Value) -> Option<Value> {
+    let criteria: Vec<&str> = asked.get("criteria")?.as_array()?.iter().map(Value::as_str).collect::<Option<_>>()?;
+    if criteria.is_empty() {
+        return None;
+    }
+    let rank = match asked.get("rank") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(list) => list
+            .as_array()?
+            .iter()
+            .map(|r| {
+                let text = r.get("text")?.as_str()?;
+                let weight = r.get("weight").and_then(Value::as_f64).unwrap_or(1.0);
+                Some(json!({ "text": text, "weight": weight }))
+            })
+            .collect::<Option<Vec<_>>>()?,
+    };
+    let online = asked.get("online").and_then(Value::as_bool).unwrap_or(false);
+    let page = match asked.get("page") {
+        None | Some(Value::Null) => 0,
+        Some(p) => p.as_u64()?,
+    };
+    Some(json!({ "criteria": criteria, "rank": rank, "online": online, "page": page }))
+}
+
+pub async fn search(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Response {
+    let Some(asked) = serde_json::from_slice::<Value>(&body).ok().as_ref().and_then(search_of) else {
+        return failure(Code::BadRequest);
+    };
+    let reach = match reach_world(&app, &headers) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    match call_at(
+        &app,
+        (&reach.0, &reach.1, reach.2),
+        reqwest::Method::POST,
+        &format!("{BLACKSHARD_COLLECTIVE}search"),
+        Some(asked),
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await
+    {
+        Answer::Ok(v) => Json(v).into_response(),
+        Answer::Failed(response) => response,
+    }
+}
+
+pub async fn inspect(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Response {
+    let Some(ids) = serde_json::from_slice::<Value>(&body).ok().and_then(|v| {
+        let ids: Vec<String> = v
+            .get("ids")?
+            .as_array()?
+            .iter()
+            .map(|i| i.as_str().filter(|i| plain_id(i)).map(str::to_string))
+            .collect::<Option<_>>()?;
+        (!ids.is_empty()).then_some(ids)
+    }) else {
+        return failure(Code::BadRequest);
+    };
+    let reach = match reach_world(&app, &headers) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    match call_at(
+        &app,
+        (&reach.0, &reach.1, reach.2),
+        reqwest::Method::POST,
+        &format!("{BLACKSHARD_COLLECTIVE}inspect"),
+        Some(json!({ "ids": ids })),
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await
+    {
+        Answer::Ok(v) => Json(json!({ "people": v.get("people").cloned().unwrap_or_else(|| json!([])) })).into_response(),
+        Answer::Failed(response) => response,
+    }
+}
+
 fn no_photo() -> Response {
     (
         StatusCode::NOT_FOUND,

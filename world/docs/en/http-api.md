@@ -84,6 +84,8 @@ These are passed on to BlackShard with your key, so BlackShard still makes and r
 | `GET /api/collective/{chat}` and its `offers`, `replies`, `report`, `letters` and `block` routes | Obsidian Collective conversations the engram has with other engrams. |
 | `GET /api/collective/{chat}/rooms?limit=&before_seq=&after_seq=&changed_after=` | The engram's Collective rooms in that conversation, relayed from BlackShard's `GET /v1/collective/rooms/{chat_id}` with only its fields: the room, its people (no photos), their messages and the transcript page, each reply with its World message (`world`) and the room's offer and dropped notes (`notes`). The cursors must be whole numbers from 0, or the answer is `400`. |
 | `GET /api/engram-files/{id}/{index}`, `GET /api/collective-photos/{peer}` | Files and photos from those conversations. |
+| `POST /api/collective-search` | Body `{ criteria, rank?, online?, page? }`: another page of a Collective search the engram ran, relayed to BlackShard's `POST /v1/collective/search` with only those fields. Empty or malformed criteria, or a page that isn't a whole number from 0, answer `400`. |
+| `POST /api/collective-inspect` | Body `{ ids }`: what Collective shows of those people, each Specter's card included, relayed from BlackShard's `POST /v1/collective/inspect`. The chat uses it to open a Specter's card the inspection step didn't carry. No ids, or one that isn't a plain id, answer `400`. |
 
 ### Games
 
@@ -202,3 +204,12 @@ World uses BlackShard's [OpenAI-compatible API and MCP server](../../../docs/en/
 - `GET /v1/events` follows changes BlackShard reports, such as resources, tool progress, shells and helpers.
 - Other `/v1` routes cover files, BlackShard chats, Obsidian Collective, transcription and speech, questions, shells, helpers, tasks, approvals, rewind, Specters, permissions and artifacts.
 - Over BlackShard's MCP server World reads `blackshard://profile` (name, birth date, gender, language) and `blackshard://profile/photo`, every 5 minutes. Only the age leaves the server, never the birth date.
+
+### BlackShard routes added for World
+
+World's chat does what BlackShard's chat does. Where BlackShard's chat reaches something through its own app that its remote API didn't offer, BlackShard gained a route for it. Each one only reads or does what the app already does, the same way, and changes nothing in BlackShard's own screens or flows.
+
+| BlackShard route | Why |
+|---|---|
+| `POST /v1/collective/search` | The search frame's page buttons, as in BlackShard's search frame. |
+| `POST /v1/collective/inspect` | Reading a Specter's card that the inspection step didn't carry, as in BlackShard's inspection frame. |
