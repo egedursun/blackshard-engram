@@ -24,5 +24,5 @@ pub const DRAW_RETRY_PLIES: u32 = 10;
 pub const GO_SIZE: u8 = 19;
 pub const GO_SIZES: [u8; 3] = [9, 13, 19];
 pub const GO_KOMI_HALVES: u32 = 15;
-pub const GO_ESTIMATE_PLAYOUTS: u32 = 48;
-pub const GO_ESTIMATE_DEAD_SHARE: f64 = 0.6;
+pub const GO_ESTIMATE_PLAYOUTS: u32 = 64;
+pub const GO_ESTIMATE_DEAD_SHARE: f64 = 0.5;

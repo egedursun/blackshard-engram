@@ -184,7 +184,7 @@ export function GoBoard({
     lines.push(<line key={`h${i}`} x1={1} y1={i + 1} x2={size} y2={i + 1} strokeWidth={edge ? 0.07 : 0.04} />);
     lines.push(<line key={`v${i}`} x1={i + 1} y1={1} x2={i + 1} y2={size} strokeWidth={edge ? 0.07 : 0.04} />);
   }
-  const small = size >= 19 ? 0.34 : size >= 13 ? 0.36 : 0.4;
+  const small = size >= 19 ? 0.36 : size >= 13 ? 0.32 : 0.28;
   return (
     <div className="space-y-2">
       <div
@@ -221,22 +221,22 @@ export function GoBoard({
           </g>
           <g className="fill-board-frame/75 font-semibold" fontSize={small} textAnchor="middle" dominantBaseline="central">
             {Array.from({ length: size }, (_, c) => (
-              <text key={`t${c}`} x={c + 1} y={0.45}>
+              <text key={`t${c}`} x={c + 1} y={0.36}>
                 {GO_LETTERS[c]}
               </text>
             ))}
             {Array.from({ length: size }, (_, c) => (
-              <text key={`b${c}`} x={c + 1} y={size + 0.55}>
+              <text key={`b${c}`} x={c + 1} y={size + 0.64}>
                 {GO_LETTERS[c]}
               </text>
             ))}
             {Array.from({ length: size }, (_, r) => (
-              <text key={`l${r}`} x={0.42} y={size - r}>
+              <text key={`l${r}`} x={0.34} y={size - r}>
                 {r + 1}
               </text>
             ))}
             {Array.from({ length: size }, (_, r) => (
-              <text key={`r${r}`} x={size + 0.58} y={size - r}>
+              <text key={`r${r}`} x={size + 0.66} y={size - r}>
                 {r + 1}
               </text>
             ))}
