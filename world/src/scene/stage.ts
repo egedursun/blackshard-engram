@@ -27,7 +27,26 @@ export type Stage = {
   aspect(): number;
   frameWidth(target: THREE.Vector3, width: number): void;
   frame(target: THREE.Vector3, viewHeight: number, direction?: THREE.Vector3, distance?: number): void;
+  restored(fn: () => void): () => void;
 };
+
+export type Lit = { environment: THREE.Texture | null };
+
+export function keepThroughLoss(canvas: EventTarget, scene: Lit, environment: () => THREE.Texture, shadows: { needsUpdate: boolean }): (fn: () => void) => () => void {
+  const after = new Set<() => void>();
+  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => {
+    const old = scene.environment;
+    scene.environment = environment();
+    old?.dispose();
+    shadows.needsUpdate = true;
+    for (const fn of [...after]) fn();
+  });
+  return (fn) => {
+    after.add(fn);
+    return () => after.delete(fn);
+  };
+}
 
 export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY): Stage {
   const preset = QUALITY_PRESETS[quality];
@@ -44,8 +63,14 @@ export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const environment = () => {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const made = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    return made;
+  };
+  scene.environment = environment();
+  const restored = keepThroughLoss(canvas, scene, environment, renderer.shadowMap);
   scene.environmentIntensity = LIGHTS.environment;
 
   const cx = room.x + room.w / 2;
@@ -147,6 +172,7 @@ export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY
     resize,
     aspect,
     frame,
+    restored,
     frameWidth(target: THREE.Vector3, width: number) {
       frame(target, width / aspect());
     },

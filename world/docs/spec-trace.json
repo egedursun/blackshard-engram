@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:651",
+     "at": "src/main.ts:652",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:651",
+     "at": "src/main.ts:652",
      "has": "if (live && world) {"
     },
     {
@@ -1542,7 +1542,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1086",
+     "at": "desktop/src/shell.rs:1088",
      "has": "pub fn on_event"
     },
     {
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1086",
+     "at": "desktop/src/shell.rs:1088",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1130",
+     "at": "desktop/src/shell.rs:1140",
      "has": "pub fn stop"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:651",
+     "at": "src/main.ts:652",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:743",
+     "at": "src/main.ts:744",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:651",
+     "at": "src/main.ts:652",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:653",
+     "at": "src/main.ts:654",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13197,7 +13197,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:772",
+     "at": "src/main.ts:773",
      "has": "if (controls.follow) {"
     },
     {
@@ -13205,7 +13205,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:670",
+     "at": "src/main.ts:671",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13533,7 +13533,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:812",
+     "at": "src/main.ts:813",
      "has": "const hook"
     }
    ],
@@ -14344,7 +14344,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:657",
+     "at": "src/main.ts:658",
      "has": "building.update("
     }
    ],
@@ -14543,7 +14543,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:616",
+     "at": "src/main.ts:617",
      "has": "const live"
     },
     {
@@ -14551,7 +14551,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:662",
+     "at": "src/main.ts:663",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17505,7 +17505,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:670",
+     "at": "src/main.ts:671",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17896,7 +17896,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:651",
+     "at": "src/main.ts:652",
      "has": "if (live && world) {"
     }
    ],
@@ -17949,7 +17949,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1086",
+     "at": "desktop/src/shell.rs:1088",
      "has": "pub fn on_event"
     }
    ],
@@ -18390,7 +18390,7 @@
      "has": "export function lightOf"
     },
     {
-     "at": "src/scene/stage.ts:167",
+     "at": "src/scene/stage.ts:193",
      "has": "export function applyLight"
     },
     {
