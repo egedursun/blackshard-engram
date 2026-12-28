@@ -6,7 +6,7 @@ use tokio::sync::Notify;
 use super::body::{paced, scene, Scene};
 use crate::testkit::{eventually, FakeTool, Turn};
 
-async fn call(sc: &Scene, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
+pub(super) async fn call(sc: &Scene, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
     let mut request =
         sc.w.http
             .request(method, sc.w.url(path))
@@ -20,15 +20,15 @@ async fn call(sc: &Scene, method: reqwest::Method, path: &str, body: Option<Valu
     (answer.status().as_u16(), answer.json().await.unwrap_or(Value::Null))
 }
 
-async fn post(sc: &Scene, path: &str, body: Value) -> (u16, Value) {
+pub(super) async fn post(sc: &Scene, path: &str, body: Value) -> (u16, Value) {
     call(sc, reqwest::Method::POST, path, Some(body)).await
 }
 
-async fn pane(sc: &Scene) -> Value {
+pub(super) async fn pane(sc: &Scene) -> Value {
     call(sc, reqwest::Method::GET, "/api/game", None).await.1
 }
 
-async fn calm(sc: &Scene) {
+pub(super) async fn calm(sc: &Scene) {
     let (status, answer) = call(
         sc,
         reqwest::Method::PATCH,
@@ -39,18 +39,18 @@ async fn calm(sc: &Scene) {
     assert_eq!(status, 200, "{answer}");
 }
 
-fn games_asked(sc: &Scene) -> Vec<(Value, Value)> {
+pub(super) fn games_asked(sc: &Scene) -> Vec<(Value, Value)> {
     sc.fake.asked("game")
 }
 
-fn prompt(body: &Value) -> String {
+pub(super) fn prompt(body: &Value) -> String {
     body["messages"].as_array().unwrap().last().unwrap()["content"]
         .as_str()
         .unwrap_or_default()
         .to_string()
 }
 
-fn mover(text: &str) -> FakeTool {
+pub(super) fn mover(text: &str) -> FakeTool {
     FakeTool {
         name: crate::minigames::TOOL.into(),
         input: json!({ "action": "move", "move": text }),
@@ -58,7 +58,7 @@ fn mover(text: &str) -> FakeTool {
     }
 }
 
-async fn open() -> Scene {
+pub(super) async fn open() -> Scene {
     let sc = scene(paced(10)).await;
     calm(&sc).await;
     sc

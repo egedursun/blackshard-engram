@@ -9,6 +9,7 @@ import type { DrawOffer } from "./DrawOffer";
 import type { GameKind } from "./GameKind";
 import type { GameOptions } from "./GameOptions";
 import type { GameStatus } from "./GameStatus";
+import type { GoView } from "./GoView";
 import type { Level } from "./Level";
 import type { LevelFrom } from "./LevelFrom";
 import type { Outcome } from "./Outcome";
@@ -18,4 +19,4 @@ import type { PoolView } from "./PoolView";
 import type { Score } from "./Score";
 import type { TavlaView } from "./TavlaView";
 
-export type GameView = { game_id: number, kind: GameKind, status: GameStatus, owner_color: Color, started_by: Player, turn: Player | null, thinking: boolean, stalled: boolean, draw: DrawOffer | null, declined: Player | null, can_offer_draw: boolean, level: Level | null, level_from: LevelFrom | null, pause: Pause | null, outcome: Outcome | null, options: GameOptions, score: Score, chess: ChessView | null, dama: DamaView | null, tavla: TavlaView | null, darts: DartsView | null, archery: ArcheryView | null, bowling: BowlingView | null, pool: PoolView | null, created_at: number, };
+export type GameView = { game_id: number, kind: GameKind, status: GameStatus, owner_color: Color, started_by: Player, turn: Player | null, thinking: boolean, stalled: boolean, draw: DrawOffer | null, declined: Player | null, can_offer_draw: boolean, level: Level | null, level_from: LevelFrom | null, pause: Pause | null, outcome: Outcome | null, options: GameOptions, score: Score, chess: ChessView | null, dama: DamaView | null, tavla: TavlaView | null, go: GoView | null, darts: DartsView | null, archery: ArcheryView | null, bowling: BowlingView | null, pool: PoolView | null, created_at: number, };

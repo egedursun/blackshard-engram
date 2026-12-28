@@ -63,7 +63,7 @@ impl Level {
 }
 
 pub fn leveled(kind: GameKind) -> bool {
-    matches!(kind, GameKind::Chess | GameKind::Dama | GameKind::Tavla)
+    matches!(kind, GameKind::Chess | GameKind::Dama | GameKind::Tavla | GameKind::Go)
 }
 
 pub fn earlier(conn: &Connection, world: i64, kind: GameKind, before: i64) -> Sql<Option<Level>> {
