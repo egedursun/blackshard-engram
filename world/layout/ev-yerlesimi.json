@@ -10164,6 +10164,174 @@
     41.48
    ],
    "id": "studio_table_1"
+  },
+  {
+   "item": "mop_dock",
+   "room": "koridor",
+   "box": [
+    51.14,
+    11.54,
+    51.7,
+    12
+   ],
+   "stand": [
+    51.42,
+    11.16
+   ],
+   "look": [
+    51.42,
+    11.77
+   ],
+   "name": "paspas robotu yuvası",
+   "pose": [
+    51.42,
+    11.77
+   ],
+   "pose_look": [
+    51.42,
+    11.16
+   ],
+   "id": "mop_dock_1"
+  },
+  {
+   "item": "mop_dock",
+   "room": "koridor",
+   "box": [
+    12.6,
+    20.7,
+    13.06,
+    21.26
+   ],
+   "stand": [
+    12.22,
+    20.98
+   ],
+   "look": [
+    12.83,
+    20.98
+   ],
+   "name": "paspas robotu yuvası",
+   "pose": [
+    12.83,
+    20.98
+   ],
+   "pose_look": [
+    12.22,
+    20.98
+   ],
+   "id": "mop_dock_2"
+  },
+  {
+   "item": "mop_dock",
+   "room": "koridor",
+   "box": [
+    30.42,
+    20.5,
+    30.88,
+    21.06
+   ],
+   "stand": [
+    30.04,
+    20.78
+   ],
+   "look": [
+    30.65,
+    20.78
+   ],
+   "name": "paspas robotu yuvası",
+   "pose": [
+    30.65,
+    20.78
+   ],
+   "pose_look": [
+    30.04,
+    20.78
+   ],
+   "id": "mop_dock_3"
+  },
+  {
+   "item": "mop_dock",
+   "room": "koridor",
+   "box": [
+    54.68,
+    31.48,
+    55.24,
+    31.94
+   ],
+   "stand": [
+    54.96,
+    32.32
+   ],
+   "look": [
+    54.96,
+    31.71
+   ],
+   "name": "paspas robotu yuvası",
+   "pose": [
+    54.96,
+    31.71
+   ],
+   "pose_look": [
+    54.96,
+    32.32
+   ],
+   "id": "mop_dock_4"
+  },
+  {
+   "item": "mop_dock",
+   "room": "koridor",
+   "box": [
+    51.4,
+    46.64,
+    51.96,
+    47.1
+   ],
+   "stand": [
+    51.68,
+    47.48
+   ],
+   "look": [
+    51.68,
+    46.87
+   ],
+   "name": "paspas robotu yuvası",
+   "pose": [
+    51.68,
+    46.87
+   ],
+   "pose_look": [
+    51.68,
+    47.48
+   ],
+   "id": "mop_dock_5"
+  },
+  {
+   "item": "mop_dock",
+   "room": "koridor",
+   "box": [
+    18.1,
+    49.02,
+    18.66,
+    49.48
+   ],
+   "stand": [
+    18.38,
+    48.64
+   ],
+   "look": [
+    18.38,
+    49.25
+   ],
+   "name": "paspas robotu yuvası",
+   "pose": [
+    18.38,
+    49.25
+   ],
+   "pose_look": [
+    18.38,
+    48.64
+   ],
+   "id": "mop_dock_6"
   }
  ],
  "obstacles": [

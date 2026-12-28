@@ -685,6 +685,42 @@ pub struct RobotState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
+pub enum MopLegKind {
+    Undock,
+    Travel,
+    Scan,
+    Mop,
+    Aside,
+    Wait,
+    Dock,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct MopLeg {
+    pub kind: MopLegKind,
+    pub path: Vec<Point>,
+    pub start: i64,
+    pub duration_ms: i64,
+    pub room: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct MopView {
+    pub index: usize,
+    pub dock: String,
+    pub ready_at: i64,
+    pub legs: Vec<MopLeg>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct MopsView {
+    pub robots: Vec<MopView>,
+    pub frozen_at: Option<i64>,
+    pub quiet: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum CapsuleColor {
     Blue,
     Green,
@@ -802,6 +838,9 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub hobby: Option<HobbyView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mops: Option<MopsView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1131,6 +1170,7 @@ pub enum ServerEvent {
     Hobby(HobbyView),
     Sent(SentView),
     Chores(ChoresView),
+    Mops(MopsView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

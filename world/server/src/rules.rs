@@ -15,6 +15,7 @@ pub mod hobby;
 pub mod karaoke;
 pub mod meals;
 pub mod minigames;
+pub mod mops;
 pub mod music;
 pub mod pool;
 pub mod snacks;
