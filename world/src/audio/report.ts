@@ -22,7 +22,8 @@ export function reportAudio(engine: Pick<AudioEngine, "observe" | "report">, sen
     sent = sent.filter((t) => at - t < REPORT.quietMs);
     const changed = sig !== last;
     const due = (cause === "gesture" && at - lastAt >= REPORT.quietMs) || report.cause === "level";
-    if (!(changed || due) || sent.length >= REPORT.burst) return;
+    const must = cause === "rebuild";
+    if (!must && (!(changed || due) || sent.length >= REPORT.burst)) return;
     last = sig;
     lastAt = at;
     if (report.cause === "level") levelAt = at;
