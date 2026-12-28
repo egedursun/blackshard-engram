@@ -30,7 +30,10 @@ export const STAGED_RULES: readonly (readonly [activity: string, item: string])[
   ["archery_game", "bow_rack"],
 ];
 
-export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [["music", "record_shelf"]];
+export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [
+  ["music", "record_shelf"],
+  ["wardrobe", "changing_cabin"],
+];
 
 export const ASKED_RULES: readonly (readonly [activity: string, item: string])[] = [["nap", NAP_SEATS[0]]];
 

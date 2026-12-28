@@ -77,5 +77,6 @@ pub mod tv;
 pub mod vault;
 pub mod waiting;
 pub mod wake;
+pub mod swimwear;
 pub mod wardrobe;
 pub mod worlds;

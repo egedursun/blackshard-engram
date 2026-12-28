@@ -77,6 +77,7 @@ const leisure: [string, string][] = [
   ["jacuzzi", "jacuzzi"],
   ["massage", "massage_table"],
   ["massage.chair", "massage_chair"],
+  ["wardrobe.cabin", "changing_cabin"],
   ["planter", "planter"],
   ["nap.sofa", "sofa"],
   ["nap.armchair", "armchair"],

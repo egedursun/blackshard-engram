@@ -654,6 +654,9 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if name == MUSIC {
         return crate::rules::music::SPOTS.iter().flat_map(|kind| copies(kind)).collect();
     }
+    if name == WARDROBE {
+        return [WARDROBE, crate::rules::spa::CABIN].iter().flat_map(|kind| copies(kind)).collect();
+    }
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
     }
@@ -674,6 +677,8 @@ pub fn default_spots(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     let all = spots_of(name, variant);
     if crate::cooking::is_meal(name) {
         all.into_iter().filter(|c| !crate::cooking::at_studio(c)).collect()
+    } else if name == WARDROBE {
+        all.into_iter().filter(|c| c.item != crate::rules::spa::CABIN).collect()
     } else {
         all
     }
@@ -733,12 +738,15 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
             return id.to_string();
         }
     }
+    if name == WARDROBE && copy.is_some_and(|c| c.item == crate::rules::spa::CABIN) {
+        return crate::rules::spa::CABIN_MOVE.to_string();
+    }
     anim_of(name, variant)
 }
 
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
-        Some(c) if name == MUSIC => Some(c.item.as_str()),
+        Some(c) if name == MUSIC || name == WARDROBE => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         _ => item_of(name, variant),
     }

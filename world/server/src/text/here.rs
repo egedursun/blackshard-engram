@@ -67,7 +67,7 @@ pub const ROOMS: [Room; 26] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 134] = [
+pub const ITEMS: [(&str, &str, &str); 135] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -189,6 +189,7 @@ pub const ITEMS: [(&str, &str, &str); 134] = [
     ("jacuzzi", "jakuzi", "jacuzzi"),
     ("massage_table", "masaj masası", "massage table"),
     ("massage_chair", "masaj koltuğu", "massage chair"),
+    ("changing_cabin", "soyunma kabini", "changing cabin"),
     ("battery_bank", "akü bankası", "battery bank"),
     ("dance_mark", "dans işareti", "dance mark"),
     ("ballet_barre", "bale barı", "ballet barre"),
@@ -204,7 +205,7 @@ pub const ITEMS: [(&str, &str, &str); 134] = [
     ("studio_table", "atölye yemek masası", "studio dining table"),
 ];
 
-pub const DOING: [(&str, &str, &str); 128] = [
+pub const DOING: [(&str, &str, &str); 130] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -254,6 +255,16 @@ pub const DOING: [(&str, &str, &str); 128] = [
         crate::rules::wardrobe::RESTYLING,
         "dolabın başında görünüşümü değiştiriyorum",
         "I am changing how I look at the wardrobe",
+    ),
+    (
+        crate::rules::spa::DRESSING_CABIN,
+        "soyunma kabininde giyiniyorum",
+        "I am getting dressed in the changing cabin",
+    ),
+    (
+        crate::rules::spa::RESTYLING_CABIN,
+        "soyunma kabininde görünüşümü değiştiriyorum",
+        "I am changing how I look in the changing cabin",
     ),
     ("mirror", "aynada kendime bakıyorum", "I am looking at myself in the mirror"),
     ("aquarium", "akvaryumdaki balıkları besliyorum", "I am feeding the fish in the aquarium"),

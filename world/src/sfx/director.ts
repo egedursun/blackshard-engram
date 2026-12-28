@@ -521,7 +521,7 @@ export class SfxDirector {
 
   private hitsOf(s: Spot, move: string, phase: When, cycle: number, fx: ItemFx): Hit[] {
     const ahead = aheadHits(move, phase) ?? [];
-    const dressing = move === "wardrobe" && phase === "loop" ? dressingHits(fx, cycle) : [];
+    const dressing = (move === "wardrobe" || move === "wardrobe.cabin") && phase === "loop" ? dressingHits(fx, cycle) : [];
     return phase === "loop" ? [...hitsFor(s, move, cycle), ...ahead, ...dressing] : ahead;
   }
 

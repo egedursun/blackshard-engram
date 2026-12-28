@@ -117,6 +117,7 @@ pub enum LifeWrite {
     Worked { chore: &'static str, ms: u64 },
     Errand(Box<super::chores::ErrandRow>),
     Look(Box<crate::wardrobe::Look>),
+    Dry(Option<Box<crate::wardrobe::Look>>),
     Work(Box<crate::hobby::Work>),
     Garden(Box<crate::greenhouse::Garden>),
     Drunk(crate::drunk::Drunk),
@@ -176,6 +177,7 @@ pub struct Life {
     pub listeners: Vec<(String, Partner)>,
     pub bearded: bool,
     pub look: Option<crate::wardrobe::Look>,
+    pub dry: Option<crate::wardrobe::Look>,
     pub opponent: Option<String>,
     pub partner: Option<Partner>,
     pub seen: bool,
@@ -1360,6 +1362,11 @@ impl Stage {
     }
 
     fn life_start(&mut self, mut act: Act, now: i64, hold: bool, out: &mut Out) {
+        if let Some(change) = self.spa_change(&act, now, out) {
+            self.life.queue.push_front(act);
+            act = change;
+        }
+        self.keep_dry(&act, out);
         if act.kind.name == KARAOKE && self.sung_of(&act).is_none() {
             return;
         }
@@ -1639,6 +1646,10 @@ impl Stage {
             for b in &d.beats[d.put.min(d.beats.len())..] {
                 out.life.push(LifeWrite::Look(Box::new(b.look.clone())));
             }
+            if self.life.dry.is_some() && !crate::swimwear::wearing(&d.look) {
+                self.life.dry = None;
+                out.life.push(LifeWrite::Dry(None));
+            }
         }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
@@ -1888,6 +1899,59 @@ impl Stage {
         };
         let list = crate::tv::program_ids(Some(channel));
         (!list.is_empty()).then(|| list[self.life.rng.below(list.len())])
+    }
+
+    fn keep_dry(&mut self, act: &Act, out: &mut Out) {
+        let (Some(look), Some(d)) = (self.life.look.as_ref(), act.wear.as_ref()) else { return };
+        if act.kind.name == life::WARDROBE && !crate::swimwear::wearing(look) && crate::swimwear::wearing(&d.look) {
+            self.life.dry = Some(look.clone());
+            out.life.push(LifeWrite::Dry(Some(Box::new(look.clone()))));
+        }
+    }
+
+    fn change_act(&mut self, from: &crate::wardrobe::Look, to: &crate::wardrobe::Look, like: Option<&Act>, now: i64, out: &mut Out) -> Option<Act> {
+        let kind = life::kind(life::WARDROBE)?;
+        let mut act = self.new_act(kind, None, None, now);
+        match like {
+            Some(l) => {
+                act.engine = l.engine;
+                act.by_job = l.by_job.clone();
+                act.source = l.source;
+                act.after = l.after;
+            }
+            None => act.engine = true,
+        }
+        let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
+        choose_place(&mut act, Some(spa::CABIN), here);
+        act.copy?;
+        self.choose_look(&mut act, Some(&crate::wardrobe::dressing(from, to)));
+        out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
+        out.events.push(ServerEvent::ActivityState(self.act_view(&act, LifeStatus::Planned, now, None)));
+        Some(act)
+    }
+
+    fn spa_change(&mut self, act: &Act, now: i64, out: &mut Out) -> Option<Act> {
+        let look = self.life.look.clone()?;
+        let wet = crate::swimwear::wearing(&look);
+        if spa::in_water(act.kind.name) && !wet {
+            let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
+            let next = crate::swimwear::into_swimwear(&look, &mut |n| rng.below(n))?;
+            return self.change_act(&look, &next, Some(act), now, out);
+        }
+        if wet && act.kind.name != life::WARDROBE && !spa::is_kind(act.kind.name) {
+            let back = crate::swimwear::dry_or_default(self.life.dry.as_ref(), &look);
+            return self.change_act(&look, &back, Some(act), now, out);
+        }
+        None
+    }
+
+    fn dry_off(&mut self, now: i64, out: &mut Out) -> Option<Act> {
+        let look = self.life.look.clone()?;
+        if !crate::swimwear::wearing(&look) || self.life.running.is_some() || !self.life.queue.is_empty() {
+            return None;
+        }
+        let back = crate::swimwear::dry_or_default(self.life.dry.as_ref(), &look);
+        self.change_act(&look, &back, None, now, out)
     }
 
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
@@ -2229,6 +2293,10 @@ impl Stage {
         }
         if let Some(need) = self.forced_need(now) {
             self.start_forced(need, now, hold, out);
+            return;
+        }
+        if let Some(back) = self.dry_off(now, out) {
+            self.life_start(back, now, hold, out);
             return;
         }
         if !self.life.settings.leisure {
