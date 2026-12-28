@@ -621,17 +621,19 @@ impl App {
             return;
         }
         let (settings, stored, drinks, drunk, shelf, worked, watched, works, garden) = {
-            let db = self.db();
-            let garden = crate::greenhouse::load(&db, world, self.chores_now()).unwrap_or_default();
-            let shelf = crate::books::load(&db, world).unwrap_or_default();
-            let watched = crate::cinema::load(&db, world).unwrap_or_default();
-            let works = crate::hobby::load(&db, world).unwrap_or_default();
-            let worked = crate::chores::load(&db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
+            let lock = self.db();
+            let tx = lock.unchecked_transaction().ok();
+            let db: &Connection = tx.as_deref().unwrap_or(&lock);
+            let garden = crate::greenhouse::load(db, world, self.chores_now()).unwrap_or_default();
+            let shelf = crate::books::load(db, world).unwrap_or_default();
+            let watched = crate::cinema::load(db, world).unwrap_or_default();
+            let works = crate::hobby::load(db, world).unwrap_or_default();
+            let worked = crate::chores::load(db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
-            let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
-            let drunk = crate::drunk::Drunk::stored(&db, world).ok().flatten();
-            let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
-            let rows = activity::load_needs(&db, world).unwrap_or_default();
+            let drinks = activity::drinks(db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
+            let drunk = crate::drunk::Drunk::stored(db, world).ok().flatten();
+            let settings = life_settings(db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
+            let rows = activity::load_needs(db, world).unwrap_or_default();
             let stored = (rows.len() == COUNT).then(|| {
                 let mut values = [0.0; COUNT];
                 let mut at = 0;
@@ -643,6 +645,9 @@ impl App {
                 }
                 Needs { values, at }
             });
+            if let Some(tx) = tx {
+                self.kept("life_load", tx.commit());
+            }
             (settings, stored, drinks, drunk, shelf, worked, watched, works, garden)
         };
         let ids = Arc::clone(&self.life_ids);
