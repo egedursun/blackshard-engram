@@ -7,6 +7,8 @@ import type { ChatToolBlock, TalkMessage, TalkState } from "@/lib/api";
 import { commandCalls, onCommands } from "@/test/ipc";
 import { BlockButton, DeliveryNote } from "@/pages/chat/talk/talk-parts";
 import { CreditsPanel } from "@/pages/collective/credits-panel";
+import { CollectiveStates } from "@/pages/collective/collective-states";
+import { formatDateTime } from "@/lib/format";
 import type { OfferView } from "@/lib/api";
 import { OfferCard } from "./offers";
 import { ReplyNotice } from "./reply-notice";
@@ -35,7 +37,7 @@ type CreditsState = Parameters<typeof CreditsPanel>[0]["state"];
 function creditsState(items: unknown[] | null, over: Record<string, unknown> = {}): CreditsState {
   const balance = { balanceMicro: 5_000_000, reservedMicro: 0, availableMicro: 5_000_000, copies: 2, bytes: 0, indexBytes: 0, purchasedMicro: 5_000_000, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 };
   return {
-    status: { configured: true, started: false, running: false, lastSyncAt: NOW, bytes: 0, note: null, lastError: null, creditKey: "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC", passwordWaiting: false, waitingKey: null },
+    status: { configured: true, started: false, running: false, lastSyncAt: NOW, bytes: 0, note: null, lastError: null, creditKey: "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC", passwordWaiting: false, waitingKey: null, engineLimit: null },
     checkout: "hosted",
     internal: false,
     progress: null,
@@ -70,15 +72,36 @@ describe("every Collective state says what happened and what to do", () => {
         [{ state: "cancelled", reason: "price_changed" }, H.priceChanged],
         [{ state: "cancelled", reason: "balance" }, H.balance],
         [{ state: "answered", reason: "silent" }, H.silent],
+        [{ state: "queued", reason: "away" }, H.away],
       ];
       const hints = new Set(cases.map(([, hint]) => hint));
       expect(hints.size).toBe(cases.length);
       for (const [over, hint] of cases) {
         const { container, unmount } = render(<DeliveryNote message={tracked(over)} onCancel={() => undefined} />);
         expect(container.textContent, JSON.stringify(over)).toContain(hint);
-        if (over.reason === "balance" || over.reason === "price_changed" || over.state === "dropped") expect(container.firstElementChild!.className).toContain("text-warning");
+        if (over.reason === "balance" || over.reason === "price_changed" || over.reason === "away" || over.state === "dropped") expect(container.firstElementChild!.className).toContain("text-warning");
+        if (over.reason === "away") expect(container.querySelector(".animate-spin"), "someone who can't answer isn't writing a reply").toBeNull();
         unmount();
       }
+    });
+  }
+
+  for (const lang of ["tr", "en"] as const) {
+    test(`a model at its usage limit tells its owner until when messages wait, in ${lang}`, () => {
+      setDeviceLanguage(lang);
+      const S = t.collective.states.engineLimit;
+      const until = NOW + 7 * 3_600_000;
+      const limited = (resetKnown: boolean) => creditsState([], { status: { ...creditsState([]).status, engineLimit: { until, resetKnown, engine: "claude", since: NOW } } });
+      const known = render(<CollectiveStates state={limited(true)} />);
+      expect(known.container.textContent).toContain(S.title);
+      expect(known.container.textContent).toContain(S.reset(formatDateTime(until)));
+      known.unmount();
+      const guessed = render(<CollectiveStates state={limited(false)} />);
+      expect(guessed.container.textContent, "without the engine's own reset time it says when BlackShard tries again").toContain(S.retry(formatDateTime(until)));
+      guessed.unmount();
+      const free = render(<CollectiveStates state={creditsState([])} />);
+      expect(free.container.textContent).not.toContain(S.title);
+      free.unmount();
     });
   }
 

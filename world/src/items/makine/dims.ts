@@ -82,7 +82,7 @@ export const MAINTENANCE: Record<string, { item: string }> = {
 
 export const GAUGE_RANGE = {
   water: [60, 100] as [number, number],
-  oxygen: [20.5, 21.3] as [number, number],
+  oxygen: [85, 100] as [number, number],
   solar: [0, 14] as [number, number],
   draw: [0, 8] as [number, number],
 };

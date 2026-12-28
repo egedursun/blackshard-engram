@@ -25,6 +25,12 @@ pub struct StationRules {
     pub oxygen_mid: f64,
     pub oxygen_swing: f64,
     pub idle_kw: f64,
+    pub scrubber_chore: &'static str,
+    pub tank_chore: &'static str,
+    pub power_chore: &'static str,
+    pub oxygen_loss: [f64; 4],
+    pub water_loss: [f64; 4],
+    pub solar_loss: [f64; 4],
 }
 
 pub const STATION: StationRules = StationRules {
@@ -50,7 +56,13 @@ pub const STATION: StationRules = StationRules {
     water_low_hour: 9.0,
     water_drift: 1.5,
     water_drift_days: 3.0,
-    oxygen_mid: 20.9,
-    oxygen_swing: 0.08,
+    oxygen_mid: 96.0,
+    oxygen_swing: 0.2,
     idle_kw: 0.05,
+    scrubber_chore: "scrubber_filter",
+    tank_chore: "tank_check",
+    power_chore: "power_check",
+    oxygen_loss: [0.0, 1.0, 3.0, 5.0],
+    water_loss: [0.0, 1.0, 3.0, 5.0],
+    solar_loss: [0.0, 0.05, 0.15, 0.25],
 };

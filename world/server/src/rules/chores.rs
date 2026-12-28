@@ -59,10 +59,10 @@ const fn every(id: &'static str, every: u64, stage_ms: [u64; 2], rooms: &'static
 
 pub const PLANT_ROOM: &str = "makine";
 pub const PLANT: &[&str] = &[PLANT_ROOM];
-pub const ROBOT_ONLY: [&str; 3] = ["scrubber_filter", "tank_check", "power_check"];
+pub const PLANT_CHORES: [&str; 3] = ["scrubber_filter", "tank_check", "power_check"];
 
-pub fn robot_only(id: &str) -> bool {
-    ROBOT_ONLY.contains(&id)
+pub fn plant_chore(id: &str) -> bool {
+    PLANT_CHORES.contains(&id)
 }
 
 pub const MEALS: &[&str] = &["eat"];

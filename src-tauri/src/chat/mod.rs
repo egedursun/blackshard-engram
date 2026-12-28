@@ -6,6 +6,7 @@ pub mod codex;
 pub mod engine;
 pub mod files;
 pub mod grok;
+pub mod limits;
 pub mod names;
 pub mod sent;
 mod prompt;
@@ -1065,6 +1066,9 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         message.content = live.content();
         if let (Some(issue), "error") = (outcome.issue, status) {
             message.content["issue"] = json!(issue);
+            if let Some(until) = error.as_deref().filter(|_| issue == engine::Issue::Limit).and_then(|e| limits::reset_at(e, chrono::Local::now())) {
+                message.content["limitUntil"] = json!(until);
+            }
         }
         message.status = status.into();
         message.error = error.clone();

@@ -14,7 +14,7 @@ const PREVIEW_KEY = "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC";
 
 const previewNote = new URLSearchParams(window.location.search).get("note") as CollectiveStatus["note"];
 const previewSynced = new URLSearchParams(window.location.search).get("sync") === "on";
-const status: CollectiveStatus = { configured: !["none", "nodefault"].includes(new URLSearchParams(window.location.search).get("server") ?? ""), started: previewSynced, running: false, lastSyncAt: previewSynced ? Date.now() - 20 * 60_000 : null, bytes: previewSynced ? 1_283_000_000 : 0, note: previewNote, lastError: null, creditKey: previewNote === "keyRotated" || previewSynced || new URLSearchParams(window.location.search).has("key") ? PREVIEW_KEY : null, passwordWaiting: false, waitingKey: new URLSearchParams(window.location.search).has("waiting") ? "BSC-N3WK-EY2X-PREV-IEW0-MOVE-4K9Q" : null };
+const status: CollectiveStatus = { configured: !["none", "nodefault"].includes(new URLSearchParams(window.location.search).get("server") ?? ""), started: previewSynced, running: false, lastSyncAt: previewSynced ? Date.now() - 20 * 60_000 : null, bytes: previewSynced ? 1_283_000_000 : 0, note: previewNote, lastError: null, creditKey: previewNote === "keyRotated" || previewSynced || new URLSearchParams(window.location.search).has("key") ? PREVIEW_KEY : null, passwordWaiting: false, waitingKey: new URLSearchParams(window.location.search).has("waiting") ? "BSC-N3WK-EY2X-PREV-IEW0-MOVE-4K9Q" : null, engineLimit: new URLSearchParams(window.location.search).has("limit") ? { until: Date.now() + 7 * 3_600_000, resetKnown: true, engine: "claude", since: Date.now() - 600_000 } : null };
 let recoveryEmail = "d••••@blackshard.test";
 let balanceMicro = 0;
 let reservedMicro = 0;

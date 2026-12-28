@@ -335,6 +335,19 @@ describe("The contact frame", () => {
     expect(second.querySelector("[data-pay-limit]")).toBeNull();
   });
 
+  it("a message to someone who can't answer right now says so as a warning, not as a reply being written", async () => {
+    const away = fakeApi(stateOf({ conversations: [{ ...stateOf().conversations[0], messages: [tracked({ id: "m-1", state: "queued", reason: "away", heldMicro: 1_000_000 })] }] }));
+    const input = JSON.stringify({ to: PEER, specters: ["expert"], message: "Merhaba Ayşe", price: 1 });
+    const result = JSON.stringify({ status: "sent", message_id: "m-1", conversation: "conv-1", chat_id: CHAT });
+    shown(away, <ContactFrame input={input} result={result} running={false} failed={false} at={1} messages={[reply()]} />);
+    const note = await found('[data-delivery="queued"]');
+    expect(note.textContent).toContain(COLLECTIVE_WORDS.tr.talk.status.away);
+    expect(note.textContent).toContain(COLLECTIVE_WORDS.tr.talk.statusHint.away);
+    expect(note.className).toContain("text-warning");
+    expect(note.querySelector(".animate-spin")).toBeNull();
+    expect(note.querySelector("[data-cancel]")).not.toBeNull();
+  });
+
   it("a reply in the contact dialog is framed like BlackShard's transcript: the peer's avatar beside the PeerBubble", async () => {
     const input = JSON.stringify({ to: PEER, specters: ["expert"], message: "Merhaba", price: 1 });
     const result = JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: CHAT });
