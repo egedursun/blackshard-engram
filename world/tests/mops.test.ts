@@ -114,13 +114,13 @@ describe("mop robot timeline", () => {
 });
 
 describe("mop robot looks and cost", () => {
-  it("is a small blocky robot under 0.36 m wide and 0.16 m tall with no coplanar faces", () => {
+  it("is a small blocky robot under 0.36 m wide and 0.17 m tall with no coplanar faces", () => {
     const g = buildMop();
     g.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
     expect(size.x).toBeLessThanOrEqual(0.36);
     expect(size.z).toBeLessThanOrEqual(0.36);
-    expect(size.y).toBeLessThanOrEqual(0.16);
+    expect(size.y).toBeLessThanOrEqual(0.17);
     expect(MOP_BODY.w).toBeGreaterThan(0.3);
     expect(clashes(facesOf([g]))).toEqual([]);
   });
@@ -152,7 +152,7 @@ describe("mop robot looks and cost", () => {
 });
 
 describe("mop robot sounds", () => {
-  it("plays a soft hum that fades with distance, a dock chime, scan and undock blips and soft strokes, all CC0, and stays silent while waiting or docked", () => {
+  it("plays a soft hum that fades with distance and drops in quiet hours, a dock chime, scan and undock blips and soft strokes, all CC0, and stays silent while waiting or docked", () => {
     const ids = [MOPS.hum.sound, ...MOPS.chime.sounds, ...MOPS.undock.sounds, ...MOPS.scan.sounds, ...MOPS.stroke.sounds];
     for (const id of ids) {
       const s = soundById(id);
@@ -164,6 +164,8 @@ describe("mop robot sounds", () => {
     expect(soundById(MOPS.hum.sound)!.loop).toBe(true);
     expect(MOPS.hum.reach).toBeGreaterThan(0);
     expect(MOPS.hum.gain).toBeLessThan(0.15);
+    expect(MOPS.hum.quiet).toBeLessThan(1);
+    expect(MOPS.category).toBe("robots");
     expect([...MOPS.silent]).toEqual(["wait", "docked"]);
   });
 });

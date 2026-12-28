@@ -745,7 +745,7 @@ function render(): void {
     backdrop?.follow(stage.camera.position);
     hearFrom(lead);
     sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
-    sfx?.mops(mops?.heard ?? [], nowMs / 1000);
+    sfx?.mops(mops?.heard ?? [], nowMs / 1000, mops?.quiet ?? false);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);

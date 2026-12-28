@@ -172,9 +172,12 @@ fn closed_the_robots_freeze_where_they_are_and_reopened_they_go_on_with_no_wall_
     let open_at = closed_at + gone;
     let mut out = Out::default();
     st.mops_tick(open_at, true, &mut out);
+    run(&mut st, open_at + 100, open_at + 90 * S, true, &mut Out::default());
     assert!(matches!(out.events.last(), Some(ServerEvent::Mops(v)) if v.frozen_at.is_none()));
+    let mut ticked = closed_at;
     for dt in [0, 7 * S, 40 * S, 90 * S] {
-        control.mops_tick(closed_at + dt, true, &mut Out::default());
+        run(&mut control, ticked, closed_at + dt, true, &mut Out::default());
+        ticked = closed_at + dt + 100;
         for n in 0..COUNT {
             let a = st.mop_at(n, open_at + dt);
             let b = control.mop_at(n, closed_at + dt);
@@ -197,29 +200,65 @@ fn closed_the_robots_freeze_where_they_are_and_reopened_they_go_on_with_no_wall_
 }
 
 #[test]
-fn in_quiet_hours_only_one_robot_is_out_at_a_time_and_it_charges_longer() {
-    let mut st = stage();
-    st.mops.set_quiet(true, 0);
-    let mut most = 0;
-    let mut t = 0;
-    let mut rounds = 0;
-    while t < 8 * 60 * MIN {
-        st.mops_tick(t, true, &mut Out::default());
-        most = most.max(st.mops_out(t));
-        rounds += st.mops.take_rounds().iter().filter(|r| r.quiet && r.tasks == NIGHT_TASKS).count();
-        t += 500;
-    }
-    assert_eq!(most, NIGHT_OUT_MAX, "sparse at night");
-    assert!(rounds > 0 && rounds as i64 <= 8 * 60 * MIN / NIGHT_GAP_MS + 1, "{rounds} night rounds");
+fn quiet_hours_keep_the_same_cadence_every_robot_wakes_every_30_minutes_for_about_5_minutes_and_the_first_leaves_40_s_after_opening() {
+    let mut quiet = stage();
     let mut day = stage();
+    quiet.mops.set_quiet(true, 0);
     let mut busiest = 0;
     let mut t = 0;
-    while t < 30 * MIN {
+    while t < 4 * 60 * MIN {
+        quiet.mops_tick(t, true, &mut Out::default());
         day.mops_tick(t, true, &mut Out::default());
+        assert_eq!(
+            quiet
+                .mops
+                .robots
+                .iter()
+                .map(|m| (m.legs.first().map(|l| l.start), m.ready_at))
+                .collect::<Vec<_>>(),
+            day.mops
+                .robots
+                .iter()
+                .map(|m| (m.legs.first().map(|l| l.start), m.ready_at))
+                .collect::<Vec<_>>(),
+            "quiet hours change no outing at {t}"
+        );
         busiest = busiest.max(day.mops_out(t));
         t += 500;
     }
-    assert!(busiest > NIGHT_OUT_MAX, "by day several robots clean at once: {busiest}");
+    assert!(busiest > 1, "several robots clean at once: {busiest}");
+    assert!(
+        quiet.mops_view().quiet && !day.mops_view().quiet,
+        "the screen still learns the quiet hours, for the motor sound"
+    );
+    let mut first = stage();
+    first.mops_tick(0, true, &mut Out::default());
+    let starts: Vec<i64> = first.mops.robots.iter().map(|m| m.ready_at).collect();
+    assert_eq!(starts[0], FIRST_GAP_MS, "the first outing leaves about 40 s after the world opens");
+    assert!(starts.windows(2).all(|w| w[1] - w[0] == FIRST_STAGGER_MS));
+    run(&mut first, 0, FIRST_GAP_MS + 200, true, &mut Out::default());
+    assert!(!first.mops.robots[0].legs.is_empty(), "robot 1 is out right after its first gap");
+    let mut st = stage();
+    let mut t = 0;
+    let mut starts: Vec<Vec<i64>> = vec![Vec::new(); COUNT];
+    while t < 4 * 60 * MIN {
+        st.mops_tick(t, true, &mut Out::default());
+        for (n, m) in st.mops.robots.iter().enumerate() {
+            if m.legs.first().is_some_and(|l| l.start == t) {
+                let long = m.legs.last().unwrap().end() - t;
+                let zone: i64 = plan().zones[n].areas.iter().flat_map(|a| a.chunks.iter()).map(|c| st.mop_ms(c)).sum();
+                assert!(long <= OUTING_MS + 3 * MIN, "robot {n} is out {long} ms");
+                assert!(long >= (OUTING_MS - MIN).min(zone), "robot {n} is out only {long} ms");
+                starts[n].push(t);
+            }
+        }
+        t += 100;
+    }
+    let outings: usize = starts.iter().map(Vec::len).sum();
+    for (n, s) in starts.iter().enumerate() {
+        assert!(s.windows(2).all(|w| w[1] - w[0] == WAKE_MS), "robot {n} wakes every 30 minutes: {s:?}");
+    }
+    assert!(outings >= COUNT * 7, "{outings} outings");
 }
 
 #[test]
@@ -347,7 +386,7 @@ fn the_facts_follow_the_robots_and_name_the_rooms_they_clean() {
 }
 
 #[test]
-fn the_pace_scales_the_charge_and_scan_like_every_other_robot_move() {
+fn the_pace_scales_the_wake_cadence_and_scan_like_every_other_robot_move() {
     plan();
     let fast = Rules { pace_permille: 100, ..RULES };
     let mut st = Stage::new(fast, Settings::defaults(&fast));
@@ -366,7 +405,8 @@ fn the_pace_scales_the_charge_and_scan_like_every_other_robot_move() {
         t += 10;
     }
     assert_eq!(scan, Some(SCAN_MS / 10));
-    assert!(st.mops.robots.iter().all(|m| m.ready_at <= FIRST_GAP_MS / 10 * COUNT as i64));
+    let first = st.mops.robots.iter().find(|m| !m.legs.is_empty()).unwrap();
+    assert_eq!(first.ready_at - first.legs[0].start, WAKE_MS / 10, "the wake cadence runs at the pace too");
 }
 
 #[test]

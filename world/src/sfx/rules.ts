@@ -80,12 +80,13 @@ export const ROBOT = {
 };
 
 export const MOPS = {
-  hum: { sound: "computer-hum", gain: 0.08, rate: 1.45, reach: 7, fade: 0.5 },
+  hum: { sound: "computer-hum", gain: 0.08, rate: 1.45, reach: 7, fade: 0.5, quiet: 0.4 },
   chime: { sounds: ["console-beep-2"], gain: 0.16 },
   undock: { sounds: ["console-beep-1"], gain: 0.12 },
   scan: { sounds: ["console-beep-3"], gain: 0.14 },
   stroke: { sounds: ["mop"], gain: 0.05, gap: [2.6, 4.2] as [number, number] },
   silent: ["wait", "docked"] as const,
+  category: "robots" as const,
 };
 
 export const DOORS = {

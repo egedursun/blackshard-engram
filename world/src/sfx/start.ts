@@ -17,7 +17,7 @@ export type Sfx = {
   bank: SoundBank;
   take(batch: readonly ServerEnvelope[]): void;
   frame(frames: Map<string, ActorFrame>, doors: number[], now: number): void;
-  mops(heard: Heard[], now: number): void;
+  mops(heard: Heard[], now: number, quiet: boolean): void;
   dispose(): void;
 };
 
@@ -62,8 +62,8 @@ export function startSfx(engine: AudioEngine, part: DayPart, bank = new SoundBan
     frame(frames, doors, now) {
       director.frame([...frames].map(([name, f]) => seenOf(name, f)), doors, now);
     },
-    mops(heard, now) {
-      mops.frame(heard, now);
+    mops(heard, now, quiet) {
+      mops.frame(heard, now, quiet);
     },
     dispose() {
       mops.dispose();

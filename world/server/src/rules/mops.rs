@@ -33,25 +33,25 @@ pub const BODY_CLEAR_MM: u64 = 250;
 
 pub const SPEED_PERMILLE: u64 = 300;
 pub const SCAN_MS: i64 = 2_400;
-pub const CHARGE_MS: i64 = 8 * 60 * 1000;
-pub const NIGHT_CHARGE_MS: i64 = 32 * 60 * 1000;
+pub const WAKE_MS: i64 = 30 * 60 * 1000;
+pub const OUTING_MS: i64 = 5 * 60 * 1000;
+pub const RETURN_MS: i64 = 30 * 1000;
 pub const FIRST_GAP_MS: i64 = 40 * 1000;
-pub const DAY_TASKS: usize = 2;
-pub const NIGHT_TASKS: usize = 1;
-pub const NIGHT_OUT_MAX: usize = 1;
-pub const NIGHT_GAP_MS: i64 = 10 * 60 * 1000;
+pub const FIRST_STAGGER_MS: i64 = 20 * 1000;
+pub const TASKS_MAX: usize = 24;
 
 pub const YIELD_MM: u64 = 900;
 pub const YIELD_AHEAD_MS: i64 = 2_500;
 pub const YIELD_STEP_MS: i64 = 250;
 pub const YIELD_WAIT_MAX_MS: i64 = 6_000;
 pub const ASIDE_MM: [u64; 3] = [700, 1_000, 1_400];
+pub const BACK_MAX_MM: u64 = 3_000;
 
 const _: () = {
     assert!(COUNT > 0 && DOCK_W_MM > BODY_MM && DOCK_D_MM > BODY_MM);
     assert!(SPEED_PERMILLE > 0 && SPEED_PERMILLE < 1000);
-    assert!(DAY_TASKS >= NIGHT_TASKS && NIGHT_TASKS > 0 && NIGHT_OUT_MAX > 0 && NIGHT_OUT_MAX < COUNT);
-    assert!(NIGHT_CHARGE_MS > CHARGE_MS && CHARGE_MS > SCAN_MS);
+    assert!(TASKS_MAX > 1 && OUTING_MS > RETURN_MS + SCAN_MS && FIRST_GAP_MS > FIRST_STAGGER_MS);
+    assert!(WAKE_MS > OUTING_MS * 2);
     assert!(BODY_CLEAR_MM * 2 >= BODY_MM && LANE_MM >= BODY_MM && CORRIDOR_LANE_MM >= LANE_MM);
     assert!(YIELD_STEP_MS > 0 && YIELD_AHEAD_MS > YIELD_STEP_MS && YIELD_WAIT_MAX_MS > YIELD_AHEAD_MS);
     assert!(ZONE_RATIO_MAX_PERMILLE > 1000 && DOCKS_APART_MM > DOOR_CLEAR_MM);

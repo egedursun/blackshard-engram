@@ -62,6 +62,10 @@ export class MopLayer {
     this.group.visible = false;
   }
 
+  get quiet(): boolean {
+    return this.view?.quiet ?? false;
+  }
+
   set(view: MopsView | null): void {
     this.view = view;
     this.changed = true;

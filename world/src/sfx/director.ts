@@ -2,7 +2,7 @@ import type { AudioEngine, Source } from "../audio/engine";
 import { COOK_CUES, cookCues, eatCueShift, shiftCues } from "./cooking";
 import type { LegTime } from "../anim/kits/types";
 import { hearingDistance, type Point } from "../audio/mix";
-import { REACH } from "../audio/rules";
+import { REACH, type Category } from "../audio/rules";
 import { animations } from "../anim/animations";
 import { EXTRA_IDS } from "../anim/ekb";
 import { house, inside } from "../house";
@@ -116,6 +116,7 @@ export class Loop {
     private readonly reach?: number,
     private readonly anchor?: string,
     private readonly rate?: number,
+    private readonly category?: Category,
   ) {
     this.level = base * duck;
     const buffer = player.bank.ready(sound);
@@ -153,7 +154,7 @@ export class Loop {
   }
 
   private begin(buffer: AudioBuffer): void {
-    const made = this.player.start(this.sound, buffer, this.at, true, this.rate, this.reach, this.anchor);
+    const made = this.player.start(this.sound, buffer, this.at, true, this.rate, this.reach, this.anchor, this.category);
     if (!made) return;
     this.source = made.source;
     this.node = made.node;
@@ -186,20 +187,20 @@ export class Player {
     this.time = now;
   }
 
-  once(sound: string, at: Point | null, level: number, rate?: number, dur?: number, reach?: number): boolean {
+  once(sound: string, at: Point | null, level: number, rate?: number, dur?: number, reach?: number, category?: Category): boolean {
     if (at && reach !== undefined && !inReach(this.engine.listenerAt(), { at, reach }, false)) return false;
     const buffer = this.bank.ready(sound);
-    if (buffer) return this.sound(sound, buffer, at, level, rate, dur, reach);
+    if (buffer) return this.sound(sound, buffer, at, level, rate, dur, reach, category);
     if (this.bank.failed(sound) || !soundById(sound)) return true;
     const asked = this.time;
     void this.bank.load(sound).then((b) => {
-      if (b && this.time - asked <= SFX.lateSeconds) this.sound(sound, b, at, level, rate, dur, reach);
+      if (b && this.time - asked <= SFX.lateSeconds) this.sound(sound, b, at, level, rate, dur, reach, category);
     });
     return true;
   }
 
-  private sound(sound: string, buffer: AudioBuffer, at: Point | null, level: number, rate?: number, dur?: number, reach?: number): boolean {
-    const made = this.start(sound, buffer, at, false, rate, reach);
+  private sound(sound: string, buffer: AudioBuffer, at: Point | null, level: number, rate?: number, dur?: number, reach?: number, category?: Category): boolean {
+    const made = this.start(sound, buffer, at, false, rate, reach, undefined, category);
     if (!made) return true;
     made.source.setScale(level * trimOf(sound), 0);
     if (dur !== undefined && dur < buffer.duration / (rate ?? 1))
@@ -219,15 +220,15 @@ export class Player {
     return new Loop(this, sound, at, base, fade, duck, at ? (reach ?? SFX.loopReach) : undefined);
   }
 
-  follow(sound: string, anchor: string, base: number, fade: number, duck: number, reach: number, rate?: number): Loop {
-    return new Loop(this, sound, null, base, fade, duck, reach, anchor, rate);
+  follow(sound: string, anchor: string, base: number, fade: number, duck: number, reach: number, rate?: number, category?: Category): Loop {
+    return new Loop(this, sound, null, base, fade, duck, reach, anchor, rate, category);
   }
 
-  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean, rate?: number, reach?: number, anchor?: string): { source: Source; node: AudioBufferSourceNode } | null {
+  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean, rate?: number, reach?: number, anchor?: string, category?: Category): { source: Source; node: AudioBufferSourceNode } | null {
     const meta = soundById(sound);
     const ctx = this.engine.context();
     if (!meta || !ctx) return null;
-    const source = this.engine.source(meta.category, anchor ? { anchor, reach, walled: true } : at ? (reach === undefined ? { at } : { at, reach, walled: true }) : {});
+    const source = this.engine.source(category ?? meta.category, anchor ? { anchor, reach, walled: true } : at ? (reach === undefined ? { at } : { at, reach, walled: true }) : {});
     const input = source.input();
     if (!input) {
       source.dispose();

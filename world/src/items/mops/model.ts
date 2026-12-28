@@ -7,13 +7,14 @@ const T = TONES.robots;
 export const MOP_BODY = {
   w: 0.34,
   bumper: { h: 0.03, y: 0.016, out: 0.006 },
-  chassis: { h: 0.082, y: 0.024 },
-  deck: { w: 0.27, h: 0.01, y: 0.1065 },
-  puck: { r: 0.045, h: 0.026, y: 0.117 },
-  strip: { w: 0.17, h: 0.006, d: 0.022, y: 0.1175, z: 0.112 },
-  visor: { w: 0.2, h: 0.026, d: 0.008, y: 0.05, z: 0.174 },
+  chassis: { h: 0.1, y: 0.024 },
+  deck: { w: 0.27, h: 0.01, y: 0.1245 },
+  puck: { r: 0.045, h: 0.022, y: 0.135 },
+  strip: { w: 0.2, h: 0.006, d: 0.03, y: 0.1355, z: 0.108 },
+  visor: { w: 0.2, h: 0.026, d: 0.008, y: 0.082, z: 0.174 },
+  front: { w: 0.22, h: 0.012, d: 0.005, y: 0.042, z: 0.1725 },
   pad: { w: 0.3, h: 0.012, d: 0.15, y: 0.003, z: -0.085 },
-  ring: { ri: 0.05, ro: 0.056, y: 0.1436 },
+  ring: { ri: 0.05, ro: 0.056, y: 0.158 },
 };
 
 export const MOP_LIGHT = {
@@ -48,6 +49,7 @@ export function mopParts(): Part[] {
     { name: "mop.puck", geo: G.facet(B.puck.r, B.puck.r, B.puck.h, 8), mat: M.steel(), at: at(0, B.puck.y + B.puck.h / 2, -0.03), spin: true },
     { name: "mop.visor", geo: G.box(B.visor.w, B.visor.h, B.visor.d), mat: visor, at: at(0, B.visor.y + B.visor.h / 2, B.visor.z) },
     { name: "glow.mop.strip", geo: G.box(B.strip.w, B.strip.h, B.strip.d), mat: light, at: at(0, B.strip.y + B.strip.h / 2, B.strip.z), lit: true },
+    { name: "glow.mop.front", geo: G.box(B.front.w, B.front.h, B.front.d), mat: light, at: at(0, B.front.y + B.front.h / 2, B.front.z), lit: true },
     { name: "glow.mop.ring", geo: G.ring(B.ring.ri, B.ring.ro, 16), mat: ring, at: at(0, B.ring.y, -0.03, -Math.PI / 2), spin: true },
   ];
 }

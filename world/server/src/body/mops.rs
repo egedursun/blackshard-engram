@@ -60,7 +60,6 @@ pub struct Mops {
     pub last_tick: Option<i64>,
     pub quiet: bool,
     pub quiet_at: Option<i64>,
-    pub night_free_at: i64,
     pub rounds: Vec<Round>,
 }
 
@@ -171,45 +170,44 @@ impl Stage {
             return None;
         }
         let quiet = self.mops.quiet;
-        let want = if quiet { NIGHT_TASKS } else { DAY_TASKS };
         let busy = self.engram_rooms(now);
-        let mut picked = Vec::new();
-        let mut next = self.mops.robots[n].next;
-        for _ in 0..tasks.len() {
-            if picked.len() == want {
-                break;
-            }
-            let (a, k) = tasks[next % tasks.len()];
-            next = (next + 1) % tasks.len();
-            if zone.areas[a].room.is_some_and(|r| busy.contains(&r)) {
-                continue;
-            }
-            picked.push((a, k));
-        }
-        self.mops.robots[n].next = next;
-        if picked.is_empty() {
-            return None;
-        }
         let dock = zone.dock;
         let mut legs = vec![self.mop_leg(MopLegKind::Undock, vec![dock.pose, dock.stand], None, None)];
         let mut at = dock.stand;
         let mut last_room: Option<&'static str> = None;
         let mut rooms = Vec::new();
-        for (task, (a, k)) in picked.iter().enumerate() {
-            let area = &zone.areas[*a];
-            let chunk = &area.chunks[*k];
+        let mut next = self.mops.robots[n].next;
+        let mut picked = 0;
+        let fill = self.scaled(OUTING_MS - RETURN_MS);
+        for _ in 0..tasks.len() {
+            if picked == TASKS_MAX || legs.iter().map(|l| l.ms).sum::<i64>() >= fill {
+                break;
+            }
+            let (a, k) = tasks[next % tasks.len()];
+            next = (next + 1) % tasks.len();
+            let area = &zone.areas[a];
+            if area.room.is_some_and(|r| busy.contains(&r)) {
+                continue;
+            }
+            let task = Some(picked);
+            let chunk = &area.chunks[k];
             if let (Some(room), Some(scan)) = (area.room, area.scan) {
                 if last_room != Some(room) {
-                    legs.extend(self.mop_route(at, scan, Some(task)));
-                    legs.push(self.mop_leg(MopLegKind::Scan, vec![scan], Some(room), Some(task)));
+                    legs.extend(self.mop_route(at, scan, task));
+                    legs.push(self.mop_leg(MopLegKind::Scan, vec![scan], Some(room), task));
                     at = scan;
                 }
             }
-            legs.extend(self.mop_route(at, chunk[0], Some(task)));
-            legs.push(self.mop_leg(MopLegKind::Mop, chunk.clone(), area.room, Some(task)));
+            legs.extend(self.mop_route(at, chunk[0], task));
+            legs.push(self.mop_leg(MopLegKind::Mop, chunk.clone(), area.room, task));
             at = *chunk.last().unwrap_or(&at);
             last_room = area.room;
             rooms.push(area.room.unwrap_or(crate::text::here::CORRIDOR));
+            picked += 1;
+        }
+        self.mops.robots[n].next = next;
+        if picked == 0 {
+            return None;
         }
         legs.extend(self.mop_route(at, dock.stand, None));
         legs.push(self.mop_leg(MopLegKind::Dock, vec![dock.stand, dock.pose], None, None));
@@ -218,20 +216,20 @@ impl Stage {
         Some(Round {
             robot: n,
             rooms,
-            tasks: picked.len(),
+            tasks: picked,
             quiet,
         })
     }
 
-    fn mop_charge(&self) -> i64 {
-        self.scaled(if self.mops.quiet { NIGHT_CHARGE_MS } else { CHARGE_MS })
+    fn mop_wake(&self) -> i64 {
+        self.scaled(WAKE_MS)
     }
 
     fn mops_start(&mut self, now: i64) {
-        let gap = self.scaled(FIRST_GAP_MS);
+        let (gap, stagger) = (self.scaled(FIRST_GAP_MS), self.scaled(FIRST_STAGGER_MS));
         self.mops.robots = (0..plan().zones.len())
             .map(|n| Mop {
-                ready_at: now + gap * (n as i64 + 1) / 2,
+                ready_at: now + gap + stagger * n as i64,
                 ..Mop::default()
             })
             .collect();
@@ -244,7 +242,6 @@ impl Stage {
             m.ready_at += by;
             m.calm_until += by;
         }
-        self.mops.night_free_at += by;
     }
 
     pub(crate) fn mops_tick(&mut self, now: i64, open: bool, out: &mut Out) {
@@ -276,10 +273,9 @@ impl Stage {
         for n in 0..self.mops.robots.len() {
             let end = self.mops.robots[n].legs.last().map(Leg::end);
             if let Some(end) = end.filter(|e| now >= *e) {
-                let charge = self.mop_charge();
                 let m = &mut self.mops.robots[n];
                 m.legs.clear();
-                m.ready_at = end + charge;
+                m.ready_at = m.ready_at.max(end);
                 changed = true;
             }
         }
@@ -291,21 +287,11 @@ impl Stage {
             if !m.legs.is_empty() || now < m.ready_at {
                 continue;
             }
-            if self.mops.quiet && (self.mops_out(now) >= NIGHT_OUT_MAX || now < self.mops.night_free_at) {
-                continue;
-            }
-            match self.mop_round(n, now) {
-                Some(round) => {
-                    if round.quiet {
-                        let end = self.mops.robots[n].legs.last().map_or(now, Leg::end);
-                        self.mops.night_free_at = end + self.scaled(NIGHT_GAP_MS);
-                    }
-                    self.mops.rounds.push(round);
-                    changed = true;
-                }
-                None => {
-                    self.mops.robots[n].ready_at = now + self.mop_charge();
-                }
+            let wake = self.mop_wake();
+            self.mops.robots[n].ready_at = now + wake;
+            if let Some(round) = self.mop_round(n, now) {
+                self.mops.rounds.push(round);
+                changed = true;
             }
         }
         if changed {
@@ -348,7 +334,13 @@ impl Stage {
         None
     }
 
-    fn mop_aside(&self, here: Point, path: &[Point]) -> Option<Point> {
+    fn mop_tidy(&self, q: Point) -> bool {
+        let door = self.rules.door_front_mm as f64 / 1000.0;
+        let clear = self.rules.stand_clear_mm as f64 / 1000.0;
+        house().doors.iter().all(|(a, b)| crate::path::to_segment(q, *a, *b) >= door) && house().stands.iter().all(|s| distance(q, *s) >= clear)
+    }
+
+    fn mop_aside(&self, here: Point, path: &[Point], behind: &[Point]) -> Option<Vec<Point>> {
         let off = |q: Point| {
             if path.len() < 2 {
                 return path.first().map_or(f64::INFINITY, |p| distance(q, *p));
@@ -362,10 +354,8 @@ impl Stage {
         let len = dx.hypot(dy).max(1e-6);
         let (ux, uy) = (dx / len, dy / len);
         let grid = &house().grid;
-        let door = self.rules.door_front_mm as f64 / 1000.0;
-        let clear = self.rules.stand_clear_mm as f64 / 1000.0;
         let touch = BODY_MM as f64 / 2000.0 + self.rules.actor_radius_mm as f64 / 1000.0;
-        for tidy in [true, false] {
+        let side = |tidy: bool| {
             let mut best: Option<(f64, Point)> = None;
             for d in ASIDE_MM.map(|mm| mm as f64 / 1000.0) {
                 for (sx, sy) in [(-uy, ux), (uy, -ux)] {
@@ -373,10 +363,7 @@ impl Stage {
                         x: here.x + sx * d,
                         y: here.y + sy * d,
                     };
-                    let tidy_ok = !tidy
-                        || (house().doors.iter().all(|(a, b)| crate::path::to_segment(q, *a, *b) >= door)
-                            && house().stands.iter().all(|s| distance(q, *s) >= clear));
-                    if !tidy_ok || !grid.is_free(q) || !grid.segment_clear(here, q) {
+                    if (tidy && !self.mop_tidy(q)) || !grid.is_free(q) || !grid.segment_clear(here, q) {
                         continue;
                     }
                     let score = off(q);
@@ -385,11 +372,33 @@ impl Stage {
                     }
                 }
             }
-            if let Some((_, q)) = best {
-                return Some(q);
+            best.map(|(_, q)| vec![here, q])
+        };
+        let back = || {
+            let total = length(behind);
+            let mut d = ASIDE_MM[0] as f64 / 1000.0;
+            while d <= total.min(BACK_MAX_MM as f64 / 1000.0) {
+                let q = crate::path::along(behind, d);
+                if self.mop_tidy(q) && off(q) > touch {
+                    let mut way: Vec<Point> = crate::path::rest(behind, 0.0);
+                    let mut run = 0.0;
+                    let mut out = vec![way.remove(0)];
+                    for p in way {
+                        let step = distance(*out.last().unwrap_or(&p), p);
+                        if run + step >= d {
+                            break;
+                        }
+                        run += step;
+                        out.push(p);
+                    }
+                    out.push(q);
+                    return Some(out);
+                }
+                d += 0.1;
             }
-        }
-        None
+            None
+        };
+        side(true).or_else(back).or_else(|| side(false))
     }
 
     fn mop_yield(&mut self, n: usize, now: i64) -> bool {
@@ -406,15 +415,19 @@ impl Stage {
         let left = rest(&cut.path, done);
         let mut fresh = Vec::new();
         let wait_end = until.clamp(now + YIELD_STEP_MS * 4, now + YIELD_WAIT_MAX_MS);
-        match self.mop_aside(here, &path) {
-            Some(q) => {
-                let out = self.mop_leg(MopLegKind::Aside, vec![here, q], cut.room, cut.task);
+        let reversed: Vec<Point> = cut.path.iter().rev().copied().collect();
+        let behind = crate::path::rest(&reversed, length(&cut.path) - done);
+        match self.mop_aside(here, &path, &behind) {
+            Some(way) => {
+                let q = *way.last().unwrap_or(&here);
+                let back: Vec<Point> = way.iter().rev().copied().collect();
+                let out = self.mop_leg(MopLegKind::Aside, way, cut.room, cut.task);
                 let out_ms = out.ms;
                 fresh.push(out);
                 let mut wait = self.mop_leg(MopLegKind::Wait, vec![q], cut.room, cut.task);
                 wait.ms = (wait_end - now - out_ms).max(YIELD_STEP_MS);
                 fresh.push(wait);
-                fresh.push(self.mop_leg(MopLegKind::Aside, vec![q, here], cut.room, cut.task));
+                fresh.push(self.mop_leg(MopLegKind::Aside, back, cut.room, cut.task));
             }
             None => {
                 let mut wait = self.mop_leg(MopLegKind::Wait, vec![here], cut.room, cut.task);
@@ -440,11 +453,12 @@ impl Stage {
         let Some(k) = legs.iter().position(|l| now >= l.start && now < l.end()) else {
             return false;
         };
-        let Some(task) = legs[k..].iter().take(3).find(|l| l.room == Some(room)).and_then(|l| l.task) else {
+        let gone: Vec<usize> = legs[k..].iter().filter(|l| l.room == Some(room)).filter_map(|l| l.task).collect();
+        if gone.is_empty() {
             return false;
-        };
+        }
         let here = self.mop_at(n, now);
-        let mut kept: Vec<Leg> = legs[k..].iter().filter(|l| l.task != Some(task)).cloned().collect();
+        let mut kept: Vec<Leg> = legs[k..].iter().filter(|l| l.task.is_none_or(|t| !gone.contains(&t))).cloned().collect();
         let Some(first) = kept.first() else { return false };
         let bridge = if first.kind == MopLegKind::Travel {
             let to = first.path.last().copied().unwrap_or(here);
