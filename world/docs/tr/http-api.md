@@ -203,7 +203,7 @@ World, BlackShard'ın [OpenAI uyumlu API ve MCP sunucusunu](../../../docs/tr/htt
 - `model: "blackshard"`, `stream: true` ve `metadata: { world_job, world_kind }` ile `POST /v1/chat/completions`, sohbetleri, uyanmaları, özetleri ve robot raporlarını çalıştırır. 120 saniyede akış açmayan ya da 60 saniye takılan bir cevap yeniden deneme seçeneğiyle biter.
 - `GET /v1/events`, BlackShard'ın bildirdiği değişiklikleri izler: kaynaklar, araç ilerlemesi, kabuklar ve yardımcılar.
 - Diğer `/v1` yolları dosyaları, BlackShard sohbetlerini, Obsidian Collective'i, yazıya dökmeyi ve konuşmayı, soruları, kabukları, yardımcıları, görevleri, onayları, geri dönmeyi, Specter'ları, izinleri ve belgeleri kapsar.
-- World, BlackShard'ın MCP sunucusundan `blackshard://profile` (ad, doğum tarihi, cinsiyet, dil) ve `blackshard://profile/photo` kaynaklarını 5 dakikada bir okur. Sunucudan doğum tarihi hiç çıkmaz, yalnızca yaş çıkar.
+- World, BlackShard'ın MCP sunucusundan `blackshard://profile` kaynağını (ad, doğum tarihi, cinsiyet, dil) 5 dakikada bir, fotoğrafı da değiştiğinde okur: `blackshard://profile/photo/full` (en çok 1024 piksel kare kırpım) ya da tam boyu henüz vermeyen bir BlackShard'dan `blackshard://profile/photo` (256 piksel). Küçük fotoğraf, BlackShard tam boyu verir vermez onunla değiştirilir ve fotoğrafın adresi değişir, böylece ekran onu yükler. Sunucudan doğum tarihi hiç çıkmaz, yalnızca yaş çıkar.
 
 ### World için BlackShard'a eklenen yollar
 

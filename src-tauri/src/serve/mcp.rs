@@ -28,6 +28,7 @@ pub const PROMPT: &str = "persona";
 pub const PERSONA_URI: &str = "blackshard://persona";
 pub const PROFILE_URI: &str = "blackshard://profile";
 pub const PROFILE_PHOTO_URI: &str = "blackshard://profile/photo";
+pub const PROFILE_PHOTO_FULL_URI: &str = "blackshard://profile/photo/full";
 #[cfg(not(test))]
 const MEMORY_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.mcp_memory_wait_seconds as u64);
 #[cfg(test)]
@@ -766,6 +767,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         ];
         if matches!(crate::profile_photo::get(&s.data), Ok(Some(_))) {
             resources.push(Resource::new(PROFILE_PHOTO_URI, "photo").with_title(crate::t!("ai.mcp.resource_photo", name = name)).with_mime_type("image/jpeg"));
+            resources.push(Resource::new(PROFILE_PHOTO_FULL_URI, "photo_full").with_title(crate::t!("ai.mcp.resource_photo_full", name = name)).with_mime_type("image/jpeg"));
         }
         for kind in super::surface::KINDS.iter().chain(std::iter::once(&"events")) {
             resources.push(Resource::new(format!("{}{kind}", super::live::BASE), *kind).with_title(crate::t!("ai.mcp.collection", kind = kind)).with_mime_type("application/json"));
@@ -809,11 +811,12 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                 let s = self.scope()?;
                 ResourceContents::text(serde_json::to_string_pretty(&self.profile(&s)).unwrap_or_default(), PROFILE_URI).with_mime_type("application/json")
             }
-            PROFILE_PHOTO_URI => {
+            PROFILE_PHOTO_URI | PROFILE_PHOTO_FULL_URI => {
                 use base64::Engine as _;
                 let s = self.scope()?;
-                match crate::profile_photo::avatar_jpeg(&s.data) {
-                    Ok(Some(bytes)) => ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(bytes), PROFILE_PHOTO_URI).with_mime_type("image/jpeg"),
+                let made = if uri == PROFILE_PHOTO_URI { crate::profile_photo::avatar_jpeg(&s.data) } else { crate::profile_photo::full_jpeg(&s.data) };
+                match made {
+                    Ok(Some(bytes)) => ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(bytes), &uri).with_mime_type("image/jpeg"),
                     Ok(None) => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
                     Err(e) => return Err(internal(e)),
                 }

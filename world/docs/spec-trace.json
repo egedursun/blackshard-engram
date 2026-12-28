@@ -185,11 +185,11 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:347",
+     "at": "server/src/profile.rs:373",
      "has": "pub async fn refresh_profile"
     },
     {
-     "at": "server/src/profile.rs:330",
+     "at": "server/src/profile.rs:356",
      "has": "pub async fn refresh_any"
     }
    ],
@@ -1625,7 +1625,7 @@
    "text": "Texts sent to the agent follow BlackShard's language.",
    "impl": [
     {
-     "at": "server/src/profile.rs:243",
+     "at": "server/src/profile.rs:265",
      "has": "pub fn lang_of_world"
     }
    ],
@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:1095",
+     "at": "server/src/rules.rs:1097",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -9149,7 +9149,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:1002",
+     "at": "server/src/rules.rs:1004",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9594,7 +9594,7 @@
      "has": "let sending"
     },
     {
-     "at": "server/src/profile.rs:153",
+     "at": "server/src/profile.rs:161",
      "has": "let result"
     }
    ],
@@ -10846,7 +10846,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:1002",
+     "at": "server/src/rules.rs:1004",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -15124,7 +15124,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:1095",
+     "at": "server/src/rules.rs:1097",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     },
     {
@@ -17924,7 +17924,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:1017",
+     "at": "server/src/rules.rs:1019",
      "has": "assert!(RULES.priority_chat <"
     },
     {
