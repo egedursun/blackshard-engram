@@ -9,8 +9,8 @@ pub const TABLE: &str = "massage_table";
 pub const CHAIR_SEAT: &str = "massage_chair";
 pub const CABIN: &str = "changing_cabin";
 pub const CABIN_MOVE: &str = "wardrobe.cabin";
-pub const DRESSING_CABIN: &str = "dressing.cabin";
-pub const RESTYLING_CABIN: &str = "restyling.cabin";
+pub const DRESSING_CABIN: &str = "wardrobe.cabin_dressing";
+pub const RESTYLING_CABIN: &str = "wardrobe.cabin_restyling";
 
 pub const SWIM: &str = "swim";
 pub const POOLSIDE: &str = "poolside";

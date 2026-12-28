@@ -1661,6 +1661,7 @@ impl Stage {
             _ => self.gained_now(&act, &values),
         };
         self.life.free_at = end + self.exit_of(&act, false);
+        self.after_water(&act, end, out);
         self.chore_done(act.kind.name);
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.at = act.stops.last().copied().unwrap_or(a.at);
@@ -1902,7 +1903,9 @@ impl Stage {
     }
 
     fn keep_dry(&mut self, act: &Act, out: &mut Out) {
-        let (Some(look), Some(d)) = (self.life.look.as_ref(), act.wear.as_ref()) else { return };
+        let (Some(look), Some(d)) = (self.life.look.as_ref(), act.wear.as_ref()) else {
+            return;
+        };
         if act.kind.name == life::WARDROBE && !crate::swimwear::wearing(look) && crate::swimwear::wearing(&d.look) {
             self.life.dry = Some(look.clone());
             out.life.push(LifeWrite::Dry(Some(Box::new(look.clone()))));
@@ -1943,6 +1946,19 @@ impl Stage {
             return self.change_act(&look, &back, Some(act), now, out);
         }
         None
+    }
+
+    fn after_water(&mut self, act: &Act, now: i64, out: &mut Out) {
+        let Some(look) = self.life.look.clone().filter(|l| spa::in_water(act.kind.name) && crate::swimwear::wearing(l)) else {
+            return;
+        };
+        if self.life.queue.front().is_some_and(|a| spa::is_kind(a.kind.name)) {
+            return;
+        }
+        let back = crate::swimwear::dry_or_default(self.life.dry.as_ref(), &look);
+        if let Some(change) = self.change_act(&look, &back, Some(act), now, out) {
+            self.life.queue.push_front(change);
+        }
     }
 
     fn dry_off(&mut self, now: i64, out: &mut Out) -> Option<Act> {

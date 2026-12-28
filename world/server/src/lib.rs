@@ -66,6 +66,7 @@ pub mod setup;
 pub mod speech;
 pub mod station;
 pub mod store;
+pub mod swimwear;
 #[cfg(test)]
 mod testkit;
 #[cfg(test)]
@@ -77,6 +78,5 @@ pub mod tv;
 pub mod vault;
 pub mod waiting;
 pub mod wake;
-pub mod swimwear;
 pub mod wardrobe;
 pub mod worlds;

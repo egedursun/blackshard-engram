@@ -1809,11 +1809,15 @@ mod tests {
                 assert!(l != &today && validate(l).is_ok() && drawable(l));
             }
             let tops: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.top.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(tops.len(), 8, "{tops:?}");
+            assert_eq!(tops.len(), 7, "{tops:?}");
+            assert!(
+                all.iter().all(|l| !crate::swimwear::wearing(l)),
+                "the world never puts swimwear on by its own pick"
+            );
             let bottoms: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.bottom.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(bottoms.len(), 8, "{bottoms:?}");
+            assert_eq!(bottoms.len(), 7, "{bottoms:?}");
             let ones: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.one_piece.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(ones.len(), 4, "{ones:?}");
+            assert_eq!(ones.len(), 3, "{ones:?}");
             for n in [0, 7, 99] {
                 let mut k = n;
                 let chosen = choose_for(&today, &mut |len| {

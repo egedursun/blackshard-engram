@@ -66,7 +66,10 @@ pub fn dry_of(conn: &Connection, world: i64) -> rusqlite::Result<Option<Look>> {
     let text: Option<Option<String>> = conn
         .query_row("SELECT dry FROM world_looks WHERE world_id = ?1", [world], |r| r.get(0))
         .optional()?;
-    Ok(text.flatten().and_then(|t| serde_json::from_str::<Look>(&t).ok()).filter(|l| validate(l).is_ok()))
+    Ok(text
+        .flatten()
+        .and_then(|t| serde_json::from_str::<Look>(&t).ok())
+        .filter(|l| validate(l).is_ok()))
 }
 
 pub fn keep_dry(conn: &Connection, world: i64, dry: Option<&Look>, at: i64) -> rusqlite::Result<()> {
@@ -108,7 +111,11 @@ mod tests {
         assert_eq!(dry_of(&conn, 1).unwrap(), Some(dry.clone()));
         let wet = into_swimwear(&dry, &mut |_| 0).unwrap();
         crate::wardrobe::choose(&conn, 1, &wet, 6).unwrap();
-        assert_eq!(dry_of(&conn, 1).unwrap(), Some(dry.clone()), "putting the swimsuit on keeps the clothes to change back into");
+        assert_eq!(
+            dry_of(&conn, 1).unwrap(),
+            Some(dry.clone()),
+            "putting the swimsuit on keeps the clothes to change back into"
+        );
         assert!(wearing(&crate::wardrobe::chosen(&conn, 1).unwrap().unwrap()));
         keep_dry(&conn, 1, None, 7).unwrap();
         assert_eq!(dry_of(&conn, 1).unwrap(), None);
@@ -123,7 +130,10 @@ mod tests {
             assert!(!all.is_empty());
             assert!(all.iter().all(|l| !wearing(l)), "{body:?}");
             let wet = into_swimwear(&dry, &mut |_| 0).unwrap();
-            assert!(crate::wardrobe::picks(&wet).iter().all(|l| !wearing(l)), "{body:?}: from swimwear it picks dry clothes");
+            assert!(
+                crate::wardrobe::picks(&wet).iter().all(|l| !wearing(l)),
+                "{body:?}: from swimwear it picks dry clothes"
+            );
         }
     }
 
@@ -143,7 +153,10 @@ mod tests {
                     (Some(spa::SWIM_TOP), Some(spa::SWIM_BOTTOM))
                 ),
             }
-            assert_eq!((wet.hair.clone(), wet.skin.clone(), wet.build.clone()), (dry.hair.clone(), dry.skin.clone(), dry.build.clone()));
+            assert_eq!(
+                (wet.hair.clone(), wet.skin.clone(), wet.build.clone()),
+                (dry.hair.clone(), dry.skin.clone(), dry.build.clone())
+            );
         }
     }
 }
