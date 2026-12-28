@@ -14024,7 +14024,7 @@
    ],
    "vitest": [
     "tests/house-nav.test.ts::covers every stand point and every alt stand",
-    "tests/space.test.ts::has one window opening per window on the full-height top and left walls"
+    "tests/space.test.ts::has one window opening per window on the full-height top and left walls, none behind the dance studio's mirror wall"
    ],
    "status": "OK"
   },
@@ -14851,7 +14851,7 @@
    ],
    "rust": [],
    "vitest": [
-    "tests/space.test.ts::has one window opening per window on the full-height top and left walls",
+    "tests/space.test.ts::has one window opening per window on the full-height top and left walls, none behind the dance studio's mirror wall",
     "tests/space.test.ts::shows the planet only through windows that face it, across neighbouring panes"
    ],
    "status": "OK"
