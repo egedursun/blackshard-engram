@@ -21,6 +21,12 @@ const needs = [
 
 const agent = (animation: string | null) => ({ actor: "agent", robot: false, job_id: null, at: { x: 0, y: 0 }, walking: null, animation: animation ? { actor: "agent", animation, item: null, start: 0, first_cycle_ms: 1 } : null, title: null });
 
+const NATURAL_WORDS = new Set(["film"]);
+
+function naturalIn(id: string, phrase: string): boolean {
+  return NATURAL_WORDS.has(id) && /^[a-z]+$/.test(id) && new RegExp(`(^|\\P{L})${id}(\\P{L}|$)`, "u").test(phrase) && phrase.trim().split(/\s+/).length >= 3;
+}
+
 describe("the status card above the world", () => {
   it("shows the agent's name and what it does in the UI language only", async () => {
     localStorage.setItem(COACH_KEY, "1");
@@ -37,14 +43,24 @@ describe("the status card above the world", () => {
     expect(card()!.textContent).not.toMatch(/Bekliyor|bekliyor/);
   });
 
-  it("never shows an id for any tool or activity", async () => {
+  it("accepts an everyday word only whole and inside a full phrase", () => {
+    expect(naturalIn("film", "Sinemada film izliyor")).toBe(true);
+    expect(naturalIn("film", "film")).toBe(false);
+    expect(naturalIn("film", "Sinemada filmi izliyor")).toBe(false);
+    expect(naturalIn("series", "Watching a series in the cinema")).toBe(false);
+  });
+
+  it("never shows an id for any tool or activity, unless the id is a reviewed everyday word used as a whole word in a full phrase", async () => {
     localStorage.setItem(COACH_KEY, "1");
     const r = await rig();
     r.push(snapshot({ actors: [agent(null)] }));
     for (const id of [...Object.keys(TOOLS), ...Object.keys(ACTIVITIES)]) {
       r.push({ type: "animation_start", actor: "agent", animation: id, item: "typewriter", start: 0, first_cycle_ms: 1 });
       const text = card()!.textContent!;
-      expect(text, id).not.toContain(id);
+      const doing = card()!.querySelector("[data-doing]")?.textContent ?? "";
+      const natural = naturalIn(id, doing);
+      if (!natural) expect(text, id).not.toContain(id);
+      else expect(text.split(doing).join(""), id).not.toContain(id);
       expect(text, id).not.toMatch(/_|typewriter/);
     }
   });
