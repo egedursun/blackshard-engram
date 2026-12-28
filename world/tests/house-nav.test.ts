@@ -4,7 +4,7 @@ import { house } from "../src/house";
 import { houseGrid, snapToFree, stops } from "../src/nav";
 
 const SNAPPED: string[] = [];
-const WALK_IN_STANDS = ["jump_rope", "robot_bay"];
+const WALK_IN_STANDS = ["jump_rope", "robot_bay", "dance_mark"];
 
 describe("whole-house navigation (spec 20 test 4, layout part)", () => {
   const g = houseGrid();

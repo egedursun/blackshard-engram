@@ -8,7 +8,7 @@ export function cornerPlant(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = Math.min(s.w, s.d) - 0.04;
   const top = planterPot(g, w, 0.42, w, P.graphite(), { rim: P.oak(), name: "studio.plant.pot" });
-  tree(g, [0, top, 0], 1.75, 0.62, 3);
+  tree(g, [0, top, 0], 1.75, 0.5, 3);
   return g;
 }
 
@@ -120,7 +120,7 @@ export function towelRack(s: Size): THREE.Group {
   const len = w;
   for (const x of [-len / 2 + 0.04, len / 2 - 0.04]) {
     put(g, G.bev(0.04, 1.4, 0.04), P.steel(), [x, 0.7, back + 0.08], { name: "studio.towels.post" });
-    put(g, G.bev(0.06, 0.03, 0.22), P.steelDeep(), [x, 0.015, back + 0.1], { name: "studio.towels.foot" });
+    put(g, G.bev(0.06, 0.03, s.d - 0.02), P.steelDeep(), [x, 0.015, 0], { name: "studio.towels.foot" });
   }
   for (const y of [1.36, 0.98]) put(g, G.bev(len - 0.04, 0.03, 0.03, 0.006), P.steel(), [0, y, back + 0.08], { name: "studio.towels.bar" });
   const tones = [T.towelWhite, T.towelPink, T.towelBlue];
@@ -154,13 +154,13 @@ export function stretchMats(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = s.w;
   const d = s.d;
-  const mw = (w - 0.3) / 2;
+  const mw = (w - 0.12) / 2;
   const tones = [T.matPink, T.matBlue];
   for (let k = 0; k < 2; k++) {
-    const x = -w / 2 + 0.1 + mw / 2 + k * (mw + 0.1);
+    const x = -w / 2 + 0.04 + mw / 2 + k * (mw + 0.04);
     put(g, G.bev(mw, 0.022, d - 0.04, 0.004), mat(tones[k], { rough: 0.85 }), [x, 0.011, 0], { name: "studio.mat" });
   }
-  const roll = put(g, G.facet(0.07, 0.07, mw * 0.9, 8), mat(T.foam, { rough: 0.9 }), [-w / 2 + 0.1 + mw / 2, 0.092, -d / 2 + 0.25], { name: "studio.roller" });
+  const roll = put(g, G.facet(0.07, 0.07, mw * 0.9, 8), mat(T.foam, { rough: 0.9 }), [-w / 2 + 0.04 + mw / 2, 0.092, -d / 2 + 0.25], { name: "studio.roller" });
   roll.rotation.z = Math.PI / 2;
   for (const [x, z, c] of [
     [w / 2 - 0.25, d / 2 - 0.25, T.matTeal],
@@ -197,9 +197,12 @@ export function studioStool(s: Size): THREE.Group {
 }
 
 export function stretchCorner(s: Size): THREE.Group {
-  const g = new THREE.Group();
+  const root = new THREE.Group();
   const w = s.w;
   const d = s.d;
+  const floor = 0.02;
+  put(root, G.bev(w - 0.02, floor, d - 0.02, 0.004), mat(T.matGrey, { rough: 0.95 }), [0, floor / 2, 0], { name: "studio.corner.floor" });
+  const g = group(root, [0, floor, 0], 0, "studio.corner");
   const crate = group(g, [-w / 2 + 0.32, 0, -d / 2 + 0.3], 0, "studio.crate");
   put(crate, G.bev(0.56, 0.36, 0.46, 0.01), P.oak(), [0, 0.18, 0], { name: "studio.crate.box" });
   for (let k = 0; k < 4; k++) put(crate, G.box(0.58, 0.02, 0.012), P.oakDeep(), [0, 0.06 + k * 0.08, 0.232], { name: "studio.crate.slat", shadow: false });
@@ -218,5 +221,5 @@ export function stretchCorner(s: Size): THREE.Group {
   put(bell, G.bev(0.18, 0.16, 0.18, 0.02), P.black(), [0, 0.08, 0], { name: "studio.kettlebell.body" });
   put(bell, G.bev(0.14, 0.03, 0.03, 0.006), P.black(), [0, 0.2, 0], { name: "studio.kettlebell.grip" });
   for (const x of [-0.06, 0.06]) put(bell, G.bev(0.03, 0.06, 0.03, 0.006), P.black(), [x, 0.175, 0], { name: "studio.kettlebell.horn" });
-  return g;
+  return root;
 }

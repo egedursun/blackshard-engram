@@ -147,7 +147,7 @@ export function buildMirror(): Mirror | null {
   const sheen = new THREE.Mesh(quad, sheenMat);
   sheen.name = "mirror.sheen";
   sheen.renderOrder = MIRROR_RULES.order.sheen;
-  const streakMat = stencilled(new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.07, depthWrite: false }), THREE.EqualStencilFunc);
+  const streakMat = stencilled(new THREE.MeshBasicMaterial({ color: STUDIO_TONES.glassStreak, transparent: true, opacity: 0.07, depthWrite: false }), THREE.EqualStencilFunc);
   for (const [at, w, tilt] of MIRROR_RULES.streaks) {
     const s = new THREE.Mesh(new THREE.PlaneGeometry(w * gw * 0.2 + 0.08, gh * 1.15), streakMat);
     s.position.set(gx0 + at * gw, plan.bottom + gh / 2, z + 0.0005);
