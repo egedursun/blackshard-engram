@@ -41,6 +41,7 @@ export const GAIT_IK = {
   pivot: 0.3,
   pivotSpan: 0.6,
   pivotRamp: 0.7,
+  carryRise: 2.5,
   dutyFrom: 2.0,
   dutyTo: 4.0,
   dutyMin: 0.2,
@@ -160,12 +161,12 @@ export function speedScale(v: number): number {
   return Math.min(G.maxStep, Math.max(G.minStep, Math.sqrt(Math.max(0, v) / G.speed)));
 }
 
-function timedScale(speed: Speed, step: number, d: number): number {
+function timedScale(speed: Speed, step: number, d: number, moving = false): number {
   const G = GAIT_IK;
   const v = speed.at(d);
   const base = Math.min(speedScale(v), step);
   if (!speed.timed) return base;
-  return base * (1 + (G.runStep - 1) * smooth(clamp01((v - G.growSpeed) / (G.dutyTo - G.growSpeed))) * smooth(clamp01((step - G.growFrom) / (1 - G.growFrom))) * smooth(clamp01(d / G.growIn)));
+  return base * (1 + (G.runStep - 1) * smooth(clamp01((v - G.growSpeed) / (G.dutyTo - G.growSpeed))) * smooth(clamp01((step - G.growFrom) / (1 - G.growFrom))) * (moving ? 1 : smooth(clamp01(d / G.growIn))));
 }
 
 function carryScale(d: number, length: number, pivot: number): number {
@@ -184,7 +185,7 @@ export function phaseMap(length: number, from = 0, speed?: Speed, carried?: numb
   const timed = !!speed?.timed && finite && !exit;
   const decel = (d: number) => (d <= from || !finite ? 1 : G.minStep + (1 - G.minStep) * smooth(clamp01((length - d) / Math.max(1e-6, length - from))));
   const step = carried === undefined ? stepScale : (d: number, l: number) => carryScale(d, l, pivot);
-  const scale = exit ? (d: number) => Math.min(stepScale(d, Infinity), decel(d)) : speed && finite ? (d: number) => timedScale(speed, step(d, length), d) : (d: number) => step(d, length);
+  const scale = exit ? (d: number) => Math.min(stepScale(d, Infinity), decel(d)) : speed && finite ? (d: number) => timedScale(speed, step(d, length), d, carried !== undefined) : (d: number) => step(d, length);
   const lead = carried ?? (timed && !speed!.brisk ? G.startPhase - G.startFast * smooth(clamp01(1 - length / G.stride)) * smooth(clamp01((speed!.at(length / 2) - G.dutyFrom) / G.startSpan)) : G.startPhase);
   let base: (d: number) => number;
   if (!finite) base = (d) => lead + infinite.at(d);
@@ -543,8 +544,10 @@ export type Profile = { at(k: number): number; speed: Speed };
 
 export function carried(total: number, length: number, v0: number, pivot = 0): Profile | null {
   const td = rampShare(total, length) * total;
-  const ta = Math.min(Math.max(td, pivot * GAIT_IK.pivotRamp), total - td);
-  const top = (length - (v0 * ta) / 2) / Math.max(1e-6, total - ta / 2 - td / 2);
+  const lift = (ta: number) => (length - (v0 * ta) / 2) / Math.max(1e-6, total - ta / 2 - td / 2);
+  const first = Math.min(Math.max(td, pivot * GAIT_IK.pivotRamp), total - td);
+  const ta = Math.min(Math.max(first, (lift(first) - v0) / GAIT_IK.carryRise), total - td);
+  const top = lift(ta);
   if (!(top > 0) || ta <= 0) return null;
   const a = (top - v0) / ta;
   const sa = v0 * ta + (a * ta * ta) / 2;

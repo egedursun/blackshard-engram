@@ -202,6 +202,18 @@ pub fn along(path: &[Point], travelled: f64) -> Point {
     path.last().copied().unwrap_or(Point { x: 0.0, y: 0.0 })
 }
 
+pub fn rest(path: &[Point], travelled: f64) -> Vec<Point> {
+    let mut out = vec![along(path, travelled)];
+    let mut run = 0.0;
+    for w in path.windows(2) {
+        run += distance(w[0], w[1]);
+        if run > travelled + 1e-6 {
+            out.push(w[1]);
+        }
+    }
+    out
+}
+
 impl Grid {
     pub fn new(blockers: &[Rect], radius: f64, step: f64) -> Grid {
         let margin = RULES.grid_margin_mm as f64 / 1000.0;

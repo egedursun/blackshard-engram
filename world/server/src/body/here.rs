@@ -221,6 +221,7 @@ mod tests {
             duration: 10_000,
             hold: 0,
             jump: false,
+            turn: 0,
         });
         st.actors.insert("robot:b".into(), walker);
         let mut idle = Actor::new(true, stand("hacker_station_1"));

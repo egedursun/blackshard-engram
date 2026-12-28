@@ -97,3 +97,71 @@ describe("sharp turns at the corridor doors of the house plan", () => {
           expect(Math.hypot(arrived.x - c.stand.x, arrived.y - c.stand.y)).toBeLessThan(0.35);
         });
 });
+
+function along(path: Point[], d: number): { at: Point; rest: Point[] } {
+  let left = d;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i];
+    const b = path[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= len && len > 0) {
+      const at = { x: a.x + ((b.x - a.x) * left) / len, y: a.y + ((b.y - a.y) * left) / len };
+      return { at, rest: [at, ...path.slice(left >= len - 1e-6 ? i + 2 : i + 1)] };
+    }
+    left -= len;
+  }
+  const end = path[path.length - 1];
+  return { at: end, rest: [end] };
+}
+
+const PACED: [number, number][] = [
+  [WALK, 3.5],
+  [WALK, 0.5],
+  [3, 1.2],
+  [1, 3],
+  [0.5, 2.5],
+  [3, 4],
+];
+const INTO = [0.3, 0.55, 0.8];
+const TOLD = [0, 120, 400];
+
+function paced(r: Route, from: number, to: number, into: number, late: number, robot = false) {
+  const route = walkRoute(spot(r.from).stand, spot(r.to).stand);
+  const W0 = S0 + 1000;
+  const first = ms(route, from);
+  const R = W0 + Math.round(first * into);
+  const { rest } = along(route, (pathOf(route).length * (R - W0)) / first);
+  const second = ms(rest, to);
+  const a = robot ? `${FEED.robotPrefix}r1` : FEED.agent;
+  const stream: Arrival[] = [
+    told(S0, [snapshotOf([{ ...standingAgent(route[0]), actor: a, robot }])]),
+    told(W0, [{ type: "actor_move", actor: a, path: route, start: W0, duration_ms: first, hold_ms: 0, teleport: false }]),
+    told(R + late, [{ type: "actor_move", actor: a, path: rest, start: R, duration_ms: second, hold_ms: 0, teleport: false }]),
+  ];
+  return { stream, actor: a, stand: route[route.length - 1], E: R + second };
+}
+
+describe("a walk the server retimed mid-stride after the walk speed changed", () => {
+  for (const r of ROUTES)
+    for (const [from, to] of PACED)
+      for (const into of INTO)
+        for (const late of TOLD)
+          it(`${r.name}: ${from} to ${to} m/s ${Math.round(into * 100)}% in, told ${late} ms late: no limb or root jumps, on the stand on time`, () => {
+            const c = paced(r, from, to, into, late);
+            const seen: { at: number; x: number; y: number }[] = [];
+            const found = watch(c.stream, S0 + 500, c.E + 1500, c.actor, (f, at) => seen.push({ at, x: f.x, y: f.y }));
+            expect(found, found.join(" | ")).toEqual([]);
+            const arrived = seen.find((x) => x.at >= c.E)!;
+            expect(Math.hypot(arrived.x - c.stand.x, arrived.y - c.stand.y)).toBeLessThan(0.35);
+          });
+
+  for (const [from, to] of PACED)
+    it(`a robot through the robot room door at ${from} then ${to} m/s: no limb or root jumps, on the stand on time`, () => {
+      const c = paced(ROUTES[4], from, to, 0.55, 0, true);
+      const seen: { at: number; x: number; y: number }[] = [];
+      const found = watch(c.stream, S0 + 500, c.E + 1500, c.actor, (f, at) => seen.push({ at, x: f.x, y: f.y }));
+      expect(found, found.join(" | ")).toEqual([]);
+      const arrived = seen.find((x) => x.at >= c.E)!;
+      expect(Math.hypot(arrived.x - c.stand.x, arrived.y - c.stand.y)).toBeLessThan(0.35);
+    });
+});

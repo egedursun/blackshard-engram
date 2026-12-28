@@ -101,6 +101,65 @@ describe("an idle walk re-planned by the server 1.1 to 1.3 s in, told on time or
     });
 });
 
+const SPED: { gap: number; late: number; v: number }[] = [1100, 1300].flatMap((gap) => [0.8, 3].flatMap((v) => [0, 60, 400].map((late) => ({ gap, late, v }))));
+
+describe("an idle walk retimed by the server after the walk speed changed, told on time or late", () => {
+  for (const r of SPED)
+    it(`retimed ${r.gap} ms in to ${r.v} m/s, told ${r.late} ms late: no snaps, pops or sliding feet, at the end on time`, () => {
+      const idle = walkRoute(A, desk.stand);
+      const W0 = S0 + 1000;
+      const R = W0 + r.gap;
+      const metres = pathOf(idle).length;
+      let left = (metres * r.gap) / ms(idle);
+      let rest: Point[] = [idle[idle.length - 1]];
+      for (let i = 0; i + 1 < idle.length; i++) {
+        const d = Math.hypot(idle[i + 1].x - idle[i].x, idle[i + 1].y - idle[i].y);
+        if (left <= d) {
+          rest = [{ x: idle[i].x + ((idle[i + 1].x - idle[i].x) * left) / d, y: idle[i].y + ((idle[i + 1].y - idle[i].y) * left) / d }, ...idle.slice(i + 1)];
+          break;
+        }
+        left -= d;
+      }
+      const duration = Math.ceil((pathOf(rest).length / r.v + 0.5) * 1000);
+      const a = FEED.agent;
+      const stream: Arrival[] = [
+        told(S0, [snapshotOf([standingAgent(A)])]),
+        told(W0, [{ type: "actor_move", actor: a, path: idle, start: W0, duration_ms: ms(idle), hold_ms: 0, teleport: false }]),
+        told(R + r.late, [{ type: "actor_move", actor: a, path: rest, start: R, duration_ms: duration, hold_ms: 0, teleport: false }]),
+      ];
+      const E = R + duration;
+      const seen: { at: number; f: ActorFrame }[] = [];
+      expect(watch(stream, S0 + 500, E + 1500, FEED.agent, (f, t) => seen.push({ at: t, f }))).toEqual([]);
+      const end = seen.find((x) => x.at >= E + 200)!.f;
+      expect(Math.hypot(end.x - desk.stand.x, end.y - desk.stand.y)).toBeLessThan(0.1);
+    });
+});
+
+describe("a chat walk retimed while the engram still finishes its think, before it steps off", () => {
+  for (const [into, v] of [[300, 3], [600, 0.8]] as const)
+    for (const late of [0, 120])
+      it(`retimed ${into} ms into the hold to ${v} m/s, told ${late} ms late: no snaps, the rest of the hold, then the desk on time`, () => {
+        const c = chat(0, 0);
+        const move = c.stream[2].batch.map((b) => b.event).find((e) => e.type === "actor_move")!;
+        if (move.type !== "actor_move") throw new Error("a walk");
+        const R = c.M + into;
+        const duration = HOLD - into + Math.ceil((pathOf(move.path).length / v + 0.5) * 1000);
+        const E = R + duration;
+        const a = FEED.agent;
+        const stream: Arrival[] = [
+          ...c.stream.slice(0, 3),
+          told(R + late, [{ type: "actor_move", actor: a, path: move.path, start: R, duration_ms: duration, hold_ms: HOLD - into, teleport: false }]),
+          told(E, [{ type: "animation_stop", actor: a, animation: "think", at: E, cut: false }]),
+        ];
+        const seen: { at: number; f: ActorFrame }[] = [];
+        expect(watch(stream, S0 + 500, E + 1500, FEED.agent, (f, t) => seen.push({ at: t, f }))).toEqual([]);
+        const still = seen.filter((x) => x.at > R + late + 400 && x.at < c.M + HOLD - 20);
+        for (const x of still) expect(near(x.f, still[0].f, 0.03), `moved during the hold at ${x.at - c.M} ms`).toBe(true);
+        const end = seen.find((x) => x.at >= E + 200)!.f;
+        expect(Math.hypot(end.x - desk.stand.x, end.y - desk.stand.y)).toBeLessThan(0.1);
+      });
+});
+
 const RECORDED = [
   ["screen-chat-mid-walk.json", "a chat during an idle walk, its think and walk told 210 ms late"],
   ["screen-wake-and-room.json", "a chat while stepping out of the pod told 149 ms late, then two room tools at one table"],

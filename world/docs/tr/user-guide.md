@@ -59,7 +59,7 @@ Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel
 
 ## Adım adım bir araç adımı
 
-Engram BlackShard'da bir araç kullandığında karakteri o aracın eşyasına yürür ve araç oraya varınca çalışır. Yürüyüş cevaba eklenir: genellikle birkaç saniye, evin bir ucundan öbürüne en fazla 30 saniye kadar. **Ayarlar › Hareket ve eşyalar**'da yürüme hızını (0,5-4,8 m/s, varsayılan 2) ayarlayabilir ya da her eşya değişiminin bir saniye sürdüğü ışınlanmaya geçebilirsin. Hiçbir ekran görünmüyorsa hiçbir şey beklemez.
+Engram BlackShard'da bir araç kullandığında karakteri o aracın eşyasına yürür ve araç oraya varınca çalışır. Yürüyüş cevaba eklenir: genellikle birkaç saniye, evin bir ucundan öbürüne en fazla 30 saniye kadar. **Ayarlar › Hareket ve eşyalar**'da yürüme hızını (0,5-4,8 m/s, varsayılan 2) ayarlayabilir ya da her eşya değişiminin bir saniye sürdüğü ışınlanmaya geçebilirsin. Yeni hız hemen geçerli olur, sürmekte olan bir yürüyüş için de. Hiçbir ekran görünmüyorsa hiçbir şey beklemez.
 
 Bir araç onayını bekliyorsa eşyasının üstünde bir kilit yanar ve paneldeki kart seni bekler.
 

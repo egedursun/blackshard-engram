@@ -1,6 +1,7 @@
 pub mod chores;
 pub mod here;
 pub mod life;
+mod pace;
 pub mod robots;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -62,6 +63,7 @@ struct Walk {
     duration: i64,
     hold: i64,
     jump: bool,
+    turn: i64,
 }
 
 #[derive(Clone)]
@@ -701,12 +703,12 @@ impl Stage {
         }
         let Some(a) = self.actors.get(aid) else { return now };
         let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
-        let moving = if moving > 0 && !teleport && turns_around(a.heading(now), &path, self.rules.turn_allow_deg) {
-            let turn = if a.striding(now) { self.rules.turn_back_ms } else { self.rules.turn_allow_ms };
-            moving + self.scaled(turn as i64)
+        let turn = if moving > 0 && !teleport && turns_around(a.heading(now), &path, self.rules.turn_allow_deg) {
+            self.scaled(if a.striding(now) { self.rules.turn_back_ms } else { self.rules.turn_allow_ms } as i64)
         } else {
-            moving
+            0
         };
+        let moving = moving + turn;
         if moving > 0 {
             self.tell_turn_end(aid, now, out);
         }
@@ -727,6 +729,7 @@ impl Stage {
             duration,
             hold,
             jump: teleport,
+            turn,
         });
         out.events.push(if teleport {
             ServerEvent::ActorTeleport(ActorTeleport {
@@ -1856,10 +1859,7 @@ impl App {
         if !self.has_stage(world) {
             return;
         }
-        self.with_stage(world, |st, out| {
-            st.settings = settings;
-            out.kinds.extend(item_kinds());
-        });
+        self.with_stage(world, |st, out| st.set_settings(settings, now_ms(), out));
     }
 
     pub fn settled_at(&self, job: &str) -> i64 {
