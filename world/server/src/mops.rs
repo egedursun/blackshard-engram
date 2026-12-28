@@ -517,11 +517,36 @@ pub fn unblocked_grid(raw: &Raw) -> Grid {
     Grid::new(&blockers(raw), RULES.actor_radius_mm as f64 / 1000.0, RULES.grid_mm as f64 / 1000.0)
 }
 
+pub fn ways(raw: &Raw, grid: &Grid) -> Vec<Vec<Point>> {
+    let mut ends: Vec<Point> = raw
+        .rooms
+        .keys()
+        .flat_map(|room| door_outside(raw, room))
+        .chain(raw.items.iter().filter(|i| i.room == ROOM && i.item != DOCK).map(|i| point(i.stand)))
+        .collect();
+    ends.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    let mut out = Vec::new();
+    for (k, a) in ends.iter().enumerate() {
+        for b in &ends[k + 1..] {
+            if distance(*a, *b) <= m(WAY_REACH_MM) {
+                out.extend(grid.route(*a, *b));
+            }
+        }
+    }
+    out
+}
+
+fn off_ways(ways: &[Vec<Point>], r: Rect) -> bool {
+    let clear = m(WAY_CLEAR_MM);
+    ways.iter().all(|w| w.windows(2).all(|s| segment_to_box(s[0], s[1], r) >= clear))
+}
+
 pub fn placed(raw: &Raw) -> Vec<Spot> {
     let grid = unblocked_grid(raw);
     let lattice = Lattice::corridor(raw, &grid);
     let centres = kmeans(&lattice.cells, COUNT);
-    let spots = candidates(raw);
+    let ways = ways(raw, &grid);
+    let spots: Vec<Spot> = candidates(raw).into_iter().filter(|s| off_ways(&ways, s.rect)).collect();
     let mut chosen: Vec<Spot> = Vec::new();
     for c in &centres {
         let pick = spots
@@ -1106,6 +1131,26 @@ mod zones {
         all.extend(raw.items.iter().map(|i| i.rect));
         all.extend(raw.obstacles.iter().map(|o| o.rect));
         all
+    }
+
+    #[test]
+    fn no_dock_stands_in_a_walking_way_and_every_way_is_as_short_as_without_the_docks() {
+        let raw = &house().raw;
+        let with = ways(raw, &house().grid);
+        let without = ways(raw, &unblocked_grid(raw));
+        assert_eq!(with.len(), without.len());
+        assert!(with.len() > 100, "{} ways", with.len());
+        for d in docks() {
+            assert!(off_ways(&with, d.rect), "{} stands in a walking way", d.id);
+            assert!(off_ways(&without, d.rect), "{} stands where a way ran before the docks", d.id);
+        }
+        for (a, b) in with.iter().zip(without.iter()) {
+            assert!(
+                (crate::path::length(a) - crate::path::length(b)).abs() < 0.01,
+                "a way got longer: {:?}",
+                a.first()
+            );
+        }
     }
 
     #[test]

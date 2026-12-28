@@ -25,10 +25,13 @@ import { RESTING, calendarIn, calendarParam, stationIn } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
 import { mopsIn, mopsParam } from "./live/mops";
 import type { MopsView } from "./protocol/MopsView";
+import { dronesIn } from "./live/drones";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
 import type { StationView } from "./protocol/StationView";
 import type { StationLayer } from "./items/makine/live";
 import type { SpaLayer } from "./items/spa/water";
+import type { DroneLayer } from "./items/drones/layer";
+import type { DronesView } from "./protocol/DronesView";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
@@ -94,6 +97,7 @@ const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM = { under: -40 };
 const REST_LATE = 16;
+const DRONE_STILL_MS = 1000;
 
 const moves = loadMoves(() => Promise.all([import("./anim/kits"), loadLateItems().catch(() => [])]).then(([kits]) => kits));
 const panelled = wantsPanel(window.location.search);
@@ -431,6 +435,39 @@ if (house.rooms.makine)
       if (opts.frozenAt === null) loop.wake();
       else render();
     });
+let dronesView: DronesView | null = null;
+let drones: DroneLayer | null = null;
+let dronesHeard = false;
+bus.on((batch) => {
+  if (!live) return;
+  for (const env of batch) {
+    const s = stationIn(env);
+    if (s) drones?.setStation(s);
+    const d = dronesIn(env);
+    if (!d) continue;
+    dronesView = d;
+    drones?.set(d);
+    loop.wake();
+  }
+});
+void lateItems
+  .then(() => import("./items/drones/layer"))
+  .then(({ droneLayer, dronesParam }) => {
+    const layer = droneLayer({ still: dronesParam(window.location.search), reduced: opts.reducedMotion });
+    stage.scene.add(layer.group);
+    layer.set(dronesView);
+    layer.setStation(stationView);
+    drones = layer;
+    hearDrones();
+    if (opts.frozenAt === null) loop.wake();
+    else render();
+  });
+function hearDrones(): void {
+  const bank = sfx?.bank;
+  if (!drones || !bank || dronesHeard) return;
+  dronesHeard = true;
+  void import("./items/drones/sound").then(({ DroneSound }) => drones?.listen(new DroneSound(audio, bank)));
+}
 let mirror: Mirror | null = null;
 if (house.rooms.dans && world)
   void lateItems
@@ -598,6 +635,7 @@ if (live && opts.frozenAt === null) {
   });
   void import("./sfx/start").then(({ startSfx }) => {
     sfx = startSfx(audio, musicAt.part);
+    hearDrones();
   });
   void import("./sky/backdrop").then(({ mountBackdrop }) => {
     backdrop = mountBackdrop(document, { reducedMotion: opts.reducedMotion, centre: houseView().target.clone() });
@@ -683,7 +721,8 @@ function render(): void {
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
-    building.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    drones?.update(bus.clock.now(), animTime);
+    building.update(animTime, dt, [...[...frames.values()].map((f) => ({ x: f.x, y: f.y })), ...(drones?.positions() ?? [])]);
     items.update(animTime);
     station?.update(animTime);
   spa?.update(animTime);
@@ -715,12 +754,12 @@ function render(): void {
     cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     const fresh = views?.due(stage.camera) ?? false;
     if (!moved && !fresh && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
-      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, (mops?.due(mopsNow()) ?? Infinity) + REST_LATE));
+      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
       return;
     }
     warm?.primer.step();
@@ -738,7 +777,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
-    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, (mops?.due(mopsNow()) ?? Infinity) + REST_LATE));
+    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
     return;
   }
   if (opts.demo && world && !demo) {
@@ -750,6 +789,7 @@ function render(): void {
     const frames = world.update(opts.frozenAt ?? (demo.length > 0 ? time % demo.length : time));
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(demo.cast[0].name);
+    drones?.update(DRONE_STILL_MS + time * 1000, time);
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(opts.reducedMotion ? 0 : time);
     station?.update(opts.reducedMotion ? 0 : time);
@@ -780,6 +820,7 @@ function render(): void {
   active.update(state);
   lamps.follow([anchorOf(active.group)]);
   const animTime = opts.reducedMotion ? 0 : time;
+  drones?.update(DRONE_STILL_MS + time * 1000, animTime);
   building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
   items.update(animTime);
   station?.update(animTime);
@@ -842,7 +883,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats }, game: { ...gameScreen.stats }, cinema: cinema ? { ...cinema.stats, screen: { ...cinema.screen.stats } } : null });
+  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats }, game: { ...gameScreen.stats }, cinema: cinema ? { ...cinema.stats, screen: { ...cinema.screen.stats } } : null, drones: drones ? { ...drones.stats(), shown: drones.group.parent === stage.scene } : null });
   const memory = (hook.memory ??= { geometries: 0, textures: 0, programs: 0 });
   memory.geometries = stage.renderer.info.memory.geometries;
   memory.textures = stage.renderer.info.memory.textures;

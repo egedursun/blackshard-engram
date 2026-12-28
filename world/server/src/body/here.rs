@@ -63,6 +63,7 @@ impl Stage {
             idle: self.docks.iter().filter(|d| d.occupied).count(),
             opponent,
             mops: self.mops_seen(now),
+            drones: self.drones_seen(now),
         }
     }
 
@@ -225,6 +226,7 @@ fn docked() -> Fleet {
         idle: bays,
         opponent: None,
         mops: Vec::new(),
+        drones: crate::body::drones::docked_seen(),
     }
 }
 

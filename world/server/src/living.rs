@@ -820,12 +820,10 @@ impl App {
         let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         crate::mops::warm();
-        let ask = self.body.guard().get(&world).is_some_and(|st| st.mops.quiet_due(now));
-        let quiet = ask.then(|| self.is_quiet_now(world));
+        let quiet = open && self.is_quiet_now(world);
         self.with_stage(world, |st, out| {
-            if let Some(q) = quiet {
-                st.mops.set_quiet(q, now);
-            }
+            st.life.drones.quiet = quiet;
+            st.mops.set_quiet(quiet, now);
             st.life.bearded = bearded;
             st.life.look = Some(look);
             st.life.held = held;

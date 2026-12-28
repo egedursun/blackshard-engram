@@ -6,6 +6,7 @@ import type { CalendarView } from "./CalendarView";
 import type { ChatState } from "./ChatState";
 import type { ChoresView } from "./ChoresView";
 import type { ConnectionView } from "./ConnectionView";
+import type { DronesView } from "./DronesView";
 import type { GreenhouseView } from "./GreenhouseView";
 import type { HobbyView } from "./HobbyView";
 import type { ItemState } from "./ItemState";
@@ -17,4 +18,4 @@ import type { QuestionView } from "./QuestionView";
 import type { RobotState } from "./RobotState";
 import type { WorldView } from "./WorldView";
 
-export type Snapshot = { world: WorldView, connection: ConnectionView, jobs: Array<JobView>, actors: Array<ActorView>, items: Array<ItemState>, approvals: Array<ApprovalView>, questions?: Array<QuestionView>, docks: Array<RobotState>, needs: NeedsView | null, activity: ActivityView | null, chat: ChatState, limits: Limits, calendar: CalendarView, chores: ChoresView, greenhouse?: GreenhouseView, hobby?: HobbyView, mops?: MopsView, };
+export type Snapshot = { world: WorldView, connection: ConnectionView, jobs: Array<JobView>, actors: Array<ActorView>, items: Array<ItemState>, approvals: Array<ApprovalView>, questions?: Array<QuestionView>, docks: Array<RobotState>, needs: NeedsView | null, activity: ActivityView | null, chat: ChatState, limits: Limits, calendar: CalendarView, chores: ChoresView, greenhouse?: GreenhouseView, hobby?: HobbyView, mops?: MopsView, drones?: DronesView, };

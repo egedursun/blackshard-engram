@@ -1,0 +1,85 @@
+pub const MINUTE_MS: i64 = 60_000;
+
+pub const COUNT: usize = 3;
+
+pub const CEILING_M: f64 = 3.0;
+pub const DOCK_PLATE_M: f64 = 0.64;
+pub const DOCK_DROP_M: f64 = 0.3;
+pub const DOCK_Z: f64 = 2.86;
+pub const DOCK_CLEAR_M: f64 = 0.7;
+pub const DOCK_STEP_M: f64 = 0.5;
+pub const COVER_STEP_M: f64 = 1.0;
+
+pub const LANES_Z: [f64; COUNT] = [2.24, 2.37, 2.5];
+pub const HOVER_Z: f64 = 2.1;
+pub const GREET_Z: f64 = 2.08;
+pub const MIN_Z: f64 = 2.03;
+pub const HALF_H: f64 = 0.06;
+pub const RADIUS_M: f64 = 0.26;
+pub const CLEAR_M: f64 = 0.28;
+pub const TILT_MAX: f64 = 0.2;
+pub const HEAD_MARGIN_M: f64 = 0.062;
+pub const DIP_M: f64 = 0.45;
+pub const DIP_SLOPE: f64 = 1.0;
+
+pub const DOOR_HEADS: [(&str, f64); 2] = [("sera", 2.25), ("teras", 2.6)];
+
+pub const SEP_H_M: f64 = 0.9;
+pub const SEP_V_M: f64 = 0.25;
+pub const SEP_STEP_MS: i64 = 100;
+
+pub const SPEED: f64 = 0.9;
+pub const CLIMB: f64 = 0.35;
+pub const ACCEL: f64 = 0.5;
+pub const TURN_ACCEL: f64 = 0.7;
+pub const STEP_M: f64 = 0.15;
+pub const KEEP_M: f64 = 0.004;
+pub const FILLET_M: f64 = 0.6;
+
+pub const FIRST_MS: [i64; 2] = [40_000, 4 * MINUTE_MS];
+pub const DAY_GAP_MS: [i64; 2] = [6 * MINUTE_MS, 14 * MINUTE_MS];
+pub const NIGHT_GAP_MS: [i64; 2] = [40 * MINUTE_MS, 80 * MINUTE_MS];
+pub const NIGHT_OUT_MAX: usize = 1;
+pub const CHARGE_MS: i64 = 90_000;
+pub const RETRY_MS: i64 = 30_000;
+pub const DELAY_MS: i64 = 4_000;
+pub const DELAYS: usize = 8;
+pub const CHOICES: usize = 4;
+
+pub const MIST_STOPS: usize = 3;
+pub const MIST_MS: i64 = 7_000;
+pub const CHECK_MS: i64 = 9_000;
+pub const HOLOGRAM_MS: i64 = 14_000;
+pub const WAVE_MS: i64 = 5_000;
+pub const SETTLE_MS: i64 = 600;
+
+pub const GREET_EVERY_MS: i64 = 25 * MINUTE_MS;
+pub const GREET_NEAR_M: f64 = 1.1;
+pub const GREET_LEFT_M: f64 = 0.4;
+pub const AWAY_M: f64 = 1.6;
+pub const SPOT_CLEAR_M: f64 = 0.35;
+pub const POT_REACH_M: f64 = 1.0;
+
+pub const GREENHOUSE_ROOM: &str = "sera";
+pub const GREENHOUSE_BED: &str = "plant_bed";
+pub const SALON_ROOM: &str = "salon";
+pub const SALON_PLANTS: &str = "plant_wall";
+pub const SALON_POT: &str = "saksi";
+pub const AQUARIUM: &str = "aquarium";
+pub const TELESCOPE: &str = "telescope";
+pub const CONSOLE: &str = "control_console";
+
+pub const SLEEPS: [&str; 2] = ["sleep", "nap"];
+
+const _: () = {
+    assert!(LANES_Z[0] < LANES_Z[1] && LANES_Z[1] < LANES_Z[2]);
+    assert!(LANES_Z[2] + HALF_H < CEILING_M - DOCK_DROP_M);
+    assert!(DOCK_Z + HALF_H < CEILING_M);
+    assert!(MIN_Z <= GREET_Z && GREET_Z <= HOVER_Z && HOVER_Z < LANES_Z[0]);
+    assert!(DOCK_Z - LANES_Z[2] >= SEP_V_M);
+    assert!(CLEAR_M > RADIUS_M && CLEAR_M < 0.3);
+    assert!(HEAD_MARGIN_M > RADIUS_M * TILT_MAX);
+    assert!(DOOR_HEADS[0].1 - HALF_H - HEAD_MARGIN_M >= MIN_Z);
+    assert!(DAY_GAP_MS[0] < DAY_GAP_MS[1] && NIGHT_GAP_MS[0] > DAY_GAP_MS[1]);
+    assert!(GREET_EVERY_MS > DAY_GAP_MS[1]);
+};

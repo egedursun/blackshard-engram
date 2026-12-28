@@ -841,6 +841,9 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub mops: Option<MopsView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub drones: Option<DronesView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -864,6 +867,54 @@ pub struct PlantView {
     pub id: String,
     pub stage: u8,
     pub watered_at: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DroneMission {
+    Mist,
+    Check,
+    Inspect,
+    Greet,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DroneWorkKind {
+    Mist,
+    Scan,
+    Hologram,
+    Wave,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct DroneWork {
+    pub kind: DroneWorkKind,
+    pub start: i64,
+    pub end: i64,
+    pub aim: [f64; 3],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct DroneFlight {
+    pub mission: DroneMission,
+    pub room: String,
+    pub target: String,
+    pub points: Vec<[f64; 3]>,
+    pub times: Vec<i64>,
+    pub works: Vec<DroneWork>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct DroneView {
+    pub dock: usize,
+    pub docked_at: i64,
+    pub flight: Option<DroneFlight>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct DronesView {
+    pub drones: Vec<DroneView>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1167,6 +1218,7 @@ pub enum ServerEvent {
     Station(StationView),
     Game(Box<crate::minigames::GamePane>),
     Greenhouse(GreenhouseView),
+    Drones(DronesView),
     Hobby(HobbyView),
     Sent(SentView),
     Chores(ChoresView),
@@ -1661,6 +1713,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::rules::hobby::export(dir)?;
     crate::rules::snacks::export(dir)?;
     crate::life::export(dir)?;
+    crate::body::drones::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

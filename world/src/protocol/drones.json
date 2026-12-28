@@ -1,0 +1,46 @@
+{
+  "ceiling": 3.0,
+  "charge_ms": 90000,
+  "count": 3,
+  "dock_drop": 0.3,
+  "dock_plate": 0.64,
+  "dock_z": 2.86,
+  "docks": [
+    [
+      46.75,
+      15.25,
+      2.86
+    ],
+    [
+      10.25,
+      30.75,
+      2.86
+    ],
+    [
+      46.25,
+      48.25,
+      2.86
+    ]
+  ],
+  "door_heads": [
+    {
+      "head": 2.25,
+      "room": "sera"
+    },
+    {
+      "head": 2.6,
+      "room": "teras"
+    }
+  ],
+  "greet_z": 2.08,
+  "half_h": 0.06,
+  "hover_z": 2.1,
+  "lanes": [
+    2.24,
+    2.37,
+    2.5
+  ],
+  "min_z": 2.03,
+  "radius": 0.26,
+  "tilt_max": 0.2
+}

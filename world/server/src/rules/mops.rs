@@ -17,6 +17,8 @@ pub const STAND_CLEAR_MM: u64 = 1_000;
 pub const FURNITURE_GAP_MM: u64 = 50;
 pub const WINDOW_CLEAR_MM: u64 = 500;
 pub const PASSAGE_MM: u64 = 2_200;
+pub const WAY_REACH_MM: u64 = 24_000;
+pub const WAY_CLEAR_MM: u64 = 350;
 pub const DOCKS_APART_MM: u64 = 8_000;
 pub const ZONE_SLACK_MM: u64 = 8_000;
 pub const ZONE_RATIO_MAX_PERMILLE: u64 = 1_500;
@@ -44,7 +46,6 @@ pub const YIELD_AHEAD_MS: i64 = 2_500;
 pub const YIELD_STEP_MS: i64 = 250;
 pub const YIELD_WAIT_MAX_MS: i64 = 6_000;
 pub const ASIDE_MM: [u64; 3] = [700, 1_000, 1_400];
-pub const QUIET_CHECK_MS: i64 = 60 * 1000;
 
 const _: () = {
     assert!(COUNT > 0 && DOCK_W_MM > BODY_MM && DOCK_D_MM > BODY_MM);

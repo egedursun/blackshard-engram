@@ -1,4 +1,5 @@
 pub mod chores;
+pub mod drones;
 pub mod here;
 pub mod life;
 pub mod mops;
@@ -177,6 +178,7 @@ pub type LifeView = (
     Option<crate::protocol::HobbyView>,
     Option<crate::protocol::GreenhouseView>,
     Option<crate::protocol::MopsView>,
+    Option<crate::protocol::DronesView>,
 );
 
 pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
@@ -189,9 +191,10 @@ pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
                 st.life.loaded.then(|| st.hobby_view()),
                 st.life.loaded.then(|| st.garden_view()),
                 st.mops.started.then(|| st.mops_view()),
+                st.life.loaded.then(|| st.drones_view()),
             )
         }
-        None => (None, None, None, None, None),
+        None => (None, None, None, None, None, None),
     }
 }
 

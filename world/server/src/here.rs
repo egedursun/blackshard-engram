@@ -72,6 +72,7 @@ pub struct Fleet {
     pub idle: usize,
     pub opponent: Option<Opponent>,
     pub mops: Vec<MopSeen>,
+    pub drones: Vec<crate::body::drones::DroneSeen>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -597,6 +598,52 @@ fn mops_line(seen: &Seen, lang: Lang) -> Option<String> {
     Some(fill(lang.pick(FLEET), &[("count", &mops.len().to_string()), ("skip", &skip), ("now", &now)]))
 }
 
+fn drone_lines(seen: &Seen, lang: Lang) -> Vec<String> {
+    use crate::body::drones::DroneDoing;
+    use crate::text::drones as words;
+    let all = &seen.fleet.drones;
+    if all.is_empty() {
+        return Vec::new();
+    }
+    let out: Vec<&crate::body::drones::DroneSeen> = all.iter().filter(|d| d.doing != DroneDoing::Docked).collect();
+    let mut lines = vec![fill(
+        lang.pick(words::FLEET),
+        &[
+            ("count", &all.len().to_string()),
+            ("docked", &(all.len() - out.len()).to_string()),
+            ("out", &out.len().to_string()),
+        ],
+    )];
+    if out.is_empty() {
+        return lines;
+    }
+    let entries: Vec<String> = out
+        .iter()
+        .map(|d| {
+            let item = house()
+                .item(&d.target)
+                .and_then(|i| item_name(&i.item))
+                .map(|n| lang.pick(n).to_string())
+                .unwrap_or_default();
+            let doing = match (d.doing, d.mission) {
+                (DroneDoing::Working(k), _) => lang.pick(words::work_words(k)),
+                (DroneDoing::Out, Some(m)) => lang.pick(words::out_words(m)),
+                _ => lang.pick(words::BACK),
+            };
+            fill(
+                lang.pick(words::ENTRY),
+                &[
+                    ("n", &(d.dock + 1).to_string()),
+                    ("room", lang.pick(room(d.room).name)),
+                    ("doing", &fill(doing, &[("item", &item)])),
+                ],
+            )
+        })
+        .collect();
+    lines.push(fill(lang.pick(words::OUT_LIST), &[("drones", &entries.join("; "))]));
+    lines
+}
+
 fn robots_line(seen: &Seen, lang: Lang) -> String {
     let here = region(seen.at);
     let corridor = here == CORRIDOR;
@@ -695,6 +742,7 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     out.push(robots_line(seen, lang));
     out.extend(fleet_lines(seen, lang));
     out.extend(mops_line(seen, lang));
+    out.extend(drone_lines(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
     out.extend(neighbours_line(seen, lang));
     out
@@ -1271,6 +1319,7 @@ pub(crate) mod tests {
                     doing: MopDoing::Docked,
                 },
             ],
+            drones: Vec::new(),
         }
     }
 
@@ -1330,6 +1379,7 @@ pub(crate) mod tests {
                     idle: 10,
                     opponent: None,
                     mops: Vec::new(),
+                    drones: Vec::new(),
                 },
                 ..bedroom()
             },
@@ -1360,6 +1410,7 @@ pub(crate) mod tests {
                     idle: 0,
                     opponent: None,
                     mops: Vec::new(),
+                    drones: Vec::new(),
                 },
                 ..bedroom()
             },
@@ -1541,6 +1592,7 @@ pub(crate) mod tests {
                 idle: 0,
                 opponent: None,
                 mops: Vec::new(),
+                drones: Vec::new(),
             },
             ..bedroom()
         });

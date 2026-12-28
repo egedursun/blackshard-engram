@@ -182,6 +182,7 @@ pub struct Life {
     pub partner: Option<Partner>,
     pub seen: bool,
     pub ways: Option<Field>,
+    pub drones: super::drones::Fleet,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -358,6 +359,7 @@ fn window_points() -> &'static [Point] {
 
 pub fn warm() {
     let _ = window_points();
+    super::drones::warm();
 }
 
 fn stand_toward(to: Point, g: f64, a: f64, rules: &Rules) -> Option<(Point, Point)> {
@@ -1267,6 +1269,7 @@ impl Stage {
         for v in self.life.visits.iter_mut() {
             v.at = v.at.saturating_add(ms);
         }
+        self.life.drones.shift(ms);
         if !self.life.garden.plants.is_empty() {
             out.events.push(ServerEvent::Greenhouse(self.life.garden.view()));
         }
@@ -2601,6 +2604,7 @@ impl Stage {
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
         self.robots_close(walk, now, out);
+        self.drones_close(now, out);
         self.life.credit_until = None;
         let Some(home) = self.actors.get(AGENT).map(|a| a.home) else { return };
         let start = if walk {
@@ -2698,6 +2702,7 @@ impl Stage {
             }
             self.life_next(t.now, t.holder, t.hold, out);
         }
+        self.drones_tick(t.now, t.hold, out);
         if lnow - self.life.last_write >= self.rules.life_write_ms {
             self.write_needs(t.now, out);
             self.chores_keep(t.now, out);

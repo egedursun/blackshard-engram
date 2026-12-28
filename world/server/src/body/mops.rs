@@ -65,10 +65,6 @@ pub struct Mops {
 }
 
 impl Mops {
-    pub fn quiet_due(&self, now: i64) -> bool {
-        self.quiet_at.is_none_or(|at| now - at >= QUIET_CHECK_MS)
-    }
-
     pub fn set_quiet(&mut self, quiet: bool, now: i64) {
         self.quiet = quiet;
         self.quiet_at = Some(now);
