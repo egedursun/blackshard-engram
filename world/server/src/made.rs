@@ -116,6 +116,7 @@ pub async fn artifact(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
 }
 
 pub const MADE_KINDS: [&str; 5] = ["artifacts", "drawings", "songs", "tasks", "written"];
+pub const LIBRARY_KINDS: [&str; 4] = ["artifacts", "drawings", "songs", "written"];
 pub const MADE_PAGE: usize = 40;
 pub const MADE_PAGE_MAX: usize = 100;
 pub const MADE_SCAN_PAGE: usize = 200;
@@ -276,7 +277,7 @@ pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     };
     let Ok(Query(asked)) = query else { return failure(Code::BadRequest) };
     let kind = asked.kind.unwrap_or_else(|| "artifacts".to_string());
-    if !MADE_KINDS.contains(&kind.as_str()) {
+    if kind != "all" && !MADE_KINDS.contains(&kind.as_str()) {
         return failure(Code::BadRequest);
     }
     if asked.query.as_deref().is_some_and(|q| !crate::search::query_fits(q)) {
@@ -288,6 +289,9 @@ pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     let Some(reach) = app.reach(&session) else {
         return failure(Code::WorldClosedNoKey);
     };
+    if kind == "all" {
+        return library(&app, &reach, &wanted, offset, limit).await;
+    }
     if wanted.is_empty() {
         let page = match listed(&app, &reach, &kind, offset, limit).await {
             Ok(page) => page,
@@ -314,6 +318,40 @@ pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     let items: Vec<Value> = found.iter().skip(offset).take(limit).map(|m| m.shown(&kind)).collect();
     let shown = offset + items.len();
     Json(json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })).into_response()
+}
+
+async fn library(app: &App, reach: &Reach, wanted: &[String], offset: usize, limit: usize) -> Response {
+    let mut found: Vec<(&str, Made)> = Vec::new();
+    for kind in LIBRARY_KINDS {
+        let mut at = 0;
+        while at < MADE_SCAN_MAX {
+            let page = match listed(app, reach, kind, at, MADE_SCAN_PAGE.min(MADE_SCAN_MAX - at)).await {
+                Ok(page) => page,
+                Err(code) => return failure(code),
+            };
+            let seen = page.items.len();
+            found.extend(page.items.into_iter().filter(|m| matches(&m.haystack(), wanted)).map(|m| (kind, m)));
+            match page.next_offset {
+                Some(next) if next > at && seen > 0 => at = next,
+                _ => break,
+            }
+        }
+    }
+    found.sort_by_key(|(_, m)| std::cmp::Reverse(m.updated_at.or(m.created_at).unwrap_or(0)));
+    let total = found.len();
+    let items: Vec<Value> = found
+        .iter()
+        .skip(offset)
+        .take(limit)
+        .map(|(kind, m)| {
+            let mut shown = m.shown(kind);
+            shown["made"] = json!(kind);
+            shown["updated_at"] = json!(m.updated_at.or(m.created_at).unwrap_or(0));
+            shown
+        })
+        .collect();
+    let shown = offset + items.len();
+    Json(json!({ "kind": "all", "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })).into_response()
 }
 
 fn media_mime(ext: &str) -> Option<&'static str> {

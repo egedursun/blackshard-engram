@@ -30,7 +30,7 @@ window.fetch = offline;
 export const mounted: { unmount: () => void }[] = [];
 
 beforeAll(async () => {
-  await Promise.all([import("../../src/ui/chat/markdown").then((m) => m.markdownReady), import("../../src/ui/chat/trace").then((m) => m.traceReady), import("../../src/ui/chat/viewer"), import("../../src/panel/settings"), import("../../src/panel/activity"), import("../../src/panel/info"), import("../../src/panel/library"), import("../../src/panel/tasks")]);
+  await Promise.all([import("../../src/ui/chat/markdown").then((m) => m.markdownReady), import("../../src/ui/chat/trace").then((m) => m.traceReady), import("../../src/ui/chat/viewer"), import("../../src/panel/settings"), import("../../src/panel/activity"), import("../../src/panel/info"), import("../../src/ui/chat/artifacts/artifact-panel"), import("../../src/panel/tasks")]);
 });
 
 afterEach(() => {

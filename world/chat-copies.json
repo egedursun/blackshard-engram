@@ -41,6 +41,18 @@
     "src/components/ui/skeleton.tsx": {
       "world": "world/src/ui/skeleton.tsx",
       "reason": "The same skeleton primitive, kept with World's UI primitives."
+    },
+    "src/components/ui/search-field.tsx": {
+      "world": "world/src/ui/search-field.tsx",
+      "reason": "The same search field, kept with World's UI primitives."
+    },
+    "src/components/ui/load-error.tsx": {
+      "world": "world/src/ui/load-error.tsx",
+      "reason": "The same load error block, kept with World's UI primitives."
+    },
+    "src/pages/archive/archive-card.tsx": {
+      "world": "world/src/ui/chat/blackshard/archive-card.ts",
+      "reason": "Only the kind name and icon the copied library and made view read; World has no archive page."
     }
   },
   "copies": [
@@ -131,6 +143,10 @@
     {
       "world": "world/src/ui/chat/artifacts/selection-ask.tsx",
       "blackshard": "src/components/chat/artifacts/selection-ask.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-library.tsx",
+      "blackshard": "src/components/chat/artifacts/artifact-library.tsx"
     }
   ],
   "ports": [
@@ -140,7 +156,7 @@
       "reason": "BlackShard's artifact card, kept light for startup; it reads World's tool records and opens the lazy viewer, docked beside the panel.",
       "pin": {
         "blackshard": "af86bb3ba083a89a",
-        "world": "7a2a22ecbcdef142"
+        "world": "d0f08cf2b42851c0"
       }
     },
     {
@@ -492,7 +508,34 @@
       "reason": "BlackShard's viewer and live view in World's dock or modal. World reads and edits artifacts through /api/artifacts, downloads through the browser, and has no library button or chat link in the viewer; versions come from /api/artifacts/{id}/versions and restore through /api/artifacts/{id}/restore, and an older version of writing this world didn't make can be read but not restored; a request on a selection is sent as a quoted chat message. It loads only when opened.",
       "pin": {
         "blackshard": "5aa993abfab457ec",
-        "world": "91ec7325aa10ec3f"
+        "world": "727bfa03960cb4b1"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/made-view.tsx",
+      "blackshard": "src/components/chat/artifacts/made-view.tsx",
+      "reason": "BlackShard's view of a drawing, song or written file from the library. World plays the song with its song card, saves through the browser, has no folder to show, and cannot preview a written file's contents.",
+      "pin": {
+        "blackshard": "f4ef13d19ed41fdb",
+        "world": "371708f50dfb2d1e"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-panel.tsx",
+      "blackshard": "src/components/chat/artifacts/artifact-panel.tsx",
+      "reason": "BlackShard's artifact pane, hosted in World's dock beside the chat panel (a dialog on a narrow screen) and opened from the header's library button; it switches between the copied library, the made view and World's viewer, which keeps its own discard check.",
+      "pin": {
+        "blackshard": "64b57520192ebd49",
+        "world": "0819549b7d093008"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/panel-state.tsx",
+      "blackshard": "src/components/chat/artifacts/use-artifact-panel.ts",
+      "reason": "BlackShard's pane state (library, made, artifact, close), kept light so the header can toggle it at startup; World follows artifact changes through the chat card instead of BlackShard's change events.",
+      "pin": {
+        "blackshard": "212325c6f3c28c31",
+        "world": "d753b0d2aa80398d"
       }
     }
   ],
@@ -596,6 +639,14 @@
     {
       "world": "world/src/ui/chat/blackshard/office.ts",
       "reason": "World reads decks and sheet values for the copied office views, loaded only when a deck or sheet shows; BlackShard does this in its Rust app."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/archive.ts",
+      "reason": "Reads World's /api/made?kind=all list into the items the copied library shows; loaded with the library."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/archive-card.ts",
+      "reason": "Stands in for BlackShard's archive card kind names and icons in the copies (see modules)."
     }
   ],
   "blackshardOnly": [

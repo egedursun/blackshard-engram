@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Check, ChevronDown, Library, ListChecks, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, UserRound, X } from "lucide-react";
 
 import { Alert } from "../ui/alert";
@@ -8,6 +8,7 @@ import { MediaProvider } from "../ui/chat/media";
 import { filesOf } from "../ui/chat/files";
 import { ArtifactAskProvider, ArtifactSourceProvider, type ArtifactSource } from "../ui/chat/artifact";
 import { useArtifactAsk } from "./artifact-ask";
+import { madeWhere } from "./library-api";
 import { AskProvider, SelectionAsk } from "../ui/chat/selection-ask";
 import { artifactUrl } from "./client";
 import { Suggestions } from "../ui/chat/suggestions";
@@ -31,13 +32,16 @@ import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
 import { editing } from "./controls-api";
 import { Questions } from "./questions";
-import { LibraryButton, LibraryHost, TasksButton, TasksHost } from "./made-buttons";
+import { LibraryButton, TasksButton, TasksHost } from "./made-buttons";
+import { ArtifactPanelContext, useArtifactPanel, useArtifactPanelState } from "../ui/chat/artifacts/panel-state";
 import { useVoice } from "./voice";
 import { AutoSpeakMenuItem, AutoSpeakToggle } from "../ui/chat/auto-speak-toggle";
 import { LiveWork } from "./live-work";
 import { BlackShardNotice, blackshardOf, CLOSED_BY_BLACKSHARD } from "./blackshard";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
+
+const ArtifactPanelHost = lazy(() => import("../ui/chat/artifacts/artifact-panel").then((m) => ({ default: m.ArtifactPanelHost })));
 
 function TitleEdit({ id, title }: { id: number; title: string }) {
   const c = useController();
@@ -126,7 +130,8 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const engramName = usePanel(nameOf);
   const avatarName = engramName || "Engram";
   const shown = title || tr("fresh");
-  const [made, setMade] = useState<"tasks" | "library" | null>(null);
+  const [made, setMade] = useState<"tasks" | null>(null);
+  const panel = useArtifactPanel();
   const [measure, narrow] = useNarrow();
   const { voice, ready: voiceReady, autoSpeak } = useVoice(c);
   const menu = useMemo(
@@ -140,7 +145,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
           ],
     [c, selected, tr, speaker, keyPerson, engramChat, S],
   );
-  const narrowMenu = useMemo(() => [{ icon: ListChecks, label: tr("tasksTitle"), onSelect: () => setMade("tasks") }, { icon: Library, label: tr("libraryButton"), onSelect: () => setMade("library") }, ...menu], [menu, tr]);
+  const narrowMenu = useMemo(() => [{ icon: ListChecks, label: tr("tasksTitle"), onSelect: () => setMade("tasks") }, { icon: Library, label: tr("libraryButton"), onSelect: () => panel?.library() }, ...menu], [menu, tr, panel]);
   return (
     <header ref={measure} data-conversation-header data-narrow={narrow || undefined} className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3">
       {!docked && (
@@ -175,7 +180,6 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
             </>
           )}
           <TasksHost open={made === "tasks"} onClose={() => setMade(null)} />
-          <LibraryHost open={made === "library"} onClose={() => setMade(null)} />
           {!docked && (
             <IconButton label={tr("newChat")} keys={keysOf("newChat")} onClick={() => void c.select(null)} className="size-8">
               <SquarePen className="size-4" />
@@ -450,11 +454,44 @@ function DropZone({ onDrop }: { onDrop: () => void }) {
 
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
 
+function PanelHost() {
+  const c = useController();
+  const lang = usePanel((p) => p.ui.lang);
+  const panel = useArtifactPanel();
+  const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true), ...editing(lang) }), [c, lang]);
+  const artifactAsk = useArtifactAsk();
+  const chatOf = useCallback(
+    async (id: string) => {
+      const where = await madeWhere(id);
+      const conversation = where.conversation_id;
+      if (conversation === null || conversation === c.state.selected) return null;
+      return () => void c.select(conversation);
+    },
+    [c],
+  );
+  if (!panel?.view) return null;
+  return (
+    <ArtifactSourceProvider value={source}>
+      <ArtifactAskProvider value={artifactAsk}>
+        <Suspense fallback={null}>
+          <ArtifactPanelHost panel={panel} docked={roomy()} chatOf={chatOf} />
+        </Suspense>
+      </ArtifactAskProvider>
+    </ArtifactSourceProvider>
+  );
+}
+
+function roomy(): boolean {
+  return typeof window !== "undefined" && (window.matchMedia?.("(min-width: 1024px)").matches ?? true);
+}
+
 export function Conversation({ docked, listOpen, onToggleList, inert = false }: { docked: boolean; listOpen: boolean; onToggleList: () => void; inert?: boolean }) {
   const c = useController();
   const tr = useTr();
   const [drag, setDrag] = useState(0);
+  const panel = useArtifactPanelState();
   return (
+    <ArtifactPanelContext.Provider value={panel}>
     <section
       className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col", inert && "invisible")}
       aria-label={tr("conversation")}
@@ -497,6 +534,8 @@ export function Conversation({ docked, listOpen, onToggleList, inert = false }: 
         <Composer />
       </div>
       {drag > 0 && <DropZone onDrop={() => setDrag(0)} />}
+      <PanelHost />
     </section>
+    </ArtifactPanelContext.Provider>
   );
 }
