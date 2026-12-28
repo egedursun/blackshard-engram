@@ -55,7 +55,7 @@
      "has": "event("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -567,7 +567,7 @@
      "has": "export function apply"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -1841,11 +1841,11 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
@@ -2887,7 +2887,7 @@
    "text": "The screen draws the walk from the server's path, start and duration.",
    "impl": [
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -2895,7 +2895,7 @@
      "has": "const state"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
@@ -3606,7 +3606,7 @@
      "has": "self.dock_move("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -3836,7 +3836,7 @@
      "has": "function statusBoard"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -3933,15 +3933,15 @@
      "has": "Some(st) => (st.has(from) &&"
     },
     {
-     "at": "server/src/body/robots.rs:721",
+     "at": "server/src/body/robots.rs:724",
      "has": "pub(crate) fn at_station"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -4029,7 +4029,7 @@
      "has": "self.capsule("
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -12169,7 +12169,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12198,7 +12198,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12225,7 +12225,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -12253,7 +12253,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12362,7 +12362,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     },
     {
@@ -12396,7 +12396,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     }
    ],
@@ -12742,7 +12742,7 @@
      "has": "return Date.now() + this.state.offset;"
     },
     {
-     "at": "src/anim/feed.ts:55",
+     "at": "src/anim/feed.ts:54",
      "has": "sec(ms: number): number {"
     },
     {
@@ -16976,11 +16976,11 @@
      "has": "pub(crate) fn robot_home"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -18150,7 +18150,7 @@
      "has": "fn lift_cost"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     }
    ],
@@ -24867,7 +24867,7 @@
      "has": "pub fn seats(stored: Option<&RoomRow>, tool: &str, input: &Value)"
     },
     {
-     "at": "src/anim/feed.ts:261",
+     "at": "src/anim/feed.ts:260",
      "has": "seats: q.e.people === undefined ? null"
     }
    ],
