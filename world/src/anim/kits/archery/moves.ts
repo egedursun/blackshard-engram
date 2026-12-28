@@ -209,7 +209,7 @@ function shooting(g: Geo, now: number, s: Extract<Seg, { kind: "shot" }>, t: num
     const rest = new THREE.Vector3(...restHands(f).R.p);
     const e0 = drawElbow(1);
     const e1 = A.elbowRest;
-    f.hands.R = { p: v3(inFront(f, from.lerp(rest, k), 1 - smooth(k))), w: 1, elbow: [e0[0] + (e1[0] - e0[0]) * k, e0[1] + (e1[1] - e0[1]) * k, e0[2] + (e1[2] - e0[2]) * k], wrist: [0, 0.4 * (1 - k), 0.9 * (1 - k)] };
+    f.hands.R = { p: v3(inFront(f, from.lerp(rest, k), 1 - smooth(clamp01((k - 0.6) / 0.4)))), w: 1, elbow: [e0[0] + (e1[0] - e0[0]) * k, e0[1] + (e1[1] - e0[1]) * k, e0[2] + (e1[2] - e0[2]) * k], wrist: [0, 0.4 * (1 - k), 0.9 * (1 - k)] };
     if (k >= 0.999) delete f.hands.R;
     f.held = bowHeld(f, b, false);
   }
