@@ -1382,7 +1382,7 @@ pub(crate) mod tests {
                 let song = "cd".repeat(16);
                 fs::create_dir_all(crate::agent::songs::dir(&data)).unwrap();
                 fs::write(crate::agent::songs::dir(&data).join(format!("{song}.mp3")), b"mp3-bytes").unwrap();
-                crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: None, speaker: None, source: "chat", reason: "request", title: "Eşikte", style: "rock", lyrics: Some("[Verse]\nSöz"), language: Some("tr"), voice: "own", about: None, bpm: Some(120), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 9, message_id: None }, 3).unwrap();
+                crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: None, speaker: None, source: "chat", reason: "request", title: "Eşikte", style: "rock", lyrics: Some("[Verse]\nSöz"), language: Some("tr"), voice: "own", about: None, bpm: Some(120), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 9, message_id: None, recorded: None, lines: &[] }, 3).unwrap();
                 drop(conn);
                 perception_fixture(&data);
             }
