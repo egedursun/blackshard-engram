@@ -1,4 +1,4 @@
-import { locale } from "./i18n";
+import { locale, t } from "./i18n";
 
 const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
 
@@ -76,4 +76,15 @@ export function formatDateTime(ms: number): string {
   const date = new Date(ms);
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return sameYear ? dateFormat("dateTime", { day: "numeric", month: "short", hour: lead(), minute: "2-digit" }).format(date) : formatDateTimeFull(ms);
+}
+
+export function formatRelative(ms: number, now = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - ms) / 1000));
+  if (seconds < 10) return t.format.justNow;
+  if (seconds < 60) return t.format.secondsAgo(String(seconds));
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return t.format.minutesAgo(String(minutes));
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t.format.hoursAgo(String(hours));
+  return formatDateTime(ms);
 }

@@ -125,7 +125,7 @@ describe("a sent image shows in the bubble", () => {
     const sentImage = { attachment_id: 41, name: "image.png", mime: "image/png", size: 32, chars: null };
     r.push({ type: "message", ...msg({ message_id: 90, seq: 9, role: "person", text: "Bu resme bak", attachments: [sentImage] }) });
     await settle();
-    const live = r.$('li[data-id="90"] [data-sent-file="image"] img')!;
+    const live = r.$('li[data-id="90"] [data-sent] [data-chat-media] img')!;
     expect(live.getAttribute("src")).toBe(preview);
     expect(live.className).toContain("h-28");
     act(() => {
@@ -139,7 +139,7 @@ describe("a sent image shows in the bubble", () => {
     again.push(snapshot());
     await act(() => again.c.select(1));
     await settle();
-    const kept = again.$('li[data-id="90"] [data-sent-file="image"] img')!;
+    const kept = again.$('li[data-id="90"] [data-sent] [data-chat-media] img')!;
     expect(kept.getAttribute("src")).toBe("/api/attachments/41");
     expect(kept.getAttribute("alt")).toBe("image.png");
   });
@@ -206,7 +206,7 @@ describe("a sent image never leaves a blank box", () => {
     return { r, status };
   }
 
-  const img = (r: Awaited<ReturnType<typeof rig>>) => r.$('li[data-id="90"] [data-sent-file="image"] img') as HTMLImageElement;
+  const img = (r: Awaited<ReturnType<typeof rig>>) => r.$('li[data-id="90"] [data-sent] [data-chat-media] img') as HTMLImageElement;
 
   it("waits in a visible box and shows the image once it loads", async () => {
     const { r } = await opened();

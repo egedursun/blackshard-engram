@@ -97,7 +97,7 @@ describe("a message the agent writes on its own", () => {
     const row = document.querySelector('[data-conversation="9"]');
     if (row) {
       expect(row.querySelector("[data-unread]")).not.toBeNull();
-      expect(row.querySelector("time")!.parentElement!.textContent).not.toContain("Kendiliğinden");
+      expect(row.querySelector("span.tabular-nums")!.textContent).not.toContain("Kendiliğinden");
     }
     fireEvent.click(screen.getByRole("button", { name: "Sohbeti aç" }));
     await settle();
