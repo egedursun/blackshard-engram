@@ -12,6 +12,7 @@ pub mod games;
 pub mod greenhouse;
 pub mod here;
 pub mod hobby;
+pub mod karaoke;
 pub mod meals;
 pub mod minigames;
 pub mod pool;
@@ -77,6 +78,8 @@ pub enum Code {
     LiveRobot,
     LiveNoRobot,
     LiveNotInBasket,
+    KaraokeNoSong,
+    KaraokeUnknownSong,
     LiveStation,
     LiveBadInput,
     LiveWear,
@@ -342,6 +345,14 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Bu ürün mutfaktaki sepette yok; seradan toplanan ürün yalnızca sepette durduğu sürece yenebilir.",
             "This produce isn't in the kitchen basket; produce picked in the greenhouse can only be eaten while it is in the basket.",
         ),
+        Code::KaraokeNoSong => (
+            "Karaokede söyleyecek bir şarkım yok: şarkı defterinde kendi sesimle söylenmiş sözlü bir bestem yok. BlackShard'da own_voice ile bestelediğim sözlü şarkılar bu deftere girer.",
+            "I have no song to sing at karaoke: the song book has no song with words of mine sung in my own voice. The songs with words I compose with own_voice in BlackShard go into this book.",
+        ),
+        Code::KaraokeUnknownSong => (
+            "Şarkı defterinde bu adla kendi sesimle söylenmiş bir bestem yok.",
+            "The song book has no song of mine sung in my own voice by that name.",
+        ),
         Code::LiveStation => (
             "Emir robot istasyonunda verilemedi; ev işi hiçbir robota verilmedi.",
             "The order could not be given at the robot station; the chore went to no robot.",
@@ -495,7 +506,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 94] = [
+pub const PHRASES: [Phrase; 95] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -793,6 +804,11 @@ pub const PHRASES: [Phrase; 94] = [
         ("dans stüdyosunda dans çalıştım", "practised dance in the dance studio"),
         ("dans antrenmanım", "my dance practice"),
     ),
+    phrase(
+        "karaoke",
+        ("karaoke sahnesinde şarkı söyledim", "sang on the karaoke stage"),
+        ("karaoke şarkım", "my karaoke song"),
+    ),
 ];
 
 pub const NAMED: [Phrase; 3] = [
@@ -873,6 +889,20 @@ pub const RECORD_NOUN: (&str, &str) = (
     "the {title} playing on the record player in the music room",
 );
 
+pub const JUKEBOX_PAST: (&str, &str) = (
+    "karaoke lobisindeki müzik kutusundan {genre} dinledim: {title}, {artist}",
+    "listened to {genre} on the jukebox in the karaoke lobby: {title}, {artist}",
+);
+
+pub const JUKEBOX_DOING: (&str, &str) = (
+    "karaoke lobisinde müzik kutusundan çalan “{title}” eşliğinde dans ediyorum",
+    "I am dancing to {title} from the jukebox in the karaoke lobby",
+);
+pub const JUKEBOX_NOUN: (&str, &str) = (
+    "karaoke lobisinde müzik kutusundan çalan “{title}”",
+    "the {title} playing on the jukebox in the karaoke lobby",
+);
+
 pub const DANCE_PAST: [(&str, &str, &str); 2] = [
     (
         "dance",
@@ -929,8 +959,8 @@ pub fn dance_words(kind: &str, songs: &[&crate::music::Track]) -> Option<DanceWo
 }
 
 pub const MUSIC_HEAD: (&str, &str) = (
-    "Salondaki müzik çalarda, müzik odasındaki pikapta ve dans stüdyosunun ses sisteminde çalınan parçalar, türüne göre (parça — sanatçı):",
-    "The tracks on the salon's music player, the music room's record player and the dance studio's sound system, by genre (track — artist):",
+    "Salondaki müzik çalarda, müzik odasındaki pikapta, dans stüdyosunun ses sisteminde ve karaoke lobisindeki müzik kutusunda çalınan parçalar, türüne göre (parça — sanatçı):",
+    "The tracks on the salon's music player, the music room's record player, the dance studio's sound system and the karaoke lobby's jukebox, by genre (track — artist):",
 );
 
 pub const PLACE_HINT: (&str, &str) = (
@@ -962,21 +992,35 @@ pub const MUSIC_GENRE_HINT: (&str, &str) = (
     "For music, one of the catalogue's genres. With neither track nor genre, the world picks a track.",
 );
 
+pub const KARAOKE_SONG_HINT: (&str, &str) = (
+    "karaoke için şarkı defterindeki, kendi sesinle söylenmiş bestelerinden birinin adı. BlackShard'da own_voice ile bestelediğin sözlü şarkılar bu deftere girer. Verilmezse evren defterden birini seçer.",
+    "For karaoke, the title of one of your songs in the song book, sung in your own voice. The songs with words you compose with own_voice in BlackShard go into this book. Without it, the world picks one from the book.",
+);
+
 pub const MUSIC_ANY: (&str, &str) = ("müzik", "music");
 
 pub fn music_genre(id: &str) -> (&'static str, &'static str) {
     MUSIC_GENRES.iter().find(|(g, _)| *g == id).map_or(MUSIC_ANY, |(_, w)| *w)
 }
 
-pub fn music_words(genre: &str, title: &str, artist: &str, record: bool) -> ((String, String), (String, String)) {
+pub fn music_words(genre: &str, title: &str, artist: &str, spot: &str) -> ((String, String), (String, String)) {
     let (gt, ge) = music_genre(genre);
     let fill = |t: &str, g: &str| t.replace("{genre}", g).replace("{title}", title).replace("{artist}", artist);
-    let (past, noun) = if record { (RECORD_PAST, RECORD_NOUN) } else { (MUSIC_PAST, MUSIC_NOUN) };
+    let (past, noun) = match spot {
+        crate::rules::music::RECORD => (RECORD_PAST, RECORD_NOUN),
+        crate::rules::karaoke::JUKEBOX => (JUKEBOX_PAST, JUKEBOX_NOUN),
+        _ => (MUSIC_PAST, MUSIC_NOUN),
+    };
     ((fill(past.0, gt), fill(past.1, ge)), (fill(noun.0, gt), fill(noun.1, ge)))
 }
 
-pub fn music_doing(title: &str, record: bool) -> String {
-    (if record { RECORD_DOING } else { MUSIC_DOING }).0.replace("{title}", title)
+pub fn music_doing(title: &str, spot: &str) -> String {
+    let doing = match spot {
+        crate::rules::music::RECORD => RECORD_DOING,
+        crate::rules::karaoke::JUKEBOX => JUKEBOX_DOING,
+        _ => MUSIC_DOING,
+    };
+    doing.0.replace("{title}", title)
 }
 
 pub fn music_catalogue(lang: Lang) -> String {
@@ -1240,7 +1284,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 113] = [
+    const ALL: [Code; 115] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1292,6 +1336,8 @@ mod tests {
         Code::LiveRobot,
         Code::LiveNoRobot,
         Code::LiveNotInBasket,
+        Code::KaraokeNoSong,
+        Code::KaraokeUnknownSong,
         Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,
@@ -1504,7 +1550,7 @@ mod tests {
         assert_eq!(Lang::parse("de"), None);
     }
 
-    const CLONE_CODES: [Code; 36] = [
+    const CLONE_CODES: [Code; 38] = [
         Code::BadRequest,
         Code::Storage,
         Code::Internal,
@@ -1523,6 +1569,8 @@ mod tests {
         Code::LiveRobot,
         Code::LiveNoRobot,
         Code::LiveNotInBasket,
+        Code::KaraokeNoSong,
+        Code::KaraokeUnknownSong,
         Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,
@@ -1576,8 +1624,16 @@ mod tests {
         "feel free",
     ];
 
-    const ALLOWED: [(&str, &str); 11] = [
+    const ALLOWED: [(&str, &str); 19] = [
         ("here item dna_helix tr", "-meli/-malı"),
+        ("KaraokeNoSong tr", "söyle"),
+        ("KaraokeUnknownSong tr", "söyle"),
+        ("karaoke past tr", "söyle"),
+        ("KaraokeWords::Past tr", "söyle"),
+        ("KaraokeWords::PastOwn tr", "söyle"),
+        ("KaraokeWords::Song tr", "söyle"),
+        ("KaraokeWords::SongOwn tr", "söyle"),
+        ("KARAOKE_SONG_HINT tr", "söyle"),
         ("MemoryWords::System tr", "söyle"),
         ("MemoryWords::System tr", "gerek"),
         ("MemoryWords::System tr", "devam et"),
@@ -1691,8 +1747,16 @@ mod tests {
         all.push(("RECORD_PAST".into(), RECORD_PAST.0, RECORD_PAST.1));
         all.push(("RECORD_DOING".into(), RECORD_DOING.0, RECORD_DOING.1));
         all.push(("RECORD_NOUN".into(), RECORD_NOUN.0, RECORD_NOUN.1));
+        all.push(("JUKEBOX_PAST".into(), JUKEBOX_PAST.0, JUKEBOX_PAST.1));
+        all.push(("JUKEBOX_DOING".into(), JUKEBOX_DOING.0, JUKEBOX_DOING.1));
+        all.push(("JUKEBOX_NOUN".into(), JUKEBOX_NOUN.0, JUKEBOX_NOUN.1));
+        for w in crate::text::karaoke::ALL {
+            let (tr, en) = crate::text::karaoke::karaoke_words(w);
+            all.push((format!("KaraokeWords::{w:?}"), tr, en));
+        }
         all.push(("MUSIC_HEAD".into(), MUSIC_HEAD.0, MUSIC_HEAD.1));
         all.push(("MUSIC_GENRE_HINT".into(), MUSIC_GENRE_HINT.0, MUSIC_GENRE_HINT.1));
+        all.push(("KARAOKE_SONG_HINT".into(), KARAOKE_SONG_HINT.0, KARAOKE_SONG_HINT.1));
         all.push(("PLACE_HINT".into(), PLACE_HINT.0, PLACE_HINT.1));
         all.push(("PLACE_KIND".into(), PLACE_KIND.0, PLACE_KIND.1));
         for w in [

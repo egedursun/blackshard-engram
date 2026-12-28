@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 87] = [
+pub const LEISURE: [(&str, &str); 88] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -125,6 +125,7 @@ pub const LEISURE: [(&str, &str); 87] = [
     ("plant_walk", "water_recycler"),
     ("dance", "dance_mark"),
     ("dance_practice", "ballet_barre"),
+    ("karaoke", "karaoke_stage"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -352,6 +353,8 @@ pub fn plays_music(name: &str) -> bool {
 pub fn variant_key(name: &str) -> &'static str {
     if plays_music(name) {
         TRACK_KEY
+    } else if name == crate::rules::karaoke::KARAOKE {
+        crate::rules::karaoke::SONG_KEY
     } else if crate::hobby::makes(name) {
         crate::rules::hobby::WORK_KEY
     } else if crate::greenhouse::is_kind(name) {
@@ -580,6 +583,7 @@ pub fn is_long(name: &str, rules: &Rules) -> bool {
     base_ms(name) > rules.leisure_long_ms
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn pick_pastime(
     rng: &mut Seeded,
     recent: &Recent,
@@ -588,10 +592,11 @@ pub fn pick_pastime(
     rules: &Rules,
     here: Option<Point>,
     long_ok: bool,
+    sings: bool,
 ) -> Option<(&'static str, &'static Item)> {
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
-        if recent.kinds.contains(name) || !offered(name, bearded) || (!long_ok && is_long(name, rules)) {
+        if recent.kinds.contains(name) || !offered(name, bearded) || (!long_ok && is_long(name, rules)) || (*name == crate::rules::karaoke::KARAOKE && !sings) {
             continue;
         }
         let base = leisure_weight(name, hour);
@@ -623,11 +628,11 @@ pub fn pick_pastime(
     rng.weighted(&choices)
 }
 
-pub fn pick_leisure(last: Option<&str>, roll: usize, bearded: bool, long_ok: bool) -> &'static str {
+pub fn pick_leisure(last: Option<&str>, roll: usize, bearded: bool, long_ok: bool, sings: bool) -> &'static str {
     let choices: Vec<&'static str> = LEISURE
         .iter()
         .map(|(k, _)| *k)
-        .filter(|k| Some(*k) != last && offered(k, bearded) && (long_ok || !is_long(k, &RULES)))
+        .filter(|k| Some(*k) != last && offered(k, bearded) && (long_ok || !is_long(k, &RULES)) && (sings || *k != crate::rules::karaoke::KARAOKE))
         .collect();
     choices[roll % choices.len()]
 }
@@ -694,6 +699,9 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
     if name == MUSIC && copy.is_some_and(|c| c.item == crate::rules::music::RECORD) {
         return crate::rules::music::RECORD_MOVE.to_string();
     }
+    if name == MUSIC && copy.is_some_and(|c| c.item == crate::rules::karaoke::JUKEBOX) {
+        return crate::rules::music::JUKEBOX_MOVE.to_string();
+    }
     anim_of(name, variant)
 }
 
@@ -704,8 +712,12 @@ pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) 
     }
 }
 
-pub fn at_record(copy: Option<&str>) -> bool {
-    copy.and_then(|id| house().item(id)).is_some_and(|i| i.item == crate::rules::music::RECORD)
+pub fn music_spot(copy: Option<&str>) -> &'static str {
+    match copy.and_then(|id| house().item(id)).map(|i| i.item.as_str()) {
+        Some(crate::rules::music::RECORD) => crate::rules::music::RECORD,
+        Some(crate::rules::karaoke::JUKEBOX) => crate::rules::karaoke::JUKEBOX,
+        _ => crate::rules::music::PLAYER,
+    }
 }
 
 pub fn stop_items(name: &str, copy: &'static Item) -> Vec<&'static Item> {
@@ -1048,20 +1060,25 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let track = (t.kind == MUSIC && t.status != "cancelled")
         .then(|| t.variant.as_deref().and_then(crate::music::track))
         .flatten();
-    let record = at_record(t.copy.as_deref());
-    let heard = track.map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist, record));
+    let spot = music_spot(t.copy.as_deref());
+    let heard = track.map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist, spot));
+    let sung = (t.kind == crate::rules::karaoke::KARAOKE)
+        .then(|| t.shown.as_deref().and_then(crate::karaoke::Sung::parse))
+        .flatten();
+    let karaoke = sung.as_ref().map(|s| (crate::karaoke::past(s), crate::karaoke::noun(s)));
     let danced = (crate::dance::is_kind(&t.kind) && t.status != "cancelled")
         .then(|| t.variant.as_deref().map(|v| crate::dance::played(v, t.ran_ms)))
         .flatten()
         .and_then(|songs| crate::text::dance_words(&t.kind, &songs));
-    let (past, noun) = match (&heard, &danced) {
+    let (past, noun) = match (heard.as_ref().or(karaoke.as_ref()), &danced) {
         (Some(((ptr, pen), (ntr, nen))), _) | (None, Some(((ptr, pen), (ntr, nen), _))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
         (None, None) => (past, p.noun),
     };
-    let doing = match (track, &danced) {
-        (Some(m), _) => crate::text::music_doing(&m.title, record),
-        (None, Some((_, _, d))) => d.clone(),
-        (None, None) => doing_tr(&t.kind, t.variant.as_deref()),
+    let doing = match (track, &danced, &sung) {
+        (Some(m), _, _) => crate::text::music_doing(&m.title, spot),
+        (None, Some((_, _, d)), _) => d.clone(),
+        (None, None, Some(s)) => crate::karaoke::doing(s).0,
+        (None, None, None) => doing_tr(&t.kind, t.variant.as_deref()),
     };
     let mut tr = turkish(&fill(tt, past.0, noun.0, minutes, rt, pt), noun.0, &doing);
     let mut en = fill(te, past.1, noun.1, minutes, re, pe);
@@ -1255,10 +1272,10 @@ mod tests {
                 }
                 let seen = crate::here::Seen {
                     at: Point { x: 6.0, y: 22.7 },
-                    doing: crate::here::Doing::Life(if at_record(copy.as_deref()) {
-                        crate::rules::music::RECORD_MOVE
-                    } else {
-                        k.name
+                    doing: crate::here::Doing::Life(match music_spot(copy.as_deref()) {
+                        crate::rules::music::RECORD => crate::rules::music::RECORD_MOVE,
+                        crate::rules::karaoke::JUKEBOX if k.name == MUSIC => crate::rules::music::JUKEBOX_MOVE,
+                        _ => k.name,
                     }),
                     item: None,
                     robots: Vec::new(),
@@ -1269,6 +1286,7 @@ mod tests {
                     garden_at: 0,
                     screenings: Vec::new(),
                     showing: None,
+                    singing: None,
                     fleet: crate::here::Fleet::default(),
                     chores: Vec::new(),
                     waiting: crate::here::Waiting {
@@ -1402,7 +1420,7 @@ mod tests {
         assert_eq!(shelf.room, "muzik");
         assert_eq!(chair.room, "muzik");
         let spots: Vec<&str> = spots_of(MUSIC, Some(&t.id)).iter().map(|c| c.item.as_str()).collect();
-        assert_eq!(spots, vec![PLAYER, RECORD]);
+        assert_eq!(spots, vec![PLAYER, RECORD, crate::rules::karaoke::JUKEBOX]);
         assert_eq!(act_anim(MUSIC, Some(&t.id), Some(shelf)), RECORD_MOVE);
         assert_eq!(act_anim(MUSIC, Some(&t.id), Some(player)), "music");
         assert_eq!(act_anim(MUSIC, Some(&t.id), None), "music");
@@ -2004,7 +2022,7 @@ mod tests {
         let mut last = None;
         let mut seen = std::collections::HashSet::new();
         for roll in 0..2000 {
-            let next = pick_leisure(last, random_below(1000) + roll, true, true);
+            let next = pick_leisure(last, random_below(1000) + roll, true, true, true);
             assert_ne!(Some(next), last);
             seen.insert(next);
             last = Some(next);
@@ -2012,7 +2030,7 @@ mod tests {
         assert_eq!(seen.len(), LEISURE.len(), "every pastime comes up");
         for (name, _) in LEISURE {
             for roll in 0..LEISURE.len() {
-                assert_ne!(pick_leisure(Some(name), roll, true, true), name);
+                assert_ne!(pick_leisure(Some(name), roll, true, true, true), name);
             }
         }
     }
@@ -2025,17 +2043,17 @@ mod tests {
             let mut rng = Seeded::new(RULES.life_seed, seed);
             for hour in [7, 9, 19, 21] {
                 for _ in 0..20 {
-                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, false, &RULES, None, true) {
+                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, false, &RULES, None, true, true) {
                         bare.insert(name);
                     }
-                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, true, &RULES, None, true) {
+                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, true, &RULES, None, true, true) {
                         bearded.insert(name);
                     }
                 }
             }
         }
         for roll in 0..LEISURE.len() * 4 {
-            bare.insert(pick_leisure(None, roll, false, true));
+            bare.insert(pick_leisure(None, roll, false, true, true));
         }
         for kind in crate::rules::FACIAL_HAIR_KINDS {
             assert!(!bare.contains(kind), "{kind} is never picked without facial hair");

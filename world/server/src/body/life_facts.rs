@@ -34,6 +34,9 @@ fn tick(now: i64) -> Tick<'static> {
 }
 
 fn ask(st: &mut Stage, name: &'static str, variant: Option<&'static str>, now: i64) -> bool {
+    if name == crate::rules::karaoke::KARAOKE {
+        st.set_songs(Some(vec![crate::karaoke::sample()]), now);
+    }
     if let Some(Class::Need(n)) = life::kind(name).map(|k| k.class) {
         st.life_set_need(n, 5.0, now, &mut Out::default());
     }

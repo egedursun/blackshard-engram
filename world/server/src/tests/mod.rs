@@ -14,6 +14,7 @@ mod gates_life;
 mod greenhouse;
 mod hobby;
 mod jobs;
+mod karaoke;
 mod keepalive;
 mod kinds;
 mod limits;
