@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:202",
+     "at": "src/panel/message-row.tsx:230",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -3062,7 +3062,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:751",
+     "at": "src/panel/strings.ts:743",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3107,7 +3107,7 @@
    "text": "The approval itself is decided only by BlackShard: the world's card offers BlackShard's own answers (Deny, Allow, Always allow in this chat, Always allow with its rule) and passes the person's choice to BlackShard's approval route with the world's key, then follows BlackShard's verdict from the hooks; a BlackShard that can't take the answer says so in Turkish and English. The screen's socket can never carry an approval.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:47",
+     "at": "src/panel/strings.ts:46",
      "has": "approvalHint:"
     },
     {
@@ -4261,7 +4261,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:242",
+     "at": "src/panel/message-row.tsx:246",
      "has": "robotsReported"
     }
    ],
@@ -7510,11 +7510,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:409",
+     "at": "src/panel/conversation.tsx:411",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:404",
+     "at": "src/panel/conversation.tsx:406",
      "has": "function Warning"
     }
    ],
@@ -7888,11 +7888,11 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     {
-     "at": "src/panel/conversation-list.tsx:144",
+     "at": "src/panel/conversation-list.tsx:67",
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:451",
+     "at": "src/panel/conversation.tsx:453",
      "has": "export function Conversation"
     },
     {
@@ -7900,7 +7900,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:350",
+     "at": "src/panel/conversation.tsx:352",
      "has": "function Queue"
     },
     {
@@ -8173,7 +8173,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "src/panel/conversation-list.tsx:155",
+     "at": "src/panel/conversation-list.tsx:114",
      "has": "const search"
     }
    ],
@@ -8227,7 +8227,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:175",
+     "at": "src/panel/strings.ts:171",
      "has": "deleteBody:"
     },
     {
@@ -8316,7 +8316,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1233",
+     "at": "src/panel/controller.ts:1235",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8343,7 +8343,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1304",
+     "at": "src/panel/controller.ts:1306",
      "has": "stop(): void {"
     }
    ],
@@ -8687,7 +8687,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:1144",
+     "at": "src/panel/controller.ts:1146",
      "has": "async attach(files: File[]):"
     },
     {
@@ -9420,7 +9420,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:772",
+     "at": "src/panel/controller.ts:774",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -12114,7 +12114,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:768",
+     "at": "src/panel/controller.ts:770",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12613,7 +12613,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1245",
+     "at": "src/panel/controller.ts:1247",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12640,7 +12640,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1245",
+     "at": "src/panel/controller.ts:1247",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12667,7 +12667,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1253",
+     "at": "src/panel/controller.ts:1255",
      "has": "this.say("
     }
    ],
@@ -14867,7 +14867,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:772",
+     "at": "src/panel/controller.ts:774",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14926,7 +14926,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:811",
+     "at": "src/panel/controller.ts:813",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14965,7 +14965,7 @@
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1238",
+     "at": "src/panel/controller.ts:1240",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15419,7 +15419,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:404",
+     "at": "src/panel/conversation.tsx:406",
      "has": "function Warning"
     }
    ],
@@ -16240,7 +16240,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:452",
+     "at": "src/panel/strings.ts:446",
      "has": "stepPersonMore:"
     }
    ],
@@ -22475,7 +22475,7 @@
      "has": "pub fn body_asking"
     },
     {
-     "at": "src/ui/chat/question-bar.tsx:51",
+     "at": "src/ui/chat/question-bar.tsx:73",
      "has": "export function QuestionBar"
     },
     {
@@ -24492,7 +24492,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:800",
+     "at": "src/panel/controller.ts:802",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
@@ -24656,7 +24656,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:176",
+     "at": "src/panel/strings.ts:172",
      "has": "deleteEngram:"
     }
    ],
