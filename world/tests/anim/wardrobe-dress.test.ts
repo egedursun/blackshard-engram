@@ -101,7 +101,7 @@ describe("dressing at the wardrobe: one visible beat per changed place", () => {
         for (const style of HAIR_STYLES) out.push({ name: `${style} hair ${build}`, look: lookFor(body, { ...base, hair: { ...base.hair, style } }, build), only: HAIR });
         for (const style of BEARD_STYLES) out.push({ name: `${style} ${build}`, look: lookFor(body, { ...base, beard: { style, color: base.hair.color, stubble: base.skin.shade } }, build), only: HAIR });
       }
-      for (const top of ["tshirt", "long_sleeve", "shirt", "sweater", "hoodie", "tank_top"]) out.push({ name: `${top} alone`, look: lookFor(body, outfitOf({ ...SERVED[body], top: worn(top, "grey"), outer: null }, body), "medium") });
+      for (const top of ["tshirt", "long_sleeve", "shirt", "sweater", "hoodie", "tank_top", "swim_shirt"]) out.push({ name: `${top} alone`, look: lookFor(body, outfitOf({ ...SERVED[body], top: worn(top, "grey"), outer: null }, body), "medium") });
       return out;
     };
     const out: string[] = [];

@@ -20,6 +20,14 @@ describe("the activity log names what a dressing changed", () => {
     expect(storyOf(record(SWEATER, "done"), "en")).toBe("Got dressed: red sweater, grey trousers · Beard: goatee, brown");
   });
 
+  it("names the swimsuit, the swim shirt and the swim shorts in both languages", () => {
+    expect(storyOf(record(["one_piece=swimsuit/navy"], "done"), "tr")).toBe("Giyindi: lacivert mayo");
+    expect(storyOf(record(["one_piece=swimsuit/navy"], "done"), "en")).toBe("Got dressed: navy swimsuit");
+    const swim = ["top=swim_shirt/blue", "bottom=swim_shorts/orange", "one_piece=-swimsuit"];
+    expect(storyOf(record(swim, "done"), "tr")).toBe("Giyindi: mavi yüzme tişörtü, turuncu deniz şortu · Çıkardı: mayo");
+    expect(storyOf(record(swim, "done"), "en")).toBe("Got dressed: blue swim shirt, orange swim shorts · Took off: swimsuit");
+  });
+
   it("names what came off and a hair change on its own", () => {
     expect(storyOf(record(HOODIE, "done"), "tr")).toBe("Giyindi: kırmızı kapüşonlu · Çıkardı: ceket, spor ayakkabı · Saç: topuz, kahverengi");
     expect(storyOf(record(HOODIE, "done"), "en")).toBe("Got dressed: red hoodie · Took off: jacket, trainers · Hair: bun, brown");
