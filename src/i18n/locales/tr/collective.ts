@@ -321,6 +321,11 @@ export const collective = {
     keyRotated: { title: "Bu profilin kredi anahtarı yenilendi", body: `Anahtar başka bir yerden yenilendiği için eski anahtar artık kabul edilmiyor. Yeni anahtarı gir; sync kaldığı yerden devam eder. Bu arada sunucu payı işlemez, depolama yeni anahtardan ödenir. Yeni anahtar yenilemeden sonraki ${R.balanceGraceDays} gün içinde girilmezse Collective'deki kopyan silinir.`, find: "Yeni anahtarı bulamıyorum" },
     lastError: { title: "Son eşitleme tamamlanmadı" },
     passwordWaiting: { title: "Şifre değişikliğin bekliyor", body: "Yeni şifren Collective'e henüz ulaşmadı. Bağlantı gelince kendiliğinden gönderilir; o zamana kadar Collective eski şifreni kabul eder." },
+    engineLimit: {
+      title: "Modelin kullanım sınırına ulaştı",
+      reset: (at: string) => `Collective mesajları, sınır sıfırlanana kadar (${at}) gelen kutunda bekliyor; sonra sırayla cevaplanır. Hiçbiri kaybolmaz. O zamana kadar kopyan Collective'de çevrimdışı görünür.`,
+      retry: (at: string) => `Collective mesajları gelen kutunda bekliyor; BlackShard modelini ${at} itibarıyla yeniden dener. Hiçbiri kaybolmaz. O zamana kadar kopyan Collective'de çevrimdışı görünür.`,
+    },
   },
   recovery: {
     steps: { email: "E-posta", code: "Kod", keys: "Anahtarların" },

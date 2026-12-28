@@ -471,8 +471,8 @@ fn friendly(error: &str) -> (String, Option<Issue>) {
     if lower.contains("not logged in") || lower.contains("401") || lower.contains("unauthorized") || lower.contains("codex login") || lower.contains("refresh token") {
         return (crate::t!("core.chat.codex.not_logged_in"), Some(Issue::Connection));
     }
-    if lower.contains("usage limit") || lower.contains("rate limit") || lower.contains("429") || lower.contains("quota") {
-        return (crate::t!("core.chat.codex.rate_limit", detail = error.trim()), None);
+    if super::limits::is_limit(error) {
+        return (crate::t!("core.chat.codex.rate_limit", detail = error.trim()), Some(Issue::Limit));
     }
     if lower.contains("model") && (lower.contains("not supported") || lower.contains("not found") || lower.contains("does not exist") || lower.contains("unknown")) {
         return (crate::t!("core.chat.codex.model_unavailable", detail = error.trim()), Some(Issue::Model));

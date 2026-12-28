@@ -24459,7 +24459,7 @@
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:61",
+     "at": "src/ui/chat/collective/talk-parts.tsx:62",
      "has": "export function ReceivedFiles("
     }
    ],

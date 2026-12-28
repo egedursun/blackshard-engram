@@ -23,6 +23,7 @@ pub struct Status {
     pub credit_key: Option<String>,
     pub password_waiting: bool,
     pub waiting_key: Option<String>,
+    pub engine_limit: Option<collective::incoming::EngineLimit>,
 }
 
 #[derive(Serialize)]
@@ -54,6 +55,7 @@ fn status_of(state: &AppState) -> AppResult<Status> {
         credit_key: collective::keys::load(state, &data.vault)?,
         password_waiting: collective::sync::password_waiting(state, &data.profile_id),
         waiting_key: setup::waiting_key(&data.profile_id),
+        engine_limit: collective::incoming::engine_limit(&data).filter(|l| l.until > now_ms()),
     })
 }
 

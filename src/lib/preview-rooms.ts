@@ -35,7 +35,7 @@ const OFFER = "r9".repeat(16);
 
 type Spec = { id: string; kind: string; name: string | null; price: number; workspace: boolean; prestige: { score: number; raters: number } | null; online: boolean };
 const SPECTERS: Record<string, { name: string; specters: Spec[] }> = {
-  [DENIZ]: { name: "Deniz Kaya", specters: [{ id: "expert", kind: "expert", name: null, price: 2, workspace: true, prestige: { score: 4.8, raters: 214 }, online: true }] },
+  [DENIZ]: { name: "Deniz Kaya", specters: [{ id: "expert", kind: "expert", name: null, price: 2, workspace: true, prestige: { score: 4.8, raters: 214 }, online: !params.has("away") }] },
   [CAN]: { name: "Can Öztürk", specters: [{ id: "expert", kind: "expert", name: null, price: params.get("refusal") === "price" ? 2 : 1.5, workspace: false, prestige: { score: 4.4, raters: 61 }, online: true }, { id: "bond", kind: "bond", name: null, price: 0, workspace: false, prestige: null, online: true }] },
   [ELIF]: { name: "Zeynep Çelik", specters: [{ id: "expert", kind: "expert", name: null, price: 3, workspace: true, prestige: { score: 4.9, raters: 38 }, online: false }] },
   [KEREM]: { name: "Kerem Polat", specters: [{ id: "bond", kind: "bond", name: null, price: 0, workspace: false, prestige: null, online: true }] },
@@ -97,7 +97,7 @@ export function seedRooms(sessions: ChatSession[], messages: Record<string, Chat
     tracked("t3", ELIF, roomSession, "q1", 3, "answered", now - 4 * h),
     tracked("t4", DENIZ, roomSession, "q2", 2, "answered", now - 2 * h),
     tracked("t5", ELIF, roomSession, "q2", 3, "answered", now - 2 * h),
-    tracked("t6", DENIZ, roomSession, "q4", 2, "processing", now - 20 * m),
+    tracked("t6", DENIZ, roomSession, "q4", 2, params.has("away") ? "queued" : "processing", now - 20 * m, params.has("away") ? { reason: "away" } : {}),
     tracked("t7", ELIF, roomSession, "q4", 3, delivered ? "answered" : "queued", now - 20 * m),
   ];
   const people3 = [DENIZ, CAN, ELIF, ...extraIds].map((peer, i) => ({ peer, name: SPECTERS[peer].name, photo: null, conversation: `c${peer.slice(1, 2)}`.repeat(16), specters: [SPECTERS[peer].specters[0].id], names: [SPECTERS[peer].specters[0].name ?? "Expert"], priceMicro: micro(SPECTERS[peer].specters[0].price === 2 && peer === CAN ? 1.5 : SPECTERS[peer].specters[0].price), removed: false, joinedAt: now - 4 * h + i }));

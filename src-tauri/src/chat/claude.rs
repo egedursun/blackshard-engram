@@ -361,8 +361,8 @@ fn friendly(error: &str) -> (String, Option<Issue>) {
     if lower.contains("not logged in") || lower.contains("/login") || lower.contains("invalid api key") || lower.contains("oauth") && lower.contains("expired") {
         return (crate::t!("core.chat.claude.not_logged_in"), Some(Issue::Connection));
     }
-    if lower.contains("rate limit") || lower.contains("usage limit") || lower.contains("limit reached") {
-        return (crate::t!("core.chat.claude.rate_limit", detail = error.trim()), None);
+    if super::limits::is_limit(error) {
+        return (crate::t!("core.chat.claude.rate_limit", detail = error.trim()), Some(Issue::Limit));
     }
     if lower.contains("autocompact") || lower.contains("prompt is too long") || lower.contains("context window") {
         return (crate::t!("core.chat.claude.context_full"), None);
@@ -836,6 +836,10 @@ mod tests {
             assert!(outcome.error.unwrap().contains('7'), "the turn limit is named");
             let model = crate::testing::FakeCli::new(&dir, "model", "2.0.0", &result("error", "model not found: claude-x"), "", 1, false);
             assert_eq!(turn(&model, &dir, None).await.0.issue, Some(Issue::Model));
+            let weekly = crate::testing::FakeCli::new(&dir, "weekly", "2.0.0", &result("success", "You've hit your weekly limit · resets Dec 29 at 4pm (Europe/Istanbul)"), "", 1, false);
+            let (outcome, _) = turn(&weekly, &dir, None).await;
+            assert_eq!(outcome.issue, Some(Issue::Limit), "a usage limit is its own outcome, not a plain failure");
+            assert!(outcome.error.unwrap().contains("resets Dec 29 at 4pm"), "the engine's own words keep the reset time");
             let crashed = crate::testing::FakeCli::new(&dir, "crash", "2.0.0", "", "panic: boom\nrate limit reached\n", 2, false);
             let (outcome, _) = turn(&crashed, &dir, None).await;
             assert!(outcome.error.unwrap().contains("rate limit reached"), "the end of stderr explains a crash");

@@ -135,6 +135,7 @@ pub fn partial_json(raw: &str) -> Option<Value> {
 pub enum Issue {
     Connection,
     Model,
+    Limit,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]

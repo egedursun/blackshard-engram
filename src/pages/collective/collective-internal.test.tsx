@@ -27,7 +27,7 @@ const prices = { storageMonthMicroPerGb: micro, serverShareMonthMicro: 30 * micr
 
 function state(checkout: string, status: Record<string, unknown> = {}, available = 0): State {
   return {
-    status: { configured: true, started: true, running: false, lastSyncAt: Date.now(), bytes: 1_000_000_000, note: null, lastError: null, creditKey: KEY, passwordWaiting: false, waitingKey: null, ...status },
+    status: { configured: true, started: true, running: false, lastSyncAt: Date.now(), bytes: 1_000_000_000, note: null, lastError: null, creditKey: KEY, passwordWaiting: false, waitingKey: null, engineLimit: null, ...status },
     credits: { balance: balance(available), ledger: { items: [], nextOffset: null, total: 0, pageSize: 50 } },
     prices,
     checkout,
