@@ -49,7 +49,7 @@ export const P = {
 };
 
 function counterTop(g: THREE.Object3D, s: Size, material: THREE.Material, name: string): void {
-  block(g, s.w - 0.004, COUNTER.top, s.d + 0.008, material, [0, TOP - COUNTER.top + 0.004, 0], { name });
+  block(g, s.w - 0.004, COUNTER.top, s.d + 0.008, material, [0, TOP - COUNTER.top + 0.004, 0], { name, r: COUNTER.bevel });
 }
 
 export function counterModel(s: Size): THREE.Group {

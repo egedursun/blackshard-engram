@@ -7,7 +7,7 @@ export const MUTFAK_ROOM = "mutfak";
 
 export const TOP = COUNTER_H;
 
-export const COUNTER = { top: 0.05, board: { x: -0.25, z: 0.3, w: 0.42, d: 0.28, h: 0.025 }, bowl: { x: 0.2, z: 0.24 }, pass: { x: 0.45, z: 0.26 }, block: { x: -0.82, z: -0.22 } };
+export const COUNTER = { top: 0.05, bevel: 0.007, board: { x: -0.25, z: 0.3, w: 0.42, d: 0.28, h: 0.025 }, bowl: { x: 0.2, z: 0.24 }, pass: { x: 0.45, z: 0.26 }, block: { x: -0.82, z: -0.22 } };
 
 export const STOVE = { glass: 0.01, burners: [[-0.2, 0.16, 0.11], [0.2, 0.16, 0.09], [-0.2, -0.14, 0.09], [0.2, -0.14, 0.11]] as [number, number, number][], use: { x: -0.2, z: 0.16 }, knob: { y: 0.82, r: 0.022, gap: 0.09 } };
 
