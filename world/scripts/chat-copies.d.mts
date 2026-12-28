@@ -2,7 +2,8 @@ export type Adapter = { id: string; find: string; replace: string; reason: strin
 export type Copy = { world: string; blackshard: string };
 export type Port = { world: string; blackshard: string | string[]; reason: string; pin?: { blackshard: string; world: string } };
 export type WorldOnly = { world: string; reason: string };
-export type Ledger = { about: string; adapters: Adapter[]; modules: Record<string, { world: string; reason: string }>; copies: Copy[]; ports: Port[]; worldOnly: WorldOnly[] };
+export type BlackshardOnly = { blackshard: string; parts: string[]; reason: string };
+export type Ledger = { about: string; adapters: Adapter[]; modules: Record<string, { world: string; reason: string }>; copies: Copy[]; ports: Port[]; worldOnly: WorldOnly[]; blackshardOnly: BlackshardOnly[] };
 export declare const ROOT: string;
 export declare const LEDGER: string;
 export declare const SCOPE: string[];

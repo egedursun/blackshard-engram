@@ -309,6 +309,7 @@ function AgentMessage({ m, streaming, name, photo }: { m: MessageView; streaming
   const silent = m.status === "silent";
   const live = m.status === "streaming";
   const last = useLast(m.message_id);
+  const busy = usePanel((p) => p.state.chat.answering !== null || p.state.chat.queued.length > 0);
   const waiting = usePanel((p) => (live ? p.waitingIn(m.conversation_id) : 0));
   const body = silent ? (
     <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
@@ -350,6 +351,11 @@ function AgentMessage({ m, streaming, name, photo }: { m: MessageView; streaming
           <div className={cn("flex w-full flex-wrap items-center gap-x-2 gap-y-2 transition-opacity -ml-1", speaking !== null || last ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100")}>
             <span className="flex shrink-0 items-center gap-0.5">
               {m.text && <CopyButton text={m.text} />}
+              {last && m.status !== "error" && !m.origin && (
+                <IconButton label={tr("regenerate")} onClick={() => void c.retry(m.message_id)} disabled={busy}>
+                  <RotateCcw className="size-3.5" />
+                </IconButton>
+              )}
               {listen && <ListenButton speech={speaking} onClick={() => void voice.speak(m)} />}
             </span>
             <Usage m={m} />

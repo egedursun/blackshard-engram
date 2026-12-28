@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Radar, Search } from "lucide-react";
 
-import { useLang } from "../../i18n";
+import { useLang, useUi } from "../../i18n";
+import { LoadError } from "../../load-error";
+import { Pagination } from "../../pagination";
 import { ShowMoreButton } from "../../show-more";
 import { cn } from "../../utils";
 import { CopyId, formatCount, Highlighted, PersonAvatar, PrestigeBadge, shortId, specterTitle, termsOf, useEngramWords, useLive, useTypewriter, type SearchPrestige } from "./shared";
 import { parseJson } from "../tool-results";
-import { personPhotoUrl } from "../collective/api";
+import { errorOf, personPhotoUrl, useCollectiveApi } from "../collective/api";
 
 export type FrameStep = { name: string; status: string; input: string | null; result: string | null };
 
@@ -125,33 +127,74 @@ export function SearchFrame({ step }: { step: FrameStep }) {
   const live = useLive(running);
   const query = criteria.join("  ·  ");
   const typed = useTypewriter(query, live);
-  const view = useMemo(() => {
+  const first = useMemo(() => {
     const parsed = parseJson(step.result);
     return isView(parsed) ? { ...parsed, people: parsed.people.map(personOf) } : null;
   }, [step.result]);
+  const api = useCollectiveApi();
+  const ui = useUi();
+  const [view, setView] = useState<SearchView | null>(first);
+  const [turned, setTurned] = useState(false);
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [lastPage, setLastPage] = useState(1);
+  const going = useRef(false);
+  useEffect(() => setView(first), [first]);
   const terms = useMemo(() => termsOf(criteria, lang), [criteria, lang]);
   if (!running && !view) return null;
   const showResults = view && typed.done;
+  const go = (page: number) => {
+    setLastPage(page);
+    setTurned(true);
+    setOpen(true);
+    if (going.current) return;
+    going.current = true;
+    setBusy(true);
+    setFailed(null);
+    api
+      .search({ criteria, rank, online, page: page - 1 })
+      .then(
+        (next) => {
+          if (isView(next)) setView({ ...next, people: next.people.map(personOf) });
+        },
+        (err: unknown) => setFailed(errorOf(err, lang)),
+      )
+      .finally(() => {
+        going.current = false;
+        setBusy(false);
+      });
+  };
   const notes = [online ? P.onlineOnly : null, rank.length > 0 ? P.rankedBy(rank.map((r) => r.text).join(", ")) : null].filter((n): n is string => n !== null);
   return (
     <section data-engram-frame="search" aria-label={P.title} className="max-w-2xl rounded-2xl bg-background/30 p-2.5 ring-1 ring-inset ring-border/60">
-      <QueryBar query={typed.shown} typing={!typed.done} running={running} count={view ? P.results(formatCount(view.total, lang)) : null} />
+      <QueryBar query={typed.shown} typing={!typed.done} running={running || busy} count={view ? P.results(formatCount(view.total, lang)) : null} />
       {notes.length > 0 && <p className="mt-1.5 truncate px-1 text-[11.5px] text-muted-foreground">{notes.join(" · ")}</p>}
       {showResults && view.partial && <p className="mt-2 rounded-lg bg-warning/[0.06] px-3 py-1.5 text-[12px] text-warning ring-1 ring-inset ring-warning/20">{P.partial}</p>}
       {showResults && view.people.length === 0 && <p className="mt-2.5 px-1 text-[12.5px] text-muted-foreground">{P.empty}</p>}
       {showResults && view.people.length > 0 && (
-        <ul className="mt-1 divide-y divide-border/40 px-1 transition-opacity">
+        <ul className={cn("mt-1 divide-y divide-border/40 px-1 transition-opacity", busy && "opacity-60")}>
           {(open ? view.people : view.people.slice(0, FIRST)).map((p, i) => (
-            <Result key={p.id} person={p} terms={terms} partialOf={view.partial ? view.criteria : null} order={open && i >= FIRST ? i - FIRST : i} animate={live || (open && i >= FIRST)} />
+            <Result key={p.id} person={p} terms={terms} partialOf={view.partial ? view.criteria : null} order={open && i >= FIRST && !turned ? i - FIRST : i} animate={live || turned || (open && i >= FIRST)} />
           ))}
         </ul>
       )}
-      {showResults && view.people.length > FIRST && (
+      {failed && <LoadError compact title={ui.loadError.section} detail={failed} onRetry={() => go(lastPage)} className="py-4" />}
+      {showResults && (view.people.length > FIRST || (open && view.pages > 1)) && (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/40 px-1 pt-2">
-          <ShowMoreButton expanded={open} onClick={() => setOpen((o) => !o)} className={cn(!open && "mx-auto")}>
-            {open ? P.showLess : P.showMore(view.people.length - FIRST)}
-          </ShowMoreButton>
+          {view.people.length > FIRST && (
+            <ShowMoreButton expanded={open} onClick={() => setOpen((o) => !o)} className={cn(!open && "mx-auto")}>
+              {open ? P.showLess : P.showMore(view.people.length - FIRST)}
+            </ShowMoreButton>
+          )}
+          {open && view.pages > 1 && (
+            <>
+              <p className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title={P.pageCounts}>
+                {P.pageCounts}
+              </p>
+              <Pagination page={view.page} pageCount={view.pages} onPageChange={go} />
+            </>
+          )}
         </div>
       )}
     </section>
