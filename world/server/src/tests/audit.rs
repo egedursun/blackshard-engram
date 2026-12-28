@@ -547,6 +547,7 @@ async fn health_answers_within_its_budget_while_life_is_saved_on_a_slow_disk() {
         .map(|i| crate::body::life::LifeWrite::Needs {
             values: [0.5; crate::needs::COUNT],
             at: i,
+            frozen: 0,
         })
         .collect();
     let app = Arc::clone(&w.app);

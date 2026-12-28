@@ -101,7 +101,7 @@ pub struct Behind {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LifeWrite {
     Row(Box<LifeRow>),
-    Needs { values: [f64; COUNT], at: i64 },
+    Needs { values: [f64; COUNT], at: i64, frozen: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
     Screening(Box<crate::cinema::Watched>),
@@ -125,6 +125,7 @@ pub struct Life {
     pub world: i64,
     pub open: bool,
     pub needs: Needs,
+    pub frozen: i64,
     pub settings: LifeSettings,
     pub running: Option<Act>,
     pub queue: VecDeque<Act>,
@@ -451,6 +452,7 @@ impl Stage {
         self.life.ids = Some(ids);
         self.life.settings = settings;
         self.life.needs = stored.unwrap_or_else(|| Needs::full(self.lnow(now), &self.rules));
+        self.life.frozen = 0;
         self.life.loaded = true;
         self.life.open = false;
         self.life.last_write = if fresh { i64::MIN / 2 } else { self.lnow(now) };
@@ -526,10 +528,17 @@ impl Stage {
         rates
     }
 
+    fn freeze_to(&mut self, at: i64) {
+        if at > self.life.needs.at {
+            self.life.frozen += at - self.life.needs.at;
+            self.life.needs.at = at;
+        }
+    }
+
     fn rebase(&mut self, now: i64) {
         let at = self.lnow(now);
         if !self.life.open {
-            self.life.needs.at = self.life.needs.at.max(at);
+            self.freeze_to(at);
             return;
         }
         let rates = self.life_rates();
@@ -1177,6 +1186,7 @@ impl Stage {
         out.life.push(LifeWrite::Needs {
             values: self.life.needs.values,
             at: self.life.needs.at,
+            frozen: std::mem::take(&mut self.life.frozen),
         });
         out.events.push(ServerEvent::Needs(self.needs_view(now)));
         self.life.last_write = self.lnow(now);
@@ -2270,9 +2280,11 @@ impl Stage {
     }
 
     fn life_open(&mut self, now: i64, out: &mut Out) {
+        let at = self.lnow(now);
+        self.freeze_to(at);
+        self.life.needs.at = at;
         self.life.open = true;
         self.life.long_at = Some(now);
-        self.life.needs.at = self.lnow(now);
         self.life.free_at = 0;
         let bound = self
             .actors
@@ -2421,6 +2433,10 @@ mod screened;
 #[cfg(test)]
 #[path = "life_facts.rs"]
 mod facts_follow_body;
+
+#[cfg(test)]
+#[path = "life_frozen.rs"]
+mod frozen;
 
 #[cfg(test)]
 mod tests {

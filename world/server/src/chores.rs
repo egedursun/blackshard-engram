@@ -31,6 +31,27 @@ pub struct State {
     pub late_since: Option<i64>,
 }
 
+impl State {
+    pub fn shifted(self, ms: i64) -> State {
+        let State {
+            tally,
+            since,
+            done_at,
+            worked_ms,
+            began,
+            late_since,
+        } = self;
+        State {
+            tally,
+            since: since.map(|t| t.saturating_add(ms)),
+            done_at: done_at.saturating_add(ms),
+            worked_ms,
+            began,
+            late_since: late_since.map(|t| t.saturating_add(ms)),
+        }
+    }
+}
+
 pub type States = [State; COUNT];
 
 pub type Worked = [u64; COUNT];
@@ -346,6 +367,19 @@ pub fn save(conn: &Connection, world: i64, states: &States, which: &[usize]) -> 
         stmt.execute(params![world, CHORES[*n].id, s.tally, s.since, s.done_at, worked, s.began, s.late_since])?;
     }
     Ok(())
+}
+
+pub fn freeze(conn: &Connection, world: i64, ms: i64) -> Sql<bool> {
+    if ms <= 0 {
+        return Ok(false);
+    }
+    let mut states = load(conn, world)?;
+    for s in states.iter_mut() {
+        *s = s.shifted(ms);
+    }
+    let all: Vec<usize> = (0..COUNT).collect();
+    save(conn, world, &states, &all)?;
+    Ok(true)
 }
 
 pub fn apply(conn: &Connection, world: i64, events: &[Event], now: i64) -> Sql<Option<ChoresView>> {
@@ -1219,5 +1253,87 @@ mod tests {
             }
             assert!(!line.starts_with("Bu iş gelince") && !line.contains('{') && !line.contains('}'), "{line}");
         }
+    }
+
+    const TIME_COLUMNS: [&str; 3] = ["since", "done_at", "late_since"];
+    const OTHER_COLUMNS: [&str; 5] = ["world_id", "chore", "tally", "worked_ms", "began_tally"];
+
+    #[test]
+    fn every_time_anchor_of_a_chore_moves_by_the_closed_span_and_nothing_else_does() {
+        let s = State {
+            tally: 3,
+            since: Some(10 * H),
+            done_at: 7 * H,
+            worked_ms: 4_000,
+            began: Some(1),
+            late_since: Some(11 * H),
+        };
+        let State {
+            tally,
+            since,
+            done_at,
+            worked_ms,
+            began,
+            late_since,
+        } = s.shifted(2 * D);
+        assert_eq!(
+            [since, Some(done_at), late_since],
+            [Some(10 * H + 2 * D), Some(7 * H + 2 * D), Some(11 * H + 2 * D)]
+        );
+        assert_eq!((tally, worked_ms, began), (3, 4_000, Some(1)));
+        let empty = State {
+            done_at: 5,
+            ..State::default()
+        }
+        .shifted(D);
+        assert_eq!(
+            (empty.since, empty.late_since, empty.done_at),
+            (None, None, 5 + D),
+            "an unset anchor stays unset"
+        );
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+        let mut stmt = conn.prepare("SELECT name FROM pragma_table_info('chores')").unwrap();
+        let columns: Vec<String> = stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        for c in &columns {
+            assert!(
+                TIME_COLUMNS.contains(&c.as_str()) || OTHER_COLUMNS.contains(&c.as_str()),
+                "the chores column {c} is new: a wall clock time must move in State::shifted with the closed span, then list it here"
+            );
+        }
+        assert_eq!(columns.len(), TIME_COLUMNS.len() + OTHER_COLUMNS.len(), "{columns:?}");
+    }
+
+    #[test]
+    fn freezing_a_home_moves_every_chore_by_the_span_so_each_waits_at_the_stage_it_had() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+        let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+        let world = crate::store::add_world(&conn, c, Some("p")).unwrap();
+        let other = crate::store::add_world(&conn, c, Some("q")).unwrap();
+        let start = load(&conn, world).unwrap()[0].done_at;
+        let meal = Event {
+            activity: "eat",
+            happened: true,
+            done: true,
+            worked: None,
+            began: false,
+        };
+        let closed = start + 13 * H;
+        apply(&conn, world, &[meal], closed - H).unwrap();
+        let before = load(&conn, world).unwrap();
+        let elsewhere = load(&conn, other).unwrap();
+        let stages = |s: &States, now| due(s, now).into_iter().map(|d| (d.chore.id, d.stage)).collect::<Vec<_>>();
+        let waiting = stages(&before, closed);
+        assert!(waiting.contains(&("sweep", 1)) && waiting.contains(&("dishes", 1)), "{waiting:?}");
+        assert!(!freeze(&conn, world, 0).unwrap() && !freeze(&conn, world, -H).unwrap());
+        assert_eq!(load(&conn, world).unwrap(), before, "no span moves nothing");
+        assert!(freeze(&conn, world, 2 * D).unwrap());
+        let after = load(&conn, world).unwrap();
+        for n in 0..COUNT {
+            assert_eq!(after[n], before[n].shifted(2 * D), "{}", CHORES[n].id);
+        }
+        assert_eq!(stages(&after, closed + 2 * D), waiting, "every chore resumes at its stage");
+        assert_eq!(load(&conn, other).unwrap(), elsewhere, "another home is untouched");
     }
 }

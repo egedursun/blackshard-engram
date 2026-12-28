@@ -528,53 +528,63 @@ fn told_result(result: &str) -> String {
     }
 }
 
+pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now: i64) -> rusqlite::Result<Option<crate::protocol::ChoresView>> {
+    let chores: Vec<_> = writes
+        .iter()
+        .filter_map(|w| match w {
+            LifeWrite::Row(row) => crate::chores::event_of(row),
+            LifeWrite::Chore(kind) => Some(crate::chores::Event {
+                activity: kind,
+                happened: true,
+                done: true,
+                worked: None,
+                began: false,
+            }),
+            LifeWrite::Began(chore) => Some(crate::chores::Event {
+                activity: chore,
+                happened: false,
+                done: false,
+                worked: None,
+                began: true,
+            }),
+            LifeWrite::Worked { chore, ms } => Some(crate::chores::Event {
+                activity: chore,
+                happened: false,
+                done: false,
+                worked: Some(*ms),
+                began: false,
+            }),
+            _ => None,
+        })
+        .collect();
+    let mut frozen = false;
+    for write in writes {
+        match write {
+            LifeWrite::Row(row) => activity::save_life(tx, row),
+            LifeWrite::Needs { values, at, frozen: ms } => activity::save_needs(tx, world, &KEYS, values, *at)
+                .and_then(|()| crate::chores::freeze(tx, world, *ms))
+                .map(|moved| frozen |= moved),
+            LifeWrite::Leftover { id, reason } => activity::add_leftover(tx, world, *id, reason),
+            LifeWrite::Book(shelved) => crate::books::save(tx, world, shelved),
+            LifeWrite::Screening(w) => crate::cinema::save(tx, world, w),
+            LifeWrite::Look(look) => crate::wardrobe::choose(tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
+            LifeWrite::Errand(row) => activity::save_errand(tx, world, row),
+            LifeWrite::Work(work) => crate::hobby::save(tx, world, work),
+            LifeWrite::Garden(garden) => crate::greenhouse::save(tx, world, garden, now),
+            LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
+        }?;
+    }
+    Ok(match crate::chores::apply(tx, world, &chores, now)? {
+        None if frozen => Some(crate::chores::view(&crate::chores::load(tx, world)?)),
+        view => view,
+    })
+}
+
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
         let db = self.db();
-        let chores: Vec<_> = writes
-            .iter()
-            .filter_map(|w| match w {
-                LifeWrite::Row(row) => crate::chores::event_of(row),
-                LifeWrite::Chore(kind) => Some(crate::chores::Event {
-                    activity: kind,
-                    happened: true,
-                    done: true,
-                    worked: None,
-                    began: false,
-                }),
-                LifeWrite::Began(chore) => Some(crate::chores::Event {
-                    activity: chore,
-                    happened: false,
-                    done: false,
-                    worked: None,
-                    began: true,
-                }),
-                LifeWrite::Worked { chore, ms } => Some(crate::chores::Event {
-                    activity: chore,
-                    happened: false,
-                    done: false,
-                    worked: Some(*ms),
-                    began: false,
-                }),
-                _ => None,
-            })
-            .collect();
         let saved = db.unchecked_transaction().and_then(|tx| {
-            for write in &writes {
-                match write {
-                    LifeWrite::Row(row) => activity::save_life(&tx, row),
-                    LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
-                    LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
-                    LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
-                    LifeWrite::Screening(w) => crate::cinema::save(&tx, world, w),
-                    LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
-                    LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
-                    LifeWrite::Work(work) => crate::hobby::save(&tx, world, work),
-                    LifeWrite::Garden(garden) => crate::greenhouse::save(&tx, world, garden, self.chores_now()),
-                    LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
-                }?;
-            }
-            let view = crate::chores::apply(&tx, world, &chores, self.chores_now())?;
+            let view = store_life(&tx, world, &writes, self.chores_now())?;
             tx.commit()?;
             Ok(view)
         });
