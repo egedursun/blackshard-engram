@@ -7999,11 +7999,11 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:415",
+     "at": "src/ui/chat/media.tsx:424",
      "has": "data-file=\"image\""
     },
     {
-     "at": "src/ui/chat/media.tsx:646",
+     "at": "src/ui/chat/media.tsx:618",
      "has": "<div data-song data-attachment-card"
     },
     {

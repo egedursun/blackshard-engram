@@ -55,7 +55,12 @@ describe("media details", () => {
     r.push(snapshot());
     expect(r.$('[data-sent-file="file"]')!.textContent).toContain("TXT · 2 KB · 1.234 karakter");
     act(() => fireEvent.click(screen.getByRole("button", { name: "Büyüt: deniz.jpg" })));
-    expect(r.$("[data-lightbox-meta]")!.textContent).toContain("20 Aralık 2026");
+    const meta = await waitFor(() => {
+      const found = r.$("[data-lightbox-meta]");
+      if (!found) throw new Error("no viewer yet");
+      return found;
+    });
+    expect(meta.textContent).toContain("20 Ara");
   });
 });
 

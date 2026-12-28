@@ -91,8 +91,8 @@ function Caption({ title, muted, trailing }: { title: string; muted?: boolean; t
   );
 }
 
-const GLOW_BG = "bg-[radial-gradient(120%_90%_at_30%_20%,color-mix(in_oklab,var(--brand-violet)_16%,transparent),transparent_60%),radial-gradient(90%_80%_at_80%_90%,color-mix(in_oklab,var(--brand-cyan)_10%,transparent),transparent_60%)]";
-const SHIMMER = "animate-shimmer bg-[linear-gradient(110deg,transparent_35%,color-mix(in_oklab,var(--foreground)_4.5%,transparent)_50%,transparent_65%)] bg-[length:200%_100%] motion-reduce:animate-none";
+const GLOW_BG = "bg-[radial-gradient(120%_90%_at_30%_20%,rgba(139,92,246,.16),transparent_60%),radial-gradient(90%_80%_at_80%_90%,rgba(34,211,238,.10),transparent_60%)]";
+const SHIMMER = "animate-shimmer bg-[linear-gradient(110deg,transparent_35%,rgba(255,255,255,.045)_50%,transparent_65%)] bg-[length:200%_100%] motion-reduce:animate-none";
 
 export function DrawingPending({ ratio, title, label, percent, stage }: { ratio: number; title: string; label: string; percent: number | null; stage?: string }) {
   return (
@@ -135,9 +135,9 @@ export function SongPending({ tool = "compose", title, label, percent, stage, ic
             <Icon className="size-4 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 space-y-1">
-            <span className="block text-[13px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{title || label}</span>
+            <span className="block truncate text-[13px] font-medium text-foreground/90">{title || label}</span>
             <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
-              <span>{label}</span>
+              <span className="truncate">{label}</span>
               {percent !== null && <span className="tabular-nums">{percent}%</span>}
             </span>
           </span>
