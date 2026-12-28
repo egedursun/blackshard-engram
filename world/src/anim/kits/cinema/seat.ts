@@ -2,12 +2,12 @@ import type { Vec3 } from "../../../character/pose";
 import { CINEMA, rowOfSeat } from "../../../items/cinema/dims";
 import { screenSurface } from "../../../items/cinema";
 import { forwardOf, headingOf, rightOf, type Point } from "../../../layout";
-import { blend, toRoot, type Frame } from "../../frame";
+import { toRoot, type Frame } from "../../frame";
 import { ANKLE } from "../../ik";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
 import { copiesOf } from "../../spots";
-import { bump, clamp01, easedWalk, pathOf, standing, type Seat } from "../kit";
+import { bump, clamp01, easedWalk, pathOf, standing, stepBetween, type Seat } from "../kit";
 import { sitDown, standUp } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 
@@ -21,6 +21,7 @@ export const WATCH = {
   walk: { base: 0.5, per: 0.95 },
   sit: 2.4,
   rise: 2.0,
+  turn: 1.2,
   front: 0.41,
   spread: 0.105,
   lean: 0.06,
@@ -269,8 +270,9 @@ export function exitFrame(w: Way, t: number, info: Info): Frame {
     if (t < at + dt) return walkFeet(down.start, down.steps, heading, t, (t - at) / dt);
     at += dt;
   }
-  const end = standing(w.stand.x, w.stand.y, st.seated || st.laneY !== null || st.feet ? w.back : w.along, t);
-  return t - at < 0.6 ? blend(end, end, 1) : end;
+  const end = standing(w.stand.x, w.stand.y, w.back, t);
+  if (st.seated || st.laneY !== null || st.feet) return end;
+  return stepBetween(standing(w.stand.x, w.stand.y, w.along, t), end, clamp01((t - at) / WATCH.turn));
 }
 
 function frameOf(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
