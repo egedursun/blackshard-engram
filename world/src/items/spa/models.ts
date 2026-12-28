@@ -114,12 +114,17 @@ export function poolModel(s: Size): THREE.Group {
     slab(g, sx0 + 0.02, y, z0 + POOL.steps.run - 0.05, sx1 - 0.02, y + 0.004, z0 + POOL.steps.run - 0.01, edge, "pool.step.nosing");
   }
   const rail = P.steel();
-  const rx = sx0 - 0.06;
-  put(g, G.box(0.04, 1.0, 0.04), rail, [rx, top + 0.5 - 0.06, -hz - 0.12], { name: "pool.rail" });
-  const len = Math.hypot(POOL.steps.run * POOL.steps.n, POOL.steps.rise * POOL.steps.n);
-  const ang = Math.atan2(POOL.steps.rise * POOL.steps.n, POOL.steps.run * POOL.steps.n);
-  put(g, G.box(0.04, 0.04, len + 0.3), rail, [rx, top + 0.88 - (POOL.steps.rise * POOL.steps.n) / 2, -hz + (POOL.steps.run * POOL.steps.n) / 2 - 0.12], { name: "pool.rail", rot: [ang, 0, 0] });
-  put(g, G.box(0.04, 0.6, 0.04), rail, [rx, -0.99, -hz + POOL.steps.run * POOL.steps.n + 0.02], { name: "pool.rail" });
+  const R = POOL.rail;
+  const tread = treadTop(0);
+  for (const x of [sx0 + R.inset, sx1 - R.inset]) {
+    const zd = -hz - R.back;
+    const zw = -hz + R.over;
+    slab(g, x - R.t / 2, top + 0.012, zd - R.t / 2, x + R.t / 2, top + R.h, zd + R.t / 2, rail, "pool.rail");
+    slab(g, x - R.t / 2, top + R.h - R.t - 0.003, zd + R.t / 2, x + R.t / 2, top + R.h - 0.003, zw - R.t / 2, rail, "pool.rail");
+    slab(g, x - R.t / 2, tread + 0.012, zw - R.t / 2, x + R.t / 2, top + R.h, zw + R.t / 2, rail, "pool.rail");
+    slab(g, x - R.foot / 2, top, zd - R.foot / 2, x + R.foot / 2, top + 0.012, zd + R.foot / 2, P.slate(), "pool.rail.foot");
+    slab(g, x - R.foot / 2, tread, zw - R.foot / 2, x + R.foot / 2, tread + 0.012, zw + R.foot / 2, P.slate(), "pool.rail.foot");
+  }
   const led = P.teal();
   const L = POOL.leds;
   for (let x = -hx + 0.8; x < sx0 - 0.4; x += L.every) slab(g, x - L.w / 2, L.y - L.h / 2, -hz - 0.004, x + L.w / 2, L.y + L.h / 2, -hz + 0.006, led, "glow.pool.led");

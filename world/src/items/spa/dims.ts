@@ -61,6 +61,7 @@ export const POOL = {
   lane: { z: 0.3, w: 0.22 },
   steps: { x: [2.1, 3.3] as [number, number], run: 0.3, rise: 0.29, n: 4 },
   leds: { every: 1.65, w: 0.5, h: 0.12, y: -0.62 },
+  rail: { inset: 0.07, back: 0.16, over: 0.2, h: 0.88, t: 0.045, foot: 0.09 },
 };
 
 export const TUB = {
