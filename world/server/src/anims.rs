@@ -62,6 +62,82 @@ pub struct Anim {
     pub exit: Option<f64>,
     #[serde(default)]
     pub beats: Vec<Beat>,
+    #[serde(default)]
+    pub marks: Vec<f64>,
+    #[serde(default)]
+    pub legs: Vec<Leg>,
+    #[serde(default)]
+    pub paced: Vec<PacedRow>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Leg {
+    pub phase: String,
+    pub kind: String,
+    pub station: String,
+    pub dur: f64,
+    #[serde(default)]
+    pub ease_mm: Option<u64>,
+    #[serde(default)]
+    pub min_ms: Option<u64>,
+    #[serde(default)]
+    pub grain_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct PacedRow {
+    pub walk_mms: u64,
+    pub enter: f64,
+    pub exit: f64,
+    pub legs: Vec<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Paced {
+    pub enter_ms: i64,
+    pub exit_ms: i64,
+    pub marks: Vec<i64>,
+    pub legs: Vec<i64>,
+}
+
+pub fn leg_ms(l: &Leg, speed_mms: u64) -> i64 {
+    match l.ease_mm {
+        Some(ease) if l.kind == WALK_LEG => {
+            let v = speed_mms.max(1);
+            let grain = l.grain_ms.unwrap_or(100).max(1);
+            ((ease * 1000).div_ceil(v * grain) * grain).max(l.min_ms.unwrap_or(0)) as i64
+        }
+        _ => (l.dur * 1000.0).round() as i64,
+    }
+}
+
+pub const WALK_LEG: &str = "walk";
+
+pub fn paced(id: &str, speed_mms: u64) -> Option<Paced> {
+    let a = get(id)?;
+    if a.legs.is_empty() {
+        return None;
+    }
+    let legs: Vec<i64> = a.legs.iter().map(|l| leg_ms(l, speed_mms)).collect();
+    let mut marks = vec![0];
+    let mut enter_ms = 0;
+    let mut exit_ms = 0;
+    for (l, ms) in a.legs.iter().zip(&legs) {
+        if l.phase == "enter" {
+            enter_ms += ms;
+            if l.kind == WALK_LEG {
+                marks.push(enter_ms);
+            }
+        } else {
+            exit_ms += ms;
+        }
+    }
+    Some(Paced {
+        enter_ms,
+        exit_ms,
+        marks,
+        legs,
+    })
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -128,8 +204,11 @@ pub fn seat_of(id: &str) -> Option<&'static str> {
 }
 
 pub fn cut_ms(id: &str, max_ms: i64) -> i64 {
-    let exit = timing(id).exit_ms;
-    ((exit as f64 * CUT_SPEED).round() as i64).max(CUT_MIN_MS).min(max_ms)
+    cut_of(timing(id).exit_ms, max_ms)
+}
+
+pub fn cut_of(exit_ms: i64, max_ms: i64) -> i64 {
+    ((exit_ms as f64 * CUT_SPEED).round() as i64).max(CUT_MIN_MS).min(max_ms)
 }
 
 pub fn problems(list: &[Anim], turn_min_ms: u64, turn_max_ms: u64) -> Vec<String> {

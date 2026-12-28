@@ -6,6 +6,7 @@ pub mod bowling;
 pub mod calendar;
 pub mod chores;
 pub mod cinema;
+pub mod cooking;
 pub mod dance;
 pub mod darts;
 pub mod games;
@@ -207,6 +208,7 @@ pub struct Rules {
     pub leisure_spot_window: usize,
     pub leisure_rooms_window: usize,
     pub leisure_same_room_permille: u64,
+    pub cook_permille: u64,
     pub leisure_recent_room_permille: u64,
     pub leisure_near_mm: u64,
     pub leisure_long_ms: u64,
@@ -431,6 +433,7 @@ pub const RULES: Rules = Rules {
     leisure_spot_window: 14,
     leisure_rooms_window: 2,
     leisure_same_room_permille: 40,
+    cook_permille: crate::rules::cooking::COOK_PERMILLE,
     leisure_recent_room_permille: 350,
     leisure_near_mm: 12_000,
     leisure_long_ms: 5 * 60 * 1000,

@@ -303,9 +303,45 @@ describe("house plan: a corridor between every two rooms", () => {
     expect(house.items.filter((i) => i.room === "karaoke").map((i) => i.item).sort()).toEqual(["bar_counter", "jukebox", "karaoke_booth", "karaoke_booth", "karaoke_stage"]);
   });
 
-  it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {
+  it("makes the cooking studio one near-square hall with a near-square walk-in pantry in its corner, no strip anywhere, a door onto the corridor and every use point it cooks at", () => {
+    const r = house.rooms.mutfak;
+    const box: Box = [r.x, r.y, r.x + r.w, r.y + r.h];
+    expect(ratio(box)).toBeLessThanOrEqual(1.05);
+    const inner = walls.filter((w) => strict(w, box));
+    expect(inner).toHaveLength(3);
+    const nook: Box = [r.x, r.y, Math.min(...inner.filter((w) => w[3] - w[1] > w[2] - w[0]).map((w) => w[0])), Math.min(...inner.filter((w) => w[2] - w[0] > w[3] - w[1]).map((w) => w[1]))];
+    const [nw, nh] = [nook[2] - nook[0], nook[3] - nook[1]];
+    expect(ratio(nook)).toBeLessThanOrEqual(1.1);
+    expect(nw * nh).toBeGreaterThan(7);
+    expect(nw * nh).toBeLessThan(12);
+    const opening = nh - inner.filter((w) => w[0] === nook[2]).reduce((s, w) => s + Math.min(w[3], nook[3]) - Math.max(w[1], nook[1]), 0);
+    expect(opening).toBeGreaterThanOrEqual(1.0);
+    for (const part of [box, nook]) expect(Math.min(part[2] - part[0], part[3] - part[1]) / Math.max(part[2] - part[0], part[3] - part[1]), "no strip").toBeGreaterThan(0.9);
+    for (const part of [box, nook]) expect(largestEmptySquare(part)).toBeLessThanOrEqual(BARE + EPS);
+    expect(house.doors.filter((d) => d.room === "mutfak").map((d) => d.side)).toEqual(["alt"]);
+    expect(house.items.filter((i) => i.room === "mutfak").map((i) => i.item).sort()).toEqual(["fryer", "studio_counter", "studio_fridge", "studio_oven", "studio_pantry", "studio_sink", "studio_stove", "studio_table"]);
+    for (const kind of ["studio_fridge", "studio_pantry"]) {
+      const i = house.items.find((x) => x.item === kind)!;
+      expect(i.box[2] <= nook[2] && i.box[3] <= nook[3], kind).toBe(true);
+    }
+    const line = house.items.filter((i) => ["studio_sink", "studio_counter", "studio_stove", "fryer"].includes(i.item));
+    for (const i of line) expect(i.stand[1], `${i.item} is worked from its north side`).toBeLessThan(i.box[1]);
+  });
+
+  it("keeps the garden lounge that stood on the cooking studio's spot whole, in the corridor beside the studio", () => {
+    const r = house.rooms.mutfak;
+    const out = (b: Box) => b[2] <= r.x + EPS || b[1] >= r.y + r.h - EPS;
+    const near = (b: Box) => b[0] > 57 && b[1] > 34 && b[3] < 48;
+    const kept: Record<string, number> = { "bar koltugu": 2, "karsi koltuk": 2, "lounge sehpasi": 2, lamba: 4, "keman inciri": 4, "cicek kasasi": 4, "zeytin agaci": 2, "cicek saksisi": 2 };
+    for (const [name, n] of Object.entries(kept)) {
+      const list = house.obstacles.filter((o) => o.name === name && near(o.box) && out(o.box));
+      expect(list, name).toHaveLength(n);
+    }
+  });
+
+  it("furnishes the indoor garden with no bare floor wider than 3 x 3 m and has no reserved spot left", () => {
     expect(spaces.filter((s) => house.spaces[s.id].kind === "court")).toHaveLength(1);
-    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(1);
+    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(0);
     for (const s of spaces) expect(largestEmptySquare(s.box), s.id).toBeLessThanOrEqual(BARE + EPS);
   });
 });

@@ -14,7 +14,8 @@ import { fk, jointPoint } from "../../ik";
 import { copiesOf, walkRoute } from "../../spots";
 import { add3, body, bump, easedWalk, held, lerp3, pathOf, walkSeconds, type Seat } from "../kit";
 import { chairAt, chairPlan, deskFrame, type ChairPlan } from "../seat";
-import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
+import type { Ctx, FxState, Info, LegTime, Live, MoveDef, Phase, Spot, Stopped } from "../types";
+import { paceOf, walkMs, type WalkSpec } from "../../paced";
 import { bow, FADE, fadeIn, facingTo, show, grip, inStep, mouth, pivot, seatedOn, seg, sitDown, sm, standAt, standUp, stepped } from "./common";
 import { HANDHELD } from "./seating";
 import { dispensed } from "./synth";
@@ -37,7 +38,16 @@ function eatPath(): Point[] {
 }
 
 const EAT_CLEAR = 0.45;
-const EAT_WALK = walkSeconds(eatPath()) * EASE;
+const EAT_SPEC: WalkSpec = { easeMm: Math.round(pathOf(eatPath()).length * EASE * 1000), minMs: 0, grainMs: 1 };
+const EAT_WALK = walkMs(EAT_SPEC, null) / 1000;
+
+export function eatWalk(walkMms: number | null | undefined): number {
+  return walkMs(EAT_SPEC, walkMms) / 1000;
+}
+
+export function eatEnter(walkMms: number | null | undefined): number {
+  return Math.round((EAT.synth + eatWalk(walkMms) + EAT.dine) * 1000) / 1000;
+}
 const READ_WALK = walkSeconds(walkRoute(shelfSpot().stand, chairSpot().stand)) * EASE;
 
 export const EAT = {
@@ -65,7 +75,7 @@ export const EAT = {
 
 export const READ_BLEND = 0.25;
 
-export const EAT_ENTER = EAT.synth + EAT.walk + EAT.dine;
+export const EAT_ENTER = eatEnter(null);
 
 export const READ = {
   pull: 2.2,
@@ -161,9 +171,9 @@ function synthStage(s: Spot, t: number, style: EatStyle): Frame {
   return f;
 }
 
-function walkStage(t: number, style: EatStyle): Frame {
+function walkStage(t: number, style: EatStyle, walk: number): Frame {
   const path = eatPath();
-  const f = easedWalk(pathOf(path), t / EAT.walk, EAT.walk, t + EAT.synth, tableSpot().look);
+  const f = easedWalk(pathOf(path), t / walk, walk, t + EAT.synth, tableSpot().look);
   const p = carryPoint(f);
   f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
   f.held = style.whole(f, sub3(p, rim(f)), 1, 1);
@@ -214,12 +224,13 @@ export const eatFrameOf = (style: EatStyle) => (ctx: Ctx, phase: Phase, t: numbe
   const synth = ctx.stops[0] ?? synthSpot();
   const table = ctx.stops[1] ?? tableSpot();
   const plan = eatPlan();
-  const off = EAT.synth + EAT.walk;
+  const walk = eatWalk(ctx.walk);
+  const off = EAT.synth + walk;
   const dine = (g: Frame, lt: number) => style.work(g, lt, plan);
   if (phase === "loop") return deskFrame(table, plan, "loop", t, EAT.dine, EAT.leave, info, dine);
   if (phase === "enter") {
     if (t < EAT.synth) return synthStage(synth, t, style);
-    if (t < off) return walkStage(t - EAT.synth, style);
+    if (t < off) return walkStage(t - EAT.synth, style, walk);
     const lt = t - off;
     const f = deskFrame(table, plan, "enter", lt, EAT.dine, EAT.leave, info, dine);
     const k = lt / EAT.dine;
@@ -262,6 +273,28 @@ export const eatFrameOf = (style: EatStyle) => (ctx: Ctx, phase: Phase, t: numbe
 
 const eatFrame = eatFrameOf(EAT_STYLE);
 
+export function eatLegs(walkMms: number | null): LegTime[] {
+  return [
+    { phase: "enter", kind: "synth", station: "synthesizer_food", dur: EAT.synth },
+    { phase: "enter", kind: "walk", station: "dining_table", dur: eatWalk(walkMms), ease_mm: EAT_SPEC.easeMm, min_ms: EAT_SPEC.minMs, grain_ms: EAT_SPEC.grainMs },
+    { phase: "enter", kind: "sit", station: "dining_table", dur: EAT.dine },
+    { phase: "exit", kind: "leave", station: "dining_table", dur: EAT.leave },
+  ];
+}
+
+const pacedEats = new WeakMap<MoveDef, Map<number, MoveDef>>();
+
+function pacedEat(m: MoveDef, walkMms: number): MoveDef {
+  const v = paceOf(walkMms);
+  let byPace = pacedEats.get(m);
+  if (!byPace) pacedEats.set(m, (byPace = new Map()));
+  const hit = byPace.get(v);
+  if (hit) return hit;
+  const out: MoveDef = { ...m, enter: eatEnter(v), legs: eatLegs(v) };
+  byPace.set(v, out);
+  return out;
+}
+
 export const eat: MoveDef = {
   id: "eat",
   group: "activity",
@@ -271,6 +304,10 @@ export const eat: MoveDef = {
   loop: EAT.loop,
   exit: EAT.leave,
   stops: ["synthesizer_food", "dining_table"],
+  legs: eatLegs(null),
+  paced(walkMms: number): MoveDef {
+    return pacedEat(this, walkMms);
+  },
   facing: "free",
   exitBlend: 0.25,
   allow: [
@@ -296,7 +333,7 @@ export function eating(move: string | null): boolean {
 
 export function eatChair(st: FxState): { x: number; y: number; heading: number } {
   const plan = eatPlan();
-  const off = EAT.synth + EAT.walk;
+  const off = EAT.synth + eatWalk(st.walk);
   if (!eating(st.move) || st.phase === "idle") return plan.tucked;
   if (st.phase === "enter") return st.t < off ? plan.tucked : chairAt(plan, "enter", st.t - off, EAT.dine, EAT.leave, { cut: false, stopped: null });
   if (st.phase === "loop") return plan.work;
@@ -353,7 +390,7 @@ export function eatFx(live: Live) {
       chair.rotation.y = c.heading;
     }
     const active = eating(st.move) && st.phase !== "idle";
-    const onTable = active && (st.phase === "loop" || st.phase === "exit" || (st.phase === "enter" && st.t > EAT.synth + EAT.walk));
+    const onTable = active && (st.phase === "loop" || st.phase === "exit" || (st.phase === "enter" && st.t > EAT.synth + eatWalk(st.walk)));
     if (hidden) hidden.visible = !onTable;
     const forming = active && st.phase === "enter" && st.t < EAT.t.take[1] + FADE;
     const handed = active && st.phase === "enter" ? 1 - fadeIn(st.t, EAT.t.take[1]) : 0;

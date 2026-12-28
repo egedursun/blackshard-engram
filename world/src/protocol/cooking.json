@@ -1,0 +1,1500 @@
+{
+  "approved_extras": [
+    {
+      "prop": "tray",
+      "spec": "tepside diz ya da katla"
+    },
+    {
+      "prop": "oven_mitt",
+      "spec": "eldivenle çıkar, dilimle"
+    },
+    {
+      "prop": "tongs",
+      "spec": "maşayla bir kez çevir"
+    },
+    {
+      "prop": "ladle",
+      "spec": "kepçeyle tabağa ya da kâseye al"
+    },
+    {
+      "prop": "skewer",
+      "spec": "köfteyi yoğur, şişe diz"
+    }
+  ],
+  "end": [
+    {
+      "at": "here",
+      "id": "plate_it",
+      "moves": [
+        "plate"
+      ]
+    },
+    {
+      "at": "here",
+      "id": "final_touch",
+      "moves": [
+        "garnish"
+      ]
+    },
+    {
+      "at": "studio_table",
+      "id": "carry_to_table",
+      "moves": [
+        "carry"
+      ]
+    },
+    {
+      "at": "studio_table",
+      "id": "eat",
+      "moves": [
+        "eat"
+      ]
+    },
+    {
+      "at": "studio_sink",
+      "id": "leave_plate_at_sink",
+      "moves": [
+        "leave_plate"
+      ]
+    }
+  ],
+  "menu": [
+    {
+      "alt": true,
+      "id": "omelette",
+      "method": "pan",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "shakshuka",
+      "method": "pan",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "fried_eggs",
+      "method": "pan",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "fried_rice",
+      "method": "pan",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "pad_thai",
+      "method": "pan",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": true,
+      "id": "steak",
+      "method": "pan",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "lentil_stew",
+      "method": "pot",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "tomato_soup",
+      "method": "pot",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "spaghetti",
+      "method": "pot",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "pilaf",
+      "method": "pot",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "curry",
+      "method": "pot",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "bean_stew",
+      "method": "pot",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "pizza",
+      "method": "oven",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "lasagne",
+      "method": "oven",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "baked_potato",
+      "method": "oven",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "moussaka",
+      "method": "oven",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "apple_pie",
+      "method": "oven",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "kofte",
+      "method": "grill",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "kebab",
+      "method": "grill",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "grilled_chicken",
+      "method": "grill",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "grilled_salmon",
+      "method": "grill",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "grilled_vegetables",
+      "method": "grill",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "ravioli",
+      "method": "dough",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "pierogi",
+      "method": "dough",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": true,
+      "id": "empanadas",
+      "method": "dough",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": true,
+      "id": "naan",
+      "method": "dough",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "sushi",
+      "method": "wrap",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "kimbap",
+      "method": "wrap",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": true,
+      "id": "wrap",
+      "method": "wrap",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": true,
+      "id": "burrito",
+      "method": "wrap",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": true,
+      "id": "dolma",
+      "method": "wrap",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "fries",
+      "method": "fry",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "fried_chicken",
+      "method": "fry",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "fish_and_chips",
+      "method": "fry",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "samosa",
+      "method": "fry",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "donut",
+      "method": "fry",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "greek_salad",
+      "method": "prep",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "caesar_salad",
+      "method": "prep",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "tabbouleh",
+      "method": "prep",
+      "source": "studio_pantry"
+    },
+    {
+      "alt": false,
+      "id": "ceviche",
+      "method": "prep",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": false,
+      "id": "poke_bowl",
+      "method": "prep",
+      "source": "studio_fridge"
+    },
+    {
+      "alt": true,
+      "id": "avocado_toast",
+      "method": "prep",
+      "source": "studio_fridge"
+    }
+  ],
+  "methods": [
+    {
+      "cooking": true,
+      "id": "pan",
+      "move": "cook.pan",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "wash_at_sink_if_needed",
+          "moves": [
+            "wash"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "chop_on_board",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "pan_on_stove_add_oil",
+          "moves": [
+            "vessel_on"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "pour_ingredients",
+          "moves": [
+            "pour"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "stir_or_flip",
+          "moves": [
+            "stir",
+            "flip"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "stove_off",
+          "moves": [
+            "knob"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_sink",
+        "studio_counter",
+        "studio_stove",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "chop_on_board",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "pan_on_stove_add_oil",
+          "moves": [
+            "vessel_on"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "pour_ingredients",
+          "moves": [
+            "pour"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "stir_or_flip",
+          "moves": [
+            "stir",
+            "flip"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "stove_off",
+          "moves": [
+            "knob"
+          ]
+        }
+      ],
+      "washes": true
+    },
+    {
+      "cooking": true,
+      "id": "pot",
+      "move": "cook.pot",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "wash_at_sink_if_needed",
+          "moves": [
+            "wash"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "chop",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "pot_water_or_oil_on_stove",
+          "moves": [
+            "vessel_on"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "add_ingredients",
+          "moves": [
+            "pour"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "stir_lid_wait_boil",
+          "moves": [
+            "stir_wait"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "ladle_to_plate_or_bowl",
+          "moves": [
+            "ladle"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_sink",
+        "studio_counter",
+        "studio_stove",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "chop",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "pot_water_or_oil_on_stove",
+          "moves": [
+            "vessel_on"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "add_ingredients",
+          "moves": [
+            "pour"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "stir_lid_wait_boil",
+          "moves": [
+            "stir_wait"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "ladle_to_plate_or_bowl",
+          "moves": [
+            "ladle"
+          ]
+        }
+      ],
+      "washes": true
+    },
+    {
+      "cooking": true,
+      "id": "oven",
+      "move": "cook.oven",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "wash_at_sink_if_needed",
+          "moves": [
+            "wash"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "chop",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "arrange_or_layer_on_tray",
+          "moves": [
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "open_oven_insert_tray",
+          "moves": [
+            "oven_in"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "wait_looking_through_glass",
+          "moves": [
+            "watch"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "take_out_with_mitt_slice",
+          "moves": [
+            "oven_out"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_sink",
+        "studio_counter",
+        "studio_oven",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "chop",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "arrange_or_layer_on_tray",
+          "moves": [
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "open_oven_insert_tray",
+          "moves": [
+            "oven_in"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "wait_looking_through_glass",
+          "moves": [
+            "watch"
+          ]
+        },
+        {
+          "at": "studio_oven",
+          "id": "take_out_with_mitt_slice",
+          "moves": [
+            "oven_out"
+          ]
+        }
+      ],
+      "washes": true
+    },
+    {
+      "cooking": true,
+      "id": "grill",
+      "move": "cook.grill",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "wash_at_sink_if_needed",
+          "moves": [
+            "wash"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "prepare_meat_or_veg_knead_or_skewer",
+          "moves": [
+            "shape"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "heat_grill_pan",
+          "moves": [
+            "vessel_on"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "lay_on",
+          "moves": [
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "flip_once_with_tongs",
+          "moves": [
+            "flip"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "take_off",
+          "moves": [
+            "lift"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_sink",
+        "studio_counter",
+        "studio_stove",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "prepare_meat_or_veg_knead_or_skewer",
+          "moves": [
+            "shape"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "heat_grill_pan",
+          "moves": [
+            "vessel_on"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "lay_on",
+          "moves": [
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "flip_once_with_tongs",
+          "moves": [
+            "flip"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "take_off",
+          "moves": [
+            "lift"
+          ]
+        }
+      ],
+      "washes": true
+    },
+    {
+      "cooking": true,
+      "id": "dough",
+      "move": "cook.dough",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "knead_flour_water_in_bowl",
+          "moves": [
+            "knead"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "roll_out_with_rolling_pin",
+          "moves": [
+            "roll_out"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "cut_fill_close",
+          "moves": [
+            "fill"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "boil_manti_or_pan_or_oven",
+          "moves": [
+            "finish"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_counter",
+        "studio_stove",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "knead_flour_water_in_bowl",
+          "moves": [
+            "knead"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "roll_out_with_rolling_pin",
+          "moves": [
+            "roll_out"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "cut_fill_close",
+          "moves": [
+            "fill"
+          ]
+        },
+        {
+          "at": "studio_stove",
+          "id": "boil_manti_or_pan_or_oven",
+          "moves": [
+            "finish"
+          ]
+        }
+      ],
+      "washes": false
+    },
+    {
+      "cooking": true,
+      "id": "wrap",
+      "move": "cook.wrap",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "wash_at_sink_if_needed",
+          "moves": [
+            "wash"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "chop_fine",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "lay_sheet_lavash_or_seaweed",
+          "moves": [
+            "lay_sheet"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "arrange_filling",
+          "moves": [
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "roll",
+          "moves": [
+            "roll_up"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "slice_sushi_kimbap_or_leave_whole",
+          "moves": [
+            "slice",
+            "press"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_sink",
+        "studio_counter",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "chop_fine",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "lay_sheet_lavash_or_seaweed",
+          "moves": [
+            "lay_sheet"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "arrange_filling",
+          "moves": [
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "roll",
+          "moves": [
+            "roll_up"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "slice_sushi_kimbap_or_leave_whole",
+          "moves": [
+            "slice",
+            "press"
+          ]
+        }
+      ],
+      "washes": true
+    },
+    {
+      "cooking": true,
+      "id": "fry",
+      "move": "cook.fry",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "wash_at_sink_if_needed",
+          "moves": [
+            "wash"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "chop_or_slice",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "turn_on_fryer",
+          "moves": [
+            "knob"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "basket_into_oil",
+          "moves": [
+            "basket_down"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "wait_shake_once",
+          "moves": [
+            "shake"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "lift_drain_salt",
+          "moves": [
+            "drain"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_sink",
+        "studio_counter",
+        "fryer",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "chop_or_slice",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "turn_on_fryer",
+          "moves": [
+            "knob"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "basket_into_oil",
+          "moves": [
+            "basket_down"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "wait_shake_once",
+          "moves": [
+            "shake"
+          ]
+        },
+        {
+          "at": "fryer",
+          "id": "lift_drain_salt",
+          "moves": [
+            "drain"
+          ]
+        }
+      ],
+      "washes": true
+    },
+    {
+      "cooking": false,
+      "id": "prep",
+      "move": "cook.prep",
+      "sequence": [
+        {
+          "at": "studio_fridge",
+          "id": "take_ingredients_fridge_or_pantry",
+          "moves": [
+            "take"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "wash_at_sink_if_needed",
+          "moves": [
+            "wash"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "put_on_counter",
+          "moves": [
+            "set_down"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "chop",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "mix_in_deep_bowl_or_arrange_on_bread",
+          "moves": [
+            "stir",
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "pour_dressing",
+          "moves": [
+            "pour"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "toss_or_close",
+          "moves": [
+            "stir",
+            "press"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "plate_it",
+          "moves": [
+            "plate"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "final_touch",
+          "moves": [
+            "garnish"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "carry_to_table",
+          "moves": [
+            "carry"
+          ]
+        },
+        {
+          "at": "studio_table",
+          "id": "eat",
+          "moves": [
+            "eat"
+          ]
+        },
+        {
+          "at": "studio_sink",
+          "id": "leave_plate_at_sink",
+          "moves": [
+            "leave_plate"
+          ]
+        }
+      ],
+      "stations": [
+        "studio_fridge",
+        "studio_sink",
+        "studio_counter",
+        "studio_table",
+        "studio_sink"
+      ],
+      "steps": [
+        {
+          "at": "studio_counter",
+          "id": "chop",
+          "moves": [
+            "chop"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "mix_in_deep_bowl_or_arrange_on_bread",
+          "moves": [
+            "stir",
+            "arrange"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "pour_dressing",
+          "moves": [
+            "pour"
+          ]
+        },
+        {
+          "at": "studio_counter",
+          "id": "toss_or_close",
+          "moves": [
+            "stir",
+            "press"
+          ]
+        }
+      ],
+      "washes": true
+    }
+  ],
+  "new_props": [
+    "studio_stove",
+    "studio_oven",
+    "grill_pan",
+    "fryer",
+    "rolling_pin",
+    "whisk",
+    "deep_bowl"
+  ],
+  "reused_props": [
+    "plate",
+    "bowl",
+    "cutting_board",
+    "knife",
+    "pot",
+    "pan",
+    "basket",
+    "fork",
+    "spoon",
+    "chopsticks",
+    "greenhouse_produce"
+  ],
+  "room": "mutfak",
+  "shared_moves": [
+    "chop",
+    "stir",
+    "flip"
+  ],
+  "start": [
+    {
+      "at": "studio_fridge",
+      "id": "take_ingredients_fridge_or_pantry",
+      "moves": [
+        "take"
+      ]
+    },
+    {
+      "at": "studio_sink",
+      "id": "wash_at_sink_if_needed",
+      "moves": [
+        "wash"
+      ]
+    },
+    {
+      "at": "studio_counter",
+      "id": "put_on_counter",
+      "moves": [
+        "set_down"
+      ]
+    }
+  ],
+  "stations": [
+    "studio_fridge",
+    "studio_pantry",
+    "studio_sink",
+    "studio_counter",
+    "studio_stove",
+    "fryer",
+    "studio_oven",
+    "studio_table"
+  ]
+}

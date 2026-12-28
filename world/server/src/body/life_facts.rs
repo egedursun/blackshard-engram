@@ -149,7 +149,7 @@ fn agree(st: &Stage, now: i64, at: &str) {
             );
             assert!(!walks, "{at} at {now}: the facts say {kind}, the body is walking");
         }
-        Doing::Eating(_) => {
+        Doing::Eating(_) | Doing::Cooking(..) => {
             let p = plays.unwrap_or_else(|| panic!("{at} at {now}: the facts say eating, the body plays no activity"));
             assert_eq!(
                 seen.item, p.item,
@@ -169,7 +169,10 @@ fn agree(st: &Stage, now: i64, at: &str) {
     }
     if let Some(p) = plays {
         assert!(
-            matches!(seen.doing, Doing::Life(_) | Doing::Dancing(..) | Doing::Eating(_) | Doing::Drinking(..)),
+            matches!(
+                seen.doing,
+                Doing::Life(_) | Doing::Dancing(..) | Doing::Eating(_) | Doing::Cooking(..) | Doing::Drinking(..)
+            ),
             "{at} at {now}: the body plays {}, the facts say {:?}",
             p.id,
             seen.doing

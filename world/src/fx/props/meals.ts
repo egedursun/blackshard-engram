@@ -2127,7 +2127,7 @@ export function pieceRest(m: Meal): { at: V3; rot: number } {
 
 const cutlery = () => mat(F.cutlery, { rough: 0.22, metal: 0.35 });
 
-function forkModel(o: THREE.Object3D, bite: string): void {
+export function forkModel(o: THREE.Object3D, bite: string): void {
   const F2 = MEAL_PROP.fork;
   const steel = cutlery();
   put(o, G.rbox(0.013, 0.0055, F2.len, 0.002), steel, [0, 0, F2.z], { name: "prop.handle" });
@@ -2136,7 +2136,7 @@ function forkModel(o: THREE.Object3D, bite: string): void {
   put(o, G.rbox(F2.bite.r * 2, F2.bite.r * 1.2, F2.bite.r * 2, F2.bite.r * 0.5), food(bite), [0, F2.bite.y, F2.bite.z], { name: "prop.tip" });
 }
 
-function spoonModel(o: THREE.Object3D, bite: string): void {
+export function spoonModel(o: THREE.Object3D, bite: string): void {
   const S = MEAL_PROP.spoon;
   const steel = cutlery();
   put(o, G.rbox(0.011, 0.005, S.len - 0.03, 0.002), steel, [0, 0, -0.02], { name: "prop.handle" });
@@ -2187,5 +2187,7 @@ export const PROPS: Record<string, PropBuild> = {
 };
 
 export const ALL_MEALS = MEALS;
+
+export const FOOD = F;
 
 addProps(PROPS);

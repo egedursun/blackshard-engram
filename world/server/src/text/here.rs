@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 25] = [
+pub const ROOMS: [Room; 26] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -59,10 +59,15 @@ pub const ROOMS: [Room; 25] = [
         ("yaşam destek odası", "life support room"),
     ),
     place("dans", ("Dans stüdyosundayım.", "I am in the dance studio."), ("dans stüdyosu", "dance studio")),
+    place(
+        "mutfak",
+        ("Mutfak atölyesindeyim.", "I am in the cooking studio."),
+        ("mutfak atölyesi", "cooking studio"),
+    ),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 126] = [
+pub const ITEMS: [(&str, &str, &str); 134] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -189,6 +194,14 @@ pub const ITEMS: [(&str, &str, &str); 126] = [
     ("ballet_barre", "bale barı", "ballet barre"),
     ("studio_sound", "stüdyo ses sistemi", "studio sound system"),
     ("studio_bench", "stüdyo bankı", "studio bench"),
+    ("studio_fridge", "atölye buzdolabı", "studio fridge"),
+    ("studio_pantry", "kiler rafları", "pantry shelves"),
+    ("studio_sink", "atölye evyesi", "studio sink"),
+    ("studio_counter", "hazırlık tezgâhı", "prep counter"),
+    ("studio_stove", "atölye ocağı", "studio stove"),
+    ("fryer", "fritöz", "fryer"),
+    ("studio_oven", "atölye fırını", "studio oven"),
+    ("studio_table", "atölye yemek masası", "studio dining table"),
 ];
 
 pub const DOING: [(&str, &str, &str); 128] = [

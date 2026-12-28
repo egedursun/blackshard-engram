@@ -298,6 +298,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            dish: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -320,6 +321,8 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            dish: None,
+            walk_mms: None,
         })));
     }
 
@@ -424,6 +427,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            dish: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -446,6 +450,8 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            dish: None,
+            walk_mms: None,
         })));
     }
 
@@ -513,6 +519,7 @@ impl Stage {
                 board: None,
                 dress: None,
                 track: None,
+                dish: None,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -535,6 +542,8 @@ impl Stage {
                 board: None,
                 dress: None,
                 track: None,
+                dish: None,
+                walk_mms: None,
             })));
         }
     }
