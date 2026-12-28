@@ -1,3 +1,5 @@
+import { SUNKEN } from "../src/scene/building";
+import { POOL } from "../src/items/spa/dims";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,7 +58,8 @@ describe("model bounds (spec 16: within 5 cm of the box)", () => {
       const box = b.p.box;
       const diffs = [wb.min.x - box[0], wb.min.z - box[1], wb.max.x - box[2], wb.max.z - box[3]];
       if (diffs.some((d) => Math.abs(d) > FIT + 1e-6)) bad.push(`${b.p.id} ${diffs.map((d) => d.toFixed(3)).join(" ")}`);
-      if (!(wb.max.y > 0.01) || wb.min.y < -0.01) bad.push(`${b.p.id} height ${wb.min.y.toFixed(3)}..${wb.max.y.toFixed(3)}`);
+      const floor = SUNKEN.has(b.p.kind) ? POOL.floor - POOL.wall - 0.01 : -0.01;
+      if (!(wb.max.y > 0.01) || wb.min.y < floor) bad.push(`${b.p.id} height ${wb.min.y.toFixed(3)}..${wb.max.y.toFixed(3)}`);
     }
     expect(bad).toEqual([]);
   });

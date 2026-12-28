@@ -50,7 +50,7 @@ export const STARTUP_JS_MAX = 2.765 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|spa)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]artifacts[\\/](artifact-viewer|artifact-body|office-views|selection-ask)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]blackshard[\\/]office\.ts$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -80,6 +80,26 @@ export function startupProblems(bundle: Record<string, { type: string }>, max = 
   for (const c of files) for (const id of c.moduleIds) if (LAZY.some((r) => r.test(id))) problems.push(`${c.fileName} loads ${id} at startup, which must load later`);
   if (total > max) problems.push(`the screen loads ${total} bytes of JavaScript at startup, above ${max}`);
   return problems;
+}
+
+export const LAYOUT_FILE = /[\\/]layout[\\/]ev-yerlesimi\.json$/;
+
+export function shippedLayout(text: string): string {
+  const d = JSON.parse(text) as { note?: string; items: { name?: string }[] };
+  delete d.note;
+  for (const i of d.items) delete i.name;
+  return JSON.stringify(d);
+}
+
+export function layoutTrim(): Plugin {
+  return {
+    name: "engram-world-layout-trim",
+    apply: "build",
+    enforce: "pre",
+    transform(code, id) {
+      return LAYOUT_FILE.test(id) ? { code: shippedLayout(code), map: null } : null;
+    },
+  };
 }
 
 export function startupBudget(): Plugin {
@@ -254,7 +274,7 @@ const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles()],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles(), layoutTrim()],
   server: {
     port: 5390,
     strictPort: true,
@@ -277,13 +297,13 @@ export default defineConfig({
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
             { name: "markdown", test: /node_modules[\\/](react-markdown|remark-[\w-]+|micromark[\w-]*|mdast-[\w-]+|hast-[\w-]+|unist-[\w-]+|unified|vfile[\w-]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|decode-named-character-reference|character-entities[\w-]*|ccount|escape-string-regexp|markdown-table|longest-streak|zwitch|html-url-attributes|estree-util-is-identifier-name|trim-lines|inline-style-parser|style-to-[\w-]+)[\\/]/, priority: 20 },
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
-            { name: "late", test: /[\\/]src[\\/](items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|music(-room)?\.ts$)|cinema[\\/]|panel[\\/]games[\\/]bowling[\\/]rules\.ts$|tv[\\/]font\.ts$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
+            { name: "late", test: /[\\/]src[\\/](items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|spa[\\/]|music(-room)?\.ts$)|cinema[\\/]|panel[\\/]games[\\/]bowling[\\/]rules\.ts$|tv[\\/]font\.ts$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "dance", test: /[\\/](src[\\/](dance[\\/]|music[\\/]catalogue\.ts$)|assets[\\/]music\.json$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "aim", test: LAZY[LAZY.length - 1], priority: 14, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "dishes", test: LAZY[2], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "rooms", test: /[\\/]src[\\/](karaoke[\\/]lyrics\.ts$|items[\\/]hobby[\\/]|hobby[\\/]|scene[\\/]theme-hobby\.ts$|items[\\/]greenhouse\.ts$|garden[\\/])/, priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
-            { name: "scene", test: /[\\/]src[\\/](?!scene[\\/]([\w-]+-canvas|greenhouse|theme-hobby|mirror)\.ts$|items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|music(-room)?\.ts$|hobby[\\/]))(anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
+            { name: "scene", test: /[\\/]src[\\/](?!scene[\\/]([\w-]+-canvas|greenhouse|theme-hobby|mirror)\.ts$|items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|spa[\\/]|music(-room)?\.ts$|hobby[\\/]))(anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
             { name: "words", test: /[\\/]src[\\/](panel[\\/](strings|field-words)|ui[\\/]chat[\\/]tool-words)\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
           ],
         },

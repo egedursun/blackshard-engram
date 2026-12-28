@@ -177,13 +177,23 @@ export const DrawingView = memo(function DrawingView({ id, url, title, ratio: gi
   const failed = () => {
     void gone(url).then((g) => setLook(g ? "gone" : "broken"));
   };
+  if (look === "gone" && source === "record") {
+    return (
+      <div data-drawing={source} data-missing={look} className="overflow-hidden rounded-xl bg-card/40 ring-1 ring-inset ring-border/60" style={{ width: frameWidth(ratio) }}>
+        <div className="grid place-items-center bg-muted/20 text-muted-foreground" style={{ aspectRatio: String(ratio) }}>
+          <ImageOff className="size-6" aria-hidden="true" />
+        </div>
+        <Caption title={t.drawing.deleted} muted />
+      </div>
+    );
+  }
   if (look === "gone" || look === "broken") {
     return (
       <span data-drawing={source} data-missing={look} className="block overflow-hidden rounded-xl bg-card/40 ring-1 ring-inset ring-border/60" style={{ width: frameWidth(ratio) }}>
         <span className="grid place-items-center bg-muted/20 text-muted-foreground" style={{ aspectRatio: String(ratio) }}>
           <ImageOff className="size-6" aria-hidden="true" />
         </span>
-        {look === "gone" && source === "record" ? <Caption title={t.drawing.deleted} muted /> : <Caption title={title} muted trailing={<span className="shrink-0 text-[11.5px] text-muted-foreground">{t.media.missingShort}</span>} />}
+        <Caption title={title} muted trailing={<span className="shrink-0 text-[11.5px] text-muted-foreground">{t.media.missingShort}</span>} />
       </span>
     );
   }

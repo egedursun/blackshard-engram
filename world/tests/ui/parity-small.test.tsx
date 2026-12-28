@@ -53,7 +53,7 @@ describe("media details", () => {
       ],
     });
     r.push(snapshot());
-    expect(r.$('[data-sent-file="file"]')!.textContent).toContain("TXT · 2 KB · 1.234 karakter");
+    expect(r.$('[data-sent] [data-file-card]')!.textContent).toContain("TXT · 2 KB · 1.234 karakter");
     act(() => fireEvent.click(screen.getByRole("button", { name: "Büyüt: deniz.jpg" })));
     const meta = await waitFor(() => {
       const found = r.$("[data-lightbox-meta]");
@@ -147,7 +147,7 @@ describe("the empty conversation", () => {
     r.push(snapshot(named("Deniz")));
     expect(r.$("[data-speaker-hint]")!.textContent).toBe("Söylersen Deniz bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
     act(() => r.c.setLang("en"));
-    expect(r.$("[data-speaker-hint]")!.textContent).toBe("If you say who you are, Deniz remembers this conversation as one with you and keeps what you share for you alone.");
+    expect(r.$("[data-speaker-hint]")!.textContent).toBe("If you tell it, Deniz remembers this conversation as one with you and keeps what you share for you alone.");
   });
 
   it("gives small icon buttons a 44 px touch area", async () => {
@@ -191,8 +191,8 @@ describe("asking about a selection", () => {
   });
 });
 
-describe("asking about a selection inside the artifact viewer", () => {
-  it("puts the button inside the open dialog so it can be clicked, and quotes the text with the piece's title", async () => {
+describe("asking for a change on a selection inside the artifact viewer, as in BlackShard", () => {
+  it("puts the button inside the open dialog and sends the request with the quoted text and the piece's title", async () => {
     const r = await rig({ messages: [msg({ message_id: 2, text: "Yazdım.", job_id: "j9" })] });
     r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [record({ id: 1, name: "artifact_create", input: JSON.stringify({ title: "Plan", kind: "document", content: "Sabah yürüyüş." }), result: JSON.stringify({ artifact: { id: "a1", title: "Plan", kind: "document", version: 1 } }) })] });
     r.api.artifact.mockResolvedValue("Sabah yürüyüş, öğlen yüzme.");
@@ -211,11 +211,16 @@ describe("asking about a selection inside the artifact viewer", () => {
       fireEvent.mouseUp(p);
       await new Promise((ok) => setTimeout(ok, 5));
     });
-    const button = r.$("[data-selection-ask]")!;
+    const button = within(viewer).getByRole("button", { name: /ile düzenle$/ });
     expect(button.closest('[role="dialog"]')).toBe(viewer.closest('[role="dialog"]'));
     act(() => fireEvent.click(button));
-    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toContain("> Sabah yürüyüş, öğlen yüzme.");
-    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toContain("Plan");
+    fireEvent.change(within(viewer).getByRole("textbox", { name: "Değişiklik isteği" }), { target: { value: "Daha kısa yaz" } });
+    await act(async () => fireEvent.submit(viewer.querySelector("form")!));
+    const sent = r.sent.filter((m) => (m as { type: string }).type === "send").map((m) => (m as { text: string }).text);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("> Sabah yürüyüş, öğlen yüzme.");
+    expect(sent[0]).toContain("“Plan”");
+    expect(sent[0]).toContain("Daha kısa yaz");
   });
 });
 

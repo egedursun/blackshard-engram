@@ -14,7 +14,12 @@ use crate::path::{along, distance, length, segment_to_rect, to_segment, Field};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
 use crate::rules::chores::CHORE_FIXTURES;
 use crate::rules::karaoke::KARAOKE;
+use crate::rules::spa;
 use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM, WOKEN_BY_A_JOB};
+
+pub(crate) fn robot_side(act: &Act) -> bool {
+    act.variant == Some(crate::rules::games::DUEL) || (act.kind.name == spa::MASSAGE && act.variant == Some(spa::ROBOT))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum After {
@@ -803,7 +808,7 @@ impl Stage {
         }
         let Some(act) = self.life.running.as_ref() else { return };
         let Phase::Walking { arrive } = act.phase else { return };
-        let duel = act.variant == Some(crate::rules::games::DUEL);
+        let duel = robot_side(act);
         let opponent = self.life.opponent.as_deref().filter(|_| duel);
         let parts: Vec<(i64, i64)> = moved
             .iter()
@@ -1307,6 +1312,13 @@ impl Stage {
         if act.kind.name == KARAOKE && self.sung_of(&act).is_none() {
             return;
         }
+        if act.kind.name == spa::MASSAGE {
+            let chair = self.idle_dock(now).is_none();
+            if chair != (act.variant == Some(spa::CHAIR)) {
+                act.copy = None;
+            }
+            act.variant = chair.then_some(spa::CHAIR);
+        }
         let copies = life::spots_of(act.kind.name, act.variant);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
@@ -1366,7 +1378,11 @@ impl Stage {
         self.life.seen = hold;
         let arrive = match self.opponent_out(&act, copy, now, hold, out) {
             Some(ready) => {
-                act.variant = Some(crate::rules::games::DUEL);
+                act.variant = Some(if act.kind.name == spa::MASSAGE {
+                    spa::ROBOT
+                } else {
+                    crate::rules::games::DUEL
+                });
                 if let Some(g) = act.game.as_mut() {
                     g.robot = true;
                 }
@@ -1424,7 +1440,7 @@ impl Stage {
         if act.kind.name == life::TV {
             act.show = act.variant.and_then(|p| crate::tv::show_of(p, &self.life.tv_news, at));
         }
-        if act.variant == Some(crate::rules::games::DUEL) && !self.opponent_ready() {
+        if robot_side(&act) && !self.opponent_ready() {
             act.variant = None;
             if let Some(g) = act.game.as_mut() {
                 g.robot = false;
@@ -1492,7 +1508,7 @@ impl Stage {
             dress,
             track: track.map(str::to_string),
         })));
-        if act.variant == Some(crate::rules::games::DUEL) {
+        if robot_side(&act) {
             if let Some(copy) = act.copy {
                 self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, out);
             }
@@ -2585,6 +2601,10 @@ mod danced;
 #[cfg(test)]
 #[path = "life_facts.rs"]
 mod facts_follow_body;
+
+#[cfg(test)]
+#[path = "life_spa.rs"]
+mod spa_center;
 
 #[cfg(test)]
 #[path = "life_pace.rs"]

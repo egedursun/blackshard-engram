@@ -1,37 +1,18 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { KeyRound, LogOut, MessagesSquare, PanelLeftClose, Pencil, Trash2, UserRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { KeyRound, LogOut, PanelLeftClose } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
-import { InlineError } from "../ui/inline-error";
-import { LoadError } from "../ui/load-error";
-import { EmptyState } from "../ui/empty-state";
-import { NoResults } from "../ui/no-results";
 import { RowMenu } from "../ui/row-menu";
 import { SearchField } from "../ui/search-field";
 import { Select } from "../ui/select";
-import { ListSkeleton } from "../ui/skeleton";
 import { IconButton } from "../ui/chat/controls";
-import { LoadMore, NewChatButton, SessionGroup, SessionItem } from "../ui/chat/session-list";
-import { cn } from "../ui/utils";
-import { useUi } from "../ui/i18n";
+import { NewChatButton, SessionList, type SessionRow } from "../ui/chat/session-list";
 import { useController, usePanel, useTr } from "./hooks";
-import { relative, say, type Key } from "./strings";
+import { say, type Key } from "./strings";
 import { keysOf } from "./shortcuts";
 import { plain } from "./plain";
 
-const DAY = 86_400_000;
-
 export const PREVIEW_CHARS = 140;
-
-function groupOf(ms: number, now: number): Key {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const today = start.getTime();
-  if (ms >= today) return "today";
-  if (ms >= today - DAY) return "yesterday";
-  if (ms >= today - 7 * DAY) return "lastWeek";
-  return "olderGroup";
-}
 
 export function previewLine(conv: ConversationView, tr: (k: Key, v?: Record<string, string | number>) => string): string {
   const p = conv.preview;
@@ -43,64 +24,6 @@ export function previewLine(conv: ConversationView, tr: (k: Key, v?: Record<stri
   const body = plain(p.text, PREVIEW_CHARS) || files;
   return p.role === "person" ? tr("previewYou", { text: body }) : body;
 }
-
-const Row = memo(function Row({ c: conv, active, busy, queued, waiting, onPicked }: { c: ConversationView; active: boolean; busy: boolean; queued: boolean; waiting: boolean; onPicked: () => void }) {
-  const c = useController();
-  const tr = useTr();
-  const lang = usePanel((p) => p.ui.lang);
-  const keyPerson = usePanel((p) => p.ui.keyPerson);
-  const S = useUi().speaker;
-  const id = conv.conversation_id;
-  const named = !keyPerson && !conv.engram && conv.speaker ? conv.speaker : null;
-  const learned = conv.speaker_source !== "person";
-  const note = named ? (learned ? S.byAgent(named) : S.byUser(named)) : null;
-  const menu = useMemo(
-    () => [
-      { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(id) },
-      ...(keyPerson || conv.engram
-        ? []
-        : [
-            {
-              icon: UserRound,
-              label: note ?? S.button,
-              onSelect: () => {
-                if (c.state.selected === id) c.editSpeaker(true);
-                else void c.select(id).then(() => c.editSpeaker(true));
-                onPicked();
-              },
-            },
-          ]),
-      { icon: Trash2, label: tr("remove"), danger: true, onSelect: () => c.askRemove(id) },
-    ],
-    [c, id, tr, keyPerson, conv.engram, note, S, onPicked],
-  );
-  return (
-    <SessionItem
-      id={id}
-      title={conv.title || tr("fresh")}
-      active={active}
-      busy={busy}
-      busyLabel={tr("answering")}
-      selfStarted={conv.self_started}
-      selfLabel={tr("selfStarted")}
-      time={relative(lang, conv.updated_at, c.now())}
-      timeIso={new Date(conv.updated_at).toISOString()}
-      badge={queued ? tr("queued") : undefined}
-      preview={previewLine(conv, tr)}
-      speaker={named && note ? { name: named, note, learned } : undefined}
-      unread={conv.unread && !active}
-      unreadLabel={tr("unreadHint")}
-      waiting={waiting}
-      waitingLabel={tr("waitingHere")}
-      onSelect={() => {
-        void c.select(id);
-        onPicked();
-      }}
-      menuLabel={tr("options")}
-      menu={menu}
-    />
-  );
-});
 
 function moveFocus(e: KeyboardEvent<HTMLDivElement>): void {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
@@ -167,17 +90,26 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
   const approvals = usePanel((p) => p.state.approvals);
   const unread = usePanel((p) => p.state.unread);
   const waiting = useMemo(() => new Set(approvals.map((a) => a.conversation_id).filter((x): x is number => x != null)), [approvals]);
-  const groups = useMemo(() => {
-    const now = c.now();
-    const out: [Key, ConversationView[]][] = [];
-    for (const conv of conversations) {
-      const g = groupOf(conv.updated_at, now);
-      const last = out[out.length - 1];
-      if (last && last[0] === g) last[1].push(conv);
-      else out.push([g, [conv]]);
-    }
-    return out;
-  }, [conversations, c]);
+  const keyPerson = usePanel((p) => p.ui.keyPerson);
+  const rows = useMemo<SessionRow[]>(
+    () =>
+      conversations.map((conv) => {
+        const canSpeaker = !keyPerson && !conv.engram;
+        return {
+          id: conv.conversation_id,
+          title: conv.title || tr("fresh"),
+          preview: previewLine(conv, tr),
+          updatedAt: conv.updated_at,
+          unread: conv.unread && conv.conversation_id !== selected,
+          proactive: conv.self_started,
+          speaker: canSpeaker ? conv.speaker : null,
+          speakerLearned: conv.speaker_source !== "person",
+          canSpeaker,
+          queued: queued.has(conv.conversation_id),
+        };
+      }),
+    [conversations, keyPerson, tr, selected, queued],
+  );
 
   const search = (v: string) => {
     setQuery(v);
@@ -217,32 +149,31 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
           <option value="oldest">{tr("oldest")}</option>
         </Select>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]" aria-labelledby="panel-list-title" onKeyDown={moveFocus}>
-        {!ready ? (
-          listError ? (
-            <LoadError compact title={tr("listFailed")} hint={say(lang, listError) || undefined} onRetry={() => void c.loadList(false)} />
-          ) : (
-            <ListSkeleton rows={6} lines={2} className="pt-1" />
-          )
-        ) : conversations.length === 0 ? (
-          c.state.query ? (
-            <NoResults compact noun={{ one: tr("chatNoun"), other: tr("chatNoun") }} onClear={() => search("")} className={cn(searching && "opacity-50")} />
-          ) : (
-            <EmptyState compact icon={MessagesSquare} title={tr("empty")} className="px-2" />
-          )
-        ) : (
-          <div className={cn("space-y-4 pb-2 transition-opacity", searching && "opacity-50")} aria-busy={searching || undefined}>
-            {listError && <InlineError message={say(lang, listError)} onRetry={() => void c.loadList(false)} className="px-2" />}
-            {groups.map(([label, items]) => (
-              <SessionGroup key={label} label={tr(label)}>
-                {items.map((conv) => (
-                  <Row key={conv.conversation_id} c={conv} active={conv.conversation_id === selected} busy={chat.answering?.conversation_id === conv.conversation_id} queued={queued.has(conv.conversation_id)} waiting={waiting.has(conv.conversation_id)} onPicked={picked} />
-                ))}
-              </SessionGroup>
-            ))}
-            {hasMore && <LoadMore label={tr("more")} onMore={() => void c.loadList(true)} watch={conversations} />}
-          </div>
-        )}
+      <div data-session-scroll className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]" aria-labelledby="panel-list-title" onKeyDown={moveFocus}>
+        <SessionList
+          sessions={rows}
+          hasMore={hasMore}
+          onMore={() => void c.loadList(true)}
+          query={c.state.query}
+          activeId={selected}
+          isRunning={(id) => chat.answering?.conversation_id === id}
+          isWaiting={(id) => waiting.has(id)}
+          onSelect={(id) => {
+            void c.select(id);
+            picked();
+          }}
+          onRename={(id, title) => void c.rename(id, title)}
+          onSpeaker={(id, name) => void c.setSpeakerFor(id, name)}
+          onDelete={(id) => c.askRemove(id)}
+          lang={lang}
+          now={c.now()}
+          oldestFirst={sort === "oldest"}
+          ready={ready}
+          searching={searching}
+          error={listError ? say(lang, listError) : null}
+          onRetry={() => void c.loadList(false)}
+          onClearQuery={() => search("")}
+        />
       </div>
       <Account />
     </div>

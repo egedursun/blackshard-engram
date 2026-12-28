@@ -88,7 +88,7 @@ export function SpeakerField({
   return (
     <form
       data-speaker-field
-      className={cn("w-full", !compact && "max-w-sm", className)}
+      className={compact ? cn("w-full", className) : cn(className, "w-full max-w-sm")}
       onSubmit={(e) => {
         e.preventDefault();
         skip.current = true;
@@ -97,15 +97,10 @@ export function SpeakerField({
       }}
     >
       <label
-        className={cn(
-          "flex items-center gap-2.5 rounded-xl bg-background/40 px-3 ring-1 ring-inset ring-border/70 transition-shadow focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_10%,transparent)]",
-          compact ? "h-9" : "h-10",
-        )}
+        className={`flex ${compact ? "h-9" : "h-10"} items-center gap-2.5 rounded-xl bg-background/40 px-3 ring-1 ring-inset ring-border/70 transition-shadow focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_10%,transparent)]`}
       >
         <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="shrink-0 text-[12.5px] font-medium text-foreground/80" aria-hidden="true">
-          {S.ask}
-        </span>
+        <span className="shrink-0 text-[12.5px] font-medium text-foreground/80">{S.ask}</span>
         <input
           ref={input}
           value={value}

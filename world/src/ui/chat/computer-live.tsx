@@ -25,15 +25,15 @@ export function ComputerLive({ name, action, image, stopping = false, onStop }: 
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[13px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground">
-          <span className="relative flex size-2 shrink-0" aria-hidden="true">
+        <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-foreground">
+          <span className="relative flex size-2 shrink-0">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-cyan/70 motion-reduce:animate-none" />
             <span className="relative inline-flex size-2 rounded-full bg-brand-cyan" />
           </span>
           {name ? t.computer.title(name) : t.computer.titleAnon}
         </p>
-        <p data-computer-action className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          <MonitorSmartphone className="size-3.5 shrink-0" aria-hidden="true" /> {doing}
+        <p data-computer-action className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
+          <MonitorSmartphone className="size-3.5 shrink-0" /> {doing}
         </p>
       </div>
       <Button size="sm" variant="outline" onClick={onStop} disabled={stopping} data-computer-stop>

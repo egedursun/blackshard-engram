@@ -1,5 +1,5 @@
-import { act, fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { askedOf } from "../../src/panel/approvals";
 import { previewLine } from "../../src/panel/conversation-list";
@@ -146,8 +146,8 @@ describe("sent media plays in the chat", () => {
       ],
     });
     r.push(snapshot());
-    expect(r.$('[data-sent-file="video"] video')!.getAttribute("src")).toBe("/api/attachments/5#t=0.1");
-    expect(r.$('[data-sent-file="audio"] audio')!.getAttribute("src")).toBe("/api/attachments/6");
+    expect(r.$('[data-sent] [data-video-card] video')!.getAttribute("src")).toBe("/api/attachments/5#t=0.1");
+    expect(r.$('[data-sent] [data-audio-player] audio')!.getAttribute("src")).toBe("/api/attachments/6");
     act(() => fireEvent.click(screen.getByRole("button", { name: "klip.mp4 videosunu oynat" })));
     expect((await screen.findByRole("dialog", { name: "klip.mp4" })).querySelector("[data-video-player]")!.getAttribute("src")).toBe("/api/attachments/5");
     expect(await seriousViolations()).toEqual([]);
@@ -157,14 +157,14 @@ describe("sent media plays in the chat", () => {
 describe("each answer tells how long it took and what it cost", () => {
   it("shows seconds and tokens with the in and out split", async () => {
     const m = msg({ message_id: 7, text: "Tamam.", usage: { prompt: 1200, completion: 34, total: 1234 }, took_ms: 4200 });
-    expect(usageLine(m, "tr", tr)).toEqual({ line: "4,2 sn · 1.234 token", tip: "Giden 1.200 · gelen 34 token" });
-    expect(usageLine({ ...m, usage: null }, "en", (k, v) => t("en", k, v))!.line).toBe("4.2 s");
+    expect(usageLine(m, "tr", tr)).toEqual({ seconds: "4,2 sn", tokens: "1.234 token", tip: "1.200 girdi · 34 çıktı token" });
+    expect(usageLine({ ...m, usage: null }, "en", (k, v) => t("en", k, v))).toEqual({ seconds: "4.2s", tokens: null, tip: null });
     expect(usageLine({ ...m, usage: null, took_ms: null }, "tr", tr)).toBeNull();
-    expect(usageLine({ ...m, took_ms: 12_340 }, "tr", tr)!.line).toBe("12,3 sn · 1.234 token");
-    expect(usageLine({ ...m, took_ms: 40 }, "tr", tr)!.line).toBe("1.234 token");
+    expect(usageLine({ ...m, took_ms: 12_340 }, "tr", tr)!.seconds).toBe("12,3 sn");
+    expect(usageLine({ ...m, took_ms: 40 }, "tr", tr)).toEqual({ seconds: null, tokens: "1.234 token", tip: "1.200 girdi · 34 çıktı token" });
     const r = await rig({ messages: [m] });
     r.push(snapshot());
-    expect(r.$("[data-usage]")!.textContent).toBe("4,2 sn · 1.234 token");
+    expect(r.$("[data-usage]")!.textContent).toBe("4,2 sn·1.234 token");
   });
 });
 
@@ -212,7 +212,7 @@ describe("the conversation list shows what's new", () => {
     const r = await rig();
     r.push(snapshot());
     r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: '{"command":"ls"}', conversation_id: 2, robot: null });
-    expect(r.$('li[data-conversation="2"] [data-waiting]')!.getAttribute("aria-label")).toBe("Bu sohbette onay bekliyor");
+    expect(r.$('li[data-conversation="2"] [data-waiting]')!.getAttribute("aria-label")).toBe("1 işlem iznini bekliyor");
     expect(r.$('li[data-conversation="1"] [data-waiting]')).toBeNull();
   });
 });
@@ -306,8 +306,14 @@ describe("artifacts follow their edits", () => {
     expect(viewer.getAttribute("data-artifact-state")).toBe("fresh");
     expect(viewer.textContent).toContain("BlackShard'daki son hâl");
     expect(viewer.querySelector("[data-artifact-meta]")!.textContent).toBe("Belge · 1 satır");
-    expect(viewer.querySelector('[data-artifact-download="md"]')!.getAttribute("href")).toBe("/api/artifacts/a1?format=md&download=1");
-    expect(viewer.querySelector("[data-artifact-copy]")).not.toBeNull();
+    const clicked: string[] = [];
+    const spy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.getAttribute("href") ?? "");
+    });
+    act(() => fireEvent.click(within(viewer).getByRole("button", { name: "İndir" })));
+    spy.mockRestore();
+    expect(clicked).toEqual(["/api/artifacts/a1?format=md&download=1"]);
+    expect(within(viewer).getByRole("button", { name: "Kopyala" })).toBeTruthy();
   });
 
   it("falls back to the content in the chat when BlackShard can't be reached and offers XLSX for sheets", async () => {
@@ -322,7 +328,8 @@ describe("artifacts follow their edits", () => {
     await settle();
     const viewer = r.$("[data-artifact-viewer]")!;
     expect(viewer.getAttribute("data-artifact-state")).toBe("stale");
-    expect(viewer.querySelector("tbody td")!.textContent).toBe("Cam");
-    expect(viewer.querySelector("[data-artifact-downloads]")).not.toBeNull();
+    await waitFor(() => expect([...viewer.querySelectorAll('[role="gridcell"]')].map((c) => c.textContent)).toContain("Cam"));
+    act(() => fireEvent.click(within(viewer).getByRole("button", { name: "İndir" })));
+    expect(within(viewer).getByRole("menuitem", { name: /Excel/ })).toBeTruthy();
   });
 });
