@@ -487,7 +487,8 @@
       "table": "pastime",
       "item": "wardrobe",
       "moves": [
-        "wardrobe"
+        "wardrobe",
+        "wardrobe.cabin"
       ]
     },
     {

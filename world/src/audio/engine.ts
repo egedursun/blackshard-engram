@@ -5,6 +5,12 @@ import type { AudioReport } from "../protocol/AudioReport";
 
 export const AUDIO_DEVICE_EVENT = "engram-audio-device";
 
+export type RebuildReason = "device" | "unlock" | "wake" | "return" | "route" | "stall" | "stuck" | "silent";
+
+const SHELL_REASONS: readonly RebuildReason[] = ["device", "unlock", "wake"];
+
+type Route = { sink: string; rate: number; output: number; base: number };
+
 export type AudioCause = "start" | "presence" | "gesture" | "state" | "device" | "resume" | "rebuild" | "check" | "level";
 
 export type Level = { rms_db: number; peak: number };
@@ -286,6 +292,11 @@ export class AudioEngine {
   private musicZeroFor = 0;
   private retried = false;
   private moving: ReturnType<typeof setTimeout> | null = null;
+  private movedFor: RebuildReason = "device";
+  private reason: RebuildReason | "none" = "none";
+  private route: Route | null = null;
+  private sounded = false;
+  private awaySince: number | null = null;
   private musicMaster: GainNode | null = null;
   private buses = new Map<Category, GainNode>();
   private mixNow: Mix;
@@ -326,8 +337,9 @@ export class AudioEngine {
       this.wake(true);
       this.tell("gesture");
     };
-    const onDevice = () => {
-      this.deviceMoved();
+    const onDevice = (e: Event) => {
+      const said = (e as CustomEvent<{ reason?: unknown } | undefined>).detail?.reason;
+      this.deviceMoved(SHELL_REASONS.find((r) => r === said) ?? "device");
       this.wake();
       this.tell("device");
     };
@@ -464,6 +476,7 @@ export class AudioEngine {
       playing,
       resume: this.asked,
       rebuilds: this.rebuilds,
+      reason: this.reason,
       fade_rms_db: fade.rms_db,
       fade_peak: fade.peak,
       keep_rms_db: keep.rms_db,
@@ -509,7 +522,7 @@ export class AudioEngine {
       this.retried = true;
       this.zeroFor = 0;
       this.musicZeroFor = 0;
-      this.rebuild();
+      this.rebuild("silent");
       return;
     }
     if (this.musicZeroFor < TAP.silentChecks) return;
@@ -518,18 +531,40 @@ export class AudioEngine {
     for (const m of music) m.direct();
   }
 
-  private deviceMoved(): void {
+  private deviceMoved(reason: RebuildReason): void {
+    if (this.moving === null || reason !== "device") this.movedFor = reason;
     if (this.moving !== null) clearTimeout(this.moving);
     this.moving = setTimeout(() => {
       this.moving = null;
       const ctx = this.ctx;
       if (!ctx || ctx.state === "closed") return;
-      this.rebuild();
+      this.rebuild(this.movedFor);
     }, RESUME.deviceMs);
+  }
+
+  private routeOf(ctx: AudioContext): Route {
+    const c = ctx as AudioContext & { outputLatency?: number };
+    return { sink: sinkOf(ctx), rate: ctx.sampleRate ?? 0, output: c.outputLatency ?? 0, base: ctx.baseLatency ?? 0 };
+  }
+
+  private watchRoute(ctx: AudioContext | null): void {
+    if (!ctx || ctx.state !== "running") return;
+    if (!this.sounded && (levelOf(this.taps.fade).peak >= TAP.zero || levelOf(this.taps.keep).peak >= TAP.zero)) this.sounded = true;
+    const now = this.routeOf(ctx);
+    const was = this.route;
+    this.route = now;
+    if (!was || !this.sounded) return;
+    const moved = now.sink !== was.sink || now.rate !== was.rate || Math.abs(now.output - was.output) >= RESUME.latencyJump || Math.abs(now.base - was.base) >= RESUME.latencyJump;
+    if (moved) this.rebuild("route");
   }
 
   private check(): void {
     const ctx = this.ctx;
+    this.watchRoute(ctx);
+    if (ctx !== this.ctx) {
+      this.tell("check");
+      return;
+    }
     this.listenOut(ctx);
     const wanted = this.audible() || this.audibleFor("music");
     if (ctx?.state === "running" && wanted && this.shown) {
@@ -539,7 +574,7 @@ export class AudioEngine {
       else if (this.heard.at !== at) this.heard = { at, since: now, moved: true };
       else if (this.heard.moved && now - this.heard.since >= RESUME.rebuildMs) {
         this.heard = null;
-        this.rebuild();
+        this.rebuild("stall");
       }
     } else this.heard = null;
     this.tell("check");
@@ -557,7 +592,7 @@ export class AudioEngine {
       if (this.ran && this.shown && wanted) {
         const now = this.now();
         this.stuck ??= now;
-        if (now - this.stuck >= RESUME.rebuildMs) this.rebuild();
+        if (now - this.stuck >= RESUME.rebuildMs) this.rebuild("stuck");
       }
     }
     if (wanted) for (const s of [...this.sources]) s.revive();
@@ -586,7 +621,10 @@ export class AudioEngine {
     this.retry = null;
   }
 
-  private rebuild(): void {
+  private rebuild(reason: RebuildReason): void {
+    this.reason = reason;
+    this.route = null;
+    this.sounded = false;
     const old = this.ctx;
     old?.removeEventListener?.("statechange", this.onState);
     this.ctx = null;
@@ -748,8 +786,16 @@ export class AudioEngine {
 
   private present(shown: boolean, focused: boolean): void {
     if (!shown) this.retried = false;
+    const was = this.audible();
     this.shown = shown;
     this.focused = focused;
+    const now = this.now();
+    if (was && !this.audible()) this.awaySince = now;
+    if (!was && this.audible()) {
+      const away = this.awaySince;
+      this.awaySince = null;
+      if (away !== null && now - away >= RESUME.awayMs && this.ctx && this.ctx.state !== "closed") this.rebuild("return");
+    }
     this.fadeTo();
     this.wake();
     this.tell("presence");

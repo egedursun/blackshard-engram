@@ -3,7 +3,7 @@ import type { Look, Worn } from "../../src/protocol";
 import { clipSuite, type Variant } from "./clip";
 import { closedSuite } from "./closed";
 
-const BOTTOMS = ["jeans", "trousers", "joggers", "shorts", "skirt", "leggings"];
+const BOTTOMS = ["jeans", "trousers", "joggers", "shorts", "skirt", "leggings", "swim_shorts"];
 
 const worn = (piece: string, colour: string): Worn => ({ piece, colour, pattern: "plain", tone: null });
 

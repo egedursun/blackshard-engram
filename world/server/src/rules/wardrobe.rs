@@ -448,10 +448,11 @@ pub const BEARDS: [Style; 8] = [
     },
 ];
 
-pub const PIECES: [Piece; 41] = [
+pub const PIECES: [Piece; 44] = [
     piece("dress", "elbise", "dress", Slot::OnePiece, true, true, Modelled::Yes),
     piece("jumpsuit", "tulum", "jumpsuit", Slot::OnePiece, true, true, Modelled::Yes),
     piece("bathrobe", "bornoz", "bathrobe", Slot::OnePiece, true, true, Modelled::Yes),
+    piece("swimsuit", "mayo", "swimsuit", Slot::OnePiece, true, true, Modelled::Yes),
     piece(TSHIRT, "tişört", "T-shirt", Slot::Top, true, true, Modelled::Yes),
     piece("long_sleeve", "uzun kollu", "long-sleeved top", Slot::Top, true, true, Modelled::Yes),
     piece("shirt", "gömlek", "shirt", Slot::Top, true, true, Modelled::Yes),
@@ -459,6 +460,7 @@ pub const PIECES: [Piece; 41] = [
     piece("hoodie", "kapüşonlu", "hoodie", Slot::Top, true, true, Modelled::Yes),
     piece("tank_top", "atlet", "tank top", Slot::Top, true, true, Modelled::Yes),
     piece("pyjama_top", "pijama üstü", "pyjama top", Slot::Top, true, true, Modelled::Yes),
+    piece("swim_shirt", "yüzme tişörtü", "swim shirt", Slot::Top, true, true, Modelled::Yes),
     piece(JACKET, "ceket", "jacket", Slot::Outer, true, true, Modelled::Yes),
     piece("jeans", "kot", "jeans", Slot::Bottom, true, true, Modelled::Yes),
     piece(TROUSERS, "kumaş pantolon", "trousers", Slot::Bottom, true, true, Modelled::Yes),
@@ -467,6 +469,7 @@ pub const PIECES: [Piece; 41] = [
     piece("skirt", "etek", "skirt", Slot::Bottom, true, true, Modelled::Yes),
     piece("leggings", "tayt", "leggings", Slot::Bottom, true, true, Modelled::Yes),
     piece("pyjama_bottoms", "pijama altı", "pyjama bottoms", Slot::Bottom, true, true, Modelled::Yes),
+    piece("swim_shorts", "deniz şortu", "swim shorts", Slot::Bottom, true, true, Modelled::Yes),
     piece(TRAINERS, "spor ayakkabı", "trainers", Slot::Shoes, true, false, Modelled::Yes),
     piece("dress_shoes", "klasik ayakkabı", "dress shoes", Slot::Shoes, true, false, Modelled::Yes),
     piece("boots", "bot", "boots", Slot::Shoes, true, false, Modelled::Yes),

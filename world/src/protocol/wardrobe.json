@@ -609,6 +609,15 @@
     },
     {
       "coloured": true,
+      "en": "swimsuit",
+      "id": "swimsuit",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "one_piece",
+      "tr": "mayo"
+    },
+    {
+      "coloured": true,
       "en": "T-shirt",
       "id": "tshirt",
       "modelled": "yes",
@@ -669,6 +678,15 @@
       "patterned": true,
       "slot": "top",
       "tr": "pijama üstü"
+    },
+    {
+      "coloured": true,
+      "en": "swim shirt",
+      "id": "swim_shirt",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "top",
+      "tr": "yüzme tişörtü"
     },
     {
       "coloured": true,
@@ -741,6 +759,15 @@
       "patterned": true,
       "slot": "bottom",
       "tr": "pijama altı"
+    },
+    {
+      "coloured": true,
+      "en": "swim shorts",
+      "id": "swim_shorts",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "deniz şortu"
     },
     {
       "coloured": true,

@@ -28,6 +28,7 @@ pub const RESUMES: [&str; 9] = [
     "error",
 ];
 pub const CAUSES: [&str; 9] = ["start", "presence", "gesture", "state", "device", "resume", "rebuild", "check", "level"];
+pub const REASONS: [&str; 9] = ["none", "device", "unlock", "wake", "return", "route", "stall", "stuck", "silent"];
 pub const SINKS: [&str; 4] = ["unknown", "default", "custom", "silent"];
 pub const OTHER: &str = "other";
 
@@ -59,6 +60,7 @@ pub struct AudioReport {
     pub loudest_media: f64,
     pub sink: String,
     pub direct: bool,
+    pub reason: String,
 }
 
 pub fn word(value: &str, known: &[&'static str]) -> &'static str {
@@ -83,7 +85,7 @@ fn whole(value: f64) -> i64 {
 
 pub fn note_audio(app: &App, r: &AudioReport) {
     app.note(
-        "audio_state",
+        if r.cause == "rebuild" { "audio_rebuilt" } else { "audio_state" },
         &[
             ("cause", Field::Word(word(&r.cause, &CAUSES))),
             ("state", Field::Word(word(&r.state, &CONTEXT_STATES))),
@@ -111,6 +113,7 @@ pub fn note_audio(app: &App, r: &AudioReport) {
             ("loudest_media_milli", Field::Num(milli(r.loudest_media))),
             ("sink", Field::Word(word(&r.sink, &SINKS))),
             ("direct", Field::Num(i64::from(r.direct))),
+            ("reason", Field::Word(word(&r.reason, &REASONS))),
         ],
     );
 }

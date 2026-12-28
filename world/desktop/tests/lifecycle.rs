@@ -65,29 +65,42 @@ fn the_window_tells_the_screen_when_it_is_shown_hidden_or_minimized() {
 
 #[test]
 fn the_window_hears_of_every_output_device_change_and_the_listener_goes_away_on_quit() {
-    use engram_world_desktop::devices::{self, Output};
+    use engram_world_desktop::devices::{self, Output, Reason};
     assert_eq!(
-        devices::device_script(Output { devices: 3, default: 71 }),
-        "window.dispatchEvent(new CustomEvent('engram-audio-device', { detail: { devices: 3, default: 71 } }))"
+        devices::device_script(Output { devices: 3, default: 71 }, Reason::Device),
+        "window.dispatchEvent(new CustomEvent('engram-audio-device', { detail: { devices: 3, default: 71, reason: 'device' } }))"
     );
+    assert!(devices::device_script(Output { devices: 1, default: 2 }, Reason::Unlock).contains("reason: 'unlock'"));
+    assert!(devices::device_script(Output { devices: 1, default: 2 }, Reason::Wake).contains("reason: 'wake'"));
     let now = devices::current();
     let watched = devices::Devices::watch(|_| {});
     if cfg!(target_os = "macos") {
-        let watched = watched.expect("CoreAudio takes the listener");
-        assert_eq!(watched.watching(), 2);
+        let mut watched = watched.expect("CoreAudio takes the listener");
         assert!(now.devices >= 1);
+        assert_eq!(watched.device(), now.default);
+        assert!(watched.watching() >= 3, "the system lists plus at least the default device's own properties");
+        assert_eq!(watched.follow(), now.default);
+        let count = watched.watching();
+        assert_eq!(watched.follow(), now.default);
+        assert_eq!(watched.watching(), count);
         drop(watched);
     } else {
         assert!(watched.is_none());
     }
     let app = mock_builder().build(mock_context(noop_assets())).unwrap();
     let handle = app.handle().clone();
-    assert!(!shell::tell_device(&handle, now));
+    assert!(!shell::tell_device(&handle, now, Reason::Device));
+    assert_eq!(shell::follow_device(&handle), None);
     shell::open_window(&handle, WebviewUrl::App("index.html".into())).unwrap();
-    assert!(shell::tell_device(&handle, now));
+    assert!(shell::tell_device(&handle, now, Reason::Wake));
     assert_eq!(shell::watch_devices(&handle), cfg!(target_os = "macos"));
     assert!(!shell::watch_devices(&handle));
+    if cfg!(target_os = "macos") {
+        assert_eq!(shell::follow_device(&handle), Some(now.default));
+    }
+    assert!(shell::tell_device(&handle, now, Reason::Unlock));
     assert_eq!(shell::unwatch_devices(&handle), cfg!(target_os = "macos"));
     assert!(!shell::unwatch_devices(&handle));
+    assert_eq!(shell::follow_device(&handle), None);
     shell::stop(&handle);
 }

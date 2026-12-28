@@ -10,7 +10,7 @@ import wardrobe from "../../../protocol/wardrobe.json";
 import { BARE_FEET, LEGACY_WEAR } from "../../../character/wear-rules";
 import type { Look as Dressed, Worn } from "../../../protocol";
 import { sitPhase, spotOf } from "../kit";
-import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
+import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
 import { fadeHeld, plantTurn, clamp01, local, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam } from "./util";
 import * as Facet from "../../../items/facet";
 
@@ -168,19 +168,54 @@ export const DRESS_KEYS: Record<DressFamily, Key[]> = {
   ],
 };
 
+export type DressPlace = {
+  work: [number, number];
+  door: [number, number];
+  handle: (s: Spot) => Vec3;
+  open: (s: Spot) => Vec3;
+  rod: number;
+  hangerZ: number;
+  garments: number[];
+  dressAt: [number, number];
+  dropAt: Vec3;
+  turn: number;
+};
+
+const AT_WARDROBE: DressPlace = {
+  work: [WARDROBE.side, WARDROBE.close],
+  door: [WARDROBE.doorAt, WARDROBE.doorClose],
+  handle: (s) => s.model(-0.08, 1.1, s.place.d / 2 + WARDROBE.gripOut),
+  open: (s) => s.model(-0.08 + WARDROBE.slide, 1.1, s.place.d / 2 + WARDROBE.gripOut),
+  rod: WARDROBE.rod,
+  hangerZ: WARDROBE.hangerZ,
+  garments: WARDROBE.garments,
+  dressAt: [WARDROBE.dressAt[0], WARDROBE.dressAt[1]],
+  dropAt: [WARDROBE.dropAt[0], WARDROBE.dropAt[1], WARDROBE.dropAt[2]],
+  turn: 0,
+};
+
+export const DRESS_PLACES: Record<string, DressPlace> = { wardrobe: AT_WARDROBE };
+
+export function placeOf(ctx: Pick<Ctx, "spot">): DressPlace {
+  return (ctx.spot && DRESS_PLACES[ctx.spot.kind]) || AT_WARDROBE;
+}
+
 function wardrobeGeo(ctx: Ctx) {
   const s = spotOf(ctx);
-  const at = s.model(WARDROBE.side, 0, WARDROBE.close);
-  const door = s.model(WARDROBE.doorAt, 0, WARDROBE.doorClose);
-  const handle = s.model(-0.08, 1.1, s.place.d / 2 + WARDROBE.gripOut);
+  const P = placeOf(ctx);
+  const at = s.model(P.work[0], 0, P.work[1]);
+  const door = s.model(P.door[0], 0, P.door[1]);
+  const handle = P.handle(s);
   const doorClosed = handle;
-  const doorOpen = s.model(-0.08 + WARDROBE.slide, 1.1, s.place.d / 2 + WARDROBE.gripOut);
-  return { s, work: pt(at[0], at[2]), door: pt(door[0], door[2]), handle, doorClosed, doorOpen };
+  const doorOpen = P.open(s);
+  const look = s.poseLook + P.turn;
+  return { s, look, work: pt(at[0], at[2]), door: pt(door[0], door[2]), handle, doorClosed, doorOpen };
 }
 
 function garmentTop(ctx: Ctx, i: number, shift: number): Vec3 {
   const s = spotOf(ctx);
-  return s.model(WARDROBE.garments[i] + shift, WARDROBE.rod, WARDROBE.hangerZ);
+  const P = placeOf(ctx);
+  return s.model(P.garments[i % P.garments.length] + shift, P.rod, P.hangerZ);
 }
 
 export function rackShift(t: number): number {
@@ -279,13 +314,14 @@ function elbow(side: "L" | "R", up: number): Vec3 {
 
 function dressPoint(ctx: Ctx) {
   const s = spotOf(ctx);
-  const at = s.model(WARDROBE.dressAt[0], 0, WARDROBE.dressAt[1]);
+  const P = placeOf(ctx);
+  const at = s.model(P.dressAt[0], 0, P.dressAt[1]);
   return pt(at[0], at[2]);
 }
 
 function posed(ctx: Ctx, t: number, key: Key): Frame {
   const g = wardrobeGeo(ctx);
-  const heading = toCam(g.s.poseLook, WARDROBE.stage);
+  const heading = toCam(g.look, WARDROBE.stage);
   const p = dressPoint(ctx);
   const up = stand(p, heading, t);
   let f = up;
@@ -308,7 +344,7 @@ function posed(ctx: Ctx, t: number, key: Key): Frame {
 
 function rest(ctx: Ctx, t: number): Frame {
   const g = wardrobeGeo(ctx);
-  const f = stand(g.work, toCam(g.s.poseLook, WARDROBE.stage), t);
+  const f = stand(g.work, toCam(g.look, WARDROBE.stage), t);
   reachTo(f, "R", near(f, 0.2, 0.15, 0.95), 1, { elbow: ELBOW.R });
   reachTo(f, "L", near(f, -0.2, 0.15, 0.95), 1, { elbow: ELBOW.L });
   return f;
@@ -324,7 +360,7 @@ function dressBeat(ctx: Ctx, t: number, cycle: number, beat: DressMotion): Frame
   const kind = beat.kind;
   const tint = beat.tint ? { tint: beat.tint } : {};
   const q = seg(t, WARDROBE.beatMarks);
-  const pick = cycle % WARDROBE.garments.length;
+  const pick = cycle % placeOf(ctx).garments.length;
   const top = garmentTop(ctx, pick, 0);
   const grab: Vec3 = [top[0], top[1] - 0.12, top[2]];
   const between = (f: Frame, opacity: number): Frame => {
@@ -391,7 +427,8 @@ function holding(f: Frame, kind: string, hand: Side | null, opacity: number, tin
 function undress(ctx: Ctx, t: number, keys: Key[], kind: string | null, hand: Side | null, tint: { tint?: string }): Frame {
   const q = seg(t, WARDROBE.offMarks);
   const swap = (DRESSING.swap * WARDROBE.loop - WARDROBE.offMarks[1]) / (WARDROBE.offMarks[2] - WARDROBE.offMarks[1]);
-  const drop = spotOf(ctx).model(WARDROBE.dropAt[0], WARDROBE.dropAt[1], WARDROBE.dropAt[2]);
+  const P = placeOf(ctx);
+  const drop = spotOf(ctx).model(P.dropAt[0], P.dropAt[1], P.dropAt[2]);
   const carry = (f: Frame, opacity: number) => {
     if (kind) f.held = [holding(f, kind, hand, opacity, tint)];
     return f;
@@ -428,8 +465,8 @@ function browseLoop(ctx: Ctx, t: number): Frame {
   const g = wardrobeGeo(ctx);
   const q = seg(t, WARDROBE.loopMarks);
   const show = q.i === 3 ? Math.sin(Math.PI * q.k) : 0;
-  const base = toCam(g.s.poseLook, WARDROBE.stage);
-  const f = stand(g.work, toCam(g.s.poseLook, WARDROBE.stage + WARDROBE.show * show), t);
+  const base = toCam(g.look, WARDROBE.stage);
+  const f = stand(g.work, toCam(g.look, WARDROBE.stage + WARDROBE.show * show), t);
   plantTurn(f, f.heading - base);
   const top = garmentTop(ctx, WARDROBE.pick, 0);
   const grab: Vec3 = [top[0], top[1] - 0.12, top[2]];
@@ -501,10 +538,10 @@ function wardrobeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = wardrobeGeo(ctx);
   if (phase === "loop") return wardrobeLoop(ctx, t, info.cycle);
   const rest = stand(g.s.stand, g.s.look, t);
-  const work = stand(g.work, toCam(g.s.poseLook, WARDROBE.stage), t);
-  const atDoor = stand(g.door, g.s.poseLook, t);
+  const work = stand(g.work, toCam(g.look, WARDROBE.stage), t);
+  const atDoor = stand(g.door, g.look, t);
   const slideHand = (k: number, open: boolean) => {
-    const f = stand(g.door, g.s.poseLook, t);
+    const f = stand(g.door, g.look, t);
     const from = open ? g.doorClosed : g.doorOpen;
     const to = open ? g.doorOpen : g.doorClosed;
     const w = Math.sin(Math.PI * clamp01(k));
@@ -529,6 +566,8 @@ function wardrobeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (q.i === 2) return slideHand(q.k, false);
   return step(atDoor, rest, q.k);
 }
+
+export const WARDROBE_MOVE: MoveDef = { id: "wardrobe", group: "idle_time", item: "wardrobe", held: "jacket", enter: WARDROBE.enter, loop: WARDROBE.loop, exit: WARDROBE.exit, facing: "item", face: 1, allow: [{ body: /^(hand|forearm)\.[LR]$/, part: /^wardrobe\.(door|handle|rod)$/ }], frame: fadeHeld(wardrobeFrame) };
 
 function wardrobeFx(live: Live) {
   const doors = partsNamed(live, "wardrobe.door").filter((d) => d.position.x < 0);
@@ -911,7 +950,7 @@ const shell = { body: /.*/, part: /^swing\.(egg|cap|weave|cushion|backcushion|ar
 export const swing: MoveDef = { id: "swing", group: "idle_time", item: "hanging_chair", held: null, enter: SWING.enter, loop: SWING.loop, exit: SWING.exit, facing: "pose", face: 1, exitBlend: 0.05, allow: [shell, { body: /^foot\./, part: /^swing\.(base|basetop)$/ }], frame: swingFrame };
 
 export const ROOM_KITS: Kit[] = [
-  { kind: "wardrobe", moves: [{ id: "wardrobe", group: "idle_time", item: "wardrobe", held: "jacket", enter: WARDROBE.enter, loop: WARDROBE.loop, exit: WARDROBE.exit, facing: "item", face: 1, allow: [{ body: /^(hand|forearm)\.[LR]$/, part: /^wardrobe\.(door|handle|rod)$/ }], frame: fadeHeld(wardrobeFrame) }], fx: wardrobeFx },
+  { kind: "wardrobe", moves: [WARDROBE_MOVE], fx: wardrobeFx },
   { kind: "mirror", moves: [{ id: "mirror", group: "idle_time", item: "mirror", held: null, enter: MIRROR.enter, loop: MIRROR.loop, exit: MIRROR.exit, facing: "free", frame: mirrorFrame }] },
   { kind: "aquarium", moves: [{ id: "aquarium", group: "idle_time", item: "aquarium", held: "fish_food", enter: AQUA.enter, loop: AQUA.loop, exit: AQUA.exit, facing: "item", face: 1, allow: [{ body: /^hand\./, part: /^aquarium\.(lid|tin|glass|water)$/ }], frame: fadeHeld(aquaFrame) }], fx: aquaFx },
   { kind: "telescope", moves: [{ id: "telescope", group: "idle_time", item: "telescope", held: null, enter: SCOPE.enter, loop: SCOPE.loop, exit: SCOPE.exit, facing: "item", face: 1, allow: [{ body: /^hand\.R$/, part: /^telescope\.(knob|tube|focuser|ring)$/ }], frame: scopeFrame }] },

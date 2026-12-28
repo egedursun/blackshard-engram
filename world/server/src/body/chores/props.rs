@@ -191,7 +191,13 @@ impl Sim {
                         self.panel = Some(work::view(&work::load(&self.conn, self.world).unwrap()));
                     }
                 }
-                LifeWrite::Book(_) | LifeWrite::Screening(_) | LifeWrite::Look(_) | LifeWrite::Work(_) | LifeWrite::Garden(_) | LifeWrite::Drunk(_) => {}
+                LifeWrite::Book(_)
+                | LifeWrite::Screening(_)
+                | LifeWrite::Look(_)
+                | LifeWrite::Dry(_)
+                | LifeWrite::Work(_)
+                | LifeWrite::Garden(_)
+                | LifeWrite::Drunk(_) => {}
             }
         }
         for e in &events {

@@ -98,6 +98,7 @@ function sleeves(t: Tailor, cut: TopCut, c: Cloth): void {
     const fa = t.joints[`forearm.${side}`];
     const shoulder = meshes(ua, "body.shoulder")[0];
     if (shoulder) shoulder.material = cut.sleeve === "none" ? skin : c.main;
+    for (const bulk of meshes(ua, "body.upperArm.bulk")) bulk.material = cut.sleeve === "none" ? skin : c.main;
     const arm = one(ua, "body.upperArm");
     const elbow = one(fa, "body.elbow");
     const fore = one(fa, "body.forearm");
@@ -137,7 +138,7 @@ function sleeves(t: Tailor, cut: TopCut, c: Cloth): void {
     arm.m.position.y = top - len / 2;
     arm.m.material = c.main;
     const H = CUT.hemBand;
-    put(ua, arm.w + H.grow, H.h, arm.d + H.grow, c.deep, arm.x, top - len + H.h / 2, arm.z, "body.upperArm", 0.004);
+    put(ua, arm.w + H.grow, H.h, arm.d + H.grow, cut.seams ? c.stripe : c.deep, arm.x, top - len + H.h / 2, arm.z, "body.upperArm", 0.004);
     const rest = arm.h - len + r;
     put(ua, arm.w - CUT.bare, rest, arm.d - CUT.bare, skin, arm.x, top - arm.h + rest / 2, arm.z, "body.upperArm", Math.min(r, (arm.w - CUT.bare) / 2 - 1e-3));
   }
@@ -155,7 +156,7 @@ function collar(t: Tailor, cut: TopCut, c: Cloth, under: boolean): void {
   if (cut.collar === "crew" && !under) {
     const K = CUT.crew;
     N.m.removeFromParent();
-    put(chest, N.w + K.grow, K.h, N.d + K.grow, c.deep, N.x, low + K.h / 2 - K.drop, N.z, "body.collar", 0.01);
+    put(chest, N.w + K.grow, K.h, N.d + K.grow, cut.seams ? c.stripe : c.deep, N.x, low + K.h / 2 - K.drop, N.z, "body.collar", 0.01);
   } else if (cut.collar === "rib") {
     const K = CUT.rib;
     if (!under) N.m.removeFromParent();
@@ -354,7 +355,25 @@ function hem(t: Tailor, cut: TopCut, c: Cloth): void {
   if (cut.band === "none" || !hemBox) return;
   const h = cut.band === "rib" ? CUT.band.rib : CUT.band.hem;
   const low = band.y - band.h / 2;
-  put(hips, hemBox.w + CUT.band.grow, h, hemBox.d + CUT.band.grow, cut.piping ? c.stripe : c.deep, band.x, low + h / 2, band.z, "body.jacket.band", 0.006, cut.band === "rib");
+  put(hips, hemBox.w + CUT.band.grow, h, hemBox.d + CUT.band.grow, cut.piping || cut.seams ? c.stripe : c.deep, band.x, low + h / 2, band.z, "body.jacket.band", 0.006, cut.band === "rib");
+}
+
+function raglan(t: Tailor, cut: TopCut, c: Cloth): void {
+  if (!cut.seams) return;
+  const chest = t.joints.chest;
+  const C = one(chest, "body.chest");
+  if (!C) return;
+  const R = CUT.raglan;
+  const top = C.y + C.h / 2;
+  const x0 = (C.w / 2) * R.from;
+  const x1 = C.w / 2 - R.side;
+  const len = Math.hypot(x1 - x0, R.drop);
+  const tilt = Math.atan2(R.drop, x1 - x0);
+  for (const [z, out] of [[C.z + C.d / 2, 1], [C.z - C.d / 2, -1]] as const)
+    for (const sx of [-1, 1]) {
+      const m = put(chest, len, R.w, R.d, c.stripe, (sx * (x0 + x1)) / 2, top - R.drop / 2 - R.w / 2, z + out * (R.d / 2 - 0.0005), "body.top.seam", 0.001, false);
+      m.rotation.z = -sx * tilt;
+    }
 }
 
 function wearTop(t: Tailor, g: Garment, cut: TopCut | undefined = TOPS[g.piece]): void {
@@ -362,11 +381,19 @@ function wearTop(t: Tailor, g: Garment, cut: TopCut | undefined = TOPS[g.piece])
   const c = clothOf(t, g, cut.rough);
   for (const name of ["body.chest", "body.waist"]) for (const m of [...meshes(t.joints.chest, name), ...meshes(t.joints.spine, name)]) m.material = c.main;
   for (const j of [t.joints.chest, t.joints.spine, t.joints.hips]) for (const m of [...meshes(j, "body.top.inner"), ...meshes(j, "body.chest.panel")]) m.removeFromParent();
+  for (const tuck of t.joints.spine.children.filter((o) => o.name === "body.belly.tuck")) {
+    for (const m of meshes(tuck, "body.belly")) m.material = c.main;
+    for (const m of meshes(tuck, "body.top.inner")) {
+      if (cut.placket) m.material = cut.piping ? c.stripe : c.pop;
+      else m.removeFromParent();
+    }
+  }
   hem(t, cut, c);
   sleeves(t, cut, c);
   collar(t, cut, c, false);
   front(t, cut, c, false);
   knit(t, cut, c);
+  raglan(t, cut, c);
 }
 
 function flushStrips(t: Tailor): void {
@@ -392,7 +419,7 @@ function patternJacket(t: Tailor, jacket: Garment): void {
   if (jacket.pattern === "plain") return;
   const j = clothOf(t, jacket, 0.84);
   const parts: [string, string][] = [["chest", "body.chest"], ["spine", "body.waist"], ["hips", "body.jacket.hem"]];
-  for (const side of SIDES) parts.push([`upperArm.${side}`, "body.shoulder"], [`upperArm.${side}`, "body.upperArm"], [`forearm.${side}`, "body.forearm"]);
+  for (const side of SIDES) parts.push([`upperArm.${side}`, "body.shoulder"], [`upperArm.${side}`, "body.upperArm"], [`upperArm.${side}`, "body.upperArm.bulk"], [`forearm.${side}`, "body.forearm"]);
   for (const [joint, name] of parts) for (const m of meshes(t.joints[joint], name)) m.material = j.main;
 }
 
@@ -1160,6 +1187,10 @@ function wearBottom(t: Tailor, g: Garment, cut: BottomCut | undefined = BOTTOMS[
     }
   }
   if (hips) waistband(t, cut, c, hips);
+  if (hips && cut.leg === "brief") {
+    const K = CUT.brief;
+    put(t.joints.hips, hips.w + K.grow, K.h, hips.d + K.grow, c.deep, hips.x, hips.y - hips.h / 2 + K.h / 2, hips.z, "body.bottom.leg", 0.004);
+  }
   for (const side of SIDES) {
     const sx = side === "L" ? 1 : -1;
     const th = t.joints[`thigh.${side}`];
@@ -1169,12 +1200,18 @@ function wearBottom(t: Tailor, g: Garment, cut: BottomCut | undefined = BOTTOMS[
     const S = one(sh, "body.shin");
     if (!T || !S) continue;
     const top = T.y + T.h / 2;
+    if (cut.leg === "brief") {
+      bareLeg(t, side, 0);
+      continue;
+    }
     if (cut.leg === "short") {
       const len = T.h * CUT.shorts;
       bareLeg(t, side, len - bevelOf(T));
       put(th, T.w, len, T.d, c.main, T.x, top - len / 2, T.z, "body.thigh", bevelOf(T));
-      hemBand(th, T, top - len, CUT.roll.h, CUT.roll.grow / 2, c.roll, "body.thigh");
+      if (cut.hem === "roll") hemBand(th, T, top - len, CUT.roll.h, CUT.roll.grow / 2, c.roll, "body.thigh");
+      if (cut.hem === "pipe") hemBand(th, T, top - len, CUT.pipe.h, CUT.pipe.grow, c.stripe, "body.thigh");
       if (cut.seam) sideLine(th, T, sx, CUT.seam.w, CUT.seam.d, c.stitch, "body.bottom.seam", top - len + CUT.roll.h, top - 0.01);
+      if (cut.stripe) sideLine(th, T, sx, CUT.stripe.w, CUT.stripe.d, c.stripe, "body.bottom.stripe", top - len + CUT.pipe.h, top - 0.01);
       continue;
     }
     if (cut.leg === "skirt") {
@@ -1230,6 +1267,7 @@ function wearBottom(t: Tailor, g: Garment, cut: BottomCut | undefined = BOTTOMS[
 }
 
 function waistOf(t: Tailor, g: Garment, cut: OneCut): void {
+  if (cut.waist === "none") return;
   const hipsJ = t.joints.hips;
   const hips = one(hipsJ, "body.hips");
   if (!hips) return;

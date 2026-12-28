@@ -603,6 +603,7 @@ pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now:
             LifeWrite::Book(shelved) => crate::books::save(tx, world, shelved),
             LifeWrite::Screening(w) => crate::cinema::save(tx, world, w),
             LifeWrite::Look(look) => crate::wardrobe::choose(tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
+            LifeWrite::Dry(dry) => crate::swimwear::keep_dry(tx, world, dry.as_deref(), now_ms()),
             LifeWrite::Errand(row) => activity::save_errand(tx, world, row),
             LifeWrite::Work(work) => crate::hobby::save(tx, world, work),
             LifeWrite::Garden(garden) => crate::greenhouse::save(tx, world, garden, now),
@@ -699,11 +700,13 @@ impl App {
         };
         let ids = Arc::clone(&self.life_ids);
         let look = self.look_of(world);
+        let dry = crate::swimwear::dry_of(&self.db(), world).ok().flatten();
         let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
             st.life.bearded = bearded;
             st.life.look = Some(look);
+            st.life.dry = dry;
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());

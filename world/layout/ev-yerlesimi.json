@@ -9914,6 +9914,34 @@
    "id": "massage_chair_1"
   },
   {
+   "item": "changing_cabin",
+   "room": "spa",
+   "box": [
+    51.68,
+    59.34,
+    53.28,
+    60.64
+   ],
+   "stand": [
+    52.78,
+    61.04
+   ],
+   "look": [
+    52.78,
+    60.44
+   ],
+   "name": "soyunma kabini",
+   "pose": [
+    52.78,
+    60.01
+   ],
+   "pose_look": [
+    52.78,
+    60.64
+   ],
+   "id": "changing_cabin_1"
+  },
+  {
    "item": "studio_fridge",
    "room": "mutfak",
    "box": [
@@ -14282,10 +14310,10 @@
   {
    "name": "bornoz banki",
    "box": [
+    49.68,
+    61.04,
     51.38,
-    60.99,
-    53.08,
-    61.44
+    61.49
    ]
   },
   {

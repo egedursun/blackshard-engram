@@ -8,7 +8,7 @@ import { EK_B, IN_PLACE } from "../../src/anim/ekb";
 import { ACTIVITIES, ITEMS, NEEDS, TOOLS, baseId } from "../../src/names";
 import { INFO } from "../../src/panel/info-copy";
 import { RoomsSection } from "../../src/panel/rooms";
-import { ASKED_RULES, CORRIDOR, EXERCISE_RULES, HOUSE_STATS, LEISURE_RULES, LIFE_RULES, NAP_SEATS, NEED_PLACES, ROOM_FACTS, SPOT_RULES, STAGED_RULES, outlineOf, spaceRects } from "../../src/panel/rooms-data";
+import { ASKED_RULES, CORRIDOR, EXERCISE_RULES, HOUSE_STATS, LEISURE_RULES, LIFE_RULES, NAP_SEATS, MEAL_SPOTS, ROOM_FACTS, SPOT_RULES, STAGED_RULES, outlineOf, spaceRects } from "../../src/panel/rooms-data";
 import { ROOMS as ROOM_NAMES } from "../../src/panel/story";
 import { seriousViolations } from "./axe";
 
@@ -18,6 +18,8 @@ const LIFE_RS = rust("life.rs");
 const RULES_RS = rust("rules.rs");
 const COOKING_RS = rust("rules/cooking.rs");
 const MUSIC_RECORD = /pub const RECORD: &str = "([a-z_]+)";/.exec(rust("rules/music.rs"))![1];
+const STUDIO_STOVE = /pub const STOVE: &str = "([a-z_]+)";/.exec(rust("rules/cooking.rs"))![1];
+const CHANGING_CABIN = /pub const CABIN: &str = "([a-z_]+)";/.exec(rust("rules/spa.rs"))![1];
 const layout = JSON.parse(readFileSync(join(here, "..", "..", "layout", "ev-yerlesimi.json"), "utf8")) as {
   rooms: Record<string, { x: number; y: number; w: number; h: number }>;
   doors: { room: string }[];
@@ -103,16 +105,15 @@ describe("the house section of the guide", () => {
         const kinds = kindsIn(key);
         const facts = ROOM_FACTS.find((r) => r.key === key)!;
         const needs = tuples(LIFE_RS, "LIFE")
-          .filter(([, , item]) => (item ? [item] : tuples(LIFE_RS, "EXERCISES").map((e) => e[1])).some((k) => kinds.has(k)))
+          .filter(([a, , item]) => (item ? [item, ...(a === "eat" ? [STUDIO_STOVE] : [])] : tuples(LIFE_RS, "EXERCISES").map((e) => e[1])).some((k) => kinds.has(k)))
           .map(([, need]) => need);
-        for (const [need, item] of NEED_PLACES) if (kinds.has(item) && !needs.includes(need)) needs.push(need);
         const leisure = tuples(LIFE_RS, "LEISURE").filter(([, item]) => kinds.has(item)).map(([a]) => a);
-        const spots = kinds.has(MUSIC_RECORD) && !leisure.includes("music") ? ["music"] : [];
+        const spots = [...(kinds.has(MUSIC_RECORD) && !leisure.includes("music") ? ["music"] : []), ...(kinds.has(CHANGING_CABIN) && !leisure.includes("wardrobe") ? ["wardrobe"] : [])];
         const pastimes = [...leisure, ...spots, ...(strings(RULES_RS, "NAP_SEATS").some((s) => kinds.has(s)) ? ["nap"] : []), ...tuples(LIFE_RS, "STAGED").filter(([, item]) => kinds.has(item)).map(([a]) => a)];
         const tools = [...new Set([...kinds].flatMap((k) => EK_B.filter((l) => l.group === "tool" && l.item === k && l.item !== IN_PLACE).map((l) => baseId(l.id))))];
         expect(facts.needs, key).toEqual(needs);
         expect(facts.pastimes, key).toEqual(pastimes);
-        expect(SPOT_RULES).toEqual([["music", MUSIC_RECORD]]);
+        expect(SPOT_RULES).toEqual([["music", MUSIC_RECORD], ["wardrobe", CHANGING_CABIN]]);
         expect(facts.tools, key).toEqual(tools);
         expect(facts.purpose, key).toBe(needs.length ? "life" : tools.length ? "work" : pastimes.length ? "leisure" : "soon");
         expect(card.dataset.purpose).toBe(facts.purpose);
@@ -142,7 +143,7 @@ describe("the house section of the guide", () => {
   });
 
   it("draws every furnished room with its room colour and solid outline, and leaves no reserved space where a room stands", () => {
-    expect(COOKING_RS).toContain(`pub const STOVE: &str = "${NEED_PLACES.find(([n]) => n === "hunger")![1]}";`);
+    expect(MEAL_SPOTS.map((k) => `pub const STOVE: &str = "${k}";`).every((line) => COOKING_RS.includes(line))).toBe(true);
     const { container } = show();
     for (const key of Object.keys(layout.rooms)) {
       if (kindsIn(key).size === 0) continue;

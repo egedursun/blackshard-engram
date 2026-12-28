@@ -3,6 +3,7 @@ import { sauna, steam } from "./spa/cabins";
 import { massage, massageChair, massageRobot, poolside } from "./spa/rest";
 import { swim } from "./spa/swim";
 import { jacuzzi } from "./spa/tub";
+import { wardrobeCabin } from "./spa/dress";
 import type { Kit } from "./types";
 import "../../fx/props/spa";
 
@@ -14,4 +15,5 @@ export const KITS: Kit[] = [
   { kind: "jacuzzi", moves: [jacuzzi], fx: tubFx },
   { kind: "massage_table", moves: [massage, massageRobot] },
   { kind: "massage_chair", moves: [massageChair], fx: chairFx },
+  { kind: "changing_cabin", moves: [wardrobeCabin], fx: doorFx },
 ];

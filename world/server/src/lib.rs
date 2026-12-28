@@ -66,6 +66,7 @@ pub mod setup;
 pub mod speech;
 pub mod station;
 pub mod store;
+pub mod swimwear;
 #[cfg(test)]
 mod testkit;
 #[cfg(test)]
