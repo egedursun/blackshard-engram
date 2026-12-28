@@ -1,6 +1,6 @@
 import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
-import { HOBBY_DOING } from "../names";
+import { GARDEN_DOING, HOBBY_DOING } from "../names";
 import { mealOfInput } from "../items/meals";
 import { snackOf, type Snack } from "../items/snacks";
 import wardrobe from "../protocol/wardrobe.json";
@@ -240,7 +240,7 @@ const LIFE_LINES: Record<string, Name> = {
   showcase: { tr: "Vitrine baktı", en: "Looked into the showcase" },
   sculpture: { tr: "Heykeli inceledi", en: "Studied the sculpture" },
   window_seat: { tr: "Seyir koltuğundan uzayı izledi", en: "Watched space from the window seat" },
-  bench: { tr: "Koridordaki bankta mola verdi", en: "Took a break on a bench" },
+  bench: { tr: "Bankta mola verdi", en: "Took a break on a bench" },
   console: { tr: "Konsoldaki çiçekleri düzeltti", en: "Tidied the console table" },
   planter: { tr: "Saksıları suladı", en: "Watered the planter" },
   nap: { tr: "Kestirdi", en: "Took a nap" },
@@ -290,6 +290,12 @@ const LIFE_LINES: Record<string, Name> = {
   juggling: { tr: "Hokkabazlık yaptı", en: "Juggled" },
   yoga: { tr: "Yoga yaptı", en: "Did yoga" },
   meditation: { tr: "Meditasyon yaptı", en: "Meditated" },
+  water_plants: { tr: "Serada bitkileri suladı", en: "Watered the plants in the greenhouse" },
+  prune: { tr: "Serada bitkileri budadı", en: "Pruned the plants in the greenhouse" },
+  sow: { tr: "Seraya tohum ekti", en: "Sowed seeds in the greenhouse" },
+  repot: { tr: "Serada saksı değiştirdi", en: "Repotted a plant in the greenhouse" },
+  harvest: { tr: "Seradan ürün topladı", en: "Harvested in the greenhouse" },
+  pick_flowers: { tr: "Seradan çiçek topladı", en: "Picked flowers in the greenhouse" },
   darts: { tr: "Dart attı", en: "Threw darts" },
   pool: { tr: "Bilardo oynadı", en: "Played pool" },
   table_tennis: { tr: "Masa tenisi oynadı", en: "Played table tennis" },
@@ -366,7 +372,7 @@ const LIFE_NOW: Record<string, Name> = {
   showcase: { tr: "Vitrine bakıyor", en: "Looking into the showcase" },
   sculpture: { tr: "Heykeli inceliyor", en: "Studying the sculpture" },
   window_seat: { tr: "Seyir koltuğundan uzayı izliyor", en: "Watching space from the window seat" },
-  bench: { tr: "Koridordaki bankta mola veriyor", en: "Taking a break on a bench" },
+  bench: { tr: "Bankta mola veriyor", en: "Taking a break on a bench" },
   console: { tr: "Konsoldaki çiçekleri düzeltiyor", en: "Tidying the console table" },
   planter: { tr: "Saksıları suluyor", en: "Watering the planter" },
   nap: { tr: "Kestiriyor", en: "Napping" },
@@ -415,6 +421,7 @@ const LIFE_NOW: Record<string, Name> = {
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
   ...HOBBY_DOING,
+  ...GARDEN_DOING,
   darts: { tr: "Dart atıyor", en: "Throwing darts" },
   pool: { tr: "Bilardo oynuyor", en: "Playing pool" },
   table_tennis: { tr: "Masa tenisi oynuyor", en: "Playing table tennis" },

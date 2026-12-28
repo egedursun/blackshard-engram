@@ -34,6 +34,7 @@ export const SIDE_TABLE_H = 0.52;
 export const PUZZLE_AT = { x: 0.0, z: 0.415 };
 export const READ_BOOK = { bay: 1, level: 3, x: 0.15, t: 0.03, h: 0.22, d: 0.15, inset: 0.012 };
 export const FRUIT_BOWL = { x: 0.1, z: 0.22 };
+export const GARDEN_BASKET = { x: -0.2, z: 0.28, fill: 0.06 };
 export const PLANT_HOLDER = { x: 0.38, y: 0.92, z: 0.16 };
 
 const SALON = TONES.salon;

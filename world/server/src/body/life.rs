@@ -62,6 +62,7 @@ pub struct Act {
     pub game: Option<Played>,
     pub made: Option<crate::hobby::Made>,
     pub watch: Option<crate::cinema::Screening>,
+    pub tended: Option<crate::greenhouse::Tended>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -110,6 +111,7 @@ pub enum LifeWrite {
     Errand(Box<super::chores::ErrandRow>),
     Look(Box<crate::wardrobe::Look>),
     Work(Box<crate::hobby::Work>),
+    Garden(Box<crate::greenhouse::Garden>),
 }
 
 #[derive(Default)]
@@ -159,6 +161,7 @@ pub struct Life {
     pub long_at: Option<i64>,
     pub books: Vec<Shelved>,
     pub works: crate::hobby::Works,
+    pub garden: crate::greenhouse::Garden,
     pub screenings: Vec<crate::cinema::Watched>,
     pub bearded: bool,
     pub look: Option<crate::wardrobe::Look>,
@@ -451,9 +454,12 @@ impl Stage {
         self.life.loaded = true;
         self.life.open = false;
         self.life.last_write = if fresh { i64::MIN / 2 } else { self.lnow(now) };
+        if self.life.garden.plants.is_empty() {
+            self.life.garden = crate::greenhouse::Garden::seeded(self.lnow(now));
+        }
     }
 
-    fn lnow(&self, now: i64) -> i64 {
+    pub(crate) fn lnow(&self, now: i64) -> i64 {
         self.life.held.unwrap_or(now) + self.life.skew
     }
 
@@ -472,6 +478,21 @@ impl Stage {
 
     pub(crate) fn life_works(&mut self, works: crate::hobby::Works) {
         self.life.works = works;
+    }
+
+    pub(crate) fn life_garden(&mut self, garden: crate::greenhouse::Garden) {
+        if !garden.plants.is_empty() {
+            self.life.garden = garden;
+        }
+    }
+
+    pub(crate) fn garden_view(&self) -> crate::protocol::GreenhouseView {
+        self.life.garden.view()
+    }
+
+    fn garden_changed(&self, out: &mut Out) {
+        out.life.push(LifeWrite::Garden(Box::new(self.life.garden.clone())));
+        out.events.push(ServerEvent::Greenhouse(self.life.garden.view()));
     }
 
     pub(crate) fn hobby_view(&self) -> crate::protocol::HobbyView {
@@ -1081,6 +1102,7 @@ impl Stage {
                 .or_else(|| act.watch.as_ref().map(crate::cinema::Screening::stored))
                 .or_else(|| act.show.as_ref().map(crate::tv::Show::stored))
                 .or_else(|| act.made.as_ref().map(crate::hobby::Made::stored))
+                .or_else(|| act.tended.as_ref().map(crate::greenhouse::Tended::stored))
                 .or_else(|| work.as_ref().map(crate::chores::Work::stored)),
         }
     }
@@ -1409,6 +1431,7 @@ impl Stage {
                 out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
             }
         }
+        self.garden_done(&mut act, end, out);
         self.opponent_home(end, out);
         if let Some(w) = act.watch.as_ref() {
             let at = self.lnow(end);
@@ -1713,6 +1736,7 @@ impl Stage {
             game: None,
             made: None,
             watch: None,
+            tended: None,
         }
     }
 
@@ -1814,17 +1838,53 @@ impl Stage {
     }
 
     fn variant_at(&self, kind: Kind, spot: &Item, now: i64) -> Option<&'static str> {
-        let hour = self.hour_at(now);
-        let here: Vec<(&'static str, u64)> = crate::choices::weighted_at(kind.name, hour)
+        if crate::greenhouse::is_kind(kind.name) {
+            return crate::greenhouse::plant_at(&spot.id).filter(|p| crate::greenhouse::accepts(kind.name, p));
+        }
+        let here: Vec<(&'static str, u64)> = self
+            .offered(kind, now)
             .into_iter()
             .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
             .collect();
         life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
     }
 
-    fn random_variant(&mut self, kind: Kind, now: i64) -> Option<&'static str> {
+    fn offered(&self, kind: Kind, now: i64) -> Vec<(&'static str, u64)> {
         let hour = self.hour_at(now);
-        self.life.rng.weighted(&crate::choices::weighted_at(kind.name, hour))
+        crate::choices::weighted_at(kind.name, hour)
+            .into_iter()
+            .filter(|(id, _)| self.life.garden.in_basket(id))
+            .collect()
+    }
+
+    fn random_variant(&mut self, kind: Kind, now: i64) -> Option<&'static str> {
+        if crate::greenhouse::is_kind(kind.name) {
+            let at = self.lnow(now);
+            return crate::greenhouse::choose(kind.name, &self.life.garden, at, &mut self.life.rng);
+        }
+        let offered = self.offered(kind, now);
+        self.life.rng.weighted(&offered)
+    }
+
+    fn garden_done(&mut self, act: &mut Act, end: i64, out: &mut Out) {
+        let at = self.lnow(end);
+        if crate::greenhouse::is_kind(act.kind.name) {
+            let Some(plant) = act.variant else { return };
+            act.tended = crate::greenhouse::apply(act.kind.name, plant, &mut self.life.garden, at);
+            if act.tended.is_some() {
+                self.garden_changed(out);
+            }
+            return;
+        }
+        if let Some(plant) = act
+            .variant
+            .filter(|_| act.kind.name == crate::choices::SNACK)
+            .and_then(crate::greenhouse::produce_plant)
+        {
+            if crate::greenhouse::eat_from_basket(&mut self.life.garden, plant) {
+                self.garden_changed(out);
+            }
+        }
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
@@ -2349,6 +2409,10 @@ mod played;
 #[cfg(test)]
 #[path = "life_hobby.rs"]
 mod hobby;
+
+#[cfg(test)]
+#[path = "life_garden.rs"]
+mod garden;
 
 #[cfg(test)]
 #[path = "life_cinema.rs"]
@@ -3560,7 +3624,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x8f95_2d9a_25d5_fa21;
+    const SEEDED_DAY: u64 = 0xd1d4_0c23_76b6_a7d4;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

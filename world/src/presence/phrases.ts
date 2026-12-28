@@ -2,7 +2,7 @@ import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
 import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
-import { ACTIVITIES, HOBBY_DOING, TOOLS, baseId, worldTool } from "../names";
+import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
 
 export type Lang = "tr" | "en";
@@ -220,6 +220,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
   ...HOBBY_DOING,
+  ...GARDEN_DOING,
   film: { tr: "Sinemada film izliyor", en: "Watching a film in the cinema" },
   series: { tr: "Sinemada dizi izliyor", en: "Watching a series in the cinema" },
   documentary: { tr: "Sinemada belgesel izliyor", en: "Watching a documentary in the cinema" },

@@ -3,6 +3,7 @@ import { FLUSH, G, block, mat, put } from "../../items/kit";
 import { FACET, prism, pyramid, ring, squarePot, stepHandle, voxel } from "../../items/facets";
 import { TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 const T = TONES.greenhouse;
 
@@ -216,3 +217,5 @@ export const PROPS: Record<string, PropBuild> = {
   ...Object.fromEntries(FLOWERS.map((id) => [`gh_flower.${id}`, flower(id)])),
   ...Object.fromEntries(FLOWERS.flatMap((id) => Array.from({ length: GH_PROPS.bouquet }, (_, k) => [`gh_bouquet.${id}.${k + 1}`, bouquet(id, k + 1)]))),
 };
+
+addProps(PROPS);

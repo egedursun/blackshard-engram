@@ -19,7 +19,7 @@ export const ITEMS: Record<string, Name> = {
   aquarium: { tr: "Akvaryum", en: "Aquarium" },
   armchair: { tr: "Tekli koltuk", en: "Armchair" },
   bed: { tr: "Yatak", en: "Bed" },
-  bench: { tr: "Koridor bankı", en: "Corridor bench" },
+  bench: { tr: "Bank", en: "Bench" },
   bookshelf: { tr: "Kitaplık", en: "Bookshelf" },
   chess_table: { tr: "Satranç masası", en: "Chess table" },
   coffee_machine: { tr: "Kahve makinesi", en: "Coffee machine" },
@@ -92,6 +92,7 @@ export const ITEMS: Record<string, Name> = {
   oxygen_scrubber: { tr: "Oksijen arıtıcı", en: "Oxygen scrubber" },
   battery_bank: { tr: "Akü bankası", en: "Battery bank" },
   archery_target: { tr: "Okçuluk hedefi", en: "Archery target" },
+  plant_bed: { tr: "Sera yatağı", en: "Greenhouse bed" },
   bowling_lane: { tr: "Bowling pisti", en: "Bowling lane" },
   plasma_core: { tr: "Plazma çekirdeği", en: "Plasma core" },
   pull_up_bar: { tr: "Barfiks barı", en: "Pull-up bar" },
@@ -149,6 +150,15 @@ export const HOBBY_DOING: Record<string, Name> = {
   meditation: { tr: "Meditasyon yapıyor", en: "Meditating" },
 };
 
+export const GARDEN_DOING: Record<string, Name> = {
+  water_plants: { tr: "Serada bitkileri suluyor", en: "Watering the plants in the greenhouse" },
+  prune: { tr: "Serada bitkileri buduyor", en: "Pruning the plants in the greenhouse" },
+  sow: { tr: "Seraya tohum ekiyor", en: "Sowing seeds in the greenhouse" },
+  repot: { tr: "Serada saksı değiştiriyor", en: "Repotting a plant in the greenhouse" },
+  harvest: { tr: "Seradan ürün topluyor", en: "Harvesting in the greenhouse" },
+  pick_flowers: { tr: "Seradan çiçek topluyor", en: "Picking flowers in the greenhouse" },
+};
+
 export const NEEDS: Record<string, Name> = {
   hunger: { tr: "Açlık", en: "Hunger" },
   thirst: { tr: "Susuzluk", en: "Thirst" },
@@ -175,7 +185,7 @@ export const ACTIVITIES: Record<string, Name> = {
   yawn: { tr: "Uykulu esneme", en: "Yawning" },
   look_around: { tr: "Etrafa bakınma", en: "Looking around" },
   hands_in_pockets: { tr: "Eller cepte", en: "Hands in pockets" },
-  "sit_brief.bench": { tr: "Kısa oturma · Koridor bankı", en: "Brief sit · Corridor bench" },
+  "sit_brief.bench": { tr: "Kısa oturma · Bank", en: "Brief sit · Bench" },
   "sit_brief.sofa": { tr: "Kısa oturma · Köşe koltuk", en: "Brief sit · Corner sofa" },
   "sit_brief.window_seat": { tr: "Kısa oturma · Seyir koltuğu", en: "Brief sit · Window seat" },
   eat: { tr: "Yemek", en: "Meal" },
@@ -296,6 +306,12 @@ export const ACTIVITIES: Record<string, Name> = {
   juggling: { tr: "Hokkabazlık", en: "Juggling" },
   yoga: { tr: "Yoga", en: "Yoga" },
   meditation: { tr: "Meditasyon", en: "Meditation" },
+  water_plants: { tr: "Sulama", en: "Watering" },
+  prune: { tr: "Budama", en: "Pruning" },
+  sow: { tr: "Ekim", en: "Sowing" },
+  repot: { tr: "Saksı değiştirme", en: "Repotting" },
+  harvest: { tr: "Hasat", en: "Harvest" },
+  pick_flowers: { tr: "Çiçek toplama", en: "Picking flowers" },
   darts: { tr: "Dart", en: "Darts" },
   pool: { tr: "Bilardo", en: "Pool" },
   "pool.duel": { tr: "Bilardo · Robota karşı", en: "Pool · Against a robot" },

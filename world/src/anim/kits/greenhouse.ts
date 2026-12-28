@@ -94,6 +94,6 @@ function gardenFx(live: Live) {
   };
 }
 
-export const GREENHOUSE_KITS: Kit[] = [{ kind: "plant_bed", moves: GARDEN_MOVES, fx: gardenFx }];
+export const GREENHOUSE_KITS: Kit[] = [{ kind: "plant_bed", face: 2, open: 1, upright: 1, moves: GARDEN_MOVES, fx: gardenFx }];
 
 export const KITS: Kit[] = GREENHOUSE_KITS;

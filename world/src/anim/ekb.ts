@@ -123,6 +123,12 @@ const leisure: [string, string][] = [
   ["juggling", "juggling_spot"],
   ["yoga", "yoga_mat"],
   ["meditation", "meditation_cushion"],
+  ["water_plants", "plant_bed"],
+  ["prune", "plant_bed"],
+  ["sow", "plant_bed"],
+  ["repot", "plant_bed"],
+  ["harvest", "plant_bed"],
+  ["pick_flowers", "plant_bed"],
 ];
 
 const chores: [string, string][] = [

@@ -77,6 +77,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                         },
                         GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
                         crate::rules::hobby::WORK_KEY: { "type": "string", "enum": crate::hobby::all_works(), "description": crate::hobby::works_hint(lang) },
+                        crate::rules::greenhouse::PLANT_KEY: { "type": "string", "enum": crate::greenhouse::plant_ids(), "description": crate::greenhouse::plants_hint(lang) },
                         TRACK_KEY: { "type": "string", "description": music_catalogue(lang) },
                         PLACE_KEY: { "type": "string", "enum": life::all_places(), "description": place_hint(lang) }
                     },
@@ -222,6 +223,16 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             match item.get(crate::rules::hobby::WORK_KEY) {
                 None | Some(Value::Null) => None,
                 Some(v) => Some(v.as_str().and_then(|w| crate::hobby::work_id(name, w)).ok_or(Code::LiveBadInput)?),
+            }
+        } else if crate::greenhouse::is_kind(name) {
+            match item.get(crate::rules::greenhouse::PLANT_KEY) {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(
+                    v.as_str()
+                        .and_then(crate::greenhouse::named)
+                        .filter(|p| crate::greenhouse::accepts(name, p))
+                        .ok_or(Code::LiveBadInput)?,
+                ),
             }
         } else {
             match item.get("channel") {
@@ -559,6 +570,7 @@ impl App {
                     LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
                     LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
                     LifeWrite::Work(work) => crate::hobby::save(&tx, world, work),
+                    LifeWrite::Garden(garden) => crate::greenhouse::save(&tx, world, garden, self.chores_now()),
                     LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
                 }?;
             }
@@ -597,8 +609,9 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf, worked, watched, works) = {
+        let (settings, stored, drinks, shelf, worked, watched, works, garden) = {
             let db = self.db();
+            let garden = crate::greenhouse::load(&db, world, self.chores_now()).unwrap_or_default();
             let shelf = crate::books::load(&db, world).unwrap_or_default();
             let watched = crate::cinema::load(&db, world).unwrap_or_default();
             let works = crate::hobby::load(&db, world).unwrap_or_default();
@@ -618,7 +631,7 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf, worked, watched, works)
+            (settings, stored, drinks, shelf, worked, watched, works, garden)
         };
         let ids = Arc::clone(&self.life_ids);
         let look = self.look_of(world);
@@ -633,6 +646,7 @@ impl App {
                 st.life_drinks(&drinks);
                 st.life_books(shelf);
                 st.life_works(works);
+                st.life_garden(garden);
                 st.life_screenings(watched);
                 st.life_chores(worked);
             }
@@ -767,6 +781,8 @@ impl App {
             seen.drunk = self.stored_drunk(world, self.held_life_clock().unwrap_or(now) + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
             seen.screenings = crate::cinema::load(&self.db(), world).unwrap_or_default();
+            seen.garden_at = self.chores_now();
+            seen.garden = crate::greenhouse::load(&self.db(), world, seen.garden_at).unwrap_or_default();
         }
         seen.chores = crate::chores::load(&self.db(), world)
             .map(|s| crate::chores::due(&s, self.chores_now()))
@@ -987,6 +1003,9 @@ impl App {
                 holder: holder.as_deref(),
                 hold,
             };
+            if asked.iter().any(|r| r.variant.is_some_and(|v| !st.life.garden.in_basket(v))) {
+                return Err(Code::LiveNotInBasket);
+            }
             let mine: Vec<&str> = asked.iter().map(|r| r.kind.name).collect();
             let sent = st.hand_chores(&robots, &mine, &job.id, source, now, hold, out)?;
             let seat_left = (stop || first) && st.life.running.as_ref().is_some_and(|a| life::is_staged(a.kind.name));

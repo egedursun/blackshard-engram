@@ -186,7 +186,7 @@ impl Sim {
                     worked: Some(*ms),
                     began: false,
                 }),
-                LifeWrite::Needs { .. } | LifeWrite::Book(_) | LifeWrite::Screening(_) | LifeWrite::Look(_) | LifeWrite::Work(_) => {}
+                LifeWrite::Needs { .. } | LifeWrite::Book(_) | LifeWrite::Screening(_) | LifeWrite::Look(_) | LifeWrite::Work(_) | LifeWrite::Garden(_) => {}
             }
         }
         for e in &events {

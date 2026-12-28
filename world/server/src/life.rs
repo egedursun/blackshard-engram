@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 79] = [
+pub const LEISURE: [(&str, &str); 85] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -115,6 +115,12 @@ pub const LEISURE: [(&str, &str); 79] = [
     ("series", "cinema_seat"),
     ("documentary", "cinema_seat"),
     ("popcorn", "popcorn_machine"),
+    ("water_plants", "plant_bed"),
+    ("prune", "plant_bed"),
+    ("sow", "plant_bed"),
+    ("repot", "plant_bed"),
+    ("harvest", "plant_bed"),
+    ("pick_flowers", "plant_bed"),
     ("gauges", "control_console"),
     ("plant_walk", "water_recycler"),
 ];
@@ -271,6 +277,9 @@ pub fn variants(name: &str) -> Vec<Option<&'static str>> {
     if crate::games::is_duel(name) {
         all.push(Some(games::DUEL));
     }
+    if crate::greenhouse::is_kind(name) {
+        all.extend(crate::greenhouse::ids(name).into_iter().map(Some));
+    }
     all
 }
 
@@ -338,6 +347,8 @@ pub fn variant_key(name: &str) -> &'static str {
         TRACK_KEY
     } else if crate::hobby::makes(name) {
         crate::rules::hobby::WORK_KEY
+    } else if crate::greenhouse::is_kind(name) {
+        crate::rules::greenhouse::PLANT_KEY
     } else {
         choices::key(name).unwrap_or(EXERCISE)
     }
@@ -421,6 +432,7 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
         _ if crate::games::is_game(name) => Some((games::MINUTES_MIN, games::MINUTES_MAX)),
         _ if crate::hobby::is_hobby(name) => Some((crate::rules::hobby::MINUTES_MIN, crate::rules::hobby::MINUTES_MAX)),
+        _ if crate::greenhouse::is_kind(name) => Some((crate::rules::greenhouse::MINUTES_MIN, crate::rules::greenhouse::MINUTES_MAX)),
         _ => None,
     }
 }
@@ -575,7 +587,10 @@ pub fn pick_pastime(
             continue;
         }
         let base = leisure_weight(name, hour);
-        let spots: Vec<&'static Item> = copies(item).into_iter().filter(|c| !recent.spots.contains(&c.id)).collect();
+        let spots: Vec<&'static Item> = copies(item)
+            .into_iter()
+            .filter(|c| !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c))
+            .collect();
         if spots.is_empty() || base == 0 {
             continue;
         }
@@ -618,6 +633,9 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     }
     if name == READ && read_spot(variant).is_none() {
         return crate::rules::books::SPOTS.iter().flat_map(|kind| copies(kind)).collect();
+    }
+    if let Some(station) = variant.filter(|_| crate::greenhouse::is_kind(name)).and_then(crate::greenhouse::item_of) {
+        return house().item(station).into_iter().collect();
     }
     item_of(name, variant).map(copies).unwrap_or_default()
 }
@@ -902,8 +920,18 @@ fn screened_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Str
     (!lines.is_empty()).then_some(lines)
 }
 
+fn tended_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if !crate::greenhouse::is_kind(&t.kind) || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let tended = crate::greenhouse::Tended::parse(t.shown.as_deref()?)?;
+    let lines = crate::greenhouse::told_lines(&t.kind, &tended);
+    (!lines.is_empty()).then_some(lines)
+}
+
 fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
+        .or_else(|| tended_lines(t, words))
         .or_else(|| screened_lines(t, words))
         .or_else(|| played_lines(t, words))
         .or_else(|| made_lines(t, words))
@@ -955,7 +983,7 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let named = named_line(t);
     let p = match &named {
         Some((p, _)) => *p,
-        None => phrase_of(&t.kind)?,
+        None => crate::text::greenhouse::room_phrase(&t.kind, t.copy.as_deref()).or_else(|| phrase_of(&t.kind))?,
     };
     let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
     let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
@@ -982,6 +1010,10 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     };
     let (rt, re) = reason_words(t.reason.as_deref());
     if let Some(s) = eaten(t) {
+        let picked = crate::greenhouse::produce_plant(s.id).filter(|_| matches!(words, LifeWords::Done | LifeWords::Forced));
+        if let Some(line) = picked.and_then(crate::greenhouse::eaten_line) {
+            return Some(line);
+        }
         return Some(snack_line(s, words, (rt, re)));
     }
     if let Some(m) = served(t) {
@@ -1210,6 +1242,8 @@ mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     works: crate::hobby::Works::default(),
+                    garden: crate::greenhouse::Garden::default(),
+                    garden_at: 0,
                     screenings: Vec::new(),
                     showing: None,
                     fleet: crate::here::Fleet::default(),

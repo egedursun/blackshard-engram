@@ -317,7 +317,14 @@
         "snack.dates",
         "snack.dried_figs",
         "snack.banana_chips",
-        "snack.apple_chips"
+        "snack.apple_chips",
+        "snack.greenhouse_tomato",
+        "snack.greenhouse_strawberry",
+        "snack.greenhouse_pepper",
+        "snack.greenhouse_lettuce",
+        "snack.greenhouse_mint",
+        "snack.greenhouse_basil",
+        "snack.greenhouse_lemon"
       ]
     },
     {
@@ -982,6 +989,54 @@
       ]
     },
     {
+      "name": "water_plants",
+      "table": "pastime",
+      "item": "plant_bed",
+      "moves": [
+        "water_plants"
+      ]
+    },
+    {
+      "name": "prune",
+      "table": "pastime",
+      "item": "plant_bed",
+      "moves": [
+        "prune"
+      ]
+    },
+    {
+      "name": "sow",
+      "table": "pastime",
+      "item": "plant_bed",
+      "moves": [
+        "sow"
+      ]
+    },
+    {
+      "name": "repot",
+      "table": "pastime",
+      "item": "plant_bed",
+      "moves": [
+        "repot"
+      ]
+    },
+    {
+      "name": "harvest",
+      "table": "pastime",
+      "item": "plant_bed",
+      "moves": [
+        "harvest"
+      ]
+    },
+    {
+      "name": "pick_flowers",
+      "table": "pastime",
+      "item": "plant_bed",
+      "moves": [
+        "pick_flowers"
+      ]
+    },
+    {
       "name": "gauges",
       "table": "pastime",
       "item": "control_console",
@@ -1170,5 +1225,5 @@
       ]
     }
   ],
-  "pastimes": 80
+  "pastimes": 86
 }

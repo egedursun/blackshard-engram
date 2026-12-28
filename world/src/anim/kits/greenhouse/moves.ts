@@ -383,7 +383,7 @@ export function gardenMove(id: string): MoveDef {
     loop: LOOPS[id].loop,
     exit: GH_MOVE.exit,
     exitBlend: GH_MOVE.exitBlend,
-    facing: "free",
+    facing: "pose",
     allow: [
       { body: /^(hand|forearm)\.[LR]$/, part: /^gh_tool\./ },
       { body: /^hand\.[LR]$/, part: /^gh_(rack\.(shelf|crock)|bed\.rim)$/ },

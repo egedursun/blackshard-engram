@@ -54,7 +54,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td width="50%" valign="top">
       <h3>A house of 22 rooms</h3>
-      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room, bowling alley, archery range and a life support room whose tanks, scrubber, power panel and batteries run by themselves; a greenhouse and a spa that stay empty for now; an indoor garden court and three furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
+      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room, bowling alley, archery range, greenhouse and a life support room whose tanks, scrubber, power panel and batteries run by themselves; a spa that stays empty for now; an indoor garden court and three furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 80 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 86 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, six kinds of gardening in the greenhouse, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>
@@ -106,6 +106,20 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td valign="top"><img src="docs/screenshots/hobby.jpg" alt="The hobby room with its stations, the calm corner and the displays" /></td>
     <td valign="top"><img src="docs/screenshots/hobby-works.jpg" alt="Finished work on the hobby room's art wall, pottery shelf and display cabinet" /></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>The greenhouse</h3>
+      <p>A glass house of twelve plants, from tomatoes and strawberries in cedar beds to a lemon tree, a rose, an orchid and a cactus in pots, each with four stages from seedling to fruit or bloom. The engram waters, prunes, sows, repots, harvests and picks flowers, 5 to 15 minutes each, with the right tool from each station's cart; a plant left dry droops and yellows but never dies.</p>
+    </td>
+    <td valign="top">
+      <h3>A garden that reaches the house</h3>
+      <p>Picked flowers stand in the living-room vase and the harvest fills a wicker basket on the kitchen island, six of each with the newest replacing the oldest. While the basket holds produce the engram can eat it as a snack, and it knows the garden as facts: "The strawberries ripened." "I ate the strawberry I picked in the greenhouse."</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/greenhouse.jpg" alt="The glass greenhouse with its raised beds, potted plants, potting bench, pond and bistro corner, the engram watering the strawberries" /></td>
+    <td valign="top"><img src="docs/screenshots/greenhouse-work.jpg" alt="The engram picking roses at a potted plant in the greenhouse, facing the camera" /></td>
   </tr>
 </table>
 
