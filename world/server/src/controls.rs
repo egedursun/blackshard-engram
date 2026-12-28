@@ -669,6 +669,75 @@ async fn artifact_cell(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
     answer(app.person_did(session.world_id, "artifact_cell", &input, done))
 }
 
+fn versioned(v: &Value) -> Value {
+    let versions: Vec<Value> = v
+        .get("versions")
+        .and_then(Value::as_array)
+        .map(|list| list.iter().map(|x| json!({ "version": whole(x, "version").unwrap_or(0), "op": text(x, "op").unwrap_or_default(), "created_at": whole(x, "createdAt").unwrap_or(0) })).collect())
+        .unwrap_or_default();
+    json!({
+        "version": whole(v, "version").unwrap_or(0),
+        "latest": v.pointer("/artifact/version").and_then(Value::as_i64).unwrap_or(0),
+        "content": text(v, "content").unwrap_or_default(),
+        "versions": versions,
+    })
+}
+
+#[derive(serde::Deserialize)]
+pub struct VersionQuery {
+    version: Option<i64>,
+}
+
+async fn artifact_versions(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    query: Result<axum::extract::Query<VersionQuery>, axum::extract::rejection::QueryRejection>,
+) -> Response {
+    let (_, reach) = match reach_of(&app, &headers) {
+        Ok(r) => r,
+        Err(r) => return r,
+    };
+    let Ok(axum::extract::Query(asked)) = query else {
+        return failure(Code::BadRequest);
+    };
+    if !valid_id(&id) || asked.version.is_some_and(|v| v < 1) {
+        return failure(Code::BadRequest);
+    }
+    let path = match asked.version {
+        Some(v) => format!("{BLACKSHARD_ARTIFACTS}{id}?version={v}"),
+        None => format!("{BLACKSHARD_ARTIFACTS}{id}"),
+    };
+    answer(ask(&app, &reach, Method::GET, &path, None).await.map(|v| versioned(&v)))
+}
+
+#[derive(serde::Deserialize)]
+pub struct Restore {
+    pub version: i64,
+}
+
+async fn artifact_restore(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, body: Result<Json<Restore>, JsonRejection>) -> Response {
+    let (session, reach) = match reach_of(&app, &headers) {
+        Ok(r) => r,
+        Err(r) => return r,
+    };
+    let Ok(Json(restore)) = body else { return failure(Code::BadRequest) };
+    if !valid_id(&id) || restore.version < 1 {
+        return failure(Code::BadRequest);
+    }
+    let done = ask(
+        &app,
+        &reach,
+        Method::POST,
+        &format!("{BLACKSHARD_ARTIFACTS}{id}/restore"),
+        Some(json!({ "version": restore.version })),
+    )
+    .await
+    .map(|v| versioned(&v));
+    let input = json!({ "id": id, "version": restore.version });
+    answer(app.person_did(session.world_id, "artifact_restore", &input, done))
+}
+
 pub async fn artifact_delete(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
     let (session, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
@@ -711,6 +780,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/specters", get(specters))
         .route("/api/permissions", get(permissions))
         .route("/api/artifacts/{id}/cell", post(artifact_cell))
+        .route("/api/artifacts/{id}/versions", get(artifact_versions))
+        .route("/api/artifacts/{id}/restore", post(artifact_restore))
         .route("/api/made/{id}/forget", post(forget))
         .with_state(app)
 }

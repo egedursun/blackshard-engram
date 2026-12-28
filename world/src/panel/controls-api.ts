@@ -23,6 +23,8 @@ export type SpecterBook = { engraved: boolean; workspace_supported: boolean; spe
 
 export type ArtifactSaved = { version: number; content: string };
 
+export type ArtifactVersioned = { version: number; latest: number; content: string; versions: { version: number; op: string; created_at: number }[] };
+
 export type RuleKind = "shell" | "read" | "write" | "app";
 
 export type PermissionRule = { id: string; kind: RuleKind; pattern: string; created_at: number };
@@ -72,6 +74,8 @@ export const controls = {
   saveArtifact: (id: string, content: string) => call<ArtifactSaved>("POST", `/api/artifacts/${part(id)}`, { content }),
   setCell: (id: string, row: number, col: number, value: string) => call<ArtifactSaved>("POST", `/api/artifacts/${part(id)}/cell`, { row, col, value }),
   deleteArtifact: (id: string) => call<{ deleted: boolean }>("DELETE", `/api/artifacts/${part(id)}`),
+  artifactVersions: (id: string, version?: number) => call<ArtifactVersioned>("GET", `/api/artifacts/${part(id)}/versions${version ? `?version=${version}` : ""}`),
+  restoreArtifact: (id: string, version: number) => call<ArtifactVersioned>("POST", `/api/artifacts/${part(id)}/restore`, { version }),
   forget: (id: string) => call<{ forgotten: boolean }>("POST", `/api/made/${part(id)}/forget`, {}),
   permissions: () => call<Permissions>("GET", "/api/permissions"),
 };
@@ -100,5 +104,7 @@ export function editing(lang: "tr" | "en") {
     save: (id: string, content: string) => explained(controls.saveArtifact(id, content), lang),
     setCell: (id: string, row: number, col: number, value: string) => explained(controls.setCell(id, row, col, value), lang),
     remove: (id: string) => explained(controls.deleteArtifact(id), lang).then(() => undefined),
+    versions: (id: string, version?: number) => explained(controls.artifactVersions(id, version), lang),
+    restore: (id: string, version: number) => explained(controls.restoreArtifact(id, version), lang),
   };
 }

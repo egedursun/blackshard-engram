@@ -862,7 +862,8 @@
       "bad_mode": "mode both, chat ya da files olmalı.",
       "since_files": "Zamana göre geri dönmek yalnızca dosyaları geri getirir; mode olarak files gönder ya da message_id ile bir mesajdan geri dön.",
       "bad_content": "content metnin tamamı olmalı, yazı olarak.",
-      "bad_cell": "row ve col 0'dan başlayan tam sayılar, value bir yazı olmalı."
+      "bad_cell": "row ve col 0'dan başlayan tam sayılar, value bir yazı olmalı.",
+      "bad_version": "version 1'den başlayan bir tam sayı olmalı."
     },
     "specter_unknown": "Kitapta böyle bir Specter yok; dijital klonun tamamıyla konuşmak için specter'ı boş bırak."
   },

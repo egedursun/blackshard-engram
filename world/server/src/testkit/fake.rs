@@ -2314,7 +2314,8 @@ fn control_routes() -> Router<Arc<Inner>> {
         .route("/v1/rewind", get(rewind_preview).post(rewind))
         .route("/v1/specters", get(specters))
         .route("/v1/permissions", get(permissions))
-        .route("/v1/artifacts/{id}", post(artifact_save).delete(artifact_delete))
+        .route("/v1/artifacts/{id}", get(artifact_view).post(artifact_save).delete(artifact_delete))
+        .route("/v1/artifacts/{id}/restore", post(artifact_restore))
         .route("/v1/artifacts/{id}/cell", post(artifact_cell))
         .route("/v1/made", get(written))
         .route("/v1/made/{id}/forget", post(forget))
@@ -2516,11 +2517,39 @@ fn file_of(inner: &Inner, id: &str) -> Option<String> {
     inner.files.lock().unwrap().keys().find(|k| k.split('.').next() == Some(id)).cloned()
 }
 
+fn history_of(inner: &Inner, a: &Value, id: &str) -> Vec<String> {
+    match a["history"].as_array() {
+        Some(list) => list.iter().map(|c| c.as_str().unwrap_or("").to_string()).collect(),
+        None => vec![file_of(inner, id)
+            .and_then(|n| inner.files.lock().unwrap().get(&n).map(|(_, b)| String::from_utf8_lossy(b).to_string()))
+            .unwrap_or_default()],
+    }
+}
+
+fn versions_of(history: &[String]) -> Value {
+    json!(history
+        .iter()
+        .enumerate()
+        .map(|(i, _)| json!({ "version": i + 1, "op": if i == 0 { "create" } else { "edit" }, "byAssistant": i == 0, "createdAt": i + 1 }))
+        .collect::<Vec<_>>())
+}
+
 fn piece(inner: &Inner, id: &str, content: String) -> Value {
+    let found = inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(k, v)| k == "artifacts" && v["id"] == id)
+        .map(|(_, v)| v.clone());
+    let Some(before) = found else { return Value::Null };
+    let mut history = history_of(inner, &before, id);
+    history.push(content.clone());
     let mut made = inner.made.lock().unwrap();
     let Some((_, a)) = made.iter_mut().find(|(k, v)| k == "artifacts" && v["id"] == id) else {
         return Value::Null;
     };
+    a["history"] = json!(history);
     let version = a["version"].as_i64().unwrap_or(1) + 1;
     a["version"] = json!(version);
     a["lines"] = json!(content.lines().count());
@@ -2534,7 +2563,48 @@ fn piece(inner: &Inner, id: &str, content: String) -> Value {
             .unwrap()
             .insert(name, ("text/plain".to_string(), content.clone().into_bytes()));
     }
-    json!({ "artifact": artifact, "version": version, "content": content, "versions": [] })
+    json!({ "artifact": artifact, "version": version, "content": content, "versions": versions_of(&history) })
+}
+
+async fn artifact_view(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, axum::extract::Query(q): Q) -> Response {
+    if key_id(&inner, &headers).is_none() {
+        return unauthorized();
+    }
+    noted(&inner, "GET", format!("/v1/artifacts/{id}"), json!(q));
+    let found = inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(k, v)| k == "artifacts" && v["id"] == id)
+        .map(|(_, v)| v.clone());
+    let Some(artifact) = found else { return not_own() };
+    let history = history_of(&inner, &artifact, &id);
+    let version = q.get("version").and_then(|v| v.parse::<usize>().ok()).unwrap_or(history.len());
+    let Some(content) = version.checked_sub(1).and_then(|i| history.get(i)) else {
+        return not_own();
+    };
+    Json(json!({ "artifact": artifact, "version": version, "content": content, "versions": versions_of(&history) })).into_response()
+}
+
+async fn artifact_restore(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let b = body(b);
+    noted(&inner, "POST", format!("/v1/artifacts/{id}/restore"), b.clone());
+    let Some(at) = own_made(&inner, &me, "artifacts", &id) else {
+        return not_own();
+    };
+    let artifact = inner.made.lock().unwrap()[at].1.clone();
+    let history = history_of(&inner, &artifact, &id);
+    let Some(content) = b["version"]
+        .as_u64()
+        .and_then(|v| (v as usize).checked_sub(1))
+        .and_then(|i| history.get(i))
+        .cloned()
+    else {
+        return (StatusCode::BAD_REQUEST, Json(json!({}))).into_response();
+    };
+    Json(piece(&inner, &id, content)).into_response()
 }
 
 async fn artifact_save(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
