@@ -1206,4 +1206,89 @@ mod zones {
             }
         }
     }
+
+    #[test]
+    fn the_zone_map_draws_every_dock_room_and_corridor_cell() {
+        let svg = zone_map();
+        assert_eq!(svg.matches("<circle").count(), COUNT);
+        if let Some(path) = std::env::var_os("ENGRAM_WORLD_MOPS_SVG") {
+            std::fs::write(path, &svg).unwrap();
+        }
+    }
+
+    fn zone_map() -> String {
+        let raw = &house().raw;
+        let plan = plan();
+        let tones = ["#22d3ee", "#8b6cff", "#34d399", "#fbbf24", "#f472b6", "#a5f3fc"];
+        let k = 18.0;
+        let mut out = vec![format!(
+            "<svg xmlns='http://www.w3.org/2000/svg' width='{}' height='{}' viewBox='-20 -60 {} {}' style='background:#07070b;font-family:Inter,Helvetica,sans-serif'>",
+            70.0 * k + 40.0,
+            64.0 * k + 80.0,
+            70.0 * k + 40.0,
+            64.0 * k + 80.0
+        )];
+        out.push("<text x='0' y='-28' fill='#f5f4fb' font-size='26' font-weight='600'>Paspas robotları · 6 yuva ve bölgeleri</text>".to_string());
+        let lattice = Lattice::corridor(raw, &house().grid);
+        let dist: Vec<Vec<f64>> = plan.zones.iter().map(|z| lattice.distances(z.dock.stand)).collect();
+        for (n, c) in lattice.cells.iter().enumerate() {
+            let z = (0..dist.len()).min_by(|a, b| dist[*a][n].total_cmp(&dist[*b][n])).unwrap_or(0);
+            out.push(format!(
+                "<rect x='{:.1}' y='{:.1}' width='{:.1}' height='{:.1}' fill='{}' opacity='0.35'/>",
+                (c.x - lattice.step / 2.0) * k,
+                (c.y - lattice.step / 2.0) * k,
+                lattice.step * k,
+                lattice.step * k,
+                tones[z % tones.len()]
+            ));
+        }
+        let mut rooms: Vec<(&String, &crate::layout::Room)> = raw.rooms.iter().collect();
+        rooms.sort_by(|a, b| a.0.cmp(b.0));
+        for (id, r) in rooms {
+            let zone = plan.zones.iter().position(|z| z.rooms.contains(&id.as_str()));
+            let (fill, label) = match zone {
+                Some(z) => (tones[z % tones.len()].to_string(), format!("{id} · {}", z + 1)),
+                None => ("#3a3a4a".to_string(), format!("{id} · ev işi")),
+            };
+            out.push(format!(
+                "<rect x='{:.1}' y='{:.1}' width='{:.1}' height='{:.1}' fill='{fill}' fill-opacity='0.22' stroke='{fill}' stroke-width='2'/>",
+                r.x * k,
+                r.y * k,
+                r.w * k,
+                r.h * k
+            ));
+            out.push(format!(
+                "<text x='{:.1}' y='{:.1}' fill='#f5f4fb' font-size='15' text-anchor='middle'>{label}</text>",
+                (r.x + r.w / 2.0) * k,
+                (r.y + r.h / 2.0) * k
+            ));
+        }
+        for w in &raw.walls {
+            let b = w.rect;
+            out.push(format!(
+                "<rect x='{:.1}' y='{:.1}' width='{:.1}' height='{:.1}' fill='#a9a8be'/>",
+                b[0] * k,
+                b[1] * k,
+                (b[2] - b[0]) * k,
+                (b[3] - b[1]) * k
+            ));
+        }
+        for (n, z) in plan.zones.iter().enumerate() {
+            let d = z.dock;
+            out.push(format!(
+                "<circle cx='{:.1}' cy='{:.1}' r='14' fill='{}' stroke='#f5f4fb' stroke-width='3'/>",
+                d.pose.x * k,
+                d.pose.y * k,
+                tones[n % tones.len()]
+            ));
+            out.push(format!(
+                "<text x='{:.1}' y='{:.1}' fill='#07070b' font-size='15' font-weight='700' text-anchor='middle'>{}</text>",
+                d.pose.x * k,
+                d.pose.y * k + 5.0,
+                n + 1
+            ));
+        }
+        out.push("</svg>".to_string());
+        out.join("\n")
+    }
 }

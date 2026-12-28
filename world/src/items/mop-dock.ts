@@ -7,7 +7,7 @@ const T = TONES.robots;
 
 export const MOP_DOCK = {
   plate: 0.018,
-  tower: { h: 0.34, d: 0.09 },
+  tower: { h: 0.34, d: 0.05 },
   cheek: { t: 0.03, h: 0.12, d: 0.3 },
   lip: 0.035,
   contact: { w: 0.16, h: 0.02, y: 0.05 },

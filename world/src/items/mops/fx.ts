@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { GEM, TONES } from "../../scene/theme";
+import { GEM, TONES, mixHex } from "../../scene/theme";
 import { G } from "../kit";
 import type { TrailDot } from "./plan";
 
 export const MOP_FX = {
-  trail: { y: 0.021, w: 0.3, d: 0.2, level: 0.22, colour: GEM.ice },
+  trail: { y: 0.021, w: 0.32, d: 0.26, wet: 0.16, colour: mixHex(GEM.teal, GEM.ice, 0.35) },
   scan: { y: 0.026, grid: 0.5, band: 0.06, level: 0.85, inset: 0.15 },
   column: { r: 0.17, h: 0.46, y: 0.145, level: 0.55 },
 };
@@ -94,6 +94,27 @@ export function showScan(s: Scan, room: [number, number, number, number] | null,
   (s.column.material as THREE.MeshBasicMaterial).opacity = MOP_FX.column.level * Math.sin(Math.PI * Math.min(1, Math.max(0, progress)));
 }
 
+const TRAIL_VERT = `
+varying vec2 vUv;
+varying float vLife;
+void main() {
+  vUv = uv;
+  vLife = instanceColor.r;
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+}`;
+
+const TRAIL_FRAG = `
+uniform vec3 uTint;
+uniform float uWet;
+varying vec2 vUv;
+varying float vLife;
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float blob = smoothstep(1.0, 0.25, length(p));
+  float wet = blob * vLife * uWet;
+  gl_FragColor = vec4(mix(vec3(1.0), uTint, wet), 1.0);
+}`;
+
 export class Trail {
   readonly mesh: THREE.InstancedMesh;
   private readonly m = new THREE.Matrix4();
@@ -101,10 +122,17 @@ export class Trail {
   private readonly flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly c = new THREE.Color();
-  private readonly base = new THREE.Color(MOP_FX.trail.colour);
 
   constructor(readonly max: number) {
-    const material = new THREE.MeshBasicMaterial({ color: TONES.holo.edge, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const material = new THREE.ShaderMaterial({
+      vertexShader: TRAIL_VERT,
+      fragmentShader: TRAIL_FRAG,
+      uniforms: { uTint: { value: new THREE.Color(MOP_FX.trail.colour) }, uWet: { value: MOP_FX.trail.wet } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.MultiplyBlending,
+      premultipliedAlpha: true,
+    });
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(MOP_FX.trail.w, MOP_FX.trail.d), material, max);
     this.mesh.name = "fx.mop.trail";
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
@@ -121,7 +149,7 @@ export class Trail {
       this.q.setFromAxisAngle(this.up, d.heading).multiply(this.flat);
       this.m.compose(new THREE.Vector3(d.x, MOP_FX.trail.y, d.y), this.q, new THREE.Vector3(1, 1, 1));
       this.mesh.setMatrixAt(k, this.m);
-      this.mesh.setColorAt(k, this.c.copy(this.base).multiplyScalar(MOP_FX.trail.level * life * life));
+      this.mesh.setColorAt(k, this.c.setRGB(life * life, 0, 0));
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;

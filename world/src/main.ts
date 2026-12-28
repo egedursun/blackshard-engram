@@ -827,6 +827,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   memory.geometries = stage.renderer.info.memory.geometries;
   memory.textures = stage.renderer.info.memory.textures;
   memory.programs = stage.renderer.info.programs?.length ?? 0;
+  if (mops) hook.mops = { shown: mops.group.visible, robots: mops.heard.length, ...mops.fx(), at: mops.heard.map((h) => ({ x: h.x, y: h.y, kind: h.kind })) };
   if (live && cast && world) {
     if (gpu) hook.gpu = gpu.gpu(primed);
     hook.live = { serverTime: bus.clock.now(), t: live.time(), offset: bus.clock.offset, seq: bus.seq, gaps: bus.gaps, snapshots: live.snapshots, events: live.events, open: live.world?.open ?? null, serving: live.serving, socket: bus.state };

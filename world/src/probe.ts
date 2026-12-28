@@ -30,6 +30,7 @@ export type WorldProbe = {
   game?: ScreenStats;
   cinema?: { level: number; beam: boolean; veil: number; screen: ScreenStats } | null;
   memory?: { geometries: number; textures: number; programs: number };
+  mops?: { shown: boolean; robots: number; trail: number; scans: number; at: { x: number; y: number; kind: string }[] };
 };
 
 declare global {
