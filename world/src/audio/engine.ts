@@ -1,6 +1,9 @@
 import { defaultMix, hear, readMix, readMusic, writeMix, writeMusic, type Heard, type Listener, type Mix, type MusicPrefs, type Placement, type Point, type Shape } from "./mix";
 import { CATEGORIES, FOCUS, HEARING, MUSIC_CATEGORIES, OCCLUSION, RESUME, type Category } from "./rules";
 import { watchPresence, type Page } from "../live/visibility";
+import type { AudioReport } from "../protocol/AudioReport";
+
+export type AudioCause = "start" | "presence" | "gesture" | "state" | "device" | "resume" | "rebuild" | "check";
 
 type Ctor = new () => AudioContext;
 
@@ -62,6 +65,10 @@ export class Source {
     if (!this.chain && this.engine.context()) this.chain = this.engine.chain(this.category, this.scale);
     this.update();
     return this.chain?.input ?? null;
+  }
+
+  attached(): boolean {
+    return this.media !== null;
   }
 
   playing(): boolean {
@@ -234,6 +241,11 @@ export class AudioEngine {
   private ran = false;
   private stuck: number | null = null;
   private retry: ReturnType<typeof setInterval> | null = null;
+  private health: ReturnType<typeof setInterval> | null = null;
+  private heard: { at: number; since: number; moved: boolean } | null = null;
+  private asked = "none";
+  private rebuilds = 0;
+  private observers = new Set<(cause: AudioCause) => void>();
   private unwatch: (() => void) | null = null;
 
   constructor(private readonly host: AudioHost | null) {
@@ -249,8 +261,12 @@ export class AudioEngine {
     const onGesture = () => {
       this.fadeTo();
       this.wake(true);
+      this.tell("gesture");
     };
-    const onDevice = () => this.wake();
+    const onDevice = () => {
+      this.wake();
+      this.tell("device");
+    };
     const devices = host.navigator?.mediaDevices;
     const unpresence = host.document
       ? watchPresence(host.document as unknown as Page, (p) => this.present(p.shown, p.focused), { addEventListener: on, removeEventListener: off })
@@ -264,8 +280,11 @@ export class AudioEngine {
       off("keydown", onGesture, true);
       devices?.removeEventListener("devicechange", onDevice);
       this.halt();
+      if (this.health !== null) clearInterval(this.health);
+      this.health = null;
       this.unwatch = null;
     };
+    this.health = setInterval(() => this.check(), RESUME.checkMs);
     return this.unwatch;
   }
 
@@ -279,7 +298,7 @@ export class AudioEngine {
     try {
       const ctx = new Ctor();
       this.fade = ctx.createGain();
-      this.fade.gain.value = this.audible() ? 1 : 0;
+      this.fade.gain.value = this.audible() ? 1 : FOCUS.floor;
       this.fade.connect(ctx.destination);
       this.master = ctx.createGain();
       this.master.gain.value = this.mixNow.master;
@@ -291,7 +310,7 @@ export class AudioEngine {
         return bus;
       });
       this.keep = ctx.createGain();
-      this.keep.gain.value = this.audibleFor("music") ? 1 : 0;
+      this.keep.gain.value = this.audibleFor("music") ? 1 : FOCUS.floor;
       this.keep.connect(ctx.destination);
       this.musicMaster = ctx.createGain();
       this.musicMaster.gain.value = this.mixNow.master;
@@ -300,6 +319,7 @@ export class AudioEngine {
       ctx.addEventListener?.("statechange", this.onState);
       this.ctx = ctx;
       if (ctx.state === "running") this.ran = true;
+      this.tell("start");
     } catch {
       this.failed = true;
     }
@@ -308,7 +328,80 @@ export class AudioEngine {
 
   resume(): void {
     const ctx = this.context();
-    if (ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") this.ask(ctx);
+  }
+
+  private ask(ctx: AudioContext): void {
+    this.asked = "pending";
+    const settle = (result: string) => {
+      if (this.ctx !== ctx) return;
+      this.asked = result;
+      this.tell("resume");
+    };
+    try {
+      void Promise.resolve(ctx.resume()).then(
+        () => settle("ok"),
+        (e: unknown) => settle(typeof e === "object" && e !== null && "name" in e ? String((e as { name: unknown }).name) : "error"),
+      );
+    } catch (e) {
+      settle(e instanceof Error ? e.name : "error");
+    }
+  }
+
+  observe(fn: (cause: AudioCause) => void): () => void {
+    this.observers.add(fn);
+    return () => this.observers.delete(fn);
+  }
+
+  private tell(cause: AudioCause): void {
+    for (const fn of [...this.observers]) fn(cause);
+  }
+
+  report(cause: AudioCause): AudioReport {
+    const ctx = this.ctx as (AudioContext & { outputLatency?: number }) | null;
+    const doc = this.host?.document;
+    let media = 0;
+    let playing = 0;
+    for (const s of this.sources) {
+      if (s.attached()) media += 1;
+      if (s.playing()) playing += 1;
+    }
+    return {
+      cause,
+      state: ctx?.state ?? "none",
+      sample_rate: ctx?.sampleRate ?? 0,
+      base_latency_ms: (ctx?.baseLatency ?? 0) * 1000,
+      output_latency_ms: (ctx?.outputLatency ?? 0) * 1000,
+      current_ms: (ctx?.currentTime ?? 0) * 1000,
+      shown: this.shown,
+      focused: this.focused,
+      visibility: doc?.visibilityState ?? "none",
+      has_focus: typeof doc?.hasFocus === "function" ? doc.hasFocus() : false,
+      fade: this.fade?.gain.value ?? -1,
+      keep: this.keep?.gain.value ?? -1,
+      master: this.mixNow.master,
+      sources: this.sources.size,
+      media,
+      playing,
+      resume: this.asked,
+      rebuilds: this.rebuilds,
+    };
+  }
+
+  private check(): void {
+    const ctx = this.ctx;
+    const wanted = this.audible() || this.audibleFor("music");
+    if (ctx?.state === "running" && wanted && this.shown) {
+      const now = Date.now();
+      const at = ctx.currentTime;
+      if (!this.heard) this.heard = { at, since: now, moved: false };
+      else if (this.heard.at !== at) this.heard = { at, since: now, moved: true };
+      else if (this.heard.moved && now - this.heard.since >= RESUME.rebuildMs) {
+        this.heard = null;
+        this.rebuild();
+      }
+    } else this.heard = null;
+    this.tell("check");
   }
 
   wake(gesture = false): void {
@@ -319,7 +412,7 @@ export class AudioEngine {
       this.ran = true;
       this.stuck = null;
     } else if (ctx && ctx.state !== "closed" && (wanted || gesture)) {
-      void ctx.resume().catch(() => undefined);
+      this.ask(ctx);
       if (this.ran && this.shown && wanted) {
         const now = Date.now();
         this.stuck ??= now;
@@ -337,6 +430,7 @@ export class AudioEngine {
       this.stuck = null;
       this.schedule();
     } else this.wake();
+    this.tell("state");
   };
 
   private schedule(): void {
@@ -360,11 +454,14 @@ export class AudioEngine {
     this.buses.clear();
     this.ran = false;
     this.stuck = null;
+    this.heard = null;
+    this.rebuilds += 1;
     const ctx = this.context();
     void old?.close?.().catch?.(() => undefined);
     if (!ctx) return;
     for (const s of [...this.sources]) if (!s.disposed) s.rebind();
     this.resume();
+    this.tell("rebuild");
   }
 
   chain(category: Category, scale = 1): Chain {
@@ -510,6 +607,7 @@ export class AudioEngine {
     this.focused = focused;
     this.fadeTo();
     this.wake();
+    this.tell("presence");
   }
 
   private fadeTo(): void {
@@ -521,7 +619,7 @@ export class AudioEngine {
       ] as const) {
         if (!node) continue;
         const g = node.gain;
-        const target = on ? 1 : 0;
+        const target = on ? 1 : FOCUS.floor;
         g.cancelScheduledValues(at);
         g.setValueAtTime(g.value, at);
         g.linearRampToValueAtTime(target, at + (on ? FOCUS.in : FOCUS.out));

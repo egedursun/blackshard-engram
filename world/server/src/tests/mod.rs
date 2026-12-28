@@ -7,6 +7,7 @@ mod cli;
 mod connection;
 mod continuity;
 mod controls;
+mod diagnostics;
 mod engram;
 mod facts;
 mod gates_chat;

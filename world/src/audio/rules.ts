@@ -52,11 +52,19 @@ export const VOICE = {
 export const FOCUS = {
   out: 0.35,
   in: 0.8,
+  floor: 0.0001,
 };
 
 export const RESUME = {
   retryMs: 500,
   rebuildMs: 3_000,
+  checkMs: 1_000,
+};
+
+export const REPORT = {
+  route: "/api/audio-state",
+  quietMs: 1_000,
+  burst: 5,
 };
 
 export const RECEIVED = {

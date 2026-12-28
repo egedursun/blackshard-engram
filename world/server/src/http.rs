@@ -586,6 +586,11 @@ pub fn router(app: Arc<App>) -> Router {
                 .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
         )
         .merge(
+            crate::diagnostics::router(Arc::clone(&app))
+                .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
+                .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
+        )
+        .merge(
             crate::speech::router(Arc::clone(&app))
                 .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
                 .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),

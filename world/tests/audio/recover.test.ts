@@ -105,12 +105,12 @@ describe("sound comes back as soon as the window is in front", () => {
     p.doc.focus = false;
     p.fire("blur");
     expect(p.engine.audible()).toBe(false);
-    expect(p.fade().last()).toEqual({ kind: "ramp", value: 0, at: p.ctx().currentTime + FOCUS.out });
+    expect(p.fade().last()).toEqual({ kind: "ramp", value: FOCUS.floor, at: p.ctx().currentTime + FOCUS.out });
     p.doc.focus = true;
     vi.advanceTimersByTime(PRESENCE.pollMs);
     expect(p.engine.audible()).toBe(true);
     expect(p.fade().last()).toEqual({ kind: "ramp", value: 1, at: p.ctx().currentTime + FOCUS.in });
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
   });
 
   it("after a screen lock the page can keep reading hidden and unfocused; one click brings the sound back", () => {
@@ -152,10 +152,10 @@ describe("sound comes back as soon as the window is in front", () => {
   it("still mutes the sound effects while hidden or in the back, keeping music only when its background switch is on", () => {
     const p = page();
     p.lock();
-    expect(p.fade().last()?.value).toBe(0);
+    expect(p.fade().last()?.value).toBe(FOCUS.floor);
     expect(p.keep().last()?.value).toBe(1);
     p.engine.setMusicPrefs({ background: false });
-    expect(p.keep().last()?.value).toBe(0);
+    expect(p.keep().last()?.value).toBe(FOCUS.floor);
     p.visibility("visible");
     p.doc.focus = true;
     p.fire("focus");
@@ -163,8 +163,45 @@ describe("sound comes back as soon as the window is in front", () => {
     expect(p.keep().last()?.value).toBe(1);
     p.doc.focus = false;
     p.fire("blur");
-    expect(p.fade().last()?.value).toBe(0);
-    expect(p.keep().last()?.value).toBe(0);
+    expect(p.fade().last()?.value).toBe(FOCUS.floor);
+    expect(p.keep().last()?.value).toBe(FOCUS.floor);
+  });
+});
+
+describe("the fade while away keeps a −80 dB floor so WebKit never sees a silent page", () => {
+  it("is inaudible while hidden or in the back, for the effects and for music with its background switch off, and back to full on return", () => {
+    expect(FOCUS.floor).toBeGreaterThan(0);
+    expect(FOCUS.floor).toBeLessThanOrEqual(0.0001);
+    expect(20 * Math.log10(FOCUS.floor)).toBeLessThanOrEqual(-80);
+    const p = page();
+    p.engine.setMusicPrefs({ background: false });
+    p.lock();
+    for (const g of [p.fade(), p.keep()]) {
+      const last = g.last()!;
+      expect(last.kind).toBe("ramp");
+      expect(last.value).toBe(FOCUS.floor);
+      expect(last.value * p.engine.mix().master).toBeLessThanOrEqual(0.0001);
+    }
+    const made = FakeContext.made.length;
+    p.visibility("visible");
+    p.doc.focus = true;
+    p.fire("focus");
+    expect(p.fade().last()).toEqual({ kind: "ramp", value: 1, at: p.ctx().currentTime + FOCUS.in });
+    expect(p.keep().last()).toEqual({ kind: "ramp", value: 1, at: p.ctx().currentTime + FOCUS.in });
+    expect(FakeContext.made).toHaveLength(made);
+  });
+
+  it("a context made while away starts at the floor, not at zero", () => {
+    const p = page();
+    p.engine.setMusicPrefs({ background: false });
+    p.lock();
+    const away = new AudioEngine({ AudioContext: WebKitContext, localStorage: new MemoryStore(), document: p.doc, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as AudioHost);
+    away.setShown(false);
+    away.setMusicPrefs({ background: false });
+    away.context();
+    const ctx = FakeContext.made[FakeContext.made.length - 1];
+    expect((ctx.gains[0] as FakeGain).gain.value).toBe(FOCUS.floor);
+    expect((ctx.gains[2 + 9] as FakeGain).gain.value).toBe(FOCUS.floor);
   });
 });
 
@@ -196,7 +233,7 @@ describe("an interrupted audio context", () => {
     const after = ctx.resumed;
     vi.advanceTimersByTime(RESUME.retryMs * 3);
     expect(ctx.resumed).toBe(after);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
   });
 
   it("gets a fresh chance after the window was away instead of being rebuilt the moment it returns", () => {
@@ -225,7 +262,7 @@ describe("an interrupted audio context", () => {
     p.fire("pointerdown");
     vi.advanceTimersByTime(RESUME.rebuildMs * 3);
     expect(FakeContext.made).toHaveLength(made);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
   });
 });
 
