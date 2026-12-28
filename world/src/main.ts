@@ -70,6 +70,7 @@ import { spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
 import { worldAudio } from "./audio/engine";
+import { postReport, reportAudio } from "./audio/report";
 import { roomOf } from "./audio/rooms";
 import { VOICE } from "./audio/rules";
 
@@ -517,6 +518,7 @@ const followFrame = (dt: number) => {
 const deltas: number[] = [];
 const audio = worldAudio();
 audio.useRooms(roomOf);
+if (live) reportAudio(audio, postReport());
 let music: import("./music/start").Music | null = null;
 let sfx: import("./sfx/start").Sfx | null = null;
 if (live && opts.frozenAt === null) {

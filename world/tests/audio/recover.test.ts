@@ -110,7 +110,7 @@ describe("sound comes back as soon as the window is in front", () => {
     vi.advanceTimersByTime(PRESENCE.pollMs);
     expect(p.engine.audible()).toBe(true);
     expect(p.fade().last()).toEqual({ kind: "ramp", value: 1, at: p.ctx().currentTime + FOCUS.in });
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
   });
 
   it("after a screen lock the page can keep reading hidden and unfocused; one click brings the sound back", () => {
@@ -196,7 +196,7 @@ describe("an interrupted audio context", () => {
     const after = ctx.resumed;
     vi.advanceTimersByTime(RESUME.retryMs * 3);
     expect(ctx.resumed).toBe(after);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
   });
 
   it("gets a fresh chance after the window was away instead of being rebuilt the moment it returns", () => {
@@ -225,7 +225,7 @@ describe("an interrupted audio context", () => {
     p.fire("pointerdown");
     vi.advanceTimersByTime(RESUME.rebuildMs * 3);
     expect(FakeContext.made).toHaveLength(made);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
   });
 });
 

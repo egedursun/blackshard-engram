@@ -64,6 +64,7 @@ Belirtilenler dışında hepsi oturum çerezi ister.
 | `POST /api/transcribe?lang=` | Dikte: bir kayıt (en fazla 25 MiB) BlackShard'ın yazıya dökme hizmetine gider, metin taslağın için geri gelir. |
 | `GET`, `POST /api/messages/{id}/speech`; `POST /api/messages/{id}/speech/play`; `GET /api/voice`; `POST /api/voice/stop` | Cevapları BlackShard üzerinden engramın sesiyle okumak. |
 | `POST /api/questions/{id}/answer` | Engramın seçenekli sorusunu cevaplar. |
+| `POST /api/audio-state` | Oturum gerekmez. Ekran ses durumunu (ses bağlamının durumu ve örnekleme hızı, pencerenin görünürlüğü ve odağı, kısma düzeyleri, bağlı ve çalan medya sayısı, son sürdürme sonucu) değiştiğinde ve tıklamalarda en çok saniyede bir bildirir. Sunucu bunu günlüğe yalnızca bilinen sözcükler ve sayılardan oluşan bir `audio_state` satırı olarak yazar. |
 
 ### BlackShard denetimleri
 

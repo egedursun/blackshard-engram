@@ -57,6 +57,13 @@ export const FOCUS = {
 export const RESUME = {
   retryMs: 500,
   rebuildMs: 3_000,
+  checkMs: 1_000,
+};
+
+export const REPORT = {
+  route: "/api/audio-state",
+  quietMs: 1_000,
+  burst: 5,
 };
 
 export const RECEIVED = {

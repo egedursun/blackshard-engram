@@ -22,6 +22,7 @@ export type { ArcheryView } from "./ArcheryView";
 export type { ArrowStage } from "./ArrowStage";
 export type { ArrowView } from "./ArrowView";
 export type { AttachmentView } from "./AttachmentView";
+export type { AudioReport } from "./AudioReport";
 export type { BackgroundView } from "./BackgroundView";
 export type { BatteryState } from "./BatteryState";
 export type { BlackShardState } from "./BlackShardState";
