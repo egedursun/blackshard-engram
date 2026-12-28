@@ -54,7 +54,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td width="50%" valign="top">
       <h3>A house of 24 rooms</h3>
-      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room, bowling alley, archery range, greenhouse, a life support room whose tanks, scrubber, power panel and batteries run by themselves, a dance studio with a wall-length mirror and a karaoke room where the engram sings its own songs; a spa that stays empty for now; an indoor garden court and one furnished lounge corner kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
+      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room, bowling alley, archery range, greenhouse, a life support room whose tanks, scrubber, power panel and batteries run by themselves, a dance studio with a wall-length mirror and a karaoke room where the engram sings its own songs; a spa center with a sunken pool, a jacuzzi, a sauna, a steam room, loungers and a massage table where an idle robot gives the massage; an indoor garden court and one furnished lounge corner kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 89 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, six kinds of gardening in the greenhouse, dancing and barre practice in the dance studio, singing its own songs in the karaoke room, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 95 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, six kinds of gardening in the greenhouse, dancing and barre practice in the dance studio, singing its own songs in the karaoke room, swimming, the sauna, the steam room, the jacuzzi and a massage in the spa center, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>

@@ -448,6 +448,7 @@ fn robot_words(r: &Robot, lang: Lang) -> String {
         RobotDoing::Approval => w(lang, HereWords::RobotApproval).to_string(),
         RobotDoing::Standing => w(lang, HereWords::RobotStanding).to_string(),
         RobotDoing::Playing(id) if item_kind(id) == Some(crate::rules::cinema::SEAT) => w(lang, HereWords::RobotWatching).to_string(),
+        RobotDoing::Playing(id) if item_kind(id) == Some(crate::rules::spa::TABLE) => lang.pick(crate::text::spa::ROBOT_MASSAGING).to_string(),
         RobotDoing::Playing(id) if item_kind(id) == Some(crate::rules::karaoke::BOOTH) => lang
             .pick(crate::text::karaoke::karaoke_words(crate::text::karaoke::KaraokeWords::RobotListening))
             .to_string(),

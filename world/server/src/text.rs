@@ -17,6 +17,7 @@ pub mod meals;
 pub mod minigames;
 pub mod pool;
 pub mod snacks;
+pub mod spa;
 pub mod station;
 pub mod tv;
 
@@ -506,7 +507,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 95] = [
+pub const PHRASES: [Phrase; 101] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -808,6 +809,39 @@ pub const PHRASES: [Phrase; 95] = [
         "karaoke",
         ("karaoke sahnesinde şarkı söyledim", "sang on the karaoke stage"),
         ("karaoke şarkım", "my karaoke song"),
+    ),
+    phrase(
+        "swim",
+        ("spa merkezinde havuzda yüzdüm", "swam in the pool in the spa center"),
+        ("havuzda yüzüşüm", "my swim in the pool"),
+    ),
+    phrase(
+        "poolside",
+        (
+            "spa merkezinde havuz kenarında şezlongda uzandım",
+            "lay on a lounger by the pool in the spa center",
+        ),
+        ("havuz kenarında uzanışım", "my rest by the pool"),
+    ),
+    phrase(
+        "sauna",
+        ("spa merkezinde saunaya girdim", "sat in the sauna in the spa center"),
+        ("saunam", "my sauna"),
+    ),
+    phrase(
+        "steam_room",
+        ("spa merkezinde buhar odasına girdim", "sat in the steam room in the spa center"),
+        ("buhar odası seansım", "my steam room session"),
+    ),
+    phrase(
+        "jacuzzi",
+        ("spa merkezinde jakuziye girdim", "sat in the jacuzzi in the spa center"),
+        ("jakuzim", "my jacuzzi"),
+    ),
+    phrase(
+        "massage",
+        ("spa merkezinde masaj yaptırdım", "had a massage in the spa center"),
+        ("masajım", "my massage"),
     ),
 ];
 
