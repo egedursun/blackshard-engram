@@ -6,10 +6,29 @@ pub struct Output {
     pub default: u32,
 }
 
-pub fn device_script(output: Output) -> String {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    Device,
+    Unlock,
+    Wake,
+}
+
+impl Reason {
+    pub fn word(self) -> &'static str {
+        match self {
+            Reason::Device => "device",
+            Reason::Unlock => "unlock",
+            Reason::Wake => "wake",
+        }
+    }
+}
+
+pub fn device_script(output: Output, reason: Reason) -> String {
     format!(
-        "window.dispatchEvent(new CustomEvent('{DEVICE_EVENT}', {{ detail: {{ devices: {}, default: {} }} }}))",
-        output.devices, output.default
+        "window.dispatchEvent(new CustomEvent('{DEVICE_EVENT}', {{ detail: {{ devices: {}, default: {}, reason: '{}' }} }}))",
+        output.devices,
+        output.default,
+        reason.word()
     )
 }
 
@@ -33,7 +52,14 @@ mod imp {
     const DEFAULT_OUTPUT: u32 = u32::from_be_bytes(*b"dOut");
     const DEVICES: u32 = u32::from_be_bytes(*b"dev#");
     const GLOBAL: u32 = u32::from_be_bytes(*b"glob");
+    const OUTPUT: u32 = u32::from_be_bytes(*b"outp");
     const MAIN: u32 = 0;
+    const ON_DEVICE: [(u32, u32); 4] = [
+        (u32::from_be_bytes(*b"livn"), GLOBAL),
+        (u32::from_be_bytes(*b"nsrt"), GLOBAL),
+        (u32::from_be_bytes(*b"ssrc"), OUTPUT),
+        (u32::from_be_bytes(*b"stm#"), OUTPUT),
+    ];
 
     type Listener = block2::DynBlock<dyn Fn(u32, *const c_void)>;
 
@@ -83,7 +109,8 @@ mod imp {
 
     pub struct Devices {
         block: RcBlock<dyn Fn(u32, *const c_void)>,
-        watched: Vec<Address>,
+        watched: Vec<(u32, Address)>,
+        device: u32,
     }
 
     unsafe impl Send for Devices {}
@@ -92,31 +119,77 @@ mod imp {
     impl Devices {
         pub fn watch(changed: impl Fn(Output) + Send + Sync + 'static) -> Option<Devices> {
             let block = RcBlock::new(move |_: u32, _: *const c_void| changed(current()));
-            let mut devices = Devices { block, watched: Vec::new() };
+            let mut devices = Devices {
+                block,
+                watched: Vec::new(),
+                device: 0,
+            };
             for selector in [DEFAULT_OUTPUT, DEVICES] {
-                let at = address(selector);
-                let added = unsafe { AudioObjectAddPropertyListenerBlock(SYSTEM_OBJECT, &at, std::ptr::null_mut(), &*devices.block) };
-                if added == 0 {
-                    devices.watched.push(at);
-                }
+                devices.add(SYSTEM_OBJECT, address(selector));
             }
             if devices.watched.is_empty() {
-                None
-            } else {
-                Some(devices)
+                return None;
             }
+            devices.follow();
+            Some(devices)
+        }
+
+        fn add(&mut self, object: u32, at: Address) -> bool {
+            let added = unsafe { AudioObjectAddPropertyListenerBlock(object, &at, std::ptr::null_mut(), &*self.block) } == 0;
+            if added {
+                self.watched.push((object, at));
+            }
+            added
+        }
+
+        fn remove_where(&mut self, keep: impl Fn(u32) -> bool) {
+            let block = &*self.block;
+            self.watched.retain(|(object, at)| {
+                if keep(*object) {
+                    return true;
+                }
+                unsafe { AudioObjectRemovePropertyListenerBlock(*object, at, std::ptr::null_mut(), block) };
+                false
+            });
+        }
+
+        pub fn follow(&mut self) -> u32 {
+            let now = current().default;
+            if now == self.device {
+                return now;
+            }
+            let old = self.device;
+            if old != 0 {
+                self.remove_where(|object| object != old);
+            }
+            self.device = now;
+            if now != 0 {
+                for (selector, scope) in ON_DEVICE {
+                    self.add(
+                        now,
+                        Address {
+                            selector,
+                            scope,
+                            element: MAIN,
+                        },
+                    );
+                }
+            }
+            now
         }
 
         pub fn watching(&self) -> usize {
             self.watched.len()
         }
+
+        pub fn device(&self) -> u32 {
+            self.device
+        }
     }
 
     impl Drop for Devices {
         fn drop(&mut self) {
-            for at in self.watched.drain(..) {
-                unsafe { AudioObjectRemovePropertyListenerBlock(SYSTEM_OBJECT, &at, std::ptr::null_mut(), &*self.block) };
-            }
+            self.remove_where(|_| false);
         }
     }
 }
@@ -136,7 +209,15 @@ mod imp {
             None
         }
 
+        pub fn follow(&mut self) -> u32 {
+            0
+        }
+
         pub fn watching(&self) -> usize {
+            0
+        }
+
+        pub fn device(&self) -> u32 {
             0
         }
     }

@@ -153,6 +153,7 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
     }
     watch_signals(app);
     watch_unlock(app);
+    watch_wake(app);
     watch_devices(app);
     #[cfg(target_os = "macos")]
     if let Ok(bar) = menu::app(app, lang) {
@@ -1021,6 +1022,7 @@ pub fn watch_unlock<R: Runtime>(app: &AppHandle<R>) {
             let handle = app.clone();
             let _ = app.run_on_main_thread(move || {
                 tell_shown(&handle);
+                tell_device(&handle, crate::devices::current(), crate::devices::Reason::Unlock);
             });
         });
         let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(name)), None, None, &block) };
@@ -1030,6 +1032,28 @@ pub fn watch_unlock<R: Runtime>(app: &AppHandle<R>) {
 
 #[cfg(not(target_os = "macos"))]
 pub fn watch_unlock<R: Runtime>(_app: &AppHandle<R>) {}
+
+#[cfg(target_os = "macos")]
+pub fn watch_wake<R: Runtime>(app: &AppHandle<R>) {
+    use objc2_app_kit::{NSWorkspace, NSWorkspaceDidWakeNotification, NSWorkspaceScreensDidWakeNotification};
+    use objc2_foundation::NSNotification;
+    let center = NSWorkspace::sharedWorkspace().notificationCenter();
+    for name in unsafe { [NSWorkspaceDidWakeNotification, NSWorkspaceScreensDidWakeNotification] } {
+        let app = app.clone();
+        let block = block2::RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                tell_shown(&handle);
+                tell_device(&handle, crate::devices::current(), crate::devices::Reason::Wake);
+            });
+        });
+        let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block) };
+        std::mem::forget(token);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn watch_wake<R: Runtime>(_app: &AppHandle<R>) {}
 
 pub fn reveal<R: Runtime>(app: &AppHandle<R>) {
     if app.get_webview_window(MAIN).is_none() && app.try_state::<Screen>().is_none() {
@@ -1119,7 +1143,7 @@ pub fn watch_devices<R: Runtime>(app: &AppHandle<R>) -> bool {
     let Some(devices) = crate::devices::Devices::watch(move |output| {
         let h = handle.clone();
         let _ = handle.run_on_main_thread(move || {
-            tell_device(&h, output);
+            tell_device(&h, output, crate::devices::Reason::Device);
         });
     }) else {
         note(app, "audio_devices_not_watched");
@@ -1134,11 +1158,25 @@ pub fn unwatch_devices<R: Runtime>(app: &AppHandle<R>) -> bool {
     taken.is_some()
 }
 
-pub fn tell_device<R: Runtime>(app: &AppHandle<R>, output: crate::devices::Output) -> bool {
+pub fn follow_device<R: Runtime>(app: &AppHandle<R>) -> Option<u32> {
+    let watch = app.try_state::<DeviceWatch>()?;
+    let mut held = watch.0.lock().unwrap_or_else(|e| e.into_inner());
+    held.as_mut().map(|d| d.follow())
+}
+
+pub fn tell_device<R: Runtime>(app: &AppHandle<R>, output: crate::devices::Output, reason: crate::devices::Reason) -> bool {
+    follow_device(app);
     log_line(
         app,
-        logs::line_with("audio_device", &[("devices", output.devices.into()), ("default", output.default.into())]),
+        logs::line_with(
+            "audio_device",
+            &[
+                ("devices", output.devices.into()),
+                ("default", output.default.into()),
+                ("reason", reason.word().into()),
+            ],
+        ),
     );
     app.get_webview_window(MAIN)
-        .is_some_and(|w| w.eval(crate::devices::device_script(output)).is_ok())
+        .is_some_and(|w| w.eval(crate::devices::device_script(output, reason)).is_ok())
 }
