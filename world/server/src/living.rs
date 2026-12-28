@@ -682,7 +682,7 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, drunk, shelf, worked, watched, works, garden) = {
+        let (settings, stored, drinks, drunk, shelf, worked, watched, works, garden, go_level) = {
             let lock = self.db();
             let tx = lock.unchecked_transaction().ok();
             let db: &Connection = tx.as_deref().unwrap_or(&lock);
@@ -695,6 +695,7 @@ impl App {
             let drinks = activity::drinks(db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
             let drunk = crate::drunk::Drunk::stored(db, world).ok().flatten();
             let settings = life_settings(db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
+            let go_level = crate::minigames::level::earlier(db, world, crate::minigames::GameKind::Go, i64::MAX).ok().flatten();
             let rows = activity::load_needs(db, world).unwrap_or_default();
             let stored = (rows.len() == COUNT).then(|| {
                 let mut values = [0.0; COUNT];
@@ -710,7 +711,7 @@ impl App {
             if let Some(tx) = tx {
                 self.kept("life_load", tx.commit());
             }
-            (settings, stored, drinks, drunk, shelf, worked, watched, works, garden)
+            (settings, stored, drinks, drunk, shelf, worked, watched, works, garden, go_level)
         };
         let ids = Arc::clone(&self.life_ids);
         let look = self.look_of(world);
@@ -733,8 +734,14 @@ impl App {
                 st.life_garden(garden);
                 st.life_screenings(watched);
                 st.life_chores(worked);
+                st.life_go_level(go_level);
             }
         });
+    }
+
+    pub fn life_go_level_refresh(self: &Arc<Self>, world: i64) {
+        let level = crate::minigames::level::earlier(&self.db(), world, crate::minigames::GameKind::Go, i64::MAX).ok().flatten();
+        self.with_stage(world, |st, _| st.life_go_level(level));
     }
 
     pub fn bearded(&self, world: i64) -> bool {
@@ -1124,6 +1131,9 @@ impl App {
         }
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);
+        if asked.iter().any(|r| r.kind.name == crate::rules::games::GO) {
+            self.life_go_level_refresh(world);
+        }
         let hold = self.holding(world);
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;

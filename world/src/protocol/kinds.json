@@ -847,6 +847,15 @@
       ]
     },
     {
+      "name": "go",
+      "table": "pastime",
+      "item": "go_table",
+      "moves": [
+        "go",
+        "go.duel"
+      ]
+    },
+    {
       "name": "knitting",
       "table": "pastime",
       "item": "craft_table",
@@ -1156,6 +1165,14 @@
       ]
     },
     {
+      "name": "go_game",
+      "table": "staged",
+      "item": "go_table",
+      "moves": [
+        "go_game"
+      ]
+    },
+    {
       "name": "darts_game",
       "table": "staged",
       "item": "dartboard",
@@ -1308,5 +1325,5 @@
       ]
     }
   ],
-  "pastimes": 95
+  "pastimes": 96
 }
