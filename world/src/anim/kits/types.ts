@@ -57,6 +57,8 @@ export type Beat = { id: string; at: number };
 
 export type Allow = { body: RegExp; part: RegExp };
 
+export type LegTime = { phase: "enter" | "exit"; kind: string; station: string; dur: number };
+
 export type MoveDef = {
   id: string;
   group: Group;
@@ -67,6 +69,7 @@ export type MoveDef = {
   exit: number;
   stops?: string[];
   marks?: number[];
+  legs?: LegTime[];
   beats?: Beat[];
   placed?: "item" | "origin";
   facing?: "pose" | "camera" | "item" | "free";

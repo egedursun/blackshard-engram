@@ -64,6 +64,16 @@ pub struct Anim {
     pub beats: Vec<Beat>,
     #[serde(default)]
     pub marks: Vec<f64>,
+    #[serde(default)]
+    pub legs: Vec<Leg>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Leg {
+    pub phase: String,
+    pub kind: String,
+    pub station: String,
+    pub dur: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]

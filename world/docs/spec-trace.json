@@ -7054,7 +7054,7 @@
    "text": "Activity and pastime animations have enter, loop (until the time is up) and exit.",
    "impl": [
     {
-     "at": "src/anim/kits/types.ts:65",
+     "at": "src/anim/kits/types.ts:67",
      "has": "enter:"
     },
     {
@@ -7079,7 +7079,7 @@
    "text": "Tool animations are one turn and repeat.",
    "impl": [
     {
-     "at": "server/src/anims.rs:137",
+     "at": "server/src/anims.rs:147",
      "has": "pub fn problems"
     },
     {
@@ -13345,7 +13345,7 @@
      "has": "pub const SOURCE"
     },
     {
-     "at": "server/src/anims.rs:109",
+     "at": "server/src/anims.rs:119",
      "has": "pub fn timing"
     }
    ],
@@ -13390,7 +13390,7 @@
      "has": "tool_turn_min_ms:"
     },
     {
-     "at": "server/src/anims.rs:137",
+     "at": "server/src/anims.rs:147",
      "has": "pub fn problems"
     }
    ],
@@ -13409,7 +13409,7 @@
    "text": "The build fails if any Ek B line has no entry in the list.",
    "impl": [
     {
-     "at": "server/src/anims.rs:137",
+     "at": "server/src/anims.rs:147",
      "has": "pub fn problems"
     },
     {

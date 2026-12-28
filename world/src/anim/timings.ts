@@ -15,6 +15,7 @@ export type Entry = {
   held: string | null;
   stops?: string[];
   marks?: number[];
+  legs?: { phase: string; kind: string; station: string; dur: number }[];
   beats?: { id: string; at: number }[];
 };
 
@@ -35,6 +36,7 @@ export function entryOf(m: MoveDef): Entry {
   const out: Entry = { ...timed, held: m.held ?? _drop };
   if (m.stops?.length) out.stops = [...m.stops];
   if (m.marks?.length) out.marks = m.marks.map(r);
+  if (m.legs?.length) out.legs = m.legs.map((l) => ({ phase: l.phase, kind: l.kind, station: l.station, dur: r(l.dur) }));
   if (m.beats?.length) out.beats = m.beats.map((b) => ({ id: b.id, at: b.at }));
   return out;
 }

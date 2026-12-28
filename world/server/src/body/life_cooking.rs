@@ -310,3 +310,36 @@ fn the_engine_sometimes_cooks_a_hungry_meal_in_the_studio_instead_of_the_synthes
     st.life_tick(&free(1_000), &mut Out::default());
     assert!(!crate::cooking::studio_copy(st.life.running.as_ref().unwrap().copy));
 }
+
+#[test]
+fn every_cooking_leg_lasts_on_the_server_exactly_as_long_as_in_the_clip_at_the_real_pace_and_keeps_the_engram_at_its_station() {
+    assert_eq!(RULES.pace_permille, 1000);
+    for m in Method::ALL {
+        let a = crate::anims::get(m.move_id()).unwrap();
+        let ms = |v: f64| (v * 1000.0).round() as i64;
+        let enter: Vec<&crate::anims::Leg> = a.legs.iter().filter(|l| l.phase == "enter").collect();
+        let exit: Vec<&crate::anims::Leg> = a.legs.iter().filter(|l| l.phase == "exit").collect();
+        assert!(enter.len() > 6 && exit.len() == 3, "{m:?}");
+        assert_eq!(enter.iter().map(|l| ms(l.dur)).sum::<i64>(), crate::cooking::enter_ms(m), "{m:?} enter");
+        assert_eq!(exit.iter().map(|l| ms(l.dur)).sum::<i64>(), ms(a.exit.unwrap()), "{m:?} exit");
+        let dish = MENU.iter().find(|d| d.method == m).unwrap();
+        let mut st = stage(Rules { cook_permille: 0, ..RULES });
+        let mut out = Out::default();
+        ask(&mut st, Some(dish.id), Some(ROOM), 0, &mut out);
+        arrive(&mut st, &mut out);
+        let (start, end) = running(&st);
+        let act = st.life.running.clone().unwrap();
+        assert_eq!(st.cook_end(&act), Some(start + crate::cooking::enter_ms(m)), "{m:?} cooks at the clip's pace");
+        assert!(end - start > crate::cooking::enter_ms(m), "{m:?}");
+        let mut at = 0;
+        for l in &enter {
+            let mid = start + at + ms(l.dur) / 2;
+            if l.kind != "walk" {
+                let stand = point(crate::cooking::station(&l.station).unwrap().stand);
+                assert_eq!(st.cook_stop(&act, mid), Some(stand), "{m:?} {} at {} ms", l.kind, at);
+            }
+            at += ms(l.dur);
+        }
+        assert_eq!(at, crate::cooking::enter_ms(m));
+    }
+}
