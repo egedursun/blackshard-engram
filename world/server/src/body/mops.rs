@@ -139,6 +139,7 @@ impl Stage {
         self.mops.robots.get(n)?.legs.iter().find(|l| t >= l.start && t < l.end())
     }
 
+    #[cfg(test)]
     pub(crate) fn mops_out(&self, now: i64) -> usize {
         self.mops.robots.iter().filter(|m| m.legs.last().is_some_and(|l| l.end() > now)).count()
     }
