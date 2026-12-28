@@ -317,7 +317,7 @@ impl Stage {
         }
     }
 
-    fn mop_threat(&self, n: usize, now: i64) -> Option<(Point, i64)> {
+    fn mop_threat(&self, n: usize, now: i64) -> Option<(Vec<Point>, i64)> {
         let me = &self.mops.robots[n];
         if now < me.calm_until {
             return None;
@@ -335,7 +335,7 @@ impl Stage {
                     continue;
                 };
                 if distance(mine, a.position(t)) < near {
-                    return Some((a.position(t), w.start + w.duration));
+                    return Some((w.path.clone(), w.start + w.duration));
                 }
             }
             for (k, other) in self.mops.robots.iter().enumerate() {
@@ -343,7 +343,8 @@ impl Stage {
                     continue;
                 }
                 if distance(mine, self.mop_at(k, t)) < near {
-                    return Some((self.mop_at(k, t), t + YIELD_STEP_MS * 4));
+                    let path = self.mop_leg_at(k, t).map_or_else(|| vec![self.mop_at(k, t)], |l| l.path.clone());
+                    return Some((path, t + YIELD_STEP_MS * 4));
                 }
             }
             t += YIELD_STEP_MS;
@@ -351,44 +352,55 @@ impl Stage {
         None
     }
 
-    fn mop_aside(&self, here: Point, from: Point) -> Option<Point> {
-        let (dx, dy) = (here.x - from.x, here.y - from.y);
+    fn mop_aside(&self, here: Point, path: &[Point]) -> Option<Point> {
+        let off = |q: Point| {
+            if path.len() < 2 {
+                return path.first().map_or(f64::INFINITY, |p| distance(q, *p));
+            }
+            path.windows(2).map(|w| crate::path::to_segment(q, w[0], w[1])).fold(f64::INFINITY, f64::min)
+        };
+        let (dx, dy) = path
+            .windows(2)
+            .min_by(|a, b| crate::path::to_segment(here, a[0], a[1]).total_cmp(&crate::path::to_segment(here, b[0], b[1])))
+            .map_or((1.0, 0.0), |w| (w[1].x - w[0].x, w[1].y - w[0].y));
         let len = dx.hypot(dy).max(1e-6);
         let (ux, uy) = (dx / len, dy / len);
         let grid = &house().grid;
-        let mut best: Option<(f64, Point)> = None;
-        for d in ASIDE_MM.map(|mm| mm as f64 / 1000.0) {
-            for (sx, sy) in [(-uy, ux), (uy, -ux), (ux, uy)] {
-                let q = Point {
-                    x: here.x + sx * d,
-                    y: here.y + sy * d,
-                };
-                let door = self.rules.door_front_mm as f64 / 1000.0;
-                let clear = self.rules.stand_clear_mm as f64 / 1000.0;
-                if !grid.is_free(q)
-                    || !grid.segment_clear(here, q)
-                    || house().doors.iter().any(|(a, b)| crate::path::to_segment(q, *a, *b) < door)
-                    || house().stands.iter().any(|s| distance(q, *s) < clear)
-                {
-                    continue;
-                }
-                let score = distance(q, from);
-                if best.is_none_or(|(s, _)| score > s) {
-                    best = Some((score, q));
+        let door = self.rules.door_front_mm as f64 / 1000.0;
+        let clear = self.rules.stand_clear_mm as f64 / 1000.0;
+        let touch = BODY_MM as f64 / 2000.0 + self.rules.actor_radius_mm as f64 / 1000.0;
+        for tidy in [true, false] {
+            let mut best: Option<(f64, Point)> = None;
+            for d in ASIDE_MM.map(|mm| mm as f64 / 1000.0) {
+                for (sx, sy) in [(-uy, ux), (uy, -ux)] {
+                    let q = Point {
+                        x: here.x + sx * d,
+                        y: here.y + sy * d,
+                    };
+                    let tidy_ok = !tidy
+                        || (house().doors.iter().all(|(a, b)| crate::path::to_segment(q, *a, *b) >= door)
+                            && house().stands.iter().all(|s| distance(q, *s) >= clear));
+                    if !tidy_ok || !grid.is_free(q) || !grid.segment_clear(here, q) {
+                        continue;
+                    }
+                    let score = off(q);
+                    if score > touch && best.is_none_or(|(s, _)| score > s) {
+                        best = Some((score, q));
+                    }
                 }
             }
-            if best.is_some() {
-                break;
+            if let Some((_, q)) = best {
+                return Some(q);
             }
         }
-        best.map(|(_, q)| q)
+        None
     }
 
     fn mop_yield(&mut self, n: usize, now: i64) -> bool {
         if self.mop_skip_room(n, now) {
             return true;
         }
-        let Some((from, until)) = self.mop_threat(n, now) else { return false };
+        let Some((path, until)) = self.mop_threat(n, now) else { return false };
         let here = self.mop_at(n, now);
         let Some(k) = self.mops.robots[n].legs.iter().position(|l| now >= l.start && now < l.end()) else {
             return false;
@@ -398,7 +410,7 @@ impl Stage {
         let left = rest(&cut.path, done);
         let mut fresh = Vec::new();
         let wait_end = until.clamp(now + YIELD_STEP_MS * 4, now + YIELD_WAIT_MAX_MS);
-        match self.mop_aside(here, from) {
+        match self.mop_aside(here, &path) {
             Some(q) => {
                 let out = self.mop_leg(MopLegKind::Aside, vec![here, q], cut.room, cut.task);
                 let out_ms = out.ms;

@@ -8,7 +8,7 @@ pub const DOCK_D_MM: u64 = 460;
 pub const DOCK_OUT_MM: u64 = 380;
 pub const BODY_MM: u64 = 350;
 
-pub const CELL_MM: u64 = 250;
+pub const CELL_MM: u64 = 300;
 pub const KMEANS_ROUNDS: usize = 200;
 pub const WALL_T_MM: u64 = 160;
 pub const SPOT_STEP_MM: u64 = 100;
@@ -22,7 +22,7 @@ pub const ZONE_SLACK_MM: u64 = 8_000;
 pub const ZONE_RATIO_MAX_PERMILLE: u64 = 1_500;
 
 pub const LANE_MM: u64 = 600;
-pub const CORRIDOR_LANE_MM: u64 = 750;
+pub const CORRIDOR_LANE_MM: u64 = 900;
 pub const RUN_MIN_MM: u64 = 800;
 pub const CORRIDOR_RUN_MIN_MM: u64 = 1_500;
 pub const CHUNK_MM: u64 = 24_000;

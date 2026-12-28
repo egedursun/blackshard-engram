@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::BinaryHeap;
 use std::sync::OnceLock;
 
 use crate::layout::{house, point, Raw, Rect};
@@ -76,8 +76,28 @@ fn outer(raw: &Raw) -> Rect {
 }
 
 pub fn in_corridor(raw: &Raw, p: Point) -> bool {
-    let t = m(WALL_T_MM);
-    inside(p, outer(raw), 0.0) && room_rects(raw).iter().all(|(_, r)| !inside(p, *r, t)) && space_rects(raw).iter().all(|r| !inside(p, *r, 0.0))
+    Corridor::of(raw).holds(p)
+}
+
+struct Corridor {
+    outer: Rect,
+    rooms: Vec<Rect>,
+    spaces: Vec<Rect>,
+}
+
+impl Corridor {
+    fn of(raw: &Raw) -> Corridor {
+        Corridor {
+            outer: outer(raw),
+            rooms: room_rects(raw).into_iter().map(|(_, r)| r).collect(),
+            spaces: space_rects(raw),
+        }
+    }
+
+    fn holds(&self, p: Point) -> bool {
+        let t = m(WALL_T_MM);
+        inside(p, self.outer, 0.0) && self.rooms.iter().all(|r| !inside(p, *r, t)) && self.spaces.iter().all(|r| !inside(p, *r, 0.0))
+    }
 }
 
 fn blockers(raw: &Raw) -> Vec<Rect> {
@@ -165,19 +185,23 @@ pub struct Lattice {
     pub cols: usize,
     pub rows: usize,
     pub cells: Vec<Point>,
-    index: HashMap<(usize, usize), usize>,
+    index: Vec<u32>,
     pub ij: Vec<(usize, usize)>,
 }
 
 impl Lattice {
     pub fn corridor(raw: &Raw, grid: &Grid) -> Lattice {
-        let step = m(CELL_MM);
+        let corridor = Corridor::of(raw);
+        let per = ((m(CELL_MM) / grid.step).round() as usize).max(1);
+        let step = grid.step * per as f64;
         let o = outer(raw);
-        let (x0, y0) = (o[0] + step / 2.0, o[1] + step / 2.0);
+        let gi = ((o[0] - grid.x0) / grid.step).ceil().max(0.0) as usize;
+        let gj = ((o[1] - grid.y0) / grid.step).ceil().max(0.0) as usize;
+        let (x0, y0) = (grid.x0 + gi as f64 * grid.step, grid.y0 + gj as f64 * grid.step);
         let cols = ((o[2] - x0) / step).floor() as usize + 1;
         let rows = ((o[3] - y0) / step).floor() as usize + 1;
         let mut cells = Vec::new();
-        let mut index = HashMap::new();
+        let mut index = vec![u32::MAX; cols * rows];
         let mut ij = Vec::new();
         for j in 0..rows {
             for i in 0..cols {
@@ -185,8 +209,10 @@ impl Lattice {
                     x: x0 + i as f64 * step,
                     y: y0 + j as f64 * step,
                 };
-                if in_corridor(raw, p) && grid.is_free(p) {
-                    index.insert((i, j), cells.len());
+                let (ci, cj) = (gi + i * per, gj + j * per);
+                let free = ci < grid.cols && cj < grid.rows && grid.walkable(cj * grid.cols + ci);
+                if free && corridor.holds(p) {
+                    index[j * cols + i] = cells.len() as u32;
                     cells.push(p);
                     ij.push((i, j));
                 }
@@ -204,11 +230,45 @@ impl Lattice {
         }
     }
 
+    pub fn across(&self) -> Vec<bool> {
+        let mut h = vec![0usize; self.cells.len()];
+        let mut v = vec![0usize; self.cells.len()];
+        for j in 0..self.rows {
+            let mut run: Vec<usize> = Vec::new();
+            for i in 0..=self.cols {
+                if let Some(c) = self.at(i as i64, j as i64) {
+                    run.push(c);
+                } else {
+                    let n = run.len();
+                    for c in run.drain(..) {
+                        h[c] = n;
+                    }
+                }
+            }
+        }
+        for i in 0..self.cols {
+            let mut run: Vec<usize> = Vec::new();
+            for j in 0..=self.rows {
+                if let Some(c) = self.at(i as i64, j as i64) {
+                    run.push(c);
+                } else {
+                    let n = run.len();
+                    for c in run.drain(..) {
+                        v[c] = n;
+                    }
+                }
+            }
+        }
+        h.iter().zip(v.iter()).map(|(a, b)| a >= b).collect()
+    }
+
     pub fn at(&self, i: i64, j: i64) -> Option<usize> {
-        if i < 0 || j < 0 {
+        if i < 0 || j < 0 || i as usize >= self.cols || j as usize >= self.rows {
             return None;
         }
-        self.index.get(&(i as usize, j as usize)).copied()
+        Some(self.index[j as usize * self.cols + i as usize])
+            .filter(|c| *c != u32::MAX)
+            .map(|c| c as usize)
     }
 
     pub fn nearest(&self, p: Point) -> Option<usize> {
@@ -630,21 +690,26 @@ fn tour(mut runs: Vec<(Point, Point)>, from: Point, grid: &Grid) -> Vec<(Point, 
 fn stand_clear(raw: &Raw) -> impl Fn(Point) -> bool {
     let stands = stands(raw);
     let clear = m(RULES.stand_clear_mm);
-    move |p: Point| stands.iter().all(|s| distance(p, *s) >= clear)
+    move |p: Point| {
+        stands
+            .iter()
+            .all(|s| (p.x - s.x).abs() >= clear || (p.y - s.y).abs() >= clear || distance(p, *s) >= clear)
+    }
 }
 
-fn joins(grid: &Grid, raw: &Raw, a: Point, b: Point) -> bool {
+fn joins(grid: &Grid, stands: &[Point], a: Point, b: Point) -> bool {
     let clear = m(RULES.stand_clear_mm);
-    grid.segment_clear(a, b) && stands(raw).iter().all(|s| to_segment(*s, a, b) >= clear)
+    stands.iter().all(|s| to_segment(*s, a, b) >= clear) && grid.segment_clear(a, b)
 }
 
 fn chunked(runs: &[(Point, Point)], grid: &Grid, raw: &Raw) -> Vec<Vec<Point>> {
+    let stands = stands(raw);
     let limit = m(CHUNK_MM);
     let mut chunks: Vec<Vec<Point>> = Vec::new();
     let mut path: Vec<Point> = Vec::new();
     let mut length = 0.0;
     for (a, b) in runs {
-        let joined = path.last().is_some_and(|end| joins(grid, raw, *end, *a));
+        let joined = path.last().is_some_and(|end| joins(grid, &stands, *end, *a));
         if !path.is_empty() && (!joined || length >= limit) {
             chunks.push(std::mem::take(&mut path));
             length = 0.0;
@@ -731,19 +796,7 @@ pub fn scan_spot(raw: &Raw, grid: &Grid, room: &str) -> Option<Point> {
 
 fn corridor_area(raw: &Raw, lattice: &Lattice, owner: &[Option<usize>], zone: usize, grid: &Grid, from: Point) -> Area {
     let step = lattice.step;
-    let run_of = |n: usize, di: i64, dj: i64| {
-        let (i, j) = (lattice.ij[n].0 as i64, lattice.ij[n].1 as i64);
-        let mut count = 1;
-        for sign in [-1i64, 1] {
-            let mut k = 1;
-            while lattice.at(i + sign * di * k, j + sign * dj * k).is_some() {
-                count += 1;
-                k += 1;
-            }
-        }
-        count
-    };
-    let across: Vec<bool> = (0..lattice.cells.len()).map(|n| run_of(n, 1, 0) >= run_of(n, 0, 1)).collect();
+    let across = lattice.across();
     let every = ((m(CORRIDOR_LANE_MM) / step).round() as usize).max(1);
     let min = m(CORRIDOR_RUN_MIN_MM);
     let clear = stand_clear(raw);
@@ -1151,22 +1204,6 @@ mod zones {
                     assert!(stands.iter().all(|t| distance(s, *t) >= m(STAND_CLEAR_MM)));
                 }
             }
-        }
-    }
-
-    #[test]
-    fn report() {
-        for z in &plan().zones {
-            println!(
-                "{} {:?} rooms {:?} floor {:.0} corridor {:.0} tasks {} chunks {:?}",
-                z.dock.id,
-                z.dock.pose,
-                z.rooms,
-                z.floor_m2(),
-                z.corridor_m2,
-                z.tasks().len(),
-                z.areas.iter().map(|a| (a.chunks.len(), a.scan.is_some())).collect::<Vec<_>>()
-            );
         }
     }
 }
