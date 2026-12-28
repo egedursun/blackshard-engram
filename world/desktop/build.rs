@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "screen_language",
     "screen_autostart",
     "screen_blackshard_front",
+    "screen_audio",
 ];
 
 fn main() {

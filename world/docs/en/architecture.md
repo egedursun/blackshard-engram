@@ -139,6 +139,7 @@ world/desktop/src/
 ├── screen.rs      Serving the bundled screen, the sound effects and the music with a fixed CSP
 ├── bridge.rs      Commands the screen may call: keys, notifications, admin token, language
 ├── devices.rs     Hears macOS output device changes, wake and unlock, and tells the screen to rebuild its sound
+├── stuck.rs       Notices WebKit's audio output stuck while the page makes sound, and recovers it step by step
 ├── menu.rs        The tray and app menus
 ├── updater.rs     Update checks and installs
 ├── launch.rs      Start at login

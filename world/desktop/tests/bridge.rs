@@ -394,3 +394,19 @@ fn the_screen_can_open_only_web_and_mail_links_through_the_desktop() {
     assert!(bridge::openable("mailto:a@example.com").is_some());
     assert!(call(&rig, "https://example.com/", "screen_open_link", json!({ "url": "https://example.com/" })).is_err());
 }
+
+#[test]
+fn the_screen_tells_the_shell_whether_it_is_producing_sound() {
+    use engram_world_desktop::stuck::AudioWatch;
+    let rig = rig();
+    let page = rig.server.as_str();
+    let handle = rig.app.handle().clone();
+    assert!(shell::watch_stuck(&handle));
+    assert!(!shell::watch_stuck(&handle));
+    assert_eq!(call(&rig, page, "screen_audio", json!({ "audible": true })), Ok(Value::Null));
+    assert!(handle.state::<AudioWatch>().audible(std::time::Instant::now()));
+    assert_eq!(call(&rig, page, "screen_audio", json!({ "audible": false })), Ok(Value::Null));
+    assert!(!handle.state::<AudioWatch>().audible(std::time::Instant::now()));
+    assert!(call(&rig, "https://example.com/", "screen_audio", json!({ "audible": true })).is_err());
+    assert!(!handle.state::<AudioWatch>().audible(std::time::Instant::now()));
+}

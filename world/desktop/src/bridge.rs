@@ -31,6 +31,7 @@ pub const COMMANDS: &[&str] = &[
     "screen_language",
     "screen_autostart",
     "screen_blackshard_front",
+    "screen_audio",
 ];
 pub const CAPABILITY: &str = "screen";
 pub use engram_world_server::rules::{ADMIN_FILE, ADMIN_HEADER};
@@ -535,6 +536,13 @@ fn screen_autostart<R: Runtime>(app: AppHandle<R>, bridge: State<'_, Bridge>, re
 }
 
 #[tauri::command]
+fn screen_audio<R: Runtime>(app: AppHandle<R>, audible: bool) {
+    if let Some(watch) = app.try_state::<crate::stuck::AudioWatch>() {
+        watch.hear(audible, std::time::Instant::now());
+    }
+}
+
+#[tauri::command]
 fn screen_blackshard_front<R: Runtime>(app: AppHandle<R>, connection: i64) -> bool {
     let base = app
         .try_state::<crate::server::Running>()
@@ -563,7 +571,8 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         screen_open_link,
         screen_language,
         screen_autostart,
-        screen_blackshard_front
+        screen_blackshard_front,
+        screen_audio
     ]
 }
 

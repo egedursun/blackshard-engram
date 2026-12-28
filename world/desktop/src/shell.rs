@@ -155,6 +155,7 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
     watch_unlock(app);
     watch_wake(app);
     watch_devices(app);
+    watch_stuck(app);
     #[cfg(target_os = "macos")]
     if let Ok(bar) = menu::app(app, lang) {
         let _ = app.set_menu(bar);
@@ -1131,6 +1132,103 @@ pub fn stop<R: Runtime>(app: &AppHandle<R>) {
         running.stop();
     }
     unwatch_devices(app);
+}
+
+pub fn watch_stuck<R: Runtime>(app: &AppHandle<R>) -> bool {
+    if !app.manage(crate::stuck::AudioWatch::default()) {
+        return false;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut every = tokio::time::interval(crate::stuck::STUCK_EVERY);
+        loop {
+            every.tick().await;
+            if !stuck_tick(&app) {
+                break;
+            }
+        }
+    });
+    true
+}
+
+pub fn stuck_tick<R: Runtime>(app: &AppHandle<R>) -> bool {
+    if app.try_state::<crate::stuck::AudioWatch>().is_none() {
+        return false;
+    }
+    let Some(window) = app.get_webview_window(MAIN) else { return true };
+    if !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
+        return true;
+    }
+    let handle = app.clone();
+    let view = window.clone();
+    let _ = window.with_webview(move |webview| {
+        let ptr = webview_ptr(&webview);
+        let pids = crate::stuck::pids(ptr);
+        let Some(watch) = handle.try_state::<crate::stuck::AudioWatch>() else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let audible = watch.audible(now);
+        let running = crate::stuck::output_of(pids);
+        let verdict = watch.observe(audible, running);
+        stuck_act(&handle, &view, ptr, pids[0], verdict);
+    });
+    true
+}
+
+#[cfg(target_os = "macos")]
+fn webview_ptr(webview: &tauri::webview::PlatformWebview) -> *mut std::ffi::c_void {
+    webview.inner()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn webview_ptr(_webview: &tauri::webview::PlatformWebview) -> *mut std::ffi::c_void {
+    std::ptr::null_mut()
+}
+
+pub fn stuck_act<R: Runtime>(
+    app: &AppHandle<R>,
+    window: &WebviewWindow<R>,
+    webview: *mut std::ffi::c_void,
+    gpu: i32,
+    verdict: crate::stuck::Verdict,
+) -> Option<&'static str> {
+    use crate::stuck::{Step, Verdict};
+    match verdict {
+        Verdict::Stuck(step) => {
+            log_line(app, logs::line_with("audio_stuck", &[("step", step.word().into()), ("gpu", gpu.into())]));
+            if let Some(watch) = app.try_state::<crate::stuck::AudioWatch>() {
+                watch.hear(false, std::time::Instant::now());
+            }
+            match step {
+                Step::Resume => {
+                    crate::stuck::nudge(webview);
+                    let _ = window.eval(crate::devices::device_script(crate::devices::current(), crate::devices::Reason::Shell));
+                }
+                Step::Reload => {
+                    let _ = window.reload();
+                }
+                Step::Gpu => {
+                    crate::stuck::end_gpu(gpu);
+                    let later = window.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(crate::stuck::RELOAD_AFTER_GPU);
+                        let _ = later.reload();
+                    });
+                }
+            }
+            Some(step.word())
+        }
+        Verdict::Recovered(step) => {
+            log_line(app, logs::line_with("audio_recovered", &[("step", step.word().into())]));
+            Some(step.word())
+        }
+        Verdict::GaveUp => {
+            log_line(app, logs::line_with("audio_recovery_failed", &[]));
+            Some("gave_up")
+        }
+        Verdict::Fine | Verdict::Waiting => None,
+    }
 }
 
 pub struct DeviceWatch(std::sync::Mutex<Option<crate::devices::Devices>>);

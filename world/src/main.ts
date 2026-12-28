@@ -75,7 +75,8 @@ import { spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
 import { worldAudio } from "./audio/engine";
-import { postReport, reportAudio } from "./audio/report";
+import { postReport, reportAudio, tellShell } from "./audio/report";
+import { desktopBridge } from "./panel/desktop";
 import { roomOf } from "./audio/rooms";
 import { VOICE } from "./audio/rules";
 
@@ -559,6 +560,8 @@ const deltas: number[] = [];
 const audio = worldAudio();
 audio.useRooms(roomOf);
 if (live) reportAudio(audio, postReport());
+const shellInvoke = desktopBridge(window);
+if (live && shellInvoke) tellShell(audio, shellInvoke);
 let music: import("./music/start").Music | null = null;
 let sfx: import("./sfx/start").Sfx | null = null;
 if (live && opts.frozenAt === null) {

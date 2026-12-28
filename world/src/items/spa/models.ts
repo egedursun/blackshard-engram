@@ -239,13 +239,16 @@ export function saunaModel(s: Size): THREE.Group {
   slab(g, -bx + w, CABIN.h - B0.top, -bz + w + B0.d + 0.02, -bx + w + B0.d + 0.02, CABIN.h - 0.012, bz - CABIN.frame - 0.012, P.cedarDeep(), "sauna.cornice");
   const board = P.cedarLight();
   for (let x = -bx + w + 0.05; x < bx - CABIN.frame - 0.09; x += 0.11) slab(g, x, 0.002, -bz + w + 0.02, x + 0.08, 0.025, bz - CABIN.frame - 0.005, P.cedarDeep(), "sauna.floor");
+  const face = -bz + w + B0.d;
+  const side = -bx + w + B0.d;
   const tier = (t: typeof SAUNA.upper, name: string) => {
     const [x0, x1] = t.x;
+    const xs = Math.max(x0, side);
     const [z0, z1] = t.z;
     const n = 4;
     const sw = (z1 - z0) / n;
-    for (let k = 0; k < n; k++) slab(g, x0, t.top - 0.04, z0 + k * sw + 0.008, x1, t.top, z0 + (k + 1) * sw - 0.008, k % 2 ? board : tone(k + 3), `${name}.slat`);
-    slab(g, x0, t.top - 0.12, z1 - 0.03, x1, t.top - 0.04, z1, P.cedar(), `${name}.skirt`);
+    for (let k = 0; k < n; k++) slab(g, xs, t.top - 0.04, z0 + k * sw + 0.008, x1, t.top, z0 + (k + 1) * sw - 0.008, k % 2 ? board : tone(k + 3), `${name}.slat`);
+    slab(g, xs, t.top - 0.12, z1 - 0.03, x1, t.top - 0.04, z1, P.cedar(), `${name}.skirt`);
     for (const x of [x0 + 0.06, (x0 + x1) / 2, x1 - 0.06]) slab(g, x - 0.03, 0.02, z0 + 0.04, x + 0.03, t.top - 0.04, z1 - 0.04, P.cedarDeep(), `${name}.post`);
     const base = t === SAUNA.upper ? SAUNA.lower.top : 0.026;
     let r = 0;
@@ -254,7 +257,7 @@ export function saunaModel(s: Size): THREE.Group {
   };
   tier(SAUNA.upper, "sauna.upper");
   tier(SAUNA.lower, "sauna.lower");
-  for (const y of [1.18, 1.4]) slab(g, SAUNA.upper.x[0], y, -bz + w, SAUNA.upper.x[1], y + 0.09, -bz + w + 0.04, board, "sauna.backrest");
+  for (const y of [1.18, 1.4]) slab(g, Math.max(SAUNA.upper.x[0], side), y, face, SAUNA.upper.x[1], y + 0.09, -bz + w + 0.04, board, "sauna.backrest");
   const [sx0, sx1] = SAUNA.stove.x;
   const [sz0, sz1] = SAUNA.stove.z;
   const sh = SAUNA.stove.h;
@@ -287,13 +290,13 @@ export function saunaModel(s: Size): THREE.Group {
   g.add(ladle);
   put(ladle, G.box(0.03, 0.03, 0.46), P.cedarDeep(), [0, 0.16, 0.12], { name: "sauna.ladle", rot: [-0.75, 0, 0] });
   put(ladle, G.box(0.08, 0.05, 0.08), P.cedarLight(), [0, 0.0, -0.07], { name: "sauna.ladle" });
-  slab(g, -1.0, 1.62, -bz + w, -0.76, 1.86, -bz + w + 0.03, P.cedarDeep(), "sauna.gauge");
+  slab(g, -1.0, 1.62, face, -0.76, 1.86, -bz + w + 0.03, P.cedarDeep(), "sauna.gauge");
   slab(g, -0.97, 1.65, -bz + w + 0.03, -0.79, 1.83, -bz + w + 0.036, P.travertine(), "sauna.gauge.face");
   slab(g, -0.885, 1.72, -bz + w + 0.036, -0.875, 1.81, -bz + w + 0.04, P.ember(), "sauna.gauge.needle");
-  slab(g, -1.3, 1.62, -bz + w, -1.06, 1.86, -bz + w + 0.03, P.cedarDeep(), "sauna.gauge");
+  slab(g, -1.3, 1.62, face, -1.06, 1.86, -bz + w + 0.03, P.cedarDeep(), "sauna.gauge");
   slab(g, -1.27, 1.65, -bz + w + 0.03, -1.09, 1.83, -bz + w + 0.036, P.travertine(), "sauna.gauge.face");
   slab(g, -1.18, 1.7, -bz + w + 0.036, -1.12, 1.71, -bz + w + 0.04, P.slateDeep(), "sauna.gauge.needle");
-  slab(g, -0.6, 1.62, -bz + w, -0.5, 1.86, -bz + w + 0.05, P.brass(), "sauna.timer");
+  slab(g, -0.6, 1.62, face, -0.5, 1.86, -bz + w + 0.05, P.brass(), "sauna.timer");
   slab(g, -0.585, 1.66, -bz + w + 0.05, -0.515, 1.82, -bz + w + 0.056, mat(T.oil, { rough: 0.4 }), "sauna.timer.sand");
   return g;
 }
@@ -316,7 +319,7 @@ export function changingModel(s: Size): THREE.Group {
   for (const x of CHANGING.hooks) {
     slab(g, x - 0.015, 1.62, -bz + w, x + 0.015, 1.66, -bz + w + 0.07, P.brass(), "changing.hook");
   }
-  slab(g, CHANGING.hooks[0] - 0.13, 1.08, -bz + w + 0.03, CHANGING.hooks[0] + 0.13, 1.64, -bz + w + 0.07, P.towel(T.towelSea), "changing.towel");
+  slab(g, CHANGING.hooks[0] - 0.13, 1.08, -bz + w + 0.03, CHANGING.hooks[0] + 0.13, 1.64, -bz + w + 0.068, P.towel(T.towelSea), "changing.towel");
   const sh = CHANGING.shelf;
   slab(g, -bx + w, sh.y - 0.03, -bz + w + 0.05, -bx + w + 0.26, sh.y, -bz + w + 0.47, P.cedarLight(), "changing.shelf");
   for (let k = 0; k < 3; k++) slab(g, -bx + w + 0.03, sh.y + k * 0.055, -bz + w + 0.09, -bx + w + 0.23, sh.y + (k + 1) * 0.055 - 0.005, -bz + w + 0.43, P.towel(k === 1 ? T.towelSand : T.towel), "changing.towels", true);
