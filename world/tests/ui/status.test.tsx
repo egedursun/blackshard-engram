@@ -21,7 +21,7 @@ const needs = [
 
 const agent = (animation: string | null) => ({ actor: "agent", robot: false, job_id: null, at: { x: 0, y: 0 }, walking: null, animation: animation ? { actor: "agent", animation, item: null, start: 0, first_cycle_ms: 1 } : null, title: null });
 
-const NATURAL_WORDS = new Set(["film"]);
+const NATURAL_WORDS = new Set(["film", "sauna"]);
 
 function naturalIn(id: string, phrase: string): boolean {
   return NATURAL_WORDS.has(id) && /^[a-z]+$/.test(id) && new RegExp(`(^|\\P{L})${id}(\\P{L}|$)`, "u").test(phrase) && phrase.trim().split(/\s+/).length >= 3;
@@ -47,6 +47,8 @@ describe("the status card above the world", () => {
     expect(naturalIn("film", "Sinemada film izliyor")).toBe(true);
     expect(naturalIn("film", "film")).toBe(false);
     expect(naturalIn("film", "Sinemada filmi izliyor")).toBe(false);
+    expect(naturalIn("sauna", "Spa merkezinde sauna keyfi yapıyor")).toBe(true);
+    expect(naturalIn("sauna", "Spa merkezinde saunada")).toBe(false);
     expect(naturalIn("series", "Watching a series in the cinema")).toBe(false);
   });
 

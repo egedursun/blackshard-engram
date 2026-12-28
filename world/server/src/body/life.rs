@@ -836,7 +836,7 @@ impl Stage {
 
     fn beat_play(&mut self, id: &'static str, seat: Option<&'static Item>, at: i64, out: &mut Out) {
         self.play_at(AGENT, id, None, None, seat, at, out);
-        self.life.settle_at = Some(at + self.scaled(anims::timing(id).first_ms));
+        self.life.settle_at = Some(at + self.scaled(self.timing(id).first_ms));
         self.life.moved_at = at;
     }
 
@@ -845,7 +845,7 @@ impl Stage {
     }
 
     fn fits(&self, id: &str, now: i64) -> bool {
-        now + self.scaled(anims::whole_ms(id)) <= self.spot_due()
+        now + self.scaled(self.timing(id).first_ms + self.timing(id).exit_ms) <= self.spot_due()
     }
 
     fn reach(&self, here: Point) -> f64 {
@@ -1083,12 +1083,10 @@ impl Stage {
     }
 
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
-        let exit = anims::timing(&life::act_anim(act.kind.name, act.variant, act.copy)).exit_ms;
-        if cut && !crate::cinema::is_watch(act.kind.name) {
-            self.scaled(anims::cut_ms(
-                &life::act_anim(act.kind.name, act.variant, act.copy),
-                self.rules.exit_cut_ms as i64,
-            ))
+        let anim = life::act_anim(act.kind.name, act.variant, act.copy);
+        let exit = self.timing(&anim).exit_ms;
+        if cut && !crate::cinema::is_watch(act.kind.name) && !anims::walks_out(&anim) {
+            self.scaled(anims::cut_ms(&anim, self.rules.exit_cut_ms as i64))
         } else {
             self.scaled(exit)
         }
@@ -1453,7 +1451,7 @@ impl Stage {
             .or_else(|| act.watch.as_ref().and_then(crate::cinema::screen_show));
         let shown = act.show.clone().or(screen);
         let anim = life::act_anim(act.kind.name, act.variant, act.copy);
-        let timing = anims::timing(&anim);
+        let timing = self.timing(&anim);
         let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
         let dress = act.wear.as_deref().map(crate::wardrobe::view_of);
@@ -1494,6 +1492,7 @@ impl Stage {
                 }));
             }
         }
+        let walk_speed = self.walk_speed(&anim);
         out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
             actor: AGENT.to_string(),
             animation: anim,
@@ -1507,6 +1506,7 @@ impl Stage {
             board,
             dress,
             track: track.map(str::to_string),
+            walk_speed,
         })));
         if robot_side(&act) {
             if let Some(copy) = act.copy {

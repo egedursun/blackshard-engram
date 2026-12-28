@@ -62,6 +62,16 @@ pub struct Anim {
     pub exit: Option<f64>,
     #[serde(default)]
     pub beats: Vec<Beat>,
+    #[serde(default, rename = "walkOut")]
+    pub walk_out: bool,
+    #[serde(default)]
+    pub walks: Option<Walks>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Walks {
+    pub enter: Vec<(f64, f64)>,
+    pub exit: Vec<(f64, f64)>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -125,6 +135,32 @@ pub fn general(id: &str) -> bool {
 
 pub fn seat_of(id: &str) -> Option<&'static str> {
     get(id).filter(|a| a.group == "general").and_then(|a| a.item.as_deref())
+}
+
+pub fn paced(id: &str) -> bool {
+    get(id).is_some_and(|a| a.walks.is_some())
+}
+
+pub fn timing_at(id: &str, speed_mms: u64) -> Timing {
+    let t = timing(id);
+    let Some(w) = get(id).and_then(|a| a.walks.as_ref()) else { return t };
+    let base = crate::rules::RULES.walk_speed_mms as f64;
+    let extra = |legs: &[(f64, f64)]| -> i64 {
+        legs.iter()
+            .map(|&(metres, slow)| {
+                let at = |speed: f64| crate::rules::stride_ms(metres, (speed / slow).round() as u64);
+                at(speed_mms as f64) - at(base)
+            })
+            .sum()
+    };
+    Timing {
+        first_ms: t.first_ms + extra(&w.enter),
+        exit_ms: t.exit_ms + extra(&w.exit),
+    }
+}
+
+pub fn walks_out(id: &str) -> bool {
+    get(id).is_some_and(|a| a.walk_out)
 }
 
 pub fn cut_ms(id: &str, max_ms: i64) -> i64 {

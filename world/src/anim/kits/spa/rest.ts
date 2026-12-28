@@ -97,12 +97,12 @@ export const poolside: MoveDef = {
 };
 
 function prone(s: Spot, t: number, press: number): Frame {
-  const p = pt(s, 0.1, 0);
+  const p = pt(s, TABLE.body, 0);
   const body = emptyPose();
   const top = TABLE.top;
   body.joints.hips = [Math.PI / 2, 0, 0];
-  body.joints.neck = [0.05, 0.62, 0];
-  body.joints.head = [0.05, 0.5, 0];
+  body.joints.neck = [0.18, 0, 0];
+  body.joints.head = [0.12, 0, 0];
   const breath = Math.sin((t / 5.2) * Math.PI * 2);
   body.hips = [0, top + 0.12 - 0.95 + 0.004 * breath - 0.008 * press, 0];
   const f = frame(p.x, p.y, dirOf(s, WEST), body);
@@ -198,16 +198,16 @@ export const massage: MoveDef = {
   facing: "free",
   walkOut: true,
   exitBlend: 0.12,
-  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR]|body\..+)$/, part: /^table\.(pad|welt|sheet|bolster|frame)$/ }],
+  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR]|body\..+)$/, part: /^table\.(pad|welt|sheet|cradle|cradle\.base|frame)$/ }],
   frame: massageFrame,
 };
 
 
 export function kneadAt(t: number): { x: number; press: number } {
   const x = keyed(t, [
-    [0, -0.3],
-    [5, 0.05],
-    [10, -0.3],
+    [0, TABLE.body - 0.3],
+    [5, TABLE.body - 0.1],
+    [10, TABLE.body - 0.3],
   ]);
   return { x, press: pressOf(t) };
 }
@@ -271,15 +271,15 @@ export const massageRobot: MoveDef = {
 };
 
 function chairSeat(s: Spot): Seat {
-  const p = pt(s, 0, 0.1);
+  const p = pt(s, 0, CHAIR.pivot + CHAIR.sit);
   return { x: p.x, y: p.y, heading: dirOf(s, SOUTH), height: CHAIR.seat };
 }
 
 function inChair(s: Spot, t: number, sway: number): Frame {
   const f = seated(chairSeat(s), t);
-  nudge(f.body, "hips", -0.48);
-  nudge(f.body, "neck", 0.22);
-  nudge(f.body, "head", 0.1);
+  nudge(f.body, "hips", -CHAIR.back.tilt);
+  nudge(f.body, "neck", 0.06);
+  nudge(f.body, "head", 0.02);
   nudge(f.body, "spine", 0.02 * sway);
   nudge(f.body, "chest", 0.015 * sway, 0.02 * sway);
   for (const [side, k] of [
@@ -340,6 +340,6 @@ export const massageChair: MoveDef = {
   facing: "free",
   walkOut: true,
   exitBlend: 0.12,
-  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR])$/, part: /^chair\./ }],
+  allow: [{ body: /^(hips|spine|chest|neck|head|thigh\.[LR]|shin\.[LR]|foot\.[LR]|upperArm\.[LR]|forearm\.[LR]|hand\.[LR]|body\.hair\..+)$/, part: /^chair\./ }],
   frame: chairFrame,
 };

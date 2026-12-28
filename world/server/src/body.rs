@@ -217,6 +217,7 @@ pub fn asleep_agent(now: i64) -> ActorView {
             board: None,
             dress: None,
             track: None,
+            walk_speed: None,
         }),
         title: None,
     }
@@ -408,6 +409,14 @@ impl Stage {
         self.clock.map_or(now, |clock| now.max(clock()))
     }
 
+    pub(crate) fn timing(&self, id: &str) -> anims::Timing {
+        anims::timing_at(id, self.settings.speed_mms)
+    }
+
+    pub(crate) fn walk_speed(&self, id: &str) -> Option<f64> {
+        anims::paced(id).then(|| self.settings.speed_mms as f64 / 1000.0)
+    }
+
     fn scaled(&self, ms: i64) -> i64 {
         ms * self.rules.pace_permille as i64 / 1000
     }
@@ -473,6 +482,7 @@ impl Stage {
             board: p.board.clone(),
             dress: p.dress.clone(),
             track: p.track.map(str::to_string),
+            walk_speed: self.walk_speed(&p.id),
         }
     }
 
@@ -482,7 +492,7 @@ impl Stage {
             animation: id.to_string(),
             item,
             start: now,
-            first_cycle_ms: self.scaled(anims::timing(id).first_ms),
+            first_cycle_ms: self.scaled(self.timing(id).first_ms),
             people: None,
             lit: None,
             tv: None,
@@ -490,6 +500,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            walk_speed: None,
         };
         let Some(a) = self.actors.get_mut(aid) else { return };
         a.approval = call.map(str::to_string);
@@ -515,7 +526,7 @@ impl Stage {
         if self.waking(aid, now) {
             self.cut(aid, now, out);
         }
-        let timing = anims::timing(id);
+        let timing = self.timing(id);
         let tool = anims::get(id).is_some_and(|a| a.group == "tool");
         let first = self.scaled(timing.first_ms);
         let cap = self.rules.exit_cut_ms as i64;
@@ -526,7 +537,7 @@ impl Stage {
             .and_then(|a| a.playing.as_ref())
             .filter(|p| p.id != IDLE && !(p.id == crate::life::CRYO_IN && id == crate::life::CRYO_OUT))
             .map_or(0, |p| {
-                let exit = self.scaled(anims::timing(&p.id).exit_ms);
+                let exit = self.scaled(self.timing(&p.id).exit_ms);
                 if p.told {
                     (p.first_end + exit - now).max(0)
                 } else {
@@ -613,7 +624,7 @@ impl Stage {
                 if cut && !crate::cinema::walks_out(&p.id) {
                     self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64))
                 } else {
-                    self.scaled(anims::timing(&p.id).exit_ms)
+                    self.scaled(self.timing(&p.id).exit_ms)
                 }
             })
             .unwrap_or(0);
@@ -658,7 +669,7 @@ impl Stage {
 
     fn exit_hold(&self, a: &Actor, now: i64) -> i64 {
         match &a.playing {
-            Some(p) if p.id == crate::life::CRYO_OUT && p.told => (p.first_end + self.scaled(anims::timing(&p.id).exit_ms) - now).max(0),
+            Some(p) if p.id == crate::life::CRYO_OUT && p.told => (p.first_end + self.scaled(self.timing(&p.id).exit_ms) - now).max(0),
             Some(p) if p.id == DENIED => {
                 (p.start + self.scaled(anims::SHRUG_MS) - now).max(0) + self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64))
             }

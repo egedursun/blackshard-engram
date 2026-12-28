@@ -61,7 +61,7 @@ export const POOL = {
   lane: { z: 0.3, w: 0.22 },
   steps: { x: [2.1, 3.3] as [number, number], run: 0.3, rise: 0.29, n: 4 },
   leds: { every: 1.65, w: 0.5, h: 0.12, y: -0.62 },
-  rail: { inset: 0.07, back: 0.16, over: 0.2, h: 0.88, t: 0.045, foot: 0.09 },
+  rail: { inset: 0.07, back: 0.16, over: 0.66, h: 0.88, t: 0.045, foot: 0.09 },
 };
 
 export const TUB = {
@@ -91,6 +91,7 @@ export const SAUNA = {
   lower: { z: [-0.62, -0.17] as [number, number], top: 0.46, x: [-1.52, 0.6] as [number, number] },
   stove: { x: [0.78, 1.3] as [number, number], z: [-1.15, -0.62] as [number, number], h: 0.72, stones: 0.2 },
   bucket: { x: 0.44, z: -0.73, s: 0.2, h: 0.18 },
+  board: { w: 0.12, gap: 0.006, d: 0.012, foot: 0.03, top: 0.12, riser: 0.1, set: 0.05 },
   seat: { x: 0.12, z: -0.86 },
 };
 
@@ -106,9 +107,9 @@ export const STEAM = {
 
 export const LOUNGER = { item: "pool_lounger", seat: 0.36, frame: 0.05, back: { len: 0.72, tilt: 0.62 }, pad: 0.06 };
 
-export const TABLE = { item: "massage_table", top: 0.74, pad: 0.08, leg: 0.07 };
+export const TABLE = { item: "massage_table", top: 0.74, pad: 0.08, leg: 0.07, cradle: { end: 0.03, len: 0.3, w: 0.3, h: 0.05, hole: 0.1 }, body: -0.2 };
 
-export const CHAIR = { item: "massage_chair", seat: 0.48, back: { tilt: 0.5, len: 0.72 }, rest: 0.2, foot: 0.35, pivot: -0.2, front: 0.3 };
+export const CHAIR = { item: "massage_chair", sit: 0.2, seat: 0.48, back: { tilt: 0.5, len: 0.72 }, rest: 0.2, foot: 0.35, pivot: -0.2, front: 0.3 };
 
 export const STEAM_FX = { rise: 0.45, life: 4.2, grow: 1.3, size: 0.28, top: 2.05, low: 0.35 };
 

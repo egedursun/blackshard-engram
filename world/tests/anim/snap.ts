@@ -58,7 +58,7 @@ export function snapSampler(): { push(f: ActorFrame, t: number): void; reset(): 
         if ((f.phase === "loop" && prev.f.phase === "loop") || (f.phase === "walking" && prev.f.phase === "walking"))
           s.forEach((p, k) => {
             const q = prev!.s[k];
-            if (p.y > SNAP.contact || q.y > SNAP.contact) return;
+            if (Math.abs(p.y) > SNAP.contact || Math.abs(q.y) > SNAP.contact) return;
             const foot = k < POINTS.length ? "L" : "R";
             if (SLIDES[f.move ?? ""] && (f.frame.feet[foot]?.slide || prev!.f.frame.feet[foot]?.slide)) return;
             const d = Math.hypot(p.x - q.x, p.z - q.z);

@@ -3,11 +3,12 @@ import { POOL } from "../../../items/spa/dims";
 import { treadTop } from "../../../items/spa/models";
 import type { Point } from "../../../layout";
 import { emptyPose } from "../../../character/pose";
-import { frame, toWorld, type Frame } from "../../frame";
+import { frame, toRoot, toWorld, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
-import { spotOf } from "../kit";
+import { spotOf, WALK } from "../kit";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
-import { chain, dirOf, EAST, ease, keyed, keyed3, NORTH, pt, total, upright, walkLegs, WEST } from "./common";
+import { dirOf, EAST, ease, keyed, keyed3, NORTH, pt, upright, WEST } from "./common";
+import { backLegs, legsTotal, pathLegs, runLegs, slowed, strideSeconds, walksOf, whereAt, type Gait, type Leg, type Node, type Pace, type Span, type Walks } from "./route";
 
 const hz = () => 4.2 / 2 - POOL.inset;
 
@@ -29,7 +30,6 @@ export const SWIM = {
   head: 0.07,
   bob: 0.05,
   reach: 0.49,
-  exit: 23.6,
 };
 
 export const SWIM_LOOP = 2 * (SWIM.strokes * SWIM.stroke + SWIM.turn);
@@ -40,9 +40,7 @@ export function strokeAdvance(ph: number): number {
   return ph - a * (Math.sin(2 * Math.PI * (ph - 0.32)) - Math.sin(-2 * Math.PI * 0.32));
 }
 
-type Stop = { p: Point; y: number; h: number };
-
-export const WADE = { from: -0.95, full: -1.3, y: 0.16, ahead: 0.32, side: 0.26, scull: 0.05 };
+export const WADE = { from: -0.85, full: -1.4, y: 0.16, ahead: 0.38, side: 0.32, scull: 0.05 };
 
 export function wade(f: Frame, t: number): Frame {
   const y = f.rootY ?? 0;
@@ -59,24 +57,79 @@ export function wade(f: Frame, t: number): Frame {
   return f;
 }
 
-function treadZ(k: number): number {
+export function treadZ(k: number): number {
   return -hz() + POOL.steps.run * (k + 0.5);
 }
 
-function entryPoints(s: Spot): Stop[] {
-  const out: Stop[] = [{ p: s.stand, y: 0, h: s.look }];
-  out.push({ p: pt(s, SWIM.stair, SWIM.coping), y: POOL.coping, h: dirOf(s, 0) });
-  for (let k = 0; k < POOL.steps.n; k++) out.push({ p: pt(s, SWIM.stair, treadZ(k)), y: treadTop(k), h: dirOf(s, 0) });
-  out.push({ p: pt(s, SWIM.floor[0][0], SWIM.floor[0][1]), y: POOL.floor, h: dirOf(s, 0) });
-  out.push({ p: pt(s, SWIM.floor[1][0], SWIM.floor[1][1]), y: POOL.floor, h: dirOf(s, WEST) });
-  return out;
+export const STAIRS = { up: 0.06, edge: -hz() - 0.12, bottom: { x: 2.55, z: -0.42 }, wade: 1.8, rise: 2.4, turn: 0.6, stride: 0.95 };
+
+function treads(s: Spot): { p: Point; h: number }[] {
+  return Array.from({ length: POOL.steps.n }, (_, k) => ({ p: pt(s, SWIM.stair, treadZ(k)), h: treadTop(k) }));
 }
 
-function exitPoints(s: Spot): Stop[] {
-  const n = dirOf(s, NORTH);
-  return entryPoints(s)
-    .reverse()
-    .map((q) => ({ ...q, h: n }));
+export function stairPlan(s: Spot): { down: { p: Point; h: number }[]; up: { p: Point; h: number }[] } {
+  const bottom = { p: pt(s, STAIRS.bottom.x, STAIRS.bottom.z), h: POOL.floor };
+  const edge = { p: pt(s, SWIM.stair, STAIRS.edge), h: 0 };
+  const up = Array.from({ length: POOL.steps.n }, (_, k) => ({ p: pt(s, SWIM.stair, treadZ(k) + STAIRS.up), h: treadTop(k) })).reverse();
+  return { down: [...treads(s), bottom], up: [...up, edge] };
+}
+
+export function localZ(s: Spot, f: Frame): number {
+  const c = Math.cos(s.place.yaw);
+  const n = Math.sin(s.place.yaw);
+  const dx = f.x - s.place.x;
+  const dz = f.y - s.place.z;
+  return dx * n + dz * c;
+}
+
+export const GRIP = { reach: 0.6, ramp: 0.35, release: 0.3, early: 0.15, ahead: 0.12, behind: 0.15, side: 0.035, chest: 1.0, over: 0.08, inside: 0.09, low: 0.14, slide: 0.6, slideOut: 0.3, lift: 1.9, square: 0.5 };
+
+export function railPost(): number {
+  return -hz() + POOL.rail.over;
+}
+
+export function railHands(s: Spot, f: Frame): Frame {
+  const z = localZ(s, f);
+  const R = POOL.rail;
+  const post = railPost();
+  const back = -hz() - R.back;
+  const along = Math.cos(f.heading - dirOf(s, 0));
+  const early = along < 0 ? GRIP.early : 0;
+  const grip = smooth(Math.min(1, Math.max(0, (post + GRIP.reach - z) / GRIP.ramp))) * (1 - smooth(Math.min(1, Math.max(0, (-hz() + early - z) / GRIP.release))));
+  const w = grip * smooth(Math.min(1, Math.max(0, (Math.abs(along) - GRIP.square) / (1 - GRIP.square))));
+  const facing = along >= 0 ? 1 : -1;
+  if (w <= 0.001) return f;
+  const bar = POOL.coping + R.h - R.t / 2 - 0.003;
+  const low = POOL.coping + GRIP.low;
+  const y = f.rootY ?? 0;
+  const [sx0, sx1] = POOL.steps.x;
+  const mid = (sx0 + sx1) / 2;
+  for (const x of [sx0 + R.inset, sx1 - R.inset]) {
+    const tall = facing > 0 ? 1 : smooth(Math.min(1, Math.max(0, (y - (bar - GRIP.lift)) / GRIP.slide)));
+    const u = smooth(Math.min(1, Math.max(0, (post - z) / (facing > 0 ? GRIP.slide : GRIP.slideOut)))) * tall;
+    const bz = Math.max(back + R.t, Math.min(post - R.t, z - (facing > 0 ? GRIP.behind : GRIP.ahead)));
+    const front = post + R.t / 2 + GRIP.inside;
+    const up = smooth(Math.min(1, u * 2));
+    const over = smooth(Math.max(0, u * 2 - 1));
+    const gz = front + (bz - front) * over;
+    const inner = facing > 0 ? 1 : 0;
+    const top = bar + R.t / 2 + GRIP.over * (1 - inner);
+    const gy = Math.min(bar, Math.max(low, y + GRIP.chest)) * (1 - up) + top * up;
+    const gx = x + Math.sign(mid - x) * (R.t / 2 + GRIP.side) * inner * up;
+    const at = s.model(gx, gy, gz);
+    const rel = toRoot(f, at);
+    const side = rel[0] > 0 ? "L" : "R";
+    const prev = f.hands[side];
+    const pw = prev ? prev.w : 0;
+    const k = w / Math.max(1e-6, w + pw);
+    const target: Vec3 = prev ? [prev.p[0] + (at[0] - prev.p[0]) * k, prev.p[1] + (at[1] - y - prev.p[1]) * k, prev.p[2] + (at[2] - prev.p[2]) * k] : [at[0], at[1] - y, at[2]];
+    f.hands[side] = { p: target, w: pw + (1 - pw) * w, elbow: [side === "L" ? 1 : -1, -0.6, -0.3] };
+  }
+  return f;
+}
+
+function steps(s: Spot) {
+  return (f: Frame, t: number) => railHands(s, wade(f, t));
 }
 
 export function swimmer(s: Spot, x: number, z: number, heading: number, ph: number, t: number): Frame {
@@ -183,37 +236,48 @@ export function lapFrame(s: Spot, ct: number, t: number): Frame {
   return swimmer(s, l.x, SWIM.lane.z, dirOf(s, l.heading), l.ph, t);
 }
 
-const ENTER_STEP = [0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8];
+const pace: Pace = (h) => (h < -0.5 ? STAIRS.wade : 1);
 
-function enterLegs(s: Spot) {
-  const pts = entryPoints(s);
-  const legs = pts.slice(1).map((b, i) => {
-    const a = pts[i];
-    return { dur: ENTER_STEP[i], frame: (k: number, t: number) => walkStep(a, b, k, t) };
-  });
-  legs.push({ dur: 1.7, frame: (k: number, t: number) => ease(wade(upright(pts[pts.length - 1].p, pts[pts.length - 1].h, t, POOL.floor), t), swimmer(s, SWIM.lane.east, SWIM.lane.z, dirOf(s, WEST), 0, t), k) });
-  return legs;
+export function enterNodes(s: Spot): Node[] {
+  const plan = stairPlan(s);
+  return [{ p: s.stand, h: 0 }, { p: pt(s, SWIM.stair, STAIRS.edge), h: 0 }, ...plan.down.map((q) => ({ ...q, step: true })), { p: pt(s, SWIM.floor[1][0], SWIM.floor[1][1]), h: POOL.floor }];
 }
 
-function walkStep(a: Stop, b: Stop, k: number, t: number): Frame {
-  const legs = walkLegs([a, b], 1);
-  return wade(legs[0].frame(k, t), t);
+function gaitAt(speed: number): Gait {
+  return { pace, stride: STAIRS.stride, speed };
 }
 
-export const SWIM_ENTER = total(ENTER_STEP.map((d) => ({ dur: d }))) + 1.7;
-
-function enterFrame(s: Spot, t: number): Frame {
-  return chain(enterLegs(s), t);
+function enterSpans(s: Spot, speed = WALK): Span[] {
+  return pathLegs(enterNodes(s), s.look, dirOf(s, 0), steps(s), gaitAt(speed));
 }
 
-function riseLeg(s: Spot, from: () => (t: number) => Frame) {
-  const out = exitPoints(s)[0];
-  return { dur: SWIM.rise, frame: (k: number, t: number) => ease(from()(t), wade(upright(out.p, out.h, t, POOL.floor), t), k) };
+export function enterLegs(s: Spot, speed = WALK): Leg[] {
+  const out = pt(s, SWIM.floor[1][0], SWIM.floor[1][1]);
+  const south = dirOf(s, 0);
+  return [
+    ...enterSpans(s, speed),
+    { dur: 1.7, frame: (k: number, t: number) => ease(wade(upright(out, south, t, POOL.floor), t), swimmer(s, SWIM.lane.east, SWIM.lane.z, dirOf(s, WEST), 0, t), k) },
+  ];
 }
 
-function outLegs(s: Spot, start = 0) {
-  const pts = exitPoints(s).slice(start);
-  return pts.slice(1).map((b, i) => ({ dur: SWIM.tread, frame: (k: number, t: number) => walkStep(pts[i], b, k, t) }));
+const ENTER_PROBE = { place: { x: 0, z: 0, yaw: 0 }, stand: { x: 2.7, y: -2.45 }, look: 0, model: (x: number, y: number, z: number): Vec3 => [x, y, z] } as unknown as Spot;
+
+export const SWIM_ENTER = legsTotal(enterLegs(ENTER_PROBE));
+
+function enterFrame(s: Spot, t: number, speed = WALK): Frame {
+  return runLegs(enterLegs(s, speed), t);
+}
+
+function outLegs(s: Spot, from: Point, speed = WALK): Leg[] {
+  const north = dirOf(s, NORTH);
+  const plan = stairPlan(s);
+  const nodes: Node[] = [{ p: from, h: POOL.floor }, { p: pt(s, STAIRS.bottom.x, STAIRS.bottom.z), h: POOL.floor }, ...plan.up.map((q) => ({ ...q, step: true })), { p: s.stand, h: 0 }];
+  return pathLegs(nodes, north, north, steps(s), gaitAt(speed));
+}
+
+function riseLeg(s: Spot, from: () => (t: number) => Frame): Leg {
+  const out = pt(s, SWIM.floor[1][0], SWIM.floor[1][1]);
+  return { dur: STAIRS.rise, frame: (k: number, t: number) => ease(from()(t), wade(upright(out, dirOf(s, NORTH), t, POOL.floor), t), k) };
 }
 
 function swimLegs(s: Spot, x0: number, dir: 1 | -1, n: number, ph0: number) {
@@ -234,28 +298,19 @@ function swimLegs(s: Spot, x0: number, dir: 1 | -1, n: number, ph0: number) {
   return legs;
 }
 
-function exitPlan(s: Spot, info: Info) {
+export function exitPlan(s: Spot, info: Info, speed = WALK): Leg[] {
   const st = info.stopped;
-  const end = exitPoints(s);
+  const north = dirOf(s, NORTH);
+  const out = pt(s, SWIM.floor[1][0], SWIM.floor[1][1]);
+  const from = info.from;
   if (st && st.phase === "enter") {
-    const pts = entryPoints(s);
-    let at = 0;
-    let idx = 0;
-    for (let i = 0; i < ENTER_STEP.length; i++) {
-      if (st.t >= at + ENTER_STEP[i] / 2) idx = i + 1;
-      at += ENTER_STEP[i];
-    }
-    if (st.t < SWIM_ENTER - 1.7) {
-      const here = pts[idx];
-      const back = pts.length - 1 - idx;
-      const from = info.from;
-      return [{ dur: 0.7, frame: (k: number, t: number) => ease(from ?? wade(upright(here.p, here.h, t, here.y), t), wade(upright(here.p, end[back].h, t, here.y), t), k) }, ...outLegs(s, back)];
-    }
-    const from = info.from;
-    return [{ dur: SWIM.rise, frame: (k: number, t: number) => ease(from ?? wade(upright(end[0].p, end[0].h, t, POOL.floor), t), wade(upright(end[0].p, end[0].h, t, POOL.floor), t), k) }, ...outLegs(s)];
+    const nodes = enterNodes(s);
+    const spans = enterSpans(s, speed);
+    if (st.t < legsTotal(spans)) return backLegs(nodes, whereAt(nodes, spans, st.t), dirOf(s, 0), north, STAIRS.turn, from, steps(s), gaitAt(speed));
+    return [{ dur: STAIRS.rise, frame: (q: number, t: number) => ease(from ?? wade(upright(out, north, t, POOL.floor), t), wade(upright(out, north, t, POOL.floor), t), q) }, ...outLegs(s, out, speed)];
   }
   const l = lapAt(st ? st.t : SWIM_LOOP);
-  const legs: { dur: number; frame: (k: number, t: number) => Frame }[] = [];
+  const legs: Leg[] = [];
   const { east } = SWIM.lane;
   if (l.turn !== null) {
     const u0 = l.turn;
@@ -273,19 +328,36 @@ function exitPlan(s: Spot, info: Info) {
     legs.push(...swimLegs(s, l.x, 1, SWIM.strokes - l.i, l.ph));
     legs.push(riseLeg(s, () => (t) => swimmer(s, east, SWIM.lane.z, dirOf(s, EAST), 0, t)));
   }
-  legs.push(...outLegs(s));
+  legs.push(...outLegs(s, out, speed));
   return legs;
 }
 
-function swimFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
-  const s = spotOf(ctx);
-  if (phase === "enter") return enterFrame(s, t);
-  if (phase === "loop") return lapFrame(s, t, t);
-  const legs = exitPlan(s, info);
-  const end = exitPoints(s);
-  const last = end[end.length - 1];
-  if (t >= total(legs)) return upright(last.p, last.h, t, 0);
-  return chain(legs, t);
+function swimFrameAt(speed: number) {
+  return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
+    const s = spotOf(ctx);
+    if (phase === "enter") return enterFrame(s, t, speed);
+    if (phase === "loop") return lapFrame(s, t, t);
+    return runLegs(exitPlan(s, info, speed), t);
+  };
+}
+
+const swimFrame = swimFrameAt(WALK);
+
+export const SWIM_EXIT = Math.ceil(10 * Math.max(...Array.from({ length: Math.ceil(SWIM_LOOP * 10) + 1 }, (_, i) => legsTotal(exitPlan(ENTER_PROBE, { cycle: 0, cut: false, from: null, stopped: { phase: "loop", t: Math.min(SWIM_LOOP, i / 10) } } as Info))))) / 10 + 0.3;
+
+const OUT_FROM = (s: Spot) => pt(s, SWIM.floor[1][0], SWIM.floor[1][1]);
+
+export const SWIM_WALKS = { enter: walksOf(enterLegs(ENTER_PROBE)), exit: walksOf(outLegs(ENTER_PROBE, OUT_FROM(ENTER_PROBE))) };
+
+const pacedSwim = new Map<number, MoveDef>();
+
+function swimAt(speed: number): MoveDef {
+  const hit = pacedSwim.get(speed);
+  if (hit) return hit;
+  const extra = (w: Walks) => w.reduce((a, [m, k]) => a + strideSeconds(m, slowed(speed, k)) - strideSeconds(m, slowed(WALK, k)), 0);
+  const m: MoveDef = { ...swim, enter: legsTotal(enterLegs(ENTER_PROBE, speed)), exit: SWIM_EXIT + extra(SWIM_WALKS.exit), frame: swimFrameAt(speed) };
+  pacedSwim.set(speed, m);
+  return m;
 }
 
 export function swimFrames(ctx: Ctx, t: number, phase: Phase): Frame {
@@ -299,12 +371,16 @@ export const swim: MoveDef = {
   held: null,
   enter: SWIM_ENTER,
   loop: SWIM_LOOP,
-  exit: SWIM.exit,
+  exit: SWIM_EXIT,
+  walks: SWIM_WALKS,
+  paced: swimAt,
   facing: "free",
   walkOut: true,
   exitBlend: 0.04,
   allow: [
     { body: /^(foot|shin)\.[LR]$/, part: /^pool\.(coping|coping\.edge|coping\.seam|grate|step|step\.nosing|floor|lane|lane\.end|wall|waterline)$/ },
+    { body: /^(hand|forearm)\.[LR]$/, part: /^pool\.rail$/ },
+    { body: /^thigh\.[LR]$/, part: /^pool\.(step|step\.nosing|coping|coping\.edge)$/ },
   ],
   frame: swimFrame,
 };

@@ -72,6 +72,8 @@ export type MoveDef = {
   grips?: string[];
   exitBlend?: number;
   walkOut?: boolean;
+  walks?: { enter: [number, number][]; exit: [number, number][] };
+  paced?: (speed: number) => MoveDef;
   face?: number;
   open?: number;
   upright?: number;

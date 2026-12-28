@@ -13,6 +13,8 @@ export type Entry = {
   loop?: number;
   exit?: number;
   held: string | null;
+  walkOut?: boolean;
+  walks?: { enter: [number, number][]; exit: [number, number][] };
   stops?: string[];
   beats?: { id: string; at: number }[];
 };
@@ -32,6 +34,8 @@ export function entryOf(m: MoveDef): Entry {
   }
   const { held: _drop, ...timed } = e;
   const out: Entry = { ...timed, held: m.held ?? _drop };
+  if (m.walkOut) out.walkOut = true;
+  if (m.walks && (m.walks.enter.length || m.walks.exit.length)) out.walks = { enter: m.walks.enter.map(([a, b]) => [a, b]), exit: m.walks.exit.map(([a, b]) => [a, b]) };
   if (m.stops?.length) out.stops = [...m.stops];
   if (m.beats?.length) out.beats = m.beats.map((b) => ({ id: b.id, at: b.at }));
   return out;

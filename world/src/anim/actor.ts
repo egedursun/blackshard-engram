@@ -12,7 +12,7 @@ import { BAKE, bakeVersion, bendAt, curvesFor, type Curve } from "./bake";
 import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
-import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
+import { footPlants, pathOf, pathTrack, standing, WALK, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
@@ -34,7 +34,7 @@ export const TURN_MIN = 0.02;
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null; walk?: number | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
@@ -50,6 +50,11 @@ type Segment =
 type Entry = { seg: Segment; from: Frame | null };
 
 type Fold = { count: number; time: number; segs: Entry[]; lastSpot: Spot | null };
+
+
+export function pacedMove(m: MoveDef, speed: number | null | undefined): MoveDef {
+  return m.paced && speed && speed > 0 && Math.abs(speed - WALK) > 1e-9 ? m.paced(speed) : m;
+}
 
 export const FOLD = { after: 30, batch: 16, keep: 3, margin: 1 };
 
@@ -546,7 +551,7 @@ export class Actor {
           segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, board, ctx: { ...prev.play.ctx, board } } };
           continue;
         }
-        const m = move(e.animation);
+        const m = pacedMove(move(e.animation), e.walk);
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = handoffOf(m.id);
         const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - HANDOFF_SLACK);

@@ -320,6 +320,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            walk_speed: None,
         })));
     }
 
@@ -446,6 +447,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            walk_speed: None,
         })));
     }
 
@@ -535,6 +537,7 @@ impl Stage {
                 board: None,
                 dress: None,
                 track: None,
+                walk_speed: None,
             })));
         }
     }

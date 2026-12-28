@@ -4,4 +4,4 @@ import type { BookView } from "./BookView";
 import type { DressView } from "./DressView";
 import type { TvView } from "./TvView";
 
-export type AnimationStart = { actor: string, animation: string, item: string | null, start: number, first_cycle_ms: number, people?: number, lit?: Array<number>, tv?: TvView, book?: BookView, board?: BoardView, dress?: DressView, track?: string, };
+export type AnimationStart = { actor: string, animation: string, item: string | null, start: number, first_cycle_ms: number, people?: number, lit?: Array<number>, tv?: TvView, book?: BookView, board?: BoardView, dress?: DressView, track?: string, walk_speed?: number, };

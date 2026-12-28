@@ -1,6 +1,5 @@
 use super::life::LifeWrite;
 use super::{Out, Playing, Stage};
-use crate::anims;
 use crate::chores::{self as work, Work, Worked};
 use crate::layout::{point, Item};
 use crate::life::{self, Kind};
@@ -312,7 +311,7 @@ impl Stage {
 
     fn errand_start(&mut self, at: i64, e: &RobotChore, out: &mut Out) -> i64 {
         let anim = life::anim_of(e.kind.name, None);
-        let timing = anims::timing(&anim);
+        let timing = self.timing(&anim);
         let end = at + self.scaled(work::plan_ms(e.kind.name, self.worked(e.kind.name)) as i64);
         let facing = super::heading_of(point(e.copy.stand), point(e.copy.look));
         out.life.push(LifeWrite::Began(e.kind.name));
@@ -355,6 +354,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            walk_speed: None,
         })));
         end
     }
