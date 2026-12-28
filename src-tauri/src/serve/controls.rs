@@ -30,7 +30,8 @@ pub(super) fn routes<R: Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>> {
         .route("/v1/approvals/{id}/decide", post(approval_decide_route::<R>))
         .route("/v1/rewind", get(rewind_preview_route::<R>).post(rewind_route::<R>))
         .route("/v1/specters", get(specters_route::<R>))
-        .route("/v1/artifacts/{id}", post(artifact_save_route::<R>).delete(artifact_delete_route::<R>))
+        .route("/v1/artifacts/{id}", get(artifact_view_route::<R>).post(artifact_save_route::<R>).delete(artifact_delete_route::<R>))
+        .route("/v1/artifacts/{id}/restore", post(artifact_restore_route::<R>))
         .route("/v1/artifacts/{id}/cell", post(artifact_cell_route::<R>))
         .route("/v1/made", get(made_route::<R>))
         .route("/v1/made/{id}/forget", post(forget_route::<R>))
@@ -267,6 +268,41 @@ fn own_artifact(access: &Access, id: &str) -> Done<()> {
     }
 }
 
+fn seen_artifact(access: &Access, id: &str) -> Done<String> {
+    let conn = access.data.conn()?;
+    if !crate::chat::store::is_id(&id.trim().to_ascii_lowercase()) {
+        return Err(missing());
+    }
+    let artifact = crate::agent::artifacts::get_any(&conn, id)?.ok_or_else(missing)?;
+    if access.owns_artifact(&conn, &artifact) || artifact.session_id.as_deref().is_some_and(|s| access.sees_session(&conn, s)) {
+        Ok(artifact.id)
+    } else {
+        Err(missing())
+    }
+}
+
+pub fn artifact_view(access: &Access, id: &str, args: &Value) -> Done<Value> {
+    let id = seen_artifact(access, id)?;
+    let version = match args.get("version") {
+        None | Some(Value::Null) => None,
+        Some(_) => Some(number(args, "version").filter(|v| *v > 0).ok_or_else(|| invalid("invalid_version", "core.serve.controls.bad_version"))? as i64),
+    };
+    let conn = access.data.conn()?;
+    let view = crate::commands::artifacts::read_artifact(&conn, &id, version).map_err(|e| match e {
+        crate::error::AppError::Validation(_) => missing(),
+        other => Refusal::from(other),
+    })?;
+    Ok(json!(view))
+}
+
+pub async fn artifact_restore<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str, body: &Value) -> Done<Value> {
+    own_artifact(access, id)?;
+    let version = body.get("version").and_then(Value::as_i64).filter(|v| *v > 0).ok_or_else(|| invalid("invalid_version", "core.serve.controls.bad_version"))?;
+    let state = state_of(app)?;
+    let restored = crate::commands::artifacts::restore_artifact(app, &state, std::sync::Arc::clone(&access.data), id.to_string(), version).await.map_err(refused)?;
+    Ok(json!(restored))
+}
+
 pub async fn artifact_save<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str, body: &Value) -> Done<Value> {
     own_artifact(access, id)?;
     let content = body.get("content").and_then(Value::as_str).ok_or_else(|| invalid("invalid_content", "core.serve.controls.bad_content"))?;
@@ -459,6 +495,25 @@ async fn specters_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMa
         Ok(a) => answer_with(specters(&ctx.app, &a).await),
         Err(r) => r,
     }
+}
+
+async fn artifact_view_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Path(id): Path<String>, Query(q): Q) -> Response {
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(artifact_view(&a, &id, &args(q))),
+        Err(r) => r,
+    }
+}
+
+async fn artifact_restore_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Response {
+    let access = match access(&ctx, &headers, 1).await {
+        Ok(a) => a,
+        Err(r) => return r,
+    };
+    let body = match body_of(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    answer_with(artifact_restore(&ctx.app, &access, &id, &body).await)
 }
 
 async fn artifact_save_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Response {

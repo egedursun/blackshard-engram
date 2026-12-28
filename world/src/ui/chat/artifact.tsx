@@ -18,8 +18,12 @@ export type ArtifactStep = { name: string; input: string; result: string | null;
 
 export type ArtifactSaved = { version: number; content: string };
 
+export type ArtifactVersioned = { version: number; latest: number; content: string; versions: { version: number; op: string; created_at: number }[] };
+
 export type ArtifactSource = {
   latest: (id: string, format: string) => Promise<string>;
+  versions?: (id: string, version?: number) => Promise<ArtifactVersioned>;
+  restore?: (id: string, version: number) => Promise<ArtifactVersioned>;
   exportUrl: (id: string, format: string) => string;
   save?: (id: string, content: string) => Promise<ArtifactSaved>;
   setCell?: (id: string, row: number, col: number, value: string) => Promise<ArtifactSaved>;
