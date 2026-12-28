@@ -86,7 +86,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>Games with you</h3>
-      <p>Play chess, Turkish draughts, backgammon, darts, pool, bowling or archery against the engram from the Games pane. Every game follows its full rules, an illegal move is refused with the reason, and the engram picks its own moves and shots. Finished games go into the activity log, and the engram remembers them.</p>
+      <p>Play chess, Turkish draughts, backgammon, Go, darts, pool, bowling or archery against the engram from the Games pane. Every game follows its full rules, an illegal move is refused with the reason, and the engram picks its own moves and shots. Finished games go into the activity log, and the engram remembers them.</p>
     </td>
   </tr>
   <tr>
