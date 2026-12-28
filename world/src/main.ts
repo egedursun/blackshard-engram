@@ -19,7 +19,7 @@ import { buildPools, lampSpots, type Pools } from "./scene/pools";
 import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
 import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
-import { RESTING, calendarIn, calendarParam } from "./live/calendar";
+import { RESTING, calendarIn, calendarParam, stationIn } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
 import type { StationView } from "./protocol/StationView";
@@ -349,11 +349,11 @@ let station: StationLayer | null = null;
 bus.on((batch) => {
   if (!live) return;
   for (const env of batch) {
-    const c = calendarIn(env);
-    if (c) stationView = c.station;
+    const s = stationIn(env);
+    if (s) stationView = s;
     const ch = choresFixed ? null : choresIn(env);
     if (ch) stationChores = ch;
-    if ((c || ch) && station) {
+    if ((s || ch) && station) {
       station.set(stationView);
       station.setChores(stationChores);
       loop.wake();

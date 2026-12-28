@@ -383,6 +383,10 @@ pub fn freeze(conn: &Connection, world: i64, ms: i64) -> Sql<bool> {
 }
 
 pub fn apply(conn: &Connection, world: i64, events: &[Event], now: i64) -> Sql<Option<ChoresView>> {
+    Ok(apply_kept(conn, world, events, now)?.map(|s| view(&s)))
+}
+
+pub fn apply_kept(conn: &Connection, world: i64, events: &[Event], now: i64) -> Sql<Option<States>> {
     if events.is_empty() {
         return Ok(None);
     }
@@ -399,7 +403,7 @@ pub fn apply(conn: &Connection, world: i64, events: &[Event], now: i64) -> Sql<O
         return Ok(None);
     }
     save(conn, world, &states, &changed)?;
-    Ok(Some(view(&states)))
+    Ok(Some(states))
 }
 
 pub fn waited(ms: i64, lang: Lang) -> String {

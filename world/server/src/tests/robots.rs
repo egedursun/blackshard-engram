@@ -1297,6 +1297,76 @@ async fn with_no_screen_watching_a_hand_off_still_walks_to_the_station_in_its_re
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn finishing_the_filter_swap_sends_the_restored_oxygen_in_the_same_batch_as_the_chore_coming_off() {
+    let mut sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        body_sweep_every_ms: 50,
+        ..paced(10)
+    })
+    .await;
+    let overdue = sc.w.app.chores_now() - 5 * 86_400_000;
+    sc.w.app
+        .db()
+        .execute(
+            "UPDATE chores SET done_at = ?2 WHERE world_id = ?1 AND chore = 'scrubber_filter'",
+            rusqlite::params![sc.world, overdue],
+        )
+        .unwrap();
+    let before = sc.w.app.calendar_of(sc.world).station;
+    let loss = crate::rules::station::STATION.oxygen_loss[3];
+    assert!(
+        (before.oxygen_normal - before.oxygen - loss).abs() < 0.11,
+        "the neglected filter shows: {before:?}"
+    );
+    let from = sc.s.seen.len();
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "scrubber_filter" }] }), &job).await;
+    assert!(!failed, "{answer}");
+    let done = later(&mut sc.s, from, "the filter swap done", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "scrubber_filter" && v["event"]["status"] == "done"
+    })
+    .await;
+    let seq = |v: &Value| v["seq"].as_i64().unwrap();
+    let cleared =
+        sc.s.seen
+            .iter()
+            .skip(from)
+            .find(|v| {
+                v["event"]["type"] == "chores"
+                    && v["event"]["chores"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|c| c["chore"] == "scrubber_filter" && c["since"].as_i64().unwrap() > sc.w.app.chores_now())
+            })
+            .cloned()
+            .expect("the chores view without the filter swap");
+    let station =
+        sc.s.seen
+            .iter()
+            .find(|v| seq(v) == seq(&cleared) + 1)
+            .cloned()
+            .expect("an event right after the chores view");
+    assert_eq!(
+        station["event"]["type"], "station",
+        "the station view follows the chores view at once: {station}"
+    );
+    assert_eq!(
+        station["event"]["oxygen"], station["event"]["oxygen_normal"],
+        "the oxygen is back to normal: {station}"
+    );
+    assert!(
+        (seq(&done) - seq(&cleared)).abs() <= 8 && (done["server_time"].as_i64().unwrap() - station["server_time"].as_i64().unwrap()).abs() <= 5,
+        "one tick carries the chore done, the chores view and the station view: {done} {cleared} {station}"
+    );
+    let after = sc.w.app.calendar_of(sc.world).station;
+    assert_eq!(after.oxygen, after.oxygen_normal, "the next calendar agrees: {after:?}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn maintenance_is_a_chore_the_engram_does_itself_or_hands_to_the_robots_at_the_station_and_both_are_logged() {
     let mut sc = scene(crate::rules::Rules {
         life_pace_permille: 10,

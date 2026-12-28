@@ -1385,7 +1385,8 @@ impl App {
         let result = f(stage, &mut out);
         let writes = std::mem::take(&mut out.life);
         if !writes.is_empty() {
-            self.life_apply(world, writes);
+            let saved = self.life_events(world, writes, stage.life.offset_ms);
+            out.events.splice(0..0, saved);
         }
         let mut kinds = std::mem::take(&mut out.kinds);
         kinds.sort();
