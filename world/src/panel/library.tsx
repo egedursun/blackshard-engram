@@ -16,11 +16,12 @@ import { Segmented } from "../ui/segmented";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { cn } from "../ui/utils";
 import { CopyButton } from "../ui/chat/controls";
-import { ArtifactSourceProvider, ArtifactViewer, KindIcon, kindOf, sourceFormat, type Artifact, type ArtifactSource } from "../ui/chat/artifact";
+import { ArtifactAskProvider, ArtifactSourceProvider, ArtifactViewer, KindIcon, kindOf, sourceFormat, type Artifact, type ArtifactSource } from "../ui/chat/artifact";
 import { ChatImage, Details, formatClock, MediaProvider, SongCard, type MadeMeta } from "../ui/chat/media";
 import { artifactUrl } from "./client";
 import { nameOf } from "./engram";
 import { useController, usePanel } from "./hooks";
+import { useArtifactAsk } from "./artifact-ask";
 import { controls, editing } from "./controls-api";
 import { listMade, madeFileUrl, madeSource, madeWhere, problemOf, sayProblem, type MadeArtifact, type MadeDrawing, type MadeKind, type MadeSong, type MadeWritten, type Problem } from "./library-api";
 
@@ -365,6 +366,7 @@ function ArtifactRow({ item, onGone, onDeleted }: { item: MadeArtifact; onGone: 
   const lang = useLangCode();
   const [open, setOpen] = useState(false);
   const source = useMemo(() => sourceFor(lang), [lang]);
+  const ask = useArtifactAsk();
   const artifact = useMemo<Artifact>(() => ({ id: item.id, title: item.title, kind: item.kind, content: null, language: item.language, version: item.version, op: null, at: item.updated_at || null }), [item]);
   const meta = [kindOf(item, t), item.lines !== null ? t.artifacts.lines(item.lines) : null, relative(lang, item.updated_at)].filter(Boolean).join(" · ");
   return (
@@ -383,7 +385,9 @@ function ArtifactRow({ item, onGone, onDeleted }: { item: MadeArtifact; onGone: 
       </div>
       {open && (
         <ArtifactSourceProvider value={source}>
-          <ArtifactViewer artifact={artifact} open={open} editable={item.own === true} onDeleted={onDeleted} onClose={() => setOpen(false)} />
+          <ArtifactAskProvider value={ask}>
+            <ArtifactViewer artifact={artifact} open={open} editable={item.own === true} onDeleted={onDeleted} onClose={() => setOpen(false)} />
+          </ArtifactAskProvider>
         </ArtifactSourceProvider>
       )}
     </li>

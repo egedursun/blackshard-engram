@@ -1,10 +1,10 @@
 import { createContext, useContext, useState } from "react";
-import { ChevronDown, ExternalLink, Globe } from "lucide-react";
+import { ChevronDown, Globe } from "lucide-react";
 
 import { useUi } from "../i18n";
 import { cn } from "../utils";
 import { fetched, host, webHits, type StepLike } from "./tool-results";
-import { LinkFailed, useOpenLink } from "./open-link";
+import { LinkFailed, useOpenLink } from "./use-open-link";
 
 export type Source = { url: string; title: string };
 
@@ -59,7 +59,7 @@ export function useCitation(url: string): string | undefined {
 }
 
 export function Sources({ list }: { list: Source[] }) {
-  const t = useUi();
+  const L = useUi().sources;
   const [open, setOpen] = useState(false);
   const link = useOpenLink();
   if (!list.length) return null;
@@ -69,67 +69,34 @@ export function Sources({ list }: { list: Source[] }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full bg-background/50 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground ring-1 ring-inset ring-border/60 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex cursor-pointer items-center gap-1.5 rounded-full bg-background/50 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground ring-1 ring-inset ring-border/60 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Globe className="size-3.5" aria-hidden="true" /> {t.sources.title(list.length)}
-        <span className="flex -space-x-1" aria-hidden="true">
+        <Globe className="size-3.5" /> {L.title(list.length)}
+        <span className="flex -space-x-1">
           {list.slice(0, 3).map((s) => (
             <span key={s.url} className="grid size-4 place-items-center rounded-full bg-brand-cyan/15 text-[8.5px] font-semibold text-brand-cyan uppercase ring-1 ring-background">
               {host(s.url).slice(0, 1)}
             </span>
           ))}
         </span>
-        <ChevronDown className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+        <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
         <ul className="mt-2 max-w-xl space-y-1 rounded-xl bg-background/30 p-1.5 ring-1 ring-inset ring-border/60">
           {list.map((s) => (
             <li key={s.url}>
-              <a
-                data-source
-                href={s.url}
-                onClick={link.onClick(s.url)}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                title={s.url}
-                className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="grid size-6 shrink-0 place-items-center rounded-md bg-brand-cyan/10 text-[10.5px] font-semibold text-brand-cyan uppercase ring-1 ring-inset ring-brand-cyan/25" aria-hidden="true">
-                  {host(s.url).slice(0, 1)}
-                </span>
+              <button type="button" data-source onClick={() => link.open(s.url)} title={s.url} className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="grid size-6 shrink-0 place-items-center rounded-md bg-brand-cyan/10 text-[10.5px] font-semibold text-brand-cyan uppercase ring-1 ring-inset ring-brand-cyan/25">{host(s.url).slice(0, 1)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-[12.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{s.title || host(s.url)}</span>
-                  <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{host(s.url)}</span>
+                  <span className="block truncate text-[12.5px] font-medium text-foreground/90">{s.title || host(s.url)}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{host(s.url)}</span>
                   <LinkFailed show={link.failed === s.url} className="block" />
                 </span>
-                <ExternalLink className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-                <span className="sr-only">{t.sources.newTab}</span>
-              </a>
+              </button>
             </li>
           ))}
         </ul>
       )}
     </div>
-  );
-}
-
-export function CitationLink({ href, title, children }: { href: string; title: string; children: React.ReactNode }) {
-  const link = useOpenLink();
-  return (
-    <>
-    <a
-      data-citation
-      href={href}
-      onClick={link.onClick(href)}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      title={title ? `${title} · ${host(href)}` : href}
-      className="ml-0.5 inline-flex max-w-full translate-y-[-1px] cursor-pointer items-center gap-1 rounded-full bg-brand-cyan/10 px-2 py-px align-baseline text-[12.5px] leading-5 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 transition-colors hover:bg-brand-cyan/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      <Globe className="size-3 shrink-0" aria-hidden="true" />
-      <span className="[overflow-wrap:anywhere]">{children}</span>
-    </a>
-    <LinkFailed show={link.failed === href} className="mr-1" />
-    </>
   );
 }

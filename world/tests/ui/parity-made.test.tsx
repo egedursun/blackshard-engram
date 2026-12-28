@@ -32,7 +32,7 @@ describe("where an answer came from", () => {
       ],
     });
     r.push(snapshot());
-    expect(r.$$("[data-origin]").map((e) => e.textContent)).toEqual(["Kendiliğinden yazdı", "“Sabah özeti” tetikleyicisinden", "Uyanınca yazdı"]);
+    expect(r.$$("[data-origin]").map((e) => e.textContent!.trim())).toEqual(["Kendiliğinden yazdı", "Tetikleyici · Sabah özeti", "Uyanınca yazdı"]);
   });
 
   it("opens what each robot reported and never shows the instructions written for the agent", async () => {

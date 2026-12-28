@@ -18,7 +18,9 @@ function messagesFor(lang: Lang) {
       toolCard: { ...tools.toolCard, chars: (n: number) => tools.toolCard.chars(n, formatCount(n, lang)), kinds: tools.kinds, errors: tools.errors, work: tools.work },
       toolTitles: tools.toolTitles,
       computerLive: { actions: tools.actions },
+      artifacts: ui.artifacts,
     },
+    format: { justNow: ui.sessions.justNow, secondsAgo: ui.sessions.secondsAgo, minutesAgo: ui.sessions.minutesAgo, hoursAgo: ui.sessions.hoursAgo },
   };
 }
 

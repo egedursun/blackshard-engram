@@ -38,12 +38,12 @@ const SONG_FILE = "66394c1abed84cd196f29d3f902bc3b3";
 const step = (over: Partial<ActivityRecord>): ActivityRecord => ({ id: 1, kind: "tool", name: "compose", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over }) as ActivityRecord;
 
 const CASES: Case[] = [
-  sent("audio", 1, "sesli-not.m4a", "audio/mp4", '[data-sent-file="audio"]', "play"),
-  sent("video", 2, "dogum-gunu.mp4", "video/mp4", '[data-sent-file="video"]', "video"),
-  sent("image", 3, "deniz.jpg", "image/jpeg", '[data-sent-file="image"]', "image"),
-  sent("document", 4, "teklif.pdf", "application/pdf", '[data-sent-file="file"]', "download"),
-  sent("package", 5, "proje.zip", "application/zip", '[data-sent-file="file"]', "download"),
-  sent("file", 6, "veri.bin", "application/octet-stream", '[data-sent-file="file"]', "download"),
+  sent("audio", 1, "sesli-not.m4a", "audio/mp4", '[data-sent] [data-audio-player]', "play"),
+  sent("video", 2, "dogum-gunu.mp4", "video/mp4", '[data-sent] [data-video-card]', "video"),
+  sent("image", 3, "deniz.jpg", "image/jpeg", '[data-sent] [data-chat-media]', "image"),
+  sent("document", 4, "teklif.pdf", "application/pdf", '[data-sent] [data-file-card]', "download"),
+  sent("package", 5, "proje.zip", "application/zip", '[data-sent] [data-file-card]', "download"),
+  sent("file", 6, "veri.bin", "application/octet-stream", '[data-sent] [data-file-card]', "download"),
   {
     kind: "made:compose",
     how: "the engram composed a song and linked it in its answer, as BlackShard sends it",

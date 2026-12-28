@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ArtifactCard, artifactOf, rowsOf } from "../../src/ui/chat/artifact";
+import { ArtifactCard, artifactOf } from "../../src/ui/chat/artifact";
+import { parseRows } from "../../src/ui/chat/artifacts/office-views";
 import { Markdown } from "../../src/ui/chat/markdown";
 import { humanTitle, MediaProvider } from "../../src/ui/chat/media";
 import { Trace } from "../../src/ui/chat/trace";
@@ -91,22 +92,22 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
 
   it("counts a sheet in lines like BlackShard and humanises song titles", () => {
     render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar,Sahibi\nCam,4200,Mert\nHarç,1850,Sen", language: null, id: null, version: null, op: null, at: null }} />);
-    expect(screen.getByRole("button", { name: /Bütçe/ }).textContent).toContain("Sheet · 3 lines");
+    expect(screen.getByRole("button", { name: /Bütçe/ }).textContent).toContain("Spreadsheet · 3 lines");
     expect(humanTitle("lighthouse-at-dusk.mp3")).toBe("Lighthouse at dusk");
     expect(humanTitle("Deniz Feneri.mp3")).toBe("Deniz Feneri");
   });
 
-  it("reads artifacts from artifact_create and previews documents, sheets, web pages and vector images safely", () => {
+  it("reads artifacts from artifact_create and previews documents, sheets, web pages and vector images safely", async () => {
     expect(artifactOf('{"title":"Not","kind":"document","content":"# Başlık"}')).toEqual({ id: null, title: "Not", kind: "document", content: "# Başlık", language: null, version: null, op: "create", at: null });
     expect(artifactOf("{bozuk")).toBeNull();
-    expect(rowsOf('a,b\n"x, y",2')).toEqual([["a", "b"], ["x, y", "2"]]);
-    const { rerender } = render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar\nCam,4200", language: null, id: null, version: null, op: null, at: null }} />);
+    expect(parseRows('a,b\n"x, y",2')).toEqual([["a", "b"], ["x, y", "2"]]);
+    const { rerender } = render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar\nCam,4200", language: null, id: "a1", version: null, op: null, at: null }} />);
     fireEvent.click(screen.getByRole("button", { name: /Bütçe/ }));
-    expect(screen.getByRole("dialog").querySelector("tbody td")!.textContent).toBe("Cam");
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    rerender(<ArtifactCard artifact={{ title: "Sayfa", kind: "html", content: "<script>alert(1)</script><h1>x</h1>", language: null, id: null, version: null, op: null, at: null }} />);
+    await waitFor(() => expect([...screen.getByRole("dialog").querySelectorAll("tbody td")].map((c) => c.textContent)).toContain("Cam"));
+    await act(async () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }));
+    rerender(<ArtifactCard artifact={{ title: "Sayfa", kind: "html", content: "<script>alert(1)</script><h1>x</h1>", language: null, id: "a2", version: null, op: null, at: null }} />);
     fireEvent.click(screen.getByRole("button", { name: /Sayfa/ }));
-    expect(document.querySelector("[data-html-preview]")!.getAttribute("sandbox")).toBe("");
+    await waitFor(() => expect(document.querySelector('iframe[title="Sayfa"]')!.getAttribute("sandbox")).toBe(""));
   });
 });
 
@@ -135,7 +136,7 @@ describe("the panel wires media, steps and drafts", () => {
   it("shows images the person sent as thumbnails that open in the lightbox", async () => {
     const r = await rig({ messages: [msg({ message_id: 4, role: "person", text: "foto", attachments: [{ attachment_id: 6, name: "deniz.jpg", mime: "image/jpeg", size: 4096, chars: null }] })] });
     r.push(snapshot());
-    const img = r.$('[data-sent-file="image"] img')!;
+    const img = r.$('[data-sent] [data-chat-media] img')!;
     expect(img.getAttribute("src")).toBe("/api/attachments/6");
     fireEvent.click(screen.getByRole("button", { name: "Büyüt: deniz.jpg" }));
     expect(await screen.findByRole("dialog", { name: "Sohbetteki görsel" })).toBeTruthy();

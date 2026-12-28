@@ -30,22 +30,16 @@ async function writingTurn() {
 }
 
 describe("B1. Esc closes the docked artifact before it ever stops the job", () => {
-  it("closes the auto-opened viewer from the composer and the page, sends no stop, and stops only once nothing is open", async () => {
+  it("closes the auto-opened viewer from the composer, sends no stop, keeps the card closed while it is written as BlackShard does, and stops only once nothing is open", async () => {
     const r = await writingTurn();
-    expect(r.$("[data-artifact-viewer]")).not.toBeNull();
+    await waitFor(() => expect(r.$("[data-artifact-viewer]")).not.toBeNull());
     const box = r.$("[data-composer] textarea")!;
     box.focus();
     fireEvent.keyDown(box, { key: "Escape" });
     await settle();
     expect(stops(r.sent)).toHaveLength(0);
     expect(r.$("[data-artifact-viewer]")).toBeNull();
-    act(() => fireEvent.click(r.$("[data-artifact]")!));
-    await settle();
-    expect(r.$("[data-artifact-viewer]")).not.toBeNull();
-    fireEvent.keyDown(document.body, { key: "Escape" });
-    await settle();
-    expect(stops(r.sent)).toHaveLength(0);
-    expect(r.$("[data-artifact-viewer]")).toBeNull();
+    expect(r.$("[data-artifact]")!.hasAttribute("disabled")).toBe(true);
     fireEvent.keyDown(box, { key: "Escape" });
     expect(stops(r.sent)).toEqual([{ type: "stop", conversation_id: 1 }]);
   });
