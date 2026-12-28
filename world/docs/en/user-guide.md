@@ -19,7 +19,7 @@ The house fills the left of the window and the panel the right.
 
 ## The house
 
-A single-storey station of 23 rooms in five rows, close to square, with a 2.84 m corridor between every two rooms. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy. The guide in About Engram World draws the same house as a floor plan: point at a room to see its size, needs, pastimes and items, and click it to jump to its card.
+A single-storey station of 25 rooms in five rows, close to square, with a 2.84 m corridor between every two rooms. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy. The guide in About Engram World draws the same house as a floor plan: point at a room to see its size, needs, pastimes and items, and click it to jump to its card.
 
 | Room | What is there |
 |---|---|

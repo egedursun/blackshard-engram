@@ -19,7 +19,7 @@ Ev pencerenin solunu, panel sağını kaplar.
 
 ## Ev
 
-Beş sıradan oluşan, kareye yakın, tek katlı, 23 odalı bir istasyon; her iki odanın arasında 2,84 metrelik bir koridor vardır. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
+Beş sıradan oluşan, kareye yakın, tek katlı, 25 odalı bir istasyon; her iki odanın arasında 2,84 metrelik bir koridor vardır. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
 
 | Oda | İçinde ne var |
 |---|---|
