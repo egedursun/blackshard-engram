@@ -35,6 +35,7 @@ export const BOWL_HOUSE = {
   aisle: 0.9,
   release: 0.32,
   lay: 0.14,
+  lap: { side: 0.17, ahead: 0.28, elbow: 0.9 },
   demo: { cycle: 24, owner: false, first: 6.5, boards: [15, 17, 13], downs: [10, 7, 9] },
 };
 
@@ -44,7 +45,7 @@ export type Geo = {
   lane: { x: number; z: number; yaw: number };
   heading: number;
   stand: Origin;
-  seat: Origin & { height: number };
+  seat: Origin & { height: number; lap: { side: number; ahead: number; elbow: number } };
   seatFront: Origin;
   ret: Origin;
   ball: Vec3;
@@ -93,7 +94,7 @@ export function geoOf(s: Spot): Geo {
   const sc = centre(seatBox);
   const toLane = Math.sign(p.x - sc.x) || 1;
   const seatHeading = yawOf(toLane, 0);
-  const seat = { x: sc.x + toLane * ALLEY.seat.sitZ, y: sc.y, heading: seatHeading, height: ALLEY.seat.height };
+  const seat = { x: sc.x + toLane * ALLEY.seat.sitZ, y: sc.y, heading: seatHeading, height: ALLEY.seat.height, lap: H.lap };
   const seatFront = { x: seat.x + toLane * H.sitFront, y: seat.y, heading: seatHeading };
   const retBox = nearest("top donus", p.x, p.z);
   const rc = centre(retBox);

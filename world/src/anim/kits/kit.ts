@@ -170,7 +170,7 @@ export function bend(f: Frame, joint: Parameters<typeof nudge>[1], x: number, y 
 
 export const LAP = { side: 0.12, up: 0.1, ahead: 0.24 };
 
-export type Seat = { x: number; y: number; heading: number; height: number; back?: number; feet?: number; spread?: number };
+export type Seat = { x: number; y: number; heading: number; height: number; back?: number; feet?: number; spread?: number; lap?: { side: number; ahead: number; elbow: number } };
 
 export function seated(seat: Seat, t: number): Frame {
   const p = seatBody(seat.height, seat.back);
@@ -179,12 +179,13 @@ export function seated(seat: Seat, t: number): Frame {
   const f = frame(seat.x, seat.y, seat.heading, p);
   f.feet = seatFeet(seat.feet, seat.spread);
   const lap = seatHips(seat.height) + DIM.hipHeight + LAP.up;
-  f.hands.L = { p: body(f, [LAP.side, lap, LAP.ahead]), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.6, 0, -0.2] };
-  f.hands.R = { p: body(f, [-LAP.side, lap, LAP.ahead]), w: 1, elbow: [-0.6, -1, -0.4], wrist: [0.6, 0, 0.2] };
+  const L = seat.lap ?? { side: LAP.side, ahead: LAP.ahead, elbow: 0.6 };
+  f.hands.L = { p: body(f, [L.side, lap, L.ahead]), w: 1, elbow: [L.elbow, -1, -0.4], wrist: [0.6, 0, -0.2] };
+  f.hands.R = { p: body(f, [-L.side, lap, L.ahead]), w: 1, elbow: [-L.elbow, -1, -0.4], wrist: [0.6, 0, 0.2] };
   return f;
 }
 
-export const SIT = { front: 0.41, turnEnd: 0.35, lowerEnd: 0.9, footLead: 0.04, steps: { L: [0.55, 0.775], R: [0.775, 1] } as Record<"L" | "R", [number, number]>, lift: 0.04, off: 0.15 };
+export const SIT = { front: 0.41, turnEnd: 0.35, lowerEnd: 0.9, footLead: 0.04, steps: { L: [0.55, 0.775], R: [0.775, 1] } as Record<"L" | "R", [number, number]>, lift: 0.04, off: 0.15, hands: 0.45, out: 0.08 };
 
 function settleFeet(f: Frame, pre: Frame, sit: Frame, q: number): void {
   for (const side of ["L", "R"] as const) {
@@ -211,7 +212,18 @@ export function sitPhase(stand: Frame, seat: Seat, k: number, t: number, planted
   if (k < lowerEnd) {
     const q = smooth((k - turnEnd) / (lowerEnd - turnEnd));
     const f = blend(pre, sit, q);
-    if (planted) settleFeet(f, pre, sit, q);
+    if (planted) {
+      settleFeet(f, pre, sit, q);
+      const qh = smooth(clamp01((q - SIT.hands) / (1 - SIT.hands)));
+      f.hands = blend({ ...f, hands: {} }, sit, qh).hands;
+      const o = body(f, [0, 0, 0]);
+      const x = body(f, [1, 0, 0]);
+      const bulge = Math.sin(Math.PI * qh) * SIT.out;
+      for (const [side, s] of [["L", 1], ["R", -1]] as const) {
+        const h = f.hands[side];
+        if (h) h.p = [h.p[0] + (x[0] - o[0]) * s * bulge, h.p[1], h.p[2] + (x[2] - o[2]) * s * bulge];
+      }
+    }
     const end = seatFeet(seat.feet);
     const z = SIT.front * q + SIT.footLead + ((end.L?.p[2] ?? 0) - SIT.front - SIT.footLead) * q * q;
     if (!planted)
