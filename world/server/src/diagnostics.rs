@@ -28,7 +28,7 @@ pub const RESUMES: [&str; 9] = [
     "error",
 ];
 pub const CAUSES: [&str; 9] = ["start", "presence", "gesture", "state", "device", "resume", "rebuild", "check", "level"];
-pub const REASONS: [&str; 9] = ["none", "device", "unlock", "wake", "return", "route", "stall", "stuck", "silent"];
+pub const REASONS: [&str; 10] = ["none", "device", "unlock", "wake", "shell", "return", "route", "stall", "stuck", "silent"];
 pub const SINKS: [&str; 4] = ["unknown", "default", "custom", "silent"];
 pub const OTHER: &str = "other";
 

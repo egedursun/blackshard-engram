@@ -5,9 +5,9 @@ import type { AudioReport } from "../protocol/AudioReport";
 
 export const AUDIO_DEVICE_EVENT = "engram-audio-device";
 
-export type RebuildReason = "device" | "unlock" | "wake" | "return" | "route" | "stall" | "stuck" | "silent";
+export type RebuildReason = "device" | "unlock" | "wake" | "shell" | "return" | "route" | "stall" | "stuck" | "silent";
 
-const SHELL_REASONS: readonly RebuildReason[] = ["device", "unlock", "wake"];
+const SHELL_REASONS: readonly RebuildReason[] = ["device", "unlock", "wake", "shell"];
 
 type Route = { sink: string; rate: number; output: number; base: number };
 

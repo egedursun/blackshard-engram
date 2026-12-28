@@ -15,6 +15,7 @@ pub mod screen;
 pub mod server;
 pub mod shell;
 pub mod status;
+pub mod stuck;
 pub mod updater;
 pub mod words;
 
