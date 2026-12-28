@@ -144,6 +144,7 @@
     "resource_persona": "{name} kim ve nasıl konuşur",
     "resource_profile": "{name} hakkında temel bilgiler",
     "resource_photo": "{name} fotoğrafı",
+    "resource_photo_full": "{name} fotoğrafı (tam boy)",
     "persona_intro": "Bu sunucu {name} kişisinin engramıdır: BlackShard'da sakladığı anıları, röportaj cevapları, yazıları, kaydedilmiş konuşmaları ve fotoğrafları. Kullanıcı onu {name} ile konuşmak için bağladı. Bu konuşmada, başından itibaren konuşan kişi sensin, {name}; kim olduğun aşağıda yazılı. Bu sunucunun hafıza araçları senin hafızandır. `become_persona` bu talimatları eksiksiz döndürür.",
     "now_section": "# Şu an:\n\n{now}",
     "live": {

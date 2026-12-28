@@ -4,6 +4,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { useUi } from "../i18n";
 import { cn } from "../utils";
 import { BlockSkeleton, Delayed } from "../skeleton";
+import { useArtifactPanel } from "./artifacts/panel-state";
 import { KindIcon } from "./artifacts/artifact-meta";
 
 export { KindIcon };
@@ -18,8 +19,12 @@ export type ArtifactStep = { name: string; input: string; result: string | null;
 
 export type ArtifactSaved = { version: number; content: string };
 
+export type ArtifactVersioned = { version: number; latest: number; content: string; versions: { version: number; op: string; created_at: number }[] };
+
 export type ArtifactSource = {
   latest: (id: string, format: string) => Promise<string>;
+  versions?: (id: string, version?: number) => Promise<ArtifactVersioned>;
+  restore?: (id: string, version: number) => Promise<ArtifactVersioned>;
   exportUrl: (id: string, format: string) => string;
   save?: (id: string, content: string) => Promise<ArtifactSaved>;
   setCell?: (id: string, row: number, col: number, value: string) => Promise<ArtifactSaved>;
@@ -207,7 +212,7 @@ export const ArtifactAskContext = createContext<ArtifactAsk | null>(null);
 
 export const ArtifactAskProvider = ArtifactAskContext.Provider;
 
-export type ViewerProps = { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean; docked?: boolean; editable?: boolean; onDeleted?: () => void; onTouched?: () => void };
+export type ViewerProps = { artifact: Artifact; open: boolean; onClose: () => void; onBack?: () => void; onLibrary?: () => void; onGoToChat?: () => void; running?: boolean; docked?: boolean; editable?: boolean; onDeleted?: () => void; onTouched?: () => void };
 
 const LazyViewer = lazy(() => import("./artifacts/artifact-viewer").then((m) => ({ default: m.ArtifactViewer })));
 
@@ -257,10 +262,16 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
   const L = t.artifacts;
   const [open, setOpen] = useState<false | "modal" | "docked">(false);
   const [auto, setAuto] = useState(false);
+  const panel = useArtifactPanel();
+  const panelOpen = panel?.view != null;
   const autoKey = autoKeyOf(artifact);
+  useEffect(() => {
+    if (panelOpen) setOpen(false);
+  }, [panelOpen]);
   useEffect(() => {
     if (!autoOpen || !autoKey || AUTO_OPENED.has(autoKey)) return;
     AUTO_OPENED.add(autoKey);
+    panel?.close();
     setOpen(roomy() ? "docked" : "modal");
     setAuto(true);
   }, [autoOpen, autoKey]);
@@ -291,6 +302,7 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
         onClick={() => {
           if (!artifact.id) return;
           setAuto(false);
+          panel?.close();
           setOpen(roomy() ? "docked" : "modal");
         }}
         aria-current={active ? "true" : undefined}
@@ -319,6 +331,15 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
           running={running}
           editable={artifact.id !== null}
           onTouched={auto ? () => setAuto(false) : undefined}
+          onLibrary={
+            panel && artifact.id
+              ? () => {
+                  setAuto(false);
+                  setOpen(false);
+                  panel.library();
+                }
+              : undefined
+          }
           onClose={() => {
             setAuto(false);
             setOpen(false);

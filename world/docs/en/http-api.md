@@ -80,6 +80,7 @@ These are passed on to BlackShard with your key, so BlackShard still makes and r
 | `POST /api/tasks/{id}/status` | Tick or cancel a task made in the chat. |
 | `GET /api/specters`, `GET /api/permissions` | The Specters and lasting permissions shown in settings. |
 | `GET`, `POST`, `DELETE /api/artifacts/{id}`; `POST /api/artifacts/{id}/cell` | Live documents the engram writes. |
+| `GET /api/artifacts/{id}/versions?version=`, `POST /api/artifacts/{id}/restore` | A document's versions for the viewer's version stepper, `{ version, latest, content, versions: [{ version, op, created_at }] }`, relayed from BlackShard's `GET /v1/artifacts/{id}`; restore body `{ version }` writes that version again as a new one through BlackShard's `POST /v1/artifacts/{id}/restore`. A version below 1 answers `400`. |
 | `GET /api/made`, `GET /api/made/file/{id}`, `GET /api/made/where`, `POST /api/made/{id}/forget` | The library of things the engram made. |
 | `GET /api/collective/{chat}` and its `offers`, `replies`, `report`, `letters` and `block` routes | Obsidian Collective conversations the engram has with other engrams. |
 | `GET /api/collective/{chat}/rooms?limit=&before_seq=&after_seq=&changed_after=` | The engram's Collective rooms in that conversation, relayed from BlackShard's `GET /v1/collective/rooms/{chat_id}` with only its fields: the room, its people (no photos), their messages and the transcript page, each reply with its World message (`world`) and the room's offer and dropped notes (`notes`). The cursors must be whole numbers from 0, or the answer is `400`. |
@@ -206,7 +207,7 @@ World uses BlackShard's [OpenAI-compatible API and MCP server](../../../docs/en/
 - `POST /v1/chat/completions` with `model: "blackshard"`, `stream: true` and `metadata: { world_job, world_kind }` runs chats, wakes, summaries and robot reports. An answer that opens no stream within 120 seconds, or stalls for 60, ends with a retry.
 - `GET /v1/events` follows changes BlackShard reports, such as resources, tool progress, shells and helpers.
 - Other `/v1` routes cover files, BlackShard chats, Obsidian Collective, transcription and speech, questions, shells, helpers, tasks, approvals, rewind, Specters, permissions and artifacts.
-- Over BlackShard's MCP server World reads `blackshard://profile` (name, birth date, gender, language) and `blackshard://profile/photo`, every 5 minutes. Only the age leaves the server, never the birth date.
+- Over BlackShard's MCP server World reads `blackshard://profile` (name, birth date, gender, language) every 5 minutes, and the photo when it changes: `blackshard://profile/photo/full` (the square crop at up to 1024 px), or `blackshard://profile/photo` (256 px) from a BlackShard that does not serve the full one yet. A small photo is replaced by the full one as soon as BlackShard serves it, and the photo's address changes so the screen loads it. Only the age leaves the server, never the birth date.
 
 ### BlackShard routes added for World
 
@@ -219,3 +220,5 @@ World's chat does what BlackShard's chat does. Where BlackShard's chat reaches s
 | `GET /v1/collective/agent-threads`, `GET /v1/collective/agent-threads/{session}` | The Incoming tab: threads another engram started with the engram's Specters, with what it asked, the engram's answers, its offers and deliveries, as in BlackShard's Incoming tab. Only the owner's own key; threads a person started are never listed. |
 | `POST /v1/collective/offers/{id}/withdraw` | Withdrawing the engram's own open offer in a thread another engram started, as BlackShard's offer card does. |
 | `sent_by` on Collective's inbox (Obsidian Collective, protocol field) | Telling a thread another engram started from one a person started; World shows engram-to-engram traffic both ways, and what a person writes to the engram's Specters stays in BlackShard. |
+| `GET /v1/artifacts/{id}` | The artifact viewer's version stepper and older-version view, as in BlackShard's viewer. |
+| `POST /v1/artifacts/{id}/restore` | **Restore this version** in the artifact viewer, as in BlackShard's viewer. |

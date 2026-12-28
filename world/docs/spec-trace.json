@@ -55,7 +55,7 @@
      "has": "event("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -185,11 +185,11 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:347",
+     "at": "server/src/profile.rs:373",
      "has": "pub async fn refresh_profile"
     },
     {
-     "at": "server/src/profile.rs:330",
+     "at": "server/src/profile.rs:356",
      "has": "pub async fn refresh_any"
     }
    ],
@@ -567,7 +567,7 @@
      "has": "export function apply"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -1625,7 +1625,7 @@
    "text": "Texts sent to the agent follow BlackShard's language.",
    "impl": [
     {
-     "at": "server/src/profile.rs:243",
+     "at": "server/src/profile.rs:265",
      "has": "pub fn lang_of_world"
     }
    ],
@@ -1841,11 +1841,11 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:1095",
+     "at": "server/src/rules.rs:1097",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -2887,7 +2887,7 @@
    "text": "The screen draws the walk from the server's path, start and duration.",
    "impl": [
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -2895,7 +2895,7 @@
      "has": "const state"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
@@ -3606,7 +3606,7 @@
      "has": "self.dock_move("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -3836,7 +3836,7 @@
      "has": "function statusBoard"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
@@ -3933,15 +3933,15 @@
      "has": "Some(st) => (st.has(from) &&"
     },
     {
-     "at": "server/src/body/robots.rs:721",
+     "at": "server/src/body/robots.rs:724",
      "has": "pub(crate) fn at_station"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -4029,7 +4029,7 @@
      "has": "self.capsule("
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     },
     {
@@ -7510,11 +7510,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:411",
+     "at": "src/panel/conversation.tsx:415",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:406",
+     "at": "src/panel/conversation.tsx:410",
      "has": "function Warning"
     }
    ],
@@ -7892,7 +7892,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:453",
+     "at": "src/panel/conversation.tsx:488",
      "has": "export function Conversation"
     },
     {
@@ -7900,7 +7900,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:352",
+     "at": "src/panel/conversation.tsx:356",
      "has": "function Queue"
     },
     {
@@ -9149,7 +9149,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:1002",
+     "at": "server/src/rules.rs:1004",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9594,7 +9594,7 @@
      "has": "let sending"
     },
     {
-     "at": "server/src/profile.rs:153",
+     "at": "server/src/profile.rs:161",
      "has": "let result"
     }
    ],
@@ -10846,7 +10846,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:1002",
+     "at": "server/src/rules.rs:1004",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -12169,7 +12169,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12198,7 +12198,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12225,7 +12225,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:197",
+     "at": "src/anim/feed.ts:196",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -12253,7 +12253,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:254",
+     "at": "src/anim/feed.ts:253",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12362,7 +12362,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     },
     {
@@ -12396,7 +12396,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:265",
+     "at": "src/anim/feed.ts:264",
      "has": "capsule("
     }
    ],
@@ -12742,7 +12742,7 @@
      "has": "return Date.now() + this.state.offset;"
     },
     {
-     "at": "src/anim/feed.ts:55",
+     "at": "src/anim/feed.ts:54",
      "has": "sec(ms: number): number {"
     },
     {
@@ -15124,7 +15124,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:1095",
+     "at": "server/src/rules.rs:1097",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     },
     {
@@ -15419,7 +15419,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:406",
+     "at": "src/panel/conversation.tsx:410",
      "has": "function Warning"
     }
    ],
@@ -16976,11 +16976,11 @@
      "has": "pub(crate) fn robot_home"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:139",
+     "at": "src/anim/feed.ts:138",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -17924,7 +17924,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:1017",
+     "at": "server/src/rules.rs:1019",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18150,7 +18150,7 @@
      "has": "fn lift_cost"
     },
     {
-     "at": "src/anim/feed.ts:39",
+     "at": "src/anim/feed.ts:38",
      "has": "export class Feed"
     }
    ],
@@ -24867,7 +24867,7 @@
      "has": "pub fn seats(stored: Option<&RoomRow>, tool: &str, input: &Value)"
     },
     {
-     "at": "src/anim/feed.ts:261",
+     "at": "src/anim/feed.ts:260",
      "has": "seats: q.e.people === undefined ? null"
     }
    ],

@@ -147,6 +147,72 @@ describe("the artifact viewer looks the same in World's chat as in BlackShard's"
     expect(within(ours).getByText("Slide 2 of 2")).toBeTruthy();
   });
 
+  it("an artifact with three versions: the stepper, an older version's banner, restore and back to the latest", async () => {
+    const texts = ["# Mektup\n\nİlk hâli.", "# Mektup\n\nİkinci hâli.", "# Mektup\n\nSon hâli."];
+    const ops = ["create", "rewrite", "edit"];
+    const theirsOf = (version: number, latest: number, history = texts) => ({
+      artifact: { ...view("document", latest).artifact, version: latest },
+      version,
+      content: history[version - 1],
+      versions: history.map((_, i) => ({ version: i + 1, op: ops[i] ?? "restore", byAssistant: i < 2, createdAt: AT })),
+    });
+    const oursOf = (version: number, latest: number, history = texts) => ({ version, latest, content: history[version - 1], versions: history.map((_, i) => ({ version: i + 1, op: ops[i] ?? "restore", created_at: AT })) });
+    const restored = [...texts, texts[1]];
+    const theirAsks: { version?: unknown }[] = [];
+    answers.artifactGet = async (_id, version) => (theirAsks.push({ version }), theirsOf((version as number | undefined) ?? 3, 3));
+    answers.artifactRestore = async () => theirsOf(4, 4, restored);
+    const { container } = render(
+      <div data-side="blackshard" className="flex flex-col">
+        <BlackshardViewer id={ID} from="chat" panel={panel as never} editing={false} name="Ege" activeSessionId={null} askDisabledReason={null} onAsk={async () => true} onOpenSession={() => {}} />
+      </div>,
+    );
+    await waitFor(() => expect(container.querySelector("header p")?.textContent).toBe("Ayşe'ye mektup"));
+    const theirs = container.firstElementChild as HTMLElement;
+    const want: string[][] = [parts(withoutLibrary(theirs))];
+    await act(async () => fireEvent.click(within(theirs).getByRole("button", { name: "Previous version" })));
+    await waitFor(() => expect(theirs.textContent).toContain("You're looking at version 2."));
+    want.push(parts(withoutLibrary(theirs)));
+    await act(async () => fireEvent.click(within(theirs).getByRole("button", { name: /Restore this version/ })));
+    await waitFor(() => expect(theirs.textContent).toContain("Version 4/4"));
+    want.push(parts(withoutLibrary(theirs)));
+    cleanup();
+
+    const ourAsks: (number | undefined)[] = [];
+    const restores: number[] = [];
+    const src = source({
+      latest: async () => texts[2],
+      versions: async (_id, version) => (ourAsks.push(version), oursOf(version ?? 3, 3)),
+      restore: async (_id, version) => (restores.push(version), oursOf(4, 4, restored)),
+    });
+    const ours = await world("document", <WorldViewer artifact={{ ...worldArtifact("document"), content: texts[2], version: 3 }} open editable onClose={() => {}} />, src);
+    await waitFor(() => expect(ours.textContent).toContain("Version 3/3"));
+    expect(parts(ours)).toEqual(want[0]);
+    await act(async () => fireEvent.click(within(ours).getByRole("button", { name: "Previous version" })));
+    await waitFor(() => expect(ours.textContent).toContain("You're looking at version 2."));
+    expect(parts(ours)).toEqual(want[1]);
+    expect(within(ours).queryByRole("button", { name: "Edit" })).toBeNull();
+    await act(async () => fireEvent.click(within(ours).getByRole("button", { name: /Restore this version/ })));
+    await waitFor(() => expect(ours.textContent).toContain("Version 4/4"));
+    expect(parts(ours)).toEqual(want[2]);
+    expect(restores).toEqual([2]);
+    expect(ourAsks).toEqual([undefined, 2]);
+    expect(theirAsks.map((a) => a.version)).toEqual([undefined, 2]);
+  });
+
+  it("an older version of writing this world doesn't own can be read but not restored", async () => {
+    const texts = ["Bir.", "İki."];
+    const src = source({
+      latest: async () => texts[1],
+      versions: async (_id, version) => ({ version: version ?? 2, latest: 2, content: texts[(version ?? 2) - 1], versions: texts.map((_, i) => ({ version: i + 1, op: "create", created_at: AT })) }),
+    });
+    const ours = await world("document", <WorldViewer artifact={{ ...worldArtifact("document"), content: texts[1], version: 2 }} open onClose={() => {}} />, src);
+    await act(async () => fireEvent.click(within(ours).getByRole("button", { name: "Previous version" })));
+    await waitFor(() => expect(ours.textContent).toContain("You're looking at version 1."));
+    expect(within(ours).queryByRole("button", { name: /Restore this version/ })).toBeNull();
+    await act(async () => fireEvent.click(within(ours).getByRole("button", { name: "Go to the latest" })));
+    await waitFor(() => expect(ours.textContent).not.toContain("You're looking at"));
+  });
+
   it("editing: the draft, cancel and save", async () => {
     const theirs = await blackshard("document");
     await act(async () => fireEvent.click(within(theirs).getByRole("button", { name: "Edit" })));
