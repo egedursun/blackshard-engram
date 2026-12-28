@@ -228,9 +228,12 @@ pub fn until_next_minute(now: i64) -> i64 {
 
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         loop {
             let wait = until_next_minute(app.calendar_now());
-            tokio::time::sleep(Duration::from_millis(u64::try_from(wait).unwrap_or(0))).await;
+            if !app.rest_for(Duration::from_millis(u64::try_from(wait).unwrap_or(0))).await {
+                break;
+            }
             app.emit_calendars();
         }
     });

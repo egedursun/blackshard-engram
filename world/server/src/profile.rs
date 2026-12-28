@@ -222,12 +222,15 @@ pub fn watch(app: Arc<App>) {
         app.secure_photo(link.id);
     }
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
             for link in app.links().into_iter().filter(|l| l.alive) {
                 app.refresh_any(link.id).await;
             }
-            tokio::time::sleep(every).await;
+            if !app.rest_for(every).await {
+                break;
+            }
         }
     });
 }

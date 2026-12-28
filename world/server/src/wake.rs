@@ -148,9 +148,9 @@ fn told_before(conn: &Connection, conversation: i64) -> Sql<Vec<(i64, String)>> 
 
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         let every = Duration::from_millis(app.rules.wake_tick_ms);
-        loop {
-            tokio::time::sleep(every).await;
+        while app.rest_for(every).await {
             app.steady(crate::rules::TASK_WAKE, || app.wake_tick());
         }
     });

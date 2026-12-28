@@ -226,6 +226,9 @@ pub struct App {
     pub data_dir: std::path::PathBuf,
     pub life_ids: Arc<AtomicI64>,
     pub clock_skew: AtomicI64,
+    stopping: std::sync::atomic::AtomicBool,
+    halt: tokio::sync::Notify,
+    loops: Arc<std::sync::atomic::AtomicUsize>,
     pub life_clock_held: Mutex<Option<i64>>,
     #[cfg(test)]
     pub fail_ticks: Mutex<Option<(&'static str, usize)>>,
@@ -247,6 +250,55 @@ pub struct App {
     pub mirror: crate::mirror::Mirror,
     pub asking: crate::asking::Asking,
     pub games: crate::minigames::Games,
+}
+
+pub struct Looping(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Drop for Looping {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+impl App {
+    pub fn looping(&self) -> Looping {
+        self.loops.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Looping(Arc::clone(&self.loops))
+    }
+
+    pub fn loops_running(&self) -> usize {
+        self.loops.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn stopping(&self) -> bool {
+        self.stopping.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn stop_background(&self) {
+        self.stopping.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.halt.notify_waiters();
+    }
+
+    pub async fn settle_background(&self, wait: std::time::Duration) -> bool {
+        let deadline = tokio::time::Instant::now() + wait;
+        while self.loops_running() > 0 && tokio::time::Instant::now() < deadline {
+            tokio::time::sleep(std::time::Duration::from_millis(crate::rules::LOOP_SETTLE_STEP_MS)).await;
+        }
+        self.loops_running() == 0
+    }
+
+    pub async fn rest_for(&self, wait: std::time::Duration) -> bool {
+        let halted = self.halt.notified();
+        tokio::pin!(halted);
+        halted.as_mut().enable();
+        if self.stopping() {
+            return false;
+        }
+        tokio::select! {
+            _ = tokio::time::sleep(wait) => !self.stopping(),
+            _ = halted => false,
+        }
+    }
 }
 
 impl App {
@@ -318,6 +370,9 @@ impl App {
             data_dir,
             life_ids: Arc::new(AtomicI64::new(life_ids)),
             clock_skew: AtomicI64::new(0),
+            stopping: std::sync::atomic::AtomicBool::new(false),
+            halt: tokio::sync::Notify::new(),
+            loops: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             life_clock_held: Mutex::new(None),
             #[cfg(test)]
             fail_ticks: Mutex::new(None),
