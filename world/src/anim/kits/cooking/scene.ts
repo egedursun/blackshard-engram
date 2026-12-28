@@ -3,7 +3,7 @@ import { dishOf, type CookDish } from "../../../cooking/menu";
 import { piecesOf } from "../../../cooking/pieces";
 import { mealKind } from "../../../fx/props/meals";
 import { house } from "../../../house";
-import { COUNTER, FRYER, OVEN, STOVE, TOP } from "../../../items/mutfak/dims";
+import { COUNTER, FRYER_UNIT, OVEN, STOVE, TOP, basketGripLocal } from "../../../items/mutfak/dims";
 import { MEALS, type Meal } from "../../../items/meals";
 import type { Frame, Held } from "../../frame";
 import { copiesOf } from "../../spots";
@@ -141,15 +141,27 @@ export function burner(): Vec3 {
 }
 
 export function oilAt(): Vec3 {
-  return L("fryer", FRYER.x, TOP + 0.004 + FRYER.oil, FRYER.well.z + 0.04);
+  const U = FRYER_UNIT;
+  return L("fryer", U.x, TOP + U.body.y + U.dip, U.body.z + U.well.z);
 }
 
 export function basketRest(): Vec3 {
-  return L("fryer", FRYER.x, TOP + 0.004 + FRYER.h + 0.03, FRYER.well.z + 0.02);
+  const U = FRYER_UNIT;
+  return L("fryer", U.x, TOP + U.body.y + U.hook.y, U.body.z + U.hook.z);
+}
+
+export function basketGrip(at: Vec3): Vec3 {
+  const [, gy, gz] = basketGripLocal();
+  const yaw = stationYaw("fryer");
+  return [at[0] + gz * Math.sin(yaw), at[1] + gy, at[2] + gz * Math.cos(yaw)];
+}
+
+export function basketFloor(at: Vec3): Vec3 {
+  return [at[0], at[1] - FRYER_UNIT.basket.h - 0.04 + 0.0045, at[2]];
 }
 
 export function trayAt(at: "counter" | "oven" | "shelf"): Vec3 {
-  if (at === "oven") return L("studio_oven", 0, OVEN.rack + 0.01, raw("studio_oven").d / 2 - 0.3);
+  if (at === "oven") return L("studio_oven", 0, OVEN.rack - 0.0025, raw("studio_oven").d / 2 - 0.04 - 0.01 - OVEN.cavity.depth / 2);
   if (at === "shelf") return shelfTop(0);
   return L("studio_counter", 0.25, TOP + 0.004, 0.16);
 }
@@ -178,6 +190,13 @@ export function stationYaw(kind: string): number {
 }
 
 export const BOARD_SCALE = 1.35;
+export const BOARD_TOP = 0.0285;
+export const SOUP = 0.05;
+export const FLOOR = { "cook.pan": 0.0075, "cook.pot": 0.0124, "cook.grill_pan": 0.016, "cook.deep_bowl": 0.008, "cook.tray": 0.0042, rim: 0.112 } as const;
+
+export function lidHeld(f: Frame, top: Vec3, yaw: number, opacity = 1): Held[] {
+  return [place(f, "cook.liquid", [top[0], top[1] - 0.004, top[2]], yaw, { tint: "#c3c8cf", scale: 1.55, opacity }), place(f, "cook.bits", [top[0], top[1] + 0.002, top[2]], yaw, { tint: "#2b2e35", scale: 0.7, opacity })];
+}
 export const POT_SCALE = 1.55;
 export const PAN_SCALE = 1.25;
 
@@ -187,23 +206,23 @@ export function drawScene(f: Frame, sc: Sc, s: Scene, skip: Partial<Record<keyof
   if (s.board && !skip.board) {
     const at = boardAt(s.board.at);
     out.push(place(f, "cook.board", at, cy, { scale: BOARD_SCALE }));
-    const top: Vec3 = [at[0], at[1] + 0.027, at[2]];
+    const top: Vec3 = [at[0], at[1] + BOARD_TOP, at[2]];
     out.push(...loadHeld(f, sc, s.board.load, top, cy));
   }
   if (s.bowl && !skip.bowl) {
     const at = bowlAt();
     out.push(place(f, "cook.deep_bowl", at, cy));
-    const inside: Vec3 = [at[0], at[1] + 0.03, at[2]];
+    const inside: Vec3 = [at[0], at[1] + FLOOR["cook.deep_bowl"] + 0.0005, at[2]];
     if (s.bowl === "flour") out.push(place(f, "cook.liquid", inside, cy, { tint: sc.colors[0], scale: 0.9 }));
     if (s.bowl === "dough") out.push(place(f, "cook.lump", inside, cy, { tint: sc.colors[0], scale: 1.2 }));
-    if (s.bowl === "mix" || s.bowl === "dressed") out.push(...food(f, sc, "cook.bits", [inside[0], inside[1] + 0.01, inside[2]], cy, 1, 1.25, 0.035));
+    if (s.bowl === "mix" || s.bowl === "dressed") out.push(...food(f, sc, "cook.bits", [inside[0], inside[1] + (s.bowl === "dressed" ? 0.006 : 0), inside[2]], cy, 1, 1.25, 0.035));
     if (s.bowl === "dressed") out.push(place(f, "cook.liquid", [inside[0], inside[1] + 0.004, inside[2]], cy, { tint: sc.colors[sc.colors.length - 1], scale: 0.8, opacity: 0.6 }));
   }
   if (s.vessel && !skip.vessel) out.push(...vesselHeld(f, sc, s.vessel, burner(), cy));
-  if (!skip.fry && (s.fry !== "idle" || sc.method === "fry")) {
+  if (!skip.fry && (s.fry === "in" || s.fry === "done")) {
     const at = s.fry === "in" ? oilAt() : basketRest();
     out.push(place(f, "cook.basket", at, stationYaw("fryer")));
-    if (s.fry === "in" || s.fry === "done") out.push(...food(f, sc, "cook.bits", [at[0], at[1] + 0.012, at[2]], stationYaw("fryer"), 1, 1.1, 0.02));
+    out.push(...food(f, sc, "cook.bits", basketFloor(at), stationYaw("fryer"), 1, 1.1, 0.02));
   }
   if (s.tray && !skip.tray) out.push(...trayHeld(f, sc, s.tray.load, trayAt(s.tray.at), cy));
   if (s.plate && !skip.plate) out.push(dishHeld(f, sc, plateAt(s.plate), cy));
@@ -215,7 +234,7 @@ export function loadHeld(f: Frame, sc: Sc, load: Load | null, top: Vec3, yaw: nu
   if (load === "whole") return food(f, sc, "cook.whole", top, yaw, opacity, 0.9, 0.05);
   if (load === "bits") return food(f, sc, "cook.bits", top, yaw, opacity, 1.35, 0.045);
   if (load === "shaped") return [0, 1, 2].map((k) => place(f, "cook.lump", [top[0] + (k - 1) * 0.085, top[1], top[2]], yaw, { tint: sc.colors[0], opacity, scale: 0.85 }));
-  if (load === "skewers") return [0, 1].map((k) => place(f, "cook.skewer", [top[0], top[1] + 0.016, top[2] + (k - 0.5) * 0.07], yaw + Math.PI / 2, { tint: sc.colors[0], opacity }));
+  if (load === "skewers") return [0, 1].map((k) => place(f, "cook.skewer", [top[0], top[1] + 0.0198, top[2] + (k - 0.5) * 0.07], yaw + Math.PI / 2, { tint: sc.colors[0], opacity }));
   if (load === "sheet") return [place(f, "cook.sheet", top, yaw, { tint: sc.colors[0], opacity })];
   if (load === "filled") return [place(f, "cook.sheet", top, yaw, { tint: sc.colors[0], opacity }), ...food(f, { ...sc, colors: sc.colors.slice(1) }, "cook.bits", [top[0], top[1] + 0.006, top[2]], yaw, opacity, 0.8, 0.03)];
   if (load === "roll") return [place(f, "cook.roll", top, yaw, { tint: sc.colors[0], opacity })];
@@ -227,23 +246,23 @@ export function vesselHeld(f: Frame, sc: Sc, v: NonNullable<Scene["vessel"]>, at
   const scale = v.kind === "cook.pot" ? POT_SCALE : v.kind === "cook.pan" ? PAN_SCALE : 1;
   const base: Vec3 = [at[0], at[1] + lift, at[2]];
   const out: Held[] = [place(f, v.kind, base, yaw, { scale, rot: [tilt, 0, 0] })];
-  const floor = v.kind === "cook.pot" ? 0.03 : 0.016;
+  const floor = FLOOR[v.kind] + (v.kind === "cook.pot" ? 0 : 0.0005);
   const inside: Vec3 = [base[0], base[1] + floor, base[2]];
   if (v.load === "oil") out.push(place(f, "cook.liquid", inside, yaw, { tint: "#e2b542", scale: v.kind === "cook.pot" ? 1.25 : 1.1, opacity: 0.7 * fill, rot: [tilt, 0, 0] }));
-  if (v.load === "water") out.push(place(f, "cook.liquid", [inside[0], inside[1] + 0.04, inside[2]], yaw, { tint: "#bfd9e6", scale: 1.25, opacity: 0.75 * fill }));
+  if (v.load === "water") out.push(place(f, "cook.liquid", inside, yaw, { tint: "#bfd9e6", scale: 1.25, stretch: SOUP / (0.006 * 1.25), opacity: 0.75 * fill }));
   if (v.load === "raw" || v.load === "cooking" || v.load === "cooked") {
-    if (v.kind === "cook.pot") out.push(place(f, "cook.liquid", [inside[0], inside[1] + 0.05, inside[2]], yaw, { tint: sc.colors[0], scale: 1.25, opacity: 0.95 }));
+    if (v.kind === "cook.pot") out.push(place(f, "cook.liquid", inside, yaw, { tint: sc.colors[0], scale: 1.25, stretch: SOUP / (0.006 * 1.25), opacity: 0.95 }));
     const cooked = v.load === "cooked" ? 0.85 : v.load === "cooking" ? 0.95 : 1;
-    if (v.kind === "cook.grill_pan") out.push(...loadHeld(f, sc, sc.dish.id === "kebab" ? "skewers" : "shaped", [inside[0], inside[1] + 0.004, inside[2]], yaw));
-    else out.push(...food(f, sc, "cook.bits", [inside[0], inside[1] + (v.kind === "cook.pot" ? 0.052 : 0.004), inside[2]], yaw, 1, cooked * 1.15, 0.035));
+    if (v.kind === "cook.grill_pan") out.push(...loadHeld(f, sc, sc.dish.id === "kebab" ? "skewers" : "shaped", inside, yaw));
+    else out.push(...food(f, sc, "cook.bits", [inside[0], inside[1] + (v.kind === "cook.pot" ? SOUP - 0.001 : 0), inside[2]], yaw, 1, cooked * 1.15, 0.035));
   }
-  if (v.lid) out.push(place(f, "cook.liquid", [base[0], base[1] + 0.11, base[2]], yaw, { tint: "#c3c8cf", scale: 1.15 }));
+  if (v.lid) out.push(...lidHeld(f, [base[0], base[1] + FLOOR.rim * (POT_SCALE / 1.55), base[2]], yaw));
   return out;
 }
 
 export function trayHeld(f: Frame, sc: Sc, load: "raw" | "baking" | "cooked" | "cut", at: Vec3, yaw: number, opacity = 1): Held[] {
   const out: Held[] = [place(f, "cook.tray", at, yaw, { opacity })];
-  const top: Vec3 = [at[0], at[1] + 0.006, at[2]];
+  const top: Vec3 = [at[0], at[1] + FLOOR["cook.tray"], at[2]];
   const tone = load === "raw" ? sc.colors[0] : load === "baking" ? sc.colors[sc.colors.length > 2 ? 2 : 0] : sc.colors[sc.colors.length - 1];
   out.push(place(f, "cook.layer", top, yaw, { tint: tone, opacity, scale: 0.95 }));
   if (load !== "cut") out.push(...food(f, { ...sc, colors: sc.colors.slice(1) }, "cook.bits", [top[0], top[1] + 0.022, top[2]], yaw, opacity, 1.1, 0.06));

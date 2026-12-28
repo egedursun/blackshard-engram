@@ -49,12 +49,12 @@ export function itemBlockers(): Blocker[] {
   return out;
 }
 
-export function blockerOf(from: THREE.Vector3, skip: (id: string) => boolean = () => false): string | null {
+export function blockerOf(from: THREE.Vector3, skip: (id: string) => boolean = () => false, hidden: (mesh: string) => boolean = () => false): string | null {
   const ray = new THREE.Ray(from.clone().addScaledVector(ISO, SIGHT.lift), ISO);
   const caster = new THREE.Raycaster(ray.origin, ISO, 0, SIGHT.far);
   const hit = new THREE.Vector3();
   for (const b of itemBlockers()) {
-    if (skip(b.id) || !ray.intersectBox(b.box, hit)) continue;
+    if (skip(b.id) || hidden(b.mesh.name) || !ray.intersectBox(b.box, hit)) continue;
     if (caster.intersectObject(b.mesh, false).length) return b.id;
   }
   return null;

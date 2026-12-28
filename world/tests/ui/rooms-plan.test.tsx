@@ -8,7 +8,7 @@ import { EK_B, IN_PLACE } from "../../src/anim/ekb";
 import { ACTIVITIES, ITEMS, NEEDS, TOOLS, baseId } from "../../src/names";
 import { INFO } from "../../src/panel/info-copy";
 import { RoomsSection } from "../../src/panel/rooms";
-import { ASKED_RULES, CORRIDOR, EXERCISE_RULES, HOUSE_STATS, LEISURE_RULES, LIFE_RULES, NAP_SEATS, ROOM_FACTS, SPOT_RULES, STAGED_RULES, outlineOf } from "../../src/panel/rooms-data";
+import { ASKED_RULES, CORRIDOR, EXERCISE_RULES, HOUSE_STATS, LEISURE_RULES, LIFE_RULES, NAP_SEATS, MEAL_SPOTS, ROOM_FACTS, SPOT_RULES, STAGED_RULES, outlineOf, spaceRects } from "../../src/panel/rooms-data";
 import { ROOMS as ROOM_NAMES } from "../../src/panel/story";
 import { seriousViolations } from "./axe";
 
@@ -16,6 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const rust = (file: string) => readFileSync(join(here, "..", "..", "server", "src", file), "utf8");
 const LIFE_RS = rust("life.rs");
 const RULES_RS = rust("rules.rs");
+const COOKING_RS = rust("rules/cooking.rs");
 const MUSIC_RECORD = /pub const RECORD: &str = "([a-z_]+)";/.exec(rust("rules/music.rs"))![1];
 const STUDIO_STOVE = /pub const STOVE: &str = "([a-z_]+)";/.exec(rust("rules/cooking.rs"))![1];
 const CHANGING_CABIN = /pub const CABIN: &str = "([a-z_]+)";/.exec(rust("rules/spa.rs"))![1];
@@ -23,6 +24,7 @@ const layout = JSON.parse(readFileSync(join(here, "..", "..", "layout", "ev-yerl
   rooms: Record<string, { x: number; y: number; w: number; h: number }>;
   doors: { room: string }[];
   items: { item: string; room: string }[];
+  spaces: Record<string, { x: number; y: number; w: number; h: number }>;
 };
 
 function tuples(source: string, name: string): string[][] {
@@ -138,6 +140,24 @@ describe("the house section of the guide", () => {
       unmount();
     }
     expect(ROOM_FACTS.filter((r) => r.purpose === "soon").map((r) => r.key).sort()).toEqual(Object.keys(layout.rooms).filter((k) => kindsIn(k).size === 0).sort());
+  });
+
+  it("draws every furnished room with its room colour and solid outline, and leaves no reserved space where a room stands", () => {
+    expect(MEAL_SPOTS.map((k) => `pub const STOVE: &str = "${k}";`).every((line) => COOKING_RS.includes(line))).toBe(true);
+    const { container } = show();
+    for (const key of Object.keys(layout.rooms)) {
+      if (kindsIn(key).size === 0) continue;
+      const facts = ROOM_FACTS.find((r) => r.key === key)!;
+      expect(facts.purpose, key).not.toBe("soon");
+      const shape = container.querySelector(`[data-plan-room="${key}"] polygon`)!;
+      expect(shape.getAttribute("stroke-dasharray"), key).toBeNull();
+    }
+    for (const sp of spaceRects())
+      for (const [key, r] of Object.entries(layout.rooms)) {
+        const overlap = Math.min(sp.x + sp.w, r.x + r.w) - Math.max(sp.x, r.x) > 0.01 && Math.min(sp.y + sp.h, r.y + r.h) - Math.max(sp.y, r.y) > 0.01;
+        expect(overlap, `${sp.key} over ${key}`).toBe(false);
+      }
+    expect(Object.keys(layout.spaces).filter((k) => k.startsWith("ayrilmis"))).toEqual([]);
   });
 
   it("lights a room's card from the plan by pointer and keyboard, and jumps to it on click or Enter", async () => {

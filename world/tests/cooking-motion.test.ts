@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -176,7 +177,7 @@ describe("the cooking moves run at the server's pace and the stage's walking spe
       expect(problems.slice(0, 8)).toEqual([]);
     });
 
-    it(`${m.move} keeps both feet planted while it works at a station`, () => {
+    it(`${m.move} keeps both feet planted while it works at a station, stepping only by lifting a foot`, () => {
       const dish = dishesOf(m.id)[0].id;
       const spot = copiesOf("studio_stove")[0];
       const o = stationOrigin("studio_fridge");
@@ -188,12 +189,16 @@ describe("the cooking moves run at the server's pace and the stage's walking spe
         const a = s.at + SEAM;
         const b = s.at + s.leg.dur - TURN;
         if (b - a < 0.5) continue;
-        const first = soles(actor.at(a));
+        const anchor: (THREE.Vector3 | null)[] = [];
         let worst = 0;
         for (let t = a; t <= b; t += 1 / FPS) {
-          const now = soles(actor.at(t));
-          now.forEach((p, k) => {
-            if (p.y < 0.02 && first[k].y < 0.02) worst = Math.max(worst, Math.hypot(p.x - first[k].x, p.z - first[k].z));
+          soles(actor.at(t)).forEach((p, k) => {
+            if (p.y >= 0.02) {
+              anchor[k] = null;
+              return;
+            }
+            const at = anchor[k] ?? (anchor[k] = p.clone());
+            worst = Math.max(worst, Math.hypot(p.x - at.x, p.z - at.z));
           });
         }
         if (worst > 0.03) problems.push(`${s.leg.kind} at ${s.leg.station}: a planted sole slides ${(worst * 100).toFixed(1)} cm`);

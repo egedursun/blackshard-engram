@@ -530,6 +530,7 @@ function moveOf(methodId: string, walkMms: number | null = null): MoveDef {
       { body: /^thigh\.[LR]$/, part: /^table\.(top|apron)$/ },
       { body: /^(hand|forearm)\.[LR]$/, part: /^(table\.(top|runner|plate)|studio_counter\.|studio_stove\.|fryer\.|studio_oven\.|sink\.|counter\.|studio_pantry\.|fridge\.)/ },
       { body: /^(hand|forearm)\.[LR]$/, part: /^(mutfak\.shelves|cabinet\.)/ },
+      { body: /^(hand|forearm)\.[LR]$/, part: /^(studio_fridge\.(shelf|bin|crisper|floor)|studio_pantry\.(shelf|basket|jar|sack)|produce\.|studio_sink\.(water|lever|tap)|fryer\.(knob|panel|basket))/ },
     ],
     frame: frameOf(methodId),
   };
