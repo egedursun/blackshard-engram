@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronLeft, ChevronRight, Download, History, Loader2, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, History, Library, Loader2, MessageSquare, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 
 import { setLanguage, t } from "../blackshard/i18n";
 import { useLang } from "../../i18n";
@@ -174,7 +174,7 @@ function Title({ children, className, title }: { children: ReactNode; className:
   );
 }
 
-function Closed({ message, onClose }: { message: string; onClose: () => void }) {
+function Closed({ message, onClose, onBack }: { message: string; onClose: () => void; onBack?: () => void }) {
   const L = t.chat.artifacts;
   return (
     <>
@@ -189,6 +189,11 @@ function Closed({ message, onClose }: { message: string; onClose: () => void }) 
             {message}
           </p>
         </DialogPrimitive.Title>
+        {onBack && (
+          <Button variant="outline" size="sm" onClick={onBack}>
+            <ArrowLeft /> {L.back}
+          </Button>
+        )}
       </div>
     </>
   );
@@ -251,7 +256,7 @@ export function viewerMeta(artifact: Artifact, content: string, fresh: boolean, 
 
 type Look = { state: string; editing: boolean };
 
-function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, setDirty, onLook }: { artifact: Artifact; open: boolean; onClose: () => void; running: boolean; editable: boolean; onDeleted?: () => void; guard: (action: () => void) => void; setDirty: (dirty: boolean) => void; onLook: (look: Look) => void }) {
+function Viewer({ artifact, open, onClose, onBack, onLibrary, onGoToChat, running, editable, onDeleted, guard, setDirty, onLook }: { artifact: Artifact; open: boolean; onClose: () => void; onBack?: () => void; onLibrary?: () => void; onGoToChat?: () => void; running: boolean; editable: boolean; onDeleted?: () => void; guard: (action: () => void) => void; setDirty: (dirty: boolean) => void; onLook: (look: Look) => void }) {
   const L = t.chat.artifacts;
   const source = useContext(ArtifactSourceContext);
   const asker = useContext(ArtifactAskContext);
@@ -322,7 +327,7 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
     }
   }, [draft, saving, source, artifact.id, dirty, L]);
 
-  if (gone || (state === "missing" && content === null)) return <Closed message={gone ? L.unavailable : L.unreadable} onClose={onClose} />;
+  if (gone || (state === "missing" && content === null)) return <Closed message={gone ? L.unavailable : L.unreadable} onClose={onClose} onBack={onBack} />;
 
   if (content === null) {
     return (
@@ -377,6 +382,11 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
   return (
     <>
       <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border/60 pr-3 pl-4">
+        {onBack && !editing && (
+          <IconButton label={L.back} onClick={onBack}>
+            <ArrowLeft className="size-4" />
+          </IconButton>
+        )}
         <KindIcon kind={artifact.kind} className="size-8" />
         <div className="min-w-0 flex-1">
           <Title className="truncate text-[14px] font-semibold text-foreground" title={artifact.title}>
@@ -420,6 +430,11 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
             {canDelete && (
               <IconButton label={L.delete} onClick={() => setDeleting(true)}>
                 <Trash2 className="size-3.5" />
+              </IconButton>
+            )}
+            {onLibrary && (
+              <IconButton label={L.library} onClick={onLibrary}>
+                <Library className="size-3.5" />
               </IconButton>
             )}
             <IconButton label={L.close} onClick={onClose}>
@@ -490,6 +505,14 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
         </div>
       )}
 
+      {!editing && onGoToChat && (
+        <div className="shrink-0 border-t border-border/60 px-4 py-2">
+          <button type="button" onClick={onGoToChat} className="flex cursor-pointer items-center gap-1.5 rounded-md text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <MessageSquare className="size-3.5" /> {L.goToChat}
+          </button>
+        </div>
+      )}
+
       <ConfirmAction
         open={deleting}
         copy={{ title: L.deleteTitle, body: L.deleteBody(artifact.title), action: L.delete, cancel: L.cancel, content: { "data-artifact-delete-dialog": true }, confirm: { "data-artifact-delete-confirm": true } }}
@@ -543,16 +566,18 @@ function useGuard(): { guard: (action: () => void) => void; setDirty: (dirty: bo
   return { guard, setDirty, discard };
 }
 
-export function ArtifactViewer({ artifact, open, onClose, running = false, docked = false, editable = false, onDeleted, onTouched }: ViewerProps) {
+export function ArtifactViewer({ artifact, open, onClose, onBack, onLibrary, onGoToChat, running = false, docked = false, editable = false, onDeleted, onTouched }: ViewerProps) {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [look, setLook] = useState<Look>({ state: running && !artifact.id ? "writing" : "loading", editing: false });
   const { guard, setDirty, discard } = useGuard();
   setLanguage(useLang());
   const close = () => guard(onClose);
+  const back = onBack ? () => guard(onBack) : undefined;
+  const library = onLibrary ? () => guard(onLibrary) : undefined;
   const live = running && !artifact.id;
   const inner = (
     <div data-artifact-frame data-artifact-viewer data-artifact-state={live ? "writing" : look.state} data-artifact-editing={(!live && look.editing) || undefined} data-artifact-docked={docked || undefined} className="flex min-h-0 flex-1 flex-col">
-      {live ? <ArtifactLive artifact={artifact} onClose={close} /> : <Viewer artifact={artifact} open={open} onClose={close} running={running} editable={editable} onDeleted={onDeleted} guard={guard} setDirty={setDirty} onLook={setLook} />}
+      {live ? <ArtifactLive artifact={artifact} onClose={close} /> : <Viewer artifact={artifact} open={open} onClose={close} onBack={back} onLibrary={library} onGoToChat={onGoToChat ? () => guard(onGoToChat) : undefined} running={running} editable={editable} onDeleted={onDeleted} guard={guard} setDirty={setDirty} onLook={setLook} />}
       {discard}
     </div>
   );

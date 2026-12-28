@@ -2,11 +2,11 @@ import { lazy, Suspense, useState } from "react";
 import { Library, ListChecks } from "lucide-react";
 
 import { IconButton } from "../ui/chat/controls";
+import { useArtifactPanel } from "../ui/chat/artifacts/panel-state";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { BlockSkeleton } from "../ui/skeleton";
 import { useTr } from "./hooks";
 
-const LibraryDialog = lazy(() => import("./library").then((m) => ({ default: m.LibraryDialog })));
 const TasksDialog = lazy(() => import("./tasks").then((m) => ({ default: m.TasksDialog })));
 
 export function DialogPending({ title, onClose }: { title: string; onClose: () => void }) {
@@ -24,16 +24,6 @@ export function DialogPending({ title, onClose }: { title: string; onClose: () =
   );
 }
 
-export function LibraryHost({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const tr = useTr();
-  if (!open) return null;
-  return (
-    <Suspense fallback={<DialogPending title={tr("libraryButton")} onClose={onClose} />}>
-      <LibraryDialog open onClose={onClose} />
-    </Suspense>
-  );
-}
-
 export function TasksHost({ open, onClose }: { open: boolean; onClose: () => void }) {
   const tr = useTr();
   if (!open) return null;
@@ -46,18 +36,12 @@ export function TasksHost({ open, onClose }: { open: boolean; onClose: () => voi
 
 export function LibraryButton() {
   const tr = useTr();
-  const [open, setOpen] = useState(false);
+  const panel = useArtifactPanel();
+  const open = panel?.view != null;
   return (
-    <>
-      <IconButton label={tr("libraryButton")} onClick={() => setOpen(true)} active={open} className="size-8">
-        <Library className="size-4" aria-hidden="true" />
-      </IconButton>
-      {open && (
-        <Suspense fallback={<DialogPending title={tr("libraryButton")} onClose={() => setOpen(false)} />}>
-          <LibraryDialog open={open} onClose={() => setOpen(false)} />
-        </Suspense>
-      )}
-    </>
+    <IconButton label={tr("libraryButton")} onClick={() => (open ? panel?.close() : panel?.library())} active={open} className="size-8">
+      <Library className="size-4" aria-hidden="true" />
+    </IconButton>
   );
 }
 
