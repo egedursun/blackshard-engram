@@ -123,7 +123,7 @@ pub fn is_watch(kind: &str) -> bool {
 }
 
 pub fn walks_out(anim: &str) -> bool {
-    is_watch(anim) || anim == rules::ROBOT_MOVE
+    is_watch(anim) || anim == rules::ROBOT_MOVE || crate::anims::walks_out(anim)
 }
 
 fn list(kind: &str) -> Option<&'static KindList> {

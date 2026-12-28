@@ -4,7 +4,6 @@ import { blend, toWorld, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { calmBody } from "../../stance";
 import { clamp01, standing } from "../kit";
-import { step } from "../private/util";
 import type { Spot } from "../types";
 
 export function pt(s: Spot, x: number, z: number): Point {
@@ -49,16 +48,6 @@ export function chain(legs: { dur: number; frame: (k: number, t: number) => Fram
 
 export function total(legs: { dur: number }[]): number {
   return legs.reduce((a, l) => a + l.dur, 0);
-}
-
-export function walkLegs(points: { p: Point; y: number; h: number }[], dur: number): { dur: number; frame: (k: number, t: number) => Frame }[] {
-  const out: { dur: number; frame: (k: number, t: number) => Frame }[] = [];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    out.push({ dur, frame: (k, t) => step(upright(a.p, a.h, t, a.y), upright(b.p, b.h, t, b.y), k) });
-  }
-  return out;
 }
 
 export function ease(a: Frame, b: Frame, k: number): Frame {

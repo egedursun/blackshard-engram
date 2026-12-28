@@ -1085,8 +1085,9 @@ impl Stage {
     }
 
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
+        let anim = life::act_anim(act.kind.name, act.variant, act.copy);
         let exit = self.act_exit_ms(act);
-        if cut && !crate::cinema::is_watch(act.kind.name) {
+        if cut && !crate::cinema::is_watch(act.kind.name) && !anims::walks_out(&anim) {
             self.scaled(anims::cut_of(exit, self.rules.exit_cut_ms as i64))
         } else {
             self.scaled(exit)
@@ -1096,7 +1097,13 @@ impl Stage {
     pub(crate) fn act_exit_ms(&self, act: &Act) -> i64 {
         match crate::cooking::method(act.variant).filter(|_| crate::cooking::is_meal(act.kind.name) && crate::cooking::studio_copy(act.copy)) {
             Some(m) => crate::cooking::exit_ms(m, self.walk_of(act)),
-            None => anims::timing(&life::act_anim(act.kind.name, act.variant, act.copy)).exit_ms,
+            None => {
+                let anim = life::act_anim(act.kind.name, act.variant, act.copy);
+                match anims::paced(&anim, self.walk_of(act)).filter(|_| crate::rules::spa::is_kind(act.kind.name)) {
+                    Some(p) => p.exit_ms,
+                    None => anims::timing(&anim).exit_ms,
+                }
+            }
         }
     }
 
@@ -1416,6 +1423,8 @@ impl Stage {
             let speed = self.speed_of(AGENT, now);
             act.walk_mms = Some(speed);
             act.planned_ms += self.meal_enter_delta(act.kind.name, act.variant, copy, speed);
+        } else if crate::rules::spa::is_kind(act.kind.name) {
+            act.walk_mms = Some(self.speed_of(AGENT, now));
         }
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);

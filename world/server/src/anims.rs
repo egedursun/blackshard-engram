@@ -62,6 +62,8 @@ pub struct Anim {
     pub exit: Option<f64>,
     #[serde(default)]
     pub beats: Vec<Beat>,
+    #[serde(default, rename = "walkOut")]
+    pub walk_out: bool,
     #[serde(default)]
     pub marks: Vec<f64>,
     #[serde(default)]
@@ -201,6 +203,10 @@ pub fn general(id: &str) -> bool {
 
 pub fn seat_of(id: &str) -> Option<&'static str> {
     get(id).filter(|a| a.group == "general").and_then(|a| a.item.as_deref())
+}
+
+pub fn walks_out(id: &str) -> bool {
+    get(id).is_some_and(|a| a.walk_out)
 }
 
 pub fn cut_ms(id: &str, max_ms: i64) -> i64 {

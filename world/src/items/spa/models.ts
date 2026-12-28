@@ -115,7 +115,7 @@ export function poolModel(s: Size): THREE.Group {
   }
   const rail = P.steel();
   const R = POOL.rail;
-  const tread = treadTop(0);
+  const tread = treadTop(Math.floor(R.over / POOL.steps.run));
   for (const x of [sx0 + R.inset, sx1 - R.inset]) {
     const zd = -hz - R.back;
     const zw = -hz + R.over;
@@ -214,7 +214,12 @@ function cabinShell(g: THREE.Group, s: Size, back: THREE.Material, glass: THREE.
   g.add(door);
   slab(door, 0.01, 0.07, -gt / 2, CABIN.door.w - 0.01, CABIN.door.h - 0.01, gt / 2, glass, `${prefix}.door.glass`);
   slab(door, 0.0, 0.06, -0.016, 0.03, CABIN.door.h, 0.016, fr, `${prefix}.door.hinge`);
-  slab(door, CABIN.door.w - 0.1, 0.85, -0.02, CABIN.door.w - 0.07, 1.25, 0.02, prefix === "sauna" ? P.cedarDeep() : P.steel(), `${prefix}.door.handle`);
+  const grip = prefix === "sauna" ? P.cedarDeep() : P.steel();
+  const fix = prefix === "sauna" ? P.brass() : P.steel();
+  for (const sgn of [-1, 1]) {
+    slab(door, CABIN.door.w - 0.11, 0.82, sgn > 0 ? gt / 2 + 0.03 : -gt / 2 - 0.058, CABIN.door.w - 0.075, 1.28, sgn > 0 ? gt / 2 + 0.058 : -gt / 2 - 0.03, grip, `${prefix}.door.handle`);
+    for (const y of [0.86, 1.22]) slab(door, CABIN.door.w - 0.1, y, sgn > 0 ? gt / 2 : -gt / 2 - 0.03, CABIN.door.w - 0.085, y + 0.02, sgn > 0 ? gt / 2 + 0.03 : -gt / 2, fix, `${prefix}.door.handle`);
+  }
 }
 
 export function saunaModel(s: Size): THREE.Group {
@@ -224,10 +229,14 @@ export function saunaModel(s: Size): THREE.Group {
   const bx = s.w / 2;
   const bz = s.d / 2;
   const w = CABIN.wall;
-  const groove = P.cedarDeep();
-  const g0 = 1.56;
-  for (let x = -bx + w + 0.13; x < bx - 0.1; x += 0.13) slab(g, x - 0.004, g0, -bz + w, x + 0.004, CABIN.h - 0.1, -bz + w + 0.004, groove, "sauna.groove");
-  for (let z = -bz + w + 0.13; z < bz - 0.1; z += 0.13) slab(g, -bx + w, g0, z - 0.004, -bx + w + 0.004, CABIN.h - 0.1, z + 0.004, groove, "sauna.groove");
+  const tones = [P.cedar(), P.cedarLight(), P.cedarDeep(), P.cedarLight(), P.cedar()];
+  const tone = (k: number) => tones[(k * 7 + (k >> 1)) % tones.length];
+  const B0 = SAUNA.board;
+  let n = 0;
+  for (let x = -bx + w + 0.004; x < bx - CABIN.frame - B0.w / 2; x += B0.w) slab(g, x, B0.foot, -bz + w, Math.min(x + B0.w - B0.gap, bx - CABIN.frame - 0.004), CABIN.h - B0.top, -bz + w + B0.d, tone(n++), "sauna.board");
+  for (let z = -bz + w + B0.d + 0.004; z < bz - CABIN.frame - B0.w / 2; z += B0.w) slab(g, -bx + w, B0.foot, z, -bx + w + B0.d, CABIN.h - B0.top, Math.min(z + B0.w - B0.gap, bz - CABIN.frame - 0.012), tone(n++), "sauna.board");
+  slab(g, -bx + w, CABIN.h - B0.top, -bz + w, bx - CABIN.frame - 0.004, CABIN.h - 0.012, -bz + w + B0.d + 0.02, P.cedarDeep(), "sauna.cornice");
+  slab(g, -bx + w, CABIN.h - B0.top, -bz + w + B0.d + 0.02, -bx + w + B0.d + 0.02, CABIN.h - 0.012, bz - CABIN.frame - 0.012, P.cedarDeep(), "sauna.cornice");
   const board = P.cedarLight();
   for (let x = -bx + w + 0.05; x < bx - CABIN.frame - 0.09; x += 0.11) slab(g, x, 0.002, -bz + w + 0.02, x + 0.08, 0.025, bz - CABIN.frame - 0.005, P.cedarDeep(), "sauna.floor");
   const tier = (t: typeof SAUNA.upper, name: string) => {
@@ -235,9 +244,12 @@ export function saunaModel(s: Size): THREE.Group {
     const [z0, z1] = t.z;
     const n = 4;
     const sw = (z1 - z0) / n;
-    for (let k = 0; k < n; k++) slab(g, x0, t.top - 0.04, z0 + k * sw + 0.008, x1, t.top, z0 + (k + 1) * sw - 0.008, board, `${name}.slat`);
+    for (let k = 0; k < n; k++) slab(g, x0, t.top - 0.04, z0 + k * sw + 0.008, x1, t.top, z0 + (k + 1) * sw - 0.008, k % 2 ? board : tone(k + 3), `${name}.slat`);
     slab(g, x0, t.top - 0.12, z1 - 0.03, x1, t.top - 0.04, z1, P.cedar(), `${name}.skirt`);
     for (const x of [x0 + 0.06, (x0 + x1) / 2, x1 - 0.06]) slab(g, x - 0.03, 0.02, z0 + 0.04, x + 0.03, t.top - 0.04, z1 - 0.04, P.cedarDeep(), `${name}.post`);
+    const base = t === SAUNA.upper ? SAUNA.lower.top : 0.026;
+    let r = 0;
+    for (let x = x0 + 0.01; x < x1 - 0.04; x += B0.riser) slab(g, x, base, z1 - B0.set - 0.012, Math.min(x + B0.riser - B0.gap, x1 - 0.01), t.top - 0.12, z1 - B0.set, tone(r++ + 2), `${name}.riser`);
     slab(g, x0 + 0.1, t.top - 0.135, z1 - 0.02, x1 - 0.1, t.top - 0.12, z1 + 0.002, P.amber(), `glow.${name}.led`);
   };
   tier(SAUNA.upper, "sauna.upper");
@@ -248,6 +260,9 @@ export function saunaModel(s: Size): THREE.Group {
   const sh = SAUNA.stove.h;
   slab(g, sx0, 0.02, sz0, sx1, sh, sz1, P.frame(), "sauna.stove", true);
   slab(g, sx0 + 0.08, 0.18, sz1, sx1 - 0.08, 0.24, sz1 + 0.004, P.ember(), "glow.sauna.ember");
+  slab(g, sx0 + 0.03, sh, sz0 + 0.03, sx1 - 0.03, sh + 0.03, sz1 - 0.03, P.ember(), "glow.sauna.coals");
+  for (const y of [0.36, 0.44, 0.52]) slab(g, sx0 + 0.1, y, sz1, sx1 - 0.1, y + 0.02, sz1 + 0.004, P.slateDeep(), "sauna.stove.vent");
+  slab(g, sx0 + 0.06, 0.1, sz1, sx1 - 0.06, 0.14, sz1 + 0.03, P.brass(), "sauna.stove.handle");
   const bar = P.steel();
   for (const x of [sx0, sx1 - 0.02]) for (const z of [sz0, sz1 - 0.02]) slab(g, x, sh, z, x + 0.02, sh + SAUNA.stove.stones, z + 0.02, bar, "sauna.cage");
   slab(g, sx0, sh + SAUNA.stove.stones - 0.02, sz1 - 0.02, sx1, sh + SAUNA.stove.stones, sz1, bar, "sauna.cage");
@@ -275,6 +290,9 @@ export function saunaModel(s: Size): THREE.Group {
   slab(g, -1.0, 1.62, -bz + w, -0.76, 1.86, -bz + w + 0.03, P.cedarDeep(), "sauna.gauge");
   slab(g, -0.97, 1.65, -bz + w + 0.03, -0.79, 1.83, -bz + w + 0.036, P.travertine(), "sauna.gauge.face");
   slab(g, -0.885, 1.72, -bz + w + 0.036, -0.875, 1.81, -bz + w + 0.04, P.ember(), "sauna.gauge.needle");
+  slab(g, -1.3, 1.62, -bz + w, -1.06, 1.86, -bz + w + 0.03, P.cedarDeep(), "sauna.gauge");
+  slab(g, -1.27, 1.65, -bz + w + 0.03, -1.09, 1.83, -bz + w + 0.036, P.travertine(), "sauna.gauge.face");
+  slab(g, -1.18, 1.7, -bz + w + 0.036, -1.12, 1.71, -bz + w + 0.04, P.slateDeep(), "sauna.gauge.needle");
   slab(g, -0.6, 1.62, -bz + w, -0.5, 1.86, -bz + w + 0.05, P.brass(), "sauna.timer");
   slab(g, -0.585, 1.66, -bz + w + 0.05, -0.515, 1.82, -bz + w + 0.056, mat(T.oil, { rough: 0.4 }), "sauna.timer.sand");
   return g;
@@ -365,8 +383,14 @@ export function tableModel(s: Size): THREE.Group {
   slab(g, -hw + 0.04, top - TABLE.pad - 0.05, -hd + 0.04, hw - 0.04, top - TABLE.pad, hd - 0.04, P.cedar(), "table.frame");
   slab(g, -hw, top - TABLE.pad, -hd, hw, top, hd, P.leather(), "table.pad", true);
   slab(g, -hw + 0.01, top - TABLE.pad - 0.006, -hd - 0.004, hw - 0.01, top - TABLE.pad + 0.01, hd + 0.004, P.leatherDeep(), "table.welt");
-  slab(g, hw - 0.5, top, -hd + 0.06, hw - 0.06, top + 0.012, hd - 0.06, P.towel(), "table.sheet");
-  slab(g, hw - 0.3, top + 0.012, -hd + 0.12, hw - 0.14, top + 0.11, hd - 0.12, P.towel(T.towelSand), "table.bolster", true);
+  const C = TABLE.cradle;
+  const cx0 = -hw + C.end;
+  const cx1 = cx0 + C.len;
+  const hole = C.hole / 2;
+  slab(g, cx0, top, -C.w / 2, cx1, top + 0.012, C.w / 2, P.leatherDeep(), "table.cradle.base");
+  slab(g, cx0, top + 0.012, -C.w / 2, cx1, top + C.h, -hole, P.towel(), "table.cradle", true);
+  slab(g, cx0, top + 0.012, hole, cx1, top + C.h, C.w / 2, P.towel(), "table.cradle", true);
+  slab(g, cx0, top + 0.012, -hole, cx0 + 0.07, top + C.h, hole, P.towel(), "table.cradle", true);
   return g;
 }
 
