@@ -185,13 +185,13 @@ describe("ambient music switch and background", () => {
     const keep = gains[2 + 9];
     fake.hide(true);
     expect(engine.audible()).toBe(false);
-    expect(fade.gain.last()).toEqual({ kind: "ramp", value: 0, at: ctx.currentTime + FOCUS.out });
+    expect(fade.gain.last()).toEqual({ kind: "ramp", value: FOCUS.floor, at: ctx.currentTime + FOCUS.out });
     expect(keep.gain.last()).toEqual({ kind: "ramp", value: 1, at: ctx.currentTime + FOCUS.in });
     expect(engine.audibleFor("music")).toBe(true);
     expect(engine.audibleFor("ambient_music")).toBe(true);
     expect(engine.audibleFor("footsteps")).toBe(false);
     engine.setMusicPrefs({ background: false });
-    expect(keep.gain.last()).toEqual({ kind: "ramp", value: 0, at: ctx.currentTime + FOCUS.out });
+    expect(keep.gain.last()).toEqual({ kind: "ramp", value: FOCUS.floor, at: ctx.currentTime + FOCUS.out });
     expect(engine.audibleFor("music")).toBe(false);
     fake.hide(false);
     expect(keep.gain.last()).toEqual({ kind: "ramp", value: 1, at: ctx.currentTime + FOCUS.in });

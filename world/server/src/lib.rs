@@ -18,6 +18,7 @@ pub mod conversations;
 pub mod crew;
 pub mod dance;
 pub mod db;
+pub mod diagnostics;
 pub mod dictation;
 pub mod drunk;
 #[cfg(all(feature = "e2e", not(test)))]

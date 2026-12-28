@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:619",
+     "at": "src/main.ts:621",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:619",
+     "at": "src/main.ts:621",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:619",
+     "at": "src/main.ts:621",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:705",
+     "at": "src/main.ts:707",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:619",
+     "at": "src/main.ts:621",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:621",
+     "at": "src/main.ts:623",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -11898,7 +11898,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:609",
+     "at": "server/src/http.rs:614",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -13099,7 +13099,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:598",
+     "at": "server/src/http.rs:603",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     },
     {
@@ -13193,7 +13193,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:734",
+     "at": "src/main.ts:736",
      "has": "if (controls.follow) {"
     },
     {
@@ -13201,7 +13201,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:636",
+     "at": "src/main.ts:638",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13271,7 +13271,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:464",
+     "at": "src/main.ts:465",
      "has": "const houseView"
     }
    ],
@@ -13529,7 +13529,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:773",
+     "at": "src/main.ts:775",
      "has": "const hook"
     }
    ],
@@ -13563,7 +13563,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:97",
+     "at": "src/main.ts:98",
      "has": "const media"
     },
     {
@@ -13579,7 +13579,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:437",
+     "at": "src/main.ts:438",
      "has": "const motion"
     }
    ],
@@ -13617,7 +13617,7 @@
      "has": "engine.setMaster(v)"
     },
     {
-     "at": "src/audio/engine.ts:459",
+     "at": "src/audio/engine.ts:556",
      "has": "setMaster(value: number): void {"
     }
    ],
@@ -14340,7 +14340,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:625",
+     "at": "src/main.ts:627",
      "has": "building.update("
     }
    ],
@@ -14539,7 +14539,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:584",
+     "at": "src/main.ts:586",
      "has": "const live"
     },
     {
@@ -14547,7 +14547,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:628",
+     "at": "src/main.ts:630",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17501,7 +17501,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:636",
+     "at": "src/main.ts:638",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17841,7 +17841,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:631",
+     "at": "server/src/http.rs:636",
      "has": "pub struct TlsListener"
     },
     {
@@ -17892,7 +17892,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:619",
+     "at": "src/main.ts:621",
      "has": "if (live && world) {"
     }
    ],

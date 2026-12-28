@@ -132,12 +132,12 @@ describe("focus fade", () => {
     expect(fade.gain.value).toBe(1);
     hide(true);
     expect(engine.audible()).toBe(false);
-    expect(fade.gain.last()).toEqual({ kind: "ramp", value: 0, at: ctx.currentTime + FOCUS.out });
+    expect(fade.gain.last()).toEqual({ kind: "ramp", value: FOCUS.floor, at: ctx.currentTime + FOCUS.out });
     hide(false);
     expect(engine.audible()).toBe(true);
     expect(fade.gain.last()).toEqual({ kind: "ramp", value: 1, at: ctx.currentTime + FOCUS.in });
     fire("blur");
-    expect(fade.gain.last()?.value).toBe(0);
+    expect(fade.gain.last()?.value).toBe(FOCUS.floor);
     fire("focus");
     expect(fade.gain.last()?.value).toBe(1);
     fire("engram-window", { visible: false });
