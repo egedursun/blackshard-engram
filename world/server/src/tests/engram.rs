@@ -273,6 +273,56 @@ async fn the_photo_route_serves_blackshards_full_size_photo_so_a_large_display_i
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_real_sized_full_photo_comes_through_the_mcp_transport_whole() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let full = Fake::jpeg_weighing(970, 970, 640 * 1024);
+    fake.set_photo(Some(Fake::jpeg_sized(256, 256)), 5);
+    fake.set_full_photo(Some(full.clone()));
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(c, &key).await;
+    eventually("the photo is kept", || w.app.photo(c).is_some()).await;
+    let (url, bytes) = served_photo(&w, c, &cookie).await;
+    assert_eq!(url, format!("/api/engram/{c}/photo?v=5"));
+    assert_eq!(jpeg_edges(&bytes), Some((970, 970)));
+    assert_eq!(bytes.len(), full.len());
+    assert!(bytes == full, "the 640 KB photo arrives byte for byte");
+    assert!(!w.logs.all().contains("photo_full_failed"), "{}", w.logs.all());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_full_photo_that_cannot_be_read_is_logged_with_its_reason_once_and_not_silently() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    fake.small_photo_only(true);
+    fake.set_photo(Some(Fake::jpeg_sized(256, 256)), 5);
+    let key = fake.key("k1", Some("p1"));
+    w.signed_in(c, &key).await;
+    eventually("the photo is kept", || w.app.photo(c).is_some()).await;
+    w.app.refresh_profile(c, &key).await.unwrap();
+    w.app.refresh_profile(c, &key).await.unwrap();
+    let logs = w.logs.all();
+    let told: Vec<&str> = logs.lines().filter(|l| l.contains("photo_full_failed")).collect();
+    assert_eq!(told.len(), 1, "told once while the reason stays the same: {logs}");
+    assert!(told[0].contains(r#""reason":"unsupported""#), "{}", told[0]);
+    fake.small_photo_only(false);
+    fake.set_full_photo(Some(b"not a photo".to_vec()));
+    w.app.refresh_profile(c, &key).await.unwrap();
+    assert!(w.logs.all().contains(r#""reason":"not_image""#), "{}", w.logs.all());
+    fake.set_full_photo(Some(Fake::jpeg_sized(1024, 1024)));
+    w.app.refresh_profile(c, &key).await.unwrap();
+    assert_eq!(jpeg_edges(&w.app.photo(c).unwrap().bytes), Some((1024, 1024)));
+    fake.small_photo_only(true);
+    fake.set_photo(Some(Fake::jpeg_sized(256, 256)), 6);
+    w.app.refresh_profile(c, &key).await.unwrap();
+    assert_eq!(
+        w.logs.all().matches(r#""reason":"unsupported""#).count(),
+        2,
+        "after a success the same reason is told again"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn with_an_older_blackshard_the_small_photo_is_kept_and_the_full_one_replaces_it_once_blackshard_serves_it() {
     let w = start().await;
     let (fake, c) = w.profile("ev").await;

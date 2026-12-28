@@ -164,6 +164,42 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_real_camera_sized_photo_comes_whole_through_the_mcp_transport_at_full_size_and_small() {
+        use base64::Engine as _;
+        let s = Served::new("surface-photo-full").await;
+        let (client, _ear) = s.client(ProtocolVersion::V_2025_06_18).await;
+        for (w, h, crop) in [(1027, 1532, crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 0.75, height: 1.0 }), (1448, 1086, crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 1.0, height: 0.67 })] {
+            let mut seed = w ^ h;
+            let picture = image::RgbImage::from_fn(w, h, |x, y| {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                image::Rgb([((x / 3) % 256) as u8 ^ (seed >> 24) as u8, ((y / 5) % 256) as u8, (seed >> 16) as u8])
+            });
+            let mut out = std::io::Cursor::new(Vec::new());
+            image::DynamicImage::ImageRgb8(picture).write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+            crate::profile_photo::save(&s.t.data(), &out.into_inner(), crop, None, None, i64::from(w)).unwrap();
+            let read = |uri: &'static str| {
+                let client = &client;
+                async move {
+                    let r = client.read_resource(ReadResourceRequestParams::new(uri)).await.unwrap_or_else(|e| panic!("{uri}: {e:?}"));
+                    let blob = r.contents.into_iter().find_map(|c| match c {
+                        rmcp::model::ResourceContents::BlobResourceContents { blob, .. } => Some(blob),
+                        _ => None,
+                    });
+                    let bytes = base64::engine::general_purpose::STANDARD.decode(blob.expect("a blob").trim()).unwrap();
+                    let shown = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg).unwrap();
+                    (shown.width(), shown.height(), bytes.len())
+                }
+            };
+            let (fw, fh, weight) = read(crate::serve::mcp::PROFILE_PHOTO_FULL_URI).await;
+            assert_eq!(fw, fh, "{w}x{h}");
+            assert!((700..=crate::profile_photo::FULL_EDGE).contains(&fw), "{w}x{h} comes at its own crop size: {fw}");
+            assert!(weight > 256 * 1024, "a photo-sized payload went through: {weight} bytes");
+            let (sw, sh, _) = read(crate::serve::mcp::PROFILE_PHOTO_URI).await;
+            assert_eq!((sw, sh), (crate::profile_photo::AVATAR_EDGE, crate::profile_photo::AVATAR_EDGE));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_client_talks_to_the_clone_and_sees_every_step_pushed_polled_and_over_http() {
         let s = Served::new("surface-chat").await;
         let _model = MockModel::start(&s.profile(), vec![MockModel::tool("c1", crate::agent::conversation::SENT, json!({})), MockModel::text(&["Selam ", "dünya"]), MockModel::text(&["İkinci ", "cevap"])], "Başlık").await;

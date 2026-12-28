@@ -1493,6 +1493,25 @@ impl Fake {
         self.inner.small_photo_only.store(only, Ordering::SeqCst);
     }
 
+    pub fn jpeg_weighing(width: u16, height: u16, bytes: usize) -> Vec<u8> {
+        let mut out = Self::jpeg_sized(width, height);
+        out.truncate(out.len() - 2);
+        let mut seed = 0x9e37_79b9_u32;
+        while out.len() + 4 < bytes {
+            let n = (bytes - out.len() - 4).min(65_533);
+            out.extend_from_slice(&[0xff, 0xe1]);
+            out.extend_from_slice(&((n + 2) as u16).to_be_bytes());
+            for _ in 0..n {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                out.push(seed as u8);
+            }
+        }
+        out.extend_from_slice(&[0xff, 0xd9]);
+        out
+    }
+
     pub fn jpeg_sized(width: u16, height: u16) -> Vec<u8> {
         let mut out = vec![0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08];
         out.extend_from_slice(&height.to_be_bytes());
