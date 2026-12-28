@@ -1474,7 +1474,7 @@
    "text": "The screen is TypeScript with Three.js.",
    "impl": [
     {
-     "at": "package.json:41",
+     "at": "package.json:44",
      "has": "\"three\": \"0.187.0\""
     },
     {
@@ -8003,7 +8003,7 @@
      "has": "data-file=\"image\""
     },
     {
-     "at": "src/ui/chat/media.tsx:602",
+     "at": "src/ui/chat/media.tsx:606",
      "has": "<span data-song data-attachment-card"
     },
     {
@@ -8021,7 +8021,9 @@
     "tests/ui/media.test.tsx::plays one song at a time and lets you download it",
     "tests/ui/media.test.tsx::shows documents as file cards with their type, size and a download",
     "tests/ui/parity-core.test.tsx::shows a video thumbnail that opens a player and an audio player for recordings",
-    "tests/ui/parity-core.test.tsx::shows one card at its newest version and opens the latest content from BlackShard"
+    "tests/ui/parity-core.test.tsx::shows one card at its newest version and opens the latest content from BlackShard",
+    "tests/ui/chat-media-kinds.test.tsx::covers exactly the kinds BlackShard's chat renders, so a new kind cannot land in one app only",
+    "tests/chat-copies.test.ts::matches every copy to its BlackShard file and every port to the BlackShard files it was last reviewed against"
    ],
    "status": "OK"
   },
