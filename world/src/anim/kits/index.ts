@@ -22,6 +22,7 @@ import { CRYO } from "./private/cryo";
 import * as review from "./review";
 import * as robots from "./robots";
 import * as salon from "./salon";
+import * as spa from "./spa";
 import * as terrace from "./terrace";
 import type { Kit, MoveDef } from "./types";
 import { useBake, type Table } from "../bake";
@@ -48,7 +49,7 @@ import "../../fx/props/workshop";
 
 useBake(fitBake as Table);
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care, chores, cinema, hobby, greenhouse, bowling, archery, plant, dance, karaoke].flatMap((g) => g.KITS).concat(BAR_KITS);
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care, chores, cinema, hobby, greenhouse, bowling, archery, plant, dance, karaoke, spa].flatMap((g) => g.KITS).concat(BAR_KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 

@@ -343,10 +343,46 @@ class Collector {
   }
 }
 
-function roundedRect(w: number, d: number, r: number, depth: number): THREE.ExtrudeGeometry {
-  const g = new THREE.ExtrudeGeometry(Facet.chamferRect(w, d, r * FACET.tangent), { depth, bevelEnabled: false, curveSegments: FACET.curve });
+function roundedRect(w: number, d: number, r: number, depth: number, holes: { at: [number, number]; boxes: Box[] } | null = null): THREE.ExtrudeGeometry {
+  const shape = Facet.chamferRect(w, d, r * FACET.tangent);
+  if (holes)
+    for (const b of holes.boxes) {
+      const [cx, cz] = holes.at;
+      shape.holes.push(new THREE.Path([new THREE.Vector2(b[0] - cx, cz - b[1]), new THREE.Vector2(b[0] - cx, cz - b[3]), new THREE.Vector2(b[2] - cx, cz - b[3]), new THREE.Vector2(b[2] - cx, cz - b[1]), new THREE.Vector2(b[0] - cx, cz - b[1])]));
+    }
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: FACET.curve });
   g.rotateX(-Math.PI / 2);
   return g;
+}
+
+export const SUNKEN = new Set(["swimming_pool"]);
+
+export function sunkenBoxes(): Box[] {
+  return house.items.filter((i) => SUNKEN.has(i.item)).map((i) => [i.box[0], i.box[1], i.box[2], i.box[3]] as Box);
+}
+
+export function minusBoxes(b: Box, holes: Box[]): Box[] {
+  let out: Box[] = [b];
+  for (const h of holes) {
+    const next: Box[] = [];
+    for (const r of out) {
+      if (h[0] >= r[2] || h[2] <= r[0] || h[1] >= r[3] || h[3] <= r[1]) {
+        next.push(r);
+        continue;
+      }
+      const y0 = Math.max(r[1], h[1]);
+      const y1 = Math.min(r[3], h[3]);
+      const parts: Box[] = [
+        [r[0], r[1], r[2], y0],
+        [r[0], y1, r[2], r[3]],
+        [r[0], y0, Math.max(r[0], h[0]), y1],
+        [Math.min(r[2], h[2]), y0, r[2], y1],
+      ];
+      for (const p of parts) if (p[2] - p[0] > 1e-6 && p[3] - p[1] > 1e-6) next.push(p);
+    }
+    out = next;
+  }
+  return out;
 }
 
 type FloorRect = { box: Box; color: string; origin: [number, number]; pattern: FloorPattern };
@@ -596,10 +632,12 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
 
   const hw = hull[2] - hull[0];
   const hd = hull[3] - hull[1];
-  const hullGeo = roundedRect(hw, hd, 0.5, HULL_DEPTH - 0.06);
+  const sunk = sunkenBoxes();
+  const cut = { at: [(hull[0] + hull[2]) / 2, (hull[1] + hull[3]) / 2] as [number, number], boxes: sunk };
+  const hullGeo = roundedRect(hw, hd, 0.5, HULL_DEPTH - 0.06, cut);
   solid.add(hullMat, hullGeo, (hull[0] + hull[2]) / 2, -HULL_DEPTH, (hull[1] + hull[3]) / 2);
-  tops.add(deckMat, roundedRect(hw - 0.08, hd - 0.08, 0.46, 0.05), (hull[0] + hull[2]) / 2, -0.07, (hull[1] + hull[3]) / 2);
-  solid.box(slabMat, bounds, -0.07, -0.004);
+  tops.add(deckMat, roundedRect(hw - 0.08, hd - 0.08, 0.46, 0.05, cut), (hull[0] + hull[2]) / 2, -0.07, (hull[1] + hull[3]) / 2);
+  for (const b of minusBoxes(bounds, sunk)) solid.box(slabMat, b, -0.07, -0.004);
   const markX = (hull[0] + hull[2]) / 2;
   const R = HULL_DECK;
   const faceX = hull[2];
@@ -633,11 +671,13 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   solid.box(trimMat, [hull[0] + 0.5, hull[3] - 0.002, hull[2] - 0.5, hull[3] + 0.006], -0.13, -0.115);
   solid.box(trimMat, [hull[2] - 0.002, hull[1] + 0.5, hull[2] + 0.006, hull[3] - 0.5], -0.13, -0.115);
 
-  const gap = new THREE.Mesh(new THREE.PlaneGeometry(bounds[2] - bounds[0], bounds[3] - bounds[1]), gapMat);
-  gap.rotation.x = -Math.PI / 2;
-  gap.position.set((bounds[0] + bounds[2]) / 2, -0.003, (bounds[1] + bounds[3]) / 2);
-  gap.receiveShadow = true;
-  group.add(gap);
+  for (const b of minusBoxes(bounds, sunk)) {
+    const gap = new THREE.Mesh(new THREE.PlaneGeometry(b[2] - b[0], b[3] - b[1]), gapMat);
+    gap.rotation.x = -Math.PI / 2;
+    gap.position.set((b[0] + b[2]) / 2, -0.003, (b[1] + b[3]) / 2);
+    gap.receiveShadow = true;
+    group.add(gap);
+  }
 
   const tiles: { x0: number; y0: number; x1: number; y1: number; color: string }[] = [];
   for (const r of floorRects()) for (const t of floorTiles(r)) tiles.push(t);
@@ -1042,11 +1082,13 @@ export function floorTiles(r: FloorRect): { x0: number; y0: number; x1: number; 
   const out: { x0: number; y0: number; x1: number; y1: number; color: string }[] = [];
   const [ox, oy] = r.origin;
   const p = r.pattern;
+  const sunk = sunkenBoxes();
   const push = (x0: number, y0: number, x1: number, y1: number, color: string) => {
     const a = Math.max(x0, r.box[0]);
     const b = Math.max(y0, r.box[1]);
     const c = Math.min(x1, r.box[2]);
     const d = Math.min(y1, r.box[3]);
+    if (sunk.some((h) => a >= h[0] - 1e-6 && c <= h[2] + 1e-6 && b >= h[1] - 1e-6 && d <= h[3] + 1e-6)) return;
     if (c - a > 0.02 && d - b > 0.02) out.push({ x0: a, y0: b, x1: c, y1: d, color });
   };
   const i0 = Math.floor((r.box[0] - ox) / p.size + 1e-6);

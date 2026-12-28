@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOOR_SIDE, house, houseBounds, overlaps, type Box } from "../src/house";
-import { corridorRects, courtRects, floorRects, wallPieces, WALL_T } from "../src/scene/building";
+import { corridorRects, courtRects, floorRects, floorTiles, sunkenBoxes, wallPieces, WALL_T } from "../src/scene/building";
 
 const CORRIDOR = 2.84;
 const WALK = 1.8;
@@ -214,6 +214,35 @@ describe("house plan: a corridor between every two rooms", () => {
     expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
     expect(house.doors.filter((d) => d.room === "makine").map((d) => d.side)).toEqual(["üst"]);
     expect(house.items.filter((i) => i.room === "makine").map((i) => i.item).sort()).toEqual(["battery_bank", "control_console", "oxygen_scrubber", "power_panel", "water_recycler"]);
+  });
+
+  it("furnishes the spa center with no bare floor wider than 3 x 3 m, a use point for every spa pastime, seating, decor on its walls and a clear way in from its door", () => {
+    const r = house.rooms.spa;
+    const box: Box = [r.x, r.y, r.x + r.w, r.y + r.h];
+    expect(r.w / r.h).toBeCloseTo(1, 6);
+    expect(largestEmptySquare(box)).toBeLessThanOrEqual(BARE + EPS);
+    expect(house.doors.filter((d) => d.room === "spa").map((d) => d.side)).toEqual(["üst"]);
+    expect(house.items.filter((i) => i.room === "spa").map((i) => i.item).sort()).toEqual(["jacuzzi", "massage_chair", "massage_table", "pool_lounger", "pool_lounger", "pool_lounger", "sauna", "steam_room", "swimming_pool"]);
+    const inside = house.obstacles.filter((o) => o.box[0] >= box[0] - EPS && o.box[2] <= box[2] + EPS && o.box[1] >= box[1] - EPS && o.box[3] <= box[3] + EPS).map((o) => o.name);
+    for (const name of ["havlu rafi", "tas su duvari", "tas saksi adasi", "dus kolonu", "sezlong sehpasi", "bornoz banki", "masaj arabasi", "havlu isitici", "bambu saksisi", "mozaik panel", "spa aplik"]) expect(inside, name).toContain(name);
+    const door = house.doors.find((d) => d.room === "spa")!;
+    const entry: Box = [door.a, r.y, door.b, r.y + DOOR_IN];
+    expect(things.filter((t) => strict(t.box, entry)).map((t) => t.id)).toEqual([]);
+    expect(house.items.find((i) => i.item === "massage_table")?.alt, "the robot's side of the table").toBeTruthy();
+  });
+
+  it("cuts the floor tiles under the pool and nowhere else in the spa", () => {
+    const pool = house.items.find((i) => i.item === "swimming_pool")!;
+    expect(sunkenBoxes()).toEqual([pool.box]);
+    const spa = floorRects().filter((f) => f.box[0] === house.rooms.spa.x && f.box[1] === house.rooms.spa.y);
+    expect(spa).toHaveLength(1);
+    const tiles = floorTiles(spa[0]);
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(tiles.filter((t) => t.x0 >= pool.box[0] - EPS && t.x1 <= pool.box[2] + EPS && t.y0 >= pool.box[1] - EPS && t.y1 <= pool.box[3] + EPS)).toEqual([]);
+    const area = tiles.reduce((a, t) => a + (t.x1 - t.x0) * (t.y1 - t.y0), 0);
+    const room = house.rooms.spa.w * house.rooms.spa.h;
+    const hole = (pool.box[2] - pool.box[0]) * (pool.box[3] - pool.box[1]);
+    expect(area).toBeCloseTo(room - hole, 6);
   });
 
   it("furnishes the dance studio with no bare floor wider than 3 x 3 m, the mirror along its full-height wall, a door onto the corridor and every use point it dances at", () => {

@@ -16,6 +16,7 @@ mod greenhouse;
 mod hobby;
 mod jobs;
 mod karaoke;
+mod spa;
 mod keepalive;
 mod kinds;
 mod limits;
