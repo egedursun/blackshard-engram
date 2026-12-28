@@ -136,7 +136,12 @@ pub fn part_of(hour: u32, rules: &CalendarRules) -> DayPart {
 }
 
 pub fn calendar_in(local: Local, rules: &CalendarRules) -> CalendarView {
+    calendar_kept(local, rules, &crate::station::Upkeep::default())
+}
+
+pub fn calendar_kept(local: Local, rules: &CalendarRules, upkeep: &crate::station::Upkeep) -> CalendarView {
     let at = local.at;
+    let at_ms = (at - chrono::Duration::minutes(i64::from(local.offset_minutes))).and_utc().timestamp_millis();
     let (daylight, dusk) = light_at(at, rules);
     CalendarView {
         date: at.format("%Y-%m-%d").to_string(),
@@ -150,12 +155,17 @@ pub fn calendar_in(local: Local, rules: &CalendarRules) -> CalendarView {
         daylight,
         dusk,
         day_fraction: hours_of(at) / 24.0,
-        station: crate::station::view(at, rules, &crate::rules::station::STATION),
+        station: crate::station::view(at, at_ms, upkeep, rules, &crate::rules::station::STATION),
     }
 }
 
 pub fn calendar_at(now_ms: i64, zone: Option<Tz>) -> CalendarView {
     calendar_in(localize(now_ms, zone), &CALENDAR)
+}
+
+pub fn calendar_with(now_ms: i64, zone: Option<Tz>, chores: &crate::chores::States) -> CalendarView {
+    let upkeep = crate::station::Upkeep::of(chores, &crate::rules::station::STATION);
+    calendar_kept(localize(now_ms, zone), &CALENDAR, &upkeep)
 }
 
 fn words(view: &CalendarView, lang: Lang, which: CalendarWords) -> String {
@@ -197,7 +207,8 @@ impl App {
     }
 
     pub fn calendar_of(&self, world: i64) -> CalendarView {
-        calendar_at(self.calendar_now(), self.zone_of(world))
+        let chores = crate::chores::load(&self.db(), world).unwrap_or_else(|_| crate::chores::fresh(0));
+        calendar_with(self.calendar_now(), self.zone_of(world), &chores)
     }
 
     pub fn emit_calendar(&self, world: i64) {
@@ -412,5 +423,32 @@ mod tests {
     fn the_clock_wakes_just_after_each_minute_turns() {
         assert_eq!(until_next_minute(120_000), MINUTE_MS + CALENDAR.tick_slack_ms);
         assert_eq!(until_next_minute(179_990), 10 + CALENDAR.tick_slack_ms);
+    }
+
+    #[test]
+    fn the_calendar_carries_the_station_as_the_home_keeps_it_and_the_facts_read_the_same_numbers() {
+        let now = 1_798_189_560_000;
+        let zone = Some("Europe/Istanbul".parse().unwrap());
+        let mut states = crate::chores::fresh(now - 10 * 86_400_000);
+        for id in crate::rules::chores::PLANT_CHORES {
+            states[crate::chores::index(id).unwrap()].done_at = now;
+        }
+        let n = crate::chores::index("scrubber_filter").unwrap();
+        states[n].done_at = now - 5 * 86_400_000;
+        let kept = calendar_with(now, zone, &states).station;
+        let calm = calendar_at(now, zone).station;
+        assert_eq!(kept.oxygen_normal, calm.oxygen);
+        assert!(
+            (kept.oxygen_normal - kept.oxygen - crate::rules::station::STATION.oxygen_loss[3]).abs() < 0.11,
+            "{kept:?}"
+        );
+        states[n].done_at = now;
+        assert_eq!(
+            calendar_with(now, zone, &states).station.oxygen,
+            calm.oxygen,
+            "a fresh filter reads normal again"
+        );
+        let line = crate::station::line(&kept, false, Lang::En);
+        assert!(line.starts_with("The station: oxygen ") && line.contains("(normally "), "{line}");
     }
 }

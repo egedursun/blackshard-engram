@@ -341,7 +341,7 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
             };
         }
     }
-    let started: Vec<usize> = (0..COUNT).filter(|&n| !stored[n] && rules::robot_only(CHORES[n].id)).collect();
+    let started: Vec<usize> = (0..COUNT).filter(|&n| !stored[n] && rules::plant_chore(CHORES[n].id)).collect();
     if !started.is_empty() && found.is_some() {
         let now = crate::db::now_ms();
         for &n in &started {
@@ -830,13 +830,13 @@ mod tests {
         conn.execute("UPDATE worlds SET created_at = 1 WHERE id = ?1", [old]).unwrap();
         let first = crate::db::now_ms();
         let s = load(&conn, old).unwrap();
-        for id in rules::ROBOT_ONLY {
+        for id in rules::PLANT_CHORES {
             assert!(
                 (of(&s, id).done_at - first).abs() < 60_000,
                 "{id} counts down from the first load, not from the world's birth"
             );
         }
-        let plant: Vec<&str> = due(&s, first).iter().map(|d| d.chore.id).filter(|id| rules::robot_only(id)).collect();
+        let plant: Vec<&str> = due(&s, first).iter().map(|d| d.chore.id).filter(|id| rules::plant_chore(id)).collect();
         assert!(plant.is_empty(), "no maintenance is due the moment the room arrives: {plant:?}");
         assert_eq!(
             of(&load(&conn, old).unwrap(), "tank_check").done_at,
