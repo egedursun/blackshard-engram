@@ -80,6 +80,14 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(light).toContain('import("./markdown-blocks")');
   });
 
+  it("loads BlackShard's copied step card after the screen starts, outside the startup JavaScript", () => {
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/trace/tool-card.tsx"))).toBe(true);
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/trace.tsx"))).toBe(false);
+    const light = readFileSync(join(ROOT, "src/ui/chat/trace.tsx"), "utf8");
+    expect(light).not.toMatch(/from "\.\/trace\//);
+    expect(light).toContain('import("./trace/tool-card")');
+  });
+
   it("loads the meal, drink and snack models with the moves, outside the startup JavaScript, and primes them once the moves are in", () => {
     const lazyPacks = ["meals", "beverages", "snacks", "bar", "books", "chores", "command", "corridor", "darts-pool", "gamepad", "library", "meeting", "music", "private", "review", "robots", "tennis", "workshop", "archery", "makine"];
     for (const f of lazyPacks) {
