@@ -206,9 +206,6 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             continue;
         }
-        if crate::rules::chores::robot_only(name) {
-            return Err(Code::LiveMaintenance);
-        }
         let minutes = match (item.get("minutes"), life::minutes_range(name, rules)) {
             (None | Some(Value::Null), _) => None,
             (Some(m), Some((lo, hi))) => {
