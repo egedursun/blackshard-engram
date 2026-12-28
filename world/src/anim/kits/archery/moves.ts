@@ -3,7 +3,7 @@ import type { Vec3 } from "../../../character/pose";
 import { RANGE } from "../../../items/archery/dims";
 import { rackSlots } from "../../../items/archery/models";
 import { ease, stepAt } from "../../../items/archery/pane";
-import { restHands, type Frame } from "../../frame";
+import { restHands, toRoot, toWorld, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { clamp01, easedSpeed, pathOf, seated, sitPhase, smooth, spotOf, standing, walkAlong } from "../kit";
 import { fadeHeld, local, lookTo } from "../private/util";
@@ -34,6 +34,7 @@ export const ARCHERY_MOVE = {
   arc: 0.42,
   stuck: 0.6,
   open: 0.3,
+  front: { z: 0.27, inner: 0.16, outer: 0.3, low: 0.85, high: 1.55 },
   release: 0.7,
 };
 
@@ -111,6 +112,15 @@ function readyFrame(g: Geo, t: number, nocked: boolean): { f: Frame; a: Aim; b: 
   return { f, a, b };
 }
 
+function inFront(f: Frame, p: THREE.Vector3, w = 1): THREE.Vector3 {
+  const F = M.front;
+  const l = toRoot(f, v3(p));
+  const k = w * (1 - THREE.MathUtils.smoothstep(Math.abs(l[0]), F.inner, F.outer));
+  const band = THREE.MathUtils.smoothstep(l[1], F.low - 0.08, F.low) * (1 - THREE.MathUtils.smoothstep(l[1], F.high, F.high + 0.08));
+  l[2] = Math.max(l[2], F.z * k * band + l[2] * (1 - k * band));
+  return new THREE.Vector3(...toWorld(f, l));
+}
+
 function quiverPoint(g: Geo, lift: number): THREE.Vector3 {
   return new THREE.Vector3(g.quiver[0], g.quiver[1] + lift, g.quiver[2]);
 }
@@ -150,9 +160,9 @@ function fetching(g: Geo, now: number, s: Extract<Seg, { kind: "fetch" }>, t: nu
     hand = near.lerp(nock, k);
     arrow = { at: hand.clone(), dir: onBow };
   }
-  const palm = hand.clone().addScaledVector(new THREE.Vector3(0, 1, 0), -0.02);
+  const palm = inFront(f, hand.clone().addScaledVector(new THREE.Vector3(0, 1, 0), -0.02));
   if (u > 0.82) palm.lerp(drawPalm(a, b), smooth((u - 0.82) / 0.18));
-  f.hands.R = { p: v3(palm), w: smooth(Math.min(1, u / 0.14)), elbow: A.elbowLow, wrist: [0, 0.4, 0.9] };
+  f.hands.R = { p: v3(palm), w: smooth(Math.min(1, u / 0.14)), elbow: mixGrip(A.elbowQuiver, A.elbowLow, smooth(clamp01((u - 0.5) / 0.32))), wrist: [0, 0.4, 0.9] };
   if (arrow) f.held.push(arrowHeld(f, arrow.at, arrow.dir));
   lookTo(f, u < 0.5 ? v3(quiverPoint(g, 0)) : v3(rest), 0.75);
   return f;
@@ -199,7 +209,7 @@ function shooting(g: Geo, now: number, s: Extract<Seg, { kind: "shot" }>, t: num
     const rest = new THREE.Vector3(...restHands(f).R.p);
     const e0 = drawElbow(1);
     const e1 = A.elbowRest;
-    f.hands.R = { p: v3(from.lerp(rest, k)), w: 1, elbow: [e0[0] + (e1[0] - e0[0]) * k, e0[1] + (e1[1] - e0[1]) * k, e0[2] + (e1[2] - e0[2]) * k], wrist: [0, 0.4 * (1 - k), 0.9 * (1 - k)] };
+    f.hands.R = { p: v3(inFront(f, from.lerp(rest, k), 1 - smooth(clamp01((k - 0.6) / 0.4)))), w: 1, elbow: [e0[0] + (e1[0] - e0[0]) * k, e0[1] + (e1[1] - e0[1]) * k, e0[2] + (e1[2] - e0[2]) * k], wrist: [0, 0.4 * (1 - k), 0.9 * (1 - k)] };
     if (k >= 0.999) delete f.hands.R;
     f.held = bowHeld(f, b, false);
   }

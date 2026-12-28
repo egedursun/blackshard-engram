@@ -21,6 +21,8 @@ import { BOW_STATES, nockAt } from "../../src/items/archery/pane";
 import * as paneBow from "../../src/panel/games/aim/props/bow";
 import { houseArrow, recurve } from "../../src/items/archery/bow-model";
 import { AIM_TONES } from "../../src/scene/theme";
+import { ISO } from "../../src/scene/camera";
+import { ARROW } from "../../src/items/archery/pane";
 import { G, M, put } from "../../src/items/kit";
 import type { ArrowStage } from "../../src/protocol/ArrowStage";
 import type { BoardView } from "../../src/protocol/BoardView";
@@ -29,6 +31,8 @@ import { intersects, obbFrom, partsOf, type OBB } from "../obb";
 import { shrink } from "../models";
 
 const RACK = copiesOf("bow_rack")[0].id;
+const SIGHT_SAMPLES = 24;
+const SIGHT_SHARE = { arrow: 0.6, string: 0.6 };
 const GAME = 41;
 
 function arrowAt(index: number, engram: boolean, end: number, at: number, x_mm = 120, y_mm = -80): ArrowStage {
@@ -254,5 +258,42 @@ describe("archery against the owner on the house range", () => {
     const first = new Map<string, string>();
     for (const p of problems) if (!first.has(p.replace(/ at .*/, ""))) first.set(p.replace(/ at .*/, ""), p);
     expect([...first.values()].slice(0, 14)).toEqual([]);
+  });
+  it("shows the arrow and the string to the house camera at full draw: the head and body hide neither", () => {
+    const { actor } = staged(view(END0.slice(0, 2), false));
+    const plan = planOf({ view: view(END0.slice(0, 2), false), at: null, shift: 0 })!;
+    const sc = cachedScript(plan, geoOf(spot(RACK)), ARCHERY_HOUSE.enter);
+    const shot = sc.segs.find((x) => x.kind === "shot")!;
+    if (shot.kind !== "shot") throw new Error("no shot");
+    const af = actor.at(shot.release - 0.05);
+    const caster = new THREE.Raycaster();
+    const seen: string[] = [];
+    for (const body of BODIES) {
+      const rig = buildRig(lookFor(body));
+      rig.root.position.set(af.x, af.rootY, af.y);
+      rig.root.rotation.y = af.heading;
+      applyPose(rig, af.pose);
+      rig.root.updateMatrixWorld(true);
+      const open = (pts: THREE.Vector3[]) => {
+        let n = 0;
+        for (const p of pts) {
+          caster.set(p.clone().addScaledVector(ISO, 1e-3), ISO);
+          if (!caster.intersectObject(rig.root, true).length) n++;
+        }
+        return n / pts.length;
+      };
+      const along = (a: THREE.Vector3, b: THREE.Vector3) => Array.from({ length: SIGHT_SAMPLES }, (_, i) => a.clone().lerp(b, (i + 0.5) / SIGHT_SAMPLES));
+      const arrow = af.held.find((h) => h.kind === "arrow.engram")!;
+      const m = heldMatrix(af, arrow);
+      const shaft = along(new THREE.Vector3(0, 0, 0).applyMatrix4(m), new THREE.Vector3(0, 0, -ARROW.shaft.len).applyMatrix4(m));
+      const strings = af.held.filter((h) => h.kind.startsWith("bow.string.")).flatMap((h) => {
+        const sm = heldMatrix(af, h);
+        return along(new THREE.Vector3(0, -0.5, 0).applyMatrix4(sm), new THREE.Vector3(0, 0.5, 0).applyMatrix4(sm));
+      });
+      const a = open(shaft);
+      const s = open(strings);
+      if (a < SIGHT_SHARE.arrow || s < SIGHT_SHARE.string) seen.push(`${body}: arrow ${(a * 100).toFixed(0)}% and string ${(s * 100).toFixed(0)}% in sight`);
+    }
+    expect(seen).toEqual([]);
   });
 });
