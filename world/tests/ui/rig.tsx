@@ -228,3 +228,12 @@ export function named(name: string) {
 }
 
 export { ApiError };
+
+export function stepTitles(root: ParentNode = document): string[] {
+  return [...root.querySelectorAll("[data-trace-timeline] > li")].map((li) => li.querySelector("button > span:nth-child(2)")?.textContent ?? "");
+}
+
+export function openTrace(root: ParentNode = document): void {
+  const head = root.querySelector<HTMLElement>("[data-trace] > button");
+  if (head && head.getAttribute("aria-expanded") !== "true") act(() => head.click());
+}

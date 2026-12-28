@@ -15,3 +15,24 @@ async function openExternal(url: string): Promise<void> {
 }
 
 export const api = { openExternal };
+
+export interface ChatToolBlock {
+  type: "tool";
+  id: string;
+  name: string;
+  input: unknown;
+  status: "running" | "done" | "error";
+  result?: string;
+}
+
+export interface ChatNoteBlock {
+  type: "note";
+  text: string;
+}
+
+export interface Photo {
+  id: string;
+  caption: string | null;
+  path: string;
+  mime: string;
+}

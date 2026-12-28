@@ -1,11 +1,11 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { keyLabel } from "../../src/panel/words";
 import { mergeSteps } from "../../src/panel/work";
 import { citationsOf, sourceKey } from "../../src/ui/chat/sources";
 import { seriousViolations } from "./axe";
-import { msg, rig, settle, snapshot } from "./rig";
+import { msg, openTrace, rig, settle, snapshot, stepTitles } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "web_search", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
 const web = record({ id: 1, name: "web_search", input: JSON.stringify({ query: "deniz feneri" }), result: JSON.stringify({ results: [{ title: "Fenerler tarihi", url: "https://example.com/fener", snippet: "Kıyıdaki ışıklar", date: "2026-01-02" }] }) });
@@ -24,7 +24,7 @@ async function opened(records: Record<string, unknown>[], text = "Buldum.", stat
 describe("the trace reads like BlackShard's", () => {
   it("sums the steps up by category and names the finished work", async () => {
     const r = await opened([web, page]);
-    expect(r.$("[data-trace-title]")!.textContent).toBe("İnternette araştırdı · 2 adım");
+    expect(r.$("[data-trace-title]")!.textContent).toBe("İnternette araştırdı · 2 adım · 2 internet adımı");
     const s = await opened([web, shell]);
     expect(s.$$("[data-trace-title]").at(-1)!.textContent).toContain("1 internet adımı");
     expect(s.$$("[data-trace-title]").at(-1)!.textContent).toContain("1 işlem adımı");
@@ -33,22 +33,22 @@ describe("the trace reads like BlackShard's", () => {
   it("titles the trace after the tool that is running", async () => {
     const r = await opened([web, record({ id: 3, name: "shell_run", status: "running", ended_at: null, input: JSON.stringify({ command: "make" }), result: null })], "", "streaming");
     expect(r.$("[data-trace-title]")!.textContent).toMatch(/^Komut çalıştırıyor · 2 adım/);
-    expect(r.$$("[data-step-title]").map((e) => e.textContent)).toEqual(["İnternette aradı · 1 sonuç", "Komut çalıştırıyor · make"]);
+    openTrace();
+    expect(stepTitles()).toEqual(["İnternette aradı · 1 sonuç", "Komut çalıştırıyor · make"]);
   });
 
   it("shows web results as links and the shell in Turkish words", async () => {
     const r = await opened([web, shell]);
     act(() => fireEvent.click(r.$("[data-tool-trace] > button")!));
     act(() => fireEvent.click(r.$('[data-tool="web_search"] button')!));
-    const link = r.$('[data-tool="web_search"] a[href="https://example.com/fener"]')!;
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.textContent).toContain("Fenerler tarihi");
+    const link = within(r.$('[data-tool="web_search"]')!).getByRole("button", { name: /Fenerler tarihi/ });
+    expect(link.textContent).toContain("example.com");
     act(() => fireEvent.click(r.$('[data-tool="shell_run"] button')!));
     const box = r.$('[data-tool="shell_run"]')!.textContent!;
     expect(box).toContain("Komut");
     expect(box).toContain("Çıktı");
-    expect(box).toContain("Çıkış kodu: 0");
-    expect(box).not.toMatch(/\bOutput\b|Exit code/);
+    expect(box).toContain("çıkış 0");
+    expect(box).not.toMatch(/\bOutput\b|exit 0/);
     expect(await seriousViolations()).toEqual([]);
   });
 
@@ -65,7 +65,8 @@ describe("steps arrive pushed, not polled", () => {
     r.push({ type: "step", ...record({ id: 7, name: "web_search", status: "running", ended_at: null, input: JSON.stringify({ query: "fener" }) }) });
     expect(r.$("[data-trace-title]")!.textContent).toMatch(/^İnternette arıyor/);
     r.push({ type: "step", ...record({ id: 7, name: "web_search", input: JSON.stringify({ query: "fener" }), result: web.result }) });
-    expect(r.$$("[data-step-title]").map((e) => e.textContent)).toEqual(["İnternette aradı · 1 sonuç"]);
+    openTrace();
+    expect(stepTitles()).toEqual(["İnternette aradı · 1 sonuç"]);
     await new Promise((ok) => setTimeout(ok, 50));
     expect(r.api.activity.mock.calls.length).toBe(asked);
   });
