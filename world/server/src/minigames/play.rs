@@ -28,8 +28,8 @@ fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
-        loop {
-            tokio::time::sleep(Duration::from_millis(TICK_MS)).await;
+        let _looping = app.looping();
+        while app.rest_for(Duration::from_millis(TICK_MS)).await {
             app.games_tick();
         }
     });

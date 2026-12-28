@@ -48,9 +48,10 @@ pub fn cadence(state: BlackShardState, every: Duration, retry: Duration) -> Dura
 
 pub fn watch(app: Arc<App>, connection_id: i64) {
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         let every = Duration::from_millis(app.rules.liveness_every_ms);
         let retry = Duration::from_millis(app.rules.liveness_retry_ms);
-        while let Some(link) = app.link(connection_id) {
+        while let Some(link) = app.link(connection_id).filter(|_| !app.stopping()) {
             let started = Instant::now();
             let before = app.blackshard_state(&link);
             let probe = blackshard::models(&app.http, &link.base_url, None, every).await;
@@ -68,16 +69,18 @@ pub fn watch(app: Arc<App>, connection_id: i64) {
                     after
                 })
                 .unwrap_or(before);
-            tokio::time::sleep(cadence(after, every, retry).saturating_sub(started.elapsed())).await;
+            if !app.rest_for(cadence(after, every, retry).saturating_sub(started.elapsed())).await {
+                break;
+            }
         }
     });
 }
 
 pub fn sweep(app: Arc<App>) {
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         let every = Duration::from_millis(app.rules.body_sweep_every_ms);
-        loop {
-            tokio::time::sleep(every).await;
+        while app.rest_for(every).await {
             app.steady(TASK_SWEEP, || app.body_sweep());
         }
     });
@@ -85,13 +88,16 @@ pub fn sweep(app: Arc<App>) {
 
 pub fn maintain(app: Arc<App>) {
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         let every = Duration::from_millis(app.rules.hook_events_prune_every_ms);
         loop {
             app.steady(TASK_PRUNE_EVENTS, || app.prune_events());
             app.steady(TASK_PRUNE_LEAKS, || app.prune_leaks());
             app.steady(TASK_SILENT_JOBS, || app.close_silent_jobs());
             app.steady(TASK_BACKUP, || app.backup_daily());
-            tokio::time::sleep(every).await;
+            if !app.rest_for(every).await {
+                break;
+            }
         }
     });
 }

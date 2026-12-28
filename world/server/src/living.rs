@@ -153,10 +153,10 @@ fn refused(code: Code, lang: Lang) -> CallToolResult {
 
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         let every = Duration::from_millis(app.rules.life_tick_ms);
         tokio::task::spawn_blocking(crate::body::life::warm);
-        loop {
-            tokio::time::sleep(every).await;
+        while app.rest_for(every).await {
             app.steady(crate::rules::TASK_LIFE, || app.life_tick_all());
         }
     });

@@ -265,3 +265,37 @@ async fn a_late_job_end_from_blackshard_never_rewrites_the_status_the_world_alre
         "a running job takes BlackShard's status"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_shutdown_stops_its_loops_before_the_runtime_ends_and_still_flushes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(crate::rules::DB_FILE);
+    let first = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let w = crate::testkit::start_on(crate::testkit::quick(), path.clone(), &first).await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (_cookie, _world) = w.signed_in(c, &key).await;
+    let app = std::sync::Arc::clone(&w.app);
+    crate::testkit::eventually("the background loops run", || app.loops_running() >= 8).await;
+    let stopped = tokio::task::spawn_blocking(move || {
+        app.stop_background();
+        app.life_shutdown();
+        let settled = first.block_on(app.settle_background(std::time::Duration::from_millis(crate::rules::LOOP_SETTLE_MS)));
+        let left = app.loops_running();
+        first.shutdown_timeout(std::time::Duration::from_millis(500));
+        (settled, left)
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        stopped,
+        (true, 0),
+        "every loop ends before the runtime shuts down, so none makes a timer while it does"
+    );
+    drop(w);
+    drop(fake);
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.busy_timeout(std::time::Duration::from_secs(2)).unwrap();
+    let busy: i64 = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0)).unwrap();
+    assert_eq!(busy, 0, "the database still flushes");
+}

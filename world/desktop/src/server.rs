@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use axum::Router;
 use engram_world_server::app::App;
 use engram_world_server::log::Sink;
-use engram_world_server::rules::{Rules, DATA_ENV, DB_FILE, RULES};
+use engram_world_server::rules::{Rules, DATA_ENV, DB_FILE, LOOP_SETTLE_MS, RULES};
 use engram_world_server::vault::Vault;
 use engram_world_server::{db, http};
 use tokio::runtime::Runtime;
@@ -188,7 +188,11 @@ impl Server {
     pub fn stop(&mut self) {
         self.awake = None;
         if let Some(app) = self.app.take() {
+            app.stop_background();
             app.life_shutdown();
+            if let Some(runtime) = &self.runtime {
+                runtime.block_on(app.settle_background(std::time::Duration::from_millis(LOOP_SETTLE_MS)));
+            }
         }
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());

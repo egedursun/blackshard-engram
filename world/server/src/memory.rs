@@ -730,9 +730,9 @@ impl App {
 
 pub fn sweep(app: Arc<App>) {
     crate::app::spawn_off(async move {
+        let _looping = app.looping();
         let every = Duration::from_millis(app.rules.summary_sweep_ms);
-        loop {
-            tokio::time::sleep(every).await;
+        while app.rest_for(every).await {
             app.memory_sweep().await;
         }
     });

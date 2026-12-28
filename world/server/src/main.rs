@@ -84,7 +84,10 @@ async fn main() {
             let scheme = if tls.is_some() { "https" } else { "http" };
             println!("Engram World: {scheme}://{addr}");
             let _ = tokio::signal::ctrl_c().await;
+            kept.stop_background();
             kept.life_shutdown();
+            kept.settle_background(std::time::Duration::from_millis(engram_world_server::rules::LOOP_SETTLE_MS))
+                .await;
         }
         Some(_) => stop(Code::Usage, None),
     }

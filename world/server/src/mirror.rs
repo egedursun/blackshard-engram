@@ -651,9 +651,10 @@ impl App {
                 let wait = app.rules.collective_wait_s;
                 let mut after: Option<String> = None;
                 let mut first = true;
+                let _looping = app.looping();
                 loop {
                     let watched = chats_of_world(&app.db(), world).map(|r| !r.is_empty()).unwrap_or(false);
-                    if (!app.is_open(world) && !first) || !watched {
+                    if (!app.is_open(world) && !first) || !watched || app.stopping() {
                         break;
                     }
                     let Some((base, key, _)) = app.reach_of(world) else { break };
@@ -670,7 +671,9 @@ impl App {
                     }
                     let sent = app.http.get(&url).bearer_auth(&key).timeout(Duration::from_secs(wait + 10)).send().await;
                     let Ok(response) = sent else {
-                        tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
+                        if !app.rest_for(Duration::from_millis(app.rules.collective_retry_ms)).await {
+                            break;
+                        }
                         continue;
                     };
                     if !response.status().is_success() {
@@ -681,11 +684,15 @@ impl App {
                             "collective_watch_retry",
                             &[("world", Field::Num(world)), ("status", Field::Num(i64::from(response.status().as_u16())))],
                         );
-                        tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
+                        if !app.rest_for(Duration::from_millis(app.rules.collective_retry_ms)).await {
+                            break;
+                        }
                         continue;
                     }
                     let Some(page) = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await else {
-                        tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
+                        if !app.rest_for(Duration::from_millis(app.rules.collective_retry_ms)).await {
+                            break;
+                        }
                         continue;
                     };
                     if let Some(next) = page.get("next_cursor").and_then(Value::as_str) {
