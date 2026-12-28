@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Download, History, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, History, Loader2, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 
 import { setLanguage, t } from "../blackshard/i18n";
 import { useLang } from "../../i18n";
@@ -19,7 +19,7 @@ import { CopyButton, IconButton } from "../controls";
 import { ArtifactBody, CodeView } from "./artifact-body";
 import { KindIcon, kindLabel } from "./artifact-meta";
 import { SelectionAsk } from "./selection-ask";
-import { ArtifactAskContext, ArtifactSourceContext, sourceFormat, type Artifact, type ArtifactKind, type ArtifactSaved, type ViewerProps } from "../artifact";
+import { ArtifactAskContext, ArtifactSourceContext, sourceFormat, type Artifact, type ArtifactKind, type ArtifactSaved, type ArtifactVersioned, type ViewerProps } from "../artifact";
 
 const FORMATS: Partial<Record<ArtifactKind, string[]>> = { slides: ["pptx", "md"], sheet: ["xlsx", "csv"] };
 
@@ -264,9 +264,13 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
   const [deleting, setDeleting] = useState(false);
   const [gone, setGone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<ArtifactVersioned | null>(null);
+  const request = useRef(0);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const content = saved?.content ?? latest.content;
+  const current = saved?.content ?? latest.content;
   const state = saved ? "fresh" : latest.state;
+  const older = history !== null && history.version !== history.latest;
+  const content = older ? history.content : current;
   const changing = running;
   const canChange = editable && !gone && artifact.id !== null && source !== null && (state === "fresh" || state === "local");
   const canEdit = canChange && Boolean(source?.save) && content !== null;
@@ -275,6 +279,28 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
   const dirty = editing && draft !== content;
   useEffect(() => setDirty(dirty), [dirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
+  const loadVersion = useCallback(
+    async (version?: number) => {
+      if (!source?.versions || !artifact.id) return;
+      const ticket = ++request.current;
+      try {
+        const next = await source.versions(artifact.id, version);
+        if (ticket === request.current) setHistory(next);
+      } catch (err) {
+        if (ticket === request.current) setError(reason(err) ?? L.unreadable);
+      }
+    },
+    [source, artifact.id, L],
+  );
+  const reread = state === "fresh" || state === "local";
+  const known = history?.latest ?? null;
+  const knownRef = useRef(known);
+  knownRef.current = known;
+  useEffect(() => {
+    if (!open || !reread) return;
+    if (saved && knownRef.current === saved.version) return;
+    void loadVersion();
+  }, [open, reread, loadVersion, artifact.version, saved]);
   const look = gone ? "gone" : state;
   useEffect(() => onLook({ state: look, editing }), [look, editing, onLook]);
 
@@ -309,10 +335,30 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
     );
   }
 
-  const meta = viewerMeta(artifact, content, state === "fresh", saved?.at ?? null);
+  const versions = history?.versions ?? [];
+  const total = versions.length;
+  const position = history ? versions.findIndex((v) => v.version === history.version) : -1;
+  const shown = position >= 0 ? versions[position] : null;
+  const meta = shown ? [kindLabel(artifact.kind, artifact.language), L.lines(content ? content.split("\n").length : 0), `${L.ops[shown.op] ?? shown.op} · ${formatRelative(shown.created_at)}`].join(" · ") : viewerMeta(artifact, content, state === "fresh", saved?.at ?? null);
+  const step = (delta: number) => {
+    const target = versions[position + delta];
+    if (target) void loadVersion(target.version);
+  };
+  const restore = async () => {
+    if (!history || !source?.restore || !artifact.id) return;
+    const ticket = ++request.current;
+    try {
+      const next = await source.restore(artifact.id, history.version);
+      if (ticket !== request.current) return;
+      setHistory(next);
+      setSaved({ version: next.version, content: next.content, at: Date.now() });
+    } catch (err) {
+      setError(reason(err) ?? L.saveFailed);
+    }
+  };
   const visual = artifact.kind === "html" || artifact.kind === "svg" || artifact.kind === "slides" || artifact.kind === "sheet";
   const editCell =
-    canChange && !changing && artifact.kind === "sheet" && source?.setCell
+    canChange && !older && !changing && artifact.kind === "sheet" && source?.setCell
       ? async (row: number, col: number, value: string) => {
           try {
             const next = await source.setCell!(artifact.id!, row, col, value);
@@ -352,8 +398,19 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
           </div>
         ) : (
           <div className="flex shrink-0 items-center gap-0.5">
+            {total > 1 && (
+              <div className="mr-1 flex items-center rounded-lg ring-1 ring-inset ring-border/70">
+                <IconButton label={L.previous} onClick={() => step(-1)} disabled={position <= 0}>
+                  <ChevronLeft className="size-3.5" />
+                </IconButton>
+                <span className="px-1 text-[11.5px] whitespace-nowrap text-muted-foreground tabular-nums">{L.version(position + 1, total)}</span>
+                <IconButton label={L.next} onClick={() => step(1)} disabled={position >= total - 1}>
+                  <ChevronRight className="size-3.5" />
+                </IconButton>
+              </div>
+            )}
             {visual && <Segmented value={source_ ? "source" : "preview"} onChange={(v) => setSource(v === "source")} label={L.view} options={[{ value: "preview", label: L.preview }, { value: "source", label: L.source }]} className="mr-1" />}
-            {canEdit && (
+            {canEdit && !older && (
               <IconButton label={changing ? L.revising(name) : L.edit} onClick={() => setDraft(content)} disabled={changing}>
                 <Pencil className="size-3.5" />
               </IconButton>
@@ -371,6 +428,21 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
           </div>
         )}
       </header>
+
+      {older && !editing && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/60 bg-brand-violet/[0.06] px-4 py-2 text-[12.5px]">
+          <History className="size-3.5 shrink-0 text-brand-lavender" />
+          <span className="min-w-[11rem] flex-1 text-foreground/85">{L.oldVersion(position + 1)}</span>
+          {canChange && source?.restore && (
+            <Button size="sm" variant="outline" disabled={changing} onClick={() => void restore()}>
+              <RotateCcw /> {L.restore}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => void loadVersion()}>
+            {L.latest}
+          </Button>
+        </div>
+      )}
 
       {state === "stale" && !editing && (
         <div data-artifact-stale className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/60 bg-brand-violet/[0.06] px-4 py-2 text-[12.5px]" role="status">
@@ -413,7 +485,7 @@ function Viewer({ artifact, open, onClose, running, editable, onDeleted, guard, 
         <div className={cn("min-h-0 flex-1 scrollbar-thin", artifact.kind === "html" && !source_ ? "flex flex-col overflow-hidden" : "overflow-auto")}>
           <div ref={bodyRef} className={cn("relative flex flex-col", artifact.kind === "html" && !source_ ? "min-h-0 flex-1" : "min-h-full")}>
             <ArtifactBody kind={artifact.kind} language={artifact.language} text={content} source={source_} title={artifact.title} onEditCell={editCell} />
-            {ask && <SelectionAsk key={`${artifact.id}:${saved?.version ?? artifact.version}:${source_}`} rootRef={bodyRef} name={name} disabledReason={asker?.disabledReason ?? null} onAsk={ask} />}
+            {ask && !older && <SelectionAsk key={`${artifact.id}:${saved?.version ?? artifact.version}:${source_}`} rootRef={bodyRef} name={name} disabledReason={asker?.disabledReason ?? null} onAsk={ask} />}
           </div>
         </div>
       )}

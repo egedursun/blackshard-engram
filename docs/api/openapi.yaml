@@ -5114,8 +5114,8 @@ paths:
                   type: string
                   enum:
                     - in
-                    - own
                     - out
+                    - own
               required:
                 - query
                 - offset
@@ -11658,6 +11658,22 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/logs_reveal":
+    post:
+      tags:
+        - Updates
+      operationId: logs_reveal
+      summary: Logs reveal
+      x-client-method: api.logsReveal
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/updates_check":
     post:
       tags:
@@ -12281,6 +12297,564 @@ paths:
       responses:
         "200":
           description: image/png, image/jpeg, image/webp or image/gif.
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/artifacts/{id}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_artifact
+      summary: "A piece of writing the key may see, with its version list; version reads an older one"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version
+          in: query
+          required: false
+          description: An older version, from 1.
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ artifact, version, content, versions }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/artifacts/{id}/restore":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_artifact_restore
+      summary: "Write an older version of the key's own writing again as a new version"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - version
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: "{ artifact, version, content, versions }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/conversations/{chat_id}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_conversations
+      summary: "The key's Collective threads in one of its engram conversations, with the person and every message"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: chat_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ conversations, owner, specters }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/offers":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_offers
+      summary: "The offers made in one of the key's engram conversations"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: conversation
+          in: query
+          required: false
+          description: "The conversation's id."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ offers }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/offers/{id}/accept":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_offer_accept
+      summary: "Accept an open offer; a price above the pay-without-asking limit waits for the owner's approval"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ offer }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/offers/{id}/decline":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_offer_decline
+      summary: Decline an open offer
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ offer }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/messages/{id}/rate":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_rate
+      summary: Rate a reply from 1 to 5
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - score
+              properties:
+                score:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+      responses:
+        "200":
+          description: "{ message }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/messages/{id}/cancel":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_cancel
+      summary: Cancel a message that is still waiting
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ message }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/letters/{chat_id}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_letters
+      summary: "The person's kept letters in that conversation, for a report"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: chat_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ letters }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/report":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_report
+      summary: Report the person of a conversation to Obsidian Collective
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - conversation
+                - peer
+                - category
+                - email
+                - text
+              properties:
+                conversation:
+                  type: string
+                peer:
+                  type: string
+                category:
+                  type: string
+                email:
+                  type: string
+                text:
+                  type: string
+                letters:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: "{ reference, verified }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/people/{peer}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_person
+      summary: "Anyone's public Collective profile"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: peer
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ id, name, photo }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/people/{peer}/block":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_block
+      summary: "Block or unblock someone; only the owner's own key"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: peer
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                blocked:
+                  type: boolean
+      responses:
+        "200":
+          description: "{ peer, blocked }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/settings":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_settings
+      summary: "The pay-without-asking limit; only the owner's own key"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: "{ payLimitMicro }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/rooms/{chat_id}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_collective_rooms
+      summary: The rooms the key opened in that conversation, with their people, messages and transcript page
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: chat_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Up to serve_page (200).
+          schema:
+            type: integer
+        - name: before_seq
+          in: query
+          required: false
+          description: Page back before this line.
+          schema:
+            type: integer
+        - name: after_seq
+          in: query
+          required: false
+          description: Read forward after this line.
+          schema:
+            type: integer
+        - name: changed_after
+          in: query
+          required: false
+          description: Only messages changed at or after this time.
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ rooms, changedAt }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/search":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_search
+      summary: One page of a Collective search, as engram_search runs it
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - criteria
+              properties:
+                criteria:
+                  type: array
+                  items:
+                    type: string
+                rank:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      text:
+                        type: string
+                      weight:
+                        type: number
+                online:
+                  type: boolean
+                page:
+                  type: integer
+                  minimum: 0
+                  description: Counts from 0.
+      responses:
+        "200":
+          description: "{ total, partial, criteria, page, pages, people }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/collective/inspect":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_collective_inspect
+      summary: "What Collective shows of up to max_inspect (10) people, each Specter's card included"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - ids
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 10
+      responses:
+        "200":
+          description: "{ people }"
+          content:
+            "application/json":
+              schema:
+                type: object
         "401":
           description: Missing, wrong or expired key.
         "404":
@@ -14486,6 +15060,8 @@ components:
                       type: array
                       items:
                         type: string
+                    room:
+                      $ref: "#/components/schemas/RoomOrigin"
                     offer:
                       type: object
                       properties:
@@ -14532,6 +15108,15 @@ components:
                         type: string
                     reply:
                       type: string
+                    room:
+                      type: string
+                    outside:
+                      type: boolean
+                    pane:
+                      type: string
+                      enum:
+                        - contact
+                        - room
                     offer:
                       type: object
                       properties:
@@ -14583,6 +15168,8 @@ components:
                       type: string
                     conversation:
                       type: string
+                    room:
+                      type: string
                   required:
                     - kind
                     - peer
@@ -14633,6 +15220,22 @@ components:
               type: string
             delivers:
               type: string
+            room:
+              type: object
+              properties:
+                id:
+                  type: string
+                to:
+                  type: array
+                  items:
+                    type: string
+                refused:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/RoomRefusal"
+              required:
+                - id
+                - to
             silent:
               type: boolean
             retry:
@@ -14811,6 +15414,10 @@ components:
           type:
             - string
             - "null"
+        room:
+          oneOf:
+            - $ref: "#/components/schemas/SessionRoom"
+            - type: "null"
       required:
         - id
         - title
@@ -15186,6 +15793,7 @@ components:
           type: string
           enum:
             - download
+            - unknown
             - purchase
             - storage
             - server_share
@@ -15204,7 +15812,6 @@ components:
             - mobile_traffic
             - correction
             - offer
-            - unknown
         amountMicro:
           type: number
         copy:
@@ -15616,8 +16223,8 @@ components:
             - string
             - "null"
           enum:
-            - insecure
             - unreachable
+            - insecure
             - certificate
             - not_collective
             - server_old
@@ -16384,6 +16991,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/StyleProgress"
             - type: "null"
+        styling:
+          type: boolean
+        styleError:
+          type:
+            - string
+            - "null"
       required:
         - phase
         - done
@@ -18529,10 +19142,13 @@ components:
           type: boolean
         unseen:
           type: number
+        worldWaiting:
+          type: boolean
       required:
         - id
         - open
         - unseen
+        - worldWaiting
     PublicProfile:
       type: object
       properties:
@@ -18642,6 +19258,122 @@ components:
       required:
         - text
         - restored
+    RoomOrigin:
+      type: object
+      properties:
+        id:
+          type: string
+        me:
+          type: string
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              specters:
+                type: array
+                items:
+                  type: string
+            required:
+              - id
+              - name
+              - specters
+        to:
+          type: array
+          items:
+            type: string
+        said:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomOriginLine"
+      required:
+        - id
+        - me
+        - people
+        - to
+        - said
+    RoomOriginLine:
+      type: object
+      properties:
+        from:
+          type: string
+        name:
+          type: string
+        to:
+          type: array
+          items:
+            type: string
+        text:
+          type: string
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+            required:
+              - id
+              - name
+        delivered:
+          type: boolean
+        at:
+          type: number
+      required:
+        - from
+        - name
+        - to
+        - text
+        - files
+        - delivered
+        - at
+    RoomRefusal:
+      type: object
+      properties:
+        peer:
+          type:
+            - string
+            - "null"
+        name:
+          type:
+            - string
+            - "null"
+        reason:
+          type: string
+          enum:
+            - balance
+            - price_changed
+            - unreachable
+            - queue_full
+            - room_full
+            - blocked
+            - rooms_unsupported
+            - unknown
+        text:
+          type: string
+        why:
+          type: string
+        priceMicro:
+          type:
+            - number
+            - "null"
+        needMicro:
+          type:
+            - number
+            - "null"
+      required:
+        - peer
+        - name
+        - reason
+        - text
+        - priceMicro
+        - needMicro
     SearchIndexStats:
       type: object
       properties:
@@ -19035,6 +19767,26 @@ components:
         - active
         - lastRequestAt
         - keys
+    SessionRoom:
+      type: object
+      properties:
+        id:
+          type: string
+        side:
+          type: string
+          enum:
+            - in
+            - out
+        caller:
+          type: string
+        people:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - side
+        - people
     ShellJob:
       type: object
       properties:
@@ -19399,9 +20151,18 @@ components:
           type: number
         sends:
           type: boolean
+        units:
+          type: number
+        needed:
+          type: number
+        sampled:
+          type: boolean
       required:
         - paragraphs
         - sends
+        - units
+        - needed
+        - sampled
     StyleOverview:
       type: object
       properties:
@@ -19430,12 +20191,21 @@ components:
           type: number
         calls:
           type: number
+        needed:
+          type: number
+        sampled:
+          type: number
+        forms:
+          type: number
       required:
         - labelled
         - total
         - skipped
         - pending
         - calls
+        - needed
+        - sampled
+        - forms
     SwitchedOff:
       type: object
       properties:
@@ -19790,6 +20560,8 @@ components:
             - string
             - "null"
         hookLinked:
+          type: boolean
+        hookConnecting:
           type: boolean
         specterOff:
           type: boolean

@@ -228,6 +228,27 @@ impl App {
 
     pub fn retry(self: &Arc<Self>, session: &Session, message_id: i64) -> Result<(), Code> {
         let world = session.world_id;
+        let again = {
+            let db = self.db();
+            let (owner, conversation) = messages::world_of_message(&db, message_id)
+                .map_err(|_| Code::Storage)?
+                .ok_or(Code::UnknownMessage)?;
+            if owner != world {
+                return Err(Code::UnknownMessage);
+            }
+            let view = store::message(&db, message_id).map_err(|_| Code::Storage)?.ok_or(Code::UnknownMessage)?;
+            let finished = matches!(view.status, MessageStatus::Done | MessageStatus::Partial | MessageStatus::Silent);
+            let newest = messages::newest_in(&db, conversation).map_err(|_| Code::Storage)? == Some(message_id);
+            (view.status != MessageStatus::Error && finished && view.role == Role::Agent && newest).then_some(conversation)
+        };
+        if let Some(conversation) = again {
+            let busy = lock(&self.chats.talks).get(&world).is_some_and(|t| {
+                t.running.as_ref().is_some_and(|r| r.conversation_id == conversation) || t.queue.iter().any(|q| q.conversation_id == conversation)
+            });
+            if busy {
+                return Err(Code::UnknownMessage);
+            }
+        }
         let (conversation, person, agent, views, kind) = {
             let db = self.db();
             let (owner, conversation) = messages::world_of_message(&db, message_id)
@@ -237,16 +258,19 @@ impl App {
                 return Err(Code::UnknownMessage);
             }
             let view = store::message(&db, message_id).map_err(|_| Code::Storage)?.ok_or(Code::UnknownMessage)?;
-            if view.status != MessageStatus::Error {
+            if view.status != MessageStatus::Error && again.is_none() {
                 return Err(Code::UnknownMessage);
             }
             let (person, agent) = match view.role {
                 Role::Engram | Role::Notice => return Err(Code::UnknownMessage),
                 Role::Person | Role::Robots => (message_id, messages::partner(&db, message_id, "agent").map_err(|_| Code::Storage)?),
                 Role::Agent => (
-                    messages::partner(&db, message_id, "person")
-                        .map_err(|_| Code::Storage)?
-                        .ok_or(Code::UnknownMessage)?,
+                    match messages::partner(&db, message_id, "person").map_err(|_| Code::Storage)? {
+                        Some(person) => person,
+                        None => messages::partner(&db, message_id, "robots")
+                            .map_err(|_| Code::Storage)?
+                            .ok_or(Code::UnknownMessage)?,
+                    },
                     Some(message_id),
                 ),
             };

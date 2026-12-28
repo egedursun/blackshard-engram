@@ -185,11 +185,11 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:347",
+     "at": "server/src/profile.rs:373",
      "has": "pub async fn refresh_profile"
     },
     {
-     "at": "server/src/profile.rs:330",
+     "at": "server/src/profile.rs:356",
      "has": "pub async fn refresh_any"
     }
    ],
@@ -219,7 +219,7 @@
    "id": "R1-10",
    "section": "1",
    "quote": "Kapsam dışı: ... mesaj düzenleme ve cevabı yeniden yazdırma",
-   "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
+   "text": "No message is edited in place; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message, and only the newest finished answer can be written again (BlackShard's Regenerate), into the same message.",
    "impl": [
     {
      "at": "server/src/http.rs:515",
@@ -236,11 +236,11 @@
    ],
    "rust": [],
    "vitest": [
-    "tests/gates-screen.test.ts::has no server route that edits a message or regenerates an answer; failed messages can only be retried",
-    "tests/ui/gates-screen.test.tsx::never edits a sent message in place or regenerates an answer; edit again only copies the text into the composer"
+    "tests/gates-screen.test.ts::has no server route that edits a message; the retry route answers a failed message again or regenerates the newest finished answer, as BlackShard's Regenerate",
+    "tests/ui/gates-screen.test.tsx::never edits a sent message in place and offers Regenerate only on the newest finished answer; edit again only copies the text into the composer"
    ],
    "status": "OK",
-   "decision": "Coordinator decision (2026-12-24): 'Yeniden düzenle / Edit again' copies text into the composer as a new message and leaves the history untouched, so it is not message editing and stays in scope."
+   "decision": "Coordinator decision (2026-12-24): 'Yeniden düzenle / Edit again' copies text into the composer as a new message and leaves the history untouched, so it is not message editing and stays in scope. Coordinator decision (2026-12-28): chat parity with BlackShard includes its Regenerate on the newest finished answer; it writes that answer again into the same message and edits nothing else."
   },
   {
    "id": "R2-01",
@@ -622,7 +622,7 @@
    "text": "Chat and wake requests go through BlackShard's OpenAI-compatible API with the person's key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:545",
+     "at": "server/src/chat.rs:569",
      "has": "fn chat_body"
     },
     {
@@ -659,11 +659,11 @@
    "text": "Every API request the server sends carries metadata.world_job as a UUID.",
    "impl": [
     {
-     "at": "server/src/chat.rs:449",
+     "at": "server/src/chat.rs:473",
      "has": "let world_job"
     },
     {
-     "at": "server/src/chat.rs:545",
+     "at": "server/src/chat.rs:569",
      "has": "fn chat_body"
     },
     {
@@ -685,7 +685,7 @@
    "text": "Every API request carries metadata.world_kind: chat, wake, summary or robot_report.",
    "impl": [
     {
-     "at": "server/src/chat.rs:545",
+     "at": "server/src/chat.rs:569",
      "has": "fn chat_body"
     },
     {
@@ -1386,7 +1386,7 @@
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:399",
+     "at": "server/src/chat.rs:423",
      "has": "pub fn pump"
     }
    ],
@@ -1625,7 +1625,7 @@
    "text": "Texts sent to the agent follow BlackShard's language.",
    "impl": [
     {
-     "at": "server/src/profile.rs:243",
+     "at": "server/src/profile.rs:265",
      "has": "pub fn lang_of_world"
     }
    ],
@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:1098",
+     "at": "server/src/rules.rs:1100",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -3062,7 +3062,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:743",
+     "at": "src/panel/strings.ts:744",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3107,7 +3107,7 @@
    "text": "The approval itself is decided only by BlackShard: the world's card offers BlackShard's own answers (Deny, Allow, Always allow in this chat, Always allow with its rule) and passes the person's choice to BlackShard's approval route with the world's key, then follows BlackShard's verdict from the hooks; a BlackShard that can't take the answer says so in Turkish and English. The screen's socket can never carry an approval.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:46",
+     "at": "src/panel/strings.ts:47",
      "has": "approvalHint:"
     },
     {
@@ -3211,7 +3211,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "server/src/chat.rs:731",
+     "at": "server/src/chat.rs:755",
      "has": "app.body_talk("
     },
     {
@@ -3239,7 +3239,7 @@
      "has": "pub async fn settle"
     },
     {
-     "at": "server/src/chat.rs:723",
+     "at": "server/src/chat.rs:747",
      "has": "app.settle("
     }
    ],
@@ -4185,7 +4185,7 @@
    "text": "If an answer is being made, the report waits.",
    "impl": [
     {
-     "at": "server/src/chat.rs:399",
+     "at": "server/src/chat.rs:423",
      "has": "pub fn pump"
     }
    ],
@@ -7974,11 +7974,11 @@
    "text": "The answer streams in pieces but no text is revealed before the last tool animation's turn has finished.",
    "impl": [
     {
-     "at": "server/src/chat.rs:707",
+     "at": "server/src/chat.rs:731",
      "has": "fn gate"
     },
     {
-     "at": "server/src/chat.rs:679",
+     "at": "server/src/chat.rs:703",
      "has": "let mut"
     }
    ],
@@ -8036,7 +8036,7 @@
    "text": "The server downloads BlackShard's file links, serves them itself and rewrites the links in the text; raw links are never streamed.",
    "impl": [
     {
-     "at": "server/src/chat.rs:1043",
+     "at": "server/src/chat.rs:1067",
      "has": "async fn keep_files"
     },
     {
@@ -8165,7 +8165,7 @@
    "text": "The conversation list searches titles and message text (Turkish-folded), sorts by date and pages.",
    "impl": [
     {
-     "at": "server/src/messages.rs:285",
+     "at": "server/src/messages.rs:294",
      "has": "pub fn list"
     },
     {
@@ -8194,11 +8194,11 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:1098",
+     "at": "server/src/chat.rs:1122",
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/messages.rs:363",
+     "at": "server/src/messages.rs:372",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8227,7 +8227,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:171",
+     "at": "src/panel/strings.ts:172",
      "has": "deleteBody:"
     },
     {
@@ -8262,7 +8262,7 @@
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:399",
+     "at": "server/src/chat.rs:423",
      "has": "pub fn pump"
     }
    ],
@@ -8285,11 +8285,11 @@
      "has": "let queued"
     },
     {
-     "at": "server/src/chat.rs:399",
+     "at": "server/src/chat.rs:423",
      "has": "pub fn pump"
     },
     {
-     "at": "server/src/chat.rs:941",
+     "at": "server/src/chat.rs:965",
      "has": "let worlds"
     }
    ],
@@ -8312,7 +8312,7 @@
      "has": "if now {"
     },
     {
-     "at": "server/src/chat.rs:284",
+     "at": "server/src/chat.rs:308",
      "has": "pub fn stop"
     },
     {
@@ -8335,11 +8335,11 @@
    "text": "Stop halts the running job and keeps the text so far as a partial answer (which goes back next time).",
    "impl": [
     {
-     "at": "server/src/chat.rs:284",
+     "at": "server/src/chat.rs:308",
      "has": "pub fn stop"
     },
     {
-     "at": "server/src/chat.rs:984",
+     "at": "server/src/chat.rs:1008",
      "has": "Streamed:"
     },
     {
@@ -8362,7 +8362,7 @@
    "text": "Stopping closes the HTTP connection to BlackShard.",
    "impl": [
     {
-     "at": "server/src/chat.rs:287",
+     "at": "server/src/chat.rs:283",
      "has": "let Some"
     },
     {
@@ -8383,7 +8383,7 @@
    "text": "A held tool call is answered deny with the reason 'the person stopped it'.",
    "impl": [
     {
-     "at": "server/src/chat.rs:309",
+     "at": "server/src/chat.rs:333",
      "has": "fn halt"
     }
    ],
@@ -8400,7 +8400,7 @@
    "text": "After stopping, the server waits 5 s for hook_job_end and otherwise closes the job on its side.",
    "impl": [
     {
-     "at": "server/src/chat.rs:324",
+     "at": "server/src/chat.rs:348",
      "has": "tokio:"
     },
     {
@@ -8444,7 +8444,7 @@
    "text": "Chat requests are POST /v1/chat/completions with stream true, include_usage true and metadata world_job/world_kind.",
    "impl": [
     {
-     "at": "server/src/chat.rs:545",
+     "at": "server/src/chat.rs:569",
      "has": "fn chat_body"
     },
     {
@@ -8468,15 +8468,15 @@
    "text": "No user field is sent and the person is known from the key, except by the owner's decision: in a world whose key belongs to no one each conversation has its own speaker, as each BlackShard chat does. A name the person types for a conversation goes as BlackShard's user field; a name the engram learned there with speaker_set goes back as blackshard.speaker, and a conversation nobody has named sends blackshard.speaker null, so no name crosses into another conversation. A key that belongs to a person never sends a name.",
    "impl": [
     {
-     "at": "server/src/chat.rs:568",
+     "at": "server/src/chat.rs:592",
      "has": "\"stream\": true,"
     },
     {
-     "at": "server/src/chat.rs:588",
+     "at": "server/src/chat.rs:612",
      "has": "pub fn speak_as"
     },
     {
-     "at": "server/src/chat.rs:607",
+     "at": "server/src/chat.rs:631",
      "has": "pub fn learn_speaker"
     }
    ],
@@ -8661,7 +8661,7 @@
    "text": "A chat request body over 64 MB is not sent and ends as request_too_large.",
    "impl": [
     {
-     "at": "server/src/chat.rs:777",
+     "at": "server/src/chat.rs:801",
      "has": "let streamed"
     },
     {
@@ -8719,11 +8719,11 @@
    "text": "On 401 the key is dropped, requests stop (queued messages wait) and the person is asked for a new key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:1026",
+     "at": "server/src/chat.rs:1050",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:934",
+     "at": "server/src/chat.rs:958",
      "has": "if let (true, Some(row), Some((code, _, _))) ="
     }
    ],
@@ -8745,7 +8745,7 @@
    "text": "On 429 the server waits Retry-After (bounded) and retries exactly once.",
    "impl": [
     {
-     "at": "server/src/chat.rs:778",
+     "at": "server/src/chat.rs:802",
      "has": "Streamed:"
     },
     {
@@ -8767,7 +8767,7 @@
    "text": "A 502/model_error is shown in the panel with a retry button that answers into the same message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:984",
+     "at": "server/src/chat.rs:1008",
      "has": "Streamed:"
     },
     {
@@ -8794,7 +8794,7 @@
    "text": "The world does not retry a 502 itself.",
    "impl": [
     {
-     "at": "server/src/chat.rs:830",
+     "at": "server/src/chat.rs:854",
      "has": "let wait"
     }
    ],
@@ -8811,11 +8811,11 @@
    "text": "On 503 or no connection the request is retried on a 3-step ladder, then BlackShard's error text is shown (e.g. engine not installed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:778",
+     "at": "server/src/chat.rs:802",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:778",
+     "at": "server/src/chat.rs:802",
      "has": "Streamed:"
     }
    ],
@@ -8852,7 +8852,7 @@
    "text": "A stream broken midway keeps the received text with partial status.",
    "impl": [
     {
-     "at": "server/src/chat.rs:984",
+     "at": "server/src/chat.rs:1008",
      "has": "Streamed:"
     }
    ],
@@ -8869,11 +8869,11 @@
    "text": "A step limit arrives as model_error and is told apart by step_limit in hook_job_end; its text is shown without retry.",
    "impl": [
     {
-     "at": "server/src/chat.rs:962",
+     "at": "server/src/chat.rs:986",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:984",
+     "at": "server/src/chat.rs:1008",
      "has": "Streamed:"
     }
    ],
@@ -9074,7 +9074,7 @@
      "has": "fn summaries"
     },
     {
-     "at": "server/src/messages.rs:406",
+     "at": "server/src/messages.rs:415",
      "has": "pub fn other_summaries"
     },
     {
@@ -9149,7 +9149,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:1005",
+     "at": "server/src/rules.rs:1007",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9594,7 +9594,7 @@
      "has": "let sending"
     },
     {
-     "at": "server/src/profile.rs:153",
+     "at": "server/src/profile.rs:161",
      "has": "let result"
     }
    ],
@@ -9866,7 +9866,7 @@
      "has": "pub async fn wait"
     },
     {
-     "at": "server/src/chat.rs:533",
+     "at": "server/src/chat.rs:557",
      "has": "if app.memory.wait(next.conversation_id)"
     }
    ],
@@ -10846,7 +10846,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:1005",
+     "at": "server/src/rules.rs:1007",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -11902,7 +11902,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:614",
+     "at": "server/src/http.rs:616",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -12447,7 +12447,7 @@
      "has": "pub struct ChatDelta"
     },
     {
-     "at": "server/src/chat.rs:684",
+     "at": "server/src/chat.rs:708",
      "has": "ServerEvent:"
     },
     {
@@ -12690,7 +12690,7 @@
      "has": "ConversationOpen {"
     },
     {
-     "at": "server/src/chat.rs:687",
+     "at": "server/src/chat.rs:711",
      "has": "pub fn conversation_open"
     },
     {
@@ -13103,7 +13103,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:603",
+     "at": "server/src/http.rs:605",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     },
     {
@@ -15011,7 +15011,7 @@
      "has": "pub async fn rename"
     },
     {
-     "at": "server/src/messages.rs:328",
+     "at": "server/src/messages.rs:337",
      "has": "pub fn rename"
     }
    ],
@@ -15124,7 +15124,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:1098",
+     "at": "server/src/rules.rs:1100",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     },
     {
@@ -15438,7 +15438,7 @@
    "text": "Without hooks chat still works and its job closes bodiless.",
    "impl": [
     {
-     "at": "server/src/chat.rs:666",
+     "at": "server/src/chat.rs:690",
      "has": "pub(crate) fn check_hooks"
     }
    ],
@@ -15550,7 +15550,7 @@
    "text": "If our API job streams or ends without hook_job_start, hooks count as off for it, it runs bodiless and the reconnect warning shows.",
    "impl": [
     {
-     "at": "server/src/chat.rs:666",
+     "at": "server/src/chat.rs:690",
      "has": "pub(crate) fn check_hooks"
     },
     {
@@ -15571,7 +15571,7 @@
    "text": "If the request ends in an error, no reconnect warning is raised.",
    "impl": [
     {
-     "at": "server/src/chat.rs:984",
+     "at": "server/src/chat.rs:1008",
      "has": "Streamed:"
     }
    ],
@@ -15725,7 +15725,7 @@
    "text": "Without hook_job_end, our API job closes when its HTTP request ends.",
    "impl": [
     {
-     "at": "server/src/chat.rs:808",
+     "at": "server/src/chat.rs:832",
      "has": "let _"
     },
     {
@@ -16011,7 +16011,7 @@
    "text": "A metric for API errors.",
    "impl": [
     {
-     "at": "server/src/chat.rs:867",
+     "at": "server/src/chat.rs:891",
      "has": "self.metrics.api_error("
     },
     {
@@ -16057,7 +16057,7 @@
      "has": "pub fn tokens"
     },
     {
-     "at": "server/src/chat.rs:638",
+     "at": "server/src/chat.rs:662",
      "has": ".tokens(&person,"
     }
    ],
@@ -16240,7 +16240,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:446",
+     "at": "src/panel/strings.ts:447",
      "has": "stepPersonMore:"
     }
    ],
@@ -16611,7 +16611,7 @@
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:284",
+     "at": "server/src/chat.rs:308",
      "has": "pub fn stop"
     }
    ],
@@ -17375,7 +17375,7 @@
      "has": "stop_wait_ms:"
     },
     {
-     "at": "server/src/chat.rs:327",
+     "at": "server/src/chat.rs:351",
      "has": "if running(&app) &&"
     }
    ],
@@ -17526,7 +17526,7 @@
    "text": "Only one chat answer at a time: while one of the person's conversations is answered, the others wait in line.",
    "impl": [
     {
-     "at": "server/src/chat.rs:399",
+     "at": "server/src/chat.rs:423",
      "has": "pub fn pump"
     }
    ],
@@ -17762,7 +17762,7 @@
      "has": "unavailable_retry_ms:"
     },
     {
-     "at": "server/src/chat.rs:833",
+     "at": "server/src/chat.rs:857",
      "has": "if *status =="
     }
    ],
@@ -17845,7 +17845,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:636",
+     "at": "server/src/http.rs:638",
      "has": "pub struct TlsListener"
     },
     {
@@ -17924,7 +17924,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:1020",
+     "at": "server/src/rules.rs:1022",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18025,9 +18025,9 @@
    ],
    "rust": [],
    "vitest": [
-    "tests/gates-screen.test.ts::has no server route that edits a message or regenerates an answer; failed messages can only be retried",
+    "tests/gates-screen.test.ts::has no server route that edits a message; the retry route answers a failed message again or regenerates the newest finished answer, as BlackShard's Regenerate",
     "tests/gates-screen.test.ts::has no phone app and no voice chat in the screen, the desktop app or the server; the microphone only dictates a clip into the composer",
-    "tests/ui/gates-screen.test.tsx::never edits a sent message in place or regenerates an answer; edit again only copies the text into the composer"
+    "tests/ui/gates-screen.test.tsx::never edits a sent message in place and offers Regenerate only on the newest finished answer; edit again only copies the text into the composer"
    ],
    "status": "OK",
    "decision": "Coordinator decision (2026-12-24): dictation transcribes into the draft via BlackShard (POST /v1/audio/transcriptions) for the person to edit before sending; no voice conversation and no audio is sent. Capture is allowed only in src/ui/chat/recorder.ts; speech recognition and browser speech synthesis stay banned. Owner request (2026-12-25): answers are read aloud in the clone's own voice through BlackShard (POST /v1/audio/speech), from its body with the talk animation, as in BlackShard chat; this supersedes the 2026-12-24 speech synthesis ban for exactly /api/voice, /api/voice/stop, /api/messages/{id}/speech and /api/messages/{id}/speech/play. Voice conversation stays out of scope."
@@ -24469,7 +24469,7 @@
    "text": "Files show by name; the world server fetches one with its own key only when opened, never for another world.",
    "impl": [
     {
-     "at": "server/src/collective.rs:553",
+     "at": "server/src/collective.rs:637",
      "has": "pub async fn file(State(app)"
     },
     {
@@ -24652,11 +24652,11 @@
    "text": "Deleting a world chat deletes its rows and sends nothing to BlackShard; the confirmation says the BlackShard engram chat stays.",
    "impl": [
     {
-     "at": "server/src/messages.rs:387",
+     "at": "server/src/messages.rs:396",
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:172",
+     "at": "src/panel/strings.ts:173",
      "has": "deleteEngram:"
     }
    ],
@@ -24757,7 +24757,7 @@
      "has": "fn room_ended(&self"
     },
     {
-     "at": "server/src/messages.rs:388",
+     "at": "server/src/messages.rs:397",
      "has": "DELETE FROM engram_rooms WHERE conversation_id = ?1"
     }
    ],

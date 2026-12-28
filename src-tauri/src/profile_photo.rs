@@ -208,11 +208,20 @@ fn cropped(data: &UserData, meta: &Meta, crop: Crop, edge: u32) -> AppResult<ima
 }
 
 pub const AVATAR_EDGE: u32 = 256;
+pub const FULL_EDGE: u32 = 1024;
 
 pub fn avatar_jpeg(data: &UserData) -> AppResult<Option<Vec<u8>>> {
+    square_jpeg(data, |_| AVATAR_EDGE)
+}
+
+pub fn full_jpeg(data: &UserData) -> AppResult<Option<Vec<u8>>> {
+    square_jpeg(data, |side| side.min(FULL_EDGE))
+}
+
+fn square_jpeg(data: &UserData, edge: impl Fn(u32) -> u32) -> AppResult<Option<Vec<u8>>> {
     let Some(meta) = get(data)? else { return Ok(None) };
     let crop = fit(meta.crop, meta.width, meta.height)?;
-    let square = cropped(data, &meta, crop, AVATAR_EDGE)?;
+    let square = cropped(data, &meta, crop, edge(crop_side(&meta, crop)))?;
     let mut bytes = Vec::new();
     JpegEncoder::new_with_quality(&mut bytes, JPEG_QUALITY).encode_image(&square).map_err(|_| AppError::Internal(crate::t!("core.profile_photo.save_failed")))?;
     Ok(Some(bytes))

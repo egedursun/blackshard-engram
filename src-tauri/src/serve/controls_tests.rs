@@ -332,6 +332,49 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_key_reads_the_versions_of_writing_it_may_see_and_restores_only_its_own() {
+        let _one = ONE_AT_A_TIME.lock().await;
+        let w = World::new("controls-artifact-versions").await;
+        let data = w.t.data();
+        let make = |session: &str, content: &str| {
+            let author = Author { source: Source::Api, session: Some(session.to_string()), speaker: None };
+            crate::agent::artifacts::create(&data.conn().unwrap(), &author, &crate::agent::artifacts::NewArtifact { kind: "document", language: None, title: "Mektup", content }, None, 30).unwrap().id
+        };
+        let note = make(&w.chat, "# Birinci");
+        let theirs = make(&w.their_work, "# Onların");
+        assert_eq!(w.post(&w.mine, &format!("/v1/artifacts/{note}"), json!({ "content": "# İkinci" })).await.0, 200);
+
+        let (status, latest) = w.get(&w.mine, &format!("/v1/artifacts/{note}")).await;
+        assert_eq!(status, 200, "{latest}");
+        assert_eq!((latest["version"].clone(), latest["content"].clone(), latest["artifact"]["version"].clone()), (json!(2), json!("# İkinci"), json!(2)));
+        assert_eq!(latest["versions"].as_array().unwrap().len(), 2, "{latest}");
+        let (status, first) = w.get(&w.mine, &format!("/v1/artifacts/{note}?version=1")).await;
+        assert_eq!(status, 200, "{first}");
+        assert_eq!((first["version"].clone(), first["content"].clone(), first["artifact"]["version"].clone()), (json!(1), json!("# Birinci"), json!(2)));
+        assert_eq!(w.get(&w.mine, &format!("/v1/artifacts/{note}?version=9")).await.0, 404, "a version that never was");
+        assert_eq!(w.get(&w.mine, &format!("/v1/artifacts/{note}?version=sıfır")).await.0, 400);
+        assert_eq!(w.get(&w.other, &format!("/v1/artifacts/{note}")).await.0, 200, "the owner's other key may read what it may see, as it may read the conversation");
+        let given = {
+            let conn = data.conn().unwrap();
+            let ayse = crate::people::create(&conn, &crate::people::PersonInput { name: "Ayşe Kaya".into(), ..crate::people::PersonInput::default() }, "manual", 40).unwrap();
+            let key = store::create_key(&conn, "Ayşe'nin istemcisi", store::KeyLimits { rate_limit: None, expires_at: None }, 41).unwrap();
+            store::set_key_person(&conn, &key.key.id, Some(&ayse)).unwrap();
+            key.secret
+        };
+        assert_eq!(w.get(&given, &format!("/v1/artifacts/{note}")).await.0, 404, "a key the owner gave to a person never reads writing outside what that person may see");
+        assert_eq!(w.get(&w.mine, "/v1/artifacts/yok").await.0, 404);
+
+        assert_eq!(w.post(&w.mine, &format!("/v1/artifacts/{note}/restore"), json!({ "version": 0 })).await.0, 400);
+        assert_eq!(w.post(&w.other, &format!("/v1/artifacts/{note}/restore"), json!({ "version": 1 })).await.0, 404);
+        let (status, restored) = w.post(&w.mine, &format!("/v1/artifacts/{note}/restore"), json!({ "version": 1 })).await;
+        assert_eq!(status, 200, "{restored}");
+        assert_eq!((restored["version"].clone(), restored["content"].clone()), (json!(3), json!("# Birinci")), "restoring writes the old text as a new version");
+        assert_eq!(restored["versions"].as_array().unwrap().len(), 3);
+        assert_eq!(crate::agent::artifacts::content(&data.conn().unwrap(), &note, None).unwrap(), "# Birinci");
+        assert_eq!(crate::agent::artifacts::content(&data.conn().unwrap(), &theirs, None).unwrap(), "# Onların");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_key_lists_and_forgets_only_the_files_its_own_work_wrote() {
         let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-made").await;

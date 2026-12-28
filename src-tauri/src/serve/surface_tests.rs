@@ -811,6 +811,27 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn collective_search_and_inspect_check_what_they_are_asked_before_reaching_collective() {
+        let s = Served::new("surface-collective-search").await;
+        async fn posted(s: &Served, path: &str, body: Value) -> (u16, Value) {
+            let (status, text) = s.post(path, body).await;
+            (status, serde_json::from_str(&text).unwrap_or(Value::Null))
+        }
+        let (status, body) = posted(&s, "/v1/collective/search", json!({ "rank": [] })).await;
+        assert_eq!(status, 400, "a search without criteria is refused before anything leaves: {body}");
+        assert_eq!(body["error"]["code"], "invalid_request", "{body}");
+        for ids in [json!([]), json!(["kisa"]), Value::Array(vec![json!("a".repeat(32)); collective_protocol::discovery::MAX_INSPECT + 1].into_iter().enumerate().map(|(i, _)| json!(format!("{:032x}", i + 1))).collect())] {
+            let (status, body) = posted(&s, "/v1/collective/inspect", json!({ "ids": ids })).await;
+            assert_eq!(status, 400, "{ids}: {body}");
+            assert_eq!(body["error"]["code"], "invalid_request", "{body}");
+        }
+        let (status, body) = posted(&s, "/v1/collective/search", json!({ "criteria": ["chef"], "page": 1 })).await;
+        assert!(status != 200 && status != 400 && status < 500, "a well-formed search from a profile that never joined Collective is refused as Collective refuses it: {status} {body}");
+        let (status, body) = posted(&s, "/v1/collective/inspect", json!({ "ids": ["a".repeat(32)] })).await;
+        assert!(status != 200 && status != 400 && status < 500, "{status} {body}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn collective_conversations_stay_out_of_every_surface() {
         let s = Served::new("surface-mcp-job").await;
         let data = s.t.data();

@@ -319,8 +319,45 @@ async fn writing_this_world_made_is_edited_filled_and_deleted_and_others_answer_
             .0,
         400
     );
+    let (status, first) = call(&sc, Method::GET, "/api/artifacts/a1/versions?version=1", None).await;
+    assert_eq!(status, 200, "{first}");
+    assert_eq!(
+        (first["version"].clone(), first["latest"].clone(), first["versions"].as_array().unwrap().len()),
+        (json!(1), json!(3), 3),
+        "{first}"
+    );
+    let (status, latest) = call(&sc, Method::GET, "/api/artifacts/a1/versions", None).await;
+    assert_eq!(status, 200, "{latest}");
+    assert_eq!(
+        (latest["version"].clone(), latest["content"].clone()),
+        (json!(3), json!("Kalem,Tutar\nKira,250"))
+    );
+    assert_eq!(
+        latest["versions"][2],
+        json!({ "version": 3, "op": "edit", "created_at": 3 }),
+        "only the fields the viewer needs reach the screen"
+    );
+    assert_eq!(call(&sc, Method::GET, "/api/artifacts/a1/versions?version=0", None).await.0, 400);
+    assert_eq!(call(&sc, Method::POST, "/api/artifacts/a1/restore", Some(json!({ "version": 0 }))).await.0, 400);
+    let (status, restored) = call(&sc, Method::POST, "/api/artifacts/a1/restore", Some(json!({ "version": 1 }))).await;
+    assert_eq!(status, 200, "{restored}");
+    assert_eq!(
+        (restored["version"].clone(), restored["latest"].clone(), restored["content"].clone()),
+        (json!(4), json!(4), first["content"].clone()),
+        "restoring writes the first text again as a new version"
+    );
+    assert_eq!(
+        call(&sc, Method::POST, "/api/artifacts/a-app/restore", Some(json!({ "version": 1 }))).await.0,
+        404
+    );
     assert_eq!(call(&sc, Method::POST, "/api/artifacts/a-app", Some(json!({ "content": "x" }))).await.0, 404);
     let o = other(&sc).await;
+    assert_eq!(
+        call_as(&sc, &o.cookie, Method::POST, "/api/artifacts/a1/restore", Some(json!({ "version": 1 })))
+            .await
+            .0,
+        404
+    );
     assert_eq!(
         call_as(&sc, &o.cookie, Method::POST, "/api/artifacts/a1", Some(json!({ "content": "x" })))
             .await
