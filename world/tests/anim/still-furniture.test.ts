@@ -5,7 +5,7 @@ import { KITS, MOVES, move } from "../../src/anim/kits";
 import { chairPlan } from "../../src/anim/kits/seat";
 import type { Kit, Live, MoveDef } from "../../src/anim/kits/types";
 import { TABLE } from "../../src/anim/kits/meeting/table";
-import { cutSeconds } from "../../src/anim/play";
+import { exitSeconds } from "../../src/anim/play";
 import { copiesOf, spot } from "../../src/anim/spots";
 import { buildLive, emptyFx } from "../../src/fx/live";
 import { buildWorld } from "../../src/world";
@@ -82,7 +82,7 @@ describe("furniture moves only while an actor at that piece drives it", () => {
           actor.push({ type: "animation_start", start: at, animation: w, item: null });
           at += 6;
         }
-        bad.push(...compare(actor, id, stop + cutSeconds(m) + AFTER_LIVE, at, `${kit.kind}/${m.id}`));
+        bad.push(...compare(actor, id, stop + exitSeconds(m, true) + AFTER_LIVE, at, `${kit.kind}/${m.id}`));
       }
     expect(bad).toEqual([]);
   });
@@ -100,7 +100,7 @@ describe("furniture moves only while an actor at that piece drives it", () => {
         actor.push({ type: "animation_start", start: at, animation: w.id, item: null });
         at += Math.min(4, w.enter + w.loop * 0.6);
       }
-      bad.push(...compare(actor, id, stop + cutSeconds(m) + AFTER_LIVE, at, `${kit.kind}/${m.id}`));
+      bad.push(...compare(actor, id, stop + exitSeconds(m, true) + AFTER_LIVE, at, `${kit.kind}/${m.id}`));
     }
     expect(BORROWED.map((m) => m.id)).toEqual(expect.arrayContaining(["think", "answer_wait", "approval", "error", "ask_user", "agent_wait"]));
     expect(bad).toEqual([]);
@@ -190,7 +190,7 @@ describe("long waits hold a natural pose", () => {
       actor.push({ type: "animation_start", start: 0, animation: m.id, item: id });
       actor.push({ type: "animation_start", start: 8, animation: w, item: null });
       const live = liveOf(id);
-      const free = 8 + cutSeconds(m) + AFTER_LIVE + move(w).enter;
+      const free = 8 + exitSeconds(m, true) + AFTER_LIVE + move(w).enter;
       const bad: string[] = [];
       for (let t = free; t <= HOLD; t += 0.5) {
         const af = actor.at(t);

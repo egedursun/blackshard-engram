@@ -68,7 +68,7 @@ describe("the animation code loads after the scene starts", () => {
 
   it("starts loading the moves first and lets the live state wait for them, so the agent never shows a wrong pose", () => {
     const main = readFileSync(join(ROOT, "src/main.ts"), "utf8");
-    expect(main).toMatch(/const moves = loadMoves\(\);\nconst panelled/);
+    expect(main).toMatch(/const moves = loadMoves\(\(\) => Promise\.all\(\[import\("\.\/anim\/kits"\), loadLateItems\(\)\.catch\(\(\) => \[\]\)\]\)\.then\(\(\[kits\]\) => kits\)\);\nconst panelled/);
     expect(main).toMatch(/bus\.on\(\(batch\) =>\s+whenMoves\(\(\) => \{\s+live\.apply\(batch\);/);
     expect(main).toMatch(/bus\.onState\(\(s\) =>\s+whenMoves\(\(\) => \{\s+live\.connection\(s\);/);
     for (const f of ["src/anim/actor.ts", "src/anim/feed.ts", "src/live/state.ts", "src/live/view.ts", "src/fx/live.ts", "src/anim/scenes.ts", "src/anim/scripts.ts"])
