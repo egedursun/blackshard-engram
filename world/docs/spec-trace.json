@@ -185,11 +185,11 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:373",
+     "at": "server/src/profile.rs:408",
      "has": "pub async fn refresh_profile"
     },
     {
-     "at": "server/src/profile.rs:356",
+     "at": "server/src/profile.rs:391",
      "has": "pub async fn refresh_any"
     }
    ],
@@ -1625,7 +1625,7 @@
    "text": "Texts sent to the agent follow BlackShard's language.",
    "impl": [
     {
-     "at": "server/src/profile.rs:265",
+     "at": "server/src/profile.rs:300",
      "has": "pub fn lang_of_world"
     }
    ],
@@ -9594,7 +9594,7 @@
      "has": "let sending"
     },
     {
-     "at": "server/src/profile.rs:161",
+     "at": "server/src/profile.rs:185",
      "has": "let result"
     }
    ],
