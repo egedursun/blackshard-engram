@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ApiError, C1, C2, msg, rig, settle, snapshot, text, type Rig } from "./rig";
 
@@ -13,8 +13,26 @@ function enter(r: Rig, init: KeyboardEventInit = {}) {
 
 const row = (id: number) => document.querySelector(`li[data-id="${id}"]`) as HTMLElement | null;
 
-async function openMenu(name: string) {
-  const trigger = screen.getByRole("button", { name });
+const watched: { el: Element; fire: () => void }[] = [];
+
+class Watching {
+  constructor(private readonly seen: IntersectionObserverCallback) {}
+  observe(el: Element): void {
+    watched.push({ el, fire: () => this.seen([{ isIntersecting: true, target: el } as unknown as IntersectionObserverEntry], this as unknown as IntersectionObserver) });
+  }
+  unobserve(): void {}
+  disconnect(): void {}
+  takeRecords(): [] {
+    return [];
+  }
+}
+
+function scrolledTo(el: Element): void {
+  [...watched].reverse().find((w) => w.el === el)?.fire();
+}
+
+async function openMenu(name: string, root?: HTMLElement) {
+  const trigger = (root ? within(root) : screen).getByRole("button", { name });
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   await settle(2);
 }
@@ -64,7 +82,7 @@ describe("the chat panel", () => {
     const r = await rig();
     r.push(snapshot());
     r.push({ type: "message", ...msg({ message_id: 9, seq: 2, status: "streaming" }) });
-    expect(within(row(9)!).getByRole("status", { name: "Cevap yazılıyor" })).toBeTruthy();
+    expect(within(row(9)!).getByRole("status").textContent).toBe("Hatırlamaya çalışıyor");
     r.push({ type: "chat_state", answering: { conversation_id: 1, message_id: 9, stopping: false }, queued: [] });
     r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "Mer", at: 0 });
     r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "haba", at: 3 });
@@ -95,7 +113,7 @@ describe("the chat panel", () => {
     expect(stop()!.getAttribute("aria-label")).toBe("Durduruluyor…");
     r.push({ type: "message", ...msg({ message_id: 9, seq: 2, status: "partial", text: "Yarısı", error: { error: text("person_stopped", "Kişi durdurdu."), detail: null, retry: false, next_try_at: null } }) });
     r.push({ type: "chat_state", answering: null, queued: [] });
-    expect(row(9)!.querySelector("[data-badge]")!.textContent).toBe("Yarım");
+    expect(row(9)!.querySelector("[data-badge]")!.textContent).toBe("Durduruldu");
     expect(row(9)!.querySelector('[data-error="soft"]')!.textContent).toContain("Kişi durdurdu.");
     expect(within(row(9)!).queryByRole("button", { name: /Yeniden dene/ })).toBeNull();
     expect(stop()).toBeNull();
@@ -170,7 +188,7 @@ describe("the chat panel", () => {
     expect((window as unknown as { hacked?: number }).hacked).toBeUndefined();
     r.push({ type: "message", ...msg({ message_id: 31, seq: 2, role: "person", text: "<b>kalın değil</b>" }) });
     expect(row(31)!.querySelector("[data-body] b")).toBeNull();
-    expect(row(31)!.querySelector("[data-body]")!.textContent).toBe("<b>kalın değil</b>");
+    expect(row(31)!.querySelector("[data-body]")!.textContent).toBe("kalın değil");
   });
 
   it("refuses too many or too large files on the screen and sends the uploaded ones", async () => {
@@ -306,7 +324,7 @@ describe("the chat panel", () => {
     await settle();
     fireEvent.click(screen.getByRole("button", { name: /^Sohbetleri göster/ }));
     await settle();
-    await openMenu("Sohbet seçenekleri: Kendiliğinden");
+    await openMenu("Sohbet seçenekleri", r.$('li[data-conversation="2"]') as HTMLElement);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
     await settle();
     dialog = await screen.findByRole("alertdialog");
@@ -322,7 +340,7 @@ describe("the chat panel", () => {
     r.push(snapshot());
     expect(r.$("[data-fresh]")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sohbetleri göster" }));
-    expect(document.body.textContent).toContain("Henüz sohbet yok");
+    expect(document.body.textContent).toContain("İlk mesajını yazdığında sohbetlerin burada listelenir.");
     type(r, "ilk mesaj");
     enter(r);
     expect(r.sent.at(-1)).toEqual({ type: "send", text: "ilk mesaj", nonce: expect.any(String) });
@@ -333,6 +351,11 @@ describe("the chat panel", () => {
   });
 
   it("searches, sorts and loads more conversations", async () => {
+    const before = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = Watching as unknown as typeof IntersectionObserver;
+    onTestFinished(() => {
+      globalThis.IntersectionObserver = before;
+    });
     const r = await rig({ conversations: [C1, C2] });
     r.push(snapshot());
     fireEvent.click(screen.getByRole("button", { name: "Sohbetleri göster" }));
@@ -341,7 +364,7 @@ describe("the chat panel", () => {
     await settle();
     expect(r.api.conversations).toHaveBeenLastCalledWith({ query: undefined, sort: "oldest", offset: 0 });
     r.api.conversations.mockResolvedValueOnce({ conversations: [C2], total: 3, next_offset: null });
-    fireEvent.click(r.$('[data-action="more"]')!);
+    act(() => scrolledTo(r.$("[data-list-more]")!));
     await settle();
     expect(r.api.conversations).toHaveBeenLastCalledWith({ query: undefined, sort: "oldest", offset: 1 });
     expect(r.$$("[data-conversation]")).toHaveLength(2);

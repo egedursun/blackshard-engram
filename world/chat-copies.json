@@ -29,6 +29,18 @@
     "src/components/photo-image.tsx": {
       "world": "world/src/ui/chat/blackshard/photo-image.tsx",
       "reason": "World has no local photo library, so a photo a tool step found shows BlackShard's empty-photo placeholder."
+    },
+    "src/lib/use-action.ts": {
+      "world": "world/src/ui/chat/blackshard/use-action.ts",
+      "reason": "BlackShard's error text helper for the copied artifact views, over World's error shapes."
+    },
+    "src/components/ui/inline-error.tsx": {
+      "world": "world/src/ui/inline-error.tsx",
+      "reason": "The same inline error primitive, kept with World's UI primitives."
+    },
+    "src/components/ui/skeleton.tsx": {
+      "world": "world/src/ui/skeleton.tsx",
+      "reason": "The same skeleton primitive, kept with World's UI primitives."
     }
   },
   "copies": [
@@ -99,20 +111,36 @@
     {
       "world": "world/src/ui/chat/peak-wave.tsx",
       "blackshard": "src/components/peak-wave.tsx"
+    },
+    {
+      "world": "world/src/ui/toggle.tsx",
+      "blackshard": "src/components/chat/toggle.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-meta.tsx",
+      "blackshard": "src/components/chat/artifacts/artifact-meta.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-body.tsx",
+      "blackshard": "src/components/chat/artifacts/artifact-body.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/office-views.tsx",
+      "blackshard": "src/components/chat/artifacts/office-views.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/selection-ask.tsx",
+      "blackshard": "src/components/chat/artifacts/selection-ask.tsx"
     }
   ],
   "ports": [
     {
       "world": "world/src/ui/chat/artifact.tsx",
-      "blackshard": [
-        "src/components/chat/artifacts/artifact-viewer.tsx",
-        "src/components/chat/artifacts/artifact-body.tsx",
-        "src/components/chat/artifacts/office-views.tsx"
-      ],
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it reads and edits artifacts through /api/artifacts and keeps viewer, body and office previews in one file.",
+      "blackshard": "src/components/chat/artifacts/artifact-card.tsx",
+      "reason": "BlackShard's artifact card, kept light for startup; it reads World's tool records and opens the lazy viewer, docked beside the panel.",
       "pin": {
-        "blackshard": "d0aa5f945ea0adf6",
-        "world": "c33e5bff16a71710"
+        "blackshard": "af86bb3ba083a89a",
+        "world": "df0059cea783460a"
       }
     },
     {
@@ -145,19 +173,19 @@
     {
       "world": "world/src/ui/chat/computer-live.tsx",
       "blackshard": "src/components/chat/computer-live.tsx",
-      "reason": "World shows the computer frames it receives over its socket instead of BlackShard's IPC event stream.",
+      "reason": "World shows the computer frames it receives over its socket instead of BlackShard's IPC event stream; it keeps a placeholder until the first frame, the stopping state of its stop button, and a plain fallback for an action it has no words for.",
       "pin": {
         "blackshard": "a427ce49da5ef2e4",
-        "world": "23fadca8c94f7dbe"
+        "world": "46862f2f766f0e29"
       }
     },
     {
       "world": "world/src/ui/chat/controls.tsx",
       "blackshard": "src/pages/chat/controls.tsx",
-      "reason": "World's chat panel has its own header; the shared buttons follow BlackShard's look.",
+      "reason": "The shared buttons render as BlackShard's; World's icon button also takes a className and shortcut keys, copy can fetch its text first, and OlderButton and JumpToLatest are World's own.",
       "pin": {
         "blackshard": "e4593ca437f2a2b8",
-        "world": "50507407ad751f46"
+        "world": "fa4b48beebfc8c32"
       }
     },
     {
@@ -178,7 +206,7 @@
       "reason": "The pending drawing and song cards; World follows progress from its socket instead of BlackShard's IPC progress events.",
       "pin": {
         "blackshard": "9276cfa6d61f6492",
-        "world": "84215715c1ebede3"
+        "world": "ad4fa6f8145f6c10"
       }
     },
     {
@@ -215,10 +243,10 @@
     {
       "world": "world/src/ui/chat/question-bar.tsx",
       "blackshard": "src/components/chat/question-bar.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; answers go back over World's socket.",
+      "reason": "World reaches BlackShard over its own HTTP API and answers over its socket, so a failed send comes back as text; the dialog stays labelled by its header while reviewing.",
       "pin": {
         "blackshard": "823e6a9e99e5262b",
-        "world": "860c19799e40aa41"
+        "world": "7764dcda7e79c035"
       }
     },
     {
@@ -231,21 +259,12 @@
       }
     },
     {
-      "world": "world/src/ui/chat/selection-ask.tsx",
-      "blackshard": "src/components/chat/artifacts/selection-ask.tsx",
-      "reason": "World asks about a selection in any reply, not only inside the artifact viewer.",
-      "pin": {
-        "blackshard": "4373a3967ddb451d",
-        "world": "4a614639045d5c22"
-      }
-    },
-    {
       "world": "world/src/ui/chat/session-list.tsx",
       "blackshard": "src/pages/chat/session-list.tsx",
-      "reason": "World lists its own conversations, paged from /api/conversations.",
+      "reason": "World lists its own conversations, paged from /api/conversations; the rows, menu, in-place rename and speaker editing, states and words are BlackShard's. World keeps its queued badge and sort, and has no Collective peers or rooms in its conversation list.",
       "pin": {
         "blackshard": "15e978ca5d4d792e",
-        "world": "7798d7af1ce90311"
+        "world": "6f283a52832f9888"
       }
     },
     {
@@ -254,16 +273,16 @@
       "reason": "The citation parts of BlackShard's markdown.tsx, split out for World's reply renderer.",
       "pin": {
         "blackshard": "4f27cd4be71fd372",
-        "world": "c6b037eaf440d881"
+        "world": "7c6821ee9679aaba"
       }
     },
     {
       "world": "world/src/ui/chat/speaker-field.tsx",
-      "blackshard": "src/components/chat/settings/server-tab.tsx",
-      "reason": "The key-person field from BlackShard's server settings, shown in World's connection settings.",
+      "blackshard": "src/pages/chat/empty-state.tsx",
+      "reason": "BlackShard's empty-chat speaker field, plus World's compact header variant and key-person note.",
       "pin": {
-        "blackshard": "7adc89bb37050f98",
-        "world": "f07da52768d88072"
+        "blackshard": "8f2f1e8b3aebf4f8",
+        "world": "4d99ade0d9b0a8e2"
       }
     },
     {
@@ -419,28 +438,19 @@
     {
       "world": "world/src/ui/chat/suggestions.tsx",
       "blackshard": "src/pages/chat/empty-state.tsx",
-      "reason": "The suggestion chips from BlackShard's empty chat state; World's empty state is otherwise its own.",
+      "reason": "BlackShard's starter buttons from empty-state.tsx; the starter texts are World's, since World has no photo library.",
       "pin": {
         "blackshard": "8f2f1e8b3aebf4f8",
-        "world": "548430fabf688344"
-      }
-    },
-    {
-      "world": "world/src/ui/toggle.tsx",
-      "blackshard": "src/components/chat/toggle.tsx",
-      "reason": "World puts the label after the switch in its narrow panel.",
-      "pin": {
-        "blackshard": "4d142bfb9e3422a6",
-        "world": "417d08d3f343d2d1"
+        "world": "3795d797c74cb54f"
       }
     },
     {
       "world": "world/src/panel/message-row.tsx",
       "blackshard": "src/pages/chat/message-row.tsx",
-      "reason": "World's message row renders World's message view and its own robots, collective and karaoke parts.",
+      "reason": "World's message row draws BlackShard's UserMessage and AssistantMessage for World's MessageView and keeps World-only parts: the queued badge, the edit-again button, error detail and retry countdown, the approval wait, the trigger chip in the answer's header (World has no user message for a trigger), and World's Collective, notice and robots rows.",
       "pin": {
         "blackshard": "45c63cc96d24000e",
-        "world": "b8351ff5197781d1"
+        "world": "e8e2568d9d86c1fc"
       }
     },
     {
@@ -471,6 +481,18 @@
       "pin": {
         "blackshard": "160dccdb4ca63a39",
         "world": "6d214ce9b8c7ff5a"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-viewer.tsx",
+      "blackshard": [
+        "src/components/chat/artifacts/artifact-viewer.tsx",
+        "src/components/chat/artifacts/artifact-live.tsx"
+      ],
+      "reason": "BlackShard's viewer and live view in World's dock or modal. World reads and edits artifacts through /api/artifacts, downloads through the browser, and has no version history, library button or chat link in the viewer; a request on a selection is sent as a quoted chat message. It loads only when opened.",
+      "pin": {
+        "blackshard": "5aa993abfab457ec",
+        "world": "8e3ca1439660ecf6"
       }
     }
   ],
@@ -562,6 +584,18 @@
     {
       "world": "world/src/ui/chat/engram/frame-tools.ts",
       "reason": "The names of the steps that get an engram frame, kept apart so the frames can load later."
+    },
+    {
+      "world": "world/src/ui/chat/selection-ask.tsx",
+      "reason": "Asks about a selection in any reply; the artifact viewer uses the copied BlackShard selection ask."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/use-action.ts",
+      "reason": "Stands in for BlackShard's @/lib/use-action in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/office.ts",
+      "reason": "World reads decks and sheet values for the copied office views, loaded only when a deck or sheet shows; BlackShard does this in its Rust app."
     }
   ]
 }

@@ -88,7 +88,7 @@ describe("sources", () => {
     expect(chip.className).toContain("rounded-full");
     const toggle = screen.getByRole("button", { name: /2 kaynak/ });
     act(() => fireEvent.click(toggle));
-    expect(r.$$("a[data-source]").map((a) => a.getAttribute("href"))).toEqual(["https://example.com/fener", "https://tarih.org/rumeli"]);
+    expect(r.$$("button[data-source]").map((a) => a.getAttribute("title"))).toEqual(["https://example.com/fener", "https://tarih.org/rumeli"]);
   });
 
   it("puts the chip in place of a source link inside brackets, as BlackShard does", async () => {

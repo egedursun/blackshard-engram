@@ -52,7 +52,7 @@ export function DetailFold({ detail, className, ...rest }: { detail: string; cla
   const t = useUi();
   return (
     <details data-detail={rest["data-detail"] || undefined} className={cn("group text-[12px] text-muted-foreground", className)}>
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 [&::-webkit-details-marker]:hidden">
         {t.loadError.detail}
         <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       </summary>

@@ -14,7 +14,23 @@ async function openExternal(url: string): Promise<void> {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export const api = { openExternal };
+export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sheet";
+
+export type SheetValue = { type: "empty" } | { type: "number"; value: number } | { type: "text"; value: string } | { type: "bool"; value: boolean } | { type: "error"; value: string };
+
+export type DeckBlock = { type: "bullet"; level: number; text: string } | { type: "para"; text: string } | { type: "code"; text: string };
+
+export interface DeckSlide {
+  title: string | null;
+  body: DeckBlock[];
+  notes: string;
+}
+
+export const api = {
+  openExternal,
+  deckParse: async (text: string): Promise<DeckSlide[]> => (await import("./office")).parseDeck(text),
+  sheetEvaluate: async (text: string): Promise<SheetValue[][]> => (await import("./office")).sheetValues(text),
+};
 
 export interface ChatToolBlock {
   type: "tool";
