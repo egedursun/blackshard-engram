@@ -71,6 +71,10 @@ impl Home {
         let mut st = Stage::new(RULES, Settings::defaults(&RULES));
         st.life_load(world, Arc::clone(ids), quiet(), stored, now);
         st.life_chores(work::worked_of(&work::load(conn, world).unwrap()));
+        st.life_garden(crate::greenhouse::load(conn, world, now).unwrap());
+        if let Some(d) = crate::drunk::Drunk::stored(conn, world).unwrap() {
+            st.life_drunk(d);
+        }
         st
     }
 
@@ -253,4 +257,169 @@ fn a_clock_gap_while_open_counts_as_closed_for_the_chores_as_for_the_needs() {
     for n in 0..COUNT {
         assert!((needs_after[n] - needs_before[n]).abs() < 1e-9, "need {n}");
     }
+}
+
+fn tipsy_home() -> (Home, i64) {
+    let mut home = Home::new();
+    let drunk = crate::drunk::Drunk { level: 3, since: T0 };
+    drunk.save(&home.conn, home.world).unwrap();
+    home.st.life_drunk(drunk);
+    let mut dry = home.st.life.garden.plant("nane").copied().unwrap();
+    dry.watered_at = T0 - 2 * D;
+    crate::greenhouse::save_plant(&home.conn, home.world, &dry).unwrap();
+    home.st.life_garden(crate::greenhouse::load(&home.conn, home.world, T0).unwrap());
+    let shut = T0 + 10 * 60_000;
+    home.run(shut, true);
+    home.tick(shut + 1_000, false);
+    (home, shut + 1_000)
+}
+
+fn garden_at(home: &Home, now: i64) -> Vec<(&'static str, u64, u8)> {
+    let stored = crate::greenhouse::load(&home.conn, home.world, now).unwrap();
+    assert_eq!(stored.plants, home.st.life.garden.plants, "the stored garden is the live one");
+    stored
+        .plants
+        .iter()
+        .map(|p| {
+            (
+                p.id,
+                (crate::greenhouse::water_level(p, now) * 1e6).round() as u64,
+                crate::greenhouse::wilt(p, now),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_garden_and_the_drunkenness_freeze_with_the_needs_through_a_close_a_crash_and_a_graceful_restart() {
+    let (probe, closed) = tipsy_home();
+    let watered = garden_at(&probe, closed);
+    let level = probe.st.drunk_level(closed);
+    assert!(
+        level > 0 && watered.iter().any(|(id, _, wilt)| *id == "nane" && *wilt > 0),
+        "{level} {watered:?}"
+    );
+    let opened = closed + 2 * D;
+    let (mut kept, _) = tipsy_home();
+    kept.run(opened, false);
+    kept.tick(opened, true);
+    let (mut graceful, _) = tipsy_home();
+    graceful.restart(closed + 3 * H, true);
+    graceful.run(opened, false);
+    graceful.tick(opened, true);
+    let (mut crashed, _) = tipsy_home();
+    crashed.restart(closed + D, false);
+    crashed.tick(opened, true);
+    for (name, home) in [("kept running", &kept), ("graceful restart", &graceful), ("crash", &crashed)] {
+        assert!(home.st.life.open, "{name}");
+        assert_eq!(garden_at(home, opened), watered, "{name}: every plant has the water it had at the close");
+        assert_eq!(home.st.drunk_level(opened), level, "{name}: the level is the one at the close");
+        assert_eq!(
+            crate::drunk::Drunk::stored(&home.conn, home.world).unwrap(),
+            Some(home.st.life.drunk),
+            "{name}: the stored level moved with the live one"
+        );
+    }
+    let step = crate::drunk::step_ms(&RULES);
+    let wears = T0 + step + (opened - closed);
+    kept.run(wears - OPEN_STEP, true);
+    assert_eq!(kept.st.drunk_level(kept.now), 3);
+    kept.run(wears, true);
+    assert_eq!(kept.st.drunk_level(kept.now), 2, "open time wears it off again");
+}
+
+#[test]
+fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_listed_as_not_a_timer() {
+    let mut st = Stage::new(RULES, Settings::defaults(&RULES));
+    st.life_load(1, Arc::new(AtomicI64::new(0)), quiet(), None, T0);
+    st.life.drunk = crate::drunk::Drunk { level: 2, since: T0 };
+    st.life.used = vec![("stay", T0)];
+    st.life.visits.push_back(Visit {
+        at: T0,
+        spot: Point { x: 0.0, y: 0.0 },
+        item: None,
+    });
+    let watered: Vec<i64> = st.life.garden.plants.iter().map(|p| p.watered_at).collect();
+    st.life.frozen = H;
+    let mut out = Out::default();
+    st.write_needs(T0, &mut out);
+    assert!(st.life.garden.plants.iter().zip(&watered).all(|(p, w)| p.watered_at == w + H));
+    assert_eq!(st.life.drunk.since, T0 + H);
+    assert_eq!(st.life.used, vec![("stay", T0 + H)]);
+    assert_eq!(st.life.visits[0].at, T0 + H);
+    assert!(out.life.iter().any(|w| matches!(w, LifeWrite::Needs { frozen, .. } if *frozen == H)));
+    let Life {
+        needs,
+        frozen,
+        garden,
+        drunk,
+        used,
+        visits,
+        free_at,
+        leisure_at,
+        moved_at,
+        spot_at,
+        long_at,
+        running,
+        queue,
+        errands,
+        beat_at,
+        settle_at,
+        awaited_by,
+        credit_until,
+        last_tick,
+        last_write,
+        skew,
+        held,
+        offset_ms,
+        tv_news,
+        tv_news_at,
+        chore_robots,
+        worked,
+        kept,
+        loaded,
+        world,
+        open,
+        settings,
+        last_leisure,
+        rng,
+        recent,
+        then,
+        seat,
+        last_beat,
+        last_pick,
+        beats,
+        board,
+        left,
+        wide,
+        widened,
+        ids,
+        books,
+        works,
+        screenings,
+        bearded,
+        look,
+        opponent,
+        partner,
+        seen,
+        ways,
+    } = st.life;
+    let moved_by_the_closed_span = (needs, frozen, garden, drunk, used, visits);
+    let set_again_on_open = (free_at, leisure_at, moved_at, spot_at, long_at);
+    let ended_on_close = (running, queue, errands, beat_at, settle_at, awaited_by, credit_until);
+    let the_clock_itself = (last_tick, last_write, skew, held, offset_ms);
+    let real_world_news = (tv_news, tv_news_at);
+    let no_time_in_it = (
+        (chore_robots, worked, kept, loaded, world, open, settings, last_leisure, rng, recent),
+        (then, seat, last_beat, last_pick, beats, board, left, wide, widened, ids),
+        (books, works, screenings, bearded, look, opponent, partner, seen, ways),
+    );
+    drop((
+        moved_by_the_closed_span,
+        set_again_on_open,
+        ended_on_close,
+        the_clock_itself,
+        real_world_news,
+        no_time_in_it,
+    ));
 }

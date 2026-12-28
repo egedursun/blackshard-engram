@@ -145,6 +145,27 @@ describe("visibility comes from the page and the desktop window", () => {
     expect(seen).toEqual([true, false, true, false, false, true]);
   });
 
+  it("a window brought back to the front counts as watched as soon as it has focus, before any click, even while the page still reads hidden", () => {
+    const win = new EventTarget();
+    let focused = false;
+    const doc = Object.assign(new EventTarget(), { visibilityState: "hidden" as DocumentVisibilityState, defaultView: win, hasFocus: () => focused });
+    const seen: boolean[] = [];
+    const stop = watchVisibility(doc as unknown as Document, (v) => seen.push(v));
+    expect(seen).toEqual([false]);
+    focused = true;
+    win.dispatchEvent(new Event("focus"));
+    expect(seen.at(-1)).toBe(true);
+    focused = false;
+    win.dispatchEvent(new Event("blur"));
+    expect(seen.at(-1)).toBe(false);
+    focused = true;
+    win.dispatchEvent(new CustomEvent(WINDOW_EVENT, { detail: { visible: true } }));
+    expect(seen.at(-1)).toBe(true);
+    win.dispatchEvent(new CustomEvent(WINDOW_EVENT, { detail: { visible: false } }));
+    expect(seen.at(-1)).toBe(false);
+    stop();
+  });
+
   it("the bus turns those into visibility messages to the server", () => {
     const w = wired();
     w.bus.dial(() => {}, () => {});

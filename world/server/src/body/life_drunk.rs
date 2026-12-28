@@ -131,7 +131,7 @@ fn a_drink_past_three_holds_zil_zurna_fifteen_more_minutes_from_its_own_end() {
 }
 
 #[test]
-fn sleep_and_a_closed_world_leave_the_level_to_time_alone() {
+fn sleep_ages_the_level_and_a_closed_world_keeps_it_where_it_was() {
     let mut st = stage();
     let mut t = 0;
     for _ in 0..3 {
@@ -142,15 +142,24 @@ fn sleep_and_a_closed_world_leave_the_level_to_time_alone() {
     let woke = live(&mut st, "sleep", Some(10), t);
     assert!(woke > t + 10 * MIN - 2_000 && woke < last + 15 * MIN, "{t} {woke}");
     assert_eq!(st.drunk_level(woke + 1_000), 3, "ten minutes of sleep leave zil zurna");
-    let mut closed = tick(woke + 2_000);
+    let shut = woke + 2_000;
+    let mut closed = tick(shut);
     closed.open = false;
     st.life_tick(&closed, &mut Out::default());
     assert!(!st.life.open);
-    assert_eq!(st.drunk_level(last + 15 * MIN), 2);
-    st.life_tick(&tick(last + 20 * MIN), &mut Out::default());
+    let mut later = tick(shut + 60 * MIN);
+    later.open = false;
+    let mut out = Out::default();
+    st.life_tick(&later, &mut out);
+    let back = shut + 60 * MIN + 1_000;
+    st.life_tick(&tick(back), &mut out);
     assert!(st.life.open);
-    assert_eq!(st.drunk_level(last + 20 * MIN), 2);
-    assert_eq!(st.drunk_level(last + 45 * MIN), 0);
+    let span = back - shut;
+    assert_eq!(st.drunk_level(back), 3, "a closed hour leaves the level where it was");
+    assert!(out.life.contains(&LifeWrite::Drunk(st.life.drunk)), "and the moved level is stored");
+    assert_eq!(st.drunk_level(last + 15 * MIN + span - 1), 3);
+    assert_eq!(st.drunk_level(last + 15 * MIN + span), 2, "open time wears it off again");
+    assert_eq!(st.drunk_level(last + 45 * MIN + span), 0);
 }
 
 #[test]

@@ -112,6 +112,7 @@ pub enum LifeWrite {
     Look(Box<crate::wardrobe::Look>),
     Work(Box<crate::hobby::Work>),
     Garden(Box<crate::greenhouse::Garden>),
+    Drunk(crate::drunk::Drunk),
 }
 
 #[derive(Default)]
@@ -474,6 +475,10 @@ impl Stage {
         self.life.drunk = crate::drunk::Drunk::of_drinks(times, &rules);
     }
 
+    pub(crate) fn life_drunk(&mut self, drunk: crate::drunk::Drunk) {
+        self.life.drunk = drunk;
+    }
+
     pub(crate) fn life_books(&mut self, shelf: Vec<Shelved>) {
         self.life.books = shelf;
     }
@@ -511,10 +516,11 @@ impl Stage {
         self.life.screenings = watched;
     }
 
-    fn drank(&mut self, act: &Act, at: i64) {
+    fn drank(&mut self, act: &Act, at: i64, out: &mut Out) {
         if crate::drunk::counts(act.kind.name) {
             let (at, rules) = (self.lnow(at), self.rules);
             self.life.drunk.drink(at, &rules);
+            out.life.push(LifeWrite::Drunk(self.life.drunk));
         }
     }
 
@@ -1181,13 +1187,37 @@ impl Stage {
         }
     }
 
+    fn shift_timers(&mut self, ms: i64, out: &mut Out) {
+        if ms <= 0 {
+            return;
+        }
+        for p in self.life.garden.plants.iter_mut() {
+            p.watered_at = p.watered_at.saturating_add(ms);
+        }
+        self.life.drunk.since = self.life.drunk.since.saturating_add(ms);
+        for (_, at) in self.life.used.iter_mut() {
+            *at = at.saturating_add(ms);
+        }
+        for v in self.life.visits.iter_mut() {
+            v.at = v.at.saturating_add(ms);
+        }
+        if !self.life.garden.plants.is_empty() {
+            out.events.push(ServerEvent::Greenhouse(self.life.garden.view()));
+        }
+    }
+
     fn write_needs(&mut self, now: i64, out: &mut Out) {
         self.rebase(now);
+        let frozen = std::mem::take(&mut self.life.frozen);
+        self.shift_timers(frozen, out);
         out.life.push(LifeWrite::Needs {
             values: self.life.needs.values,
             at: self.life.needs.at,
-            frozen: std::mem::take(&mut self.life.frozen),
+            frozen,
         });
+        if frozen > 0 && self.life.drunk.level > 0 {
+            out.life.push(LifeWrite::Drunk(self.life.drunk));
+        }
         out.events.push(ServerEvent::Needs(self.needs_view(now)));
         self.life.last_write = self.lnow(now);
     }
@@ -1431,7 +1461,7 @@ impl Stage {
         self.rebase(end);
         let mut values = self.life_values(end);
         let Some(mut act) = self.life.running.take() else { return };
-        self.drank(&act, end);
+        self.drank(&act, end, out);
         if let Some(g) = act.game.as_mut() {
             g.score = games::draw(g, &mut self.life.rng);
         }
@@ -1549,7 +1579,7 @@ impl Stage {
         self.opponent_home(now, out);
         match act.phase {
             Phase::Running { start, end } => {
-                self.drank(&act, now);
+                self.drank(&act, now, out);
                 if act.made.is_some() {
                     out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
                 }
@@ -2892,6 +2922,7 @@ mod tests {
                     target: crate::body::Target::InPlace { anim: THINK.into() },
                     reply: None,
                     phase: crate::body::Phase::Waiting,
+                    timed: false,
                 });
                 st.life_gate(now, true, out);
                 st.actors.get_mut(AGENT).unwrap().steps.clear();

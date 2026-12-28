@@ -1246,6 +1246,57 @@ async fn chores_handed_over_the_mcp_tool_alone_walk_the_engram_to_the_robot_stat
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn with_no_screen_watching_a_hand_off_still_walks_to_the_station_in_its_real_time_and_orders_there() {
+    let mut sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        body_sweep_every_ms: 50,
+        ..paced(200)
+    })
+    .await;
+    sc.s.say(json!({ "type": "visibility", "visible": false })).await;
+    let (app, world) = (sc.w.app.clone(), sc.world);
+    crate::testkit::eventually("nobody watches", || !app.holding(world)).await;
+    let from = sc.s.seen.len();
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let asked = std::time::Instant::now();
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "trash", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    let answered = asked.elapsed().as_millis() as i64;
+    let walked = later(&mut sc.s, from, "the engram's walk", |v| {
+        v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT
+    })
+    .await;
+    let ordered = later(&mut sc.s, from, "the order at the station", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == crate::robots::AGENT_RUN
+    })
+    .await;
+    assert_eq!(ordered["event"]["item"], "robot_station_1");
+    let to = walked["event"]["path"].as_array().unwrap().last().cloned().unwrap();
+    let stand = crate::layout::point(crate::layout::house().item("robot_station_1").unwrap().stand);
+    assert!(
+        (to["x"].as_f64().unwrap() - stand.x).abs() < 0.5 && (to["y"].as_f64().unwrap() - stand.y).abs() < 0.5,
+        "{walked}"
+    );
+    let duration = walked["event"]["duration_ms"].as_i64().unwrap();
+    assert!(duration > 0, "a real walk, never a jump: {walked}");
+    let arrival = walked["event"]["start"].as_i64().unwrap() + duration;
+    assert!(
+        ordered["event"]["start"].as_i64().unwrap() >= arrival - 5,
+        "the order comes after the arrival: {ordered} {walked}"
+    );
+    assert!(
+        answered >= duration - 50,
+        "the call waits for the walk as when someone watches: {answered} ms for a {duration} ms walk"
+    );
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn maintenance_is_a_chore_the_engram_does_itself_or_hands_to_the_robots_at_the_station_and_both_are_logged() {
     let mut sc = scene(crate::rules::Rules {
         life_pace_permille: 10,

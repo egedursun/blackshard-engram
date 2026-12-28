@@ -553,7 +553,7 @@ impl App {
         if let Some(seats) = crate::mirror::seats(stored.as_ref(), &part.name, &part.input) {
             self.body_seats(job.world_id, &call_id, seats);
         }
-        let Some(waiting) = self.body_tool(job.world_id, &actor, &job.id, job.title.as_deref(), &call_id, &mapped.rule) else {
+        let Some(waiting) = self.body_tool(job.world_id, &actor, &job.id, job.title.as_deref(), &call_id, &mapped.rule, false) else {
             return Ok(decision(Reply::Run, lang));
         };
         let started = Instant::now();

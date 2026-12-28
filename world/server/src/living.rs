@@ -559,7 +559,7 @@ pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now:
         match write {
             LifeWrite::Row(row) => activity::save_life(tx, row),
             LifeWrite::Needs { values, at, frozen: ms } => activity::save_needs(tx, world, &KEYS, values, *at)
-                .and_then(|()| crate::chores::freeze(tx, world, *ms))
+                .and_then(|()| crate::timers::freeze(tx, world, *ms))
                 .map(|moved| frozen |= moved),
             LifeWrite::Leftover { id, reason } => activity::add_leftover(tx, world, *id, reason),
             LifeWrite::Book(shelved) => crate::books::save(tx, world, shelved),
@@ -568,6 +568,7 @@ pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now:
             LifeWrite::Errand(row) => activity::save_errand(tx, world, row),
             LifeWrite::Work(work) => crate::hobby::save(tx, world, work),
             LifeWrite::Garden(garden) => crate::greenhouse::save(tx, world, garden, now),
+            LifeWrite::Drunk(drunk) => drunk.save(tx, world),
             LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
         }?;
     }
@@ -616,7 +617,7 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf, worked, watched, works, garden) = {
+        let (settings, stored, drinks, drunk, shelf, worked, watched, works, garden) = {
             let db = self.db();
             let garden = crate::greenhouse::load(&db, world, self.chores_now()).unwrap_or_default();
             let shelf = crate::books::load(&db, world).unwrap_or_default();
@@ -625,6 +626,7 @@ impl App {
             let worked = crate::chores::load(&db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
             let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
+            let drunk = crate::drunk::Drunk::stored(&db, world).ok().flatten();
             let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
             let rows = activity::load_needs(&db, world).unwrap_or_default();
             let stored = (rows.len() == COUNT).then(|| {
@@ -638,7 +640,7 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf, worked, watched, works, garden)
+            (settings, stored, drinks, drunk, shelf, worked, watched, works, garden)
         };
         let ids = Arc::clone(&self.life_ids);
         let look = self.look_of(world);
@@ -650,7 +652,10 @@ impl App {
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
-                st.life_drinks(&drinks);
+                match drunk {
+                    Some(d) => st.life_drunk(d),
+                    None => st.life_drinks(&drinks),
+                }
                 st.life_books(shelf);
                 st.life_works(works);
                 st.life_garden(garden);
@@ -798,6 +803,9 @@ impl App {
     }
 
     fn stored_drunk(&self, world: i64, now: i64) -> u64 {
+        if let Ok(Some(d)) = crate::drunk::Drunk::stored(&self.db(), world) {
+            return d.level_at(now, &self.rules);
+        }
         let since = now - crate::rules::DRUNK_RECALL_MS as i64;
         let drinks = activity::drinks(&self.db(), world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
         crate::drunk::Drunk::of_drinks(&drinks, &self.rules).level_at(now, &self.rules)
@@ -965,7 +973,7 @@ impl App {
         };
         let call = format!("{LIVE}-order-{}", uuid::Uuid::new_v4());
         let waiting = self
-            .body_tool(world, crate::rules::AGENT, &job.id, job.title.as_deref(), &call, &rule)
+            .body_tool(world, crate::rules::AGENT, &job.id, job.title.as_deref(), &call, &rule, true)
             .ok_or(Code::LiveStation)?;
         match waiting.await {
             Ok(crate::body::Reply::Run) => Ok(call),
