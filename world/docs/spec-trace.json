@@ -13621,7 +13621,7 @@
      "has": "engine.setMaster(v)"
     },
     {
-     "at": "src/audio/engine.ts:697",
+     "at": "src/audio/engine.ts:700",
      "has": "setMaster(value: number): void {"
     }
    ],
