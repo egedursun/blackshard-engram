@@ -215,6 +215,7 @@ impl Stage {
             duration: exit,
             hold: 0,
             jump: false,
+            turn: 0,
         });
         self.actors.insert(aid.to_string(), actor);
         out.events.push(ServerEvent::ActorMove(ActorMove {
@@ -517,6 +518,55 @@ impl Stage {
         }
     }
 
+    pub(super) fn robot_retimed(&mut self, aid: &str, old: i64, new: i64, now: i64, out: &mut Out) {
+        if self.life.opponent.as_deref() == Some(aid) {
+            if let Some(p) = self.life.partner.as_mut().filter(|p| p.ready == old) {
+                p.ready = new;
+            }
+        }
+        let Some(a) = self.actors.get(aid) else { return };
+        let (Some(d), Some(settle)) = (a.dock, a.back) else { return };
+        let moves = &self.docks[d].moves;
+        let store = moves
+            .iter()
+            .position(|m| m.kind == DockMoveKind::Store && m.actor.is_none() && m.start + m.duration_ms == settle);
+        let ours = |n: usize, m: &DockMove| Some(n) == store || (m.kind == DockMoveKind::Settle && m.actor.as_deref() == Some(aid));
+        let start = store.map_or(settle, |n| moves[n].start);
+        if start < old {
+            return;
+        }
+        let begin = if start > old {
+            start.max(new)
+        } else {
+            moves
+                .iter()
+                .enumerate()
+                .filter(|(n, m)| !ours(*n, m) && m.start + m.duration_ms <= old)
+                .map(|(_, m)| m.start + m.duration_ms)
+                .fold(new, i64::max)
+        };
+        let shift = begin - start;
+        if shift == 0 {
+            return;
+        }
+        let dock = &mut self.docks[d];
+        for (n, m) in dock.moves.iter_mut().enumerate() {
+            if Some(n) == store || (m.kind == DockMoveKind::Settle && m.actor.as_deref() == Some(aid) && m.start == settle) {
+                m.start += shift;
+            }
+        }
+        if dock.ready_at == settle {
+            dock.ready_at += shift;
+        }
+        if dock.free_at == settle {
+            dock.free_at += shift;
+        }
+        if let Some(a) = self.actors.get_mut(aid) {
+            a.back = Some(settle + shift);
+        }
+        self.tell_dock(d, now, out);
+    }
+
     pub(crate) fn has(&self, aid: &str) -> bool {
         self.actors.contains_key(aid)
     }
@@ -679,22 +729,41 @@ mod tests {
 
     #[test]
     fn the_dock_and_lift_take_as_long_as_their_animations_on_the_screen() {
-        let st = stage(RULES);
         let whole = |id: &str| {
             let a = anims::get(id).unwrap();
             ((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0) + a.exit.unwrap_or(0.0)) * 1000.0).round() as i64
         };
-        assert_eq!(st.lift_cost(true), whole(LIFT_UP), "robot_lift_up: its loop and its exit off the platform");
-        assert_eq!(st.store_cost(), whole(LIFT_DOWN), "robot_lift_down: its loop and its exit");
-        for (n, d) in st.docks.iter().enumerate() {
-            let walk = crate::rules::stride_ms((d.out.y - d.stand.y).abs(), RULES.walk_speed_mms);
-            assert_eq!(
-                st.exit_cost(n, false, true),
-                whole(DOCK_OUT) + walk,
-                "robot_dock_out and the walk to the middle path"
+        for speed in [RULES.walk_speed_mms, RULES.walk_speed_min_mms, RULES.walk_speed_max_mms] {
+            let mut st = stage(RULES);
+            st.set_settings(
+                Settings {
+                    speed_mms: speed,
+                    ..st.settings
+                },
+                0,
+                &mut Out::default(),
             );
-            assert_eq!(st.exit_cost(n, true, true), walk, "a lifted robot only walks out");
-            assert_eq!(st.exit_cost(n, false, false), 0);
+            assert_eq!(st.lift_cost(true), whole(LIFT_UP), "robot_lift_up: its loop and its exit off the platform");
+            assert_eq!(st.store_cost(), whole(LIFT_DOWN), "robot_lift_down: its loop and its exit");
+            for (n, d) in st.docks.iter().enumerate() {
+                let walk = crate::rules::stride_ms((d.out.y - d.stand.y).abs(), st.settings.speed_mms);
+                assert_eq!(
+                    st.exit_cost(n, false, true),
+                    whole(DOCK_OUT) + walk,
+                    "robot_dock_out and the walk to the middle path at {speed} mm/s"
+                );
+                assert_eq!(st.exit_cost(n, true, true), walk, "a lifted robot only walks out at {speed} mm/s");
+                assert_eq!(st.exit_cost(n, false, false), 0);
+            }
+            let mut out = Out::default();
+            let leave = st.robot_out("robot:x", "jx", None, 0, true, &mut out).unwrap();
+            let exit = moves(&out, DockMoveKind::Exit);
+            let walk = crate::rules::stride_ms((st.docks[leave.dock].out.y - st.docks[leave.dock].stand.y).abs(), speed);
+            assert_eq!(
+                exit,
+                [(leave.dock, Some("robot:x".to_string()), 0, whole(DOCK_OUT) + walk)],
+                "a robot sent out after the change walks out at {speed} mm/s"
+            );
         }
     }
 

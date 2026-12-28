@@ -231,7 +231,7 @@ type Replan = { carry: Carry | null; stop: Walk | Extract<Segment, { kind: "turn
 function carryOf(seg: Walk, from: Frame | null, t: number, next: Walk, now: Frame): Replan | null {
   if (seg.teleport || next.teleport || t <= seg.t0 || t >= seg.t1) return null;
   const halt = pathOf(next.points).length < CARRY.halt;
-  if (seg.t1 - t < CARRY.finish) return halt || (next.t1 - seg.t1 >= MIN_WALK && pathOf(next.points).length / (next.t1 - seg.t1) <= CARRY.pace) ? { carry: null, stop: null, halt, finish: seg.t1 } : null;
+  if (seg.t1 - t < CARRY.finish && (halt || (next.t1 - seg.t1 >= MIN_WALK && pathOf(next.points).length / (next.t1 - seg.t1) <= CARRY.pace))) return { carry: null, stop: null, halt, finish: seg.t1 };
   if (t - seg.t0 < PIVOT.early) {
     const ahead = pathOf(next.points);
     const heading = halt ? now.heading : pathTrack(ahead).at(0).heading;

@@ -90,4 +90,43 @@ describe("a walk the server told late never takes the agent through walls or fur
     expect(Math.max(...track.map((p) => offPath(p, TO_ARCADE)))).toBeLessThan(0.35);
     expect(track.filter((p) => inside(p).length)).toEqual([]);
   });
+
+  it("a walk the server retimed mid-stride after the walk speed changed keeps out of every box and ends on time, also for a screen that joins after", () => {
+    const start = EPOCH + 1000;
+    const first: ActorMove = { actor: FEED.agent, path: TO_ARCADE, start, duration_ms: 32_740, hold_ms: 800, teleport: false };
+    for (const [into, v] of [[0.3, 3.5], [0.55, 0.8], [0.8, 3]] as const) {
+      const at = start + 800 + Math.round((32_740 - 800) * into);
+      const rest = remaining(TO_ARCADE, into);
+      const metres = rest.slice(1).reduce((d, p, i) => d + Math.hypot(p.x - rest[i].x, p.y - rest[i].y), 0);
+      const second: ActorMove = { actor: FEED.agent, path: rest, start: at, duration_ms: Math.ceil((metres / v + 0.5) * 1000), hold_ms: 0, teleport: false };
+      const end = at + second.duration_ms;
+      const f = new Feed(EPOCH);
+      f.snapshot({ docks: [], actors: [{ actor: FEED.agent, robot: false, job_id: null, at: TO_ARCADE[0], walking: null, animation: null, title: null }] } as unknown as Pick<Snapshot, "docks" | "actors">);
+      f.event({ type: "actor_move", ...first });
+      f.event({ type: "actor_move", ...second });
+      const track = walked(f, start, end + 1000);
+      expect(track.filter((p) => inside(p).length), `${into} at ${v} m/s`).toEqual([]);
+      const last = f.cast.get(FEED.agent)!.actor.at(f.sec(end + 200));
+      expect(Math.hypot(last.x - 45.38, last.y - 35.85), `${into} at ${v} m/s`).toBeLessThan(0.1);
+      const late = new Feed(EPOCH);
+      late.snapshot({ docks: [], actors: [{ actor: FEED.agent, robot: false, job_id: null, at: TO_ARCADE[TO_ARCADE.length - 1], walking: second, animation: null, title: null }] } as unknown as Pick<Snapshot, "docks" | "actors">);
+      const joined = walked(late, at + 500, end + 1000);
+      expect(Math.max(...joined.map((p) => offPath(p, rest)))).toBeLessThan(0.35);
+      expect(joined.filter((p) => inside(p).length)).toEqual([]);
+    }
+  });
 });
+
+function remaining(path: Point[], k: number): Point[] {
+  const lengths = path.slice(1).map((p, i) => Math.hypot(p.x - path[i].x, p.y - path[i].y));
+  let left = lengths.reduce((a, b) => a + b, 0) * k;
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i]) {
+      const a = path[i];
+      const b = path[i + 1];
+      return [{ x: a.x + ((b.x - a.x) * left) / lengths[i], y: a.y + ((b.y - a.y) * left) / lengths[i] }, ...path.slice(i + 1)];
+    }
+    left -= lengths[i];
+  }
+  return [path[path.length - 1]];
+}

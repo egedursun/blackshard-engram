@@ -59,7 +59,7 @@ The corridor holds the chess table, a planet model, galleries, showcases, a scul
 
 ## A tool step, step by step
 
-When the engram uses a tool in BlackShard, its character walks to that tool's item and the tool runs when it gets there. The walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. In **Settings › Movement and items** you can set the walking speed (0.5 to 4.8 m/s, 2 by default) or switch to teleporting, where each change of item takes one second. When no screen is visible, nothing waits at all.
+When the engram uses a tool in BlackShard, its character walks to that tool's item and the tool runs when it gets there. The walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. In **Settings › Movement and items** you can set the walking speed (0.5 to 4.8 m/s, 2 by default) or switch to teleporting, where each change of item takes one second. A new speed applies at once, also to a walk already under way. When no screen is visible, nothing waits at all.
 
 If a tool needs your approval, a lock lights over its item and the card in the panel waits for you.
 

@@ -785,6 +785,46 @@ impl Stage {
         }
     }
 
+    pub(super) fn life_retimed(&mut self, moved: &[super::pace::Retimed], now: i64, out: &mut Out) {
+        if let Some((_, old, new)) = moved.iter().find(|(aid, _, _)| aid == AGENT) {
+            if self.life.settle_at == Some(*old) {
+                self.life.settle_at = Some(*new);
+            }
+            if self.life.moved_at == *old {
+                self.life.moved_at = *new;
+            }
+            if self.life.spot_at == *old {
+                self.life.spot_at = *new;
+            }
+        }
+        let Some(act) = self.life.running.as_ref() else { return };
+        let Phase::Walking { arrive } = act.phase else { return };
+        let duel = act.variant == Some(crate::rules::games::DUEL);
+        let opponent = self.life.opponent.as_deref().filter(|_| duel);
+        let parts: Vec<(i64, i64)> = moved
+            .iter()
+            .filter(|(aid, old, _)| *old <= arrive && (aid == AGENT || Some(aid.as_str()) == opponent))
+            .map(|(_, old, new)| (*old, *new))
+            .collect();
+        let Some(top) = parts.iter().map(|p| p.0).max() else { return };
+        let next = parts.iter().map(|p| p.1).fold(if arrive > top { arrive } else { i64::MIN }, i64::max);
+        if next == arrive {
+            return;
+        }
+        if let Some(at) = self.life.awaited_by.as_ref().and_then(|job| self.settles.get_mut(job)) {
+            *at += next - arrive;
+        }
+        let Some(mut act) = self.life.running.take() else { return };
+        act.phase = Phase::Walking { arrive: next };
+        out.events.push(ServerEvent::ActivityState(self.act_view(
+            &act,
+            LifeStatus::Walking,
+            act.begun_at.unwrap_or(now),
+            None,
+        )));
+        self.life.running = Some(act);
+    }
+
     fn beat_play(&mut self, id: &'static str, seat: Option<&'static Item>, at: i64, out: &mut Out) {
         self.play_at(AGENT, id, None, None, seat, at, out);
         self.life.settle_at = Some(at + self.scaled(anims::timing(id).first_ms));
@@ -2463,6 +2503,10 @@ mod screened;
 #[cfg(test)]
 #[path = "life_facts.rs"]
 mod facts_follow_body;
+
+#[cfg(test)]
+#[path = "life_pace.rs"]
+mod pace_follows_walk;
 
 #[cfg(test)]
 #[path = "life_frozen.rs"]
