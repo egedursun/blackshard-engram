@@ -59,11 +59,24 @@ export const RESUME = {
   retryMs: 500,
   rebuildMs: 3_000,
   checkMs: 1_000,
+  deviceMs: 400,
+};
+
+export const TAP = {
+  size: 2048,
+  silent: -200,
+  none: -300,
+  heard: -90,
+  zero: 1e-6,
+  open: 0.5,
+  minLevel: 0.01,
+  silentChecks: 5,
 };
 
 export const REPORT = {
   route: "/api/audio-state",
   quietMs: 1_000,
+  levelMs: 5_000,
   burst: 5,
 };
 

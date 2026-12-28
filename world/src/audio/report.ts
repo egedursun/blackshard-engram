@@ -1,27 +1,31 @@
 import type { AudioReport } from "../protocol/AudioReport";
 import type { AudioCause, AudioEngine } from "./engine";
-import { REPORT } from "./rules";
+import { REPORT, TAP } from "./rules";
 
 export type Send = (report: AudioReport) => void;
 
 export function signature(r: AudioReport): string {
-  return [r.state, r.sample_rate, r.shown, r.focused, r.visibility, r.has_focus, r.fade.toFixed(2), r.keep.toFixed(2), r.master, r.media, r.playing, r.resume, r.rebuilds].join("|");
+  return [r.state, r.sample_rate, r.shown, r.focused, r.visibility, r.has_focus, r.fade.toFixed(2), r.keep.toFixed(2), r.master, r.media, r.playing, r.resume, r.rebuilds, r.fade_rms_db > TAP.heard, r.keep_rms_db > TAP.heard, r.sink, r.direct].join("|");
 }
 
 export function reportAudio(engine: Pick<AudioEngine, "observe" | "report">, send: Send, now: () => number = Date.now): () => void {
   let last = "";
   let lastAt = Number.NEGATIVE_INFINITY;
+  let levelAt = Number.NEGATIVE_INFINITY;
   let sent: number[] = [];
   const take = (cause: AudioCause) => {
-    const report = engine.report(cause);
-    const sig = signature(report);
     const at = now();
+    const level = cause === "check" && at - levelAt >= REPORT.levelMs;
+    const report = engine.report(cause);
+    if (level && report.shown) report.cause = "level";
+    const sig = signature(report);
     sent = sent.filter((t) => at - t < REPORT.quietMs);
     const changed = sig !== last;
-    const due = cause === "gesture" && at - lastAt >= REPORT.quietMs;
+    const due = (cause === "gesture" && at - lastAt >= REPORT.quietMs) || report.cause === "level";
     if (!(changed || due) || sent.length >= REPORT.burst) return;
     last = sig;
     lastAt = at;
+    if (report.cause === "level") levelAt = at;
     sent.push(at);
     send(report);
   };

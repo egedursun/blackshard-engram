@@ -1,9 +1,34 @@
 import { defaultMix, hear, readMix, readMusic, writeMix, writeMusic, type Heard, type Listener, type Mix, type MusicPrefs, type Placement, type Point, type Shape } from "./mix";
-import { CATEGORIES, FOCUS, HEARING, MUSIC_CATEGORIES, OCCLUSION, RESUME, type Category } from "./rules";
+import { CATEGORIES, FOCUS, HEARING, MUSIC_CATEGORIES, OCCLUSION, RESUME, TAP, type Category } from "./rules";
 import { watchPresence, type Page } from "../live/visibility";
 import type { AudioReport } from "../protocol/AudioReport";
 
-export type AudioCause = "start" | "presence" | "gesture" | "state" | "device" | "resume" | "rebuild" | "check";
+export const AUDIO_DEVICE_EVENT = "engram-audio-device";
+
+export type AudioCause = "start" | "presence" | "gesture" | "state" | "device" | "resume" | "rebuild" | "check" | "level";
+
+export type Level = { rms_db: number; peak: number };
+
+export function sinkOf(ctx: object | null): string {
+  const sink = (ctx as { sinkId?: unknown } | null)?.sinkId;
+  if (typeof sink === "string") return sink === "" ? "default" : "custom";
+  if (typeof sink === "object" && sink !== null) return (sink as { type?: unknown }).type === "none" ? "silent" : "custom";
+  return "unknown";
+}
+
+export function levelOf(tap: AnalyserNode | null): Level {
+  if (!tap || typeof tap.getFloatTimeDomainData !== "function") return { rms_db: TAP.none, peak: -1 };
+  const samples = new Float32Array(tap.fftSize);
+  tap.getFloatTimeDomainData(samples);
+  let sum = 0;
+  let peak = 0;
+  for (const v of samples) {
+    sum += v * v;
+    peak = Math.max(peak, Math.abs(v));
+  }
+  const rms = samples.length ? Math.sqrt(sum / samples.length) : 0;
+  return { rms_db: rms > 0 ? Math.max(TAP.silent, 20 * Math.log10(rms)) : TAP.silent, peak };
+}
 
 type Ctor = new () => AudioContext;
 
@@ -147,7 +172,7 @@ export class Source {
 
   private route(media: HTMLMediaElement): boolean {
     const ctx = this.engine.context();
-    if (!ctx) return false;
+    if (!ctx || this.engine.bypasses(this.category)) return false;
     try {
       this.chain = this.engine.chain(this.category, this.scale);
       this.fed = ctx.createMediaElementSource(media);
@@ -160,7 +185,36 @@ export class Source {
     }
   }
 
+  live(): boolean {
+    return this.chain !== null;
+  }
+
+  routed(): boolean {
+    return this.fed !== null;
+  }
+
+  direct(): boolean {
+    const old = this.media;
+    const next = old && this.fed ? this.copy(old) : null;
+    if (!old || !next) return false;
+    const mine = this.owned;
+    this.unroute();
+    this.media = next;
+    this.owned = true;
+    this.rebuilt?.(next);
+    old.pause();
+    if (mine) old.removeAttribute("src");
+    if (this.wanted && !this.disposed) void next.play()?.catch?.(() => undefined);
+    this.update();
+    return true;
+  }
+
   private swap(old: HTMLMediaElement): HTMLMediaElement | null {
+    const next = this.copy(old);
+    return next && this.route(next) ? next : null;
+  }
+
+  private copy(old: HTMLMediaElement): HTMLMediaElement | null {
     if (typeof old.cloneNode !== "function") return null;
     const next = old.cloneNode(false) as HTMLMediaElement;
     const at = old.currentTime;
@@ -174,7 +228,7 @@ export class Source {
     };
     if (next.readyState >= 1) seek();
     else next.addEventListener("loadedmetadata", seek);
-    return this.route(next) ? next : null;
+    return next;
   }
 
   private unroute(): void {
@@ -226,6 +280,12 @@ export class AudioEngine {
   private master: GainNode | null = null;
   private fade: GainNode | null = null;
   private keep: GainNode | null = null;
+  private taps: { fade: AnalyserNode | null; keep: AnalyserNode | null } = { fade: null, keep: null };
+  private bypass = new Set<Category>();
+  private zeroFor = 0;
+  private musicZeroFor = 0;
+  private retried = false;
+  private moving: ReturnType<typeof setTimeout> | null = null;
   private musicMaster: GainNode | null = null;
   private buses = new Map<Category, GainNode>();
   private mixNow: Mix;
@@ -264,9 +324,11 @@ export class AudioEngine {
       this.tell("gesture");
     };
     const onDevice = () => {
+      this.deviceMoved();
       this.wake();
       this.tell("device");
     };
+    on(AUDIO_DEVICE_EVENT, onDevice);
     const devices = host.navigator?.mediaDevices;
     const unpresence = host.document
       ? watchPresence(host.document as unknown as Page, (p) => this.present(p.shown, p.focused), { addEventListener: on, removeEventListener: off })
@@ -279,6 +341,9 @@ export class AudioEngine {
       off("pointerdown", onGesture, true);
       off("keydown", onGesture, true);
       devices?.removeEventListener("devicechange", onDevice);
+      off(AUDIO_DEVICE_EVENT, onDevice);
+      if (this.moving !== null) clearTimeout(this.moving);
+      this.moving = null;
       this.halt();
       if (this.health !== null) clearInterval(this.health);
       this.health = null;
@@ -299,7 +364,8 @@ export class AudioEngine {
       const ctx = new Ctor();
       this.fade = ctx.createGain();
       this.fade.gain.value = this.audible() ? 1 : FOCUS.floor;
-      this.fade.connect(ctx.destination);
+      this.taps.fade = this.tap(ctx, this.fade);
+      (this.taps.fade ?? this.fade).connect(ctx.destination);
       this.master = ctx.createGain();
       this.master.gain.value = this.mixNow.master;
       this.master.connect(this.fade);
@@ -311,7 +377,8 @@ export class AudioEngine {
       });
       this.keep = ctx.createGain();
       this.keep.gain.value = this.audibleFor("music") ? 1 : FOCUS.floor;
-      this.keep.connect(ctx.destination);
+      this.taps.keep = this.tap(ctx, this.keep);
+      (this.taps.keep ?? this.keep).connect(ctx.destination);
       this.musicMaster = ctx.createGain();
       this.musicMaster.gain.value = this.mixNow.master;
       this.musicMaster.connect(this.keep);
@@ -362,10 +429,19 @@ export class AudioEngine {
     const doc = this.host?.document;
     let media = 0;
     let playing = 0;
+    let loudest = 0;
+    let loudestMedia = 0;
     for (const s of this.sources) {
-      if (s.attached()) media += 1;
+      const heard = s.heard().gain * s.scaled() * this.mixNow.levels[s.category];
+      loudest = Math.max(loudest, heard);
+      if (s.attached()) {
+        media += 1;
+        loudestMedia = Math.max(loudestMedia, heard);
+      }
       if (s.playing()) playing += 1;
     }
+    const fade = levelOf(this.taps.fade);
+    const keep = levelOf(this.taps.keep);
     return {
       cause,
       state: ctx?.state ?? "none",
@@ -385,11 +461,73 @@ export class AudioEngine {
       playing,
       resume: this.asked,
       rebuilds: this.rebuilds,
+      fade_rms_db: fade.rms_db,
+      fade_peak: fade.peak,
+      keep_rms_db: keep.rms_db,
+      keep_peak: keep.peak,
+      loudest,
+      loudest_media: loudestMedia,
+      sink: sinkOf(ctx),
+      direct: this.bypass.size > 0,
     };
+  }
+
+  private tap(ctx: AudioContext, from: GainNode): AnalyserNode | null {
+    if (typeof ctx.createAnalyser !== "function") return null;
+    try {
+      const tap = ctx.createAnalyser();
+      tap.fftSize = TAP.size;
+      from.connect(tap);
+      return tap;
+    } catch {
+      return null;
+    }
+  }
+
+  bypasses(category: Category): boolean {
+    return this.bypass.has(category);
+  }
+
+  private loud(s: Source): boolean {
+    return s.live() && this.audibleFor(s.category) && s.heard().gain * s.scaled() * this.mixNow.levels[s.category] >= TAP.minLevel;
+  }
+
+  private listenOut(ctx: AudioContext | null): void {
+    const running = ctx?.state === "running" && this.shown && this.taps.fade !== null && this.taps.keep !== null;
+    const sources = [...this.sources].filter((s) => this.loud(s));
+    const music = sources.filter((s) => MUSIC_CATEGORIES.includes(s.category) && s.routed() && s.playing());
+    const fadeZero = levelOf(this.taps.fade).peak < TAP.zero;
+    const keepZero = levelOf(this.taps.keep).peak < TAP.zero;
+    const all = running && this.audible() && (this.fade?.gain.value ?? 0) >= TAP.open && sources.length > 0 && fadeZero && keepZero;
+    const tunes = running && (this.keep?.gain.value ?? 0) >= TAP.open && music.length > 0 && keepZero;
+    this.zeroFor = all ? this.zeroFor + 1 : 0;
+    this.musicZeroFor = tunes ? this.musicZeroFor + 1 : 0;
+    if (this.zeroFor >= TAP.silentChecks && !this.retried) {
+      this.retried = true;
+      this.zeroFor = 0;
+      this.musicZeroFor = 0;
+      this.rebuild();
+      return;
+    }
+    if (this.musicZeroFor < TAP.silentChecks) return;
+    this.musicZeroFor = 0;
+    for (const c of MUSIC_CATEGORIES) this.bypass.add(c);
+    for (const m of music) m.direct();
+  }
+
+  private deviceMoved(): void {
+    if (this.moving !== null) clearTimeout(this.moving);
+    this.moving = setTimeout(() => {
+      this.moving = null;
+      const ctx = this.ctx;
+      if (!ctx || ctx.state === "closed") return;
+      this.rebuild();
+    }, RESUME.deviceMs);
   }
 
   private check(): void {
     const ctx = this.ctx;
+    this.listenOut(ctx);
     const wanted = this.audible() || this.audibleFor("music");
     if (ctx?.state === "running" && wanted && this.shown) {
       const now = Date.now();
@@ -451,6 +589,9 @@ export class AudioEngine {
     this.ctx = null;
     this.failed = false;
     this.fade = this.master = this.keep = this.musicMaster = null;
+    this.taps = { fade: null, keep: null };
+    this.zeroFor = 0;
+    this.musicZeroFor = 0;
     this.buses.clear();
     this.ran = false;
     this.stuck = null;
@@ -603,6 +744,7 @@ export class AudioEngine {
   }
 
   private present(shown: boolean, focused: boolean): void {
+    if (!shown) this.retried = false;
     this.shown = shown;
     this.focused = focused;
     this.fadeTo();

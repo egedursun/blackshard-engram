@@ -27,7 +27,8 @@ pub const RESUMES: [&str; 9] = [
     "SecurityError",
     "error",
 ];
-pub const CAUSES: [&str; 8] = ["start", "presence", "gesture", "state", "device", "resume", "rebuild", "check"];
+pub const CAUSES: [&str; 9] = ["start", "presence", "gesture", "state", "device", "resume", "rebuild", "check", "level"];
+pub const SINKS: [&str; 4] = ["unknown", "default", "custom", "silent"];
 pub const OTHER: &str = "other";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -50,6 +51,14 @@ pub struct AudioReport {
     pub playing: i64,
     pub resume: String,
     pub rebuilds: i64,
+    pub fade_rms_db: f64,
+    pub fade_peak: f64,
+    pub keep_rms_db: f64,
+    pub keep_peak: f64,
+    pub loudest: f64,
+    pub loudest_media: f64,
+    pub sink: String,
+    pub direct: bool,
 }
 
 pub fn word(value: &str, known: &[&'static str]) -> &'static str {
@@ -94,6 +103,14 @@ pub fn note_audio(app: &App, r: &AudioReport) {
             ("playing", Field::Num(r.playing)),
             ("resume", Field::Word(word(&r.resume, &RESUMES))),
             ("rebuilds", Field::Num(r.rebuilds)),
+            ("fade_rms_db", Field::Num(whole(r.fade_rms_db))),
+            ("fade_peak_milli", Field::Num(milli(r.fade_peak))),
+            ("keep_rms_db", Field::Num(whole(r.keep_rms_db))),
+            ("keep_peak_milli", Field::Num(milli(r.keep_peak))),
+            ("loudest_milli", Field::Num(milli(r.loudest))),
+            ("loudest_media_milli", Field::Num(milli(r.loudest_media))),
+            ("sink", Field::Word(word(&r.sink, &SINKS))),
+            ("direct", Field::Num(i64::from(r.direct))),
         ],
     );
 }

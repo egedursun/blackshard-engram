@@ -153,6 +153,7 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
     }
     watch_signals(app);
     watch_unlock(app);
+    watch_devices(app);
     #[cfg(target_os = "macos")]
     if let Ok(bar) = menu::app(app, lang) {
         let _ = app.set_menu(bar);
@@ -1105,4 +1106,39 @@ pub fn stop<R: Runtime>(app: &AppHandle<R>) {
     if let Some(running) = app.try_state::<Running>() {
         running.stop();
     }
+    unwatch_devices(app);
+}
+
+pub struct DeviceWatch(std::sync::Mutex<Option<crate::devices::Devices>>);
+
+pub fn watch_devices<R: Runtime>(app: &AppHandle<R>) -> bool {
+    if app.try_state::<DeviceWatch>().is_some() {
+        return false;
+    }
+    let handle = app.clone();
+    let Some(devices) = crate::devices::Devices::watch(move |output| {
+        let h = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            tell_device(&h, output);
+        });
+    }) else {
+        note(app, "audio_devices_not_watched");
+        return false;
+    };
+    app.manage(DeviceWatch(std::sync::Mutex::new(Some(devices))))
+}
+
+pub fn unwatch_devices<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Some(watch) = app.try_state::<DeviceWatch>() else { return false };
+    let taken = watch.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+    taken.is_some()
+}
+
+pub fn tell_device<R: Runtime>(app: &AppHandle<R>, output: crate::devices::Output) -> bool {
+    log_line(
+        app,
+        logs::line_with("audio_device", &[("devices", output.devices.into()), ("default", output.default.into())]),
+    );
+    app.get_webview_window(MAIN)
+        .is_some_and(|w| w.eval(crate::devices::device_script(output)).is_ok())
 }

@@ -23,6 +23,14 @@ fn report(state: &str, resume: &str) -> Value {
         "playing": 1,
         "resume": resume,
         "rebuilds": 0,
+        "fade_rms_db": -23.4,
+        "fade_peak": 0.31,
+        "keep_rms_db": -200.0,
+        "keep_peak": 0.0,
+        "loudest": 0.42,
+        "loudest_media": 0.0,
+        "sink": "default",
+        "direct": false,
     })
 }
 
@@ -51,6 +59,13 @@ async fn the_screen_reports_its_audio_state_into_the_log_with_only_known_words_a
     assert_eq!(v["shown"], 1);
     assert_eq!(v["focused"], 0);
     assert_eq!(v["playing"], 1);
+    assert_eq!(v["fade_rms_db"], -23);
+    assert_eq!(v["fade_peak_milli"], 310);
+    assert_eq!(v["keep_rms_db"], -200);
+    assert_eq!(v["loudest_milli"], 420);
+    assert_eq!(v["loudest_media_milli"], 0);
+    assert_eq!(v["sink"], "default");
+    assert_eq!(v["direct"], 0);
 
     let odd = w
         .http
