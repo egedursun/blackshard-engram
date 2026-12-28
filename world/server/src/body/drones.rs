@@ -1,0 +1,1208 @@
+use std::sync::OnceLock;
+
+use super::{Out, Stage};
+use crate::anims::{IDLE, STOPPED, THINK};
+use crate::layout::{house, point, Rect};
+use crate::life::Seeded;
+use crate::path::{distance, to_rect, to_segment};
+use crate::protocol::{DayPart, DroneFlight, DroneMission, DroneView, DroneWork, DroneWorkKind, DronesView, Point, ServerEvent};
+use crate::rules::drones as R;
+use crate::rules::AGENT;
+
+pub type P3 = [f64; 3];
+
+const WALL_T: f64 = 0.16;
+const SEED: u64 = 0x6472_6f6e_6573;
+const EPS: f64 = 1e-9;
+
+#[derive(Clone, Debug)]
+pub struct Stop {
+    pub at: Point,
+    pub z: f64,
+    pub aim: P3,
+    pub work: DroneWorkKind,
+    pub ms: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Mission {
+    pub kind: DroneMission,
+    pub room: &'static str,
+    pub target: String,
+    pub stops: Vec<Stop>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flight {
+    pub mission: DroneMission,
+    pub index: Option<usize>,
+    pub room: &'static str,
+    pub target: String,
+    pub points: Vec<P3>,
+    pub times: Vec<i64>,
+    pub works: Vec<DroneWork>,
+    pub rests: Vec<usize>,
+    pub anchor: Option<Point>,
+    pub cut: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Drone {
+    pub next_at: i64,
+    pub docked_at: i64,
+    pub flight: Option<Flight>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Fleet {
+    pub seeded: bool,
+    pub drones: [Drone; R::COUNT],
+    pub done_at: Vec<i64>,
+    pub last_greet: Option<i64>,
+    pub quiet: bool,
+    pub watched: bool,
+    pub rng: Seeded,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DroneDoing {
+    Docked,
+    Out,
+    Working(DroneWorkKind),
+    Back,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DroneSeen {
+    pub dock: usize,
+    pub at: Point,
+    pub z: f64,
+    pub mission: Option<DroneMission>,
+    pub room: &'static str,
+    pub target: String,
+    pub doing: DroneDoing,
+}
+
+impl Fleet {
+    pub fn shift(&mut self, ms: i64) {
+        if ms <= 0 || !self.seeded {
+            return;
+        }
+        for d in self.drones.iter_mut() {
+            d.next_at = d.next_at.saturating_add(ms);
+            d.docked_at = d.docked_at.saturating_add(ms);
+        }
+        for at in self.done_at.iter_mut() {
+            *at = at.saturating_add(ms);
+        }
+        self.last_greet = self.last_greet.map(|g| g.saturating_add(ms));
+    }
+
+    pub fn out(&self) -> usize {
+        self.drones.iter().filter(|d| d.flight.is_some()).count()
+    }
+}
+
+impl Flight {
+    pub fn start(&self) -> i64 {
+        self.times[0]
+    }
+
+    pub fn end(&self) -> i64 {
+        *self.times.last().unwrap_or(&self.times[0])
+    }
+
+    pub fn at(&self, t: i64) -> P3 {
+        at_time(&self.points, &self.times, t)
+    }
+
+    pub fn delayed(&self, ms: i64) -> Flight {
+        let mut f = self.clone();
+        for t in f.times.iter_mut() {
+            *t += ms;
+        }
+        for w in f.works.iter_mut() {
+            w.start += ms;
+            w.end += ms;
+        }
+        f
+    }
+
+    pub fn view(&self) -> DroneFlight {
+        DroneFlight {
+            mission: self.mission,
+            room: self.room.to_string(),
+            target: self.target.clone(),
+            points: self.points.clone(),
+            times: self.times.clone(),
+            works: self.works.clone(),
+        }
+    }
+}
+
+pub fn at_time(points: &[P3], times: &[i64], t: i64) -> P3 {
+    if t <= times[0] {
+        return points[0];
+    }
+    let last = times.len() - 1;
+    if t >= times[last] {
+        return points[last];
+    }
+    let i = times.partition_point(|x| *x <= t) - 1;
+    let span = (times[i + 1] - times[i]).max(1) as f64;
+    let f = (t - times[i]) as f64 / span;
+    let (a, b) = (points[i], points[i + 1]);
+    [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]
+}
+
+pub fn blockers() -> &'static [Rect] {
+    static ALL: OnceLock<Vec<Rect>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let raw = &house().raw;
+        let mut all: Vec<Rect> = raw.walls.iter().map(|w| w.rect).collect();
+        all.extend(raw.items.iter().map(|i| i.rect));
+        all.extend(raw.obstacles.iter().map(|o| o.rect));
+        all
+    })
+}
+
+pub fn clearance(p: Point) -> f64 {
+    blockers().iter().map(|r| to_rect(p, *r)).fold(f64::INFINITY, f64::min)
+}
+
+pub fn outer() -> Rect {
+    house()
+        .raw
+        .walls
+        .iter()
+        .fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, w| {
+            [b[0].min(w.rect[0]), b[1].min(w.rect[1]), b[2].max(w.rect[2]), b[3].max(w.rect[3])]
+        })
+}
+
+fn inner() -> Rect {
+    let o = outer();
+    [o[0] + WALL_T, o[1] + WALL_T, o[2] - WALL_T, o[3] - WALL_T]
+}
+
+fn inside(p: Point, r: Rect) -> bool {
+    p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3]
+}
+
+fn room_rects() -> &'static [Rect] {
+    static ALL: OnceLock<Vec<Rect>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let raw = &house().raw;
+        let mut names: Vec<&String> = raw.rooms.keys().collect();
+        names.sort();
+        names
+            .into_iter()
+            .map(|n| {
+                let r = &raw.rooms[n];
+                [r.x - WALL_T, r.y - WALL_T, r.x + r.w + WALL_T, r.y + r.h + WALL_T]
+            })
+            .collect()
+    })
+}
+
+pub fn space_rects() -> &'static [Rect] {
+    static ALL: OnceLock<Vec<Rect>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let text: serde_json::Value = serde_json::from_str(crate::layout::SOURCE).unwrap_or_default();
+        text["spaces"]
+            .as_object()
+            .map(|o| {
+                o.values()
+                    .filter_map(|s| {
+                        Some([
+                            s["x"].as_f64()?,
+                            s["y"].as_f64()?,
+                            s["x"].as_f64()? + s["w"].as_f64()?,
+                            s["y"].as_f64()? + s["h"].as_f64()?,
+                        ])
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
+pub fn in_corridor(p: Point) -> bool {
+    inside(p, inner()) && !room_rects().iter().any(|r| inside(p, *r)) && !space_rects().iter().any(|r| inside(p, *r))
+}
+
+fn lattice(step: f64, keep: impl Fn(Point) -> bool) -> Vec<Point> {
+    let b = inner();
+    let mut out = Vec::new();
+    let mut y = b[1] + step / 2.0;
+    while y < b[3] {
+        let mut x = b[0] + step / 2.0;
+        while x < b[2] {
+            let p = Point { x, y };
+            if keep(p) {
+                out.push(p);
+            }
+            x += step;
+        }
+        y += step;
+    }
+    out
+}
+
+pub fn floor_samples(step: f64) -> Vec<Point> {
+    let spaces = space_rects();
+    lattice(step, |p| !spaces.iter().any(|r| inside(p, *r)))
+}
+
+pub fn dock_candidates(step: f64) -> Vec<Point> {
+    lattice(step, |p| in_corridor(p) && clearance(p) >= R::DOCK_CLEAR_M && house().grid.is_free(p))
+}
+
+pub fn coverage(docks: &[Point], samples: &[Point]) -> (f64, f64) {
+    let mut worst: f64 = 0.0;
+    let mut sum = 0.0;
+    for s in samples {
+        let d = docks.iter().map(|k| distance(*s, *k)).fold(f64::INFINITY, f64::min);
+        worst = worst.max(d);
+        sum += d;
+    }
+    (worst, sum / samples.len().max(1) as f64)
+}
+
+fn better(a: (f64, f64), b: (f64, f64)) -> bool {
+    a.0 < b.0 - 1e-6 || (a.0 <= b.0 + 1e-6 && a.1 < b.1 - 1e-6)
+}
+
+fn improve(cands: &[Point], samples: &[Point], mut pick: Vec<Point>, near: f64) -> Vec<Point> {
+    let mut best = coverage(&pick, samples);
+    loop {
+        let mut moved = false;
+        for k in 0..pick.len() {
+            let rest: Vec<f64> = samples
+                .iter()
+                .map(|s| {
+                    pick.iter()
+                        .enumerate()
+                        .filter(|(j, _)| *j != k)
+                        .map(|(_, p)| distance(*s, *p))
+                        .fold(f64::INFINITY, f64::min)
+                })
+                .collect();
+            let from = pick[k];
+            for c in cands.iter().filter(|c| distance(**c, from) <= near) {
+                let mut worst: f64 = 0.0;
+                let mut sum = 0.0;
+                for (s, r) in samples.iter().zip(&rest) {
+                    let d = r.min(distance(*s, *c));
+                    worst = worst.max(d);
+                    sum += d;
+                }
+                let score = (worst, sum / samples.len().max(1) as f64);
+                if better(score, best) {
+                    best = score;
+                    pick[k] = *c;
+                    moved = true;
+                }
+            }
+        }
+        if !moved {
+            return pick;
+        }
+    }
+}
+
+pub fn place_docks() -> Vec<Point> {
+    let coarse = dock_candidates(R::DOCK_STEP_M * 2.0);
+    let samples = floor_samples(R::COVER_STEP_M * 2.0);
+    let b = inner();
+    let centre = Point {
+        x: (b[0] + b[2]) / 2.0,
+        y: (b[1] + b[3]) / 2.0,
+    };
+    let Some(first) = coarse.iter().copied().min_by(|a, b| distance(*a, centre).total_cmp(&distance(*b, centre))) else {
+        return Vec::new();
+    };
+    let mut pick = vec![first];
+    while pick.len() < R::COUNT {
+        let far = coarse.iter().copied().max_by(|a, b| {
+            let da = pick.iter().map(|p| distance(*a, *p)).fold(f64::INFINITY, f64::min);
+            let db = pick.iter().map(|p| distance(*b, *p)).fold(f64::INFINITY, f64::min);
+            da.total_cmp(&db)
+        });
+        pick.extend(far);
+    }
+    let pick = improve(&coarse, &samples, pick, f64::INFINITY);
+    let mut out = improve(&dock_candidates(R::DOCK_STEP_M), &floor_samples(R::COVER_STEP_M), pick, R::DOCK_STEP_M * 4.0);
+    out.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    out
+}
+
+pub fn docks() -> &'static [P3] {
+    static ALL: OnceLock<Vec<P3>> = OnceLock::new();
+    ALL.get_or_init(|| place_docks().into_iter().map(|p| [p.x, p.y, R::DOCK_Z]).collect())
+}
+
+fn xy(p: P3) -> Point {
+    Point { x: p[0], y: p[1] }
+}
+
+fn room_of(p: Point) -> &'static str {
+    crate::here::region(p)
+}
+
+fn box_centre(r: Rect) -> Point {
+    Point {
+        x: (r[0] + r[2]) / 2.0,
+        y: (r[1] + r[3]) / 2.0,
+    }
+}
+
+fn spot_near(r: Rect) -> Option<Point> {
+    let c = box_centre(r);
+    house().grid.spot(c, |p| to_rect(p, r) <= R::POT_REACH_M && clearance(p) >= R::SPOT_CLEAR_M)
+}
+
+fn item_stop(id: &str, work: DroneWorkKind, aim_z: f64, ms: i64, z: f64) -> Option<Stop> {
+    let item = house().item(id)?;
+    let at = point(item.stand);
+    let c = box_centre(item.rect);
+    let aim = match work {
+        DroneWorkKind::Hologram => [(at.x + c.x) / 2.0, (at.y + c.y) / 2.0, aim_z],
+        _ => [c.x, c.y, aim_z],
+    };
+    Some(Stop { at, z, aim, work, ms })
+}
+
+fn serpentine(mut ids: Vec<(&'static str, Point)>) -> Vec<&'static str> {
+    ids.sort_by(|a, b| a.1.y.total_cmp(&b.1.y).then(a.1.x.total_cmp(&b.1.x)));
+    let mut rows: Vec<Vec<(&'static str, Point)>> = Vec::new();
+    for it in ids {
+        match rows.last_mut() {
+            Some(r) if (r[0].1.y - it.1.y).abs() < 0.5 => r.push(it),
+            _ => rows.push(vec![it]),
+        }
+    }
+    rows.into_iter()
+        .enumerate()
+        .flat_map(|(k, mut r)| {
+            r.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
+            if k % 2 == 1 {
+                r.reverse();
+            }
+            r.into_iter().map(|(id, _)| id)
+        })
+        .collect()
+}
+
+pub fn missions() -> &'static [Mission] {
+    static ALL: OnceLock<Vec<Mission>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut out = Vec::new();
+        let beds: Vec<(&'static str, Point)> = house()
+            .copies_of(R::GREENHOUSE_BED)
+            .filter(|i| i.room == R::GREENHOUSE_ROOM)
+            .map(|i| (i.id.as_str(), point(i.stand)))
+            .collect();
+        for group in serpentine(beds).chunks(R::MIST_STOPS) {
+            let stops: Vec<Stop> = group
+                .iter()
+                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.9, R::MIST_MS, R::HOVER_Z))
+                .collect();
+            if !stops.is_empty() {
+                out.push(Mission {
+                    kind: DroneMission::Mist,
+                    room: R::GREENHOUSE_ROOM,
+                    target: group.join(","),
+                    stops,
+                });
+            }
+        }
+        let mut salon: Vec<Stop> = house()
+            .copies_of(R::SALON_PLANTS)
+            .filter(|i| i.room == R::SALON_ROOM)
+            .filter_map(|i| item_stop(&i.id, DroneWorkKind::Mist, 1.2, R::MIST_MS, R::HOVER_Z))
+            .collect();
+        let pots: Vec<Rect> = house()
+            .raw
+            .obstacles
+            .iter()
+            .filter(|o| o.name == R::SALON_POT && room_of(box_centre(o.rect)) == R::SALON_ROOM)
+            .map(|o| o.rect)
+            .collect();
+        for r in pots {
+            if salon.len() >= R::MIST_STOPS {
+                break;
+            }
+            if let Some(at) = spot_near(r) {
+                let c = box_centre(r);
+                salon.push(Stop {
+                    at,
+                    z: R::HOVER_Z,
+                    aim: [c.x, c.y, 0.7],
+                    work: DroneWorkKind::Mist,
+                    ms: R::MIST_MS,
+                });
+            }
+        }
+        if !salon.is_empty() {
+            out.push(Mission {
+                kind: DroneMission::Mist,
+                room: R::SALON_ROOM,
+                target: R::SALON_PLANTS.to_string(),
+                stops: salon,
+            });
+        }
+        for (kind, z) in [(R::AQUARIUM, 1.0), (R::TELESCOPE, 1.3)] {
+            for i in house().copies_of(kind) {
+                if let Some(s) = item_stop(&i.id, DroneWorkKind::Scan, z, R::CHECK_MS, R::HOVER_Z) {
+                    out.push(Mission {
+                        kind: DroneMission::Check,
+                        room: room_of(point(i.stand)),
+                        target: i.id.clone(),
+                        stops: vec![s],
+                    });
+                }
+            }
+        }
+        for i in house().copies_of(R::CONSOLE) {
+            if let Some(s) = item_stop(&i.id, DroneWorkKind::Hologram, 1.45, R::HOLOGRAM_MS, R::HOVER_Z) {
+                out.push(Mission {
+                    kind: DroneMission::Inspect,
+                    room: room_of(point(i.stand)),
+                    target: i.id.clone(),
+                    stops: vec![s],
+                });
+            }
+        }
+        out
+    })
+}
+
+pub struct Head {
+    pub a: Point,
+    pub b: Point,
+    pub head: f64,
+}
+
+pub fn door_heads() -> &'static [Head] {
+    static ALL: OnceLock<Vec<Head>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let raw = &house().raw;
+        raw.doors
+            .iter()
+            .filter_map(|d| {
+                let head = R::DOOR_HEADS.iter().find(|(r, _)| *r == d.room)?.1;
+                let r = raw.rooms.get(&d.room)?;
+                let (a, b) = match d.side.as_str() {
+                    "üst" => (Point { x: d.a, y: r.y }, Point { x: d.b, y: r.y }),
+                    "alt" => (Point { x: d.a, y: r.y + r.h }, Point { x: d.b, y: r.y + r.h }),
+                    "sol" => (Point { x: r.x, y: d.a }, Point { x: r.x, y: d.b }),
+                    "sağ" => (Point { x: r.x + r.w, y: d.a }, Point { x: r.x + r.w, y: d.b }),
+                    _ => return None,
+                };
+                Some(Head { a, b, head })
+            })
+            .collect()
+    })
+}
+
+pub fn cap_at(p: Point, base: f64) -> f64 {
+    door_heads().iter().fold(base, |z, h| {
+        let limit = h.head - R::HALF_H - R::HEAD_MARGIN_M;
+        let d = to_segment(p, h.a, h.b);
+        let cap = if d <= R::DIP_M { limit } else { limit + (d - R::DIP_M) * R::DIP_SLOPE };
+        z.min(cap)
+    })
+}
+
+fn fillet(route: &[Point]) -> Vec<Point> {
+    if route.len() < 3 {
+        return route.to_vec();
+    }
+    let mut out = vec![route[0]];
+    for i in 1..route.len() - 1 {
+        let (a, p, b) = (route[i - 1], route[i], route[i + 1]);
+        let (la, lb) = (distance(a, p), distance(p, b));
+        let mut r = R::FILLET_M.min(0.45 * la).min(0.45 * lb);
+        let mut arc: Option<Vec<Point>> = None;
+        for _ in 0..4 {
+            if r < 0.05 {
+                break;
+            }
+            let s = Point {
+                x: p.x + (a.x - p.x) * r / la.max(EPS),
+                y: p.y + (a.y - p.y) * r / la.max(EPS),
+            };
+            let e = Point {
+                x: p.x + (b.x - p.x) * r / lb.max(EPS),
+                y: p.y + (b.y - p.y) * r / lb.max(EPS),
+            };
+            let n = ((2.0 * r) / R::STEP_M).ceil().max(4.0) as usize;
+            let pts: Vec<Point> = (0..=n)
+                .map(|k| {
+                    let t = k as f64 / n as f64;
+                    let u = 1.0 - t;
+                    Point {
+                        x: u * u * s.x + 2.0 * u * t * p.x + t * t * e.x,
+                        y: u * u * s.y + 2.0 * u * t * p.y + t * t * e.y,
+                    }
+                })
+                .collect();
+            if pts.iter().all(|q| clearance(*q) >= R::CLEAR_M) {
+                arc = Some(pts);
+                break;
+            }
+            r /= 2.0;
+        }
+        match arc {
+            Some(pts) => out.extend(pts),
+            None => out.push(p),
+        }
+    }
+    out.push(route[route.len() - 1]);
+    out.dedup_by(|a, b| distance(*a, *b) < 1e-6);
+    out
+}
+
+fn densify(points: &[P3]) -> Vec<P3> {
+    let mut out = vec![points[0]];
+    for w in points.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+        if len < 1e-6 {
+            continue;
+        }
+        let n = (len / R::STEP_M).ceil().max(1.0) as usize;
+        for k in 1..=n {
+            let f = k as f64 / n as f64;
+            out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]);
+        }
+    }
+    out
+}
+
+fn len3(a: P3, b: P3) -> f64 {
+    ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt()
+}
+
+fn profile(points: &[P3], t0: f64) -> Vec<(P3, f64)> {
+    let p = densify(points);
+    let n = p.len();
+    if n < 2 {
+        return vec![(p[0], t0)];
+    }
+    let ds: Vec<f64> = p.windows(2).map(|w| len3(w[0], w[1])).collect();
+    let mut lim = vec![R::SPEED; n];
+    for (i, d) in ds.iter().enumerate() {
+        let rise = (p[i + 1][2] - p[i][2]).abs() / d.max(EPS);
+        if rise > 1e-6 {
+            let cap = (R::CLIMB / rise).min(R::SPEED);
+            lim[i] = lim[i].min(cap);
+            lim[i + 1] = lim[i + 1].min(cap);
+        }
+    }
+    for i in 1..n - 1 {
+        let u = [p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]];
+        let v = [p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1], p[i + 1][2] - p[i][2]];
+        let (lu, lv) = (ds[i - 1].max(EPS), ds[i].max(EPS));
+        let cos = ((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (lu * lv)).clamp(-1.0, 1.0);
+        let turn = cos.acos();
+        if turn > 1e-4 {
+            let kappa = turn / ((lu + lv) / 2.0);
+            lim[i] = lim[i].min((R::TURN_ACCEL / kappa).sqrt());
+        }
+    }
+    let mut v = lim.clone();
+    v[0] = 0.0;
+    v[n - 1] = 0.0;
+    for i in 0..n - 1 {
+        v[i + 1] = v[i + 1].min((v[i] * v[i] + 2.0 * R::ACCEL * ds[i]).sqrt());
+    }
+    for i in (0..n - 1).rev() {
+        v[i] = v[i].min((v[i + 1] * v[i + 1] + 2.0 * R::ACCEL * ds[i]).sqrt());
+    }
+    let mut out = Vec::with_capacity(n);
+    let mut t = t0;
+    out.push((p[0], t));
+    for i in 0..n - 1 {
+        let mean = ((v[i] + v[i + 1]) / 2.0).max(0.02);
+        t += ds[i] / mean * 1000.0;
+        out.push((p[i + 1], t));
+    }
+    out
+}
+
+fn decimate(samples: &[(P3, f64)]) -> Vec<(P3, f64)> {
+    if samples.len() <= 2 {
+        return samples.to_vec();
+    }
+    let mut out = vec![samples[0]];
+    let mut k = 0;
+    let mut j = 2;
+    while j < samples.len() {
+        let (a, ta) = samples[k];
+        let (b, tb) = samples[j];
+        let fits = (k + 1..j).all(|m| {
+            let (q, tq) = samples[m];
+            let f = (tq - ta) / (tb - ta).max(EPS);
+            let at = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+            len3(at, q) <= R::KEEP_M
+        });
+        if !fits {
+            k = j - 1;
+            out.push(samples[k]);
+        }
+        j += 1;
+    }
+    out.push(samples[samples.len() - 1]);
+    out
+}
+
+struct Builder {
+    points: Vec<P3>,
+    times: Vec<f64>,
+    works: Vec<DroneWork>,
+    rests: Vec<usize>,
+}
+
+fn round_mm(v: f64) -> f64 {
+    (v * 1000.0).round() / 1000.0
+}
+
+impl Builder {
+    fn new(at: P3, t: i64) -> Builder {
+        Builder {
+            points: vec![at],
+            times: vec![t as f64],
+            works: Vec::new(),
+            rests: vec![0],
+        }
+    }
+
+    fn here(&self) -> P3 {
+        *self.points.last().unwrap_or(&[0.0; 3])
+    }
+
+    fn now(&self) -> f64 {
+        *self.times.last().unwrap_or(&0.0)
+    }
+
+    fn leg(&mut self, way: Vec<P3>) {
+        let mut way = way;
+        way.insert(0, self.here());
+        way.dedup_by(|a, b| len3(*a, *b) < 1e-6);
+        if way.len() < 2 {
+            return;
+        }
+        let samples = decimate(&profile(&way, self.now()));
+        for (p, t) in samples.into_iter().skip(1) {
+            self.points.push(p);
+            self.times.push(t);
+        }
+        self.rests.push(self.points.len() - 1);
+    }
+
+    fn hold(&mut self, ms: i64) {
+        let at = self.here();
+        let t = self.now() + ms as f64;
+        self.points.push(at);
+        self.times.push(t);
+        self.rests.push(self.points.len() - 1);
+    }
+
+    fn work(&mut self, kind: DroneWorkKind, aim: P3, ms: i64) {
+        let start = self.now().round() as i64;
+        self.hold(ms);
+        self.works.push(DroneWork {
+            kind,
+            start,
+            end: self.now().round() as i64,
+            aim: [round_mm(aim[0]), round_mm(aim[1]), round_mm(aim[2])],
+        });
+    }
+
+    fn cruise(&mut self, to: Point, z: f64) -> bool {
+        let from = xy(self.here());
+        if distance(from, to) < 1e-3 {
+            if (self.here()[2] - z).abs() > 1e-6 {
+                self.leg(vec![[to.x, to.y, z]]);
+            }
+            return true;
+        }
+        let Some(route) = house().grid.route(from, to) else { return false };
+        let route = fillet(&route);
+        let way: Vec<P3> = route.iter().skip(1).map(|p| [p.x, p.y, z]).collect();
+        let mut full = vec![self.here()];
+        full.extend(way);
+        let dense: Vec<P3> = densify(&full).into_iter().map(|p| [p[0], p[1], cap_at(xy(p), p[2])]).collect();
+        self.leg(dense.into_iter().skip(1).collect());
+        true
+    }
+
+    fn rise(&mut self, z: f64) {
+        let h = self.here();
+        let z = cap_at(xy(h), z);
+        if (h[2] - z).abs() > 1e-6 {
+            self.leg(vec![[h[0], h[1], z]]);
+        }
+    }
+
+    fn finish(self, mission: DroneMission, index: Option<usize>, room: &'static str, target: String, anchor: Option<Point>) -> Flight {
+        let mut times: Vec<i64> = Vec::with_capacity(self.times.len());
+        for t in &self.times {
+            let r = t.round() as i64;
+            let r = match times.last() {
+                Some(last) if r <= *last => last + 1,
+                _ => r,
+            };
+            times.push(r);
+        }
+        Flight {
+            mission,
+            index,
+            room,
+            target,
+            points: self.points.iter().map(|p| [round_mm(p[0]), round_mm(p[1]), round_mm(p[2])]).collect(),
+            times,
+            works: self.works,
+            rests: self.rests,
+            anchor,
+            cut: false,
+        }
+    }
+}
+
+pub fn plan(drone: usize, mission: &Mission, index: Option<usize>, start: i64, anchor: Option<Point>) -> Option<Flight> {
+    let dock = *docks().get(drone)?;
+    let lane = R::LANES_Z[drone];
+    let mut b = Builder::new(dock, start);
+    b.rise(lane);
+    let mut first = true;
+    for s in &mission.stops {
+        if first {
+            if !b.cruise(s.at, lane) {
+                return None;
+            }
+            first = false;
+        } else if !b.cruise(s.at, b.here()[2]) {
+            return None;
+        }
+        b.rise(s.z);
+        b.hold(R::SETTLE_MS);
+        b.work(s.work, s.aim, s.ms);
+    }
+    home(&mut b, drone)?;
+    Some(b.finish(mission.kind, index, mission.room, mission.target.clone(), anchor))
+}
+
+fn home(b: &mut Builder, drone: usize) -> Option<()> {
+    let dock = *docks().get(drone)?;
+    let lane = R::LANES_Z[drone];
+    b.rise(lane);
+    if !b.cruise(xy(dock), lane) {
+        return None;
+    }
+    b.leg(vec![dock]);
+    Some(())
+}
+
+pub fn separated(a: P3, b: P3) -> bool {
+    let h = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt();
+    h >= R::SEP_H_M || (a[2] - b[2]).abs() >= R::SEP_V_M
+}
+
+fn greet_spot(engram: Point) -> Option<(Point, P3)> {
+    let front = -std::f64::consts::FRAC_PI_4;
+    let mut turns: Vec<f64> = (0..8).map(|k| front + k as f64 * std::f64::consts::FRAC_PI_4).collect();
+    turns.sort_by(|a, b| {
+        let da = (a - front).sin().atan2((a - front).cos()).abs();
+        let db = (b - front).sin().atan2((b - front).cos()).abs();
+        da.total_cmp(&db)
+    });
+    turns.into_iter().find_map(|h| {
+        let at = Point {
+            x: engram.x + h.cos() * R::GREET_NEAR_M,
+            y: engram.y + h.sin() * R::GREET_NEAR_M,
+        };
+        (house().grid.is_free(at) && clearance(at) >= R::SPOT_CLEAR_M && house().grid.segment_clear(engram, at)).then_some((at, [engram.x, engram.y, 1.6]))
+    })
+}
+
+pub fn greeting(engram: Point) -> Option<Mission> {
+    let (at, aim) = greet_spot(engram)?;
+    Some(Mission {
+        kind: DroneMission::Greet,
+        room: room_of(engram),
+        target: AGENT.to_string(),
+        stops: vec![Stop {
+            at,
+            z: R::GREET_Z,
+            aim,
+            work: DroneWorkKind::Wave,
+            ms: R::WAVE_MS,
+        }],
+    })
+}
+
+pub fn warm() {
+    let _ = docks();
+    let _ = missions();
+    let _ = door_heads();
+}
+
+pub fn docked_view() -> DronesView {
+    DronesView {
+        drones: (0..docks().len())
+            .map(|dock| DroneView {
+                dock,
+                docked_at: 0,
+                flight: None,
+            })
+            .collect(),
+    }
+}
+
+pub fn docked_seen() -> Vec<DroneSeen> {
+    docks()
+        .iter()
+        .enumerate()
+        .map(|(dock, p)| DroneSeen {
+            dock,
+            at: xy(*p),
+            z: p[2],
+            mission: None,
+            room: room_of(xy(*p)),
+            target: String::new(),
+            doing: DroneDoing::Docked,
+        })
+        .collect()
+}
+
+pub fn doing_at(f: &Flight, t: i64) -> DroneDoing {
+    if t < f.start() || t >= f.end() {
+        return DroneDoing::Docked;
+    }
+    if let Some(w) = f.works.iter().find(|w| t >= w.start && t < w.end) {
+        return DroneDoing::Working(w.kind);
+    }
+    match f.works.last() {
+        Some(w) if t >= w.end => DroneDoing::Back,
+        None if f.cut => DroneDoing::Back,
+        _ => DroneDoing::Out,
+    }
+}
+
+impl Stage {
+    pub(crate) fn drones_view(&self) -> DronesView {
+        DronesView {
+            drones: self
+                .life
+                .drones
+                .drones
+                .iter()
+                .enumerate()
+                .take(docks().len())
+                .map(|(dock, d)| DroneView {
+                    dock,
+                    docked_at: d.docked_at,
+                    flight: d.flight.as_ref().map(Flight::view),
+                })
+                .collect(),
+        }
+    }
+
+    pub(crate) fn drones_seen(&self, now: i64) -> Vec<DroneSeen> {
+        self.life
+            .drones
+            .drones
+            .iter()
+            .enumerate()
+            .take(docks().len())
+            .map(|(dock, d)| {
+                let home = docks()[dock];
+                match d.flight.as_ref().filter(|f| now >= f.start() && now < f.end()) {
+                    Some(f) => {
+                        let p = f.at(now);
+                        DroneSeen {
+                            dock,
+                            at: xy(p),
+                            z: p[2],
+                            mission: Some(f.mission),
+                            room: f.room,
+                            target: f.target.clone(),
+                            doing: doing_at(f, now),
+                        }
+                    }
+                    None => DroneSeen {
+                        dock,
+                        at: xy(home),
+                        z: home[2],
+                        mission: None,
+                        room: room_of(xy(home)),
+                        target: String::new(),
+                        doing: DroneDoing::Docked,
+                    },
+                }
+            })
+            .collect()
+    }
+
+    fn drone_at(&self, k: usize, t: i64) -> P3 {
+        match &self.life.drones.drones[k].flight {
+            Some(f) if t >= f.start() && t <= f.end() => f.at(t),
+            _ => docks()[k],
+        }
+    }
+
+    fn drone_clear(&self, k: usize, f: &Flight) -> bool {
+        let mut t = f.start();
+        while t <= f.end() {
+            let p = f.at(t);
+            for j in 0..docks().len() {
+                if j != k && !separated(p, self.drone_at(j, t)) {
+                    return false;
+                }
+            }
+            t += R::SEP_STEP_MS;
+        }
+        true
+    }
+
+    pub(crate) fn engram_idle(&self, now: i64) -> bool {
+        if !self.life.open || self.life.running.is_some() || !self.life.queue.is_empty() || self.life.board.is_some() || self.life.partner.is_some() {
+            return false;
+        }
+        self.actors.get(AGENT).is_some_and(|a| {
+            a.job.is_none()
+                && a.steps.is_empty()
+                && a.approval.is_none()
+                && a.walk.as_ref().is_none_or(|w| now >= w.start + w.duration)
+                && a.playing
+                    .as_ref()
+                    .is_none_or(|p| [IDLE, STOPPED, THINK].contains(&p.id.as_str()) || (p.id == crate::life::CRYO_OUT && now >= p.first_end))
+        })
+    }
+
+    fn drones_night(&self, now: i64) -> bool {
+        let hour = ((now + self.life.offset_ms).rem_euclid(24 * 3_600_000) / 3_600_000) as u32;
+        self.life.drones.quiet || crate::calendar::part_of(hour, &crate::rules::calendar::CALENDAR) == DayPart::Night
+    }
+
+    fn drone_gap(&mut self, night: bool) -> i64 {
+        let [lo, hi] = if night { R::NIGHT_GAP_MS } else { R::DAY_GAP_MS };
+        lo + self.life.drones.rng.below((hi - lo) as usize + 1) as i64
+    }
+
+    fn engram_rest_room(&self) -> Option<&'static str> {
+        let act = self.life.running.as_ref()?;
+        R::SLEEPS.contains(&act.kind.name).then(|| act.copy.map(|c| room_of(point(c.stand)))).flatten()
+    }
+
+    fn mission_open(&self, m: &Mission, engram: Option<Point>) -> bool {
+        let rest = self.engram_rest_room();
+        m.stops
+            .iter()
+            .all(|s| rest.is_none_or(|r| room_of(s.at) != r) && engram.is_none_or(|e| distance(e, s.at) >= R::AWAY_M))
+    }
+
+    fn launch(&mut self, k: usize, now: i64, night: bool) -> Option<Flight> {
+        let engram = self.actors.get(AGENT).map(|a| a.position(now));
+        let taken: Vec<Option<usize>> = self.life.drones.drones.iter().filter_map(|d| d.flight.as_ref().map(|f| f.index)).collect();
+        let greeting_out = self
+            .life
+            .drones
+            .drones
+            .iter()
+            .any(|d| d.flight.as_ref().is_some_and(|f| f.mission == DroneMission::Greet));
+        let greet_due = !night
+            && self.life.drones.watched
+            && !greeting_out
+            && self.life.drones.last_greet.is_none_or(|g| now - g >= R::GREET_EVERY_MS)
+            && self.engram_idle(now);
+        let mut choices: Vec<(Mission, Option<usize>)> = Vec::new();
+        if greet_due && self.life.drones.rng.below(2) == 0 {
+            if let Some(m) = engram.and_then(greeting) {
+                choices.push((m, None));
+            }
+        }
+        let dock = xy(docks()[k]);
+        let mut order: Vec<usize> = (0..missions().len()).filter(|i| !taken.contains(&Some(*i))).collect();
+        order.sort_by(|a, b| {
+            let (ma, mb) = (&missions()[*a], &missions()[*b]);
+            let age = |i: usize| self.life.drones.done_at.get(i).copied().unwrap_or(i64::MIN);
+            age(*a)
+                .cmp(&age(*b))
+                .then(distance(dock, ma.stops[0].at).total_cmp(&distance(dock, mb.stops[0].at)))
+        });
+        for i in order {
+            let m = &missions()[i];
+            if self.mission_open(m, engram) {
+                choices.push((m.clone(), Some(i)));
+            }
+        }
+        for (m, index) in choices.into_iter().take(R::CHOICES) {
+            let anchor = (m.kind == DroneMission::Greet).then_some(engram).flatten();
+            let Some(f) = plan(k, &m, index, now, anchor) else { continue };
+            for d in 0..=R::DELAYS {
+                let later = f.delayed(d as i64 * R::DELAY_MS);
+                if self.drone_clear(k, &later) {
+                    return Some(later);
+                }
+            }
+        }
+        None
+    }
+
+    fn drone_cut(&mut self, k: usize, now: i64) -> bool {
+        let Some(f) = self.life.drones.drones[k].flight.clone() else { return false };
+        let Some(&rest) = f.rests.iter().find(|&&r| f.times[r] >= now) else {
+            return false;
+        };
+        let mut b = Builder {
+            points: f.points[..=rest].to_vec(),
+            times: f.times[..=rest].iter().map(|t| *t as f64).collect(),
+            works: f.works.iter().filter(|w| w.end <= f.times[rest]).cloned().collect(),
+            rests: f.rests.iter().copied().filter(|r| *r <= rest).collect(),
+        };
+        if home(&mut b, k).is_none() {
+            return false;
+        }
+        let mut cut = b.finish(f.mission, f.index, f.room, f.target.clone(), f.anchor);
+        cut.cut = true;
+        if !self.drone_clear(k, &cut) {
+            return false;
+        }
+        self.life.drones.drones[k].flight = Some(cut);
+        true
+    }
+
+    pub(crate) fn drones_tick(&mut self, now: i64, watched: bool, out: &mut Out) {
+        if !self.life.loaded {
+            return;
+        }
+        if !self.life.drones.seeded {
+            let world = self.life.world;
+            let fleet = &mut self.life.drones;
+            fleet.rng = Seeded::new(SEED, world);
+            fleet.done_at = vec![i64::MIN; missions().len()];
+            for (k, d) in fleet.drones.iter_mut().enumerate() {
+                let [lo, hi] = R::FIRST_MS;
+                let span = (hi - lo) / R::COUNT as i64;
+                d.next_at = now + lo + k as i64 * span + fleet.rng.below(span as usize) as i64;
+                d.docked_at = now - R::CHARGE_MS;
+                d.flight = None;
+            }
+            fleet.seeded = true;
+        }
+        self.life.drones.watched = watched;
+        if !self.life.open || self.life.frozen > 0 {
+            return;
+        }
+        let night = self.drones_night(now);
+        let mut changed = false;
+        for k in 0..docks().len() {
+            let ended = self.life.drones.drones[k].flight.as_ref().is_some_and(|f| now >= f.end());
+            if ended {
+                let end = self.life.drones.drones[k].flight.as_ref().map(Flight::end).unwrap_or(now);
+                let gap = self.drone_gap(night);
+                let d = &mut self.life.drones.drones[k];
+                d.flight = None;
+                d.docked_at = end;
+                d.next_at = end + R::CHARGE_MS.max(gap);
+                changed = true;
+            }
+        }
+        let engram = self.actors.get(AGENT).map(|a| a.position(now));
+        let idle = self.engram_idle(now);
+        for k in 0..docks().len() {
+            let watch = self.life.drones.drones[k]
+                .flight
+                .as_ref()
+                .filter(|f| f.mission == DroneMission::Greet && !f.cut)
+                .map(|f| f.anchor);
+            if let Some(anchor) = watch {
+                let left = match (anchor, engram) {
+                    (Some(a), Some(e)) => distance(a, e) > R::GREET_LEFT_M,
+                    _ => true,
+                };
+                if (!idle || left) && self.drone_cut(k, now) {
+                    changed = true;
+                }
+            }
+        }
+        let mut order: Vec<usize> = (0..docks().len()).collect();
+        order.sort_by_key(|k| self.life.drones.drones[*k].next_at);
+        for k in order {
+            let d = &self.life.drones.drones[k];
+            if d.flight.is_some() || now < d.next_at {
+                continue;
+            }
+            if night && self.life.drones.out() >= R::NIGHT_OUT_MAX {
+                self.life.drones.drones[k].next_at = now + R::RETRY_MS;
+                continue;
+            }
+            match self.launch(k, now, night) {
+                Some(f) => {
+                    if let Some(i) = f.index {
+                        if let Some(at) = self.life.drones.done_at.get_mut(i) {
+                            *at = now;
+                        }
+                    }
+                    if f.mission == DroneMission::Greet {
+                        self.life.drones.last_greet = Some(now);
+                    }
+                    self.life.drones.drones[k].flight = Some(f);
+                    changed = true;
+                }
+                None => self.life.drones.drones[k].next_at = now + R::RETRY_MS,
+            }
+        }
+        if changed {
+            out.events.push(ServerEvent::Drones(self.drones_view()));
+        }
+    }
+
+    pub(crate) fn drones_close(&mut self, now: i64, out: &mut Out) {
+        let fleet = &mut self.life.drones;
+        let mut changed = false;
+        for d in fleet.drones.iter_mut() {
+            if let Some(f) = d.flight.take() {
+                d.docked_at = now.min(f.end());
+                changed = true;
+            }
+            d.next_at = d.next_at.max(now + R::FIRST_MS[0]);
+        }
+        if changed {
+            out.events.push(ServerEvent::Drones(self.drones_view()));
+        }
+    }
+}
+
+pub fn catalog() -> serde_json::Value {
+    serde_json::json!({
+        "count": R::COUNT,
+        "docks": docks(),
+        "ceiling": R::CEILING_M,
+        "dock_z": R::DOCK_Z,
+        "dock_plate": R::DOCK_PLATE_M,
+        "dock_drop": R::DOCK_DROP_M,
+        "lanes": R::LANES_Z,
+        "hover_z": R::HOVER_Z,
+        "greet_z": R::GREET_Z,
+        "min_z": R::MIN_Z,
+        "half_h": R::HALF_H,
+        "radius": R::RADIUS_M,
+        "tilt_max": R::TILT_MAX,
+        "charge_ms": R::CHARGE_MS,
+        "door_heads": R::DOOR_HEADS.iter().map(|(room, head)| serde_json::json!({ "room": room, "head": head })).collect::<Vec<_>>(),
+    })
+}
+
+pub fn export(dir: &std::path::Path) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(&catalog()).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("drones.json"), format!("{text}\n")).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+#[path = "drones_tests.rs"]
+mod tests;

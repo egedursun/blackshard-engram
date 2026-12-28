@@ -111,7 +111,7 @@ Now and then the engram wakes by itself and looks for something to do: every 5 m
 
 ### Closing and cryo
 
-30 seconds after the last screen closes, the world closes: the engram walks into the cryo pod, the running activity stops, and its needs, the house chores, the greenhouse and its drunkenness freeze. A chore that was waiting comes back at the same stage, and a timed chore such as sweeping or the life support checks comes due later by exactly the time the world was closed. Every plant keeps the water it had, and a tipsy engram is still as tipsy when it steps out of the pod. The life support machines run on their own, so their gauges keep moving while the world is closed. If the computer sleeps or the clock stops for more than a minute, that time counts as closed too, so the engram never comes back starving or to a dirty house.
+30 seconds after the last screen closes, the world closes: the engram walks into the cryo pod, the running activity stops, and its needs, the house chores, the greenhouse, the maintenance drones' rounds and its drunkenness freeze. A chore that was waiting comes back at the same stage, and a timed chore such as sweeping or the life support checks comes due later by exactly the time the world was closed. Every plant keeps the water it had, and a tipsy engram is still as tipsy when it steps out of the pod. The life support machines run on their own, so their gauges keep moving while the world is closed. If the computer sleeps or the clock stops for more than a minute, that time counts as closed too, so the engram never comes back starving or to a dirty house.
 
 ### Seasons and the time of day
 
@@ -125,6 +125,17 @@ When BlackShard starts a helper, a robot leaves its bay in the robot room. Each 
 <p align="center">
   <img src="../screenshots/robots.jpg" alt="The robot bay with its ten bays and the lift, beside the command room" width="100%" />
 </p>
+
+### Maintenance drones
+
+Three small maintenance drones keep the house. Each lives in a dock hung from the corridor ceiling; the world places the three docks from the house layout so that the farthest corner of the house is as close as it can be to a dock, and each dock casts a soft light onto the corridor floor below it. A drone leaves its dock now and then for a round and flies above head height, through doors and never over furniture, then docks again to recharge, its dock glowing green while it charges. The drones keep apart from one another and slow down smoothly at every turn. A round is one of these:
+
+- **Misting the plants:** three of the twelve greenhouse beds in turn, or the plant wall and the pots in the living room. Misting only wets the leaves: it is not watering and never changes a plant's water or growth, so a drooping plant stays drooping until the engram waters it.
+- **Checking the aquarium or the telescope** in the bedroom with a short scan beam. Nothing changes; it is a look.
+- **A system inspection** at the life support console: the drone projects a hologram with three bars that show the station's real water, oxygen and battery readings, green when normal and amber when below normal. The readings and the maintenance jobs stay exactly as they are.
+- **Greeting the engram:** a short hover beside it and a wave. A drone greets only an idle engram that is standing with nothing to do, at most once every 25 minutes and never at night or in quiet hours; if the engram starts something while the drone is on its way, the greeting is called off and the drone flies home without waving.
+
+Rounds are about 6 to 14 minutes apart for each drone in the day. At night and in your quiet hours they are 40 to 80 minutes apart and only one drone flies at a time; a drone never flies into the room where the engram is sleeping or napping, and keeps away from where it stands. When the world closes every drone flies home, and the time until its next round freezes with the world. The engram knows its drones as facts: how many are docked and charging, and what each drone on a round is doing and where. A flying drone buzzes softly, louder as it comes closer and gone beyond about 14 metres; docking and undocking click, misting hisses, the hologram hums and the scan beeps once; waving is silent. The buzz follows the Robots slider.
 
 ## Chat
 
