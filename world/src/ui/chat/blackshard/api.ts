@@ -26,8 +26,54 @@ export interface DeckSlide {
   notes: string;
 }
 
+export interface ArchiveItem {
+  id: string;
+  kind: string;
+  title: string;
+  written: boolean;
+  missing: boolean;
+  thumb: string | null;
+  path: string | null;
+  sessionId: string | null;
+  speaker: string | null;
+  speakerName: string | null;
+  source: string;
+  language: string | null;
+  lines: number | null;
+  version: number | null;
+  updatedAt: number;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  prompt: string | null;
+  durationMs: number | null;
+  song: { style: string | null; bpm: number | null; keyscale: string | null } | null;
+  folder: boolean;
+  mime: string | null;
+  own: boolean;
+}
+
+export type ArchiveQuery = { side: "made"; category: "all"; query: string; sort: "updated"; speaker: null; unnamed: boolean; source: null; offset: number; limit: number };
+
+export type ArchivePage = { items: ArchiveItem[]; total: number; offset: number };
+
+export function fileUrl(path: string): string {
+  return path;
+}
+
+export function toBackendError(err: unknown): { message: string } {
+  return { message: err instanceof Error ? err.message : String(err) };
+}
+
+const quiet = async (): Promise<() => void> => () => undefined;
+
 export const api = {
   openExternal,
+  archiveList: async (q: ArchiveQuery): Promise<ArchivePage> => (await import("./archive")).archiveList(q),
+  onArtifactChanged: quiet,
+  onDrawingChanged: quiet,
+  onSongChanged: quiet,
+  onMadeFileChanged: quiet,
   deckParse: async (text: string): Promise<DeckSlide[]> => (await import("./office")).parseDeck(text),
   sheetEvaluate: async (text: string): Promise<SheetValue[][]> => (await import("./office")).sheetValues(text),
 };
