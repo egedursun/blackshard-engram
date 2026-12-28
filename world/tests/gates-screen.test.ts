@@ -285,7 +285,7 @@ function serverRoutes(): Route[] {
 describe("scope (spec 1, 3, 3.3, Ek A)", () => {
   const EDITING = /edit|regenerat|rewrite|redo|resend/i;
 
-  it("has no server route that edits a message or regenerates an answer; failed messages can only be retried", () => {
+  it("has no server route that edits a message; the retry route answers a failed message again or regenerates the newest finished answer, as BlackShard's Regenerate", () => {
     const routes = serverRoutes();
     expect(routes.length).toBeGreaterThan(15);
     expect(routes.filter((r) => EDITING.test(r.path))).toEqual([]);

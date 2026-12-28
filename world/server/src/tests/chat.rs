@@ -1186,8 +1186,30 @@ async fn a_502_shows_the_error_with_a_retry_that_answers_into_the_same_message()
     assert!(fixed["event"]["error"].is_null());
     let c = fixed["event"]["conversation_id"].as_i64().unwrap();
     assert_eq!(store::messages(&sc.w.app.db(), c).unwrap().len(), 2, "the retry answers into the same message");
+    sc.fake.turn(Turn {
+        answer: "yeniden yazdım".into(),
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
     let (status, _) = call(&sc.w, &sc.cookie, reqwest::Method::POST, &format!("/api/messages/{id}/retry"), None).await;
-    assert_eq!(status, 404, "a finished answer is not retried");
+    assert_eq!(status, 202, "the newest finished answer is written again, as BlackShard's regenerate does");
+    let again = later(&mut sc.s, from, "the regenerated answer", |v| {
+        settled(v) && v["event"]["message_id"] == id && v["event"]["text"] != "Merhaba"
+    })
+    .await;
+    assert_eq!(
+        (again["event"]["status"].clone(), again["event"]["text"].clone()),
+        (json!("done"), json!("yeniden yazdım"))
+    );
+    assert_eq!(
+        store::messages(&sc.w.app.db(), c).unwrap().len(),
+        2,
+        "regenerating answers into the same message"
+    );
+    let newer = ask(&mut sc, "başka bir şey", Some(c)).await;
+    assert_eq!(newer["event"]["status"], "done");
+    let (status, _) = call(&sc.w, &sc.cookie, reqwest::Method::POST, &format!("/api/messages/{id}/retry"), None).await;
+    assert_eq!(status, 404, "an answer that is no longer the newest is not written again");
 }
 
 #[tokio::test(flavor = "multi_thread")]

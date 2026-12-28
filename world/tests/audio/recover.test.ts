@@ -52,7 +52,7 @@ class WebKitContext extends FakeContext {
   }
 }
 
-function page() {
+function page(now?: () => number) {
   const win = new EventTarget();
   const devices = new EventTarget();
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" as DocumentVisibilityState, defaultView: win, focus: true, hasFocus: () => doc.focus });
@@ -64,7 +64,7 @@ function page() {
     addEventListener: win.addEventListener.bind(win),
     removeEventListener: win.removeEventListener.bind(win),
   };
-  const engine = new AudioEngine(host as unknown as AudioHost);
+  const engine = new AudioEngine(host as unknown as AudioHost, now);
   engine.useRooms(roomOf);
   const stop = engine.watch();
   engine.context();
@@ -267,6 +267,26 @@ describe("an interrupted audio context", () => {
 });
 
 describe("a context that cannot resume is rebuilt", () => {
+  it("times the stall on the clock it is given, so a wall clock that stands still or jumps never decides a rebuild", () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    let ms = 0;
+    const pass = (total: number) => {
+      for (let k = 0; k < total; k += 50) {
+        ms += 50;
+        vi.advanceTimersByTime(50);
+      }
+    };
+    const p = page(() => ms);
+    const made = FakeContext.made.length;
+    WebKitContext.stuck = true;
+    p.ctx().become("interrupted");
+    pass(RESUME.rebuildMs - RESUME.retryMs);
+    expect(FakeContext.made).toHaveLength(made);
+    pass(RESUME.retryMs * 3);
+    expect(FakeContext.made).toHaveLength(made + 1);
+  });
+
   function playing() {
     const p = page();
     const clock = new FakeClock();

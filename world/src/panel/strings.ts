@@ -42,6 +42,7 @@ export const STRINGS = {
   silent: { tr: "Sessiz kaldı", en: "Stayed silent" },
   silentNamed: { tr: "{name} sessiz kaldı", en: "{name} stayed silent" },
   retry: { tr: "Yeniden dene", en: "Try again" },
+  regenerate: { tr: "Yeniden üret", en: "Regenerate" },
   retryIn: { tr: "{n} sn sonra yeniden denenecek", en: "Trying again in {n} s" },
   approvalHint: { tr: "Onayı BlackShard'dan ya da telefonundan ver.", en: "Approve it in BlackShard or on your phone." },
   approvalAllow: { tr: "İzin ver", en: "Allow" },

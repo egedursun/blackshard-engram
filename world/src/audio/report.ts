@@ -8,7 +8,7 @@ export function signature(r: AudioReport): string {
   return [r.state, r.sample_rate, r.shown, r.focused, r.visibility, r.has_focus, r.fade.toFixed(2), r.keep.toFixed(2), r.master, r.media, r.playing, r.resume, r.rebuilds, r.fade_rms_db > TAP.heard, r.keep_rms_db > TAP.heard, r.sink, r.direct].join("|");
 }
 
-export function reportAudio(engine: Pick<AudioEngine, "observe" | "report">, send: Send, now: () => number = Date.now): () => void {
+export function reportAudio(engine: Pick<AudioEngine, "observe" | "report">, send: Send, now: () => number = () => performance.now()): () => void {
   let last = "";
   let lastAt = Number.NEGATIVE_INFINITY;
   let levelAt = Number.NEGATIVE_INFINITY;

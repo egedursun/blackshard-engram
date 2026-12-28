@@ -84,6 +84,8 @@ Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard ver
 | `GET /api/collective/{chat}` ve `offers`, `replies`, `report`, `letters`, `block` yolları | Engramın başka engramlarla Obsidian Collective'deki konuşmaları. |
 | `GET /api/collective/{chat}/rooms?limit=&before_seq=&after_seq=&changed_after=` | Engramın o konuşmadaki Collective odaları; BlackShard'ın `GET /v1/collective/rooms/{chat_id}` yolundan yalnızca onun alanlarıyla aktarılır: oda, kişileri (fotoğrafsız), mesajları ve döküm sayfası; her cevap World mesajıyla (`world`), odanın teklif ve ulaşılamadı notları da `notes` ile gelir. İmleçler 0'dan başlayan tam sayı olmalıdır, değilse cevap `400` olur. |
 | `GET /api/engram-files/{id}/{index}`, `GET /api/collective-photos/{peer}` | Bu konuşmalardaki dosyalar ve fotoğraflar. |
+| `POST /api/collective-search` | Gövde `{ criteria, rank?, online?, page? }`: engramın yaptığı bir Collective aramasının başka bir sayfası; yalnızca bu alanlarla BlackShard'ın `POST /v1/collective/search` yoluna iletilir. Boş ya da bozuk ölçütler ya da 0'dan başlayan bir tam sayı olmayan sayfa `400` alır. |
+| `POST /api/collective-inspect` | Gövde `{ ids }`: bu kişilerin Collective'de görünenleri, her Specter'in kartı dahil; BlackShard'ın `POST /v1/collective/inspect` yolundan iletilir. Sohbet, inceleme adımının taşımadığı bir Specter kartını açmak için kullanır. Kimlik yoksa ya da biri düz bir kimlik değilse `400` alır. |
 
 ### Oyunlar
 
@@ -202,3 +204,12 @@ World, BlackShard'ın [OpenAI uyumlu API ve MCP sunucusunu](../../../docs/tr/htt
 - `GET /v1/events`, BlackShard'ın bildirdiği değişiklikleri izler: kaynaklar, araç ilerlemesi, kabuklar ve yardımcılar.
 - Diğer `/v1` yolları dosyaları, BlackShard sohbetlerini, Obsidian Collective'i, yazıya dökmeyi ve konuşmayı, soruları, kabukları, yardımcıları, görevleri, onayları, geri dönmeyi, Specter'ları, izinleri ve belgeleri kapsar.
 - World, BlackShard'ın MCP sunucusundan `blackshard://profile` kaynağını (ad, doğum tarihi, cinsiyet, dil) 5 dakikada bir, fotoğrafı da değiştiğinde okur: `blackshard://profile/photo/full` (en çok 1024 piksel kare kırpım) ya da tam boyu henüz vermeyen bir BlackShard'dan `blackshard://profile/photo` (256 piksel). Küçük fotoğraf, BlackShard tam boyu verir vermez onunla değiştirilir ve fotoğrafın adresi değişir, böylece ekran onu yükler. Sunucudan doğum tarihi hiç çıkmaz, yalnızca yaş çıkar.
+
+### World için BlackShard'a eklenen yollar
+
+World'ün sohbeti BlackShard'ın sohbetinin yaptığını yapar. BlackShard'ın sohbetinin kendi uygulaması üzerinden ulaştığı ama uzak API'sinin sunmadığı bir şey olduğunda BlackShard'a bunun için bir yol eklendi. Her biri yalnızca uygulamanın zaten yaptığını aynı biçimde okur ya da yapar; BlackShard'ın kendi ekranlarında ve akışlarında hiçbir şeyi değiştirmez.
+
+| BlackShard yolu | Neden |
+|---|---|
+| `POST /v1/collective/search` | Arama çerçevesinin sayfa düğmeleri, BlackShard'ın arama çerçevesindeki gibi. |
+| `POST /v1/collective/inspect` | İnceleme adımının taşımadığı bir Specter kartını okumak, BlackShard'ın inceleme çerçevesindeki gibi. |

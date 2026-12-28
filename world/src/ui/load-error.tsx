@@ -32,7 +32,7 @@ export function LoadNotice({ title, detail, onRetry, onDismiss, className }: { t
         <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
         <span className="min-w-0 flex-1 font-medium text-foreground/90">{title}</span>
         {onRetry && (
-          <button type="button" onClick={onRetry} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={onRetry} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
             <RotateCcw className="size-3" aria-hidden="true" />
             {t.common.retry}
           </button>

@@ -5,10 +5,12 @@ import { micRest, micTip } from "../../../items/karaoke/models";
 import { forwardOf, rightOf, type Point } from "../../../layout";
 import { bodyRot, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
 import { toRoot, type Frame, type Held } from "../../frame";
+import { phaseMap, type Track } from "../../gait";
 import { ANKLE } from "../../ik";
+import { angleLerp } from "../../path";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { bump, clamp01, easedWalk, pathOf, standing, type Seat } from "../kit";
+import { bump, clamp01, easedSpeed, footPlants, pathOf, pathTrack, standing, stepBetween, walkTrack, type Seat } from "../kit";
 import { reachTo, lookTo } from "../private/util";
 import { sitDown, standUp } from "../salon/common";
 import { copiesOf } from "../../spots";
@@ -23,8 +25,13 @@ export const SING = {
   down: 0.5,
   walk: 1.75,
   turn: 0.5,
+  fade: 0.8,
+  lower: 0.5,
+  about: 0.8,
   tap: [4.85, 6.0] as [number, number],
   grab: [6.0, 7.5] as [number, number],
+  take: [0.35, 0.45] as [number, number],
+  set: [0.75, 0.85] as [number, number],
   bow: 1.6,
   put: 1.4,
   back: 1.8,
@@ -47,6 +54,21 @@ export const MIC_GRIP: Grip = { tip: micTip(), axis: [0, 1, 0], up: [0, 0, -1], 
 export const MIC_AIM: Aim = { point: "mouth", axis: [0, 0.55, -0.83], up: [0, 0.83, 0.55], shift: [0, -0.012, 0.055] };
 
 type Plant = { x: number; y: number; h: number };
+
+function turnWalk(points: Point[], q: number, seconds: number, t: number, from: Frame, end?: number): Frame {
+  const path = pathOf(points);
+  const base = pathTrack(path, end, from.heading, footPlants(from));
+  const track: Track = { ...base, at: (d) => {
+    const a = base.at(d);
+    return { ...a, heading: angleLerp(from.heading, a.heading, smooth(clamp01(d / SING.turn))) };
+  } };
+  return walkTrack(track, path.length * smooth(clamp01(q)), t, phaseMap(path.length, 0, easedSpeed(path.length, seconds)));
+}
+
+function plantsOf(f: Frame, h: number): Feet | null {
+  const p = footPlants(f);
+  return p.L && p.R ? { L: { x: p.L.x, y: p.L.y, h }, R: { x: p.R.x, y: p.R.y, h } } : null;
+}
 type Feet = { L: Plant; R: Plant };
 type Step = { side: "L" | "R"; to: Plant };
 
@@ -77,9 +99,9 @@ function upSteps(s: Spot, heading: number): Step[] {
   return steps;
 }
 
-function downSteps(s: Spot, heading: number): { start: Feet; steps: Step[] } {
+function downSteps(s: Spot, heading: number, from: Feet | null = null): { start: Feet; steps: Step[] } {
   const top = planAt(s, 0, SING.path[0][1], STAGE.h);
-  const start: Feet = { L: side(top, heading, "L", STAGE.h), R: side(top, heading, "R", STAGE.h) };
+  const start: Feet = from ?? { L: side(top, heading, "L", STAGE.h), R: side(top, heading, "R", STAGE.h) };
   const plants = [...STAGE.treads].reverse().map((t) => planAt(s, 0, (t.z[0] + t.z[1]) / 2, t.h));
   plants.push({ ...s.stand, h: 0 });
   const steps: Step[] = plants.map((p, i) => {
@@ -201,15 +223,21 @@ function singing(s: Spot, t: number): Frame {
   nudge(f.body, "head", -0.04 + S.head * 0.4 * beat, S.head * Math.sin(k * Math.PI * 2 * 2 + 0.6), 0);
   f.body.hips = [S.hips * Math.sin(k * Math.PI * 2 * 2), 0.004 * beat, 0];
   holdMic(f, mouthHold(f), 1);
-  const g = SING.gesture;
-  const lift = Math.max(...g.at.map((a) => bump(t % SING.loop, a - 0.5, a + 0.6, 0.3)));
-  const fw = forwardOf(f.heading);
-  const r = rightOf(f.heading);
-  const y = (f.rootY ?? 0) + 1.05 + g.up * lift;
-  const out = 0.32 + 0.18 * lift;
-  reachTo(f, "L", [f.x + fw.x * out - r.x * (0.28 + 0.12 * lift), y, f.y + fw.y * out - r.y * (0.28 + 0.12 * lift)], 0.9 * lift, { elbow: SING.elbowL });
+  gesture(f, liftAt(t), 1);
   lookTo(f, audience(s), 0.55);
   return f;
+}
+
+function liftAt(t: number): number {
+  return Math.max(...SING.gesture.at.map((a) => bump(t % SING.loop, a - 0.5, a + 0.6, 0.3)));
+}
+
+function gesture(f: Frame, lift: number, w: number): void {
+  const fw = forwardOf(f.heading);
+  const r = rightOf(f.heading);
+  const y = (f.rootY ?? 0) + 1.05 + SING.gesture.up * lift;
+  const out = 0.32 + 0.18 * lift;
+  reachTo(f, "L", [f.x + fw.x * out - r.x * (0.28 + 0.12 * lift), y, f.y + fw.y * out - r.y * (0.28 + 0.12 * lift)], 0.9 * lift * w, { elbow: SING.elbowL });
 }
 
 function enterTimes(s: Spot): { climb: number; walkAt: number; at: number } {
@@ -218,11 +246,30 @@ function enterTimes(s: Spot): { climb: number; walkAt: number; at: number } {
   return { climb, walkAt, at: walkAt + SING.walk };
 }
 
+function climbed(s: Spot, t: number): Frame {
+  return walkFeet(groundFeet(s, s.look), upSteps(s, s.look), s.look, t, 1);
+}
+
+function walkUp(s: Spot, t: number): Frame {
+  const T = enterTimes(s);
+  return lifted(turnWalk(stagePath(s, false), (t - T.walkAt) / SING.walk, SING.walk, t, climbed(s, T.walkAt), s.poseLook), STAGE.h);
+}
+
+function micShown(t: number): number {
+  const q = (t - SING.grab[0]) / (SING.grab[1] - SING.grab[0]);
+  return smooth(clamp01((q - SING.take[0]) / (SING.take[1] - SING.take[0])));
+}
+
+function grabHold(s: Spot, f: Frame, t: number): Hold {
+  const q = (t - SING.grab[0]) / (SING.grab[1] - SING.grab[0]);
+  return mixHold(restHold(s), mouthHold(f), smooth(clamp01((q - SING.take[1]) / (1 - SING.take[1]))));
+}
+
 function enterFrame(s: Spot, t: number): Frame {
   const T = enterTimes(s);
   if (t < SING.settle) return standing(s.stand.x, s.stand.y, s.look, t);
   if (t < T.walkAt) return walkFeet(groundFeet(s, s.look), upSteps(s, s.look), s.look, t, (t - SING.settle) / T.climb);
-  if (t < T.at) return lifted(easedWalk(pathOf(stagePath(s, false)), (t - T.walkAt) / SING.walk, SING.walk, t, s.poseLook), STAGE.h);
+  if (t < T.at) return walkUp(s, t);
   const f = onStage(s, t);
   const rest = restHold(s);
   const [t0, t1] = SING.tap;
@@ -239,38 +286,41 @@ function enterFrame(s: Spot, t: number): Frame {
   }
   const [g0, g1] = SING.grab;
   const q = (t - g0) / (g1 - g0);
-  const reach = smooth(clamp01(q / 0.35));
-  const carry = smooth(clamp01((q - 0.4) / 0.6));
-  const h = q < 0.4 ? rest : mixHold(rest, mouthHold(f), carry);
-  holdMic(f, h, reach, 1);
-  if (q < 0.4) f.held = [];
+  const shown = micShown(t);
+  holdMic(f, grabHold(s, f, t), smooth(clamp01(q / SING.take[0])), shown);
+  if (shown <= 0) f.held = [];
   lookTo(f, q < 0.4 ? rest.grip : audience(s), 0.6);
   return f;
 }
 
-function micHeldFromEnter(t: number): number {
-  const q = (t - SING.grab[0]) / (SING.grab[1] - SING.grab[0]);
-  return q >= 0.4 ? 1 : 0;
+function stagePoints(s: Spot, upTo: number): Point[] {
+  const pts = stagePath(s, false);
+  const out: Point[] = [];
+  let run = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (i > 0) run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (run < upTo - 1e-6) out.push(pts[i]);
+  }
+  return out.reverse();
 }
 
-type From = { kind: "mic" | "stage" | "steps" | "ground"; at: Point; climbed: number };
+type From = { kind: "mic" | "stage" | "steps" | "ground"; at: Point; climbed: number; t: number };
 
 function fromState(s: Spot, info: Info): From {
   const st = info.cut ? info.stopped : null;
-  if (!st || st.phase !== "enter") return { kind: "mic", at: singerSpot(s), climbed: 0 };
+  if (!st || st.phase !== "enter") return { kind: "mic", at: singerSpot(s), climbed: 0, t: SING.enter };
   const T = enterTimes(s);
   const t = st.t;
-  if (t < SING.settle) return { kind: "ground", at: s.stand, climbed: 0 };
-  if (t < T.walkAt) return { kind: "steps", at: s.stand, climbed: Math.floor(((t - SING.settle) / T.climb) * upSteps(s, s.look).length) + 1 };
+  if (t < SING.settle) return { kind: "ground", at: s.stand, climbed: 0, t };
+  if (t < T.walkAt) return { kind: "steps", at: s.stand, climbed: Math.floor(((t - SING.settle) / T.climb) * upSteps(s, s.look).length) + 1, t };
   if (t < T.at) {
-    const path = pathOf(stagePath(s, false));
-    const f = easedWalk(path, (t - T.walkAt) / SING.walk, SING.walk, t, s.poseLook);
-    return { kind: "stage", at: { x: f.x, y: f.y }, climbed: 0 };
+    const f = walkUp(s, t);
+    return { kind: "stage", at: { x: f.x, y: f.y }, climbed: 0, t };
   }
-  return { kind: micHeldFromEnter(t) > 0 ? "mic" : "stage", at: singerSpot(s), climbed: 0 };
+  return { kind: micShown(t) > 0 ? "mic" : "stage", at: singerSpot(s), climbed: 0, t };
 }
 
-function descend(s: Spot, t: number, q: number, climbed: number): Frame {
+function descend(s: Spot, t: number, q: number, climbed: number, from: Feet | null = null): Frame {
   const north = s.poseLook;
   if (climbed > 0) {
     const up = upSteps(s, s.look).slice(0, climbed);
@@ -283,19 +333,20 @@ function descend(s: Spot, t: number, q: number, climbed: number): Frame {
     }
     return walkFeet(states[states.length - 1], steps, s.look, t, q);
   }
-  const d = downSteps(s, north);
+  const d = downSteps(s, north, from);
   return walkFeet(d.start, d.steps, north, t, q);
 }
 
 function exitFrame(s: Spot, t: number, info: Info): Frame {
   const from = fromState(s, info);
   const north = s.poseLook;
-  if (from.kind === "ground") return standing(s.stand.x, s.stand.y, s.look, t);
+  const about = (u: number) => stepBetween(standing(s.stand.x, s.stand.y, s.look, t), standing(s.stand.x, s.stand.y, north, t), u / SING.about);
+  if (from.kind === "ground") return about(t);
   let at = 0;
   if (from.kind === "steps") {
     const dt = from.climbed * SING.down;
     if (t < dt) return descend(s, t, t / dt, from.climbed);
-    return standing(s.stand.x, s.stand.y, s.look, t);
+    return about(t - dt);
   }
   if (from.kind === "mic") {
     if (!info.cut) {
@@ -315,23 +366,34 @@ function exitFrame(s: Spot, t: number, info: Info): Frame {
     if (t < at + SING.put) {
       const f = onStage(s, t);
       const q = (t - at) / SING.put;
-      const start = info.cut ? mouthHold(f) : chestHold(f);
-      const h = mixHold(start, restHold(s), smooth(clamp01(q / 0.75)));
-      holdMic(f, h, 1 - smooth(clamp01((q - 0.8) / 0.2)), 1);
-      if (q > 0.8) f.held = [];
+      const early = info.cut && info.stopped?.phase === "enter";
+      const start = early ? grabHold(s, f, from.t) : info.cut ? mouthHold(f) : chestHold(f);
+      const h = mixHold(start, restHold(s), smooth(clamp01(q / SING.set[0])));
+      const shown = (early ? micShown(from.t) : 1) * micSet(q);
+      holdMic(f, h, 1 - smooth(clamp01((q - 0.8) / 0.2)), shown);
+      if (shown <= 0) f.held = [];
+      if (info.cut && info.stopped?.phase === "loop") gesture(f, liftAt(info.stopped.t), 1 - smooth(clamp01((t - at) / SING.lower)));
       lookTo(f, restHold(s).grip, 0.5);
       return f;
     }
     at += SING.put;
   }
-  const path = from.kind === "stage" ? [from.at, ...stagePath(s, true).slice(1)] : stagePath(s, true);
-  const walk = Math.max(0.6, SING.back * (pathOf(path).length / Math.max(0.01, pathOf(stagePath(s, true)).length)));
-  if (t < at + walk) return lifted(easedWalk(pathOf(path), (t - at) / walk, walk, t, north), STAGE.h);
+  const full = pathOf(stagePath(s, true)).length;
+  const path = from.kind === "stage" ? [from.at, ...stagePoints(s, full * smooth(clamp01((from.t - enterTimes(s).walkAt) / SING.walk)))] : stagePath(s, true);
+  const walk = Math.max(0.6, SING.back * (pathOf(path).length / Math.max(0.01, full)));
+  const start = from.kind === "stage" ? walkUp(s, from.t) : onStage(s, at);
+  const back = (k: number, tt: number) => lifted(turnWalk(path, k, walk, tt, start, north), STAGE.h);
+  if (t < at + walk) return back((t - at) / walk, t);
   at += walk;
-  const down = downSteps(s, north);
+  const feet = plantsOf(back(1, at), STAGE.h);
+  const down = downSteps(s, north, feet);
   const dt = down.steps.length * SING.down;
-  if (t < at + dt) return descend(s, t, (t - at) / dt, 0);
+  if (t < at + dt) return descend(s, t, (t - at) / dt, 0, feet);
   return standing(s.stand.x, s.stand.y, north, t);
+}
+
+function micSet(q: number): number {
+  return 1 - smooth(clamp01((q - SING.set[0]) / (SING.set[1] - SING.set[0])));
 }
 
 function singFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
@@ -343,11 +405,11 @@ function singFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 
 export function singHeld(phase: Phase | "idle", t: number, cut: boolean, stopped: Info["stopped"]): number {
   if (phase === "loop") return 1;
-  if (phase === "enter") return t >= SING.grab[0] ? micHeldFromEnter(t) : 0;
+  if (phase === "enter") return micShown(t);
   if (phase !== "exit") return 0;
-  if (cut && stopped?.phase === "enter" && micHeldFromEnter(stopped.t) === 0) return 0;
+  const was = cut && stopped?.phase === "enter" ? micShown(stopped.t) : 1;
   const at = cut ? 0 : SING.bow;
-  return t < at + SING.put * 0.8 ? 1 : 0;
+  return was * micSet((t - at) / SING.put);
 }
 
 export const sing: MoveDef = {
@@ -373,6 +435,7 @@ export const LISTEN = {
   loop: 6.0,
   exit: 6.6,
   walk: 2.2,
+  turn: 0.6,
   sit: 2.4,
   clap: 2.4,
   rise: 2.0,
@@ -386,9 +449,11 @@ function boothSeat(s: Spot): Seat {
 
 function laneTo(s: Spot): Point[] {
   const fw = forwardOf(s.poseLook);
-  const pre = { x: s.pose.x + fw.x * LISTEN.front, y: s.pose.y + fw.y * LISTEN.front };
-  const mid = { x: s.stand.x + (pre.x - s.stand.x) * 0.25, y: pre.y };
-  return [s.stand, mid, pre];
+  return [s.stand, { x: s.pose.x + fw.x * LISTEN.front, y: s.pose.y + fw.y * LISTEN.front }];
+}
+
+function atStandOf(s: Spot, t: number): Frame {
+  return standing(s.stand.x, s.stand.y, s.look, t);
 }
 
 function seatedAt(s: Spot, t: number): Frame {
@@ -414,10 +479,9 @@ function listening(s: Spot, t: number): Frame {
 
 function listenEnter(s: Spot, t: number): Frame {
   const lane = laneTo(s);
-  if (t < LISTEN.walk) return easedWalk(pathOf(lane), t / LISTEN.walk, LISTEN.walk, t);
-  const pre = lane[lane.length - 1];
+  if (t < LISTEN.walk) return turnWalk(lane, t / LISTEN.walk, LISTEN.walk, t, atStandOf(s, 0));
   const k = clamp01((t - LISTEN.walk) / LISTEN.sit);
-  const from = standing(pre.x, pre.y, Math.atan2(pre.x - lane[1].x, pre.y - lane[1].y), t);
+  const from = turnWalk(lane, 1, LISTEN.walk, t, atStandOf(s, 0));
   const f = sitDown(from, boothSeat(s), k, t, LISTEN.front);
   if (k >= 1) lookTo(f, stageLook(s), 0.7 * smooth(clamp01((t - LISTEN.walk - LISTEN.sit) / 0.4)));
   return f;
@@ -450,10 +514,12 @@ function listenExit(s: Spot, t: number, info: Info): Frame {
   const st = info.cut ? info.stopped : null;
   if (st && st.phase === "enter" && st.t < LISTEN.walk) {
     const lane = laneTo(s);
-    const f = easedWalk(pathOf(lane), st.t / LISTEN.walk, LISTEN.walk, st.t);
+    const f = turnWalk(lane, st.t / LISTEN.walk, LISTEN.walk, st.t, atStandOf(s, 0));
     const back = [{ x: f.x, y: f.y }, s.stand];
-    const dt = Math.max(0.4, (pathOf(back).length / Math.max(0.1, pathOf(lane).length)) * LISTEN.walk);
-    return easedWalk(pathOf(back), t / dt, dt, t);
+    const face = (tt: number) => standing(f.x, f.y, Math.atan2(s.stand.x - f.x, s.stand.y - f.y), tt);
+    if (t < LISTEN.turn) return stepBetween(f, face(t), t / LISTEN.turn);
+    const dt = Math.max(0.4, (pathOf(back).length / Math.max(0.1, pathOf(lane).length)) * (LISTEN.walk - LISTEN.turn));
+    return homeAt(s, back, t - LISTEN.turn, dt, face(LISTEN.turn), t);
   }
   if (!info.cut) {
     if (t < LISTEN.clap) return clapping(s, t);
@@ -461,10 +527,15 @@ function listenExit(s: Spot, t: number, info: Info): Frame {
   }
   const lane = laneTo(s).reverse();
   const pre = lane[0];
-  if (t < at + LISTEN.rise) return standUp(standing(pre.x, pre.y, s.poseLook, t), boothSeat(s), (t - at) / LISTEN.rise, t, LISTEN.front);
+  const up = (tt: number) => standing(pre.x, pre.y, s.poseLook, tt);
+  if (t < at + LISTEN.rise) return standUp(up(t), boothSeat(s), (t - at) / LISTEN.rise, t, LISTEN.front);
   at += LISTEN.rise;
-  if (t < at + LISTEN.walk) return easedWalk(pathOf(lane), (t - at) / LISTEN.walk, LISTEN.walk, t);
-  return standing(s.stand.x, s.stand.y, s.look, t);
+  return homeAt(s, lane, t - at, LISTEN.walk - LISTEN.turn, up(at), t);
+}
+
+function homeAt(s: Spot, path: Point[], u: number, dt: number, from: Frame, t: number): Frame {
+  if (u < dt) return turnWalk(path, u / dt, dt, t, from);
+  return stepBetween(turnWalk(path, 1, dt, t, from), atStandOf(s, t), (u - dt) / LISTEN.turn);
 }
 
 function listenFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {

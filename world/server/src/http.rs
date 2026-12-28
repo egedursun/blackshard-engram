@@ -548,6 +548,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/collective/{chat}/rooms", get(crate::collective::rooms))
         .route("/api/engram-files/{id}/{index}", get(crate::collective::file))
         .route("/api/collective-photos/{peer}", get(crate::collective::photo))
+        .route("/api/collective-search", post(crate::collective::search))
+        .route("/api/collective-inspect", post(crate::collective::inspect))
         .route(
             "/api/artifacts/{id}",
             get(crate::made::artifact)

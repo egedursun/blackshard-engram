@@ -104,7 +104,15 @@ export type CollectiveApi = {
   report(chat: string, report: Report): Promise<{ reference: string; verified: number }>;
   block(chat: string, peer: string, blocked: boolean): Promise<void>;
   rooms(chat: string, query?: RoomQuery): Promise<RoomsPage>;
+  search(request: SearchQuery): Promise<unknown>;
+  inspect(ids: string[]): Promise<{ people: unknown[] }>;
 };
+
+export type SearchQuery = { criteria: string[]; rank: { text: string; weight: number }[]; online: boolean; page: number };
+
+export const SEARCH_ROUTE = "/api/collective-search";
+
+export const INSPECT_ROUTE = "/api/collective-inspect";
 
 export const COLLECTIVE_ROUTE = "/api/collective/";
 
@@ -126,13 +134,13 @@ export function engramFileUrl(message: number, index: number): string {
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export function httpCollective(fetcher: Fetch = (i, init) => fetch(i, init)): CollectiveApi {
-  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+  const call = async <T>(method: string, path: string, body?: unknown, route = COLLECTIVE_ROUTE): Promise<T> => {
     const init: RequestInit = { method, credentials: "same-origin" };
     if (body !== undefined) {
       init.body = JSON.stringify(body);
       init.headers = { "content-type": "application/json" };
     }
-    const r = await fetcher(COLLECTIVE_ROUTE + path, init);
+    const r = await fetcher(route + path, init);
     if (!r.ok) {
       let answer: { error?: Text; detail?: string | null } = {};
       try {
@@ -160,6 +168,8 @@ export function httpCollective(fetcher: Fetch = (i, init) => fetch(i, init)): Co
       const asked = new URLSearchParams(Object.entries(query).filter((e): e is [string, number] => typeof e[1] === "number").map(([k, v]) => [k, String(v)])).toString();
       return call<RoomsPage>("GET", `${chat(c)}/rooms${asked ? `?${asked}` : ""}`);
     },
+    search: (request) => call<unknown>("POST", "", request, SEARCH_ROUTE),
+    inspect: (ids) => call<{ people: unknown[] }>("POST", "", { ids }, INSPECT_ROUTE),
   };
 }
 

@@ -308,7 +308,10 @@ export class AudioEngine {
   private observers = new Set<(cause: AudioCause) => void>();
   private unwatch: (() => void) | null = null;
 
-  constructor(private readonly host: AudioHost | null) {
+  constructor(
+    private readonly host: AudioHost | null,
+    private readonly now: () => number = () => performance.now(),
+  ) {
     this.mixNow = readMix(host?.localStorage ?? null);
     this.musicNow = readMusic(host?.localStorage ?? null);
   }
@@ -530,7 +533,7 @@ export class AudioEngine {
     this.listenOut(ctx);
     const wanted = this.audible() || this.audibleFor("music");
     if (ctx?.state === "running" && wanted && this.shown) {
-      const now = Date.now();
+      const now = this.now();
       const at = ctx.currentTime;
       if (!this.heard) this.heard = { at, since: now, moved: false };
       else if (this.heard.at !== at) this.heard = { at, since: now, moved: true };
@@ -552,7 +555,7 @@ export class AudioEngine {
     } else if (ctx && ctx.state !== "closed" && (wanted || gesture)) {
       this.ask(ctx);
       if (this.ran && this.shown && wanted) {
-        const now = Date.now();
+        const now = this.now();
         this.stuck ??= now;
         if (now - this.stuck >= RESUME.rebuildMs) this.rebuild();
       }
