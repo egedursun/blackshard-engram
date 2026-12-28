@@ -40,6 +40,7 @@ mod rooms;
 mod screen;
 mod setup;
 mod slowloris;
+mod spa;
 mod stored;
 mod stream;
 

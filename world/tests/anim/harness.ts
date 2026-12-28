@@ -1,3 +1,4 @@
+import { minusBoxes, sunkenBoxes } from "../../src/scene/building";
 import * as THREE from "three";
 import { Actor, type ActorFrame } from "../../src/anim/actor";
 import { IN_PLACE } from "../../src/anim/ekb";
@@ -143,7 +144,7 @@ export function staticSolids(area: Box, skip: Set<string>): Solid[] {
   }
   for (const w of house.walls) if (near(w.box, area, NEAR)) out.push(boxSolid("wall", w.box, 0, w.height === "full" ? FULL_WALL : house.wall_cut_height));
   for (const o of house.obstacles) if (PARTITIONS[o.name] && near(o.box, area, NEAR)) out.push(boxSolid(`partition.${o.name}`, o.box, 0, FULL_WALL));
-  out.push(boxSolid("floor", [area[0] - NEAR, area[1] - NEAR, area[2] + NEAR, area[3] + NEAR], -0.5, -0.004));
+  for (const b of minusBoxes([area[0] - NEAR, area[1] - NEAR, area[2] + NEAR, area[3] + NEAR], sunkenBoxes())) out.push(boxSolid("floor", b, -0.5, -0.004));
   staticCache.set(key, out);
   return out;
 }

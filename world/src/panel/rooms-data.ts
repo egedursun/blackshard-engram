@@ -123,6 +123,12 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["dance", "dance_mark"],
   ["dance_practice", "ballet_barre"],
   ["karaoke", "karaoke_stage"],
+  ["swim", "swimming_pool"],
+  ["poolside", "pool_lounger"],
+  ["sauna", "sauna"],
+  ["steam_room", "steam_room"],
+  ["jacuzzi", "jacuzzi"],
+  ["massage", "massage_table"],
 ];
 
 export const CORRIDOR = "koridor";
