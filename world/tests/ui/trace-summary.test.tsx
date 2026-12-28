@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { describeStep, traceHeader } from "../../src/ui/chat/tool-describe";
 import { humanTool } from "../../src/presence/human";
 import { toolGroup } from "../../src/presence/phrases";
-import { msg, rig, settle, snapshot } from "./rig";
+import { msg, openTrace, rig, settle, snapshot, stepTitles } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "web_search", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
 
@@ -22,17 +22,18 @@ async function opened(records: Record<string, unknown>[], lang: "tr" | "en" = "t
   r.push(snapshot());
   await act(() => r.c.select(1));
   await settle();
+  openTrace();
   return r;
 }
 
 describe("step titles after a reload, when the list cut each result at 300 characters", () => {
   it("uses the server's summary for counts and the exit code", async () => {
-    const r = await opened([
+    await opened([
       record({ id: 1, name: "memory_search", input: '{"query":"fener"}', result: cut(memoryHits), shortened: true, summary: { count: 5, exit_code: null } }),
       record({ id: 2, name: "web_search", started_at: 2_000, input: '{"query":"fener"}', result: cut(webHits), shortened: true, summary: { count: 6, exit_code: null } }),
       record({ id: 3, name: "shell_run", started_at: 3_000, input: '{"command":"make test"}', result: cut(shellOut), shortened: true, summary: { count: null, exit_code: 2 } }),
     ]);
-    expect(r.$$("[data-step-title]").map((e) => e.textContent)).toEqual(["Sohbet hafızasında aradı · 5 sonuç", "İnternette aradı · 6 sonuç", "Komut çalıştırdı · make test · çıkış 2"]);
+    expect(stepTitles()).toEqual(["Sohbet hafızasında aradı · 5 sonuç", "İnternette aradı · 6 sonuç", "Komut çalıştırdı · make test · çıkış 2"]);
   });
 
   it("never prints a count it could not read when there is no summary", () => {
@@ -65,10 +66,10 @@ describe("World's own tools", () => {
 
   it("get their own titles in Turkish, not an outside service's", async () => {
     const r = await opened(own.map((s, i) => record({ id: i + 1, started_at: 1_000 + i, ...s })));
-    const titles = r.$$("[data-step-title]").map((e) => e.textContent);
+    const titles = stepTitles();
     expect(titles).toEqual(["Evrendeki sohbetlerine baktı", "Evrende bir şey yapmaya başladı · Uyku", "Kendiliğinden uyanma ayarını değiştirdi", "Evrende olanlara baktı"]);
     const head = r.$("[data-trace-title]")!.textContent!;
-    expect(head).toBe("Evrendeki hayatıyla ilgilendi · 4 adım");
+    expect(head).toBe("Evrendeki hayatıyla ilgilendi · 4 adım · 4 evren adımı");
     expect(head).not.toMatch(/servis|engram adımı|Engram world/i);
     expect(humanTool("engram_world__chat_history", "tr")).toBe("Sohbet geçmişi");
     expect(humanTool("engram_world__live", "tr")).toBe("Evrende yaşama");
@@ -80,9 +81,9 @@ describe("World's own tools", () => {
       own.map((s, i) => record({ id: i + 1, started_at: 1_000 + i, ...s })),
       "en",
     );
-    const titles = r.$$("[data-step-title]").map((e) => e.textContent);
+    const titles = stepTitles();
     expect(titles).toEqual(["Read its conversations in the world", "Started something in the world · Sleep", "Changed when it wakes on its own", "Read what happened in the world"]);
-    expect(r.$("[data-trace-title]")!.textContent).toBe("Looked after its life in the world · 4 steps");
+    expect(r.$("[data-trace-title]")!.textContent).toBe("Looked after its life in the world · 4 steps · 4 world steps");
     expect(humanTool("engram_world__activity", "en")).toBe("Activity record");
   });
 

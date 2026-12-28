@@ -7,7 +7,7 @@ import { FileCard, type MadeMeta } from "../../src/ui/chat/media";
 import { frameWidth } from "../../src/ui/chat/made-cards";
 import { LangContext } from "../../src/ui/i18n";
 import { seriousViolations } from "./axe";
-import { msg, rig, settle, snapshot } from "./rig";
+import { msg, openTrace, rig, settle, snapshot } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "agent_run", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
 
@@ -204,6 +204,7 @@ describe("artifacts, trace and files", () => {
 
   it("draws the timeline rule behind the trace's steps", async () => {
     const r = await withSteps([record({ id: 3, name: "web_search", input: JSON.stringify({ query: "fener" }), result: "{}" })]);
+    openTrace();
     expect(r.$("[data-trace-timeline]")!.className).toContain("before:w-px");
   });
 

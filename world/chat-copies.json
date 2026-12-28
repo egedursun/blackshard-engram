@@ -17,6 +17,18 @@
     "src/components/ui/tip.tsx": {
       "world": "world/src/ui/tip.tsx",
       "reason": "The same tooltip primitive, kept with World's UI primitives."
+    },
+    "src/lib/format.ts": {
+      "world": "world/src/ui/chat/blackshard/format.ts",
+      "reason": "The number and date formatting the copies use (formatInteger, formatMemoryDate), written as in BlackShard and following the panel's language."
+    },
+    "src/lib/use-tools.ts": {
+      "world": "world/src/ui/chat/blackshard/use-tools.ts",
+      "reason": "Only the ToolLabel type the trace copies name; World has no tool registry of its own."
+    },
+    "src/components/photo-image.tsx": {
+      "world": "world/src/ui/chat/blackshard/photo-image.tsx",
+      "reason": "World has no local photo library, so a photo a tool step found shows BlackShard's empty-photo placeholder."
     }
   },
   "copies": [
@@ -63,6 +75,26 @@
     {
       "world": "world/src/ui/chat/markdown-blocks.tsx",
       "blackshard": "src/components/chat/markdown.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/tool-results.ts",
+      "blackshard": "src/components/chat/trace/tool-results.ts"
+    },
+    {
+      "world": "world/src/ui/chat/trace/tool-describe.tsx",
+      "blackshard": "src/components/chat/trace/tool-describe.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/work-details.tsx",
+      "blackshard": "src/components/chat/trace/work-details.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/tool-card.tsx",
+      "blackshard": "src/components/chat/trace/tool-card.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/research-trace.tsx",
+      "blackshard": "src/components/chat/trace/research-trace.tsx"
     }
   ],
   "ports": [
@@ -266,10 +298,10 @@
         "src/components/chat/trace/research-trace.tsx",
         "src/components/chat/trace/tool-card.tsx"
       ],
-      "reason": "World builds the trace from its activity log and its socket.",
+      "reason": "Draws each BlackShard step with the copied ToolCard under BlackShard's header and timeline. World keeps its own row, with the same markup, only for what BlackShard's chat never has: World's own tools, steps that were denied, not approved or stopped, steps whose result the list shortened until their full text arrives, and the pictures World's hook carried. It loads shortened steps when the trace opens.",
       "pin": {
         "blackshard": "da38b8a686ed21e5",
-        "world": "a82a21b6495679ba"
+        "world": "b86b5a7d7bf33fc9"
       }
     },
     {
@@ -472,6 +504,18 @@
     {
       "world": "world/src/ui/chat/file-link.tsx",
       "reason": "Turns a link to a file World stored for a reply into its song, drawing or file card; BlackShard shows the same files as tool cards."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/format.ts",
+      "reason": "Stands in for BlackShard's @/lib/format in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/use-tools.ts",
+      "reason": "Stands in for BlackShard's @/lib/use-tools in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/photo-image.tsx",
+      "reason": "Stands in for BlackShard's PhotoImage in the copies (see modules)."
     }
   ]
 }
