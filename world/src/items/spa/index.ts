@@ -1,6 +1,6 @@
 import { OPEN_FRONT } from "../access-rules";
 import type { ModelSpec } from "../spec";
-import { bambooPlanter, mosaicPanel, oilTrolley, planterIsland, robeBench, sconce, showerColumn, sideTable, towelShelf, towelWarmer, waterWall } from "./decor";
+import { bambooPlanter, lantern, mosaicPanel, oilTrolley, planterIsland, robeBench, showerColumn, sideTable, towelShelf, towelWarmer, waterWall } from "./decor";
 import { chairModel, loungerModel, poolModel, saunaModel, steamModel, tableModel, tubModel } from "./models";
 
 export const ITEMS: Record<string, ModelSpec> = {
@@ -24,5 +24,5 @@ export const DECOR: Record<string, ModelSpec> = {
   "havlu isitici": { build: towelWarmer, front: "wall" },
   "bambu saksisi": { build: bambooPlanter, front: "none" },
   "mozaik panel": { build: mosaicPanel, front: "wall" },
-  "spa aplik": { build: sconce, front: "wall" },
+  "spa lambasi": { build: lantern, front: "none" },
 };

@@ -74,7 +74,10 @@ async fn swimming_sauna_jacuzzi_and_massage_asked_by_name_happen_in_the_spa_and_
         assert!(row.is_some(), "{kind} is logged as running");
         sc.w.app.life_stopped(sc.world);
         eventually("cut", || sc.w.activity(sc.world).iter().any(|a| a.name == kind && a.status == "cut")).await;
-        eventually("no robot stays", || sc.w.app.body.guard().get(&sc.world).is_some_and(|st| st.life.opponent.is_none())).await;
+        eventually("no robot stays", || {
+            sc.w.app.body.guard().get(&sc.world).is_some_and(|st| st.life.opponent.is_none())
+        })
+        .await;
     }
     sc.fake.job_end(&job, "done", "").await.unwrap();
 }

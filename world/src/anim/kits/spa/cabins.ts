@@ -108,7 +108,7 @@ export function cabinFrame(c: Cabin) {
 
 export function lap(f: Frame, side: "L" | "R", lift: number): Vec3 {
   const k = side === "L" ? 1 : -1;
-  return toWorld(f, [k * 0.14, lift + 0.15, 0.3]).map((v, i) => (i === 1 ? v + (f.rootY ?? 0) : v)) as Vec3;
+  return toWorld(f, [k * 0.15, lift + 0.07, 0.24]).map((v, i) => (i === 1 ? v + (f.rootY ?? 0) : v)) as Vec3;
 }
 
 function saunaPose(s: Spot, t: number, f: Frame): Frame {
@@ -179,7 +179,7 @@ function steamPose(s: Spot, t: number, f: Frame): Frame {
     const rest = lap(f, side, lift);
     const face = toWorld(f, [k * 0.07, lift + 0.72 - slide, 0.2]);
     face[1] += f.rootY ?? 0;
-    reachTo(f, side, [rest[0] + (face[0] - rest[0]) * wipe, rest[1] + (face[1] - rest[1]) * wipe, rest[2] + (face[2] - rest[2]) * wipe], 1, { elbow: [k * 1, -0.6, -0.2] });
+    reachTo(f, side, [rest[0] + (face[0] - rest[0]) * wipe, rest[1] + (face[1] - rest[1]) * wipe, rest[2] + (face[2] - rest[2]) * wipe], 1, { elbow: [k * (0.4 + 0.6 * wipe), -1, -0.2] });
   }
   const neck = keyed(t, [
     [B.neck[0], 0],

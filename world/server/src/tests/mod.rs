@@ -16,7 +16,6 @@ mod greenhouse;
 mod hobby;
 mod jobs;
 mod karaoke;
-mod spa;
 mod keepalive;
 mod kinds;
 mod limits;
@@ -41,6 +40,7 @@ mod rooms;
 mod screen;
 mod setup;
 mod slowloris;
+mod spa;
 mod stored;
 mod stream;
 

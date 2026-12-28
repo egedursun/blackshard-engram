@@ -22,8 +22,8 @@ function local(live: Live, wx: number, wz: number): { x: number; z: number } {
   return { x: dx * c - dz * s, z: dx * s + dz * c };
 }
 
-function puffMesh(n: number, color: string, name: string): THREE.InstancedMesh {
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+function puffMesh(n: number, color: string, name: string, haze = 0): THREE.InstancedMesh {
+  const mat = haze > 0 ? new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: haze, depthWrite: false, toneMapped: false }) : new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   mat.name = `spa.${name}`;
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n);
   mesh.name = `fx.${name}`;
@@ -36,6 +36,7 @@ function puffMesh(n: number, color: string, name: string): THREE.InstancedMesh {
   return mesh;
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
 const pos = new THREE.Vector3();
@@ -86,14 +87,14 @@ export function steamPuff(i: number, time: number, n: number): { x: number; y: n
   const x = ox - (0.4 + 2.2 * a) * smooth(u);
   const z = oz + (-0.4 + 1.5 * b) * smooth(u) * 0.8;
   const y = STEAM_FX.low + (STEAM_FX.top - STEAM_FX.low) * Math.pow(u, 0.8) * (0.55 + 0.45 * c);
-  const s = STEAM_FX.size * (1 + STEAM_FX.grow * u);
-  const k = STEAM.opacity * Math.sin(Math.PI * u);
+  const s = STEAM_FX.size * (1 + STEAM_FX.grow * u) * Math.sqrt(Math.sin(Math.PI * u));
+  const k = STEAM.opacity;
   return { x: Math.max(-1.4, Math.min(1.45, x)), y, z: Math.max(-1.05, Math.min(1.05, z)), s, k };
 }
 
 export function steamFx(live: Live, door: FxUpdate): FxUpdate {
   const n = STEAM.puffs;
-  const mesh = puffMesh(n, T.steam, "steam.puff");
+  const mesh = puffMesh(n, T.steam, "steam.puff", STEAM.opacity);
   live.overlay.add(mesh);
   const base = new THREE.Color(T.steam);
   let level = 0;
@@ -107,7 +108,7 @@ export function steamFx(live: Live, door: FxUpdate): FxUpdate {
     if (Math.abs(want - level) < 0.01) level = want;
     for (let i = 0; i < n; i++) {
       const p = steamPuff(i, s.time, n);
-      place(mesh, i, p.x, p.y, p.z, p.s, p.k * level, base, i * 0.7);
+      place(mesh, i, p.x, p.y, p.z, p.s * level, 1, base, i * 0.7);
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -124,7 +125,7 @@ export function loylyAt(t: number): number {
 export function ladleFx(live: Live, door: FxUpdate): FxUpdate {
   const rest = live.part("sauna.ladle.rest");
   const n = SAUNA_FX.puffs;
-  const mesh = puffMesh(n, T.steam, "sauna.puff");
+  const mesh = puffMesh(n, T.steam, "sauna.puff", SAUNA_FX.opacity);
   live.overlay.add(mesh);
   const base = new THREE.Color(T.steam);
   const sx = (SAUNA.stove.x[0] + SAUNA.stove.x[1]) / 2;
@@ -146,7 +147,7 @@ export function ladleFx(live: Live, door: FxUpdate): FxUpdate {
       }
       const a = hash(i + 3);
       const b = hash(i + 9);
-      place(mesh, i, sx + (a - 0.5) * 0.4 - u * 0.3, top + 0.05 + u * 0.9, sz + (b - 0.5) * 0.35 + u * 0.2, SAUNA_FX.size * (1 + 1.6 * u), SAUNA_FX.opacity * Math.sin(Math.PI * u), base, i);
+      place(mesh, i, sx + (a - 0.5) * 0.4 - u * 0.3, top + 0.05 + u * 0.9, sz + (b - 0.5) * 0.35 + u * 0.2, SAUNA_FX.size * (1 + 1.6 * u) * Math.sqrt(Math.sin(Math.PI * u)), 1, base, i);
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -200,10 +201,10 @@ export function poolFx(live: Live): FxUpdate {
     if (inWater && a) {
       if (Number.isNaN(next) || s.time < next - RIPPLE.life * 2) next = s.time;
       if (s.time >= next) {
-        const at = local(live, a.x, a.y);
+        const at = local(live, a.x + Math.sin(a.heading) * RIPPLE.ahead, a.y + Math.cos(a.heading) * RIPPLE.ahead);
         rings.push({ x: Math.max(-hx + 0.2, Math.min(hx - 0.2, at.x)), z: Math.max(-hz + 0.2, Math.min(hz - 0.2, at.z)), born: s.time });
         while (rings.length > n) rings.shift();
-        next = s.time + RIPPLE.life / 2;
+        next = s.time + RIPPLE.every;
       }
     }
     const y = POOL.water + 0.006;
@@ -211,7 +212,7 @@ export function poolFx(live: Live): FxUpdate {
       const ring = rings[r];
       const u = ring ? (s.time - ring.born) / RIPPLE.life : 2;
       const k = u >= 0 && u <= 1 ? RIPPLE.opacity * (1 - u) * smooth(Math.min(1, u * 6)) : 0;
-      const half = 0.18 + RIPPLE.grow * u;
+      const half = RIPPLE.start + RIPPLE.grow * u;
       for (let e = 0; e < 4; e++) {
         const i = r * 4 + e;
         if (!ring || k <= 0.002) {
@@ -219,11 +220,11 @@ export function poolFx(live: Live): FxUpdate {
           bars.setMatrixAt(i, m4);
           continue;
         }
-        const along = e < 2;
-        const sgn = e % 2 === 0 ? 1 : -1;
-        const x = ring.x + (along ? 0 : sgn * half);
-        const z = ring.z + (along ? sgn * half : 0);
-        m4.compose(pos.set(Math.max(-hx, Math.min(hx, x)), y, Math.max(-hz, Math.min(hz, z))), q.identity(), scl.set(along ? half * 2 : RIPPLE.band, 0.004, along ? RIPPLE.band : half * 2));
+        const a = (e * Math.PI) / 2;
+        const x = ring.x + Math.sin(a) * half;
+        const z = ring.z + Math.cos(a) * half;
+        q.setFromAxisAngle(UP, a);
+        m4.compose(pos.set(Math.max(-hx, Math.min(hx, x)), y, Math.max(-hz, Math.min(hz, z))), q, scl.set(half * 2 + RIPPLE.band, 0.004, RIPPLE.band));
         bars.setMatrixAt(i, m4);
         bars.setColorAt(i, tint.copy(base).multiplyScalar(k));
       }

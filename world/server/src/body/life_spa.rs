@@ -26,10 +26,16 @@ fn a_massage_takes_an_idle_robot_to_the_table_and_sends_it_home_after() {
     let playing = st.actors.get(&aid).and_then(|a| a.playing.as_ref()).map(|p| p.id.clone());
     assert_eq!(playing.as_deref(), Some(spa::ROBOT_MOVE));
     let alt = point(table.alt.as_ref().unwrap().stand);
-    assert!(crate::path::distance(st.actors[&aid].position(t), alt) < 1e-6, "the robot stands at the table's side");
+    assert!(
+        crate::path::distance(st.actors[&aid].position(t), alt) < 1e-6,
+        "the robot stands at the table's side"
+    );
     let seen = st.seen(t);
     assert_eq!(seen.doing, Doing::Life(spa::MASSAGE));
-    assert!(seen.robots.iter().any(|r| r.doing == RobotDoing::Playing(table.id.as_str())), "the robot is seen giving the massage");
+    assert!(
+        seen.robots.iter().any(|r| r.doing == RobotDoing::Playing(table.id.as_str())),
+        "the robot is seen giving the massage"
+    );
     let end = until(&mut st, t, 3_600_000, "massage", |st| st.life.running.is_none());
     assert!(st.life.opponent.is_none(), "the robot is released when the massage ends");
     assert!(st.actors.get(&aid).is_none_or(|a| a.back.is_some()), "the robot heads back to its bay");

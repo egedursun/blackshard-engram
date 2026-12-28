@@ -224,7 +224,7 @@ describe("house plan: a corridor between every two rooms", () => {
     expect(house.doors.filter((d) => d.room === "spa").map((d) => d.side)).toEqual(["üst"]);
     expect(house.items.filter((i) => i.room === "spa").map((i) => i.item).sort()).toEqual(["jacuzzi", "massage_chair", "massage_table", "pool_lounger", "pool_lounger", "pool_lounger", "sauna", "steam_room", "swimming_pool"]);
     const inside = house.obstacles.filter((o) => o.box[0] >= box[0] - EPS && o.box[2] <= box[2] + EPS && o.box[1] >= box[1] - EPS && o.box[3] <= box[3] + EPS).map((o) => o.name);
-    for (const name of ["havlu rafi", "tas su duvari", "tas saksi adasi", "dus kolonu", "sezlong sehpasi", "bornoz banki", "masaj arabasi", "havlu isitici", "bambu saksisi", "mozaik panel", "spa aplik"]) expect(inside, name).toContain(name);
+    for (const name of ["havlu rafi", "tas su duvari", "tas saksi adasi", "dus kolonu", "sezlong sehpasi", "bornoz banki", "masaj arabasi", "havlu isitici", "bambu saksisi", "mozaik panel", "spa lambasi"]) expect(inside, name).toContain(name);
     const door = house.doors.find((d) => d.room === "spa")!;
     const entry: Box = [door.a, r.y, door.b, r.y + DOOR_IN];
     expect(things.filter((t) => strict(t.box, entry)).map((t) => t.id)).toEqual([]);

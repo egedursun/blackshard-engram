@@ -190,11 +190,14 @@ export function mosaicPanel(s: Size): THREE.Group {
   return g;
 }
 
-export function sconce(s: Size): THREE.Group {
+export function lantern(s: Size): THREE.Group {
   const g = new THREE.Group();
+  const hw = s.w / 2;
   const hd = s.d / 2;
-  void s;
-  slab(g, -0.12, 1.62, -hd, 0.12, 2.02, hd - 0.02, P.brass(), "sconce.plate", true);
-  slab(g, -0.09, 1.66, hd - 0.02, 0.09, 1.98, hd, P.amber(), "glow.sconce.light");
+  slab(g, -hw, 0, -hd, hw, 0.05, hd, P.slate(), "lantern.base", true);
+  slab(g, -0.03, 0.05, -0.03, 0.03, 0.95, 0.03, P.brass(), "lantern.post");
+  slab(g, -hw + 0.04, 0.95, -hd + 0.04, hw - 0.04, 1.3, hd - 0.04, P.brass(), "lantern.frame", true);
+  slab(g, -hw + 0.06, 0.98, -hd + 0.035, hw - 0.06, 1.27, hd - 0.035, P.amber(), "glow.lantern.light");
+  slab(g, -hw + 0.02, 1.3, -hd + 0.02, hw - 0.02, 1.34, hd - 0.02, P.frame(), "lantern.cap");
   return g;
 }

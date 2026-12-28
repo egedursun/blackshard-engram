@@ -98,8 +98,8 @@ export const STEAM = {
   bench: { top: 0.46, back: { z: [-1.17, -0.67] as [number, number], x: [-1.52, 1.52] as [number, number] }, side: { x: [-1.52, -1.02] as [number, number], z: [-0.67, 0.55] as [number, number] } },
   outlet: { x: 1.18, z: -0.62 },
   seat: { x: -0.05, z: -0.9 },
-  puffs: 36,
-  opacity: 0.085,
+  puffs: 44,
+  opacity: 0.08,
   layers: 5,
 };
 
@@ -109,12 +109,12 @@ export const TABLE = { item: "massage_table", top: 0.74, pad: 0.08, leg: 0.07 };
 
 export const CHAIR = { item: "massage_chair", seat: 0.48, back: { tilt: 0.5, len: 0.72 }, rest: 0.2, foot: 0.35, pivot: -0.2, front: 0.3 };
 
-export const STEAM_FX = { rise: 0.45, life: 4.2, grow: 1.9, size: 0.26, top: 2.05, low: 0.35 };
+export const STEAM_FX = { rise: 0.45, life: 4.2, grow: 1.3, size: 0.28, top: 2.05, low: 0.35 };
 
-export const SAUNA_FX = { puffs: 10, life: 2.4, size: 0.18, opacity: 0.12 };
+export const SAUNA_FX = { puffs: 12, life: 2.6, size: 0.2, opacity: 0.16 };
 
 export const BUBBLES = { count: 64, size: 0.035, rise: 0.55, depth: 0.45, opacity: 0.55 };
 
-export const RIPPLE = { rings: 6, life: 1.8, grow: 1.1, opacity: 0.45, band: 0.035 };
+export const RIPPLE = { rings: 8, life: 1.4, grow: 0.42, opacity: 0.22, band: 0.02, every: 0.45, start: 0.1, ahead: 0.55 };
 
 export const WATER_FX = { tex: 256, scroll: [0.018, 0.011] as [number, number], scroll2: [-0.013, 0.016] as [number, number], scale: 0.9, opacity: 0.46, caustic: 0.55 };

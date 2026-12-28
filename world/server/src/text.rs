@@ -13,11 +13,11 @@ pub mod greenhouse;
 pub mod here;
 pub mod hobby;
 pub mod karaoke;
-pub mod spa;
 pub mod meals;
 pub mod minigames;
 pub mod pool;
 pub mod snacks;
+pub mod spa;
 pub mod station;
 pub mod tv;
 
@@ -817,7 +817,10 @@ pub const PHRASES: [Phrase; 101] = [
     ),
     phrase(
         "poolside",
-        ("spa merkezinde havuz kenarında şezlongda uzandım", "lay on a lounger by the pool in the spa center"),
+        (
+            "spa merkezinde havuz kenarında şezlongda uzandım",
+            "lay on a lounger by the pool in the spa center",
+        ),
         ("havuz kenarında uzanışım", "my rest by the pool"),
     ),
     phrase(

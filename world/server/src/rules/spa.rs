@@ -22,7 +22,14 @@ pub const ROBOT_MOVE: &str = "massage.robot";
 pub const CHAIR_MOVE: &str = "massage.chair";
 pub const ALONE: &str = "massage.alone";
 
-pub const SPANS_MIN: [(&str, u64, u64); 6] = [(SWIM, 8, 15), (POOLSIDE, 10, 20), (SAUNA, 8, 12), (STEAM, 8, 12), (JACUZZI, 10, 15), (MASSAGE, 10, 20)];
+pub const SPANS_MIN: [(&str, u64, u64); 6] = [
+    (SWIM, 8, 15),
+    (POOLSIDE, 10, 20),
+    (SAUNA, 8, 12),
+    (STEAM, 8, 12),
+    (JACUZZI, 10, 15),
+    (MASSAGE, 10, 20),
+];
 
 pub const fn base_min(kind: usize) -> u64 {
     (SPANS_MIN[kind].1 + SPANS_MIN[kind].2) / 2

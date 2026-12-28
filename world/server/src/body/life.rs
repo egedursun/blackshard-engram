@@ -1378,7 +1378,11 @@ impl Stage {
         self.life.seen = hold;
         let arrive = match self.opponent_out(&act, copy, now, hold, out) {
             Some(ready) => {
-                act.variant = Some(if act.kind.name == spa::MASSAGE { spa::ROBOT } else { crate::rules::games::DUEL });
+                act.variant = Some(if act.kind.name == spa::MASSAGE {
+                    spa::ROBOT
+                } else {
+                    crate::rules::games::DUEL
+                });
                 if let Some(g) = act.game.as_mut() {
                     g.robot = true;
                 }
