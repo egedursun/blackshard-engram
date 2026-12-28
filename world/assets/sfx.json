@@ -5030,6 +5030,29 @@
       "lufs": null,
       "peak": -3.2,
       "seam_db": null
+    },
+    {
+      "id": "drone-buzz",
+      "category": "robots",
+      "what": "Small maintenance drone hovering: rotor buzz (loop)",
+      "title": "Dji Mavic Mini 2 hover above ground UP-DOWN XY mic placement Zoom H5.wav",
+      "author": "Sadiquecat",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licence_name": "Creative Commons Zero 1.0 Universal",
+      "source": "https://freesound.org/people/Sadiquecat/sounds/683298/",
+      "origin": "https://cdn.freesound.org/previews/683/683298_5287430-hq.ogg",
+      "attribution": false,
+      "checked": "2026-12-28",
+      "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-28)",
+      "changes": "Took 9.00-13.25 s, crossfaded the last 0.25 s into the start for a seamless 4.00 s loop; mixed to mono; levelled toward -20 LUFS within a -3 dBFS peak (+12.3 dB); encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
+      "loop": true,
+      "seconds": 4.0,
+      "loop_seconds": 4.0,
+      "bytes": 25996,
+      "lufs": -20.0,
+      "peak": -6.8,
+      "seam_db": -5.94
     }
   ]
 }

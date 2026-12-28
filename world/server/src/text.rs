@@ -9,6 +9,7 @@ pub mod chores;
 pub mod cinema;
 pub mod cooking;
 pub mod darts;
+pub mod drones;
 pub mod games;
 pub mod greenhouse;
 pub mod here;

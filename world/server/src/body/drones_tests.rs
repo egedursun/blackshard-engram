@@ -1,0 +1,538 @@
+use std::sync::atomic::AtomicI64;
+use std::sync::Arc;
+
+use super::*;
+use crate::body::life::Tick;
+use crate::body::{Settings, Walk};
+use crate::life::LifeSettings;
+use crate::rules::RULES;
+use crate::text::Lang;
+
+const H: i64 = 3_600_000;
+const T0: i64 = 1_800_000_000_000 - 1_800_000_000_000 % (24 * H);
+
+fn calm() -> LifeSettings {
+    LifeSettings {
+        leisure: false,
+        forced_below: 0,
+        ..LifeSettings::defaults(&RULES)
+    }
+}
+
+struct Sim {
+    st: Stage,
+    now: i64,
+    offset_ms: i64,
+    launches: Vec<(usize, i64, DroneMission, bool)>,
+    flights: Vec<(usize, Flight)>,
+    events: usize,
+}
+
+impl Sim {
+    fn new(start: i64, offset_ms: i64) -> Sim {
+        let mut st = Stage::new(RULES, Settings::defaults(&RULES));
+        st.life_load(1, Arc::new(AtomicI64::new(0)), calm(), None, start);
+        let mut sim = Sim {
+            st,
+            now: start,
+            offset_ms,
+            launches: Vec::new(),
+            flights: Vec::new(),
+            events: 0,
+        };
+        sim.tick(start, true);
+        sim
+    }
+
+    fn tick(&mut self, now: i64, open: bool) {
+        self.now = now;
+        let before: Vec<Option<Flight>> = self.st.life.drones.drones.iter().map(|d| d.flight.clone()).collect();
+        let idle = self.st.engram_idle(now);
+        let mut out = Out::default();
+        self.st.life_tick(
+            &Tick {
+                now,
+                skew: 0,
+                open,
+                hold: open,
+                visible: open,
+                alive: true,
+                holder: None,
+                running_jobs: &[],
+                offset_ms: self.offset_ms,
+            },
+            &mut out,
+        );
+        self.events += out.events.iter().filter(|e| matches!(e, ServerEvent::Drones(_))).count();
+        for (k, d) in self.st.life.drones.drones.iter().enumerate() {
+            if let Some(f) = &d.flight {
+                if before[k].as_ref().is_none_or(|b| b.start() != f.start() || b.mission != f.mission) {
+                    self.launches.push((k, now, f.mission, idle));
+                }
+                if before[k].as_ref() != Some(f) {
+                    self.flights.push((k, f.clone()));
+                }
+            }
+        }
+    }
+
+    fn run(&mut self, to: i64, step: i64, open: bool) {
+        while self.now < to {
+            let next = (self.now + step).min(to);
+            self.tick(next, open);
+        }
+    }
+
+    fn place(&mut self, at: Point) {
+        if let Some(a) = self.st.actors.get_mut(AGENT) {
+            a.at = at;
+            a.walk = None;
+        }
+    }
+
+    fn busy(&mut self, until: i64) {
+        let now = self.now;
+        if let Some(a) = self.st.actors.get_mut(AGENT) {
+            let at = a.position(now);
+            a.walk = Some(Walk {
+                path: vec![at, at],
+                start: now,
+                duration: until - now,
+                hold: 0,
+                jump: false,
+                turn: 0,
+            });
+        }
+    }
+}
+
+fn check_flight(k: usize, f: &Flight) {
+    assert_eq!(f.points.len(), f.times.len());
+    assert!(f.times.windows(2).all(|w| w[0] < w[1]), "times rise");
+    assert_eq!(f.points[0], docks()[k], "a flight leaves its own dock");
+    assert_eq!(*f.points.last().unwrap(), docks()[k], "a flight ends in its own dock");
+    let lane_top = R::LANES_Z[R::COUNT - 1];
+    let mut t = f.start();
+    while t <= f.end() {
+        let p = f.at(t);
+        let here = xy(p);
+        let c = clearance(here);
+        assert!(c >= R::RADIUS_M, "drone {k} at {p:?} is {c:.3} m from a wall or a piece of furniture");
+        assert!(p[2] >= R::MIN_Z - 1e-6, "drone {k} at {p:?} flies below head height");
+        assert!(p[2] <= R::DOCK_Z + 1e-6, "drone {k} at {p:?} is above its dock");
+        if distance(here, xy(docks()[k])) > 0.05 {
+            assert!(p[2] <= lane_top + 1e-6, "drone {k} at {p:?} flies above its lanes away from its dock");
+            assert!(in_corridor(here) || room_of(here) != crate::text::here::CORRIDOR || clearance(here) >= R::RADIUS_M);
+        }
+        for h in door_heads() {
+            if to_segment(here, h.a, h.b) <= R::RADIUS_M + 0.05 {
+                assert!(
+                    p[2] + R::HALF_H <= h.head - R::HEAD_MARGIN_M + 1e-6,
+                    "drone {k} at {p:?} hits the head of a door at {}",
+                    h.head
+                );
+            }
+        }
+        t += 50;
+    }
+    for w in f.points.windows(2).zip(f.times.windows(2)) {
+        let ((a, b), (ta, tb)) = ((w.0[0], w.0[1]), (w.1[0], w.1[1]));
+        let v = len3(a, b) / ((tb - ta) as f64 / 1000.0);
+        assert!(v <= R::SPEED + 0.05, "drone {k} flies {v:.2} m/s between {a:?} and {b:?}");
+    }
+    let mut speeds: Vec<(f64, [f64; 3])> = Vec::new();
+    for w in f.points.windows(2).zip(f.times.windows(2)) {
+        let ((a, b), (ta, tb)) = ((w.0[0], w.0[1]), (w.1[0], w.1[1]));
+        let dt = (tb - ta) as f64 / 1000.0;
+        speeds.push((ta as f64 / 1000.0 + dt / 2.0, [(b[0] - a[0]) / dt, (b[1] - a[1]) / dt, (b[2] - a[2]) / dt]));
+    }
+    for w in speeds.windows(2) {
+        let dt = w[1].0 - w[0].0;
+        if dt < 0.05 {
+            continue;
+        }
+        let dv = len3(w[0].1, w[1].1);
+        assert!(dv / dt <= 2.0, "drone {k} jerks by {:.2} m/s² at {}", dv / dt, w[0].0);
+    }
+}
+
+#[test]
+fn the_three_docks_hang_over_corridors_and_are_spread_evenly_over_the_house() {
+    let d = docks();
+    assert_eq!(d.len(), R::COUNT);
+    let at: Vec<Point> = d.iter().map(|p| xy(*p)).collect();
+    for (k, p) in d.iter().enumerate() {
+        let here = xy(*p);
+        assert!(in_corridor(here), "dock {k} at {p:?} is not over a corridor");
+        assert_eq!(room_of(here), crate::text::here::CORRIDOR);
+        assert!(clearance(here) >= R::DOCK_CLEAR_M, "dock {k} is too close to a wall or furniture");
+        assert!(house().grid.is_free(here));
+        assert!(p[2] + R::HALF_H < R::CEILING_M && p[2] - R::HALF_H > R::CEILING_M - R::DOCK_DROP_M);
+    }
+    for i in 0..at.len() {
+        for j in i + 1..at.len() {
+            assert!(distance(at[i], at[j]) > 20.0, "docks {i} and {j} crowd together");
+        }
+    }
+    let samples = floor_samples(R::COVER_STEP_M);
+    let (worst, mean) = coverage(&at, &samples);
+    assert!(worst <= 33.0, "a corner of the house is {worst:.1} m from the nearest dock");
+    assert!(mean <= 16.0, "the house is on average {mean:.1} m from a dock");
+    let mut share = [0usize; R::COUNT];
+    for s in &samples {
+        let k = (0..at.len()).min_by(|a, b| distance(*s, at[*a]).total_cmp(&distance(*s, at[*b]))).unwrap();
+        share[k] += 1;
+    }
+    for (k, n) in share.iter().enumerate() {
+        let f = *n as f64 / samples.len() as f64;
+        assert!((0.25..=0.42).contains(&f), "dock {k} serves {:.0}% of the house", f * 100.0);
+    }
+    let cands = dock_candidates(R::DOCK_STEP_M);
+    for k in 0..at.len() {
+        for c in &cands {
+            let mut trial = at.clone();
+            trial[k] = *c;
+            let (w, _) = coverage(&trial, &samples);
+            assert!(
+                w >= worst - 0.75,
+                "moving dock {k} to {c:?} would bring the far corner {:.1} m closer",
+                worst - w
+            );
+        }
+    }
+}
+
+#[test]
+fn every_mission_flight_keeps_clear_of_walls_and_furniture_above_heads_and_under_door_heads() {
+    assert!(
+        missions()
+            .iter()
+            .filter(|m| m.kind == DroneMission::Mist && m.room == R::GREENHOUSE_ROOM)
+            .count()
+            >= 4
+    );
+    assert!(missions().iter().any(|m| m.kind == DroneMission::Mist && m.room == R::SALON_ROOM));
+    assert!(missions().iter().any(|m| m.kind == DroneMission::Check && m.target.starts_with(R::AQUARIUM)));
+    assert!(missions().iter().any(|m| m.kind == DroneMission::Check && m.target.starts_with(R::TELESCOPE)));
+    assert!(missions().iter().any(|m| m.kind == DroneMission::Inspect));
+    let beds: usize = missions().iter().filter(|m| m.room == R::GREENHOUSE_ROOM).map(|m| m.stops.len()).sum();
+    assert_eq!(beds, house().copies_of(R::GREENHOUSE_BED).count(), "every greenhouse bed is on a misting round");
+    for (i, m) in missions().iter().enumerate() {
+        for k in 0..R::COUNT {
+            let f = plan(k, m, Some(i), T0, None).unwrap_or_else(|| panic!("drone {k} finds no way to {}", m.target));
+            check_flight(k, &f);
+            assert_eq!(f.works.len(), m.stops.len());
+            for (w, s) in f.works.iter().zip(&m.stops) {
+                assert_eq!(w.kind, s.work);
+                assert_eq!(w.end - w.start, s.ms);
+                let p = f.at((w.start + w.end) / 2);
+                assert!(distance(xy(p), s.at) < 0.01 && (p[2] - s.z).abs() < 0.01, "the drone works where it hovers");
+            }
+        }
+    }
+    let mut spots: Vec<Point> = house().raw.items.iter().map(|i| point(i.stand)).filter(|p| house().grid.is_free(*p)).collect();
+    spots.retain(|p| room_of(*p) != crate::text::here::CORRIDOR || in_corridor(*p));
+    let mut greeted = 0;
+    for (n, e) in spots.iter().enumerate().step_by(3) {
+        let Some(m) = greeting(*e) else { continue };
+        let s = &m.stops[0];
+        assert!((distance(s.at, *e) - R::GREET_NEAR_M).abs() < 1e-6);
+        assert!(house().grid.segment_clear(*e, s.at), "the drone waves in sight of the engram");
+        let k = n % R::COUNT;
+        if let Some(f) = plan(k, &m, None, T0, Some(*e)) {
+            check_flight(k, &f);
+            greeted += 1;
+        }
+    }
+    assert!(greeted > 40, "{greeted}");
+}
+
+#[test]
+fn a_day_of_rounds_never_brings_two_drones_close_and_every_flight_stays_clear() {
+    let mut sim = Sim::new(T0 + 8 * H, 0);
+    let spots: Vec<Point> = ["sofa_1", "dining_table_1", "bookshelf_1", "kitchen_island_1", "washbasin_1"]
+        .iter()
+        .filter_map(|id| house().item(id).map(|i| point(i.stand)))
+        .collect();
+    for (n, at) in spots.iter().enumerate() {
+        sim.place(*at);
+        sim.run(T0 + 8 * H + (n as i64 + 1) * 3 * H, 1_000, true);
+    }
+    assert!(sim.launches.len() >= 40, "{} rounds in a day", sim.launches.len());
+    assert!(sim.events >= sim.launches.len());
+    for (k, f) in &sim.flights {
+        check_flight(*k, f);
+    }
+    let all: Vec<&(usize, Flight)> = sim.flights.iter().collect();
+    for (i, (k, a)) in all.iter().enumerate() {
+        for (j, b) in all.iter().skip(i + 1) {
+            if k == j || a.end() < b.start() || b.end() < a.start() {
+                continue;
+            }
+            let later_a = all.iter().any(|(kk, x)| kk == k && x.start() == a.start() && x.end() != a.end() && x.cut);
+            let later_b = all.iter().any(|(kk, x)| kk == j && x.start() == b.start() && x.end() != b.end() && x.cut);
+            if later_a || later_b {
+                continue;
+            }
+            let mut t = a.start().max(b.start());
+            while t <= a.end().min(b.end()) {
+                assert!(separated(a.at(t), b.at(t)), "drones {k} and {j} meet at {:?} and {:?}", a.at(t), b.at(t));
+                t += R::SEP_STEP_MS;
+            }
+        }
+    }
+    let kinds: std::collections::BTreeSet<String> = sim.launches.iter().map(|l| format!("{:?}", l.2)).collect();
+    assert_eq!(kinds.len(), 4, "{kinds:?}");
+}
+
+#[test]
+fn misting_only_moistens_leaves_and_never_changes_the_water_or_the_facts_of_the_plants() {
+    let mut sim = Sim::new(T0 + 9 * H, 0);
+    let old = sim.now - 60 * H;
+    for (n, p) in sim.st.life.garden.plants.iter_mut().enumerate() {
+        p.watered_at = if n % 2 == 0 { old } else { sim.now };
+    }
+    let garden = sim.st.life.garden.clone();
+    let facts = crate::greenhouse::seen_lines(&garden, sim.now, false);
+    sim.run(sim.now + 6 * H, 1_000, true);
+    let misting = sim
+        .flights
+        .iter()
+        .filter(|(_, f)| f.mission == DroneMission::Mist && f.room == R::GREENHOUSE_ROOM)
+        .count();
+    assert!(misting >= 2, "{misting} greenhouse rounds");
+    assert_eq!(sim.st.life.garden, garden, "misting changes no plant's water or stage");
+    let shifted = crate::greenhouse::seen_lines(&sim.st.life.garden, sim.now, false);
+    assert!(shifted.len() >= facts.len(), "the dry plants still droop after the rounds");
+    let (k, f) = sim.flights.iter().find(|(_, f)| f.mission == DroneMission::Mist).cloned().unwrap();
+    let w = f.works[0].clone();
+    sim.st.life.drones.drones[k].flight = Some(f);
+    let seen = sim.st.seen((w.start + w.end) / 2);
+    let lines = crate::here::lines(
+        &seen,
+        &crate::wardrobe::legacy(crate::protocol::Physique::Female),
+        &crate::calendar::calendar_at(w.start, None),
+        &RULES,
+    );
+    assert!(
+        lines
+            .en
+            .iter()
+            .any(|l| l.contains("this is not watering and does not change the plants' water")),
+        "{:?}",
+        lines.en
+    );
+    assert!(lines.tr.iter().any(|l| l.contains("bu sulama değildir")), "{:?}", lines.tr);
+}
+
+#[test]
+fn a_drone_greets_only_an_idle_engram_never_mid_activity_and_at_most_once_per_interval() {
+    let mut sim = Sim::new(T0 + 9 * H, 0);
+    let sofa = point(house().item("sofa_1").unwrap().stand);
+    sim.place(sofa);
+    sim.busy(sim.now + 2 * H);
+    sim.run(sim.now + 2 * H, 1_000, true);
+    assert!(!sim.launches.iter().any(|l| l.2 == DroneMission::Greet), "no greeting while the engram is busy");
+    sim.place(sofa);
+    sim.run(sim.now + 4 * H, 1_000, true);
+    let greets: Vec<i64> = sim.launches.iter().filter(|l| l.2 == DroneMission::Greet).map(|l| l.1).collect();
+    assert!(!greets.is_empty(), "an idle engram is greeted");
+    assert!(
+        sim.launches.iter().filter(|l| l.2 == DroneMission::Greet).all(|l| l.3),
+        "only an idle engram is greeted"
+    );
+    assert!(greets.windows(2).all(|w| w[1] - w[0] >= R::GREET_EVERY_MS), "{greets:?}");
+    assert!(greets.len() as i64 <= 4 * H / R::GREET_EVERY_MS + 1);
+    let mut cut = Sim::new(T0 + 10 * H, 0);
+    cut.place(sofa);
+    cut.st.life.drones.last_greet = None;
+    let mut launched = None;
+    while launched.is_none() && cut.now < T0 + 14 * H {
+        let t = cut.now + 1_000;
+        cut.tick(t, true);
+        launched = cut
+            .st
+            .life
+            .drones
+            .drones
+            .iter()
+            .position(|d| d.flight.as_ref().is_some_and(|f| f.mission == DroneMission::Greet));
+    }
+    let k = launched.expect("a greeting starts");
+    let wave = cut.st.life.drones.drones[k].flight.as_ref().unwrap().works[0].clone();
+    cut.busy(cut.now + H);
+    let t = cut.now + 1_000;
+    cut.tick(t, true);
+    let f = cut.st.life.drones.drones[k].flight.clone().unwrap();
+    assert!(f.cut, "the greeting is called off when the engram gets busy");
+    assert!(f.works.is_empty(), "no wave for a busy engram");
+    assert!(f.end() < wave.end + 120_000);
+    check_flight(k, &f);
+}
+
+#[test]
+fn nights_and_quiet_hours_are_sparse_with_one_drone_out_and_no_greeting() {
+    let mut sim = Sim::new(T0, 0);
+    sim.run(T0 + 24 * H, 2_000, true);
+    let night = |t: i64| {
+        let h = (t.rem_euclid(24 * H) / H) as u32;
+        crate::calendar::part_of(h, &crate::rules::calendar::CALENDAR) == DayPart::Night
+    };
+    let nights: Vec<&(usize, i64, DroneMission, bool)> = sim.launches.iter().filter(|l| night(l.1)).collect();
+    let days = sim.launches.len() - nights.len();
+    let night_hours = (0..24).filter(|h| night(T0 + h * H)).count() as f64;
+    let rate_night = nights.len() as f64 / night_hours;
+    let rate_day = days as f64 / (24.0 - night_hours);
+    assert!(rate_day >= 4.0 * rate_night.max(0.25), "day {rate_day:.1}/h, night {rate_night:.1}/h");
+    assert!(nights.iter().all(|l| l.2 != DroneMission::Greet));
+    for (k, f) in sim.flights.iter().filter(|(_, f)| night(f.start())) {
+        for (j, g) in sim.flights.iter().filter(|(j, g)| j != k && night(g.start())) {
+            let _ = j;
+            assert!(
+                g.end() <= f.start() || f.end() <= g.start() || g.start() == f.start(),
+                "two drones out at night"
+            );
+        }
+    }
+    let mut quiet = Sim::new(T0 + 10 * H, 0);
+    quiet.st.life.drones.quiet = true;
+    let mut out = Out::default();
+    quiet.st.drones_tick(quiet.now, true, &mut out);
+    let before = quiet.launches.len();
+    quiet.st.life.drones.quiet = true;
+    let mut t = quiet.now;
+    while t < T0 + 16 * H {
+        t += 2_000;
+        quiet.st.life.drones.quiet = true;
+        quiet.tick(t, true);
+        assert!(quiet.st.life.drones.out() <= R::NIGHT_OUT_MAX);
+    }
+    let rounds = quiet.launches.len() - before;
+    assert!(rounds as f64 <= rate_night.max(1.0) * 6.0 + 3.0, "{rounds} rounds in six quiet hours");
+}
+
+#[test]
+fn a_closed_world_freezes_the_drones_and_opening_moves_every_round_by_exactly_the_closed_span() {
+    let mut sim = Sim::new(T0 + 9 * H, 0);
+    sim.run(sim.now + 40 * 60_000, 1_000, true);
+    while sim.st.life.drones.out() == 0 {
+        let t = sim.now + 1_000;
+        sim.tick(t, true);
+    }
+    let closed_at = sim.now + 1_000;
+    let events = sim.events;
+    sim.tick(closed_at, false);
+    assert!(sim.events > events, "closing tells the screen that the drones are home");
+    assert_eq!(sim.st.life.drones.out(), 0, "closing sends every drone home");
+    let due: Vec<i64> = sim.st.life.drones.drones.iter().map(|d| d.next_at).collect();
+    assert!(due.iter().all(|t| *t >= closed_at + R::FIRST_MS[0]));
+    let launched = sim.launches.len();
+    let span = 6 * H;
+    sim.run(closed_at + span, 60_000, false);
+    assert_eq!(sim.launches.len(), launched, "no round while the world is closed");
+    let ahead: Vec<i64> = sim.st.life.drones.drones.iter().map(|d| d.next_at - sim.now).collect();
+    let before: Vec<i64> = due.iter().map(|t| t - closed_at).collect();
+    for (a, b) in ahead.iter().zip(&before) {
+        assert!(
+            (a - b).abs() <= RULES.life_write_ms + 60_000,
+            "closed time does not age the rounds: {a} ahead, {b} before closing"
+        );
+    }
+    let open_at = closed_at + span;
+    sim.tick(open_at, true);
+    let mut t = open_at;
+    while sim.st.life.frozen > 0 {
+        t += 1_000;
+        sim.tick(t, true);
+    }
+    let after: Vec<i64> = sim.st.life.drones.drones.iter().map(|d| d.next_at).collect();
+    let moved: Vec<i64> = after.iter().zip(&due).map(|(a, b)| a - b).collect();
+    for (k, m) in moved.iter().enumerate() {
+        if sim.st.life.drones.drones[k].flight.is_none() && after[k] > t {
+            assert_eq!(*m, open_at - closed_at, "drone {k} moved by {m} instead of the closed span");
+        }
+    }
+    let burst = sim.launches.len() - launched;
+    assert!(burst <= 1, "opening brings no burst of rounds: {burst}");
+}
+
+#[test]
+fn the_facts_tell_the_drones_in_both_languages_as_facts_with_no_advice() {
+    let docked = crate::body::here::asleep(T0);
+    let lines = crate::here::lines(
+        &docked,
+        &crate::wardrobe::legacy(crate::protocol::Physique::Male),
+        &crate::calendar::calendar_at(T0, None),
+        &RULES,
+    );
+    assert!(
+        lines
+            .tr
+            .iter()
+            .any(|l| l.starts_with("Evin bakım dronları: koridor tavanındaki yuvalarında 3 dron; şu an 3 dron yuvasında şarj oluyor, 0 dron görev turunda.")),
+        "{:?}",
+        lines.tr
+    );
+    assert!(lines.en.iter().any(|l| l.starts_with("The maintenance drones of the house: 3 drones")));
+    let mut sim = Sim::new(T0 + 9 * H, 0);
+    let mut seen_kinds = std::collections::BTreeSet::new();
+    let sofa = point(house().item("sofa_1").unwrap().stand);
+    sim.place(sofa);
+    sim.run(sim.now + 6 * H, 1_000, true);
+    for (k, f) in sim.flights.clone() {
+        sim.st.life.drones.drones[k].flight = Some(f.clone());
+        let mut t = f.start() + 1;
+        while t < f.end() {
+            let seen = sim.st.seen(t);
+            for lang in Lang::ALL {
+                let all = crate::here::lines_in(
+                    &seen,
+                    &crate::wardrobe::legacy(crate::protocol::Physique::Male),
+                    &crate::calendar::calendar_at(t, None),
+                    lang,
+                    &RULES,
+                );
+                let line = all
+                    .iter()
+                    .find(|l| l.starts_with(lang.pick(("Turdaki dronlar", "Drones on a round"))))
+                    .cloned()
+                    .expect("a drone on a round is told");
+                assert!(!line.contains('{') && !line.contains('}'), "{line}");
+                for bad in ["should", "must", "please", "you ", "gerek", "lütfen", "malısın", "melisin"] {
+                    assert!(!line.to_lowercase().contains(bad), "{line}");
+                }
+                seen_kinds.insert(line.split(": ").nth(2).unwrap_or("").chars().take(12).collect::<String>());
+            }
+            t += 3_000;
+        }
+        sim.st.life.drones.drones[k].flight = None;
+    }
+    assert!(seen_kinds.len() >= 8, "{seen_kinds:?}");
+}
+
+#[test]
+fn the_screen_reads_the_docks_and_heights_from_the_exported_file() {
+    let dir = tempfile::tempdir().unwrap();
+    export(dir.path()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.path().join("drones.json")).unwrap()).unwrap();
+    assert_eq!(v["count"], R::COUNT);
+    let d: Vec<P3> = serde_json::from_value(v["docks"].clone()).unwrap();
+    assert_eq!(d, docks());
+    assert_eq!(v["min_z"], R::MIN_Z);
+    assert_eq!(v["door_heads"][0]["room"], "sera");
+    assert_eq!(v["door_heads"][0]["head"], 2.25);
+}
+
+#[test]
+fn the_snapshot_and_events_carry_the_drones() {
+    let mut sim = Sim::new(T0 + 9 * H, 0);
+    sim.run(sim.now + 30 * 60_000, 1_000, true);
+    assert!(sim.events > 0);
+    let view = sim.st.drones_view();
+    assert_eq!(view.drones.len(), R::COUNT);
+    let mut stages = std::collections::HashMap::new();
+    stages.insert(1, sim.st);
+    let (_, _, _, _, drones) = crate::body::life_in(&stages, 1);
+    assert_eq!(drones, Some(view));
+    assert_eq!(docked_view().drones.iter().filter(|d| d.flight.is_none()).count(), R::COUNT);
+}

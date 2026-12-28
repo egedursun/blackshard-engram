@@ -339,6 +339,11 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         spot: Point { x: 0.0, y: 0.0 },
         item: None,
     });
+    st.life.drones.seeded = true;
+    st.life.drones.drones[0].next_at = T0;
+    st.life.drones.drones[0].docked_at = T0 - H;
+    st.life.drones.done_at = vec![T0 - 2 * H];
+    st.life.drones.last_greet = Some(T0 - 3 * H);
     let watered: Vec<i64> = st.life.garden.plants.iter().map(|p| p.watered_at).collect();
     st.life.frozen = H;
     let mut out = Out::default();
@@ -347,6 +352,10 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
     assert_eq!(st.life.drunk.since, T0 + H);
     assert_eq!(st.life.used, vec![("stay", T0 + H)]);
     assert_eq!(st.life.visits[0].at, T0 + H);
+    assert_eq!(st.life.drones.drones[0].next_at, T0 + H);
+    assert_eq!(st.life.drones.drones[0].docked_at, T0);
+    assert_eq!(st.life.drones.done_at, vec![T0 - H]);
+    assert_eq!(st.life.drones.last_greet, Some(T0 - 2 * H));
     assert!(out.life.iter().any(|w| matches!(w, LifeWrite::Needs { frozen, .. } if *frozen == H)));
     let Life {
         needs,
@@ -406,8 +415,9 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         partner,
         seen,
         ways,
+        drones,
     } = st.life;
-    let moved_by_the_closed_span = (needs, frozen, garden, drunk, used, visits);
+    let moved_by_the_closed_span = (needs, frozen, garden, drunk, used, visits, drones);
     let set_again_on_open = (free_at, leisure_at, moved_at, spot_at, long_at);
     let ended_on_close = (running, queue, errands, beat_at, settle_at, awaited_by, credit_until, listeners);
     let the_clock_itself = (last_tick, last_write, skew, held, offset_ms);
