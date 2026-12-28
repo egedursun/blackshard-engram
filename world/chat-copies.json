@@ -95,6 +95,10 @@
     {
       "world": "world/src/ui/chat/trace/research-trace.tsx",
       "blackshard": "src/components/chat/trace/research-trace.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/peak-wave.tsx",
+      "blackshard": "src/components/peak-wave.tsx"
     }
   ],
   "ports": [
@@ -196,7 +200,7 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; songs and drawings play from /api/files and /api/made/file, and a song loads only when played.",
       "pin": {
         "blackshard": "6c35c8e9bb58bf3e",
-        "world": "07724b3ea43db71f"
+        "world": "7c1985a6bb5e72ce"
       }
     },
     {
@@ -316,34 +320,34 @@
     {
       "world": "world/src/ui/chat/engram/inspect-frame.tsx",
       "blackshard": "src/components/chat/collective/inspect-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; it reads a Specter card only when the step carries it (BlackShard's remote API has no card route) and has no talk-in-person route, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "5940f425e0729f75",
-        "world": "fe8bb094a7b2ee96"
+        "world": "0810da915191dc28"
       }
     },
     {
       "world": "world/src/ui/chat/engram/search-frame.tsx",
       "blackshard": "src/components/chat/collective/search-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; BlackShard's remote API has no search paging or talk-in-person route yet, so World shows neither, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "d8ecc7550e3ba4c4",
-        "world": "2d79adac61eee504"
+        "world": "f4f0cbea099b591f"
       }
     },
     {
       "world": "world/src/ui/chat/engram/shared.tsx",
       "blackshard": "src/components/chat/collective/shared.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it carries BlackShard's Avatar markup for World's photo route and the tab-key helper, and has no TalkInPerson (no route to open a thread).",
       "pin": {
         "blackshard": "37cc62a0445c3295",
-        "world": "f3f13b16fd5f07a9"
+        "world": "1e88c18c83918a34"
       }
     },
     {
       "world": "world/src/ui/chat/engram/specter-art.tsx",
       "blackshard": "src/pages/collective/specter-art.tsx",
-      "reason": "The same specter art; BlackShard keeps it with its Collective page.",
+      "reason": "The same specter art with BlackShard's gem drawing inlined; colours are World's art tokens with BlackShard's values, and it loads after the screen starts.",
       "pin": {
         "blackshard": "8cfc5b94d1ac1306",
         "world": "2d9b2a4433a5298b"
@@ -352,64 +356,64 @@
     {
       "world": "world/src/ui/chat/collective/contact-frame.tsx",
       "blackshard": "src/components/chat/collective/contact-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reads the conversation from its Collective state over HTTP and builds the transcript from World's own messages; the report and block buttons sit in the dialog because World has no Collective thread page.",
       "pin": {
         "blackshard": "7d57ec2ed0257ffe",
-        "world": "4ff1e5919965ec4f"
+        "world": "324f112489dc0511"
       }
     },
     {
       "world": "world/src/ui/chat/collective/offers.tsx",
       "blackshard": "src/components/chat/collective/offers.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; payment approval stays in BlackShard.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; withdrawing is not offered because BlackShard's remote API has no withdraw route, and World says while an accept waits for the owner's approval in BlackShard.",
       "pin": {
         "blackshard": "79187f83948c5a22",
-        "world": "a05adb3a99b77551"
+        "world": "66c9c837d3000028"
       }
     },
     {
       "world": "world/src/ui/chat/collective/rating.tsx",
       "blackshard": "src/components/chat/collective/rating.tsx",
-      "reason": "World shows a rating and sends it to BlackShard; the full rating editor stays in BlackShard.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; only the in-chat picker and strip are ported, the standing charts and dialogs stay on BlackShard's Collective page.",
       "pin": {
         "blackshard": "ba912e611cd3ffd0",
-        "world": "244f51568d3429f7"
+        "world": "bc2d976cf30cdd92"
       }
     },
     {
       "world": "world/src/ui/chat/collective/reply-notice.tsx",
       "blackshard": "src/components/chat/collective/reply-notice.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, opens the contact or room dialog World draws, and opens it when an offer jumps to its delivery.",
       "pin": {
         "blackshard": "659a2c3b7d660a4f",
-        "world": "6ccc239b6ea08cb9"
+        "world": "2aa17ed5cbc1904a"
       }
     },
     {
       "world": "world/src/ui/chat/collective/room-frame.tsx",
       "blackshard": "src/components/chat/collective/room-frame.tsx",
-      "reason": "World's room card also opens the room window World draws around it.",
+      "reason": "World follows rooms over its socket (room-live) and pages older lines with Load more; a room opened from a notice shows the transcript skeleton while it loads over HTTP.",
       "pin": {
         "blackshard": "439f22afe5197f5c",
-        "world": "5779eb1017523e60"
+        "world": "006528ce4e9bc70b"
       }
     },
     {
       "world": "world/src/ui/chat/collective/shared.tsx",
-      "blackshard": "src/components/chat/shared.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "blackshard": "src/components/chat/collective/live.ts",
+      "reason": "World's Collective state hooks over HTTP, cancel, failure wording, time stamp and BlackShard's Avatar stand-in; BlackShard's nearest file is its live-state hook.",
       "pin": {
-        "blackshard": "a91542171784c986",
-        "world": "ce83fb1f11d59639"
+        "blackshard": "bfb9eac22a9f50a9",
+        "world": "5b5373cd343bd4fc"
       }
     },
     {
       "world": "world/src/ui/chat/collective/talk-parts.tsx",
       "blackshard": "src/pages/chat/talk/talk-parts.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World plays received files from /api/engram-files with World's media cards and BlackShard's waveform player for recordings, and keeps its World-only typed and note lines.",
       "pin": {
         "blackshard": "80351d5756065019",
-        "world": "6da5dab4ee6a8dc0"
+        "world": "91188ef6a7075f89"
       }
     },
     {
@@ -436,7 +440,7 @@
       "reason": "World's message row renders World's message view and its own robots, collective and karaoke parts.",
       "pin": {
         "blackshard": "45c63cc96d24000e",
-        "world": "e1388c8096f0bb44"
+        "world": "b8351ff5197781d1"
       }
     },
     {
@@ -458,6 +462,15 @@
       "pin": {
         "blackshard": "e1dbd32277afee8d",
         "world": "d9dda45162e5406a"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/recording-player.tsx",
+      "blackshard": "src/components/recording-player.tsx",
+      "reason": "BlackShard's waveform player for a received recording; World plays the file from its own URL, draws the waveform from the file in the browser instead of BlackShard's peaks call, and uses World's one-player-at-a-time rule.",
+      "pin": {
+        "blackshard": "160dccdb4ca63a39",
+        "world": "6d214ce9b8c7ff5a"
       }
     }
   ],
@@ -537,6 +550,18 @@
     {
       "world": "world/src/ui/chat/blackshard/photo-image.tsx",
       "reason": "Stands in for BlackShard's PhotoImage in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/collective/ticks.ts",
+      "reason": "The two refresh contexts the panel sets at startup, kept apart so the Collective parts can load later."
+    },
+    {
+      "world": "world/src/ui/chat/engram/ids.ts",
+      "reason": "The short-id helper the delete dialog needs at startup, kept apart so the engram frames can load later."
+    },
+    {
+      "world": "world/src/ui/chat/engram/frame-tools.ts",
+      "reason": "The names of the steps that get an engram frame, kept apart so the frames can load later."
     }
   ]
 }

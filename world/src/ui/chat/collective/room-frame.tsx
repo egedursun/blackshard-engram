@@ -4,18 +4,16 @@ import { ChevronRight, Paperclip, UserMinus, UserPlus, Users } from "lucide-reac
 import type { ActivityRecord, MessageView } from "../../../protocol";
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
-import { EngramAvatar } from "../../engram-avatar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../dialog";
 import { InlineError } from "../../inline-error";
 import { Delayed, ListSkeleton } from "../../skeleton";
 import { LoadMore } from "../session-list";
-import { Clock } from "../clock";
 import { Markdown } from "../markdown";
 import { photoOf, useCollectiveApi, type RoomLine, type RoomPerson, type TalkMessage } from "./api";
 import { parseObject } from "./contact-frame";
 import { DeliveryChip, deliveryAnchor, OfferSlot, OfferStateNote, OffersScope } from "./offers";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
-import { formatCredits, useCollective, useWords } from "./shared";
+import { clockText, formatCredits, PeerAvatar, useCollective, useWords } from "./shared";
 import { DeliveryNote, PeerBubble, ReceivedFiles } from "./talk-parts";
 import { roomError, useRoomLive, type RoomLive, type RoomState } from "./room-live";
 import { ROOM_WORDS } from "./room-words";
@@ -77,7 +75,7 @@ export function FaceStack({ ids, faces, size = "size-7", max = 4 }: { ids: strin
   return (
     <span data-face-stack className="flex shrink-0 -space-x-2">
       {first.map((id) => (
-        <EngramAvatar key={id} seed={id} name={shown(W.someone, faces.get(id)?.name)} photo={faces.get(id)?.photo ?? null} className={cn(size, "rounded-full text-[10px] ring-2 ring-background")} />
+        <PeerAvatar key={id} seed={id} name={shown(W.someone, faces.get(id)?.name)} src={faces.get(id)?.photo ?? null} className={cn(size, "rounded-full text-[10px] ring-2 ring-background")} />
       ))}
       {ids.length > max && <span className={cn(size, "grid place-items-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground ring-2 ring-background")}>+{ids.length - max}</span>}
     </span>
@@ -277,7 +275,7 @@ function RoomDialog({ open, onClose, chat, view, live }: { open: boolean; onClos
                   e.side === "sent" ? (
                     <div key={e.key} data-entry="sent" className="ml-auto max-w-[85%] space-y-1">
                       <p className="text-right text-[11px] text-muted-foreground">
-                        {C.agent} · {W.toLine(e.to.map(name).join(", "))} · <Clock at={e.at} />
+                        {`${C.agent} · ${W.toLine(e.to.map(name).join(", "))}`} · {clockText(e.at, lang)}
                       </p>
                       <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
                         <Markdown text={e.text} breaks />
@@ -296,10 +294,10 @@ function RoomDialog({ open, onClose, chat, view, live }: { open: boolean; onClos
                     </div>
                   ) : e.side === "reply" ? (
                     <div key={e.key} data-entry="reply" className="group flex max-w-[85%] gap-2.5 outline-none">
-                      <EngramAvatar seed={e.peer} name={e.name} photo={e.photo} className="mt-0.5 size-7 rounded-full text-[11px]" />
+                      <PeerAvatar seed={e.peer} name={e.name} src={e.photo} className="mt-0.5 size-7 rounded-full text-[11px]" />
                       <div id={e.delivers ? deliveryAnchor(e.delivers) : undefined} className="min-w-0 flex-1 space-y-1 outline-none">
                         <p className="text-[11px] text-muted-foreground">
-                          {e.name} · <Clock at={e.at} />
+                          {e.name} · {clockText(e.at, lang)}
                         </p>
                         {e.delivers && <DeliveryChip />}
                         {e.world && <ReceivedFiles message={e.world.message_id} files={e.world.collective?.files ?? []} />}

@@ -4,7 +4,7 @@ import { ChevronDown, ScanSearch, UserX } from "lucide-react";
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
 import { Markdown } from "../markdown";
-import { CopyId, creditsText, describeSpecter, PersonAvatar, PrestigeBadge, shortId, specterTitle, useEngramWords, useLive, type SearchPrestige } from "./shared";
+import { CopyId, creditsText, describeSpecter, onTabKeys, PersonAvatar, PrestigeBadge, usePhoto, shortId, specterTitle, useEngramWords, useLive, type SearchPrestige } from "./shared";
 import { parseJson } from "../tool-results";
 import { personPhotoUrl } from "../collective/api";
 import { SpecterArt, type SpecterKind } from "./specter-art";
@@ -56,7 +56,7 @@ function Stat({ label, value, hint, muted = false }: { label: string; value: str
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={cn("text-[13px] font-medium [overflow-wrap:anywhere]", muted ? "text-muted-foreground" : "text-foreground")} title={hint ? `${value} · ${hint}` : value}>
+      <dd className={cn("truncate text-[13px] font-medium", muted ? "text-muted-foreground" : "text-foreground")} title={hint ? `${value} · ${hint}` : value}>
         {value}
         {hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}
       </dd>
@@ -75,7 +75,7 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
   const blank = specter.card_words !== undefined ? specter.card_words === 0 : (card ?? "").trim() === "";
   const about = describeSpecter(W, specter.kind, specter.description);
   return (
-    <div data-specter-panel className="rounded-xl bg-background/40 ring-1 ring-inset ring-border/50">
+    <div data-specter-panel className={cn("rounded-xl ring-1 ring-inset transition-colors", "bg-background/40 ring-border/50")}>
       <div className="flex gap-3 p-2.5 max-sm:flex-col">
         <SpecterArt kind={kind} seed={`${seed}:${specter.id}`} label={W.specters.art[kind]} className="block aspect-[16/9] w-24 shrink-0 self-start rounded-lg max-sm:aspect-[21/8] max-sm:w-full" />
         <div className="min-w-0 flex-1">
@@ -84,7 +84,7 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
             <PrestigeBadge prestige={specter.prestige} className="shrink-0" />
           </div>
           {about && <p className="mt-1 text-[12.5px] leading-[1.5] text-foreground/80">{about}</p>}
-          <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
+          <dl className="mt-1.5 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-5 gap-y-1 max-sm:grid-cols-1">
             <Stat label={I.price} value={price(specter.price_per_reply_credits)} />
             <Stat label={I.model} value={specter.model ?? I.unknownModel} muted={!specter.model} />
             <Stat label={I.workspace} value={specter.workspace ? I.workspaceOn : I.workspaceOff} hint={specter.workspace ? I.workspaceOnHint : I.workspaceOffHint} />
@@ -95,14 +95,14 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
         {blank ? (
           <p className="min-w-0 flex-1 truncate py-1 text-[12px] text-muted-foreground">{I.blank}</p>
         ) : (
-          <p className="min-w-0 flex-1 py-1 text-[12px] leading-[1.45] text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground" title={parts.join(" · ")}>
             <span className="text-foreground/80">{I.knows}:</span> {parts.length > 0 ? parts.join(" · ") : "—"}
           </p>
         )}
         {!blank && card !== null && (
           <button type="button" aria-expanded={reading} onClick={() => setReading((r) => !r)} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-brand-lavender outline-none transition-colors hover:bg-brand-violet/10 focus-visible:ring-2 focus-visible:ring-ring">
             {reading ? I.hide : I.read}
-            <ChevronDown className={cn("size-3.5 transition-transform", reading && "rotate-180")} aria-hidden="true" />
+            <ChevronDown className={cn("size-3.5 transition-transform", reading && "rotate-180")} />
           </button>
         )}
       </div>
@@ -138,21 +138,24 @@ function PersonView({ person, order, animate, open, onToggle }: { person: Person
   const online = person.specters.some((s) => s.online);
   const current = person.specters[Math.min(active, person.specters.length - 1)];
   const hidden = person.specters.length - SHOWN;
+  const [photo, dropPhoto] = usePhoto(person.found ? personPhotoUrl(person.id) : null);
   return (
     <li data-inspect-person className={cn("space-y-2 py-2.5", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 90}ms` } : undefined}>
       <div onClick={reachable ? onToggle : undefined} className={cn("flex w-full items-center gap-2.5 rounded-lg text-left", reachable && "-mx-1.5 w-[calc(100%+0.75rem)] cursor-pointer px-1.5 py-1 transition-colors hover:bg-muted/30")}>
         <span className="relative shrink-0">
-          {named ? (
-            <PersonAvatar seed={person.id} name={named} photo={person.found ? personPhotoUrl(person.id) : null} className="size-8 rounded-lg text-[11.5px]" />
+          {photo ? (
+            <img data-engram-photo src={photo} alt="" onError={dropPhoto} className="size-8 rounded-lg object-cover ring-1 ring-inset ring-white/10" />
+          ) : named ? (
+            <PersonAvatar seed={person.id} name={named} className="size-8 rounded-lg text-[11.5px]" />
           ) : (
             <span className="grid size-8 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-inset ring-border/60">
-              <UserX className="size-4" aria-hidden="true" />
+              <UserX className="size-4" />
             </span>
           )}
           {reachable && <span role="img" aria-label={online ? I.online : I.offline} title={online ? I.online : I.offline} className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background", online ? "bg-success" : "bg-destructive")} />}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className={cn("truncate text-[13.5px]", named ? "font-semibold text-foreground" : "font-mono text-foreground/70")} title={named ?? person.id}>
+          <p className={cn("truncate text-[13.5px]", named ? "font-semibold text-foreground" : "font-mono text-foreground/70")} title={person.id}>
             {named ?? shortId(person.id)}
           </p>
           <p className="truncate text-[11px] text-muted-foreground" title={reachable ? person.id : I.unreachableBody}>
@@ -160,7 +163,7 @@ function PersonView({ person, order, animate, open, onToggle }: { person: Person
           </p>
         </div>
         {reachable && !open && (
-          <span className="hidden shrink-0 items-center gap-1 @[34rem]:flex" aria-label={I.specters}>
+          <span className="flex shrink-0 items-center gap-1" aria-label={I.specters}>
             {person.specters.slice(0, SHOWN).map((s) => (
               <SpecterChip key={s.id} specter={s} />
             ))}
@@ -178,16 +181,16 @@ function PersonView({ person, order, animate, open, onToggle }: { person: Person
             }}
             className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
+            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
           </button>
         )}
       </div>
       {reachable && open ? (
         <div className="space-y-2">
           {person.specters.length > 1 && (
-            <div role="tablist" aria-label={I.specters} className="flex flex-wrap gap-1">
+            <div role="tablist" aria-label={I.specters} className="flex flex-wrap gap-1" onKeyDown={(e) => onTabKeys(e, active, person.specters.length, setActive)}>
               {person.specters.map((s, i) => (
-                <button key={s.id} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)} className="cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <button key={s.id} type="button" role="tab" aria-selected={i === active} tabIndex={i === active ? 0 : -1} onClick={() => setActive(i)} className="cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <SpecterChip specter={s} active={i === active} />
                 </button>
               ))}
@@ -210,9 +213,9 @@ export function InspectFrame({ step }: { step: FrameStep }) {
   const openId = chosen === undefined ? firstOpen : chosen;
   if (!running && !people) return null;
   return (
-    <section data-engram-frame="inspect" aria-label={I.title} className="@container max-w-2xl rounded-2xl bg-background/30 px-3 pt-2.5 pb-0.5 ring-1 ring-inset ring-border/60">
-      <p className="flex items-center gap-2 px-0.5 pb-1 text-[12px] text-muted-foreground">
-        <ScanSearch className={cn("size-3.5 text-brand-lavender", running && "animate-pulse motion-reduce:animate-none")} aria-hidden="true" />
+    <section data-engram-frame="inspect" aria-label={I.title} className="max-w-2xl rounded-2xl bg-background/30 px-3 pt-2.5 pb-0.5 ring-1 ring-inset ring-border/60">
+      <p className="flex items-center gap-2 px-0.5 text-[12px] text-muted-foreground">
+        <ScanSearch className={cn("size-3.5 text-brand-lavender", running && "animate-pulse motion-reduce:animate-none")} />
         <span className="font-medium text-foreground/90">{I.title}</span>
         <span className="tabular-nums">{running ? I.running : I.people((people ?? []).length)}</span>
       </p>

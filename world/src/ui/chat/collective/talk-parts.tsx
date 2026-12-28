@@ -1,8 +1,9 @@
+import { lazy, Suspense } from "react";
 import { CircleCheck, CircleSlash, Clock3, Info, Loader2, Tag } from "lucide-react";
 
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
-import { FileStack } from "../media";
+import { AudioPlayer, ChatImage, FileCard, fileKind, RECEIVED_IMAGE, VideoCard } from "../media";
 import { Tip } from "../../tip";
 import { Markdown } from "../markdown";
 import { Clock } from "../clock";
@@ -10,6 +11,8 @@ import { OfferStateNote, Pill } from "./offers";
 import { engramFileUrl, type TalkMessage } from "./api";
 import { formatCredits, useWords } from "./shared";
 import type { CollectiveFile } from "../../../protocol";
+
+const RecordingPlayer = lazy(() => import("../recording-player").then((m) => ({ default: m.RecordingPlayer })));
 
 const ICON = { sending: Loader2, queued: Clock3, processing: Loader2, answered: CircleCheck, dropped: CircleSlash, cancelled: CircleSlash } as const;
 
@@ -54,14 +57,42 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
 export function PeerBubble({ text, compact = false }: { text: string; compact?: boolean }) {
   return (
     <div data-peer-bubble className={cn("w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]", compact ? "px-3.5 py-2" : "px-4 py-2.5")}>
-      <Markdown text={text} className={compact ? "text-[13.5px] leading-[1.6]" : undefined} />
+      <Markdown text={text} breaks className={compact ? "text-[13.5px] leading-[1.6]" : undefined} />
     </div>
   );
 }
 
 export function ReceivedFiles({ message, files, autoPlay = false }: { message: number; files: CollectiveFile[]; autoPlay?: boolean }) {
-  const w = useWords();
-  return <FileStack side="received" label={w.world.files} autoPlay={autoPlay} files={files.map((f, i) => ({ key: `e${message}-${i}`, url: engramFileUrl(message, i), name: f.name, size: f.size, mime: f.mime, note: w.world.fileNote }))} />;
+  if (files.length === 0) return null;
+  const firstAudio = files.findIndex((f) => fileKind(f.mime) === "audio");
+  return (
+    <div data-received className="flex flex-col gap-2">
+      {files.map((f, i) => {
+        const url = engramFileUrl(message, i);
+        const kind = fileKind(f.mime);
+        const key = `e${message}-${i}`;
+        return kind === "image" ? (
+          <ChatImage key={key} id={key} url={url} name={f.name} size={f.size} imageClassName={RECEIVED_IMAGE} />
+        ) : kind === "audio" ? (
+          <AudioPlayer
+            key={key}
+            url={url}
+            name={f.name}
+            size={f.size}
+            player={(lost) => (
+              <Suspense fallback={<div className="h-16 w-full" aria-hidden="true" />}>
+                <RecordingPlayer url={url} autoPlay={autoPlay && i === firstAudio} onFileError={lost} />
+              </Suspense>
+            )}
+          />
+        ) : kind === "video" ? (
+          <VideoCard key={key} url={url} name={f.name} size={f.size} />
+        ) : (
+          <FileCard key={key} url={url} name={f.name} size={f.size} mime={f.mime} />
+        );
+      })}
+    </div>
+  );
 }
 
 export function TypedMessage({ text, at }: { text: string; at?: number }) {
@@ -96,9 +127,10 @@ export function CollectiveNote({ kind, state, cause, text, name, at }: { kind: s
   if (kind === "dropped") {
     return (
       <div data-notice="dropped" className="flex justify-center">
-        <Pill tone="warning" icon={CircleSlash}>
-          {w.talk.originDropped(name)}
-        </Pill>
+        <span className="flex max-w-[90%] items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1 text-[11.5px] font-medium text-warning ring-1 ring-inset ring-warning/25">
+          <CircleSlash className="size-3.5 shrink-0" />
+          <span className="truncate">{w.talk.originDropped(name)}</span>
+        </span>
       </div>
     );
   }
@@ -107,8 +139,8 @@ export function CollectiveNote({ kind, state, cause, text, name, at }: { kind: s
     return (
       <div data-notice="notice" role="status" className="flex justify-center">
         <span className="flex max-w-[92%] items-start gap-2 rounded-2xl bg-warning/[0.08] px-3.5 py-2 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-warning/25">
-          <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{text || w.world.notice}</span>
+          <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-warning" />
+          <span>{text || w.world.notice}</span>
         </span>
       </div>
     );

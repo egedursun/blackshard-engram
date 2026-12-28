@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RECEIVED } from "../../src/audio/rules";
@@ -74,6 +74,7 @@ async function openPane(id: number) {
   const open = document.querySelector(`li[data-id="${id}"] [data-reply-open]`) as HTMLElement;
   await act(async () => open.click());
   await settle();
+  await waitFor(() => expect(document.querySelector('[role="dialog"] audio')).toBeTruthy());
 }
 
 describe("a recording received from a Collective contact plays by itself only in its open conversation, as in BlackShard", () => {
@@ -89,7 +90,7 @@ describe("a recording received from a Collective contact plays by itself only in
     r.push({ type: "message", ...received(7, 2) });
     await settle();
     await openPane(7);
-    expect(played).toEqual(["/api/engram-files/7/1"]);
+    await waitFor(() => expect(played).toEqual(["/api/engram-files/7/1"]));
   });
 
   it("stays quiet when auto speak is off", async () => {

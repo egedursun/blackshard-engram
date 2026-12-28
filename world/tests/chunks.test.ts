@@ -19,7 +19,8 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(groups.map((g) => g.name)).toEqual(expect.arrayContaining(["three", "react", "markdown", "ui", "scene"]));
     expect(groups.find((g) => g.name === "three")!.maxSize).toBe(CHUNK_MAX);
     const words = groups.find((g) => g.name === "words")!;
-    for (const f of ["panel/strings.ts", "panel/field-words.ts", "ui/chat/tool-words.ts", "ui/chat/collective/words.ts"]) expect(words.test.test(`/w/src/${f}`), f).toBe(true);
+    for (const f of ["panel/strings.ts", "panel/field-words.ts", "ui/chat/tool-words.ts"]) expect(words.test.test(`/w/src/${f}`), f).toBe(true);
+    expect(words.test.test("/w/src/ui/chat/collective/words.ts")).toBe(false);
     const buttons = readFileSync(join(ROOT, "src/panel/made-buttons.tsx"), "utf8");
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/library"\)/);
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/tasks"\)/);

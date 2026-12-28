@@ -265,10 +265,11 @@ function MediaName({ url, name, size, kind }: { url: string; name: string; size?
   );
 }
 
-function MissingTile({ name, className, onRetry }: { name: string; className?: string; onRetry?: () => void }) {
+function MissingTile({ name, className, onRetry, block = false }: { name: string; className?: string; onRetry?: () => void; block?: boolean }) {
   const t = useUi();
+  const Tile = block ? "div" : "span";
   return (
-    <span data-image-state={onRetry ? "broken" : undefined} className={cn("flex w-full max-w-sm items-start gap-3 rounded-xl bg-muted/20 px-3.5 py-3 text-left ring-1 ring-inset ring-border/60", className)}>
+    <Tile data-image-state={onRetry ? "broken" : undefined} data-missing={block || undefined} className={cn("flex w-full max-w-sm items-start gap-3 rounded-xl bg-muted/20 px-3.5 py-3 text-left ring-1 ring-inset ring-border/60", className)}>
       <ImageOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0 space-y-0.5">
         <span className="block truncate text-[13px] font-medium text-foreground/85" title={name}>
@@ -282,7 +283,7 @@ function MissingTile({ name, className, onRetry }: { name: string; className?: s
           </button>
         )}
       </span>
-    </span>
+    </Tile>
   );
 }
 
@@ -449,21 +450,39 @@ export function unplayable(err: unknown): boolean {
   return err instanceof DOMException && err.name === "NotSupportedError";
 }
 
+function useLost(url: string): { lost: boolean; check: () => void } {
+  const [lost, setLost] = useState(false);
+  useEffect(() => setLost(false), [url]);
+  const check = useCallback(() => {
+    void gone(url).then((g) => g && setLost(true));
+  }, [url]);
+  return { lost, check };
+}
+
 export function exclusive(el: HTMLMediaElement): void {
   if (playing && playing !== el) playing.pause();
   playing = el;
 }
 
-export function AudioPlayer({ url, name, size, className, autoPlay = false }: { url: string; name: string; size?: number; className?: string; autoPlay?: boolean }) {
+export function AudioPlayer({ url, name, size, className, autoPlay = false, player }: { url: string; name: string; size?: number; className?: string; autoPlay?: boolean; player?: (lost: () => void) => ReactNode }) {
   const t = useUi();
   const ref = useRef<HTMLAudioElement>(null);
   const [on, setOn] = useState(false);
   const [failed, setFailed] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
+  const { lost, check } = useLost(url);
   useEffect(() => {
     if (autoPlay && url) void ref.current?.play().catch(() => undefined);
   }, [autoPlay, url]);
+  if (lost) return <MissingTile name={name} className={className} block />;
+  if (player)
+    return (
+      <div data-audio-player data-attachment-card className={cn("w-full max-w-lg space-y-1.5", className)}>
+        <MediaName url={url} name={name} size={size} kind="audio" />
+        {player(check)}
+      </div>
+    );
   const toggle = () => {
     const el = ref.current;
     if (!el) return;
@@ -486,7 +505,10 @@ export function AudioPlayer({ url, name, size, className, autoPlay = false }: { 
           }}
           onPause={() => setOn(false)}
           onEnded={() => setOn(false)}
-          onError={() => setFailed(true)}
+          onError={() => {
+            setFailed(true);
+            check();
+          }}
         />
         <button
           type="button"
@@ -530,6 +552,8 @@ export function VideoCard({ url, name, size, className }: { url: string; name: s
   const t = useUi();
   const [open, setOpen] = useState(false);
   const [thumb, setThumb] = useState(true);
+  const { lost, check } = useLost(url);
+  if (lost) return <MissingTile name={name} className={className} block />;
   return (
     <div data-video-card data-attachment-card className={cn("w-full max-w-sm space-y-1.5", className)}>
       <MediaName url={url} name={name} size={size} kind="video" />
@@ -541,7 +565,10 @@ export function VideoCard({ url, name, size, className }: { url: string; name: s
         className="group relative cursor-pointer overflow-hidden rounded-lg bg-black/60 ring-1 ring-inset ring-border/70 outline-none focus-visible:ring-2 focus-visible:ring-ring aspect-video w-full"
       >
         {thumb ? (
-          <video src={`${url}#t=0.1`} preload="metadata" muted playsInline onError={() => setThumb(false)} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+          <video src={`${url}#t=0.1`} preload="metadata" muted playsInline onError={() => {
+              setThumb(false);
+              check();
+            }} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         ) : (
           <span className="grid size-full place-items-center bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15">
             <Film className="size-7 text-white/70" />
