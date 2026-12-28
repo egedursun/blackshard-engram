@@ -65,7 +65,8 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                             "type": "object",
                             "properties": {
                                 "title": { "type": "string", "maxLength": crate::rules::games::TITLE_CHARS },
-                                "genre": { "type": "string", "enum": crate::games::genre_ids() }
+                                "genre": { "type": "string", "enum": crate::games::genre_ids() },
+                                "size": { "type": "integer", "enum": crate::rules::games::GO_SIZES.map(|(s, _)| s) }
                             }
                         },
                         "watch": {
@@ -249,7 +250,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             _ => None,
         };
         let game = match item.get("game") {
-            Some(v) if name == crate::rules::games::VIDEO_GAME && !v.is_null() => Some(asked_game(v)?),
+            Some(v) if (name == crate::rules::games::VIDEO_GAME || name == crate::rules::games::GO) && !v.is_null() => Some(asked_game(name, v)?),
             _ => None,
         };
         let watch = match item.get("watch") {
@@ -381,8 +382,21 @@ fn asked_book(v: &Value) -> Result<crate::books::Asked, Code> {
     Ok(crate::books::Asked { title, author, genre })
 }
 
-fn asked_game(v: &Value) -> Result<crate::games::Asked, Code> {
+fn asked_game(name: &str, v: &Value) -> Result<crate::games::Asked, Code> {
     let o = v.as_object().ok_or(Code::LiveBadInput)?;
+    if name == crate::rules::games::GO {
+        if o.keys().any(|k| k != "size") {
+            return Err(Code::LiveBadInput);
+        }
+        let size = match o.get("size") {
+            None | Some(Value::Null) => None,
+            Some(n) => Some(n.as_u64().and_then(|n| u8::try_from(n).ok()).and_then(crate::games::go_size).ok_or(Code::LiveBadInput)?),
+        };
+        return Ok(crate::games::Asked { title: None, genre: None, size });
+    }
+    if o.get("size").is_some_and(|v| !v.is_null()) {
+        return Err(Code::LiveBadInput);
+    }
     let title = match o.get("title") {
         None | Some(Value::Null) => None,
         Some(Value::String(t)) => Some(crate::games::clean_title(t).ok_or(Code::LiveBadInput)?),
@@ -392,7 +406,7 @@ fn asked_game(v: &Value) -> Result<crate::games::Asked, Code> {
         None | Some(Value::Null) => None,
         Some(g) => Some(g.as_str().and_then(crate::games::genre_id).ok_or(Code::LiveBadInput)?),
     };
-    Ok(crate::games::Asked { title, genre })
+    Ok(crate::games::Asked { title, genre, size: None })
 }
 
 fn asked_watch(kind: &str, v: &Value) -> Result<crate::cinema::Asked, Code> {

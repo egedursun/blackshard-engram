@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::life::Seeded;
+use crate::minigames::level::Level;
 use crate::rules::games as rules;
 use crate::text::games as words;
 
@@ -23,6 +24,8 @@ pub enum Form {
     Record,
     Place,
     Count,
+    Resign,
+    Resigned,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +58,7 @@ pub struct Catalog {
 pub struct Asked {
     pub title: Option<String>,
     pub genre: Option<&'static str>,
+    pub size: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +81,12 @@ pub struct Played {
     pub robot: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub score: Option<Score>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<Level>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foe: Option<Level>,
 }
 
 impl Played {
@@ -87,6 +97,9 @@ impl Played {
             title,
             robot: false,
             score: None,
+            size: None,
+            level: None,
+            foe: None,
         }
     }
 
@@ -131,6 +144,60 @@ pub fn is_game(kind: &str) -> bool {
 
 pub fn is_duel(kind: &str) -> bool {
     rules::DUELS.contains(&kind)
+}
+
+pub fn go_size(size: u8) -> Option<u8> {
+    rules::GO_SIZES.iter().map(|(s, _)| *s).find(|s| *s == size)
+}
+
+pub fn pick_go_size(rng: &mut Seeded) -> u8 {
+    rng.weighted(&rules::GO_SIZES).unwrap_or(rules::GO_SIZES[0].0)
+}
+
+pub fn table_view(p: &Played) -> Option<crate::protocol::BoardView> {
+    let size = usize::from(p.size.filter(|_| p.kind == rules::GO)?);
+    Some(crate::protocol::BoardView {
+        game: rules::GO.to_string(),
+        color: if p.robot { "black" } else { "white" }.to_string(),
+        cells: vec![String::new(); size * size],
+        mine: Vec::new(),
+        theirs: Vec::new(),
+        moved: None,
+        ply: 0,
+        skill: None,
+    })
+}
+
+fn rank(level: Option<Level>) -> usize {
+    level.and_then(|l| Level::ALL.iter().position(|x| *x == l)).unwrap_or(rules::GO_LEVEL_DEFAULT)
+}
+
+pub fn go_win_chance(mine: Option<Level>, foe: Option<Level>) -> f64 {
+    let gap = rank(mine) as f64 - rank(foe) as f64;
+    1.0 / (1.0 + (-rules::GO_EDGE_PER_LEVEL * gap).exp())
+}
+
+pub fn meet(p: &mut Played, rng: &mut Seeded) {
+    if p.kind == rules::GO && p.robot && p.foe.is_none() {
+        p.foe = Level::ALL.get(rng.below(Level::ALL.len())).copied();
+    }
+}
+
+fn go_score(p: &Played, rng: &mut Seeded) -> Score {
+    if !p.robot {
+        return score(Form::Practice, within(rng, rules::GO_PROBLEMS), 0);
+    }
+    let won = (rng.below(1000) as f64) < go_win_chance(p.level, p.foe) * 1000.0;
+    let gap = rank(p.level).abs_diff(rank(p.foe));
+    let quit = if gap >= rules::GO_RESIGN_GAP { rules::GO_RESIGN_PERMILLE.1 } else { rules::GO_RESIGN_PERMILLE.0 };
+    if (rng.below(1000) as u32) < quit {
+        return score(if won { Form::Resign } else { Form::Resigned }, 0, 0);
+    }
+    let size = p.size.unwrap_or(rules::GO_SIZES[0].0);
+    let most = rules::GO_MARGIN_HALVES.iter().find(|(s, _)| *s == size).map_or(rules::GO_MARGIN_HALVES[0].1, |(_, h)| *h) / 2;
+    let span = (most * (gap as u32 + 1) / 3).clamp(2, most);
+    let halves = 2 * rng.below(span as usize) as u32 + 1;
+    score(if won { Form::Beat } else { Form::Lost }, halves, 0)
 }
 
 pub fn screen(genre: &'static str) -> crate::tv::Show {
@@ -231,6 +298,7 @@ pub fn draw(p: &Played, rng: &mut Seeded) -> Option<Score> {
             Form::Points => score(Form::Points, stepped(rng, rules::PINBALL_POINTS), 0),
             form => score(form, 0, 0),
         },
+        (rules::GO, _) => go_score(p, rng),
         (rules::VIDEO_GAME, _) => return genre_score(p.genre.as_deref()?, rng),
         _ => return None,
     })
@@ -267,9 +335,35 @@ fn fill(template: &str, s: &Score, sep: char) -> String {
         .replace("{ord}", &ordinal(s.a))
 }
 
+fn halves(n: u32, sep: char) -> String {
+    if n % 2 == 1 {
+        format!("{}{sep}5", n / 2)
+    } else {
+        (n / 2).to_string()
+    }
+}
+
+fn go_told(p: &Played, s: &Score) -> Option<(String, String)> {
+    let (tr, en) = words::pastime(&p.kind, s.form)?;
+    let size = p.size?.to_string();
+    let (tr_dec, en_dec) = words::DECIMAL;
+    let foe = |l: crate::text::Lang| p.foe.map(|f| l.pick(crate::text::minigames::game_words(f.name()))).unwrap_or_default();
+    let with = |t: &str, dec: char, l: crate::text::Lang| {
+        let (tr_sep, _) = words::GROUPING;
+        fill(t, s, tr_sep).replace("{size}", &size).replace("{half}", &halves(s.a, dec)).replace("{foe}", foe(l))
+    };
+    if p.robot && p.foe.is_none() {
+        return None;
+    }
+    Some((with(tr, tr_dec, crate::text::Lang::Tr), with(en, en_dec, crate::text::Lang::En)))
+}
+
 pub fn told(p: &Played) -> Option<(String, String)> {
     let s = p.score?;
     let (tr_sep, en_sep) = words::GROUPING;
+    if p.kind == rules::GO {
+        return go_told(p, &s);
+    }
     if p.kind != rules::VIDEO_GAME {
         let (tr, en) = words::pastime(&p.kind, s.form)?;
         return Some((fill(tr, &s, tr_sep), fill(en, &s, en_sep)));

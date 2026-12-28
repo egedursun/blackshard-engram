@@ -226,6 +226,7 @@ const LIFE_LINES: Record<string, Name> = {
   chess: { tr: "Kendi kendine satranç oynadı", en: "Played chess against itself" },
   game_chess: { tr: "Seninle satranç oynadı", en: "Played chess with you" },
   board_game: { tr: "Seninle oynamak için satranç masasına oturdu", en: "Sat at the chess table to play with you" },
+  go_game: { tr: "Seninle oynamak için Go masasına oturdu", en: "Sat at the Go table to play with you" },
   darts_game: { tr: "Seninle dart attı", en: "Threw darts with you" },
   pool_game: { tr: "Seninle bilardo oynadı", en: "Played pool with you" },
   archery_game: { tr: "Okçuluk alanında seninle ok attı", en: "Shot arrows with you at the archery range" },
@@ -314,6 +315,7 @@ const LIFE_LINES: Record<string, Name> = {
   pool: { tr: "Bilardo oynadı", en: "Played pool" },
   table_tennis: { tr: "Masa tenisi oynadı", en: "Played table tennis" },
   foosball: { tr: "Langırt oynadı", en: "Played foosball" },
+  go: { tr: "Go oynadı", en: "Played Go" },
   robot_dock_out: { tr: "Yuvasından çıktı", en: "Left its bay" },
   robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
@@ -377,6 +379,7 @@ const LIFE_NOW: Record<string, Name> = {
   power_check: { tr: "Güç dağıtım panosunu kontrol ediyor", en: "Checking the power distribution panel" },
   chess: { tr: "Kendi kendine satranç oynuyor", en: "Playing chess against itself" },
   board_game: { tr: "Satranç masasında seninle oynuyor", en: "Playing with you at the chess table" },
+  go_game: { tr: "Go masasında seninle oynuyor", en: "Playing with you at the Go table" },
   darts_game: { tr: "Dart tahtasında seninle oynuyor", en: "Playing darts with you" },
   pool_game: { tr: "Bilardo masasında seninle oynuyor", en: "Playing pool with you" },
   archery_game: { tr: "Okçuluk alanında seninle ok atıyor", en: "Shooting arrows with you at the archery range" },
@@ -454,6 +457,7 @@ const LIFE_NOW: Record<string, Name> = {
   pool: { tr: "Bilardo oynuyor", en: "Playing pool" },
   table_tennis: { tr: "Masa tenisi oynuyor", en: "Playing table tennis" },
   foosball: { tr: "Langırt oynuyor", en: "Playing foosball" },
+  go: { tr: "Go oynuyor", en: "Playing Go" },
 };
 
 const BARE_VARIANTS = ["exercise"];

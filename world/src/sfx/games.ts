@@ -5,12 +5,15 @@ import { foosGame, kicksOf } from "../anim/kits/gameroom/foosball";
 import { PINBALL, ballPlan } from "../anim/kits/gameroom/pinball";
 import { scriptOf } from "../anim/kits/gameroom/pool";
 import { ballAt as tennisBall, hitsOf, tennisGame } from "../anim/kits/gameroom/tennis";
-import type { Spot } from "../anim/kits/types";
+import { GO_MOVES, goTimes } from "../anim/kits/gameroom/go";
+import type { FxState, Spot } from "../anim/kits/types";
 import { GAME_SOUNDS } from "./rules";
 
 export type Hit = { t: number; sounds: string[]; layer: string[]; gain: number; rate?: number; dur?: number; span?: number };
 
-type Timing = (s: Spot, move: string, cycle: number) => Hit[];
+type Board = Pick<FxState, "board" | "started">;
+
+type Timing = (s: Spot, move: string, cycle: number, fx?: Board) => Hit[];
 
 const G = GAME_SOUNDS;
 
@@ -80,6 +83,10 @@ function pool(s: Spot, move: string, _cycle: number): Hit[] {
   return out;
 }
 
+function go(_s: Spot, move: string, cycle: number, fx?: Board): Hit[] {
+  return goTimes(move, cycle, fx?.board ?? null, fx?.started).map((t) => hit(t, G.stone));
+}
+
 function arcade(_s: Spot, _move: string, cycle: number): Hit[] {
   return arcadePlan(cycle).buttons.map(([t]) => hit(t, G.button));
 }
@@ -91,6 +98,7 @@ const BY_ITEM: Record<string, Timing> = {
   pinball_machine: pinball,
   pool_table: pool,
   arcade_cabinet: arcade,
+  go_table: go,
 };
 
 export function timedItems(): string[] {
@@ -100,18 +108,19 @@ export function timedItems(): string[] {
 export function timedFor(item: string, move: string): boolean {
   if (item === "dartboard") return move === "darts";
   if (item === "pool_table") return POOL_MOVES.includes(move);
+  if (item === "go_table") return (Object.values(GO_MOVES) as string[]).includes(move);
   return item in BY_ITEM;
 }
 
 const cache = new Map<string, Hit[]>();
 
-export function hitsFor(s: Spot, move: string, cycle: number): Hit[] {
+export function hitsFor(s: Spot, move: string, cycle: number, fx?: Board): Hit[] {
   const timing = BY_ITEM[s.kind];
   if (!timing) return [];
-  const key = `${s.id}|${move}|${cycle}`;
+  const key = `${s.id}|${move}|${cycle}|${fx?.board?.view.cells.length ?? 0}|${fx?.board?.at ?? ""}|${fx?.started ?? ""}`;
   let found = cache.get(key);
   if (!found) {
-    found = timing(s, move, cycle).sort((a, b) => a.t - b.t);
+    found = timing(s, move, cycle, fx).sort((a, b) => a.t - b.t);
     if (cache.size > G.cache) cache.clear();
     cache.set(key, found);
   }

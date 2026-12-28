@@ -340,6 +340,7 @@ fn the_console_shows_the_genre_on_the_game_screen_and_never_the_title() {
     let asked = games::Asked {
         title: Some("Uzay Rallisi".into()),
         genre: Some("racing"),
+        size: None,
     };
     play(&mut st, VIDEO_GAME, Some(asked), Some(5), 1_000, true, &mut out);
     let act = st.life.running.as_ref().unwrap();
