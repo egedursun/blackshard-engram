@@ -14,6 +14,15 @@ export interface CollectiveStatus {
   creditKey: string | null;
   passwordWaiting: boolean;
   waitingKey: string | null;
+  engineLimit: CollectiveEngineLimit | null;
+}
+
+/** The model this copy answers with reached its usage limit; Collective messages wait until `until`. */
+export interface CollectiveEngineLimit {
+  until: number;
+  resetKnown: boolean;
+  engine: string;
+  since: number;
 }
 
 export interface CollectiveKeyOutcome {

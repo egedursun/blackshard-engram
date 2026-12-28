@@ -47,7 +47,7 @@ fn friendly(status: u16, message: &str) -> (String, Option<Issue>) {
         return (crate::t!("core.chat.api.no_balance", detail = message.trim()), None);
     }
     if status == 429 || lower.contains("rate limit") {
-        return (crate::t!("core.chat.api.rate_limit", detail = message.trim()), None);
+        return (crate::t!("core.chat.api.rate_limit", detail = message.trim()), Some(Issue::Limit));
     }
     if status == 404 || lower.contains("model not found") || lower.contains("no endpoints found") || lower.contains("does not exist") || lower.contains("is not allowed for virtual key") {
         return (crate::t!("core.chat.api.model_not_found", detail = message.trim()), Some(Issue::Model));
