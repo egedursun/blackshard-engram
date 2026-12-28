@@ -14,13 +14,13 @@ const ROOT = join(__dirname, "..");
 const lateIds = () => new Set(house.items.filter((i) => isLateRoom(i.room)).map((i) => i.id));
 
 describe("rooms whose furniture loads after the screen starts", () => {
-  it("names the cinema, the music room, the hobby room, the bowling alley, the archery range, the greenhouse, the life support room, the dance studio, the karaoke room and the spa center as late rooms and loads their models once, bumping the placement version", async () => {
-    expect(Object.keys(LATE_ROOMS)).toEqual(["sinema", "muzik", "hobi", "bowling", "okculuk", "sera", "makine", "dans", "karaoke", "spa"]);
+  it("names the cinema, the music room, the hobby room, the bowling alley, the archery range, the greenhouse, the life support room, the dance studio, the karaoke room, the spa center and the cooking studio as late rooms and loads their models once, bumping the placement version", async () => {
+    expect(Object.keys(LATE_ROOMS)).toEqual(["sinema", "muzik", "hobi", "bowling", "okculuk", "sera", "makine", "dans", "karaoke", "spa", "mutfak"]);
     const before = placementsVersion();
     const again = await loadLateItems();
     expect(placementsVersion()).toBe(before);
     expect(again.length).toBeGreaterThan(0);
-    for (const kind of ["craft_table", "pottery_wheel", "workbench", "easel", "train_table", "puzzle_table", "yoga_mat", "meditation_cushion", "juggling_spot", "bow_rack", "archery_target", "plant_bed", "control_console", "power_panel", "water_recycler", "oxygen_scrubber", "battery_bank", "dance_mark", "ballet_barre", "studio_sound", "studio_bench", "karaoke_stage", "karaoke_booth", "jukebox", "swimming_pool", "pool_lounger", "sauna", "steam_room", "jacuzzi", "massage_table", "massage_chair"]) expect(ITEM_MODELS[kind], kind).toBeDefined();
+    for (const kind of ["craft_table", "pottery_wheel", "workbench", "easel", "train_table", "puzzle_table", "yoga_mat", "meditation_cushion", "juggling_spot", "bow_rack", "archery_target", "plant_bed", "control_console", "power_panel", "water_recycler", "oxygen_scrubber", "battery_bank", "dance_mark", "ballet_barre", "studio_sound", "studio_bench", "karaoke_stage", "karaoke_booth", "jukebox", "swimming_pool", "pool_lounger", "sauna", "steam_room", "jacuzzi", "massage_table", "massage_chair", "studio_stove", "studio_oven", "fryer", "studio_counter", "studio_pantry", "studio_fridge", "studio_sink", "studio_table"]) expect(ITEM_MODELS[kind], kind).toBeDefined();
   });
 
   it("places late items exactly as startup items are placed: same ids, boxes, yaw and copy index", () => {

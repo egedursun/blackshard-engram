@@ -5,10 +5,11 @@ import type { Point } from "../../../layout";
 import { emptyPose } from "../../../character/pose";
 import { frame, toRoot, toWorld, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
-import { spotOf, WALK } from "../kit";
-import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
+import { STAGE_WALK_MMS } from "../../paced";
+import { spotOf } from "../kit";
+import type { Ctx, Info, LegTime, MoveDef, Phase, Spot } from "../types";
 import { dirOf, EAST, ease, keyed, keyed3, NORTH, pt, upright, WEST } from "./common";
-import { backLegs, legsTotal, pathLegs, runLegs, slowed, strideSeconds, walksOf, whereAt, type Gait, type Leg, type Node, type Pace, type Span, type Walks } from "./route";
+import { backLegs, legsTotal, legTimes, pathLegs, runLegs, whereAt, type Gait, type Leg, type Node, type Pace, type Span } from "./route";
 
 const hz = () => 4.2 / 2 - POOL.inset;
 
@@ -247,11 +248,11 @@ function gaitAt(speed: number): Gait {
   return { pace, stride: STAIRS.stride, speed };
 }
 
-function enterSpans(s: Spot, speed = WALK): Span[] {
+function enterSpans(s: Spot, speed = STAGE_WALK_MMS): Span[] {
   return pathLegs(enterNodes(s), s.look, dirOf(s, 0), steps(s), gaitAt(speed));
 }
 
-export function enterLegs(s: Spot, speed = WALK): Leg[] {
+export function enterLegs(s: Spot, speed = STAGE_WALK_MMS): Leg[] {
   const out = pt(s, SWIM.floor[1][0], SWIM.floor[1][1]);
   const south = dirOf(s, 0);
   return [
@@ -264,11 +265,11 @@ const ENTER_PROBE = { place: { x: 0, z: 0, yaw: 0 }, stand: { x: 2.7, y: -2.45 }
 
 export const SWIM_ENTER = legsTotal(enterLegs(ENTER_PROBE));
 
-function enterFrame(s: Spot, t: number, speed = WALK): Frame {
+function enterFrame(s: Spot, t: number, speed = STAGE_WALK_MMS): Frame {
   return runLegs(enterLegs(s, speed), t);
 }
 
-function outLegs(s: Spot, from: Point, speed = WALK): Leg[] {
+function outLegs(s: Spot, from: Point, speed = STAGE_WALK_MMS): Leg[] {
   const north = dirOf(s, NORTH);
   const plan = stairPlan(s);
   const nodes: Node[] = [{ p: from, h: POOL.floor }, { p: pt(s, STAIRS.bottom.x, STAIRS.bottom.z), h: POOL.floor }, ...plan.up.map((q) => ({ ...q, step: true })), { p: s.stand, h: 0 }];
@@ -298,7 +299,7 @@ function swimLegs(s: Spot, x0: number, dir: 1 | -1, n: number, ph0: number) {
   return legs;
 }
 
-export function exitPlan(s: Spot, info: Info, speed = WALK): Leg[] {
+export function exitPlan(s: Spot, info: Info, speed = STAGE_WALK_MMS): Leg[] {
   const st = info.stopped;
   const north = dirOf(s, NORTH);
   const out = pt(s, SWIM.floor[1][0], SWIM.floor[1][1]);
@@ -341,21 +342,28 @@ function swimFrameAt(speed: number) {
   };
 }
 
-const swimFrame = swimFrameAt(WALK);
+const swimFrame = swimFrameAt(STAGE_WALK_MMS);
 
 export const SWIM_EXIT = Math.ceil(10 * Math.max(...Array.from({ length: Math.ceil(SWIM_LOOP * 10) + 1 }, (_, i) => legsTotal(exitPlan(ENTER_PROBE, { cycle: 0, cut: false, from: null, stopped: { phase: "loop", t: Math.min(SWIM_LOOP, i / 10) } } as Info))))) / 10 + 0.3;
 
 const OUT_FROM = (s: Spot) => pt(s, SWIM.floor[1][0], SWIM.floor[1][1]);
 
-export const SWIM_WALKS = { enter: walksOf(enterLegs(ENTER_PROBE)), exit: walksOf(outLegs(ENTER_PROBE, OUT_FROM(ENTER_PROBE))) };
+function swimLegsAt(speed: number): LegTime[] {
+  const out = outLegs(ENTER_PROBE, OUT_FROM(ENTER_PROBE), speed).filter((l) => l.kind === "walk");
+  const base = legsTotal(outLegs(ENTER_PROBE, OUT_FROM(ENTER_PROBE)).filter((l) => l.kind === "walk"));
+  return [...legTimes(enterLegs(ENTER_PROBE, speed), "enter", POOL.item), { phase: "exit", kind: "swim", station: POOL.item, dur: SWIM_EXIT - base }, ...legTimes(out, "exit", POOL.item)];
+}
+
+export const SWIM_LEGS = swimLegsAt(STAGE_WALK_MMS);
 
 const pacedSwim = new Map<number, MoveDef>();
 
 function swimAt(speed: number): MoveDef {
   const hit = pacedSwim.get(speed);
   if (hit) return hit;
-  const extra = (w: Walks) => w.reduce((a, [m, k]) => a + strideSeconds(m, slowed(speed, k)) - strideSeconds(m, slowed(WALK, k)), 0);
-  const m: MoveDef = { ...swim, enter: legsTotal(enterLegs(ENTER_PROBE, speed)), exit: SWIM_EXIT + extra(SWIM_WALKS.exit), frame: swimFrameAt(speed) };
+  const legs = swimLegsAt(speed);
+  const sum = (phase: "enter" | "exit") => legs.filter((l) => l.phase === phase).reduce((a, l) => a + l.dur, 0);
+  const m: MoveDef = { ...swim, enter: sum("enter"), exit: sum("exit"), legs, frame: swimFrameAt(speed) };
   pacedSwim.set(speed, m);
   return m;
 }
@@ -372,7 +380,7 @@ export const swim: MoveDef = {
   enter: SWIM_ENTER,
   loop: SWIM_LOOP,
   exit: SWIM_EXIT,
-  walks: SWIM_WALKS,
+  legs: SWIM_LEGS,
   paced: swimAt,
   facing: "free",
   walkOut: true,

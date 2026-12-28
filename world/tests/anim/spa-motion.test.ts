@@ -7,10 +7,9 @@ import type { ActorFrame } from "../../src/anim/actor";
 import { move } from "../../src/anim/kits";
 import { WALK } from "../../src/anim/kits/kit";
 import { cabinLegs, EXIT_PAD, SAUNA_CABIN, STEAM_CABIN, type Cabin } from "../../src/anim/kits/spa/cabins";
-import { legsTotal, slowed, STRIDE, strideSeconds, type Leg } from "../../src/anim/kits/spa/route";
-import { pacedMove } from "../../src/anim/actor";
-import { rule } from "../rules";
-import { enterLegs as swimEnter, exitPlan as swimExit, GRIP, localZ, railPost, SWIM_LOOP } from "../../src/anim/kits/spa/swim";
+import { legsTotal, type Leg } from "../../src/anim/kits/spa/route";
+import { PACED_SPEEDS, STAGE_WALK_MMS, walkMs } from "../../src/anim/paced";
+import { enterLegs as swimEnter, exitPlan as swimExit, GRIP, localZ, railPost, STAIRS, SWIM_LOOP } from "../../src/anim/kits/spa/swim";
 import { TUB_CABIN } from "../../src/anim/kits/spa/tub";
 import type { Info, MoveDef, Spot } from "../../src/anim/kits/types";
 import { exitSeconds } from "../../src/anim/play";
@@ -21,7 +20,7 @@ import { builtAll } from "../models";
 import { FPS, runFor, sweep } from "./harness";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "animations.json");
-const table = (JSON.parse(readFileSync(file, "utf8")) as { animations: { id: string; enter?: number; loop?: number; exit?: number; walkOut?: boolean; walks?: { enter: [number, number][]; exit: [number, number][] } }[] }).animations;
+const table = (JSON.parse(readFileSync(file, "utf8")) as { animations: { id: string; enter?: number; loop?: number; exit?: number; walkOut?: boolean; legs?: { phase: string; kind: string; dur: number; ease_mm?: number; min_ms?: number; grain_ms?: number }[]; paced?: { walk_mms: number; enter: number; exit: number }[] }[] }).animations;
 
 const SPA = ["swim", "poolside", "sauna", "steam_room", "jacuzzi", "massage", "massage.robot", "massage.chair"];
 const ROUTES: [string, Cabin][] = [
@@ -32,13 +31,17 @@ const ROUTES: [string, Cabin][] = [
 const NONE: Info = { cycle: 0, cut: false, from: null, stopped: null };
 const stoppedAt = (phase: "enter" | "loop", t: number): Info => ({ ...NONE, cut: true, stopped: { phase, t } } as Info);
 
-function legsOf(id: string, s: Spot, phase: "enter" | "exit", info: Info = NONE, speed = WALK): Leg[] {
+function pacedOf(id: string, v: number): MoveDef {
+  const m = move(id);
+  return m.paced ? m.paced(v) : m;
+}
+
+function legsOf(id: string, s: Spot, phase: "enter" | "exit", info: Info = NONE, speed = STAGE_WALK_MMS): Leg[] {
   if (id === "swim") return phase === "enter" ? swimEnter(s, speed) : swimExit(s, info, speed);
   const c = ROUTES.find(([k]) => k === id)![1];
   return cabinLegs(c, s, phase, info, speed);
 }
 
-const SPEEDS = [rule("walk_speed_min_mms") / 1000, WALK, rule("walk_speed_max_mms") / 1000];
 const PACED = ["swim", "sauna", "steam_room", "jacuzzi"];
 
 const joint = (af: ActorFrame, j: string) => {
@@ -137,39 +140,39 @@ describe("spa timing parity (no fast motion)", () => {
     }
   });
 
-  it("times every walk leg inside the spa like a stage walk at the walk-speed setting, at the slowest, default and fastest speeds", () => {
-    expect(STRIDE.ramp).toBe(rule("WALK_RAMP_MS") / 1000);
-    expect(STRIDE.min).toBe(rule("WALK_MIN_MS") / 1000);
-    for (const v of SPEEDS)
+  it("times every walk leg inside the spa from the walk-speed setting, at the slowest, default and fastest speeds", () => {
+    for (const v of PACED_SPEEDS)
       for (const id of PACED) {
-        const m = pacedMove(move(id), v);
+        const m = pacedOf(id, v);
         for (const s of copiesOf(m.item!))
           for (const phase of ["enter", "exit"] as const)
             for (const w of windows(legsOf(id, s, phase, NONE, v), "walk")) {
-              const len = w.leg.metres!;
-              const k = w.leg.slow ?? 1;
-              expect(w.leg.dur, `${id} ${phase} walk of ${len.toFixed(2)} m at ${v} m/s`).toBeCloseTo(strideSeconds(Math.round(len * 1000) / 1000, slowed(v, k)), 6);
+              expect(w.leg.dur, `${id} ${phase} walk at ${v} mm/s`).toBeCloseTo(walkMs(w.leg.spec!, v) / 1000, 6);
+              const f0 = w.leg.frame(0, 0);
+              const wet = (f0.rootY ?? 0) < -0.5;
               let top = 0;
               for (let q = 0; q < 1; q += 0.01) {
                 const a = w.leg.frame(q, 0);
                 const b = w.leg.frame(q + 0.01, 0);
                 top = Math.max(top, Math.hypot(b.x - a.x, b.y - a.y) / (0.01 * w.leg.dur));
               }
-              expect(top, `${id} ${phase} walk of ${len.toFixed(2)} m tops out at the setting`).toBeLessThanOrEqual((v / k) * 1.03);
+              expect(top, `${id} ${phase} walk tops out at the setting`).toBeLessThanOrEqual((v / 1000) * (wet ? 1 / STAIRS.wade : 1) * 1.03);
             }
       }
   });
 
-  it("budgets the same paced enter and exit as the server's table formula at the slowest, default and fastest speeds", () => {
-    for (const v of SPEEDS)
+  it("budgets the same paced enter and exit as the server sums from the table's legs, at the slowest, default and fastest speeds", () => {
+    for (const v of PACED_SPEEDS)
       for (const id of PACED) {
-        const base = move(id);
-        const m = pacedMove(base, v);
+        const m = pacedOf(id, v);
         const e = table.find((x) => x.id === id)!;
-        const extra = (w: [number, number][]) => w.reduce((a, [len, k]) => a + strideSeconds(len, slowed(v, k)) - strideSeconds(len, slowed(WALK, k)), 0);
-        expect(m.enter, `${id} enter at ${v}`).toBeCloseTo((e.enter ?? 0) + extra(e.walks?.enter ?? []), 2);
-        expect(m.exit, `${id} exit at ${v}`).toBeCloseTo((e.exit ?? 0) + extra(e.walks?.exit ?? []), 2);
-        if (v === WALK) expect(m).toBe(base);
+        const ms = (l: { kind: string; dur: number; ease_mm?: number; min_ms?: number; grain_ms?: number }) => (l.kind === "walk" && l.ease_mm !== undefined ? walkMs({ easeMm: l.ease_mm, minMs: l.min_ms ?? 0, grainMs: l.grain_ms ?? 100 }, v) : Math.round(l.dur * 1000));
+        const sum = (phase: string) => e.legs!.filter((l) => l.phase === phase).reduce((a, l) => a + ms(l), 0) / 1000;
+        expect(m.enter, `${id} enter at ${v}`).toBeCloseTo(sum("enter"), 2);
+        expect(m.exit, `${id} exit at ${v}`).toBeCloseTo(sum("exit"), 2);
+        const row = e.paced!.find((r) => r.walk_mms === v)!;
+        expect(row.enter, `${id} row at ${v}`).toBeCloseTo(m.enter, 3);
+        expect(row.exit, `${id} row at ${v}`).toBeCloseTo(m.exit, 3);
         for (const s of copiesOf(m.item!)) {
           expect(legsTotal(legsOf(id, s, "enter", NONE, v)), `${id} ${s.id} enter at ${v}`).toBeCloseTo(m.enter, 2);
           for (let t = 0; t <= m.enter; t += 0.25) expect(legsTotal(legsOf(id, s, "exit", stoppedAt("enter", t), v)), `${id} cut at enter ${t} at ${v}`).toBeLessThanOrEqual(m.exit + 0.002);

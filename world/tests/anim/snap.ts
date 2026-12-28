@@ -18,7 +18,7 @@ function joints(f: ActorFrame): THREE.Vector3[] {
   return JOINTS.map((j) => new THREE.Vector3().setFromMatrixPosition(f.skeleton[j]).applyMatrix4(m));
 }
 
-function soles(f: ActorFrame): THREE.Vector3[] {
+export function soles(f: ActorFrame): THREE.Vector3[] {
   const m = place(f);
   return (["L", "R"] as const).flatMap((s) => POINTS.map((z) => new THREE.Vector3(0, -0.061, z).applyMatrix4(f.skeleton[`foot.${s}`]).applyMatrix4(m)));
 }

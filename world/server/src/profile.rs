@@ -15,7 +15,9 @@ use crate::app::{lock, App};
 use crate::db::now_ms;
 use crate::log::Field;
 use crate::protocol::{EngramView, Gender};
-use crate::rules::{ENGRAM_DIR, ENGRAM_ROUTE, MCP_PATH, PHOTO_MAX_BYTES, PROFILE_KEYS_MAX, PROFILE_PHOTO_URI, PROFILE_URI};
+use crate::rules::{
+    ENGRAM_DIR, ENGRAM_ROUTE, MCP_PATH, PHOTO_MAX_BYTES, PROFILE_KEYS_MAX, PROFILE_PHOTO_FULL_URI, PROFILE_PHOTO_URI, PROFILE_URI, SMALL_PHOTO_STAMP,
+};
 use crate::store::{self, Sql};
 use crate::text::Lang;
 
@@ -38,8 +40,15 @@ pub struct Photo {
 #[derive(Default)]
 pub struct Profiles {
     known: Mutex<HashMap<i64, Profile>>,
-    photos: Mutex<HashMap<i64, i64>>,
+    photos: Mutex<HashMap<i64, Kept>>,
+    full_failed: Mutex<HashMap<i64, &'static str>>,
     readers: Mutex<HashMap<(i64, String), Reader>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kept {
+    pub at: i64,
+    pub full: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -96,14 +105,37 @@ pub fn photo_kind(bytes: &[u8]) -> Option<&'static str> {
 }
 
 pub fn photo_of(contents: Vec<ResourceContents>) -> Option<Photo> {
-    contents.into_iter().find_map(|c| match c {
-        ResourceContents::BlobResourceContents { blob, .. } => {
-            let bytes = base64::engine::general_purpose::STANDARD.decode(blob.trim()).ok()?;
-            let mime = photo_kind(&bytes)?;
-            (bytes.len() <= PHOTO_MAX_BYTES).then_some(Photo { bytes, mime })
-        }
-        _ => None,
-    })
+    photo_from(contents).ok()
+}
+
+pub fn photo_from(contents: Vec<ResourceContents>) -> Result<Photo, &'static str> {
+    let blob = contents
+        .into_iter()
+        .find_map(|c| match c {
+            ResourceContents::BlobResourceContents { blob, .. } => Some(blob),
+            _ => None,
+        })
+        .ok_or("no_blob")?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(blob.trim()).map_err(|_| "not_base64")?;
+    let mime = photo_kind(&bytes).ok_or("not_image")?;
+    if bytes.len() > PHOTO_MAX_BYTES {
+        return Err("too_large");
+    }
+    Ok(Photo { bytes, mime })
+}
+
+pub struct Read {
+    pub profile: Profile,
+    pub photo: Option<(Photo, bool)>,
+    pub full_failed: Option<&'static str>,
+}
+
+fn refused(e: &rmcp::service::ServiceError) -> &'static str {
+    match e {
+        rmcp::service::ServiceError::McpError(e) if e.code == rmcp::model::ErrorCode::RESOURCE_NOT_FOUND => "unsupported",
+        rmcp::service::ServiceError::McpError(_) => "refused",
+        _ => "transport",
+    }
 }
 
 pub fn load(conn: &Connection) -> Sql<HashMap<i64, Profile>> {
@@ -140,7 +172,7 @@ pub fn connection_of_world(conn: &Connection, world_id: i64) -> Sql<Option<i64>>
         .optional()
 }
 
-pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration, known_photo: Option<i64>) -> Option<(Profile, Option<Photo>)> {
+pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration, known_photo: Option<Kept>) -> Option<Read> {
     let reading = async {
         let mut config = StreamableHttpClientTransportConfig::with_uri(format!("{}{MCP_PATH}", base_url.trim_end_matches('/')));
         config.retry_config = Arc::new(NoResume);
@@ -158,17 +190,42 @@ pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Durat
             })
         });
         let profile = profile.and_then(|text| parse(&text, now_ms()));
+        let mut full_failed = None;
         let photo = match profile.as_ref().and_then(|p| p.photo_at) {
-            Some(at) if known_photo != Some(at) => client
-                .peer()
-                .read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))
-                .await
-                .ok()
-                .and_then(|r| photo_of(r.contents)),
+            Some(at) if known_photo.is_none_or(|k| k.at != at || !k.full) => {
+                let fresh = known_photo.is_none_or(|k| k.at != at);
+                let asked = client.peer().read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_FULL_URI));
+                let full = match tokio::time::timeout(wait / 2, asked).await {
+                    Ok(Ok(r)) => photo_from(r.contents),
+                    Ok(Err(e)) => Err(refused(&e)),
+                    Err(_) => Err("timed_out"),
+                };
+                match full {
+                    Ok(photo) => Some((photo, true)),
+                    Err(why) if fresh => {
+                        full_failed = Some(why);
+                        client
+                            .peer()
+                            .read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))
+                            .await
+                            .ok()
+                            .and_then(|r| photo_of(r.contents))
+                            .map(|photo| (photo, false))
+                    }
+                    Err(why) => {
+                        full_failed = Some(why);
+                        None
+                    }
+                }
+            }
             _ => None,
         };
         let _ = client.cancel().await;
-        Some((profile?, photo))
+        Some(Read {
+            profile: profile?,
+            photo,
+            full_failed,
+        })
     };
     tokio::time::timeout(wait, reading).await.ok().flatten()
 }
@@ -186,11 +243,11 @@ impl Profiles {
         lock(&self.known).insert(connection_id, profile);
     }
 
-    fn photo_at(&self, connection_id: i64) -> Option<i64> {
+    fn photo_at(&self, connection_id: i64) -> Option<Kept> {
         lock(&self.photos).get(&connection_id).copied()
     }
 
-    fn set_photo_at(&self, connection_id: i64, at: Option<i64>) {
+    fn set_photo_at(&self, connection_id: i64, at: Option<Kept>) {
         match at {
             Some(at) => lock(&self.photos).insert(connection_id, at),
             None => lock(&self.photos).remove(&connection_id),
@@ -295,7 +352,7 @@ impl App {
         std::fs::rename(&staging, &path)
     }
 
-    fn photo_stamp(&self, connection_id: i64) -> Option<i64> {
+    fn photo_stamp(&self, connection_id: i64) -> Option<String> {
         let path = self.photo_path(connection_id);
         let meta = std::fs::metadata(&path).ok()?;
         let changed = meta
@@ -304,7 +361,11 @@ impl App {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as i64)
             .unwrap_or(0);
-        Some(self.profiles.photo_at(connection_id).filter(|at| *at > 0).unwrap_or(changed))
+        Some(match self.profiles.photo_at(connection_id).filter(|k| k.at > 0) {
+            Some(Kept { at, full: true }) => at.to_string(),
+            Some(Kept { at, full: false }) => format!("{at}{SMALL_PHOTO_STAMP}"),
+            None => changed.to_string(),
+        })
     }
 
     pub fn engram_view(&self, connection_id: i64) -> Option<EngramView> {
@@ -349,12 +410,29 @@ impl App {
         let wait = Duration::from_millis(self.rules.profile_read_ms);
         let known = self.profiles.photo_at(connection_id).filter(|_| self.photo_path(connection_id).is_file());
         let hash = crate::vault::digest(key);
-        let Some((found, photo)) = read(&self.http, &link.base_url, key, wait, known).await else {
+        let Some(Read {
+            profile: found,
+            photo,
+            full_failed,
+        }) = read(&self.http, &link.base_url, key, wait, known).await
+        else {
             self.profiles.read_with(connection_id, &hash, false);
             self.note("profile_missed", &[("connection", Field::Num(connection_id))]);
             return None;
         };
         self.profiles.read_with(connection_id, &hash, true);
+        let told = match full_failed {
+            Some(why) => lock(&self.profiles.full_failed).insert(connection_id, why) != Some(why),
+            None => {
+                if photo.as_ref().is_some_and(|(_, full)| *full) {
+                    lock(&self.profiles.full_failed).remove(&connection_id);
+                }
+                false
+            }
+        };
+        if let (true, Some(why)) = (told, full_failed) {
+            self.note("photo_full_failed", &[("connection", Field::Num(connection_id)), ("reason", Field::Word(why))]);
+        }
         if save(&self.db(), connection_id, &found).is_err() {
             self.note("profile_unsaved", &[("connection", Field::Num(connection_id))]);
         }
@@ -364,8 +442,8 @@ impl App {
                 let _ = std::fs::remove_file(self.photo_path(connection_id));
                 self.profiles.set_photo_at(connection_id, None);
             }
-            (Some(at), Some(photo)) => match self.keep_photo(connection_id, &photo) {
-                Ok(()) => self.profiles.set_photo_at(connection_id, Some(at)),
+            (Some(at), Some((photo, full))) => match self.keep_photo(connection_id, &photo) {
+                Ok(()) => self.profiles.set_photo_at(connection_id, Some(Kept { at, full })),
                 Err(_) => self.note("photo_unsaved", &[("connection", Field::Num(connection_id))]),
             },
             (Some(_), None) => {}

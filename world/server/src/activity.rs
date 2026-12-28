@@ -378,6 +378,19 @@ fn recovered_need(conn: &Connection, o: &Open, need: usize, ended: i64, rules: &
     Ok(Some(to - value))
 }
 
+fn mid_cook(o: &Open, ended: i64, rules: &Rules, speed: u64) -> bool {
+    if !crate::cooking::is_meal(&o.kind) {
+        return false;
+    }
+    let asked: serde_json::Value = serde_json::from_str(&o.input).unwrap_or_default();
+    let studio = asked[crate::rules::PLACE_KEY].as_str().is_some_and(crate::cooking::studio_place);
+    let method = asked[crate::choices::MEAL].as_str().and_then(|m| crate::cooking::method(Some(m)));
+    match (studio, method, o.started_at) {
+        (true, Some(m), Some(start)) => ended - start < crate::cooking::enter_ms(m, speed) * rules.pace_permille as i64 / 1000,
+        _ => false,
+    }
+}
+
 pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
     let now = now_ms();
     recover_robots(conn, now)?;
@@ -402,10 +415,11 @@ pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
         rows.collect::<Sql<_>>()?
     };
     for o in &open {
-        let running = o.status == "running";
-        let next = if running { LifeStatus::Cut } else { LifeStatus::Cancelled };
         let floor = o.started_at.unwrap_or(o.requested_at).min(now);
         let ended = last_alive(conn, o.world)?.unwrap_or(now).clamp(floor, now);
+        let speed = crate::store::body_settings(conn, o.world, rules).map_or(rules.walk_speed_mms, |s| s.speed_mms);
+        let running = o.status == "running" && !mid_cook(o, ended, rules, speed);
+        let next = if running { LifeStatus::Cut } else { LifeStatus::Cancelled };
         let kind = crate::life::kind(&o.kind);
         let need = kind.and_then(|k| match k.class {
             crate::life::Class::Need(n) => Some(n),
@@ -451,8 +465,9 @@ pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
         }
         if running {
             if let Some(k) = kind.filter(|k| k.class != crate::life::Class::Chore) {
+                let studio = crate::cooking::is_meal(k.name) && asked[crate::rules::PLACE_KEY].as_str().is_some_and(crate::cooking::studio_place);
                 let event = crate::chores::Event {
-                    activity: k.name,
+                    activity: if studio { crate::rules::cooking::COOKED } else { k.name },
                     happened: true,
                     done: false,
                     worked: None,

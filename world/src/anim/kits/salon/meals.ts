@@ -232,7 +232,7 @@ export function mealStyle(m: Meal): EatStyle {
 }
 
 export function mealMoves(): MoveDef[] {
-  return SERVED.map((m) => ({ ...eat, id: mealMove(m), held: mealKind(m, "dish"), frame: eatFrameOf(mealStyle(m)), allow: [...(eat.allow ?? []), { body: /^(hand|forearm)\.[LR]$/, part: /^table\.(plate|cup|glass)/ }] }));
+  return SERVED.map((m) => ({ ...eat, legs: undefined, id: mealMove(m), held: mealKind(m, "dish"), frame: eatFrameOf(mealStyle(m)), allow: [...(eat.allow ?? []), { body: /^(hand|forearm)\.[LR]$/, part: /^table\.(plate|cup|glass)/ }] }));
 }
 
 export function mealPulse(st: Pick<FxState, "phase" | "t">): number {

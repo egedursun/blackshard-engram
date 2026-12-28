@@ -212,7 +212,7 @@ mod integration {
 
         pub async fn letter_to(&self, i: usize, message: &str, parts: u32) -> Letter {
             let me = self.me();
-            let incoming = Incoming { id: message.into(), conversation: String::new(), from: self.p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz Aksu".into(), photo: None, specters: vec!["expert".into()], price_micro: 0, bytes: 0, parts, queued_at: 1, started: false, offer: None, follows: None };
+            let incoming = Incoming { id: message.into(), conversation: String::new(), from: self.p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz Aksu".into(), photo: None, specters: vec!["expert".into()], price_micro: 0, bytes: 0, parts, queued_at: 1, started: false, offer: None, follows: None, sent_by: Default::default() };
             talk::read(&self.them(i), &incoming).await.unwrap()
         }
     }

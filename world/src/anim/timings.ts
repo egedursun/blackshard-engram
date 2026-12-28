@@ -1,6 +1,7 @@
 import { EK_B, EXTRA_IDS } from "./ekb";
 import { MOVES } from "./kits";
 import type { MoveDef } from "./kits/types";
+import { PACED_SPEEDS } from "./paced";
 
 export const LEAD = ["idle", "walk", "artifact_create.typewriter"];
 
@@ -14,8 +15,10 @@ export type Entry = {
   exit?: number;
   held: string | null;
   walkOut?: boolean;
-  walks?: { enter: [number, number][]; exit: [number, number][] };
   stops?: string[];
+  marks?: number[];
+  legs?: { phase: string; kind: string; station: string; dur: number; ease_mm?: number; min_ms?: number; grain_ms?: number }[];
+  paced?: { walk_mms: number; enter: number; exit: number; legs: number[] }[];
   beats?: { id: string; at: number }[];
 };
 
@@ -35,8 +38,14 @@ export function entryOf(m: MoveDef): Entry {
   const { held: _drop, ...timed } = e;
   const out: Entry = { ...timed, held: m.held ?? _drop };
   if (m.walkOut) out.walkOut = true;
-  if (m.walks && (m.walks.enter.length || m.walks.exit.length)) out.walks = { enter: m.walks.enter.map(([a, b]) => [a, b]), exit: m.walks.exit.map(([a, b]) => [a, b]) };
   if (m.stops?.length) out.stops = [...m.stops];
+  if (m.marks?.length) out.marks = m.marks.map(r);
+  if (m.legs?.length) out.legs = m.legs.map((l) => ({ phase: l.phase, kind: l.kind, station: l.station, dur: r(l.dur), ...(l.ease_mm !== undefined ? { ease_mm: l.ease_mm, min_ms: l.min_ms ?? 0, grain_ms: l.grain_ms ?? 100 } : {}) }));
+  if (m.legs?.length && m.paced)
+    out.paced = PACED_SPEEDS.map((v) => {
+      const p = m.paced!(v);
+      return { walk_mms: v, enter: r(p.enter), exit: r(p.exit), legs: (p.legs ?? []).map((l) => r(l.dur)) };
+    });
   if (m.beats?.length) out.beats = m.beats.map((b) => ({ id: b.id, at: b.at }));
   return out;
 }

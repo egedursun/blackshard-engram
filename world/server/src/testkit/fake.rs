@@ -231,6 +231,8 @@ struct Inner {
     profile: Mutex<Value>,
     profile_reads: AtomicUsize,
     photo: Mutex<Option<Vec<u8>>>,
+    photo_full: Mutex<Option<Vec<u8>>>,
+    small_photo_only: AtomicBool,
     photo_reads: AtomicUsize,
     summary_turns: Mutex<VecDeque<Turn>>,
     wake_turns: Mutex<VecDeque<Turn>>,
@@ -245,6 +247,7 @@ struct Inner {
     feed_asks: Mutex<Vec<HashMap<String, String>>>,
     engram: Mutex<HashMap<String, FakeChat>>,
     collective_calls: Mutex<Vec<(String, String, Value)>>,
+    agent_threads: Mutex<Vec<Value>>,
     people: Mutex<HashMap<String, Value>>,
     message_reads: AtomicUsize,
     engram_files: Mutex<HashMap<String, KeptFile>>,
@@ -449,6 +452,9 @@ async fn collective_offer(
     headers: HeaderMap,
     axum::extract::Path((id, verb)): axum::extract::Path<(String, String)>,
 ) -> Response {
+    if verb == "withdraw" {
+        return agent_withdraw(&inner, &headers, &id);
+    }
     let (key, chat) = match chat_with_offer(&inner, &headers, &id) {
         Ok(found) => found,
         Err(refused) => return refused,
@@ -567,6 +573,73 @@ async fn collective_inspect(State(inner): State<Arc<Inner>>, headers: HeaderMap,
         .map(|id| json!({ "id": id, "found": true, "name": "Ayşe", "specters": [{ "id": "s1", "kind": "expert", "card": "## Kariyer\nŞef." }] }))
         .collect();
     Json(json!({ "people": people, "extra": "kept out" })).into_response()
+}
+
+fn agent_withdraw(inner: &Inner, headers: &HeaderMap, id: &str) -> Response {
+    let Some(key) = inner.key_of(headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    inner
+        .collective_calls
+        .lock()
+        .unwrap()
+        .push((key.key_id, format!("offers/{id}/withdraw"), json!({})));
+    let mut threads = inner.agent_threads.lock().unwrap();
+    let Some(offer) = threads
+        .iter_mut()
+        .flat_map(|t| t["offers"].as_array_mut().into_iter().flatten())
+        .find(|o| o["id"] == id)
+    else {
+        return missing();
+    };
+    if offer["state"] != "open" {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({ "error": { "message": "This offer isn't open.", "type": "invalid_request_error", "param": null, "code": "not_open" } })),
+        )
+            .into_response();
+    }
+    offer["state"] = json!("withdrawn");
+    Json(json!({ "offer": offer.clone() })).into_response()
+}
+
+async fn collective_agent_threads(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    inner.collective_calls.lock().unwrap().push((key.key_id, "agent-threads".into(), Value::Null));
+    let threads: Vec<Value> = inner
+        .agent_threads
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|t| json!({ "thread": t["thread"], "person": t["person"], "messages": t["messages"], "offers": t["offers"] }))
+        .collect();
+    Json(json!({ "threads": threads, "specters": {} })).into_response()
+}
+
+async fn collective_agent_thread(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Path(session): axum::extract::Path<String>) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    inner
+        .collective_calls
+        .lock()
+        .unwrap()
+        .push((key.key_id, format!("agent-threads/{session}"), Value::Null));
+    match inner
+        .agent_threads
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|t| t["thread"]["sessionId"] == session.as_str())
+    {
+        Some(t) => Json(t.clone()).into_response(),
+        None => missing(),
+    }
 }
 
 async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
@@ -918,13 +991,18 @@ impl rmcp::ServerHandler for ProfileServer {
     }
 
     async fn read_resource(&self, request: ReadResourceRequestParams, _context: RequestContext<RoleServer>) -> Result<ReadResourceResponse, rmcp::ErrorData> {
-        if request.uri == crate::rules::PROFILE_PHOTO_URI {
-            let Some(bytes) = self.inner.photo.lock().unwrap().clone() else {
+        let full = request.uri == crate::rules::PROFILE_PHOTO_FULL_URI;
+        if full && self.inner.small_photo_only.load(Ordering::SeqCst) {
+            return Err(rmcp::ErrorData::resource_not_found("unknown resource", None));
+        }
+        if full || request.uri == crate::rules::PROFILE_PHOTO_URI {
+            let kept = if full { &self.inner.photo_full } else { &self.inner.photo };
+            let Some(bytes) = kept.lock().unwrap().clone() else {
                 return Err(rmcp::ErrorData::resource_not_found("no photo", None));
             };
             self.inner.photo_reads.fetch_add(1, Ordering::SeqCst);
             let blob = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
-            return Ok(ReadResourceResult::new(vec![ResourceContents::blob(blob, crate::rules::PROFILE_PHOTO_URI).with_mime_type("image/jpeg")]).into());
+            return Ok(ReadResourceResult::new(vec![ResourceContents::blob(blob, request.uri.to_string()).with_mime_type("image/jpeg")]).into());
         }
         if request.uri != crate::rules::PROFILE_URI {
             return Err(rmcp::ErrorData::resource_not_found("unknown resource", None));
@@ -1083,6 +1161,8 @@ impl Fake {
             profile: Mutex::new(json!({ "name": "Deniz", "birthDate": "1990-04-02", "gender": "female", "language": "tr", "textIndex": "deniz-text" })),
             profile_reads: AtomicUsize::new(0),
             photo: Mutex::new(None),
+            photo_full: Mutex::new(None),
+            small_photo_only: AtomicBool::new(false),
             photo_reads: AtomicUsize::new(0),
             summary_turns: Mutex::new(VecDeque::new()),
             wake_turns: Mutex::new(VecDeque::new()),
@@ -1097,6 +1177,7 @@ impl Fake {
             feed_asks: Mutex::new(Vec::new()),
             engram: Mutex::new(HashMap::new()),
             collective_calls: Mutex::new(Vec::new()),
+            agent_threads: Mutex::new(Vec::new()),
             people: Mutex::new(HashMap::new()),
             message_reads: AtomicUsize::new(0),
             engram_files: Mutex::new(HashMap::new()),
@@ -1128,6 +1209,8 @@ impl Fake {
             .route("/v1/conversations/{id}/messages", get(chat_messages))
             .route("/v1/collective/conversations/{id}", get(collective_conversations))
             .route("/v1/collective/offers", get(collective_offers))
+            .route("/v1/collective/agent-threads", get(collective_agent_threads))
+            .route("/v1/collective/agent-threads/{session}", get(collective_agent_thread))
             .route("/v1/collective/offers/{id}/{verb}", post(collective_offer))
             .route("/v1/collective/messages/{id}/{verb}", post(collective_message))
             .route("/v1/collective/report", post(collective_report))
@@ -1351,6 +1434,10 @@ impl Fake {
             .insert(peer.to_string(), json!({ "id": peer, "name": name, "photo": photo }));
     }
 
+    pub fn agent_thread(&self, thread: Value) {
+        self.inner.agent_threads.lock().unwrap().push(thread);
+    }
+
     pub fn collective_calls(&self) -> Vec<(String, String, Value)> {
         self.inner.collective_calls.lock().unwrap().clone()
     }
@@ -1472,7 +1559,43 @@ impl Fake {
         } else {
             Value::Null
         };
+        *self.inner.photo_full.lock().unwrap() = photo.clone();
         *self.inner.photo.lock().unwrap() = photo;
+    }
+
+    pub fn set_full_photo(&self, photo: Option<Vec<u8>>) {
+        *self.inner.photo_full.lock().unwrap() = photo;
+    }
+
+    pub fn small_photo_only(&self, only: bool) {
+        self.inner.small_photo_only.store(only, Ordering::SeqCst);
+    }
+
+    pub fn jpeg_weighing(width: u16, height: u16, bytes: usize) -> Vec<u8> {
+        let mut out = Self::jpeg_sized(width, height);
+        out.truncate(out.len() - 2);
+        let mut seed = 0x9e37_79b9_u32;
+        while out.len() + 4 < bytes {
+            let n = (bytes - out.len() - 4).min(65_533);
+            out.extend_from_slice(&[0xff, 0xe1]);
+            out.extend_from_slice(&((n + 2) as u16).to_be_bytes());
+            for _ in 0..n {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                out.push(seed as u8);
+            }
+        }
+        out.extend_from_slice(&[0xff, 0xd9]);
+        out
+    }
+
+    pub fn jpeg_sized(width: u16, height: u16) -> Vec<u8> {
+        let mut out = vec![0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08];
+        out.extend_from_slice(&height.to_be_bytes());
+        out.extend_from_slice(&width.to_be_bytes());
+        out.extend_from_slice(&[0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9]);
+        out
     }
 
     pub fn photo_reads(&self) -> usize {
@@ -2288,7 +2411,8 @@ fn control_routes() -> Router<Arc<Inner>> {
         .route("/v1/rewind", get(rewind_preview).post(rewind))
         .route("/v1/specters", get(specters))
         .route("/v1/permissions", get(permissions))
-        .route("/v1/artifacts/{id}", post(artifact_save).delete(artifact_delete))
+        .route("/v1/artifacts/{id}", get(artifact_view).post(artifact_save).delete(artifact_delete))
+        .route("/v1/artifacts/{id}/restore", post(artifact_restore))
         .route("/v1/artifacts/{id}/cell", post(artifact_cell))
         .route("/v1/made", get(written))
         .route("/v1/made/{id}/forget", post(forget))
@@ -2490,11 +2614,39 @@ fn file_of(inner: &Inner, id: &str) -> Option<String> {
     inner.files.lock().unwrap().keys().find(|k| k.split('.').next() == Some(id)).cloned()
 }
 
+fn history_of(inner: &Inner, a: &Value, id: &str) -> Vec<String> {
+    match a["history"].as_array() {
+        Some(list) => list.iter().map(|c| c.as_str().unwrap_or("").to_string()).collect(),
+        None => vec![file_of(inner, id)
+            .and_then(|n| inner.files.lock().unwrap().get(&n).map(|(_, b)| String::from_utf8_lossy(b).to_string()))
+            .unwrap_or_default()],
+    }
+}
+
+fn versions_of(history: &[String]) -> Value {
+    json!(history
+        .iter()
+        .enumerate()
+        .map(|(i, _)| json!({ "version": i + 1, "op": if i == 0 { "create" } else { "edit" }, "byAssistant": i == 0, "createdAt": i + 1 }))
+        .collect::<Vec<_>>())
+}
+
 fn piece(inner: &Inner, id: &str, content: String) -> Value {
+    let found = inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(k, v)| k == "artifacts" && v["id"] == id)
+        .map(|(_, v)| v.clone());
+    let Some(before) = found else { return Value::Null };
+    let mut history = history_of(inner, &before, id);
+    history.push(content.clone());
     let mut made = inner.made.lock().unwrap();
     let Some((_, a)) = made.iter_mut().find(|(k, v)| k == "artifacts" && v["id"] == id) else {
         return Value::Null;
     };
+    a["history"] = json!(history);
     let version = a["version"].as_i64().unwrap_or(1) + 1;
     a["version"] = json!(version);
     a["lines"] = json!(content.lines().count());
@@ -2508,7 +2660,48 @@ fn piece(inner: &Inner, id: &str, content: String) -> Value {
             .unwrap()
             .insert(name, ("text/plain".to_string(), content.clone().into_bytes()));
     }
-    json!({ "artifact": artifact, "version": version, "content": content, "versions": [] })
+    json!({ "artifact": artifact, "version": version, "content": content, "versions": versions_of(&history) })
+}
+
+async fn artifact_view(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, axum::extract::Query(q): Q) -> Response {
+    if key_id(&inner, &headers).is_none() {
+        return unauthorized();
+    }
+    noted(&inner, "GET", format!("/v1/artifacts/{id}"), json!(q));
+    let found = inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(k, v)| k == "artifacts" && v["id"] == id)
+        .map(|(_, v)| v.clone());
+    let Some(artifact) = found else { return not_own() };
+    let history = history_of(&inner, &artifact, &id);
+    let version = q.get("version").and_then(|v| v.parse::<usize>().ok()).unwrap_or(history.len());
+    let Some(content) = version.checked_sub(1).and_then(|i| history.get(i)) else {
+        return not_own();
+    };
+    Json(json!({ "artifact": artifact, "version": version, "content": content, "versions": versions_of(&history) })).into_response()
+}
+
+async fn artifact_restore(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let b = body(b);
+    noted(&inner, "POST", format!("/v1/artifacts/{id}/restore"), b.clone());
+    let Some(at) = own_made(&inner, &me, "artifacts", &id) else {
+        return not_own();
+    };
+    let artifact = inner.made.lock().unwrap()[at].1.clone();
+    let history = history_of(&inner, &artifact, &id);
+    let Some(content) = b["version"]
+        .as_u64()
+        .and_then(|v| (v as usize).checked_sub(1))
+        .and_then(|i| history.get(i))
+        .cloned()
+    else {
+        return (StatusCode::BAD_REQUEST, Json(json!({}))).into_response();
+    };
+    Json(piece(&inner, &id, content)).into_response()
 }
 
 async fn artifact_save(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {

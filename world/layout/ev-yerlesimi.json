@@ -145,6 +145,12 @@
    "y": 49.64,
    "w": 7.76,
    "h": 12
+  },
+  "mutfak": {
+   "x": 58.56,
+   "y": 34.48,
+   "w": 9.84,
+   "h": 9.84
   }
  },
  "spaces": {
@@ -154,13 +160,6 @@
    "w": 9.92,
    "h": 12,
    "kind": "court"
-  },
-  "ayrilmis_3": {
-   "x": 58.56,
-   "y": 34.48,
-   "w": 9.84,
-   "h": 12,
-   "kind": "reserved"
   }
  },
  "doors": [
@@ -373,6 +372,12 @@
    "side": "sol",
    "a": 51.6,
    "b": 52.8
+  },
+  {
+   "room": "mutfak",
+   "side": "alt",
+   "a": 59.56,
+   "b": 60.96
   }
  ],
  "walls": [
@@ -1782,6 +1787,76 @@
     53.94,
     68.4,
     54.1
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    58.4,
+    34.32,
+    68.56,
+    34.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    58.4,
+    34.32,
+    58.56,
+    44.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    58.4,
+    44.32,
+    59.56,
+    44.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    60.96,
+    44.32,
+    68.56,
+    44.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    61.56,
+    34.48,
+    61.72,
+    35.08
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    61.56,
+    37.08,
+    61.72,
+    37.64
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    58.56,
+    37.48,
+    61.56,
+    37.64
    ],
    "outer": null,
    "height": "cut"
@@ -9837,6 +9912,230 @@
     59.14
    ],
    "id": "massage_chair_1"
+  },
+  {
+   "item": "studio_fridge",
+   "room": "mutfak",
+   "box": [
+    58.62,
+    35.1,
+    59.29,
+    35.8
+   ],
+   "stand": [
+    59.68,
+    35.46
+   ],
+   "look": [
+    58.96,
+    35.45
+   ],
+   "name": "atölye buzdolabı",
+   "pose": [
+    59.68,
+    35.46
+   ],
+   "pose_look": [
+    58.96,
+    35.45
+   ],
+   "id": "studio_fridge_1"
+  },
+  {
+   "item": "studio_pantry",
+   "room": "mutfak",
+   "box": [
+    59.51,
+    34.54,
+    61.31,
+    35.0
+   ],
+   "stand": [
+    59.68,
+    35.46
+   ],
+   "look": [
+    60.41,
+    34.77
+   ],
+   "name": "kiler rafları",
+   "pose": [
+    59.68,
+    35.46
+   ],
+   "pose_look": [
+    60.41,
+    34.77
+   ],
+   "id": "studio_pantry_1"
+  },
+  {
+   "item": "fryer",
+   "room": "mutfak",
+   "box": [
+    62.76,
+    38.08,
+    63.46,
+    38.88
+   ],
+   "stand": [
+    63.11,
+    37.63
+   ],
+   "look": [
+    63.11,
+    38.48
+   ],
+   "name": "fritöz",
+   "pose": [
+    63.11,
+    37.63
+   ],
+   "pose_look": [
+    63.11,
+    38.48
+   ],
+   "id": "fryer_1"
+  },
+  {
+   "item": "studio_sink",
+   "room": "mutfak",
+   "box": [
+    63.46,
+    38.08,
+    64.46,
+    38.88
+   ],
+   "stand": [
+    63.96,
+    37.63
+   ],
+   "look": [
+    63.96,
+    38.48
+   ],
+   "name": "atölye evyesi",
+   "pose": [
+    63.96,
+    37.63
+   ],
+   "pose_look": [
+    63.96,
+    38.48
+   ],
+   "id": "studio_sink_1"
+  },
+  {
+   "item": "studio_counter",
+   "room": "mutfak",
+   "box": [
+    64.46,
+    38.08,
+    66.46,
+    38.88
+   ],
+   "stand": [
+    65.46,
+    37.63
+   ],
+   "look": [
+    65.46,
+    38.48
+   ],
+   "name": "hazırlık tezgâhı",
+   "pose": [
+    65.46,
+    37.63
+   ],
+   "pose_look": [
+    65.46,
+    38.48
+   ],
+   "id": "studio_counter_1"
+  },
+  {
+   "item": "studio_stove",
+   "room": "mutfak",
+   "box": [
+    66.46,
+    38.08,
+    67.36,
+    38.88
+   ],
+   "stand": [
+    66.91,
+    37.63
+   ],
+   "look": [
+    66.91,
+    38.48
+   ],
+   "name": "atölye ocağı",
+   "pose": [
+    66.91,
+    37.63
+   ],
+   "pose_look": [
+    66.91,
+    38.48
+   ],
+   "id": "studio_stove_1"
+  },
+  {
+   "item": "studio_oven",
+   "room": "mutfak",
+   "box": [
+    64.26,
+    34.51,
+    65.01,
+    35.18
+   ],
+   "stand": [
+    64.34,
+    35.82
+   ],
+   "look": [
+    64.635,
+    34.98
+   ],
+   "name": "atölye fırını",
+   "pose": [
+    64.34,
+    35.82
+   ],
+   "pose_look": [
+    64.635,
+    34.98
+   ],
+   "id": "studio_oven_1"
+  },
+  {
+   "item": "studio_table",
+   "room": "mutfak",
+   "box": [
+    60.26,
+    41.03,
+    62.16,
+    41.93
+   ],
+   "stand": [
+    61.66,
+    40.61
+   ],
+   "look": [
+    61.21,
+    41.48
+   ],
+   "name": "atölye yemek masası",
+   "pose": [
+    61.66,
+    40.79
+   ],
+   "pose_look": [
+    61.21,
+    41.48
+   ],
+   "id": "studio_table_1"
   }
  ],
  "obstacles": [
@@ -12244,204 +12543,6 @@
    ]
   },
   {
-   "name": "keman inciri",
-   "box": [
-    58.86,
-    34.78,
-    59.64,
-    35.56
-   ]
-  },
-  {
-   "name": "keman inciri",
-   "box": [
-    58.86,
-    45.4,
-    59.64,
-    46.18
-   ]
-  },
-  {
-   "name": "keman inciri",
-   "box": [
-    67.32,
-    34.78,
-    68.1,
-    35.56
-   ]
-  },
-  {
-   "name": "keman inciri",
-   "box": [
-    67.32,
-    45.4,
-    68.1,
-    46.18
-   ]
-  },
-  {
-   "name": "bar koltugu",
-   "box": [
-    62.38,
-    37.68,
-    63.18,
-    38.48
-   ]
-  },
-  {
-   "name": "lounge sehpasi",
-   "box": [
-    63.18,
-    37.78,
-    63.78,
-    38.38
-   ]
-  },
-  {
-   "name": "karsi koltuk",
-   "box": [
-    63.78,
-    37.68,
-    64.58,
-    38.48
-   ]
-  },
-  {
-   "name": "lamba",
-   "box": [
-    62.03,
-    37.23,
-    62.33,
-    37.53
-   ]
-  },
-  {
-   "name": "lamba",
-   "box": [
-    64.63,
-    37.23,
-    64.93,
-    37.53
-   ]
-  },
-  {
-   "name": "cicek kasasi",
-   "box": [
-    58.86,
-    36.88,
-    59.29,
-    39.28
-   ]
-  },
-  {
-   "name": "cicek kasasi",
-   "box": [
-    67.67,
-    36.88,
-    68.1,
-    39.28
-   ]
-  },
-  {
-   "name": "bar koltugu",
-   "box": [
-    62.38,
-    42.72,
-    63.18,
-    43.52
-   ]
-  },
-  {
-   "name": "lounge sehpasi",
-   "box": [
-    63.18,
-    42.82,
-    63.78,
-    43.42
-   ]
-  },
-  {
-   "name": "karsi koltuk",
-   "box": [
-    63.78,
-    42.72,
-    64.58,
-    43.52
-   ]
-  },
-  {
-   "name": "lamba",
-   "box": [
-    62.03,
-    42.27,
-    62.33,
-    42.57
-   ]
-  },
-  {
-   "name": "lamba",
-   "box": [
-    64.63,
-    42.27,
-    64.93,
-    42.57
-   ]
-  },
-  {
-   "name": "cicek kasasi",
-   "box": [
-    58.86,
-    41.92,
-    59.29,
-    44.32
-   ]
-  },
-  {
-   "name": "cicek kasasi",
-   "box": [
-    67.67,
-    41.92,
-    68.1,
-    44.32
-   ]
-  },
-  {
-   "name": "zeytin agaci",
-   "box": [
-    61.48,
-    40.3,
-    62.08,
-    40.9
-   ]
-  },
-  {
-   "name": "zeytin agaci",
-   "box": [
-    64.88,
-    40.3,
-    65.48,
-    40.9
-   ]
-  },
-  {
-   "name": "cicek saksisi",
-   "box": [
-    63.03,
-    45.28,
-    63.93,
-    46.18
-   ]
-  },
-  {
-   "name": "cicek saksisi",
-   "box": [
-    63.03,
-    34.78,
-    63.93,
-    35.68
-   ]
-  },
-  {
    "name": "saksi",
    "box": [
     3.6,
@@ -14267,6 +14368,411 @@
     57.33,
     56.09
    ]
+  },
+  {
+   "name": "kiler sandigi",
+   "box": [
+    58.66,
+    36.9,
+    59.71,
+    37.4
+   ]
+  },
+  {
+   "name": "un kutulari",
+   "box": [
+    59.86,
+    36.98,
+    60.51,
+    37.4
+   ]
+  },
+  {
+   "name": "ekmek kutusu",
+   "box": [
+    60.66,
+    36.98,
+    61.36,
+    37.4
+   ]
+  },
+  {
+   "name": "kavanoz rafi",
+   "box": [
+    58.56,
+    35.93,
+    58.72,
+    36.73
+   ]
+  },
+  {
+   "name": "acik raf",
+   "box": [
+    61.96,
+    34.51,
+    63.96,
+    34.88
+   ]
+  },
+  {
+   "name": "tabak dolabi",
+   "box": [
+    65.36,
+    34.51,
+    66.56,
+    34.98
+   ]
+  },
+  {
+   "name": "tava askisi",
+   "box": [
+    66.76,
+    34.48,
+    67.56,
+    34.56
+   ]
+  },
+  {
+   "name": "ot kulesi",
+   "box": [
+    67.76,
+    34.54,
+    68.34,
+    35.1
+   ]
+  },
+  {
+   "name": "baharat arabasi",
+   "box": [
+    67.66,
+    36.08,
+    68.26,
+    36.68
+   ]
+  },
+  {
+   "name": "tezgah taburesi",
+   "box": [
+    64.76,
+    39.08,
+    65.16,
+    39.48
+   ]
+  },
+  {
+   "name": "tezgah taburesi",
+   "box": [
+    65.46,
+    39.08,
+    65.86,
+    39.48
+   ]
+  },
+  {
+   "name": "tezgah taburesi",
+   "box": [
+    66.16,
+    39.08,
+    66.56,
+    39.48
+   ]
+  },
+  {
+   "name": "menu panosu",
+   "box": [
+    58.56,
+    38.48,
+    58.63,
+    39.88
+   ]
+  },
+  {
+   "name": "yemek kitabi rafi",
+   "box": [
+    58.59,
+    40.18,
+    59.04,
+    41.78
+   ]
+  },
+  {
+   "name": "servis arabasi",
+   "box": [
+    60.16,
+    38.1,
+    60.86,
+    38.6
+   ]
+  },
+  {
+   "name": "bistro masasi",
+   "box": [
+    65.46,
+    41.68,
+    66.06,
+    42.28
+   ]
+  },
+  {
+   "name": "bar taburesi",
+   "box": [
+    64.96,
+    41.78,
+    65.36,
+    42.18
+   ]
+  },
+  {
+   "name": "bar taburesi",
+   "box": [
+    66.16,
+    41.78,
+    66.56,
+    42.18
+   ]
+  },
+  {
+   "name": "pencere minderi",
+   "box": [
+    67.92,
+    39.48,
+    68.38,
+    42.08
+   ]
+  },
+  {
+   "name": "ot saksilari",
+   "box": [
+    68.06,
+    37.68,
+    68.38,
+    39.08
+   ]
+  },
+  {
+   "name": "meyve tezgahi",
+   "box": [
+    66.76,
+    43.43,
+    67.56,
+    44.23
+   ]
+  },
+  {
+   "name": "keman inciri",
+   "box": [
+    58.66,
+    43.48,
+    59.44,
+    44.26
+   ]
+  },
+  {
+   "name": "tarif posteri",
+   "box": [
+    58.56,
+    42.08,
+    58.62,
+    43.08
+   ]
+  },
+  {
+   "name": "lamba",
+   "box": [
+    61.5,
+    44.75,
+    61.8,
+    45.05
+   ]
+  },
+  {
+   "name": "bar koltugu",
+   "box": [
+    61.85,
+    44.7,
+    62.65,
+    45.5
+   ]
+  },
+  {
+   "name": "lounge sehpasi",
+   "box": [
+    62.65,
+    44.8,
+    63.25,
+    45.4
+   ]
+  },
+  {
+   "name": "karsi koltuk",
+   "box": [
+    63.25,
+    44.7,
+    64.05,
+    45.5
+   ]
+  },
+  {
+   "name": "lamba",
+   "box": [
+    64.1,
+    44.75,
+    64.4,
+    45.05
+   ]
+  },
+  {
+   "name": "lamba",
+   "box": [
+    65.3,
+    44.75,
+    65.6,
+    45.05
+   ]
+  },
+  {
+   "name": "bar koltugu",
+   "box": [
+    65.65,
+    44.7,
+    66.45,
+    45.5
+   ]
+  },
+  {
+   "name": "lounge sehpasi",
+   "box": [
+    66.45,
+    44.8,
+    67.05,
+    45.4
+   ]
+  },
+  {
+   "name": "karsi koltuk",
+   "box": [
+    67.05,
+    44.7,
+    67.85,
+    45.5
+   ]
+  },
+  {
+   "name": "lamba",
+   "box": [
+    67.9,
+    44.75,
+    68.2,
+    45.05
+   ]
+  },
+  {
+   "name": "keman inciri",
+   "box": [
+    64.45,
+    44.62,
+    65.23,
+    45.4
+   ]
+  },
+  {
+   "name": "keman inciri",
+   "box": [
+    61.0,
+    45.6,
+    61.78,
+    46.38
+   ]
+  },
+  {
+   "name": "keman inciri",
+   "box": [
+    57.6,
+    35.2,
+    58.38,
+    35.98
+   ]
+  },
+  {
+   "name": "keman inciri",
+   "box": [
+    57.6,
+    43.3,
+    58.38,
+    44.08
+   ]
+  },
+  {
+   "name": "cicek kasasi",
+   "box": [
+    58.62,
+    44.62,
+    59.05,
+    47.02
+   ]
+  },
+  {
+   "name": "cicek kasasi",
+   "box": [
+    67.67,
+    45.6,
+    68.1,
+    47.6
+   ]
+  },
+  {
+   "name": "cicek kasasi",
+   "box": [
+    57.95,
+    37.0,
+    58.38,
+    39.4
+   ]
+  },
+  {
+   "name": "cicek kasasi",
+   "box": [
+    57.95,
+    40.4,
+    58.38,
+    42.8
+   ]
+  },
+  {
+   "name": "zeytin agaci",
+   "box": [
+    63.55,
+    45.72,
+    64.15,
+    46.32
+   ]
+  },
+  {
+   "name": "zeytin agaci",
+   "box": [
+    66.75,
+    45.72,
+    67.35,
+    46.32
+   ]
+  },
+  {
+   "name": "cicek saksisi",
+   "box": [
+    62.3,
+    45.55,
+    63.2,
+    46.45
+   ]
+  },
+  {
+   "name": "cicek saksisi",
+   "box": [
+    65.55,
+    45.55,
+    66.45,
+    46.45
+   ]
   }
  ],
  "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları.",
@@ -14346,8 +14852,8 @@
   },
   {
    "side": "right",
-   "a": 36.48,
-   "b": 44.48
+   "a": 35.92,
+   "b": 42.88
   },
   {
    "side": "left",

@@ -260,6 +260,10 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             song_asked(item)?;
         }
         let place = place_of(kind.name, item)?;
+        if crate::cooking::is_meal(kind.name) && place.is_some_and(crate::cooking::studio_place) && variant.is_some_and(|v| !crate::rules::cooking::on_menu(v))
+        {
+            return Err(Code::CookNotOnMenu);
+        }
         asked.push(Request {
             kind,
             variant,

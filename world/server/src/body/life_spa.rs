@@ -106,7 +106,7 @@ fn a_cut_spa_pastime_waits_for_the_whole_walk_out_the_screen_plays() {
         let anim = life::act_anim(act.kind.name, act.variant, act.copy);
         assert!(anims::walks_out(&anim), "{name}: {anim} walks out on the screen");
         assert!(crate::cinema::walks_out(&anim), "{name}: a stopped {anim} keeps its whole exit");
-        let exit = st.scaled(anims::timing(&anim).exit_ms);
+        let exit = st.scaled(st.act_exit_ms(&act));
         assert!(exit > st.scaled(st.rules.exit_cut_ms as i64), "{name}: the exit is longer than a quick cut");
         assert_eq!(
             st.exit_of(&act, true),
@@ -155,7 +155,7 @@ fn the_walk_after_a_spa_pastime_waits_for_the_clip_to_finish_so_nothing_plays_fa
             let t = reach(&mut st, name, name);
             let act = running(&st).unwrap().clone();
             let anim = life::act_anim(act.kind.name, act.variant, act.copy);
-            let exit = st.scaled(anims::timing(&anim).exit_ms);
+            let exit = st.scaled(st.act_exit_ms(&act));
             let next = if name == spa::STEAM { spa::SAUNA } else { spa::STEAM };
             let (stopped, walk) = next_walk_after_stop(&mut st, &anim, t, cut.then_some(t + 20_000), next);
             assert!(
@@ -168,44 +168,57 @@ fn the_walk_after_a_spa_pastime_waits_for_the_clip_to_finish_so_nothing_plays_fa
 
 #[test]
 fn spa_walks_inside_a_clip_follow_the_walk_speed_setting_at_the_slowest_default_and_fastest_speeds() {
-    for speed in [RULES.walk_speed_min_mms, RULES.walk_speed_mms, RULES.walk_speed_max_mms] {
-        for name in spa::KINDS {
+    let ms = |v: f64| (v * 1000.0).round() as i64;
+    for name in spa::KINDS {
+        let mut probe = stage();
+        reach(&mut probe, name, name);
+        let act = running(&probe).unwrap().clone();
+        let anim = life::act_anim(act.kind.name, act.variant, act.copy);
+        let table = anims::get(&anim).unwrap();
+        if table.legs.is_empty() {
+            continue;
+        }
+        assert_eq!(table.paced.len(), 3, "{anim} has paced rows at the slowest, default and fastest speeds");
+        for row in &table.paced {
+            let p = anims::paced(&anim, row.walk_mms).unwrap();
+            assert_eq!(
+                (p.enter_ms, p.exit_ms),
+                (ms(row.enter), ms(row.exit)),
+                "{anim} at {} mm/s matches the screen",
+                row.walk_mms
+            );
+        }
+        let walks = table.legs.iter().any(|l| l.kind == anims::WALK_LEG);
+        let slow = anims::paced(&anim, RULES.walk_speed_min_mms).unwrap();
+        let base = anims::paced(&anim, RULES.walk_speed_mms).unwrap();
+        assert_eq!(
+            (base.enter_ms, base.exit_ms),
+            (ms(table.enter.unwrap_or(0.0)), ms(table.exit.unwrap_or(0.0))),
+            "{anim} at the default speed is the table's own timing"
+        );
+        if walks {
+            assert!(
+                slow.enter_ms > base.enter_ms && slow.exit_ms > base.exit_ms,
+                "{anim}: a slower walk speed lengthens only its walks"
+            );
+        }
+        for speed in [RULES.walk_speed_min_mms, RULES.walk_speed_mms, RULES.walk_speed_max_mms] {
             let mut st = stage();
             st.settings.speed_mms = speed;
             reach(&mut st, name, name);
             let act = running(&st).unwrap().clone();
-            let anim = life::act_anim(act.kind.name, act.variant, act.copy);
-            let table = anims::get(&anim).unwrap();
-            let paced = anims::timing_at(&anim, speed);
-            let base = anims::timing(&anim);
-            let extra = |legs: &[(f64, f64)]| -> i64 {
-                legs.iter()
-                    .map(|&(m, k)| {
-                        crate::rules::stride_ms(m, (speed as f64 / k).round() as u64)
-                            - crate::rules::stride_ms(m, (RULES.walk_speed_mms as f64 / k).round() as u64)
-                    })
-                    .sum()
-            };
-            let (enter, exit) = table.walks.as_ref().map_or((0, 0), |w| (extra(&w.enter), extra(&w.exit)));
-            assert_eq!(paced.first_ms, base.first_ms + enter, "{name} at {speed}: the enter stretches only its walks");
-            assert_eq!(paced.exit_ms, base.exit_ms + exit, "{name} at {speed}: the exit stretches only its walks");
-            if speed == RULES.walk_speed_mms {
-                assert_eq!((paced.first_ms, paced.exit_ms), (base.first_ms, base.exit_ms), "{name}");
-            }
-            if table.walks.is_some() && speed < RULES.walk_speed_mms {
-                assert!(
-                    paced.first_ms > base.first_ms,
-                    "{name}: a slower walk speed lengthens the walks inside the clip"
-                );
-            }
-            let playing = st.actors[AGENT].playing.clone().unwrap();
-            let shown = st.start_event(AGENT, &playing);
             assert_eq!(
-                shown.walk_speed,
-                table.walks.as_ref().map(|_| speed as f64 / 1000.0),
-                "{name} at {speed}: the screen is told the speed"
+                act.walk_mms,
+                Some(speed),
+                "{name} at {speed}: the activity keeps the speed it sends to the screen"
             );
-            assert_eq!(st.exit_of(&act, true), st.scaled(paced.exit_ms), "{name} at {speed}");
+            let p = anims::paced(&anim, speed).unwrap();
+            assert_eq!(
+                st.exit_of(&act, true),
+                st.scaled(p.exit_ms),
+                "{name} at {speed}: a cut keeps the paced walk out"
+            );
+            assert_eq!(st.exit_of(&act, false), st.scaled(p.exit_ms), "{name} at {speed}");
         }
     }
 }

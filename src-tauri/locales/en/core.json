@@ -862,7 +862,8 @@
       "bad_mode": "mode must be both, chat or files.",
       "since_files": "Going back by time only restores files; send mode files, or go back from a message with message_id.",
       "bad_content": "content must be the whole new text, as a string.",
-      "bad_cell": "row and col must be whole numbers from 0 and value a string."
+      "bad_cell": "row and col must be whole numbers from 0 and value a string.",
+      "bad_version": "version must be a whole number from 1."
     },
     "specter_unknown": "There is no such Specter in the book; leave specter empty to talk with the whole digital clone."
   },

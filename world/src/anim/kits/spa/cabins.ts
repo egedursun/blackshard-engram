@@ -4,10 +4,11 @@ import type { Point } from "../../../layout";
 import { toWorld, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { held, seated, sitPhase, spotOf, WALK, type Seat } from "../kit";
-import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
+import { STAGE_WALK_MMS } from "../../paced";
+import { held, seated, sitPhase, spotOf, type Seat } from "../kit";
+import type { Ctx, Info, LegTime, MoveDef, Phase, Spot } from "../types";
 import { dirOf, ease, keyed, NORTH, pt, SOUTH, upright } from "./common";
-import { backLegs, legsTotal, pathLegs, reversed, runLegs, walksOf, whereAt, type Leg, type Node, type Walks } from "./route";
+import { backLegs, legsTotal, legTimes, pathLegs, reversed, runLegs, whereAt, type Leg, type Node } from "./route";
 
 export type Route = { path: (s: Spot) => Node[]; level: number };
 
@@ -77,18 +78,18 @@ function sitLeg(c: Cabin, s: Spot): Leg {
   return { dur: CABIN_SIT, frame: (k, tt) => (k < 0.65 ? sitting(c, s, k, tt) : ease(sitting(c, s, k, tt), posed(tt), (k - 0.65) / 0.35)) };
 }
 
-function enterLegs(c: Cabin, s: Spot, after?: (f: Frame, t: number) => Frame, speed = WALK): Leg[] {
+function enterLegs(c: Cabin, s: Spot, after?: (f: Frame, t: number) => Frame, speed = STAGE_WALK_MMS): Leg[] {
   return [...pathLegs(c.route.path(s), s.look, dirOf(s, c.into), after, { speed }), sitLeg(c, s)];
 }
 
-function outLegs(c: Cabin, s: Spot, after?: (f: Frame, t: number) => Frame, speed = WALK): Leg[] {
+function outLegs(c: Cabin, s: Spot, after?: (f: Frame, t: number) => Frame, speed = STAGE_WALK_MMS): Leg[] {
   const out = dirOf(s, c.out);
   const top = topOf(c, s);
   const L = c.route.level;
   return [{ dur: CABIN_TURN, kind: "turn", frame: (k, tt) => ease(upright(top, dirOf(s, c.into), tt, L), upright(top, out, tt, L), k) }, ...pathLegs(reversed(c.route.path(s)), out, out, after, { speed })];
 }
 
-function exitLegs(c: Cabin, s: Spot, info: Info, after?: (f: Frame, t: number) => Frame, speed = WALK): Leg[] {
+function exitLegs(c: Cabin, s: Spot, info: Info, after?: (f: Frame, t: number) => Frame, speed = STAGE_WALK_MMS): Leg[] {
   const st = info.stopped;
   const posed = (at: number, tt: number) => c.pose(s, at, sitAt(c.seat(s), c.route.level, tt));
   if (st && st.phase === "enter") {
@@ -104,7 +105,7 @@ function exitLegs(c: Cabin, s: Spot, info: Info, after?: (f: Frame, t: number) =
 
 const NO_INFO: Info = { cycle: 0, cut: false, from: null, stopped: null };
 
-export function cabinLegs(c: Cabin, s: Spot, phase: "enter" | "exit", info: Info = NO_INFO, speed = WALK): Leg[] {
+export function cabinLegs(c: Cabin, s: Spot, phase: "enter" | "exit", info: Info = NO_INFO, speed = STAGE_WALK_MMS): Leg[] {
   return phase === "enter" ? enterLegs(c, s, undefined, speed) : exitLegs(c, s, info, undefined, speed);
 }
 
@@ -114,13 +115,17 @@ export function probeSpot(stand: Point, look: number): Spot {
 
 export const EXIT_PAD = 0.3;
 
-export function routeSpan(c: Cabin, probe: Spot, speed = WALK): { enter: number; exit: number; walks: { enter: Walks; exit: Walks } } {
+export function routeSpan(c: Cabin, probe: Spot, station: string, speed = STAGE_WALK_MMS): { enter: number; exit: number; legs: LegTime[] } {
   const exit = exitLegs(c, probe, NO_INFO, undefined, speed);
   const enter = enterLegs(c, probe, undefined, speed);
-  return { enter: legsTotal(enter), exit: legsTotal(exit) + EXIT_PAD, walks: { enter: walksOf(enter), exit: walksOf(exit) } };
+  return {
+    enter: legsTotal(enter),
+    exit: legsTotal(exit) + EXIT_PAD,
+    legs: [...legTimes(enter, "enter", station), ...legTimes(exit, "exit", station), { phase: "exit", kind: "hold", station, dur: EXIT_PAD }],
+  };
 }
 
-export function cabinFrame(c: Cabin, after?: (s: Spot) => (f: Frame, t: number) => Frame, speed = WALK) {
+export function cabinFrame(c: Cabin, after?: (s: Spot) => (f: Frame, t: number) => Frame, speed = STAGE_WALK_MMS) {
   return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
     const s = spotOf(ctx);
     const a = after?.(s);
@@ -246,8 +251,7 @@ export function pacedCabin(base: () => MoveDef, c: Cabin, probe: Spot): (speed: 
   return (speed) => {
     const hit = cache.get(speed);
     if (hit) return hit;
-    const { walks: _w, ...span } = routeSpan(c, probe, speed);
-    const m: MoveDef = { ...base(), ...span, frame: cabinFrame(c, undefined, speed) };
+    const m: MoveDef = { ...base(), ...routeSpan(c, probe, base().item!, speed), frame: cabinFrame(c, undefined, speed) };
     cache.set(speed, m);
     return m;
   };
@@ -258,7 +262,7 @@ export const sauna: MoveDef = {
   group: "idle_time",
   item: SAUNA.item,
   held: "sauna_ladle",
-  ...routeSpan(SAUNA_CABIN, SAUNA_PROBE),
+  ...routeSpan(SAUNA_CABIN, SAUNA_PROBE, SAUNA.item),
   paced: pacedCabin(() => sauna, SAUNA_CABIN, SAUNA_PROBE),
   loop: SAUNA_BEATS.loop,
   facing: "free",
@@ -273,7 +277,7 @@ export const steam: MoveDef = {
   group: "idle_time",
   item: STEAM.item,
   held: null,
-  ...routeSpan(STEAM_CABIN, SAUNA_PROBE),
+  ...routeSpan(STEAM_CABIN, SAUNA_PROBE, STEAM.item),
   paced: pacedCabin(() => steam, STEAM_CABIN, SAUNA_PROBE),
   loop: STEAM_BEATS.loop,
   facing: "free",

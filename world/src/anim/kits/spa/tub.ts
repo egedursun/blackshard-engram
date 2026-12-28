@@ -59,7 +59,7 @@ export const jacuzzi: MoveDef = {
   group: "idle_time",
   item: TUB.item,
   held: null,
-  ...routeSpan(TUB_CABIN, TUB_PROBE),
+  ...routeSpan(TUB_CABIN, TUB_PROBE, TUB.item),
   paced: pacedCabin(() => jacuzzi, TUB_CABIN, TUB_PROBE),
   loop: TUB_BEATS.loop,
   facing: "free",

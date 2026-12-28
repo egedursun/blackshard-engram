@@ -164,6 +164,42 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_real_camera_sized_photo_comes_whole_through_the_mcp_transport_at_full_size_and_small() {
+        use base64::Engine as _;
+        let s = Served::new("surface-photo-full").await;
+        let (client, _ear) = s.client(ProtocolVersion::V_2025_06_18).await;
+        for (w, h, crop) in [(1027, 1532, crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 0.75, height: 1.0 }), (1448, 1086, crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 1.0, height: 0.67 })] {
+            let mut seed = w ^ h;
+            let picture = image::RgbImage::from_fn(w, h, |x, y| {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                image::Rgb([((x / 3) % 256) as u8 ^ (seed >> 24) as u8, ((y / 5) % 256) as u8, (seed >> 16) as u8])
+            });
+            let mut out = std::io::Cursor::new(Vec::new());
+            image::DynamicImage::ImageRgb8(picture).write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+            crate::profile_photo::save(&s.t.data(), &out.into_inner(), crop, None, None, i64::from(w)).unwrap();
+            let read = |uri: &'static str| {
+                let client = &client;
+                async move {
+                    let r = client.read_resource(ReadResourceRequestParams::new(uri)).await.unwrap_or_else(|e| panic!("{uri}: {e:?}"));
+                    let blob = r.contents.into_iter().find_map(|c| match c {
+                        rmcp::model::ResourceContents::BlobResourceContents { blob, .. } => Some(blob),
+                        _ => None,
+                    });
+                    let bytes = base64::engine::general_purpose::STANDARD.decode(blob.expect("a blob").trim()).unwrap();
+                    let shown = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg).unwrap();
+                    (shown.width(), shown.height(), bytes.len())
+                }
+            };
+            let (fw, fh, weight) = read(crate::serve::mcp::PROFILE_PHOTO_FULL_URI).await;
+            assert_eq!(fw, fh, "{w}x{h}");
+            assert!((700..=crate::profile_photo::FULL_EDGE).contains(&fw), "{w}x{h} comes at its own crop size: {fw}");
+            assert!(weight > 256 * 1024, "a photo-sized payload went through: {weight} bytes");
+            let (sw, sh, _) = read(crate::serve::mcp::PROFILE_PHOTO_URI).await;
+            assert_eq!((sw, sh), (crate::profile_photo::AVATAR_EDGE, crate::profile_photo::AVATAR_EDGE));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_client_talks_to_the_clone_and_sees_every_step_pushed_polled_and_over_http() {
         let s = Served::new("surface-chat").await;
         let _model = MockModel::start(&s.profile(), vec![MockModel::tool("c1", crate::agent::conversation::SENT, json!({})), MockModel::text(&["Selam ", "dünya"]), MockModel::text(&["İkinci ", "cevap"])], "Başlık").await;
@@ -829,6 +865,52 @@ mod integration {
         assert!(status != 200 && status != 400 && status < 500, "a well-formed search from a profile that never joined Collective is refused as Collective refuses it: {status} {body}");
         let (status, body) = posted(&s, "/v1/collective/inspect", json!({ "ids": ["a".repeat(32)] })).await;
         assert!(status != 200 && status != 400 && status < 500, "{status} {body}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_owner_key_reads_threads_another_engram_started_and_never_one_a_person_started() {
+        let s = Served::new("surface-agent-threads").await;
+        let data = s.t.data();
+        let me = data.profile_id.clone();
+        let (agent, person, offer, person_offer) = {
+            let conn = data.conn().unwrap();
+            let thread = |peer: char, conversation: char, by: collective_protocol::conversations::SentBy| {
+                let session = crate::chat::store::create_session(&conn, "Gelen", 1).unwrap().id;
+                crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: peer.to_string().repeat(32), conversation: conversation.to_string().repeat(32), kind: "in".into(), session_id: session.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+                crate::collective::threads::set_sent_by(&conn, &session, by).unwrap();
+                crate::testing::chat_turn(&conn, &session, "Bu kodu hızlandırır mısın?", "Teklif yazdım.", 2);
+                session
+            };
+            let agent = thread('a', 'c', collective_protocol::conversations::SentBy::Agent);
+            let person = thread('b', 'd', collective_protocol::conversations::SentBy::Human);
+            crate::collective::threads::set_sent_by(&conn, &agent, collective_protocol::conversations::SentBy::Human).unwrap();
+            let offer = |id: char, conversation: char, caller: char, session: &str| {
+                let id = id.to_string().repeat(32);
+                conn.execute("INSERT INTO collective_offers (id, conversation, owner, caller, specters, price_micro, delivery_hours, state, created_at, expires_at, updated_at) VALUES (?1, ?2, ?3, ?4, '[\"expert\"]', 120000000, 36, 'open', 1, 9999999999999, 1)", rusqlite::params![id, conversation.to_string().repeat(32), me, caller.to_string().repeat(32)]).unwrap();
+                crate::collective::offers::set_session(&conn, &id, session).unwrap();
+                id
+            };
+            let o = offer('e', 'c', 'a', &agent);
+            let p = offer('f', 'd', 'b', &person);
+            (agent, person, o, p)
+        };
+        let (status, listed) = s.get("/v1/collective/agent-threads").await;
+        assert_eq!(status, 200, "{listed}");
+        let sessions: Vec<&str> = listed["threads"].as_array().unwrap().iter().map(|t| t["thread"]["sessionId"].as_str().unwrap()).collect();
+        assert_eq!(sessions, vec![agent.as_str()], "only the thread another engram started, and a later message never changes who started it: {listed}");
+        assert_eq!(listed["threads"][0]["offers"][0]["id"], offer.as_str(), "with the offer our engram made there");
+        let (status, read) = s.get(&format!("/v1/collective/agent-threads/{agent}")).await;
+        assert_eq!(status, 200, "{read}");
+        assert_eq!(read["chat"].as_array().unwrap().len(), 2, "what the other engram asked and our engram's answer: {read}");
+        assert_eq!(read["offers"][0]["direction"], "in", "the offer is our engram's own");
+        assert_eq!(s.get(&format!("/v1/collective/agent-threads/{person}")).await.0, 404, "a thread a person started stays in BlackShard");
+        assert_eq!(s.post(&format!("/v1/collective/offers/{person_offer}/withdraw"), json!({})).await.0, 404, "and so does withdrawing its offer");
+        let (status, text) = s.post(&format!("/v1/collective/offers/{offer}/withdraw"), json!({})).await;
+        assert!(status != 200 && status != 404 && status != 403, "withdrawing our engram's open offer in an engram's thread goes on to Collective, which this profile never joined: {status} {text}");
+        let named = crate::serve::store::create_key(&data.conn().unwrap(), "Ayşe'nin", crate::serve::store::KeyLimits { rate_limit: None, expires_at: None }, 1).unwrap();
+        crate::serve::store::set_key_speaker(&data.conn().unwrap(), &named.key.id, Some("Ayşe")).unwrap();
+        let theirs = s.http.get(format!("{}/v1/collective/agent-threads", s.base)).bearer_auth(&named.secret).send().await.unwrap();
+        assert_eq!(theirs.status(), 403, "a key that carries someone's name never sees them");
     }
 
     #[tokio::test(flavor = "multi_thread")]

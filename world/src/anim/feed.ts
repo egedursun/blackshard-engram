@@ -6,7 +6,6 @@ import { Actor, SEGMENT_BLEND, type ActorEvent } from "./actor";
 import { dockedAt } from "./bays";
 import { IN_PLACE } from "./ekb";
 import { hasMove, move } from "./moves";
-import { pathOf, WALK } from "./kits/kit";
 import { nearestOf, spot } from "./spots";
 
 export const FEED = {
@@ -243,7 +242,7 @@ export class Feed {
     if (!x || x.duration <= 0 || e.duration_ms <= 0 || e.teleport) return false;
     const first = e.path[0];
     if (!first || Math.hypot(first.x - x.stand.x, first.y - x.stand.y) > FEED.pathMatch || e.start < x.start) return false;
-    const natural = pathOf(e.path).length / WALK;
+    const natural = Math.max(e.duration_ms - (e.hold_ms ?? 0), 1) / 1000;
     const start = Math.max(x.ready, this.sec(e.start));
     c.actor.push({ type: "actor_move", start, duration: natural, path: e.path });
     this.lag.set(name, Math.max(0, start + natural - this.sec(e.start + e.duration_ms)));
@@ -258,7 +257,7 @@ export class Feed {
       if (halt) return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: 0, path: [q.e.at] };
       return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true, hold: (q.e.hold_ms ?? 0) / 1000 };
     }
-    if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null, dress: q.e.dress ?? null, track: q.e.track ?? null, walk: q.e.walk_speed ?? null, board: q.e.board ? { view: q.e.board, at: q.e.board.moved && q.e.board.moved.at > 0 ? this.sec(q.e.board.moved.at) + lag : null, shift: this.sec(q.e.start) + lag - q.e.start / 1000 } : null };
+    if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null, dress: q.e.dress ?? null, track: q.e.track ?? null, dish: q.e.dish ?? null, walk: q.e.walk_mms ?? null, board: q.e.board ? { view: q.e.board, at: q.e.board.moved && q.e.board.moved.at > 0 ? this.sec(q.e.board.moved.at) + lag : null, shift: this.sec(q.e.start) + lag - q.e.start / 1000 } : null };
     return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation, cut: !!q.e.cut };
   }
 

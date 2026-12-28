@@ -204,7 +204,7 @@ pub fn event_of(row: &LifeRow) -> Option<Event> {
     let done = row.status == LifeStatus::Done;
     let happened = done || (row.status == LifeStatus::Cut && row.started_at.is_some() && !is_chore(row.activity));
     (done || happened).then_some(Event {
-        activity: row.activity,
+        activity: crate::cooking::event_name(row.activity, row.copy),
         happened,
         done,
         worked: None,
@@ -579,13 +579,16 @@ mod tests {
             Comes::After { events, every } => (events.to_vec(), every),
             Comes::Every(_) => panic!("{id}"),
         };
-        assert_eq!(after("dishes"), (vec!["eat"], 1));
+        assert_eq!(after("dishes"), (vec!["eat", crate::rules::cooking::COOKED], 1));
         assert_eq!(after("wipe_table"), (vec!["eat"], 1));
         assert_eq!(after("make_bed"), (vec!["sleep"], 1));
         assert_eq!(after("laundry"), (vec!["shower"], rules::SHOWERS_PER_WASH));
         assert_eq!(after("fold"), (vec!["laundry"], 1));
         assert_eq!(after("iron"), (vec!["fold"], 1));
-        assert_eq!(after("trash"), (vec!["eat", "snack", "fruit"], rules::BITES_PER_BAG));
+        assert_eq!(
+            after("trash"),
+            (vec!["eat", crate::rules::cooking::COOKED, "snack", "fruit"], rules::BITES_PER_BAG)
+        );
         for c in &CHORES {
             let t = chore_text(c.id).unwrap_or_else(|| panic!("{}", c.id));
             assert!(t.name.0 != t.name.1, "{}", c.id);

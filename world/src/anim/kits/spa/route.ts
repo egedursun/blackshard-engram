@@ -3,47 +3,47 @@ import { blend as blendFrames, toRoot, type Frame } from "../../frame";
 import { ANKLE } from "../../ik";
 import { smooth } from "../../sequence";
 import { nudge, STANCE } from "../../stance";
-import { GAIT_IK, trapezoid, trapezoidSpeed } from "../../gait";
-import { clamp01, pathOf, standing, walkAlong, WALK } from "../kit";
+import { STAGE_WALK_MMS, walkMs, type WalkSpec } from "../../paced";
+import { clamp01, easedSpeed, pathOf, standing, walkAlong } from "../kit";
+import type { LegTime } from "../types";
 import { ease, upright } from "./common";
 
-export const STAIR = { stride: 0.72, lift: 0.08, clear: 0.07, peak: 1.5, land: 0.85, rise: 0.1, raise: 1.15, drop: 0.06, ramp: 0.35, reach: 0.6, fade: 0.45, near: 0.15 };
+export const STAIR = { stride: 0.72, lift: 0.08, clear: 0.07, peak: 1.5, land: 0.85, rise: 0.1, raise: 1.15, drop: 0.06, ramp: 0.35, reach: 0.6, fade: 0.45, near: 0.15, minMs: 600, grainMs: 100 };
 
 export type Plant = { x: number; y: number; h: number };
 export type Feet = { L: Plant; R: Plant };
 export type Stride = { side: "L" | "R"; to: Plant; over?: number };
-export type Leg = { dur: number; frame: (k: number, t: number) => Frame; kind?: "walk" | "climb" | "turn"; strides?: Stride[]; start?: Feet; metres?: number; slow?: number };
-
-export const STRIDE = { ramp: GAIT_IK.ramp, min: 0.2 };
-
-export function strideSeconds(metres: number, speed: number): number {
-  if (metres <= 1e-6) return 0;
-  const ramp = STRIDE.ramp;
-  const seconds = metres < speed * ramp ? 2 * Math.sqrt((metres * ramp) / speed) : metres / speed + ramp;
-  return Math.max(Math.ceil(seconds * 1000 - 1e-6), STRIDE.min * 1000) / 1000;
-}
-
-export function slowed(speed: number, slow: number): number {
-  return Math.round((speed * 1000) / slow) / 1000;
-}
+export type Leg = { dur: number; frame: (k: number, t: number) => Frame; kind?: "walk" | "climb" | "turn"; strides?: Stride[]; start?: Feet; spec?: WalkSpec };
 
 export type Gait = { speed?: number; pace?: Pace; stride?: number };
 
-export function walkLeg(points: Point[], from: number, to: number, y = 0, slow = 1, after?: (f: Frame, t: number) => Frame, speed: number = WALK): Leg {
+export function walkSpecOf(metres: number, slow = 1): WalkSpec {
+  return { easeMm: Math.round(STAIR.peak * metres * slow * 1000), minMs: STAIR.minMs, grainMs: STAIR.grainMs };
+}
+
+export function walkLeg(points: Point[], from: number, to: number, y = 0, slow = 1, after?: (f: Frame, t: number) => Frame, walkMms: number = STAGE_WALK_MMS): Leg {
   const path = pathOf(points);
-  const seconds = strideSeconds(Math.round(path.length * 1000) / 1000, slowed(speed, slow));
-  const profile = trapezoidSpeed(seconds, path.length);
+  const spec = walkSpecOf(path.length, slow);
+  const seconds = walkMs(spec, walkMms) / 1000;
+  const speed = easedSpeed(path.length, seconds);
   return {
     dur: seconds,
     kind: "walk",
-    metres: path.length,
-    slow,
+    spec,
     frame: (k, t) => {
-      const f = walkAlong(path, path.length * trapezoid(clamp01(k), seconds, path.length), t, to, from, undefined, undefined, profile);
+      const f = walkAlong(path, path.length * smooth(clamp01(k)), t, to, from, undefined, undefined, speed);
       f.rootY = y;
       return after ? after(f, t) : f;
     },
   };
+}
+
+export function legTimes(legs: Leg[], phase: "enter" | "exit", station: string): LegTime[] {
+  return legs.map((l) =>
+    l.kind === "walk" && l.spec
+      ? { phase, kind: "walk", station, dur: l.dur, ease_mm: l.spec.easeMm, min_ms: l.spec.minMs, grain_ms: l.spec.grainMs }
+      : { phase, kind: l.kind ?? "pose", station, dur: l.dur },
+  );
 }
 
 export function plantAt(p: Point, heading: number, side: "L" | "R", h: number): Plant {
@@ -140,12 +140,6 @@ export function climbLeg(start: Feet, strides: Stride[], heading: number, after?
   };
 }
 
-export type Walks = [number, number][];
-
-export function walksOf(legs: Leg[]): Walks {
-  return legs.filter((l) => l.kind === "walk" && (l.metres ?? 0) > 1e-6).map((l) => [Math.round(l.metres! * 1000) / 1000, l.slow ?? 1]);
-}
-
 export function legsTotal(legs: Leg[]): number {
   return legs.reduce((a, l) => a + l.dur, 0);
 }
@@ -158,7 +152,8 @@ export function runLegs(legs: Leg[], t: number): Frame {
       const f = l.frame(clamp01((t - at) / Math.max(1e-6, l.dur)), t);
       const fade = Math.min(STAIR.fade, l.dur / 2);
       if (i === 0 || t - at >= fade || l.kind === "turn") return f;
-      return blendFrames(legs[i - 1].frame(1, t), f, smooth(clamp01((t - at) / fade)));
+      const b = blendFrames(legs[i - 1].frame(1, t), f, smooth(clamp01((t - at) / fade)));
+      return { ...b, x: f.x, y: f.y, rootY: f.rootY };
     }
     at += l.dur;
   }
@@ -196,7 +191,7 @@ export function pathLegs(nodes: Node[], start: number, heading: number, after?: 
     } else {
       while (i < nodes.length && !nodes[i].step) i++;
       const pts = nodes.slice(a, i).map((q) => q.p);
-      legs.push({ ...walkLeg(pts, from, heading, nodes[a].h, gait.pace?.(nodes[a].h) ?? 1, after, gait.speed), a, b: i - 1 });
+      legs.push({ ...walkLeg(pts, from, heading, nodes[a].h, gait.pace?.(nodes[a].h) ?? 1, after, gait.speed ?? STAGE_WALK_MMS), a, b: i - 1 });
     }
     from = heading;
   }

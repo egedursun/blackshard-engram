@@ -1,0 +1,77 @@
+{
+  "source": "MUTFAK-ATOLYESI.md (owner decisions, 27 Dec 2026)",
+  "menu": {
+    "dish_count_min": 36,
+    "dish_count_max": 44,
+    "per_method_min": 4,
+    "per_method_max": 6,
+    "new_dish_models_allowed": false,
+    "dish_models_from": "existing meal models (the 125 dish models)"
+  },
+  "shared_start": ["take_ingredients_fridge_or_pantry", "wash_at_sink_if_needed", "put_on_counter"],
+  "shared_end": ["plate_it", "final_touch", "carry_to_table", "eat", "leave_plate_at_sink"],
+  "methods": {
+    "pan": {
+      "examples": ["omlet", "menemen", "sahanda yumurta", "tavuk sote", "fried rice", "pad thai", "biftek"],
+      "steps": ["chop_on_board", "pan_on_stove_add_oil", "pour_ingredients", "stir_or_flip", "stove_off"],
+      "flip_once": ["omlet", "biftek"]
+    },
+    "pot": {
+      "examples": ["mercimek çorbası", "domates çorbası", "makarna", "pilav", "köri", "kuru fasulye", "güveç"],
+      "steps": ["chop", "pot_water_or_oil_on_stove", "add_ingredients", "stir_lid_wait_boil", "ladle_to_plate_or_bowl"]
+    },
+    "oven": {
+      "examples": ["pizza", "lasanya", "fırın patates", "musakka", "kek", "elmalı turta"],
+      "steps": ["chop", "arrange_or_layer_on_tray", "open_oven_insert_tray", "wait_looking_through_glass", "take_out_with_mitt_slice"]
+    },
+    "grill": {
+      "examples": ["köfte", "kebap", "ızgara tavuk", "somon", "ızgara sebze", "hamburger köftesi"],
+      "steps": ["prepare_meat_or_veg_knead_or_skewer", "heat_grill_pan", "lay_on", "flip_once_with_tongs", "take_off"]
+    },
+    "dough": {
+      "examples": ["mantı", "gözleme", "pide", "pierogi", "empanada", "naan"],
+      "steps": ["knead_flour_water_in_bowl", "roll_out_with_rolling_pin", "cut_fill_close", "boil_manti_or_pan_or_oven"]
+    },
+    "wrap": {
+      "examples": ["sushi", "dürüm", "burrito", "yaprak sarma", "kimbap", "spring roll"],
+      "steps": ["chop_fine", "lay_sheet_lavash_or_seaweed", "arrange_filling", "roll", "slice_sushi_kimbap_or_leave_whole"]
+    },
+    "fry": {
+      "examples": ["patates kızartması", "tavuk kızartması", "balık-patates", "samosa", "lokma"],
+      "steps": ["chop_or_slice", "turn_on_fryer", "basket_into_oil", "wait_shake_once", "lift_drain_salt"]
+    },
+    "prep": {
+      "examples": ["çoban salatası", "sezar salatası", "tabbouleh", "ceviche", "poke bowl", "sandviç", "avokadolu tost"],
+      "steps": ["chop", "mix_in_deep_bowl_or_arrange_on_bread", "pour_dressing", "toss_or_close"],
+      "cooking": false
+    }
+  },
+  "moves": {
+    "one_short_move_per_step": true,
+    "shared_across_methods": ["chop", "stir", "flip"],
+    "per_dish_animation_allowed": false
+  },
+  "chopped_pieces": "small blocky pieces from the existing food colour palette; no per-vegetable model",
+  "new_props": ["studio_stove", "studio_oven", "grill_pan", "fryer", "rolling_pin", "whisk", "deep_bowl"],
+  "reused_props": ["plate", "bowl", "cutting_board", "knife", "pot", "pan", "basket", "fork", "spoon", "chopsticks", "greenhouse_produce"],
+  "dishes": {
+    "separate_dish_system": false,
+    "dish_tally_increment_per_meal": 1,
+    "pot_and_pan_separate_tally": false,
+    "dirty_plates_pile": "kitchen island sink end (as today)",
+    "washed_at": "kitchen sink, by the engram or a robot"
+  },
+  "hunger": "cooking then eating meets hunger exactly like a synthesizer meal",
+  "start": {
+    "engram_sometimes_cooks_instead_of_synthesizer": true,
+    "user_can_say_cook_it_yourself": true,
+    "engram_may_name_the_dish": true,
+    "otherwise_world_picks_from_menu": true
+  },
+  "general": {
+    "facts_only_no_steering": true,
+    "sound_plan_required": true,
+    "natural_turkish_log_lines": true,
+    "room": "square, door to the corridor, one of the reserved spots (ayrilmis_3)"
+  }
+}

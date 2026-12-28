@@ -347,7 +347,10 @@ pub struct AnimationStart {
     pub track: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub walk_speed: Option<f64>,
+    pub dish: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub walk_mms: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -1611,6 +1614,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::wardrobe::export(&config, dir)?;
     crate::rules::bar::export(dir)?;
     crate::rules::meals::export(dir)?;
+    crate::rules::cooking::export(dir)?;
     crate::rules::beverages::export(dir)?;
     crate::minigames::export(&config)?;
     crate::rules::greenhouse::export(dir)?;

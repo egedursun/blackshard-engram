@@ -7,6 +7,7 @@ pub mod bowling;
 pub mod calendar;
 pub mod chores;
 pub mod cinema;
+pub mod cooking;
 pub mod darts;
 pub mod games;
 pub mod greenhouse;
@@ -81,6 +82,7 @@ pub enum Code {
     LiveNotInBasket,
     KaraokeNoSong,
     KaraokeUnknownSong,
+    CookNotOnMenu,
     LiveStation,
     LiveBadInput,
     LiveWear,
@@ -349,6 +351,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::KaraokeNoSong => (
             "Karaokede söyleyecek bir şarkım yok: şarkı defterinde kendi sesimle söylenmiş sözlü bir bestem yok. BlackShard'da own_voice ile bestelediğim sözlü şarkılar bu deftere girer.",
             "I have no song to sing at karaoke: the song book has no song with words of mine sung in my own voice. The songs with words I compose with own_voice in BlackShard go into this book.",
+        ),
+        Code::CookNotOnMenu => (
+            "Bu yemek mutfak atölyesinin menüsünde yok; atölyede yalnızca menüdeki yemekler pişer. Menüdeki olmayan bir yemek yemek sentezleyiciden gelir.",
+            "This dish isn't on the cooking studio's menu; only the dishes on the menu are cooked in the studio. A dish that isn't on it comes from the synthesizer.",
         ),
         Code::KaraokeUnknownSong => (
             "Şarkı defterinde bu adla kendi sesimle söylenmiş bir bestem yok.",
@@ -1018,7 +1024,11 @@ pub fn place_hint(lang: Lang) -> String {
             })
         })
         .collect();
-    lang.pick(PLACE_HINT).replace("{places}", &kinds.join(". "))
+    format!(
+        "{} {}",
+        lang.pick(PLACE_HINT).replace("{places}", &kinds.join(". ")),
+        crate::cooking::menu_line(lang)
+    )
 }
 
 pub const MUSIC_GENRE_HINT: (&str, &str) = (
@@ -1318,7 +1328,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 115] = [
+    const ALL: [Code; 116] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1372,6 +1382,7 @@ mod tests {
         Code::LiveNotInBasket,
         Code::KaraokeNoSong,
         Code::KaraokeUnknownSong,
+        Code::CookNotOnMenu,
         Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,
@@ -1584,7 +1595,7 @@ mod tests {
         assert_eq!(Lang::parse("de"), None);
     }
 
-    const CLONE_CODES: [Code; 38] = [
+    const CLONE_CODES: [Code; 39] = [
         Code::BadRequest,
         Code::Storage,
         Code::Internal,
@@ -1605,6 +1616,7 @@ mod tests {
         Code::LiveNotInBasket,
         Code::KaraokeNoSong,
         Code::KaraokeUnknownSong,
+        Code::CookNotOnMenu,
         Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,

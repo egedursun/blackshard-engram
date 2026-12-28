@@ -3,8 +3,10 @@ import type { Dial, SocketState } from "../../src/panel/client";
 import type { ScreenMessage, ServerEnvelope, ServerEvent } from "../../src/protocol";
 import { Bus, frameOf, type Batch } from "../../src/live/bus";
 import { ServerClock } from "../../src/live/clock";
-import { LIVE } from "../../src/live/state";
-import { WINDOW_EVENT, watchVisibility } from "../../src/live/visibility";
+import { LIVE, LiveState } from "../../src/live/state";
+import { WINDOW_EVENT, watchPresence, watchVisibility, type Page, type Presence } from "../../src/live/visibility";
+import { FEED } from "../../src/anim/feed";
+import { snapshotOf, standingAgent } from "./screen";
 
 type Wired = { bus: Bus; sent: ScreenMessage[]; push(seq: number, event: ServerEvent, serverTime?: number): void; state(s: SocketState): void; frames: (() => void)[]; dials: number };
 
@@ -203,6 +205,59 @@ describe("visibility comes from the page and the desktop window", () => {
       { type: "visibility", visible: false },
       { type: "visibility", visible: true },
     ]);
+  });
+});
+
+describe("typing in the chat counts as watching, and its walks play at their own pace", () => {
+  function typing(page: DocumentVisibilityState) {
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: page, defaultView: win, hasFocus: () => true });
+    return { doc: doc as unknown as Page, win };
+  }
+
+  for (const page of ["visible", "hidden"] as const)
+    it(`a chat box holding the cursor is watched and focused while the page reads ${page}, through keys and the shell's window tells`, () => {
+      const { doc, win } = typing(page);
+      const seen: Presence[] = [];
+      const stop = watchPresence(doc, (p) => seen.push(p), win);
+      const watched = { shown: true, focused: true };
+      expect(seen.at(-1)).toEqual(watched);
+      for (const e of [new Event("keydown"), new CustomEvent(WINDOW_EVENT, { detail: { visible: true, focused: false } }), new Event("keydown"), new CustomEvent(WINDOW_EVENT, { detail: { visible: true } })]) {
+        win.dispatchEvent(e);
+        expect(seen.at(-1), e.type).toEqual(watched);
+      }
+      stop();
+    });
+
+  it("the server hears the screen as visible the whole time the engram is typed to", () => {
+    const w = wired();
+    w.bus.dial(() => {}, () => {});
+    w.state("open");
+    const { doc, win } = typing("visible");
+    const stop = watchPresence(doc, (p) => w.bus.setVisible(p.shown), win);
+    for (let n = 0; n < 5; n++) win.dispatchEvent(new Event("keydown"));
+    win.dispatchEvent(new CustomEvent(WINDOW_EVENT, { detail: { visible: true, focused: false } }));
+    expect(w.sent).toEqual([{ type: "visibility", visible: true }]);
+    stop();
+  });
+
+  it("a walk told on time while typing plays its full server duration, never squeezed", () => {
+    let local = 2_000_000;
+    const clock = new ServerClock(() => local);
+    const live = new LiveState(clock);
+    const at = { x: 3.5, y: 14.94 };
+    const path = [at, { x: 3.5, y: 14 }, { x: 4.6, y: 11.7 }];
+    let seq = 0;
+    const tell = (event: ServerEvent, server: number) => {
+      local = server + 20;
+      clock.sample(server, local);
+      live.apply([{ seq: ++seq, server_time: server, event }]);
+    };
+    tell(snapshotOf([standingAgent(at)]), 1_000_000);
+    const start = 1_002_000;
+    tell({ type: "actor_move", actor: FEED.agent, path, start, duration_ms: 4_000, hold_ms: 0, teleport: false }, start);
+    const moved = live.feed.cast.get(FEED.agent)!.actor.list().filter((e) => e.type === "actor_move");
+    expect(moved.at(-1)).toMatchObject({ type: "actor_move", duration: 4, start: live.feed.sec(start) });
   });
 });
 

@@ -663,7 +663,20 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if let Some(station) = variant.filter(|_| crate::greenhouse::is_kind(name)).and_then(crate::greenhouse::item_of) {
         return house().item(station).into_iter().collect();
     }
-    item_of(name, variant).map(copies).unwrap_or_default()
+    let mut out = item_of(name, variant).map(copies).unwrap_or_default();
+    if crate::cooking::is_meal(name) && variant.is_none_or(crate::rules::cooking::on_menu) {
+        out.extend(crate::cooking::stove());
+    }
+    out
+}
+
+pub fn default_spots(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
+    let all = spots_of(name, variant);
+    if crate::cooking::is_meal(name) {
+        all.into_iter().filter(|c| !crate::cooking::at_studio(c)).collect()
+    } else {
+        all
+    }
 }
 
 pub fn places(name: &str) -> Vec<&'static str> {
@@ -715,12 +728,18 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
     if name == MUSIC && copy.is_some_and(|c| c.item == crate::rules::karaoke::JUKEBOX) {
         return crate::rules::music::JUKEBOX_MOVE.to_string();
     }
+    if crate::cooking::is_meal(name) && crate::cooking::studio_copy(copy) {
+        if let Some(id) = crate::cooking::move_of(variant) {
+            return id.to_string();
+        }
+    }
     anim_of(name, variant)
 }
 
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
         Some(c) if name == MUSIC => Some(c.item.as_str()),
+        Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         _ => item_of(name, variant),
     }
 }
@@ -743,7 +762,18 @@ pub fn stop_items(name: &str, copy: &'static Item) -> Vec<&'static Item> {
         .collect()
 }
 
+pub fn cook_stops(name: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<Point>> {
+    if !crate::cooking::is_meal(name) || !crate::cooking::at_studio(copy) {
+        return None;
+    }
+    let m = crate::cooking::method(variant).unwrap_or(crate::rules::cooking::Method::Prep);
+    Some(crate::cooking::stops(m))
+}
+
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
+    if let Some(s) = cook_stops(name, None, copy) {
+        return s;
+    }
     let key = if name == READ {
         anim_of(READ, Some(&copy.item))
     } else {
@@ -1060,6 +1090,15 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         return Some(snack_line(s, words, (rt, re)));
     }
     if let Some(m) = served(t) {
+        let cooked = crate::cooking::dish(t.variant.as_deref()).filter(|_| crate::cooking::copy_id_at_studio(t.copy.as_deref()));
+        if let Some(d) = cooked {
+            return Some(cooked_line(
+                m,
+                d.method,
+                if t.status == "cut" && t.ran_ms == 0 { None } else { Some(words) },
+                (rt, re),
+            ));
+        }
         return Some(meal_line(m, words, (rt, re)));
     }
     let half = left_half(&t.kind).filter(|_| t.status == "cut");
@@ -1121,6 +1160,20 @@ fn meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &st
     let (pt, pe) = said(MealWords::Ate, m);
     let (nt, ne) = said(MealWords::Noun, m);
     let (dt, _) = said(MealWords::Eating, m);
+    let (tt, te) = life_words(words);
+    let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+    (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+}
+
+fn cooked_line(m: &crate::rules::meals::Meal, method: crate::rules::cooking::Method, words: Option<LifeWords>, reason: (&str, &str)) -> (String, String) {
+    use crate::text::cooking::{said, CookWords};
+    let Some(words) = words else {
+        let (tr, en) = said(CookWords::Half, method, m);
+        return (capital_tr(&format!("{tr}.")), capital(&format!("{en}.")));
+    };
+    let (pt, pe) = said(CookWords::Cooked, method, m);
+    let (nt, ne) = said(CookWords::Noun, method, m);
+    let (dt, _) = said(CookWords::Cooking, method, m);
     let (tt, te) = life_words(words);
     let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
     (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))

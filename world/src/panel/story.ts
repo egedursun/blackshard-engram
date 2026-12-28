@@ -41,6 +41,7 @@ export const ROOMS: Record<string, Name> = {
   makine: { tr: "Yaşam destek odası", en: "Life support room" },
   dans: { tr: "Dans stüdyosu", en: "Dance studio" },
   karaoke: { tr: "Karaoke odası", en: "Karaoke room" },
+  mutfak: { tr: "Mutfak atölyesi", en: "Cooking studio" },
   koridor: { tr: "Koridor", en: "Corridor" },
 };
 
@@ -607,14 +608,25 @@ export function pouredLine(r: Pick<ActivityRecord, "name" | "input"> & { status?
   return (r.status === "running" ? p.now : p.done)[lang].replace("{x}", name);
 }
 
+const COOKED_LINE: Record<"done" | "now", Name> = {
+  done: { tr: "Mutfak atölyesinde {tr} hazırlayıp yedi", en: "Made {en_a} in the cooking studio and ate it" },
+  now: { tr: "Mutfak atölyesinde {tr} hazırlıyor", en: "Making {en_a} in the cooking studio" },
+};
+
 const MEAL_LINE: Record<"done" | "now", Name> = {
   done: { tr: "Yemek masasında {tr} yedi", en: "Had {en_a} at the dining table" },
   now: { tr: "Yemek masasında {tr} yiyor", en: "Having {en_a} at the dining table" },
 };
 
+function cookedAt(input: string | null | undefined): boolean {
+  const v = parse(input ?? "");
+  return !!v && typeof v === "object" && !Array.isArray(v) && (v as Record<string, unknown>).place === "studio_stove";
+}
+
 function mealLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string | null {
   const m = r.name === "eat" ? mealOfInput(r.input) : undefined;
   if (!m) return null;
+  if (cookedAt(r.input)) return COOKED_LINE[r.status === "running" ? "now" : "done"][lang].replace("{tr}", m.tr).replace("{en_a}", m.en_a);
   return MEAL_LINE[r.status === "running" ? "now" : "done"][lang].replace("{tr}", m.tr).replace("{en_a}", m.en_a);
 }
 

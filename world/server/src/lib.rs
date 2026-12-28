@@ -15,6 +15,7 @@ pub mod collective;
 pub mod continuity;
 pub mod controls;
 pub mod conversations;
+pub mod cooking;
 pub mod crew;
 pub mod dance;
 pub mod db;

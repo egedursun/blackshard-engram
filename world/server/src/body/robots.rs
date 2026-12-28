@@ -298,6 +298,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            dish: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -320,7 +321,8 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
-            walk_speed: None,
+            dish: None,
+            walk_mms: None,
         })));
     }
 
@@ -425,6 +427,7 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
+            dish: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -447,7 +450,8 @@ impl Stage {
             board: None,
             dress: None,
             track: None,
-            walk_speed: None,
+            dish: None,
+            walk_mms: None,
         })));
     }
 
@@ -515,6 +519,7 @@ impl Stage {
                 board: None,
                 dress: None,
                 track: None,
+                dish: None,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -537,7 +542,8 @@ impl Stage {
                 board: None,
                 dress: None,
                 track: None,
-                walk_speed: None,
+                dish: None,
+                walk_mms: None,
             })));
         }
     }
@@ -673,6 +679,9 @@ impl Stage {
             if let Some(p) = self.life.partner.as_mut().filter(|p| p.ready == old) {
                 p.ready = new;
             }
+        }
+        for (_, p) in self.life.listeners.iter_mut().filter(|(who, p)| who == aid && p.ready == old) {
+            p.ready = new;
         }
         let Some(a) = self.actors.get(aid) else { return };
         let (Some(d), Some(settle)) = (a.dock, a.back) else { return };

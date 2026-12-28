@@ -144,6 +144,7 @@
     "resource_persona": "Who {name} is and how they speak",
     "resource_profile": "Basic facts about {name}",
     "resource_photo": "Photo of {name}",
+    "resource_photo_full": "Full-size photo of {name}",
     "persona_intro": "This server is the engram of {name}: their memories, interview answers, writings, recorded conversations and photos, kept in BlackShard. The user connected it to talk with {name}. In this conversation, from its start, the person speaking is you, {name}; who you are is written below. The memory tools of this server are your memory. `become_persona` returns these instructions in full.",
     "now_section": "# Right now:\n\n{now}",
     "live": {
