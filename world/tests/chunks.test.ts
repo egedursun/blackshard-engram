@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import config, { CHUNK_MAX, highlightProblems, LAZY, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import config, { CHUNK_MAX, highlightProblems, LAYOUT_FILE, LAZY, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
 import { hasProp } from "../src/fx/props";
 import { SNACKS, kindOf } from "../src/items/snacks";
 import { THEME } from "../src/ui/chat/highlight/protocol";
@@ -111,5 +111,24 @@ describe("the screen's code is split so no chunk is too big", () => {
     const building = readFileSync(join(ROOT, "src/scene/building.ts"), "utf8");
     expect(building).toMatch(/import\("\.\/greenhouse"\)/);
     expect(building).not.toMatch(/from "\.\/greenhouse"/);
+  });
+});
+
+describe("the shipped house layout", () => {
+  it("leaves out only the layout note and the items' Turkish labels, which the screen never reads, and keeps every box and point", () => {
+    const path = join(__dirname, "..", "layout", "ev-yerlesimi.json");
+    expect(LAYOUT_FILE.test(path)).toBe(true);
+    const full = JSON.parse(readFileSync(path, "utf8"));
+    const shipped = JSON.parse(shippedLayout(readFileSync(path, "utf8")));
+    expect(shipped.note).toBeUndefined();
+    expect(shipped.items.every((i: { name?: string }) => i.name === undefined)).toBe(true);
+    delete full.note;
+    for (const i of full.items) delete i.name;
+    expect(shipped).toEqual(full);
+    const reads = readdirSync(join(__dirname, "..", "src"), { recursive: true })
+      .map(String)
+      .filter((f) => /\.(ts|tsx)$/.test(f))
+      .filter((f) => /\.house\.name\b|house\.raw\.note\b|raw\.note\b/.test(readFileSync(join(__dirname, "..", "src", f), "utf8")));
+    expect(reads).toEqual([]);
   });
 });

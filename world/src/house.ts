@@ -14,7 +14,7 @@ export type HouseItem = {
   id: string;
   item: string;
   room: string;
-  name: string;
+  name?: string;
   box: Box;
   stand: Pair;
   look: Pair;

@@ -82,6 +82,26 @@ export function startupProblems(bundle: Record<string, { type: string }>, max = 
   return problems;
 }
 
+export const LAYOUT_FILE = /[\\/]layout[\\/]ev-yerlesimi\.json$/;
+
+export function shippedLayout(text: string): string {
+  const d = JSON.parse(text) as { note?: string; items: { name?: string }[] };
+  delete d.note;
+  for (const i of d.items) delete i.name;
+  return JSON.stringify(d);
+}
+
+export function layoutTrim(): Plugin {
+  return {
+    name: "engram-world-layout-trim",
+    apply: "build",
+    enforce: "pre",
+    transform(code, id) {
+      return LAYOUT_FILE.test(id) ? { code: shippedLayout(code), map: null } : null;
+    },
+  };
+}
+
 export function startupBudget(): Plugin {
   return {
     name: "engram-world-startup-budget",
@@ -254,7 +274,7 @@ const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles()],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles(), layoutTrim()],
   server: {
     port: 5390,
     strictPort: true,

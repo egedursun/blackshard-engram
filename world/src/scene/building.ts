@@ -345,11 +345,7 @@ class Collector {
 
 function roundedRect(w: number, d: number, r: number, depth: number, holes: { at: [number, number]; boxes: Box[] } | null = null): THREE.ExtrudeGeometry {
   const shape = Facet.chamferRect(w, d, r * FACET.tangent);
-  if (holes)
-    for (const b of holes.boxes) {
-      const [cx, cz] = holes.at;
-      shape.holes.push(new THREE.Path([new THREE.Vector2(b[0] - cx, cz - b[1]), new THREE.Vector2(b[0] - cx, cz - b[3]), new THREE.Vector2(b[2] - cx, cz - b[3]), new THREE.Vector2(b[2] - cx, cz - b[1]), new THREE.Vector2(b[0] - cx, cz - b[1])]));
-    }
+  for (const b of holes?.boxes ?? []) shape.holes.push(new THREE.Path([0, 1, 3, 2].map((k) => new THREE.Vector2(b[k < 2 ? 0 : 2] - holes!.at[0], holes!.at[1] - b[k % 2 ? 3 : 1]))));
   const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: FACET.curve });
   g.rotateX(-Math.PI / 2);
   return g;
@@ -362,27 +358,7 @@ export function sunkenBoxes(): Box[] {
 }
 
 export function minusBoxes(b: Box, holes: Box[]): Box[] {
-  let out: Box[] = [b];
-  for (const h of holes) {
-    const next: Box[] = [];
-    for (const r of out) {
-      if (h[0] >= r[2] || h[2] <= r[0] || h[1] >= r[3] || h[3] <= r[1]) {
-        next.push(r);
-        continue;
-      }
-      const y0 = Math.max(r[1], h[1]);
-      const y1 = Math.min(r[3], h[3]);
-      const parts: Box[] = [
-        [r[0], r[1], r[2], y0],
-        [r[0], y1, r[2], r[3]],
-        [r[0], y0, Math.max(r[0], h[0]), y1],
-        [Math.min(r[2], h[2]), y0, r[2], y1],
-      ];
-      for (const p of parts) if (p[2] - p[0] > 1e-6 && p[3] - p[1] > 1e-6) next.push(p);
-    }
-    out = next;
-  }
-  return out;
+  return holes.reduce<Box[]>((out, h) => out.flatMap((r): Box[] => (h[0] >= r[2] || h[2] <= r[0] || h[1] >= r[3] || h[3] <= r[1] ? [r] : ([[r[0], r[1], r[2], h[1]], [r[0], h[3], r[2], r[3]], [r[0], h[1], h[0], h[3]], [h[2], h[1], r[2], h[3]]] as Box[]).filter((p) => p[2] > p[0] && p[3] > p[1]))), [b]);
 }
 
 type FloorRect = { box: Box; color: string; origin: [number, number]; pattern: FloorPattern };
