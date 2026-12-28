@@ -1,4 +1,4 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { doingOf } from "../../src/panel/status";
@@ -195,6 +195,6 @@ describe("images a tool looked at show in its step", () => {
     expect(r.$$('[data-tool="computer"] [data-tool-image] img').map((i) => i.getAttribute("src"))).toEqual(["/api/tool-images/9/0"]);
     expect(await seriousViolations()).toEqual([]);
     click(r.$('[data-tool="image_view"] [data-tool-image] button'));
-    expect(r.$('[role="dialog"]')).not.toBeNull();
+    expect(await screen.findByRole("dialog")).not.toBeNull();
   });
 });

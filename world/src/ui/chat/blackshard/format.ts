@@ -63,3 +63,17 @@ export function formatBytes(bytes: number): string {
   if (mb < 1024) return `${formatInteger(mb)} MB`;
   return `${numberFormat("gb", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bytes / (1024 * 1024 * 1024))} GB`;
 }
+
+const lead = (): "2-digit" | "numeric" => (locale().startsWith("tr") ? "2-digit" : "numeric");
+
+export function formatDateTimeFull(ms: number): string {
+  if (!Number.isFinite(ms)) return "—";
+  return dateFormat("dateTimeYear", { day: "numeric", month: "short", year: "numeric", hour: lead(), minute: "2-digit" }).format(new Date(ms));
+}
+
+export function formatDateTime(ms: number): string {
+  if (!Number.isFinite(ms)) return "—";
+  const date = new Date(ms);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return sameYear ? dateFormat("dateTime", { day: "numeric", month: "short", hour: lead(), minute: "2-digit" }).format(date) : formatDateTimeFull(ms);
+}
