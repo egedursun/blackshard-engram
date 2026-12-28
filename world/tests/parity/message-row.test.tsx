@@ -47,15 +47,14 @@ function theirsUser(message: ChatMessage, onRewind = () => undefined): HTMLEleme
   return view.container.querySelector("li")!;
 }
 
-function theirsAgent(message: ChatMessage, isLast = true, onRetry = () => undefined): HTMLElement {
+function theirsAgent(message: ChatMessage, isLast = true, onRetry = () => undefined, canRegenerate = true): HTMLElement {
   const view = render(
     <ChatMediaProvider>
       <ol>
         <AssistantMessage
           message={message}
           isLast={isLast}
-          canRegenerate
-          fixed
+          canRegenerate={canRegenerate}
           speech={null}
           canSpeak={false}
           profileId={SEED}
@@ -89,6 +88,12 @@ async function world(messages: MessageView[], lang: "tr" | "en" = "tr"): Promise
 }
 
 const ours = (r: Rig, id: number) => r.$(`li[data-id="${id}"]`)!.firstElementChild!;
+
+function withoutRegenerate(el: Element): Element {
+  const copy = el.cloneNode(true) as Element;
+  for (const b of [...copy.querySelectorAll('[aria-label="Yeniden üret"], [aria-label="Regenerate"]')]) (b.parentElement?.matches("span.relative.inline-flex") ? b.parentElement : b).remove();
+  return copy;
+}
 
 function sameTime(theirs: string, lang: "tr" | "en"): string {
   return theirs.split(clock(AT)).join(new Date(AT).toLocaleTimeString(lang === "tr" ? "tr-TR" : "en-GB", { hour: "2-digit", minute: "2-digit" }));
@@ -146,10 +151,31 @@ for (const lang of ["tr", "en"] as const) {
       expect(rowShape(ours(r, 6))).toBe(sameTime(rowShape(theirs), lang));
     });
 
-    it("an answer that reached out on its own carries the reached-out chip", async () => {
+    it("an answer that reached out on its own carries the reached-out chip, without Regenerate since no message of the person's asked for it", async () => {
       const theirs = theirsAgent(bs({ content: { origin: { kind: "proactive" }, blocks: [{ type: "text", text: "Günaydın!" }] } }));
       const r = await world([msg({ message_id: 7, origin: "reach_out", text: "Günaydın!", created_at: AT })], lang);
-      expect(rowShape(ours(r, 7))).toBe(sameTime(rowShape(theirs), lang));
+      expect(rowShape(ours(r, 7))).toBe(sameTime(rowShape(withoutRegenerate(theirs)), lang));
+    });
+
+    it("the newest finished answer offers Regenerate, which asks again for that answer", async () => {
+      const onRetry = vi.fn();
+      const theirs = theirsAgent(bs({ content: { blocks: [{ type: "text", text: "Bir daha yazayım." }] } }), true, onRetry);
+      const r = await world([msg({ message_id: 1, seq: 1, role: "person", text: "Yaz", created_at: AT }), msg({ message_id: 10, seq: 2, text: "Bir daha yazayım.", created_at: AT })], lang);
+      expect(rowShape(ours(r, 10))).toBe(sameTime(rowShape(theirs), lang));
+      const regenerate = (root: Element) => within(root as HTMLElement).getByRole("button", { name: lang === "tr" ? "Yeniden üret" : "Regenerate" });
+      act(() => fireEvent.click(regenerate(theirs)));
+      await act(async () => fireEvent.click(regenerate(ours(r, 10))));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      expect(r.api.retry).toHaveBeenCalledWith(10);
+    });
+
+    it("Regenerate waits while an answer is being written", async () => {
+      const theirs = theirsAgent(bs({ content: { blocks: [{ type: "text", text: "Tamam." }] } }), true, () => undefined, false);
+      const r = await world([msg({ message_id: 11, text: "Tamam.", created_at: AT })], lang);
+      act(() => r.push(snapshot({ ...named(NAME), chat: { answering: { conversation_id: 2, message_id: 99, stopping: false }, queued: [] } })));
+      await settle();
+      expect(rowShape(ours(r, 11))).toBe(sameTime(rowShape(theirs), lang));
+      expect(within(ours(r, 11) as HTMLElement).getByRole("button", { name: lang === "tr" ? "Yeniden üret" : "Regenerate" }).hasAttribute("disabled")).toBe(true);
     });
 
     it("the time and token use sit beside the actions, with the input and output split on hover", async () => {

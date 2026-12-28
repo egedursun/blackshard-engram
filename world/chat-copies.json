@@ -1,5 +1,5 @@
 {
-  "about": "World's chat is a copy of BlackShard's chat. Every file under world/src/ui/chat is listed here exactly once: a copy (byte for byte BlackShard's file, its imports pointed at the World files listed for them and at the modules below), a port (World's version of BlackShard files it cannot copy yet; pinned to the content both sides had when last compared, so any change on either side fails the check until someone carries it over and re-pins), or World-only. npm run chat:copies checks, npm run chat:sync copies BlackShard's files over the copies and re-applies the adapters, npm run chat:pin -- <file> records a reviewed port.",
+  "about": "World's chat is a copy of BlackShard's chat. Every file under world/src/ui/chat is listed here exactly once: a copy (byte for byte BlackShard's file, its imports pointed at the World files listed for them and at the modules below), a port (World's version of BlackShard files it cannot copy yet; pinned to the content both sides had when last compared, so any change on either side fails the check until someone carries it over and re-pins), or World-only. npm run chat:copies checks, npm run chat:sync copies BlackShard's files over the copies and re-applies the adapters, npm run chat:pin -- <file> records a reviewed port. blackshardOnly names BlackShard chat parts World leaves out by design, with the BlackShard file each still lives in; the check fails if one disappears from BlackShard.",
   "adapters": [],
   "modules": {
     "src/i18n/index.tsx": {
@@ -339,7 +339,7 @@
     {
       "world": "world/src/ui/chat/engram/inspect-frame.tsx",
       "blackshard": "src/components/chat/collective/inspect-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; a card the step didn't carry comes from /api/collective-inspect (BlackShard's POST /v1/collective/inspect), it has no talk-in-person route yet, and photos come from /api/collective-photos.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; a card the step didn't carry comes from /api/collective-inspect (BlackShard's POST /v1/collective/inspect), talking in person is BlackShard-only by design, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "5940f425e0729f75",
         "world": "981f6e29c5298b0e"
@@ -348,7 +348,7 @@
     {
       "world": "world/src/ui/chat/engram/search-frame.tsx",
       "blackshard": "src/components/chat/collective/search-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; another page comes from /api/collective-search (BlackShard's POST /v1/collective/search), it has no talk-in-person route yet, and photos come from /api/collective-photos.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; another page comes from /api/collective-search (BlackShard's POST /v1/collective/search), talking in person is BlackShard-only by design, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "d8ecc7550e3ba4c4",
         "world": "036e7222af3fcb19"
@@ -357,7 +357,7 @@
     {
       "world": "world/src/ui/chat/engram/shared.tsx",
       "blackshard": "src/components/chat/collective/shared.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it carries BlackShard's Avatar markup for World's photo route and the tab-key helper, and has no TalkInPerson (no route to open a thread).",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it carries BlackShard's Avatar markup for World's photo route and the tab-key helper, and TalkInPerson is BlackShard-only by design.",
       "pin": {
         "blackshard": "37cc62a0445c3295",
         "world": "1e88c18c83918a34"
@@ -384,7 +384,7 @@
     {
       "world": "world/src/ui/chat/collective/offers.tsx",
       "blackshard": "src/components/chat/collective/offers.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; withdrawing is not offered because BlackShard's remote API has no withdraw route, and World says while an accept waits for the owner's approval in BlackShard.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; withdrawing is BlackShard-only by design (World never carries an offer the engram made), and World says while an accept waits for the owner's approval in BlackShard.",
       "pin": {
         "blackshard": "79187f83948c5a22",
         "world": "66c9c837d3000028"
@@ -447,10 +447,10 @@
     {
       "world": "world/src/panel/message-row.tsx",
       "blackshard": "src/pages/chat/message-row.tsx",
-      "reason": "World's message row draws BlackShard's UserMessage and AssistantMessage for World's MessageView and keeps World-only parts: the queued badge, the edit-again button, error detail and retry countdown, the approval wait, the trigger chip in the answer's header (World has no user message for a trigger), and World's Collective, notice and robots rows.",
+      "reason": "World's message row draws BlackShard's UserMessage and AssistantMessage for World's MessageView and keeps World-only parts: the queued badge, the edit-again button, error detail and retry countdown, the approval wait, the trigger chip in the answer's header (World has no user message for a trigger), and World's Collective, notice and robots rows; Regenerate goes through World's retry route and is not offered on an answer the engram wrote on its own, since no message of the person's asked for it.",
       "pin": {
         "blackshard": "45c63cc96d24000e",
-        "world": "e8e2568d9d86c1fc"
+        "world": "5e19aa9b10eede8d"
       }
     },
     {
@@ -596,6 +596,35 @@
     {
       "world": "world/src/ui/chat/blackshard/office.ts",
       "reason": "World reads decks and sheet values for the copied office views, loaded only when a deck or sheet shows; BlackShard does this in its Rust app."
+    }
+  ],
+  "blackshardOnly": [
+    {
+      "blackshard": "src/components/chat/collective/shared.tsx",
+      "parts": [
+        "TalkInPerson",
+        "OPEN_THREAD_EVENT"
+      ],
+      "reason": "BlackShard-only by design: World chat is a conversation between the engram and its user; talking with another engram in person happens in BlackShard."
+    },
+    {
+      "blackshard": "src/pages/chat/talk/talk-parts.tsx",
+      "parts": [
+        "ThreadTitle",
+        "SpecterPicker",
+        "ThreadEmpty",
+        "NewThread",
+        "ChatTabs",
+        "PeerMessage"
+      ],
+      "reason": "BlackShard-only by design: World chat is a conversation between the engram and its user; talking with another engram in person happens in BlackShard."
+    },
+    {
+      "blackshard": "src/components/chat/collective/offers.tsx",
+      "parts": [
+        "WithdrawDialog"
+      ],
+      "reason": "BlackShard-only by design: only an offer the engram itself made can be withdrawn, and the engram makes offers only in Specter conversations other people start with it, which BlackShard holds; World chat, the engram and its user, never carries one."
     }
   ]
 }

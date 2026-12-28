@@ -265,9 +265,12 @@ impl App {
                 Role::Engram | Role::Notice => return Err(Code::UnknownMessage),
                 Role::Person | Role::Robots => (message_id, messages::partner(&db, message_id, "agent").map_err(|_| Code::Storage)?),
                 Role::Agent => (
-                    messages::partner(&db, message_id, "person")
-                        .map_err(|_| Code::Storage)?
-                        .ok_or(Code::UnknownMessage)?,
+                    match messages::partner(&db, message_id, "person").map_err(|_| Code::Storage)? {
+                        Some(person) => person,
+                        None => messages::partner(&db, message_id, "robots")
+                            .map_err(|_| Code::Storage)?
+                            .ok_or(Code::UnknownMessage)?,
+                    },
                     Some(message_id),
                 ),
             };

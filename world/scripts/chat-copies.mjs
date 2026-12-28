@@ -88,6 +88,18 @@ export function check(book = ledger()) {
   for (const a of book.adapters) if (!a.id || !a.reason || typeof a.find !== "string" || typeof a.replace !== "string") problems.push(`adapter ${a.id ?? "?"} needs an id, find, replace and reason`);
   for (const [b, m] of Object.entries(book.modules)) if (!m.reason || !existsSync(join(ROOT, b)) || !existsSync(join(ROOT, m.world))) problems.push(`module mapping ${b} -> ${m.world} needs both files and a reason`);
   for (const p of [...book.ports, ...book.worldOnly]) if (!p.reason) problems.push(`${p.world} needs a reason`);
+  for (const only of book.blackshardOnly ?? []) {
+    if (!only.reason || !Array.isArray(only.parts) || only.parts.length === 0) {
+      problems.push(`BlackShard-only entry ${only.blackshard} needs its parts and a reason`);
+      continue;
+    }
+    if (!existsSync(join(ROOT, only.blackshard))) {
+      problems.push(`BlackShard-only parts of ${only.blackshard}, which no longer exists`);
+      continue;
+    }
+    const source = read(only.blackshard);
+    for (const part of only.parts) if (!new RegExp(`(function|const|class|let)\\s+${part}\\b`).test(source)) problems.push(`BlackShard-only part ${part} is no longer in ${only.blackshard}`);
+  }
   for (const pair of book.copies) {
     if (!existsSync(join(ROOT, pair.blackshard))) {
       problems.push(`${pair.world} copies ${pair.blackshard}, which no longer exists`);

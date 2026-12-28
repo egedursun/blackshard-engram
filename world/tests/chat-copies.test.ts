@@ -32,6 +32,14 @@ describe("World's chat is a checked copy of BlackShard's chat", () => {
     expect(problems.some((p) => p.startsWith(`World's port ${media.world} changed`))).toBe(true);
   });
 
+  it("names what is BlackShard-only by design, with the BlackShard file each part still lives in and why", () => {
+    const book = ledger();
+    expect(book.blackshardOnly.length).toBeGreaterThan(0);
+    for (const only of book.blackshardOnly) expect(only.reason, only.blackshard).toMatch(/^BlackShard-only by design: /);
+    const gone = { ...book, blackshardOnly: [{ ...book.blackshardOnly[0], parts: ["NoSuchPart"] }] };
+    expect(check(gone)).toContain(`BlackShard-only part NoSuchPart is no longer in ${book.blackshardOnly[0].blackshard}`);
+  });
+
   it("fails a chat file that is in no list", () => {
     const book = ledger();
     const problems = check({ ...book, worldOnly: book.worldOnly.slice(1) });
