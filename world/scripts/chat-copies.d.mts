@@ -1,0 +1,14 @@
+export type Adapter = { id: string; find: string; replace: string; reason: string };
+export type Copy = { world: string; blackshard: string };
+export type Port = { world: string; blackshard: string | string[]; reason: string; pin?: { blackshard: string; world: string } };
+export type WorldOnly = { world: string; reason: string };
+export type Ledger = { about: string; adapters: Adapter[]; modules: Record<string, { world: string; reason: string }>; copies: Copy[]; ports: Port[]; worldOnly: WorldOnly[] };
+export declare const ROOT: string;
+export declare const LEDGER: string;
+export declare const SCOPE: string[];
+export declare function ledger(): Ledger;
+export declare function digest(paths: string | string[]): string;
+export declare function adapt(book: Ledger, pair: Copy): { text: string; missing: string[] };
+export declare function check(book?: Ledger): string[];
+export declare function sync(book?: Ledger): string[];
+export declare function pin(paths: string[], book?: Ledger): string[];

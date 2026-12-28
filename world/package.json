@@ -23,7 +23,10 @@
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "trace": "vitest run tests/trace.test.ts",
     "bake": "vitest run tests/anim/bake.test.ts",
-    "turntable": "node e2e/turntable.mjs"
+    "turntable": "node e2e/turntable.mjs",
+    "chat:copies": "node scripts/chat-copies.mjs check",
+    "chat:sync": "node scripts/chat-copies.mjs sync",
+    "chat:pin": "node scripts/chat-copies.mjs pin"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "1.2.1",

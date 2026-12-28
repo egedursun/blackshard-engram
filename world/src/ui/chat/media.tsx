@@ -396,6 +396,10 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
 
 let playing: HTMLMediaElement | null = null;
 
+export function unplayable(err: unknown): boolean {
+  return err instanceof DOMException && err.name === "NotSupportedError";
+}
+
 export function exclusive(el: HTMLMediaElement): void {
   if (playing && playing !== el) playing.pause();
   playing = el;
@@ -415,7 +419,7 @@ export function AudioPlayer({ url, name, size, className, autoPlay = false }: { 
   const toggle = () => {
     const el = ref.current;
     if (!el) return;
-    if (el.paused) void el.play().catch(() => setFailed(true));
+    if (el.paused) void el.play().catch((err: unknown) => unplayable(err) && setFailed(true));
     else el.pause();
   };
   return (
@@ -577,7 +581,7 @@ export function SongCard({ url, name, size, seconds, meta: given, fromRecord = f
       el.src = url;
       setArmed(true);
     }
-    if (el.paused) void el.play().catch(() => setFailed(true));
+    if (el.paused) void el.play().catch((err: unknown) => unplayable(err) && broke());
     else el.pause();
   };
   const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
@@ -602,7 +606,6 @@ export function SongCard({ url, name, size, seconds, meta: given, fromRecord = f
     <span data-song data-attachment-card data-file="audio" data-song-armed={armed ? "" : undefined} className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
       <audio
         ref={ref}
-        src={armed ? url : undefined}
         preload="none"
         onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setLoaded(e.currentTarget.duration)}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
