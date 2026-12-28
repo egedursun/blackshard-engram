@@ -533,7 +533,7 @@ pub fn wear(look: &Look, w: &Wear, roll: &mut dyn FnMut(usize) -> usize) -> Resu
 pub fn picks(look: &Look) -> Vec<Look> {
     let mut out: Vec<Look> = Vec::new();
     let mut keep = |l: Look| {
-        if &l != look && validate(&l).is_ok() && drawable(&l) && !out.contains(&l) {
+        if &l != look && validate(&l).is_ok() && drawable(&l) && !crate::swimwear::wearing(&l) && !out.contains(&l) {
             out.push(l);
         }
     };
@@ -1236,6 +1236,18 @@ mod tests {
         };
         assert_eq!(worn_words(&striped, Lang::Tr), "lacivert çizgili gömlek");
         assert_eq!(worn_words(&striped, Lang::En), "navy striped shirt");
+        for (piece, pattern, tr, en) in [
+            ("swimsuit", "striped", "lacivert çizgili mayo", "navy striped swimsuit"),
+            ("swim_shirt", "plain", "lacivert yüzme tişörtü", "navy swim shirt"),
+            ("swim_shorts", "dotted", "lacivert puantiyeli deniz şortu", "navy polka-dot swim shorts"),
+        ] {
+            let swim = Worn {
+                pattern: pattern.into(),
+                ..worn(piece, Some("navy"))
+            };
+            assert_eq!(worn_words(&swim, Lang::Tr), tr);
+            assert_eq!(worn_words(&swim, Lang::En), en);
+        }
         let female = describe(&legacy(Physique::Female), Lang::Tr);
         assert_eq!(
             female.worn,
@@ -1446,6 +1458,7 @@ mod tests {
                 "dress",
                 "jumpsuit",
                 "bathrobe",
+                "swimsuit",
                 TSHIRT,
                 "long_sleeve",
                 "shirt",
@@ -1453,6 +1466,7 @@ mod tests {
                 "hoodie",
                 "tank_top",
                 "pyjama_top",
+                "swim_shirt",
                 JACKET,
                 "jeans",
                 TROUSERS,
@@ -1461,6 +1475,7 @@ mod tests {
                 "skirt",
                 "leggings",
                 "pyjama_bottoms",
+                "swim_shorts",
                 TRAINERS,
                 "dress_shoes",
                 "boots",
@@ -1554,7 +1569,7 @@ mod tests {
     #[test]
     fn every_top_is_worn_alone_or_under_the_jacket_on_both_bodies() {
         for body in [Physique::Male, Physique::Female] {
-            for top in [TSHIRT, "long_sleeve", "shirt", "sweater", "hoodie", "tank_top"] {
+            for top in [TSHIRT, "long_sleeve", "shirt", "sweater", "hoodie", "tank_top", "swim_shirt"] {
                 let under = wear(
                     &legacy(body),
                     &Wear {
@@ -1577,6 +1592,47 @@ mod tests {
                 .unwrap();
                 assert!(alone.outer.is_none() && drawable(&alone), "{top} alone");
             }
+        }
+    }
+
+    #[test]
+    fn the_swimsuit_is_worn_alone_and_the_swim_shirt_and_swim_shorts_go_together() {
+        for body in [Physique::Male, Physique::Female] {
+            let suit = wear(
+                &legacy(body),
+                &Wear {
+                    pieces: vec![Asked {
+                        pattern: Some("dotted".into()),
+                        ..asked("swimsuit", Some("red"))
+                    }],
+                    ..Wear::default()
+                },
+                &mut |_| 0,
+            )
+            .unwrap();
+            assert_eq!(suit.one_piece.as_ref().map(|w| w.piece.as_str()), Some("swimsuit"));
+            assert!(suit.top.is_none() && suit.outer.is_none() && suit.bottom.is_none() && drawable(&suit));
+            let mut over = suit.clone();
+            over.top = Some(worn("swim_shirt", Some("blue")));
+            assert_eq!(validate(&over), Err(Fault::OnePieceAndParts));
+            let set = wear(
+                &suit,
+                &Wear {
+                    pieces: vec![asked("swim_shirt", Some("blue")), asked("swim_shorts", Some("navy"))],
+                    ..Wear::default()
+                },
+                &mut |_| 0,
+            )
+            .unwrap();
+            assert_eq!(
+                (
+                    set.one_piece.as_ref(),
+                    set.top.as_ref().map(|w| w.piece.as_str()),
+                    set.bottom.as_ref().map(|w| w.piece.as_str())
+                ),
+                (None, Some("swim_shirt"), Some("swim_shorts"))
+            );
+            assert!(drawable(&set));
         }
     }
 
@@ -1645,7 +1701,7 @@ mod tests {
     #[test]
     fn every_bottom_goes_under_every_top_and_a_skirt_keeps_the_jacket() {
         for body in [Physique::Male, Physique::Female] {
-            for bottom in ["jeans", TROUSERS, "joggers", "shorts", "skirt", "leggings"] {
+            for bottom in ["jeans", TROUSERS, "joggers", "shorts", "skirt", "leggings", "swim_shorts"] {
                 let look = wear(
                     &legacy(body),
                     &Wear {
@@ -1657,7 +1713,7 @@ mod tests {
                 .unwrap();
                 assert_eq!(look.bottom.as_ref().map(|w| w.piece.as_str()), Some(bottom));
                 assert!(look.outer.is_some() && drawable(&look), "{bottom}");
-                for top in [TSHIRT, "hoodie", "tank_top"] {
+                for top in [TSHIRT, "hoodie", "tank_top", "swim_shirt"] {
                     let both = wear(
                         &look,
                         &Wear {
@@ -1753,11 +1809,11 @@ mod tests {
                 assert!(l != &today && validate(l).is_ok() && drawable(l));
             }
             let tops: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.top.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(tops.len(), 7, "{tops:?}");
+            assert_eq!(tops.len(), 8, "{tops:?}");
             let bottoms: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.bottom.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(bottoms.len(), 7, "{bottoms:?}");
+            assert_eq!(bottoms.len(), 8, "{bottoms:?}");
             let ones: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.one_piece.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(ones.len(), 3, "{ones:?}");
+            assert_eq!(ones.len(), 4, "{ones:?}");
             for n in [0, 7, 99] {
                 let mut k = n;
                 let chosen = choose_for(&today, &mut |len| {
@@ -2096,12 +2152,15 @@ mod tests {
         );
         assert_eq!(BUILDS.map(|c| c.tr), ["ince", "orta", "iri"]);
         let of = |slot: Slot| PIECES.iter().filter(|p| p.slot == slot).map(|p| p.tr).collect::<Vec<_>>();
-        assert_eq!(of(Slot::OnePiece), ["elbise", "tulum", "bornoz"]);
-        assert_eq!(of(Slot::Top), ["tişört", "uzun kollu", "gömlek", "kazak", "kapüşonlu", "atlet", "pijama üstü"]);
+        assert_eq!(of(Slot::OnePiece), ["elbise", "tulum", "bornoz", "mayo"]);
+        assert_eq!(
+            of(Slot::Top),
+            ["tişört", "uzun kollu", "gömlek", "kazak", "kapüşonlu", "atlet", "pijama üstü", "yüzme tişörtü"]
+        );
         assert_eq!(of(Slot::Outer), ["ceket"]);
         assert_eq!(
             of(Slot::Bottom),
-            ["kot", "kumaş pantolon", "eşofman altı", "şort", "etek", "tayt", "pijama altı"]
+            ["kot", "kumaş pantolon", "eşofman altı", "şort", "etek", "tayt", "pijama altı", "deniz şortu"]
         );
         assert_eq!(
             of(Slot::Shoes),

@@ -31,6 +31,7 @@ fn report(state: &str, resume: &str) -> Value {
         "loudest_media": 0.0,
         "sink": "default",
         "direct": false,
+        "reason": "none",
     })
 }
 
@@ -66,6 +67,7 @@ async fn the_screen_reports_its_audio_state_into_the_log_with_only_known_words_a
     assert_eq!(v["loudest_media_milli"], 0);
     assert_eq!(v["sink"], "default");
     assert_eq!(v["direct"], 0);
+    assert_eq!(v["reason"], "none");
 
     let odd = w
         .http
@@ -106,4 +108,38 @@ async fn a_report_from_another_origin_or_a_broken_body_writes_nothing() {
         .unwrap();
     assert_eq!(broken.status().as_u16(), 400);
     assert!(!w.logs.all().contains("audio_state"));
+}
+
+#[tokio::test]
+async fn a_rebuild_is_logged_as_audio_rebuilt_with_its_reason() {
+    let w = start().await;
+    let mut body = report("running", "ok");
+    body["cause"] = json!("rebuild");
+    body["reason"] = json!("wake");
+    let sent = w
+        .http
+        .post(w.url(AUDIO_STATE_ROUTE))
+        .header("origin", w.origin())
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(sent.status().as_u16(), 204);
+    let logs = w.logs.all();
+    let line = logs.lines().find(|l| l.contains("\"audio_rebuilt\"")).unwrap();
+    let v: Value = serde_json::from_str(line).unwrap();
+    assert_eq!(v["reason"], "wake");
+    assert_eq!(v["cause"], "rebuild");
+    assert!(!logs.contains("\"audio_state\""));
+    body["reason"] = json!("<odd>");
+    w.http
+        .post(w.url(AUDIO_STATE_ROUTE))
+        .header("origin", w.origin())
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+    let last = w.logs.all().lines().rfind(|l| l.contains("\"audio_rebuilt\"")).map(str::to_string).unwrap();
+    let v: Value = serde_json::from_str(&last).unwrap();
+    assert_eq!(v["reason"], "other");
 }

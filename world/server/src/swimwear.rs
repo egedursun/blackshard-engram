@@ -115,6 +115,19 @@ mod tests {
     }
 
     #[test]
+    fn the_engine_never_picks_swimwear_on_its_own() {
+        for body in [Physique::Female, Physique::Male] {
+            let mut dry = legacy(body);
+            dry.body = Some(body);
+            let all = crate::wardrobe::picks(&dry);
+            assert!(!all.is_empty());
+            assert!(all.iter().all(|l| !wearing(l)), "{body:?}");
+            let wet = into_swimwear(&dry, &mut |_| 0).unwrap();
+            assert!(crate::wardrobe::picks(&wet).iter().all(|l| !wearing(l)), "{body:?}: from swimwear it picks dry clothes");
+        }
+    }
+
+    #[test]
     fn swimwear_follows_the_body_and_keeps_only_what_goes_in_the_water() {
         for body in [Physique::Female, Physique::Male] {
             let mut dry = legacy(body);

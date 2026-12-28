@@ -60,6 +60,8 @@ export const RESUME = {
   rebuildMs: 3_000,
   checkMs: 1_000,
   deviceMs: 400,
+  awayMs: 20_000,
+  latencyJump: 0.01,
 };
 
 export const TAP = {

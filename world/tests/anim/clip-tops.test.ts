@@ -2,7 +2,7 @@ import { SERVED, lookFor, outfitOf, type BodyType } from "../../src/character/ou
 import type { Look, Worn } from "../../src/protocol";
 import { clipSuite, type Variant } from "./clip";
 
-const TOPS = ["tshirt", "long_sleeve", "shirt", "sweater", "hoodie", "tank_top"];
+const TOPS = ["tshirt", "long_sleeve", "shirt", "sweater", "hoodie", "tank_top", "swim_shirt"];
 
 const worn = (piece: string, colour: string): Worn => ({ piece, colour, pattern: "plain", tone: null });
 
