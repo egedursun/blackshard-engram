@@ -1,29 +1,14 @@
 {
-  "about": "World's chat is a copy of BlackShard's chat. Every file under world/src/ui/chat is listed here exactly once: a copy (byte for byte BlackShard's file after the adapters below), a port (World's version of BlackShard files it cannot copy yet; pinned to the content both sides had when last compared, so any change on either side fails the check until someone carries it over and re-pins), or World-only. npm run chat:copies checks, npm run chat:sync copies BlackShard's files over the copies and re-applies the adapters, npm run chat:pin -- <file> records a reviewed port.",
-  "adapters": [
-    {
-      "id": "i18n-hook",
-      "find": "import \\{ t \\} from \"@/i18n\";",
-      "replace": "import { useUi } from \"@/i18n\";",
-      "reason": "BlackShard reads strings from a global t; World reads them from the useUi() hook because each world switches language on its own."
-    },
-    {
-      "id": "i18n-chat-page",
-      "find": "\\bt\\.chat\\.page\\b",
-      "replace": "useUi().page",
-      "reason": "BlackShard's chat page strings (t.chat.page) are World's page group."
-    },
-    {
-      "id": "i18n-chat-voice",
-      "find": "\\bt\\.chat\\.settings\\.voice\\b",
-      "replace": "useUi().voice",
-      "reason": "BlackShard's voice settings strings (t.chat.settings.voice) are World's voice group."
-    }
-  ],
+  "about": "World's chat is a copy of BlackShard's chat. Every file under world/src/ui/chat is listed here exactly once: a copy (byte for byte BlackShard's file, its imports pointed at the World files listed for them and at the modules below), a port (World's version of BlackShard files it cannot copy yet; pinned to the content both sides had when last compared, so any change on either side fails the check until someone carries it over and re-pins), or World-only. npm run chat:copies checks, npm run chat:sync copies BlackShard's files over the copies and re-applies the adapters, npm run chat:pin -- <file> records a reviewed port.",
+  "adapters": [],
   "modules": {
     "src/i18n/index.tsx": {
-      "world": "world/src/ui/i18n.tsx",
-      "reason": "World's strings live in one file with the same groups the copies read."
+      "world": "world/src/ui/chat/blackshard/i18n.ts",
+      "reason": "BlackShard's global t, shaped like BlackShard's message tree for the keys the copies read and filled with World's words. The panel sets its language before it draws, and the World code that hosts a copy redraws it when the language changes."
+    },
+    "src/lib/api.ts": {
+      "world": "world/src/ui/chat/blackshard/api.ts",
+      "reason": "BlackShard's IPC client; World answers the calls the copies make (opening a link) with the desktop app's opener, or a new browser tab."
     },
     "src/lib/utils.ts": {
       "world": "world/src/ui/utils.ts",
@@ -32,6 +17,30 @@
     "src/components/ui/tip.tsx": {
       "world": "world/src/ui/tip.tsx",
       "reason": "The same tooltip primitive, kept with World's UI primitives."
+    },
+    "src/lib/format.ts": {
+      "world": "world/src/ui/chat/blackshard/format.ts",
+      "reason": "The number and date formatting the copies use (formatInteger, formatMemoryDate), written as in BlackShard and following the panel's language."
+    },
+    "src/lib/use-tools.ts": {
+      "world": "world/src/ui/chat/blackshard/use-tools.ts",
+      "reason": "Only the ToolLabel type the trace copies name; World has no tool registry of its own."
+    },
+    "src/components/photo-image.tsx": {
+      "world": "world/src/ui/chat/blackshard/photo-image.tsx",
+      "reason": "World has no local photo library, so a photo a tool step found shows BlackShard's empty-photo placeholder."
+    },
+    "src/lib/use-action.ts": {
+      "world": "world/src/ui/chat/blackshard/use-action.ts",
+      "reason": "BlackShard's error text helper for the copied artifact views, over World's error shapes."
+    },
+    "src/components/ui/inline-error.tsx": {
+      "world": "world/src/ui/inline-error.tsx",
+      "reason": "The same inline error primitive, kept with World's UI primitives."
+    },
+    "src/components/ui/skeleton.tsx": {
+      "world": "world/src/ui/skeleton.tsx",
+      "reason": "The same skeleton primitive, kept with World's UI primitives."
     }
   },
   "copies": [
@@ -62,20 +71,76 @@
     {
       "world": "world/src/ui/chat/auto-speak-toggle.tsx",
       "blackshard": "src/pages/chat/auto-speak-toggle.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/links.ts",
+      "blackshard": "src/components/chat/links.ts"
+    },
+    {
+      "world": "world/src/ui/chat/use-open-link.tsx",
+      "blackshard": "src/components/chat/use-open-link.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/code.tsx",
+      "blackshard": "src/components/code.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/markdown-blocks.tsx",
+      "blackshard": "src/components/chat/markdown.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/tool-results.ts",
+      "blackshard": "src/components/chat/trace/tool-results.ts"
+    },
+    {
+      "world": "world/src/ui/chat/trace/tool-describe.tsx",
+      "blackshard": "src/components/chat/trace/tool-describe.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/work-details.tsx",
+      "blackshard": "src/components/chat/trace/work-details.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/tool-card.tsx",
+      "blackshard": "src/components/chat/trace/tool-card.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/trace/research-trace.tsx",
+      "blackshard": "src/components/chat/trace/research-trace.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/peak-wave.tsx",
+      "blackshard": "src/components/peak-wave.tsx"
+    },
+    {
+      "world": "world/src/ui/toggle.tsx",
+      "blackshard": "src/components/chat/toggle.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-meta.tsx",
+      "blackshard": "src/components/chat/artifacts/artifact-meta.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-body.tsx",
+      "blackshard": "src/components/chat/artifacts/artifact-body.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/office-views.tsx",
+      "blackshard": "src/components/chat/artifacts/office-views.tsx"
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/selection-ask.tsx",
+      "blackshard": "src/components/chat/artifacts/selection-ask.tsx"
     }
   ],
   "ports": [
     {
       "world": "world/src/ui/chat/artifact.tsx",
-      "blackshard": [
-        "src/components/chat/artifacts/artifact-viewer.tsx",
-        "src/components/chat/artifacts/artifact-body.tsx",
-        "src/components/chat/artifacts/office-views.tsx"
-      ],
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it reads and edits artifacts through /api/artifacts and keeps viewer, body and office previews in one file.",
+      "blackshard": "src/components/chat/artifacts/artifact-card.tsx",
+      "reason": "BlackShard's artifact card, kept light for startup; it reads World's tool records and opens the lazy viewer, docked beside the panel.",
       "pin": {
-        "blackshard": "d0aa5f945ea0adf6",
-        "world": "040627faa33fb820"
+        "blackshard": "af86bb3ba083a89a",
+        "world": "df0059cea783460a"
       }
     },
     {
@@ -90,7 +155,7 @@
     {
       "world": "world/src/ui/chat/code-block.tsx",
       "blackshard": "src/components/code.tsx",
-      "reason": "World's code block wraps the copied highlighter without BlackShard's app-wide code component and its IPC copy helpers.",
+      "reason": "Only World's JSON view still uses it, for its highlighted JSON body; chat code blocks are the copied code.tsx.",
       "pin": {
         "blackshard": "74588e2e8ec8dfe5",
         "world": "914dcb8b1234fbbd"
@@ -102,25 +167,25 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; attachments upload to /api/attachments and there are no BlackShard-only engrave or documents limits.",
       "pin": {
         "blackshard": "f992273a18a3150b",
-        "world": "177fa0f8a60b230d"
+        "world": "d3f3a9677bf0a4b9"
       }
     },
     {
       "world": "world/src/ui/chat/computer-live.tsx",
       "blackshard": "src/components/chat/computer-live.tsx",
-      "reason": "World shows the computer frames it receives over its socket instead of BlackShard's IPC event stream.",
+      "reason": "World shows the computer frames it receives over its socket instead of BlackShard's IPC event stream; it keeps a placeholder until the first frame, the stopping state of its stop button, and a plain fallback for an action it has no words for.",
       "pin": {
         "blackshard": "a427ce49da5ef2e4",
-        "world": "23fadca8c94f7dbe"
+        "world": "46862f2f766f0e29"
       }
     },
     {
       "world": "world/src/ui/chat/controls.tsx",
       "blackshard": "src/pages/chat/controls.tsx",
-      "reason": "World's chat panel has its own header; the shared buttons follow BlackShard's look.",
+      "reason": "The shared buttons render as BlackShard's; World's icon button also takes a className and shortcut keys, copy can fetch its text first, and OlderButton and JumpToLatest are World's own.",
       "pin": {
         "blackshard": "e4593ca437f2a2b8",
-        "world": "50507407ad751f46"
+        "world": "fa4b48beebfc8c32"
       }
     },
     {
@@ -141,25 +206,16 @@
       "reason": "The pending drawing and song cards; World follows progress from its socket instead of BlackShard's IPC progress events.",
       "pin": {
         "blackshard": "9276cfa6d61f6492",
-        "world": "f539e27832d2d9aa"
+        "world": "ad4fa6f8145f6c10"
       }
     },
     {
       "world": "world/src/ui/chat/markdown.tsx",
       "blackshard": "src/components/chat/markdown.tsx",
-      "reason": "World's reply files are stored by World and linked as /api/files, so links resolve through World's file list.",
+      "reason": "Loads the copied markdown renderer after the screen starts (to keep it out of the startup JavaScript), gives it the reply's citations, and turns links to files World stored for the reply into song, drawing and file cards where BlackShard shows them as tool cards.",
       "pin": {
         "blackshard": "4f27cd4be71fd372",
-        "world": "0c616699947783b1"
-      }
-    },
-    {
-      "world": "world/src/ui/chat/markdown-blocks.tsx",
-      "blackshard": "src/components/chat/markdown.tsx",
-      "reason": "The block renderers of BlackShard's markdown.tsx, split out so World can map its stored files onto song, drawing and file cards.",
-      "pin": {
-        "blackshard": "4f27cd4be71fd372",
-        "world": "710a7b9c7fe9c0b4"
+        "world": "3433052492717908"
       }
     },
     {
@@ -172,7 +228,7 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; songs and drawings play from /api/files and /api/made/file, and a song loads only when played.",
       "pin": {
         "blackshard": "6c35c8e9bb58bf3e",
-        "world": "af797ab57de93c4c"
+        "world": "7c1985a6bb5e72ce"
       }
     },
     {
@@ -187,10 +243,10 @@
     {
       "world": "world/src/ui/chat/question-bar.tsx",
       "blackshard": "src/components/chat/question-bar.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; answers go back over World's socket.",
+      "reason": "World reaches BlackShard over its own HTTP API and answers over its socket, so a failed send comes back as text; the dialog stays labelled by its header while reviewing.",
       "pin": {
         "blackshard": "823e6a9e99e5262b",
-        "world": "860c19799e40aa41"
+        "world": "7764dcda7e79c035"
       }
     },
     {
@@ -203,21 +259,12 @@
       }
     },
     {
-      "world": "world/src/ui/chat/selection-ask.tsx",
-      "blackshard": "src/components/chat/artifacts/selection-ask.tsx",
-      "reason": "World asks about a selection in any reply, not only inside the artifact viewer.",
-      "pin": {
-        "blackshard": "4373a3967ddb451d",
-        "world": "4a614639045d5c22"
-      }
-    },
-    {
       "world": "world/src/ui/chat/session-list.tsx",
       "blackshard": "src/pages/chat/session-list.tsx",
-      "reason": "World lists its own conversations, paged from /api/conversations.",
+      "reason": "World lists its own conversations, paged from /api/conversations; the rows, menu, in-place rename and speaker editing, states and words are BlackShard's. World keeps its queued badge and sort, and has no Collective peers or rooms in its conversation list.",
       "pin": {
         "blackshard": "15e978ca5d4d792e",
-        "world": "7798d7af1ce90311"
+        "world": "6f283a52832f9888"
       }
     },
     {
@@ -226,16 +273,16 @@
       "reason": "The citation parts of BlackShard's markdown.tsx, split out for World's reply renderer.",
       "pin": {
         "blackshard": "4f27cd4be71fd372",
-        "world": "c6b037eaf440d881"
+        "world": "7c6821ee9679aaba"
       }
     },
     {
       "world": "world/src/ui/chat/speaker-field.tsx",
-      "blackshard": "src/components/chat/settings/server-tab.tsx",
-      "reason": "The key-person field from BlackShard's server settings, shown in World's connection settings.",
+      "blackshard": "src/pages/chat/empty-state.tsx",
+      "reason": "BlackShard's empty-chat speaker field, plus World's compact header variant and key-person note.",
       "pin": {
-        "blackshard": "7adc89bb37050f98",
-        "world": "f07da52768d88072"
+        "blackshard": "8f2f1e8b3aebf4f8",
+        "world": "4d99ade0d9b0a8e2"
       }
     },
     {
@@ -274,10 +321,10 @@
         "src/components/chat/trace/research-trace.tsx",
         "src/components/chat/trace/tool-card.tsx"
       ],
-      "reason": "World builds the trace from its activity log and its socket.",
+      "reason": "Draws each BlackShard step with the copied ToolCard under BlackShard's header and timeline. World keeps its own row, with the same markup, only for what BlackShard's chat never has: World's own tools, steps that were denied, not approved or stopped, steps whose result the list shortened until their full text arrives, and the pictures World's hook carried. It loads shortened steps when the trace opens.",
       "pin": {
         "blackshard": "da38b8a686ed21e5",
-        "world": "a82a21b6495679ba"
+        "world": "bbb76bf5f3e4a046"
       }
     },
     {
@@ -292,34 +339,34 @@
     {
       "world": "world/src/ui/chat/engram/inspect-frame.tsx",
       "blackshard": "src/components/chat/collective/inspect-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; it reads a Specter card only when the step carries it (BlackShard's remote API has no card route) and has no talk-in-person route, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "5940f425e0729f75",
-        "world": "fe8bb094a7b2ee96"
+        "world": "0810da915191dc28"
       }
     },
     {
       "world": "world/src/ui/chat/engram/search-frame.tsx",
       "blackshard": "src/components/chat/collective/search-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, and loads the frame after the screen starts; BlackShard's remote API has no search paging or talk-in-person route yet, so World shows neither, and photos come from /api/collective-photos.",
       "pin": {
         "blackshard": "d8ecc7550e3ba4c4",
-        "world": "2d79adac61eee504"
+        "world": "f4f0cbea099b591f"
       }
     },
     {
       "world": "world/src/ui/chat/engram/shared.tsx",
       "blackshard": "src/components/chat/collective/shared.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; it carries BlackShard's Avatar markup for World's photo route and the tab-key helper, and has no TalkInPerson (no route to open a thread).",
       "pin": {
         "blackshard": "37cc62a0445c3295",
-        "world": "f3f13b16fd5f07a9"
+        "world": "1e88c18c83918a34"
       }
     },
     {
       "world": "world/src/ui/chat/engram/specter-art.tsx",
       "blackshard": "src/pages/collective/specter-art.tsx",
-      "reason": "The same specter art; BlackShard keeps it with its Collective page.",
+      "reason": "The same specter art with BlackShard's gem drawing inlined; colours are World's art tokens with BlackShard's values, and it loads after the screen starts.",
       "pin": {
         "blackshard": "8cfc5b94d1ac1306",
         "world": "2d9b2a4433a5298b"
@@ -328,91 +375,124 @@
     {
       "world": "world/src/ui/chat/collective/contact-frame.tsx",
       "blackshard": "src/components/chat/collective/contact-frame.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reads the conversation from its Collective state over HTTP and builds the transcript from World's own messages; the report and block buttons sit in the dialog because World has no Collective thread page.",
       "pin": {
         "blackshard": "7d57ec2ed0257ffe",
-        "world": "4ff1e5919965ec4f"
+        "world": "324f112489dc0511"
       }
     },
     {
       "world": "world/src/ui/chat/collective/offers.tsx",
       "blackshard": "src/components/chat/collective/offers.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; payment approval stays in BlackShard.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; withdrawing is not offered because BlackShard's remote API has no withdraw route, and World says while an accept waits for the owner's approval in BlackShard.",
       "pin": {
         "blackshard": "79187f83948c5a22",
-        "world": "a05adb3a99b77551"
+        "world": "66c9c837d3000028"
       }
     },
     {
       "world": "world/src/ui/chat/collective/rating.tsx",
       "blackshard": "src/components/chat/collective/rating.tsx",
-      "reason": "World shows a rating and sends it to BlackShard; the full rating editor stays in BlackShard.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; only the in-chat picker and strip are ported, the standing charts and dialogs stay on BlackShard's Collective page.",
       "pin": {
         "blackshard": "ba912e611cd3ffd0",
-        "world": "244f51568d3429f7"
+        "world": "bc2d976cf30cdd92"
       }
     },
     {
       "world": "world/src/ui/chat/collective/reply-notice.tsx",
       "blackshard": "src/components/chat/collective/reply-notice.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client, opens the contact or room dialog World draws, and opens it when an offer jumps to its delivery.",
       "pin": {
         "blackshard": "659a2c3b7d660a4f",
-        "world": "6ccc239b6ea08cb9"
+        "world": "2aa17ed5cbc1904a"
       }
     },
     {
       "world": "world/src/ui/chat/collective/room-frame.tsx",
       "blackshard": "src/components/chat/collective/room-frame.tsx",
-      "reason": "World's room card also opens the room window World draws around it.",
+      "reason": "World follows rooms over its socket (room-live) and pages older lines with Load more; a room opened from a notice shows the transcript skeleton while it loads over HTTP.",
       "pin": {
         "blackshard": "439f22afe5197f5c",
-        "world": "5779eb1017523e60"
+        "world": "006528ce4e9bc70b"
       }
     },
     {
       "world": "world/src/ui/chat/collective/shared.tsx",
-      "blackshard": "src/components/chat/shared.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "blackshard": "src/components/chat/collective/live.ts",
+      "reason": "World's Collective state hooks over HTTP, cancel, failure wording, time stamp and BlackShard's Avatar stand-in; BlackShard's nearest file is its live-state hook.",
       "pin": {
-        "blackshard": "a91542171784c986",
-        "world": "ce83fb1f11d59639"
+        "blackshard": "bfb9eac22a9f50a9",
+        "world": "5b5373cd343bd4fc"
       }
     },
     {
       "world": "world/src/ui/chat/collective/talk-parts.tsx",
       "blackshard": "src/pages/chat/talk/talk-parts.tsx",
-      "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client.",
+      "reason": "World plays received files from /api/engram-files with World's media cards and BlackShard's waveform player for recordings, and keeps its World-only typed and note lines.",
       "pin": {
         "blackshard": "80351d5756065019",
-        "world": "6da5dab4ee6a8dc0"
+        "world": "91188ef6a7075f89"
       }
     },
     {
       "world": "world/src/ui/chat/suggestions.tsx",
       "blackshard": "src/pages/chat/empty-state.tsx",
-      "reason": "The suggestion chips from BlackShard's empty chat state; World's empty state is otherwise its own.",
+      "reason": "BlackShard's starter buttons from empty-state.tsx; the starter texts are World's, since World has no photo library.",
       "pin": {
         "blackshard": "8f2f1e8b3aebf4f8",
-        "world": "548430fabf688344"
-      }
-    },
-    {
-      "world": "world/src/ui/toggle.tsx",
-      "blackshard": "src/components/chat/toggle.tsx",
-      "reason": "World puts the label after the switch in its narrow panel.",
-      "pin": {
-        "blackshard": "4d142bfb9e3422a6",
-        "world": "417d08d3f343d2d1"
+        "world": "3795d797c74cb54f"
       }
     },
     {
       "world": "world/src/panel/message-row.tsx",
       "blackshard": "src/pages/chat/message-row.tsx",
-      "reason": "World's message row renders World's message view and its own robots, collective and karaoke parts.",
+      "reason": "World's message row draws BlackShard's UserMessage and AssistantMessage for World's MessageView and keeps World-only parts: the queued badge, the edit-again button, error detail and retry countdown, the approval wait, the trigger chip in the answer's header (World has no user message for a trigger), and World's Collective, notice and robots rows.",
       "pin": {
         "blackshard": "45c63cc96d24000e",
-        "world": "e1388c8096f0bb44"
+        "world": "e8e2568d9d86c1fc"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/trace-kinds.ts",
+      "blackshard": "src/components/chat/trace/tool-describe.tsx",
+      "reason": "The five step kind checks of BlackShard's tool-describe, kept light so the folded trace header can count steps at startup while the copied step card loads later; tests/parity/trace-kinds.test.ts holds them to BlackShard's for every tool BlackShard names.",
+      "pin": {
+        "blackshard": "b2efdd4ebc7eb2c1",
+        "world": "b5572a7f01cb0810"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/viewer.tsx",
+      "blackshard": [
+        "src/components/chat/chat-media.tsx",
+        "src/components/media-player.tsx"
+      ],
+      "reason": "BlackShard's image viewer (ChatLightbox) and video player (VideoDialog), loaded only when one opens so they stay out of the startup JavaScript. World downloads through the browser, keeps World's own words for a file that is gone, and layers above World's panel.",
+      "pin": {
+        "blackshard": "e1dbd32277afee8d",
+        "world": "d9dda45162e5406a"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/recording-player.tsx",
+      "blackshard": "src/components/recording-player.tsx",
+      "reason": "BlackShard's waveform player for a received recording; World plays the file from its own URL, draws the waveform from the file in the browser instead of BlackShard's peaks call, and uses World's one-player-at-a-time rule.",
+      "pin": {
+        "blackshard": "160dccdb4ca63a39",
+        "world": "6d214ce9b8c7ff5a"
+      }
+    },
+    {
+      "world": "world/src/ui/chat/artifacts/artifact-viewer.tsx",
+      "blackshard": [
+        "src/components/chat/artifacts/artifact-viewer.tsx",
+        "src/components/chat/artifacts/artifact-live.tsx"
+      ],
+      "reason": "BlackShard's viewer and live view in World's dock or modal. World reads and edits artifacts through /api/artifacts, downloads through the browser, and has no version history, library button or chat link in the viewer; a request on a selection is sent as a quoted chat message. It loads only when opened.",
+      "pin": {
+        "blackshard": "5aa993abfab457ec",
+        "world": "8e3ca1439660ecf6"
       }
     }
   ],
@@ -468,6 +548,54 @@
     {
       "world": "world/src/ui/chat/collective/words.ts",
       "reason": "World's words for the Collective cards in both languages."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/i18n.ts",
+      "reason": "Stands in for BlackShard's @/i18n in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/api.ts",
+      "reason": "Stands in for BlackShard's @/lib/api in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/file-link.tsx",
+      "reason": "Turns a link to a file World stored for a reply into its song, drawing or file card; BlackShard shows the same files as tool cards."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/format.ts",
+      "reason": "Stands in for BlackShard's @/lib/format in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/use-tools.ts",
+      "reason": "Stands in for BlackShard's @/lib/use-tools in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/photo-image.tsx",
+      "reason": "Stands in for BlackShard's PhotoImage in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/collective/ticks.ts",
+      "reason": "The two refresh contexts the panel sets at startup, kept apart so the Collective parts can load later."
+    },
+    {
+      "world": "world/src/ui/chat/engram/ids.ts",
+      "reason": "The short-id helper the delete dialog needs at startup, kept apart so the engram frames can load later."
+    },
+    {
+      "world": "world/src/ui/chat/engram/frame-tools.ts",
+      "reason": "The names of the steps that get an engram frame, kept apart so the frames can load later."
+    },
+    {
+      "world": "world/src/ui/chat/selection-ask.tsx",
+      "reason": "Asks about a selection in any reply; the artifact viewer uses the copied BlackShard selection ask."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/use-action.ts",
+      "reason": "Stands in for BlackShard's @/lib/use-action in the copies (see modules)."
+    },
+    {
+      "world": "world/src/ui/chat/blackshard/office.ts",
+      "reason": "World reads decks and sheet values for the copied office views, loaded only when a deck or sheet shows; BlackShard does this in its Rust app."
     }
   ]
 }

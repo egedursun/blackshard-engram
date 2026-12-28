@@ -25,6 +25,7 @@ import { choresIn, choresParam } from "./live/chores";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
 import type { StationView } from "./protocol/StationView";
 import type { StationLayer } from "./items/makine/live";
+import type { SpaLayer } from "./items/spa/water";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
@@ -363,6 +364,17 @@ if (house.rooms.hobi)
 let stationView: StationView | null = (calendarParam(window.location.search) ?? RESTING).station ?? null;
 let stationChores: ChoreView[] = choresFixed ?? [];
 let station: StationLayer | null = null;
+let spa: SpaLayer | null = null;
+if (house.rooms.spa)
+  void lateItems
+    .then(() => import("./items/spa/water"))
+    .then(({ spaLayer }) => {
+      const layer = spaLayer(opts.reducedMotion, quality);
+      stage.scene.add(layer.group);
+      spa = layer;
+      if (opts.frozenAt === null) loop.wake();
+      else render();
+    });
 bus.on((batch) => {
   if (!live) return;
   for (const env of batch) {
@@ -627,6 +639,8 @@ function render(): void {
     building.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(animTime);
     station?.update(animTime);
+  spa?.update(animTime);
+    spa?.update(animTime);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) stage.frameWidth(focused.target, focused.width);
     else {
@@ -652,7 +666,7 @@ function render(): void {
     cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
@@ -688,6 +702,7 @@ function render(): void {
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(opts.reducedMotion ? 0 : time);
     station?.update(opts.reducedMotion ? 0 : time);
+    spa?.update(opts.reducedMotion ? 0 : time);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);

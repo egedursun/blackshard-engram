@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import config, { CHUNK_MAX, highlightProblems, LAZY, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import config, { CHUNK_MAX, highlightProblems, LAYOUT_FILE, LAZY, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
 import { hasProp } from "../src/fx/props";
 import { SNACKS, kindOf } from "../src/items/snacks";
 import { THEME } from "../src/ui/chat/highlight/protocol";
@@ -19,7 +19,8 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(groups.map((g) => g.name)).toEqual(expect.arrayContaining(["three", "react", "markdown", "ui", "scene"]));
     expect(groups.find((g) => g.name === "three")!.maxSize).toBe(CHUNK_MAX);
     const words = groups.find((g) => g.name === "words")!;
-    for (const f of ["panel/strings.ts", "panel/field-words.ts", "ui/chat/tool-words.ts", "ui/chat/collective/words.ts"]) expect(words.test.test(`/w/src/${f}`), f).toBe(true);
+    for (const f of ["panel/strings.ts", "panel/field-words.ts", "ui/chat/tool-words.ts"]) expect(words.test.test(`/w/src/${f}`), f).toBe(true);
+    expect(words.test.test("/w/src/ui/chat/collective/words.ts")).toBe(false);
     const buttons = readFileSync(join(ROOT, "src/panel/made-buttons.tsx"), "utf8");
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/library"\)/);
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/tasks"\)/);
@@ -80,6 +81,14 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(light).toContain('import("./markdown-blocks")');
   });
 
+  it("loads BlackShard's copied step card after the screen starts, outside the startup JavaScript", () => {
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/trace/tool-card.tsx"))).toBe(true);
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/trace.tsx"))).toBe(false);
+    const light = readFileSync(join(ROOT, "src/ui/chat/trace.tsx"), "utf8");
+    expect(light).not.toMatch(/from "\.\/trace\//);
+    expect(light).toContain('import("./trace/tool-card")');
+  });
+
   it("loads the meal, drink and snack models with the moves, outside the startup JavaScript, and primes them once the moves are in", () => {
     const lazyPacks = ["meals", "beverages", "snacks", "bar", "books", "chores", "command", "corridor", "darts-pool", "gamepad", "library", "meeting", "music", "private", "review", "robots", "tennis", "workshop", "archery", "makine"];
     for (const f of lazyPacks) {
@@ -103,5 +112,24 @@ describe("the screen's code is split so no chunk is too big", () => {
     const building = readFileSync(join(ROOT, "src/scene/building.ts"), "utf8");
     expect(building).toMatch(/import\("\.\/greenhouse"\)/);
     expect(building).not.toMatch(/from "\.\/greenhouse"/);
+  });
+});
+
+describe("the shipped house layout", () => {
+  it("leaves out only the layout note and the items' Turkish labels, which the screen never reads, and keeps every box and point", () => {
+    const path = join(__dirname, "..", "layout", "ev-yerlesimi.json");
+    expect(LAYOUT_FILE.test(path)).toBe(true);
+    const full = JSON.parse(readFileSync(path, "utf8"));
+    const shipped = JSON.parse(shippedLayout(readFileSync(path, "utf8")));
+    expect(shipped.note).toBeUndefined();
+    expect(shipped.items.every((i: { name?: string }) => i.name === undefined)).toBe(true);
+    delete full.note;
+    for (const i of full.items) delete i.name;
+    expect(shipped).toEqual(full);
+    const reads = readdirSync(join(__dirname, "..", "src"), { recursive: true })
+      .map(String)
+      .filter((f) => /\.(ts|tsx)$/.test(f))
+      .filter((f) => /\.house\.name\b|house\.raw\.note\b|raw\.note\b/.test(readFileSync(join(__dirname, "..", "src", f), "utf8")));
+    expect(reads).toEqual([]);
   });
 });

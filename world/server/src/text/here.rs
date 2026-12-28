@@ -67,7 +67,7 @@ pub const ROOMS: [Room; 26] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 127] = [
+pub const ITEMS: [(&str, &str, &str); 134] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -182,6 +182,13 @@ pub const ITEMS: [(&str, &str, &str); 127] = [
     ("karaoke_stage", "karaoke sahnesi", "karaoke stage"),
     ("karaoke_booth", "karaoke locası", "karaoke booth"),
     ("jukebox", "müzik kutusu", "jukebox"),
+    ("swimming_pool", "yüzme havuzu", "swimming pool"),
+    ("pool_lounger", "şezlong", "pool lounger"),
+    ("sauna", "sauna", "sauna"),
+    ("steam_room", "buhar odası", "steam room"),
+    ("jacuzzi", "jakuzi", "jacuzzi"),
+    ("massage_table", "masaj masası", "massage table"),
+    ("massage_chair", "masaj koltuğu", "massage chair"),
     ("battery_bank", "akü bankası", "battery bank"),
     ("dance_mark", "dans işareti", "dance mark"),
     ("ballet_barre", "bale barı", "ballet barre"),
@@ -197,7 +204,7 @@ pub const ITEMS: [(&str, &str, &str); 127] = [
     ("studio_table", "atölye yemek masası", "studio dining table"),
 ];
 
-pub const DOING: [(&str, &str, &str); 120] = [
+pub const DOING: [(&str, &str, &str); 128] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -351,6 +358,30 @@ pub const DOING: [(&str, &str, &str); 120] = [
         "I am walking round the machines in the life support room",
     ),
     ("karaoke", "karaoke sahnesinde şarkı söylüyorum", "I am singing on the karaoke stage"),
+    ("swim", "spa merkezinde havuzda yüzüyorum", "I am swimming in the pool in the spa center"),
+    (
+        "poolside",
+        "spa merkezinde havuz kenarında şezlongda uzanıyorum",
+        "I am lying on a lounger by the pool in the spa center",
+    ),
+    ("sauna", "spa merkezinde saunadayım", "I am in the sauna in the spa center"),
+    ("steam_room", "spa merkezinde buhar odasındayım", "I am in the steam room in the spa center"),
+    ("jacuzzi", "spa merkezinde jakuzideyim", "I am in the jacuzzi in the spa center"),
+    (
+        "massage",
+        "spa merkezinde masaj masasındayım; bir robot bana masaj yapıyor",
+        "I am on the massage table in the spa center; a robot is giving me a massage",
+    ),
+    (
+        crate::rules::spa::CHAIR_MOVE,
+        "spa merkezinde masaj koltuğunda masaj yaptırıyorum",
+        "I am having a massage in the massage chair in the spa center",
+    ),
+    (
+        crate::rules::spa::ALONE,
+        "spa merkezinde masaj masasında uzanıyorum",
+        "I am lying on the massage table in the spa center",
+    ),
     (
         "scrubber_filter",
         "oksijen arıtıcının filtresini değiştiriyorum",

@@ -49,7 +49,7 @@ function specifier(fromWorld, toWorld) {
 export function adapt(book, pair) {
   let text = read(pair.blackshard);
   for (const a of book.adapters) text = text.replace(new RegExp(a.find, "g"), a.replace);
-  const twins = new Map([...book.copies, ...book.ports].flatMap((p) => [p.blackshard].flat().map((b) => [b, p.world])));
+  const twins = new Map([...book.ports, ...book.copies].flatMap((p) => [p.blackshard].flat().map((b) => [b, p.world])));
   for (const [b, m] of Object.entries(book.modules)) twins.set(b, m.world);
   const missing = [];
   text = text.replace(/((?:from|import)\s*\(?\s*)"((?:@\/|\.)[^"]*)"/g, (whole, lead, spec) => {

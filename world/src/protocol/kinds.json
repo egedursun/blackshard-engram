@@ -1086,6 +1086,55 @@
       ]
     },
     {
+      "name": "swim",
+      "table": "pastime",
+      "item": "swimming_pool",
+      "moves": [
+        "swim"
+      ]
+    },
+    {
+      "name": "poolside",
+      "table": "pastime",
+      "item": "pool_lounger",
+      "moves": [
+        "poolside"
+      ]
+    },
+    {
+      "name": "sauna",
+      "table": "pastime",
+      "item": "sauna",
+      "moves": [
+        "sauna"
+      ]
+    },
+    {
+      "name": "steam_room",
+      "table": "pastime",
+      "item": "steam_room",
+      "moves": [
+        "steam_room"
+      ]
+    },
+    {
+      "name": "jacuzzi",
+      "table": "pastime",
+      "item": "jacuzzi",
+      "moves": [
+        "jacuzzi"
+      ]
+    },
+    {
+      "name": "massage",
+      "table": "pastime",
+      "item": "massage_table",
+      "moves": [
+        "massage",
+        "massage.chair"
+      ]
+    },
+    {
       "name": "nap",
       "table": "asked",
       "item": "sofa",
@@ -1258,5 +1307,5 @@
       ]
     }
   ],
-  "pastimes": 89
+  "pastimes": 95
 }

@@ -1,15 +1,15 @@
-import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Brush, FilePen, FilePlus2, FileSearch, Globe, Library, MessageCircleQuestion, Music, Search, SquareTerminal, Users, type LucideIcon } from "lucide-react";
 
 import type { ActivityRecord, AttachmentView } from "../protocol";
 import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifact";
 import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
-import { EngramFrames, FRAME_TOOLS } from "../ui/chat/engram/frames";
+import { FRAME_TOOLS } from "../ui/chat/engram/frame-tools";
 import { linkedIn, MadeDone, MadePending, shownInText } from "./made";
 import { AgentRuns } from "./crew";
 import { Contacts, Rooms } from "./collective";
-import { FileStack, MadeMetaProvider, type MadeMeta } from "../ui/chat/media";
+import { AudioPlayer, ChatImage, FileCard, fileKind, MadeMetaProvider, SENT_IMAGE, SENT_WAITING, VideoCard, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { AskedCard } from "../ui/chat/asked-card";
 import { keyLabel, valueLabel } from "./words";
@@ -21,6 +21,8 @@ import { t } from "./strings";
 import { allSteps } from "./steps";
 import { previewOfSent } from "./previews";
 import { LONG_DOCUMENT } from "./composer";
+
+const EngramFrames = lazy(() => import("../ui/chat/engram/frames").then((m) => ({ default: m.EngramFrames })));
 
 export function toolIcon(name: string): LucideIcon | undefined {
   if (name === "draw" || name.startsWith("drawing_")) return Brush;
@@ -45,8 +47,25 @@ export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
   const lang = usePanel((p) => p.ui.lang);
   const chars = (n: number) => `${t(lang, n === 1 ? "charsOne" : "charsMany", { n: n.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") })}${n > LONG_DOCUMENT ? ` · ${t(lang, "readInParts")}` : ""}`;
   const c = useController();
-  const files = attachments.map((a) => ({ key: `a${a.attachment_id}`, url: attachmentUrl(a.attachment_id), preview: previewOfSent(a.attachment_id), name: a.name, size: a.size, mime: a.mime, note: a.chars != null ? chars(a.chars) : undefined, onBroken: (stalled: boolean) => c.imageFailed(a.attachment_id, stalled) }));
-  return <FileStack files={files} side="sent" />;
+  if (!attachments.length) return null;
+  return (
+    <div data-sent className="flex max-w-[80%] flex-wrap justify-end gap-2">
+      {attachments.map((a) => {
+        const url = attachmentUrl(a.attachment_id);
+        const kind = fileKind(a.mime);
+        const preview = previewOfSent(a.attachment_id);
+        return kind === "image" ? (
+          <ChatImage key={a.attachment_id} id={`a${a.attachment_id}`} url={preview ?? url} fallback={preview ? url : undefined} name={a.name} size={a.size} imageClassName={SENT_IMAGE} waitingClassName={SENT_WAITING} onBroken={(stalled) => c.imageFailed(a.attachment_id, stalled)} />
+        ) : kind === "video" ? (
+          <VideoCard key={a.attachment_id} url={url} name={a.name} size={a.size} className="max-w-xs" />
+        ) : kind === "audio" ? (
+          <AudioPlayer key={a.attachment_id} url={url} name={a.name} size={a.size} className="max-w-sm" />
+        ) : (
+          <FileCard key={a.attachment_id} url={url} name={a.name} size={a.size} mime={a.mime} note={a.chars != null ? chars(a.chars) : undefined} className="max-w-sm" />
+        );
+      })}
+    </div>
+  );
 }
 
 export function mergeSteps(fetched: ActivityRecord[] | null, pushed: ActivityRecord[] | undefined): ActivityRecord[] | null {
@@ -199,21 +218,25 @@ export const AgentWork = memo(function AgentWork({ job, live, silent = false, te
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
       {(records ?? []).filter((r) => r.name.replace(/^.*__/, "") === "ask_user" && r.status !== "running").map((r) => <AskedCard key={r.id} step={r} />)}
-      <EngramFrames steps={whole} />
+      {whole.some((s) => FRAME_TOOLS.includes(s.name)) && (
+        <Suspense fallback={null}>
+          <EngramFrames steps={whole} />
+        </Suspense>
+      )}
       {runs.length > 0 && <AgentRuns job={job} live={live} records={runs} />}
       {pending.map((r) => (
         <MadePending key={r.id} job={job} record={r} />
       ))}
-      <MadeMetaProvider value={made}>
-        <CiteProvider value={cites.cite}>{children}</CiteProvider>
-      </MadeMetaProvider>
       {shown.map((m) => (
         <MadeDone key={`${m.tool}-${m.id}`} meta={m} />
       ))}
-      {!live && !silent && <Sources list={cites.list} />}
-      <Artifacts records={whole} loading={loading} live={live} />
       <Contacts records={records ?? []} />
       <Rooms records={records ?? []} />
+      <Artifacts records={whole} loading={loading} live={live} />
+      <MadeMetaProvider value={made}>
+        <CiteProvider value={cites.cite}>{children}</CiteProvider>
+      </MadeMetaProvider>
+      {!live && !silent && <Sources list={cites.list} />}
     </>
   );
 });

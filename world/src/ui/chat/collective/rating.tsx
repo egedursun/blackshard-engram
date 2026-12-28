@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Clock3, Loader2, Lock, Star } from "lucide-react";
 
-import { useLang } from "../../i18n";
+import { useLang, useUi } from "../../i18n";
 import { cn } from "../../utils";
 import { Tip } from "../../tip";
 import { errorOf, useCollectiveApi, type TalkMessage } from "./api";
@@ -76,10 +76,11 @@ function Stars({ rating, size, gap }: { rating: ReturnType<typeof useRating>; si
 
 function RatingState({ rating }: { rating: ReturnType<typeof useRating> }) {
   const w = useWords();
+  const ui = useUi();
   const R = w.talk.rating;
   return (
     <>
-      {rating.busy && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+      {rating.busy && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-label={ui.common.loading} />}
       {!rating.busy && rating.state === "pending" && (
         <Tip content={R.pending}>
           <Clock3 className="size-3.5" aria-label={R.pending} />
@@ -100,13 +101,13 @@ function RatingState({ rating }: { rating: ReturnType<typeof useRating> }) {
   );
 }
 
-export function RatingPicker({ chat, message, className, onRated }: { chat: string; message: TalkMessage; className?: string; onRated?: (m: TalkMessage) => void }) {
+export function RatingPicker({ chat, message, side = "caller", className, onRated }: { chat: string; message: TalkMessage; side?: "caller" | "provider"; className?: string; onRated?: (m: TalkMessage) => void }) {
   const R = useWords().talk.rating;
   const rating = useRating(chat, message, onRated);
-  const label = rating.value === null ? R.group : rating.by === "agent" ? R.agent : rating.by === "clone" ? R.clone : R.mine;
+  const label = rating.value === null ? R.group : rating.by === "agent" ? R.agent : rating.by === "clone" ? R.clone : side === "provider" ? R.ownerProvider : R.mine;
   return (
     <div data-rating-picker className={cn("inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full bg-card/60 py-1 pr-2 pl-3 text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/60 max-md:rounded-2xl max-md:py-0.5 max-md:pr-1", className)}>
-      <Tip content={R.hintCaller} align="start">
+      <Tip content={side === "caller" ? R.hintCaller : R.hintProvider} align="start">
         <span className="cursor-default">{label}</span>
       </Tip>
       <Stars rating={rating} size="size-3.5" gap="gap-0" />

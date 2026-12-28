@@ -74,6 +74,7 @@ export function animScript(d: AnimDemo): Script {
 export const AUDIENCE: Record<string, { move: string; item: string; after: number }> = { karaoke: { move: "karaoke.robot", item: "karaoke_booth", after: 1.5 } };
 
 export function partnerOf(id: string): string | null {
+  if (id === "massage") return "massage.robot";
   const m = /^(.+)\.duel$/.exec(id);
   return m && hasMove(`${m[1]}.robot`) ? `${m[1]}.robot` : null;
 }

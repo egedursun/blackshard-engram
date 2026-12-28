@@ -15,13 +15,13 @@ afterEach(() => {
 });
 
 describe("links, images and tables in answers", () => {
-  it("keeps an outside image as a link and gives table cells room", async () => {
+  it("keeps an outside image as a link and gives table cells room on narrow screens, as BlackShard does", async () => {
     const r = await rig({ messages: [msg({ message_id: 2, text: "![deniz](https://example.com/x.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |" })] });
     r.push(snapshot());
-    const link = r.$("a[data-image-link]")!;
+    const link = screen.getByRole("link", { name: "deniz" });
     expect(link.getAttribute("href")).toBe("https://example.com/x.png");
-    expect(link.textContent).toBe("Görsel: deniz");
-    expect(r.$("td")!.className).toContain("min-w-[7rem]");
+    expect(link.querySelector("img")).toBeNull();
+    expect(r.$("td")!.className).toContain("max-md:min-w-[9rem]");
   });
 
   it("says so when the desktop couldn't open a link", async () => {
@@ -31,7 +31,7 @@ describe("links, images and tables in answers", () => {
     await act(async () => fireEvent.click(screen.getByRole("link", { name: "harita" })));
     await settle();
     expect(opened).toEqual(["https://example.com/harita"]);
-    expect(r.$("[data-link-failed]")!.textContent).toContain("Bağlantı açılamadı");
+    expect(screen.getByRole("alert").textContent).toContain("Bağlantı açılamadı");
   });
 });
 
@@ -53,9 +53,14 @@ describe("media details", () => {
       ],
     });
     r.push(snapshot());
-    expect(r.$('[data-sent-file="file"]')!.textContent).toContain("TXT · 2 KB · 1.234 karakter");
+    expect(r.$('[data-sent] [data-file-card]')!.textContent).toContain("TXT · 2 KB · 1.234 karakter");
     act(() => fireEvent.click(screen.getByRole("button", { name: "Büyüt: deniz.jpg" })));
-    expect(r.$("[data-lightbox-meta]")!.textContent).toContain("20 Aralık 2026");
+    const meta = await waitFor(() => {
+      const found = r.$("[data-lightbox-meta]");
+      if (!found) throw new Error("no viewer yet");
+      return found;
+    });
+    expect(meta.textContent).toContain("20 Ara");
   });
 });
 
@@ -142,7 +147,7 @@ describe("the empty conversation", () => {
     r.push(snapshot(named("Deniz")));
     expect(r.$("[data-speaker-hint]")!.textContent).toBe("Söylersen Deniz bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
     act(() => r.c.setLang("en"));
-    expect(r.$("[data-speaker-hint]")!.textContent).toBe("If you say who you are, Deniz remembers this conversation as one with you and keeps what you share for you alone.");
+    expect(r.$("[data-speaker-hint]")!.textContent).toBe("If you tell it, Deniz remembers this conversation as one with you and keeps what you share for you alone.");
   });
 
   it("gives small icon buttons a 44 px touch area", async () => {
@@ -186,8 +191,8 @@ describe("asking about a selection", () => {
   });
 });
 
-describe("asking about a selection inside the artifact viewer", () => {
-  it("puts the button inside the open dialog so it can be clicked, and quotes the text with the piece's title", async () => {
+describe("asking for a change on a selection inside the artifact viewer, as in BlackShard", () => {
+  it("puts the button inside the open dialog and sends the request with the quoted text and the piece's title", async () => {
     const r = await rig({ messages: [msg({ message_id: 2, text: "Yazdım.", job_id: "j9" })] });
     r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [record({ id: 1, name: "artifact_create", input: JSON.stringify({ title: "Plan", kind: "document", content: "Sabah yürüyüş." }), result: JSON.stringify({ artifact: { id: "a1", title: "Plan", kind: "document", version: 1 } }) })] });
     r.api.artifact.mockResolvedValue("Sabah yürüyüş, öğlen yüzme.");
@@ -206,11 +211,16 @@ describe("asking about a selection inside the artifact viewer", () => {
       fireEvent.mouseUp(p);
       await new Promise((ok) => setTimeout(ok, 5));
     });
-    const button = r.$("[data-selection-ask]")!;
+    const button = within(viewer).getByRole("button", { name: /ile düzenle$/ });
     expect(button.closest('[role="dialog"]')).toBe(viewer.closest('[role="dialog"]'));
     act(() => fireEvent.click(button));
-    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toContain("> Sabah yürüyüş, öğlen yüzme.");
-    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toContain("Plan");
+    fireEvent.change(within(viewer).getByRole("textbox", { name: "Değişiklik isteği" }), { target: { value: "Daha kısa yaz" } });
+    await act(async () => fireEvent.submit(viewer.querySelector("form")!));
+    const sent = r.sent.filter((m) => (m as { type: string }).type === "send").map((m) => (m as { text: string }).text);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("> Sabah yürüyüş, öğlen yüzme.");
+    expect(sent[0]).toContain("“Plan”");
+    expect(sent[0]).toContain("Daha kısa yaz");
   });
 });
 
@@ -241,7 +251,7 @@ describe("artifacts while they are written", () => {
 });
 
 describe("dictation", () => {
-  it("records with a timer, then puts what was said into the draft to edit, sending nothing", async () => {
+  it("records with a timer, then transcribes and sends what was said with the draft, as BlackShard does", async () => {
     class FakeRecorder {
       static isTypeSupported = (t: string) => t === "audio/webm";
       ondataavailable: ((e: { data: Blob }) => void) | null = null;
@@ -262,17 +272,16 @@ describe("dictation", () => {
     const r = await rig();
     r.push(snapshot({ limits: { attachments_max: 5, attachments_total_bytes: 10_000_000 } }));
     act(() => r.c.setDraft("Not:"));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesli mesaj kaydet" })));
     await settle();
     expect(r.$("[data-recording]")).not.toBeNull();
-    expect(r.$("[data-recording-clock]")!.textContent).toMatch(/^0:0\d$/);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yazıya dök" })));
+    expect(r.$("[data-recording-clock]")!.textContent).toMatch(/^00:0\d$/);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yazıya çevir ve gönder" })));
     await settle(10);
     const [clip, lang] = r.api.transcribe.mock.calls[0] as [Blob, string];
     expect([clip.type, lang]).toEqual(["audio/webm", "tr"]);
-    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("Not: Yarın sabah toplantı var");
     expect(r.api.upload).not.toHaveBeenCalled();
-    expect(r.sent.filter((m) => (m as { type: string }).type === "send")).toEqual([]);
+    expect(JSON.stringify(r.sent.filter((m) => (m as { type: string }).type === "send"))).toContain("Not: Yarın sabah toplantı var");
     expect(stopped).toEqual(["t"]);
     expect([recordingType((t) => t === "audio/mp4"), extensionOf("audio/mp4"), extensionOf("audio/ogg;codecs=opus")]).toEqual(["audio/mp4", "m4a", "ogg"]);
   });
@@ -296,12 +305,12 @@ describe("dictation", () => {
     const r = await rig();
     r.push(snapshot());
     r.api.transcribe.mockRejectedValueOnce(new ApiError(503, { code: "speech_model_missing", tr: "Sesle yazmak için ses tanıma modelini BlackShard'da Genel sayfasından kur.", en: "To dictate, install the speech model in BlackShard on the Overview page." }));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesli mesaj kaydet" })));
     await settle();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yazıya dök" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yazıya çevir ve gönder" })));
     await settle(10);
     expect(r.$("[data-mic-error]")!.textContent).toContain("Genel sayfasından kur");
-    expect(screen.queryByRole("button", { name: "Sesle yaz" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sesli mesaj kaydet" })).toBeNull();
   });
 
   it("never leaves the microphone on after a double click or when the chat goes away during the permission prompt", async () => {
@@ -331,7 +340,7 @@ describe("dictation", () => {
     });
     const r = await rig();
     r.push(snapshot());
-    const mic = screen.getByRole("button", { name: "Sesle yaz" });
+    const mic = screen.getByRole("button", { name: "Sesli mesaj kaydet" });
     act(() => {
       fireEvent.click(mic);
       fireEvent.click(mic);
@@ -352,7 +361,7 @@ describe("dictation", () => {
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => Promise.reject(new DOMException("no", "NotAllowedError")) }, configurable: true });
     const r = await rig();
     r.push(snapshot());
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesli mesaj kaydet" })));
     await settle();
     expect(r.$("[data-mic-error]")!.textContent).toContain("Mikrofon izni verilmedi");
   });

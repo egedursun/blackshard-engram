@@ -32,7 +32,7 @@ describe("where an answer came from", () => {
       ],
     });
     r.push(snapshot());
-    expect(r.$$("[data-origin]").map((e) => e.textContent)).toEqual(["Kendiliğinden yazdı", "“Sabah özeti” tetikleyicisinden", "Uyanınca yazdı"]);
+    expect(r.$$("[data-origin]").map((e) => e.textContent!.trim())).toEqual(["Kendiliğinden yazdı", "Tetikleyici · Sabah özeti", "Uyanınca yazdı"]);
   });
 
   it("opens what each robot reported and never shows the instructions written for the agent", async () => {
@@ -153,8 +153,8 @@ describe("robots and long work show their progress", () => {
     const compose = record({ id: 4, name: "compose", input: JSON.stringify({ title: "Akşam", style: "lo-fi", lyrics: "Gün biter" }), result: JSON.stringify({ song_id: "s1", title: "Akşam", length: "3:12", bpm: 96, key: "C minor", time_signature: "4/4" }) });
     const r = await withSteps([compose], { text: "**Akşam**: [MP3](/api/files/s1)", files: [{ file_id: "s1", url: "/api/files/s1", kind: "audio", name: "Akşam.mp3", mime: "audio/mpeg", size: 3_000_000 }] });
     const card = r.$("[data-song]")!;
-    expect(card.textContent).toContain("Şarkı · 3:12 · 96 BPM · C minor");
-    act(() => fireEvent.click(screen.getByRole("button", { name: "Ayrıntılar: Akşam" })));
+    expect(card.textContent).toContain("03:12 · 96 BPM · C minor");
+    act(() => fireEvent.click(screen.getByRole("button", { name: "Akşam şarkısının ayrıntılarını aç" })));
     const dialog = r.$("[data-made-dialog]")!;
     expect(dialog.textContent).toContain("lo-fi");
     expect(dialog.textContent).toContain("Gün biter");

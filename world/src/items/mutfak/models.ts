@@ -116,9 +116,9 @@ export function fryerModel(s: Size): THREE.Group {
 export function ovenModel(s: Size): THREE.Group {
   const g = new THREE.Group();
   const O = OVEN;
-  const front = s.d / 2;
-  block(g, s.w, O.plinth, s.d - 0.04, M.dark(), [0, 0, -0.02], { name: "studio_oven.plinth" });
-  block(g, s.w, O.top - O.plinth, s.d, P.cabinet(), [0, O.plinth, 0], { name: "studio_oven.column" });
+  const front = s.d / 2 - 0.02;
+  block(g, s.w, O.plinth, s.d - 0.06, M.dark(), [0, 0, -0.03], { name: "studio_oven.plinth" });
+  block(g, s.w, O.top - O.plinth, s.d - 0.02, P.cabinet(), [0, O.plinth, -0.01], { name: "studio_oven.column" });
   block(g, s.w - 0.06, O.low - O.plinth - 0.06, 0.012, P.cabinetDeep(), [0, O.plinth + 0.03, front + 0.004], { name: "studio_oven.drawer", sharp: true });
   block(g, 0.2, 0.016, 0.02, P.handle(), [0, O.low - 0.08, front + 0.016], { name: "studio_oven.drawer.pull", r: 0.006 });
   block(g, s.w - 0.08, O.cavity.h, 0.02, P.steelDeep(), [0, O.cavity.y, front - 0.01], { name: "studio_oven.cavity", sharp: true });
@@ -127,7 +127,7 @@ export function ovenModel(s: Size): THREE.Group {
   const door = group(g, [0, O.hinge, front + 0.004], 0, "studio_oven.door");
   block(door, s.w - 0.04, O.door.h, O.door.t, P.steel(), [0, 0, O.door.t / 2], { name: "studio_oven.door.frame", r: 0.01 });
   block(door, s.w - 0.18, O.door.h - 0.16, 0.006, P.ovenGlass(), [0, 0.06, O.door.t + 0.002], { name: "studio_oven.door.glass", sharp: true });
-  block(door, s.w - 0.16, 0.022, 0.03, P.handle(), [0, O.door.h - 0.05, O.door.t + 0.03], { name: "studio_oven.door.handle", r: 0.008 });
+  block(door, s.w - 0.16, 0.022, 0.02, P.handle(), [0, O.door.h - 0.05, O.door.t + 0.012], { name: "studio_oven.door.handle", r: 0.008 });
   block(g, s.w - 0.06, O.panel.h, 0.012, M.dark(), [0, O.panel.y, front + 0.004], { name: "studio_oven.panel", sharp: true });
   block(g, 0.14, 0.04, 0.004, M.glow("#ffb35c", 1.1), [0.12, O.panel.y + 0.05, front + 0.012], { name: "glow.studio_oven.clock", sharp: true });
   for (const dx of [-0.2, -0.1]) put(g, G.facet(0.02, 0.02, 0.02, 8), P.knob(), [dx, O.panel.y + 0.07, front + 0.018], { rot: [Math.PI / 2, 0, 0], name: "studio_oven.knob" });

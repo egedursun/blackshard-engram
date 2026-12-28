@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 88] = [
+pub const LEISURE: [(&str, &str); 94] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -126,6 +126,12 @@ pub const LEISURE: [(&str, &str); 88] = [
     ("dance", "dance_mark"),
     ("dance_practice", "ballet_barre"),
     ("karaoke", "karaoke_stage"),
+    ("swim", "swimming_pool"),
+    ("poolside", "pool_lounger"),
+    ("sauna", "sauna"),
+    ("steam_room", "steam_room"),
+    ("jacuzzi", "jacuzzi"),
+    ("massage", "massage_table"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -281,6 +287,9 @@ pub fn variants(name: &str) -> Vec<Option<&'static str>> {
     if crate::games::is_duel(name) {
         all.push(Some(games::DUEL));
     }
+    if name == crate::rules::spa::MASSAGE {
+        all.push(Some(crate::rules::spa::CHAIR));
+    }
     if crate::greenhouse::is_kind(name) {
         all.extend(crate::greenhouse::ids(name).into_iter().map(Some));
     }
@@ -383,6 +392,9 @@ pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
     if name == EXERCISE {
         return None;
     }
+    if name == crate::rules::spa::MASSAGE && variant == Some(crate::rules::spa::CHAIR) {
+        return Some(crate::rules::spa::CHAIR_SEAT);
+    }
     if name == NAP {
         return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
     }
@@ -403,6 +415,7 @@ pub fn anim_of(name: &str, variant: Option<&str>) -> String {
         Some(v) if name == NAP || choices::moves(name, v) => format!("{name}.{v}"),
         Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
         Some(games::DUEL) if crate::games::is_duel(name) => format!("{name}.{}", games::DUEL),
+        Some(crate::rules::spa::CHAIR) if name == crate::rules::spa::MASSAGE => crate::rules::spa::CHAIR_MOVE.to_string(),
         _ => name.to_string(),
     }
 }

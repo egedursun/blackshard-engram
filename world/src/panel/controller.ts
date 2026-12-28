@@ -685,9 +685,11 @@ export class PanelController {
     this.state.conversations = this.state.conversations.map((c) => (c.conversation_id === view.conversation_id ? view : c));
   }
 
-  setSpeaker = async (name: string | null): Promise<boolean> => {
+  setSpeaker = (name: string | null): Promise<boolean> => this.setSpeakerFor(this.state.selected, name);
+
+  setSpeakerFor = async (given: number | null, name: string | null): Promise<boolean> => {
     const clean = name?.trim().replace(/\s+/g, " ") || null;
-    let id = this.state.selected;
+    let id = given;
     const before = this.state.conversations.find((c) => c.conversation_id === id);
     try {
       if (id === null) {
@@ -1204,7 +1206,7 @@ export class PanelController {
     if (owner === this.state.selected) {
       const rest = this.ui.draft.trim();
       this.patch({ draft: rest ? `${rest} ${text}` : text });
-      this.focusComposer();
+      if (!this.send(false)) this.focusComposer();
       return;
     }
     const kept = this.drafts.get(owner) ?? { text: "", pending: [] };

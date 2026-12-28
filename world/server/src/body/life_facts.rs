@@ -7,7 +7,7 @@ use crate::text::here::{here_words, HereWords};
 
 const STEP: i64 = 500;
 
-fn stage() -> Stage {
+pub(super) fn stage() -> Stage {
     let mut st = Stage::new(RULES, Settings::defaults(&RULES));
     let settings = LifeSettings {
         leisure: false,
@@ -19,7 +19,7 @@ fn stage() -> Stage {
     st
 }
 
-fn tick(now: i64) -> Tick<'static> {
+pub(super) fn tick(now: i64) -> Tick<'static> {
     Tick {
         now,
         skew: 0,
@@ -33,7 +33,7 @@ fn tick(now: i64) -> Tick<'static> {
     }
 }
 
-fn ask(st: &mut Stage, name: &'static str, variant: Option<&'static str>, now: i64) -> bool {
+pub(super) fn ask(st: &mut Stage, name: &'static str, variant: Option<&'static str>, now: i64) -> bool {
     if name == crate::rules::karaoke::KARAOKE {
         st.set_songs(Some(vec![crate::karaoke::sample()]), now);
     }
@@ -89,7 +89,7 @@ fn activity_move(id: &str) -> bool {
     life::kinds().any(|k| k.name == stem(id)) || [crate::rules::wardrobe::DRESSING, crate::rules::wardrobe::RESTYLING].contains(&stem(id))
 }
 
-fn running(st: &Stage) -> Option<&Act> {
+pub(super) fn running(st: &Stage) -> Option<&Act> {
     st.life.running.as_ref().filter(|a| matches!(a.phase, Phase::Running { .. }))
 }
 
@@ -180,7 +180,7 @@ fn agree(st: &Stage, now: i64, at: &str) {
     }
 }
 
-fn run(st: &mut Stage, from: i64, to: i64, at: &str) -> i64 {
+pub(super) fn run(st: &mut Stage, from: i64, to: i64, at: &str) -> i64 {
     let mut t = from;
     while t < to {
         t += STEP;
@@ -190,7 +190,7 @@ fn run(st: &mut Stage, from: i64, to: i64, at: &str) -> i64 {
     t
 }
 
-fn until(st: &mut Stage, from: i64, cap: i64, at: &str, done: impl Fn(&Stage) -> bool) -> i64 {
+pub(super) fn until(st: &mut Stage, from: i64, cap: i64, at: &str, done: impl Fn(&Stage) -> bool) -> i64 {
     let mut t = from;
     while !done(st) && t < from + cap {
         t += STEP;

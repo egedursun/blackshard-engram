@@ -6,7 +6,8 @@ import { Button } from "../ui/button";
 import { IconButton, JumpToLatest, OlderButton } from "../ui/chat/controls";
 import { MediaProvider } from "../ui/chat/media";
 import { filesOf } from "../ui/chat/files";
-import { ArtifactSourceProvider, type ArtifactSource } from "../ui/chat/artifact";
+import { ArtifactAskProvider, ArtifactSourceProvider, type ArtifactSource } from "../ui/chat/artifact";
+import { useArtifactAsk } from "./artifact-ask";
 import { AskProvider, SelectionAsk } from "../ui/chat/selection-ask";
 import { artifactUrl } from "./client";
 import { Suggestions } from "../ui/chat/suggestions";
@@ -217,9 +218,7 @@ function Fresh() {
       <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
       {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
       {keyPerson === null ? <SpeakerPending className="mt-6" /> : keyPerson ? <KeyPersonNote name={name} className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}
-      <div className="mt-7 w-full">
-        <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.startWith(text)} />
-      </div>
+      <Suggestions items={STARTERS.map((k) => tr(k))} onPick={(text) => c.startWith(text)} />
     </div>
   );
 }
@@ -258,6 +257,7 @@ function Messages() {
   const ask = useCallback((text: string, from?: string) => c.quote(text, from), [c]);
   const lang = usePanel((p) => p.ui.lang);
   const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true), ...editing(lang) }), [c, lang]);
+  const artifactAsk = useArtifactAsk();
   const rows = usePanel((p) => p.messageRows());
   const ids = usePanel((p) => p.messageIds());
   const selected = usePanel((p) => p.state.selected);
@@ -331,11 +331,13 @@ function Messages() {
           ) : (
             <AskProvider value={ask}>
             <ArtifactSourceProvider value={source}>
+            <ArtifactAskProvider value={artifactAsk}>
               <MediaProvider>
                 <ol>
                   {rows.map((row: Row) => (row.kind === "day" ? <DaySeparator key={`d${row.key}`} at={row.at} /> : <MessageRow key={row.id} id={row.id} head={row.head} tail={row.tail} />))}
                 </ol>
               </MediaProvider>
+            </ArtifactAskProvider>
             </ArtifactSourceProvider>
             </AskProvider>
           )}

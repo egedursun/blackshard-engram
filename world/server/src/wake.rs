@@ -23,6 +23,7 @@ pub const ORIGIN_WAKE: &str = "wake";
 pub const ORIGIN_REACH: &str = "reach_out";
 pub const ORIGIN_TRIGGER: &str = "trigger";
 pub const REACH_TOOL: &str = "reach_out";
+pub const SILENCE_TOOL: &str = "stay_silent";
 pub const REACH_ANIM: &str = "reach_out";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -388,6 +389,10 @@ impl App {
                     });
                     if text.is_empty() {
                         self.note("wake_silent", &[("world", Field::Num(world)), ("job", Field::Id(&asked.job))]);
+                        let found = store::job(&self.db(), &asked.job);
+                        if let Some(job) = self.kept("wake_job", found).flatten() {
+                            self.kept_silent(&job);
+                        }
                     } else if quiet_now {
                         self.note(
                             "wake_quiet_text",
@@ -455,6 +460,48 @@ impl App {
         self.note("delivered", &[("world", Field::Num(world)), ("origin", Field::Word(origin))]);
         self.after_turn(conversation);
         Some(message)
+    }
+
+    pub fn kept_silent(self: &Arc<Self>, job: &store::JobRow) {
+        let recorded: bool = self
+            .db()
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM activity_log WHERE job_id = ?1 AND (name = ?2 OR substr(name, -length(?3 || ?2)) = ?3 || ?2) AND status = 'done')",
+                params![job.id, SILENCE_TOOL, crate::rules::EXTERNAL_MARK],
+                |r| r.get(0),
+            )
+            .unwrap_or(true);
+        if recorded {
+            return;
+        }
+        let call_id = format!("{SILENCE_TOOL}-{}", job.id);
+        let written = store::start_activity(
+            &self.db(),
+            &store::NewActivity {
+                world_id: job.world_id,
+                job_id: &job.id,
+                call_id: &call_id,
+                name: SILENCE_TOOL,
+                item: None,
+                actor: crate::rules::AGENT,
+                source: job.kind.as_str(),
+                input: "{}",
+                status: "done",
+            },
+        );
+        if self.kept("silent_row", written).unwrap_or(false) {
+            self.emit_step(&job.id, &call_id);
+        }
+    }
+
+    pub fn spoke_on_its_own(&self, job: &store::JobRow) -> bool {
+        self.db()
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM activity_log WHERE job_id = ?1 AND (name = ?2 OR substr(name, -length(?3 || ?2)) = ?3 || ?2) AND status = 'done')",
+                params![job.id, REACH_TOOL, crate::rules::EXTERNAL_MARK],
+                |r| r.get(0),
+            )
+            .unwrap_or(true)
     }
 
     pub fn route_reach(self: &Arc<Self>, job: &store::JobRow, call_id: &str, name: &str, status: &str) {

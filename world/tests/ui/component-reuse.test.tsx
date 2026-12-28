@@ -2,13 +2,17 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 
 import { LangContext } from "../../src/ui/i18n";
+import { setLanguage } from "../../src/ui/chat/blackshard/i18n";
 import { ArtifactCard } from "../../src/ui/chat/artifact";
 import { CopyButton } from "../../src/ui/chat/controls";
 import { LinkFailed } from "../../src/ui/chat/open-link";
 import { Trace } from "../../src/ui/chat/trace";
 import { ValueRow } from "../../src/ui/copy-value";
 
-const tr = (node: React.ReactNode) => render(<LangContext.Provider value="tr">{node}</LangContext.Provider>);
+const tr = (node: React.ReactNode) => {
+  setLanguage("tr");
+  return render(<LangContext.Provider value="tr">{node}</LangContext.Provider>);
+};
 
 describe("World chat reuses the shared primitives", () => {
   it("a link that won't open reads in BlackShard's tone, red and without an icon", () => {
@@ -64,7 +68,7 @@ describe("World chat reuses the shared primitives", () => {
       throw new Error("kapalı");
     });
     tr(<Trace live={false} load={load} steps={[{ id: 7, name: "web_search", title: "Web araması", status: "done", took: "3 s", input: '{"query":"ku', result: "kısa", shortened: true }]} />);
-    fireEvent.click(screen.getByRole("button", { name: /1 adım$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /1 adım/ }));
     fireEvent.click(document.querySelector('[data-tool="web_search"] button') as HTMLElement);
     const failed = await waitFor(() => {
       const el = document.querySelector("[data-step-failed]");

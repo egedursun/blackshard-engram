@@ -10,7 +10,7 @@
    "text": "When the agent uses a tool, the character walks to that tool's item, the tool runs on arrival and its animation plays.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     },
     {
@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:621",
+     "at": "src/main.ts:633",
      "has": "if (live && world) {"
     },
     {
@@ -43,11 +43,11 @@
    "text": "With no job the agent eats, sleeps, washes, exercises and idles with pastimes.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2060",
+     "at": "server/src/body/life.rs:2076",
      "has": "fn start_idle"
     },
     {
-     "at": "server/src/body/life.rs:2041",
+     "at": "server/src/body/life.rs:2057",
      "has": "fn start_forced"
     },
     {
@@ -101,7 +101,7 @@
      "has": "pub const KEYS"
     },
     {
-     "at": "server/src/body/life.rs:1210",
+     "at": "server/src/body/life.rs:1215",
      "has": "out.events.push("
     }
    ],
@@ -164,7 +164,7 @@
    "text": "The world wakes the agent on its own (self-started wakes).",
    "impl": [
     {
-     "at": "server/src/wake.rs:377",
+     "at": "server/src/wake.rs:378",
      "has": "let asked"
     }
    ],
@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:200",
+     "at": "src/panel/message-row.tsx:230",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -312,7 +312,7 @@
    "text": "A bodiless job of the same person runs without waiting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -369,7 +369,7 @@
    "text": "A job is one BlackShard thinking turn; it is stored once per BlackShard job id.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:588",
+     "at": "server/src/hooks.rs:591",
      "has": "pub fn ensure_job"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:621",
+     "at": "src/main.ts:633",
      "has": "if (live && world) {"
     },
     {
@@ -605,7 +605,7 @@
      "has": "pub fn router"
     },
     {
-     "at": "server/src/hooks.rs:709",
+     "at": "server/src/hooks.rs:712",
      "has": "fn get_info"
     }
    ],
@@ -735,7 +735,7 @@
      "has": "\"api\" => match"
     },
     {
-     "at": "server/src/hooks.rs:596",
+     "at": "server/src/hooks.rs:599",
      "has": "let plan"
     },
     {
@@ -757,7 +757,7 @@
    "text": "For a matched api job, owner.key_id and owner.person_id are recorded on the sending person's key/world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:609",
+     "at": "server/src/hooks.rs:612",
      "has": "Some((_, pending)) =>"
     },
     {
@@ -841,7 +841,7 @@
      "has": "\"helper\" => Plan {"
     },
     {
-     "at": "server/src/hooks.rs:653",
+     "at": "server/src/hooks.rs:656",
      "has": "let parent"
     }
    ],
@@ -900,7 +900,7 @@
      "has": "if owner.kind.as_deref() =="
     },
     {
-     "at": "server/src/hooks.rs:623",
+     "at": "server/src/hooks.rs:626",
      "has": "Who::Profile =>"
     },
     {
@@ -987,7 +987,7 @@
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:477",
+     "at": "server/src/hooks.rs:480",
      "has": "let (Some(job), Some(part)) = (job,"
     }
    ],
@@ -1012,7 +1012,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:276",
+     "at": "server/src/rules.rs:277",
      "has": "priority_chat:"
     }
    ],
@@ -1039,7 +1039,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:277",
+     "at": "server/src/rules.rs:278",
      "has": "priority_robot_report:"
     }
    ],
@@ -1065,7 +1065,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:278",
+     "at": "server/src/rules.rs:279",
      "has": "priority_app_chat:"
     }
    ],
@@ -1092,7 +1092,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:279",
+     "at": "server/src/rules.rs:280",
      "has": "priority_trigger:"
     }
    ],
@@ -1119,7 +1119,7 @@
      "has": "_ => rules.priority_wake,"
     },
     {
-     "at": "server/src/rules.rs:280",
+     "at": "server/src/rules.rs:281",
      "has": "priority_wake:"
     }
    ],
@@ -1163,7 +1163,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:544",
+     "at": "server/src/hooks.rs:547",
      "has": "let actor"
     }
    ],
@@ -1185,7 +1185,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:544",
+     "at": "server/src/hooks.rs:547",
      "has": "let actor"
     }
    ],
@@ -1364,7 +1364,7 @@
    "text": "A bodiless job holds no item, joins no queue and never waits.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:544",
+     "at": "server/src/hooks.rs:547",
      "has": "let actor"
     }
    ],
@@ -1453,7 +1453,7 @@
      "has": "- src/memory.rs: conversation summaries"
     },
     {
-     "at": "server/src/wake.rs:377",
+     "at": "server/src/wake.rs:378",
      "has": "let asked"
     },
     {
@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:1105",
+     "at": "server/src/text.rs:1139",
      "has": "pub enum Lang"
     }
    ],
@@ -1667,7 +1667,7 @@
      "has": "fn advance"
     },
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -1707,7 +1707,7 @@
    "text": "On hook_tool_start the server looks up the tool's rule.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:482",
+     "at": "server/src/hooks.rs:485",
      "has": "let mapped"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:621",
+     "at": "src/main.ts:633",
      "has": "if (live && world) {"
     }
    ],
@@ -2260,7 +2260,7 @@
      "has": "Mapped {"
     },
     {
-     "at": "server/src/hooks.rs:502",
+     "at": "server/src/hooks.rs:505",
      "has": "if mapped.unknown {"
     }
    ],
@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:1076",
+     "at": "server/src/rules.rs:1095",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -2425,7 +2425,7 @@
      "has": "self.scaled("
     },
     {
-     "at": "server/src/rules.rs:301",
+     "at": "server/src/rules.rs:302",
      "has": "teleport_ms:"
     }
    ],
@@ -2533,7 +2533,7 @@
    "text": "Every cognitive item has 4 copies per world.",
    "impl": [
     {
-     "at": "server/src/rules.rs:302",
+     "at": "server/src/rules.rs:303",
      "has": "copies:"
     },
     {
@@ -2576,7 +2576,7 @@
      "has": "\"room\": \"koridor\","
     },
     {
-     "at": "server/src/life.rs:694",
+     "at": "server/src/life.rs:707",
      "has": "pub fn copies"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:707",
+     "at": "src/main.ts:722",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:621",
+     "at": "src/main.ts:633",
      "has": "if (live && world) {"
     }
    ],
@@ -2940,7 +2940,7 @@
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
-     "at": "server/src/rules.rs:266",
+     "at": "server/src/rules.rs:267",
      "has": "mcp_keep_alive_ms:"
     }
    ],
@@ -3062,7 +3062,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:750",
+     "at": "src/panel/strings.ts:743",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3152,7 +3152,7 @@
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2171",
      "has": "pub(crate) fn life_job_came"
     },
     {
@@ -3354,7 +3354,7 @@
    "text": "After a job ends a pastime starts 1-3 minutes later.",
    "impl": [
     {
-     "at": "server/src/rules.rs:362",
+     "at": "server/src/rules.rs:363",
      "has": "leisure_gap_min_ms:"
     }
    ],
@@ -3494,7 +3494,7 @@
    "text": "Robots have no needs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2553",
+     "at": "server/src/body/life.rs:2569",
      "has": "pub(crate) fn life_living"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:623",
+     "at": "src/main.ts:635",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -4261,7 +4261,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:240",
+     "at": "src/panel/message-row.tsx:246",
      "has": "robotsReported"
     }
    ],
@@ -4367,11 +4367,11 @@
      "has": "pub fn full"
     },
     {
-     "at": "server/src/body/life.rs:453",
+     "at": "server/src/body/life.rs:458",
      "has": "pub(crate) fn life_load"
     },
     {
-     "at": "server/src/rules.rs:345",
+     "at": "server/src/rules.rs:346",
      "has": "need_full:"
     }
    ],
@@ -4439,11 +4439,11 @@
    "text": "Hunger: falls 100->0 in 2 h; met by eat, which takes 2 min and sets hunger to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:626",
+     "at": "server/src/rules.rs:633",
      "has": "(\"hunger\", 2 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:636",
+     "at": "server/src/rules.rs:643",
      "has": "(\"eat\", 2 * 60 * 1000),"
     },
     {
@@ -4451,7 +4451,7 @@
      "has": "(\"eat\", \"hunger\", \"synthesizer_food\","
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -4471,11 +4471,11 @@
    "text": "Thirst: falls in 1 h; met by drink, 15 s, sets thirst to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:627",
+     "at": "server/src/rules.rs:634",
      "has": "(\"thirst\", 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:637",
+     "at": "server/src/rules.rs:644",
      "has": "(\"drink\", 15 * 1000),"
     },
     {
@@ -4483,7 +4483,7 @@
      "has": "(\"drink\", \"thirst\", \"synthesizer_food\","
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -4504,19 +4504,19 @@
    "text": "Sleep: falls in 8 h; sleep lasts at most 1 h and raises the value by 100/60 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:628",
+     "at": "server/src/rules.rs:635",
      "has": "(\"sleep\", 8 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:353",
+     "at": "server/src/rules.rs:354",
      "has": "sleep_full_ms:"
     },
     {
-     "at": "server/src/life.rs:430",
+     "at": "server/src/life.rs:443",
      "has": "pub fn gain_ms"
     },
     {
-     "at": "server/src/body/life.rs:531",
+     "at": "server/src/body/life.rs:536",
      "has": "fn life_rates"
     }
    ],
@@ -4536,11 +4536,11 @@
    "text": "Hygiene: falls in 6 h; met by shower, 1 min, sets hygiene to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:629",
+     "at": "server/src/rules.rs:636",
      "has": "(\"hygiene\", 6 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:639",
+     "at": "server/src/rules.rs:646",
      "has": "(\"shower\", 60 * 1000),"
     },
     {
@@ -4548,7 +4548,7 @@
      "has": "(\"shower\", \"hygiene\", \"shower\", true),"
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -4567,11 +4567,11 @@
    "text": "Oral hygiene: falls in 3 h; met by brush, 30 s, sets it to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:630",
+     "at": "server/src/rules.rs:637",
      "has": "(\"oral\", 3 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:640",
+     "at": "server/src/rules.rs:647",
      "has": "(\"brush\", 30 * 1000),"
     },
     {
@@ -4579,7 +4579,7 @@
      "has": "(\"brush\", \"oral\", \"washbasin\", true),"
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -4599,11 +4599,11 @@
    "text": "Toilet: falls in 1 h; met by toilet, 30 s, sets it to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:631",
+     "at": "server/src/rules.rs:638",
      "has": "(\"toilet\", 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:641",
+     "at": "server/src/rules.rs:648",
      "has": "(\"toilet\", 30 * 1000),"
     },
     {
@@ -4611,7 +4611,7 @@
      "has": "(\"toilet\", \"toilet\", \"toilet\", true),"
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -4631,11 +4631,11 @@
    "text": "Movement: falls in 4 h; exercise lasts at most 5 min and raises it by 100/5 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:632",
+     "at": "server/src/rules.rs:639",
      "has": "(\"movement\", 4 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:354",
+     "at": "server/src/rules.rs:355",
      "has": "exercise_full_ms:"
     },
     {
@@ -4643,7 +4643,7 @@
      "has": "(\"exercise\", \"movement\", \"\", false),"
     },
     {
-     "at": "server/src/body/life.rs:531",
+     "at": "server/src/body/life.rs:536",
      "has": "fn life_rates"
     }
    ],
@@ -4663,11 +4663,11 @@
    "text": "A need activity changes only its own need.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:531",
+     "at": "server/src/body/life.rs:536",
      "has": "fn life_rates"
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -4684,11 +4684,11 @@
    "text": "A pastime changes no need.",
    "impl": [
     {
-     "at": "server/src/life.rs:334",
+     "at": "server/src/life.rs:343",
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -4706,7 +4706,7 @@
    "text": "During sleep and exercise their own value rises instead of falling.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:531",
+     "at": "server/src/body/life.rs:536",
      "has": "fn life_rates"
     }
    ],
@@ -4723,7 +4723,7 @@
    "text": "Sleep/exercise end as soon as the value reaches 100.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1283",
+     "at": "server/src/body/life.rs:1288",
      "has": "fn duration_from"
     }
    ],
@@ -4740,7 +4740,7 @@
    "text": "Durations start on arrival at the item; the walk is not counted.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1403",
+     "at": "server/src/body/life.rs:1419",
      "has": "fn life_arrive"
     }
    ],
@@ -4757,11 +4757,11 @@
    "text": "For multi-stop moves the walk between stops is inside the duration.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1293",
+     "at": "server/src/body/life.rs:1298",
      "has": "fn stop_at"
     },
     {
-     "at": "server/src/life.rs:733",
+     "at": "server/src/life.rs:746",
      "has": "pub fn stops"
     }
    ],
@@ -4779,11 +4779,11 @@
    "text": "Values do not change while the world is closed.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:548",
+     "at": "server/src/body/life.rs:553",
      "has": "fn rebase"
     },
     {
-     "at": "server/src/body/life.rs:559",
+     "at": "server/src/body/life.rs:564",
      "has": "pub(crate) fn life_values"
     }
    ],
@@ -4805,11 +4805,11 @@
      "has": "let (tr, en) ="
     },
     {
-     "at": "server/src/life.rs:1196",
+     "at": "server/src/life.rs:1209",
      "has": "pub fn note_lines"
     },
     {
-     "at": "server/src/body/life.rs:1098",
+     "at": "server/src/body/life.rs:1103",
      "has": "let result"
     }
    ],
@@ -4827,7 +4827,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:444",
+     "at": "server/src/text.rs:445",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4835,7 +4835,7 @@
      "has": "pub fn label"
     },
     {
-     "at": "server/src/body/life.rs:1214",
+     "at": "server/src/body/life.rs:1219",
      "has": "pub(crate) fn needs_view"
     }
    ],
@@ -4857,7 +4857,7 @@
      "has": "pub fn band"
     },
     {
-     "at": "server/src/rules.rs:350",
+     "at": "server/src/rules.rs:351",
      "has": "label_high:"
     }
    ],
@@ -4874,7 +4874,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:446",
+     "at": "server/src/text.rs:447",
      "has": "(\"Tokum\""
     }
    ],
@@ -4891,7 +4891,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:452",
+     "at": "server/src/text.rs:453",
      "has": "(\"Susamadım\""
     },
     {
@@ -4914,7 +4914,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:458",
+     "at": "server/src/text.rs:459",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4937,7 +4937,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:464",
+     "at": "server/src/text.rs:465",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4961,7 +4961,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:470",
+     "at": "server/src/text.rs:471",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4984,7 +4984,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:476",
+     "at": "server/src/text.rs:477",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -5007,7 +5007,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:482",
+     "at": "server/src/text.rs:483",
      "has": "(\"Zindeyim\""
     },
     {
@@ -5030,15 +5030,15 @@
    "text": "When a need is below 10 the server starts its activity itself, without asking the model.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1788",
+     "at": "server/src/body/life.rs:1804",
      "has": "fn forced_need"
     },
     {
-     "at": "server/src/body/life.rs:2041",
+     "at": "server/src/body/life.rs:2057",
      "has": "fn start_forced"
     },
     {
-     "at": "server/src/rules.rs:346",
+     "at": "server/src/rules.rs:347",
      "has": "forced_below:"
     }
    ],
@@ -5057,11 +5057,11 @@
    "text": "Forced activity only starts with no embodied job, no running activity and no pending activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2107",
+     "at": "server/src/body/life.rs:2123",
      "has": "pub(crate) fn life_next"
     },
     {
-     "at": "server/src/body/life.rs:2121",
+     "at": "server/src/body/life.rs:2137",
      "has": "if self.life_begin(now, holder, hold,"
     }
    ],
@@ -5080,7 +5080,7 @@
    "text": "An engine-picked pastime does not block a forced activity; it is cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2117",
+     "at": "server/src/body/life.rs:2133",
      "has": "let engine"
     }
    ],
@@ -5115,11 +5115,11 @@
    "text": "Forced sleep and forced exercise run until the value reaches 100.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2041",
+     "at": "server/src/body/life.rs:2057",
      "has": "fn start_forced"
     },
     {
-     "at": "server/src/body/life.rs:1283",
+     "at": "server/src/body/life.rs:1288",
      "has": "fn duration_from"
     }
    ],
@@ -5137,7 +5137,7 @@
    "text": "The exercise type of a forced exercise is random.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2011",
+     "at": "server/src/body/life.rs:2027",
      "has": "fn random_variant"
     }
    ],
@@ -5155,7 +5155,7 @@
    "text": "The record carries forced: true.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1092",
+     "at": "server/src/body/life.rs:1097",
      "has": "fn row"
     },
     {
@@ -5177,7 +5177,7 @@
    "text": "The next job's note tells the forced act as the agent's own: 'Dayanamadım, gidip duş aldım.'",
    "impl": [
     {
-     "at": "server/src/life.rs:962",
+     "at": "server/src/life.rs:975",
      "has": "fn told_line"
     },
     {
@@ -5199,19 +5199,19 @@
    "text": "Activity states go planned -> walking -> running -> done.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:255",
+     "at": "server/src/body/life.rs:260",
      "has": "fn status_of"
     },
     {
-     "at": "server/src/body/life.rs:1306",
+     "at": "server/src/body/life.rs:1311",
      "has": "fn life_start"
     },
     {
-     "at": "server/src/body/life.rs:1403",
+     "at": "server/src/body/life.rs:1419",
      "has": "fn life_arrive"
     },
     {
-     "at": "server/src/body/life.rs:1522",
+     "at": "server/src/body/life.rs:1538",
      "has": "fn life_finish"
     }
    ],
@@ -5229,11 +5229,11 @@
    "text": "A planned or walking activity can only become cancelled.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:863",
+     "at": "server/src/body/life.rs:868",
      "has": "_ => {"
     },
     {
-     "at": "server/src/body/life.rs:1700",
+     "at": "server/src/body/life.rs:1716",
      "has": "fn life_cancel_queue"
     }
    ],
@@ -5252,7 +5252,7 @@
    "text": "A running activity that is interrupted becomes cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1655",
+     "at": "server/src/body/life.rs:1671",
      "has": "fn life_cut"
     }
    ],
@@ -5269,11 +5269,11 @@
    "text": "Only one activity runs at a time; the rest wait in a queue.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:120",
+     "at": "server/src/body/life.rs:125",
      "has": "pub struct Life"
     },
     {
-     "at": "server/src/body/life.rs:1756",
+     "at": "server/src/body/life.rs:1772",
      "has": "fn life_begin"
     }
    ],
@@ -5291,11 +5291,11 @@
    "text": "The queue belongs to the person's agent, not to a job.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:120",
+     "at": "server/src/body/life.rs:125",
      "has": "pub struct Life"
     },
     {
-     "at": "server/src/body/life.rs:2182",
+     "at": "server/src/body/life.rs:2198",
      "has": "pub(crate) fn life_job_gone"
     }
    ],
@@ -5313,7 +5313,7 @@
    "text": "Long activities: the starting job's next tool waits until the queued activities end.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1708",
+     "at": "server/src/body/life.rs:1724",
      "has": "fn life_gate"
     }
    ],
@@ -5330,7 +5330,7 @@
    "text": "Short activities: the starting job's next tool also waits for them.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1708",
+     "at": "server/src/body/life.rs:1724",
      "has": "fn life_gate"
     }
    ],
@@ -5347,15 +5347,15 @@
    "text": "Long activities: another embodied job's arrival leaves them and the queue as they are; sleep and nap wake for it, and a tool that needs the body cuts a long activity while the queue goes on in order.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2171",
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:1655",
+     "at": "server/src/body/life.rs:1671",
      "has": "fn life_cut"
     },
     {
-     "at": "server/src/body/life.rs:1700",
+     "at": "server/src/body/life.rs:1716",
      "has": "fn life_cancel_queue"
     }
    ],
@@ -5379,11 +5379,11 @@
    "text": "Short activities: another embodied job waits for them to finish, and the queue goes on.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2173",
+     "at": "server/src/body/life.rs:2189",
      "has": "let free"
     },
     {
-     "at": "server/src/body/life.rs:2178",
+     "at": "server/src/body/life.rs:2194",
      "has": "self.life.awaited_by = Some(job.to_string());"
     }
    ],
@@ -5437,7 +5437,7 @@
    "text": "Long activities: a due wake is skipped for that turn.",
    "impl": [
     {
-     "at": "server/src/wake.rs:185",
+     "at": "server/src/wake.rs:186",
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
@@ -5445,7 +5445,7 @@
      "has": "pub fn life_wake_allowed"
     },
     {
-     "at": "server/src/body/life.rs:2545",
+     "at": "server/src/body/life.rs:2561",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -5462,11 +5462,11 @@
    "text": "Short activities: a due wake is skipped too.",
    "impl": [
     {
-     "at": "server/src/wake.rs:185",
+     "at": "server/src/wake.rs:186",
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
-     "at": "server/src/body/life.rs:2545",
+     "at": "server/src/body/life.rs:2561",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -5484,7 +5484,7 @@
    "text": "Long activities: another need falling below 10 does not interrupt; it is done afterwards.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2107",
+     "at": "server/src/body/life.rs:2123",
      "has": "pub(crate) fn life_next"
     }
    ],
@@ -5501,7 +5501,7 @@
    "text": "Short activities: same, not interrupted by another low need.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2107",
+     "at": "server/src/body/life.rs:2123",
      "has": "pub(crate) fn life_next"
     }
    ],
@@ -5519,7 +5519,7 @@
    "text": "Long activities: closing the world cuts them.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2395",
+     "at": "server/src/body/life.rs:2411",
      "has": "fn life_close"
     }
    ],
@@ -5537,7 +5537,7 @@
    "text": "Short activities: closing the world cuts them too.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2395",
+     "at": "server/src/body/life.rs:2411",
      "has": "fn life_close"
     }
    ],
@@ -5554,11 +5554,11 @@
    "text": "Sleep asked within a job starts when that job ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2239",
+     "at": "server/src/body/life.rs:2255",
      "has": "deferred ="
     },
     {
-     "at": "server/src/body/life.rs:2182",
+     "at": "server/src/body/life.rs:2198",
      "has": "pub(crate) fn life_job_gone"
     }
    ],
@@ -5576,7 +5576,7 @@
    "text": "The same job's later tools do not wait for the sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1738",
+     "at": "server/src/body/life.rs:1754",
      "has": ".any(|a| a.by_job.as_deref() =="
     }
    ],
@@ -5593,7 +5593,7 @@
    "text": "Another job's tool and answer wait for a short activity; the model keeps thinking meanwhile.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2173",
+     "at": "server/src/body/life.rs:2189",
      "has": "let free"
     }
    ],
@@ -5611,11 +5611,11 @@
    "text": "A sleep or exercise cut after it started gives the full gain of its planned span.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1514",
+     "at": "server/src/body/life.rs:1530",
      "has": "fn gained_now"
     },
     {
-     "at": "server/src/body/life.rs:1655",
+     "at": "server/src/body/life.rs:1671",
      "has": "fn life_cut"
     }
    ],
@@ -5634,7 +5634,7 @@
    "text": "A meal or short activity cut after it started meets its need in full; one cut before it runs gives nothing.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1514",
+     "at": "server/src/body/life.rs:1530",
      "has": "fn gained_now"
     }
    ],
@@ -5652,7 +5652,7 @@
    "text": "Cut pastimes and cancelled activities are stored as leftovers and told once in the note of the next job in which the engram thinks or acts, whatever its kind; a started need activity is met and leaves none.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1627",
+     "at": "server/src/body/life.rs:1643",
      "has": "fn leftover"
     },
     {
@@ -5680,7 +5680,7 @@
    "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
-     "at": "server/src/life.rs:1225",
+     "at": "server/src/life.rs:1238",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -5697,7 +5697,7 @@
    "text": "Forced activities are never leftovers; rule 6.3 fires again while the need is still below the line, and a started one meets its need.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1627",
+     "at": "server/src/body/life.rs:1643",
      "has": "fn leftover"
     },
     {
@@ -5719,7 +5719,7 @@
    "text": "The starting job's own answer does not wait for the activity, only for the tool animation.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2163",
+     "at": "server/src/body/life.rs:2179",
      "has": "if act.by_job.as_deref() == Some(job) {"
     }
    ],
@@ -5737,11 +5737,11 @@
    "text": "Pastimes affect no need (coffee/wine not thirst, snack/fruit not hunger, dance not movement).",
    "impl": [
     {
-     "at": "server/src/life.rs:334",
+     "at": "server/src/life.rs:343",
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:962",
+     "at": "server/src/rules.rs:981",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -5780,7 +5780,7 @@
      "has": "(\"coffee\", \"coffee_machine\"),"
     },
     {
-     "at": "server/src/rules.rs:646",
+     "at": "server/src/rules.rs:653",
      "has": "(\"coffee\", 45 * 1000),"
     },
     {
@@ -5814,7 +5814,7 @@
      "has": "(\"snack\", \"fridge\"),"
     },
     {
-     "at": "server/src/rules.rs:647",
+     "at": "server/src/rules.rs:654",
      "has": "(\"snack\", 30 * 1000),"
     },
     {
@@ -5848,7 +5848,7 @@
      "has": "(\"fruit\", \"kitchen_island\"),"
     },
     {
-     "at": "server/src/rules.rs:648",
+     "at": "server/src/rules.rs:655",
      "has": "(\"fruit\", 30 * 1000),"
     },
     {
@@ -5882,7 +5882,7 @@
      "has": "(\"lounge\", \"sofa\"),"
     },
     {
-     "at": "server/src/rules.rs:649",
+     "at": "server/src/rules.rs:656",
      "has": "(\"lounge\", 60 * 1000),"
     },
     {
@@ -5916,7 +5916,7 @@
      "has": "(\"spin\", \"swivel_chair\"),"
     },
     {
-     "at": "server/src/rules.rs:650",
+     "at": "server/src/rules.rs:657",
      "has": "(\"spin\", 20 * 1000),"
     },
     {
@@ -5950,7 +5950,7 @@
      "has": "(\"puzzle\", \"coffee_table\"),"
     },
     {
-     "at": "server/src/rules.rs:651",
+     "at": "server/src/rules.rs:658",
      "has": "(\"puzzle\", 60 * 1000),"
     },
     {
@@ -5984,7 +5984,7 @@
      "has": "(\"music\", \"music_player\"),"
     },
     {
-     "at": "server/src/rules.rs:652",
+     "at": "server/src/rules.rs:659",
      "has": "(\"music\", 45 * 1000),"
     },
     {
@@ -6018,7 +6018,7 @@
      "has": "(\"stargaze\", \"glass_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:653",
+     "at": "server/src/rules.rs:660",
      "has": "(\"stargaze\", 45 * 1000),"
     },
     {
@@ -6052,7 +6052,7 @@
      "has": "(\"plants\", \"plant_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:654",
+     "at": "server/src/rules.rs:661",
      "has": "(\"plants\", 30 * 1000),"
     },
     {
@@ -6086,7 +6086,7 @@
      "has": "(\"handheld\", \"armchair\"),"
     },
     {
-     "at": "server/src/rules.rs:655",
+     "at": "server/src/rules.rs:662",
      "has": "(\"handheld\", 60 * 1000),"
     },
     {
@@ -6120,7 +6120,7 @@
      "has": "(\"read\", \"bookshelf\"),"
     },
     {
-     "at": "server/src/rules.rs:656",
+     "at": "server/src/rules.rs:663",
      "has": "(\"read\", 2 * 60 * 1000),"
     },
     {
@@ -6155,7 +6155,7 @@
      "has": "(\"wine\", \"wine_corner\"),"
     },
     {
-     "at": "server/src/rules.rs:657",
+     "at": "server/src/rules.rs:664",
      "has": "(\"wine\", 2 * 60 * 1000),"
     },
     {
@@ -6197,7 +6197,7 @@
      "has": "export const ITEMS"
     },
     {
-     "at": "server/src/rules.rs:659",
+     "at": "server/src/rules.rs:666",
      "has": "(\"wardrobe\", 9 * 1000),"
     },
     {
@@ -6230,7 +6230,7 @@
      "has": "(\"mirror\", \"mirror\"),"
     },
     {
-     "at": "server/src/rules.rs:660",
+     "at": "server/src/rules.rs:667",
      "has": "(\"mirror\", 20 * 1000),"
     },
     {
@@ -6264,7 +6264,7 @@
      "has": "(\"aquarium\", \"aquarium\"),"
     },
     {
-     "at": "server/src/rules.rs:661",
+     "at": "server/src/rules.rs:668",
      "has": "(\"aquarium\", 45 * 1000),"
     },
     {
@@ -6298,7 +6298,7 @@
      "has": "(\"swing\", \"hanging_chair\"),"
     },
     {
-     "at": "server/src/rules.rs:662",
+     "at": "server/src/rules.rs:669",
      "has": "(\"swing\", 60 * 1000),"
     },
     {
@@ -6332,7 +6332,7 @@
      "has": "(\"telescope\", \"telescope\"),"
     },
     {
-     "at": "server/src/rules.rs:663",
+     "at": "server/src/rules.rs:670",
      "has": "(\"telescope\", 45 * 1000),"
     },
     {
@@ -6370,7 +6370,7 @@
      "has": "(\"laundry\", 30 * 1000)"
     },
     {
-     "at": "src/anim/ekb.ts:142",
+     "at": "src/anim/ekb.ts:149",
      "has": "[\"laundry\", \"washing_machine\"]"
     },
     {
@@ -6399,7 +6399,7 @@
      "has": "(\"chess\", \"chess_table\"),"
     },
     {
-     "at": "server/src/rules.rs:664",
+     "at": "server/src/rules.rs:671",
      "has": "(\"chess\", 90 * 1000),"
     },
     {
@@ -6434,7 +6434,7 @@
      "has": "(\"planet\", \"planet_model\"),"
     },
     {
-     "at": "server/src/rules.rs:665",
+     "at": "server/src/rules.rs:672",
      "has": "(\"planet\", 30 * 1000),"
     },
     {
@@ -6468,7 +6468,7 @@
      "has": "(\"gallery\", \"gallery\"),"
     },
     {
-     "at": "server/src/rules.rs:666",
+     "at": "server/src/rules.rs:673",
      "has": "(\"gallery\", 45 * 1000),"
     },
     {
@@ -6502,7 +6502,7 @@
      "has": "(\"garden\", \"garden_bench\"),"
     },
     {
-     "at": "server/src/rules.rs:667",
+     "at": "server/src/rules.rs:674",
      "has": "(\"garden\", 60 * 1000),"
     },
     {
@@ -6536,7 +6536,7 @@
      "has": "(\"water_wall\", \"water_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:668",
+     "at": "server/src/rules.rs:675",
      "has": "(\"water_wall\", 30 * 1000),"
     },
     {
@@ -6570,7 +6570,7 @@
      "has": "(\"showcase\", \"showcase\"),"
     },
     {
-     "at": "server/src/rules.rs:669",
+     "at": "server/src/rules.rs:676",
      "has": "(\"showcase\", 30 * 1000),"
     },
     {
@@ -6604,7 +6604,7 @@
      "has": "(\"sculpture\", \"sculpture\"),"
     },
     {
-     "at": "server/src/rules.rs:670",
+     "at": "server/src/rules.rs:677",
      "has": "(\"sculpture\", 20 * 1000),"
     },
     {
@@ -6638,7 +6638,7 @@
      "has": "(\"window_seat\", \"window_seat\"),"
     },
     {
-     "at": "server/src/rules.rs:671",
+     "at": "server/src/rules.rs:678",
      "has": "(\"window_seat\", 60 * 1000),"
     },
     {
@@ -6672,7 +6672,7 @@
      "has": "(\"bench\", \"bench\"),"
     },
     {
-     "at": "server/src/rules.rs:672",
+     "at": "server/src/rules.rs:679",
      "has": "(\"bench\", 30 * 1000),"
     },
     {
@@ -6706,7 +6706,7 @@
      "has": "(\"console\", \"console\"),"
     },
     {
-     "at": "server/src/rules.rs:673",
+     "at": "server/src/rules.rs:680",
      "has": "(\"console\", 20 * 1000),"
     },
     {
@@ -6740,11 +6740,11 @@
      "has": "(\"planter\", \"planter\"),"
     },
     {
-     "at": "server/src/rules.rs:674",
+     "at": "server/src/rules.rs:681",
      "has": "(\"planter\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:73",
+     "at": "src/anim/ekb.ts:80",
      "has": "[\"planter\", \"planter\"],"
     },
     {
@@ -6770,7 +6770,7 @@
    "text": "For multi-copy items the engine picks a random copy; an agent request gets the nearest copy.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1313",
+     "at": "server/src/body/life.rs:1325",
      "has": "let copy"
     }
    ],
@@ -6788,11 +6788,11 @@
    "text": "With no job and no activity the server starts a random pastime without calling the model.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2060",
+     "at": "server/src/body/life.rs:2076",
      "has": "fn start_idle"
     },
     {
-     "at": "server/src/body/life.rs:2107",
+     "at": "server/src/body/life.rs:2123",
      "has": "pub(crate) fn life_next"
     }
    ],
@@ -6810,7 +6810,7 @@
    "text": "The engine never picks the same pastime twice in a row.",
    "impl": [
     {
-     "at": "server/src/life.rs:631",
+     "at": "server/src/life.rs:644",
      "has": "pub fn pick_leisure"
     }
    ],
@@ -6828,11 +6828,11 @@
    "text": "1-3 minutes pass between two engine pastimes.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:566",
+     "at": "server/src/body/life.rs:571",
      "has": "fn gap_ms"
     },
     {
-     "at": "server/src/rules.rs:362",
+     "at": "server/src/rules.rs:363",
      "has": "leisure_gap_min_ms:"
     }
    ],
@@ -6849,15 +6849,15 @@
    "text": "Between pastimes the character stands, yawns or walks around the house.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:943",
+     "at": "server/src/body/life.rs:948",
      "has": "fn idle_beat"
     },
     {
-     "at": "server/src/body/life.rs:2142",
+     "at": "server/src/body/life.rs:2158",
      "has": "Some(_) => self.idle_beat(now, hold,"
     },
     {
-     "at": "server/src/life.rs:587",
+     "at": "server/src/life.rs:600",
      "has": "pub fn pick_pastime"
     }
    ],
@@ -6876,7 +6876,7 @@
    "text": "The in-between idling is not logged.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:963",
+     "at": "server/src/body/life.rs:968",
      "has": "self.play("
     }
    ],
@@ -6893,15 +6893,15 @@
    "text": "An engine pastime is cut at once by a job, an activity request or a forced need.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2171",
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:2236",
+     "at": "server/src/body/life.rs:2252",
      "has": "if self.life.running.as_ref().is_some_an"
     },
     {
-     "at": "server/src/body/life.rs:2117",
+     "at": "server/src/body/life.rs:2133",
      "has": "let engine"
     }
    ],
@@ -6920,7 +6920,7 @@
    "text": "An engine pastime never makes anyone wait (no exit wait).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1568",
+     "at": "server/src/body/life.rs:1584",
      "has": "self.life.free_at ="
     }
    ],
@@ -6938,7 +6938,7 @@
    "text": "An engine pastime never blocks a wake.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2545",
+     "at": "server/src/body/life.rs:2561",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -6955,7 +6955,7 @@
    "text": "A cut engine pastime is never a leftover.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1627",
+     "at": "server/src/body/life.rs:1643",
      "has": "fn leftover"
     }
    ],
@@ -6973,11 +6973,11 @@
    "text": "Engine pastimes are logged with source: self.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1806",
+     "at": "server/src/body/life.rs:1822",
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:953",
+     "at": "server/src/rules.rs:972",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -6994,7 +6994,7 @@
    "text": "The agent starts a pastime with live; it queues like any other activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2206",
+     "at": "server/src/body/life.rs:2222",
      "has": "pub(crate) fn life_request"
     }
    ],
@@ -7012,7 +7012,7 @@
    "text": "An agent-requested pastime is not cut by another job's arrival; a tool that needs the body cuts it and the queue goes on.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2166",
+     "at": "server/src/body/life.rs:2182",
      "has": "if act.engine || WOKEN_BY_A_JOB.contains(&act.kind.name) {"
     }
    ],
@@ -7031,7 +7031,7 @@
    "text": "An agent-requested pastime is logged with the requesting job's source.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2267",
+     "at": "server/src/body/life.rs:2283",
      "has": "act.source ="
     },
     {
@@ -7062,7 +7062,7 @@
      "has": "\"id\": \"eat\""
     },
     {
-     "at": "server/src/body/life.rs:1403",
+     "at": "server/src/body/life.rs:1419",
      "has": "fn life_arrive"
     }
    ],
@@ -7083,7 +7083,7 @@
      "has": "pub fn problems"
     },
     {
-     "at": "assets/animations.json:209",
+     "at": "assets/animations.json:216",
      "has": "\"id\": \"reach_out_list\""
     }
    ],
@@ -7106,11 +7106,11 @@
      "has": "export function cutSeconds"
     },
     {
-     "at": "server/src/body/life.rs:1080",
+     "at": "server/src/body/life.rs:1085",
      "has": "fn exit_of"
     },
     {
-     "at": "server/src/rules.rs:305",
+     "at": "server/src/rules.rs:306",
      "has": "exit_cut_ms:"
     }
    ],
@@ -7130,7 +7130,7 @@
    "text": "The cut exit is added before the next tool's walk.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1568",
+     "at": "server/src/body/life.rs:1584",
      "has": "self.life.free_at ="
     }
    ],
@@ -7147,7 +7147,7 @@
    "text": "The character walks to the stand point, moves to the pose point on enter, back to stand on exit.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:775",
+     "at": "server/src/body/life.rs:780",
      "has": "let stand"
     },
     {
@@ -7241,11 +7241,11 @@
    "text": "eat stops: food synthesizer, then dining table.",
    "impl": [
     {
-     "at": "server/src/life.rs:170",
+     "at": "server/src/life.rs:176",
      "has": "(\"eat\", &[(\"synthesizer_food\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:262",
+     "at": "src/anim/ekb.ts:270",
      "has": "eat: [\"synthesizer_food\","
     },
     {
@@ -7269,11 +7269,11 @@
    "text": "read stops: bookshelf, armchair, bookshelf.",
    "impl": [
     {
-     "at": "server/src/life.rs:171",
+     "at": "server/src/life.rs:177",
      "has": "(\"read\", &[(\"bookshelf\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:263",
+     "at": "src/anim/ekb.ts:271",
      "has": "read: [\"bookshelf\", \"armchair\","
     },
     {
@@ -7297,11 +7297,11 @@
    "text": "wine stops: wine rack, then wine seat (alt stand).",
    "impl": [
     {
-     "at": "server/src/life.rs:173",
+     "at": "server/src/life.rs:179",
      "has": "(\"wine\", &[(\"wine_corner\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:266",
+     "at": "src/anim/ekb.ts:274",
      "has": "wine: [\"wine_corner\","
     },
     {
@@ -7325,11 +7325,11 @@
    "text": "chess stops: one side, the other side (alt), switching sides on every move.",
    "impl": [
     {
-     "at": "server/src/life.rs:185",
+     "at": "server/src/life.rs:191",
      "has": "(\"chess\", &[(\"chess_table\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:267",
+     "at": "src/anim/ekb.ts:275",
      "has": "chess:"
     },
     {
@@ -7352,7 +7352,7 @@
    "text": "All other moves have a single stop.",
    "impl": [
     {
-     "at": "server/src/life.rs:733",
+     "at": "server/src/life.rs:746",
      "has": "pub fn stops"
     }
    ],
@@ -7394,7 +7394,7 @@
      "has": "let grace"
     },
     {
-     "at": "server/src/rules.rs:261",
+     "at": "server/src/rules.rs:262",
      "has": "screen_grace_ms:"
     }
    ],
@@ -7439,7 +7439,7 @@
      "has": "pub async fn models"
     },
     {
-     "at": "server/src/rules.rs:256",
+     "at": "server/src/rules.rs:257",
      "has": "liveness_every_ms:"
     }
    ],
@@ -7487,7 +7487,7 @@
      "has": "let screened"
     },
     {
-     "at": "server/src/rules.rs:257",
+     "at": "server/src/rules.rs:258",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -7510,11 +7510,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:409",
+     "at": "src/panel/conversation.tsx:411",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:404",
+     "at": "src/panel/conversation.tsx:406",
      "has": "function Warning"
     }
    ],
@@ -7534,7 +7534,7 @@
    "text": "On closing the running activity is cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2395",
+     "at": "server/src/body/life.rs:2411",
      "has": "fn life_close"
     }
    ],
@@ -7552,11 +7552,11 @@
    "text": "On closing the queue is written to leftovers.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2202",
+     "at": "server/src/body/life.rs:2218",
      "has": "self.life_cancel_queue("
     },
     {
-     "at": "server/src/body/life.rs:1627",
+     "at": "server/src/body/life.rs:1643",
      "has": "fn leftover"
     }
    ],
@@ -7574,7 +7574,7 @@
    "text": "On closing the needs freeze.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2402",
+     "at": "server/src/body/life.rs:2418",
      "has": "self.life.needs.rebase("
     }
    ],
@@ -7592,7 +7592,7 @@
    "text": "On closing, held tool calls are released.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2412",
+     "at": "server/src/body/life.rs:2428",
      "has": "self.leave_queue("
     },
     {
@@ -7614,7 +7614,7 @@
    "text": "On closing the agent goes into the cryo capsule.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1573",
+     "at": "server/src/body/life.rs:1589",
      "has": "self.play("
     }
    ],
@@ -7634,11 +7634,11 @@
    "text": "Closing because BlackShard dropped with a screen in view: the agent walks to the capsule.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2492",
+     "at": "server/src/body/life.rs:2508",
      "has": "self.life_close("
     },
     {
-     "at": "server/src/body/life.rs:2417",
+     "at": "server/src/body/life.rs:2433",
      "has": "let start"
     }
    ],
@@ -7655,7 +7655,7 @@
    "text": "Without a screen the agent is placed in the capsule directly.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1689",
+     "at": "server/src/body/life.rs:1705",
      "has": "self.place("
     }
    ],
@@ -7676,7 +7676,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:907",
+     "at": "server/src/rules.rs:926",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -7694,7 +7694,7 @@
    "text": "On opening the agent comes out of the capsule (cryo_out).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2430",
+     "at": "server/src/body/life.rs:2446",
      "has": "fn life_open"
     }
    ],
@@ -7712,7 +7712,7 @@
    "text": "The capsule exit animation never holds a job.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1573",
+     "at": "server/src/body/life.rs:1589",
      "has": "self.play("
     },
     {
@@ -7733,7 +7733,7 @@
    "text": "Need time restarts from the moment of opening.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2433",
+     "at": "server/src/body/life.rs:2449",
      "has": "self.life.needs.at ="
     }
    ],
@@ -7751,7 +7751,7 @@
    "text": "Wakes missed while closed are not made up.",
    "impl": [
     {
-     "at": "server/src/wake.rs:185",
+     "at": "server/src/wake.rs:186",
      "has": "if !self.life_wake_allowed(world) {"
     }
    ],
@@ -7768,15 +7768,15 @@
    "text": "Computer sleep: a gap over 60 s between clock ticks counts as closed time.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2491",
+     "at": "server/src/body/life.rs:2507",
      "has": "if lnow - last >"
     },
     {
-     "at": "server/src/rules.rs:366",
+     "at": "server/src/rules.rs:367",
      "has": "clock_gap_ms:"
     },
     {
-     "at": "server/src/body/life.rs:1712",
+     "at": "server/src/body/life.rs:1728",
      "has": "self.life_progress("
     }
    ],
@@ -7796,15 +7796,15 @@
    "text": "State is written every 5 s and on every state change.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2512",
+     "at": "server/src/body/life.rs:2528",
      "has": "if lnow - self.life.last_write >="
     },
     {
-     "at": "server/src/rules.rs:367",
+     "at": "server/src/rules.rs:368",
      "has": "life_write_ms:"
     },
     {
-     "at": "server/src/body/life.rs:1254",
+     "at": "server/src/body/life.rs:1259",
      "has": "fn write_needs"
     }
    ],
@@ -7844,7 +7844,7 @@
    "text": "In a closed world the person's jobs keep running in BlackShard and are logged.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -7862,7 +7862,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:269",
+     "at": "src/panel/app.tsx:273",
      "has": "export function PanelApp"
     },
     {
@@ -7888,19 +7888,19 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     {
-     "at": "src/panel/conversation-list.tsx:144",
+     "at": "src/panel/conversation-list.tsx:67",
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:451",
+     "at": "src/panel/conversation.tsx:453",
      "has": "export function Conversation"
     },
     {
-     "at": "src/ui/chat/composer.tsx:294",
+     "at": "src/ui/chat/composer.tsx:276",
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:350",
+     "at": "src/panel/conversation.tsx:352",
      "has": "function Queue"
     },
     {
@@ -7952,11 +7952,11 @@
    "text": "What the agent writes on its own is collected in a separate self-started conversation and the person can reply there.",
    "impl": [
     {
-     "at": "server/src/wake.rs:429",
+     "at": "server/src/wake.rs:434",
      "has": "pub fn deliver"
     },
     {
-     "at": "server/src/wake.rs:107",
+     "at": "server/src/wake.rs:108",
      "has": "pub fn self_started"
     }
    ],
@@ -7999,16 +7999,16 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:375",
+     "at": "src/ui/chat/media.tsx:425",
      "has": "data-file=\"image\""
     },
     {
-     "at": "src/ui/chat/media.tsx:606",
-     "has": "<span data-song data-attachment-card"
+     "at": "src/ui/chat/media.tsx:645",
+     "has": "<div data-song data-attachment-card"
     },
     {
-     "at": "src/ui/chat/media.tsx:213",
-     "has": "<span data-file-card"
+     "at": "src/ui/chat/media.tsx:215",
+     "has": "<div data-file-card"
     }
    ],
    "rust": [
@@ -8023,7 +8023,9 @@
     "tests/ui/parity-core.test.tsx::shows a video thumbnail that opens a player and an audio player for recordings",
     "tests/ui/parity-core.test.tsx::shows one card at its newest version and opens the latest content from BlackShard",
     "tests/ui/chat-media-kinds.test.tsx::covers exactly the kinds BlackShard's chat renders, so a new kind cannot land in one app only",
-    "tests/chat-copies.test.ts::matches every copy to its BlackShard file and every port to the BlackShard files it was last reviewed against"
+    "tests/chat-copies.test.ts::matches every copy to its BlackShard file and every port to the BlackShard files it was last reviewed against",
+    "tests/parity/song.test.tsx::a finished song",
+    "tests/parity/attachments.test.tsx::a document"
    ],
    "status": "OK"
   },
@@ -8171,7 +8173,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "src/panel/conversation-list.tsx:155",
+     "at": "src/panel/conversation-list.tsx:114",
      "has": "const search"
     }
    ],
@@ -8225,7 +8227,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:174",
+     "at": "src/panel/strings.ts:171",
      "has": "deleteBody:"
     },
     {
@@ -8314,7 +8316,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1233",
+     "at": "src/panel/controller.ts:1235",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8341,7 +8343,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1304",
+     "at": "src/panel/controller.ts:1306",
      "has": "stop(): void {"
     }
    ],
@@ -8402,7 +8404,7 @@
      "has": "tokio:"
     },
     {
-     "at": "server/src/rules.rs:315",
+     "at": "server/src/rules.rs:316",
      "has": "stop_wait_ms:"
     }
    ],
@@ -8425,7 +8427,7 @@
      "has": "pub fn is_halted"
     },
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -8538,7 +8540,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:327",
+     "at": "server/src/text.rs:328",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8580,7 +8582,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:333",
+     "at": "server/src/text.rs:334",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -8635,7 +8637,7 @@
      "has": "if attachments.len() >"
     },
     {
-     "at": "server/src/rules.rs:328",
+     "at": "server/src/rules.rs:329",
      "has": "attachments_max:"
     },
     {
@@ -8663,7 +8665,7 @@
      "has": "let streamed"
     },
     {
-     "at": "server/src/rules.rs:330",
+     "at": "server/src/rules.rs:331",
      "has": "request_body_bytes:"
     }
    ],
@@ -8685,7 +8687,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:1144",
+     "at": "src/panel/controller.ts:1146",
      "has": "async attach(files: File[]):"
     },
     {
@@ -8697,7 +8699,7 @@
      "has": "if bytes.len() >"
     },
     {
-     "at": "server/src/rules.rs:329",
+     "at": "server/src/rules.rs:330",
      "has": "attachments_total_bytes:"
     }
    ],
@@ -8773,7 +8775,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:69",
+     "at": "src/panel/message-row.tsx:71",
      "has": "function ErrorNote"
     }
    ],
@@ -8832,7 +8834,7 @@
    "text": "The 503 retry ladder waits 2, 5 and 15 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:319",
+     "at": "server/src/rules.rs:320",
      "has": "unavailable_retry_ms:"
     }
    ],
@@ -8919,11 +8921,11 @@
    "text": "After 3 wake errors in a row the interval becomes 30 minutes until a success.",
    "impl": [
     {
-     "at": "server/src/wake.rs:68",
+     "at": "server/src/wake.rs:69",
      "has": "pub fn gap_ms"
     },
     {
-     "at": "server/src/wake.rs:413",
+     "at": "server/src/wake.rs:418",
      "has": "let settings"
     }
    ],
@@ -8985,7 +8987,7 @@
    "text": "First come the seven needs' sentences, only when the world is open.",
    "impl": [
     {
-     "at": "server/src/life.rs:1196",
+     "at": "server/src/life.rs:1209",
      "has": "pub fn note_lines"
     },
     {
@@ -9007,7 +9009,7 @@
    "text": "Then activities since the last job, forced ones and agent-requested pastimes included, with only the last engine pastime.",
    "impl": [
     {
-     "at": "server/src/life.rs:1210",
+     "at": "server/src/life.rs:1223",
      "has": "for t in told_since(&facts.since) {"
     },
     {
@@ -9029,7 +9031,7 @@
    "text": "Then the activity this job interrupted (or is waiting for).",
    "impl": [
     {
-     "at": "server/src/life.rs:974",
+     "at": "server/src/life.rs:987",
      "has": "let Some"
     }
    ],
@@ -9051,7 +9053,7 @@
      "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
-     "at": "server/src/life.rs:1225",
+     "at": "server/src/life.rs:1238",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -9076,7 +9078,7 @@
      "has": "pub fn other_summaries"
     },
     {
-     "at": "server/src/rules.rs:324",
+     "at": "server/src/rules.rs:325",
      "has": "note_summaries:"
     },
     {
@@ -9102,7 +9104,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:326",
+     "at": "server/src/text.rs:327",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9120,11 +9122,11 @@
    "text": "Wakes copy BlackShard's proactive.rs scheme and use the wording of ai.json's proactive section.",
    "impl": [
     {
-     "at": "server/src/wake.rs:235",
+     "at": "server/src/wake.rs:236",
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:1199",
+     "at": "server/src/text.rs:1233",
      "has": "pub fn wake_words"
     }
    ],
@@ -9143,11 +9145,11 @@
    "text": "The wake interval is a number and a unit (minute, hour, day, week, month).",
    "impl": [
     {
-     "at": "server/src/wake.rs:54",
+     "at": "server/src/wake.rs:55",
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:983",
+     "at": "server/src/rules.rs:1002",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9169,7 +9171,7 @@
      "has": "pub fn wake_defaults"
     },
     {
-     "at": "server/src/rules.rs:393",
+     "at": "server/src/rules.rs:394",
      "has": "wake_every:"
     }
    ],
@@ -9186,7 +9188,7 @@
    "text": "The first wake comes one interval after the world opens; reopening restarts the count.",
    "impl": [
     {
-     "at": "server/src/wake.rs:191",
+     "at": "server/src/wake.rs:192",
      "has": "pub fn wake_tick"
     }
    ],
@@ -9204,7 +9206,7 @@
    "text": "A wake needs the world to be open.",
    "impl": [
     {
-     "at": "server/src/wake.rs:166",
+     "at": "server/src/wake.rs:167",
      "has": "pub fn wake_blocker"
     }
    ],
@@ -9221,11 +9223,11 @@
    "text": "A wake needs the person to have written to the agent in the last 7 days.",
    "impl": [
     {
-     "at": "server/src/wake.rs:116",
+     "at": "server/src/wake.rs:117",
      "has": "pub fn recent_person"
     },
     {
-     "at": "server/src/rules.rs:398",
+     "at": "server/src/rules.rs:399",
      "has": "wake_recent_ms:"
     }
    ],
@@ -9242,7 +9244,7 @@
    "text": "A wake needs no job holding the body.",
    "impl": [
     {
-     "at": "server/src/wake.rs:176",
+     "at": "server/src/wake.rs:177",
      "has": "let embodied"
     }
    ],
@@ -9277,11 +9279,11 @@
    "text": "A wake needs the person's previous wake to have finished.",
    "impl": [
     {
-     "at": "server/src/wake.rs:170",
+     "at": "server/src/wake.rs:171",
      "has": "if self.wakes.of(world).running {"
     },
     {
-     "at": "server/src/wake.rs:225",
+     "at": "server/src/wake.rs:226",
      "has": "let claimed"
     }
    ],
@@ -9298,11 +9300,11 @@
    "text": "Otherwise the turn is skipped and skipped turns never pile up.",
    "impl": [
     {
-     "at": "server/src/wake.rs:213",
+     "at": "server/src/wake.rs:214",
      "has": "st.next_at ="
     },
     {
-     "at": "server/src/wake.rs:221",
+     "at": "server/src/wake.rs:222",
      "has": "let Some"
     }
    ],
@@ -9319,11 +9321,11 @@
    "text": "The wake request carries the self-started conversation's history followed by the wake message.",
    "impl": [
     {
-     "at": "server/src/wake.rs:309",
+     "at": "server/src/wake.rs:310",
      "has": "pub fn wake_messages"
     },
     {
-     "at": "server/src/wake.rs:352",
+     "at": "server/src/wake.rs:353",
      "has": "pub async fn run_wake"
     }
    ],
@@ -9340,7 +9342,7 @@
    "text": "The wake message tells the time, last writer and when, latest conversation's summary and unsummarised tail, other-conversation count, earlier self-started texts, that it is at home, and the rule.",
    "impl": [
     {
-     "at": "server/src/wake.rs:235",
+     "at": "server/src/wake.rs:236",
      "has": "pub fn wake_prompt"
     }
    ],
@@ -9358,7 +9360,7 @@
    "text": "Wakes keep their tools and live both in normal and quiet hours (no tool_choice none).",
    "impl": [
     {
-     "at": "server/src/wake.rs:377",
+     "at": "server/src/wake.rs:378",
      "has": "let asked"
     }
    ],
@@ -9376,7 +9378,7 @@
    "text": "In normal hours the rule says everything written reaches the person as is, and stay_silent with no text sends nothing.",
    "impl": [
     {
-     "at": "server/src/wake.rs:294",
+     "at": "server/src/wake.rs:295",
      "has": "let rule"
     }
    ],
@@ -9393,7 +9395,7 @@
    "text": "In quiet hours the rule says nothing written reaches the person and stay_silent sends nothing.",
    "impl": [
     {
-     "at": "server/src/wake.rs:294",
+     "at": "server/src/wake.rs:295",
      "has": "let rule"
     }
    ],
@@ -9410,7 +9412,7 @@
    "text": "In normal hours the wake text lands in the self-started conversation and a notification is shown.",
    "impl": [
     {
-     "at": "server/src/wake.rs:429",
+     "at": "server/src/wake.rs:434",
      "has": "pub fn deliver"
     },
     {
@@ -9418,7 +9420,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:772",
+     "at": "src/panel/controller.ts:774",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -9437,7 +9439,7 @@
    "text": "In normal hours the phone's reach_out animation plays for a delivered wake text.",
    "impl": [
     {
-     "at": "server/src/wake.rs:446",
+     "at": "server/src/wake.rs:451",
      "has": "let Some"
     },
     {
@@ -9464,7 +9466,7 @@
    "text": "In quiet hours the wake text is never shown or stored; it is written to the server log.",
    "impl": [
     {
-     "at": "server/src/wake.rs:391",
+     "at": "server/src/wake.rs:396",
      "has": "} else if quiet_now {"
     }
    ],
@@ -9481,11 +9483,11 @@
    "text": "An empty answer (or a stay_silent call written as text) means silence in both modes.",
    "impl": [
     {
-     "at": "server/src/wake.rs:90",
+     "at": "server/src/wake.rs:91",
      "has": "pub fn spoken"
     },
     {
-     "at": "server/src/wake.rs:389",
+     "at": "server/src/wake.rs:390",
      "has": "if text.is_empty() {"
     }
    ],
@@ -9503,11 +9505,11 @@
    "text": "Neither the wake prompt nor a silent turn is stored; only the agent's sent text is.",
    "impl": [
     {
-     "at": "server/src/wake.rs:352",
+     "at": "server/src/wake.rs:353",
      "has": "pub async fn run_wake"
     },
     {
-     "at": "server/src/wake.rs:429",
+     "at": "server/src/wake.rs:434",
      "has": "pub fn deliver"
     }
    ],
@@ -9545,11 +9547,11 @@
      "has": "pub fn quiet"
     },
     {
-     "at": "server/src/wake.rs:347",
+     "at": "server/src/wake.rs:348",
      "has": "pub fn is_quiet_now"
     },
     {
-     "at": "server/src/rules.rs:395",
+     "at": "server/src/rules.rs:396",
      "has": "quiet_from:"
     }
    ],
@@ -9609,11 +9611,11 @@
    "text": "When owned by a person in the world, reach_out texts from BlackShard wakes, triggers and robots, and a trigger's final answer, are copied to the self-started conversation.",
    "impl": [
     {
-     "at": "server/src/wake.rs:460",
+     "at": "server/src/wake.rs:507",
      "has": "pub fn route_reach"
     },
     {
-     "at": "server/src/wake.rs:483",
+     "at": "server/src/wake.rs:530",
      "has": "pub fn route_trigger"
     }
    ],
@@ -9634,7 +9636,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:1156",
+     "at": "server/src/text.rs:1190",
      "has": "pub fn memory_words"
     }
    ],
@@ -9682,7 +9684,7 @@
      "has": "pub async fn memory_sweep"
     },
     {
-     "at": "server/src/rules.rs:384",
+     "at": "server/src/rules.rs:385",
      "has": "summary_idle_ms:"
     }
    ],
@@ -9725,7 +9727,7 @@
      "has": "pub fn sweep"
     },
     {
-     "at": "server/src/rules.rs:385",
+     "at": "server/src/rules.rs:386",
      "has": "summary_sweep_ms:"
     }
    ],
@@ -9747,7 +9749,7 @@
      "has": "pub fn plan"
     },
     {
-     "at": "server/src/rules.rs:387",
+     "at": "server/src/rules.rs:388",
      "has": "compaction_percent:"
     }
    ],
@@ -9789,7 +9791,7 @@
      "has": "let target"
     },
     {
-     "at": "server/src/rules.rs:388",
+     "at": "server/src/rules.rs:389",
      "has": "compact_percent:"
     }
    ],
@@ -9906,7 +9908,7 @@
      "has": "pub fn share_of"
     },
     {
-     "at": "server/src/rules.rs:389",
+     "at": "server/src/rules.rs:390",
      "has": "persona_tokens:"
     }
    ],
@@ -9927,7 +9929,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/rules.rs:390",
+     "at": "server/src/rules.rs:391",
      "has": "context_tokens:"
     },
     {
@@ -9961,7 +9963,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:401",
+     "at": "server/src/text.rs:402",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -10029,11 +10031,11 @@
    "text": "Unlike BlackShard, the world wakes only people who wrote in the last 7 days (not those with open tasks).",
    "impl": [
     {
-     "at": "server/src/wake.rs:116",
+     "at": "server/src/wake.rs:117",
      "has": "pub fn recent_person"
     },
     {
-     "at": "server/src/rules.rs:398",
+     "at": "server/src/rules.rs:399",
      "has": "wake_recent_ms:"
     }
    ],
@@ -10058,7 +10060,7 @@
      "has": "pub(crate) async fn caller"
     },
     {
-     "at": "server/src/rules.rs:901",
+     "at": "server/src/rules.rs:920",
      "has": "pub const META_JOB"
     }
    ],
@@ -10079,7 +10081,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:335",
+     "at": "server/src/text.rs:336",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10097,11 +10099,11 @@
    "text": "Times in and out of the world tools are ISO 8601.",
    "impl": [
     {
-     "at": "server/src/life.rs:775",
+     "at": "server/src/life.rs:788",
      "has": "pub fn iso"
     },
     {
-     "at": "server/src/life.rs:783",
+     "at": "server/src/life.rs:796",
      "has": "pub fn parse_iso"
     }
    ],
@@ -10184,7 +10186,7 @@
      "has": "if list.len() > rules.live_max ||"
     },
     {
-     "at": "server/src/rules.rs:361",
+     "at": "server/src/rules.rs:362",
      "has": "live_max:"
     }
    ],
@@ -10205,7 +10207,7 @@
      "has": "let minutes"
     },
     {
-     "at": "server/src/life.rs:438",
+     "at": "server/src/life.rs:451",
      "has": "pub fn minutes_range"
     }
    ],
@@ -10241,7 +10243,7 @@
    "text": "If exercise is not given a random kind is chosen.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1524",
+     "at": "server/src/body/life.rs:1540",
      "has": "let mut"
     }
    ],
@@ -10258,7 +10260,7 @@
    "text": "stop: true cuts the running activity and empties the queue.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2222",
+     "at": "server/src/body/life.rs:2238",
      "has": "if stop {"
     }
    ],
@@ -10275,7 +10277,7 @@
    "text": "With both stop and activities, stop happens first.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2222",
+     "at": "server/src/body/life.rs:2238",
      "has": "if stop {"
     }
    ],
@@ -10292,7 +10294,7 @@
    "text": "When an activity is running new ones are queued.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2232",
+     "at": "server/src/body/life.rs:2248",
      "has": "self.life.queue.push_back("
     }
    ],
@@ -10310,7 +10312,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:373",
+     "at": "server/src/text.rs:374",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10336,7 +10338,7 @@
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
-     "at": "server/src/life.rs:334",
+     "at": "server/src/life.rs:343",
      "has": "pub fn affects"
     }
    ],
@@ -10362,7 +10364,7 @@
      "has": "fn outcome_json"
     },
     {
-     "at": "server/src/body/life.rs:2326",
+     "at": "server/src/body/life.rs:2342",
      "has": "fn estimate"
     }
    ],
@@ -10387,7 +10389,7 @@
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:336",
+     "at": "server/src/text.rs:337",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -10405,11 +10407,11 @@
    "text": "A request from a bodiless job starts once the body is free.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2261",
+     "at": "server/src/body/life.rs:2277",
      "has": "} else if !embodied {"
     },
     {
-     "at": "server/src/body/life.rs:1756",
+     "at": "server/src/body/life.rs:1772",
      "has": "fn life_begin"
     }
    ],
@@ -10720,7 +10722,7 @@
      "has": "fn cut_text"
     },
     {
-     "at": "server/src/rules.rs:372",
+     "at": "server/src/rules.rs:373",
      "has": "preview_chars:"
     }
    ],
@@ -10836,15 +10838,15 @@
    "text": "wake_settings fields: enabled, every, unit (minute..month), quiet_from/quiet_to 0-23.",
    "impl": [
     {
-     "at": "server/src/wake.rs:540",
+     "at": "server/src/wake.rs:587",
      "has": "pub fn parse_patch"
     },
     {
-     "at": "server/src/wake.rs:509",
+     "at": "server/src/wake.rs:556",
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:983",
+     "at": "server/src/rules.rs:1002",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10861,11 +10863,11 @@
    "text": "Fields not given stay; the call returns the current settings.",
    "impl": [
     {
-     "at": "server/src/wake.rs:509",
+     "at": "server/src/wake.rs:556",
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/wake.rs:496",
+     "at": "server/src/wake.rs:543",
      "has": "pub fn wake_view"
     }
    ],
@@ -10882,7 +10884,7 @@
    "text": "wake_settings works only in chat and robot_report jobs.",
    "impl": [
     {
-     "at": "server/src/wake.rs:525",
+     "at": "server/src/wake.rs:572",
      "has": "if !matches!(job.kind, JobKind::Chat |"
     },
     {
@@ -10909,7 +10911,7 @@
      "has": "pub const WORLD_PHONE"
     },
     {
-     "at": "src/anim/ekb.ts:257",
+     "at": "src/anim/ekb.ts:265",
      "has": "chat_history:"
     },
     {
@@ -10935,11 +10937,11 @@
      "has": "pub const WORLD_PHONE"
     },
     {
-     "at": "src/anim/ekb.ts:258",
+     "at": "src/anim/ekb.ts:266",
      "has": "wake_settings:"
     },
     {
-     "at": "server/src/wake.rs:533",
+     "at": "server/src/wake.rs:580",
      "has": "crate::tools::phone_of("
     }
    ],
@@ -11306,7 +11308,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/rules.rs:262",
+     "at": "server/src/rules.rs:263",
      "has": "hook_events_keep_ms:"
     }
    ],
@@ -11335,7 +11337,7 @@
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
-     "at": "server/src/rules.rs:873",
+     "at": "server/src/rules.rs:892",
      "has": "pub const KEPT_BACKUPS"
     }
    ],
@@ -11668,7 +11670,7 @@
      "has": "pub fn world_by_person"
     },
     {
-     "at": "server/src/hooks.rs:621",
+     "at": "server/src/hooks.rs:624",
      "has": "Who::Person(person) =>"
     }
    ],
@@ -11706,7 +11708,7 @@
      "has": "(_, Some(key)) if !key.is_empty() =>"
     },
     {
-     "at": "server/src/hooks.rs:622",
+     "at": "server/src/hooks.rs:625",
      "has": "Who::Key(key_id) =>"
     }
    ],
@@ -11811,7 +11813,7 @@
    "text": "When the person has no valid key left, the world's records stop.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:503",
+     "at": "server/src/hooks.rs:506",
      "has": "self.note("
     }
    ],
@@ -11867,7 +11869,7 @@
    "text": "By default the server listens only on 127.0.0.1.",
    "impl": [
     {
-     "at": "server/src/rules.rs:251",
+     "at": "server/src/rules.rs:252",
      "has": "listen_host:"
     },
     {
@@ -11946,7 +11948,7 @@
      "has": "pub fn limited"
     },
     {
-     "at": "server/src/rules.rs:264",
+     "at": "server/src/rules.rs:265",
      "has": "login_failures:"
     }
    ],
@@ -12025,7 +12027,7 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown.tsx:111",
+     "at": "src/ui/chat/markdown.tsx:57",
      "has": "export const Markdown"
     },
     {
@@ -12112,7 +12114,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:768",
+     "at": "src/panel/controller.ts:770",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12308,7 +12310,7 @@
      "has": "pub struct NeedsView"
     },
     {
-     "at": "server/src/body/life.rs:1210",
+     "at": "server/src/body/life.rs:1215",
      "has": "out.events.push("
     }
    ],
@@ -12329,7 +12331,7 @@
      "has": "pub struct ActivityView"
     },
     {
-     "at": "server/src/body/life.rs:1210",
+     "at": "server/src/body/life.rs:1215",
      "has": "out.events.push("
     },
     {
@@ -12611,7 +12613,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1245",
+     "at": "src/panel/controller.ts:1247",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12638,7 +12640,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1245",
+     "at": "src/panel/controller.ts:1247",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12665,7 +12667,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1253",
+     "at": "src/panel/controller.ts:1255",
      "has": "this.say("
     }
    ],
@@ -13195,7 +13197,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:736",
+     "at": "src/main.ts:751",
      "has": "if (controls.follow) {"
     },
     {
@@ -13203,7 +13205,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:638",
+     "at": "src/main.ts:652",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13273,7 +13275,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:465",
+     "at": "src/main.ts:477",
      "has": "const houseView"
     }
    ],
@@ -13384,7 +13386,7 @@
    "text": "A tool turn lasts 2-4 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:309",
+     "at": "server/src/rules.rs:310",
      "has": "tool_turn_min_ms:"
     },
     {
@@ -13411,11 +13413,11 @@
      "has": "pub fn problems"
     },
     {
-     "at": "vite.config.ts:13",
+     "at": "vite.config.ts:26",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:244",
+     "at": "vite.config.ts:277",
      "has": "plugins:"
     },
     {
@@ -13503,11 +13505,11 @@
      "has": "export function itemSpec"
     },
     {
-     "at": "vite.config.ts:13",
+     "at": "vite.config.ts:26",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:244",
+     "at": "vite.config.ts:277",
      "has": "plugins:"
     },
     {
@@ -13531,7 +13533,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:775",
+     "at": "src/main.ts:790",
      "has": "const hook"
     }
    ],
@@ -13565,7 +13567,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:98",
+     "at": "src/main.ts:99",
      "has": "const media"
     },
     {
@@ -13581,7 +13583,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:438",
+     "at": "src/main.ts:450",
      "has": "const motion"
     }
    ],
@@ -13855,7 +13857,7 @@
      "has": "\"room\": \"robot\","
     },
     {
-     "at": "layout/ev-yerlesimi.json:9920",
+     "at": "layout/ev-yerlesimi.json:10186",
      "has": "\"name\": \"kapsul borulari\","
     }
    ],
@@ -14259,7 +14261,7 @@
      "has": "fn search"
     },
     {
-     "at": "server/src/rules.rs:289",
+     "at": "server/src/rules.rs:290",
      "has": "grid_mm:"
     }
    ],
@@ -14280,7 +14282,7 @@
      "has": "pub fn new"
     },
     {
-     "at": "server/src/rules.rs:290",
+     "at": "server/src/rules.rs:291",
      "has": "actor_radius_mm:"
     }
    ],
@@ -14338,11 +14340,11 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:992",
+     "at": "src/scene/building.ts:1008",
      "has": "update("
     },
     {
-     "at": "src/main.ts:627",
+     "at": "src/main.ts:639",
      "has": "building.update("
     }
    ],
@@ -14451,7 +14453,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:992",
+     "at": "src/scene/building.ts:1008",
      "has": "update("
     }
    ],
@@ -14541,7 +14543,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:586",
+     "at": "src/main.ts:598",
      "has": "const live"
     },
     {
@@ -14549,7 +14551,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:630",
+     "at": "src/main.ts:644",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14647,7 +14649,7 @@
    "text": "The default walking speed is 2 m/s.",
    "impl": [
     {
-     "at": "server/src/rules.rs:298",
+     "at": "server/src/rules.rs:299",
      "has": "walk_speed_mms:"
     }
    ],
@@ -14865,7 +14867,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:772",
+     "at": "src/panel/controller.ts:774",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14924,7 +14926,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:811",
+     "at": "src/panel/controller.ts:813",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14963,7 +14965,7 @@
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1238",
+     "at": "src/panel/controller.ts:1240",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -14986,7 +14988,7 @@
      "has": "pub fn title_of"
     },
     {
-     "at": "server/src/rules.rs:270",
+     "at": "server/src/rules.rs:271",
      "has": "title_chars:"
     }
    ],
@@ -15028,7 +15030,7 @@
    "text": "Connections (address and secret header per profile) default to http://127.0.0.1:7731 and are server settings.",
    "impl": [
     {
-     "at": "server/src/rules.rs:254",
+     "at": "server/src/rules.rs:255",
      "has": "default_base_url:"
     },
     {
@@ -15057,7 +15059,7 @@
    "text": "The listen address defaults to 127.0.0.1 and is a server setting.",
    "impl": [
     {
-     "at": "server/src/rules.rs:251",
+     "at": "server/src/rules.rs:252",
      "has": "listen_host:"
     },
     {
@@ -15106,7 +15108,7 @@
    "text": "Walk speed defaults to 2 m/s, bounded 0.5 to the fastest setting the per-frame root limit allows (4.8), set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:298",
+     "at": "server/src/rules.rs:299",
      "has": "walk_speed_mms:"
     },
     {
@@ -15118,11 +15120,11 @@
      "has": "pub fn body_settings"
     },
     {
-     "at": "server/src/rules.rs:300",
+     "at": "server/src/rules.rs:301",
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:1076",
+     "at": "server/src/rules.rs:1095",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     },
     {
@@ -15159,7 +15161,7 @@
    "text": "Item copies default to 4, bounded 1-4, set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:302",
+     "at": "server/src/rules.rs:303",
      "has": "copies:"
     },
     {
@@ -15182,7 +15184,7 @@
    "text": "Need fall times default to the 6.1 table, bounded 10 minutes to 7 days, set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:625",
+     "at": "server/src/rules.rs:632",
      "has": "pub const NEED_DECAY_MS"
     },
     {
@@ -15190,7 +15192,7 @@
      "has": "pub fn patch_life"
     },
     {
-     "at": "server/src/rules.rs:348",
+     "at": "server/src/rules.rs:349",
      "has": "decay_min_ms:"
     }
    ],
@@ -15209,7 +15211,7 @@
    "text": "The forced line defaults to 10, bounded 0-24, 0 turns it off.",
    "impl": [
     {
-     "at": "server/src/rules.rs:346",
+     "at": "server/src/rules.rs:347",
      "has": "forced_below:"
     },
     {
@@ -15244,7 +15246,7 @@
      "has": "pub fn valid_wake"
     },
     {
-     "at": "server/src/rules.rs:393",
+     "at": "server/src/rules.rs:394",
      "has": "wake_every:"
     }
    ],
@@ -15264,7 +15266,7 @@
    "text": "Quiet hours default to 22-09 with hours 0-23.",
    "impl": [
     {
-     "at": "server/src/rules.rs:395",
+     "at": "server/src/rules.rs:396",
      "has": "quiet_from:"
     },
     {
@@ -15286,7 +15288,7 @@
    "text": "Summary frequency defaults to 5 answers, bounded 1-50.",
    "impl": [
     {
-     "at": "server/src/rules.rs:381",
+     "at": "server/src/rules.rs:382",
      "has": "summary_every:"
     },
     {
@@ -15309,7 +15311,7 @@
    "text": "Context size defaults to 1,000,000 (owner decision), bounded 200,000-1,000,000.",
    "impl": [
     {
-     "at": "server/src/rules.rs:390",
+     "at": "server/src/rules.rs:391",
      "has": "context_tokens:"
     },
     {
@@ -15362,7 +15364,7 @@
    "text": "Pastimes default on with a 1-3 minute gap; can be off or any gap within 1-60 minutes.",
    "impl": [
     {
-     "at": "server/src/rules.rs:362",
+     "at": "server/src/rules.rs:363",
      "has": "leisure_gap_min_ms:"
     },
     {
@@ -15417,7 +15419,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:404",
+     "at": "src/panel/conversation.tsx:406",
      "has": "function Warning"
     }
    ],
@@ -15453,7 +15455,7 @@
    "text": "Without hooks needs, forced activities and engine pastimes keep working.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1789",
+     "at": "server/src/body/life.rs:1805",
      "has": "let below"
     }
    ],
@@ -15474,7 +15476,7 @@
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:473",
+     "at": "server/src/hooks.rs:476",
      "has": "async fn tool_start"
     }
    ],
@@ -15496,7 +15498,7 @@
      "has": "let wire"
     },
     {
-     "at": "server/src/wake.rs:523",
+     "at": "server/src/wake.rs:570",
      "has": "pub async fn wake_settings_call"
     }
    ],
@@ -15629,7 +15631,7 @@
      "has": "pub async fn note_until"
     },
     {
-     "at": "server/src/rules.rs:96",
+     "at": "server/src/rules.rs:97",
      "has": "note_ms:"
     },
     {
@@ -15661,7 +15663,7 @@
    "text": "A tool start from an unknown job creates the job from the event's data.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:588",
+     "at": "server/src/hooks.rs:591",
      "has": "pub fn ensure_job"
     }
    ],
@@ -15752,7 +15754,7 @@
      "has": "pub fn close_orphans"
     },
     {
-     "at": "server/src/rules.rs:257",
+     "at": "server/src/rules.rs:258",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -15798,7 +15800,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/rules.rs:311",
+     "at": "server/src/rules.rs:312",
      "has": "body_sweep_every_ms:"
     }
    ],
@@ -15970,7 +15972,7 @@
      "has": "pub fn held"
     },
     {
-     "at": "server/src/hooks.rs:561",
+     "at": "server/src/hooks.rs:564",
      "has": "self.metrics.held("
     }
    ],
@@ -16030,7 +16032,7 @@
    "text": "A metric for wake results.",
    "impl": [
     {
-     "at": "server/src/wake.rs:382",
+     "at": "server/src/wake.rs:383",
      "has": "self.metrics.wake("
     },
     {
@@ -16238,7 +16240,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:451",
+     "at": "src/panel/strings.ts:446",
      "has": "stepPersonMore:"
     }
    ],
@@ -16406,7 +16408,7 @@
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:13863",
+     "at": "layout/ev-yerlesimi.json:14273",
      "has": "\"actor_radius\": 0.3,"
     },
     {
@@ -16485,7 +16487,7 @@
    "text": "A message during sleep cuts it at once and the started sleep counts in full.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2171",
      "has": "pub(crate) fn life_job_came"
     }
    ],
@@ -16505,7 +16507,7 @@
    "text": "A message during a shower lets the shower finish, then the first tool starts, and the queue goes on.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2171",
      "has": "pub(crate) fn life_job_came"
     }
    ],
@@ -16524,11 +16526,11 @@
    "text": "'Eat, then research': the meal completes before the research tool starts.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1524",
+     "at": "server/src/body/life.rs:1540",
      "has": "let mut"
     },
     {
-     "at": "server/src/body/life.rs:1738",
+     "at": "server/src/body/life.rs:1754",
      "has": ".any(|a| a.by_job.as_deref() =="
     }
    ],
@@ -16546,7 +16548,7 @@
    "text": "'Go to sleep': the answer shows at once and the sleep starts when the job ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2239",
+     "at": "server/src/body/life.rs:2255",
      "has": "deferred ="
     }
    ],
@@ -16564,7 +16566,7 @@
    "text": "Thirst falling below 10 during an hour of sleep does not break it; the agent drinks on waking.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1788",
+     "at": "server/src/body/life.rs:1804",
      "has": "fn forced_need"
     }
    ],
@@ -16654,7 +16656,7 @@
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
-     "at": "server/src/rules.rs:266",
+     "at": "server/src/rules.rs:267",
      "has": "mcp_keep_alive_ms:"
     }
    ],
@@ -16695,11 +16697,11 @@
    "text": "A wake in quiet hours runs its tools and live, but its text is never shown to the person.",
    "impl": [
     {
-     "at": "server/src/wake.rs:352",
+     "at": "server/src/wake.rs:353",
      "has": "pub async fn run_wake"
     },
     {
-     "at": "server/src/wake.rs:347",
+     "at": "server/src/wake.rs:348",
      "has": "pub fn is_quiet_now"
     }
    ],
@@ -16716,7 +16718,7 @@
    "text": "Needs keep their closing values through 8 closed hours and through computer sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2491",
+     "at": "server/src/body/life.rs:2507",
      "has": "if lnow - last >"
     },
     {
@@ -16802,7 +16804,7 @@
    "text": "Wrong MCP header gets 401; one person's key can't open another's world; a revoked key can't; a new key for the same person moves to the same world after the first message.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:747",
+     "at": "server/src/hooks.rs:750",
      "has": "return Ok(failed(Code::McpUnauthorized,"
     },
     {
@@ -16890,7 +16892,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:962",
+     "at": "server/src/rules.rs:981",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -16909,15 +16911,15 @@
    "text": "A message or a wake during an engine pastime cuts it at once, both start without waiting, and no leftover is written.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2171",
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:2236",
+     "at": "server/src/body/life.rs:2252",
      "has": "if self.life.running.as_ref().is_some_an"
     },
     {
-     "at": "server/src/body/life.rs:2545",
+     "at": "server/src/body/life.rs:2561",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -16943,7 +16945,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:13865",
+     "at": "layout/ev-yerlesimi.json:14275",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],
@@ -17004,7 +17006,7 @@
      "has": "{"
     },
     {
-     "at": "src/anim/ekb.ts:225",
+     "at": "src/anim/ekb.ts:233",
      "has": "export const EK_B"
     },
     {
@@ -17058,11 +17060,11 @@
    "text": "A message during reading: the book disappears, the character stands, and walks to its first tool within 1 second.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:834",
+     "at": "server/src/body/life.rs:839",
      "has": "self.scaled("
     },
     {
-     "at": "server/src/body/life.rs:2155",
+     "at": "server/src/body/life.rs:2171",
      "has": "pub(crate) fn life_job_came"
     },
     {
@@ -17283,7 +17285,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:911",
+     "at": "server/src/rules.rs:930",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17301,7 +17303,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:444",
+     "at": "server/src/text.rs:445",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -17323,7 +17325,7 @@
    "text": "The world closes 30 s after the last screen goes away.",
    "impl": [
     {
-     "at": "server/src/rules.rs:261",
+     "at": "server/src/rules.rs:262",
      "has": "screen_grace_ms:"
     },
     {
@@ -17345,11 +17347,11 @@
    "text": "A clock gap over 60 s counts as computer sleep (closed time).",
    "impl": [
     {
-     "at": "server/src/rules.rs:366",
+     "at": "server/src/rules.rs:367",
      "has": "clock_gap_ms:"
     },
     {
-     "at": "server/src/body/life.rs:2491",
+     "at": "server/src/body/life.rs:2507",
      "has": "if lnow - last >"
     }
    ],
@@ -17369,7 +17371,7 @@
    "text": "After stop, the server waits 5 s for BlackShard's job end before closing the job itself.",
    "impl": [
     {
-     "at": "server/src/rules.rs:315",
+     "at": "server/src/rules.rs:316",
      "has": "stop_wait_ms:"
     },
     {
@@ -17391,15 +17393,15 @@
    "text": "After 3 wake errors in a row the wake interval stretches to 30 minutes.",
    "impl": [
     {
-     "at": "server/src/rules.rs:400",
+     "at": "server/src/rules.rs:401",
      "has": "wake_errors:"
     },
     {
-     "at": "server/src/rules.rs:401",
+     "at": "server/src/rules.rs:402",
      "has": "wake_backoff_ms:"
     },
     {
-     "at": "server/src/wake.rs:68",
+     "at": "server/src/wake.rs:69",
      "has": "pub fn gap_ms"
     }
    ],
@@ -17417,7 +17419,7 @@
    "text": "The persona share is estimated as 60,000 tokens until the first measurement.",
    "impl": [
     {
-     "at": "server/src/rules.rs:389",
+     "at": "server/src/rules.rs:390",
      "has": "persona_tokens:"
     },
     {
@@ -17438,11 +17440,11 @@
    "text": "One tool animation turn lasts 2 to 4 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:309",
+     "at": "server/src/rules.rs:310",
      "has": "tool_turn_min_ms:"
     },
     {
-     "at": "server/src/rules.rs:310",
+     "at": "server/src/rules.rs:311",
      "has": "tool_turn_max_ms:"
     },
     {
@@ -17470,7 +17472,7 @@
      "has": "if (st.move === \"cryo_in\") {"
     },
     {
-     "at": "server/src/body/life.rs:1573",
+     "at": "server/src/body/life.rs:1589",
      "has": "self.play("
     }
    ],
@@ -17503,7 +17505,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:638",
+     "at": "src/main.ts:652",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17582,11 +17584,11 @@
    "text": "The same job's next tool waits for the activity it asked for, except sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1738",
+     "at": "server/src/body/life.rs:1754",
      "has": ".any(|a| a.by_job.as_deref() =="
     },
     {
-     "at": "server/src/body/life.rs:2239",
+     "at": "server/src/body/life.rs:2255",
      "has": "deferred ="
     }
    ],
@@ -17605,11 +17607,11 @@
    "text": "Sleep starts when the job that asked for it ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2239",
+     "at": "server/src/body/life.rs:2255",
      "has": "deferred ="
     },
     {
-     "at": "server/src/body/life.rs:2506",
+     "at": "server/src/body/life.rs:2522",
      "has": "if act.after == After::JobEnds &&"
     }
    ],
@@ -17626,7 +17628,7 @@
    "text": "A forced activity never interrupts a running activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1788",
+     "at": "server/src/body/life.rs:1804",
      "has": "fn forced_need"
     }
    ],
@@ -17644,7 +17646,7 @@
    "text": "A wake turn is skipped while any (non-engine) activity runs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2545",
+     "at": "server/src/body/life.rs:2561",
      "has": "pub(crate) fn life_busy"
     },
     {
@@ -17652,7 +17654,7 @@
      "has": "pub fn life_wake_allowed"
     },
     {
-     "at": "server/src/wake.rs:166",
+     "at": "server/src/wake.rs:167",
      "has": "pub fn wake_blocker"
     }
    ],
@@ -17670,15 +17672,15 @@
    "text": "Pastime durations follow 7.3 and engine pastimes are 1-3 minutes apart.",
    "impl": [
     {
-     "at": "server/src/rules.rs:645",
+     "at": "server/src/rules.rs:652",
      "has": "pub const LEISURE_MS"
     },
     {
-     "at": "server/src/rules.rs:362",
+     "at": "server/src/rules.rs:363",
      "has": "leisure_gap_min_ms:"
     },
     {
-     "at": "server/src/rules.rs:363",
+     "at": "server/src/rules.rs:364",
      "has": "leisure_gap_max_ms:"
     }
    ],
@@ -17699,7 +17701,7 @@
    "text": "Only the last engine pastime is mentioned in the job note.",
    "impl": [
     {
-     "at": "server/src/life.rs:1196",
+     "at": "server/src/life.rs:1209",
      "has": "pub fn note_lines"
     }
    ],
@@ -17717,7 +17719,7 @@
    "text": "Leftover (unfinished) activities are told only once.",
    "impl": [
     {
-     "at": "server/src/life.rs:1196",
+     "at": "server/src/life.rs:1209",
      "has": "pub fn note_lines"
     }
    ],
@@ -17734,11 +17736,11 @@
    "text": "Life state is written every 5 seconds and on every change.",
    "impl": [
     {
-     "at": "server/src/rules.rs:367",
+     "at": "server/src/rules.rs:368",
      "has": "life_write_ms:"
     },
     {
-     "at": "server/src/body/life.rs:2512",
+     "at": "server/src/body/life.rs:2528",
      "has": "if lnow - self.life.last_write >="
     }
    ],
@@ -17756,7 +17758,7 @@
    "text": "Unavailable BlackShard API calls are retried after 2, 5 and 15 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:319",
+     "at": "server/src/rules.rs:320",
      "has": "unavailable_retry_ms:"
     },
     {
@@ -17865,7 +17867,7 @@
    "text": "List rows show 300 characters; the whole record comes by id.",
    "impl": [
     {
-     "at": "server/src/rules.rs:372",
+     "at": "server/src/rules.rs:373",
      "has": "preview_chars:"
     },
     {
@@ -17894,7 +17896,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:621",
+     "at": "src/main.ts:633",
      "has": "if (live && world) {"
     }
    ],
@@ -17918,11 +17920,11 @@
    "text": "An app_chat job ranks after world chat and before triggers.",
    "impl": [
     {
-     "at": "server/src/rules.rs:278",
+     "at": "server/src/rules.rs:279",
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:998",
+     "at": "server/src/rules.rs:1017",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -17987,11 +17989,11 @@
    "text": "Failed key attempts are limited to 5 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:264",
+     "at": "server/src/rules.rs:265",
      "has": "login_failures:"
     },
     {
-     "at": "server/src/rules.rs:265",
+     "at": "server/src/rules.rs:266",
      "has": "login_window_ms:"
     },
     {
@@ -18037,11 +18039,11 @@
    "text": "BlackShard is polled every 10 s and counted down after 30 s of silence.",
    "impl": [
     {
-     "at": "server/src/rules.rs:256",
+     "at": "server/src/rules.rs:257",
      "has": "liveness_every_ms:"
     },
     {
-     "at": "server/src/rules.rs:257",
+     "at": "server/src/rules.rs:258",
      "has": "liveness_dead_ms:"
     },
     {
@@ -18067,7 +18069,7 @@
    "text": "Attached files may total at most 45 MB.",
    "impl": [
     {
-     "at": "server/src/rules.rs:329",
+     "at": "server/src/rules.rs:330",
      "has": "attachments_total_bytes:"
     },
     {
@@ -18091,7 +18093,7 @@
    "text": "Needs start at 100.",
    "impl": [
     {
-     "at": "server/src/rules.rs:345",
+     "at": "server/src/rules.rs:346",
      "has": "need_full:"
     },
     {
@@ -18170,7 +18172,7 @@
    "text": "0.1 m path grid, doors never make the walk wait, cut walls 0.35 m, see-through boards, translucent occluding items.",
    "impl": [
     {
-     "at": "server/src/rules.rs:289",
+     "at": "server/src/rules.rs:290",
      "has": "grid_mm:"
     },
     {
@@ -18206,7 +18208,7 @@
    "text": "Corridor pastime durations follow 7.3.",
    "impl": [
     {
-     "at": "server/src/rules.rs:645",
+     "at": "server/src/rules.rs:652",
      "has": "pub const LEISURE_MS"
     }
    ],
@@ -18233,7 +18235,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "src/anim/ekb.ts:225",
+     "at": "src/anim/ekb.ts:233",
      "has": "export const EK_B"
     }
    ],
@@ -18255,7 +18257,7 @@
    "text": "Moves have enter, loop and exit parts, and a cut exit (standing up) takes at most 1 second.",
    "impl": [
     {
-     "at": "server/src/rules.rs:305",
+     "at": "server/src/rules.rs:306",
      "has": "exit_cut_ms:"
     },
     {
@@ -18358,7 +18360,7 @@
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/rules.rs:862",
+     "at": "server/src/rules.rs:881",
      "has": "pub const COOKIE"
     },
     {
@@ -18475,19 +18477,19 @@
    "text": "Lists page 20 by default, at most 100.",
    "impl": [
     {
-     "at": "server/src/rules.rs:326",
+     "at": "server/src/rules.rs:327",
      "has": "page_default:"
     },
     {
-     "at": "server/src/rules.rs:327",
+     "at": "server/src/rules.rs:328",
      "has": "page_max:"
     },
     {
-     "at": "server/src/rules.rs:370",
+     "at": "server/src/rules.rs:371",
      "has": "list_limit:"
     },
     {
-     "at": "server/src/rules.rs:371",
+     "at": "server/src/rules.rs:372",
      "has": "list_limit_max:"
     }
    ],
@@ -18632,7 +18634,7 @@
      "has": "pub const GENERAL"
     },
     {
-     "at": "server/src/body/life.rs:613",
+     "at": "server/src/body/life.rs:618",
      "has": "self.play("
     },
     {
@@ -18963,19 +18965,19 @@
      "has": "id: \"sit_brief.window_seat\","
     },
     {
-     "at": "server/src/rules.rs:568",
+     "at": "server/src/rules.rs:575",
      "has": "pub const BEAT_WEIGHTS: [(&str, u32); 9] = ["
     },
     {
-     "at": "server/src/body/life.rs:922",
+     "at": "server/src/body/life.rs:927",
      "has": "let mut rng = life::Seeded::slot(self.rules.life_seed, self.life.world, self.beat_slot(now));"
     },
     {
-     "at": "server/src/body/life.rs:854",
+     "at": "server/src/body/life.rs:859",
      "has": "fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Result<Plan, Miss> {"
     },
     {
-     "at": "server/src/body/life.rs:604",
+     "at": "server/src/body/life.rs:609",
      "has": "fn beat_cut(&mut self, now: i64, out: &mut Out) {"
     },
     {
@@ -18983,43 +18985,43 @@
      "has": "item: p.copy.map(|c| self.copies[c].id).or(p.item).or(p.seat).map(str::to_string),"
     },
     {
-     "at": "server/src/rules.rs:604",
+     "at": "server/src/rules.rs:611",
      "has": "pub const BEAT_REST_MS: [(&str, u64); 9] = ["
     },
     {
-     "at": "server/src/rules.rs:440",
+     "at": "server/src/rules.rs:441",
      "has": "idle_static_max_ms: 22_000,"
     },
     {
-     "at": "server/src/rules.rs:447",
+     "at": "server/src/rules.rs:448",
      "has": "face_spread_deg: 40,"
     },
     {
-     "at": "server/src/body/life.rs:926",
+     "at": "server/src/body/life.rs:931",
      "has": ".filter(|(k, _)| Some(*k) != last && self.rested(k, now))"
     },
     {
-     "at": "server/src/body/life.rs:632",
+     "at": "server/src/body/life.rs:637",
      "has": "fn may_visit(&self, spot: Point, item: Option<&Item>, now: i64) -> bool {"
     },
     {
-     "at": "server/src/body/life.rs:303",
+     "at": "server/src/body/life.rs:308",
      "has": "pub(crate) fn faces_room(p: Point, h: f64, rules: &Rules) -> bool {"
     },
     {
-     "at": "server/src/body/life.rs:666",
+     "at": "server/src/body/life.rs:671",
      "has": "fn face_path(&mut self, here: Point, to: Point, reach: f64, window: bool) -> Option<(Vec<Point>, Point)> {"
     },
     {
-     "at": "server/src/body/life.rs:689",
+     "at": "server/src/body/life.rs:694",
      "has": "fn step_out(&mut self, here: Point) -> Option<Vec<Point>> {"
     },
     {
-     "at": "server/src/body/life.rs:2063",
+     "at": "server/src/body/life.rs:2079",
      "has": "let mut avoid = self.life.recent.clone();"
     },
     {
-     "at": "server/src/body/life.rs:226",
+     "at": "server/src/body/life.rs:231",
      "has": "const IDLE_WALK_M: f64 = 25.0;"
     }
    ],
@@ -19670,11 +19672,11 @@
    "text": "Washing machine: crouches, watches the spinning laundry, head circles along.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:142",
+     "at": "src/anim/ekb.ts:149",
      "has": "[\"laundry\", \"washing_machine\"]"
     },
     {
-     "at": "assets/animations.json:137",
+     "at": "assets/animations.json:144",
      "has": "\"id\": \"laundry\""
     },
     {
@@ -20029,11 +20031,11 @@
    "text": "Planter: waters end to end with a watering can, straightens a leaf.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:73",
+     "at": "src/anim/ekb.ts:80",
      "has": "[\"planter\", \"planter\"],"
     },
     {
-     "at": "assets/animations.json:71",
+     "at": "assets/animations.json:78",
      "has": "\"id\": \"planter\""
     },
     {
@@ -20171,15 +20173,15 @@
    "text": "Gym: the agent picks the exercise; if it does not pick one, or the exercise is forced, a random one is used.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:2011",
+     "at": "server/src/body/life.rs:2027",
      "has": "fn random_variant"
     },
     {
-     "at": "server/src/body/life.rs:1811",
+     "at": "server/src/body/life.rs:1827",
      "has": "let variant"
     },
     {
-     "at": "server/src/body/life.rs:1524",
+     "at": "server/src/body/life.rs:1540",
      "has": "let mut"
     },
     {
@@ -20505,11 +20507,11 @@
    "text": "ListIndexTool: walks along the cabinet, the shelf it looks at lights up.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:157",
+     "at": "src/anim/ekb.ts:164",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:149",
+     "at": "assets/animations.json:156",
      "has": "\"id\": \"ListIndexTool\""
     },
     {
@@ -20538,11 +20540,11 @@
    "text": "IndexMappingTool: shelf compartments separate in the air, each label lights.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:157",
+     "at": "src/anim/ekb.ts:164",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:150",
+     "at": "assets/animations.json:157",
      "has": "\"id\": \"IndexMappingTool\""
     },
     {
@@ -20571,11 +20573,11 @@
    "text": "SearchIndexTool: reaches out, the right orb floats from the shelf into the palm.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:157",
+     "at": "src/anim/ekb.ts:164",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:151",
+     "at": "assets/animations.json:158",
      "has": "\"id\": \"SearchIndexTool\""
     },
     {
@@ -20604,11 +20606,11 @@
    "text": "MsearchTool: raises both arms, several orbs rise from different shelves.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:157",
+     "at": "src/anim/ekb.ts:164",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:152",
+     "at": "assets/animations.json:159",
      "has": "\"id\": \"MsearchTool\""
     },
     {
@@ -20637,11 +20639,11 @@
    "text": "CountTool: touches orbs one by one, the counter on top of the cabinet goes up.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:157",
+     "at": "src/anim/ekb.ts:164",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:153",
+     "at": "assets/animations.json:160",
      "has": "\"id\": \"CountTool\""
     },
     {
@@ -20670,11 +20672,11 @@
    "text": "life_save: brings hands together, light gathers between them into an orb.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:158",
+     "at": "src/anim/ekb.ts:165",
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:154",
+     "at": "assets/animations.json:161",
      "has": "\"id\": \"life_save\""
     },
     {
@@ -20703,11 +20705,11 @@
    "text": "life_update: warms and kneads the orb, its colour changes.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:158",
+     "at": "src/anim/ekb.ts:165",
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:155",
+     "at": "assets/animations.json:162",
      "has": "\"id\": \"life_update\""
     },
     {
@@ -20736,11 +20738,11 @@
    "text": "life_forget: drops the orb in the basin, it turns to light liquid and fades.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:158",
+     "at": "src/anim/ekb.ts:165",
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:156",
+     "at": "assets/animations.json:163",
      "has": "\"id\": \"life_forget\""
     },
     {
@@ -20769,11 +20771,11 @@
    "text": "find_people: sweeps the hand, faces spin fast and stop on the right person.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:159",
+     "at": "src/anim/ekb.ts:166",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:157",
+     "at": "assets/animations.json:164",
      "has": "\"id\": \"find_people\""
     },
     {
@@ -20802,11 +20804,11 @@
    "text": "read_person: the person opens full size, memory frames orbit, the agent walks among them.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:159",
+     "at": "src/anim/ekb.ts:166",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:158",
+     "at": "assets/animations.json:165",
      "has": "\"id\": \"read_person\""
     },
     {
@@ -20835,11 +20837,11 @@
    "text": "speaker_set: palm on the pedestal, the silhouette fills with colour.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:159",
+     "at": "src/anim/ekb.ts:166",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:159",
+     "at": "assets/animations.json:166",
      "has": "\"id\": \"speaker_set\""
     },
     {
@@ -20868,11 +20870,11 @@
    "text": "person_update: places a glowing info piece on the hologram, it sinks in.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:159",
+     "at": "src/anim/ekb.ts:166",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:160",
+     "at": "assets/animations.json:167",
      "has": "\"id\": \"person_update\""
     },
     {
@@ -20901,11 +20903,11 @@
    "text": "see_own_face: face to the glass, a scan line passes, the face appears on the side screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:160",
+     "at": "src/anim/ekb.ts:167",
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:161",
+     "at": "assets/animations.json:168",
      "has": "\"id\": \"see_own_face\""
     },
     {
@@ -20934,11 +20936,11 @@
    "text": "see_own_body: stands with arms slightly open, a light ring scans head to toe.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:160",
+     "at": "src/anim/ekb.ts:167",
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:162",
+     "at": "assets/animations.json:169",
      "has": "\"id\": \"see_own_body\""
     },
     {
@@ -20967,11 +20969,11 @@
    "text": "search_photos: moves a magnifier over photos and stops on the right one.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:161",
+     "at": "src/anim/ekb.ts:168",
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:163",
+     "at": "assets/animations.json:170",
      "has": "\"id\": \"search_photos\""
     },
     {
@@ -20999,11 +21001,11 @@
    "text": "list_photos: lays a long film strip on the table, frames light in turn.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:161",
+     "at": "src/anim/ekb.ts:168",
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:164",
+     "at": "assets/animations.json:171",
      "has": "\"id\": \"list_photos\""
     },
     {
@@ -21032,11 +21034,11 @@
    "text": "view_photos: lifts the photo with both hands and holds it to the table light.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:161",
+     "at": "src/anim/ekb.ts:168",
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:165",
+     "at": "assets/animations.json:172",
      "has": "\"id\": \"view_photos\""
     },
     {
@@ -21064,11 +21066,11 @@
    "text": "image_search: lifts stacked images to look under them.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:162",
+     "at": "src/anim/ekb.ts:169",
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:166",
+     "at": "assets/animations.json:173",
      "has": "\"id\": \"image_search\""
     },
     {
@@ -21096,11 +21098,11 @@
    "text": "image_list: sweeps the hand, scattered images slide into neat order.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:162",
+     "at": "src/anim/ekb.ts:169",
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:167",
+     "at": "assets/animations.json:174",
      "has": "\"id\": \"image_list\""
     },
     {
@@ -21129,11 +21131,11 @@
    "text": "image_view: pulls an image off, brings it close, puts it back.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:162",
+     "at": "src/anim/ekb.ts:169",
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:168",
+     "at": "assets/animations.json:175",
      "has": "\"id\": \"image_view\""
     },
     {
@@ -21161,11 +21163,11 @@
    "text": "received_search: turns the dial, capsules pass through the tube, the right one stops.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:163",
+     "at": "src/anim/ekb.ts:170",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:169",
+     "at": "assets/animations.json:176",
      "has": "\"id\": \"received_search\""
     },
     {
@@ -21194,11 +21196,11 @@
    "text": "received_list: places capsules in slots from newest to oldest.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:163",
+     "at": "src/anim/ekb.ts:170",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:170",
+     "at": "assets/animations.json:177",
      "has": "\"id\": \"received_list\""
     },
     {
@@ -21227,11 +21229,11 @@
    "text": "received_read: twists the capsule cap open, takes out the content and inspects it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:163",
+     "at": "src/anim/ekb.ts:170",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:171",
+     "at": "assets/animations.json:178",
      "has": "\"id\": \"received_read\""
     },
     {
@@ -21259,11 +21261,11 @@
    "text": "file_send: the user's file comes down the tube in a capsule and the agent takes it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:163",
+     "at": "src/anim/ekb.ts:170",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:172",
+     "at": "assets/animations.json:179",
      "has": "\"id\": \"file_send\""
     },
     {
@@ -21320,11 +21322,11 @@
    "text": "doc_outline: pulls the lens back, the whole strip fits the screen, section heads light.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:164",
+     "at": "src/anim/ekb.ts:171",
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:173",
+     "at": "assets/animations.json:180",
      "has": "\"id\": \"doc_outline\""
     },
     {
@@ -21353,11 +21355,11 @@
    "text": "doc_search: cranks fast, the image blurs past, stops at the target.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:164",
+     "at": "src/anim/ekb.ts:171",
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:174",
+     "at": "assets/animations.json:181",
      "has": "\"id\": \"doc_search\""
     },
     {
@@ -21386,11 +21388,11 @@
    "text": "doc_read: follows the line on screen with a finger, advances the strip with the other hand.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:164",
+     "at": "src/anim/ekb.ts:171",
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:175",
+     "at": "assets/animations.json:182",
      "has": "\"id\": \"doc_read\""
     },
     {
@@ -21418,11 +21420,11 @@
    "text": "listen_audio: puts on headphones, closes the eyes, nods gently.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:165",
+     "at": "src/anim/ekb.ts:172",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:176",
+     "at": "assets/animations.json:183",
      "has": "\"id\": \"listen_audio\""
     },
     {
@@ -21450,11 +21452,11 @@
    "text": "describe_video: presses the button rhythmically, leans to the screen at each frame.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:165",
+     "at": "src/anim/ekb.ts:172",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:177",
+     "at": "assets/animations.json:184",
      "has": "\"id\": \"describe_video\""
     },
     {
@@ -21482,11 +21484,11 @@
    "text": "describe_audio: the waveform splits into coloured strips, the agent touches each in turn.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:165",
+     "at": "src/anim/ekb.ts:172",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:178",
+     "at": "assets/animations.json:185",
      "has": "\"id\": \"describe_audio\""
     },
     {
@@ -21515,11 +21517,11 @@
    "text": "search_video: spins the jog wheel fast, footage flows, stops on the right frame.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:165",
+     "at": "src/anim/ekb.ts:172",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:179",
+     "at": "assets/animations.json:186",
      "has": "\"id\": \"search_video\""
     },
     {
@@ -21548,11 +21550,11 @@
    "text": "search_audio: scrubs with one headphone ear on, raises the hand to stop on hearing it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:165",
+     "at": "src/anim/ekb.ts:172",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:180",
+     "at": "assets/animations.json:187",
      "has": "\"id\": \"search_audio\""
     },
     {
@@ -21580,11 +21582,11 @@
    "text": "dna_overview: turns the helix one round with both hands, it lights bottom to top.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:166",
+     "at": "src/anim/ekb.ts:173",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:181",
+     "at": "assets/animations.json:188",
      "has": "\"id\": \"dna_overview\""
     },
     {
@@ -21613,11 +21615,11 @@
    "text": "dna_traits: touches a rung, an icon like an eye or ruler appears.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:166",
+     "at": "src/anim/ekb.ts:173",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:182",
+     "at": "assets/animations.json:189",
      "has": "\"id\": \"dna_traits\""
     },
     {
@@ -21646,11 +21648,11 @@
    "text": "dna_health_risks: some rungs blink yellow, the agent leans to each.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:166",
+     "at": "src/anim/ekb.ts:173",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:183",
+     "at": "assets/animations.json:190",
      "has": "\"id\": \"dna_health_risks\""
     },
     {
@@ -21679,11 +21681,11 @@
    "text": "dna_clinvar: clips a small pin onto each red-lit rung.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:166",
+     "at": "src/anim/ekb.ts:173",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:184",
+     "at": "assets/animations.json:191",
      "has": "\"id\": \"dna_clinvar\""
     },
     {
@@ -21712,11 +21714,11 @@
    "text": "dna_drug_response: drips with a pipette, colour spreads or nothing happens.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:166",
+     "at": "src/anim/ekb.ts:173",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:185",
+     "at": "assets/animations.json:192",
      "has": "\"id\": \"dna_drug_response\""
     },
     {
@@ -21745,11 +21747,11 @@
    "text": "dna_lookup: enters the position on the base panel, the helix slides and stops on that rung.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:166",
+     "at": "src/anim/ekb.ts:173",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:186",
+     "at": "assets/animations.json:193",
      "has": "\"id\": \"dna_lookup\""
     },
     {
@@ -21778,11 +21780,11 @@
    "text": "draw: leans over and draws with a pencil, steps back to look now and then.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:167",
+     "at": "src/anim/ekb.ts:174",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:187",
+     "at": "assets/animations.json:194",
      "has": "\"id\": \"draw\""
     },
     {
@@ -21810,11 +21812,11 @@
    "text": "drawing_search: opens the wide drawer and lifts drawing corners to look.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:167",
+     "at": "src/anim/ekb.ts:174",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:188",
+     "at": "assets/animations.json:195",
      "has": "\"id\": \"drawing_search\""
     },
     {
@@ -21842,11 +21844,11 @@
    "text": "drawing_list: spreads drawings on the table one by one as overlapping squares.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:167",
+     "at": "src/anim/ekb.ts:174",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:189",
+     "at": "assets/animations.json:196",
      "has": "\"id\": \"drawing_list\""
     },
     {
@@ -21875,11 +21877,11 @@
    "text": "drawing_view: pins the drawing, pulls the lamp over, the prompt appears at the edge.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:167",
+     "at": "src/anim/ekb.ts:174",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:190",
+     "at": "assets/animations.json:197",
      "has": "\"id\": \"drawing_view\""
     },
     {
@@ -21908,11 +21910,11 @@
    "text": "compose: plays keys with both hands, leans to the mic and sings, lights pulse in rhythm.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:168",
+     "at": "src/anim/ekb.ts:175",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:191",
+     "at": "assets/animations.json:198",
      "has": "\"id\": \"compose\""
     },
     {
@@ -21941,11 +21943,11 @@
    "text": "song_search: turns the big knob, melodies flick by, stops on the right one.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:168",
+     "at": "src/anim/ekb.ts:175",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:192",
+     "at": "assets/animations.json:199",
      "has": "\"id\": \"song_search\""
     },
     {
@@ -21974,11 +21976,11 @@
    "text": "song_list: record keys light newest to oldest, the agent follows with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:168",
+     "at": "src/anim/ekb.ts:175",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:193",
+     "at": "assets/animations.json:200",
      "has": "\"id\": \"song_list\""
     },
     {
@@ -22007,11 +22009,11 @@
    "text": "song_open: opens the recording, taps the foot to the tempo light, lyrics scroll on screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:168",
+     "at": "src/anim/ekb.ts:175",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:194",
+     "at": "assets/animations.json:201",
      "has": "\"id\": \"song_open\""
     },
     {
@@ -22052,7 +22054,7 @@
      "has": "pub fn learn_artifacts"
     },
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     }
    ],
@@ -22069,7 +22071,7 @@
    "text": "artifact_create at the typewriter: pauses looking up, then suddenly types fast.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
@@ -22102,11 +22104,11 @@
    "text": "artifact_create at the whiteboard: draws boxes and arrows, fills them with short text.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:195",
+     "at": "assets/animations.json:202",
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
@@ -22134,11 +22136,11 @@
    "text": "artifact_view at the typewriter: takes the page out and reviews it standing, held to the lamp.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:196",
+     "at": "assets/animations.json:203",
      "has": "\"id\": \"artifact_view.typewriter\""
     },
     {
@@ -22165,11 +22167,11 @@
    "text": "artifact_view at the whiteboard: points at the items in turn with a capped marker.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:197",
+     "at": "assets/animations.json:204",
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
@@ -22196,11 +22198,11 @@
    "text": "artifact_str_replace at the typewriter: hits backspace repeatedly, letters vanish, types the new text.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:198",
+     "at": "assets/animations.json:205",
      "has": "\"id\": \"artifact_str_replace.typewriter\""
     },
     {
@@ -22228,11 +22230,11 @@
    "text": "artifact_str_replace at the whiteboard: strikes the old text in red, it fades, new text is written beside.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:199",
+     "at": "assets/animations.json:206",
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
@@ -22260,11 +22262,11 @@
    "text": "artifact_insert at the typewriter: types a new page and slips it into the right place in the stack.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:200",
+     "at": "assets/animations.json:207",
      "has": "\"id\": \"artifact_insert.typewriter\""
     },
     {
@@ -22291,11 +22293,11 @@
    "text": "artifact_insert at the whiteboard: writes the new item on a card and sticks it in with a magnet.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:201",
+     "at": "assets/animations.json:208",
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
@@ -22322,11 +22324,11 @@
    "text": "artifact_list at the typewriter: thumbs through the page stack and pulls one.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:202",
+     "at": "assets/animations.json:209",
      "has": "\"id\": \"artifact_list.typewriter\""
     },
     {
@@ -22353,11 +22355,11 @@
    "text": "artifact_list at the whiteboard: rotates the board, an older writing shows on each turn.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:203",
+     "at": "assets/animations.json:210",
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
@@ -22385,11 +22387,11 @@
    "text": "artifact_export at the typewriter: feeds the page into the side slot, a disk comes out the other end.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:204",
+     "at": "assets/animations.json:211",
      "has": "\"id\": \"artifact_export.typewriter\""
     },
     {
@@ -22417,11 +22419,11 @@
    "text": "artifact_export at the whiteboard: steps back and photographs the board, flash fires, a card comes out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:169",
+     "at": "src/anim/ekb.ts:176",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:205",
+     "at": "assets/animations.json:212",
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
@@ -22449,11 +22451,11 @@
    "text": "ask_user: types and sends the question, a question mark lights above, waits until the answer.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:173",
+     "at": "src/anim/ekb.ts:180",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:206",
+     "at": "assets/animations.json:213",
      "has": "\"id\": \"ask_user\""
     },
     {
@@ -22473,7 +22475,7 @@
      "has": "pub fn body_asking"
     },
     {
-     "at": "src/ui/chat/question-bar.tsx:51",
+     "at": "src/ui/chat/question-bar.tsx:73",
      "has": "export function QuestionBar"
     },
     {
@@ -22514,11 +22516,11 @@
    "text": "stay_silent: looks at the message, pauses, puts the phone back in the pocket.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:173",
+     "at": "src/anim/ekb.ts:180",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:207",
+     "at": "assets/animations.json:214",
      "has": "\"id\": \"stay_silent\""
     },
     {
@@ -22545,11 +22547,11 @@
    "text": "reach_out: stops suddenly, a light comes on above the head, takes out the phone and types fast.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:173",
+     "at": "src/anim/ekb.ts:180",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:208",
+     "at": "assets/animations.json:215",
      "has": "\"id\": \"reach_out\""
     },
     {
@@ -22577,11 +22579,11 @@
    "text": "reach_out_list: old message bubbles stack above the phone.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:173",
+     "at": "src/anim/ekb.ts:180",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:209",
+     "at": "assets/animations.json:216",
      "has": "\"id\": \"reach_out_list\""
     },
     {
@@ -22609,11 +22611,11 @@
    "text": "proactive_update: a round clock opens on screen, sets the time range with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:173",
+     "at": "src/anim/ekb.ts:180",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:210",
+     "at": "assets/animations.json:217",
      "has": "\"id\": \"proactive_update\""
     },
     {
@@ -22641,11 +22643,11 @@
    "text": "task_create: writes a note in the palm, tears it off the pad and sticks it in the first column.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:174",
+     "at": "src/anim/ekb.ts:181",
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:211",
+     "at": "assets/animations.json:218",
      "has": "\"id\": \"task_create\""
     },
     {
@@ -22678,11 +22680,11 @@
    "text": "task_update: drags the note across the board, it changes colour in the new column.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:174",
+     "at": "src/anim/ekb.ts:181",
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:212",
+     "at": "assets/animations.json:219",
      "has": "\"id\": \"task_update\""
     },
     {
@@ -22715,11 +22717,11 @@
    "text": "task_list: runs a finger over the notes, each touched note glows.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:174",
+     "at": "src/anim/ekb.ts:181",
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:213",
+     "at": "assets/animations.json:220",
      "has": "\"id\": \"task_list\""
     },
     {
@@ -22752,11 +22754,11 @@
    "text": "trigger_create: seats a new switch in an empty slot, twists to lock, its light comes on.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:175",
+     "at": "src/anim/ekb.ts:182",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:214",
+     "at": "assets/animations.json:221",
      "has": "\"id\": \"trigger_create\""
     },
     {
@@ -22789,11 +22791,11 @@
    "text": "trigger_update: moves a cable from one socket to another, its light changes colour.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:175",
+     "at": "src/anim/ekb.ts:182",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:215",
+     "at": "assets/animations.json:222",
      "has": "\"id\": \"trigger_update\""
     },
     {
@@ -22826,11 +22828,11 @@
    "text": "trigger_list: presses the main button, remaining time appears above each switch.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:175",
+     "at": "src/anim/ekb.ts:182",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:216",
+     "at": "assets/animations.json:223",
      "has": "\"id\": \"trigger_list\""
     },
     {
@@ -22863,11 +22865,11 @@
    "text": "trigger_history: past runs scroll as green and red peaks on the small screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:175",
+     "at": "src/anim/ekb.ts:182",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:217",
+     "at": "assets/animations.json:224",
      "has": "\"id\": \"trigger_history\""
     },
     {
@@ -22900,11 +22902,11 @@
    "text": "trigger_delete: pulls the lever down, the light goes out, removes the switch.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:175",
+     "at": "src/anim/ekb.ts:182",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:218",
+     "at": "assets/animations.json:225",
      "has": "\"id\": \"trigger_delete\""
     },
     {
@@ -22937,11 +22939,11 @@
    "text": "agent_run: at the station raises the lever, robot eyes light, holder arms open, robots leave the bays through the wide door.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:176",
+     "at": "src/anim/ekb.ts:183",
      "has": "[\"agent_run\", \"robot_station\"],"
     },
     {
-     "at": "assets/animations.json:219",
+     "at": "assets/animations.json:226",
      "has": "\"id\": \"agent_run\""
     },
     {
@@ -22975,11 +22977,11 @@
    "text": "Robot dock exit: eyes light, holder arms open, steps forward and sets off.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:213",
+     "at": "src/anim/ekb.ts:220",
      "has": "[\"robot_dock_out\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:254",
+     "at": "assets/animations.json:261",
      "has": "\"id\": \"robot_dock_out\""
     },
     {
@@ -23008,11 +23010,11 @@
    "text": "Robot lift exit: empty platform goes down, blue light from below, rises with a new robot; eyes light, it shakes off and steps out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:214",
+     "at": "src/anim/ekb.ts:221",
      "has": "[\"robot_lift_up\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:255",
+     "at": "assets/animations.json:262",
      "has": "\"id\": \"robot_lift_up\""
     },
     {
@@ -23041,11 +23043,11 @@
    "text": "Robot dock return: turns its back and settles, arms close, charge light on, eyes off.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:215",
+     "at": "src/anim/ekb.ts:222",
      "has": "[\"robot_dock_in\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:256",
+     "at": "assets/animations.json:263",
      "has": "\"id\": \"robot_dock_in\""
     },
     {
@@ -23074,11 +23076,11 @@
    "text": "Robot storage descent: arms open, robot bows its head, the platform lowers it and comes back up empty.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:222",
+     "at": "src/anim/ekb.ts:230",
      "has": "[\"robot_lift_down\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:263",
+     "at": "assets/animations.json:271",
      "has": "\"id\": \"robot_lift_down\""
     },
     {
@@ -23107,11 +23109,11 @@
    "text": "agent_wait: the robot's green report capsule flies to the agent, spins and opens over the head; same when the report arrives unwaited.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:177",
+     "at": "src/anim/ekb.ts:184",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:220",
+     "at": "assets/animations.json:227",
      "has": "\"id\": \"agent_wait\""
     },
     {
@@ -23151,11 +23153,11 @@
    "text": "agent_stop: a red orb glows on the agent's head and vanishes; the robot's eyes turn red and it returns to the station.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:177",
+     "at": "src/anim/ekb.ts:184",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:221",
+     "at": "assets/animations.json:228",
      "has": "\"id\": \"agent_stop\""
     },
     {
@@ -23189,11 +23191,11 @@
    "text": "parent_message: the robot forms a small green capsule in its palm, sends it, waves and goes back to work; the agent catches and opens it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:177",
+     "at": "src/anim/ekb.ts:184",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:222",
+     "at": "assets/animations.json:229",
      "has": "\"id\": \"parent_message\""
     },
     {
@@ -23232,11 +23234,11 @@
    "text": "agent_message: the agent's message flies to the robot in a blue capsule and the robot opens it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:177",
+     "at": "src/anim/ekb.ts:184",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:223",
+     "at": "assets/animations.json:230",
      "has": "\"id\": \"agent_message\""
     },
     {
@@ -23275,11 +23277,11 @@
    "text": "agent_list: a hologram screen opens before the eyes listing the robots.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:177",
+     "at": "src/anim/ekb.ts:184",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:224",
+     "at": "assets/animations.json:231",
      "has": "\"id\": \"agent_list\""
     },
     {
@@ -23307,11 +23309,11 @@
    "text": "agent_status: the hologram splits into tiles, each showing a robot's live view.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:177",
+     "at": "src/anim/ekb.ts:184",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:225",
+     "at": "assets/animations.json:232",
      "has": "\"id\": \"agent_status\""
     },
     {
@@ -23339,11 +23341,11 @@
    "text": "shell_run: cracks knuckles, types, server lights ripple.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:179",
+     "at": "src/anim/ekb.ts:186",
      "has": "\"shell_run\","
     },
     {
-     "at": "assets/animations.json:226",
+     "at": "assets/animations.json:233",
      "has": "\"id\": \"shell_run\""
     },
     {
@@ -23376,11 +23378,11 @@
    "text": "shell_output: hands behind the head, watches lines scroll on the top screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:180",
+     "at": "src/anim/ekb.ts:187",
      "has": "\"shell_output\","
     },
     {
-     "at": "assets/animations.json:227",
+     "at": "assets/animations.json:234",
      "has": "\"id\": \"shell_output\""
     },
     {
@@ -23413,11 +23415,11 @@
    "text": "shell_stop: lifts the guard on the server and hits the emergency stop, lights go out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:181",
+     "at": "src/anim/ekb.ts:188",
      "has": "\"shell_stop\","
     },
     {
-     "at": "assets/animations.json:228",
+     "at": "assets/animations.json:235",
      "has": "\"id\": \"shell_stop\""
     },
     {
@@ -23450,11 +23452,11 @@
    "text": "file_view: folders branch out on screen, the agent touches one, the file grows.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:182",
+     "at": "src/anim/ekb.ts:189",
      "has": "\"file_view\","
     },
     {
-     "at": "assets/animations.json:229",
+     "at": "assets/animations.json:236",
      "has": "\"id\": \"file_view\""
     },
     {
@@ -23487,11 +23489,11 @@
    "text": "file_create: a new window opens, the agent types in rhythm, lines fill top to bottom.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:183",
+     "at": "src/anim/ekb.ts:190",
      "has": "\"file_create\","
     },
     {
-     "at": "assets/animations.json:230",
+     "at": "assets/animations.json:237",
      "has": "\"id\": \"file_create\""
     },
     {
@@ -23524,11 +23526,11 @@
    "text": "file_str_replace: the old line flashes red and is erased, a green line is written instead.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:184",
+     "at": "src/anim/ekb.ts:191",
      "has": "\"file_str_replace\","
     },
     {
-     "at": "assets/animations.json:231",
+     "at": "assets/animations.json:238",
      "has": "\"id\": \"file_str_replace\""
     },
     {
@@ -23561,11 +23563,11 @@
    "text": "file_insert: drags a ready block from the side screen and drops it between lines.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:185",
+     "at": "src/anim/ekb.ts:192",
      "has": "\"file_insert\","
     },
     {
-     "at": "assets/animations.json:232",
+     "at": "assets/animations.json:239",
      "has": "\"id\": \"file_insert\""
     },
     {
@@ -23598,11 +23600,11 @@
    "text": "file_move: pulls a disk from the server and plugs it into another slot, the file appears in its new place.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:186",
+     "at": "src/anim/ekb.ts:193",
      "has": "\"file_move\","
     },
     {
-     "at": "assets/animations.json:233",
+     "at": "assets/animations.json:240",
      "has": "\"id\": \"file_move\""
     },
     {
@@ -23635,11 +23637,11 @@
    "text": "file_delete: pulls the file off the screen, crumples it and throws it over the shoulder.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:187",
+     "at": "src/anim/ekb.ts:194",
      "has": "\"file_delete\","
     },
     {
-     "at": "assets/animations.json:234",
+     "at": "assets/animations.json:241",
      "has": "\"id\": \"file_delete\""
     },
     {
@@ -23672,11 +23674,11 @@
    "text": "file_open: pulls the big lever on the desk, the file opens like doors to both sides.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:188",
+     "at": "src/anim/ekb.ts:195",
      "has": "\"file_open\","
     },
     {
-     "at": "assets/animations.json:235",
+     "at": "assets/animations.json:242",
      "has": "\"id\": \"file_open\""
     },
     {
@@ -23709,11 +23711,11 @@
    "text": "computer: puts on VR goggles, clicks in the air, the screens mirror the motion.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:189",
+     "at": "src/anim/ekb.ts:196",
      "has": "\"computer\","
     },
     {
-     "at": "assets/animations.json:236",
+     "at": "assets/animations.json:243",
      "has": "\"id\": \"computer\""
     },
     {
@@ -23746,11 +23748,11 @@
    "text": "web_search: a world map opens on the top screen, dots light, results list below.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:190",
+     "at": "src/anim/ekb.ts:197",
      "has": "\"web_search\","
     },
     {
-     "at": "assets/animations.json:237",
+     "at": "assets/animations.json:244",
      "has": "\"id\": \"web_search\""
     },
     {
@@ -23783,11 +23785,11 @@
    "text": "web_fetch: touches a point on the map, a page comes out and fills the screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:191",
+     "at": "src/anim/ekb.ts:198",
      "has": "\"web_fetch\","
     },
     {
-     "at": "assets/animations.json:238",
+     "at": "assets/animations.json:245",
      "has": "\"id\": \"web_fetch\""
     },
     {
@@ -23820,11 +23822,11 @@
    "text": "engram_search: palm on the table, a ripple spreads, silhouettes rise where it touches.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:194",
+     "at": "src/anim/ekb.ts:201",
      "has": "\"engram_search\","
     },
     {
-     "at": "assets/animations.json:239",
+     "at": "assets/animations.json:246",
      "has": "\"id\": \"engram_search\""
     },
     {
@@ -23857,11 +23859,11 @@
    "text": "engram_inspect: pulls chosen holograms forward side by side, price and description light below.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:195",
+     "at": "src/anim/ekb.ts:202",
      "has": "\"engram_inspect\","
     },
     {
-     "at": "assets/animations.json:240",
+     "at": "assets/animations.json:247",
      "has": "\"id\": \"engram_inspect\""
     },
     {
@@ -23894,11 +23896,11 @@
    "text": "engram_card: a card rises from the table, the agent slides its layers aside.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:196",
+     "at": "src/anim/ekb.ts:203",
      "has": "\"engram_card\","
     },
     {
-     "at": "assets/animations.json:241",
+     "at": "assets/animations.json:248",
      "has": "\"id\": \"engram_card\""
     },
     {
@@ -23931,11 +23933,11 @@
    "text": "engram_contact: whispers the message to a small black stone, the stone sinks into the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:197",
+     "at": "src/anim/ekb.ts:204",
      "has": "\"engram_contact\","
     },
     {
-     "at": "assets/animations.json:242",
+     "at": "assets/animations.json:249",
      "has": "\"id\": \"engram_contact\""
     },
     {
@@ -23968,11 +23970,11 @@
    "text": "engram_save: takes the hologram and puts it in an empty edge slot, the slot lights.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:198",
+     "at": "src/anim/ekb.ts:205",
      "has": "\"engram_save\","
     },
     {
-     "at": "assets/animations.json:243",
+     "at": "assets/animations.json:250",
      "has": "\"id\": \"engram_save\""
     },
     {
@@ -24005,11 +24007,11 @@
    "text": "engram_list: edge slots light in turn, reachable ones bright, others dim.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:199",
+     "at": "src/anim/ekb.ts:206",
      "has": "\"engram_list\","
     },
     {
-     "at": "assets/animations.json:244",
+     "at": "assets/animations.json:251",
      "has": "\"id\": \"engram_list\""
     },
     {
@@ -24042,11 +24044,11 @@
    "text": "engram_delete: lifts the hologram from its slot, opens the palm, it drifts away and vanishes.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:200",
+     "at": "src/anim/ekb.ts:207",
      "has": "\"engram_delete\","
     },
     {
-     "at": "assets/animations.json:245",
+     "at": "assets/animations.json:252",
      "has": "\"id\": \"engram_delete\""
     },
     {
@@ -24079,11 +24081,11 @@
    "text": "engram_block: closes the palm, the hologram turns into a black stone; when unblocked the stone cracks open.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:201",
+     "at": "src/anim/ekb.ts:208",
      "has": "\"engram_block\","
     },
     {
-     "at": "assets/animations.json:246",
+     "at": "assets/animations.json:253",
      "has": "\"id\": \"engram_block\""
     },
     {
@@ -24116,11 +24118,11 @@
    "text": "engram_offer_make: pushes a black plate showing price and duration across the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:202",
+     "at": "src/anim/ekb.ts:209",
      "has": "\"engram_offer_make\","
     },
     {
-     "at": "assets/animations.json:247",
+     "at": "assets/animations.json:254",
      "has": "\"id\": \"engram_offer_make\""
     },
     {
@@ -24153,11 +24155,11 @@
    "text": "engram_offer_deliver: pushes a glowing package, glowing coins slide back across the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:203",
+     "at": "src/anim/ekb.ts:210",
      "has": "\"engram_offer_deliver\","
     },
     {
-     "at": "assets/animations.json:248",
+     "at": "assets/animations.json:255",
      "has": "\"id\": \"engram_offer_deliver\""
     },
     {
@@ -24190,11 +24192,11 @@
    "text": "engram_offer_accept: palm on the plate, a seal lights, the fee locks into a table compartment.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:204",
+     "at": "src/anim/ekb.ts:211",
      "has": "\"engram_offer_accept\","
     },
     {
-     "at": "assets/animations.json:249",
+     "at": "assets/animations.json:256",
      "has": "\"id\": \"engram_offer_accept\""
     },
     {
@@ -24227,11 +24229,11 @@
    "text": "engram_offer_decline: turns the plate face down, it sinks into the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:205",
+     "at": "src/anim/ekb.ts:212",
      "has": "\"engram_offer_decline\","
     },
     {
-     "at": "assets/animations.json:250",
+     "at": "assets/animations.json:257",
      "has": "\"id\": \"engram_offer_decline\""
     },
     {
@@ -24264,11 +24266,11 @@
    "text": "All outside MCP tools: hands approach the core, it takes the service colour, its logo appears inside, energy arcs reach the palms; same motion, only logo and colour vary.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:209",
+     "at": "src/anim/ekb.ts:216",
      "has": "[\"external_mcp\", \"plasma_core\"],"
     },
     {
-     "at": "assets/animations.json:253",
+     "at": "assets/animations.json:260",
      "has": "\"id\": \"external_mcp\""
     },
     {
@@ -24306,7 +24308,7 @@
    "text": "result_page has no animation of its own; the last move at the item that produced the result continues.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:254",
+     "at": "src/anim/ekb.ts:262",
      "has": "export const CONTINUES"
     },
     {
@@ -24471,7 +24473,7 @@
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:62",
+     "at": "src/ui/chat/collective/talk-parts.tsx:65",
      "has": "export function ReceivedFiles("
     }
    ],
@@ -24490,7 +24492,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:800",
+     "at": "src/panel/controller.ts:802",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
@@ -24529,7 +24531,7 @@
    "text": "The offer card shows spec, price, delivery time, validity and state; accepting asks first with price, deadline and the no-refund rule, and the buttons close once pressed.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/offers.tsx:186",
+     "at": "src/ui/chat/collective/offers.tsx:229",
      "has": "export function AcceptDialog("
     },
     {
@@ -24553,7 +24555,7 @@
    "text": "Mirrored engram replies can be rated like in BlackShard's chat.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/rating.tsx:103",
+     "at": "src/ui/chat/collective/rating.tsx:104",
      "has": "export function RatingPicker("
     }
    ],
@@ -24570,7 +24572,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:215",
+     "at": "src/ui/chat/collective/contact-frame.tsx:214",
      "has": "{owner && <BlockButton"
     }
    ],
@@ -24589,7 +24591,7 @@
    "text": "A new engram_reply job kind has a body at priority 1 and is matched before the owner, whatever the show-app-chats setting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:598",
+     "at": "server/src/hooks.rs:601",
      "has": "kind: JobKind::EngramReply,"
     },
     {
@@ -24654,7 +24656,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:175",
+     "at": "src/panel/strings.ts:172",
      "has": "deleteEngram:"
     }
    ],
@@ -24728,7 +24730,7 @@
    "text": "Custom Specter names come from the specters field of the conversations route, falling back to the id.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/shared.tsx:16",
+     "at": "src/ui/chat/collective/shared.tsx:18",
      "has": "export function specterNameOf("
     }
    ],
@@ -24837,7 +24839,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:929",
+     "at": "server/src/rules.rs:948",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],

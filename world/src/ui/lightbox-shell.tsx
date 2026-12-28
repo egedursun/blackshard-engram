@@ -71,17 +71,17 @@ export function LightboxShell({ label, onClose, onStep, leading, actions, childr
       aria-modal="true"
       aria-label={label}
       data-lightbox
-      className="fixed inset-0 z-[160] flex animate-overlay-in flex-col bg-background/85 backdrop-blur-xl motion-reduce:animate-none"
+      className="fixed inset-0 z-[160] flex animate-overlay-in flex-col bg-background/85 pb-[var(--safe-bottom)] backdrop-blur-xl motion-reduce:animate-none max-md:bg-background max-md:backdrop-blur-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <FloatingLayerContext.Provider value={layer}>
-        <div className="flex items-center justify-between gap-4 px-6 py-4">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-head),0.75rem)] max-md:pb-3">
           <div className="min-w-0">{leading}</div>
           <div className="flex items-center gap-2">
             {actions}
-            <Button ref={closeRef} variant="ghost" size="icon" onClick={onClose} aria-label={t.common.close}>
+            <Button ref={closeRef} variant="ghost" size="icon" onClick={onClose} aria-label={t.common.close} className="max-md:size-11 max-md:rounded-full max-md:bg-card/85 max-md:text-foreground max-md:ring-1 max-md:ring-inset max-md:ring-white/15 max-md:shadow-lg max-md:[&_svg]:size-5">
               <X />
             </Button>
           </div>

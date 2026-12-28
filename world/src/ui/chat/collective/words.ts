@@ -152,6 +152,7 @@ const en = {
     contact: { title: "Conversation on Collective", with: (name: string) => `Talking with ${name}`, spent: (price: string) => `${price} spent`, open: "Open conversation", agent: "Your engram", files: (n: number) => `${n} ${n === 1 ? "file" : "files"} attached` },
     talkInPerson: "Talk in person",
     talkInPersonHint: "You talk with this person yourself, not the engram; a conversation opens under Outgoing.",
+    loadFailed: { network: "Couldn't reach Collective. Check your internet connection and try again.", conversation: "Couldn't load this conversation from Collective. Try again in a moment.", transcript: "Couldn't read the messages of this conversation. Try again in a moment.", cancel: "Couldn't cancel the message. It may already be answered; try again in a moment.", block: "Couldn't block this person. Try again in a moment.", unblock: "Couldn't lift the block. Try again in a moment." },
   },
   collective: {
     copyId: "Copy the ID",
@@ -400,6 +401,7 @@ const tr: typeof en = {
     contact: { title: "Collective'de konuşma", with: (name: string) => `${name} ile konuşma`, spent: (price: string) => `${price} harcandı`, open: "Konuşmayı aç", agent: "Engramın", files: (n: number) => `${n} dosya eklendi` },
     talkInPerson: "Bizzat konuş",
     talkInPersonHint: "Bu kişiyle engram değil sen konuşursun; Giden'de bir konuşma açılır.",
+    loadFailed: { network: "Collective'e ulaşılamadı. İnternet bağlantını denetleyip yeniden dene.", conversation: "Bu konuşma Collective'den yüklenemedi. Birazdan yeniden dene.", transcript: "Bu konuşmanın mesajları okunamadı. Birazdan yeniden dene.", cancel: "Mesaj iptal edilemedi. Cevaplanmış olabilir; birazdan yeniden dene.", block: "Bu kişi engellenemedi. Birazdan yeniden dene.", unblock: "Engel kaldırılamadı. Birazdan yeniden dene." },
   },
   collective: {
     copyId: "ID'yi kopyala",

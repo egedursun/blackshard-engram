@@ -1,10 +1,10 @@
 import { Volume2 } from "lucide-react";
 
-import { useUi } from "../i18n";
+import { t } from "./blackshard/i18n";
 import { Toggle } from "../toggle";
 
 export function ReadAloud({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
-  const V = useUi().voice;
+  const V = t.chat.settings.voice;
   return (
     <section data-read-aloud className="flex items-start justify-between gap-4 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
       <div className="flex min-w-0 gap-3">

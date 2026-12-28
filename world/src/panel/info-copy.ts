@@ -164,7 +164,7 @@ const tr: InfoCopy = {
       rooms: { value: "25", label: "oda, kütüphaneden spa merkezine" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "89", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "95", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -285,7 +285,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 89 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 95 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -325,7 +325,7 @@ const tr: InfoCopy = {
       bowling: "Güney sırasının batı ucunda; iki pistli bowling salonu, top rafı, skor ekranları ve oturma köşesi. Seninle bowling oynarken engram buraya gelir, kendi atışlarını evdeki pistte de atar; pinler ve skor ekranı oyunla birlikte değişir",
       okculuk: "Güney sırasında, bowling salonunun doğusunda; atış çizgisinden 9 metrede hedefleri olan üç şeritli okçuluk alanı, yay rafı, yer okluğu, fileli arka perde ve izleyici galerisi. Seninle okçuluk oynarken engram buraya gelir; okunu paneldeki atışla aynı anda bırakır, senin okların da oyunun puanladığı yerde aynı hedefte belirir",
       sera: "Güney sırasında, üçgen çatılı cam sera; on iki bitki, sulama, budama, ekim, saksı değiştirme, hasat ve çiçek toplama, bir bank ve bistro köşesi. Toplanan çiçekler salondaki vazoya, ürün mutfak adasındaki sepete gider",
-      spa: "Güney sırasında, seranın doğusunda; duvarları ve kapısı hazır, içi sonra döşenecek",
+      spa: "Güney sırasında, seranın doğusunda; zemine gömülü, basamaklı bir havuz, yükseltilmiş bir jakuzi, cam önlü sedir sauna ve fayanslı buhar odası, pencereye bakan şezlonglar, bir masaj masası ve bir masaj koltuğu. Engram yüzer, saunaya, buhar odasına ve jakuziye girer; masajı boştaki bir robot yapar, boşta robot yoksa masaj koltuğunu kullanır",
       makine: "İkinci sıranın doğu ucunda, müzik odasının doğusunda; su geri dönüşüm tankları, oksijen arıtıcı, güvertedeki güneş panellerinden gelen gücü dağıtan pano ve akü bankası kendiliğinden çalışır, ışıkları ve göstergeleri canlıdır. Engram kontrol konsolunda göstergelere bakar ya da makinelerin arasında dolaşır; bakımı engram kendisi yapar ya da robota verir; geciken bakım göstergeleri biraz düşürür",
       dans: "İlk sıranın doğu ucunda, barın doğusunda; duvar boyu ayna, akçaağaç parke, duvarda ve ortada iki bale barı, ses sistemi, oturma bankı, tabureler, posterler, su ve havlu köşesi, esneme matları. Engram müzik sistemindeki şarkılarla aynanın karşısında serbest dans eder ya da barda ısınıp bir kombinasyon çalışır; şarkı stüdyonun ses sisteminden çalar, hareketler şarkının ölçülmüş temposuna uyar. Boştaki bir robot bankta oturup izleyebilir",
       mutfak: "Dördüncü sıranın doğu ucunda, oyun odasının doğusunda; kare bir mutfak atölyesi ve köşesinde buzdolabı ve kiler raflarıyla küçük bir kiler. Ortadaki tezgâh dizisinde fritöz, evye, kesme tahtalı hazırlık tezgâhı ve ocak var; kuzey duvarında duvar fırını, açık raflar, tabak dolabı ve tava askısı, güneyde altı kişilik yemek masası, bistro masası, pencere minderi ve meyve tezgâhı. Engram bazen yemeğini sentezleyiciden almak yerine burada kendisi pişirir: menüdeki 42 yemekten birini sekiz yöntemden biriyle hazırlar, masada yer ve tabağı evyeye bırakır. Kirli tabak mutfak adasındaki yığına eklenir",
@@ -516,7 +516,7 @@ const en: InfoCopy = {
       rooms: { value: "25", label: "rooms, from the library to the spa center" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "89", label: "pastimes that touch no need" },
+      pastimes: { value: "95", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -637,7 +637,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope, the piano: 89 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 95 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -677,7 +677,7 @@ const en: InfoCopy = {
       bowling: "At the west end of the south row; a two-lane bowling alley with a ball rack, score screens and a seating area. When you bowl together the engram comes here and rolls its own balls on the house lane too; the pins and the score screen follow the game",
       okculuk: "In the south row, east of the bowling alley; a three-lane range with targets 9 m from the shooting line, a bow rack, ground quivers, a netted backstop and a spectators' gallery. When you play archery the engram comes here and looses its arrow as the pane does; yours appear on the same target where the game scored them",
       sera: "A gabled glass greenhouse in the south row; twelve plants for watering, pruning, sowing, repotting, harvesting and picking flowers, a bench and a bistro corner. Picked flowers go to the living-room vase and the harvest to the basket on the kitchen island",
-      spa: "In the south row, east of the greenhouse; walls and door ready, the fittings come later",
+      spa: "In the south row, east of the greenhouse: a sunken pool with steps, a raised jacuzzi, a cedar sauna and a tiled steam room with glass fronts, loungers facing the window, a massage table and a massage chair. The engram swims and sits in the sauna, the steam room and the jacuzzi; an idle robot gives the massage, and with no idle robot it uses the massage chair",
       makine: "At the east end of the second row, east of the music room; the water recycling tanks, the oxygen scrubber, the panel that shares out the power from the solar panels on deck and the battery bank run by themselves, with live lights and gauges. The engram reads the gauges at the control console or walks round the machines; the engram does the maintenance itself or hands it to a robot, and an overdue job pulls its gauge down a little",
       dans: "At the east end of the first row, east of the bar; a wall-length mirror, maple parquet, two ballet barres on the wall and in the middle, a sound system, a bench, stools, posters, a water and towel corner and stretching mats. The engram dances freely to songs from the music system in front of the mirror, or warms up at the barre and drills a combination; the song plays from the studio's sound system and the moves follow its measured tempo. An idle robot may sit on the bench and watch",
       mutfak: "At the east end of the fourth row, east of the game room; a square cooking studio with a small walk-in pantry in its corner, holding the fridge and the pantry shelves. The cook line in the middle has a fryer, a sink, a prep counter with a cutting board and a stove; along the north wall stand a wall oven, open shelves, a dish cabinet and a pan rail, and to the south a dining table for six, a bistro table, a window bench and a produce stand. Now and then the engram cooks here instead of taking its meal from the synthesizer: it makes one of 42 dishes on the menu by one of eight methods, eats at the table and leaves the plate at the sink. The dirty plate joins the pile on the kitchen island",

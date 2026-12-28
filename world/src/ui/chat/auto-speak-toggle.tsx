@@ -1,12 +1,12 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Volume2, VolumeOff } from "lucide-react";
 
-import { useUi } from "../i18n";
+import { t } from "./blackshard/i18n";
 import { cn } from "../utils";
 import { Tip } from "../tip";
 
 export function AutoSpeakToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  const P = useUi().page;
+  const P = t.chat.page;
   return (
     <Tip content={<><span className="block font-medium">{P.autoSpeakShort}</span><span className="mt-0.5 block text-muted-foreground">{P.autoSpeakState(on)}</span></>}>
       <button
@@ -26,7 +26,7 @@ export function AutoSpeakToggle({ on, onToggle }: { on: boolean; onToggle: () =>
 }
 
 export function AutoSpeakMenuItem({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  const P = useUi().page;
+  const P = t.chat.page;
   return (
     <Menu.CheckboxItem checked={on} onSelect={onToggle} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
       {on ? <Volume2 className="size-4 text-brand-lavender" /> : <VolumeOff className="size-4 text-muted-foreground" />}

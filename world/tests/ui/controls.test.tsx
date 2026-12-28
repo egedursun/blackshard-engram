@@ -285,7 +285,7 @@ describe("who answers in this world and how it researches", () => {
     expect(bond.disabled).toBe(true);
     expect(bond.textContent).toContain("Kartı henüz yazılmadı");
     expect(dialog.querySelectorAll("[data-specters] [data-specter-art]")).toHaveLength(4);
-    expect(dialog.querySelectorAll('[data-specters] [data-specter-art] svg[role="img"]')).toHaveLength(3);
+    await waitFor(() => expect(dialog.querySelectorAll('[data-specters] [data-specter-art] svg[role="img"]')).toHaveLength(3));
     expect(within(dialog).getByRole("radio", { name: /Mentor/ }).textContent).toContain("İş ve kariyer");
     act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /Expert/ })));
     expect(r.$("[data-specter-while]")!.textContent).toContain("Expert seçiliyken");
@@ -354,7 +354,7 @@ describe("editing what the agent wrote", () => {
     await settle();
     expect(save).toHaveBeenCalledWith("a1", "# Fener\n\nyeni");
     expect(document.querySelector("[data-artifact-editing]")).toBeNull();
-    expect(document.querySelector("[data-artifact-meta]")!.textContent).toContain("Sürüm 2");
+    expect(document.querySelector("[data-artifact-meta]")!.textContent).toContain("Sen düzenledin");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sil" })));
     expect(document.querySelector("[data-artifact-delete-dialog]")!.textContent).toContain("“Deniz feneri notu” bütün sürümleriyle kalıcı olarak silinir.");
     await act(async () => fireEvent.click(document.querySelector("[data-artifact-delete-confirm]")!));
@@ -368,14 +368,14 @@ describe("editing what the agent wrote", () => {
     const setCell = vi.fn(async () => ({ version: 2, content: "Kalem,Tutar\nKira,250" }));
     view(sheet, { latest: async () => "Kalem,Tutar\nKira,100", exportUrl: () => "/x", setCell, save: vi.fn() });
     await settle();
-    const cell = document.querySelector('[data-cell="B2"]')!;
-    await act(async () => fireEvent.doubleClick(cell));
+    const cell = () => screen.getAllByRole("row")[2].querySelectorAll('[role="gridcell"]')[1];
+    await act(async () => fireEvent.doubleClick(cell()));
     const input = screen.getByRole("textbox", { name: "B2 hücresi" });
     fireEvent.change(input, { target: { value: "250" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     await settle();
     expect(setCell).toHaveBeenCalledWith("s1", 1, 1, "250");
-    expect(document.querySelector('[data-cell="B2"]')!.textContent).toBe("250");
+    await waitFor(() => expect(cell().textContent).toBe("250"));
   });
 
   it("stays read-only for writing that isn't this world's", async () => {

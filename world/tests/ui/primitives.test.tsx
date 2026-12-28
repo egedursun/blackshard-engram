@@ -48,7 +48,8 @@ describe("the shared panel primitives", () => {
       </>,
     );
     const tiles = [...container.children] as HTMLElement[];
-    expect(tiles[0].className).toBe(tiles[1].className);
+    const look = (el: HTMLElement) => el.className.split(" ").sort();
+    expect(look(tiles[0])).toEqual(look(tiles[1]));
     expect(tiles[2].className).toContain("text-brand-pink");
   });
 

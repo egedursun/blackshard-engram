@@ -70,6 +70,13 @@ const leisure: [string, string][] = [
   ["dance", "dance_mark"],
   ["dance_practice", "ballet_barre"],
   ["karaoke", "karaoke_stage"],
+  ["swim", "swimming_pool"],
+  ["poolside", "pool_lounger"],
+  ["sauna", "sauna"],
+  ["steam_room", "steam_room"],
+  ["jacuzzi", "jacuzzi"],
+  ["massage", "massage_table"],
+  ["massage.chair", "massage_chair"],
   ["planter", "planter"],
   ["nap.sofa", "sofa"],
   ["nap.armchair", "armchair"],
@@ -219,6 +226,7 @@ const robot: [string, string][] = [
   ["cinema.robot", "cinema_seat"],
   ["dance.robot", "studio_bench"],
   ["karaoke.robot", "karaoke_booth"],
+  ["massage.robot", "massage_table"],
   ["robot_lift_down", "robot_bay"],
 ];
 

@@ -83,14 +83,16 @@ function Caption({ title, muted, trailing }: { title: string; muted?: boolean; t
   return (
     <span className="flex items-center gap-2 px-3 py-2 text-[12.5px]">
       <Brush className="size-3.5 shrink-0 text-brand-lavender" aria-hidden="true" />
-      <span className={cn("min-w-0 flex-1 leading-5 [overflow-wrap:anywhere]", muted ? "text-muted-foreground" : "text-foreground/90")}>{title}</span>
+      <span className={cn("min-w-0 flex-1 truncate", muted ? "text-muted-foreground" : "text-foreground/90")} title={title}>
+        {title}
+      </span>
       {trailing}
     </span>
   );
 }
 
-const GLOW_BG = "bg-[radial-gradient(120%_90%_at_30%_20%,color-mix(in_oklab,var(--brand-violet)_16%,transparent),transparent_60%),radial-gradient(90%_80%_at_80%_90%,color-mix(in_oklab,var(--brand-cyan)_10%,transparent),transparent_60%)]";
-const SHIMMER = "animate-shimmer bg-[linear-gradient(110deg,transparent_35%,color-mix(in_oklab,var(--foreground)_4.5%,transparent)_50%,transparent_65%)] bg-[length:200%_100%] motion-reduce:animate-none";
+const GLOW_BG = "bg-[radial-gradient(120%_90%_at_30%_20%,rgba(139,92,246,.16),transparent_60%),radial-gradient(90%_80%_at_80%_90%,rgba(34,211,238,.10),transparent_60%)]";
+const SHIMMER = "animate-shimmer bg-[linear-gradient(110deg,transparent_35%,rgba(255,255,255,.045)_50%,transparent_65%)] bg-[length:200%_100%] motion-reduce:animate-none";
 
 export function DrawingPending({ ratio, title, label, percent, stage }: { ratio: number; title: string; label: string; percent: number | null; stage?: string }) {
   return (
@@ -118,7 +120,7 @@ export function DrawingPending({ ratio, title, label, percent, stage }: { ratio:
 export function SongShell({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn("relative overflow-hidden rounded-xl bg-card/60 ring-1 ring-inset ring-border/60", className)} style={{ width: SONG_WIDTH }}>
-      <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_140%_at_0%_0%,color-mix(in_oklab,var(--brand-violet)_14%,transparent),transparent_60%),radial-gradient(70%_120%_at_100%_100%,color-mix(in_oklab,var(--brand-cyan)_8%,transparent),transparent_60%)]" aria-hidden="true" />
+      <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_140%_at_0%_0%,rgba(139,92,246,.14),transparent_60%),radial-gradient(70%_120%_at_100%_100%,rgba(34,211,238,.08),transparent_60%)]" aria-hidden="true" />
       <div className="relative">{children}</div>
     </div>
   );
@@ -133,9 +135,9 @@ export function SongPending({ tool = "compose", title, label, percent, stage, ic
             <Icon className="size-4 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 space-y-1">
-            <span className="block text-[13px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{title || label}</span>
+            <span className="block truncate text-[13px] font-medium text-foreground/90">{title || label}</span>
             <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
-              <span>{label}</span>
+              <span className="truncate">{label}</span>
               {percent !== null && <span className="tabular-nums">{percent}%</span>}
             </span>
           </span>
@@ -175,13 +177,23 @@ export const DrawingView = memo(function DrawingView({ id, url, title, ratio: gi
   const failed = () => {
     void gone(url).then((g) => setLook(g ? "gone" : "broken"));
   };
+  if (look === "gone" && source === "record") {
+    return (
+      <div data-drawing={source} data-missing={look} className="overflow-hidden rounded-xl bg-card/40 ring-1 ring-inset ring-border/60" style={{ width: frameWidth(ratio) }}>
+        <div className="grid place-items-center bg-muted/20 text-muted-foreground" style={{ aspectRatio: String(ratio) }}>
+          <ImageOff className="size-6" aria-hidden="true" />
+        </div>
+        <Caption title={t.drawing.deleted} muted />
+      </div>
+    );
+  }
   if (look === "gone" || look === "broken") {
     return (
-      <span data-drawing={source} data-missing={look} className="my-1 block overflow-hidden rounded-xl bg-card/40 ring-1 ring-inset ring-border/60" style={{ width: frameWidth(ratio) }}>
+      <span data-drawing={source} data-missing={look} className="block overflow-hidden rounded-xl bg-card/40 ring-1 ring-inset ring-border/60" style={{ width: frameWidth(ratio) }}>
         <span className="grid place-items-center bg-muted/20 text-muted-foreground" style={{ aspectRatio: String(ratio) }}>
           <ImageOff className="size-6" aria-hidden="true" />
         </span>
-        {look === "gone" && source === "record" ? <Caption title={t.drawing.deleted} muted /> : <Caption title={title} muted trailing={<span className="shrink-0 text-[11.5px] text-muted-foreground">{t.media.missingShort}</span>} />}
+        <Caption title={title} muted trailing={<span className="shrink-0 text-[11.5px] text-muted-foreground">{t.media.missingShort}</span>} />
       </span>
     );
   }
@@ -193,29 +205,21 @@ export const DrawingView = memo(function DrawingView({ id, url, title, ratio: gi
         data-chat-media={id}
         onClick={open}
         aria-label={t.drawing.open(title)}
-        aria-busy={look === "loading" || undefined}
-        className="group my-1 block max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-card/60 text-left ring-1 ring-inset ring-border/60 outline-none transition-shadow hover:ring-border focus-visible:ring-2 focus-visible:ring-ring"
+        className="group block cursor-zoom-in overflow-hidden rounded-xl bg-card/60 text-left ring-1 ring-inset ring-border/60 outline-none transition-shadow hover:ring-border focus-visible:ring-2 focus-visible:ring-ring"
         style={{ width: frameWidth(ratio) }}
       >
         <span className="relative block overflow-hidden bg-black/25" style={{ aspectRatio: String(ratio) }}>
-          {look === "loading" && (
-            <>
-              <span className={cn("absolute inset-0", GLOW_BG)} aria-hidden="true" />
-              <span className={cn("absolute inset-0", SHIMMER)} aria-hidden="true" />
-            </>
-          )}
           <img
             data-file="image"
             src={url}
             alt={title}
-            draggable={false}
             onLoad={(e) => {
               const img = e.currentTarget;
               if (!given && img.naturalWidth && img.naturalHeight) setNatural(img.naturalWidth / img.naturalHeight);
               setLook("ready");
             }}
             onError={failed}
-            className={cn("size-full object-cover transition-[opacity,transform] duration-700 ease-out group-hover:scale-[1.015] motion-reduce:transition-none", look === "ready" ? "opacity-100" : "opacity-0")}
+            className={cn("size-full object-cover transition-[opacity,transform] duration-700 ease-out group-hover:scale-[1.015]", look === "ready" ? "opacity-100" : "opacity-0")}
           />
         </span>
         <Caption title={title} trailing={<Unprompted />} />

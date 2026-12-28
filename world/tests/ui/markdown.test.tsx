@@ -2,7 +2,8 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { safeLink, type FileRef } from "../../src/ui/chat/files";
-import { Markdown, splitBlocks } from "../../src/ui/chat/markdown";
+import { Markdown } from "../../src/ui/chat/markdown";
+import { downloadOf } from "./rig";
 
 const files: FileRef[] = [
   { file_id: "img1", url: "/api/files/img1", kind: "image", name: "Fener.png", mime: "image/png", size: 10 },
@@ -26,8 +27,8 @@ describe("agent text is untrusted HTML", () => {
     }
     const ok = html("[belgeler](https://example.com/a?b=1&c=2)").querySelector("a")!;
     expect(ok.getAttribute("href")).toBe("https://example.com/a?b=1&c=2");
-    expect(ok.getAttribute("rel")).toBe("noopener noreferrer nofollow");
-    expect(ok.getAttribute("target")).toBe("_blank");
+    expect(ok.getAttribute("rel")).toBe("noreferrer noopener");
+    expect(ok.getAttribute("target")).toBeNull();
   });
 
   it("shows images only from our own files, never from elsewhere", () => {
@@ -43,9 +44,8 @@ describe("agent text is untrusted HTML", () => {
     expect(box.querySelector('img[data-file="image"]')!.getAttribute("alt")).toBe("Fener");
     const audio = box.querySelector('[data-file="audio"] audio')!;
     expect([audio.getAttribute("src"), audio.getAttribute("preload")]).toEqual([null, "none"]);
-    expect(box.querySelector('[data-file="audio"] a[download]')!.getAttribute("href")).toBe("/api/files/song1");
-    const doc = box.querySelector('[data-file="document"] a[download]')!;
-    expect([doc.getAttribute("href"), doc.getAttribute("download")]).toEqual(["/api/files/doc1", "Fiyatlar.csv"]);
+    expect(downloadOf(box.querySelector('[data-file="audio"]')!)).toBe("/api/files/song1");
+    expect(downloadOf(box.querySelector('[data-file="document"]')!)).toBe("/api/files/doc1");
     expect(box.querySelector("[data-file-name]")!.textContent).toBe("Fiyatlar.csv");
     expect(box.querySelector("[data-drawing]")!.textContent).toContain("Fener");
     expect(box.querySelector("[data-song] button")!.getAttribute("aria-label")).toBe("Play Şarkı");
@@ -66,25 +66,22 @@ describe("agent text is untrusted HTML", () => {
     expect(html("snake_case_name").querySelector("em")).toBeNull();
   });
 
-  it("keeps reference links, loose lists and list continuations whole while splitting", () => {
-    expect(splitBlocks("Bkz. [kaynak][1].\n\nBaşka paragraf.\n\n[1]: https://example.com/a")).toHaveLength(1);
+  it("keeps reference links, loose lists and list continuations whole", () => {
     const ref = html("Bkz. [kaynak][1].\n\nBaşka paragraf.\n\n[1]: https://example.com/a").querySelector("a")!;
     expect(ref.getAttribute("href")).toBe("https://example.com/a");
-    expect(splitBlocks("1. bir\n\n2. iki\n\n   devamı\n\n3. üç\n\nson")).toEqual(["1. bir\n\n2. iki\n\n   devamı\n\n3. üç", "son"]);
     const box = html("1. bir\n\n2. iki\n\n   devamı\n\n3. üç");
     expect(box.querySelectorAll("ol")).toHaveLength(1);
     expect([...box.querySelectorAll("ol > li")].map((li) => li.textContent!.replace(/\s+/g, " ").trim())).toEqual(["bir", "iki devamı", "üç"]);
-    expect(splitBlocks("- a\n\n- b\n\nmetin")).toEqual(["- a\n\n- b", "metin"]);
+    expect(html("- a\n\n- b\n\nmetin").querySelectorAll("ul > li")).toHaveLength(2);
   });
 
-  it("highlights fenced code with its language label", () => {
+  it("highlights fenced code like BlackShard, without a language label", () => {
     const box = html("```ts\nconst a = 1;\n```");
-    expect(box.querySelector("[data-lang]")!.textContent).toBe("ts");
+    expect(box.querySelector("[data-lang]")).toBeNull();
     expect(box.querySelector("pre code")!.textContent).toBe("const a = 1;");
   });
 
-  it("splits the text into blocks so a growing answer re-parses only its last block, keeping fenced code whole", () => {
-    expect(splitBlocks("bir\niki\n\n\nüç\n\n```\nkod\n\nyine kod\n```\n\nson")).toEqual(["bir\niki", "üç", "```\nkod\n\nyine kod\n```", "son"]);
+  it("keeps fenced code with blank lines whole", () => {
     const box = html("```\na\n\nb\n```");
     expect(box.querySelectorAll("pre")).toHaveLength(1);
     expect(box.querySelector("pre code")!.textContent).toBe("a\n\nb");

@@ -1,16 +1,13 @@
-import { Children, isValidElement, useContext, type ReactNode } from "react";
+import { Children, isValidElement, memo, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Globe } from "lucide-react";
 
-import { useUi } from "../i18n";
+import { t } from "./blackshard/i18n";
 import { cn } from "../utils";
-import { CodeBlock } from "./code-block";
-import { DrawingCard, FileCard, SongCard } from "./media";
-import { fileOf, safeLink } from "./files";
-import { Files } from "./markdown-files";
-import { CitationLink, useCitation } from "./sources";
-import { LinkFailed, useOpenLink } from "./open-link";
-import { ImageIcon } from "lucide-react";
+import { safeHref } from "./links";
+import { LinkFailed, useOpenLink } from "./use-open-link";
+import { CodeBlock } from "./code";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -20,78 +17,57 @@ function textOf(node: ReactNode): string {
     .join("");
 }
 
-function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
-  const link = useOpenLink();
-  return (
-    <>
-      <a href={href} onClick={link.onClick(href)} target="_blank" rel="noopener noreferrer nofollow" title={href} className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
-        {children}
-      </a>
-      <LinkFailed show={link.failed === href} className="ml-1.5" />
-    </>
-  );
-}
-
-function ImageLink({ href, alt }: { href: string; alt: string }) {
-  const t = useUi();
-  const link = useOpenLink();
-  return (
-    <>
-      <a
-        data-image-link
-        href={href}
-        onClick={link.onClick(href)}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-        title={href}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-background/50 px-2 py-0.5 align-baseline text-[13px] text-brand-cyan ring-1 ring-inset ring-border/60 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="[overflow-wrap:anywhere]">{t.links.image(alt)}</span>
-      </a>
-      <LinkFailed show={link.failed === href} className="ml-1.5" />
-    </>
-  );
-}
-
-function WebLink({ href, children }: { href: string; children: ReactNode }) {
-  const cited = useCitation(href);
-  if (cited === undefined) return <ExternalLink href={href}>{children}</ExternalLink>;
-  return (
-    <CitationLink href={href} title={cited}>
-      {children}
-    </CitationLink>
-  );
-}
-
-function FileLink({ href, label, image }: { href: string; label: string; image: boolean }) {
-  const files = useContext(Files);
-  const file = fileOf(href, files);
-  if (!file) return <span>{label}</span>;
-  const kind = image && file.kind === "document" ? "image" : file.kind;
-  const name = kind === "document" ? file.name : label && !/^(mp3|wav|png|jpe?g|webp|gif)$/i.test(label) ? label : file.name;
-  if (kind === "image") return <DrawingCard id={file.file_id} url={file.url} name={name} size={file.size || undefined} />;
-  if (kind === "audio") return <SongCard url={file.url} name={name} size={file.size || undefined} />;
-  return <FileCard url={file.url} probe name={file.name} size={file.size || undefined} mime={file.mime} note={label && label !== file.name && label.toUpperCase() !== (file.name.split(".").pop() ?? "").toUpperCase() ? label : undefined} />;
-}
-
-function TaskBox({ checked }: { checked: boolean }) {
-  const t = useUi();
-  return <input type="checkbox" checked={checked} readOnly disabled aria-label={checked ? t.markdown.done : t.markdown.todo} className="mr-1.5 size-3.5 translate-y-px accent-[var(--brand-violet)]" />;
-}
-
 function languageOf(node: ReactNode): string | null {
   const child = Children.toArray(node).find((c) => isValidElement<{ className?: string }>(c));
   const className = isValidElement<{ className?: string }>(child) ? (child.props.className ?? "") : "";
   return /language-([\w#+.-]+)/.exec(className)?.[1] ?? null;
 }
 
-function Img({ src, alt }: { src?: unknown; alt?: string }) {
-  const t = useUi();
-  const target = safeLink(typeof src === "string" ? src : undefined);
-  if (target && target.startsWith("/api/files/")) return <FileLink href={target} label={alt ?? ""} image />;
-  if (target && /^https?:/i.test(target)) return <ImageLink href={target} alt={alt ?? ""} />;
-  return <span>{alt || t.markdown.image}</span>;
+function MarkdownCode({ children }: { children: ReactNode }) {
+  return <CodeBlock code={textOf(children).replace(/\n$/, "")} lang={languageOf(children)} className="my-3" />;
+}
+
+function ExternalLink({ href, children, title }: { href: string; children: ReactNode; title?: string }) {
+  const link = useOpenLink();
+  return (
+    <>
+    <a
+      href={href}
+      onClick={(e) => {
+        e.preventDefault();
+        link.open(href);
+      }}
+      title={title ?? href}
+      rel="noreferrer noopener"
+      className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+    >
+      {children}
+    </a>
+    <LinkFailed show={link.failed !== null} className="ml-1.5" />
+    </>
+  );
+}
+
+function CitationLink({ href, title, children }: { href: string; title: string; children: ReactNode }) {
+  const link = useOpenLink();
+  return (
+    <>
+      <a
+        href={href}
+        onClick={(e) => {
+          e.preventDefault();
+          link.open(href);
+        }}
+        title={title ? `${title} · ${domainOf(href)}` : href}
+        rel="noreferrer noopener"
+        className="mx-0.5 inline-flex max-w-[18rem] translate-y-[-1px] cursor-pointer items-center gap-1 rounded-full bg-brand-cyan/10 px-2 py-px align-baseline text-[12.5px] leading-5 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 transition-colors hover:bg-brand-cyan/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <Globe className="size-3 shrink-0" />
+        <span className="truncate">{children}</span>
+      </a>
+      <LinkFailed show={link.failed !== null} className="mr-1" />
+    </>
+  );
 }
 
 const components: Components = {
@@ -99,39 +75,102 @@ const components: Components = {
   strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
   a: ({ children, href }) => {
-    const target = safeLink(href);
-    if (!target) return <span className="text-foreground/90">{children}</span>;
-    if (target.startsWith("/api/files/")) return <FileLink href={target} label={textOf(children)} image={false} />;
-    return <WebLink href={target}>{children}</WebLink>;
+    const target = safeHref(href);
+    return target ? <ExternalLink href={target}>{children}</ExternalLink> : <span className="text-foreground/90">{children}</span>;
   },
-  img: ({ src, alt }) => <Img src={src} alt={alt} />,
+  img: ({ src, alt }) => {
+    const target = safeHref(typeof src === "string" ? src : undefined);
+    return target ? <ExternalLink href={target}>{alt || t.chat.markdown.image}</ExternalLink> : <span>{alt}</span>;
+  },
   ul: ({ children }) => <ul className="my-2.5 list-disc space-y-1 pl-5 marker:text-muted-foreground">{children}</ul>,
   ol: ({ children }) => <ol className="my-2.5 list-decimal space-y-1 pl-5 marker:text-muted-foreground">{children}</ol>,
   li: ({ children }) => <li className="pl-1">{children}</li>,
   h1: ({ children }) => <h3 className="mt-4 mb-2 text-[16px] font-semibold text-foreground first:mt-0">{children}</h3>,
   h2: ({ children }) => <h3 className="mt-4 mb-2 text-[15.5px] font-semibold text-foreground first:mt-0">{children}</h3>,
-  h3: ({ children }) => <h3 className="mt-3 mb-1.5 text-[15px] font-semibold text-foreground first:mt-0">{children}</h3>,
-  h4: ({ children }) => <h3 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h3>,
-  h5: ({ children }) => <h3 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h3>,
-  h6: ({ children }) => <h3 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h3>,
+  h3: ({ children }) => <h4 className="mt-3 mb-1.5 text-[15px] font-semibold text-foreground first:mt-0">{children}</h4>,
+  h4: ({ children }) => <h4 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h4>,
+  h5: ({ children }) => <h4 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h4>,
+  h6: ({ children }) => <h4 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h4>,
   blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-brand-violet/60 pl-3 text-foreground/80">{children}</blockquote>,
   code: ({ children, className }) => <code className={cn("rounded bg-background/70 px-1 py-0.5 font-mono text-[12.5px] ring-1 ring-inset ring-border/60", className)}>{children}</code>,
-  pre: ({ children }) => <CodeBlock code={textOf(children).replace(/\n$/, "")} lang={languageOf(children)} className="my-3" />,
+  pre: ({ children }) => <MarkdownCode>{children}</MarkdownCode>,
   hr: () => <hr className="my-4 border-border/70" />,
   table: ({ children }) => (
     <div className="my-3 overflow-x-auto scrollbar-thin">
       <table className="w-full border-collapse text-[13.5px]">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="min-w-[7rem] border-b border-border px-2 py-1.5 text-left font-medium text-foreground">{children}</th>,
-  td: ({ children }) => <td className="min-w-[7rem] border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,
-  input: ({ checked, type }) => (type === "checkbox" ? <TaskBox checked={Boolean(checked)} /> : null),
+  th: ({ children }) => <th className="border-b border-border px-2 py-1.5 text-left font-medium text-foreground max-md:min-w-[9rem]">{children}</th>,
+  td: ({ children }) => <td className="border-b border-border/50 px-2 py-1.5 align-top max-md:min-w-[9rem]">{children}</td>,
+  input: ({ checked, type }) => (type === "checkbox" ? <input type="checkbox" checked={Boolean(checked)} readOnly disabled className="mr-1.5 size-3.5 translate-y-px accent-[var(--brand-violet)]" /> : null),
 };
 
-export function MarkdownBlock({ text }: { text: string }) {
-  return (
-    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components} skipHtml>
-      {text}
-    </ReactMarkdown>
-  );
+export function sourceKey(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.hostname.replace(/^www\./, "").toLowerCase()}${u.pathname.replace(/\/+$/, "")}${u.search}`;
+  } catch {
+    return url.trim().replace(/\/+$/, "");
+  }
 }
+
+export function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function citing(sources: ReadonlyMap<string, string>): Components {
+  return {
+    ...components,
+    a: ({ children, href }) => {
+      const target = safeHref(href);
+      if (!target) return <span className="text-foreground/90">{children}</span>;
+      const title = sources.get(sourceKey(target));
+      if (title === undefined) return <ExternalLink href={target}>{children}</ExternalLink>;
+      return (
+        <CitationLink href={target} title={title}>
+          {children}
+        </CitationLink>
+      );
+    },
+  };
+}
+
+const documentComponents: Components = {
+  ...components,
+  h1: ({ children }) => <h1 className="mt-7 mb-3 text-[24px] leading-tight font-semibold tracking-tight text-foreground first:mt-0">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-6 mb-2.5 text-[19px] leading-snug font-semibold text-foreground first:mt-0">{children}</h2>,
+  h3: ({ children }) => <h3 className="mt-5 mb-2 text-[16.5px] font-semibold text-foreground first:mt-0">{children}</h3>,
+  p: ({ children }) => <p className="my-3.5 first:mt-0 last:mb-0">{children}</p>,
+};
+
+const BLOCK_START = /^\s*([-*+]\s|\d+[.)]\s|#{1,6}\s|>|```|~~~|\||([-*_])\s*\2\s*\2)/;
+const OWN_LINE = /^\s*(#{1,6}\s|```|~~~|\|)/;
+
+function hardBreaks(text: string): string {
+  let fenced = false;
+  return text
+    .split("\n")
+    .map((line, i, all) => {
+      const fence = /^\s*(```|~~~)/.test(line);
+      if (fence) fenced = !fenced;
+      const next = all[i + 1];
+      const joins = !fenced && !fence && line.trim() !== "" && !OWN_LINE.test(line) && next !== undefined && next.trim() !== "" && !BLOCK_START.test(next);
+      return joins ? `${line.replace(/\s+$/, "")}\\` : line;
+    })
+    .join("\n");
+}
+
+export const Markdown = memo(function Markdown({ text, className, document, breaks, sources }: { text: string; className?: string; document?: boolean; breaks?: boolean; sources?: ReadonlyMap<string, string> }) {
+  const cited = useMemo(() => (sources && sources.size > 0 ? citing(sources) : null), [sources]);
+  return (
+    <div className={cn("text-[14.5px] leading-[1.7] text-foreground/90 [overflow-wrap:anywhere]", className)}>
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={document ? documentComponents : (cited ?? components)} skipHtml>
+        {document || breaks ? hardBreaks(text) : text}
+      </ReactMarkdown>
+    </div>
+  );
+});

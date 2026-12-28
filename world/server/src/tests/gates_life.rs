@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 88] = [
+const PASTIMES: [(&str, &str, u64); 94] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -112,9 +112,15 @@ const PASTIMES: [(&str, &str, u64); 88] = [
     ("dance", "dance_mark", 600),
     ("dance_practice", "ballet_barre", 600),
     ("karaoke", "karaoke_stage", 240),
+    ("swim", "swimming_pool", 660),
+    ("poolside", "pool_lounger", 900),
+    ("sauna", "sauna", 600),
+    ("steam_room", "steam_room", 600),
+    ("jacuzzi", "jacuzzi", 720),
+    ("massage", "massage_table", 900),
 ];
 
-const MANY: [&str; 11] = [
+const MANY: [&str; 12] = [
     "showcase",
     "gallery",
     "window_seat",
@@ -126,6 +132,7 @@ const MANY: [&str; 11] = [
     "dance",
     "dance_practice",
     "bar",
+    "poolside",
 ];
 
 const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;
@@ -376,7 +383,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(bare, ["spa"], "only the rooms still waiting for their items have no stand point");
+    assert!(bare.is_empty(), "every room has a stand point: {bare:?}");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");

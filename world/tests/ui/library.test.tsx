@@ -156,7 +156,13 @@ describe("the library of everything the agent made", () => {
     const viewer = document.querySelector("[data-artifact-viewer]") as HTMLElement;
     expect(viewer.getAttribute("data-artifact-state")).toBe("fresh");
     expect(viewer.textContent).toContain("en güncel hâli");
-    expect(viewer.querySelector("[data-artifact-download]")!.getAttribute("href")).toBe("/api/artifacts/a1?format=md&download=1");
+    const clicked: string[] = [];
+    const spy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.getAttribute("href") ?? "");
+    });
+    await act(async () => fireEvent.click(within(viewer).getByRole("button", { name: "İndir" })));
+    spy.mockRestore();
+    expect(clicked).toEqual(["/api/artifacts/a1?format=md&download=1"]);
   });
 
   it("copies the latest source and says when copying failed", async () => {

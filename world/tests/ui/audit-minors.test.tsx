@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ArtifactCard, artifactsOf, autoKeyOf, metaOf, viewerMeta, type Artifact } from "../../src/ui/chat/artifact";
+import { ArtifactCard, artifactsOf, autoKeyOf, metaOf, type Artifact } from "../../src/ui/chat/artifact";
+import { viewerMeta } from "../../src/ui/chat/artifacts/artifact-viewer";
+import { setLanguage } from "../../src/ui/chat/blackshard/i18n";
 import { LangContext, UI } from "../../src/ui/i18n";
 import { meterOf, ProactiveProvider } from "../../src/ui/chat/media";
 import { DrawingView } from "../../src/ui/chat/made-cards";
@@ -217,8 +219,7 @@ describe("10. accessibility", () => {
     r.push(snapshot());
     await act(() => r.c.select(1));
     await settle();
-    expect(r.$('li[data-id="2"] h3')!.textContent).toBe("Küçük başlık");
-    expect(r.$('li[data-id="2"] h4')).toBeNull();
+    expect(r.$('li[data-id="2"] h4')!.textContent).toBe("Küçük başlık");
     act(() => fireEvent.click(r.$("[data-robots-toggle]")!));
     expect(r.$("[data-robot-report] h3")).not.toBeNull();
     expect(document.querySelectorAll("header").length).toBeLessThanOrEqual(2);
@@ -244,8 +245,10 @@ describe("12 and 6.4. artifact measures", () => {
     const sheet: Artifact = { ...doc, kind: "sheet", content: "a,b\n1,2", version: 3 };
     expect(metaOf(doc, u)).toBe("Belge · 3 satır");
     expect(metaOf(sheet, u)).toBe("Tablo · 2 satır · Sürüm 3");
-    expect(viewerMeta(doc, doc.content, true, u, "tr")).toMatch(/^Belge · 3 satır · Yazıldı · /);
-    expect(viewerMeta(doc, "yeni", true, u, "tr")).toBe("Belge · 1 satır");
+    setLanguage("tr");
+    expect(viewerMeta(doc, doc.content!, true, null)).toMatch(/^Belge · 3 satır · Yazıldı · /);
+    expect(viewerMeta(doc, "yeni", true, null)).toBe("Belge · 1 satır");
+    setLanguage("en");
     expect(Object.keys(u.artifacts)).not.toContain("words");
   });
 });
@@ -268,8 +271,8 @@ describe("6.11. auto-open", () => {
 });
 
 describe("13. quotes", () => {
-  it("uses typographic quotes and no guillemets in the strings", () => {
-    const sources = ["src/panel/strings.ts", "src/ui/i18n.tsx", "src/ui/chat/tool-words.ts", "src/panel/info-copy.ts"].map((f) => readFileSync(join(ROOT, f), "utf8"));
+  it("uses typographic quotes and no guillemets in the strings outside the chat, whose words follow BlackShard's", () => {
+    const sources = ["src/panel/strings.ts", "src/ui/i18n.tsx", "src/panel/info-copy.ts"].map((f) => readFileSync(join(ROOT, f), "utf8"));
     for (const s of sources) expect(s).not.toMatch(/[«»]/);
     expect(t("en", "approvalRobot", { title: "A" })).toBe("On behalf of the robot “A”");
   });

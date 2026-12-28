@@ -111,6 +111,7 @@ export const ITEM_BEDS: Record<string, { sound: string; gain: number; reach: num
   water_wall: { sound: "fountain-loop", gain: 0.3, reach: 7 },
   fridge: { sound: "fridge-hum", gain: 0.12, reach: 4 },
   oxygen_scrubber: { sound: "scrubber-hum", gain: 0.2, reach: 6 },
+  swimming_pool: { sound: "pool-lap", gain: 0.2, reach: 7 },
   water_recycler: { sound: "pump-loop", gain: 0.16, reach: 5 },
 };
 
@@ -132,6 +133,7 @@ export const ROOM_TONES: Record<string, { sound: string; gain: number }> = {
   oyun: { sound: "tone-quiet", gain: 0.14 },
   sera: { sound: "fountain-loop", gain: 0.08 },
   makine: { sound: "tone-tech", gain: 0.12 },
+  spa: { sound: "tone-quiet", gain: 0.1 },
 };
 
 export const ZONE = { fade: 1.5 };
@@ -259,6 +261,13 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   "cinema.robot": [once("cushion-sit", "enter", 8.6, 0.22)],
   karaoke: [once("button", "enter", 5.15, 0.16), once("button", "enter", 5.6, 0.16)],
   "karaoke.robot": [once("cushion-sit", "enter", 3.9, 0.2)],
+  swim: [once("water-step", "enter", 1.9, 0.3), once("water-step", "enter", 2.9, 0.32), once("water-step", "enter", 3.9, 0.34), once("water-step", "enter", 4.9, 0.36), once("water-step", "enter", 5.9, 0.3), once("swim-stroke-1", "enter", 7.6, 0.36), beats(["swim-stroke-1", "swim-stroke-2"], 24.4, [0.7, 3.1, 5.5, 7.9, 12.9, 15.3, 17.7, 20.1], 0.34), beats("water-step", 24.4, [10.2, 12.0, 22.4, 24.0], 0.3)],
+  poolside: [once("cushion-sit", "enter", 2.0, 0.3), once("cloth", "enter", 3.6, 0.2), once("cloth", "exit", 1.2, 0.2)],
+  sauna: [once("chair-sit", "enter", 5.4, 0.28), once("sauna-hiss", "loop", 11.3, 0.4), once("cloth", "exit", 0.4, 0.2)],
+  steam_room: [once("chair-sit", "enter", 4.2, 0.26), bed("steam-hiss", 0.16, ["loop"], 1.6), once("cloth", "exit", 0.4, 0.2)],
+  jacuzzi: [once("water-step", "enter", 3.0, 0.34), once("water-step", "enter", 4.0, 0.3), bed("jacuzzi-bubbles", 0.26, ["loop"], 1.4), once("water-step", "exit", 3.4, 0.3), once("water-step", "exit", 4.4, 0.32)],
+  massage: [once("cushion-sit", "enter", 4.2, 0.26), every("massage-rub", [2.4, 3.6], 0.2, 1.2), once("cloth", "exit", 0.6, 0.2)],
+  "massage.chair": [once("cushion-sit", "enter", 2.3, 0.3), once("cloth", "exit", 0.4, 0.2)],
   popcorn: [once("door-open", "enter", 0.85, 0.12), bed("popcorn-loop", 0.26, ["enter", "loop"], 0.6), once("scoop", "enter", 1.7, 0.3), once("door-close", "enter", 3.4, 0.12), once("chew-crunch", "loop", 1.45, 0.3)],
   arcade: [every("arcade-bleeps", [2.6, 5.5], 0.22, 1.5)],
   agent_wait: [tapPhone],
@@ -458,6 +467,7 @@ export const ITEM_CUES: Record<string, Cue[]> = {
 };
 
 export const SILENT = [
+  "massage.robot",
   "idle",
   "think",
   "talk",

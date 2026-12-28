@@ -157,6 +157,10 @@ impl Stage {
                 (None, None) if a.kind.name == crate::life::MUSIC && a.copy.is_some_and(|c| c.item == crate::rules::karaoke::JUKEBOX) => {
                     Doing::Life(crate::rules::music::JUKEBOX_MOVE)
                 }
+                (None, None) if a.kind.name == crate::rules::spa::MASSAGE && a.variant == Some(crate::rules::spa::CHAIR) => {
+                    Doing::Life(crate::rules::spa::CHAIR_MOVE)
+                }
+                (None, None) if a.kind.name == crate::rules::spa::MASSAGE && !super::life::robot_side(a) => Doing::Life(crate::rules::spa::ALONE),
                 (None, None) => Doing::Life(a.kind.name),
             };
             (doing, act_item)

@@ -1583,6 +1583,31 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_song_book_refuses_only_karaoke_and_every_other_kind_goes_through() {
+        let empty = crate::karaoke::Book::default();
+        for kind in life::kinds() {
+            let mut asked = [Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book: None,
+                wear: None,
+                game: None,
+                watch: None,
+                place: None,
+            }];
+            let sung = sing_requests(&mut asked, &[None], &empty);
+            if kind.name == crate::rules::karaoke::KARAOKE {
+                assert_eq!(sung, Err(Code::KaraokeNoSong));
+            } else {
+                assert_eq!(sung, Ok(()), "{} is never stopped by the song book", kind.name);
+            }
+        }
+        let (mut mixed, _) = parse_requests(&json!({ "activities": [{ "type": "coffee" }, { "type": "read" }] }), &RULES).unwrap();
+        assert_eq!(sing_requests(&mut mixed, &[], &empty), Ok(()), "a request without karaoke never meets the gate");
+    }
+
+    #[test]
     fn the_bar_takes_an_optional_drink_by_name_and_refuses_one_it_does_not_pour() {
         let (asked, _) = parse_requests(&json!({ "activities": [{ "type": "bar", "drink": "negroni" }, { "type": "bar" }] }), &RULES).unwrap();
         assert_eq!(asked[0].variant, Some("negroni"));

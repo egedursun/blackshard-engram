@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 219 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 227 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1088,6 +1088,7 @@ The app ships 219 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/magnet | Magnet snapping onto a metal board | life | Magnet on refrigerator.wav | SpliceSound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/SpliceSound/sounds/260129/) |
 | sfx/makeup-brush | Soft makeup brush stroke on skin | life | Makeup brush skin.m4a | tea333 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/tea333/sounds/575858/) |
 | sfx/marker | Marker writing on a whiteboard | life | Writing on whiteboard | giddster | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/giddster/sounds/360484/) |
+| sfx/massage-rub | Hands rubbing oiled skin in a slow circular massage stroke | life | Body - Hands | Vrymaa | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Vrymaa/sounds/770121/) |
 | sfx/mic-stand | Microphone lifted from a mic stand clip, a short handling clunk | life | fumbling with microphone | bowlingballout | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/bowlingballout/sounds/842525/) |
 | sfx/muddle | Pestle pressing in a mortar, soft thumps | life | Thai_MorTar_Pestle.wav | werapol | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/werapol/sounds/337619/) |
 | sfx/nail-clip | Nail clipper cutting a nail, single click | life | cutting nail | sangtao | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/sangtao/sounds/189676/) |
@@ -1162,6 +1163,7 @@ The app ships 219 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/pump-loop | Circulation pump hum with water flowing through pipes | machines | Water Mechanism hum loop | HenKonen | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/HenKonen/sounds/797674/) |
 | sfx/scanner | Body scanner sweep | machines | Sci Fi Scanner (Loopable) | neopolitansixth | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/neopolitansixth/sounds/547257/) |
 | sfx/scrubber-hum | Air handler / ventilation fan drone | machines | Air vent (looped) | lfyaudio | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/lfyaudio/sounds/848969/) |
+| sfx/steam-hiss | Soft steady steam hiss (loop) | machines | NYC steam radiator hiss.wav | sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/sethlind/sounds/265013/) |
 | sfx/switch-click | Toggle switches flipped | machines | Tape Deck Buttons and Switches | Nekkowe | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Nekkowe/sounds/403247/) |
 | sfx/synth-keys | Soft synthesizer pad | machines | Sad Pads.wav | breo2012 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/breo2012/sounds/268618/) |
 | sfx/tap-pull | Beer tap handle pushed back, mechanical clunk | machines | Pouring a Beer from the Tap | zembacraftworks | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/zembacraftworks/sounds/428334/) |
@@ -1201,17 +1203,23 @@ The app ships 219 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/aquarium-loop | Aquarium filter / bubbler | water | aquarium filter bubbling close.flac | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/kyles/sounds/635477/) |
 | sfx/bucket | Mop squeezed into a plastic bucket | water | mop squeeze water drops into plastic bucket.flac | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/kyles/sounds/637692/) |
 | sfx/fountain-loop | Gentle small fountain trickle | water | Fountain_1.wav | skyko | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/skyko/sounds/169250/) |
+| sfx/jacuzzi-bubbles | Hot tub jets bubbling, steady (loop) | water | jacuzzi.wav | bruno.auzet | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/bruno.auzet/sounds/524571/) |
 | sfx/kettle-loop | Kettle gently simmering | water | tea_kettle_heating_whistle.wav | leo153 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/leo153/sounds/500545/) |
 | sfx/mop | Wet mop stroke on a floor | water | Mopping the floor.wav | BeeProductive | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/BeeProductive/sounds/395603/) |
+| sfx/pool-lap | Gentle water lapping against the edge of an indoor pool (loop) | water | WavesOnTheShore.wav | richardemoore | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/richardemoore/sounds/260263/) |
 | sfx/pour-cup | Pouring hot tea/coffee into a cup | water | KOFFIE1.wav | RTFS | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/RTFS/sounds/180453/) |
 | sfx/pour-fizzy | Champagne poured into a flute, with fizz | water | Champaign pouring.wav | speakingmusic | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/speakingmusic/sounds/386074/) |
 | sfx/pour-glass | Pouring a drink into a glass | water | Pouring water into glass | FillSoko | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/FillSoko/sounds/257957/) |
+| sfx/sauna-hiss | Water ladled onto hot sauna stones, sizzle and hiss | water | Sauna hiss / löyly | tonalt | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/tonalt/sounds/361383/) |
 | sfx/shower-loop | Shower running | water | shower.wav | simosco | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/simosco/sounds/235574/) |
 | sfx/simmer-loop | Small pot bubbling softly | water | pot metal on hot stove water simmering1.flac | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/kyles/sounds/635619/) |
 | sfx/sponge-scrub | Scrubbing a plate | water | scrubbing dishes with brillo pad.WAV | krb21 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/krb21/sounds/118613/) |
 | sfx/spray-bottle | Plant mister spray | water | Spray Bottle | OwlStorm | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/OwlStorm/sounds/212178/) |
+| sfx/swim-stroke-1 | One calm swimming arm stroke: soft swish and splash | water | Foley_Natural_Water_Movements_Mono.wav | Nox_Sound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Nox_Sound/sounds/576593/) |
+| sfx/swim-stroke-2 | A second calm swimming arm stroke, different take | water | Foley_Natural_Water_Movements_Mono.wav | Nox_Sound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Nox_Sound/sounds/576593/) |
 | sfx/tap-loop | Bathroom basin tap running | water | Tap running | peridactyloptrix | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/peridactyloptrix/sounds/202529/) |
 | sfx/toilet-flush | Toilet flush | water | Toilet Flushing | lorenzgillner | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/lorenzgillner/sounds/274448/) |
+| sfx/water-step | Bare foot stepping into shallow water, small splash | water | Footsteps_Walk.wav | Nox_Sound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Nox_Sound/sounds/490951/) |
 | sfx/watering-can | Watering can pouring onto a potted plant | water | Watering Can in a Potted Plant | Melon11 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/Melon11/sounds/810382/) |
 
 The licences, in full at their addresses:

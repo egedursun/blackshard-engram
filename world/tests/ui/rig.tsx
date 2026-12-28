@@ -228,3 +228,24 @@ export function named(name: string) {
 }
 
 export { ApiError };
+
+export function downloadOf(root: ParentNode): string | undefined {
+  const button = [...root.querySelectorAll("button")].find((b) => /[iİ]ndir|^Download /.test(b.getAttribute("aria-label") ?? ""));
+  if (!button) return undefined;
+  let href: string | undefined;
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    href = this.getAttribute("href") ?? undefined;
+  });
+  act(() => button.click());
+  click.mockRestore();
+  return href;
+}
+
+export function stepTitles(root: ParentNode = document): string[] {
+  return [...root.querySelectorAll("[data-trace-timeline] > li")].map((li) => li.querySelector("button > span:nth-child(2)")?.textContent ?? "");
+}
+
+export function openTrace(root: ParentNode = document): void {
+  const head = root.querySelector<HTMLElement>("[data-trace] > button");
+  if (head && head.getAttribute("aria-expanded") !== "true") act(() => head.click());
+}

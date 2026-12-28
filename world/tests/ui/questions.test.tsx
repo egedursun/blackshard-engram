@@ -1,4 +1,4 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { doingOf } from "../../src/panel/status";
@@ -176,9 +176,10 @@ describe("images a tool looked at show in its step", () => {
     const result = JSON.stringify({ photos: [{ photo_id: "p1", user_caption: "Fener", taken_on: "2024-06-01", score: 0.82 }] });
     const r = await traced([record({ id: 6, name: "search_photos", input: JSON.stringify({ query: "lighthouse" }), result })]);
     openStep(r, "search_photos");
-    expect(r.$$("[data-photo-grid] figure").map((f) => f.getAttribute("data-photo"))).toEqual(["unseen"]);
-    expect(r.$("[data-photo-grid]")!.textContent).toContain("82%");
-    expect(r.$("[data-photo-grid] img")).toBeNull();
+    const step = r.$('[data-tool="search_photos"]')!;
+    expect(step.querySelectorAll("figure")).toHaveLength(1);
+    expect(step.querySelector("figure")!.textContent).toContain("82%");
+    expect(step.querySelector("figure img")).toBeNull();
   });
 
   it("shows what image_view and a screenshot saw as thumbnails that open large", async () => {
@@ -194,6 +195,6 @@ describe("images a tool looked at show in its step", () => {
     expect(r.$$('[data-tool="computer"] [data-tool-image] img').map((i) => i.getAttribute("src"))).toEqual(["/api/tool-images/9/0"]);
     expect(await seriousViolations()).toEqual([]);
     click(r.$('[data-tool="image_view"] [data-tool-image] button'));
-    expect(r.$('[role="dialog"]')).not.toBeNull();
+    expect(await screen.findByRole("dialog")).not.toBeNull();
   });
 });

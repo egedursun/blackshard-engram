@@ -240,7 +240,7 @@ impl Stage {
     }
 
     pub(crate) fn opponent_out(&mut self, act: &super::life::Act, copy: &'static Item, now: i64, hold: bool, out: &mut Out) -> Option<i64> {
-        if !games::is_duel(act.kind.name) || self.life.opponent.is_some() {
+        if !(games::is_duel(act.kind.name) || (act.kind.name == crate::rules::spa::MASSAGE && act.variant.is_none())) || self.life.opponent.is_some() {
             return None;
         }
         let to = point(copy.alt.as_ref()?.stand);
