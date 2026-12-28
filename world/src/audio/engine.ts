@@ -298,7 +298,7 @@ export class AudioEngine {
     try {
       const ctx = new Ctor();
       this.fade = ctx.createGain();
-      this.fade.gain.value = this.audible() ? 1 : 0;
+      this.fade.gain.value = this.audible() ? 1 : FOCUS.floor;
       this.fade.connect(ctx.destination);
       this.master = ctx.createGain();
       this.master.gain.value = this.mixNow.master;
@@ -310,7 +310,7 @@ export class AudioEngine {
         return bus;
       });
       this.keep = ctx.createGain();
-      this.keep.gain.value = this.audibleFor("music") ? 1 : 0;
+      this.keep.gain.value = this.audibleFor("music") ? 1 : FOCUS.floor;
       this.keep.connect(ctx.destination);
       this.musicMaster = ctx.createGain();
       this.musicMaster.gain.value = this.mixNow.master;
@@ -619,7 +619,7 @@ export class AudioEngine {
       ] as const) {
         if (!node) continue;
         const g = node.gain;
-        const target = on ? 1 : 0;
+        const target = on ? 1 : FOCUS.floor;
         g.cancelScheduledValues(at);
         g.setValueAtTime(g.value, at);
         g.linearRampToValueAtTime(target, at + (on ? FOCUS.in : FOCUS.out));

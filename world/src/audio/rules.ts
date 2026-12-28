@@ -52,6 +52,7 @@ export const VOICE = {
 export const FOCUS = {
   out: 0.35,
   in: 0.8,
+  floor: 0.0001,
 };
 
 export const RESUME = {
