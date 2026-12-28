@@ -415,7 +415,7 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
         skill: super::skillfacts::stage(game),
     };
     let at = game.moved_at.unwrap_or(0);
-    let mv = |from: u8, to: u8| Some(crate::protocol::BoardMove { at, from, to });
+    let mv = |from: u8, to: u8| Some(crate::protocol::BoardMove { at, from: u16::from(from), to: u16::from(to) });
     match &game.board {
         Board::Chess(c) => {
             out.cells = c.position().board.iter().map(|x| chess_cell(*x)).collect();
