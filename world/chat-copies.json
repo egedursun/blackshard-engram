@@ -135,7 +135,7 @@
       "reason": "World reaches BlackShard over its own HTTP API, not BlackShard's IPC client; attachments upload to /api/attachments and there are no BlackShard-only engrave or documents limits.",
       "pin": {
         "blackshard": "f992273a18a3150b",
-        "world": "177fa0f8a60b230d"
+        "world": "d3f3a9677bf0a4b9"
       }
     },
     {

@@ -81,7 +81,7 @@ describe("the conversation reads like a premium chat", () => {
     fireEvent.paste(r.$("[data-composer] textarea")!, { clipboardData: { files: files(["ekran.png", "image/png"]) } });
     await settle();
     expect(r.$$("[data-chip-name]").map((c) => c.textContent)).toEqual(["plan.pdf", "ekran.png"]);
-    fireEvent.click(screen.getByRole("button", { name: "Dosyayı çıkar: plan.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "plan.pdf ekini kaldır" }));
     expect(r.$$("[data-chip-name]").map((c) => c.textContent)).toEqual(["ekran.png"]);
   });
 
