@@ -1054,6 +1054,22 @@
       ]
     },
     {
+      "name": "dance",
+      "table": "pastime",
+      "item": "dance_mark",
+      "moves": [
+        "dance"
+      ]
+    },
+    {
+      "name": "dance_practice",
+      "table": "pastime",
+      "item": "ballet_barre",
+      "moves": [
+        "dance_practice"
+      ]
+    },
+    {
       "name": "karaoke",
       "table": "pastime",
       "item": "karaoke_stage",
@@ -1234,5 +1250,5 @@
       ]
     }
   ],
-  "pastimes": 87
+  "pastimes": 89
 }

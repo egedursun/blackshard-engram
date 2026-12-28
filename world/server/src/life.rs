@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 86] = [
+pub const LEISURE: [(&str, &str); 88] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -123,6 +123,8 @@ pub const LEISURE: [(&str, &str); 86] = [
     ("pick_flowers", "plant_bed"),
     ("gauges", "control_console"),
     ("plant_walk", "water_recycler"),
+    ("dance", "dance_mark"),
+    ("dance_practice", "ballet_barre"),
     ("karaoke", "karaoke_stage"),
 ];
 
@@ -156,7 +158,7 @@ pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)
 }
 
-pub const STOPS: [(&str, &[(&str, bool)]); 11] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 12] = [
     (
         crate::rules::music::RECORD_MOVE,
         &[
@@ -194,6 +196,7 @@ pub const STOPS: [(&str, &[(&str, bool)]); 11] = [
             ("water_recycler", false),
         ],
     ),
+    ("dance_practice", &[("ballet_barre", false), ("dance_mark", false)]),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -343,8 +346,12 @@ pub fn is_chore(name: &str) -> bool {
     kind(name).is_some_and(|k| k.class == Class::Chore)
 }
 
+pub fn plays_music(name: &str) -> bool {
+    name == MUSIC || crate::dance::is_kind(name)
+}
+
 pub fn variant_key(name: &str) -> &'static str {
-    if name == MUSIC {
+    if plays_music(name) {
         TRACK_KEY
     } else if name == crate::rules::karaoke::KARAOKE {
         crate::rules::karaoke::SONG_KEY
@@ -436,6 +443,7 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         _ if crate::games::is_game(name) => Some((games::MINUTES_MIN, games::MINUTES_MAX)),
         _ if crate::hobby::is_hobby(name) => Some((crate::rules::hobby::MINUTES_MIN, crate::rules::hobby::MINUTES_MAX)),
         _ if crate::greenhouse::is_kind(name) => Some((crate::rules::greenhouse::MINUTES_MIN, crate::rules::greenhouse::MINUTES_MAX)),
+        _ if crate::dance::is_kind(name) => Some((crate::rules::dance::MINUTES_MIN, crate::rules::dance::MINUTES_MAX)),
         _ => None,
     }
 }
@@ -710,6 +718,16 @@ pub fn music_spot(copy: Option<&str>) -> &'static str {
         Some(crate::rules::karaoke::JUKEBOX) => crate::rules::karaoke::JUKEBOX,
         _ => crate::rules::music::PLAYER,
     }
+}
+
+pub fn stop_items(name: &str, copy: &'static Item) -> Vec<&'static Item> {
+    let key = act_anim(name, None, Some(copy));
+    let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
+        return vec![copy];
+    };
+    list.iter()
+        .filter_map(|(item, _)| if *item == copy.item { Some(copy) } else { copies(item).first().copied() })
+        .collect()
 }
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
@@ -1043,20 +1061,24 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         .then(|| t.variant.as_deref().and_then(crate::music::track))
         .flatten();
     let spot = music_spot(t.copy.as_deref());
+    let heard = track.map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist, spot));
     let sung = (t.kind == crate::rules::karaoke::KARAOKE)
         .then(|| t.shown.as_deref().and_then(crate::karaoke::Sung::parse))
         .flatten();
-    let heard = track
-        .map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist, spot))
-        .or_else(|| sung.as_ref().map(|s| (crate::karaoke::past(s), crate::karaoke::noun(s))));
-    let (past, noun) = match &heard {
-        Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
-        None => (past, p.noun),
+    let karaoke = sung.as_ref().map(|s| (crate::karaoke::past(s), crate::karaoke::noun(s)));
+    let danced = (crate::dance::is_kind(&t.kind) && t.status != "cancelled")
+        .then(|| t.variant.as_deref().map(|v| crate::dance::played(v, t.ran_ms)))
+        .flatten()
+        .and_then(|songs| crate::text::dance_words(&t.kind, &songs));
+    let (past, noun) = match (heard.as_ref().or(karaoke.as_ref()), &danced) {
+        (Some(((ptr, pen), (ntr, nen))), _) | (None, Some(((ptr, pen), (ntr, nen), _))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
+        (None, None) => (past, p.noun),
     };
-    let doing = match (track, &sung) {
-        (Some(m), _) => crate::text::music_doing(&m.title, spot),
-        (None, Some(s)) => crate::karaoke::doing(s).0,
-        (None, None) => doing_tr(&t.kind, t.variant.as_deref()),
+    let doing = match (track, &danced, &sung) {
+        (Some(m), _, _) => crate::text::music_doing(&m.title, spot),
+        (None, Some((_, _, d)), _) => d.clone(),
+        (None, None, Some(s)) => crate::karaoke::doing(s).0,
+        (None, None, None) => doing_tr(&t.kind, t.variant.as_deref()),
     };
     let mut tr = turkish(&fill(tt, past.0, noun.0, minutes, rt, pt), noun.0, &doing);
     let mut en = fill(te, past.1, noun.1, minutes, re, pe);

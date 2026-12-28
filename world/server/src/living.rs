@@ -215,7 +215,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             (Some(_), None) => None,
         };
-        let variant = if name == life::MUSIC {
+        let variant = if life::plays_music(name) {
             music_variant(item)?
         } else if crate::hobby::makes(name) {
             match item.get(crate::rules::hobby::WORK_KEY) {

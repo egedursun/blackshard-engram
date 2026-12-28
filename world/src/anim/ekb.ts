@@ -67,6 +67,8 @@ const leisure: [string, string][] = [
   ["console", "console"],
   ["gauges", "control_console"],
   ["plant_walk", "water_recycler"],
+  ["dance", "dance_mark"],
+  ["dance_practice", "ballet_barre"],
   ["karaoke", "karaoke_stage"],
   ["planter", "planter"],
   ["nap.sofa", "sofa"],
@@ -215,6 +217,7 @@ const robot: [string, string][] = [
   ["table_tennis.robot", "ping_pong_table"],
   ["foosball.robot", "foosball_table"],
   ["cinema.robot", "cinema_seat"],
+  ["dance.robot", "studio_bench"],
   ["karaoke.robot", "karaoke_booth"],
   ["robot_lift_down", "robot_bay"],
 ];
@@ -275,4 +278,5 @@ export const MULTI_STOP: Record<string, string[]> = {
   windows: ["cleaning_closet", "glass_wall", "cleaning_closet"],
   plant_walk: ["water_recycler", "oxygen_scrubber", "battery_bank", "power_panel", "water_recycler"],
   make_bed: ["bed", "bed.alt"],
+  dance_practice: ["ballet_barre", "dance_mark"],
 };

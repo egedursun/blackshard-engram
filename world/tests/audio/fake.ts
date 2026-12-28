@@ -56,7 +56,7 @@ export class FakePanner extends FakeNode {
 export class FakeContext {
   static made: FakeContext[] = [];
   currentTime = 10;
-  state: "running" | "suspended" = "suspended";
+  state: "running" | "suspended" | "interrupted" | "closed" = "suspended";
   destination = new FakeNode();
   gains: FakeGain[] = [];
   resumed = 0;

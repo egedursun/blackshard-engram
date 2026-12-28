@@ -166,6 +166,28 @@ describe("visibility comes from the page and the desktop window", () => {
     stop();
   });
 
+  it("after a screen lock the page can keep reading hidden; a click or the shell's focused tell counts as watched, a plain visible tell does not", () => {
+    const win = new EventTarget();
+    let focused = true;
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" as DocumentVisibilityState, defaultView: win, hasFocus: () => focused });
+    const seen: boolean[] = [];
+    const stop = watchVisibility(doc as unknown as Document, (v) => seen.push(v));
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    focused = false;
+    win.dispatchEvent(new Event("blur"));
+    expect(seen.at(-1)).toBe(false);
+    win.dispatchEvent(new CustomEvent(WINDOW_EVENT, { detail: { visible: true } }));
+    expect(seen.at(-1)).toBe(false);
+    win.dispatchEvent(new Event("pointerdown"));
+    expect(seen.at(-1)).toBe(true);
+    win.dispatchEvent(new CustomEvent(WINDOW_EVENT, { detail: { visible: true, focused: false } }));
+    expect(seen.at(-1)).toBe(false);
+    win.dispatchEvent(new CustomEvent(WINDOW_EVENT, { detail: { visible: true, focused: true } }));
+    expect(seen.at(-1)).toBe(true);
+    stop();
+  });
+
   it("the bus turns those into visibility messages to the server", () => {
     const w = wired();
     w.bus.dial(() => {}, () => {});

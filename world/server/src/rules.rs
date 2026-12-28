@@ -6,6 +6,7 @@ pub mod bowling;
 pub mod calendar;
 pub mod chores;
 pub mod cinema;
+pub mod dance;
 pub mod darts;
 pub mod games;
 pub mod greenhouse;
@@ -473,7 +474,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 86] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 88] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -559,6 +560,8 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 86] = [
     ("pick_flowers", [0, 5, 5, 2]),
     ("gauges", [0, 3, 3, 2]),
     ("plant_walk", [0, 2, 3, 2]),
+    ("dance", [0, 3, 4, 3]),
+    ("dance_practice", [0, 3, 3, 2]),
     ("karaoke", [0, 1, 3, 6]),
 ];
 
@@ -639,7 +642,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 86] = [
+pub const LEISURE_MS: [(&str, u64); 88] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -725,6 +728,8 @@ pub const LEISURE_MS: [(&str, u64); 86] = [
     ("pick_flowers", GARDEN_MS),
     ("gauges", 60 * 1000),
     ("plant_walk", 50 * 1000),
+    ("dance", DANCE_MS),
+    ("dance_practice", DANCE_MS),
     ("karaoke", karaoke::BASE_MS),
 ];
 
@@ -736,8 +741,10 @@ const HOBBY_MS: u64 = hobby::MINUTES_DEFAULT * 60 * 1000;
 const HOBBY_SPAN: (u64, u64) = (hobby::MINUTES_MIN * 60 * 1000, hobby::MINUTES_MAX * 60 * 1000);
 const GARDEN_MS: u64 = greenhouse::MINUTES_DEFAULT * 60 * 1000;
 const GARDEN_SPAN: (u64, u64) = (greenhouse::MINUTES_MIN * 60 * 1000, greenhouse::MINUTES_MAX * 60 * 1000);
+const DANCE_MS: u64 = 10 * 60 * 1000;
+const DANCE_SPAN: (u64, u64) = (dance::MINUTES_MIN * 60 * 1000, dance::MINUTES_MAX * 60 * 1000);
 
-pub const LEISURE_SPAN_MS: [(&str, u64, u64); 30] = [
+pub const LEISURE_SPAN_MS: [(&str, u64, u64); 32] = [
     ("cigarette", 3 * 60 * 1000, 5 * 60 * 1000),
     ("cigar", 10 * 60 * 1000, 20 * 60 * 1000),
     ("video_game", GAME_SPAN.0, GAME_SPAN.1),
@@ -768,6 +775,8 @@ pub const LEISURE_SPAN_MS: [(&str, u64, u64); 30] = [
     ("repot", GARDEN_SPAN.0, GARDEN_SPAN.1),
     ("harvest", GARDEN_SPAN.0, GARDEN_SPAN.1),
     ("pick_flowers", GARDEN_SPAN.0, GARDEN_SPAN.1),
+    ("dance", DANCE_SPAN.0, DANCE_SPAN.1),
+    ("dance_practice", DANCE_SPAN.0, DANCE_SPAN.1),
 ];
 
 #[derive(Clone, Copy, Debug)]

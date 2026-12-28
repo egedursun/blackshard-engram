@@ -66,6 +66,7 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   sera: { tr: "Sera", en: "Greenhouse" },
   spa: { tr: "Spa merkezi", en: "Spa center" },
   makine: { tr: "Yaşam destek odası", en: "Life support room" },
+  dans: { tr: "Dans stüdyosu", en: "Dance studio" },
   karaoke: { tr: "Karaoke odası", en: "Karaoke room" },
 };
 
@@ -98,7 +99,7 @@ const RUG_SPOTS: RugSpot[] = [
   rug("okculuk", [0.36, 9.16, 10.13, 11.88], "turf", 0.06, "runner"),
   rug("okculuk", [10.17, 2.98, 10.23, 12.0], "typing", 0, "mark"),
   { room: "lab", box: [3.41, 2.23, 10.51, 3.73], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
-  rug("ayrilmis_1", [2.62, 4.04, 5.62, 6.04], "bar", 0.18),
+  rug("dans", [-2.96, 0.52, -0.5, 1.48], "bar", 0.18),
   rug("ayrilmis_3", [3.42, 2.6, 6.42, 4.6], "bar", 0.18),
   rug("ayrilmis_3", [3.42, 7.64, 6.42, 9.64], "bar", 0.18),
   rug("karaoke", [2.2, 5.3, 5.56, 8.4], "karaoke", 0.12),

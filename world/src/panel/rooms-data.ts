@@ -120,6 +120,8 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["pick_flowers", "plant_bed"],
   ["gauges", "control_console"],
   ["plant_walk", "water_recycler"],
+  ["dance", "dance_mark"],
+  ["dance_practice", "ballet_barre"],
   ["karaoke", "karaoke_stage"],
 ];
 

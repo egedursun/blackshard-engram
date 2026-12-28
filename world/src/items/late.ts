@@ -10,6 +10,7 @@ export const LATE_ROOMS: Record<string, () => Promise<LateGroup>> = {
   okculuk: () => import("./archery"),
   sera: () => import("./greenhouse"),
   makine: () => import("./makine/index"),
+  dans: () => import("./dans/index"),
   karaoke: () => import("./karaoke/index"),
 };
 

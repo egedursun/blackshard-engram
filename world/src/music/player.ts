@@ -7,12 +7,32 @@ import { realClock, type Clock } from "./director";
 import { musicUrl, trackById, type Track } from "./catalogue";
 import { PLAYER } from "./rules";
 import { resumeOnDrop } from "../audio/resume";
+import { songAt, songsOf } from "../dance/clock";
+import { DANCE, isDance } from "../dance/rules";
 
 export function playerSpot(): Point {
   const item = house.items.find((i) => i.item === PLAYER.item);
   if (!item) return { x: 0, z: 0 };
   const [x0, y0, x1, y1] = item.box;
   return { x: (x0 + x1) / 2, z: (y0 + y1) / 2 };
+}
+
+export function studioSpot(): Point | null {
+  const item = house.items.find((i) => i.item === DANCE.sound);
+  if (!item) return null;
+  const [x0, y0, x1, y1] = item.box;
+  return { x: (x0 + x1) / 2, z: (y0 + y1) / 2 };
+}
+
+export type Cue = { track: string; wait: number; from: number; index: number };
+
+export function danceCue(a: Pick<ActivityView, "variant" | "started_at" | "at">): Cue | null {
+  const songs = songsOf(a.variant);
+  if (!songs[0]?.id) return null;
+  const ran = a.started_at === null ? 0 : Math.max(0, a.at - a.started_at) / 1000;
+  const index = songAt(songs, ran);
+  const s = songs[index];
+  return { track: s.id, wait: Math.max(0, s.start - ran) * 1000, from: Math.max(0, ran - s.start), index };
 }
 
 export function recordSpot(id: string | null): Point | null {
@@ -45,7 +65,7 @@ export function jobCame(agent: Pick<AgentModel, "state" | "group">): boolean {
   return (PLAYER.busy as readonly string[]).includes(agent.state) || agent.group === PLAYER.busyGroup;
 }
 
-type Playing = { activity: number; track: Track; media: HTMLAudioElement; source: Source; done: boolean; ended: () => void; unresume: () => void; cancel: () => void; record: boolean };
+type Playing = { activity: number; track: Track; media: HTMLAudioElement; source: Source; done: boolean; ended: () => void; unresume: () => void; cancel: () => void; record: boolean; next: (() => void) | null };
 
 export type PlayerView = { playing: string | null; activity: number | null; done: boolean; fading: number };
 
@@ -65,8 +85,21 @@ export class MusicPlayer {
   }
 
   activity(a: ActivityView | null): void {
-    if (!a || a.activity !== PLAYER.activity) return;
+    if (!a || (a.activity !== PLAYER.activity && !isDance(a.activity))) return;
     const mine = this.now?.activity === a.activity_id;
+    if (a.status === "running" && isDance(a.activity)) {
+      if (mine) return;
+      const cue = danceCue(a);
+      const at = studioSpot();
+      if (!cue || !at) return;
+      this.stop();
+      this.dance(a.activity_id, a.variant, cue, at);
+      return;
+    }
+    if (isDance(a.activity)) {
+      if (mine && a.status !== "running") this.stop();
+      return;
+    }
     if (a.status === "running") {
       if (mine) return;
       const track = trackById(a.variant);
@@ -83,7 +116,7 @@ export class MusicPlayer {
   }
 
   snapshot(a: ActivityView | null): void {
-    const ours = a !== null && a.activity === PLAYER.activity && a.activity_id === this.now?.activity;
+    const ours = a !== null && (a.activity === PLAYER.activity || isDance(a.activity)) && a.activity_id === this.now?.activity;
     if (this.now && !this.now.done && !ours) this.stop();
     this.activity(a);
   }
@@ -109,29 +142,50 @@ export class MusicPlayer {
     this.now = null;
   }
 
+  private dance(activity: number, first: string | null, cue: Cue, at: Point): void {
+    const track = trackById(cue.track);
+    if (!track) return;
+    this.play(activity, track, at, cue.wait, false, cue.from);
+    const songs = songsOf(first);
+    const nextSong = songs[cue.index + 1];
+    if (this.now && nextSong)
+      this.now.next = () => {
+        const t = trackById(nextSong.id);
+        if (t) this.dance(activity, first, { track: nextSong.id, wait: 0, from: 0, index: cue.index + 1 }, at);
+      };
+  }
+
   private play(activity: number, track: Track, at: Point, wait: number, record: boolean, from = 0): void {
     const media = this.make();
     media.preload = "auto";
     media.src = musicUrl(track);
+    const source = this.engine.source("music", { at });
     if (from > 0) {
       const seek = () => {
         media.removeEventListener("loadedmetadata", seek);
-        if (Number.isFinite(media.duration) && from >= media.duration) media.pause();
+        if (Number.isFinite(media.duration) && from >= media.duration) source.pause();
         else media.currentTime = from;
       };
       if (media.readyState >= 1) seek();
       else media.addEventListener("loadedmetadata", seek);
     }
-    const source = this.engine.source("music", { at });
     source.setScale(0, 0);
     source.attach(media);
-    const p: Playing = { activity, track, media, source, done: false, ended: () => this.ended(p), unresume: () => undefined, cancel: () => undefined, record };
+    const p: Playing = { activity, track, media, source, done: false, ended: () => this.ended(p), unresume: () => undefined, cancel: () => undefined, record, next: null };
     media.addEventListener("ended", p.ended);
     p.unresume = resumeOnDrop(media, () => this.ended(p));
+    source.whenRebuilt((next) => {
+      if (!next) return;
+      p.unresume();
+      p.media.removeEventListener("ended", p.ended);
+      p.media = next;
+      next.addEventListener("ended", p.ended);
+      p.unresume = resumeOnDrop(next, () => this.ended(p));
+    });
     this.now = p;
     const start = () => {
       source.setScale(1, PLAYER.fadeInSeconds);
-      void media.play()?.catch?.(() => undefined);
+      void source.play()?.catch?.(() => undefined);
     };
     if (wait > 0) p.cancel = this.clock.after(start, wait);
     else start();
@@ -141,6 +195,7 @@ export class MusicPlayer {
     if (this.now !== p) return;
     this.release(p);
     this.now = null;
+    p.next?.();
   }
 
   private fadeOut(p: Playing): void {

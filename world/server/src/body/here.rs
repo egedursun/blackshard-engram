@@ -128,6 +128,16 @@ impl Stage {
         let (doing, item) = if let Some(to) = walking(agent, now) {
             let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
             (Doing::Walking { to: Some(to) }, goal)
+        } else if let Some((a, k)) = act.zip(self.dance_stop(now)) {
+            let start = match a.phase {
+                Phase::Running { start, .. } => start,
+                _ => now,
+            };
+            let song = a
+                .variant
+                .and_then(|v| crate::dance::played(v, now - start).last().copied().or_else(|| crate::music::track(v)));
+            let item = a.copy.and_then(|c| crate::life::stop_items(a.kind.name, c).get(k).map(|i| i.id.as_str()));
+            (Doing::Dancing(a.kind.name, song.map(|t| t.id.as_str()), k), item)
         } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
             let food = a.variant.filter(|v| {
                 crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some())

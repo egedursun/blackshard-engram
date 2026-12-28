@@ -12,6 +12,8 @@ pub const LANGUAGE_FILE: &str = ".language";
 
 pub const SCREEN_SHARE: f64 = 0.92;
 
+pub const SCREEN_BACK: [&str; 2] = ["com.apple.screenIsUnlocked", "com.apple.screensaver.didstop"];
+
 pub const SITE: &str = "https://egedursun.github.io/blackshard-engram";
 
 pub const MUSIC_DIR: &str = "music";
