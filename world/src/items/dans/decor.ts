@@ -101,6 +101,8 @@ export function waterStation(s: Size): THREE.Group {
   put(g, G.bev(0.12, 0.04, 0.12, 0.008), P.waterDeep(), [0, 0.92, 0], { name: "studio.water.neck" });
   const rack = group(g, [0, 0, -d / 2 + 0.06], 0, "studio.bottles");
   const colors = [T.matPink, T.matBlue, T.matTeal, T.amber];
+  for (const x of [-w / 2 + 0.035, w / 2 - 0.035]) put(rack, G.bev(0.03, 0.82, 0.03, 0.004), P.steel(), [x, 0.9 + 0.41, 0.0], { name: "studio.bottles.post" });
+  put(rack, G.bev(w - 0.06, 0.03, 0.03, 0.004), P.steel(), [0, 1.72, 0.0], { name: "studio.bottles.top" });
   for (let r = 0; r < 2; r++) {
     put(rack, G.bev(w - 0.06, 0.02, 0.12, 0.004), P.steelDeep(), [0, 1.36 + r * 0.24, 0.04], { name: "studio.bottles.shelf" });
     for (let k = 0; k < 4; k++) {

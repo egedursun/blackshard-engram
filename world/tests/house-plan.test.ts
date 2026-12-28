@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOOR_SIDE, house, houseBounds, overlaps, type Box } from "../src/house";
-import { corridorRects, courtRects, WALL_T } from "../src/scene/building";
+import { corridorRects, courtRects, floorRects, wallPieces, WALL_T } from "../src/scene/building";
 
 const CORRIDOR = 2.84;
 const WALK = 1.8;
@@ -225,6 +225,19 @@ describe("house plan: a corridor between every two rooms", () => {
     const mirror = house.obstacles.find((o) => o.name === "ayna duvari")!;
     expect(mirror.box[2] - mirror.box[0]).toBeCloseTo(r.w, 6);
     expect(house.walls.some((w) => w.height === "full" && w.box[3] === mirror.box[1] && w.box[0] <= mirror.box[0] && w.box[2] >= mirror.box[2])).toBe(true);
+  });
+
+  it("lays the studio's parquet over its whole box, walls its west side against the corridor and lets no corridor floor reach into it", () => {
+    const r = house.rooms.dans;
+    const box: Box = [r.x, r.y, r.x + r.w, r.y + r.h];
+    const floor = floorRects().filter((f) => f.box[0] < box[2] - EPS && f.box[2] > box[0] + EPS && f.box[1] < box[3] - EPS && f.box[3] > box[1] + EPS);
+    expect(floor).toHaveLength(1);
+    expect(floor[0].box).toEqual(box);
+    expect(floor[0].pattern.kind).toBe("plank");
+    const west = house.walls.find((w) => w.box[2] === r.x && w.box[0] < r.x && w.box[1] <= r.y && w.box[3] >= r.y + r.h);
+    expect(west, "the west wall").toBeTruthy();
+    expect(wallPieces().some((p) => p.box[2] === r.x && p.box[1] <= r.y + EPS && p.box[3] >= r.y + r.h - EPS)).toBe(true);
+    for (const o of house.obstacles.filter((x) => ["su istasyonu", "havlu askisi", "studyo duvari"].includes(x.name))) expect(o.box[0], o.name).toBeGreaterThanOrEqual(r.x - EPS);
   });
 
   it("keeps the corridor lounge that stood on the studio's spot whole in the corridor beside it, planet model and all", () => {
