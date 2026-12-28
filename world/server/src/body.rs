@@ -1408,11 +1408,12 @@ impl App {
         let mut kicks = std::mem::take(&mut out.kicks);
         kicks.sort();
         kicks.dedup();
+        let runtime = tokio::runtime::Handle::try_current().is_ok();
         for aid in kicks {
             if let Some(actor) = stage.actors.get_mut(&aid) {
                 if actor.driving {
                     actor.wake.notify_one();
-                } else {
+                } else if runtime {
                     actor.driving = true;
                     let app = Arc::clone(self);
                     let kept = aid.clone();
@@ -2078,5 +2079,38 @@ mod resync_tests {
             "the live screen is told the turn ended"
         );
         assert_eq!(shown(&st, end + 2), None, "so a reconnecting screen gets no running tool either");
+    }
+}
+
+#[cfg(test)]
+mod quit_tests {
+    use super::*;
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_kick_outside_any_runtime_never_panics_and_starts_no_driver() {
+        let w = crate::testkit::start().await;
+        let (fake, c) = w.profile("ev").await;
+        let key = fake.key("k1", Some("p1"));
+        let (_cookie, world) = w.signed_in(c, &key).await;
+        let app = Arc::clone(&w.app);
+        let idle = format!("{}idle", crate::rules::ROBOT_PREFIX);
+        let quit = std::thread::spawn({
+            let idle = idle.clone();
+            move || {
+                assert!(
+                    tokio::runtime::Handle::try_current().is_err(),
+                    "the desktop quits from its main thread, outside the server's runtime"
+                );
+                app.with_stage(world, |st, out| {
+                    st.actors.insert(idle.clone(), Actor::new(true, Point { x: 0.0, y: 0.0 }));
+                    out.kicks.push(idle.clone());
+                });
+                app.life_shutdown();
+            }
+        });
+        let joined = tokio::task::spawn_blocking(move || quit.join()).await.unwrap();
+        assert!(joined.is_ok(), "the quit path never panics");
+        let driving = w.app.with_stage(world, |st, _| st.actors.get(&idle).map(|a| a.driving));
+        assert_eq!(driving, Some(false), "no driver is started with no runtime to run it");
     }
 }

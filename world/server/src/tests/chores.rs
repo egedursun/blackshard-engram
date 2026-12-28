@@ -816,6 +816,40 @@ async fn a_shutdown_mid_meal_ends_it_like_a_world_close_and_the_restart_leaves_i
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn quitting_from_the_desktop_main_thread_ends_the_meal_without_a_runtime_and_never_panics() {
+    let rules = Rules { life_write_ms: 50, ..lively() };
+    let mut sc = scene(rules).await;
+    quiet(&sc).await;
+    eating(&mut sc).await;
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "trash", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    sc.s.until("the robot at work", |v| {
+        v["event"]["type"] == "animation_start"
+            && v["event"]["animation"] == "trash"
+            && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
+    })
+    .await;
+    let app = sc.w.app.clone();
+    let quit = std::thread::spawn(move || {
+        assert!(
+            tokio::runtime::Handle::try_current().is_err(),
+            "the desktop quits from a thread outside the server's runtime"
+        );
+        app.life_shutdown();
+    });
+    let joined = tokio::task::spawn_blocking(move || quit.join()).await.unwrap();
+    assert!(joined.is_ok(), "the quit path never panics");
+    let conn = crate::db::open(&sc.w.app.data_dir.join(crate::rules::DB_FILE)).unwrap();
+    assert_eq!(meal_row(&conn, sc.world).0, "cut", "and still ends the meal for the restart");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn after_a_crash_mid_meal_the_restart_ends_it_when_the_world_was_last_alive_and_meets_it_like_a_live_cut() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(crate::rules::DB_FILE);
