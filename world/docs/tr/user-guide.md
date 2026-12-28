@@ -104,7 +104,7 @@ Engram arada bir kendiliğinden uyanır ve yapacak bir şey arar: varsayılan ol
 
 ### Kapanış ve kriyo
 
-Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne yürür, süren etkinlik durur ve ihtiyaçları donar. Bilgisayar uyursa ya da saat bir dakikadan uzun durursa o süre de kapalı sayılır; böylece engram hiçbir zaman açlıktan ölmek üzere geri dönmez.
+Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne yürür, süren etkinlik durur, ihtiyaçları ve evin işleri donar. Bekleyen bir iş aynı aşamada geri gelir; süpürme ya da yaşam destek kontrolleri gibi zamanlı bir işin sırası da evrenin kapalı kaldığı süre kadar ileri kayar. Bilgisayar uyursa ya da saat bir dakikadan uzun durursa o süre de kapalı sayılır; böylece engram hiçbir zaman açlıktan ölmek üzere ya da kirli bir eve geri dönmez.
 
 ### Mevsimler ve günün saati
 

@@ -42,6 +42,7 @@ async fn life_writes_are_all_or_nothing_and_a_failed_batch_is_counted() {
         LifeWrite::Needs {
             values: [0.5; COUNT],
             at: 424_242,
+            frozen: 0,
         },
         LifeWrite::Leftover {
             id: 987_654_321,
@@ -56,6 +57,7 @@ async fn life_writes_are_all_or_nothing_and_a_failed_batch_is_counted() {
         vec![LifeWrite::Needs {
             values: [0.5; COUNT],
             at: 424_242,
+            frozen: 0,
         }],
     );
     assert_eq!(stored_needs(&sc), COUNT as i64, "a good batch is stored whole");

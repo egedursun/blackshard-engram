@@ -53,6 +53,15 @@ fn upcoming(event: &Value, chores: &Value) -> Vec<String> {
         .collect()
 }
 
+async fn since_mark(s: &mut crate::testkit::Screen, from: usize, what: &str, check: impl Fn(&Value) -> bool) -> Value {
+    loop {
+        if let Some(found) = s.seen[from..].iter().find(|v| check(v)) {
+            return found.clone();
+        }
+        s.next().await.unwrap_or_else(|| panic!("the screen went quiet before {what}"));
+    }
+}
+
 async fn did(sc: &mut Scene, kind: &str) {
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
@@ -75,7 +84,11 @@ async fn note(sc: &Scene) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_doing_one_clears_it() {
-    let mut sc = scene(lively()).await;
+    let mut sc = scene(Rules {
+        clock_gap_ms: 3 * DAY_MS as i64,
+        ..lively()
+    })
+    .await;
     quiet(&sc).await;
     let first = super::body::events(&sc.s, "snapshot").next().cloned().unwrap();
     assert_eq!(
@@ -98,7 +111,9 @@ async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_
         "only the timed chores count down"
     );
     did(&mut sc, "eat").await;
-    let after = sc.s.until("the chores after the meal", crate::testkit::of_type("chores")).await;
+    let after =
+        sc.s.until("the chores after the meal", |v| v["event"]["type"] == "chores" && !ids(v).is_empty())
+            .await;
     assert_eq!(ids(&after), ["dishes", "wipe_table"]);
     let told = note(&sc).await;
     assert!(told.contains("Bekleyen ev işleri: bulaşık (yeni), masa silme (yeni)."), "{told}");
@@ -132,9 +147,92 @@ async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_
     let told = note(&sc).await;
     assert!(
         told.contains("süpürme (") && told.contains("toz alma ("),
-        "the timed chores come due in real time: {told}"
+        "the timed chores come due in real time while the world is open: {told}"
     );
     assert!(told.contains("bulaşık (2 gündür)"), "{told}");
+}
+
+fn stored_needs_at(app: &crate::app::App, world: i64) -> i64 {
+    app.db()
+        .query_row("SELECT max(updated_at) FROM needs WHERE world_id = ?1", [world], |r| r.get(0))
+        .unwrap()
+}
+
+fn stage_in(view: &Value, chore: &str, at: i64) -> usize {
+    view.as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["chore"] == chore)
+        .map_or(0, |c| c["stages"].as_array().unwrap().iter().filter(|s| s.as_i64().unwrap() <= at).count())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_closed_world_keeps_every_chore_where_it_was_and_a_screen_that_opens_it_sees_the_same_stages() {
+    const H: i64 = crate::rules::chores::HOUR_MS as i64;
+    const D: i64 = DAY_MS as i64;
+    const KEPT: [&str; 5] = ["dust", "dishes", "scrubber_filter", "tank_check", "power_check"];
+    let sc = scene(lively()).await;
+    quiet(&sc).await;
+    sc.w.app.hold_life_clock();
+    let at = sc.w.app.chores_now();
+    {
+        let db = sc.w.app.db();
+        let mut states = crate::chores::load(&db, sc.world).unwrap();
+        let n = |id: &str| crate::chores::index(id).unwrap();
+        states[n("dust")].done_at = at - 13 * H;
+        states[n("dishes")].tally = 1;
+        states[n("dishes")].since = Some(at - H);
+        for (id, every) in [("scrubber_filter", 2 * D), ("tank_check", D), ("power_check", D)] {
+            states[n(id)].done_at = at - every - H;
+        }
+        let all: Vec<usize> = (0..crate::chores::COUNT).collect();
+        crate::chores::save(&db, sc.world, &states, &all).unwrap();
+    }
+    let Scene { w, fake, c, world, cookie, s } = sc;
+    drop(s);
+    eventually("the world closes", || !w.app.is_open(world)).await;
+    eventually("life closes", || !w.app.need_values(world).1).await;
+    let closed_at = stored_needs_at(&w.app, world);
+    let before = crate::chores::load(&w.app.db(), world).unwrap();
+    let staged = |states: &crate::chores::States, now: i64| {
+        let mut found: Vec<(&str, u8)> = crate::chores::due(states, now).into_iter().map(|d| (d.chore.id, d.stage)).collect();
+        found.sort_unstable();
+        found
+    };
+    let waiting = staged(&before, w.app.chores_now());
+    for id in KEPT {
+        assert!(waiting.contains(&(id, 1)), "{id} waits at the first stage when the world closes: {waiting:?}");
+    }
+    w.app.advance_clock(2 * D);
+    let dust = crate::chores::index("dust").unwrap();
+    eventually("the closed days reach the chores", || {
+        crate::chores::load(&w.app.db(), world).unwrap()[dust].done_at == before[dust].done_at + 2 * D
+    })
+    .await;
+    let mut s = w.screen(&cookie).await;
+    let snapshot = s.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    eventually("life opens", || w.app.need_values(world).1).await;
+    let after = crate::chores::load(&w.app.db(), world).unwrap();
+    for n in 0..crate::chores::COUNT {
+        assert_eq!(after[n], before[n].shifted(2 * D), "{}", crate::rules::chores::CHORES[n].id);
+    }
+    assert_eq!(stored_needs_at(&w.app, world) - closed_at, 2 * D, "the needs and the chores skip the same span");
+    assert_eq!(staged(&after, w.app.chores_now()), waiting, "every chore resumes at the stage it had");
+    let server_time = w.app.chores_now();
+    let shown = &snapshot["event"]["chores"]["chores"];
+    assert_eq!(
+        shown,
+        &serde_json::to_value(crate::chores::view(&after)).unwrap()["chores"],
+        "the screen gets the frozen state"
+    );
+    for id in KEPT {
+        assert_eq!(stage_in(shown, id, server_time), 1, "the screen shows {id} at the stage it had");
+    }
+    let told = note(&Scene { w, fake, c, world, cookie, s }).await;
+    assert!(
+        told.contains("toz alma (") && !told.contains("gündür"),
+        "the facts tell the frozen waits: {told}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -199,6 +297,7 @@ async fn a_chore_cut_midway_resumes_where_it_stopped_and_the_note_and_the_live_r
     let mut sc = scene(lively()).await;
     quiet(&sc).await;
     did(&mut sc, "eat").await;
+    let fed = sc.s.seen.len();
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "dishes" }] }), &job).await;
@@ -230,7 +329,7 @@ async fn a_chore_cut_midway_resumes_where_it_stopped_and_the_note_and_the_live_r
         "{answer}"
     );
     sc.s.until("the dishes done", state("done")).await;
-    sc.s.until("the dishes cleared", |v| {
+    since_mark(&mut sc.s, fed, "the dishes cleared", |v| {
         v["event"]["type"] == "chores" && !ids(v).contains(&"dishes".to_string())
     })
     .await;
@@ -280,6 +379,7 @@ async fn three_chores_handed_to_robots_by_a_chat_that_ends_are_finished_through_
         v["event"]["type"] == "chores" && THREE.iter().all(|c| ids(v).contains(&c.to_string()))
     })
     .await;
+    let handed = sc.s.seen.len();
     let job = Fake::job("chat", owner());
     sc.fake.job_start(&job).await.unwrap();
     let input = json!({ "activities": THREE.map(|c| json!({ "type": c, "robot": true })) });
@@ -288,7 +388,7 @@ async fn three_chores_handed_to_robots_by_a_chat_that_ends_are_finished_through_
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let swept_from = sc.w.logs.all().matches("body_sweep").count();
     did(&mut sc, "toilet").await;
-    sc.s.until("the three chores cleared", |v| {
+    since_mark(&mut sc.s, handed, "the three chores cleared", |v| {
         v["event"]["type"] == "chores" && THREE.iter().all(|c| !ids(v).contains(&c.to_string()))
     })
     .await;

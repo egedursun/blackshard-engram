@@ -94,7 +94,7 @@ world/server/src/
 2. **Dinleme.** `127.0.0.1:7740`'a bağlanır. Tek başına çalışan sunucu `--host` ve `--port` alır; geri döngü dışındaki bir adres, `--tls-cert` ve `--tls-key` verilmedikçe reddedilir.
 3. **Bağlantı.** Her bağlantı için BlackShard'ı 10 saniyede bir denetler. 30 saniye cevap gelmezse o bağlantıdaki evrenler, ekran açık olsa da kapalı sayılır ve panel nedenini söyler.
 4. **Giriş.** Bir ekran BlackShard API anahtarıyla girer. Sunucu anahtarı BlackShard'a sorar (`GET /v1/models`) ve o anahtara ya da anahtarın sahibi olan kişiye bağlı evreni açar.
-5. **Yaşam.** Bir ekran görünür olduğu sürece evren açıktır: ihtiyaçlar azalır, engram vakit geçirir, ara sıra uyanır ve cevap verir. Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne girer ve ihtiyaçları donar. Bilgisayar uyurken olduğu gibi saatte 60 saniyeden uzun bir boşluk kapalı zaman sayılır.
+5. **Yaşam.** Bir ekran görünür olduğu sürece evren açıktır: ihtiyaçlar azalır, engram vakit geçirir, ara sıra uyanır ve cevap verir. Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne girer; ihtiyaçları ve evin işleri donar. Bilgisayar uyurken olduğu gibi saatte 60 saniyeden uzun bir boşluk kapalı zaman sayılır. Kapalı sürenin tek bir kaynağı vardır: `Stage::freeze_to` ihtiyaçların zamanını azalma olmadan ileri alır ve aynı süreyi ihtiyaç kaydına ekler; kayıt da aynı işlemde her ev işinin zaman çapalarını bu süre kadar kaydırır. Yaşam durumuna eklenen her yeni duvar saati zamanlayıcısı da aynı noktada kaydırılmalıdır; böylece kapalı zaman yaşamın bir parçası için sayılıp öbürü için sayılmaz.
 6. **Bakım.** Saatte bir eski kanca cevaplarını temizler ve son günlük yedek 24 saatten eskiyse `VACUUM INTO` ile yenisini alır.
 
 ### Kalıcılık

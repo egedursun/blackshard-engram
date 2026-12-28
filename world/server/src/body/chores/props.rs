@@ -186,7 +186,12 @@ impl Sim {
                     worked: Some(*ms),
                     began: false,
                 }),
-                LifeWrite::Needs { .. } | LifeWrite::Book(_) | LifeWrite::Screening(_) | LifeWrite::Look(_) | LifeWrite::Work(_) | LifeWrite::Garden(_) => {}
+                LifeWrite::Needs { frozen, .. } => {
+                    if work::freeze(&self.conn, self.world, *frozen).unwrap() {
+                        self.panel = Some(work::view(&work::load(&self.conn, self.world).unwrap()));
+                    }
+                }
+                LifeWrite::Book(_) | LifeWrite::Screening(_) | LifeWrite::Look(_) | LifeWrite::Work(_) | LifeWrite::Garden(_) => {}
             }
         }
         for e in &events {
