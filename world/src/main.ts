@@ -85,7 +85,7 @@ const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM = { under: -40 };
 const REST_LATE = 16;
 
-const moves = loadMoves(() => loadLateItems().catch(() => []).then(() => import("./anim/kits")));
+const moves = loadMoves(() => Promise.all([import("./anim/kits"), loadLateItems().catch(() => [])]).then(([kits]) => kits));
 const panelled = wantsPanel(window.location.search);
 layoutFor(document, panelled);
 const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
