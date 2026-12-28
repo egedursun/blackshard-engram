@@ -10,6 +10,19 @@ const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
 export const GATE = "engram-world-build-gate";
 
+const BLACKSHARD_SRC = fileURLToPath(new URL("../src/", import.meta.url));
+
+export function blackshardSide(): Plugin {
+  return {
+    name: "engram-world-blackshard-side",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (!importer || !importer.startsWith(BLACKSHARD_SRC) || source.startsWith(".") || source.startsWith("/") || source.startsWith("@/") || source.startsWith("\0")) return null;
+      return this.resolve(source, join(ROOT, "src", "main.ts"), { ...options, skipSelf: true });
+    },
+  };
+}
+
 export function buildGate(problems: () => Promise<string[]>): Plugin {
   let pending: Promise<string[]> = Promise.resolve([]);
   return {
@@ -281,6 +294,7 @@ export default defineConfig({
     testTimeout: 180000,
     projects: [
       { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
+      { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url)) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
       { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },

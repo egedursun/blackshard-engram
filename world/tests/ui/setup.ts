@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, beforeAll } from "vitest";
 
 import { forgetAutoOpened } from "../../src/ui/chat/artifact";
+import { setLanguage } from "../../src/ui/chat/blackshard/i18n";
 
 class NoopObserver {
   observe(): void {}
@@ -34,6 +35,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   for (const m of mounted.splice(0)) act(() => m.unmount());
+  setLanguage("en");
   cleanup();
   document.body.replaceChildren();
   document.body.className = "";

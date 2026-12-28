@@ -7862,7 +7862,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:269",
+     "at": "src/panel/app.tsx:273",
      "has": "export function PanelApp"
     },
     {
@@ -12025,7 +12025,7 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown.tsx:111",
+     "at": "src/ui/chat/markdown.tsx:57",
      "has": "export const Markdown"
     },
     {
@@ -13411,11 +13411,11 @@
      "has": "pub fn problems"
     },
     {
-     "at": "vite.config.ts:13",
+     "at": "vite.config.ts:26",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:244",
+     "at": "vite.config.ts:257",
      "has": "plugins:"
     },
     {
@@ -13503,11 +13503,11 @@
      "has": "export function itemSpec"
     },
     {
-     "at": "vite.config.ts:13",
+     "at": "vite.config.ts:26",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:244",
+     "at": "vite.config.ts:257",
      "has": "plugins:"
     },
     {

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { keyLabel } from "../../src/panel/words";
 import { mergeSteps } from "../../src/panel/work";
 import { citationsOf, sourceKey } from "../../src/ui/chat/sources";
-import { unwrapCitations } from "../../src/ui/chat/markdown";
 import { seriousViolations } from "./axe";
 import { msg, rig, settle, snapshot } from "./rig";
 
@@ -83,20 +82,19 @@ describe("steps arrive pushed, not polled", () => {
 describe("sources", () => {
   it("turns links to searched pages into citation chips and lists the sources", async () => {
     const r = await opened([web, page], "Fenerler hakkında [şu yazı](https://example.com/fener) iyi.");
-    const chip = r.$("a[data-citation]")!;
+    const chip = r.$('a[title="Fenerler tarihi · example.com"]')!;
     expect(chip.getAttribute("href")).toBe("https://example.com/fener");
-    expect(chip.getAttribute("title")).toBe("Fenerler tarihi · example.com");
+    expect(chip.className).toContain("rounded-full");
     const toggle = screen.getByRole("button", { name: /2 kaynak/ });
     act(() => fireEvent.click(toggle));
     expect(r.$$("a[data-source]").map((a) => a.getAttribute("href"))).toEqual(["https://example.com/fener", "https://tarih.org/rumeli"]);
   });
 
-  it("puts the chip in place of a parenthesised source link, without stray brackets", async () => {
+  it("puts the chip in place of a source link inside brackets, as BlackShard does", async () => {
     const r = await opened([web], "Fener 1856'da yapıldı ([kaynak](https://example.com/fener)). Bir de ([başka](https://other.example/x)).");
     const text = r.$('li[data-id="2"] [data-selectable] p')!.textContent!;
-    expect(text).toBe("Fener 1856'da yapıldı kaynak. Bir de (başka).");
-    expect(r.$$("a[data-citation]")).toHaveLength(1);
-    expect(unwrapCitations("([a](https://example.com/fener)) x", new Map([["example.com/fener", "t"]]))).toBe("[a](https://example.com/fener) x");
+    expect(text).toBe("Fener 1856'da yapıldı (kaynak). Bir de (başka).");
+    expect(r.$$("a.rounded-full")).toHaveLength(1);
   });
 
   it("keys sources without www and trailing slashes and cites only what the text links", () => {

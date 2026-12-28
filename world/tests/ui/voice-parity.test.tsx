@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { LangContext } from "../../src/ui/i18n";
+import { setLanguage } from "../../src/ui/chat/blackshard/i18n";
 import { ListenButton } from "../../src/ui/chat/listen-button";
 import { ReadAloud } from "../../src/ui/chat/read-aloud";
 
@@ -19,7 +20,10 @@ function shape(source: string): { classes: string[]; icons: string[]; tags: stri
   };
 }
 
-const tr = (node: React.ReactNode) => render(<LangContext.Provider value="tr">{node}</LangContext.Provider>);
+const tr = (node: React.ReactNode) => {
+  setLanguage("tr");
+  return render(<LangContext.Provider value="tr">{node}</LangContext.Provider>);
+};
 
 describe("World's voice controls are BlackShard's", () => {
   it("BlackShard's media tab and message row use the shared components World copies", () => {

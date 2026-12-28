@@ -7,11 +7,12 @@ describe("World's chat is a checked copy of BlackShard's chat", () => {
     expect(check()).toEqual([]);
   });
 
-  it("lists every allowed adaptation once, with a reason", () => {
+  it("lists every allowed adaptation and every module World stands in with, once, with a reason", () => {
     const book = ledger();
-    expect(book.adapters.length).toBeGreaterThan(0);
     expect(new Set(book.adapters.map((a) => a.id)).size).toBe(book.adapters.length);
     for (const a of book.adapters) expect(a.reason.length, a.id).toBeGreaterThan(20);
+    expect(Object.keys(book.modules).length).toBeGreaterThan(0);
+    for (const [from, m] of Object.entries(book.modules)) expect(m.reason.length, from).toBeGreaterThan(20);
   });
 
   it("fails a copy that differs from BlackShard in anything the adapters do not cover, and says where", () => {

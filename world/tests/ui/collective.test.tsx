@@ -508,7 +508,7 @@ describe("Every Collective kind World can receive has its own place, and only a 
       expect(bubble.textContent).toContain(TYPED[lang]);
       expect(BLACKSHARD["../../../src/pages/chat/message-row.tsx"]).toContain(`<div className="${BUBBLE}">`);
       expect(BLACKSHARD["../../../src/pages/chat/message-row.tsx"]).toContain('<Markdown text={text} breaks className="text-[14.5px] leading-[1.65] text-foreground" />');
-      expect(bubble.firstElementChild!.className).toContain("text-[14.5px] leading-[1.65] text-foreground");
+      expect(bubble.querySelector("[data-markdown] > div")!.className).toContain("text-[14.5px] leading-[1.65] text-foreground");
       expect(warned(entry)).toBe(false);
       expect(entry.querySelector("svg")).toBeNull();
       view.unmount();

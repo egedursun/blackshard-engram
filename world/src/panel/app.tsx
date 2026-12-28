@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { createPortal } from "react-dom";
 
 import { LangContext } from "../ui/i18n";
+import { setOpener } from "../ui/chat/blackshard/api";
+import { setLanguage } from "../ui/chat/blackshard/i18n";
 import { NowProvider } from "../ui/chat/clock";
 import { BrandLoader } from "../ui/brand-loader";
 import { AvatarSeedContext } from "../ui/engram-avatar";
@@ -237,6 +239,8 @@ function Lang({ children }: { children: ReactNode }) {
   const c = useController();
   const lang = usePanel((p) => p.ui.lang);
   const now = useCallback(() => c.now(), [c]);
+  setLanguage(lang);
+  setOpener(c.opener);
   const seed = usePanel((p) => avatarSeed(p.state.world?.world_id, p.state.connection?.connection_id ?? (p.ui.connections.length === 1 ? p.ui.connections[0].connection_id : null)));
   return (
     <LangContext.Provider value={lang}>
