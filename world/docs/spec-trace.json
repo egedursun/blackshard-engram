@@ -1516,7 +1516,7 @@
      "has": "tauri ="
     },
     {
-     "at": "desktop/src/shell.rs:447",
+     "at": "desktop/src/shell.rs:448",
      "has": "pub fn launch"
     },
     {
@@ -1538,15 +1538,15 @@
    "text": "Closing the window hides it and the server keeps running behind a tray icon.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:190",
+     "at": "desktop/src/shell.rs:191",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1038",
+     "at": "desktop/src/shell.rs:1060",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:689",
+     "at": "desktop/src/shell.rs:690",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1038",
+     "at": "desktop/src/shell.rs:1060",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1082",
+     "at": "desktop/src/shell.rs:1104",
      "has": "pub fn stop"
     }
    ],
@@ -13617,7 +13617,7 @@
      "has": "engine.setMaster(v)"
     },
     {
-     "at": "src/audio/engine.ts:321",
+     "at": "src/audio/engine.ts:459",
      "has": "setMaster(value: number): void {"
     }
    ],
@@ -17941,11 +17941,11 @@
    "text": "Closing the window keeps the server running; quitting the app stops it.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:190",
+     "at": "desktop/src/shell.rs:191",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1038",
+     "at": "desktop/src/shell.rs:1060",
      "has": "pub fn on_event"
     }
    ],

@@ -159,12 +159,20 @@ export class AmbientDirector {
     const p: Playing = { track, media, source, ended: () => this.ended(p), unresume: () => undefined };
     media.addEventListener("ended", p.ended);
     p.unresume = resumeOnDrop(media, () => this.ended(p));
+    source.whenRebuilt((next) => {
+      if (!next) return;
+      p.unresume();
+      p.media.removeEventListener("ended", p.ended);
+      p.media = next;
+      next.addEventListener("ended", p.ended);
+      p.unresume = resumeOnDrop(next, () => this.ended(p));
+    });
     this.now = p;
     this.resume(p);
   }
 
   private resume(p: Playing): void {
-    const started = p.media.play();
+    const started = p.source.play();
     this.blocked = false;
     void started?.catch?.(() => {
       if (this.now === p) this.blocked = true;

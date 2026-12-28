@@ -1,6 +1,6 @@
 import { defaultMix, hear, readMix, readMusic, writeMix, writeMusic, type Heard, type Listener, type Mix, type MusicPrefs, type Placement, type Point, type Shape } from "./mix";
-import { CATEGORIES, FOCUS, HEARING, MUSIC_CATEGORIES, OCCLUSION, type Category } from "./rules";
-import { WINDOW_EVENT, type Shown } from "../live/visibility";
+import { CATEGORIES, FOCUS, HEARING, MUSIC_CATEGORIES, OCCLUSION, RESUME, type Category } from "./rules";
+import { watchPresence, type Page } from "../live/visibility";
 
 type Ctor = new () => AudioContext;
 
@@ -11,6 +11,7 @@ export type AudioHost = {
   document?: Document;
   addEventListener?: Window["addEventListener"];
   removeEventListener?: Window["removeEventListener"];
+  navigator?: { mediaDevices?: Pick<EventTarget, "addEventListener" | "removeEventListener"> };
 };
 
 export type RoomOf = (p: Point) => string | null;
@@ -27,6 +28,9 @@ export class Source {
   private fed: MediaElementAudioSourceNode | null = null;
   private heardNow: Heard;
   private scale = 1;
+  private wanted = false;
+  private owned = false;
+  private rebuilt: ((media: HTMLMediaElement | null) => void) | null = null;
   disposed = false;
 
   constructor(
@@ -87,22 +91,86 @@ export class Source {
     this.detach();
     this.media = media;
     this.engine.resume();
-    const ctx = this.engine.context();
-    if (ctx) {
-      try {
-        this.chain = this.engine.chain(this.category, this.scale);
-        this.fed = ctx.createMediaElementSource(media);
-        this.fed.connect(this.chain.input);
-        media.volume = 1;
-      } catch {
-        this.chain = null;
-        this.fed = null;
-      }
-    }
+    this.route(media);
     this.update();
   }
 
-  detach(): void {
+  whenRebuilt(fn: (media: HTMLMediaElement | null) => void): void {
+    this.rebuilt = fn;
+  }
+
+  play(): Promise<void> {
+    this.wanted = true;
+    this.engine.resume();
+    const m = this.media;
+    return m?.play() ?? Promise.resolve();
+  }
+
+  pause(): void {
+    this.wanted = false;
+    this.media?.pause();
+  }
+
+  revive(): void {
+    const m = this.media;
+    if (m && this.wanted && m.paused && !m.ended) void m.play()?.catch?.(() => undefined);
+  }
+
+  rebind(): void {
+    const old = this.media;
+    this.unroute();
+    if (!old && !this.rebuilt) {
+      this.dispose();
+      return;
+    }
+    if (old && !this.route(old)) {
+      const next = this.swap(old);
+      if (next) {
+        const mine = this.owned;
+        this.media = next;
+        this.owned = true;
+        this.rebuilt?.(next);
+        old.pause();
+        if (mine) old.removeAttribute("src");
+        if (this.wanted && !this.disposed) void next.play()?.catch?.(() => undefined);
+      }
+    } else this.rebuilt?.(null);
+    this.update();
+  }
+
+  private route(media: HTMLMediaElement): boolean {
+    const ctx = this.engine.context();
+    if (!ctx) return false;
+    try {
+      this.chain = this.engine.chain(this.category, this.scale);
+      this.fed = ctx.createMediaElementSource(media);
+      this.fed.connect(this.chain.input);
+      media.volume = 1;
+      return true;
+    } catch {
+      this.unroute();
+      return false;
+    }
+  }
+
+  private swap(old: HTMLMediaElement): HTMLMediaElement | null {
+    if (typeof old.cloneNode !== "function") return null;
+    const next = old.cloneNode(false) as HTMLMediaElement;
+    const at = old.currentTime;
+    const seek = () => {
+      next.removeEventListener("loadedmetadata", seek);
+      try {
+        next.currentTime = at;
+      } catch {
+        void 0;
+      }
+    };
+    if (next.readyState >= 1) seek();
+    else next.addEventListener("loadedmetadata", seek);
+    return this.route(next) ? next : null;
+  }
+
+  private unroute(): void {
     this.fed?.disconnect();
     this.chain?.pan?.disconnect();
     this.chain?.filter.disconnect();
@@ -111,6 +179,16 @@ export class Source {
     this.chain?.input.disconnect();
     this.fed = null;
     this.chain = null;
+  }
+
+  detach(): void {
+    this.unroute();
+    if (this.owned && this.media) {
+      this.media.pause();
+      this.media.removeAttribute("src");
+    }
+    this.owned = false;
+    this.wanted = false;
     this.media = null;
   }
 
@@ -153,6 +231,9 @@ export class AudioEngine {
   private rooms: RoomOf = () => null;
   private shown = true;
   private focused = true;
+  private ran = false;
+  private stuck: number | null = null;
+  private retry: ReturnType<typeof setInterval> | null = null;
   private unwatch: (() => void) | null = null;
 
   constructor(private readonly host: AudioHost | null) {
@@ -165,25 +246,24 @@ export class AudioEngine {
     if (this.unwatch || !host?.addEventListener || !host.removeEventListener) return () => undefined;
     const on = host.addEventListener.bind(host);
     const off = host.removeEventListener.bind(host);
-    const doc = host.document;
-    const onVisibility = () => this.setShown(doc?.visibilityState !== "hidden");
-    const onWindow = (e: Event) => this.setShown((e as CustomEvent<Shown>).detail?.visible !== false);
-    const onBlur = () => this.setFocused(false);
-    const onFocus = () => this.setFocused(true);
-    const onGesture = () => this.resume();
-    doc?.addEventListener("visibilitychange", onVisibility);
-    on(WINDOW_EVENT, onWindow);
-    on("blur", onBlur);
-    on("focus", onFocus);
+    const onGesture = () => {
+      this.fadeTo();
+      this.wake(true);
+    };
+    const onDevice = () => this.wake();
+    const devices = host.navigator?.mediaDevices;
+    const unpresence = host.document
+      ? watchPresence(host.document as unknown as Page, (p) => this.present(p.shown, p.focused), { addEventListener: on, removeEventListener: off })
+      : () => undefined;
     on("pointerdown", onGesture, true);
     on("keydown", onGesture, true);
+    devices?.addEventListener("devicechange", onDevice);
     this.unwatch = () => {
-      doc?.removeEventListener("visibilitychange", onVisibility);
-      off(WINDOW_EVENT, onWindow);
-      off("blur", onBlur);
-      off("focus", onFocus);
+      unpresence();
       off("pointerdown", onGesture, true);
       off("keydown", onGesture, true);
+      devices?.removeEventListener("devicechange", onDevice);
+      this.halt();
       this.unwatch = null;
     };
     return this.unwatch;
@@ -217,7 +297,9 @@ export class AudioEngine {
       this.musicMaster.gain.value = this.mixNow.master;
       this.musicMaster.connect(this.keep);
       CATEGORIES.forEach((c, i) => buses[i].connect(MUSIC_CATEGORIES.includes(c) ? this.musicMaster! : this.master!));
+      ctx.addEventListener?.("statechange", this.onState);
       this.ctx = ctx;
+      if (ctx.state === "running") this.ran = true;
     } catch {
       this.failed = true;
     }
@@ -226,7 +308,63 @@ export class AudioEngine {
 
   resume(): void {
     const ctx = this.context();
-    if (ctx?.state === "suspended") void ctx.resume().catch(() => undefined);
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
+  }
+
+  wake(gesture = false): void {
+    const ctx = gesture ? this.context() : this.ctx;
+    const wanted = this.audible() || this.audibleFor("music");
+    if (!this.shown || !wanted) this.stuck = null;
+    if (ctx?.state === "running") {
+      this.ran = true;
+      this.stuck = null;
+    } else if (ctx && ctx.state !== "closed" && (wanted || gesture)) {
+      void ctx.resume().catch(() => undefined);
+      if (this.ran && this.shown && wanted) {
+        const now = Date.now();
+        this.stuck ??= now;
+        if (now - this.stuck >= RESUME.rebuildMs) this.rebuild();
+      }
+    }
+    if (wanted) for (const s of [...this.sources]) s.revive();
+    this.schedule();
+  }
+
+  private readonly onState = () => {
+    const ctx = this.ctx;
+    if (ctx?.state === "running") {
+      this.ran = true;
+      this.stuck = null;
+      this.schedule();
+    } else this.wake();
+  };
+
+  private schedule(): void {
+    const ctx = this.ctx;
+    const want = this.unwatch !== null && this.ran && ctx !== null && ctx.state !== "running" && ctx.state !== "closed" && (this.audible() || this.audibleFor("music"));
+    if (want && this.retry === null) this.retry = setInterval(() => this.wake(), RESUME.retryMs);
+    else if (!want) this.halt();
+  }
+
+  private halt(): void {
+    if (this.retry !== null) clearInterval(this.retry);
+    this.retry = null;
+  }
+
+  private rebuild(): void {
+    const old = this.ctx;
+    old?.removeEventListener?.("statechange", this.onState);
+    this.ctx = null;
+    this.failed = false;
+    this.fade = this.master = this.keep = this.musicMaster = null;
+    this.buses.clear();
+    this.ran = false;
+    this.stuck = null;
+    const ctx = this.context();
+    void old?.close?.().catch?.(() => undefined);
+    if (!ctx) return;
+    for (const s of [...this.sources]) if (!s.disposed) s.rebind();
+    this.resume();
   }
 
   chain(category: Category, scale = 1): Chain {
@@ -360,13 +498,18 @@ export class AudioEngine {
   }
 
   setShown(shown: boolean): void {
-    this.shown = shown;
-    this.fadeTo();
+    this.present(shown, this.focused);
   }
 
   setFocused(focused: boolean): void {
+    this.present(this.shown, focused);
+  }
+
+  private present(shown: boolean, focused: boolean): void {
+    this.shown = shown;
     this.focused = focused;
     this.fadeTo();
+    this.wake();
   }
 
   private fadeTo(): void {

@@ -54,6 +54,11 @@ export const FOCUS = {
   in: 0.8,
 };
 
+export const RESUME = {
+  retryMs: 500,
+  rebuildMs: 3_000,
+};
+
 export const RECEIVED = {
   freshMs: 30_000,
 };
