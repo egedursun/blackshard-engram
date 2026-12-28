@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useReducer, useState, type ComponentType, type ReactNode } from "react";
 import { AlertCircle, Ban, Check, ChevronDown, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
@@ -11,8 +11,8 @@ import { describeStep, isFailed, isWorldTool, serviceParts } from "./tool-descri
 import { worldTool } from "../../names";
 import { t } from "./blackshard/i18n";
 import type { ChatToolBlock, Photo } from "./blackshard/api";
-import { ToolCard } from "./trace/tool-card";
-import { isAgentTool, isArtifactTool, isCollectiveTool, isDocumentTool, isWorkTool } from "./trace/tool-describe";
+import type { ToolLabel } from "./blackshard/use-tools";
+import { isAgentTool, isArtifactTool, isCollectiveTool, isDocumentTool, isWorkTool } from "./trace-kinds";
 import { TOOL_WORDS } from "./tool-words";
 import { hasTypedDetails, ToolDetails } from "./tool-views";
 import { withoutMisnamed } from "./tool-results";
@@ -261,6 +261,34 @@ function worldOnly(step: TraceStep): boolean {
 
 const NO_PHOTOS: Map<string, Photo> = new Map();
 
+type CardView = ComponentType<{ block: ChatToolBlock; photos: Map<string, Photo>; label?: ToolLabel | null }>;
+
+let Card: CardView | null = null;
+const waiting = new Set<() => void>();
+
+export const traceReady: Promise<void> = import("./trace/tool-card").then((m) => {
+  Card = m.ToolCard;
+  for (const wake of waiting) wake();
+  waiting.clear();
+});
+
+function useCard(): CardView | null {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const view = Card;
+  useEffect(() => {
+    if (view) return;
+    if (Card) {
+      redraw();
+      return;
+    }
+    waiting.add(redraw);
+    return () => {
+      waiting.delete(redraw);
+    };
+  }, [view]);
+  return view;
+}
+
 type Bodies = { bodies: Map<number, { status: string; body: StepBody }>; failed: Set<number>; retry: () => void };
 
 function useBodies(steps: TraceStep[], open: boolean, load?: (id: number) => Promise<StepBody>): Bodies {
@@ -335,6 +363,7 @@ function headerOf(steps: TraceStep[], blocks: ChatToolBlock[], live: boolean): {
 export function Trace({ steps: given, live, load, error }: { steps: TraceStep[]; live: boolean; load?: (id: number) => Promise<StepBody>; error?: boolean }) {
   const ui = useUi();
   const [open, setOpen] = useState(false);
+  const ToolCard = useCard();
   const { bodies, failed: unloaded, retry } = useBodies(given, open, load);
   const [held, setHeld] = useState<Set<number>>(() => new Set());
   const full = given.map((s) => {
@@ -373,7 +402,7 @@ export function Trace({ steps: given, live, load, error }: { steps: TraceStep[];
               <Step key={s.id} step={s} bodyFailed={unloaded.has(s.id)} onRetry={retry} onOpen={(id) => s.shortened && setHeld((h) => new Set(h).add(id))} />
             ) : (
               <li key={s.id} data-trace-step={s.name} data-tool={s.name} data-tool-status={s.status} className="relative">
-                <ToolCard block={blocks[i]} photos={NO_PHOTOS} label={null} />
+                {ToolCard ? <ToolCard block={blocks[i]} photos={NO_PHOTOS} label={null} /> : <div aria-hidden="true" className="h-10 rounded-xl bg-background/30 ring-1 ring-inset ring-border/60" />}
               </li>
             ),
           )}
