@@ -128,6 +128,7 @@ export const ROOM_TONES: Record<string, { sound: string; gain: number }> = {
   lab: { sound: "tone-tech", gain: 0.16 },
   muzik: { sound: "tone-quiet", gain: 0.12 },
   oyun: { sound: "tone-quiet", gain: 0.14 },
+  sera: { sound: "fountain-loop", gain: 0.08 },
 };
 
 export const ZONE = { fade: 1.5 };
@@ -188,6 +189,8 @@ const papers = every("paper", [4, 7], 0.3, 1.2);
 const holo = bed("hologram-hum", 0.18, ["enter", "loop", "exit"], 1.2);
 const tapPhone = every("button", [1.6, 3.4], 0.14, 0.6);
 const deskSit = once("chair-sit", "enter", 1.9, 0.3);
+const toolOut = once("cup-set", "enter", 1.3, 0.16);
+const toolBack = once("cup-set", "exit", 2.7, 0.16);
 
 export const MOVE_CUES: Record<string, Cue[]> = {
   stretch: [once("cloth", "enter", 0.3, 0.25)],
@@ -288,6 +291,12 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   block_building: [deskSit, every("chess-piece", [2.2, 4.4], 0.18, 1), rise],
   juggling: [every("ball-catch", [0.3, 0.36], 0.12, 0.5)],
   meditation: [once("cushion-sit", "enter", 1.6, 0.3), once("singing-bowl", "loop", 0.4, 0.16), rise],
+  water_plants: [toolOut, beats("watering-can", 9, [1.3, 4.1], 0.3), toolBack],
+  prune: [toolOut, beats("nail-clip", 10.2, [1.08, 1.48, 1.88, 2.28, 4.48, 4.88, 5.28, 5.68, 7.88, 8.28, 8.68, 9.08], 0.26), toolBack],
+  sow: [toolOut, beats("scoop", 10.2, [0.5, 3.9, 7.3], 0.22), beats("paper", 10.2, [1.6, 5.0, 8.4], 0.14), toolBack],
+  repot: [toolOut, beats("scoop", 10.2, [0.3, 2.9, 5.5], 0.22), beats("cloth", 10.2, [7.9, 8.5], 0.16), toolBack],
+  harvest: [toolOut, beats("cloth", 9, [1.1, 4.1, 7.1], 0.14), beats("checker-place", 9, [2.35, 5.35, 8.35], 0.18), toolBack],
+  pick_flowers: [toolOut, beats("nail-clip", 10.5, [1.15, 4.15, 7.15], 0.28), beats("paper", 10.5, [1.6, 4.6, 7.6], 0.1), toolBack],
 };
 
 export const FOOD = {
@@ -296,12 +305,14 @@ export const FOOD = {
     "potato_chips", "tortilla_chips", "popcorn", "crackers", "pretzels", "rice_cakes", "peanuts", "almonds", "walnuts", "cashews", "pistachios", "hazelnuts", "mixed_nuts",
     "sunflower_seeds", "pumpkin_seeds", "roasted_chickpeas", "pickles", "seaweed_snacks", "carrot_sticks", "cucumber_slices", "celery_peanut_butter", "onion_rings", "wafer",
     "biscuits", "chocolate_chip_cookie", "oat_cookie", "gingerbread", "churros", "hard_candy", "granola_bar", "banana_chips", "apple_chips", "apple", "pear", "watermelon", "coconut",
+    "greenhouse_pepper", "greenhouse_lettuce",
   ],
   soft: [
     "edamame", "olives", "cheese_cubes", "string_cheese", "beef_jerky", "mozzarella_sticks", "boiled_egg", "chocolate", "dark_chocolate", "chocolate_bar", "macarons", "muffin", "cupcake",
     "mochi", "marshmallows", "gummy_bears", "lollipop", "caramels", "turkish_delight", "cotton_candy", "pudding", "jelly", "yogurt", "frozen_yogurt", "ice_pop", "protein_bar",
     "energy_balls", "raisins", "dried_apricots", "dates", "dried_figs", "banana", "orange", "mandarin", "grapes", "strawberries", "blueberries", "raspberries", "cherries", "peach",
     "apricot", "plum", "kiwi", "pineapple", "mango", "melon", "pomegranate", "fig", "papaya", "passion_fruit", "dragon_fruit", "lychee", "grapefruit",
+    "greenhouse_tomato", "greenhouse_strawberry", "greenhouse_mint", "greenhouse_basil", "greenhouse_lemon",
   ],
   crunchy: [once("bite", "loop", 0.3, 0.3), crunch] as Cue[],
   softly: [soft] as Cue[],

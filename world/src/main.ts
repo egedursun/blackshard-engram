@@ -21,8 +21,6 @@ import { planetLook } from "./scene/space";
 import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
-import { gardenParam, restingGarden } from "./garden/catalog";
-import { GARDEN_REFRESH_MS, gardenLayer, gardenNow, greenhouseIn } from "./garden/layer";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
@@ -107,8 +105,6 @@ const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
-const garden = gardenLayer();
-stage.scene.add(garden.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
 let latePools: Pools | null = null;
@@ -296,22 +292,34 @@ if (live || choresFixed) {
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
 let gardenView: GreenhouseView | null = null;
-const gardenStill = gardenParam(window.location.search);
-const gardenShow = () => garden.set(live ? gardenNow(gardenView, bus.clock.now()) : (gardenStill ?? restingGarden()));
-gardenShow();
+let gardenShow: (() => void) | null = null;
 bus.on((batch) => {
   for (const env of batch) {
-    const g = live ? greenhouseIn(env) : null;
-    if (!g) continue;
-    gardenView = g;
-    gardenShow();
+    const e = env.event;
+    if (!live || (e.type !== "snapshot" && e.type !== "greenhouse")) continue;
+    if (e.type === "snapshot") gardenView = e.greenhouse ?? null;
+    else gardenView = { plants: e.plants, vase: e.vase, basket: e.basket };
+    gardenShow?.();
     loop.wake();
   }
 });
-if (live) setInterval(() => {
-  gardenShow();
-  loop.wake();
-}, GARDEN_REFRESH_MS);
+if (house.rooms.sera)
+  void lateItems
+    .then(() => Promise.all([import("./garden/layer"), import("./garden/catalog")]))
+    .then(([{ GARDEN_REFRESH_MS, gardenLayer, gardenNow }, { gardenParam, restingGarden }]) => {
+      const layer = gardenLayer();
+      stage.scene.add(layer.group);
+      const still = gardenParam(window.location.search);
+      gardenShow = () => layer.set((live && gardenView ? gardenNow(gardenView, bus.clock.now()) : null) ?? still ?? restingGarden());
+      gardenShow();
+      if (live)
+        setInterval(() => {
+          gardenShow?.();
+          loop.wake();
+        }, GARDEN_REFRESH_MS);
+      if (opts.frozenAt !== null) render();
+      loop.wake();
+    });
 let hobbyView: HobbyView | null = null;
 let hobbySet: ((v: HobbyView | null) => void) | null = null;
 bus.on((batch) => {

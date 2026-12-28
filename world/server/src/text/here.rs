@@ -51,12 +51,12 @@ pub const ROOMS: [Room; 22] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 106] = [
+pub const ITEMS: [(&str, &str, &str); 107] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
     ("bed", "yatak", "bed"),
-    ("bench", "koridor bankı", "corridor bench"),
+    ("bench", "bank", "bench"),
     ("bookshelf", "kitaplık", "bookshelf"),
     ("chess_table", "satranç masası", "chess table"),
     ("cigar_chair", "puro koltuğu", "cigar armchair"),
@@ -158,9 +158,10 @@ pub const ITEMS: [(&str, &str, &str); 106] = [
     ("bowling_lane", "bowling pisti", "bowling lane"),
     ("bow_rack", "yay rafı", "bow rack"),
     ("archery_target", "okçuluk hedefi", "archery target"),
+    ("plant_bed", "sera yatağı", "greenhouse bed"),
 ];
 
-pub const DOING: [(&str, &str, &str); 105] = [
+pub const DOING: [(&str, &str, &str); 111] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -306,6 +307,12 @@ pub const DOING: [(&str, &str, &str); 105] = [
         "sinemada patlamış mısır yapıp yiyorum",
         "I am making popcorn in the cinema and eating it",
     ),
+    ("water_plants", "serada bitkileri suluyorum", "I am watering the plants in the greenhouse"),
+    ("prune", "serada bitkileri buduyorum", "I am pruning the plants in the greenhouse"),
+    ("sow", "seraya tohum ekiyorum", "I am sowing seeds in the greenhouse"),
+    ("repot", "serada saksı değiştiriyorum", "I am repotting a plant in the greenhouse"),
+    ("harvest", "seradan ürün topluyorum", "I am harvesting in the greenhouse"),
+    ("pick_flowers", "seradan çiçek topluyorum", "I am picking flowers in the greenhouse"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

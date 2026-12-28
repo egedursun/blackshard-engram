@@ -1349,6 +1349,104 @@
       "shape": "coconut",
       "source": "bowl",
       "tr": "hindistan cevizi"
+    },
+    {
+      "accent": "#3f7d3a",
+      "colour": "#d8432f",
+      "eat": "bite",
+      "en": "tomato from the greenhouse",
+      "en_a": "a tomato from the greenhouse",
+      "id": "greenhouse_tomato",
+      "item": "kitchen_island",
+      "menu": "snack",
+      "pack": "whole",
+      "shape": "apple",
+      "source": "basket",
+      "tr": "seradan topladığım domates"
+    },
+    {
+      "accent": "#2d6a4f",
+      "colour": "#d62828",
+      "eat": "pick",
+      "en": "strawberry from the greenhouse",
+      "en_a": "a strawberry from the greenhouse",
+      "id": "greenhouse_strawberry",
+      "item": "kitchen_island",
+      "menu": "snack",
+      "pack": "bunch",
+      "shape": "strawberry",
+      "source": "basket",
+      "tr": "seradan topladığım çilek"
+    },
+    {
+      "accent": "#2f6b2f",
+      "colour": "#c8321f",
+      "eat": "bite",
+      "en": "pepper from the greenhouse",
+      "en_a": "a pepper from the greenhouse",
+      "id": "greenhouse_pepper",
+      "item": "kitchen_island",
+      "menu": "snack",
+      "pack": "whole",
+      "shape": "carrot",
+      "source": "basket",
+      "tr": "seradan topladığım biber"
+    },
+    {
+      "accent": "#4d7a2a",
+      "colour": "#7fb04a",
+      "eat": "pick",
+      "en": "lettuce from the greenhouse",
+      "en_a": "lettuce from the greenhouse",
+      "id": "greenhouse_lettuce",
+      "item": "kitchen_island",
+      "menu": "snack",
+      "pack": "bunch",
+      "shape": "strip",
+      "source": "basket",
+      "tr": "seradan topladığım marul"
+    },
+    {
+      "accent": "#2a6b3c",
+      "colour": "#3f9a5a",
+      "eat": "pick",
+      "en": "mint from the greenhouse",
+      "en_a": "mint from the greenhouse",
+      "id": "greenhouse_mint",
+      "item": "kitchen_island",
+      "menu": "snack",
+      "pack": "bunch",
+      "shape": "strip",
+      "source": "basket",
+      "tr": "seradan topladığım nane"
+    },
+    {
+      "accent": "#1f5e2a",
+      "colour": "#2f8a3e",
+      "eat": "pick",
+      "en": "basil from the greenhouse",
+      "en_a": "basil from the greenhouse",
+      "id": "greenhouse_basil",
+      "item": "kitchen_island",
+      "menu": "snack",
+      "pack": "bunch",
+      "shape": "strip",
+      "source": "basket",
+      "tr": "seradan topladığım fesleğen"
+    },
+    {
+      "accent": "#4f7a2a",
+      "colour": "#f2d23c",
+      "eat": "bite",
+      "en": "lemon from the greenhouse",
+      "en_a": "a lemon from the greenhouse",
+      "id": "greenhouse_lemon",
+      "item": "kitchen_island",
+      "menu": "snack",
+      "pack": "whole",
+      "shape": "orange",
+      "source": "basket",
+      "tr": "seradan topladığım limon"
     }
   ],
   "sources": [
@@ -1362,6 +1460,10 @@
     },
     {
       "id": "bowl",
+      "item": "kitchen_island"
+    },
+    {
+      "id": "basket",
       "item": "kitchen_island"
     }
   ]

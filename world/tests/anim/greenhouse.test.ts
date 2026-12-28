@@ -1,4 +1,3 @@
-import "./greenhouse-fixture";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { buildCtx } from "../../src/anim/actor";
@@ -15,15 +14,14 @@ import { heldLayer } from "../../src/fx/held";
 import { buildLive, emptyFx } from "../../src/fx/live";
 import { house, overlaps, type Box } from "../../src/house";
 import { itemPlacements } from "../../src/items/catalog";
-import { TOOLS, stationGeo } from "../../src/items/greenhouse";
-import { angleGap } from "../../src/items/place";
+import { DECOR, TOOLS, stationGeo } from "../../src/items/greenhouse";
+import { angleGap, obstacleYaw } from "../../src/items/place";
 import { findPath, isFree, makeGrid } from "../../src/anim/planner";
 import { houseBlockers } from "../../src/nav";
 import { houseBounds } from "../../src/house";
 import { greenhouseShell } from "../../src/scene/greenhouse";
 import { FACE_VIEW } from "../../src/scene/face";
 import { intersects, obbFrom } from "../obb";
-import { GREENHOUSE_ROOM_ID, STATIONS, greenhouseDecor } from "./greenhouse-layout";
 import { bodiesFor, itemsFor, runFor, solidsOf, staticSolids } from "./harness";
 import { QUALITY, quality } from "./quality";
 import { VIEW, seen, staged } from "./view";
@@ -32,7 +30,6 @@ const MOVES: MoveDef[] = GREENHOUSE_KITS.flatMap((k) => k.moves);
 const D = 180 / Math.PI;
 const PLACE = 0.04;
 const PROP_TOUCH = 0.004;
-const SURFACE = (100 * Math.PI) / 180;
 const ACCESS = 0.8;
 const ACCESS_PIECES = ["saksi tezgahi", "fide rafi", "alet dolabi", "bahce muslugu", "alet askisi"];
 const SOFT = /^gh_(tool\.|soil|bed\.mulch)/;
@@ -131,6 +128,13 @@ describe("greenhouse display", () => {
   });
 });
 
+const GREENHOUSE_ROOM_ID = "sera";
+
+function greenhouseDecor() {
+  const r = house.rooms[GREENHOUSE_ROOM_ID];
+  return house.obstacles.filter((o) => o.box[0] >= r.x - 1e-6 && o.box[2] <= r.x + r.w + 1e-6 && o.box[1] >= r.y - 1e-6 && o.box[3] <= r.y + r.h + 1e-6);
+}
+
 describe("greenhouse room kit", () => {
   const room = house.rooms[GREENHOUSE_ROOM_ID];
 
@@ -159,7 +163,7 @@ describe("greenhouse room kit", () => {
       ...house.walls.map((w) => ({ name: "wall", box: w.box })),
     ];
     for (const o of greenhouseDecor().filter((x) => ACCESS_PIECES.includes(x.name))) {
-      const yaw = o.name === "bahce muslugu" || o.name === "alet askisi" ? Math.PI / 2 : 0;
+      const yaw = obstacleYaw(o, DECOR[o.name].front);
       const nx = Math.round(Math.sin(yaw));
       const nz = Math.round(Math.cos(yaw));
       const b = o.box;
@@ -167,15 +171,18 @@ describe("greenhouse room kit", () => {
       const hit = blockers.filter((x) => x.box !== o.box && overlaps(x.box, zone, -0.005)).map((x) => x.name);
       expect(hit, o.name).toEqual([]);
     }
-    for (const s of STATIONS) {
-      const i = house.items.find((x) => x.id === s.id)!;
-      const zone: Box = [i.box[0], i.box[3], i.box[2], i.box[3] + ACCESS];
-      expect(blockers.filter((x) => x.name !== s.id && overlaps(x.box, zone, -0.005)).map((x) => x.name), s.id).toEqual([]);
+    for (const i of house.items.filter((x) => x.item === "plant_bed")) {
+      const zone: Box = [i.box[0], i.box[1] - ACCESS, i.box[2], i.box[1]];
+      expect(blockers.filter((x) => x.name !== i.id && overlaps(x.box, zone, -0.005)).map((x) => x.name), i.id).toEqual([]);
     }
   });
 
-  it("turns every station's working face toward the camera", () => {
-    for (const s of copiesOf("plant_bed")) expect(angleGap(s.place.yaw, CAMERA_HEADING), s.id).toBeLessThanOrEqual(SURFACE);
+  it("works every station from its north side, facing the camera across the bed", () => {
+    for (const s of copiesOf("plant_bed")) {
+      const i = house.items.find((x) => x.id === s.id)!;
+      expect(i.stand[1] < i.box[1] && i.pose[1] < i.box[1], s.id).toBe(true);
+      expect(angleGap(s.poseLook, CAMERA_HEADING), s.id).toBeLessThanOrEqual(FACE_VIEW.angle);
+    }
   });
 
   it("builds a glass shell with a gabled roof in a handful of draws and no lights", () => {

@@ -14,13 +14,13 @@ const ROOT = join(__dirname, "..");
 const lateIds = () => new Set(house.items.filter((i) => isLateRoom(i.room)).map((i) => i.id));
 
 describe("rooms whose furniture loads after the screen starts", () => {
-  it("names the cinema, the music room, the hobby room, the bowling alley and the archery range as late rooms and loads their models once, bumping the placement version", async () => {
-    expect(Object.keys(LATE_ROOMS)).toEqual(["sinema", "muzik", "hobi", "bowling", "okculuk"]);
+  it("names the cinema, the music room, the hobby room, the bowling alley, the archery range and the greenhouse as late rooms and loads their models once, bumping the placement version", async () => {
+    expect(Object.keys(LATE_ROOMS)).toEqual(["sinema", "muzik", "hobi", "bowling", "okculuk", "sera"]);
     const before = placementsVersion();
     const again = await loadLateItems();
     expect(placementsVersion()).toBe(before);
     expect(again.length).toBeGreaterThan(0);
-    for (const kind of ["craft_table", "pottery_wheel", "workbench", "easel", "train_table", "puzzle_table", "yoga_mat", "meditation_cushion", "juggling_spot", "bow_rack", "archery_target"]) expect(ITEM_MODELS[kind], kind).toBeDefined();
+    for (const kind of ["craft_table", "pottery_wheel", "workbench", "easel", "train_table", "puzzle_table", "yoga_mat", "meditation_cushion", "juggling_spot", "bow_rack", "archery_target", "plant_bed"]) expect(ITEM_MODELS[kind], kind).toBeDefined();
   });
 
   it("places late items exactly as startup items are placed: same ids, boxes, yaw and copy index", () => {

@@ -2,7 +2,7 @@ import catalog from "../protocol/snacks.json";
 
 export type Menu = "snack" | "fruit";
 
-export type SourceId = "fridge" | "pantry" | "bowl";
+export type SourceId = "fridge" | "pantry" | "bowl" | "basket";
 
 export type Pack = "pouch" | "box" | "bowl" | "wrapper" | "cup" | "treat" | "whole" | "peel" | "bunch" | "half" | "slice";
 

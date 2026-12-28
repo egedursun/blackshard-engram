@@ -22,7 +22,7 @@ export const GH_MOVE = {
   settle: 0.8,
   step: 0.34,
   closer: 0.2,
-  closerPot: 0.25,
+  closerPot: 0.3,
   liftOut: 0.18,
   turnAfter: 0.35,
   outAt: 0.65,

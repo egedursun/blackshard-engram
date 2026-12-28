@@ -686,7 +686,7 @@ async fn a_shutdown_mid_meal_ends_it_like_a_world_close_and_the_restart_leaves_i
     let conn = crate::db::open(&sc.w.app.data_dir.join(crate::rules::DB_FILE)).unwrap();
     let (status, ended, result) = meal_row(&conn, sc.world);
     assert_eq!(status, "cut");
-    let exit = crate::anims::timing("eat").exit_ms as i64;
+    let exit = crate::anims::timing("eat").exit_ms;
     assert!(
         ended.is_some_and(|e| e >= before && e <= after + exit),
         "it ends at the shutdown, with its way out"

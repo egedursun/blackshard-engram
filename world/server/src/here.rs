@@ -77,6 +77,8 @@ pub struct Seen {
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
     pub works: crate::hobby::Works,
+    pub garden: crate::greenhouse::Garden,
+    pub garden_at: i64,
     pub screenings: Vec<crate::cinema::Watched>,
     pub showing: Option<Showing>,
     pub chores: Vec<crate::chores::Due>,
@@ -139,7 +141,11 @@ pub fn live_names(kind: &str, bearded: bool) -> Vec<String> {
     );
     out.extend(CHORE_ITEMS.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
     for c in crate::choices::CHOICES.iter().filter(|c| c.kind != EXERCISE) {
-        if !out.iter().any(|n| n == c.kind) && (c.ids)().into_iter().any(|id| (c.item)(id) == Some(kind)) {
+        if !out.iter().any(|n| n == c.kind)
+            && (c.ids)()
+                .into_iter()
+                .any(|id| crate::greenhouse::produce_plant(id).is_none() && (c.item)(id) == Some(kind))
+        {
             out.push(c.kind.to_string());
         }
     }
@@ -376,7 +382,7 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
             None => w(lang, HereWords::Standing).to_string(),
         },
-        Doing::Life(kind) => match doing(kind) {
+        Doing::Life(kind) => match seen.item.and_then(|id| crate::text::greenhouse::room_doing(kind, id)).or_else(|| doing(kind)) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
             None => w(lang, HereWords::Standing).to_string(),
         },
@@ -550,6 +556,15 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
         Lang::Tr => tr,
         Lang::En => en,
     }));
+    let inside = region(seen.at) == crate::rules::greenhouse::ROOM;
+    out.extend(
+        crate::greenhouse::seen_lines(&seen.garden, seen.garden_at, inside)
+            .into_iter()
+            .map(|(tr, en)| match lang {
+                Lang::Tr => tr,
+                Lang::En => en,
+            }),
+    );
     out.push(robots_line(seen, lang));
     out.extend(fleet_lines(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
@@ -587,6 +602,8 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             works: crate::hobby::Works::default(),
+            garden: crate::greenhouse::Garden::default(),
+            garden_at: 0,
             screenings: Vec::new(),
             showing: None,
             chores: Vec::new(),
@@ -657,6 +674,8 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             works: crate::hobby::Works::default(),
+            garden: crate::greenhouse::Garden::default(),
+            garden_at: 0,
             screenings: Vec::new(),
             showing: None,
             chores: Vec::new(),
@@ -674,6 +693,8 @@ pub(crate) mod tests {
             drunk: 0,
             books: Vec::new(),
             works: crate::hobby::Works::default(),
+            garden: crate::greenhouse::Garden::default(),
+            garden_at: 0,
             screenings: Vec::new(),
             showing: None,
             chores: Vec::new(),
@@ -813,7 +834,7 @@ pub(crate) mod tests {
             [
                 "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop.",
                 "Koridordayım. Yanımda: konsol.",
-                "Yakındaki eşyalar: konsol ×2 (live: console), koridor bankı ×2 (live: bench).",
+                "Yakındaki eşyalar: konsol ×2 (live: console), bank ×2 (live: bench).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
@@ -825,7 +846,7 @@ pub(crate) mod tests {
             [
                 "Right now I am walking. Where I am going: bedroom, wardrobe.",
                 "I am in the corridor. Next to me: console table.",
-                "Items nearby: console table ×2 (live: console), corridor bench ×2 (live: bench).",
+                "Items nearby: console table ×2 (live: console), bench ×2 (live: bench).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
@@ -1216,6 +1237,8 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     works: crate::hobby::Works::default(),
+                    garden: crate::greenhouse::Garden::default(),
+                    garden_at: 0,
                     screenings: Vec::new(),
                     showing: None,
                     chores: Vec::new(),
@@ -1233,6 +1256,8 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 works: crate::hobby::Works::default(),
+                garden: crate::greenhouse::Garden::default(),
+                garden_at: 0,
                 screenings: Vec::new(),
                 showing: None,
                 chores: Vec::new(),
@@ -1253,6 +1278,8 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     works: crate::hobby::Works::default(),
+                    garden: crate::greenhouse::Garden::default(),
+                    garden_at: 0,
                     screenings: Vec::new(),
                     showing: None,
                     fleet: Fleet::default(),
@@ -1270,6 +1297,8 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 works: crate::hobby::Works::default(),
+                garden: crate::greenhouse::Garden::default(),
+                garden_at: 0,
                 screenings: Vec::new(),
                 showing: None,
                 fleet: Fleet::default(),
@@ -1286,6 +1315,8 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 works: crate::hobby::Works::default(),
+                garden: crate::greenhouse::Garden::default(),
+                garden_at: 0,
                 screenings: Vec::new(),
                 showing: None,
                 chores: Vec::new(),
@@ -1543,11 +1574,15 @@ pub(crate) mod tests {
         let mut usable_kinds: Vec<&str> = house().raw.items.iter().map(|i| i.item.as_str()).filter(|k| usable(k)).collect();
         usable_kinds.sort();
         usable_kinds.dedup();
+        for (id, kinds) in &map {
+            let mut own = kinds.clone();
+            own.sort();
+            own.dedup();
+            assert_eq!(own.len(), kinds.len(), "a kind is listed twice in {id}");
+        }
         let mut listed: Vec<&str> = map.iter().flat_map(|(_, kinds)| kinds.iter().copied()).collect();
-        let count = listed.len();
         listed.sort();
         listed.dedup();
-        assert_eq!(listed.len(), count, "a kind is listed twice");
         assert_eq!(listed, usable_kinds);
         for (id, kinds) in &map {
             for kind in kinds {

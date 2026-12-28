@@ -10,7 +10,7 @@ import { bodyRot, inHand, mixHold, placed, toFace, type Aim, type Grip, type Hol
 import { add3, body, bump, held, lerp3, spotOf } from "../kit";
 import type { Allow, Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { FRIDGE_FIT, SNACK, cabinetEnter, chestHold, doorSlide, type Fit } from "./fridge";
-import { FRUIT, fruitEnter, fruitHold, fruitRestL, fruitSeatFrame } from "./seating";
+import { FRUIT, basketPoint, fruitEnter, fruitHold, fruitRestL, fruitSeatFrame } from "./seating";
 import { grip, posed, sm } from "./common";
 
 export const SNACKING = {
@@ -89,6 +89,24 @@ function cabinet(item: string, take: (s: Spot) => Vec3, allow: Allow[], fit: Fit
   };
 }
 
+function island(take?: (s: Spot) => Vec3): Src {
+  return {
+    item: "kitchen_island",
+    enter: FRUIT.enter,
+    exit: FRUIT.exit,
+    level: SNACKING.seated,
+    enterFrame: (s, t, info, place) => fruitEnter(s, t, info, (p, opacity, f) => place(p, opacity, [0, 0, 0], f), take),
+    base: (s, t, info, work) => fruitSeatFrame(s, "loop", t, info, work),
+    exitFrame: (s, t, info, work) => fruitSeatFrame(s, "exit", t, info, work),
+    restL: fruitRestL,
+    allow: [
+      { body: /^(hips|thigh\.[LR])$/, part: /^stool\.(cushion|seat)$/ },
+      { body: /^(hand|forearm)\.[LR]$/, part: /^island\.(fruit|bowl)$/ },
+    ],
+    exitBlend: 0.25,
+  };
+}
+
 const SOURCES: Record<string, Src> = {
   fridge: cabinet("fridge", (s) => s.model(0.12, 1.24 + 0.018 + 0.05, 0.18), [
     { body: /^hand\.[LR]$/, part: /^fridge\.(handle|mount)$/ },
@@ -98,21 +116,8 @@ const SOURCES: Record<string, Src> = {
     { body: /^hand\.[LR]$/, part: /^pantry\.(handle|mount)$/ },
     { body: /^hand\.R$/, part: /^pantry\.(floor|stock)$/ },
   ], PANTRY.fit),
-  kitchen_island: {
-    item: "kitchen_island",
-    enter: FRUIT.enter,
-    exit: FRUIT.exit,
-    level: SNACKING.seated,
-    enterFrame: (s, t, info, place) => fruitEnter(s, t, info, (p, opacity, f) => place(p, opacity, [0, 0, 0], f)),
-    base: (s, t, info, work) => fruitSeatFrame(s, "loop", t, info, work),
-    exitFrame: (s, t, info, work) => fruitSeatFrame(s, "exit", t, info, work),
-    restL: fruitRestL,
-    allow: [
-      { body: /^(hips|thigh\.[LR])$/, part: /^stool\.(cushion|seat)$/ },
-      { body: /^(hand|forearm)\.[LR]$/, part: /^island\.(fruit|bowl)$/ },
-    ],
-    exitBlend: 0.25,
-  },
+  kitchen_island: island(),
+  basket: island(basketPoint),
 };
 
 type Shape = { grip: Grip; open: Vec3; span: number; stick: boolean };
@@ -463,7 +468,7 @@ function snackFrame(src: Src, s: Snack, P: number) {
 }
 
 export function snackMove(s: Snack): MoveDef {
-  const src = SOURCES[s.item];
+  const src = SOURCES[s.source === "basket" ? "basket" : s.item];
   const P = prepOf(s);
   return {
     id: moveId(s),

@@ -1,6 +1,9 @@
 const CINEMA_SEAT =
   "The cinema seats face the screen on the cinema's west wall, the only far wall that leaves both doors and the cross aisle free and keeps the screen in the camera's view; a seat turned toward the camera would turn its sitter away from the screen. The engram climbs, shuffles and sits facing west, with its face and the lit screen beyond it in view.";
 
+const PLANT_BED =
+  "The greenhouse beds and pots are worked on their soil, which the camera sees from above: every station stands with its tool cart and its aisle on the north side, so the engram waters, prunes, sows, repots, harvests and picks standing north of the plant facing south toward the camera, with the face, the hands, the tool and the plant in view, while the south side would turn the engram's back to the camera.";
+
 export const SURFACE_EXCEPTIONS: Record<string, string> = {
   ironing_board_1: "The ironing board stands in the laundry corner against the bedroom's south wall, between the nightstand and the cryo pod, and is worked on its top, which the camera sees from above; the character irons and folds from the north side facing the camera, with the right hand on the iron, while the south side would put the board against the wall.",
   kitchen_sink_1: "The sink is built into the kitchen's east counter run between the corner and the hob, so it can only face west; the character washes and wets the sponge from the west side, turned toward the camera, with the dish stack, the rack and the sponge on the counter in view.",
@@ -74,4 +77,16 @@ export const SURFACE_EXCEPTIONS: Record<string, string> = {
   puzzle_table_1: "The jigsaw and block table is worked on its top, which the camera sees from above: the engram sits on the north stool facing south toward the camera with the board or the block build in front, so the face, the hands and the growing picture or build all read toward the camera, while the south stool would hide the work behind the head.",
   record_shelf_1: "The record shelf stands on the music room's east wall between its two speaker towers, facing the listening chairs; the north and west walls already carry the acoustic panels, the harp, the guitar and its amp, the piano and the flute, so the shelf can only face west, and the engram picks a record from its west side facing east toward the camera.",
   ...Object.fromEntries(Array.from({ length: 24 }, (_, k) => [`cinema_seat_${k + 1}`, CINEMA_SEAT])),
+  plant_bed_1: PLANT_BED,
+  plant_bed_2: PLANT_BED,
+  plant_bed_3: PLANT_BED,
+  plant_bed_4: PLANT_BED,
+  plant_bed_5: PLANT_BED,
+  plant_bed_6: PLANT_BED,
+  plant_bed_7: PLANT_BED,
+  plant_bed_8: PLANT_BED,
+  plant_bed_9: PLANT_BED,
+  plant_bed_10: PLANT_BED,
+  plant_bed_11: PLANT_BED,
+  plant_bed_12: PLANT_BED,
 };
