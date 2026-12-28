@@ -300,8 +300,8 @@ fn friendly(error: &str) -> (String, Option<Issue>) {
     if lower.contains("not signed in") || lower.contains("not logged in") || lower.contains("grok login") || lower.contains("401") || lower.contains("unauthorized") || lower.contains("sign in again") || lower.contains("authentication failed") {
         return (crate::t!("core.chat.grok.not_logged_in"), Some(Issue::Connection));
     }
-    if lower.contains("usage limit") || lower.contains("rate limit") || lower.contains("429") || lower.contains("quota") || lower.contains("limit reached") || lower.contains("spending") || lower.contains("insufficient") {
-        return (crate::t!("core.chat.grok.rate_limit", detail = error.trim()), None);
+    if super::limits::is_limit(error) || lower.contains("spending") || lower.contains("insufficient") {
+        return (crate::t!("core.chat.grok.rate_limit", detail = error.trim()), Some(Issue::Limit));
     }
     if lower.contains("cannot use this model") || lower.contains("model") && (lower.contains("not found") || lower.contains("unknown") || lower.contains("not available") || lower.contains("not allowed")) {
         return (crate::t!("core.chat.grok.model_unavailable", detail = error.trim()), Some(Issue::Model));

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
-import { RESTING, calendarIn, calendarParam } from "../src/live/calendar";
+import { RESTING, calendarIn, calendarParam, stationIn } from "../src/live/calendar";
 import type { CalendarView, ServerEnvelope } from "../src/protocol";
 import { Daylight, inputOf, lightOf, seen, type LightState, type SkyInput } from "../src/scene/daylight";
 import { materialClass, setGlow } from "../src/scene/instancer";
@@ -35,6 +35,16 @@ describe("the light follows the server's calendar", () => {
     expect(calendarParam(`?calendar=${encodeURIComponent(JSON.stringify(RESTING))}`)).toEqual(RESTING);
     expect(calendarParam("?calendar=%7B%22mix%22%3A1%7D")).toBeNull();
     expect(calendarParam("?calendar=nope")).toBeNull();
+  });
+
+  it("takes the station readings from a station event as well as from a calendar or a snapshot, and leaves the rest of the calendar to the calendar", () => {
+    const env = (event: Record<string, unknown>) => ({ seq: 1, server_time: 0, event }) as unknown as ServerEnvelope;
+    const restored = { ...RESTING.station, oxygen: 96, oxygen_normal: 96 };
+    expect(stationIn(env({ type: "station", ...restored }))).toEqual(restored);
+    expect(stationIn(env({ type: "calendar", ...RESTING }))).toEqual(RESTING.station);
+    expect(stationIn(env({ type: "snapshot", calendar: RESTING }))).toEqual(RESTING.station);
+    expect(stationIn(env({ type: "needs", open: true, at: 0, needs: [] }))).toBeNull();
+    expect(calendarIn(env({ type: "station", ...restored }))).toBeNull();
   });
 
   it("keeps the noon light of a summer day as it was, only toned by the season", () => {

@@ -308,6 +308,7 @@ fn a_tool_step_walking_to_its_item_finishes_at_the_new_arrival() {
         },
         reply: None,
         phase: crate::body::Phase::Waiting,
+        timed: false,
     });
     let mut out = Out::default();
     let Next::Sleep(old, _) = st.advance(AGENT, 0, true, &mut out) else {

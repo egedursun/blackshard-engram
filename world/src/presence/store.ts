@@ -80,6 +80,11 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
       void type;
       return { ...p, calendar };
     }
+    case "station": {
+      const { type, ...station } = e;
+      void type;
+      return p.calendar ? { ...p, calendar: { ...p.calendar, station } } : p;
+    }
     case "world_state":
       return { ...p, open: e.open, name: e.name || p.name };
     case "chat_state":

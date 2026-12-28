@@ -883,6 +883,10 @@ pub struct StationView {
     pub solar_kw: f64,
     pub draw_kw: f64,
     pub state: BatteryState,
+    pub water_normal: f64,
+    pub oxygen_normal: f64,
+    pub battery_normal: f64,
+    pub solar_normal_kw: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
@@ -1112,6 +1116,7 @@ pub enum ServerEvent {
     Progress(crate::progress::ProgressView),
     Collective(CollectiveChanged),
     Calendar(CalendarView),
+    Station(StationView),
     Game(Box<crate::minigames::GamePane>),
     Greenhouse(GreenhouseView),
     Hobby(HobbyView),

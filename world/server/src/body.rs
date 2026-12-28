@@ -106,6 +106,7 @@ struct Step {
     target: Target,
     reply: Option<oneshot::Sender<Reply>>,
     phase: Phase,
+    timed: bool,
 }
 
 struct Actor {
@@ -1002,6 +1003,7 @@ impl Stage {
             let Some(step) = actor.steps.front() else {
                 return self.rest(aid, now, hold, out);
             };
+            let hold = hold || step.timed;
             match (&step.target, &step.phase) {
                 (Target::InPlace { anim }, _) => {
                     let anim = anim.clone();
@@ -1386,7 +1388,8 @@ impl App {
         let result = f(stage, &mut out);
         let writes = std::mem::take(&mut out.life);
         if !writes.is_empty() {
-            self.life_apply(world, writes);
+            let saved = self.life_events(world, writes, stage.life.offset_ms);
+            out.events.splice(0..0, saved);
         }
         let mut kinds = std::mem::take(&mut out.kinds);
         kinds.sort();
@@ -1477,6 +1480,7 @@ impl App {
         title: Option<&str>,
         call_id: &str,
         rule: &Rule,
+        timed: bool,
     ) -> Option<oneshot::Receiver<Reply>> {
         let (target, waits) = match rule {
             Rule::Item { kind, anim } => (Target::Item { kind, anim: anim.clone() }, true),
@@ -1506,6 +1510,7 @@ impl App {
                     target,
                     reply: waits.then_some(tx),
                     phase: Phase::Waiting,
+                    timed,
                 });
             }
             out.kicks.push(actor.clone());

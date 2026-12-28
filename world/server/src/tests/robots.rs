@@ -1246,7 +1246,128 @@ async fn chores_handed_over_the_mcp_tool_alone_walk_the_engram_to_the_robot_stat
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn maintenance_reaches_the_robots_only_through_the_live_hand_off_at_the_station_and_is_logged_as_robot_rows() {
+async fn with_no_screen_watching_a_hand_off_still_walks_to_the_station_in_its_real_time_and_orders_there() {
+    let mut sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        body_sweep_every_ms: 50,
+        ..paced(200)
+    })
+    .await;
+    sc.s.say(json!({ "type": "visibility", "visible": false })).await;
+    let (app, world) = (sc.w.app.clone(), sc.world);
+    crate::testkit::eventually("nobody watches", || !app.holding(world)).await;
+    let from = sc.s.seen.len();
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let asked = std::time::Instant::now();
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "trash", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    let answered = asked.elapsed().as_millis() as i64;
+    let walked = later(&mut sc.s, from, "the engram's walk", |v| {
+        v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT
+    })
+    .await;
+    let ordered = later(&mut sc.s, from, "the order at the station", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == crate::robots::AGENT_RUN
+    })
+    .await;
+    assert_eq!(ordered["event"]["item"], "robot_station_1");
+    let to = walked["event"]["path"].as_array().unwrap().last().cloned().unwrap();
+    let stand = crate::layout::point(crate::layout::house().item("robot_station_1").unwrap().stand);
+    assert!(
+        (to["x"].as_f64().unwrap() - stand.x).abs() < 0.5 && (to["y"].as_f64().unwrap() - stand.y).abs() < 0.5,
+        "{walked}"
+    );
+    let duration = walked["event"]["duration_ms"].as_i64().unwrap();
+    assert!(duration > 0, "a real walk, never a jump: {walked}");
+    let arrival = walked["event"]["start"].as_i64().unwrap() + duration;
+    assert!(
+        ordered["event"]["start"].as_i64().unwrap() >= arrival - 5,
+        "the order comes after the arrival: {ordered} {walked}"
+    );
+    assert!(
+        answered >= duration - 50,
+        "the call waits for the walk as when someone watches: {answered} ms for a {duration} ms walk"
+    );
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn finishing_the_filter_swap_sends_the_restored_oxygen_in_the_same_batch_as_the_chore_coming_off() {
+    let mut sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        body_sweep_every_ms: 50,
+        ..paced(10)
+    })
+    .await;
+    let overdue = sc.w.app.chores_now() - 5 * 86_400_000;
+    sc.w.app
+        .db()
+        .execute(
+            "UPDATE chores SET done_at = ?2 WHERE world_id = ?1 AND chore = 'scrubber_filter'",
+            rusqlite::params![sc.world, overdue],
+        )
+        .unwrap();
+    let before = sc.w.app.calendar_of(sc.world).station;
+    let loss = crate::rules::station::STATION.oxygen_loss[3];
+    assert!(
+        (before.oxygen_normal - before.oxygen - loss).abs() < 0.11,
+        "the neglected filter shows: {before:?}"
+    );
+    let from = sc.s.seen.len();
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "scrubber_filter" }] }), &job).await;
+    assert!(!failed, "{answer}");
+    let done = later(&mut sc.s, from, "the filter swap done", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "scrubber_filter" && v["event"]["status"] == "done"
+    })
+    .await;
+    let seq = |v: &Value| v["seq"].as_i64().unwrap();
+    let cleared =
+        sc.s.seen
+            .iter()
+            .skip(from)
+            .find(|v| {
+                v["event"]["type"] == "chores"
+                    && v["event"]["chores"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|c| c["chore"] == "scrubber_filter" && c["since"].as_i64().unwrap() > sc.w.app.chores_now())
+            })
+            .cloned()
+            .expect("the chores view without the filter swap");
+    let station =
+        sc.s.seen
+            .iter()
+            .find(|v| seq(v) == seq(&cleared) + 1)
+            .cloned()
+            .expect("an event right after the chores view");
+    assert_eq!(
+        station["event"]["type"], "station",
+        "the station view follows the chores view at once: {station}"
+    );
+    assert_eq!(
+        station["event"]["oxygen"], station["event"]["oxygen_normal"],
+        "the oxygen is back to normal: {station}"
+    );
+    assert!(
+        (seq(&done) - seq(&cleared)).abs() <= 8 && (done["server_time"].as_i64().unwrap() - station["server_time"].as_i64().unwrap()).abs() <= 5,
+        "one tick carries the chore done, the chores view and the station view: {done} {cleared} {station}"
+    );
+    let after = sc.w.app.calendar_of(sc.world).station;
+    assert_eq!(after.oxygen, after.oxygen_normal, "the next calendar agrees: {after:?}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn maintenance_is_a_chore_the_engram_does_itself_or_hands_to_the_robots_at_the_station_and_both_are_logged() {
     let mut sc = scene(crate::rules::Rules {
         life_pace_permille: 10,
         life_tick_ms: 20,
@@ -1257,24 +1378,7 @@ async fn maintenance_reaches_the_robots_only_through_the_live_hand_off_at_the_st
     let from = sc.s.seen.len();
     let job = Fake::job("chat", owner());
     sc.fake.job_start(&job).await.unwrap();
-    let said = [crate::text::Lang::Tr, crate::text::Lang::En].map(|l| crate::text::say(Code::LiveMaintenance, l));
-    for chore in crate::rules::chores::ROBOT_ONLY {
-        let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": chore }] }), &job).await;
-        assert!(failed, "{chore} asked without robot: true is refused: {answer}");
-        assert!(
-            said.iter().any(|s| answer.to_string().contains(s.as_str())),
-            "{chore}: the refusal says the robots do it: {answer}"
-        );
-    }
-    assert!(
-        !sc.s
-            .seen
-            .iter()
-            .skip(from)
-            .any(|v| v["event"]["type"] == "animation_start" && crate::rules::chores::ROBOT_ONLY.iter().any(|c| v["event"]["animation"] == *c)),
-        "nobody services the plant on a refused call"
-    );
-    let three = json!({ "activities": crate::rules::chores::ROBOT_ONLY.map(|c| json!({ "type": c, "robot": true })) });
+    let three = json!({ "activities": crate::rules::chores::PLANT_CHORES.map(|c| json!({ "type": c, "robot": true })) });
     let (failed, answer) = sc.fake.world_tool("live", three, &job).await;
     assert!(!failed, "{answer}");
     let ordered = later(&mut sc.s, from, "the order at the station", |v| {
@@ -1283,7 +1387,8 @@ async fn maintenance_reaches_the_robots_only_through_the_live_hand_off_at_the_st
     .await;
     assert_eq!(ordered["event"]["item"], "robot_station_1");
     let given = ordered["event"]["start"].as_i64().unwrap();
-    for (chore, item) in crate::rules::chores::CHORE_ITEMS.iter().filter(|(c, _)| crate::rules::chores::robot_only(c)) {
+    let plant = || crate::rules::chores::CHORE_ITEMS.iter().filter(|(c, _)| crate::rules::chores::plant_chore(c));
+    for (chore, item) in plant() {
         let started = later(&mut sc.s, from, chore, |v| {
             v["event"]["type"] == "animation_start"
                 && v["event"]["animation"] == *chore
@@ -1295,9 +1400,27 @@ async fn maintenance_reaches_the_robots_only_through_the_live_hand_off_at_the_st
     }
     eventually("three robot rows in the activity log", || {
         let rows = sc.w.activity(sc.world);
-        crate::rules::chores::ROBOT_ONLY
+        crate::rules::chores::PLANT_CHORES
             .iter()
             .all(|c| rows.iter().any(|a| a.name == *c && a.actor.starts_with("robot")))
+    })
+    .await;
+    let mine = sc.s.seen.len();
+    let own = json!({ "activities": crate::rules::chores::PLANT_CHORES.map(|c| json!({ "type": c })) });
+    let (failed, answer) = sc.fake.world_tool("live", own, &job).await;
+    assert!(!failed, "the engram may do the maintenance itself: {answer}");
+    for (chore, item) in plant() {
+        let started = later(&mut sc.s, mine, chore, |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == *chore && v["event"]["actor"] == AGENT
+        })
+        .await;
+        assert_eq!(started["event"]["item"], format!("{item}_1"), "the engram does {chore} at its machine");
+    }
+    eventually("three rows of the engram's own in the activity log", || {
+        let rows = sc.w.activity(sc.world);
+        crate::rules::chores::PLANT_CHORES
+            .iter()
+            .all(|c| rows.iter().any(|a| a.name == *c && !a.actor.starts_with("robot")))
     })
     .await;
     sc.fake.job_end(&job, "done", "").await.unwrap();

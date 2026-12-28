@@ -131,6 +131,7 @@ These are passed on to BlackShard with your key, so BlackShard still makes and r
 | `approval`, `question`, `step`, `progress`, `capsule` | A waiting approval, a question with choices, a tool step, a tool's progress, a report capsule. |
 | `needs`, `activity_state` | The needs, and the current activity or pastime. |
 | `calendar`, `greenhouse` | The date, the season, the time of day, and the plants. |
+| `station` | The life support readings with their normal values, sent with the chores view whenever a chore changes, so the gauges move as the lamp changes; the calendar carries them on every minute too. |
 | `collective`, `game` | An Obsidian Collective conversation, and the games pane. |
 
 The types are defined once in `world/server/src/protocol.rs` and generated into `world/src/protocol/`.

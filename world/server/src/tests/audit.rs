@@ -533,6 +533,44 @@ async fn a_held_database_stalls_no_worker_so_health_screen_pings_and_hook_acks_s
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn loading_a_worlds_life_seeds_its_garden_and_chores_in_one_commit() {
+    let w = start_with(Rules {
+        life_tick_ms: 3_600_000,
+        ..quick()
+    })
+    .await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (_cookie, world) = w.signed_in(c, &key).await;
+    w.app.life_ensure(world);
+    w.app.body.guard().remove(&world);
+    {
+        let db = w.app.db();
+        db.execute("DELETE FROM plants WHERE world_id = ?1", [world]).unwrap();
+        db.execute("DELETE FROM chores WHERE world_id = ?1", [world]).unwrap();
+    }
+    let commits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = Arc::clone(&commits);
+    w.app.db().commit_hook(Some(move || {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        false
+    }));
+    w.app.life_ensure(world);
+    w.app.db().commit_hook(None::<fn() -> bool>);
+    let planted: i64 = w
+        .app
+        .db()
+        .query_row("SELECT count(*) FROM plants WHERE world_id = ?1", [world], |r| r.get(0))
+        .unwrap();
+    assert!(planted > 0, "the garden is seeded");
+    assert_eq!(
+        commits.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "the seeds are one commit, so a slow disk holds the database once"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn health_answers_within_its_budget_while_life_is_saved_on_a_slow_disk() {
     let w = start().await;
     let (fake, c) = w.profile("ev").await;
@@ -547,6 +585,7 @@ async fn health_answers_within_its_budget_while_life_is_saved_on_a_slow_disk() {
         .map(|i| crate::body::life::LifeWrite::Needs {
             values: [0.5; crate::needs::COUNT],
             at: i,
+            frozen: 0,
         })
         .collect();
     let app = Arc::clone(&w.app);

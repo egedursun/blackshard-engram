@@ -119,6 +119,27 @@ export function useCollective() {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    api
+      .onCollectiveThreads(() => {
+        api.collectiveStatus().then(
+          (next) => alive.current && setStatus(next),
+          () => undefined,
+        );
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else stop = fn;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
   const pageCount = credits ? Math.max(1, Math.ceil(credits.ledger.total / pageSize)) : 1;
 
   return { status, credits, prices, checkout, internal: checkout === "internal", progress, error, refresh, page: Math.min(page, pageCount), setPage, pageCount, paging: page !== loadedPage, ledgerPage: loadedPage };

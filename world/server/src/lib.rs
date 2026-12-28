@@ -67,6 +67,7 @@ mod testkit;
 #[cfg(test)]
 mod tests;
 pub mod text;
+pub mod timers;
 pub mod tools;
 pub mod tv;
 pub mod vault;

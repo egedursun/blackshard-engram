@@ -99,3 +99,13 @@ describe("a reconnecting screen's status line matches the live one", () => {
   });
 });
 
+describe("the station readings in the presence", () => {
+  it("lays a station event over the calendar it already holds and ignores one before any calendar", () => {
+    const env = (event: Record<string, unknown>) => ({ seq: 1, server_time: 0, event }) as unknown as ServerEnvelope;
+    const calendar = { date: "2026-07-15", time: "12:00", weekday: 3, zone: "local", offset_minutes: 0, season: "summer", part: "noon", mix: { winter: 0, spring: 0, summer: 1, autumn: 0 }, daylight: 1, dusk: 0, day_fraction: 0.5, station: { water: 88, oxygen: 93, battery: 86, solar_kw: 13.6, draw_kw: 4.7, state: "charging", water_normal: 88, oxygen_normal: 96, battery_normal: 86, solar_normal_kw: 13.6 } };
+    const station = { ...calendar.station, oxygen: 96 };
+    expect(reduce(EMPTY, env({ type: "station", ...station }))).toBe(EMPTY);
+    const p = reduce(reduce(EMPTY, env({ type: "calendar", ...calendar })), env({ type: "station", ...station }));
+    expect(p.calendar).toEqual({ ...calendar, station });
+  });
+});

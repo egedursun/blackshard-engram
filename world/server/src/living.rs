@@ -206,9 +206,6 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             continue;
         }
-        if crate::rules::chores::robot_only(name) {
-            return Err(Code::LiveMaintenance);
-        }
         let minutes = match (item.get("minutes"), life::minutes_range(name, rules)) {
             (None | Some(Value::Null), _) => None,
             (Some(m), Some((lo, hi))) => {
@@ -528,66 +525,89 @@ fn told_result(result: &str) -> String {
     }
 }
 
+pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now: i64) -> rusqlite::Result<Option<crate::chores::States>> {
+    let chores: Vec<_> = writes
+        .iter()
+        .filter_map(|w| match w {
+            LifeWrite::Row(row) => crate::chores::event_of(row),
+            LifeWrite::Chore(kind) => Some(crate::chores::Event {
+                activity: kind,
+                happened: true,
+                done: true,
+                worked: None,
+                began: false,
+            }),
+            LifeWrite::Began(chore) => Some(crate::chores::Event {
+                activity: chore,
+                happened: false,
+                done: false,
+                worked: None,
+                began: true,
+            }),
+            LifeWrite::Worked { chore, ms } => Some(crate::chores::Event {
+                activity: chore,
+                happened: false,
+                done: false,
+                worked: Some(*ms),
+                began: false,
+            }),
+            _ => None,
+        })
+        .collect();
+    let mut frozen = false;
+    for write in writes {
+        match write {
+            LifeWrite::Row(row) => activity::save_life(tx, row),
+            LifeWrite::Needs { values, at, frozen: ms } => activity::save_needs(tx, world, &KEYS, values, *at)
+                .and_then(|()| crate::timers::freeze(tx, world, *ms))
+                .map(|moved| frozen |= moved),
+            LifeWrite::Leftover { id, reason } => activity::add_leftover(tx, world, *id, reason),
+            LifeWrite::Book(shelved) => crate::books::save(tx, world, shelved),
+            LifeWrite::Screening(w) => crate::cinema::save(tx, world, w),
+            LifeWrite::Look(look) => crate::wardrobe::choose(tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
+            LifeWrite::Errand(row) => activity::save_errand(tx, world, row),
+            LifeWrite::Work(work) => crate::hobby::save(tx, world, work),
+            LifeWrite::Garden(garden) => crate::greenhouse::save(tx, world, garden, now),
+            LifeWrite::Drunk(drunk) => drunk.save(tx, world),
+            LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
+        }?;
+    }
+    Ok(match crate::chores::apply_kept(tx, world, &chores, now)? {
+        None if frozen => Some(crate::chores::load(tx, world)?),
+        kept => kept,
+    })
+}
+
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
+        let offset_ms = self.body.guard().get(&world).map_or(0, |st| st.life.offset_ms);
+        for event in self.life_events(world, writes, offset_ms) {
+            self.emit(world, event);
+        }
+    }
+
+    pub(crate) fn life_events(&self, world: i64, writes: Vec<LifeWrite>, offset_ms: i64) -> Vec<crate::protocol::ServerEvent> {
+        let now = self.chores_now();
         let db = self.db();
-        let chores: Vec<_> = writes
-            .iter()
-            .filter_map(|w| match w {
-                LifeWrite::Row(row) => crate::chores::event_of(row),
-                LifeWrite::Chore(kind) => Some(crate::chores::Event {
-                    activity: kind,
-                    happened: true,
-                    done: true,
-                    worked: None,
-                    began: false,
-                }),
-                LifeWrite::Began(chore) => Some(crate::chores::Event {
-                    activity: chore,
-                    happened: false,
-                    done: false,
-                    worked: None,
-                    began: true,
-                }),
-                LifeWrite::Worked { chore, ms } => Some(crate::chores::Event {
-                    activity: chore,
-                    happened: false,
-                    done: false,
-                    worked: Some(*ms),
-                    began: false,
-                }),
-                _ => None,
-            })
-            .collect();
         let saved = db.unchecked_transaction().and_then(|tx| {
-            for write in &writes {
-                match write {
-                    LifeWrite::Row(row) => activity::save_life(&tx, row),
-                    LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
-                    LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
-                    LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
-                    LifeWrite::Screening(w) => crate::cinema::save(&tx, world, w),
-                    LifeWrite::Look(look) => crate::wardrobe::choose(&tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
-                    LifeWrite::Errand(row) => activity::save_errand(&tx, world, row),
-                    LifeWrite::Work(work) => crate::hobby::save(&tx, world, work),
-                    LifeWrite::Garden(garden) => crate::greenhouse::save(&tx, world, garden, self.chores_now()),
-                    LifeWrite::Chore(_) | LifeWrite::Worked { .. } | LifeWrite::Began(_) => Ok(()),
-                }?;
-            }
-            let view = crate::chores::apply(&tx, world, &chores, self.chores_now())?;
+            let kept = store_life(&tx, world, &writes, now)?;
             tx.commit()?;
-            Ok(view)
+            Ok(kept)
         });
         drop(db);
         match saved {
-            Ok(Some(view)) => self.emit(world, crate::protocol::ServerEvent::Chores(view)),
-            Ok(None) => {}
+            Ok(Some(states)) => vec![
+                crate::protocol::ServerEvent::Chores(crate::chores::view(&states)),
+                crate::protocol::ServerEvent::Station(crate::station::kept_at(&states, now, offset_ms)),
+            ],
+            Ok(None) => Vec::new(),
             Err(_) => {
                 self.metrics.store_failed("life_write");
                 self.note(
                     "life_write_failed",
                     &[("world", Field::Num(world)), ("writes", Field::Num(writes.len() as i64))],
                 );
+                Vec::new()
             }
         }
     }
@@ -609,17 +629,20 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf, worked, watched, works, garden) = {
-            let db = self.db();
-            let garden = crate::greenhouse::load(&db, world, self.chores_now()).unwrap_or_default();
-            let shelf = crate::books::load(&db, world).unwrap_or_default();
-            let watched = crate::cinema::load(&db, world).unwrap_or_default();
-            let works = crate::hobby::load(&db, world).unwrap_or_default();
-            let worked = crate::chores::load(&db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
+        let (settings, stored, drinks, drunk, shelf, worked, watched, works, garden) = {
+            let lock = self.db();
+            let tx = lock.unchecked_transaction().ok();
+            let db: &Connection = tx.as_deref().unwrap_or(&lock);
+            let garden = crate::greenhouse::load(db, world, self.chores_now()).unwrap_or_default();
+            let shelf = crate::books::load(db, world).unwrap_or_default();
+            let watched = crate::cinema::load(db, world).unwrap_or_default();
+            let works = crate::hobby::load(db, world).unwrap_or_default();
+            let worked = crate::chores::load(db, world).map(|s| crate::chores::worked_of(&s)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
-            let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
-            let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
-            let rows = activity::load_needs(&db, world).unwrap_or_default();
+            let drinks = activity::drinks(db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
+            let drunk = crate::drunk::Drunk::stored(db, world).ok().flatten();
+            let settings = life_settings(db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
+            let rows = activity::load_needs(db, world).unwrap_or_default();
             let stored = (rows.len() == COUNT).then(|| {
                 let mut values = [0.0; COUNT];
                 let mut at = 0;
@@ -631,7 +654,10 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf, worked, watched, works, garden)
+            if let Some(tx) = tx {
+                self.kept("life_load", tx.commit());
+            }
+            (settings, stored, drinks, drunk, shelf, worked, watched, works, garden)
         };
         let ids = Arc::clone(&self.life_ids);
         let look = self.look_of(world);
@@ -643,7 +669,10 @@ impl App {
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
-                st.life_drinks(&drinks);
+                match drunk {
+                    Some(d) => st.life_drunk(d),
+                    None => st.life_drinks(&drinks),
+                }
                 st.life_books(shelf);
                 st.life_works(works);
                 st.life_garden(garden);
@@ -791,6 +820,9 @@ impl App {
     }
 
     fn stored_drunk(&self, world: i64, now: i64) -> u64 {
+        if let Ok(Some(d)) = crate::drunk::Drunk::stored(&self.db(), world) {
+            return d.level_at(now, &self.rules);
+        }
         let since = now - crate::rules::DRUNK_RECALL_MS as i64;
         let drinks = activity::drinks(&self.db(), world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
         crate::drunk::Drunk::of_drinks(&drinks, &self.rules).level_at(now, &self.rules)
@@ -958,7 +990,7 @@ impl App {
         };
         let call = format!("{LIVE}-order-{}", uuid::Uuid::new_v4());
         let waiting = self
-            .body_tool(world, crate::rules::AGENT, &job.id, job.title.as_deref(), &call, &rule)
+            .body_tool(world, crate::rules::AGENT, &job.id, job.title.as_deref(), &call, &rule, true)
             .ok_or(Code::LiveStation)?;
         match waiting.await {
             Ok(crate::body::Reply::Run) => Ok(call),

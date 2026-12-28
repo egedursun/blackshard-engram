@@ -20,11 +20,12 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
   const priceChanged = message.reason === "price_changed";
   const silent = message.state === "answered" && message.reason === "silent";
   const balance = message.reason === "balance";
-  const label = priceChanged ? T.status.priceChanged : balance ? T.status.balance : silent ? T.status.silent : T.status[message.state];
-  const hint = priceChanged ? T.statusHint.priceChanged : balance ? T.statusHint.balance : silent ? T.statusHint.silent : T.statusHint[message.state];
-  const Icon = priceChanged ? Tag : ICON[message.state];
-  const spinning = message.state === "sending" || message.state === "processing";
-  const tone = message.state === "dropped" || priceChanged || balance ? "text-warning" : "text-muted-foreground";
+  const away = message.reason === "away" && (message.state === "queued" || message.state === "processing");
+  const label = priceChanged ? T.status.priceChanged : balance ? T.status.balance : silent ? T.status.silent : away ? T.status.away : T.status[message.state];
+  const hint = priceChanged ? T.statusHint.priceChanged : balance ? T.statusHint.balance : silent ? T.statusHint.silent : away ? T.statusHint.away : T.statusHint[message.state];
+  const Icon = priceChanged ? Tag : away ? Clock3 : ICON[message.state];
+  const spinning = !away && (message.state === "sending" || message.state === "processing");
+  const tone = message.state === "dropped" || priceChanged || balance || away ? "text-warning" : "text-muted-foreground";
   const money =
     message.state === "answered" && message.chargedMicro !== null && message.chargedMicro > 0
       ? T.charged(w.credits(formatCredits(message.chargedMicro, lang)))

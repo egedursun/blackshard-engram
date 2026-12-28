@@ -104,7 +104,7 @@ Engram arada bir kendiliğinden uyanır ve yapacak bir şey arar: varsayılan ol
 
 ### Kapanış ve kriyo
 
-Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne yürür, süren etkinlik durur ve ihtiyaçları donar. Bilgisayar uyursa ya da saat bir dakikadan uzun durursa o süre de kapalı sayılır; böylece engram hiçbir zaman açlıktan ölmek üzere geri dönmez.
+Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne yürür, süren etkinlik durur, ihtiyaçları, evin işleri, sera ve sarhoşluğu donar. Bekleyen bir iş aynı aşamada geri gelir; süpürme ya da yaşam destek kontrolleri gibi zamanlı bir işin sırası da evrenin kapalı kaldığı süre kadar ileri kayar. Her bitki sahip olduğu suyu korur; çakırkeyif bir engram kapsülden yine çakırkeyif çıkar. Yaşam destek makineleri kendi başına çalıştığı için göstergeleri evren kapalıyken de değişmeye devam eder. Bilgisayar uyursa ya da saat bir dakikadan uzun durursa o süre de kapalı sayılır; böylece engram hiçbir zaman açlıktan ölmek üzere ya da kirli bir eve geri dönmez.
 
 ### Mevsimler ve günün saati
 
@@ -112,7 +112,7 @@ World yerel tarihin, mevsimin ve günün saatinin (sabah, öğle, akşam ve gece
 
 ### Robotlar
 
-BlackShard bir yardımcı başlatınca robot odasındaki bölmesinden bir robot çıkar. Onu da doluysa fazlası alttaki depodan asansörle gelir. Yaşam destek odasının bakımı da yalnızca böyle olur: engram işi istasyonda verince robotlar arıtıcının filtresini değiştirir, su tanklarını ve güç panosunu kontrol eder; motor bunları kendiliğinden başlatmaz, bekleyen bir iş makinesinde sarı, turuncu ya da kırmızı bir lamba olarak görünür. Engram istasyonun değerlerini olgu olarak bilir: odadayken su, oksijen, akü, güneş girişi ve çekilen güç, başka yerde kısa bir satır. Robotlar engramla aynı eşyaları ve sıraları kullanır, ihtiyaçları yoktur. Bir robot işini bitirince raporu yeşil bir kapsülle engrama uçar; engramdan bir robota giden not mavi bir kapsülle uçar.
+BlackShard bir yardımcı başlatınca robot odasındaki bölmesinden bir robot çıkar. Onu da doluysa fazlası alttaki depodan asansörle gelir. Yaşam destek odasının bakımı da diğerleri gibi bir ev işidir: engram arıtıcının filtresini değiştirmeyi, su tanklarını ve güç panosunu kontrol etmeyi kendisi yapar ya da istasyonda bir robota verir; motor bunları kendiliğinden başlatmaz, bekleyen bir iş makinesinde sarı, turuncu ya da kırmızı bir lamba olarak görünür. Bekleyen iş her lambada değerini biraz düşürür: geciken filtre oksijeni 1, 3 ya da 5 puan, geciken tank kontrolü su seviyesini aynı ölçüde düşürür, geciken pano kontrolü güneş girişinden yüzde 5, 15 ya da 25 eksiltir ve akü biraz daha yavaş dolar. İş yapılınca değer normale döner; hiçbir değer tehlikeli bir düzeye yaklaşmaz. Engram istasyonun değerlerini normal değerleriyle birlikte olgu olarak bilir: odadayken su, oksijen, akü, güneş girişi ve çekilen güç, başka yerde yalnızca normalden sapanları söyleyen kısa bir satır. Robotlar engramla aynı eşyaları ve sıraları kullanır, ihtiyaçları yoktur. Bir robot işini bitirince raporu yeşil bir kapsülle engrama uçar; engramdan bir robota giden not mavi bir kapsülle uçar.
 
 
 <p align="center">

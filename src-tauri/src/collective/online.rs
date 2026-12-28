@@ -18,6 +18,26 @@ const WATCH_EVERY: Duration = Duration::from_secs(30);
 const RETRY_MIN: Duration = Duration::from_secs(5);
 const RETRY_MAX: Duration = Duration::from_secs(120);
 
+fn pokes() -> &'static Mutex<HashMap<String, std::sync::Arc<tokio::sync::Notify>>> {
+    static POKES: OnceLock<Mutex<HashMap<String, std::sync::Arc<tokio::sync::Notify>>>> = OnceLock::new();
+    POKES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn poke_of(profile: &str) -> std::sync::Arc<tokio::sync::Notify> {
+    let mut pokes = pokes().lock().unwrap_or_else(|e| e.into_inner());
+    std::sync::Arc::clone(pokes.entry(profile.to_string()).or_default())
+}
+
+/// Reports, right away, whether this copy can answer: after its model reaches a usage limit, and after the limit lifts.
+pub fn recheck(profile: &str) {
+    poke_of(profile).notify_one();
+}
+
+/// Whether this copy can answer now: its model is connected and hasn't reached a usage limit.
+pub async fn ready(data: &UserData) -> bool {
+    !super::incoming::limited(data, crate::commands::now_ms()) && model_ok(data).await
+}
+
 fn held() -> &'static Mutex<HashMap<String, tokio_util::sync::CancellationToken>> {
     static HELD: OnceLock<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>> = OnceLock::new();
     HELD.get_or_init(|| Mutex::new(HashMap::new()))
@@ -92,6 +112,7 @@ async fn session<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &AppState,
     let mut check = tokio::time::interval(CHECK_EVERY);
     let mut watch = tokio::time::interval(WATCH_EVERY);
     let mut reported: Option<bool> = None;
+    let poke = poke_of(&data.profile_id);
     loop {
         tokio::select! {
             _ = stop.cancelled() => {
@@ -104,9 +125,10 @@ async fn session<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &AppState,
                     return Ok(());
                 }
                 super::ratings::flush(state, data).await;
+                super::outgoing::check_away(app, state, data).await;
             }
-            _ = check.tick() => {
-                let ok = model_ok(data).await;
+            _ = async { tokio::select! { _ = check.tick() => {}, _ = poke.notified() => {} } } => {
+                let ok = ready(data).await;
                 if reported != Some(ok) {
                     let report = serde_json::to_string(&PresenceReport { model_ok: ok }).map_err(|e| e.to_string())?;
                     socket.send(Message::text(report)).await.map_err(|e| e.to_string())?;

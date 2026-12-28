@@ -101,7 +101,7 @@ pub struct Behind {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LifeWrite {
     Row(Box<LifeRow>),
-    Needs { values: [f64; COUNT], at: i64 },
+    Needs { values: [f64; COUNT], at: i64, frozen: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
     Screening(Box<crate::cinema::Watched>),
@@ -112,6 +112,7 @@ pub enum LifeWrite {
     Look(Box<crate::wardrobe::Look>),
     Work(Box<crate::hobby::Work>),
     Garden(Box<crate::greenhouse::Garden>),
+    Drunk(crate::drunk::Drunk),
 }
 
 #[derive(Default)]
@@ -125,6 +126,7 @@ pub struct Life {
     pub world: i64,
     pub open: bool,
     pub needs: Needs,
+    pub frozen: i64,
     pub settings: LifeSettings,
     pub running: Option<Act>,
     pub queue: VecDeque<Act>,
@@ -451,6 +453,7 @@ impl Stage {
         self.life.ids = Some(ids);
         self.life.settings = settings;
         self.life.needs = stored.unwrap_or_else(|| Needs::full(self.lnow(now), &self.rules));
+        self.life.frozen = 0;
         self.life.loaded = true;
         self.life.open = false;
         self.life.last_write = if fresh { i64::MIN / 2 } else { self.lnow(now) };
@@ -470,6 +473,10 @@ impl Stage {
     pub(crate) fn life_drinks(&mut self, times: &[i64]) {
         let rules = self.rules;
         self.life.drunk = crate::drunk::Drunk::of_drinks(times, &rules);
+    }
+
+    pub(crate) fn life_drunk(&mut self, drunk: crate::drunk::Drunk) {
+        self.life.drunk = drunk;
     }
 
     pub(crate) fn life_books(&mut self, shelf: Vec<Shelved>) {
@@ -509,10 +516,11 @@ impl Stage {
         self.life.screenings = watched;
     }
 
-    fn drank(&mut self, act: &Act, at: i64) {
+    fn drank(&mut self, act: &Act, at: i64, out: &mut Out) {
         if crate::drunk::counts(act.kind.name) {
             let (at, rules) = (self.lnow(at), self.rules);
             self.life.drunk.drink(at, &rules);
+            out.life.push(LifeWrite::Drunk(self.life.drunk));
         }
     }
 
@@ -526,10 +534,17 @@ impl Stage {
         rates
     }
 
+    fn freeze_to(&mut self, at: i64) {
+        if at > self.life.needs.at {
+            self.life.frozen += at - self.life.needs.at;
+            self.life.needs.at = at;
+        }
+    }
+
     fn rebase(&mut self, now: i64) {
         let at = self.lnow(now);
         if !self.life.open {
-            self.life.needs.at = self.life.needs.at.max(at);
+            self.freeze_to(at);
             return;
         }
         let rates = self.life_rates();
@@ -1212,12 +1227,37 @@ impl Stage {
         }
     }
 
+    fn shift_timers(&mut self, ms: i64, out: &mut Out) {
+        if ms <= 0 {
+            return;
+        }
+        for p in self.life.garden.plants.iter_mut() {
+            p.watered_at = p.watered_at.saturating_add(ms);
+        }
+        self.life.drunk.since = self.life.drunk.since.saturating_add(ms);
+        for (_, at) in self.life.used.iter_mut() {
+            *at = at.saturating_add(ms);
+        }
+        for v in self.life.visits.iter_mut() {
+            v.at = v.at.saturating_add(ms);
+        }
+        if !self.life.garden.plants.is_empty() {
+            out.events.push(ServerEvent::Greenhouse(self.life.garden.view()));
+        }
+    }
+
     fn write_needs(&mut self, now: i64, out: &mut Out) {
         self.rebase(now);
+        let frozen = std::mem::take(&mut self.life.frozen);
+        self.shift_timers(frozen, out);
         out.life.push(LifeWrite::Needs {
             values: self.life.needs.values,
             at: self.life.needs.at,
+            frozen,
         });
+        if frozen > 0 && self.life.drunk.level > 0 {
+            out.life.push(LifeWrite::Drunk(self.life.drunk));
+        }
         out.events.push(ServerEvent::Needs(self.needs_view(now)));
         self.life.last_write = self.lnow(now);
     }
@@ -1461,7 +1501,7 @@ impl Stage {
         self.rebase(end);
         let mut values = self.life_values(end);
         let Some(mut act) = self.life.running.take() else { return };
-        self.drank(&act, end);
+        self.drank(&act, end, out);
         if let Some(g) = act.game.as_mut() {
             g.score = games::draw(g, &mut self.life.rng);
         }
@@ -1579,7 +1619,7 @@ impl Stage {
         self.opponent_home(now, out);
         match act.phase {
             Phase::Running { start, end } => {
-                self.drank(&act, now);
+                self.drank(&act, now, out);
                 if act.made.is_some() {
                     out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
                 }
@@ -2310,9 +2350,11 @@ impl Stage {
     }
 
     fn life_open(&mut self, now: i64, out: &mut Out) {
+        let at = self.lnow(now);
+        self.freeze_to(at);
+        self.life.needs.at = at;
         self.life.open = true;
         self.life.long_at = Some(now);
-        self.life.needs.at = self.lnow(now);
         self.life.free_at = 0;
         let bound = self
             .actors
@@ -2465,6 +2507,10 @@ mod facts_follow_body;
 #[cfg(test)]
 #[path = "life_pace.rs"]
 mod pace_follows_walk;
+
+#[cfg(test)]
+#[path = "life_frozen.rs"]
+mod frozen;
 
 #[cfg(test)]
 mod tests {
@@ -2920,6 +2966,7 @@ mod tests {
                     target: crate::body::Target::InPlace { anim: THINK.into() },
                     reply: None,
                     phase: crate::body::Phase::Waiting,
+                    timed: false,
                 });
                 st.life_gate(now, true, out);
                 st.actors.get_mut(AGENT).unwrap().steps.clear();

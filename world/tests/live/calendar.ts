@@ -12,5 +12,5 @@ export const NOON: CalendarView = {
   daylight: 1,
   dusk: 0,
   day_fraction: 13 / 24,
-  station: { water: 88, oxygen: 20.9, battery: 86, solar_kw: 13.6, draw_kw: 4.7, state: "charging" },
+  station: { water: 88, oxygen: 96, battery: 86, solar_kw: 13.6, draw_kw: 4.7, state: "charging", water_normal: 88, oxygen_normal: 96, battery_normal: 86, solar_normal_kw: 13.6 },
 };
