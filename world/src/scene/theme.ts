@@ -543,6 +543,7 @@ export const TONES = {
     graphite: "#30363f",
     glass: "#8fa6b8",
     glassDeep: "#5f7487",
+    glassStreak: "#ffffff",
     frame: "#c9d1db",
     neon: "#ff5fa2",
     neonSoft: "#ff9cc7",

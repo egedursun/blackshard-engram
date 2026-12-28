@@ -43,12 +43,15 @@ export function markModel(s: Size): THREE.Group {
   const w = Math.min(s.w, s.d);
   const t = 0.004;
   const tape = 0.045;
+  const puck = { s: 0.05, h: 0.016 };
   const pink = P.tape(T.tapePink);
   const cyan = P.tape(T.tapeCyan);
-  for (const z of [-1, 1]) put(g, G.box(w, t, tape), pink, [0, t / 2, (z * (w - tape)) / 2], { name: "mark.tape", shadow: false });
-  for (const x of [-1, 1]) put(g, G.box(tape, t, w - 2 * tape), pink, [(x * (w - tape)) / 2, t / 2, 0], { name: "mark.tape", shadow: false });
+  const inner = w - 2 * puck.s;
+  for (const z of [-1, 1]) put(g, G.box(inner, t, tape), pink, [0, t / 2, (z * (w - tape)) / 2], { name: "mark.tape", shadow: false });
+  for (const x of [-1, 1]) put(g, G.box(tape, t, inner), pink, [(x * (w - tape)) / 2, t / 2, 0], { name: "mark.tape", shadow: false });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) put(g, G.bev(puck.s, puck.h, puck.s, 0.004), mat(T.cushionDeep, { rough: 0.8 }), [(x * (w - puck.s)) / 2, puck.h / 2, (z * (w - puck.s)) / 2], { name: "mark.corner" });
   put(g, G.box(w * 0.36, t * 1.2, tape * 0.8), cyan, [0, (t * 1.2) / 2, 0], { name: "mark.cross", shadow: false });
-  put(g, G.box(tape * 0.8, t * 1.2, w * 0.36), cyan, [0, (t * 1.2) / 2, 0], { name: "mark.cross", shadow: false });
+  put(g, G.box(tape * 0.8, t * 1.3, w * 0.36), cyan, [0, (t * 1.3) / 2, 0], { name: "mark.cross", shadow: false });
   for (const [x, z] of [
     [-0.08, 0.18],
     [0.08, 0.18],
@@ -180,11 +183,13 @@ export function mirrorWall(s: Size): THREE.Group {
   put(g, G.bev(w - 0.04, 0.025, 0.03, 0.006), P.neon(1.4), [0, M.led, back + 0.03], { name: "mirror.led", shadow: false });
   const S = M.speaker;
   for (const x of [-w / 2 + S.inset, w / 2 - S.inset]) {
-    const sp = group(g, [x, S.y, back + 0.03], 0, "mirror.speaker");
-    put(sp, G.bev(0.08, 0.1, 0.06), P.steelDeep(), [0, S.h / 2, 0.03], { name: "mirror.speaker.mount" });
-    put(sp, G.bev(S.w, S.h, S.d, 0.014), P.black(), [0, S.h / 2, S.d / 2 + 0.05], { name: "mirror.speaker.box" });
-    squareCone(sp, [0, S.h * 0.38, S.d + 0.056], S.w * 0.72, "mirror.speaker.woofer");
-    squareCone(sp, [0, S.h * 0.8, S.d + 0.056], S.w * 0.3, "mirror.speaker.tweeter");
+    const sp = group(g, [x, S.y, back + 0.005], 0, "mirror.speaker");
+    put(sp, G.bev(S.w, S.h, S.d, 0.01), P.black(), [0, S.h / 2, S.d / 2], { name: "mirror.speaker.box" });
+    for (const [y, sz] of [
+      [S.h * 0.36, S.w * 0.66],
+      [S.h * 0.8, S.w * 0.28],
+    ] as [number, number][])
+      put(sp, G.box(sz, sz, 0.004), P.graphite(), [0, y, S.d + 0.002], { name: "mirror.speaker.grille", shadow: false });
   }
   return g;
 }
