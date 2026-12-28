@@ -124,7 +124,7 @@ describe("the engram reads its answers aloud in its own voice", () => {
     const second = played.at(-1)!;
 
     render(<AudioPlayer url="/api/files/a1" name="kayıt.mp3" />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Play kayıt.mp3" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Play" })));
     expect(second.paused).toBe(true);
     expect(voiceOf(r.c).speech).toBeNull();
     expect(r.api.voiceStop).toHaveBeenCalled();

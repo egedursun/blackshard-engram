@@ -75,6 +75,7 @@ const en = {
     autoSpeakShort: "Voice replies",
     autoSpeakState: (on: boolean): string => (on ? "On: every answer is read aloud in its own voice when it's done. Click to turn off." : "Off: answers come as text only. Click to have every answer read aloud in its own voice."),
   },
+  attachments: { play: "Play", pause: "Pause", seek: "Position", playVideo: "Play the video", cannotPlay: "This file can't be played here; it is kept as it is." },
   media: {
     viewer: "Image viewer",
     enlarge: (name: string) => `Enlarge ${name}`,
@@ -92,10 +93,10 @@ const en = {
     song: "Song",
     play: (name: string) => `Play ${name}`,
     pause: (name: string) => `Pause ${name}`,
-    seek: "Position in the song",
+    seek: "Move through the song",
     cannotPlay: "This song can't be played here.",
     file: "File",
-    playVideo: (name: string) => `Play the video ${name}`,
+    playVideo: (name: string) => `Play ${name}`,
     videoViewer: "Video player",
     videoFailed: "This video can't be played here. Download it to watch it.",
     playAudio: (name: string) => `Play ${name}`,
@@ -129,6 +130,7 @@ const en = {
   song: {
     loading: "Loading the song…",
     deleted: "This song was deleted.",
+    open: (title: string) => `Open details of ${title}`,
   },
   computer: {
     title: (name: string) => `${name} is using your screen`,
@@ -303,6 +305,7 @@ const tr: typeof en = {
     autoSpeakShort: "Sesli yanıt",
     autoSpeakState: (on: boolean): string => (on ? "Açık: her cevap bitince kendi sesiyle otomatik okunur. Kapatmak için tıkla." : "Kapalı: cevaplar yalnızca yazılı gelir. Her cevabı kendi sesiyle otomatik okutmak için tıkla."),
   },
+  attachments: { play: "Oynat", pause: "Duraklat", seek: "Konum", playVideo: "Videoyu oynat", cannotPlay: "Bu dosya burada oynatılamıyor; olduğu gibi saklandı." },
   media: {
     viewer: "Görsel görüntüleyici",
     enlarge: (name: string) => `Büyüt: ${name}`,
@@ -310,7 +313,7 @@ const tr: typeof en = {
     next: "Sonraki görsel",
     position: (i: number, n: number) => `${i} / ${n}`,
     download: "İndir",
-    downloadNamed: (name: string) => `İndir: ${name}`,
+    downloadNamed: (name: string) => `${name} dosyasını indir`,
     missingTitle: "Bu dosya artık burada değil",
     missingBody: "Silinmiş ya da evren yeniden başlamış olabilir.",
     imageFailed: "Bu görsel yüklenemedi.",
@@ -320,10 +323,10 @@ const tr: typeof en = {
     song: "Şarkı",
     play: (name: string) => `Çal: ${name}`,
     pause: (name: string) => `Duraklat: ${name}`,
-    seek: "Şarkıdaki yer",
+    seek: "Şarkıda ilerle",
     cannotPlay: "Bu şarkı burada çalınamıyor.",
     file: "Dosya",
-    playVideo: (name: string) => `Videoyu oynat: ${name}`,
+    playVideo: (name: string) => `${name} videosunu oynat`,
     videoViewer: "Video oynatıcı",
     videoFailed: "Bu video burada oynatılamıyor. İzlemek için indir.",
     playAudio: (name: string) => `Çal: ${name}`,
@@ -357,6 +360,7 @@ const tr: typeof en = {
   song: {
     loading: "Şarkı yükleniyor…",
     deleted: "Bu şarkı silindi.",
+    open: (title: string) => `${title} şarkısının ayrıntılarını aç`,
   },
   computer: {
     title: (name: string) => `${name} ekranını kullanıyor`,

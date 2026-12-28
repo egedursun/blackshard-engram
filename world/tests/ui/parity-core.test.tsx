@@ -148,7 +148,7 @@ describe("sent media plays in the chat", () => {
     r.push(snapshot());
     expect(r.$('[data-sent-file="video"] video')!.getAttribute("src")).toBe("/api/attachments/5#t=0.1");
     expect(r.$('[data-sent-file="audio"] audio')!.getAttribute("src")).toBe("/api/attachments/6");
-    act(() => fireEvent.click(screen.getByRole("button", { name: "Videoyu oynat: klip.mp4" })));
+    act(() => fireEvent.click(screen.getByRole("button", { name: "klip.mp4 videosunu oynat" })));
     expect(screen.getByRole("dialog", { name: "Video oynatıcı" }).querySelector("[data-video-player]")!.getAttribute("src")).toBe("/api/attachments/5");
     expect(await seriousViolations()).toEqual([]);
   });

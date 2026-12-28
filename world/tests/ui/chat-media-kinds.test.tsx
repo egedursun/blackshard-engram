@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActivityRecord, MessageView } from "../../src/protocol";
 import { fakeMedia, type MediaLog } from "./fake-media";
-import { msg, quietBackground, rig, settle, snapshot, type Rig } from "./rig";
+import { downloadOf, msg, quietBackground, rig, settle, snapshot, type Rig } from "./rig";
 
 const BLACKSHARD = join(__dirname, "../../..");
 const source = (path: string) => readFileSync(join(BLACKSHARD, path), "utf8");
@@ -148,7 +148,7 @@ describe("every media kind BlackShard's chat shows also shows and plays in World
         return found as HTMLElement;
       });
       if (c.check === "play") {
-        const button = within(card).getAllByRole("button")[0];
+        const button = within(card).getAllByRole("button").find((b) => !/[iİ]ndir|Download/.test(b.getAttribute("aria-label") ?? ""))!;
         await act(async () => fireEvent.click(button));
         await waitFor(() => expect(media.log.played).toContain(c.url));
         expect(media.log.refused).toEqual([]);
@@ -156,7 +156,7 @@ describe("every media kind BlackShard's chat shows also shows and plays in World
         expect(card.querySelector("audio")!.paused).toBe(false);
         expect(button.hasAttribute("disabled")).toBe(false);
       } else if (c.check === "video") {
-        await act(async () => fireEvent.click(within(card).getByRole("button", { name: /dogum-gunu/ })));
+        await act(async () => fireEvent.click(within(card).getByRole("button", { name: /videosunu oynat|^Play dogum/ })));
         await waitFor(() => expect(media.log.played).toContain(c.url));
         expect(media.log.refused).toEqual([]);
       } else if (c.check === "image") {
@@ -168,9 +168,9 @@ describe("every media kind BlackShard's chat shows also shows and plays in World
         expect(img.getAttribute("src")).toBe(c.url);
         expect(await resolves(img.getAttribute("src"))).toBe(true);
       } else {
-        const link = card.querySelector("a[download]");
-        expect(link?.getAttribute("href")).toBe(c.url);
-        expect(await resolves(link!.getAttribute("href"))).toBe(true);
+        const href = downloadOf(card);
+        expect(href).toBe(c.url);
+        expect(await resolves(href ?? null)).toBe(true);
       }
       expect(fetched.every((u) => c.served[u])).toBe(true);
     });
