@@ -2892,6 +2892,7 @@ mod tests {
                     target: crate::body::Target::InPlace { anim: THINK.into() },
                     reply: None,
                     phase: crate::body::Phase::Waiting,
+                    timed: false,
                 });
                 st.life_gate(now, true, out);
                 st.actors.get_mut(AGENT).unwrap().steps.clear();
