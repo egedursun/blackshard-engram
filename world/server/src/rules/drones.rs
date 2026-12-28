@@ -36,15 +36,14 @@ pub const STEP_M: f64 = 0.15;
 pub const KEEP_M: f64 = 0.004;
 pub const FILLET_M: f64 = 0.6;
 
-pub const FIRST_MS: [i64; 2] = [40_000, 4 * MINUTE_MS];
-pub const DAY_GAP_MS: [i64; 2] = [6 * MINUTE_MS, 14 * MINUTE_MS];
-pub const NIGHT_GAP_MS: [i64; 2] = [40 * MINUTE_MS, 80 * MINUTE_MS];
-pub const NIGHT_OUT_MAX: usize = 1;
+pub const FIRST_MS: i64 = 30_000;
+pub const STAGGER_MS: i64 = 10_000;
+pub const ROUND_MS: i64 = 20 * MINUTE_MS;
+pub const ROUND_MIN_MS: i64 = 3 * MINUTE_MS;
 pub const CHARGE_MS: i64 = 90_000;
 pub const RETRY_MS: i64 = 30_000;
 pub const DELAY_MS: i64 = 4_000;
 pub const DELAYS: usize = 8;
-pub const CHOICES: usize = 4;
 
 pub const MIST_STOPS: usize = 3;
 pub const MIST_MS: i64 = 7_000;
@@ -65,6 +64,8 @@ pub const GREENHOUSE_BED: &str = "plant_bed";
 pub const SALON_ROOM: &str = "salon";
 pub const SALON_PLANTS: &str = "plant_wall";
 pub const SALON_POT: &str = "saksi";
+pub const PLANTER: &str = "planter";
+pub const PLANTER_STOPS: usize = 2;
 pub const AQUARIUM: &str = "aquarium";
 pub const TELESCOPE: &str = "telescope";
 pub const CONSOLE: &str = "control_console";
@@ -80,6 +81,5 @@ const _: () = {
     assert!(CLEAR_M > RADIUS_M && CLEAR_M < 0.3);
     assert!(HEAD_MARGIN_M > RADIUS_M * TILT_MAX);
     assert!(DOOR_HEADS[0].1 - HALF_H - HEAD_MARGIN_M >= MIN_Z);
-    assert!(DAY_GAP_MS[0] < DAY_GAP_MS[1] && NIGHT_GAP_MS[0] > DAY_GAP_MS[1]);
-    assert!(GREET_EVERY_MS > DAY_GAP_MS[1]);
+    assert!(FIRST_MS < ROUND_MS && CHARGE_MS < ROUND_MS && ROUND_MIN_MS < ROUND_MS / 2 && FIRST_MS + 2 * STAGGER_MS <= 60_000);
 };

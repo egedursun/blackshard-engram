@@ -119,7 +119,7 @@
    "text": "The world keeps an activity record.",
    "impl": [
     {
-     "at": "server/src/living.rs:1238",
+     "at": "server/src/living.rs:1236",
      "has": "pub fn activity_page"
     },
     {
@@ -3515,7 +3515,7 @@
      "has": "pub fn robot_refusal"
     },
     {
-     "at": "server/src/living.rs:1097",
+     "at": "server/src/living.rs:1095",
      "has": "return Err(Code::LiveRobot);"
     }
    ],
@@ -4801,7 +4801,7 @@
    "text": "The agent never sees the number, only the sentence.",
    "impl": [
     {
-     "at": "server/src/living.rs:1164",
+     "at": "server/src/living.rs:1162",
      "has": "let (tr, en) ="
     },
     {
@@ -5181,7 +5181,7 @@
      "has": "fn told_line"
     },
     {
-     "at": "server/src/living.rs:923",
+     "at": "server/src/living.rs:921",
      "has": "pub fn life_note"
     }
    ],
@@ -5441,7 +5441,7 @@
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
-     "at": "server/src/living.rs:884",
+     "at": "server/src/living.rs:882",
      "has": "pub fn life_wake_allowed"
     },
     {
@@ -5660,7 +5660,7 @@
      "has": "pub fn add_leftover"
     },
     {
-     "at": "server/src/living.rs:955",
+     "at": "server/src/living.rs:953",
      "has": "let left_ids: Vec<i64> = found.iter()"
     }
    ],
@@ -7035,7 +7035,7 @@
      "has": "act.source ="
     },
     {
-     "at": "server/src/living.rs:1118",
+     "at": "server/src/living.rs:1116",
      "has": "let source"
     }
    ],
@@ -8099,7 +8099,7 @@
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/living.rs:1238",
+     "at": "server/src/living.rs:1236",
      "has": "pub fn activity_page"
     }
    ],
@@ -8146,7 +8146,7 @@
      "has": "function Detail"
     },
     {
-     "at": "server/src/living.rs:1243",
+     "at": "server/src/living.rs:1241",
      "has": "pub fn activity_record"
     }
    ],
@@ -8202,7 +8202,7 @@
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/living.rs:1249",
+     "at": "server/src/living.rs:1247",
      "has": "pub fn activity_delete"
     },
     {
@@ -8969,7 +8969,7 @@
      "has": "pub fn wants_note"
     },
     {
-     "at": "server/src/living.rs:923",
+     "at": "server/src/living.rs:921",
      "has": "pub fn life_note"
     }
    ],
@@ -8991,7 +8991,7 @@
      "has": "pub fn note_lines"
     },
     {
-     "at": "server/src/living.rs:931",
+     "at": "server/src/living.rs:929",
      "has": "st.life.open.then("
     }
    ],
@@ -9013,7 +9013,7 @@
      "has": "for t in told_since(&facts.since) {"
     },
     {
-     "at": "server/src/living.rs:950",
+     "at": "server/src/living.rs:948",
      "has": "let interrupted"
     }
    ],
@@ -9049,7 +9049,7 @@
    "text": "Then leftovers, only in a wake's note, told once.",
    "impl": [
     {
-     "at": "server/src/living.rs:891",
+     "at": "server/src/living.rs:889",
      "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
@@ -9261,7 +9261,7 @@
    "text": "A wake needs no running or pending activity; an engine-chosen pastime does not count.",
    "impl": [
     {
-     "at": "server/src/living.rs:884",
+     "at": "server/src/living.rs:882",
      "has": "pub fn life_wake_allowed"
     }
    ],
@@ -10056,7 +10056,7 @@
      "has": "pub fn caller_job"
     },
     {
-     "at": "server/src/living.rs:998",
+     "at": "server/src/living.rs:996",
      "has": "pub(crate) async fn caller"
     },
     {
@@ -10334,7 +10334,7 @@
    "text": "Each result activity has affects: the need key it meets or none.",
    "impl": [
     {
-     "at": "server/src/living.rs:1203",
+     "at": "server/src/living.rs:1201",
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
@@ -10356,11 +10356,11 @@
    "text": "live returns at once with started, queued, expected_end, starts_after_this_job, stopped and seven need sentences.",
    "impl": [
     {
-     "at": "server/src/living.rs:1170",
+     "at": "server/src/living.rs:1168",
      "has": "Ok(CallToolResult::structured(json!({"
     },
     {
-     "at": "server/src/living.rs:1199",
+     "at": "server/src/living.rs:1197",
      "has": "fn outcome_json"
     },
     {
@@ -10385,7 +10385,7 @@
    "text": "live works only in the agent's own jobs (embodied or bodiless); a robot is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:1017",
+     "at": "server/src/living.rs:1015",
      "has": "if job.kind == JobKind::Helper {"
     },
     {
@@ -10453,7 +10453,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     {
-     "at": "server/src/living.rs:978",
+     "at": "server/src/living.rs:976",
      "has": "let Some"
     },
     {
@@ -10739,7 +10739,7 @@
    "text": "The activity tool is read-only.",
    "impl": [
     {
-     "at": "server/src/living.rs:1253",
+     "at": "server/src/living.rs:1251",
      "has": "async fn activity_call"
     }
    ],
@@ -11969,7 +11969,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "server/src/living.rs:1238",
+     "at": "server/src/living.rs:1236",
      "has": "pub fn activity_page"
     }
    ],
@@ -13005,7 +13005,7 @@
      "has": "async fn activity_clear"
     },
     {
-     "at": "server/src/living.rs:1238",
+     "at": "server/src/living.rs:1236",
      "has": "pub fn activity_page"
     }
    ],
@@ -15494,7 +15494,7 @@
    "text": "Without a known caller, live, activity, chat_history and wake_settings return errors.",
    "impl": [
     {
-     "at": "server/src/living.rs:999",
+     "at": "server/src/living.rs:997",
      "has": "let wire"
     },
     {
@@ -16678,7 +16678,7 @@
      "has": "pub async fn chat_history_call"
     },
     {
-     "at": "server/src/living.rs:1239",
+     "at": "server/src/living.rs:1238",
      "has": "activity:"
     }
    ],
@@ -16765,7 +16765,7 @@
    "text": "A robot calling live is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:1017",
+     "at": "server/src/living.rs:1015",
      "has": "if job.kind == JobKind::Helper {"
     }
    ],
@@ -16888,7 +16888,7 @@
    "text": "'Make a coffee' starts coffee, returns affects: none, is logged, and changes none of the seven needs; same for every 7.3 pastime.",
    "impl": [
     {
-     "at": "server/src/living.rs:1094",
+     "at": "server/src/living.rs:1092",
      "has": "async fn live"
     },
     {
@@ -17650,7 +17650,7 @@
      "has": "pub(crate) fn life_busy"
     },
     {
-     "at": "server/src/living.rs:884",
+     "at": "server/src/living.rs:882",
      "has": "pub fn life_wake_allowed"
     },
     {
@@ -17871,7 +17871,7 @@
      "has": "preview_chars:"
     },
     {
-     "at": "server/src/living.rs:1239",
+     "at": "server/src/living.rs:1238",
      "has": "activity:"
     }
    ],

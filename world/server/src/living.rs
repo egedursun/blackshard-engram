@@ -819,9 +819,7 @@ impl App {
         let look = self.look_of(world);
         let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
-        let quiet = open && self.is_quiet_now(world);
         self.with_stage(world, |st, out| {
-            st.life.drones.quiet = quiet;
             st.life.bearded = bearded;
             st.life.look = Some(look);
             st.life.held = held;
