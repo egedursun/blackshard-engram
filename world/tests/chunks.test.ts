@@ -10,7 +10,7 @@ import { THEME } from "../src/ui/chat/highlight/protocol";
 const ROOT = join(__dirname, "..");
 
 describe("the screen's code is split so no chunk is too big", () => {
-  it("warns above 500 kB, splits vendors and the scene, and loads the library and tasks dialogs lazily", () => {
+  it("warns above 500 kB, splits vendors and the scene, and loads the artifacts library and the tasks dialog lazily", () => {
     const build = (config as unknown as { build: { chunkSizeWarningLimit: number; rolldownOptions: { output: { strictExecutionOrder?: boolean; codeSplitting: { groups: { name: string; test: RegExp; maxSize?: number }[] } } } } }).build;
     expect(build.chunkSizeWarningLimit).toBeLessThanOrEqual(500);
     expect(CHUNK_MAX).toBeLessThanOrEqual(500 * 1024);
@@ -22,10 +22,13 @@ describe("the screen's code is split so no chunk is too big", () => {
     for (const f of ["panel/strings.ts", "panel/field-words.ts", "ui/chat/tool-words.ts"]) expect(words.test.test(`/w/src/${f}`), f).toBe(true);
     expect(words.test.test("/w/src/ui/chat/collective/words.ts")).toBe(false);
     const buttons = readFileSync(join(ROOT, "src/panel/made-buttons.tsx"), "utf8");
-    expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/library"\)/);
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/tasks"\)/);
     expect(buttons).toContain("<BlockSkeleton");
-    expect(readFileSync(join(ROOT, "src/panel/conversation.tsx"), "utf8")).not.toMatch(/from "\.\/library"|from "\.\/tasks"/);
+    expect(buttons).not.toMatch(/from "\.\.\/ui\/chat\/artifacts\/(artifact-panel|artifact-library|made-view)"/);
+    const conversation = readFileSync(join(ROOT, "src/panel/conversation.tsx"), "utf8");
+    expect(conversation).toMatch(/lazy\(\(\) => import\("\.\.\/ui\/chat\/artifacts\/artifact-panel"\)/);
+    expect(conversation).not.toMatch(/from "\.\/tasks"|from "\.\.\/ui\/chat\/artifacts\/(artifact-panel|artifact-library|made-view)"/);
+    for (const f of ["artifact-panel", "artifact-library", "made-view"]) expect(LAZY.some((r) => r.test(`/w/src/ui/chat/artifacts/${f}.tsx`)), f).toBe(true);
   });
 
   it("fails the build when the JavaScript loaded at startup grows past its budget, lazy chunks aside", () => {
