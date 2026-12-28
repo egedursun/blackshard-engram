@@ -168,15 +168,21 @@ pub type LifeView = (
     Option<crate::protocol::NeedsView>,
     Option<crate::protocol::ActivityView>,
     Option<crate::protocol::HobbyView>,
+    Option<crate::protocol::GreenhouseView>,
 );
 
 pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
     match stages.get(&world) {
         Some(st) => {
             let (needs, activity) = st.life_snapshot(now_ms());
-            (needs, activity, st.life.loaded.then(|| st.hobby_view()))
+            (
+                needs,
+                activity,
+                st.life.loaded.then(|| st.hobby_view()),
+                st.life.loaded.then(|| st.garden_view()),
+            )
         }
-        None => (None, None, None),
+        None => (None, None, None, None),
     }
 }
 

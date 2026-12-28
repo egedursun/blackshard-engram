@@ -87,6 +87,37 @@ pub fn garden_words(words: GardenWords) -> (&'static str, &'static str) {
     }
 }
 
+pub const PLANT_HINT: (&str, &str) = (
+    "Seradaki etkinliğin bitkisi, adıyla: {plants}. Her etkinliğin bitkileri: {kinds}. Verilmezse bitkiyi World seçer.",
+    "The plant a greenhouse pastime tends, by name: {plants}. The plants each pastime takes: {kinds}. Without it the World picks the plant.",
+);
+
+pub const ROOM_PHRASES: [(&str, &str, Phrase); 1] = [(
+    "bench",
+    "sera",
+    phrase(
+        "bench",
+        ("seradaki bankta oturdum", "sat on the bench in the greenhouse"),
+        ("seradaki bankta oturma", "the greenhouse bench"),
+    ),
+)];
+
+pub const ROOM_DOING: [(&str, &str, &str, &str); 1] = [("bench", "sera", "seradaki bankta oturuyorum", "I am sitting on the bench in the greenhouse")];
+
+fn room_of(copy: &str) -> Option<&'static str> {
+    crate::layout::house().item(copy).map(|i| i.room.as_str())
+}
+
+pub fn room_phrase(kind: &str, copy: Option<&str>) -> Option<&'static Phrase> {
+    let room = room_of(copy?)?;
+    ROOM_PHRASES.iter().find(|(k, r, _)| *k == kind && *r == room).map(|(_, _, p)| p)
+}
+
+pub fn room_doing(kind: &str, copy: &str) -> Option<(&'static str, &'static str)> {
+    let room = room_of(copy)?;
+    ROOM_DOING.iter().find(|(k, r, _, _)| *k == kind && *r == room).map(|(_, _, tr, en)| (*tr, *en))
+}
+
 pub const TR_OPENERS: [&str; 6] = [
     "Seradaki bitkiler:",
     "Solmaya başlayan bitkiler:",
@@ -124,12 +155,12 @@ pub const PHRASES: [Phrase; 6] = [
     phrase(
         "repot",
         ("serada saksı değiştirdim", "repotted a plant in the greenhouse"),
-        ("saksı değiştirmek", "my repotting"),
+        ("saksı değiştirme", "my repotting"),
     ),
     phrase("harvest", ("seradan ürün topladım", "harvested in the greenhouse"), ("hasat", "my harvest")),
     phrase(
         "pick_flowers",
         ("seradan çiçek topladım", "picked flowers in the greenhouse"),
-        ("çiçek toplamak", "picking flowers"),
+        ("çiçek toplama", "my flower picking"),
     ),
 ];

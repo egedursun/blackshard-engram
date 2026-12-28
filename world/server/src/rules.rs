@@ -471,7 +471,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 77] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 83] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -549,6 +549,12 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 77] = [
     ("series", [1, 2, 4, 7]),
     ("documentary", [1, 3, 4, 4]),
     ("popcorn", [1, 1, 3, 5]),
+    ("water_plants", [0, 7, 5, 2]),
+    ("prune", [0, 5, 5, 1]),
+    ("sow", [0, 6, 4, 1]),
+    ("repot", [0, 4, 5, 1]),
+    ("harvest", [0, 5, 6, 2]),
+    ("pick_flowers", [0, 5, 5, 2]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -628,7 +634,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 77] = [
+pub const LEISURE_MS: [(&str, u64); 83] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -706,6 +712,12 @@ pub const LEISURE_MS: [(&str, u64); 77] = [
     ("series", TV_MS),
     ("documentary", TV_MS),
     ("popcorn", cinema::POPCORN_MS),
+    ("water_plants", GARDEN_MS),
+    ("prune", GARDEN_MS),
+    ("sow", GARDEN_MS),
+    ("repot", GARDEN_MS),
+    ("harvest", GARDEN_MS),
+    ("pick_flowers", GARDEN_MS),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;
@@ -714,8 +726,10 @@ const GAME_MS: u64 = games::MINUTES_DEFAULT * 60 * 1000;
 const GAME_SPAN: (u64, u64) = (games::MINUTES_MIN * 60 * 1000, games::MINUTES_MAX * 60 * 1000);
 const HOBBY_MS: u64 = hobby::MINUTES_DEFAULT * 60 * 1000;
 const HOBBY_SPAN: (u64, u64) = (hobby::MINUTES_MIN * 60 * 1000, hobby::MINUTES_MAX * 60 * 1000);
+const GARDEN_MS: u64 = greenhouse::MINUTES_DEFAULT * 60 * 1000;
+const GARDEN_SPAN: (u64, u64) = (greenhouse::MINUTES_MIN * 60 * 1000, greenhouse::MINUTES_MAX * 60 * 1000);
 
-pub const LEISURE_SPAN_MS: [(&str, u64, u64); 24] = [
+pub const LEISURE_SPAN_MS: [(&str, u64, u64); 30] = [
     ("cigarette", 3 * 60 * 1000, 5 * 60 * 1000),
     ("cigar", 10 * 60 * 1000, 20 * 60 * 1000),
     ("video_game", GAME_SPAN.0, GAME_SPAN.1),
@@ -740,6 +754,12 @@ pub const LEISURE_SPAN_MS: [(&str, u64, u64); 24] = [
     ("juggling", HOBBY_SPAN.0, HOBBY_SPAN.1),
     ("yoga", HOBBY_SPAN.0, HOBBY_SPAN.1),
     ("meditation", HOBBY_SPAN.0, HOBBY_SPAN.1),
+    ("water_plants", GARDEN_SPAN.0, GARDEN_SPAN.1),
+    ("prune", GARDEN_SPAN.0, GARDEN_SPAN.1),
+    ("sow", GARDEN_SPAN.0, GARDEN_SPAN.1),
+    ("repot", GARDEN_SPAN.0, GARDEN_SPAN.1),
+    ("harvest", GARDEN_SPAN.0, GARDEN_SPAN.1),
+    ("pick_flowers", GARDEN_SPAN.0, GARDEN_SPAN.1),
 ];
 
 #[derive(Clone, Copy, Debug)]

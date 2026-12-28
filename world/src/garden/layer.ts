@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { house } from "../house";
 import { itemPlacements, matrixOf } from "../items/catalog";
 import { potModel, stationGeo } from "../items/greenhouse";
+import { COUNTER_H, GARDEN_BASKET } from "../items/salon";
 import type { Placement } from "../items/spec";
 import type { GreenhouseView } from "../protocol/GreenhouseView";
 import type { ServerEnvelope } from "../protocol";
@@ -13,7 +14,7 @@ const T = TONES.greenhouse;
 
 export const DISPLAY = {
   vase: { item: "dining_table_1", y: 0.74 + 0.003 + 0.205, neck: 0.03, reach: 0.11, height: [0.26, 0.38] as [number, number] },
-  basket: { item: "coffee_machine_1", along: 0.82, out: 0.02, y: 0.9 + 0.04, w: 0.34, d: 0.24, h: 0.1, fill: 0.05 },
+  basket: { item: "kitchen_island_1", along: GARDEN_BASKET.x, out: GARDEN_BASKET.z, y: COUNTER_H, w: 0.24, d: 0.2, h: 0.09, fill: GARDEN_BASKET.fill },
   rough: { matte: 0.74, gloss: 0.34, split: 0.5 },
 };
 
@@ -130,7 +131,7 @@ export function basketAt(places: Map<string, Placement>): THREE.Matrix4 | null {
   const right = new THREE.Vector3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
   const fwd = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
   const at = new THREE.Vector3(p.x, B.y, p.z).addScaledVector(right, B.along).addScaledVector(fwd, B.out);
-  return new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw + 0.12), new THREE.Vector3(1, 1, 1));
+  return new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3(1, 1, 1));
 }
 
 export function vaseAt(places: Map<string, Placement>): THREE.Matrix4 | null {

@@ -78,6 +78,14 @@ fn fold(text: &str) -> String {
         .join(" ")
 }
 
+pub fn is_kind(name: &str) -> bool {
+    rules::KINDS.contains(&name)
+}
+
+pub fn tends_at(kind: &str, copy: &crate::layout::Item) -> bool {
+    !is_kind(kind) || plant_at(&copy.id).is_some_and(|p| accepts(kind, p))
+}
+
 pub fn def(id: &str) -> Option<&'static PlantDef> {
     rules::plant(id)
 }
@@ -96,6 +104,18 @@ pub fn named(text: &str) -> Option<&'static str> {
                 .any(|n| fold(n) == k)
         })
         .map(|p| p.id)
+}
+
+pub fn plant_ids() -> Vec<&'static str> {
+    PLANTS.iter().map(|p| p.id).collect()
+}
+
+pub fn plants_hint(lang: crate::text::Lang) -> String {
+    let names: Vec<String> = PLANTS.iter().map(|p| format!("{} ({})", p.id, lang.pick((p.tr.name, p.en.name)))).collect();
+    let kinds: Vec<String> = rules::KINDS.iter().map(|k| format!("{k}: {}", ids(k).join(", "))).collect();
+    lang.pick(crate::text::greenhouse::PLANT_HINT)
+        .replace("{plants}", &names.join(", "))
+        .replace("{kinds}", &kinds.join("; "))
 }
 
 pub fn accepts(kind: &str, plant: &str) -> bool {
@@ -136,6 +156,10 @@ impl Garden {
             vase: VecDeque::new(),
             basket: VecDeque::new(),
         }
+    }
+
+    pub fn in_basket(&self, snack: &str) -> bool {
+        produce_plant(snack).is_none_or(|p| self.basket.contains(&p))
     }
 
     pub fn plant(&self, id: &str) -> Option<&Plant> {
@@ -251,6 +275,14 @@ pub fn apply(kind: &str, plant: &str, garden: &mut Garden, now: i64) -> Option<T
     })
 }
 
+pub fn produce_plant(snack: &str) -> Option<&'static str> {
+    rules::PRODUCE.iter().find(|(s, _)| *s == snack).map(|(_, p)| *p)
+}
+
+pub fn produce_snack(plant: &str) -> Option<&'static str> {
+    rules::PRODUCE.iter().find(|(_, p)| *p == plant).map(|(s, _)| *s)
+}
+
 pub fn eat_from_basket(garden: &mut Garden, plant: &str) -> bool {
     match garden.basket.iter().position(|p| *p == plant) {
         Some(i) => {
@@ -347,7 +379,6 @@ fn counted(list: &VecDeque<&'static str>) -> Vec<(String, String)> {
 }
 
 pub fn here_lines(garden: &Garden, now: i64) -> Vec<(String, String)> {
-    let mut out = Vec::new();
     let entries: Vec<(String, String)> = garden
         .plants
         .iter()
@@ -361,7 +392,13 @@ pub fn here_lines(garden: &Garden, now: i64) -> Vec<(String, String)> {
             ))
         })
         .collect();
-    out.extend(listed(GardenWords::Plants, &entries));
+    let mut out: Vec<(String, String)> = listed(GardenWords::Plants, &entries).into_iter().collect();
+    out.extend(state_lines(garden, now));
+    out
+}
+
+fn state_lines(garden: &Garden, now: i64) -> Vec<(String, String)> {
+    let mut out = Vec::new();
     for (level, words) in [(1, GardenWords::Drooping), (2, GardenWords::Yellowing)] {
         let names: Vec<(String, String)> = garden
             .plants
@@ -374,6 +411,14 @@ pub fn here_lines(garden: &Garden, now: i64) -> Vec<(String, String)> {
     out.extend(listed(GardenWords::Vase, &counted(&garden.vase)));
     out.extend(listed(GardenWords::Basket, &counted(&garden.basket)));
     out
+}
+
+pub fn seen_lines(garden: &Garden, now: i64, inside: bool) -> Vec<(String, String)> {
+    if inside {
+        here_lines(garden, now)
+    } else {
+        state_lines(garden, now)
+    }
 }
 
 pub fn station(plant: &str) -> Option<Station> {
@@ -427,6 +472,13 @@ pub fn save_plant(conn: &Connection, world: i64, p: &Plant) -> Sql<()> {
     .map(|_| ())
 }
 
+pub fn save(conn: &Connection, world: i64, garden: &Garden, now: i64) -> Sql<()> {
+    for p in &garden.plants {
+        save_plant(conn, world, p)?;
+    }
+    save_picks(conn, world, garden, now)
+}
+
 pub fn save_picks(conn: &Connection, world: i64, garden: &Garden, now: i64) -> Sql<()> {
     conn.execute("DELETE FROM plant_picks WHERE world_id = ?1", [world])?;
     for (place, list) in [(rules::VASE_PLACE, &garden.vase), (rules::BASKET_PLACE, &garden.basket)] {
@@ -445,7 +497,7 @@ mod tests {
     use super::*;
     use crate::db;
     use crate::here::tests as steer;
-    use crate::text::greenhouse::{EN_OPENERS, PHRASES, TR_OPENERS};
+    use crate::text::greenhouse::{EN_OPENERS, PHRASES, PLANT_HINT, ROOM_DOING, ROOM_PHRASES, TR_OPENERS};
 
     const H: i64 = 60 * 60 * 1000;
 
@@ -476,7 +528,7 @@ mod tests {
         assert_eq!(ids_of(rules::PRUNE).len(), 12);
         assert!(ids_of("coffee").is_empty());
         for k in rules::KINDS {
-            assert_eq!(rules::span_ms(k), Some((300_000, 900_000)), "{k}");
+            assert_eq!(crate::life::span_ms(k), Some((300_000, 900_000)), "{k}");
         }
     }
 
@@ -704,6 +756,36 @@ mod tests {
             }
         }
         assert_eq!(PHRASES.map(|p| p.kind), rules::KINDS);
+        let room_words = ROOM_PHRASES
+            .iter()
+            .flat_map(|(_, _, p)| [p.past, p.noun])
+            .chain(ROOM_DOING.iter().map(|(_, _, tr, en)| (*tr, *en)))
+            .chain(std::iter::once(PLANT_HINT));
+        for (tr, en) in room_words {
+            for w in steer::words(tr) {
+                assert!(
+                    !steer::TR_BANNED_WORDS.contains(&w.as_str()) && !steer::TR_BANNED_STEMS.iter().any(|b| w.starts_with(b)),
+                    "{w}"
+                );
+                assert!(!steer::TR_MAY_PARTS.iter().any(|b| w.contains(b)), "{w}");
+            }
+            for w in steer::words(en) {
+                assert!(!steer::EN_BANNED.contains(&w.as_str()), "{w}");
+            }
+        }
+        for (_, room, _) in ROOM_PHRASES {
+            assert_eq!(room, rules::ROOM);
+        }
+        let bench = crate::layout::house()
+            .copies_of("bench")
+            .find(|c| c.room == rules::ROOM)
+            .expect("a bench in the greenhouse");
+        assert_eq!(
+            crate::text::greenhouse::room_phrase("bench", Some(&bench.id)).map(|p| p.past.0),
+            Some("seradaki bankta oturdum")
+        );
+        let corridor = crate::layout::house().copies_of("bench").find(|c| c.room != rules::ROOM).unwrap();
+        assert!(crate::text::greenhouse::room_phrase("bench", Some(&corridor.id)).is_none());
     }
 
     #[test]
@@ -780,8 +862,8 @@ mod tests {
         assert_eq!(
             eaten_line("cilek"),
             Some((
-                "Seradan topladığım çilekleri yedim.".into(),
-                "I ate the strawberries I picked in the greenhouse.".into()
+                "Seradan topladığım çileği yedim.".into(),
+                "I ate the strawberry I picked in the greenhouse.".into()
             ))
         );
         assert_eq!(eaten_line("gul"), None);

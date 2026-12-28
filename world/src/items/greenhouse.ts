@@ -17,7 +17,7 @@ export const GH = {
   margin: 0.01,
   gap: 0.06,
   bed: { h: 0.62, cap: 0.03, capW: 0.07, post: 0.07, board: 4, inset: 0.03, soilDrop: 0.035, depthPad: 0.06 },
-  rack: { w: 0.5, d: 0.34, h: 0.862, post: 0.024, shelves: [0.3, 0.84], slat: 0.022, z: 0.24 },
+  rack: { w: 0.5, d: 0.34, h: 0.862, post: 0.024, shelves: [0.3, 0.834], slat: 0.022, z: 0.24 },
   crock: { x: 0.15, z: 0.1, r: 0.045, h: 0.11, gap: 0.03 },
   tool: {
     can: { x: 0.18, z: -0.08, r: 0.068, h: 0.15, spout: 0.19 },
@@ -33,8 +33,10 @@ export const GH = {
     kaktus: { kind: "plinth", plinth: 0.52, side: 0.44, r: 0.21, base: 0.17, h: 0.12 },
   } as Record<string, { kind: "floor" | "plinth"; r: number; base: number; h: number; lift?: number; plinth?: number; side?: number }>,
   soilBelow: 0.03,
+  tank: { plinth: 0.05, h: 0.92, d: 0.45, bands: [0.18, 0.6], tap: 0.24, pipe: 2.3 },
+  bistro: { top: 0.72, side: 0.62, chair: { w: 0.4, seat: 0.45, back: 0.42 } },
   potStation: 1.6,
-  deck: { h: 0.04, slats: 7, inset: 0.08 },
+  deck: { h: 0.04, slats: 7, inset: 0.08, lip: 0.012 },
   decor: {
     can: { r: 0.068, h: 0.15, spout: 0.19 },
     shears: { len: 0.17 },
@@ -148,12 +150,12 @@ export function staticCan(name: string, spoutDir: number): THREE.Group {
   const C = GH.decor.can;
   const body = P.copper();
   block(g, C.r * 1.9, C.h, C.r * 1.5, body, [0, 0, 0], { name });
-  block(g, C.r * 1.9 + 0.004, 0.014, C.r * 1.5 + 0.004, P.copperDeep(), [0, 0, 0], { name });
+  block(g, C.r * 1.9 + 0.01, 0.014, C.r * 1.5 + 0.01, P.copperDeep(), [0, 0, 0], { name });
   block(g, C.r * 1.8, 0.012, C.r * 1.4, P.brass(), [0, C.h - 0.006, 0], { name });
   stepHandle(g, 0.05, 0.055, 0.012, P.brass(), [-spoutDir * 0.02, C.h, 0], name);
   const len = C.spout;
   put(g, prism(0.008, 0.012, len), body, [spoutDir * (C.r + len * 0.38), C.h * 0.62, 0], { rot: [0, 0, -spoutDir * 0.95], name });
-  put(g, prism(0.02, 0.011, 0.024), P.brass(), [spoutDir * (C.r + len * 0.78), C.h * 0.86, 0], { rot: [0, 0, -spoutDir * 0.95], name });
+  put(g, prism(0.02, 0.015, 0.032), P.brass(), [spoutDir * (C.r + len * 0.78), C.h * 0.86, 0], { rot: [0, 0, -spoutDir * 0.95], name });
   return g;
 }
 
@@ -210,7 +212,7 @@ function plankBed(g: THREE.Group, x: number, len: number, depth: number): void {
     block(g, 0.035, bh - 0.008, depth - 0.07, m, [x - len / 2 + 0.0175, y, 0], { name: "gh_bed.board" });
     block(g, 0.035, bh - 0.008, depth - 0.07, m, [x + len / 2 - 0.0175, y, 0], { name: "gh_bed.board" });
   }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, B.post, B.h + B.cap, B.post, P.cedarDeep(), [x + sx * (len / 2 - B.post / 2 + 0.005), 0, sz * (depth / 2 - B.post / 2 + 0.005)], { name: "gh_bed.post" });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, B.post, B.h + B.cap / 2, B.post, P.cedarDeep(), [x + sx * (len / 2 - B.post / 2 + 0.005), 0, sz * (depth / 2 - B.post / 2 + 0.005)], { name: "gh_bed.post" });
   const capY = B.h;
   block(g, len + 0.02, B.cap, B.capW, P.cedarLight(), [x, capY, depth / 2 - B.capW / 2 + 0.01], { name: "gh_bed.rim" });
   block(g, len + 0.02, B.cap, B.capW, P.cedarLight(), [x, capY, -depth / 2 + B.capW / 2 - 0.01], { name: "gh_bed.rim" });
@@ -281,7 +283,7 @@ function rack(g: THREE.Group, geo: StationGeo): void {
   for (const y of R.shelves) {
     for (let k = 0; k < 4; k++) block(g, R.w - 0.01, R.slat, (R.d - 0.02) / 4 - 0.006, P.cedarLight(), [x, y, z - R.d / 2 + 0.01 + ((R.d - 0.02) / 4) * (k + 0.5)], { name: "gh_rack.shelf" });
   }
-  for (const sx of [-1, 1]) voxel(g, [0.028, 0.028, 0.028], P.brass(), [x + sx * (R.w / 2 - R.post / 2), R.h + 0.014, z - R.d / 2 + R.post / 2], "gh_rack.finial");
+  for (const sx of [-1, 1]) voxel(g, [0.028, 0.028, 0.028], P.brass(), [x + sx * (R.w / 2 - R.post / 2), R.h + 0.016, z - R.d / 2 + R.post / 2], "gh_rack.finial");
   block(g, R.w - 0.03, 0.05, 0.015, P.cedar(), [x, R.h, z - R.d / 2 + 0.008], { name: "gh_rack.gallery" });
   const cx = x + GH.crock.x;
   const cz = z + GH.crock.z;
@@ -312,7 +314,7 @@ function deck(g: THREE.Group, x: number, len: number, depth: number): void {
   const D = GH.deck;
   const slat = depth / D.slats;
   for (let k = 0; k < D.slats; k++) block(g, len, D.h, slat - 0.012, k % 2 ? P.cedar() : P.cedarLight(), [x, 0, -depth / 2 + slat * (k + 0.5)], { name: "gh_pot.deck" });
-  for (const sz of [-1, 1]) block(g, len, D.h * 0.5, 0.03, P.cedarDeep(), [x, 0, sz * (depth / 2 - 0.015)], { name: "gh_pot.deck" });
+  for (const sz of [-1, 1]) block(g, len + D.lip, D.h * 0.5, 0.03, P.cedarDeep(), [x, 0, sz * (depth / 2 - 0.015)], { name: "gh_pot.deck" });
 }
 
 function plantBed(s: Size): THREE.Group {
@@ -332,7 +334,7 @@ function pottingBench(s: Size): THREE.Group {
   const top = 0.86;
   const w = s.w - 0.04;
   const d = s.d - 0.1;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.06, top, 0.06, P.cedarDeep(), [sx * (w / 2 - 0.05), 0, sz * (d / 2 - 0.05)], { name: "gh_bench.leg" });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.06, top - 0.02, 0.06, P.cedarDeep(), [sx * (w / 2 - 0.05), 0, sz * (d / 2 - 0.05)], { name: "gh_bench.leg" });
   block(g, w, 0.04, d, P.cedarLight(), [0, top - 0.04, 0], { name: "gh_bench.top" });
   block(g, w - 0.1, 0.025, d - 0.1, P.cedar(), [0, 0.18, 0], { name: "gh_bench.shelf" });
   block(g, w, 0.16, 0.03, P.cedar(), [0, top, -d / 2 + 0.015], { name: "gh_bench.back" });
@@ -370,8 +372,8 @@ function stagingShelf(s: Size): THREE.Group {
   const d = s.d - 0.06;
   const steps = [0.42, 0.66, 0.9];
   for (const sx of [-1, 0, 1]) {
-    block(g, 0.04, steps[2], 0.04, P.iron(), [sx * (w / 2 - 0.03), 0, -d / 2 + 0.03], { name: "gh_shelf.post" });
-    block(g, 0.04, steps[0], 0.04, P.iron(), [sx * (w / 2 - 0.03), 0, d / 2 - 0.03], { name: "gh_shelf.post" });
+    block(g, 0.04, steps[2] - 0.012, 0.04, P.iron(), [sx * (w / 2 - 0.03), 0, -d / 2 + 0.035], { name: "gh_shelf.post" });
+    block(g, 0.04, steps[0] - 0.012, 0.04, P.iron(), [sx * (w / 2 - 0.03), 0, d / 2 - 0.035], { name: "gh_shelf.post" });
   }
   steps.forEach((y, k) => {
     const z = d / 2 - 0.12 - k * ((d - 0.24) / 2);
@@ -416,10 +418,10 @@ function toolCabinet(s: Size): THREE.Group {
 
 function gardenTap(s: Size): THREE.Group {
   const g = new THREE.Group();
-  block(g, s.w - 0.02, 0.02, s.d - 0.02, mat(T.slate, { rough: 0.8 }), [0, 0, 0], { name: "gh_tap.mat" });
+  block(g, s.w - 0.02, 0.02, s.d - 0.03, mat(T.slate, { rough: 0.8 }), [0, 0, 0.005], { name: "gh_tap.mat" });
   const back = -s.d / 2 + 0.05;
   const tx = s.w * 0.25;
-  block(g, 0.08, 1.05, 0.08, P.cedarDeep(), [tx, 0, back], { name: "gh_tap.post" });
+  block(g, 0.08, 1.05, 0.08, P.cedarDeep(), [tx, 0, back], { sharp: true, name: "gh_tap.post" });
   block(g, 0.03, 0.03, 0.12, P.brass(), [tx, 0.845, back + 0.09], { name: "gh_tap.pipe" });
   block(g, 0.036, 0.05, 0.036, P.brass(), [tx, 0.805, back + 0.15], { name: "gh_tap.spout" });
   block(g, 0.07, 0.012, 0.014, P.brass(), [tx, 0.9, back + 0.13], { name: "gh_tap.handle" });
@@ -430,7 +432,7 @@ function gardenTap(s: Size): THREE.Group {
   for (const sx of [-1, 1]) block(reel, 0.03, 0.5, 0.26, P.iron(), [sx * 0.14, 0, 0], { name: "gh_tap.reel" });
   put(reel, prism(0.105, 0.105, 0.25), P.hose(), [0, 0.32, 0], { rot: [0, 0, Math.PI / 2], name: "gh_tap.hose" });
   for (let k = 0; k < 5; k++) ring(reel, 0.11, 0.022, 0.022, P.hose(), [-0.1 + k * 0.05, 0.32, 0], "gh_tap.hose", [0, 0, Math.PI / 2]);
-  ring(reel, 0.035, 0.01, 0.01, P.brass(), [0.15, 0.32, 0], "gh_tap.crank", [0, 0, Math.PI / 2]);
+  ring(reel, 0.035, 0.01, 0.01, P.brass(), [0.162, 0.32, 0], "gh_tap.crank", [0, 0, Math.PI / 2]);
   g.add(reel);
   const run: V3[] = [[-s.w * 0.12, 0.22, 0.12], [-s.w * 0.12, 0.012, 0.16], [tx, 0.012, 0.16], [tx, 0.012, back + 0.06], [tx, 0.78, back + 0.06], [tx, 0.78, back + 0.15]];
   for (let k = 1; k < run.length; k++) rod(g, run[k - 1], run[k], 0.024, P.hose(), "gh_tap.hose");
@@ -531,17 +533,73 @@ function pond(s: Size): THREE.Group {
   return g;
 }
 
+function waterTank(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const W = GH.tank;
+  const w = s.w - 0.08;
+  const d = W.d;
+  const z = -s.d / 2 + 0.03 + d / 2;
+  block(g, w + 0.04, W.plinth, d + 0.04, P.slate(), [0, 0, z], { name: "gh_tank.plinth" });
+  block(g, w, W.h, d, P.sage(), [0, W.plinth, z], { name: "gh_tank.body" });
+  for (const y of W.bands) block(g, w + 0.03, 0.06, d + 0.03, P.cedarDeep(), [0, W.plinth + y, z], { name: "gh_tank.band" });
+  block(g, w + 0.05, 0.04, d + 0.05, P.cedarLight(), [0, W.plinth + W.h, z], { name: "gh_tank.lid" });
+  block(g, w * 0.4, 0.03, d * 0.5, P.cedar(), [0, W.plinth + W.h + 0.04, z], { name: "gh_tank.hatch" });
+  const back = z - d / 2 + 0.05;
+  block(g, 0.05, W.pipe - W.plinth - W.h - 0.04, 0.05, P.steelDeep(), [w * 0.3, W.plinth + W.h + 0.04, back], { name: "gh_tank.pipe" });
+  const front = z + d / 2;
+  block(g, 0.03, 0.03, 0.08, P.brass(), [0, W.plinth + W.tap, front], { name: "gh_tank.tap" });
+  block(g, 0.034, 0.05, 0.034, P.brass(), [0, W.plinth + W.tap - 0.05, front + 0.06], { name: "gh_tank.tap" });
+  block(g, 0.07, 0.012, 0.014, P.brass(), [0, W.plinth + W.tap + 0.03, front + 0.04], { name: "gh_tank.tap" });
+  const tile = s.d / 2 - front - 0.01;
+  block(g, 0.24, 0.012, tile, P.slate(), [0, 0, front + tile / 2], { sharp: true, name: "gh_tank.tile" });
+  const can = staticCan("gh_tank.can", 1);
+  can.position.set(0.04, 0.012, front + tile / 2);
+  g.add(can);
+  return g;
+}
+
+function bistroChair(g: THREE.Group, x: number, dir: number): void {
+  const c = GH.bistro.chair;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.03, c.seat, 0.03, P.iron(), [x + sx * (c.w / 2 - 0.03), 0, sz * (c.w / 2 - 0.03)], { name: "gh_bistro.leg" });
+  block(g, c.w, 0.04, c.w, P.cedarLight(), [x, c.seat, 0], { name: "gh_bistro.seat" });
+  const back = x + dir * (c.w / 2 - 0.02);
+  for (const sz of [-1, 1]) block(g, 0.03, c.back, 0.03, P.iron(), [back, c.seat + 0.04, sz * (c.w / 2 - 0.03)], { name: "gh_bistro.post" });
+  for (const y of [0.16, 0.3]) block(g, 0.025, 0.05, c.w - 0.02, P.cedar(), [back, c.seat + 0.04 + y, 0], { name: "gh_bistro.slat" });
+}
+
+function bistro(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const B = GH.bistro;
+  const side = Math.min(B.side, s.d - 0.04);
+  block(g, 0.34, 0.03, 0.34, P.iron(), [0, 0, 0], { name: "gh_bistro.foot" });
+  block(g, 0.06, B.top - 0.03, 0.06, P.iron(), [0, 0.03, 0], { name: "gh_bistro.column" });
+  block(g, side, 0.035, side, P.cedarLight(), [0, B.top, 0], { name: "gh_bistro.top" });
+  block(g, side - 0.06, 0.012, side - 0.06, P.iron(), [0, B.top - 0.012, 0], { sharp: true, name: "gh_bistro.apron" });
+  const reach = s.w / 2 - B.chair.w / 2 - 0.02;
+  bistroChair(g, -reach, -1);
+  bistroChair(g, reach, 1);
+  const pot = staticPot("gh_bistro.pot", 0.06, 0.085);
+  pot.position.set(-0.08, B.top + 0.035, -0.06);
+  g.add(pot);
+  foliage(g, [-0.08, B.top + 0.035 + 0.08, -0.06], 0.1, 3, { name: "gh_bistro.herb" });
+  block(g, 0.07, 0.06, 0.07, P.chalk(), [0.1, B.top + 0.035, 0.08], { name: "gh_bistro.cup" });
+  block(g, 0.12, 0.008, 0.12, P.chalk(), [0.1, B.top + 0.035, 0.08], { sharp: true, name: "gh_bistro.saucer" });
+  return g;
+}
+
 export const ITEMS: Record<string, ModelSpec> = {
   plant_bed: { build: plantBed },
 };
 
 export const DECOR: Record<string, ModelSpec> = {
-  "saksi tezgahi": { build: pottingBench, front: "south" },
-  "fide rafi": { build: stagingShelf, front: "south" },
-  "alet dolabi": { build: toolCabinet, front: "south" },
+  "saksi tezgahi": { build: pottingBench, front: "north" },
+  "fide rafi": { build: stagingShelf, front: "north" },
+  "alet dolabi": { build: toolCabinet, front: "north" },
   "bahce muslugu": { build: gardenTap, front: "wall" },
   "toprak cuvali": { build: soilSacks, front: "wall" },
   "alet askisi": { build: wallRack, front: "wall" },
   "saksi yigini": { build: potStack, front: "wall" },
   "sera havuzu": { build: pond, front: "none" },
+  "yagmur deposu": { build: waterTank, front: "wall" },
+  "sera bistro": { build: bistro, front: "none" },
 };

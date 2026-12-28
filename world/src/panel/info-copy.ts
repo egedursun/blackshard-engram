@@ -164,7 +164,7 @@ const tr: InfoCopy = {
       rooms: { value: "21", label: "oda, kütüphaneden spa merkezine" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "78", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "84", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -285,7 +285,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 78 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 84 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -324,7 +324,7 @@ const tr: InfoCopy = {
       hobi: "Dördüncü sırada, iç bahçenin hemen doğusunda; örgü, dikiş, takı, kaligrafi, origami, çömlek, maket, ahşap oyma, resim, model tren, yapboz, blok, hokkabazlık, yoga ve meditasyon için istasyonlar. Biten işler duvarda, rafta, vitrinde, origami sehpasında ve örgü merdiveninde birikir; yer dolunca yeni iş en eskisinin yerini alır",
       bowling: "Güney sırasının batı ucunda; iki pistli bowling salonu, top rafı, skor ekranları ve oturma köşesi. Seninle bowling oynarken engram buraya gelir, kendi atışlarını evdeki pistte de atar; pinler ve skor ekranı oyunla birlikte değişir",
       okculuk: "Güney sırasında, bowling salonunun doğusunda; atış çizgisinden 9 metrede hedefleri olan üç şeritli okçuluk alanı, yay rafı, yer okluğu, fileli arka perde ve izleyici galerisi. Seninle okçuluk oynarken engram buraya gelir; okunu paneldeki atışla aynı anda bırakır, senin okların da oyunun puanladığı yerde aynı hedefte belirir",
-      sera: "Güney sırasında, üçgen çatılı cam sera; bitkileri sonra gelecek",
+      sera: "Güney sırasında, üçgen çatılı cam sera; on iki bitki, sulama, budama, ekim, saksı değiştirme, hasat ve çiçek toplama, bir bank ve bistro köşesi. Toplanan çiçekler salondaki vazoya, ürün mutfak adasındaki sepete gider",
       spa: "Güney sırasında, seranın doğusunda; duvarları ve kapısı hazır, içi sonra döşenecek",
       koridor: "Her iki odanın arasında bir koridor; satranç, galeri, iç bahçe, seyir koltuğu ve doğu ucundaki dinlenme köşeleri gibi mola yerleri",
     },
@@ -512,7 +512,7 @@ const en: InfoCopy = {
       rooms: { value: "21", label: "rooms, from the library to the spa center" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "78", label: "pastimes that touch no need" },
+      pastimes: { value: "84", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -633,7 +633,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope, the piano: 78 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 84 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -672,7 +672,7 @@ const en: InfoCopy = {
       hobi: "In the fourth row, right east of the indoor garden; stations for knitting, sewing, jewellery, calligraphy, origami, pottery, scale models, wood carving, painting, a model train, jigsaws, blocks, juggling, yoga and meditation. Finished work collects on the wall, the shelf, the display cabinet, the origami table and the textile ladder; when a place is full the newest piece takes the oldest one's spot",
       bowling: "At the west end of the south row; a two-lane bowling alley with a ball rack, score screens and a seating area. When you bowl together the engram comes here and rolls its own balls on the house lane too; the pins and the score screen follow the game",
       okculuk: "In the south row, east of the bowling alley; a three-lane range with targets 9 m from the shooting line, a bow rack, ground quivers, a netted backstop and a spectators' gallery. When you play archery the engram comes here and looses its arrow as the pane does; yours appear on the same target where the game scored them",
-      sera: "A gabled glass greenhouse in the south row; the plants come later",
+      sera: "A gabled glass greenhouse in the south row; twelve plants for watering, pruning, sowing, repotting, harvesting and picking flowers, a bench and a bistro corner. Picked flowers go to the living-room vase and the harvest to the basket on the kitchen island",
       spa: "In the south row, east of the greenhouse; walls and door ready, the fittings come later",
       koridor: "A corridor between every two rooms, with places to pause such as chess, the gallery, the garden, the window seat and the lounge corners at the east end",
     },

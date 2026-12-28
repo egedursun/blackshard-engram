@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { extrasOf } from "../../../items/catalog";
 import { BAR_SEAT_HEIGHT } from "../../../items/furniture";
-import { COUNTER_H, FRUIT_BOWL, SOFA_SEAT } from "../../../items/salon";
+import { COUNTER_H, FRUIT_BOWL, GARDEN_BASKET, SOFA_SEAT } from "../../../items/salon";
 import { forwardOf } from "../../../layout";
 import { blend, dirToWorld, restHands, toRoot, type Frame } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../face";
@@ -327,6 +327,10 @@ export function bowlPoint(s: Spot): Vec3 {
   return s.model(FRUIT_BOWL.x - 0.04, COUNTER_H + 0.12 + 0.05, FRUIT_BOWL.z - 0.02);
 }
 
+export function basketPoint(s: Spot): Vec3 {
+  return s.model(GARDEN_BASKET.x, COUNTER_H + GARDEN_BASKET.fill + 0.05, GARDEN_BASKET.z);
+}
+
 function hunchInto(f: Frame, k: number): void {
   nudge(f.body, "spine", 0.25 * k);
   nudge(f.body, "chest", 0.15 * k);
@@ -378,9 +382,9 @@ export function fruitSeatFrame(s: Spot, phase: Phase, t: number, info: Info, wor
   return f;
 }
 
-export function fruitEnter(s: Spot, t: number, info: Info, picked: Picked): Frame {
+export function fruitEnter(s: Spot, t: number, info: Info, picked: Picked, from: (s: Spot) => Vec3 = bowlPoint): Frame {
   const f = deskFrame(fruitSpot(s), fruitPlan(s), "enter", t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
-  pickFromBowl(s, f, t, picked);
+  pickFromBowl(s, f, t, picked, from);
   return f;
 }
 
@@ -396,7 +400,7 @@ function fruitFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return f;
 }
 
-function pickFromBowl(s: Spot, f: Frame, t: number, picked: Picked): void {
+function pickFromBowl(s: Spot, f: Frame, t: number, picked: Picked, from: (s: Spot) => Vec3 = bowlPoint): void {
   const k = t / FRUIT.enter;
   const sit = DESK_SIT.steps.sit;
   if (k >= sit) {
@@ -410,7 +414,7 @@ function pickFromBowl(s: Spot, f: Frame, t: number, picked: Picked): void {
       const b = up[side];
       if (a && b) f.feet[side] = { ...b, p: lerp3(a.p, b.p, kf) };
     }
-    const bowl = bowlPoint(s);
+    const bowl = from(s);
     const hold = fruitHold(f);
     const lapL = body(f, [0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
     const lapR = body(f, [-0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);

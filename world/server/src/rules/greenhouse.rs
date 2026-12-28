@@ -11,14 +11,22 @@ pub const PICK_FLOWERS: &str = "pick_flowers";
 
 pub const KINDS: [&str; 6] = [WATER_PLANTS, PRUNE, SOW, REPOT, HARVEST, PICK_FLOWERS];
 
-pub const SPAN_MS: [(&str, u64, u64); 6] = [
-    (WATER_PLANTS, 300_000, 900_000),
-    (PRUNE, 300_000, 900_000),
-    (SOW, 300_000, 900_000),
-    (REPOT, 300_000, 900_000),
-    (HARVEST, 300_000, 900_000),
-    (PICK_FLOWERS, 300_000, 900_000),
+pub const PLANT_KEY: &str = "plant";
+pub const ROOM: &str = "sera";
+
+pub const PRODUCE: [(&str, &str); 7] = [
+    ("greenhouse_tomato", "domates"),
+    ("greenhouse_strawberry", "cilek"),
+    ("greenhouse_pepper", "biber"),
+    ("greenhouse_lettuce", "marul"),
+    ("greenhouse_mint", "nane"),
+    ("greenhouse_basil", "feslegen"),
+    ("greenhouse_lemon", "limon"),
 ];
+
+pub const MINUTES_MIN: u64 = 5;
+pub const MINUTES_MAX: u64 = 15;
+pub const MINUTES_DEFAULT: u64 = 10;
 
 pub const STAGES: [&str; 4] = ["seedling", "growing", "mature", "top"];
 pub const TOP: u8 = 3;
@@ -110,8 +118,8 @@ pub const PLANTS: [PlantDef; 12] = [
         item: "plant_bed_1",
         default_stage: 3,
         also: &["domatesler", "tomatoes"],
-        tr: w("domates", "domatesler", "domatesleri", "domates", "domates", "domatesleri"),
-        en: w("tomato", "tomatoes", "tomatoes", "tomato", "tomatoes", "tomatoes"),
+        tr: w("domates", "domatesler", "domatesleri", "domates", "domates", "domatesi"),
+        en: w("tomato", "tomatoes", "tomatoes", "tomato", "tomatoes", "tomato"),
     },
     PlantDef {
         id: "cilek",
@@ -120,8 +128,8 @@ pub const PLANTS: [PlantDef; 12] = [
         item: "plant_bed_2",
         default_stage: 2,
         also: &["çilekler", "strawberries"],
-        tr: w("çilek", "çilekler", "çilekleri", "çilek", "çilek", "çilekleri"),
-        en: w("strawberry", "strawberries", "strawberries", "strawberry", "strawberries", "strawberries"),
+        tr: w("çilek", "çilekler", "çilekleri", "çilek", "çilek", "çileği"),
+        en: w("strawberry", "strawberries", "strawberries", "strawberry", "strawberries", "strawberry"),
     },
     PlantDef {
         id: "biber",
@@ -130,8 +138,8 @@ pub const PLANTS: [PlantDef; 12] = [
         item: "plant_bed_3",
         default_stage: 2,
         also: &["biberler", "peppers"],
-        tr: w("biber", "biberler", "biberleri", "biber", "biber", "biberleri"),
-        en: w("pepper", "peppers", "peppers", "pepper", "peppers", "peppers"),
+        tr: w("biber", "biberler", "biberleri", "biber", "biber", "biberi"),
+        en: w("pepper", "peppers", "peppers", "pepper", "peppers", "pepper"),
     },
     PlantDef {
         id: "marul",
@@ -243,10 +251,6 @@ pub fn accepts(kind: &str, p: &PlantDef) -> bool {
         PICK_FLOWERS => p.group == Group::Flower,
         _ => false,
     }
-}
-
-pub fn span_ms(kind: &str) -> Option<(u64, u64)> {
-    SPAN_MS.iter().find(|(k, _, _)| *k == kind).map(|(_, a, b)| (*a, *b))
 }
 
 pub fn catalog() -> Value {

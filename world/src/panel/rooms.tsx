@@ -215,6 +215,7 @@ export const ITEM_ICON: Record<string, Glyph> = {
   popcorn_machine: Popcorn,
   bow_rack: BowArrow,
   archery_target: Target,
+  plant_bed: Sprout,
   bar_counter: Martini,
   piano: Piano,
   harp: Music4,

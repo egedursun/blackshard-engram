@@ -20,16 +20,17 @@ pub enum Source {
     Fridge,
     Pantry,
     Bowl,
+    Basket,
 }
 
 impl Source {
-    pub const ALL: [Source; 3] = [Source::Fridge, Source::Pantry, Source::Bowl];
+    pub const ALL: [Source; 4] = [Source::Fridge, Source::Pantry, Source::Bowl, Source::Basket];
 
     pub fn item(self) -> &'static str {
         match self {
             Source::Fridge => "fridge",
             Source::Pantry => PANTRY,
-            Source::Bowl => "kitchen_island",
+            Source::Bowl | Source::Basket => "kitchen_island",
         }
     }
 
@@ -38,6 +39,7 @@ impl Source {
             Source::Fridge => "fridge",
             Source::Pantry => "pantry",
             Source::Bowl => "bowl",
+            Source::Basket => "basket",
         }
     }
 }
@@ -1042,8 +1044,78 @@ pub const SHAPES: [&str; 84] = [
     "coconut",
 ];
 
+pub const PRODUCE: [Snack; 7] = [
+    snack(
+        "greenhouse_tomato",
+        ("seradan topladığım domates", "seradan topladığım domatesi"),
+        ("tomato from the greenhouse", "a tomato from the greenhouse"),
+        (Menu::Snack, Source::Basket),
+        (Pack::Whole, Eat::Bite),
+        "apple",
+        ("#d8432f", "#3f7d3a"),
+    ),
+    snack(
+        "greenhouse_strawberry",
+        ("seradan topladığım çilek", "seradan topladığım çileği"),
+        ("strawberry from the greenhouse", "a strawberry from the greenhouse"),
+        (Menu::Snack, Source::Basket),
+        (Pack::Bunch, Eat::Pick),
+        "strawberry",
+        ("#d62828", "#2d6a4f"),
+    ),
+    snack(
+        "greenhouse_pepper",
+        ("seradan topladığım biber", "seradan topladığım biberi"),
+        ("pepper from the greenhouse", "a pepper from the greenhouse"),
+        (Menu::Snack, Source::Basket),
+        (Pack::Whole, Eat::Bite),
+        "carrot",
+        ("#c8321f", "#2f6b2f"),
+    ),
+    snack(
+        "greenhouse_lettuce",
+        ("seradan topladığım marul", "seradan topladığım marulu"),
+        ("lettuce from the greenhouse", "lettuce from the greenhouse"),
+        (Menu::Snack, Source::Basket),
+        (Pack::Bunch, Eat::Pick),
+        "strip",
+        ("#7fb04a", "#4d7a2a"),
+    ),
+    snack(
+        "greenhouse_mint",
+        ("seradan topladığım nane", "seradan topladığım naneyi"),
+        ("mint from the greenhouse", "mint from the greenhouse"),
+        (Menu::Snack, Source::Basket),
+        (Pack::Bunch, Eat::Pick),
+        "strip",
+        ("#3f9a5a", "#2a6b3c"),
+    ),
+    snack(
+        "greenhouse_basil",
+        ("seradan topladığım fesleğen", "seradan topladığım fesleğeni"),
+        ("basil from the greenhouse", "basil from the greenhouse"),
+        (Menu::Snack, Source::Basket),
+        (Pack::Bunch, Eat::Pick),
+        "strip",
+        ("#2f8a3e", "#1f5e2a"),
+    ),
+    snack(
+        "greenhouse_lemon",
+        ("seradan topladığım limon", "seradan topladığım limonu"),
+        ("lemon from the greenhouse", "a lemon from the greenhouse"),
+        (Menu::Snack, Source::Basket),
+        (Pack::Whole, Eat::Bite),
+        "orange",
+        ("#f2d23c", "#4f7a2a"),
+    ),
+];
+
+pub fn all() -> impl Iterator<Item = &'static Snack> {
+    SNACKS.iter().chain(PRODUCE.iter())
+}
+
 pub fn snack_of(id: &str) -> Option<&'static Snack> {
-    SNACKS.iter().find(|s| s.id == id)
+    all().find(|s| s.id == id)
 }
 
 pub fn on_menu(menu: Menu, id: &str) -> Option<&'static Snack> {
@@ -1051,7 +1123,7 @@ pub fn on_menu(menu: Menu, id: &str) -> Option<&'static Snack> {
 }
 
 pub fn ids(menu: Menu) -> Vec<&'static str> {
-    SNACKS.iter().filter(|s| s.menu == menu).map(|s| s.id).collect()
+    all().filter(|s| s.menu == menu).map(|s| s.id).collect()
 }
 
 pub fn catalog() -> Value {
@@ -1060,7 +1132,7 @@ pub fn catalog() -> Value {
         "packs": Pack::ALL.iter().map(|p| p.as_str()).collect::<Vec<_>>(),
         "eats": Eat::ALL.iter().map(|e| e.as_str()).collect::<Vec<_>>(),
         "shapes": SHAPES.to_vec(),
-        "snacks": SNACKS.iter().map(|s| json!({
+        "snacks": all().map(|s| json!({
             "id": s.id,
             "tr": s.tr,
             "en": s.en,
@@ -1161,7 +1233,7 @@ mod tests {
         }
         assert_eq!(snack_of("water"), None);
         assert_eq!(ids(Menu::Fruit).len(), FRESH);
-        assert_eq!(ids(Menu::Snack).len() + FRESH, SNACKS.len());
+        assert_eq!(ids(Menu::Snack).len() + FRESH, SNACKS.len() + PRODUCE.len());
     }
 
     #[test]
@@ -1228,9 +1300,9 @@ mod tests {
         export(dir.path()).unwrap();
         let text = std::fs::read_to_string(dir.path().join("snacks.json")).unwrap();
         let v: Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(v["snacks"].as_array().unwrap().len(), SNACKS.len());
+        assert_eq!(v["snacks"].as_array().unwrap().len(), SNACKS.len() + PRODUCE.len());
         assert_eq!(v["snacks"][47]["id"], "turkish_delight");
         assert_eq!(v["snacks"][47]["item"], PANTRY);
-        assert_eq!(v["sources"].as_array().unwrap().len(), 3);
+        assert_eq!(v["sources"].as_array().unwrap().len(), 4);
     }
 }

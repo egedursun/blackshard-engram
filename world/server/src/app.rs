@@ -101,6 +101,7 @@ struct Parts {
     connection: ConnectionView,
     jobs: Vec<store::JobRow>,
     chat: crate::protocol::ChatState,
+    greenhouse: crate::protocol::GreenhouseView,
 }
 
 fn recover(conn: &Connection, rules: &Rules) -> rusqlite::Result<Vec<String>> {
@@ -860,6 +861,7 @@ impl App {
             chores: self.chores_of(world_id),
             connection: self.connection_view(connection_id),
             chat: self.chat_state(world_id),
+            greenhouse: crate::greenhouse::load(&self.db(), world_id, self.chores_now()).unwrap_or_default().view(),
             facts,
             jobs,
         }
@@ -867,7 +869,7 @@ impl App {
 
     fn snapshot(&self, world_id: i64, parts: Parts, live: Option<&Live>, body: crate::body::View, life: crate::body::LifeView) -> ServerEvent {
         let (actors, items, approvals, docks) = body;
-        let (needs, activity, hobby) = life;
+        let (needs, activity, hobby, garden) = life;
         let Parts {
             calendar,
             chores,
@@ -875,7 +877,9 @@ impl App {
             connection,
             jobs,
             chat,
+            greenhouse: stored,
         } = parts;
+        let greenhouse = Some(garden.unwrap_or(stored));
         ServerEvent::Snapshot(Box::new(Snapshot {
             world: self.world_view(world_id, facts, live),
             connection,
@@ -903,7 +907,7 @@ impl App {
             activity: activity.map(Box::new),
             calendar,
             chores,
-            greenhouse: None,
+            greenhouse,
             hobby,
         }))
     }

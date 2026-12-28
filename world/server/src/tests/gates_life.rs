@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 77] = [
+const PASTIMES: [(&str, &str, u64); 83] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -101,9 +101,17 @@ const PASTIMES: [(&str, &str, u64); 77] = [
     ("series", "cinema_seat", 120),
     ("documentary", "cinema_seat", 120),
     ("popcorn", "popcorn_machine", 60),
+    ("water_plants", "plant_bed", 600),
+    ("prune", "plant_bed", 600),
+    ("sow", "plant_bed", 600),
+    ("repot", "plant_bed", 600),
+    ("harvest", "plant_bed", 600),
+    ("pick_flowers", "plant_bed", 600),
 ];
 
 const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
+
+const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;
 
 const SEATED: [&str; 3] = ["film", "series", "documentary"];
 
@@ -255,7 +263,7 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
         assert_eq!(LEISURE[n], (*kind, *item), "{kind}");
         assert_eq!(LEISURE_MS[n], (*kind, secs * 1000), "{kind}");
         assert_eq!(life::planned_ms(kind, None, &RULES), secs * 1000, "{kind}");
-        if crate::games::is_game(kind) || crate::hobby::is_hobby(kind) {
+        if crate::games::is_game(kind) || crate::hobby::is_hobby(kind) || crate::greenhouse::is_kind(kind) {
             assert_eq!(life::minutes_range(kind, &RULES), Some((5, 15)), "{kind}");
             assert_eq!(life::planned_ms(kind, Some(7), &RULES), 7 * 60 * 1000, "{kind}: the asked minutes");
         } else {
@@ -272,7 +280,7 @@ fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
     }
     let single: Vec<&str> = PASTIMES
         .iter()
-        .filter(|(k, i, _)| !MANY.contains(k) && !SEATED.contains(k) && house().copies_of(i).count() > 1)
+        .filter(|(k, i, _)| !MANY.contains(k) && !SEATED.contains(k) && !PLANTED.contains(k) && house().copies_of(i).count() > 1)
         .map(|(k, _, _)| *k)
         .collect();
     assert!(single.is_empty(), "only the listed pastimes have several copies: {single:?}");
@@ -348,7 +356,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(bare, ["sera", "spa"], "only the rooms still waiting for their items have no stand point");
+    assert_eq!(bare, ["spa"], "only the rooms still waiting for their items have no stand point");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");
@@ -645,7 +653,11 @@ async fn the_engine_takes_a_random_copy_and_the_agent_the_nearest_one() {
     }
     assert!(seen.values().any(|copies| copies.len() > 1), "the engine picks different copies: {seen:?}");
     sim.on(|st| st.life.settings.leisure = false);
-    let anchors: Vec<&str> = PASTIMES.iter().map(|(k, _, _)| *k).filter(|k| !MANY.contains(k)).collect();
+    let anchors: Vec<&str> = PASTIMES
+        .iter()
+        .map(|(k, _, _)| *k)
+        .filter(|k| !MANY.contains(k) && !PLANTED.contains(k))
+        .collect();
     let mut chosen: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     for kind in MANY {
         for anchor in &anchors {
