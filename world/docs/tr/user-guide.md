@@ -19,7 +19,7 @@ Ev pencerenin solunu, panel sağını kaplar.
 
 ## Ev
 
-Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her iki odanın arasında 2,84 metrelik bir koridor vardır. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
+Beş sıradan oluşan, kareye yakın, tek katlı, 22 odalı bir istasyon; her iki odanın arasında 2,84 metrelik bir koridor vardır. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.
 
 | Oda | İçinde ne var |
 |---|---|
@@ -42,10 +42,11 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 21 odalı bir istasyon; her ik
 | Hobi odası | El işi masası, çömlek çarkı, maket ve oyma tezgâhı, şövale, model tren masası, yapboz ve blok masası, hokkabazlık sehpası ve yoga matı, meditasyon minderi, bitkiler ve kâğıt fenerle sakin bir köşe; biten işler sanat duvarında, çömlek rafında, vitrinde, origami sehpasında ve örgü merdiveninde durur |
 | Bowling salonu | Güney sırasında: iki pist, top dönüşü ve rafı, skor ekranları ve oturma köşesi; seninle bowling oynarken engram burada atar |
 | Okçuluk alanı | Güney sırasında: atış çizgisinden 9 metrede hedefleri olan üç şerit, yer okluğu, yay rafı, fileli arka perde, izleyici galerisi ve bank; seninle okçuluk oynarken engram burada atar |
+| Yaşam destek odası | İkinci sıranın doğu ucunda: canlı gösterge camlı üç su geri dönüşüm tankı, oksijen arıtıcı, güvertedeki güneş panellerinden beslenen güç dağıtım panosu, akü bankası, göstergeli kontrol konsolu, bakım tezgâhı, yedek filtre rafı, pompa kızağı, boru manifoldları ve vana istasyonu; makineler kendiliğinden çalışır, lambaları ve göstergeleri canlıdır |
 | Sera | Güney sırasında üçgen çatılı cam sera: her birinin kendi alet arabası olan sekiz sedir yükseltilmiş yatak ve dört saksı bitkisi, saksı tezgâhı, fide rafı, alet dolabı, bahçe musluğu ve yağmur deposu, toprak çuvalları ve duvar alet askısı, tuğla yolların kesiştiği yerde bir havuz, bir bank, bir bistro köşesi, asma sepetler, sarmaşıklar ve cam boyunca çiçek kasaları |
 | Spa merkezi | Güney sırasında, şimdilik boş |
 
-Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe, bir de doğu ucunda, gelecek odalar gelene kadar bitkiler ve kulüp koltuklarıyla döşenmiş dört dinlenme köşesi vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında bir bulutsu her camı doldurur, yıldızlar farklı renklerde titreşir; gezegenler, aylar, halkalı devler ve sarmal galaksiler camların önünden sırayla geçer, böylece büyük pencerelerde her an en az biri görünür; birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
+Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe, bir de doğu ucunda, gelecek odalar gelene kadar bitkiler ve kulüp koltuklarıyla döşenmiş üç dinlenme köşesi vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer. Kuzey ve batı duvarlarındaki pencere şeridinden yavaşça dönen bir gökyüzü görünür: mor, camgöbeği ve pembe tonlarında bir bulutsu her camı doldurur, yıldızlar farklı renklerde titreşir; gezegenler, aylar, halkalı devler ve sarmal galaksiler camların önünden sırayla geçer, böylece büyük pencerelerde her an en az biri görünür; birkaç dakikada bir kayan yıldız akar, ara sıra da uzakta bir gemi süzülür.
 
 <p align="center">
   <img src="../screenshots/house.jpg" alt="Yukarıdan bütün ev" width="100%" />
@@ -74,7 +75,7 @@ Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersiz
 
 ### Oyalanmalar
 
-Yapacak iş yokken engram, hiçbiri bir ihtiyacı değiştirmeyen 84 oyalanmasından biriyle vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) günün saatine göre ağırlıklandırarak birini seçer; yalnızca sen istersen kestirir, istediğin herhangi birini de ondan isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
+Yapacak iş yokken engram, hiçbiri bir ihtiyacı değiştirmeyen 86 oyalanmasından biriyle vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) günün saatine göre ağırlıklandırarak birini seçer; yalnızca sen istersen kestirir, istediğin herhangi birini de ondan isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
 
 - **Sıcak içecekler ve şarap:** kahve makinesinden 23 sıcak içecekten biri ya da yatak odasının şarap köşesinde kırmızı, beyaz veya roze; her biri kendi kabında hazırlanır.
 - **Evin içinde:** kanepede uzanmak, döner sandalyede bir tur, yapboz, yıldızları seyretmek, bitkiler, el konsolu, gardırop, ayna, akvaryum, asma koltuk, teleskop, satranç masası, gezegen modeli, galeriler, bahçe, su duvarı, vitrinler, heykel, pencere oturağı, bank, konsol ve saksılar.
@@ -111,7 +112,7 @@ World yerel tarihin, mevsimin ve günün saatinin (sabah, öğle, akşam ve gece
 
 ### Robotlar
 
-BlackShard bir yardımcı başlatınca robot odasındaki bölmesinden bir robot çıkar. Onu da doluysa fazlası alttaki depodan asansörle gelir. Robotlar engramla aynı eşyaları ve sıraları kullanır, ihtiyaçları yoktur. Bir robot işini bitirince raporu yeşil bir kapsülle engrama uçar; engramdan bir robota giden not mavi bir kapsülle uçar.
+BlackShard bir yardımcı başlatınca robot odasındaki bölmesinden bir robot çıkar. Onu da doluysa fazlası alttaki depodan asansörle gelir. Yaşam destek odasının bakımı da yalnızca böyle olur: engram işi istasyonda verince robotlar arıtıcının filtresini değiştirir, su tanklarını ve güç panosunu kontrol eder; motor bunları kendiliğinden başlatmaz, bekleyen bir iş makinesinde sarı, turuncu ya da kırmızı bir lamba olarak görünür. Engram istasyonun değerlerini olgu olarak bilir: odadayken su, oksijen, akü, güneş girişi ve çekilen güç, başka yerde kısa bir satır. Robotlar engramla aynı eşyaları ve sıraları kullanır, ihtiyaçları yoktur. Bir robot işini bitirince raporu yeşil bir kapsülle engrama uçar; engramdan bir robota giden not mavi bir kapsülle uçar.
 
 
 <p align="center">

@@ -150,6 +150,7 @@ pub fn calendar_in(local: Local, rules: &CalendarRules) -> CalendarView {
         daylight,
         dusk,
         day_fraction: hours_of(at) / 24.0,
+        station: crate::station::view(at, rules, &crate::rules::station::STATION),
     }
 }
 

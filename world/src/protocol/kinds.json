@@ -1037,6 +1037,22 @@
       ]
     },
     {
+      "name": "gauges",
+      "table": "pastime",
+      "item": "control_console",
+      "moves": [
+        "gauges"
+      ]
+    },
+    {
+      "name": "plant_walk",
+      "table": "pastime",
+      "item": "water_recycler",
+      "moves": [
+        "plant_walk"
+      ]
+    },
+    {
       "name": "nap",
       "table": "asked",
       "item": "sofa",
@@ -1183,7 +1199,31 @@
       "moves": [
         "windows"
       ]
+    },
+    {
+      "name": "scrubber_filter",
+      "table": "chore",
+      "item": "oxygen_scrubber",
+      "moves": [
+        "scrubber_filter"
+      ]
+    },
+    {
+      "name": "tank_check",
+      "table": "chore",
+      "item": "water_recycler",
+      "moves": [
+        "tank_check"
+      ]
+    },
+    {
+      "name": "power_check",
+      "table": "chore",
+      "item": "power_panel",
+      "moves": [
+        "power_check"
+      ]
     }
   ],
-  "pastimes": 84
+  "pastimes": 86
 }

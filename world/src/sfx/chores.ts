@@ -11,6 +11,7 @@ import { DUST } from "../anim/kits/chores/floor/dust";
 import { MOP, MOP_LOOP } from "../anim/kits/chores/floor/mop";
 import { SWEEP } from "../anim/kits/chores/floor/sweep";
 import { WINDOW } from "../anim/kits/chores/floor/windows";
+import { PANEL_MOVE, SCRUB as PLANT_SCRUB, TANK } from "../anim/kits/plant/common";
 import { beats, once, type Cue } from "./rules";
 
 export type Edge = { read: (fx: ItemFx) => number; to: "on" | "off"; sounds: string[]; gain: number };
@@ -60,6 +61,21 @@ export const CHORE_CUES: Record<string, Cue[]> = {
     beats("scrub-brush", SCRUB.loop, [S[1], S[1] + ((S[2] - S[1]) * 2) / SCRUB.upper.turns, S[3], S[3] + ((S[4] - S[3]) * 2) / SCRUB.lower.turns], 0.3),
   ],
   windows: [beats("squeegee", windowLoop, range(WINDOW.columns.length).map((i) => i * WINDOW.stroke + CHORE_SOUNDS.lead), 0.3)],
+  scrubber_filter: [
+    once("door-open", "enter", PLANT_SCRUB.marks.swing[0], 0.22),
+    once("paper-out", "enter", PLANT_SCRUB.marks.pull[0], 0.24),
+    once("pneumatic-tube", "enter", PLANT_SCRUB.marks.fade[0], 0.22),
+    once("robot-lift", "enter", PLANT_SCRUB.marks.feed[0], 0.16),
+    once("paper-out", "enter", PLANT_SCRUB.marks.insert[0] + 0.4, 0.24),
+    beats("button", PLANT_SCRUB.loop, PLANT_SCRUB.presses.map(([a, b]) => (a + b) / 2), 0.16),
+    once("door-close", "exit", PLANT_SCRUB.close.shut[0] + 0.3, 0.22),
+  ],
+  tank_check: [beats("switch-click", TANK.loop, [TANK.valve[0] + 0.45, TANK.valve[1] - 0.4], 0.24), beats("console-beep-1", TANK.loop, [TANK.tap[0] + 0.5, TANK.tap[0] + 0.9], 0.16)],
+  power_check: [
+    once("door-open", "enter", PANEL_MOVE.marks.swing[0], 0.22),
+    beats("switch-click", PANEL_MOVE.loop, PANEL_MOVE.flicks.map(([a, b]) => (a + b) / 2), 0.26),
+    once("door-close", "exit", PANEL_MOVE.close.shut[0] + 0.3, 0.22),
+  ],
 };
 
 export const CHORE_EDGES: Record<string, Edge[]> = {

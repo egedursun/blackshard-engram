@@ -13,6 +13,9 @@ export const CHORE_NAMES: Record<string, { tr: string; en: string }> = {
   mop: { tr: "Yer silme", en: "Mopping" },
   clean_bathroom: { tr: "Banyo temizliği", en: "Cleaning the bathroom" },
   windows: { tr: "Cam silme", en: "Cleaning the windows" },
+  scrubber_filter: { tr: "Arıtıcı filtresi", en: "Scrubber filter" },
+  tank_check: { tr: "Tank kontrolü", en: "Tank check" },
+  power_check: { tr: "Pano kontrolü", en: "Panel check" },
 };
 
 export const CHORE_WORDS = {

@@ -547,6 +547,11 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
         });
     }
     out.extend(crate::chores::lines(&seen.chores, region(seen.at), lang));
+    out.push(crate::station::line(
+        &when.station,
+        region(seen.at) == crate::rules::station::STATION.room,
+        lang,
+    ));
     let works = if region(seen.at) == crate::rules::hobby::ROOM {
         crate::hobby::shelf_lines(&seen.works)
     } else {
@@ -746,6 +751,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_station_readings_are_facts_in_full_in_the_life_support_room_and_short_elsewhere() {
+        let plant = lines(
+            &Seen {
+                at: stand("control_console_1"),
+                ..bedroom()
+            },
+            &male(),
+            &today(),
+            &RULES,
+        );
+        let home = lines(&bedroom(), &male(), &today(), &RULES);
+        let s = today().station;
+        for lang in [Lang::Tr, Lang::En] {
+            let (inside, outside) = match lang {
+                Lang::Tr => (&plant.tr, &home.tr),
+                Lang::En => (&plant.en, &home.en),
+            };
+            assert!(inside.contains(&crate::station::line(&s, true, lang)), "{inside:?}");
+            assert!(!inside.contains(&crate::station::line(&s, false, lang)), "{inside:?}");
+            assert!(outside.contains(&crate::station::line(&s, false, lang)), "{outside:?}");
+            assert!(!outside.contains(&crate::station::line(&s, true, lang)), "{outside:?}");
+        }
+        assert!(plant.en[0..2].join(" ").contains("I am in the life support room."), "{:?}", plant.en);
+    }
+
+    #[test]
     fn in_the_bedroom_next_to_the_wardrobe() {
         let l = lines(&bedroom(), &male(), &today(), &RULES);
         assert_eq!(
@@ -755,6 +786,7 @@ pub(crate) mod tests {
                 "Yatak odasındayım. Yanımda: gardırop.",
                 "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), makyaj masası (live: makeup, nail_clip, nail_polish, perfume), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep, make_bed, read), şarap köşesi (live: wine), ütü masası (live: fold, iron), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
+                "İstasyon: su %85, oksijen %21,0, akü %70.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: koridor.",
@@ -767,6 +799,7 @@ pub(crate) mod tests {
                 "I am in the bedroom. Next to me: wardrobe.",
                 "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), vanity table (live: makeup, nail_clip, nail_polish, perfume), aquarium (live: aquarium), cryo pod, bed (live: sleep, make_bed, read), wine corner (live: wine), ironing board (live: fold, iron), telescope (live: telescope), hanging chair (live: swing, nap).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
+                "The station: water 85%, oxygen 21.0%, battery 70%.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: corridor.",
@@ -784,6 +817,7 @@ pub(crate) mod tests {
                 "Banyodayım. Yanımda: ışık ve buhar kabini.",
                 "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), çamaşır sepeti (live: clean_bathroom), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
+                "İstasyon: su %85, oksijen %21,0, akü %70.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: koridor.",
@@ -796,6 +830,7 @@ pub(crate) mod tests {
                 "I am in the bathroom. Next to me: light and steam cabin.",
                 "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), laundry basket (live: clean_bathroom), toilet cabin (live: toilet), washing machine (live: laundry).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
+                "The station: water 85%, oxygen 21.0%, battery 70%.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: corridor.",
@@ -836,9 +871,10 @@ pub(crate) mod tests {
                 "Koridordayım. Yanımda: konsol.",
                 "Yakındaki eşyalar: konsol ×2 (live: console), bank ×2 (live: bench).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
+                "İstasyon: su %85, oksijen %21,0, akü %70.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, bowling salonu, okçuluk alanı, sera, spa merkezi.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, bowling salonu, okçuluk alanı, sera, spa merkezi, yaşam destek odası.",
             ]
         );
         assert_eq!(
@@ -848,9 +884,10 @@ pub(crate) mod tests {
                 "I am in the corridor. Next to me: console table.",
                 "Items nearby: console table ×2 (live: console), bench ×2 (live: bench).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
+                "The station: water 85%, oxygen 21.0%, battery 70%.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, bowling alley, archery range, greenhouse, spa center.",
+                "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, bowling alley, archery range, greenhouse, spa center, life support room.",
             ]
         );
     }
@@ -974,7 +1011,9 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 29] = [
+    const TR_OPENERS: [&str; 31] = [
+        "Göstergeler:",
+        "İstasyon:",
         "Bekleyen ev işleri:",
         "Burada gördüklerim:",
         "Evdeki robotlar:",
@@ -1005,7 +1044,9 @@ pub(crate) mod tests {
         "Bulunduğum yerin komşuları:",
         "Evdeki odalar:",
     ];
-    const EN_OPENERS: [&str; 29] = [
+    const EN_OPENERS: [&str; 31] = [
+        "The gauges:",
+        "The station:",
         "Chores waiting:",
         "What I see here:",
         "The robots of the house:",

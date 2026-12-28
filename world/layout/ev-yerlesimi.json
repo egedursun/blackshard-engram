@@ -127,6 +127,12 @@
    "y": 49.64,
    "w": 12,
    "h": 12
+  },
+  "makine": {
+   "x": 58.86,
+   "y": 12.16,
+   "w": 9.54,
+   "h": 9
   }
  },
  "spaces": {
@@ -134,13 +140,6 @@
    "x": 60.16,
    "y": 0,
    "w": 8.24,
-   "h": 9,
-   "kind": "reserved"
-  },
-  "ayrilmis_2": {
-   "x": 58.86,
-   "y": 12.16,
-   "w": 9.54,
    "h": 9,
    "kind": "reserved"
   },
@@ -358,6 +357,12 @@
    "side": "üst",
    "a": 50.78,
    "b": 52.18
+  },
+  {
+   "room": "makine",
+   "side": "üst",
+   "a": 59.76,
+   "b": 61.16
   }
  ],
  "walls": [
@@ -1649,6 +1654,46 @@
     61.8
    ],
    "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    58.7,
+    12.0,
+    59.76,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    61.16,
+    12.0,
+    68.56,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    58.7,
+    21.16,
+    68.56,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    58.7,
+    12.0,
+    58.86,
+    21.32
+   ],
+   "outer": null,
    "height": "cut"
   }
  ],
@@ -5476,34 +5521,6 @@
    "id": "showcase_7"
   },
   {
-   "item": "sculpture",
-   "room": "koridor",
-   "box": [
-    63.18,
-    13.46,
-    64.08,
-    14.36
-   ],
-   "stand": [
-    63.13,
-    14.776
-   ],
-   "look": [
-    63.63,
-    13.91
-   ],
-   "name": "heykel",
-   "pose": [
-    63.13,
-    14.776
-   ],
-   "pose_look": [
-    63.63,
-    13.91
-   ],
-   "id": "sculpture_1"
-  },
-  {
    "item": "window_seat",
    "room": "koridor",
    "box": [
@@ -8974,6 +8991,174 @@
     61.45
    ],
    "id": "bench_12"
+  },
+  {
+   "item": "sculpture",
+   "room": "koridor",
+   "box": [
+    67.3,
+    10.13,
+    68.2,
+    11.03
+   ],
+   "stand": [
+    67.04,
+    11.29
+   ],
+   "look": [
+    67.75,
+    10.58
+   ],
+   "name": "heykel",
+   "pose": [
+    67.04,
+    11.29
+   ],
+   "pose_look": [
+    67.75,
+    10.58
+   ],
+   "id": "sculpture_1"
+  },
+  {
+   "item": "control_console",
+   "room": "makine",
+   "box": [
+    58.98,
+    14.76,
+    59.6,
+    17.36
+   ],
+   "stand": [
+    60.3,
+    16.06
+   ],
+   "look": [
+    59.3,
+    16.06
+   ],
+   "name": "kontrol konsolu",
+   "pose": [
+    60.3,
+    16.06
+   ],
+   "pose_look": [
+    59.3,
+    16.06
+   ],
+   "id": "control_console_1"
+  },
+  {
+   "item": "power_panel",
+   "room": "makine",
+   "box": [
+    61.5,
+    12.28,
+    62.7,
+    12.72
+   ],
+   "stand": [
+    62.1,
+    13.55
+   ],
+   "look": [
+    62.1,
+    12.5
+   ],
+   "name": "güç dağıtım panosu",
+   "pose": [
+    62.1,
+    13.55
+   ],
+   "pose_look": [
+    62.1,
+    12.5
+   ],
+   "id": "power_panel_1"
+  },
+  {
+   "item": "water_recycler",
+   "room": "makine",
+   "box": [
+    63.16,
+    12.28,
+    67.36,
+    13.48
+   ],
+   "stand": [
+    65.26,
+    14.3
+   ],
+   "look": [
+    65.26,
+    12.9
+   ],
+   "name": "su geri dönüşüm tankları",
+   "pose": [
+    65.26,
+    14.3
+   ],
+   "pose_look": [
+    65.26,
+    12.9
+   ],
+   "id": "water_recycler_1"
+  },
+  {
+   "item": "oxygen_scrubber",
+   "room": "makine",
+   "box": [
+    63.2,
+    14.95,
+    64.6,
+    17.55
+   ],
+   "stand": [
+    65.35,
+    16.25
+   ],
+   "look": [
+    64.4,
+    16.25
+   ],
+   "name": "oksijen arıtıcı",
+   "pose": [
+    65.35,
+    16.25
+   ],
+   "pose_look": [
+    64.4,
+    16.25
+   ],
+   "id": "oxygen_scrubber_1"
+  },
+  {
+   "item": "battery_bank",
+   "room": "makine",
+   "box": [
+    62.26,
+    18.76,
+    67.06,
+    19.46
+   ],
+   "stand": [
+    64.66,
+    20.3
+   ],
+   "look": [
+    64.66,
+    19.2
+   ],
+   "name": "akü bankası",
+   "pose": [
+    64.66,
+    20.3
+   ],
+   "pose_look": [
+    64.66,
+    19.2
+   ],
+   "id": "battery_bank_1"
   }
  ],
  "obstacles": [
@@ -11500,123 +11685,6 @@
   {
    "name": "keman inciri",
    "box": [
-    59.16,
-    12.46,
-    59.94,
-    13.24
-   ]
-  },
-  {
-   "name": "keman inciri",
-   "box": [
-    59.16,
-    20.08,
-    59.94,
-    20.86
-   ]
-  },
-  {
-   "name": "keman inciri",
-   "box": [
-    67.32,
-    12.46,
-    68.1,
-    13.24
-   ]
-  },
-  {
-   "name": "keman inciri",
-   "box": [
-    67.32,
-    20.08,
-    68.1,
-    20.86
-   ]
-  },
-  {
-   "name": "bar koltugu",
-   "box": [
-    62.53,
-    16.8,
-    63.33,
-    17.6
-   ]
-  },
-  {
-   "name": "lounge sehpasi",
-   "box": [
-    63.33,
-    16.9,
-    63.93,
-    17.5
-   ]
-  },
-  {
-   "name": "karsi koltuk",
-   "box": [
-    63.93,
-    16.8,
-    64.73,
-    17.6
-   ]
-  },
-  {
-   "name": "lamba",
-   "box": [
-    62.18,
-    16.35,
-    62.48,
-    16.65
-   ]
-  },
-  {
-   "name": "lamba",
-   "box": [
-    64.78,
-    16.35,
-    65.08,
-    16.65
-   ]
-  },
-  {
-   "name": "cicek kasasi",
-   "box": [
-    59.16,
-    16,
-    59.59,
-    18.4
-   ]
-  },
-  {
-   "name": "cicek kasasi",
-   "box": [
-    67.67,
-    16,
-    68.1,
-    18.4
-   ]
-  },
-  {
-   "name": "zeytin agaci",
-   "box": [
-    61.63,
-    19.91,
-    62.23,
-    20.51
-   ]
-  },
-  {
-   "name": "zeytin agaci",
-   "box": [
-    65.03,
-    19.91,
-    65.63,
-    20.51
-   ]
-  },
-  {
-   "name": "keman inciri",
-   "box": [
     58.86,
     34.78,
     59.64,
@@ -12026,24 +12094,6 @@
     1.45,
     66.58,
     2.15
-   ]
-  },
-  {
-   "name": "cicek saksisi",
-   "box": [
-    61.33,
-    13.56,
-    62.03,
-    14.26
-   ]
-  },
-  {
-   "name": "cicek saksisi",
-   "box": [
-    65.23,
-    13.56,
-    65.93,
-    14.26
    ]
   },
   {
@@ -13098,6 +13148,141 @@
     41.87,
     61.59
    ]
+  },
+  {
+   "name": "teknik duvar",
+   "box": [
+    58.92,
+    12.18,
+    59.66,
+    12.28
+   ]
+  },
+  {
+   "name": "teknik duvar",
+   "box": [
+    61.26,
+    12.18,
+    68.3,
+    12.28
+   ]
+  },
+  {
+   "name": "teknik duvar",
+   "box": [
+    58.88,
+    12.32,
+    58.98,
+    21.08
+   ]
+  },
+  {
+   "name": "devirdaim pompasi",
+   "box": [
+    67.6,
+    12.3,
+    68.3,
+    13.5
+   ]
+  },
+  {
+   "name": "boru manifoldu",
+   "box": [
+    67.98,
+    13.9,
+    68.38,
+    16.9
+   ]
+  },
+  {
+   "name": "gunes besleme kutusu",
+   "box": [
+    67.9,
+    17.4,
+    68.38,
+    18.6
+   ]
+  },
+  {
+   "name": "yangin dolabi",
+   "box": [
+    58.98,
+    12.5,
+    59.3,
+    13.1
+   ]
+  },
+  {
+   "name": "konsol taburesi",
+   "box": [
+    60.46,
+    16.95,
+    60.86,
+    17.35
+   ]
+  },
+  {
+   "name": "yedek filtre rafi",
+   "box": [
+    58.98,
+    17.6,
+    59.4,
+    18.35
+   ]
+  },
+  {
+   "name": "bakim tezgahi",
+   "box": [
+    58.98,
+    18.5,
+    59.68,
+    20.6
+   ]
+  },
+  {
+   "name": "tezgah taburesi",
+   "box": [
+    59.95,
+    19.35,
+    60.35,
+    19.75
+   ]
+  },
+  {
+   "name": "duvar banki",
+   "box": [
+    60.4,
+    20.66,
+    61.9,
+    21.1
+   ]
+  },
+  {
+   "name": "alet arabasi",
+   "box": [
+    65.95,
+    17.85,
+    66.55,
+    18.4
+   ]
+  },
+  {
+   "name": "oksijen tampon tanki",
+   "box": [
+    66.7,
+    15.4,
+    67.5,
+    16.2
+   ]
+  },
+  {
+   "name": "vana istasyonu",
+   "box": [
+    60.9,
+    14.6,
+    61.5,
+    15.4
+   ]
   }
  ],
  "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları.",
@@ -13274,6 +13459,11 @@
    "side": "bottom",
    "a": 46.48,
    "b": 56.48
+  },
+  {
+   "side": "right",
+   "a": 19.06,
+   "b": 20.86
   }
  ]
 }

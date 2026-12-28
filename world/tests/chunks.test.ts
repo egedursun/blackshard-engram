@@ -81,7 +81,7 @@ describe("the screen's code is split so no chunk is too big", () => {
   });
 
   it("loads the meal, drink and snack models with the moves, outside the startup JavaScript, and primes them once the moves are in", () => {
-    const lazyPacks = ["meals", "beverages", "snacks", "bar", "books", "chores", "command", "corridor", "darts-pool", "gamepad", "library", "meeting", "music", "private", "review", "robots", "tennis", "workshop", "archery"];
+    const lazyPacks = ["meals", "beverages", "snacks", "bar", "books", "chores", "command", "corridor", "darts-pool", "gamepad", "library", "meeting", "music", "private", "review", "robots", "tennis", "workshop", "archery", "makine"];
     for (const f of lazyPacks) {
       expect(LAZY.some((r) => r.test(`/w/src/fx/props/${f}.ts`)), f).toBe(true);
       expect(readFileSync(join(ROOT, `src/fx/props/${f}.ts`), "utf8"), f).toMatch(/\naddProps\(PROPS\);\n$/);

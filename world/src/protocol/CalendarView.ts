@@ -2,5 +2,6 @@
 import type { DayPart } from "./DayPart";
 import type { Season } from "./Season";
 import type { SeasonMix } from "./SeasonMix";
+import type { StationView } from "./StationView";
 
-export type CalendarView = { date: string, time: string, weekday: number, zone: string, offset_minutes: number, season: Season, part: DayPart, mix: SeasonMix, daylight: number, dusk: number, day_fraction: number, };
+export type CalendarView = { date: string, time: string, weekday: number, zone: string, offset_minutes: number, season: Season, part: DayPart, mix: SeasonMix, daylight: number, dusk: number, day_fraction: number, station: StationView, };

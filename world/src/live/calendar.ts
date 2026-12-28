@@ -12,6 +12,7 @@ export const RESTING: CalendarView = {
   daylight: 1,
   dusk: 0,
   day_fraction: 0.5,
+  station: { water: 88, oxygen: 20.9, battery: 86, solar_kw: 13.6, draw_kw: 4.7, state: "charging" },
 };
 
 export function calendarIn(env: ServerEnvelope): CalendarView | null {

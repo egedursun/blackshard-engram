@@ -1244,3 +1244,61 @@ async fn chores_handed_over_the_mcp_tool_alone_walk_the_engram_to_the_robot_stat
     }
     sc.fake.job_end(&job, "done", "").await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn maintenance_reaches_the_robots_only_through_the_live_hand_off_at_the_station_and_is_logged_as_robot_rows() {
+    let mut sc = scene(crate::rules::Rules {
+        life_pace_permille: 10,
+        life_tick_ms: 20,
+        body_sweep_every_ms: 50,
+        ..paced(10)
+    })
+    .await;
+    let from = sc.s.seen.len();
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let said = [crate::text::Lang::Tr, crate::text::Lang::En].map(|l| crate::text::say(Code::LiveMaintenance, l));
+    for chore in crate::rules::chores::ROBOT_ONLY {
+        let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": chore }] }), &job).await;
+        assert!(failed, "{chore} asked without robot: true is refused: {answer}");
+        assert!(
+            said.iter().any(|s| answer.to_string().contains(s.as_str())),
+            "{chore}: the refusal says the robots do it: {answer}"
+        );
+    }
+    assert!(
+        !sc.s
+            .seen
+            .iter()
+            .skip(from)
+            .any(|v| v["event"]["type"] == "animation_start" && crate::rules::chores::ROBOT_ONLY.iter().any(|c| v["event"]["animation"] == *c)),
+        "nobody services the plant on a refused call"
+    );
+    let three = json!({ "activities": crate::rules::chores::ROBOT_ONLY.map(|c| json!({ "type": c, "robot": true })) });
+    let (failed, answer) = sc.fake.world_tool("live", three, &job).await;
+    assert!(!failed, "{answer}");
+    let ordered = later(&mut sc.s, from, "the order at the station", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == crate::robots::AGENT_RUN
+    })
+    .await;
+    assert_eq!(ordered["event"]["item"], "robot_station_1");
+    let given = ordered["event"]["start"].as_i64().unwrap();
+    for (chore, item) in crate::rules::chores::CHORE_ITEMS.iter().filter(|(c, _)| crate::rules::chores::robot_only(c)) {
+        let started = later(&mut sc.s, from, chore, |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == *chore
+                && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
+        })
+        .await;
+        assert_eq!(started["event"]["item"], format!("{item}_1"), "{chore} is done at its machine");
+        assert!(started["event"]["start"].as_i64().unwrap() >= given, "{chore} starts after the order");
+    }
+    eventually("three robot rows in the activity log", || {
+        let rows = sc.w.activity(sc.world);
+        crate::rules::chores::ROBOT_ONLY
+            .iter()
+            .all(|c| rows.iter().any(|a| a.name == *c && a.actor.starts_with("robot")))
+    })
+    .await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}

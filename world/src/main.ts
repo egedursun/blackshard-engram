@@ -22,6 +22,8 @@ import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
+import type { StationView } from "./protocol/StationView";
+import type { StationLayer } from "./items/makine/live";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
@@ -341,6 +343,35 @@ if (house.rooms.hobi)
       layer.set(hobbyView);
       loop.wake();
     });
+let stationView: StationView | null = (calendarParam(window.location.search) ?? RESTING).station ?? null;
+let stationChores: ChoreView[] = choresFixed ?? [];
+let station: StationLayer | null = null;
+bus.on((batch) => {
+  if (!live) return;
+  for (const env of batch) {
+    const c = calendarIn(env);
+    if (c) stationView = c.station;
+    const ch = choresFixed ? null : choresIn(env);
+    if (ch) stationChores = ch;
+    if ((c || ch) && station) {
+      station.set(stationView);
+      station.setChores(stationChores);
+      loop.wake();
+    }
+  }
+});
+if (house.rooms.makine)
+  void lateItems
+    .then(() => import("./items/makine/live"))
+    .then(({ stationLayer }) => {
+      const layer = stationLayer(() => bus.clock.now(), opts.reducedMotion);
+      stage.scene.add(layer.group);
+      layer.set(stationView);
+      layer.setChores(stationChores);
+      station = layer;
+      if (opts.frozenAt === null) loop.wake();
+      else render();
+    });
 let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
 bus.on((batch) => {
   for (const env of batch) {
@@ -556,6 +587,7 @@ function render(): void {
     const animTime = opts.reducedMotion ? 0 : time;
     building.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(animTime);
+    station?.update(animTime);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) stage.frameWidth(focused.target, focused.width);
     else {
@@ -581,7 +613,7 @@ function render(): void {
     cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
@@ -615,6 +647,7 @@ function render(): void {
     const lead = frames.get(demo.cast[0].name);
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(opts.reducedMotion ? 0 : time);
+    station?.update(opts.reducedMotion ? 0 : time);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
@@ -640,6 +673,7 @@ function render(): void {
   const animTime = opts.reducedMotion ? 0 : time;
   building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
   items.update(animTime);
+  station?.update(animTime);
   updateGhosts(state.x, state.y, time);
 
   if (focused) stage.frameWidth(focused.target, focused.width);

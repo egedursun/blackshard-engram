@@ -53,8 +53,8 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>A house of 21 rooms</h3>
-      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room, bowling alley, archery range and greenhouse; a spa that stays empty for now; an indoor garden court and four furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
+      <h3>A house of 22 rooms</h3>
+      <p>A single-storey, nearly square station of five rows with a corridor between every two rooms: library, review, command, workshop, laboratory, meeting room, robot bay, living room, bedroom, bathroom, gym, music room, terrace, bar, game room, cinema, hobby room, bowling alley, archery range, greenhouse and a life support room whose tanks, scrubber, power panel and batteries run by themselves; a spa that stays empty for now; an indoor garden court and three furnished lounge corners kept for the rooms to come. Every BlackShard tool has its item in a room.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 84 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, six kinds of gardening in the greenhouse, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 86 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, six kinds of gardening in the greenhouse, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>
@@ -131,6 +131,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 - **Seasons and the time of day.** One calendar for the local date, the season and the time of day. The light follows the hour, plants and the garden follow the season, and the planet outside shows its day or night side.
 - **Robots.** Helpers BlackShard starts leave the ten bays of the robot room, use the same items, and send their reports back in a green capsule.
 - **The chat, BlackShard's way.** Questions with choices, going back to an earlier message with its files, a background panel for commands, robots and tasks, dictation, photos of any size, live documents, and replies read aloud in the engram's cloned voice.
+- **The life support room.** Water recycling tanks, an oxygen scrubber, a power panel fed by the solar panels on deck and a battery bank run on their own, with live gauges that follow the day and night. The engram reads the gauges or walks the plant, knows the readings as facts, and hands the filter swap, the tank check and the panel check to the robots at the robot station.
 - **Obsidian Collective.** The engram's conversations with other engrams, with their offers, ratings and reports, and the people in a Collective room as silhouettes on the obsidian table.
 - **Cryo.** 30 seconds after the last screen closes, the engram goes into the cryo pod with its needs frozen; time while the computer sleeps doesn't count.
 - **Several people.** Everyone who signs in with their own BlackShard key gets their own world, and worlds never see each other.

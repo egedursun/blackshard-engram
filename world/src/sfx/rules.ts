@@ -110,6 +110,8 @@ export const ITEM_BEDS: Record<string, { sound: string; gain: number; reach: num
   aquarium: { sound: "aquarium-loop", gain: 0.22, reach: 6 },
   water_wall: { sound: "fountain-loop", gain: 0.3, reach: 7 },
   fridge: { sound: "fridge-hum", gain: 0.12, reach: 4 },
+  oxygen_scrubber: { sound: "scrubber-hum", gain: 0.2, reach: 6 },
+  water_recycler: { sound: "pump-loop", gain: 0.16, reach: 5 },
 };
 
 export const HOUSE_HUM = { sound: "house-hum", gain: 0.1 };
@@ -129,6 +131,7 @@ export const ROOM_TONES: Record<string, { sound: string; gain: number }> = {
   muzik: { sound: "tone-quiet", gain: 0.12 },
   oyun: { sound: "tone-quiet", gain: 0.14 },
   sera: { sound: "fountain-loop", gain: 0.08 },
+  makine: { sound: "tone-tech", gain: 0.12 },
 };
 
 export const ZONE = { fade: 1.5 };
@@ -233,6 +236,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   bench: [sitHard, rise],
   console: [beeps, every("button", [2, 4], 0.18, 1)],
   planter: [every("watering-can", [5, 8], 0.32, 1)],
+  gauges: [beats("button", 9, [3.65, 4.45], 0.2), beats("switch-click", 9, [7.9], 0.2), beats("console-beep-2", 9, [5.6], 0.14)],
   "nap.sofa": [once("cushion-sit", "enter", 2.6, 0.38), rise],
   "nap.armchair": [once("cushion-sit", "enter", 2.2, 0.38), rise],
   "nap.swivel_chair": [once("chair-sit", "enter", 2.2, 0.34), rise],
@@ -469,4 +473,5 @@ export const SILENT = [
   "showcase",
   "sculpture",
   "yoga",
+  "plant_walk",
 ];

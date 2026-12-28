@@ -23,6 +23,9 @@ export const WORKED: Record<string, { tr: string; en: string }> = {
   mop: { tr: "Yerlerin {part} sildi", en: "Mopped {part} the floor" },
   clean_bathroom: { tr: "Banyonun {part} temizledi", en: "Cleaned {part} the bathroom" },
   windows: { tr: "Camların {part} sildi", en: "Cleaned {part} the windows" },
+  scrubber_filter: { tr: "Filtre değişiminin {part} yaptı", en: "Did {part} the filter swap" },
+  tank_check: { tr: "Tank kontrolünün {part} yaptı", en: "Did {part} the tank check" },
+  power_check: { tr: "Pano kontrolünün {part} yaptı", en: "Did {part} the panel check" },
 };
 
 const LEFT: Record<Lang, { one: string; many: string; join: string }> = {
@@ -77,6 +80,9 @@ export const HANDED: Record<string, Record<Lang, Handed>> = {
   mop: { tr: { hand: "Yer silmeyi robota verdi", done: "yerleri sildi", now: "yerleri siliyor" }, en: { hand: "Handed the mopping to a robot", done: "mopped the floor", now: "is mopping the floor" } },
   clean_bathroom: { tr: { hand: "Banyoyu robota verdi", done: "banyoyu temizledi", now: "banyoyu temizliyor" }, en: { hand: "Handed the bathroom to a robot", done: "cleaned it", now: "is cleaning it" } },
   windows: { tr: { hand: "Camları robota verdi", done: "camları sildi", now: "camları siliyor" }, en: { hand: "Handed the windows to a robot", done: "cleaned them", now: "is cleaning them" } },
+  scrubber_filter: { tr: { hand: "Arıtıcı filtresini robota verdi", done: "filtreyi değiştirdi", now: "filtreyi değiştiriyor" }, en: { hand: "Handed the scrubber filter to a robot", done: "swapped it", now: "is swapping it" } },
+  tank_check: { tr: { hand: "Tank kontrolünü robota verdi", done: "tankları kontrol etti", now: "tankları kontrol ediyor" }, en: { hand: "Handed the tank check to a robot", done: "checked the tanks", now: "is checking the tanks" } },
+  power_check: { tr: { hand: "Pano kontrolünü robota verdi", done: "panoyu kontrol etti", now: "panoyu kontrol ediyor" }, en: { hand: "Handed the panel check to a robot", done: "checked the panel", now: "is checking the panel" } },
 };
 
 const HANDED_END: Record<Lang, { cancelled: string; stopped: string; join: string }> = {

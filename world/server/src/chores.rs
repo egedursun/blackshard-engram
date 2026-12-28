@@ -287,10 +287,10 @@ pub fn due(states: &States, now: i64) -> Vec<Due> {
 }
 
 pub fn load(conn: &Connection, world: i64) -> Sql<States> {
-    let created: i64 = conn
+    let found: Option<i64> = conn
         .query_row("SELECT created_at FROM worlds WHERE id = ?1", [world], |r| r.get(0))
-        .optional()?
-        .unwrap_or(0);
+        .optional()?;
+    let created = found.unwrap_or(0);
     let mut states = fresh(created);
     let mut stmt = conn.prepare_cached("SELECT chore, tally, since, done_at, worked_ms, began_tally, late_since FROM chores WHERE world_id = ?1")?;
     let rows = stmt.query_map([world], |r| {
@@ -305,9 +305,11 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
         ))
     })?;
     let count = |n: i64| u32::try_from(n.max(0)).unwrap_or(u32::MAX);
+    let mut stored = [false; COUNT];
     for row in rows {
         let (id, tally, since, done_at, worked, began, late_since) = row?;
         if let Some(n) = index(&id) {
+            stored[n] = true;
             states[n] = State {
                 tally: count(tally),
                 since,
@@ -317,6 +319,18 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
                 late_since,
             };
         }
+    }
+    let started: Vec<usize> = (0..COUNT).filter(|&n| !stored[n] && rules::robot_only(CHORES[n].id)).collect();
+    if !started.is_empty() && found.is_some() {
+        let now = crate::db::now_ms();
+        for &n in &started {
+            let every = match CHORES[n].comes {
+                Comes::Every(ms) => i64::try_from(ms).unwrap_or(i64::MAX),
+                Comes::After { .. } => 0,
+            };
+            states[n].done_at = if now - created < every { created } else { now };
+        }
+        save(conn, world, &states, &started)?;
     }
     Ok(states)
 }
@@ -487,7 +501,10 @@ mod tests {
                 "dust",
                 "mop",
                 "clean_bathroom",
-                "windows"
+                "windows",
+                "scrubber_filter",
+                "tank_check",
+                "power_check"
             ]
         );
         let every = |id: &str| match rules::chore(id).unwrap().comes {
@@ -495,8 +512,17 @@ mod tests {
             Comes::After { .. } => panic!("{id}"),
         };
         assert_eq!(
-            [every("sweep"), every("dust"), every("mop"), every("clean_bathroom"), every("windows")],
-            [12, 12, 12, 24, 24]
+            [
+                every("sweep"),
+                every("dust"),
+                every("mop"),
+                every("clean_bathroom"),
+                every("windows"),
+                every("scrubber_filter"),
+                every("tank_check"),
+                every("power_check")
+            ],
+            [12, 12, 12, 24, 24, 48, 24, 24]
         );
         let staged = |id: &str| rules::chore(id).unwrap().stage_ms.map(|ms| ms as i64 / H);
         assert_eq!(
@@ -640,10 +666,35 @@ mod tests {
             [None, Some(1), Some(2), Some(3)]
         );
         let ids: Vec<&str> = due(&fresh(0), 7 * D).iter().map(|d| d.chore.id).collect();
-        assert_eq!(ids, ["dust", "mop", "sweep", "clean_bathroom", "windows"], "the longest waiting comes first");
+        assert_eq!(
+            ids,
+            [
+                "dust",
+                "mop",
+                "sweep",
+                "clean_bathroom",
+                "power_check",
+                "tank_check",
+                "windows",
+                "scrubber_filter"
+            ],
+            "the longest waiting comes first"
+        );
         let v = view(&fresh(0));
         let order: Vec<&str> = v.chores.iter().map(|c| c.chore.as_str()).collect();
-        assert_eq!(order, ["dust", "mop", "sweep", "clean_bathroom", "windows"]);
+        assert_eq!(
+            order,
+            [
+                "dust",
+                "mop",
+                "sweep",
+                "clean_bathroom",
+                "power_check",
+                "tank_check",
+                "windows",
+                "scrubber_filter"
+            ]
+        );
         assert_eq!(v.chores[0].stages, [12 * H, 24 * H, 36 * H]);
     }
 
@@ -729,11 +780,39 @@ mod tests {
         .unwrap();
         let due_now: Vec<&str> = changed.chores.iter().filter(|c| c.since <= now).map(|c| c.chore.as_str()).collect();
         assert_eq!(due_now, ["dishes", "wipe_table"]);
-        assert_eq!(changed.chores.len(), 7, "the timed chores still count down beside them");
+        assert_eq!(changed.chores.len(), 10, "the timed chores still count down beside them");
         s = load(&conn, fresh_world).unwrap();
         assert_eq!(of(&s, "dishes").since, Some(now));
         assert!(due(&load(&conn, old).unwrap(), now).is_empty(), "one home's chores stay in that home");
         assert_eq!(apply(&conn, fresh_world, &[], now).unwrap(), None);
+    }
+
+    #[test]
+    fn a_home_starts_the_maintenance_countdowns_the_first_time_it_loads_its_chores_and_keeps_them() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+        let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+        let old = crate::store::add_world(&conn, c, None).unwrap();
+        conn.execute("UPDATE worlds SET created_at = 1 WHERE id = ?1", [old]).unwrap();
+        let first = crate::db::now_ms();
+        let s = load(&conn, old).unwrap();
+        for id in rules::ROBOT_ONLY {
+            assert!(
+                (of(&s, id).done_at - first).abs() < 60_000,
+                "{id} counts down from the first load, not from the world's birth"
+            );
+        }
+        let plant: Vec<&str> = due(&s, first).iter().map(|d| d.chore.id).filter(|id| rules::robot_only(id)).collect();
+        assert!(plant.is_empty(), "no maintenance is due the moment the room arrives: {plant:?}");
+        assert_eq!(
+            of(&load(&conn, old).unwrap(), "tank_check").done_at,
+            of(&s, "tank_check").done_at,
+            "the start is kept"
+        );
+        let born = of(&s, "tank_check").done_at;
+        let at = |id: &str, ms: i64| due(&s, born + ms).iter().any(|d| d.chore.id == id);
+        assert!(!at("tank_check", D - 1) && at("tank_check", D) && at("power_check", D));
+        assert!(!at("scrubber_filter", 2 * D - 1) && at("scrubber_filter", 2 * D));
     }
 
     #[test]

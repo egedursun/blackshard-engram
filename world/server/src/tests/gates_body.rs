@@ -762,14 +762,17 @@ fn corridor_pastimes_take_every_copy_the_layout_file_has() {
     let mut many = 0;
     for kind in &kinds {
         let in_file: Vec<&str> = corridor.iter().filter(|i| i["item"] == *kind).map(|i| i["id"].as_str().unwrap()).collect();
-        let used: Vec<&str> = life::copies(kind).iter().map(|i| i.id.as_str()).collect();
+        let used: Vec<&str> = life::copies(kind).iter().filter(|i| i.room == "koridor").map(|i| i.id.as_str()).collect();
         assert_eq!(used, in_file, "{kind}");
         if in_file.len() > 1 {
             many += 1;
         }
     }
     assert!(many >= 4, "several corridor pastimes have more than one copy");
-    assert_eq!(life::copies("bench").len(), corridor.iter().filter(|i| i["item"] == "bench").count());
+    assert_eq!(
+        life::copies("bench").iter().filter(|i| i.room == "koridor").count(),
+        corridor.iter().filter(|i| i["item"] == "bench").count()
+    );
 }
 
 #[test]

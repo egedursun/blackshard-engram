@@ -6,6 +6,7 @@ import {
   ArrowDown,
   Atom,
   AudioWaveform,
+  BatteryCharging,
   BedDouble,
   Bot,
   BowArrow,
@@ -18,6 +19,7 @@ import {
   Coffee,
   CookingPot,
   Cpu,
+  Cylinder,
   Crown,
   Database,
   Disc3,
@@ -28,6 +30,7 @@ import {
   Flame,
   Footprints,
   Gamepad2,
+  Gauge,
   Gem,
   Goal,
   Guitar,
@@ -126,6 +129,7 @@ export const ROOM_ICON: Record<string, LucideIcon> = {
   okculuk: BowArrow,
   sera: Sprout,
   spa: Droplets,
+  makine: Gauge,
   koridor: Waypoints,
 };
 
@@ -231,6 +235,11 @@ export const ITEM_ICON: Record<string, Glyph> = {
   yoga_mat: PersonStanding,
   meditation_cushion: Sparkles,
   juggling_spot: CircleDot,
+  control_console: Gauge,
+  power_panel: Zap,
+  water_recycler: Cylinder,
+  oxygen_scrubber: Wind,
+  battery_bank: BatteryCharging,
 };
 
 const TOOLS_SHOWN = 4;

@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 83] = [
+pub const LEISURE: [(&str, &str); 85] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -121,6 +121,8 @@ pub const LEISURE: [(&str, &str); 83] = [
     ("repot", "plant_bed"),
     ("harvest", "plant_bed"),
     ("pick_flowers", "plant_bed"),
+    ("gauges", "control_console"),
+    ("plant_walk", "water_recycler"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -153,7 +155,7 @@ pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)
 }
 
-pub const STOPS: [(&str, &[(&str, bool)]); 10] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 11] = [
     (
         crate::rules::music::RECORD_MOVE,
         &[
@@ -181,6 +183,16 @@ pub const STOPS: [(&str, &[(&str, bool)]); 10] = [
     ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
     ("turkish_coffee", &[("sand_stove", false), ("sand_stove", true), ("sand_stove", false)]),
     ("ice_cream", &[("ice_cream_counter", false), ("ice_cream_counter", true)]),
+    (
+        "plant_walk",
+        &[
+            ("water_recycler", false),
+            ("oxygen_scrubber", false),
+            ("battery_bank", false),
+            ("power_panel", false),
+            ("water_recycler", false),
+        ],
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

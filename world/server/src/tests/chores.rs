@@ -85,7 +85,16 @@ async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_
     );
     assert_eq!(
         upcoming(&first, &first["event"]["chores"]["chores"]),
-        ["dust", "mop", "sweep", "clean_bathroom", "windows"],
+        [
+            "dust",
+            "mop",
+            "sweep",
+            "clean_bathroom",
+            "power_check",
+            "tank_check",
+            "windows",
+            "scrubber_filter"
+        ],
         "only the timed chores count down"
     );
     did(&mut sc, "eat").await;

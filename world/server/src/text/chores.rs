@@ -11,7 +11,7 @@ const fn chore(id: &'static str, name: (&'static str, &'static str), seen: [(&'s
     ChoreText { id, name, seen }
 }
 
-pub const CHORE_TEXTS: [ChoreText; 12] = [
+pub const CHORE_TEXTS: [ChoreText; 15] = [
     chore(
         "dishes",
         ("bulaşık", "the dishes"),
@@ -129,9 +129,39 @@ pub const CHORE_TEXTS: [ChoreText; 12] = [
             ("camların ardı buğudan seçilmiyor", "the view through the windows is lost in the mist"),
         ],
     ),
+    chore(
+        "scrubber_filter",
+        ("arıtıcı filtresi", "the scrubber filter"),
+        [
+            ("oksijen arıtıcının filtre lambası sarı yanıyor", "the oxygen scrubber's filter lamp is amber"),
+            (
+                "oksijen arıtıcının filtre lambası turuncu yanıyor",
+                "the oxygen scrubber's filter lamp is orange",
+            ),
+            ("oksijen arıtıcının filtre lambası kırmızı yanıyor", "the oxygen scrubber's filter lamp is red"),
+        ],
+    ),
+    chore(
+        "tank_check",
+        ("tank kontrolü", "the tank check"),
+        [
+            ("su tanklarının kontrol lambası sarı yanıyor", "the water tanks' check lamp is amber"),
+            ("su tanklarının kontrol lambası turuncu yanıyor", "the water tanks' check lamp is orange"),
+            ("su tanklarının kontrol lambası kırmızı yanıyor", "the water tanks' check lamp is red"),
+        ],
+    ),
+    chore(
+        "power_check",
+        ("pano kontrolü", "the panel check"),
+        [
+            ("güç panosunun kontrol lambası sarı yanıyor", "the power panel's check lamp is amber"),
+            ("güç panosunun kontrol lambası turuncu yanıyor", "the power panel's check lamp is orange"),
+            ("güç panosunun kontrol lambası kırmızı yanıyor", "the power panel's check lamp is red"),
+        ],
+    ),
 ];
 
-pub const CHORE_PHRASES: [Phrase; 12] = [
+pub const CHORE_PHRASES: [Phrase; 15] = [
     Phrase {
         kind: "dishes",
         past: ("bulaşıkları yıkadım", "washed the dishes"),
@@ -195,9 +225,24 @@ pub const CHORE_PHRASES: [Phrase; 12] = [
         past: ("camları sildim", "cleaned the windows"),
         noun: ("cam silme", "cleaning the windows"),
     },
+    Phrase {
+        kind: "scrubber_filter",
+        past: ("oksijen arıtıcının filtresini değiştirdim", "swapped the oxygen scrubber's filter"),
+        noun: ("filtre değişimi", "the filter swap"),
+    },
+    Phrase {
+        kind: "tank_check",
+        past: ("su tanklarını kontrol ettim", "checked the water tanks"),
+        noun: ("tank kontrolü", "the tank check"),
+    },
+    Phrase {
+        kind: "power_check",
+        past: ("güç dağıtım panosunu kontrol ettim", "checked the power distribution panel"),
+        noun: ("pano kontrolü", "the panel check"),
+    },
 ];
 
-pub const CHORE_PARTS: [(&str, (&str, &str)); 12] = [
+pub const CHORE_PARTS: [(&str, (&str, &str)); 15] = [
     ("dishes", ("bulaşığın {part} yıkadım", "washed {part} the dishes")),
     ("wipe_table", ("yemek masasının {part} sildim", "wiped {part} the dining table")),
     ("make_bed", ("yatağın {part} topladım", "made {part} the bed")),
@@ -210,6 +255,9 @@ pub const CHORE_PARTS: [(&str, (&str, &str)); 12] = [
     ("mop", ("yerlerin {part} sildim", "mopped {part} the floor")),
     ("clean_bathroom", ("banyonun {part} temizledim", "cleaned {part} the bathroom")),
     ("windows", ("camların {part} sildim", "cleaned {part} the windows")),
+    ("scrubber_filter", ("filtre değişiminin {part} yaptım", "did {part} the filter swap")),
+    ("tank_check", ("tank kontrolünün {part} yaptım", "did {part} the tank check")),
+    ("power_check", ("pano kontrolünün {part} yaptım", "did {part} the panel check")),
 ];
 
 pub fn chore_part(id: &str) -> Option<(&'static str, &'static str)> {

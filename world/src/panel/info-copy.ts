@@ -124,7 +124,7 @@ const TR_FAQ: FaqItem[] = [
   { category: "house", q: "Engram neden hemen cevap vermek yerine yürüyor?", a: "Araç, karakter eşyaya varınca çalışır; bu yüzden yürüyüş cevaba eklenir: çoğu zaman birkaç saniye, evin bir ucundan öbürüne en fazla yaklaşık 30 saniye. Yürüme hızı varsayılan 2 m/sn'dir (0,5-4,8). Işınlanmada her eşya değişimi 1 saniye sürer; hiçbir ekran görünmüyorsa hiçbir şey beklemez.", tags: "yürüme neden yavaş bekleme ışınlanma hız" },
   { category: "house", q: "Robotlar nedir?", a: "Robotlar, BlackShard'ın agent_run ile başlattığı yardımcılardır. Robot odasındaki on yuvadan çıkarlar, fazlası alttaki depodan asansörle gelir. Engramla aynı eşyaları ve sırayı kullanırlar, ihtiyaçları yoktur. Bitince raporları yeşil kapsülle engrama uçar; her rapor en fazla bir kez iletilir ve panelde “Robotlar raporladı” yazar.", tags: "robot yardımcı agent_run yuva kapsül rapor asansör" },
   { category: "house", q: "Bir ihtiyaç azalınca ne olur?", a: "Her ihtiyaç kendi süresinde 100'den 0'a iner; örneğin açlık 2, susuzluk 1 saatte. Engram sayıyı değil “Karnım acıktı” gibi bir cümleyi görür; sayılar yalnızca Ayarlar'da görünür. Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, önce en düşüğü. Süreleri ve bu sınırı Ayarlar'dan değiştirebilirsin; 0 sınırı kapatır.", tags: "ihtiyaç açlık uyku azalır zorunlu sınır yemek" },
-  { category: "house", q: "Ev işleri nasıl çalışır?", a: "Bulaşık ve masa silme her yemekten, yatak toplama her uykudan, çamaşır her duştan sonra gelir; katlama her yıkamadan, ütü her katlamadan sonra gelir, çöp de her iki atıştırma ya da yemekte bir torba dolar. Süpürme, toz alma ve yer silme günde iki kez, banyo ve cam silme günde bir kez sıraya girer. İşler birikir. Yarıda kalan bir işte yapılan kısım saklanır: bir sonraki seferde yalnızca kalanı yapılır, iş bitene kadar da evdeki dağınıklık durur. İhtiyaç çubuğundaki sayaç bekleyen işleri sayar; üstüne gelince hangi işin ne zamandan beri beklediğini ve sırası yaklaşanları görürsün. Engram neyin beklediğini bilir, ne zaman yapacağına kendisi karar verir. Ev işleri hiçbir ihtiyacı karşılamaz.", tags: "ev işleri iş bulaşık masa yatak çamaşır katlama ütü çöp süpürme toz yer silme banyo cam sayaç" },
+  { category: "house", q: "Ev işleri nasıl çalışır?", a: "Bulaşık ve masa silme her yemekten, yatak toplama her uykudan, çamaşır her duştan sonra gelir; katlama her yıkamadan, ütü her katlamadan sonra gelir, çöp de her iki atıştırma ya da yemekte bir torba dolar. Süpürme, toz alma ve yer silme günde iki kez, banyo ve cam silme günde bir kez sıraya girer. Yaşam destek odasında arıtıcı filtresi iki günde bir, tank ve pano kontrolü günde bir sıraya girer; bunları yalnızca robotlar yapar, engram işi robot istasyonunda verir, bekleyen iş makinesinde bir lamba olarak görünür. İşler birikir. Yarıda kalan bir işte yapılan kısım saklanır: bir sonraki seferde yalnızca kalanı yapılır, iş bitene kadar da evdeki dağınıklık durur. İhtiyaç çubuğundaki sayaç bekleyen işleri sayar; üstüne gelince hangi işin ne zamandan beri beklediğini ve sırası yaklaşanları görürsün. Engram neyin beklediğini bilir, ne zaman yapacağına kendisi karar verir. Ev işleri hiçbir ihtiyacı karşılamaz.", tags: "ev işleri iş bulaşık masa yatak çamaşır katlama ütü çöp süpürme toz yer silme banyo cam sayaç" },
   { category: "house", q: "Yapılmayan işler evde görünür mü?", a: "Evet, üç kademede ağırlaşarak: evyenin yanında bulaşık birikir, yemek masasında kırıntı ve halka izleri çoğalır, yatak dağınık kalır, çöp kutusu taşar, kirli çamaşır sepetten taşar, ütü masasında çamaşır bekler, yerlerde ve raflarda kir ve toz toplanır, ayak izleri ve lekeler artar, camlar buğulanır, banyoda leke çıkar. İş yapılınca hepsi bir seferde temizlenir; engram ne gördüğünü bilir.", tags: "yapılmayan iş görünüm kademe bulaşık masa yatak çöp çamaşır ütü toz kir iz cam buğu leke banyo" },
   { category: "house", q: "Engram bir ev işini robota verebilir mi?", a: "Evet. Engram bir işi boştaki bir robota verebilir; robot işin başına yürür, işi yapar ve iş bekleyenlerden düşer. Boşta robot yoksa istek reddedilir. Robotlar ev işini kendiliğinden yapmaz.", tags: "robot ev işi iş ver boşta yardımcı" },
   { category: "house", q: "Sessiz saatler nedir?", a: "Engramın sana kendiliğinden yazmadığı, senin yerel saatine göre belirlenen saatlerdir; varsayılan 22.00-09.00. Bu sırada yine uyanır ve araç kullanabilir, ama yazdıkları sana gösterilmez. Başlangıç ve bitiş aynıysa sessiz saat yoktur.", tags: "sessiz saat gece rahatsız etme uyanma" },
@@ -161,10 +161,10 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "21", label: "oda, kütüphaneden spa merkezine" },
+      rooms: { value: "22", label: "oda, kütüphaneden spa merkezine" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "84", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "86", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -285,7 +285,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 84 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 86 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -326,6 +326,7 @@ const tr: InfoCopy = {
       okculuk: "Güney sırasında, bowling salonunun doğusunda; atış çizgisinden 9 metrede hedefleri olan üç şeritli okçuluk alanı, yay rafı, yer okluğu, fileli arka perde ve izleyici galerisi. Seninle okçuluk oynarken engram buraya gelir; okunu paneldeki atışla aynı anda bırakır, senin okların da oyunun puanladığı yerde aynı hedefte belirir",
       sera: "Güney sırasında, üçgen çatılı cam sera; on iki bitki, sulama, budama, ekim, saksı değiştirme, hasat ve çiçek toplama, bir bank ve bistro köşesi. Toplanan çiçekler salondaki vazoya, ürün mutfak adasındaki sepete gider",
       spa: "Güney sırasında, seranın doğusunda; duvarları ve kapısı hazır, içi sonra döşenecek",
+      makine: "İkinci sıranın doğu ucunda, müzik odasının doğusunda; su geri dönüşüm tankları, oksijen arıtıcı, güvertedeki güneş panellerinden gelen gücü dağıtan pano ve akü bankası kendiliğinden çalışır, ışıkları ve göstergeleri canlıdır. Engram kontrol konsolunda göstergelere bakar ya da makinelerin arasında dolaşır; bakımı yalnızca engram isteyince robotlar yapar",
       koridor: "Her iki odanın arasında bir koridor; satranç, galeri, iç bahçe, seyir koltuğu ve doğu ucundaki dinlenme köşeleri gibi mola yerleri",
     },
     plan: {
@@ -472,7 +473,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "house", q: "Why does the engram walk instead of answering at once?", a: "A tool runs when the character reaches its item, so the walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. Walking speed is 2 m/s by default (0.5 to 4.8). With teleporting, each change of item takes 1 second, and when no screen is visible nothing waits at all.", tags: "walk why slow waiting teleport speed" },
   { category: "house", q: "What are the robots?", a: "Robots are the helpers BlackShard starts with agent_run. They leave the ten bays in the robot room, and more come up from the store below on the lift. They use the same items and queues as the engram and have no needs. When one finishes, its report flies to the engram in a green capsule; each report is delivered at most once, and the panel says “The robots reported”.", tags: "robot helper agent_run bay capsule report lift" },
   { category: "house", q: "What happens when a need runs low?", a: "Each need runs from 100 to 0 over its own time, such as hunger in 2 hours and thirst in 1. The engram sees a sentence like “I'm getting hungry”, never a number; numbers show only in Settings. When a need drops below 10, the world starts the activity itself, the lowest first. You can change the times and this threshold in Settings; 0 turns it off.", tags: "need hunger sleep runs down urgent threshold eat" },
-  { category: "house", q: "How do chores work?", a: "Dishes and wiping the table come after every meal, making the bed after every sleep and the laundry after every shower; folding follows each wash and ironing follows each fold, and the bin fills a bag every two snacks or meals. Sweeping, dusting and mopping come round twice a day, and the bathroom and the windows once a day. Chores pile up. A chore cut short keeps the part already done: the next time only the rest is done, and the mess stays in the house until the chore is finished. The counter in the needs bar counts the chores waiting; hover it to see which ones and since when, and the timed ones coming up. The engram knows what is waiting and decides when to do it. Chores meet no need.", tags: "chores chore dishes table bed laundry folding ironing trash sweeping dusting mopping bathroom windows counter" },
+  { category: "house", q: "How do chores work?", a: "Dishes and wiping the table come after every meal, making the bed after every sleep and the laundry after every shower; folding follows each wash and ironing follows each fold, and the bin fills a bag every two snacks or meals. Sweeping, dusting and mopping come round twice a day, and the bathroom and the windows once a day. In the life support room the scrubber filter comes round every two days and the tank and panel checks once a day; only the robots do these, the engram hands them over at the robot station, and one that waits shows as a lamp on its machine. Chores pile up. A chore cut short keeps the part already done: the next time only the rest is done, and the mess stays in the house until the chore is finished. The counter in the needs bar counts the chores waiting; hover it to see which ones and since when, and the timed ones coming up. The engram knows what is waiting and decides when to do it. Chores meet no need.", tags: "chores chore dishes table bed laundry folding ironing trash sweeping dusting mopping bathroom windows counter" },
   { category: "house", q: "Do undone chores show in the house?", a: "Yes, getting heavier in three stages: dishes pile up by the sink, crumbs and rings spread on the dining table, the bed stays unmade, the bin overflows, dirty laundry spills from the basket, laundry waits on the ironing board, dirt and dust gather on the floors and shelves, footprints and marks build up, the windows fog and the bathroom stains. Doing a chore clears it all at once, and the engram knows what it sees.", tags: "undone chores show stages dishes table bed bin laundry ironing dust dirt footprints windows fog stains bathroom" },
   { category: "house", q: "Can the engram hand a chore to a robot?", a: "Yes. The engram can hand a chore to an idle robot, which walks to it, does it and takes it off the list. With no robot idle the request is refused. Robots never do chores on their own.", tags: "robot chore hand idle helper" },
   { category: "house", q: "What are quiet hours?", a: "Hours, in your local time, when the engram doesn't write to you on its own: 22:00 to 09:00 by default. It still wakes and may use tools, but what it writes isn't shown to you. When start and end are the same, there are no quiet hours.", tags: "quiet hours night do not disturb wake" },
@@ -509,10 +510,10 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "21", label: "rooms, from the library to the spa center" },
+      rooms: { value: "22", label: "rooms, from the library to the spa center" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "84", label: "pastimes that touch no need" },
+      pastimes: { value: "86", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -633,7 +634,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope, the piano: 84 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 86 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -674,6 +675,7 @@ const en: InfoCopy = {
       okculuk: "In the south row, east of the bowling alley; a three-lane range with targets 9 m from the shooting line, a bow rack, ground quivers, a netted backstop and a spectators' gallery. When you play archery the engram comes here and looses its arrow as the pane does; yours appear on the same target where the game scored them",
       sera: "A gabled glass greenhouse in the south row; twelve plants for watering, pruning, sowing, repotting, harvesting and picking flowers, a bench and a bistro corner. Picked flowers go to the living-room vase and the harvest to the basket on the kitchen island",
       spa: "In the south row, east of the greenhouse; walls and door ready, the fittings come later",
+      makine: "At the east end of the second row, east of the music room; the water recycling tanks, the oxygen scrubber, the panel that shares out the power from the solar panels on deck and the battery bank run by themselves, with live lights and gauges. The engram reads the gauges at the control console or walks round the machines; the robots do the maintenance, only when the engram asks",
       koridor: "A corridor between every two rooms, with places to pause such as chess, the gallery, the garden, the window seat and the lounge corners at the east end",
     },
     plan: {

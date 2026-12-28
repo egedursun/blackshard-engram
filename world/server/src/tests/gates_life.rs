@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 83] = [
+const PASTIMES: [(&str, &str, u64); 85] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -107,6 +107,8 @@ const PASTIMES: [(&str, &str, u64); 83] = [
     ("repot", "plant_bed", 600),
     ("harvest", "plant_bed", 600),
     ("pick_flowers", "plant_bed", 600),
+    ("gauges", "control_console", 60),
+    ("plant_walk", "water_recycler", 50),
 ];
 
 const MANY: [&str; 8] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden", "arcade"];
@@ -923,9 +925,10 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     let robots = [HereWords::Fleet, HereWords::OnJobList, HereWords::OpponentPlaying, HereWords::OpponentComing]
         .map(|w| crate::text::Lang::Tr.pick(here_words(w)).split('{').next().unwrap());
     let since = crate::text::Lang::Tr.pick(here_words(HereWords::Since)).split('{').next().unwrap();
+    let gauges = [crate::text::station::ROOM_LINE.0, crate::text::station::SHORT_LINE.0].map(|w| w.split('{').next().unwrap().split('%').next().unwrap());
     let told: String = note
         .lines()
-        .filter(|l| !l.starts_with(opening) && !robots.iter().any(|r| l.starts_with(r)))
+        .filter(|l| !l.starts_with(opening) && !robots.iter().any(|r| l.starts_with(r)) && !gauges.iter().any(|g| l.starts_with(g)))
         .map(|l| match l.find(since) {
             Some(at) => format!("{}{}", &l[..at], l[at..].split_once(')').map_or("", |(_, rest)| rest)),
             None => l.to_string(),
@@ -938,7 +941,7 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     );
     assert!(
         !told.chars().any(|c| c.is_ascii_digit()),
-        "apart from today's date and time, the start time of the running activity and the robot counts the note carries no number: {note}"
+        "apart from today's date and time, the start time of the running activity, the robot counts and the station's gauge readings the note carries no number: {note}"
     );
     let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
     assert!(!failed, "{page}");

@@ -209,9 +209,16 @@ describe("house plan: a corridor between every two rooms", () => {
     expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
   });
 
+  it("furnishes the life support room with no bare floor wider than 3 x 3 m, every machine against a wall or the centre and a door onto the corridor", () => {
+    const r = house.rooms.makine;
+    expect(largestEmptySquare([r.x, r.y, r.x + r.w, r.y + r.h])).toBeLessThanOrEqual(BARE + EPS);
+    expect(house.doors.filter((d) => d.room === "makine").map((d) => d.side)).toEqual(["üst"]);
+    expect(house.items.filter((i) => i.room === "makine").map((i) => i.item).sort()).toEqual(["battery_bank", "control_console", "oxygen_scrubber", "power_panel", "water_recycler"]);
+  });
+
   it("furnishes the indoor garden and every reserved spot with no bare floor wider than 3 x 3 m", () => {
     expect(spaces.filter((s) => house.spaces[s.id].kind === "court")).toHaveLength(1);
-    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(4);
+    expect(spaces.filter((s) => house.spaces[s.id].kind === "reserved")).toHaveLength(3);
     for (const s of spaces) expect(largestEmptySquare(s.box), s.id).toBeLessThanOrEqual(BARE + EPS);
   });
 });

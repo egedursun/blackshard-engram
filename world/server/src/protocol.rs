@@ -864,6 +864,25 @@ pub struct CalendarView {
     pub daylight: f64,
     pub dusk: f64,
     pub day_fraction: f64,
+    pub station: StationView,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BatteryState {
+    Charging,
+    Discharging,
+    Full,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct StationView {
+    pub water: f64,
+    pub oxygen: f64,
+    pub battery: f64,
+    pub solar_kw: f64,
+    pub draw_kw: f64,
+    pub state: BatteryState,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
