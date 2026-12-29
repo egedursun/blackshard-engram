@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { block, mat } from "../../items/kit";
+import { M, block, mat } from "../../items/kit";
 import type { ModelSpec, Size } from "../../items/spec";
 import { BUFFET_DIMS } from "../../anim/kits/plaj/buffet-dims";
 import { kioskStrips, type Kiosk } from "../../anim/kits/plaj/buffet-robot";
@@ -93,7 +93,7 @@ function coldEnd(s: Size): THREE.Group {
   const body = C.top - top;
   block(g, s.w - 0.08, 0.08, s.d - 0.08, m(T.teakDeep), [0, 0, -0.02], { name: "plaj.buffet.end.plinth" });
   block(g, s.w - 0.02, body - 0.08, s.d - 0.06, metal(T.steel), [0, 0.08, -0.02], { name: "plaj.buffet.end.body" });
-  block(g, s.w - 0.16, body - 0.3, 0.012, mat(T.glass, { rough: 0.1, opacity: 0.45 }), [0, 0.18, s.d / 2 - 0.044], { sharp: true, name: "plaj.buffet.end.glass" });
+  block(g, s.w - 0.16, body - 0.3, 0.012, M.glass(), [0, 0.18, s.d / 2 - 0.044], { sharp: true, name: "plaj.buffet.end.glass" });
   for (let r = 0; r < 2; r++)
     for (let k = 0; k < 8; k++) block(g, 0.07, 0.24, 0.07, m([T.sea, T.sand, T.white, T.seaDeep][(k + r) % 4]), [-s.w / 2 + 0.16 + k * ((s.w - 0.32) / 7), 0.2 + r * 0.32, s.d / 2 - 0.16], { name: "plaj.buffet.end.bottle" });
   block(g, s.w, top, s.d, m(T.stone), [0, body, 0], { name: "plaj.buffet.end.top" });

@@ -334,7 +334,7 @@ export const ACTIVITIES: Record<string, Name> = {
   "park_music.park_bench": { tr: "Kulaklıkla müzik · Park bankı", en: "Music on headphones · Park bench" },
   "park_music.park_lawn": { tr: "Kulaklıkla müzik · Ağaç altında çimen", en: "Music on headphones · Lawn under a tree" },
   park_pond: { tr: "Gölet iskelesi", en: "Pond jetty" },
-  "read.plaj_lounger": { tr: "Kitap okuma · Plaj şezlongu", en: "Reading · Beach lounger" },
+  "read.plaj_lounger": { tr: "Kitap okuma · Şezlong", en: "Reading · Sun lounger" },
   plaj_sunbathe: { tr: "Şezlongda güneşlenme", en: "Sunbathing on a lounger" },
   plaj_towel: { tr: "Havluda uzanma", en: "Lying on a towel" },
   plaj_sandcastle: { tr: "Kumdan kale", en: "Sandcastle" },
