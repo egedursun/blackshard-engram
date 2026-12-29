@@ -94,6 +94,9 @@ fn meal(d: &Dish) -> &'static Meal {
 }
 
 pub fn event_name(activity: &'static str, copy: Option<&str>) -> &'static str {
+    if let Some(e) = crate::kafe::event_name(activity, copy) {
+        return e;
+    }
     if is_meal(activity) && copy_id_at_studio(copy) {
         COOKED
     } else {

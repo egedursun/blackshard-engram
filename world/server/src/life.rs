@@ -680,6 +680,9 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if crate::cooking::is_meal(name) && variant.is_none_or(crate::rules::cooking::on_menu) {
         out.extend(crate::cooking::stove());
     }
+    if crate::kafe::serves(name) && variant.is_none_or(|v| choices::named(name, v).is_some()) {
+        out.extend(crate::kafe::tables());
+    }
     out
 }
 
@@ -737,6 +740,9 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 }
 
 pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> String {
+    if let Some(m) = crate::kafe::move_of(name, variant, copy) {
+        return m;
+    }
     if name == MUSIC && copy.is_some_and(|c| c.item == crate::rules::music::RECORD) {
         return crate::rules::music::RECORD_MOVE.to_string();
     }
@@ -756,7 +762,7 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
 
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
-        Some(c) if name == MUSIC || name == WARDROBE => Some(c.item.as_str()),
+        Some(c) if name == MUSIC || name == WARDROBE || (crate::kafe::serves(name) && crate::kafe::is_table(c)) => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         _ => item_of(name, variant),
     }
@@ -1041,7 +1047,13 @@ pub fn beverage_words(id: &str) -> Option<(&'static str, &'static str, String)> 
 }
 
 fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, &'static str, String))> {
-    Some((named_of(&t.kind)?, beverage_words(t.variant.as_deref()?)?))
+    let phrase = named_of(&t.kind)?;
+    let phrase = if crate::kafe::table_id(t.copy.as_deref()) {
+        &crate::text::kafe::DRANK
+    } else {
+        phrase
+    };
+    Some((phrase, beverage_words(t.variant.as_deref()?)?))
 }
 
 pub fn noun_of(kind: &str, variant: Option<&str>) -> Option<(String, String)> {
@@ -1107,6 +1119,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         }
         return Some(snack_line(s, words, (rt, re)));
     }
+    if let Some(m) = served(t).filter(|_| crate::kafe::table_id(t.copy.as_deref())) {
+        return Some(kafe_meal_line(m, words, (rt, re)));
+    }
     if let Some(m) = served(t) {
         let cooked = crate::cooking::dish(t.variant.as_deref()).filter(|_| crate::cooking::copy_id_at_studio(t.copy.as_deref()));
         if let Some(d) = cooked {
@@ -1148,7 +1163,15 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (Some(m), _, _) => crate::text::music_doing(&m.title, spot),
         (None, Some((_, _, d)), _) => d.clone(),
         (None, None, Some(s)) => crate::karaoke::doing(s).0,
-        (None, None, None) => doing_tr(&t.kind, t.variant.as_deref()),
+        (None, None, None) => match t
+            .variant
+            .as_deref()
+            .filter(|_| crate::kafe::table_id(t.copy.as_deref()))
+            .and_then(crate::text::kafe::drinking)
+        {
+            Some((tr, _)) => tr,
+            None => doing_tr(&t.kind, t.variant.as_deref()),
+        },
     };
     let mut tr = turkish(&fill(tt, past.0, noun.0, minutes, rt, pt), noun.0, &doing);
     let mut en = fill(te, past.1, noun.1, minutes, re, pe);
@@ -1178,6 +1201,16 @@ fn meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &st
     let (pt, pe) = said(MealWords::Ate, m);
     let (nt, ne) = said(MealWords::Noun, m);
     let (dt, _) = said(MealWords::Eating, m);
+    let (tt, te) = life_words(words);
+    let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+    (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+}
+
+fn kafe_meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::kafe::{said, KafeWords};
+    let (pt, pe) = said(KafeWords::Ate, m);
+    let (nt, ne) = crate::text::meals::said(crate::text::meals::MealWords::Noun, m);
+    let (dt, _) = said(KafeWords::Eating, m);
     let (tt, te) = life_words(words);
     let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
     (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))

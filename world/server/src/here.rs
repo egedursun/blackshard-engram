@@ -19,6 +19,7 @@ pub enum Doing {
     Eating(&'static str),
     Cooking(&'static str, bool),
     Drinking(&'static str, &'static str),
+    Kafe(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -417,6 +418,16 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
             }
             _ => w(lang, HereWords::Standing).to_string(),
         },
+        Doing::Kafe(kind, id) => {
+            let words = match crate::rules::meals::meal_of(id).filter(|_| *kind == crate::choices::EAT) {
+                Some(m) => Some(crate::text::kafe::said(crate::text::kafe::KafeWords::Eating, m)),
+                None => crate::text::kafe::drinking(id),
+            };
+            match words {
+                Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
+                None => w(lang, HereWords::Standing).to_string(),
+            }
+        }
         Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
             None => w(lang, HereWords::Standing).to_string(),
