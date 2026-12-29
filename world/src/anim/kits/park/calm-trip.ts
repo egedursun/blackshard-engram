@@ -24,9 +24,9 @@ export type Stages = {
   carry(ctx: Ctx, f: Frame): Frame;
   // 0..1 from standing at the spot's stand, copy in hand, into the loop's first frame.
   settle(ctx: Ctx, s: Spot, q: number, t: number): Frame;
-  work(ctx: Ctx, s: Spot, t: number): Frame;
+  work(ctx: Ctx, s: Spot, t: number, cycle: number): Frame;
   // The loop goes on while the walk back has time to spare (lt 0..slack).
-  linger(ctx: Ctx, s: Spot, lt: number, slack: number, t: number): Frame;
+  linger(ctx: Ctx, s: Spot, lt: number, slack: number, t: number, cycle: number): Frame;
   // 0..1 from the loop's first frame back up to standing at the spot's stand, copy in hand.
   leave(ctx: Ctx, s: Spot, q: number, t: number): Frame;
   // 0..put at the source's stand: the hand lets go at trip.release; ends standing at the stand facing the source.
@@ -62,7 +62,7 @@ export function places(ctx: Ctx): { src: Spot; s: Spot } {
 export function tripFrame(trip: TripTimes, st: Stages) {
   return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
     const { src, s } = places(ctx);
-    if (phase === "loop") return st.work(ctx, s, t);
+    if (phase === "loop") return st.work(ctx, s, t, info.cycle);
     const scale = paceScale(ctx.walk);
     const budget = budgetAt(trip, ctx.walk);
     const there = route(src.stand, s.stand);
@@ -78,13 +78,13 @@ export function tripFrame(trip: TripTimes, st: Stages) {
       return st.settle(ctx, s, clamp01((t - b - w) / trip.settle), t);
     }
     const exit = tripExit(trip, ctx.walk);
-    const f = info.cut ? cutExit(trip, st, ctx, src, s, t, info, exit, scale) : backHome(trip, st, ctx, src, s, t, slack, w);
+    const f = info.cut ? cutExit(trip, st, ctx, src, s, t, info, exit, scale) : backHome(trip, st, ctx, src, s, t, slack, w, info.cycle);
     return info.cut ? unfaded(f, t / exit) : f;
   };
 }
 
-function backHome(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, slack: number, w: number): Frame {
-  if (t < slack) return st.linger(ctx, s, t, slack, t);
+function backHome(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, slack: number, w: number, cycle: number): Frame {
+  if (t < slack) return st.linger(ctx, s, t, slack, t, cycle + 1);
   const up = trip.leave - TURN_BACK;
   if (t < slack + up) return st.leave(ctx, s, (t - slack) / up, t);
   const back = route(s.stand, src.stand);
