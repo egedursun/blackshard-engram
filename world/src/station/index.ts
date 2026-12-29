@@ -7,6 +7,7 @@ import { station } from "./layout";
 import { GROUPS } from "./models";
 import { parkFloors } from "./park/floors";
 import { registerStation, type StationBrief } from "./registry";
+import type { Box } from "../house";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
 import "./kafe";
@@ -49,11 +50,25 @@ export function stationPlacements(): Placement[] {
 
 export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; listen(audio: AudioEngine, bank: SoundBank): void; sky(i: SkyInput): void };
 
+// The beach underfoot: its water (the pool's and the lagoon's sunk features), its decks and walks (floor, jetty and
+// kiosk features), and its sand everywhere else in the venue.
+function surfaces(): NonNullable<StationBrief["surfaces"]> {
+  const g = station as unknown as { features?: { kind: string; box: Box; venue?: string }[] };
+  const out: NonNullable<StationBrief["surfaces"]> = [];
+  for (const v of station.venues.filter((q) => q.kind === "beach")) {
+    const mine = (g.features ?? []).filter((f) => f.venue === v.id);
+    for (const f of mine) if (f.kind === "sunk") out.push({ box: f.box, kind: "water" });
+    for (const f of mine) if (f.kind === "floor" || f.kind === "deck" || f.kind === "jetty" || f.kind === "kiosk" || f.kind === "steps") out.push({ box: f.box, kind: f.kind === "steps" ? "water" : "tile" });
+    out.push({ box: v.box, kind: "sand" });
+  }
+  return out;
+}
+
 /// Loads the station: registers its models, placements and walk blockers, and builds its floor, hull, roads and airlock.
 /// What the rest of the screen needs to know about the station: its outline, items, placements and walk blockers.
 export function stationBrief(placements: Placement[] = stationPlacements()): StationBrief {
   const blockers = [...station.walls.map((w) => w.box), ...station.obstacles.map((o) => o.box), ...station.items.filter((i) => !WALK_IN.has(i.item)).map((i) => i.box)];
-  return { hull: station.hull, site: station.site, items: station.items, placements, blockers, floors: parkFloors() };
+  return { hull: station.hull, site: station.site, items: station.items, placements, blockers, floors: parkFloors(), surfaces: surfaces() };
 }
 
 export function loadStation(options: { reducedMotion?: boolean } = {}): StationLayer {

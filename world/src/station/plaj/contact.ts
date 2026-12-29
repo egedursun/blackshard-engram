@@ -59,10 +59,11 @@ export const PLAJ_CONTACT = {
   // The towel shelf: folded towels (the towel folded in quarters, 0.45 wide along the shelf and 0.85 deep, the
   // folded edge facing out and standing `out` past the shelf's front) in stacks of `per`, two stacks a board at
   // `stacks` along it; the engram takes the top towel of the middle board's first stack, which the stock layer
-  // draws (the shelf's model leaves that stack out).
-  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, folded: { w: 0.45, d: 0.85, t: 0.048 }, per: 4, stacks: [-0.25, 0.25], out: 0.15, take: { board: 1, stack: 0 } },
+  // draws (the shelf's model leaves that stack out). The shelf runs the place's whole depth, so the towels clear its
+  // back.
+  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, depth: 0.7, folded: { w: 0.45, d: 0.85, t: 0.048 }, per: 4, stacks: [-0.25, 0.25], out: 0.15, take: { board: 1, stack: 0 } },
   // The toy rack: the square sand pails on its shelf, the spades hanging from hooks above them.
-  toyRack: { shelf: 0.45, hooks: 1.2, top: 1.4, sets: [-0.22, 0.22], take: 0 },
+  toyRack: { shelf: 0.45, hooks: 1.2, top: 1.4, depth: 0.45, sets: [-0.22, 0.22], take: 0 },
   // The sand pail (square, tapered) and the spade (a flat blade on a square shaft).
   pail: { base: 0.15, top: 0.2, h: 0.18, wall: 0.008, handle: { h: 0.12, t: 0.008 } },
   spade: { blade: { w: 0.11, len: 0.13, t: 0.006 }, shaft: { len: 0.34, t: 0.018 }, grip: { w: 0.08, t: 0.022 } },
@@ -71,8 +72,8 @@ export const PLAJ_CONTACT = {
   stones: { crate: { h: 0.22, wall: 0.02 }, top: 0.18, stone: { w: 0.06, d: 0.045, t: 0.014 }, count: 9 },
   // The sandcastle: built on its place's damp patch (top `patch`), a square base, four corner towers turned out of
   // the pail, the walls between them and a keep in the middle, all within `foot` square; the sand for it is dug from
-  // a square pit at the place's west side.
-  castle: { patch: 0.012, foot: 0.7, base: { w: 0.62, h: 0.05 }, tower: { at: 0.24, h: 0.17 }, wall: { h: 0.09, t: 0.06 }, keep: { w: 0.16, h: 0.26 }, pit: { x: -0.42, z: 0.0, w: 0.22, d: 0.2 } },
+  // a square pit on the builder's right, at the place's west side.
+  castle: { patch: 0.012, foot: 0.7, base: { w: 0.62, h: 0.05 }, tower: { at: 0.24, h: 0.17 }, wall: { h: 0.09, t: 0.06 }, keep: { w: 0.16, h: 0.26 }, pit: { x: 0.36, z: 0.2, w: 0.22, d: 0.2 } },
 } as const;
 
 export type PlajContact = typeof PLAJ_CONTACT;

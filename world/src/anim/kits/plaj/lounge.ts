@@ -19,7 +19,7 @@ import { HANDOVER, tripEnter, tripMove, upAt, type Stages, type TripTimes } from
 
 export const plajSunbathe: MoveDef = { ...poolside, id: "plaj_sunbathe", item: "plaj_lounger", allow: poolside.allow };
 
-export const READ_TRIP: TripTimes = { kind: "plaj_lounger", source: "plaj_book_shelf", core: 2.0, grip: 1.1, pivot: 0.6, budget: 15.0, settle: LOUNGE.sit + LOUNGE.swing + 1.6, leave: LOUNGE.sit + LOUNGE.swing + 1.6 + 0.6, put: 2.2, release: 1.2, slackAt: "source" };
+export const READ_TRIP: TripTimes = { kind: "plaj_lounger", source: "plaj_book_shelf", core: 2.0, grip: 1.1, pivot: 0.6, budget: 20.0, settle: LOUNGE.sit + LOUNGE.swing + 1.6, leave: LOUNGE.sit + LOUNGE.swing + 1.6 + 0.6, put: 2.2, release: 1.2, slackAt: "source" };
 
 export const READ_LOOP = 9.0;
 const FLIPS: [number, number][] = [
