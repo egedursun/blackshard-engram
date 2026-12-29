@@ -101,7 +101,7 @@ export function restoran(v, at, out) {
   const K = R.kitchen;
 
   // The hall: plaster on the hull and the west road, a low parapet where it backs onto the café and the bar, glass and
-  // the door at the head of the gate street, and glass onto the garden with an opening for the robots and the guest.
+  // the door at the head of the gate street, and glass onto the garden with a sliding door for the robots and the guest.
   wall([X0, Y0, X1, Y0 + w], "full", "north");
   wall([X0, Y0 + w, X0 + w, Y1], "full", "west");
   wall([X0 + w, Y1 - w, R.front[0], Y1], "cut", "back");
@@ -120,6 +120,7 @@ export function restoran(v, at, out) {
   feature("floor", "restoran bahce", [X1, Y0, R.terrace[2], R.terrace[3]]);
   feature("floor", "restoran esik", [X1 - w, R.opening[0], X1, R.opening[1]]);
   feature("door", "restoran kapi", [R.door[0], Y1 - w, R.door[1], Y1]);
+  feature("door", "restoran bahce kapisi", [X1 - w, R.opening[0], X1, R.opening[1]]);
   feature("canopy", "restoran kapi sacagi", [R.front[0], Y1 - 0.02, R.front[1], Y1]);
   feature("fascia", "restoran tabelasi", [R.front[0], Y1 - w, R.front[1], Y1]);
   feature("pass", "restoran servis penceresi", R.pass);
