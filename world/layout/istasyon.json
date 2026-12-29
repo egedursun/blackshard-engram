@@ -15063,6 +15063,17 @@
    "venue": "plaj"
   },
   {
+   "kind": "rails",
+   "name": "plaj havuz tutamaklari",
+   "box": [
+    -10.019,
+    -1.682,
+    -9.769,
+    3.318
+   ],
+   "venue": "plaj"
+  },
+  {
    "kind": "sunk",
    "name": "plaj lagunu",
    "box": [

@@ -18,7 +18,7 @@ export const PLAJ = {
   horizon: [0.2, 0.3, 0.8, 31.487],
   // The pool deck along the north; the pool's water and the four lanes (east-west), their entry steps at the east end.
   deck: [0.8, 0.3, 27.756, 8.6],
-  pool: { water: [1.6, 1.7, 26.6, 6.7], lanes: 4, steps: [25.4, 26.6], reach: 0.55, shell: 0.08 },
+  pool: { water: [1.6, 1.7, 26.6, 6.7], lanes: 4, steps: [25.4, 26.6], reach: 0.55, shell: 0.08, rails: 0.25 },
   // The lagoon against the horizon at the far end, and the jetty reaching into it from the shore walk.
   lagoon: [0.8, 10.0, 8.8, 30.9],
   jetty: [6.0, 19.3, 8.8, 20.9],
@@ -126,6 +126,9 @@ export function plaj(v, at) {
   feature("hole", "plaj havuz cukuru", [P.pool.water[0] - sh, P.pool.water[1] - sh, P.pool.water[2] + sh, P.pool.water[3] + sh]);
   feature("hole", "plaj lagun cukuru", P.lagoon);
   feature("steps", "plaj havuz basamaklari", [P.pool.steps[0], P.pool.water[1], P.pool.steps[1], P.pool.water[3]]);
+  // The steps' rails stand on the coping east of the water (contact.ts pool.rail: back 0.16 m, foot 0.09 m), a strip
+  // the About plan draws with the pool.
+  feature("rails", "plaj havuz tutamaklari", [P.pool.water[2], P.pool.water[1], P.pool.water[2] + P.pool.rails, P.pool.water[3]]);
   feature("sunk", "plaj lagunu", P.lagoon);
   feature("jetty", "plaj iskelesi", P.jetty);
   feature("deck", "plaj kiyi yolu", P.shore);

@@ -23,6 +23,9 @@ const TREE = /^istasyon ornek agaci:/;
 const LAMP = /^istasyon (yakinda )?lambasi$/;
 const MARK = { crown: 1.9, lamp: 0.35 };
 
+// The feature kinds the plan draws as furniture: the water cut into the station deck and the pool steps' rails.
+export const PLAN_FEATURES = ["hole", "rails"];
+
 const holds = (b: Box, p: Box) => {
   const cx = (p[0] + p[2]) / 2;
   const cy = (p[1] + p[3]) / 2;
@@ -30,8 +33,15 @@ const holds = (b: Box, p: Box) => {
 };
 
 export function stationPlan(station: Station = live): StationPlan {
-  // Bed end curbs are drawn with the beds they close, and the beach lagoon's edge with the furniture it bounds.
-  const furniture = [...station.items.map((i) => i.box), ...station.obstacles.map((o) => o.box), ...station.walls.filter((w) => w.kind === "verge" || w.kind === "water").map((w) => w.box)];
+  // Bed end curbs are drawn with the beds they close, the beach lagoon's edge with the furniture it bounds, and the beach's
+  // two holes in the deck (the pool's shell, the lagoon) and the pool steps' rails on the coping as furniture too.
+  const features = (station as unknown as { features?: { kind: string; box: Box }[] }).features ?? [];
+  const furniture = [
+    ...station.items.map((i) => i.box),
+    ...station.obstacles.map((o) => o.box),
+    ...station.walls.filter((w) => w.kind === "verge" || w.kind === "water").map((w) => w.box),
+    ...features.filter((f) => PLAN_FEATURES.includes(f.kind)).map((f) => f.box),
+  ];
   const taken = new Set<number>();
   const claim = (b: Box) =>
     furniture.flatMap((f, k) => {

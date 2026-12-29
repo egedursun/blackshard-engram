@@ -1960,7 +1960,7 @@
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:590",
+     "at": "src/anim/actor.ts:591",
      "has": "const same"
     }
    ],
@@ -2018,7 +2018,7 @@
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:590",
+     "at": "src/anim/actor.ts:591",
      "has": "const same"
     }
    ],
@@ -16401,7 +16401,7 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:590",
+     "at": "src/anim/actor.ts:591",
      "has": "const same"
     }
    ],
@@ -18536,11 +18536,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:358",
+     "at": "src/anim/actor.ts:359",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:784",
+     "at": "src/anim/actor.ts:785",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18826,7 +18826,7 @@
      "has": "id: \"approval\","
     },
     {
-     "at": "src/anim/actor.ts:799",
+     "at": "src/anim/actor.ts:800",
      "has": "const lock"
     },
     {
@@ -18871,7 +18871,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:798",
+     "at": "src/anim/actor.ts:799",
      "has": "const flash"
     }
    ],
@@ -20504,11 +20504,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:358",
+     "at": "src/anim/actor.ts:359",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:609",
+     "at": "src/anim/actor.ts:610",
      "has": "let ctx"
     },
     {

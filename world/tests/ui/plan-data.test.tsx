@@ -11,7 +11,7 @@ import { ROOM_ICON, RoomsSection, SECTION_ICON, SPACE_ICON, SPACE_LOOK, TONE, VE
 import { CORRIDOR, PLAN_DATA, bounds, byPurpose, planData, type HouseData, type PlanData } from "../../src/panel/rooms-data";
 import { ROOMS as ROOM_NAMES } from "../../src/panel/story";
 import { station as liveStation, type Station } from "../../src/station/layout";
-import { stationPlan, type StationPlan } from "../../src/station/plan";
+import { PLAN_FEATURES, stationPlan, type StationPlan } from "../../src/station/plan";
 
 // The About plan, its legend, stats, room cards and station layer are drawn only from the house and station data:
 // every outline, label, tone, dash, icon and furniture silhouette here is read back from the rendered page and compared
@@ -51,7 +51,8 @@ function stationFurniture(st: Station): { sections: Map<string, Box[]>; venues: 
   const venues = new Map<string, Box[]>();
   const walls = new Map<string, Box[]>();
   const street: Box[] = [];
-  const all = [...st.items.map((i) => i.box), ...st.obstacles.map((o) => o.box), ...st.walls.filter((w) => w.kind === "verge" || w.kind === "water").map((w) => w.box)];
+  const feats = (st as unknown as { features?: { kind: string; box: Box }[] }).features ?? [];
+  const all = [...st.items.map((i) => i.box), ...st.obstacles.map((o) => o.box), ...st.walls.filter((w) => w.kind === "verge" || w.kind === "water").map((w) => w.box), ...feats.filter((f) => PLAN_FEATURES.includes(f.kind)).map((f) => f.box)];
   for (const b of all) {
     let placed = false;
     for (const v of st.venues) {
@@ -177,7 +178,7 @@ function checkAll(c: HTMLElement, lang: (typeof LANGS)[number], data: PlanData, 
       expect(drawn(g, "[data-plan-wall]"), `${v.id} walls from the data`).toEqual(sorted(f.walls.get(v.id) ?? []));
     }
     expect(drawn(c.querySelector("[data-plan-street]")), "street from the data").toEqual(sorted(f.street));
-    const total = raw.items.length + raw.obstacles.length + raw.walls.filter((w) => w.kind === "verge" || w.kind === "water").length;
+    const total = raw.items.length + raw.obstacles.length + raw.walls.filter((w) => w.kind === "verge" || w.kind === "water").length + ((raw as unknown as { features?: { kind: string }[] }).features ?? []).filter((x) => PLAN_FEATURES.includes(x.kind)).length;
     expect(c.querySelectorAll("[data-plan-station] [data-silhouette]").length).toBe(total);
   }
 }
@@ -341,7 +342,8 @@ const FEATURE_KINDS = {
   pass: "the ledge along a kitchen partition, which is drawn",
   pergola: "overhead; its posts are furniture and drawn",
   deck: "a floor finish; the venue tone covers it",
-  hole: "where the station floor is cut away for the beach's water; the lanes and the lagoon are drawn",
+  hole: "the beach's water cut into the station deck (the pool's shell, the lagoon), drawn as the venue's furniture",
+  rails: "the pool steps' rails on the coping, drawn as the venue's furniture",
   sunk: "the beach's water; the pool's lanes and the lagoon are drawn",
   steps: "inside the pool, whose lanes are drawn",
   horizon: "the beach's painted sky on the hull glazing, which the station outline draws",
