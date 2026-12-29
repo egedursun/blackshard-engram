@@ -120,7 +120,7 @@ pub fn section_name(id: &str) -> Option<(&'static str, &'static str)> {
     SECTIONS.iter().find(|(k, _, _)| *k == id).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const ITEMS: [(&str, &str, &str); 160] = [
+pub const ITEMS: [(&str, &str, &str); 170] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -281,10 +281,51 @@ pub const ITEMS: [(&str, &str, &str); 160] = [
     ("galeri_sculpture", "bahçe heykeli", "garden sculpture"),
     ("galeri_bench", "galeri bankı", "gallery bench"),
     ("galeri_pool_seat", "havuz kenarı oturağı", "pool-edge seat"),
+    ("plaj_lane", "yüzme kulvarı", "swimming lane"),
+    ("plaj_lounger", "şezlong", "sun lounger"),
+    ("plaj_towel", "havlu yeri", "towel place"),
+    ("plaj_sandcastle", "kumdan kale yeri", "sandcastle place"),
+    ("plaj_sunset_bench", "gün batımı bankı", "sunset bench"),
+    ("plaj_skip", "taş sektirme yeri", "stone-skipping spot"),
+    ("plaj_towel_shelf", "havlu rafı", "towel shelf"),
+    ("plaj_toy_rack", "kova ve kürek rafı", "bucket-and-spade rack"),
+    ("plaj_buffet", "plaj büfesi", "beach buffet"),
+    ("plaj_book_shelf", "plaj kitap rafı", "beach book shelf"),
 ];
 
-pub const DOING: [(&str, &str, &str); 145] = [
+pub const DOING: [(&str, &str, &str); 152] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
+    (
+        crate::plaj::SWIM_MOVE,
+        "plajda havuzun bir kulvarında yüzüyorum",
+        "I am swimming in a lane of the pool at the beach",
+    ),
+    (
+        "read.plaj_lounger",
+        "plajda şezlongda kitap okuyorum",
+        "I am reading a book on a lounger at the beach",
+    ),
+    ("plaj_sunbathe", "plajda şezlongda güneşleniyorum", "I am sunbathing on a lounger at the beach"),
+    (
+        "plaj_towel",
+        "plajda kuma serdiğim havluda uzanıyorum",
+        "I am lying on a towel I spread on the sand at the beach",
+    ),
+    (
+        "plaj_sandcastle",
+        "plajda kova ve kürekle kumdan kale yapıyorum",
+        "I am building a sandcastle at the beach with a bucket and spade",
+    ),
+    (
+        "plaj_sunset",
+        "plajda bankta oturup yapay ufukta gün batımını izliyorum",
+        "I am sitting on a bench at the beach, watching the sunset on the artificial horizon",
+    ),
+    (
+        "plaj_skip",
+        "plajda iskeleden lagüne taş sektiriyorum",
+        "I am skipping stones on the lagoon from the jetty at the beach",
+    ),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
     ("nap", "kestiriyorum", "I am napping"),
@@ -532,11 +573,31 @@ pub const DOING: [(&str, &str, &str); 145] = [
         "gölet iskelesinde oturup suyu izliyorum",
         "I am sitting on the pond's jetty, watching the water",
     ),
-    ("galeri_painting", "galeride koleksiyondan bir esere bakıyorum", "I am looking at a work of the collection in the gallery"),
-    ("galeri_drawing", "galeride kendi çizimlerimden birine bakıyorum", "I am looking at one of my own drawings in the gallery"),
-    ("galeri_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum", "I am walking slowly round a sculpture in the sculpture garden"),
-    ("galeri_bench", "galeri salonunda bir bankta oturup duvarlara bakıyorum", "I am sitting on a bench in the gallery hall, looking at the walls"),
-    ("galeri_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum", "I am sitting at the edge of the reflection pool, watching the sculpture garden"),
+    (
+        "galeri_painting",
+        "galeride koleksiyondan bir esere bakıyorum",
+        "I am looking at a work of the collection in the gallery",
+    ),
+    (
+        "galeri_drawing",
+        "galeride kendi çizimlerimden birine bakıyorum",
+        "I am looking at one of my own drawings in the gallery",
+    ),
+    (
+        "galeri_sculpture",
+        "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum",
+        "I am walking slowly round a sculpture in the sculpture garden",
+    ),
+    (
+        "galeri_bench",
+        "galeri salonunda bir bankta oturup duvarlara bakıyorum",
+        "I am sitting on a bench in the gallery hall, looking at the walls",
+    ),
+    (
+        "galeri_pool",
+        "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum",
+        "I am sitting at the edge of the reflection pool, watching the sculpture garden",
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

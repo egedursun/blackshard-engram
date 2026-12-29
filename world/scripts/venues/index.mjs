@@ -10,6 +10,7 @@
 import { bar } from "./bar.mjs";
 import { galeri } from "./galeri.mjs";
 import { kafe } from "./kafe.mjs";
+import { plaj } from "./plaj.mjs";
 import { park } from "./park.mjs";
 import { restoran } from "./restoran.mjs";
 
@@ -21,4 +22,4 @@ export function kafeSokak(v, at) {
   return out;
 }
 
-export const RECIPES = { kafe: kafeSokak, park, galeri };
+export const RECIPES = { kafe: kafeSokak, park, galeri, plaj };

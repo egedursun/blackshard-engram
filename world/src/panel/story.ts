@@ -48,6 +48,7 @@ export const ROOMS: Record<string, Name> = {
   restoran: { tr: "Restoran", en: "Restaurant" },
   barsokak: { tr: "Kafe sokak barı", en: "Café street bar" },
   galeri: { tr: "Galeri", en: "Gallery" },
+  plaj: { tr: "Yapay plaj", en: "Artificial beach" },
 };
 
 // Items that only stand outside, in the station's venues (the station layout loads later than the house).
@@ -57,6 +58,7 @@ const VENUE_ITEMS: Record<string, string> = {
   ...Object.fromEntries(["bar_stool", "bar_high_table", "bar_station"].map((i) => [i, "barsokak"])),
   ...Object.fromEntries(["galeri_artwork", "galeri_drawing", "galeri_sculpture", "galeri_bench", "galeri_pool_seat"].map((k) => [k, "galeri"])),
   ...Object.fromEntries(["park_bench", "park_lawn", "park_picnic", "park_mat", "park_mat_rack", "park_kiosk", "park_book_shelf", "park_pull_up_bar", "park_parallel_bars", "park_stretch", "park_track", "park_trail", "park_jetty"].map((i) => [i, "park"])),
+  ...Object.fromEntries(["plaj_lane", "plaj_lounger", "plaj_towel", "plaj_sandcastle", "plaj_sunset_bench", "plaj_skip", "plaj_towel_shelf", "plaj_toy_rack", "plaj_buffet", "plaj_book_shelf"].map((i) => [i, "plaj"])),
 };
 
 const ROOM_OF: Record<string, string> = {};
@@ -356,6 +358,13 @@ const LIFE_LINES: Record<string, Name> = {
   park_meditation: { tr: "Parkta minderde meditasyon yaptı", en: "Meditated on a mat in the park" },
   park_music: { tr: "Parkta kulaklıkla müzik dinledi", en: "Listened to music on headphones in the park" },
   park_pond: { tr: "Gölet iskelesinde oturup suyu izledi", en: "Sat on the pond's jetty and watched the water" },
+  "read.plaj_lounger": { tr: "Plajda şezlongda kitap okudu", en: "Read a book on a lounger at the beach" },
+  plaj_swim: { tr: "Plajda kulvarlı havuzda yüzdü", en: "Swam lengths in the lane pool at the beach" },
+  plaj_sunbathe: { tr: "Plajda şezlongda güneşlendi", en: "Sunbathed on a lounger at the beach" },
+  plaj_towel: { tr: "Plajda havlusunu serip uzandı", en: "Spread a towel on the sand and lay on it" },
+  plaj_sandcastle: { tr: "Plajda kova ve kürekle kumdan kale yaptı", en: "Built a sandcastle with a bucket and spade" },
+  plaj_sunset: { tr: "Plajda banktan yapay ufukta gün batımını izledi", en: "Watched the sunset over the artificial horizon from a bench" },
+  plaj_skip: { tr: "Lagünde iskeleden taş sektirdi", en: "Skipped stones across the lagoon from the jetty" },
   "music.record_shelf": { tr: "Müzik odasında plak dinledi", en: "Listened to a record in the music room" },
   "music.jukebox": { tr: "Karaoke lobisinde müzik kutusundan müzik açıp dans etti", en: "Danced to the jukebox in the karaoke lobby" },
   "nap.sofa": { tr: "Köşe koltukta kestirdi", en: "Napped on the corner sofa" },
@@ -462,6 +471,13 @@ const LIFE_NOW: Record<string, Name> = {
   park_meditation: { tr: "Parkta minderde meditasyon yapıyor", en: "Meditating on a mat in the park" },
   park_music: { tr: "Parkta kulaklıkla müzik dinliyor", en: "Listening to music on headphones in the park" },
   park_pond: { tr: "Gölet iskelesinde oturup suyu izliyor", en: "Sitting on the pond's jetty, watching the water" },
+  "read.plaj_lounger": { tr: "Plajda şezlongda kitap okuyor", en: "Reading a book on a lounger at the beach" },
+  plaj_swim: { tr: "Plajda kulvarlı havuzda yüzüyor", en: "Swimming lengths in the lane pool at the beach" },
+  plaj_sunbathe: { tr: "Plajda şezlongda güneşleniyor", en: "Sunbathing on a lounger at the beach" },
+  plaj_towel: { tr: "Plajda havlusunun üstünde uzanıyor", en: "Lying on a towel on the sand" },
+  plaj_sandcastle: { tr: "Plajda kumdan kale yapıyor", en: "Building a sandcastle" },
+  plaj_sunset: { tr: "Plajda banktan gün batımını izliyor", en: "Watching the sunset from a bench at the beach" },
+  plaj_skip: { tr: "Lagünde iskeleden taş sektiriyor", en: "Skipping stones across the lagoon" },
   "music.record_shelf": { tr: "Müzik odasında plak dinliyor", en: "Listening to a record in the music room" },
   "music.jukebox": { tr: "Karaoke lobisinde müzik kutusuyla dans ediyor", en: "Dancing to the jukebox in the karaoke lobby" },
   "nap.sofa": { tr: "Köşe koltukta kestiriyor", en: "Napping on the corner sofa" },
@@ -794,7 +810,39 @@ function wardrobeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: str
   return dressedLine(changes, lang);
 }
 
+// The beach buffet's orders, taken from the counter to a lounger: the same dishes, drinks and snacks, told where they
+// were had.
+const AT_BEACH: Record<"eat" | "drink" | "snack" | "ice_cream", { done: Name; now: Name }> = {
+  eat: { done: { tr: "Plajda şezlongda {tr} yedi", en: "Had {en_a} on a lounger at the beach" }, now: { tr: "Plajda şezlongda {tr} yiyor", en: "Having {en_a} on a lounger at the beach" } },
+  drink: { done: { tr: "Plajda şezlongda {tr} içti", en: "Drank {en_a} on a lounger at the beach" }, now: { tr: "Plajda şezlongda {tr} içiyor", en: "Drinking {en_a} on a lounger at the beach" } },
+  snack: { done: { tr: "Plajda şezlongda {tr} yedi", en: "Had {en_a} on a lounger at the beach" }, now: { tr: "Plajda şezlongda {tr} yiyor", en: "Having {en_a} on a lounger at the beach" } },
+  ice_cream: { done: { tr: "Plajda şezlongda dondurma yedi", en: "Had ice cream on a lounger at the beach" }, now: { tr: "Plajda şezlongda dondurma yiyor", en: "Having ice cream on a lounger at the beach" } },
+};
+
+function beachLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null }, lang: Lang): string | null {
+  if (r.item !== "plaj_lounger") return null;
+  const head = r.name.split(".")[0] as keyof typeof AT_BEACH;
+  const line = AT_BEACH[head]?.[r.status === "running" ? "now" : "done"];
+  if (!line) return null;
+  const v = parse(r.input);
+  const fields = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const named = (tr: string, en: string) => line[lang].replace("{tr}", tr).replace("{en_a}", en);
+  if (head === "ice_cream") return line[lang];
+  if (head === "eat") {
+    const m = mealOfInput(r.input);
+    return m ? named(m.tr, m.en_a) : null;
+  }
+  if (head === "drink") {
+    const b = typeof fields.beverage === "string" ? beverage(fields.beverage) : undefined;
+    return b ? named(b.tr, b.a) : null;
+  }
+  const s = eatenOf(r);
+  return s ? named(s.tr, s.en_a) : null;
+}
+
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null; result?: string | null }, lang: Lang): string {
+  const beach = beachLine(r, lang);
+  if (beach) return beach;
   const dressed = wardrobeLine(r, lang);
   if (dressed) return dressed;
   const worked = workedLine(r, lang);

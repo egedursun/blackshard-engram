@@ -15,12 +15,12 @@ export const CHAIR_MOVE = { sit: 2.6, recline: 1.0, loop: 10, exit: 3.0 };
 
 const SURFACE = LOUNGER.seat + LOUNGER.pad;
 
-function loungeSeat(s: Spot): Seat {
+export function loungeSeat(s: Spot): Seat {
   const p = pt(s, 0.2, 0.0);
   return { x: p.x, y: p.y, heading: dirOf(s, EAST), height: SURFACE };
 }
 
-function reclined(s: Spot, t: number, arm: number): Frame {
+export function reclined(s: Spot, t: number, arm: number): Frame {
   const p = pt(s, 0, -0.42);
   const f = lying(p.x, p.y, dirOf(s, SOUTH), SURFACE, t);
   f.body.joints.hips = [-0.95, 0, 0];
@@ -55,7 +55,7 @@ export function armAt(t: number): number {
   ]);
 }
 
-function loungeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+export function loungeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const stand = upright(s.stand, s.look, t);
   const seat = loungeSeat(s);

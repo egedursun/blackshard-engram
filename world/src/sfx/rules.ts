@@ -60,6 +60,10 @@ export const STEPS = {
   wood: pick("step-wood", 4),
   tile: pick("step-tile", 4),
   carpet: pick("step-carpet", 4),
+  // The beach's sand takes the soft, muffled carpet steps (the house has no sand step; a footfall in dry sand is a
+  // soft thud with no click), and a foot in the pool's or the lagoon's water the splash of a bare foot stepping in.
+  sand: pick("step-carpet", 4),
+  water: ["water-step"],
   robot: pick("robot-step", 4),
   gain: 0.32,
   robotGain: 0.3,
@@ -317,6 +321,29 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   "karaoke.robot": [once("cushion-sit", "enter", 3.9, 0.2)],
   swim: [once("water-step", "enter", 1.9, 0.3), once("water-step", "enter", 2.9, 0.32), once("water-step", "enter", 3.9, 0.34), once("water-step", "enter", 4.9, 0.36), once("water-step", "enter", 5.9, 0.3), once("swim-stroke-1", "enter", 7.6, 0.36), beats(["swim-stroke-1", "swim-stroke-2"], 24.4, [0.7, 3.1, 5.5, 7.9, 12.9, 15.3, 17.7, 20.1], 0.34), beats("water-step", 24.4, [10.2, 12.0, 22.4, 24.0], 0.3)],
   poolside: [once("cushion-sit", "enter", 2.0, 0.3), once("cloth", "enter", 3.6, 0.2), once("cloth", "exit", 1.2, 0.2)],
+  // The beach (anim/kits/plaj). Swimming a lane: a splash at every step down into the water and out of it, a stroke
+  // every 2.4 s up and down the lane, a splash at each turn where the feet touch down; the swim back in the exit
+  // strokes at the same cadence for the part it always swims. The rest of a beach move's moments are reused house
+  // sounds; the quiet ones are SILENT on purpose: a pail set down or tapped on soft damp sand, a towel folded, a stone
+  // leaving the hand on a sidearm throw, and a lounger's cushion as one lies back are below what the camera hears.
+  "exercise.plaj_swim": [
+    ...[1.55, 2.5, 3.45, 4.4, 5.35, 6.3].map((at, i) => once("water-step", "enter", at, 0.28 + 0.02 * (i % 3))),
+    once("swim-stroke-1", "enter", 8.4, 0.34),
+    beats(["swim-stroke-1", "swim-stroke-2"], 101.2, [0.7, 3.1, 5.5, 7.9, 10.3, 12.7, 15.1, 17.5, 19.9, 22.3, 24.7, 27.1, 29.5, 31.9, 34.3, 36.7, 39.1, 41.5, 43.9, 46.3, 51.3, 53.7, 56.1, 58.5, 60.9, 63.3, 65.7, 68.1, 70.5, 72.9, 75.3, 77.7, 80.1, 82.5, 84.9, 87.3, 89.7, 92.1, 94.5, 96.9], 0.34),
+    beats("water-step", 101.2, [48.6, 50.0, 99.2, 100.6], 0.3),
+    ...[0.7, 3.1, 5.5, 7.9, 10.3, 12.7, 15.1, 17.5, 19.9, 22.3, 24.7, 27.1, 29.5, 31.9, 34.3, 36.7, 39.1, 41.5].map((at, i) => once(i % 2 ? "swim-stroke-2" : "swim-stroke-1", "exit", at, 0.34)),
+    ...[57.0, 57.95, 58.9, 59.85, 60.8].map((at) => once("water-step", "exit", at, 0.3)),
+  ],
+  plaj_sunbathe: [once("cushion-sit", "enter", 2.0, 0.3), once("cloth", "enter", 3.6, 0.2), once("cloth", "exit", 1.2, 0.2)],
+  "read.plaj_lounger": [once("cushion-sit", "enter", 25.0, 0.3), beats(["page-turn-1", "page-turn-2", "page-turn-3"], 9, [2.9, 7.1], 0.26), once("book-close", "exit", 27.6, 0.24)],
+  // The towel: taken off the shelf, laid down, each fold falling open, the head end rolled, sat on and lain on, and
+  // put back on the shelf at the exit's fixed put (its walk budget plus the leave). Sitting up and folding it up again
+  // are SILENT: the exit lingers at the towel for what its walk back leaves of the budget, which differs at every towel
+  // place, so no fixed exit time lands on them; body and hands on a soft towel on sand make no sound worth a cue.
+  plaj_towel: [once("cloth", "enter", 1.3, 0.22), ...[17.9, 19.5, 21.15, 25.55, 32.6].map((at) => once("cloth", "enter", at, 0.26)), once("sheets", "enter", 40.5, 0.2), once("sheets", "enter", 42.6, 0.22), once("cloth", "exit", 45.9, 0.22)],
+  plaj_sandcastle: [beats("scoop", 13, [0.57, 2.47, 4.37], 0.26)],
+  plaj_sunset: [once("chair-sit", "enter", 2.0, 0.26), once("chair-sit", "exit", 2.2, 0.2)],
+  plaj_skip: [beats("stone", 7.2, [1.3], 0.3), beats("water-step", 7.2, [4.05], 0.3), beats("water-step", 7.2, [4.35], 0.24), beats("water-step", 7.2, [4.61], 0.19), beats("water-step", 7.2, [4.83], 0.15), beats("water-step", 7.2, [5.01, 5.2], 0.11)],
   sauna: [once("chair-sit", "enter", 5.4, 0.28), once("sauna-hiss", "loop", 11.3, 0.4), once("cloth", "exit", 0.4, 0.2)],
   steam_room: [once("chair-sit", "enter", 4.2, 0.26), bed("steam-hiss", 0.16, ["loop"], 1.6), once("cloth", "exit", 0.4, 0.2)],
   jacuzzi: [once("water-step", "enter", 3.0, 0.34), once("water-step", "enter", 4.0, 0.3), bed("jacuzzi-bubbles", 0.26, ["loop"], 1.4), once("water-step", "exit", 3.4, 0.3), once("water-step", "exit", 4.4, 0.32)],

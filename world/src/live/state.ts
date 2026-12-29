@@ -9,6 +9,7 @@ import type { ActorView, DockLight, ItemState, RobotState, ServerEnvelope, Serve
 import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
+import { setPlajCastle } from "./plaj-castle";
 
 export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT, flush: 50 };
 
@@ -140,6 +141,9 @@ export class LiveState {
         this.docks.set(e.dock, { robots: [...e.robots], light: e.light });
         if (this.live) this.feed.event(e);
         break;
+      case "plaj":
+        setPlajCastle(e.castle, this.clock.now() - Date.now());
+        break;
       default:
         break;
     }
@@ -204,6 +208,7 @@ export class LiveState {
     this.docks.clear();
     for (const i of s.items) this.item(i);
     for (const d of s.docks) this.docks.set(d.dock, { robots: [...d.robots], light: d.light });
+    setPlajCastle(s.plaj?.castle ?? null, this.clock.now() - Date.now());
     const agent = s.actors.find((a) => a.actor === FEED.agent);
     const asleep = !agent || (!s.world.open && !agent.animation && !agent.walking);
     const actors = asleep ? [...s.actors.filter((a) => a.actor !== FEED.agent), cryoAgent(this.clock.now() - LIVE.asleep)] : s.actors;
