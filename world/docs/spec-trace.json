@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:830",
+     "at": "src/main.ts:862",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:830",
+     "at": "src/main.ts:862",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:830",
+     "at": "src/main.ts:862",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:943",
+     "at": "src/main.ts:982",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:830",
+     "at": "src/main.ts:862",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:833",
+     "at": "src/main.ts:865",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13222,7 +13222,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:976",
+     "at": "src/main.ts:1015",
      "has": "if (controls.follow) {"
     },
     {
@@ -13230,7 +13230,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:863",
+     "at": "src/main.ts:895",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13300,7 +13300,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:620",
+     "at": "src/main.ts:622",
      "has": "const houseView"
     }
    ],
@@ -13558,7 +13558,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:1016",
+     "at": "src/main.ts:1055",
      "has": "const hook"
     }
    ],
@@ -13592,7 +13592,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:116",
+     "at": "src/main.ts:117",
      "has": "const media"
     },
     {
@@ -13608,7 +13608,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:572",
+     "at": "src/main.ts:574",
      "has": "const motion"
     }
    ],
@@ -14369,7 +14369,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:846",
+     "at": "src/main.ts:878",
      "has": "building.update("
     }
    ],
@@ -14568,7 +14568,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:786",
+     "at": "src/main.ts:818",
      "has": "const live"
     },
     {
@@ -14576,7 +14576,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:855",
+     "at": "src/main.ts:887",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17531,7 +17531,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:863",
+     "at": "src/main.ts:895",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17922,7 +17922,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:830",
+     "at": "src/main.ts:862",
      "has": "if (live && world) {"
     }
    ],

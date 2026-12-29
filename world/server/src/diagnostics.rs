@@ -100,6 +100,7 @@ pub struct FrameReport {
     pub focused: bool,
     pub follow: bool,
     pub warming: bool,
+    pub restores: f64,
     pub panels: Vec<String>,
 }
 
@@ -237,6 +238,7 @@ pub fn note_frames(app: &App, r: &FrameReport) {
             ("focused", Field::Num(i64::from(r.focused))),
             ("follow", Field::Num(i64::from(r.follow))),
             ("warming", Field::Num(i64::from(r.warming))),
+            ("restores", Field::Num(whole(r.restores))),
             ("panels", Field::Id(&panels)),
         ],
     );

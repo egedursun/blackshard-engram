@@ -294,3 +294,19 @@ describe("the warm set stays out of the per-frame matrix walk", () => {
     expect(main).toMatch(/under\.settle\(\);\n\s+primer\.load\(targets\);/);
   });
 });
+
+describe("a restored GPU context is primed before the house draws again", () => {
+  it("compiles the scene's shaders in parallel before the next draw, draws nothing meanwhile, then warms up again", () => {
+    const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
+    const restore = main.slice(main.indexOf("stage.restored(() => {"));
+    expect(restore).toMatch(/restoring = stage\.renderer\n\s+\.compileAsync\(stage\.scene, stage\.camera\)/);
+    expect(restore).toMatch(/restoring = null;\n\s+warmed = false;/);
+    expect(main).toMatch(/if \(restoring\) \{\n\s+frameCount\(lead\?\.phase \?\? "idle", frames, false\);\n\s+loop\.next\(false\);\n\s+return;\n\s+\}\n\s+warm\?\.primer\.step\(\);/);
+  });
+
+  it("waits for the station before it lists the shapes to warm, so the station's shaders are primed too", () => {
+    const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
+    expect(main).toMatch(/const stationDone = lateItems\n\s+\.then\(\(\) => import\("\.\/station"\)\)/);
+    expect(main).toMatch(/\.then\(\(\) => stationDone\)\n\s+\.then\(\(\) => drawnSoon\(stage\.scene, pause\)\)/);
+  });
+});
