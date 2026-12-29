@@ -46,12 +46,16 @@ export const ROOMS: Record<string, Name> = {
   kafe: { tr: "Kafe", en: "Café" },
   kamp: { tr: "Kamp alanı", en: "Camp" },
   park: { tr: "Park", en: "Park" },
+  restoran: { tr: "Restoran", en: "Restaurant" },
+  barsokak: { tr: "Kafe sokak barı", en: "Café street bar" },
 };
 
 // Items that only stand outside, in the station's venues (the station layout loads later than the house).
 const VENUE_ITEMS: Record<string, string> = {
   cafe_table: "kafe",
   ...Object.fromEntries(["kamp_chair", "kamp_fire", "kamp_chest", "kamp_guitar_chest", "kamp_cooler", "kamp_grill", "kamp_stove", "kamp_fishing", "kamp_tent", "kamp_hammock"].map((i) => [i, "kamp"])),
+  restoran_table: "restoran",
+  ...Object.fromEntries(["bar_stool", "bar_high_table", "bar_station"].map((i) => [i, "barsokak"])),
   ...Object.fromEntries(["park_bench", "park_lawn", "park_picnic", "park_mat", "park_mat_rack", "park_kiosk", "park_book_shelf", "park_pull_up_bar", "park_parallel_bars", "park_stretch", "park_track", "park_trail", "park_jetty"].map((i) => [i, "park"])),
 };
 

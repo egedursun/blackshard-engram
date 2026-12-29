@@ -8,6 +8,9 @@ import { heldLayer } from "../../src/fx/held";
 import { buildLive } from "../../src/fx/live";
 import { angleGap } from "../../src/items/place";
 import { ISO } from "../../src/scene/camera";
+import { onStationFloor } from "../../src/station/registry";
+import { keptAt, seeThroughAll } from "../../src/station/seethrough";
+import type { Live } from "../../src/anim/kits/types";
 import { spot } from "../../src/anim/spots";
 import { runFor, staticSolids } from "./harness";
 import type { DressView } from "../../src/protocol/DressView";
@@ -36,12 +39,16 @@ function supported(pelvis: THREE.Vector3, tops: THREE.Box3[]): boolean {
   return tops.some((b) => pelvis.x >= b.min.x - 0.05 && pelvis.x <= b.max.x + 0.05 && pelvis.z >= b.min.z - 0.05 && pelvis.z <= b.max.z + 0.05 && b.max.y <= pelvis.y + 0.02 && b.max.y >= pelvis.y - QUALITY.seatGap);
 }
 
-export function quality(m: MoveDef, item: string | null, body: BodyType, dress: DressView | null = null): Quality {
+export function quality(m: MoveDef, item: string | null, body: BodyType, dress: DressView | null = null, prepare: ((live: Live) => void) | null = null): Quality {
   const run = runFor(m, item, { body, loops: Math.max(2, dress?.beats.length ?? 0), dress });
   const rig = buildRig(lookFor(body));
   const scene = new THREE.Group();
   scene.add(rig.root);
   const live = item ? buildLive(spot(item).place) : null;
+  if (live) prepare?.(live);
+  // The screen gives every item's materials the station's see-through cut (main.ts: seeThroughAll(items.group)); it
+  // only cuts while the engram is on the station floor, and only where its window lies (keptAt, below).
+  if (live) seeThroughAll(live.root);
   if (live) scene.add(live.root);
   const held = heldLayer();
   scene.add(held.group);
@@ -106,11 +113,14 @@ export function quality(m: MoveDef, item: string | null, body: BodyType, dress: 
     ray.far = 40;
     const targets: THREE.Object3D[] = [held.group];
     if (live) targets.push(live.root.children[0]);
+    // Where the engram is on the station floor, the screen's cut (station/seethrough.ts) thins what is in front of it:
+    // a surface hides the face only as much as the screen keeps of it there.
+    const cutAt = onStationFloor({ x: af.x, y: af.y }) ? { x: af.x, z: af.y } : null;
     const hit = ray.intersectObjects(targets, true).find((h) => {
       const mesh = h.object as THREE.Mesh;
       for (let q: THREE.Object3D | null = mesh; q; q = q.parent) if (!q.visible) return false;
       const mat = mesh.material as THREE.Material & { opacity?: number };
-      return !Array.isArray(mat) && (mat.opacity ?? 1) > 0.35 && h.distance > 0.02;
+      return !Array.isArray(mat) && (mat.opacity ?? 1) * keptAt(mat, h.point, cutAt) > 0.35 && h.distance > 0.02;
     });
     if (hit) out.occluded++;
   }

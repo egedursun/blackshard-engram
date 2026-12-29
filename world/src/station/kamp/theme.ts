@@ -87,8 +87,8 @@ export const KAMP_TONES = {
   reed: "#8aa05a",
   reedTop: "#7a5a3a",
   lily: "#4f8a45",
-  water: "#4b8fa8",
-  waterDeep: "#2f6f8a",
+  water: "#2c6b7f",
+  waterDeep: "#1b4a5b",
   // Plants.
   pine: "#2f6448",
   pineDeep: "#234f39",

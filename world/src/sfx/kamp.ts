@@ -1,7 +1,9 @@
 import { DRINK, DRINK_MOVE, drinkDef, drinkOf } from "../anim/kits/kamp/drink";
 import { capped } from "../anim/kits/kamp/geo";
 import { legDur, type Leg } from "../anim/kits/kamp/trip";
-import { BEVERAGE, once, beats, type Cue } from "./rules";
+import { BEVERAGE, once, beats, every, type Cue } from "./rules";
+import { HAMMOCK, HAMMOCK_MOVE } from "../anim/kits/kamp/hammock";
+import { SLEEP_MOVE, TENT_AT, TENT_DOOR, TENT_IN } from "../anim/kits/kamp/tent";
 import { BREW, KAMP_COFFEE, coffeeDef } from "../anim/kits/kamp/coffee";
 import { CLOSE, LIGHT } from "../anim/kits/kamp/fire";
 import { CAMP_GUITAR, guitarDef, guitarOf } from "../anim/kits/kamp/guitar";
@@ -200,10 +202,69 @@ function fireBuild(move: string, walk: number | null): Cue[] | null {
 
 export const FIRE_CUE_SOUNDS = [...new Set(Object.values(F).flatMap((v) => ("sound" in v ? [v.sound] : [v.open.sound, v.close.sound])))];
 
+// Resting at the camp (anim/kits/kamp/hammock.ts, tent.ts), from the house sound set. The hammock: the cushion as the
+// body comes down onto the bed, the cloth as the legs swing in and out, the ropes creaking at each end of the swing
+// (twice a swing, on the bed's turn) and as the weight comes off. The tent: the canvas brushing the body as the head and
+// then the hips go through the door (in and out), the sleeping bag as it sits down by it, lies back, settles onto it
+// and, asleep, now and then as in the house bed (rules.ts sleep), and the bag again as it gets off and up. The tents'
+// door flaps (station/kamp/flaps.ts) are SILENT: a canvas flap rolling up is next to soundless, its moments are the
+// door brushes above whenever the engram goes through, and a scene's door has no sound hook of its own.
+export const KAMP_REST_SOUND = {
+  cushion: { sound: "cushion-sit", gain: 0.24 },
+  cloth: { sound: "cloth", gain: 0.2 },
+  creak: { sound: "swing-creak", gain: 0.1 },
+  sheets: { sound: "sheets", gain: 0.3 },
+};
+
+function hammockCues(): Cue[] {
+  const R = KAMP_REST_SOUND;
+  const H = HAMMOCK;
+  const into = H.sit + H.lie + H.settle;
+  const seated = H.sit * 0.8;
+  const legs = H.sit + H.lie * 0.4;
+  // The exit is the way in backwards (from lying): the legs out, then the weight off the bed as it stands.
+  const back = (at: number) => into - at;
+  const ends = [0.25, 0.75, 1.25, 1.75].map((k) => k * H.period);
+  return [
+    once(R.cushion.sound, "enter", seated, R.cushion.gain),
+    once(R.creak.sound, "enter", seated + 0.2, R.creak.gain),
+    once(R.cloth.sound, "enter", legs, R.cloth.gain),
+    beats(R.creak.sound, H.loop, ends, R.creak.gain),
+    once(R.cloth.sound, "exit", back(legs), R.cloth.gain),
+    once(R.creak.sound, "exit", back(seated), R.creak.gain),
+  ];
+}
+
+function tentCues(): Cue[] {
+  const R = KAMP_REST_SOUND;
+  const A = TENT_AT;
+  const back = (at: number) => TENT_IN - at;
+  return [
+    once(R.cloth.sound, "enter", A.door(TENT_DOOR.head), R.cloth.gain),
+    once(R.cloth.sound, "enter", A.door(TENT_DOOR.hips), R.cloth.gain * 0.8),
+    once(R.sheets.sound, "enter", A.sit, R.sheets.gain * 0.8),
+    once(R.sheets.sound, "enter", A.lie, R.sheets.gain),
+    once(R.sheets.sound, "enter", A.bag, R.sheets.gain),
+    every(R.sheets.sound, [24, 40], 0.18, 12),
+    once(R.sheets.sound, "exit", back(A.bag), R.sheets.gain),
+    once(R.sheets.sound, "exit", back(A.lie), R.sheets.gain),
+    once(R.cloth.sound, "exit", back(A.sit), R.cloth.gain),
+    once(R.cloth.sound, "exit", back(A.door(TENT_DOOR.hips)), R.cloth.gain * 0.8),
+    once(R.cloth.sound, "exit", back(A.door(TENT_DOOR.head)), R.cloth.gain),
+  ];
+}
+
+const REST: Record<string, () => Cue[]> = { [HAMMOCK_MOVE]: hammockCues, [SLEEP_MOVE]: tentCues };
+
 // Built once per move and walking speed: the director keeps track of a once cue that has played by the cue itself.
 const BUILT = new Map<string, Cue[] | null>();
 
 export function kampCues(move: string, walk: number | null = null): Cue[] | null {
+  const rest = REST[move];
+  if (rest) {
+    if (!BUILT.has(move)) BUILT.set(move, rest());
+    return BUILT.get(move)!;
+  }
   const fire = !move.startsWith(`${DRINK_MOVE}.`);
   if (fire && marshOf(move) === null && guitarOf(move) === null && move !== KAMP_COFFEE) return null;
   const key = `${move}|${walk ?? ""}`;
@@ -211,4 +272,4 @@ export function kampCues(move: string, walk: number | null = null): Cue[] | null
   return BUILT.get(key)!;
 }
 
-export const KAMP_CUE_SOUNDS = [...new Set(["fridge-open", "fridge-close", "cup-set", "ice-glass", "jar-open", "jar-close", "pour-glass", "pour-fizzy", "beer-cap", "chair-sit", "sip", "dish-clink", ...FIRE_CUE_SOUNDS])];
+export const KAMP_CUE_SOUNDS = [...new Set(["fridge-open", "fridge-close", "cup-set", "ice-glass", "jar-open", "jar-close", "pour-glass", "pour-fizzy", "beer-cap", "chair-sit", "sip", "dish-clink", "cushion-sit", "cloth", "swing-creak", "sheets", ...FIRE_CUE_SOUNDS])];

@@ -861,7 +861,10 @@ pub const PHRASES: [Phrase; 114] = [
     ),
     phrase(
         "kamp_marshmallow",
-        ("kamp alanında ateşi yakıp marshmallow kızarttım", "lit the campfire at the camp and toasted marshmallows"),
+        (
+            "kamp alanında ateşi yakıp marshmallow kızarttım",
+            "lit the campfire at the camp and toasted marshmallows",
+        ),
         ("ateş başında marshmallow keyfim", "my marshmallows by the fire"),
     ),
     phrase(

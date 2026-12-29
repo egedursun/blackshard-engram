@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import config, { ANIMATIONS_FILE, CHUNK_MAX, highlightProblems, LAYOUT_FILE, LAZY, shippedAnimations, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import config, { ANIMATION_KEYS, ANIMATIONS_FILE, CHUNK_MAX, highlightProblems, LAYOUT_FILE, shippedAnimations, LAZY, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import { readAnimations } from "../src/anim/animations";
 import { hasProp } from "../src/fx/props";
 import { SNACKS, kindOf } from "../src/items/snacks";
 import { THEME } from "../src/ui/chat/highlight/protocol";
@@ -118,6 +119,29 @@ describe("the screen's code is split so no chunk is too big", () => {
   });
 });
 
+describe("the shipped timing table", () => {
+  it("keeps exactly the fields the screen's Animation type reads, for every move, and no screen code reads the others from it", () => {
+    const path = join(__dirname, "..", "assets", "animations.json");
+    expect(ANIMATIONS_FILE.test(path)).toBe(true);
+    const full = JSON.parse(readFileSync(path, "utf8")) as { animations: Record<string, unknown>[] };
+    const shipped = { animations: readAnimations(JSON.parse(shippedAnimations(readFileSync(path, "utf8")))) as unknown as Record<string, unknown>[] };
+    // As columns: the keys once, a row of values for each move.
+    expect(JSON.parse(shippedAnimations(readFileSync(path, "utf8"))).keys).toEqual([...ANIMATION_KEYS]);
+    expect(shipped.animations.map((a) => a.id)).toEqual(full.animations.map((a) => a.id));
+    shipped.animations.forEach((a, k) => {
+      for (const key of Object.keys(a)) expect(ANIMATION_KEYS as readonly string[], `${a.id} ships ${key}`).toContain(key);
+      for (const key of ANIMATION_KEYS) expect(a[key], `${a.id} ${key}`).toEqual(full.animations[k][key]);
+    });
+    const typed = readFileSync(join(__dirname, "..", "src", "anim", "animations.ts"), "utf8").match(/export type Animation = \{([\s\S]*?)\n\};/)![1];
+    expect([...typed.matchAll(/^\s+(\w+)\??:/gm)].map((m) => m[1]).sort()).toEqual([...ANIMATION_KEYS].sort());
+    const casts = readdirSync(join(__dirname, "..", "src"), { recursive: true })
+      .map(String)
+      .filter((f) => /\.(ts|tsx)$/.test(f))
+      .filter((f) => /animations?\b[^;\n]*\bas \{/.test(readFileSync(join(__dirname, "..", "src", f), "utf8")));
+    expect(casts, "a screen module reads an untyped field from the timing table").toEqual([]);
+  });
+});
+
 describe("the shipped house layout", () => {
   it("leaves out only the layout note and the items' Turkish labels, which the screen never reads, and keeps every box and point", () => {
     const path = join(__dirname, "..", "layout", "ev-yerlesimi.json");
@@ -137,27 +161,3 @@ describe("the shipped house layout", () => {
   });
 });
 
-describe("the shipped move timings", () => {
-  it("leave out only a trip's stops and legs and the walking-speed tables, which the screen builds from the move itself, and keep everything else", () => {
-    const path = join(__dirname, "..", "assets", "animations.json");
-    expect(ANIMATIONS_FILE.test(path)).toBe(true);
-    const full = JSON.parse(readFileSync(path, "utf8"));
-    const shipped = JSON.parse(shippedAnimations(readFileSync(path, "utf8")));
-    expect(full.animations.some((a: { walkOut?: boolean; legs?: unknown }) => a.walkOut && a.legs)).toBe(true);
-    for (const a of full.animations) {
-      if (a.walkOut) delete a.legs;
-      delete a.paced;
-      delete a.stops;
-      delete a.walkOut;
-    }
-    expect(shipped).toEqual(full);
-    // The screen reads a move's legs from the file only for the house meal's sounds (not a trip), and never `paced`,
-    // `stops` or `walkOut` (its Animation type has none of them).
-    const reads = readdirSync(join(__dirname, "..", "src"), { recursive: true })
-      .map(String)
-      .filter((f) => /\.(ts|tsx)$/.test(f))
-      .filter((f) => /animations\b[^\n]*\.(paced|legs|stops|walkOut)\b|as \{ (paced|legs|stops|walkOut)\?/.test(readFileSync(join(__dirname, "..", "src", f), "utf8")));
-    expect(reads).toEqual(["sfx/director.ts"]);
-    expect(shipped.animations.find((a: { id: string }) => a.id === "eat").legs).toBeDefined();
-  });
-});

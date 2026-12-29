@@ -241,6 +241,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   park_sketch: { tr: "Parkta manzarayı çiziyor", en: "Sketching the view in the park" },
   park_yoga: { tr: "Parkta yoga yapıyor", en: "Doing yoga in the park" },
   park_meditation: { tr: "Parkta meditasyon yapıyor", en: "Meditating in the park" },
+  park_music: { tr: "Parkta kulaklıkla müzik dinliyor", en: "Listening to music on headphones in the park" },
   "park_music.park_bench": { tr: "Bankta kulaklıkla müzik dinliyor", en: "Listening to music on headphones on a bench" },
   "park_music.park_lawn": { tr: "Çimende kulaklıkla müzik dinliyor", en: "Listening to music on headphones on the grass" },
   park_pond: { tr: "İskelede oturup suyu izliyor", en: "Sitting on the jetty, watching the water" },

@@ -1,5 +1,7 @@
 import { coolerShown } from "./kamp/drink";
 import { DRINK_MOVES } from "./kamp/drink";
+import { HAMMOCK_MOVES, hammockFx } from "./kamp/hammock";
+import { TENT_MOVES, tentFx } from "./kamp/tent";
 import type { FxState, Kit, Live } from "./types";
 import "../../fx/props/kamp";
 import { FIRE_KITS } from "./kamp/fire-kits";
@@ -35,6 +37,8 @@ function slotTaken(slot: string, id: string): boolean {
 export const KAMP_KITS: Kit[] = [
   { kind: "kamp_chair", moves: [...DRINK_MOVES] },
   { kind: "kamp_cooler", moves: [], fx: coolerFx },
+  { kind: "kamp_hammock", moves: [...HAMMOCK_MOVES], fx: hammockFx },
+  { kind: "kamp_tent", moves: [...TENT_MOVES], fx: tentFx },
   ...FIRE_KITS,
 ];
 
