@@ -5141,11 +5141,14 @@ mod tests {
                     let here = a.position(t);
                     let walking = a.walk.as_ref().is_some_and(|w| t < w.start + w.duration);
                     let idle = a.playing.as_ref().is_none_or(|p| p.id == IDLE);
-                    let stands = !walking && idle && st.life.settle_at.is_none() && t >= st.life.free_at && t >= a.stopped_until;
+                    // A walk-out move's exit (until free_at and stopped_until) plays its own walk on the screen, so the
+                    // body is busy there, not holding a spot, as `stands` already counts it.
+                    let past = t >= st.life.free_at && t >= a.stopped_until;
+                    let stands = !walking && idle && st.life.settle_at.is_none() && past;
                     let room = a.facing.is_some_and(|f| faces_room(here, f, &st.rules));
                     for (span, on) in [
                         (&mut stood, stands),
-                        (&mut root, idle && distance(here, last) < 1e-6),
+                        (&mut root, idle && past && distance(here, last) < 1e-6),
                         (&mut wrong, stands && !room),
                     ] {
                         span.0 = if on { span.0 + 500 } else { 0 };
