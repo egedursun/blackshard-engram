@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import config, { CHUNK_MAX, highlightProblems, LAYOUT_FILE, LAZY, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import config, { ANIMATIONS_FILE, CHUNK_MAX, highlightProblems, LAYOUT_FILE, LAZY, shippedAnimations, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
 import { hasProp } from "../src/fx/props";
 import { SNACKS, kindOf } from "../src/items/snacks";
 import { THEME } from "../src/ui/chat/highlight/protocol";
@@ -134,5 +134,30 @@ describe("the shipped house layout", () => {
       .filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /\.house\.name\b|house\.raw\.note\b|raw\.note\b/.test(readFileSync(join(__dirname, "..", "src", f), "utf8")));
     expect(reads).toEqual([]);
+  });
+});
+
+describe("the shipped move timings", () => {
+  it("leave out only a trip's stops and legs and the walking-speed tables, which the screen builds from the move itself, and keep everything else", () => {
+    const path = join(__dirname, "..", "assets", "animations.json");
+    expect(ANIMATIONS_FILE.test(path)).toBe(true);
+    const full = JSON.parse(readFileSync(path, "utf8"));
+    const shipped = JSON.parse(shippedAnimations(readFileSync(path, "utf8")));
+    expect(full.animations.some((a: { walkOut?: boolean; legs?: unknown }) => a.walkOut && a.legs)).toBe(true);
+    for (const a of full.animations) {
+      if (a.walkOut) delete a.legs;
+      delete a.paced;
+      delete a.stops;
+      delete a.walkOut;
+    }
+    expect(shipped).toEqual(full);
+    // The screen reads a move's legs from the file only for the house meal's sounds (not a trip), and never `paced`,
+    // `stops` or `walkOut` (its Animation type has none of them).
+    const reads = readdirSync(join(__dirname, "..", "src"), { recursive: true })
+      .map(String)
+      .filter((f) => /\.(ts|tsx)$/.test(f))
+      .filter((f) => /animations\b[^\n]*\.(paced|legs|stops|walkOut)\b|as \{ (paced|legs|stops|walkOut)\?/.test(readFileSync(join(__dirname, "..", "src", f), "utf8")));
+    expect(reads).toEqual(["sfx/director.ts"]);
+    expect(shipped.animations.find((a: { id: string }) => a.id === "eat").legs).toBeDefined();
   });
 });
