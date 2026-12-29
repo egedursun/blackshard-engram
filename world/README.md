@@ -82,7 +82,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td valign="top">
       <h3>The game room, the bar and the terrace</h3>
-      <p>Console games, pool, darts, foosball, table tennis, arcade cabinets and pinball, with a robot as the opponent where it takes two. A bar with 28 drinks the engram makes itself, red, white or rosé at the wine corner, 89 named snacks and fruits, and a terrace with tea from the samovar, Turkish coffee on hot sand, ice cream, a cigarette and a cigar.</p>
+      <p>Console games, pool, darts, foosball, table tennis, arcade cabinets, pinball and Go at a Go table, with a robot as the opponent where it takes two. A bar with 28 drinks the engram makes itself, red, white or rosé at the wine corner, 89 named snacks and fruits, and a terrace with tea from the samovar, Turkish coffee on hot sand, ice cream, a cigarette and a cigar.</p>
     </td>
     <td valign="top">
       <h3>Games with you</h3>
