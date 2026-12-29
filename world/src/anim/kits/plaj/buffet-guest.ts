@@ -184,12 +184,12 @@ function holdOrder(f: Frame, o: PlajOrder, base: Vec3, yaw: number, w: number, f
   return [{ kind: kindOf(o.snack), hand: null, opacity: 1, at: base, rot: [0, yaw - f.heading, 0] }];
 }
 
-// The level of a drink: down a little each sip, never quite empty while the engram sits; what is left is what goes
-// back to the counter.
+// The level of a drink: down a step with each sip (it changes while the glass rests on the lap, at a sip cycle's
+// start), never quite empty while the engram sits; what is left is what goes back to the counter.
 export const LEVEL = { full: 1, sip: 0.12, low: 0.15 };
 
-export function drinkLevel(cycle: number, t: number, loop: number): number {
-  return Math.max(LEVEL.low, LEVEL.full - LEVEL.sip * (cycle + Math.min(1, t / loop)));
+export function drinkLevel(cycle: number, _t: number, _loop: number): number {
+  return Math.max(LEVEL.low, LEVEL.full - LEVEL.sip * cycle);
 }
 
 // How full the drink was at a stop (the loop's cycle and time, or full before the first sip).

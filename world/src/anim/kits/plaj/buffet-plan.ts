@@ -255,7 +255,7 @@ export const GUEST = {
 // park's buffet), and the budget is the longest way from the counter's stand to any lounger's stand
 // (tests/plaj/buffet-moves.test.ts holds every lounger to it). A shorter way leaves a quiet pause, seated.
 export const EASE = 2.0;
-export const WAY = 18.0;
+export const WAY = 26.0;
 
 export const WAY_SPEC: WalkSpec = { easeMm: Math.round(WAY * EASE * 1000), minMs: 0, grainMs: 1 };
 

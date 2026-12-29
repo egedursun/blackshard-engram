@@ -169,10 +169,11 @@ export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number 
 // like the house's.
 useStation();
 
-// The guest seats of Kafe sokak are identical by kind: the move-wide gates take one of each (the café's tables, the
-// restaurant's, the bar's stools and high tables), as they take the house's single dining table, and each section's
-// sweep (sweep-kafe, sweep-restoran, sweep-barsokak) takes every copy.
-export const ONE_OF: Record<string, string> = { cafe_table: "kafe_table_1", restoran_table: "restoran_table_1", bar_stool: "bar_stool_1", bar_high_table: "bar_table_1" };
+// The guest seats of Kafe sokak and the beach's loungers are identical by kind: the move-wide gates take one of each
+// (the café's tables, the restaurant's, the bar's stools and high tables, a beach lounger), as they take the house's
+// single dining table, and each place's sweep (sweep-kafe, sweep-restoran, sweep-barsokak, sweep-plaj-buffet) takes
+// every copy.
+export const ONE_OF: Record<string, string> = { cafe_table: "kafe_table_1", restoran_table: "restoran_table_1", bar_stool: "bar_stool_1", bar_high_table: "bar_table_1", plaj_lounger: "plaj_lounger_1" };
 
 export function itemsFor(m: MoveDef): (string | null)[] {
   if (m.item === null || m.item === IN_PLACE) return [null];
