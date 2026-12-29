@@ -68,6 +68,8 @@ export const KAMP_TONES = {
   flame: "#e8621a",
   flameMid: "#f59a1e",
   flameCore: "#ffd458",
+  // The camp stove's gas flame.
+  flameBlue: "#4f86ff",
   spark: "#ffe08a",
   marsh: "#fbf6ec",
   marshToast: ["#e8b46a", "#b8722e"],

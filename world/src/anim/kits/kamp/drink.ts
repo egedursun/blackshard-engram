@@ -98,16 +98,16 @@ function drinkKind(d: Drink, level = 1): string {
   return d.poured ? CUP_KIND : containerKind(d.c, { open: d.c === "can" });
 }
 
-function drinkGrip(d: Drink): Grip {
+export function drinkGrip(d: Drink): Grip {
   return d.poured ? CUP_GRIP : containerGrip(d.c);
 }
 
-function upright(d: Drink, f: Frame, hand: Vec3): Hold {
+export function upright(d: Drink, f: Frame, hand: Vec3): Hold {
   return inHand(drinkGrip(d), hand, f.heading, [0, 0, 0]);
 }
 
 // The drink in the right hand at a hold; a cup's drink at `level`, its fill steps crossing over as it goes down.
-function holding(d: Drink, f: Frame, h: Hold, opacity = 1, level = 1): Frame {
+export function holding(d: Drink, f: Frame, h: Hold, opacity = 1, level = 1): Frame {
   reach(f, "R", h.grip);
   const rot = bodyRot(h, f.heading);
   if (!d.poured) {
@@ -118,7 +118,7 @@ function holding(d: Drink, f: Frame, h: Hold, opacity = 1, level = 1): Frame {
   return f;
 }
 
-function carryHand(f: Frame): Vec3 {
+export function carryHand(f: Frame): Vec3 {
   return beside({ x: f.x, y: f.y }, f.heading, P.carry.right, P.carry.fwd, P.carry.y);
 }
 
@@ -427,11 +427,11 @@ function keepMaking(a: At, lt: number, t: number): Frame {
 
 // ---- seated ----------------------------------------------------------------------------------------------------
 
-function lapHand(f: Frame): Vec3 {
+export function lapHand(f: Frame): Vec3 {
   return body(f, [-P.lap.right, D.chair.seat + P.lap.up, P.lap.fwd]);
 }
 
-function seatedAt(chair: Spot, t: number, k = 1): Frame {
+export function seatedAt(chair: Spot, t: number, k = 1): Frame {
   return chairSit(chair, k, t);
 }
 
@@ -446,7 +446,7 @@ export function levelAt(cycle: number, t: number): number {
   return at(cycle) + (at(cycle + 1) - at(cycle)) * smooth((q.k - 0.25) / 0.55);
 }
 
-function sipHold(d: Drink, f: Frame, t: number): Hold {
+export function sipHold(d: Drink, f: Frame, t: number): Hold {
   const q = seg(t, P.loopMarks);
   const g = drinkGrip(d);
   const rest = upright(d, f, lapHand(f));
@@ -459,7 +459,7 @@ function sipHold(d: Drink, f: Frame, t: number): Hold {
 }
 
 // The last swallow before getting up: one more sip, the drink to the end (the loop's own sip, the level going to 0).
-function finishFrame(c: TripCtx, d: Drink, lt: number, t: number, info: Info | null): Frame {
+export function finishFrame(c: TripCtx, d: Drink, lt: number, t: number, info: Info | null): Frame {
   const chair = c.spots[1];
   const f = seatedAt(chair, t);
   const start = levelAt(info?.stopped?.phase === "loop" ? (info?.cycle ?? 0) : (info?.cycle ?? 0) + 1, 0);
@@ -547,7 +547,7 @@ function returnFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
   return f;
 }
 
-function sitFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
+export function sitFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
   const chair = c.spots[1];
   const k = clamp01(lt / P.sit);
   const f = seatedAt(chair, t, k);
@@ -556,7 +556,7 @@ function sitFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
   return reach(out, "L", lapLeft(out, smooth((down - 0.25) / 0.75)), smooth(clamp01((k - 0.4) / 0.2)));
 }
 
-function riseFrame(c: TripCtx, d: Drink, lt: number, t: number, level = 0): Frame {
+export function riseFrame(c: TripCtx, d: Drink, lt: number, t: number, level = 0): Frame {
   const chair = c.spots[1];
   const k = clamp01(lt / P.rise);
   // Getting up is sitting down played back: the same planted steps, so the feet never slide.

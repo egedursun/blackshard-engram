@@ -4,6 +4,7 @@ import { HAMMOCK_MOVES, hammockFx } from "./kamp/hammock";
 import { TENT_MOVES, tentFx } from "./kamp/tent";
 import type { FxState, Kit, Live } from "./types";
 import "../../fx/props/kamp";
+import { FIRE_KITS } from "./kamp/fire-kits";
 
 // The camp's moves (anim/kits/kamp/) and the camp pieces they use. A piece's fx follows the play that uses it: the
 // cooler's lid and the stock in it (the drink's container in its slot, the cup on its hook) as the engram takes and
@@ -38,6 +39,7 @@ export const KAMP_KITS: Kit[] = [
   { kind: "kamp_cooler", moves: [], fx: coolerFx },
   { kind: "kamp_hammock", moves: [...HAMMOCK_MOVES], fx: hammockFx },
   { kind: "kamp_tent", moves: [...TENT_MOVES], fx: tentFx },
+  ...FIRE_KITS,
 ];
 
 export const KITS: Kit[] = KAMP_KITS;
