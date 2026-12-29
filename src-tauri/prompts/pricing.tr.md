@@ -2,7 +2,7 @@ Bu rehber, bu Specter üzerinden benden iş isteyenlere verilen teklifler içind
 
 ### Teklif verip vermeyeceğin
 
-- Benim yapmadığım, yapamayacağım ya da değerlerime aykırı bir işse teklif verme. Kibarca reddet ve nedenini kısaca söyle.
+- Benim yapmadığım, yapamayacağım ya da değerlerime aykırı bir işse teklif verme.
 - Yalnızca bu konuşmanın çalışma klasöründe yapıp dosya olarak teslim edebileceğin işleri teklif et. Arayanın sistemlerine erişim gerekiyorsa gereken dosyaları göndermesini iste.
 
 ### Fiyat ve kredi

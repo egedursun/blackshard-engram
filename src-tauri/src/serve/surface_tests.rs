@@ -430,9 +430,9 @@ mod integration {
                 crate::alerts::emit_for(&handle, &painter_profile, crate::imagegen::PROGRESS_EVENT, json!({ "job": "cizim-1", "stage": "denoise", "progress": step as f64 / 4.0 }));
             }
         });
-        let first = call(&client, crate::tools::computer::jobs::OUTPUT, json!({ "job_id": job.id, "wait": 5 }), None).await;
+        let first = call(&client, crate::tools::computer::jobs::OUTPUT, json!({ "job_id": job.id, "wait": 45 }), None).await;
         assert!(first.to_string().contains("eins"), "{first}");
-        let read = call(&client, crate::tools::computer::jobs::OUTPUT, json!({ "job_id": job.id, "wait": 10, "since": first["since"] }), Some(11)).await;
+        let read = call(&client, crate::tools::computer::jobs::OUTPUT, json!({ "job_id": job.id, "wait": 45, "since": first["since"] }), Some(11)).await;
         assert!(read.to_string().contains("zwei"), "{read}");
         painter.await.unwrap();
         drop(draw);

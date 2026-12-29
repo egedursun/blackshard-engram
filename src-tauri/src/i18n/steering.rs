@@ -1,6 +1,8 @@
 use super::*;
 
-const BANNED_TR: [&str; 12] = [
+const BANNED_TR: [&str; 14] = [
+    "uydur",
+    "hatırlamıyorum",
     "istersen",
     "unutma",
     "düşün",
@@ -15,7 +17,10 @@ const BANNED_TR: [&str; 12] = [
     "hesaba kat",
 ];
 
-const BANNED_EN: [&str; 15] = [
+const BANNED_EN: [&str; 18] = [
+    "make up",
+    "make one up",
+    "make them up",
     "should ",
     "must ",
     "consider",
@@ -56,24 +61,19 @@ const ALLOWED: &[(&str, &[Allowed])] = &[
             ("ai.specter.basics_hidden", "tr", "söyle"),
             ("ai.specter.basics_private", "en", "tell"),
             ("ai.specter.basics_private", "tr", "söyle"),
-            ("ai.specter.who_unnamed", "en", "remember"),
             ("ai.specter.who_unnamed", "tr", "anlat"),
-            ("ai.specter.who_unnamed", "tr", "düşün"),
             ("ai.specter.who_unnamed", "tr", "söyle"),
             ("prompts/system.en.md:1", "en", "remember"),
             ("prompts/system.en.md:1", "en", "tell"),
-            ("prompts/system.en.md:10", "en", "remember"),
-            ("prompts/system.en.md:30", "en", "remember"),
-            ("prompts/system.en.md:30", "en", "tell"),
-            ("prompts/system.en.md:32", "en", "tell"),
+            ("prompts/system.en.md:29", "en", "remember"),
+            ("prompts/system.en.md:29", "en", "tell"),
+            ("prompts/system.en.md:31", "en", "tell"),
             ("prompts/system.tr.md:1", "tr", "anlat"),
-            ("prompts/system.tr.md:1", "tr", "söyle"),
-            ("prompts/system.tr.md:10", "tr", "düşün"),
-            ("prompts/system.tr.md:26", "tr", "söyle"),
-            ("prompts/system.tr.md:30", "tr", "anlat"),
-            ("prompts/system.tr.md:32", "tr", "anlat"),
+            ("prompts/system.tr.md:25", "tr", "söyle"),
+            ("prompts/system.tr.md:29", "tr", "anlat"),
+            ("prompts/system.tr.md:31", "tr", "anlat"),
             ("prompts/system.tr.md:7", "tr", "söyle"),
-            ("prompts/system.tr.md:74", "tr", "söyle"),
+            ("prompts/system.tr.md:72", "tr", "söyle"),
             ("prompts/system.tr.md:9", "tr", "anlat"),
         ],
     ),
@@ -142,8 +142,6 @@ const ALLOWED: &[(&str, &[Allowed])] = &[
         &[
             ("ai.agent.prompt.compose_ref", "tr", "anlat"),
             ("ai.agent.prompt.compose_ref", "tr", "söyle"),
-            ("ai.agent.prompt.dna_ref", "tr", "anlat"),
-            ("ai.agent.prompt.dna_ref", "tr", "gerek"),
             ("ai.agent.prompt.dna_ref", "tr", "söyle"),
             ("ai.agent.prompt.draw_ref", "tr", "anlat"),
             ("ai.agent.prompt.file_send_ref", "tr", "söyle"),
@@ -161,8 +159,6 @@ const ALLOWED: &[(&str, &[Allowed])] = &[
             ("ai.agent.summary.system", "tr", "gerek"),
             ("ai.agent.summary.system", "tr", "söyle"),
             ("ai.chat.title_input", "tr", "-meli/-malı"),
-            ("ai.collective.rating.provider", "en", "try"),
-            ("ai.collective.rating.provider", "tr", "gerek"),
             ("ai.engrave.prompt.photos_both", "tr", "gerek"),
             ("ai.engrave.prompt.photos_view", "tr", "gerek"),
             ("ai.engrave.sort.task", "en", "tell"),
@@ -173,14 +169,9 @@ const ALLOWED: &[(&str, &[Allowed])] = &[
     (
         "kept until a structural stop",
         &[
-            ("ai.agent.prompt.dna", "en", "should"),
-            ("ai.agent.prompt.dna", "tr", "anlat"),
-            ("ai.agent.prompt.dna", "tr", "gerek"),
-            ("ai.agent.prompt.dna", "tr", "söyle"),
             ("ai.offers.procedure", "en", "you can"),
             ("ai.offers.procedure", "tr", "gerek"),
             ("prompts/pricing.en.md:6", "en", "you can"),
-            ("prompts/pricing.tr.md:5", "tr", "söyle"),
             ("prompts/pricing.tr.md:6", "tr", "gerek"),
         ],
     ),

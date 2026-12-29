@@ -100,6 +100,7 @@ pub struct FrameReport {
     pub focused: bool,
     pub follow: bool,
     pub warming: bool,
+    pub restores: f64,
     pub panels: Vec<String>,
 }
 
@@ -124,6 +125,16 @@ pub struct SnapReport {
     pub activity: String,
     pub reconnect_ms: f64,
     pub return_ms: f64,
+    /// How many frames the episode had and how long it lasted: breaches of one actor less than half a second apart are
+    /// one episode, logged once.
+    #[serde(default = "one")]
+    pub frames: f64,
+    #[serde(default)]
+    pub span_ms: f64,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 pub fn word(value: &str, known: &[&'static str]) -> &'static str {
@@ -227,6 +238,7 @@ pub fn note_frames(app: &App, r: &FrameReport) {
             ("focused", Field::Num(i64::from(r.focused))),
             ("follow", Field::Num(i64::from(r.follow))),
             ("warming", Field::Num(i64::from(r.warming))),
+            ("restores", Field::Num(whole(r.restores))),
             ("panels", Field::Id(&panels)),
         ],
     );
@@ -261,6 +273,8 @@ pub fn note_snap(app: &App, r: &SnapReport) {
             ("activity", Field::Id(&activity)),
             ("reconnect_ms", Field::Num(whole(r.reconnect_ms))),
             ("return_ms", Field::Num(whole(r.return_ms))),
+            ("frames", Field::Num(whole(r.frames))),
+            ("span_ms", Field::Num(whole(r.span_ms))),
         ],
     );
 }

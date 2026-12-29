@@ -17,6 +17,9 @@ export const SNAPS = {
   stall: 0.25,
   // Sent at most this many per minute, so a broken stream can't flood the log.
   perMinute: 12,
+  // Breaches of one actor less than this apart (s) are one episode, logged once when it ends, with its frame count
+  // and span, so one fast-forward or one glide is one line and is never counted once per frame.
+  episode: 0.5,
 };
 
 export type SnapSeen = { x: number; y: number; opacity?: number; trail?: () => { cur: SegmentInfo; prev: SegmentInfo | null } | null };
@@ -43,7 +46,26 @@ export class SnapWatch {
     this.last.clear();
   }
 
+  private episodes = new Map<string, { report: SnapReport; first: number; last: number }>();
+
+  private close(actor: string, e: { report: SnapReport; last: number }): void {
+    this.episodes.delete(actor);
+    this.count++;
+    const minute = e.last - 60;
+    this.sent = this.sent.filter((t) => t > minute);
+    if (this.sent.length < SNAPS.perMinute) {
+      this.sent.push(e.last);
+      this.send(e.report);
+    }
+  }
+
+  // Sends every episode that has ended by `now` (called every frame; also on its own when the screen stops).
+  settle(now: number): void {
+    for (const [actor, e] of [...this.episodes]) if (now - e.last > SNAPS.episode) this.close(actor, e);
+  }
+
   see(actor: string, now: number, seen: SnapSeen): SnapReport | null {
+    this.settle(now);
     const o = seen.opacity ?? 1;
     const before = this.last.get(actor);
     this.last.set(actor, { x: seen.x, y: seen.y, o, t: now });
@@ -75,14 +97,18 @@ export class SnapWatch {
       activity: ctx.activity,
       reconnect_ms: ctx.reconnectMs,
       return_ms: ctx.returnMs,
+      frames: 1,
+      span_ms: Math.round(dt * 1000),
     };
-    this.count++;
-    const minute = now - 60;
-    this.sent = this.sent.filter((t) => t > minute);
-    if (this.sent.length < SNAPS.perMinute) {
-      this.sent.push(now);
-      this.send(report);
+    const open = this.episodes.get(actor);
+    if (open && now - open.last <= SNAPS.episode) {
+      const r = open.report;
+      open.report = { ...r, kind: r.kind === "jump" || jump ? "jump" : "speed", to_x: seen.x, to_y: seen.y, distance_m: Math.max(r.distance_m, d), frames: r.frames + 1, span_ms: Math.round((now - open.first) * 1000) };
+      open.last = now;
+      return open.report;
     }
+    if (open) this.close(actor, open);
+    this.episodes.set(actor, { report, first: now - dt, last: now });
     return report;
   }
 }
