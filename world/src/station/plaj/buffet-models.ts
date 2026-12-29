@@ -2,12 +2,15 @@ import * as THREE from "three";
 import { block, mat } from "../../items/kit";
 import type { ModelSpec, Size } from "../../items/spec";
 import { BUFFET_DIMS } from "../../anim/kits/plaj/buffet-dims";
+import { kioskStrips, type Kiosk } from "../../anim/kits/plaj/buffet-robot";
+import { station } from "../layout";
 
 // The beach buffet's kiosk bodies, placed like the house's furniture (scripts/venues/plaj-buffet.mjs): the guest's
 // counter (item plaj_buffet), the back fitting the robot works at, and the counter's chilled east end. Teak, white
 // stone and brushed steel under a sea-blue band, every part a box. The equipment on the fitting (the drinks line, the
 // ice cream well, the board, the cold cabinet) is drawn by the kiosk's own layer from the layout (buffet.ts), so it
-// lines up with the robot's beats to the millimetre.
+// lines up with the robot's beats to the millimetre; only its two still lit strips are drawn here, from the same
+// numbers (buffet-robot.ts kioskStrips), to share the station's lit batch.
 
 export const BUFFET_TONES = {
   teak: "#a8744a",
@@ -65,7 +68,21 @@ function backFitting(s: Size): THREE.Group {
   block(g, s.w, 1.0, 0.03, m(T.white), [0, work, -s.d / 2 + 0.015], { name: "plaj.buffet.back.tile" });
   block(g, s.w, 0.5, 0.06, m(T.teakDeep), [0, work + 1.0, -s.d / 2 + 0.03], { name: "plaj.buffet.back.fascia" });
   block(g, s.w - 0.1, 0.09, 0.012, glow(T.sea), [0, work + 1.2, -s.d / 2 + 0.066], { sharp: true, name: "glow.plaj.buffet.band" });
+  // The lit strips of the equipment that stands on it (the fountain's panel, the cold cabinet's strip): still and
+  // lit, they are drawn here in the station's own batches rather than by the kiosk's layer.
+  const k = kioskOnFitting();
+  if (k) {
+    const ox = (k.back[0] + k.back[2]) / 2;
+    const oz = (k.back[1] + k.back[3]) / 2;
+    for (const b of Object.values(kioskStrips(k))) block(g, b[3] - b[0], b[4] - b[1], b[5] - b[2], glow(T.lamp), [(b[0] + b[3]) / 2 - ox, b[1], (b[2] + b[5]) / 2 - oz], { sharp: true, name: "glow.plaj.buffet.kit" });
+  }
   return g;
+}
+
+// The kiosk the back fitting carries (the layout's service entry, scripts/venues/plaj-buffet.mjs).
+export function kioskOnFitting(): Kiosk | null {
+  const g = station as unknown as { service?: { kiosk?: Kiosk }[] };
+  return (g.service ?? []).find((s) => s.kiosk)?.kiosk ?? null;
 }
 
 // The counter's chilled east end: a glass-fronted bottle chiller in the counter's own body and top.

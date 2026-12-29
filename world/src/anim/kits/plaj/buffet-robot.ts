@@ -450,8 +450,29 @@ export type RobotAt = {
   lid: number;
   // The cold tray that is out of its slot, by meal id (the cabinet layer leaves its slot empty).
   trayOut: string | null;
+  // Whether the blender jar or the ice cream scoop is off its rest: the kiosk's layer draws both at rest in its own
+  // static mesh, and while either is out the robot's frame draws both itself (`held`, the one at rest as it rests).
+  toolsOut: boolean;
   done: boolean;
 };
+
+// The kiosk's two lit strips, in the kiosk's coordinates (x, height, y; min then max): the drinks fountain's panel
+// and the strip under the cold cabinet's top. The back fitting's model draws them (station/plaj/buffet-models.ts,
+// in the station's batches); the kiosk's layer keeps them among its pieces for the clearance tests.
+export function kioskStrips(k: Kiosk): { fountain: [number, number, number, number, number, number]; cabinet: [number, number, number, number, number, number] } {
+  const D = k.drinks;
+  const fx = cx(D) + KIT.drinks.fountain;
+  const zd = cz(D) + 0.021;
+  const C = k.cabinet.box;
+  const W = CABINET.wall;
+  const ch = k.cabinet.height - KIT.top - 0.02;
+  const back = C[1] + 0.035;
+  const y = KIT.top;
+  return {
+    fountain: [fx - 0.13, 1.3, zd - 0.005, fx + 0.13, 1.33, zd + 0.005],
+    cabinet: [C[0] + W + 0.02, y + ch - W - 0.018, back + 0.06, C[2] - W - 0.02, y + ch - W - 0.004, back + 0.09],
+  };
+}
 
 // The tools the robot's layer draws where they rest: the blender jar on its base (as the café's barista draws it) and
 // the ice cream scoop in its cup of water.
@@ -526,9 +547,7 @@ export function postOf(k: Kiosk): Point {
 }
 
 export function idleFrame(k: Kiosk, t: number): Frame {
-  const f = eyes(standing(k.post[0], k.post[1], NORTH, t));
-  f.held = restHeld(k, f.heading);
-  return f;
+  return eyes(standing(k.post[0], k.post[1], NORTH, t));
 }
 
 // Back from the counter to the post after setting an order down: a step back, round and along to the post.
@@ -540,7 +559,7 @@ export function homeFrame(k: Kiosk, s: number, t: number): Frame {
   const x = counterSpot(k)[0];
   const steps: Step[] = [approachStep(k, t, () => {}, true, x), ...moveSteps([{ x, y: k.walk }, postOf(k)], SOUTH, NORTH, ROBOT.home, t, () => {})];
   const { frame } = play(steps, s);
-  frame.held = restHeld(k, frame.heading);
+  frame.held = [];
   return frame;
 }
 
@@ -1143,13 +1162,15 @@ export function robotFrame(k: Kiosk, o: PlajOrder, s: number, t: number): RobotA
   const st = fresh();
   const { frame, done } = play(stepsOf(k, o, t, st), s);
   const jarOut = st.tools.some((h) => h.kind === "bev.jar");
-  frame.held = [...rest(k, frame.heading, !jarOut, !st.scoop), ...st.tools, ...(done ? [] : st.item)];
+  const toolsOut = jarOut || st.scoop;
+  frame.held = [...(toolsOut ? rest(k, frame.heading, !jarOut, !st.scoop) : []), ...st.tools.filter((h) => toolsOut || (h.kind !== "bev.jar" && !h.kind.startsWith("ice_cream_scoop"))), ...(done ? [] : st.item)];
   return {
     frame,
     held: frame.held,
     onCounter: done ? orderHeld(o, counterSpot(k), COUNTER_YAW, 0) : [],
     ...openness(o, s),
     trayOut: st.tray,
+    toolsOut,
     done,
   };
 }
@@ -1261,7 +1282,7 @@ export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s
     ...along(binStand, postOf(k), NORTH, R.home, t, () => (item = [])),
   ];
   const { frame, done } = play(steps, s);
-  frame.held = [...rest(k, frame.heading, true, true), ...(done ? [] : item)];
+  frame.held = done ? [] : item;
   return { frame, held: frame.held, onCounter: done ? [] : left, done };
 }
 
