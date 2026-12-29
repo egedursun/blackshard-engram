@@ -1,5 +1,18 @@
-import type { FxUpdate, Live, MoveDef } from "../types";
+import type { FxState, FxUpdate, Live, MoveDef } from "../types";
+import { REST_MOVES } from "./calm-rest";
+import { notePark } from "./states";
 
-export const MOVES: MoveDef[] = [];
+// The park's calm pastimes: a bench and its view (calm-rest), the grass under the trees, the jetty over the pond,
+// reading and sketching with the book exchange's stock (calm-read), yoga and meditation on a mat from the rack
+// (calm-mat) and music on headphones (calm-music). The shelf's and rack's movable copies are drawn by the stock layer
+// (station/park/calm.ts), which reads every destination's state from PARK_STATES.
+export const MOVES: MoveDef[] = [...REST_MOVES];
 
-export const FX: Record<string, (live: Live) => FxUpdate> = {};
+const note = (live: Live) => (st: FxState) => notePark(live.id, st);
+
+export const FX: Record<string, (live: Live) => FxUpdate> = {
+  park_bench: note,
+  park_lawn: note,
+  park_mat: note,
+  park_jetty: note,
+};
