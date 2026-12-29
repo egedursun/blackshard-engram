@@ -108,7 +108,7 @@ import { fill, type PlanCopy } from "./info-copy";
 import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
 import type { StationPlan } from "../station/plan";
-import type { Box as Rect } from "../house";
+import type { Box as Rect, HouseSpace } from "../house";
 import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, spaceRects, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
@@ -418,6 +418,15 @@ function ariaOf(r: RoomFacts, lang: Lang, p: PlanCopy): string {
   return [name(ROOM_NAMES, r.key, lang), s ? fill(p.size, { v: s.dims }) : p.between, p.purposes[r.purpose].title].join(", ");
 }
 
+// Open spaces between the rooms take their look from their kind in the layout: a courtyard is a finished garden, drawn
+// solid in the house's success green; a reserved space is not built yet and keeps the grey, dashed "coming soon" look.
+const COURT_TONE: Tone = { ...TONE.soon, fill: "fill-success/[0.07]", fillOn: "fill-success/[0.16]", line: "stroke-success/50", lineOn: "stroke-success", text: "text-success", swatch: "bg-success", ring: "ring-success/50" };
+export const SPACE_LOOK: Record<HouseSpace["kind"], { off: string; on: string; dashed: boolean; tone: Tone }> = {
+  court: { off: "fill-success/[0.07] stroke-success/50", on: "fill-success/[0.16] stroke-success", dashed: false, tone: COURT_TONE },
+  reserved: { off: "fill-foreground/[0.025] stroke-foreground/20", on: "fill-foreground/[0.06] stroke-foreground/40", dashed: true, tone: TONE.soon },
+};
+export const SPACE_ICON: Record<HouseSpace["kind"], LucideIcon> = { court: Leaf, reserved: Layers };
+
 export const VENUE_ICON: Record<string, LucideIcon> = { kafe: Coffee, park: TreePine, kamp: Flame, plaj: Waves, galeri: Images };
 
 // The station loads after the house; the plan grows to show it once it has.
@@ -523,9 +532,16 @@ export function Plan({ lang, p, active, onActive, onOpen, data = PLAN_DATA, stat
       >
         <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/[0.07]" : "fill-foreground/[0.03]")} />
         <path d={lines.join("")} className="stroke-foreground/[0.05]" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        {spaceRects(h).map((r) => (
-          <polygon key={r.key} data-space={r.key} points={pts(r.x, r.y, r.w, r.h)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/[0.06] stroke-foreground/40" : "fill-foreground/[0.025] stroke-foreground/20")} strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        ))}
+        {spaceRects(h).map((r) => {
+          const look = SPACE_LOOK[r.kind];
+          const label = p.spaces[r.kind];
+          return (
+            <g key={r.key} data-space={r.key} data-kind={r.kind} data-dashed={look.dashed ? "1" : "0"}>
+              <polygon points={pts(r.x, r.y, r.w, r.h)} className={cn("transition-colors duration-200", corridorOn ? look.on : look.off)} strokeWidth={1} strokeDasharray={look.dashed ? "4 3" : undefined} vectorEffect="non-scaling-stroke" />
+              <Label x={r.x + r.w / 2} y={r.y + r.h / 2} width={r.w} icon={SPACE_ICON[r.kind]} text={label} on={corridorOn} tone={look.tone} />
+            </g>
+          );
+        })}
         {itemBoxes(CORRIDOR, h).map((box, i) => (
           <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/40" : "fill-foreground/[0.09]")} />
         ))}

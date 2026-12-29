@@ -32,6 +32,7 @@ export type PlanCopy = {
   emptyTitle: string;
   emptyBody: string;
   scale: string;
+  spaces: Record<"court" | "reserved", string>;
   station: { label: string; airlock: string; road: string; soon: string; open: string; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar", string> };
 };
 
@@ -364,6 +365,7 @@ const tr: InfoCopy = {
       emptyTitle: "Boş, yakında",
       emptyBody: "Oda yerinde ve kapısı açık; içine henüz eşya konmadı.",
       scale: "10 m",
+      spaces: { court: "Avlu", reserved: "Ayrılmış alan" },
       station: {
         label: "Evin çevresindeki istasyon",
         airlock: "Hava kilidi",
@@ -726,6 +728,7 @@ const en: InfoCopy = {
       emptyTitle: "Empty for now",
       emptyBody: "The room is in place and its door is open; nothing has been put in it yet.",
       scale: "10 m",
+      spaces: { court: "Courtyard", reserved: "Reserved space" },
       station: {
         label: "The station around the house",
         airlock: "Airlock",

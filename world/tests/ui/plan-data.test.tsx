@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { house, type Box } from "../../src/house";
 import { INFO, fill } from "../../src/panel/info-copy";
-import { ROOM_ICON, RoomsSection, SECTION_ICON, TONE, VENUE_ICON, extentDims } from "../../src/panel/rooms";
+import { ROOM_ICON, RoomsSection, SECTION_ICON, SPACE_ICON, SPACE_LOOK, TONE, VENUE_ICON, extentDims } from "../../src/panel/rooms";
 import { CORRIDOR, PLAN_DATA, bounds, byPurpose, planData, type HouseData, type PlanData } from "../../src/panel/rooms-data";
 import { ROOMS as ROOM_NAMES } from "../../src/panel/story";
 import { stationPlan, type StationPlan } from "../../src/station/plan";
@@ -42,6 +42,26 @@ function checkAll(c: HTMLElement, lang: (typeof LANGS)[number], data: PlanData, 
     const label = g!.querySelector("[data-label]")!;
     expect(label.getAttribute("data-label"), `${r.key} label`).toBe(roomName(r.key, lang));
     expect(label.getAttribute("data-icon"), `${r.key} icon`).toBe((ROOM_ICON[r.key] ?? Layers).displayName);
+  }
+  // Open spaces: outline, label, icon and look from their kind; a courtyard never wears the "coming soon" look.
+  const spaces = Object.entries(data.house.spaces);
+  expect(c.querySelectorAll("[data-plan] [data-space]").length).toBe(spaces.length);
+  for (const [key, sp] of spaces) {
+    const g = c.querySelector(`[data-plan] [data-space="${key}"]`)!;
+    expect(g, key).not.toBeNull();
+    const poly = g.querySelector("polygon")!;
+    expect(poly.getAttribute("points"), `${key} outline`).toBe(pts(sp.x, sp.y, sp.w, sp.h));
+    expect(g.getAttribute("data-kind")).toBe(sp.kind);
+    expect(poly.getAttribute("stroke-dasharray") !== null, `${key} dashed`).toBe(SPACE_LOOK[sp.kind].dashed);
+    expect(poly.getAttribute("class")).toContain(SPACE_LOOK[sp.kind].off);
+    const label = g.querySelector("[data-label]")!;
+    expect(label.getAttribute("data-label"), `${key} label`).toBe(p.spaces[sp.kind]);
+    expect(label.getAttribute("data-icon")).toBe(SPACE_ICON[sp.kind].displayName);
+    if (sp.kind === "court") {
+      expect(poly.getAttribute("stroke-dasharray"), `${key} is a finished courtyard`).toBeNull();
+      expect(poly.getAttribute("class")).not.toContain(TONE.soon.fill);
+      expect(poly.getAttribute("class")).not.toContain("stroke-foreground/20");
+    }
   }
   expect(c.querySelectorAll("[data-plan] [data-plan-room]").length).toBe(data.facts.filter((f) => f.rect || f.key === CORRIDOR).length);
   // Room cards.
@@ -134,6 +154,20 @@ describe("the About plan follows the house and station data", () => {
       expect(container.querySelector('[data-plan-venue="kafe"]')!.getAttribute("data-tone")).toBe("soon");
       expect(container.querySelector('[data-plan-section="kafe"]')!.getAttribute("data-tone")).toBe("soon");
       expect(container.querySelector('[data-plan-venue="park"] [data-plan-section="bar"]')!.getAttribute("data-tone")).toBe("leisure");
+    });
+
+    it(`labels and styles a courtyard from its kind, and a reserved space as not built yet (${lang})`, () => {
+      const court = Object.entries(house.spaces).find(([, sp]) => sp.kind === "court");
+      expect(court, "the house has a courtyard").toBeDefined();
+      const shown = show(lang);
+      expect(shown.container.querySelector(`[data-space="${court![0]}"] [data-label]`)!.getAttribute("data-label")).toBe(INFO[lang].guide.plan.spaces.court);
+      shown.unmount();
+      const data = mutate((h) => {
+        (h.spaces as Record<string, (typeof h.spaces)[string]>)[court![0]].kind = "reserved";
+      });
+      const { container } = show(lang, data);
+      checkAll(container, lang, data, stationPlan());
+      expect(container.querySelector(`[data-space="${court![0]}"]`)!.getAttribute("data-dashed")).toBe("1");
     });
 
     it(`draws only the house, sized to it, before the station has loaded (${lang})`, () => {

@@ -1,5 +1,5 @@
 import { EK_B, IN_PLACE } from "../anim/ekb";
-import { DOOR_SIDE, house, type Box, type HouseRoom, type Side } from "../house";
+import { DOOR_SIDE, house, type Box, type HouseRoom, type HouseSpace, type Side } from "../house";
 import { baseId } from "../names";
 
 export const LIFE_RULES: readonly (readonly [activity: string, need: string, item: string])[] = [
@@ -304,8 +304,8 @@ export function itemBoxes(key?: string, h: HouseData = house): Box[] {
   return h.items.filter((i) => !key || i.room === key).map((i) => i.box);
 }
 
-export function spaceRects(h: HouseData = house): { key: string; x: number; y: number; w: number; h: number }[] {
-  return Object.entries(h.spaces).map(([key, r]) => ({ key, x: r.x, y: r.y, w: r.w, h: r.h }));
+export function spaceRects(h: HouseData = house): { key: string; kind: HouseSpace["kind"]; x: number; y: number; w: number; h: number }[] {
+  return Object.entries(h.spaces).map(([key, r]) => ({ key, kind: r.kind, x: r.x, y: r.y, w: r.w, h: r.h }));
 }
 
 export function corridorSpot(step = 0.5, h: HouseData = house): { x: number; y: number } {
