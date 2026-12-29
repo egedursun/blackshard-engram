@@ -102,6 +102,8 @@ export function buildKamp(data: KampData, options: { reducedMotion?: boolean } =
   const flaps = buildFlaps(data.tents ?? []);
   flaps.addTo(parts);
   for (const m of merged(parts, "kamp.floor")) {
+    // Flat floors and two-centimetre door flaps cast no shadow worth a second pass of the whole mesh.
+    m.castShadow = false;
     group.add(m);
     if (m.name.endsWith(".matte")) flaps.bind(m);
   }
