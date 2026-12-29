@@ -9,7 +9,7 @@ import { toWorld as placeToWorld } from "../../items/place";
 import type { Placement } from "../../items/spec";
 import { stationPlacements } from "../registry";
 import { materialClass } from "../../scene/instancer";
-import { cube, merged, word, type Paint, type Parts, type Surface } from "../kafe/scene";
+import { cube, glassLeaf, merged, type Paint, type Parts, type Surface, word } from "../kafe/scene";
 import { KafeSound } from "../kafe/sound";
 import { BAR_TAGS } from "../../sfx/rules";
 import { buildBarService, type BarEntry, type BarService } from "./service";
@@ -68,6 +68,9 @@ const tone = {
   amber: () => paint("lit", T.amber),
   sign: () => paint("lit", T.sign),
 };
+
+// The bar's door leaves: glass in iron frames with copper pulls.
+export const BAR_LEAF = glassLeaf(tone.iron(), tone.copper(), tone.glass(), "bar.door");
 
 function along(w: BarWall): { a: number; b: number; c0: number; c1: number; x: boolean } {
   const [x0, z0, x1, z1] = w.box;
@@ -162,8 +165,6 @@ function doors(parts: Parts, f: BarFeature): void {
   const [x0, z0, x1, z1] = f.box;
   for (const a of [x0, x1]) cube(parts, tone.iron(), a - 0.03, 0, z0 - 0.02, a + 0.03, S.head, z1 + 0.02);
   cube(parts, tone.iron(), x0, S.head - 0.05, z0 - 0.02, x1, S.head, z1 + 0.02);
-  cube(parts, tone.glass(), x0 + 0.03, 0.04, (z0 + z1) / 2 - 0.006, x1 - 0.03, S.head - 0.05, (z0 + z1) / 2 + 0.006);
-  cube(parts, tone.copper(), (x0 + x1) / 2 + 0.25, 0.8, z1 + 0.02, (x0 + x1) / 2 + 0.28, 1.5, z1 + 0.05);
   cube(parts, tone.tealDeep(), x0, S.head, z0 - 0.02, x1, S.fascia, z1 + 0.04);
   cube(parts, tone.copper(), x0, S.fascia, z0 - 0.04, x1, S.fascia + 0.03, z1 + 0.06);
   cube(parts, tone.stone(), x0, 0, z0 - 0.2, x1, S.floor + 0.004, z1 + 0.2);

@@ -3,7 +3,7 @@ import type { Box } from "../../house";
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import { RESTORAN_SERVED } from "../../anim/kits/kafe/plan";
-import { cube, merged, word, type Paint, type Parts, type Surface } from "../kafe/scene";
+import { cube, glassLeaf, merged, type Paint, type Parts, type Surface, word } from "../kafe/scene";
 import { buildService, type Service, type ServiceEntry } from "../kafe/service";
 import { KafeSound } from "../kafe/sound";
 import { RESTORAN_TONES as T } from "./theme";
@@ -65,6 +65,9 @@ const tone = {
   heat: () => paint("lit", T.fire),
   linen: () => paint("matte", T.linen),
 };
+
+// The restaurant's door leaves: tall glass in charcoal frames with brass pulls.
+export const RESTORAN_LEAF = glassLeaf(tone.charcoal(), tone.brass(), tone.glass(), "restoran.door");
 
 function along(w: RestoranWall): { a: number; b: number; c0: number; c1: number; x: boolean } {
   const [x0, z0, x1, z1] = w.box;
@@ -197,16 +200,19 @@ function interior(parts: Parts, list: RestoranWall[]): void {
 
 function doors(parts: Parts, f: RestoranFeature): void {
   const [x0, z0, x1, z1] = f.box;
-  // Two tall glass leaves in charcoal frames with long brass pulls, under a transom; a stone threshold.
-  for (const a of [x0, (x0 + x1) / 2, x1]) cube(parts, tone.charcoal(), a - 0.03, 0, z0 - 0.02, a + 0.03, S.head, z1 + 0.02);
+  // The garden door: a charcoal frame and transom in the glass wall (its threshold is a floor feature).
+  if (z1 - z0 > x1 - x0) {
+    for (const [a, b] of [
+      [z0, z0 + 0.06],
+      [z1 - 0.06, z1],
+    ])
+      cube(parts, tone.charcoal(), x0 - 0.02, 0, a, x1 + 0.02, S.head, b);
+    cube(parts, tone.charcoal(), x0 - 0.02, S.head - 0.05, z0 + 0.06, x1 + 0.02, S.head, z1 - 0.06);
+    return;
+  }
+  // The doorway's charcoal frame under a transom and a stone threshold; its two glass leaves slide (RESTORAN_LEAF).
+  for (const a of [x0, x1]) cube(parts, tone.charcoal(), a - 0.03, 0, z0 - 0.02, a + 0.03, S.head, z1 + 0.02);
   cube(parts, tone.charcoal(), x0, S.head - 0.05, z0 - 0.02, x1, S.head, z1 + 0.02);
-  const mid = (x0 + x1) / 2;
-  for (const [a, b] of [
-    [x0 + 0.03, mid - 0.03],
-    [mid + 0.03, x1 - 0.03],
-  ])
-    cube(parts, tone.glass(), a, 0.04, (z0 + z1) / 2 - 0.006, b, S.head - 0.05, (z0 + z1) / 2 + 0.006);
-  for (const x of [mid - 0.12, mid + 0.12]) cube(parts, tone.brass(), x - 0.015, 0.7, z1 + 0.02, x + 0.015, 1.6, z1 + 0.05);
   cube(parts, tone.charcoal(), x0, S.head, z0 - 0.02, x1, S.fascia, z1 + 0.04);
   cube(parts, tone.brass(), x0, S.fascia, z0 - 0.04, x1, S.fascia + 0.03, z1 + 0.06);
   cube(parts, tone.stone(), x0, 0, z0 - 0.25, x1, S.floor + 0.004, z1 + 0.25);
