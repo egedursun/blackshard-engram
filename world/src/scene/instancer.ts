@@ -185,7 +185,57 @@ function merge(parts: Part[]): Part[] {
 export const ghostDepth = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.FrontSide });
 ghostDepth.name = "ghost.depth";
 
-function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>): THREE.Material {
+// A ghost draws as few meshes as it can: every plain mesh of one ghost material (and every depth pass) merged into one,
+// in the ghost's own space, so ghosting a many-part piece (a planted bed, a shelf of books) costs a couple of draws, not
+// one per part. Instanced and hidden parts are kept as they are.
+function mergedGhost(g: THREE.Object3D): THREE.Group {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert();
+  const buckets = new Map<string, { material: THREE.Material; order: number; geos: THREE.BufferGeometry[] }>();
+  const keep: THREE.Object3D[] = [];
+  g.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    let shown = true;
+    for (let p: THREE.Object3D | null = mesh; p && p !== g; p = p.parent) if (!p.visible) shown = false;
+    if (!shown) return;
+    if ((mesh as THREE.InstancedMesh).isInstancedMesh || Array.isArray(mesh.material)) {
+      keep.push(mesh);
+      return;
+    }
+    const geo = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(inv.clone().multiply(mesh.matrixWorld));
+    for (const name of Object.keys(geo.attributes)) if (!["position", "normal", "color", "uv"].includes(name)) geo.deleteAttribute(name);
+    geo.morphAttributes = {};
+    geo.clearGroups();
+    const key = `${(mesh.material as THREE.Material).uuid}|${Object.keys(geo.attributes).sort().join(",")}`;
+    const b = buckets.get(key) ?? { material: mesh.material as THREE.Material, order: mesh.renderOrder, geos: [] };
+    b.geos.push(geo);
+    buckets.set(key, b);
+  });
+  const out = new THREE.Group();
+  out.name = g.name;
+  out.renderOrder = g.renderOrder;
+  for (const { material, order, geos } of buckets.values()) {
+    const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, material);
+    m.name = material === ghostDepth ? "ghost.depth" : "ghost";
+    m.renderOrder = order;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    out.add(m);
+  }
+  for (const mesh of keep) {
+    mesh.updateMatrixWorld(true);
+    const copy = mesh.clone();
+    copy.matrixAutoUpdate = false;
+    copy.matrix.copy(inv.clone().multiply(mesh.matrixWorld));
+    out.add(copy);
+  }
+  return out;
+}
+
+export function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>): THREE.Material {
   let g = cache.get(m.uuid);
   if (!g) {
     g = m.clone();
@@ -349,6 +399,7 @@ export function buildBatches(pieces: Piece[]): Batches {
           g.add(copy);
         }
         g.renderOrder = 4;
+        g = mergedGhost(g);
         ghosts.set(owner, g);
       }
       return g;
