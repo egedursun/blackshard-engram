@@ -2,6 +2,7 @@ import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { SERVED, mealMove } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { DRINKS } from "../items/drinks";
+import { BUFFET_LINES, BUFFET_STOPS } from "./kits/park/buffet-plan";
 import type { Group } from "./kits/types";
 
 export type EkbLine = { id: string; group: Group; item: string | null; section: "B.0" | "B.1" | "B.2" };
@@ -265,6 +266,8 @@ export const EXTRA_IDS: EkbLine[] = [
   ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
   ...COOK_MOVE_IDS.map((id): EkbLine => ({ id, group: "activity", item: "studio_stove", section: "B.1" })),
+  // The park buffet: a picnic of every house meal, a thermos of every hot tea and black coffee.
+  ...BUFFET_LINES.map((l): EkbLine => ({ ...l, group: "activity", section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];
@@ -295,4 +298,5 @@ export const MULTI_STOP: Record<string, string[]> = {
   plant_walk: ["water_recycler", "oxygen_scrubber", "battery_bank", "power_panel", "water_recycler"],
   make_bed: ["bed", "bed.alt"],
   dance_practice: ["ballet_barre", "dance_mark"],
+  ...BUFFET_STOPS,
 };

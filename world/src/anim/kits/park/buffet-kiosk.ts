@@ -131,14 +131,15 @@ export function trayAt(k: Kiosk): Vec3 {
 // --- the basket as held props -------------------------------------------------------------------------------------
 
 export type BasketState = {
-  // The lid's opening angle (0 closed), whether the folded blanket is on the lid and whether its straps are buckled.
+  // The lid's opening angle (0 closed), whether the folded blanket is on the lid, and how buckled its straps are (1
+  // buckled, 0 open; between, the two looks cross-fade, as every swap of a prop's look does).
   lid: number;
   bundle: boolean;
-  buckled: boolean;
+  buckled: number;
   opacity?: number;
 };
 
-export const CLOSED: BasketState = { lid: 0, bundle: true, buckled: true };
+export const CLOSED: BasketState = { lid: 0, bundle: true, buckled: 1 };
 
 function turn(local: Vec3, yaw: number, pitch = 0): Vec3 {
   const v = new THREE.Vector3(local[0], local[1], local[2]).applyEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
@@ -161,8 +162,10 @@ export function basketHeld(base: Vec3, yaw: number, st: BasketState): Held[] {
   const pitch = -st.lid;
   const out: Held[] = [
     { kind: "park.basket.body", hand: null, opacity: o, at: base, rot: [0, yaw, 0] },
-    { kind: st.buckled ? "park.basket.lid" : "park.basket.lid.open", hand: null, opacity: o, at: hinge, rot: [pitch, yaw, 0] },
   ];
+  const b = Math.min(1, Math.max(0, st.buckled));
+  if (b > 0.001) out.push({ kind: "park.basket.lid", hand: null, opacity: o * b, at: hinge, rot: [pitch, yaw, 0] });
+  if (b < 0.999) out.push({ kind: "park.basket.lid.open", hand: null, opacity: o * (1 - b), at: hinge, rot: [pitch, yaw, 0] });
   if (st.bundle) out.push(bundleHeld(bundleOn(base, yaw, st.lid), yaw, st.lid, o));
   return out;
 }

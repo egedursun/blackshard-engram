@@ -287,12 +287,12 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
   const dish = dishIn(pack, yaw);
   const fire = burner(k, how);
   const tools: Held[] = restTools(k);
-  let cooking: Held[] | null = null;
+  let cooking = null as Held[] | null;
   let taken = false;
   const at = (p: Point, h: number, u: number) => eyes(standing(p.x, p.y, h, t + u));
   // The basket at the pack spot with the lid at `lid`, the empty dish or the meal in it, and the cutlery laid in.
   const inBasket = (lid: number, food: number, empty: boolean, laid: number): Held[] => [
-    ...basketHeld(pack, yaw, { lid, bundle: true, buckled: true }),
+    ...basketHeld(pack, yaw, { lid, bundle: true, buckled: 1 }),
     ...(empty ? [emptyHeld(m, dish, yaw, food < 1 ? 1 : 0)].filter((h) => h.opacity > 0) : []),
     ...(food > 0 ? mealHeld(m, dish, yaw, food) : []),
     ...(laid > 0 ? toolsInBasket(m, pack, yaw) : []),
@@ -436,7 +436,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
         const f = crouch(at(packStand, P, u), BOT.lean);
         const lid = LID_OPEN * (1 - sm(u, R.lid * 0.15, R.lid * 0.85));
         hold(f, "R", lidEdge(pack, yaw, lid), sm(u, 0, R.lid * 0.15) * (1 - sm(u, R.lid * 0.85, R.lid)));
-        return { f, item: [...basketHeld(pack, yaw, { lid, bundle: true, buckled: true }), ...mealHeld(m, dish, yaw), ...toolsInBasket(m, pack, yaw)] };
+        return { f, item: [...basketHeld(pack, yaw, { lid, bundle: true, buckled: 1 }), ...mealHeld(m, dish, yaw), ...toolsInBasket(m, pack, yaw)] };
       },
     },
     {
@@ -564,7 +564,7 @@ export function thermosPrep(k: Kiosk, b: { id: string; colour: string; prep: str
   const counter = counterSpot(k);
   const capAt = add3(base, [0, THERMOS_AT.top, 0]);
   const tools = restTools(k);
-  let kettle: Held | null = null;
+  let kettle = null as Held | null;
   let taken = false;
   const at = (p: Point, h: number, u: number) => eyes(standing(p.x, p.y, h, t + u));
   const carried = (f: Frame): Held[] => {

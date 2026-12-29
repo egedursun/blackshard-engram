@@ -36,6 +36,11 @@ export const THERMOS_BEVERAGES: Poured[] = THERMOS_DRINKS.map((id) => {
   return b;
 });
 
+// The buffet's lines for the move list (anim/ekb.ts): every id, its item and its stops.
+export const BUFFET_LINES: { id: string; item: string }[] = [...SERVED.map((m) => ({ id: picnicMove(m), item: PICNIC })), ...THERMOS_DRINKS.map((id) => ({ id: thermosMove({ id }), item: BENCH }))];
+
+export const BUFFET_STOPS: Record<string, string[]> = Object.fromEntries(BUFFET_LINES.map((l) => [l.id, [KIOSK, l.item, KIOSK]]));
+
 export type BuffetOrder = { kind: "picnic"; meal: Meal } | { kind: "thermos"; drink: Poured };
 
 export function picnicMove(m: Pick<Meal, "id">): string {
@@ -208,8 +213,8 @@ export { paceOf };
 
 // The picnic place's beats (anim/kits/park/buffet-picnic.ts), in seconds.
 export const PICNIC_STEPS = {
-  enter: { toBasket: 1.4, set: 1.6, unstrap: 1.6, lift: 1.4, toSpread: 1.4, unfold: 1.2, lay: 2.2, toPick: 1.6, pick: 1.4, toSeat: 1.8, put: 1.4, turn: 0.7, sit: 2.6, open: 1.0, dish: 2.0, tools: 1.2, settle: 1.0 },
-  exit: { down: 0.8, tools: 1.0, dish: 1.6, close: 0.8, rise: 2.4, turn: 0.7, pick: 1.4, toBasket: 1.8, set: 1.4, toFold: 1.4, lift: 2.0, fold: 1.2, toStrap: 1.4, strap: 2.4, take: 1.4, toStand: 1.2 },
+  enter: { toBasket: 1.4, set: 1.6, unstrap: 1.6, lift: 1.4, toSpread: 1.4, unfold: 1.2, lay: 2.2, toSeat: 2.1, sit: 2.6, open: 1.0, dish: 2.0, tools: 1.2, settle: 1.0 },
+  exit: { down: 0.8, tools: 1.0, dish: 1.6, close: 0.8, rise: 2.4, toFold: 2.0, lift: 2.0, fold: 1.2, toStrap: 1.4, strap: 2.4, take: 1.4, toStand: 1.2 },
   loop: 3.2,
 };
 

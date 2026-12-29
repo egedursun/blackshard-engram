@@ -75,7 +75,8 @@ export const PARK_DIMS = {
   // The thermos the buffet fills: a square-faceted flask with its cup screwed on as its cap.
   thermos: { w: 0.09, h: 0.3, cup: { w: 0.08, h: 0.075 } },
   // The picnic basket the buffet packs, with the folded blanket strapped on its lid, and the blanket spread.
-  basket: { w: 0.44, d: 0.3, h: 0.24, handle: 0.16, blanket: { w: 0.36, d: 0.26, h: 0.07 } },
+  // The folded blanket leaves room at the lid's front and back for its two straps to lie open.
+  basket: { w: 0.44, d: 0.3, h: 0.24, handle: 0.16, blanket: { w: 0.36, d: 0.2, h: 0.08 } },
   blanket: { w: 1.6, d: 1.3, thick: 0.006 },
   // The book-exchange shelf: a roofed cabinet of books on posts; its lowest cubby keeps the sketchbooks.
   // Shelf board tops at `shelves`; the lowest cubby runs from its floor `cubby` up to the first shelf (`sketch`). The
