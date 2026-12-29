@@ -91,6 +91,8 @@ import {
   Volleyball,
   WashingMachine,
   Waves,
+  Frame,
+  Shapes,
   Waypoints,
   Wind,
   Wine,
@@ -465,7 +467,7 @@ function Place({ id, box, pending, name, icon, p, part }: { id: string; box: Rec
   );
 }
 
-export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini };
+export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini, galeri_salon: Frame, galeri_havuz: Waves, galeri_bahce: Shapes };
 
 export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
   return (

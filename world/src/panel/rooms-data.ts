@@ -136,6 +136,11 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["steam_room", "steam_room"],
   ["jacuzzi", "jacuzzi"],
   ["massage", "massage_table"],
+  ["galeri_painting", "galeri_artwork"],
+  ["galeri_drawing", "galeri_drawing"],
+  ["galeri_sculpture", "galeri_sculpture"],
+  ["galeri_bench", "galeri_bench"],
+  ["galeri_pool", "galeri_pool_seat"],
 ];
 
 export const CORRIDOR = "koridor";

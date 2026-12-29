@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **The gallery in the station.** The station's last "coming soon" venue is open.
+  - **Gallery hall.** Two rooms behind a glass front, with a sliding door into each that opens as the engram comes near. The west room hangs the engram's own BlackShard drawings, the newest five, framed and rehung within minutes when a new one appears. With none, or with BlackShard out of reach, a "No works yet" card shows instead of empty frames, and World never writes to BlackShard. The rest of the hall hangs nine abstract works of the World's own collection, each with its label.
+  - **Terrace.** A rectangular reflection pool with stone seats along it.
+  - **Sculpture garden.** Eight different sculptures on stone pads among layered beds and specimen trees.
+  - **Five pastimes.** Looking at a work, looking at one of its own drawings, walking slowly round a sculpture, sitting on a hall bench, and sitting at the pool's edge watching the garden. Each happens only in the gallery, and the gallery meets no need.
+  - **Sound.** The pool's water, the hall's hush and the doors, all from the house's sounds.
 - **A snap log.** The screen watches every actor's rendered root (the engram, helper robots, mop robots, drones and the venues' robots) and, when one moves more than one frame's legal step or faster than any walk while teleport mode is off, writes a `snap` line to `engram-world.log` through `POST /api/snap`: the actor, from and to, the distance, the segments before and after with their phases, the server activity, and how long ago the screen reconnected or came back to the front. Sound: SILENT.
 - **The station around the house.** The house now sits inside a space station that wraps it on the north and west; house and station make one flush 108.75 m square, and the house's outer deck is never cut.
   - An airlock leads out: a glazed bridge from the north end of the corridor between the library and the command room, with sliding glass doors at both ends and a pressure hiss.

@@ -178,6 +178,8 @@ pub struct Life {
     pub garden: crate::greenhouse::Garden,
     pub screenings: Vec<crate::cinema::Watched>,
     pub songs: crate::karaoke::Book,
+    /// The engram's drawings hung in the gallery (galeri.rs), read from BlackShard every few minutes.
+    pub hung: crate::galeri::Hung,
     pub listeners: Vec<(String, Partner)>,
     pub bearded: bool,
     pub look: Option<crate::wardrobe::Look>,
@@ -1404,6 +1406,11 @@ impl Stage {
         } else {
             crate::kafe::local(life::default_spots(act.kind.name, act.variant), here)
         };
+        // One of the engram's drawings is looked at only where one hangs; with none hung there is nothing to look at.
+        let copies: Vec<&'static Item> = copies.into_iter().filter(|c| self.life.hung.shows(c)).collect();
+        if act.kind.name == crate::galeri::DRAWING && act.copy.is_none() && copies.is_empty() {
+            return;
+        }
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
         let copy = if reading {
             let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
@@ -2123,6 +2130,16 @@ impl Stage {
         self.life.songs.fill(songs, now);
     }
 
+    /// What the last read of BlackShard's drawings found: `None` (out of reach) hangs nothing.
+    pub(crate) fn set_hung(&mut self, ids: Option<Vec<String>>, now: i64) {
+        self.life.hung.fill(ids, now);
+    }
+
+    /// The gallery's drawing slots no drawing hangs in: never offered, never walked to.
+    fn unhung(&self) -> impl Iterator<Item = &'static Item> + '_ {
+        life::copies(crate::galeri::DRAWING).into_iter().filter(|c| !self.life.hung.shows(c))
+    }
+
     fn choose_made(&mut self, act: &mut Act) {
         let Some(made) = crate::hobby::choose(act.kind.name, act.variant, &mut self.life.rng) else {
             return;
@@ -2320,11 +2337,17 @@ impl Stage {
         for item in house().raw.items.iter().filter(|i| !self.may_visit(point(i.stand), Some(i), now)) {
             avoid.spots.push_back(item.id.clone());
         }
+        // An empty slot of the gallery's drawings wall is no place to look at a drawing, on either pick.
+        let mut recent = self.life.recent.clone();
+        for slot in self.unhung() {
+            avoid.spots.push_back(slot.id.clone());
+            recent.spots.push_back(slot.id.clone());
+        }
         let here = self.actors.get(AGENT).map(|a| a.position(now));
         let long_ok = self.life.long_at.is_none_or(|at| now - at >= rules.leisure_long_gap_ms);
         let sings = !self.life.songs.songs.is_empty();
         let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, self.life.bearded, &rules, here, long_ok, sings)
-            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, self.life.bearded, &rules, here, long_ok, sings));
+            .or_else(|| life::pick_pastime(&mut self.life.rng, &recent, hour, self.life.bearded, &rules, here, long_ok, sings));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
             None => (
@@ -2858,6 +2881,10 @@ mod cooked;
 #[cfg(test)]
 #[path = "life_kafe.rs"]
 mod kafe_tests;
+
+#[cfg(test)]
+#[path = "life_galeri.rs"]
+mod galeri_tests;
 
 #[cfg(test)]
 #[path = "boundary.rs"]

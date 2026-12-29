@@ -480,7 +480,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 95] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 100] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -576,6 +576,12 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 95] = [
     ("steam_room", [0, 1, 3, 3]),
     ("jacuzzi", [0, 1, 3, 5]),
     ("massage", [0, 1, 3, 4]),
+    // The gallery: an afternoon and evening outing, a little in the morning, rarely at night.
+    ("galeri_painting", [1, 3, 5, 5]),
+    ("galeri_drawing", [1, 3, 5, 5]),
+    ("galeri_sculpture", [0, 3, 5, 4]),
+    ("galeri_bench", [1, 2, 4, 5]),
+    ("galeri_pool", [1, 2, 4, 6]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -659,7 +665,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 95] = [
+pub const LEISURE_MS: [(&str, u64); 100] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -755,6 +761,11 @@ pub const LEISURE_MS: [(&str, u64); 95] = [
     ("steam_room", spa::base_min(3) * 60 * 1000),
     ("jacuzzi", spa::base_min(4) * 60 * 1000),
     ("massage", spa::base_min(5) * 60 * 1000),
+    ("galeri_painting", 60 * 1000),
+    ("galeri_drawing", 60 * 1000),
+    ("galeri_sculpture", 90 * 1000),
+    ("galeri_bench", 2 * 60 * 1000),
+    ("galeri_pool", 2 * 60 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

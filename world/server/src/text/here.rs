@@ -84,8 +84,8 @@ pub const ROOMS: [Room; 33] = [
     ),
     place(
         "galeri",
-        ("İstasyonda, heykel bahçesindeyim.", "I am in the station, in the sculpture garden."),
-        ("heykel bahçesi", "sculpture garden"),
+        ("İstasyonda, galerideyim.", "I am in the station, at the gallery."),
+        ("galeri", "gallery"),
     ),
     place(
         ROAD,
@@ -106,14 +106,21 @@ pub const ROOMS: [Room; 33] = [
 /// The station venues and the parts of the station that are neither a venue nor the house.
 pub const OUTDOOR: [&str; 7] = ["kafe", "park", "kamp", "plaj", "galeri", ROAD, AIRLOCK];
 
-/// Venue sections by id, for venues that have them (the café street: café, restaurant, bar).
-pub const SECTIONS: [(&str, &str, &str); 3] = [("kafe", "kafe", "café"), ("restoran", "restoran", "restaurant"), ("bar", "bar", "bar")];
+/// Venue sections by id, for venues that have them (the café street: café, restaurant, bar; the gallery: hall, pool, garden).
+pub const SECTIONS: [(&str, &str, &str); 6] = [
+    ("kafe", "kafe", "café"),
+    ("restoran", "restoran", "restaurant"),
+    ("bar", "bar", "bar"),
+    ("galeri_salon", "galeri salonu", "gallery hall"),
+    ("galeri_havuz", "yansıma havuzu", "reflection pool"),
+    ("galeri_bahce", "heykel bahçesi", "sculpture garden"),
+];
 
 pub fn section_name(id: &str) -> Option<(&'static str, &'static str)> {
     SECTIONS.iter().find(|(k, _, _)| *k == id).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const ITEMS: [(&str, &str, &str); 142] = [
+pub const ITEMS: [(&str, &str, &str); 147] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -256,9 +263,14 @@ pub const ITEMS: [(&str, &str, &str); 142] = [
     ("bar_stool", "bar taburesi", "bar stool"),
     ("bar_high_table", "bar masası", "high bar table"),
     ("bar_station", "barmen istasyonu", "bartender's station"),
+    ("galeri_artwork", "koleksiyondan bir eser", "a work of the collection"),
+    ("galeri_drawing", "çizim duvarı", "drawings wall"),
+    ("galeri_sculpture", "bahçe heykeli", "garden sculpture"),
+    ("galeri_bench", "galeri bankı", "gallery bench"),
+    ("galeri_pool_seat", "havuz kenarı oturağı", "pool-edge seat"),
 ];
 
-pub const DOING: [(&str, &str, &str); 132] = [
+pub const DOING: [(&str, &str, &str); 137] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -483,6 +495,11 @@ pub const DOING: [(&str, &str, &str); 132] = [
     ("repot", "serada saksı değiştiriyorum", "I am repotting a plant in the greenhouse"),
     ("harvest", "seradan ürün topluyorum", "I am harvesting in the greenhouse"),
     ("pick_flowers", "seradan çiçek topluyorum", "I am picking flowers in the greenhouse"),
+    ("galeri_painting", "galeride koleksiyondan bir esere bakıyorum", "I am looking at a work of the collection in the gallery"),
+    ("galeri_drawing", "galeride kendi çizimlerimden birine bakıyorum", "I am looking at one of my own drawings in the gallery"),
+    ("galeri_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum", "I am walking slowly round a sculpture in the sculpture garden"),
+    ("galeri_bench", "galeri salonunda bir bankta oturup duvarlara bakıyorum", "I am sitting on a bench in the gallery hall, looking at the walls"),
+    ("galeri_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum", "I am sitting at the edge of the reflection pool, watching the sculpture garden"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

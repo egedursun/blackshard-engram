@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 95] = [
+pub const LEISURE: [(&str, &str); 100] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -133,6 +133,12 @@ pub const LEISURE: [(&str, &str); 95] = [
     ("steam_room", "steam_room"),
     ("jacuzzi", "jacuzzi"),
     ("massage", "massage_table"),
+    // The gallery (galeri.rs): only the gallery has these copies, so they always happen there.
+    ("galeri_painting", "galeri_artwork"),
+    ("galeri_drawing", "galeri_drawing"),
+    ("galeri_sculpture", "galeri_sculpture"),
+    ("galeri_bench", "galeri_bench"),
+    ("galeri_pool", "galeri_pool_seat"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];

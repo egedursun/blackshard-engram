@@ -265,6 +265,12 @@ export const EXTRA_IDS: EkbLine[] = [
   ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
   ...COOK_MOVE_IDS.map((id): EkbLine => ({ id, group: "activity", item: "studio_stove", section: "B.1" })),
+  // The gallery's pastimes (anim/kits/galeri.ts), on the gallery's own items in the station.
+  { id: "galeri_painting", group: "idle_time", item: "galeri_artwork", section: "B.1" },
+  { id: "galeri_drawing", group: "idle_time", item: "galeri_drawing", section: "B.1" },
+  { id: "galeri_sculpture", group: "idle_time", item: "galeri_sculpture", section: "B.1" },
+  { id: "galeri_bench", group: "idle_time", item: "galeri_bench", section: "B.1" },
+  { id: "galeri_pool", group: "idle_time", item: "galeri_pool_seat", section: "B.1" },
 ];
 
 export const CONTINUES = ["result_page"];
