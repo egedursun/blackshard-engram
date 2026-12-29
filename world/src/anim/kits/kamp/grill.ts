@@ -1,6 +1,6 @@
 import type { Vec3 } from "../../../character/pose";
 import { LID_KIND, TONGS_KIND, pieceCount, type CampMeal } from "../../../fx/props/kamp-meals";
-import { coolerHinge } from "../../../station/kamp/models";
+import { COOLER_FOOD_SINK, coolerHinge } from "../../../station/kamp/models";
 import { PLATE, TONGS } from "../../../station/kamp/stock";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
@@ -89,7 +89,7 @@ export function grillMealOf(move: string | null | undefined): CampMeal | null {
 // The top plate in the cooler's food slot (its base; models.ts cooler, plate 1).
 export function coolerPlate(cooler: Spot): Vec3 {
   const C = D.cooler;
-  return cooler.model(C.food[0], C.ice - 0.0025 + (C.plates - 1) * (PLATE.h - 0.002), C.food[1] + 0.002);
+  return cooler.model(C.food[0], C.ice - COOLER_FOOD_SINK + (C.plates - 1) * (PLATE.h - 0.002), C.food[1] + 0.002);
 }
 
 const R_RIM: Vec3 = [-(PLATE.w / 2 - 0.014), 0.006, 0];

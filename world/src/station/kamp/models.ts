@@ -33,15 +33,13 @@ export function logPiece(g: THREE.Object3D, len: number, r: number, at: V3, yaw 
   o.position.set(...at);
   o.rotation.order = "YZX";
   o.rotation.set(0, yaw, pitch);
-  const side = r * 2 * 0.83;
-  const bark = mat(tone);
-  put(o, G.box(len, side, side), bark, [0, 0, 0], { name: `${name}.bark` });
-  put(o, G.box(len - 0.002, side, side), mat(tone === T.bark ? T.barkDeep : T.bark), [0, 0, 0], { name: `${name}.bark`, rot: [Math.PI / 4, 0, 0] });
-  const cap = side * 0.86;
+  // An eight-sided log lying along x, a flat face down (so it rests on its radius), bark round its side and the
+  // sawn end grain with its darker heart ring at each end.
+  const along: [number, number, number] = [0, 0, Math.PI / 2];
+  put(o, G.facet(r, r, len, 8), mat(tone), [0, 0, 0], { name: `${name}.bark`, rot: along });
   for (const x of [-1, 1]) {
-    put(o, G.box(0.008, cap, cap), mat(T.endGrain), [x * (len / 2 + 0.001), 0, 0], { name: `${name}.end` });
-    put(o, G.box(0.008, cap, cap), mat(T.endGrain), [x * (len / 2 + 0.001), 0, 0], { name: `${name}.end`, rot: [Math.PI / 4, 0, 0] });
-    put(o, G.box(0.006, cap * 0.42, cap * 0.42), mat(T.endRing), [x * (len / 2 + 0.004), 0, 0], { name: `${name}.ring`, rot: [Math.PI / 4, 0, 0] });
+    put(o, G.facet(r * 0.9, r * 0.9, 0.008, 8), mat(T.endGrain), [x * (len / 2 + 0.003), 0, 0], { name: `${name}.end`, rot: along });
+    put(o, G.facet(r * 0.38, r * 0.38, 0.006, 8), mat(T.endRing), [x * (len / 2 + 0.008), 0, 0], { name: `${name}.ring`, rot: along });
   }
   g.add(o);
   return o;
@@ -225,7 +223,8 @@ export function campChair(s: Size): THREE.Group {
   // The sling seat, sagging a little at the middle, and the back on two raked uprights.
   // The sling seat sags a little under the sitter: its top 2 cm under the seat height the body sits at.
   put(g, G.box(w - 0.06, 0.03, C.depth - 0.06), canvas, [0, C.seat - 0.035, 0.01], { name: "chair.seat" });
-  put(g, G.box(w - 0.12, 0.012, C.depth - 0.14), deep, [0, C.seat - 0.026, 0.012], { name: "chair.seam" });
+  // The darker centre panel stands 2 mm proud of the sling, so the two never share a face.
+  put(g, G.box(w - 0.12, 0.012, C.depth - 0.14), deep, [0, C.seat - 0.024, 0.012], { name: "chair.seam" });
   const backY = C.seat + C.back / 2;
   for (const x of [-1, 1]) put(g, G.box(t, C.back + 0.06, t), frame, [x * (w / 2 - 0.01), backY, zb - Math.sin(C.backTilt) * (C.back / 2) + 0.004], { name: "chair.upright", rot: [-C.backTilt, 0, 0] });
   put(g, G.box(w - 0.05, C.back - 0.04, 0.025), canvas, [0, backY, zb - Math.sin(C.backTilt) * (C.back / 2) + 0.02], { name: "chair.back", rot: [-C.backTilt, 0, 0] });
@@ -280,7 +279,7 @@ export function supplyChest(s: Size): THREE.Group {
   kind.name = "kamp_chest.kindling";
   kind.position.set(kx * w, top, kz);
   g.add(kind);
-  for (let i = 0; i < 7; i++) put(kind, G.box(0.26, 0.022, 0.022), mat(i % 2 ? T.woodPale : T.wood), [0, 0.012 + (i % 3) * 0.022 - SINK, -0.035 + (i % 4) * 0.022], { name: "kamp_chest.kindling.stick", rot: [0, (i - 3) * 0.04, 0] });
+  for (let i = 0; i < 7; i++) put(kind, G.box(0.26, 0.019, 0.019), mat(i % 2 ? T.woodPale : T.wood), [0, 0.012 + (i % 3) * 0.022 + i * 0.0015 - SINK, -0.035 + (i % 4) * 0.022], { name: "kamp_chest.kindling.stick", rot: [0, (i - 3) * 0.04, 0] });
   put(kind, G.box(0.05, 0.08, 0.1), mat(T.rope), [0, 0.04, 0.005], { name: "kamp_chest.kindling.tie" });
   const [sx, , sz] = C.sticks;
   for (let i = 0; i < 4; i++) put(g, G.box(0.92 * Math.min(1, w / 1.25) * 0.4, 0.014, 0.014), mat(T.woodPale), [sx * w + 0.02 * i, top + 0.007 + (i % 2) * 0.014 - SINK, sz - 0.03 + i * 0.022], { name: `kamp_chest.stick.${i}` });
@@ -352,6 +351,9 @@ export function coolerLid(): THREE.Group {
   return hinge;
 }
 
+// How far the cooler's raw plates sit down in the ice (the food group's base under the ice top).
+export const COOLER_FOOD_SINK = 0.006;
+
 // The lid's hinge in the cooler's frame.
 export function coolerHinge(): V3 {
   const B = D.cooler.body;
@@ -381,7 +383,7 @@ export function cooler(s: Size): THREE.Group {
   for (const x of [-1, 1]) put(g, G.bev(B.wall, B.h - 0.034, B.d - B.wall * 2 + 0.004, 0.008), shell, [cx + x * (bw / 2 - B.wall / 2), y0 + 0.03 + (B.h - 0.03) / 2 - 0.002, 0], { name: "cooler.wall" });
   for (const x of [-1, 1]) put(g, G.box(0.04, 0.05, 0.16), lidTone, [cx + x * (bw / 2 + 0.016), y0 + B.h * 0.66, 0], { name: "cooler.handle" });
   put(g, G.box(bw - B.wall * 2 - 0.004, 0.02, B.d - B.wall * 2 - 0.004), mat(T.ice), [cx, C.ice - 0.01, 0], { name: "kamp_cooler.ice" });
-  for (let i = 0; i < 9; i++) put(g, G.bev(0.045, 0.03, 0.045, 0.006), mat(T.ice), [cx - bw / 2 + 0.07 + (i % 5) * 0.12, C.ice + 0.004, -0.14 + Math.floor(i / 5) * 0.27], { name: "kamp_cooler.cube", rot: [0, i, 0] });
+  for (let i = 0; i < 9; i++) put(g, G.bev(0.045, 0.03, 0.045, 0.006), mat(T.ice), [cx - bw / 2 + 0.07 + (i % 5) * 0.12, C.ice + 0.002 + (i % 3) * 0.0015, -0.14 + Math.floor(i / 5) * 0.27], { name: "kamp_cooler.cube", rot: [0, i, 0] });
   const hinge = coolerLid();
   hinge.position.set(...coolerHinge());
   g.add(hinge);
@@ -396,7 +398,7 @@ export function cooler(s: Size): THREE.Group {
   }
   const food = new THREE.Group();
   food.name = "kamp_cooler.food";
-  food.position.set(C.food[0], C.ice - 0.0025, C.food[1]);
+  food.position.set(C.food[0], C.ice - COOLER_FOOD_SINK, C.food[1]);
   g.add(food);
   for (let i = 0; i < C.plates; i++) {
     const p = rawPlate(COOLER_FOODS[i % COOLER_FOODS.length]);
@@ -406,7 +408,8 @@ export function cooler(s: Size): THREE.Group {
   }
   // The empties crate on the ground at the left, a few empties in it.
   const X = C.bin;
-  put(g, G.box(X.w, 0.02, X.d), mat(T.woodDeep), [X.x, 0.01, 0], { name: "bin.floor" });
+  // The floor sits inside the slats, clear of them by a few millimetres all round.
+  put(g, G.box(X.w - 0.046, 0.016, X.d - 0.046), mat(T.woodDeep), [X.x, 0.008, 0], { name: "bin.floor" });
   for (const z of [-1, 1]) for (let k = 0; k < 3; k++) put(g, G.box(X.w, 0.07, 0.02), wood, [X.x, 0.04 + k * 0.1, z * (X.d / 2 - 0.01)], { name: "bin.slat" });
   for (const x of [-1, 1]) for (let k = 0; k < 3; k++) put(g, G.box(0.02, 0.07, X.d - 0.04), wood, [X.x + x * (X.w / 2 - 0.01), 0.04 + k * 0.1, 0], { name: "bin.slat" });
   const empties: [Container, number, number, number][] = [
@@ -462,8 +465,9 @@ export function grill(_s: Size): THREE.Group {
   for (const x of [-1, 1]) put(g, G.box(0.016, 0.016, id - 0.02), mat(T.steel, { metal: true }), [cx + x * (iw / 2 - 0.008), R.grate - 0.004, 0], { name: "grill.bar.edge" });
   // The side shelf on the right with the stack of tin plates and the tongs on their hook.
   const S = R.shelf;
-  put(g, G.box(0.03, S.y - 0.012, 0.03), body, [S.x + S.w / 2 - 0.03, (S.y - 0.012) / 2, id / 2 - 0.05], { name: "grill.shelf.leg" });
-  put(g, G.box(0.03, S.y - 0.012, 0.03), body, [S.x + S.w / 2 - 0.03, (S.y - 0.012) / 2, -id / 2 + 0.05], { name: "grill.shelf.leg" });
+  // The legs end inside the shelf board, under its top.
+  put(g, G.box(0.03, S.y - 0.006, 0.03), body, [S.x + S.w / 2 - 0.03, (S.y - 0.006) / 2, id / 2 - 0.05], { name: "grill.shelf.leg" });
+  put(g, G.box(0.03, S.y - 0.006, 0.03), body, [S.x + S.w / 2 - 0.03, (S.y - 0.006) / 2, -id / 2 + 0.05], { name: "grill.shelf.leg" });
   put(g, G.bev(S.w, 0.03, id, 0.006), mat(T.wood), [S.x, S.y - 0.015, 0], { name: "grill.shelf" });
   // The plate stack: the camp's tin plates (stock.ts plate, the same piece the hand takes), the top one turned as the
   // hand will hold it (STOCK_TURN).
@@ -655,7 +659,8 @@ export function tent(s: Size): THREE.Group {
   const v = s.variant % T.canvas.length;
   const fly = mat(T.canvas[v]);
   const deep = mat(T.canvasDeep[v]);
-  put(g, G.box(hw * 2, 0.012, len), mat(T.groundsheet), [0, 0.006, -0.1], { name: "tent.floor" });
+  // The groundsheet lies on the tent ground, its top a centimetre over the camp floor's.
+  put(g, G.box(hw * 2, 0.012, len), mat(T.groundsheet), [0, 0.016, -0.1], { name: "tent.floor" });
   const slope = Math.hypot(hw, P.ridge);
   const a = Math.atan2(P.ridge, hw);
   for (const x of [-1, 1]) put(g, G.box(slope, 0.025, len + 0.12), fly, [x * (hw / 2), P.ridge / 2, -0.1], { name: "tent.fly", rot: [0, 0, -x * a] });
@@ -740,7 +745,7 @@ export function hammock(s: Size): THREE.Group {
       const ca = c * 1.3 + (x > 0 ? 0.6 : 0);
       const r = c === 4 ? 0 : 0.34;
       const sz = c === 4 ? 0.6 : 0.52;
-      leaf(put(holder, G.bev(sz, sz * 0.8, sz * 0.9, 0.03), mat(c % 2 ? T.birchLeaf : T.birchLeafLight), [tx + Math.cos(ca) * r, 3.2 + (c === 4 ? 0.4 : 0) + sz * 0.4, Math.sin(ca) * r], { name: "plant.crown", rot: [0, ca, 0] }));
+      leaf(put(holder, G.bev(sz, sz * 0.8, sz * 0.9, 0.03), mat(c % 2 ? T.birchLeaf : T.birchLeafLight), [tx + Math.cos(ca) * r, 3.2 + (c === 4 ? 0.4 : 0) + c * 0.017 + sz * 0.4, Math.sin(ca) * r], { name: "plant.crown", rot: [0, ca, 0] }));
     }
     for (let i = 0; i < 4; i++) {
       const rx = tx + (rnd(i, x) - 0.5) * 0.5;
@@ -827,8 +832,10 @@ function boulder(s: Size): THREE.Group {
 function fallenLog(s: Size): THREE.Group {
   const g = new THREE.Group();
   const len = Math.max(s.w, s.d) - 0.06;
-  logPiece(g, len, Math.min(s.w, s.d) * 0.36, [0, Math.min(s.w, s.d) * 0.3, 0], s.w >= s.d ? 0 : Math.PI / 2, T.bark, "kamp.fallen");
-  put(g, G.box(len * 0.3, 0.012, Math.min(s.w, s.d) * 0.3), mat(T.moss), [s.w >= s.d ? len * 0.18 : 0, Math.min(s.w, s.d) * 0.6 + 0.004, s.w >= s.d ? 0 : len * 0.18], { name: "kamp.moss" });
+  // Resting on a flat face of its eight sides, a patch of moss on its top face.
+  const r = Math.min(s.w, s.d) * 0.36;
+  logPiece(g, len, r, [0, r, 0], s.w >= s.d ? 0 : Math.PI / 2, T.bark, "kamp.fallen");
+  put(g, G.box(len * 0.3, 0.012, r * 0.8), mat(T.moss), [s.w >= s.d ? len * 0.18 : 0, r * 2 + 0.005, s.w >= s.d ? 0 : len * 0.18], { name: "kamp.moss" });
   for (let i = 0; i < 3; i++) put(g, G.bev(0.05, 0.03, 0.05, 0.006), mat(i % 2 ? T.cap : T.capPale), [s.w >= s.d ? -len * 0.3 + i * 0.1 : Math.min(s.w, s.d) * 0.36, 0.015, s.w >= s.d ? Math.min(s.w, s.d) * 0.36 : -len * 0.3 + i * 0.1], { name: "kamp.mushroom" });
   return g;
 }
@@ -876,7 +883,8 @@ function logBench(s: Size): THREE.Group {
     const st = new THREE.Group();
     st.rotation.y = turn;
     g.add(st);
-    logPiece(st, 0.26, 0.11, [k * (len / 2 - 0.2), 0.11, 0], 0, T.bark, "bench.stump", Math.PI / 2);
+    // Standing on its sawn end, the end grain and its ring (up to 11 mm past the bark, logPiece) on the floor.
+    logPiece(st, 0.26, 0.11, [k * (len / 2 - 0.2), 0.13 + 0.015, 0], 0, T.bark, "bench.stump", Math.PI / 2);
   }
   const top = new THREE.Group();
   top.rotation.y = turn;

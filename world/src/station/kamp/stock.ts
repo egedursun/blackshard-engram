@@ -91,7 +91,8 @@ export function cup(colour: string | null, level: number): THREE.Group {
   put(g, G.box(C.w, C.floor, C.w), shell, [0, C.floor / 2, 0], { name: "prop.body" });
   for (const z of [-1, 1]) put(g, G.box(C.w, C.h - C.floor, C.wall), shell, [0, C.floor + (C.h - C.floor) / 2, z * (C.w / 2 - C.wall / 2)], { name: "prop.body" });
   for (const x of [-1, 1]) put(g, G.box(C.wall, C.h - C.floor, C.w - C.wall * 2), shell, [x * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0], { name: "prop.body" });
-  put(g, G.box(C.w + 0.003, 0.008, C.w + 0.003), mat(T.enamelRim), [0, C.h - 0.004, 0], { name: "kamp.rim" });
+  // The rim band stops a millimetre under the walls' top, so the two never share a face.
+  put(g, G.box(C.w + 0.003, 0.008, C.w + 0.003), mat(T.enamelRim), [0, C.h - 0.005, 0], { name: "kamp.rim" });
   // The handle: a square loop of three bars on its -x side (the holder's right, as the house cups carry theirs).
   const hx = -(C.w / 2 + C.handle / 2);
   put(g, G.box(C.handle, 0.008, 0.012), mat(T.enamelRim), [hx + 0.003, C.h * 0.78, 0], { name: "kamp.handle" });

@@ -301,15 +301,35 @@ fn scenarios() -> Vec<Scenario> {
     let all: Vec<Kind> = life::kinds().collect();
     let home = house().home_door();
     let cafe = crate::kafe::tables().first().map(|t| point(t.stand)).unwrap_or(home);
+    // The park's kinds also start in the park (on its loop by the buffet), where their walks are the park's own.
+    let park = house().item("park_kiosk_1").map(|t| point(t.stand)).unwrap_or(home);
+    let in_park = |name: &str| {
+        name == life::EXERCISE
+            || name == life::READ
+            || crate::park::serves(name)
+            || life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("park_"))
+    };
+    let park_kinds: Vec<Kind> = all.iter().copied().filter(|x| in_park(x.name)).collect();
     let n = all.len();
     let ats = [At::Walk, At::Enter, At::Loop];
     let mut out = Vec::new();
     for (i, k) in all.iter().enumerate() {
         let next = all[(i * 7 + 3) % n];
-        let from = |p: Point| if crate::kafe::serves(k.name) && p == cafe { "cafe" } else { "home" };
+        let from = |p: Point| {
+            if crate::kafe::serves(k.name) && p == cafe {
+                "cafe"
+            } else if p == park {
+                "park"
+            } else {
+                "home"
+            }
+        };
         let mut starts = vec![home];
         if crate::kafe::serves(k.name) {
             starts.push(cafe);
+        }
+        if in_park(k.name) {
+            starts.push(park);
         }
         for start in starts {
             let first = request(*k, None, None);
@@ -317,7 +337,15 @@ fn scenarios() -> Vec<Scenario> {
             // At the café a served order chains into the next served kind (a latte, then an omelette).
             let served: Vec<Kind> = all.iter().copied().filter(|x| crate::kafe::serves(x.name)).collect();
             let order = served.iter().position(|x| x.name == k.name).map(|p| served[(p + 1) % served.len()]);
-            let chained = if start == cafe { order.unwrap_or(next) } else { next };
+            // In the park a kind chains into the next park kind (a bench, then the jetty, then a run).
+            let park_next = park_kinds.iter().position(|x| x.name == k.name).map(|p| park_kinds[(p + 1) % park_kinds.len()]);
+            let chained = if start == cafe {
+                order.unwrap_or(next)
+            } else if start == park {
+                park_next.unwrap_or(next)
+            } else {
+                next
+            };
             let modes = [
                 (Mode::Chain, Some(chained)),
                 (Mode::Cut(at), Some(next)),
@@ -363,10 +391,29 @@ fn scenarios() -> Vec<Scenario> {
             // Every variant runs, cut in its enter by the next variant of the same kind (the boundary between one
             // variant's exit and another's enter). A third of the café's are ordered at the café (its routes are
             // the costly ones), the rest at home; each kind's natural-end chain runs in the per-kind pass above.
-            let start = if crate::kafe::serves(k.name) && j % 3 == 0 { cafe } else { home };
+            let parked = (k.name == life::EXERCISE && crate::park::EXERCISES.iter().any(|(e, _)| e == v))
+                || (crate::park::serves(k.name) && (crate::park::picnic_meal(v) || crate::park::thermos_drink(v)) && j % 3 == 1)
+                || crate::park::SEATS.contains(v) && k.name == life::READ;
+            let start = if parked {
+                park
+            } else if crate::kafe::serves(k.name) && j % 3 == 0 {
+                cafe
+            } else {
+                home
+            };
             let then = vs[(j + 1) % vs.len()];
             out.push(Scenario {
-                name: format!("{}.{v} from {} cut by {then}", k.name, if start == cafe { "cafe" } else { "home" }),
+                name: format!(
+                    "{}.{v} from {} cut by {then}",
+                    k.name,
+                    if start == cafe {
+                        "cafe"
+                    } else if start == park {
+                        "park"
+                    } else {
+                        "home"
+                    }
+                ),
                 start,
                 first: request(*k, Some(v), None),
                 second: Some(request(*k, Some(then), None)),

@@ -2,13 +2,74 @@ import { describe, expect, it } from "vitest";
 import { angleGap } from "../../src/items/place";
 import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import type { Kit, MoveDef } from "../../src/anim/kits/types";
-import { exitSeconds } from "../../src/anim/play";
+import { exitSeconds, keepsHeld } from "../../src/anim/play";
 import { bodiesFor, itemsFor, runFor, sweep, FACING_TOL } from "./harness";
 import { pending } from "./pending";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
 export const LATE_DESK = { moves: ["web_search", "engram_search", "describe_video", "listen_audio", "search_audio", "fruit"], at: [0.85, 0.9, 0.95] };
+
+// The forms one held object takes in turn: a shut book, its open halves and its turning page; a rolled and a spread
+// mat; a sketchpad's pad, cover, drawing, turned sheets and pencil. A crossfade between forms is the same object, so a
+// gate reads the object's total: the sum over its forms of each form's strongest copy, clipped to 1.
+export function heldObject(kind: string): string {
+  if (/^book(_half|_page)?(\.|$)/.test(kind)) return "book";
+  if (/^mat_(roll|flat)$/.test(kind)) return "mat";
+  if (/^sketch(book|_cover|_lines|_sheet|_pencil)$/.test(kind)) return "sketchbook";
+  // The park buffet's order: the basket and its lid, the blanket in each of its folds, the thermos and the cup screwed
+  // off it, the meal with its rest, piece and tool.
+  if (/^park\.basket(\.|$)/.test(kind)) return "basket";
+  if (/^park\.blanket(\.|$)/.test(kind)) return "blanket";
+  if (/^park\.(thermos|cup)(\.|$)/.test(kind)) return "thermos";
+  if (/^meal(\.|_|$)/.test(kind)) return "meal";
+  return kind;
+}
+
+export function heldTotals(kinds: { kind: string; opacity: number }[]): Map<string, number> {
+  const per = new Map<string, number>();
+  for (const k of kinds) per.set(k.kind, Math.max(per.get(k.kind) ?? 0, k.opacity));
+  const out = new Map<string, number>();
+  for (const [kind, o] of per) out.set(heldObject(kind), Math.min(1, (out.get(heldObject(kind)) ?? 0) + o));
+  return out;
+}
+
+// A walk-out move with stops puts what it holds back where it came from (a book on its shelf): the put-back is a
+// crossfade with the copy left there, at most this long.
+export const PUT_BACK = 0.5;
+
+// What a cut does to the held objects of a move that walks out to its stops: nothing fades. Each object stays as solid
+// as it was at the cut (never brighter, never a new one) until one put-back crossfade takes it to nothing, after which
+// it never comes back.
+export function keptHeld(held: { t: number; kinds: { kind: string; opacity: number }[] }[], at: number): string[] {
+  const out: string[] = [];
+  const before = held.filter((x) => x.t < at);
+  const level = before.length ? heldTotals(before[before.length - 1].kinds) : new Map<string, number>();
+  const putFrom = new Map<string, number>();
+  // An object's strongest piece: gone in one frame from over a third is a pop, not a crossfade.
+  let part = new Map<string, number>();
+  for (const h of held.filter((x) => x.t >= at)) {
+    const now = heldTotals(h.kinds);
+    for (const [o, v] of now) {
+      const was = level.get(o) ?? 0;
+      // A rise under one 8-bit alpha step (a crossfade's rounding) is not visible.
+      if (v > was + 1 / 255) out.push(`cut ${at.toFixed(2)}: ${o} brightened to ${v.toFixed(6)} from ${was.toFixed(6)} at ${h.t.toFixed(2)}`);
+      if (v < was - 1e-3 && !putFrom.has(o)) putFrom.set(o, h.t);
+      const from = putFrom.get(o);
+      if (from !== undefined && v > 1e-3 && h.t - from > PUT_BACK) out.push(`cut ${at.toFixed(2)}: ${o} faded to ${v.toFixed(3)} at ${h.t.toFixed(2)} before its put-back (dimming since ${from.toFixed(2)})`);
+      level.set(o, Math.min(was, v));
+    }
+    for (const [o, was] of level) if (!now.has(o) && was > 1e-3) {
+      if (!putFrom.has(o)) putFrom.set(o, h.t);
+      const p = part.get(o) ?? 0;
+      if (p > 1 / 3) out.push(`cut ${at.toFixed(2)}: ${o} vanished from ${p.toFixed(3)} at ${h.t.toFixed(2)}`);
+      level.set(o, 0);
+    }
+    part = new Map();
+    for (const k of h.kinds) part.set(heldObject(k.kind), Math.max(part.get(heldObject(k.kind)) ?? 0, k.opacity));
+  }
+  return out;
+}
 
 function fmt(r: ReturnType<typeof sweep>): string[] {
   return [
@@ -97,6 +158,10 @@ export function sweepSuite(name: string, kits: Kit[], items: (m: MoveDef) => (st
           if (!done || done.t - at > exitSeconds(m, true) + 1 / 30 + 1e-6) problems.push(`cut ${at.toFixed(2)}: exit took ${done ? (done.t - at).toFixed(2) : "forever"}`);
           const last = r.held[r.held.length - 1];
           if (last.kinds.some((k) => k.opacity > 0.001)) problems.push(`cut ${at.toFixed(2)}: still holding ${last.kinds.map((k) => k.kind).join(",")}`);
+          if (keepsHeld(m)) {
+            problems.push(...keptHeld(r.held, at));
+            continue;
+          }
           let prev = new Map<string, number>();
           for (const h of r.held.filter((x) => x.t >= at)) {
             const now = new Map(h.kinds.map((k) => [k.kind, k.opacity]));

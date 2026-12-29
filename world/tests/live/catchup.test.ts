@@ -13,6 +13,10 @@ import { RESTORAN_SERVED } from "../../src/anim/kits/kafe/plan";
 import { restoranDrinkMove, restoranMealMove } from "../../src/anim/kits/kafe/guest";
 import { installKafeSokak, isPart } from "../restoran/fixture";
 import { rule } from "../rules";
+import { useStation } from "../station-setup";
+import { PARK_STATES } from "../../src/anim/kits/park/states";
+import { station } from "../../src/station/layout";
+import { buildBuffet } from "../../src/station/park/buffet";
 import { data, type Scenario } from "./boundary";
 import { snapshotOf } from "./screen";
 
@@ -172,5 +176,69 @@ describe("the venue robots after a hidden window, and through job changes in vie
     expect(a - (local + 4000)).toBeLessThanOrEqual(DT * CLOCK.slew + 1e-9);
     local += 2000;
     expect(clock.smooth()).toBe(clock.now());
+  });
+});
+
+// The park's buffet robot (station/park/buffet.ts) packs a picnic and then fills a thermos, driven by the park items'
+// live states (anim/kits/park/states.ts) the way the café's robots follow their tables. Hidden mid-order, it draws the
+// present on the return; shown, it never moves faster than a frame's step, through the change from one order to the
+// next as well.
+describe("the park buffet robot after a hidden window, and through its orders in view", () => {
+  useStation();
+  const park = station.venues.find((v) => v.id === "park")!;
+  const PICNIC = "park_picnic.omelette";
+  const THERMOS = "park_thermos.green_tea";
+  const base = { cycle: 0, k: 0, after: 0, lit: 0, flash: 0, lock: 0, actor: null, robot: false, stopped: null, cut: false };
+
+  function visit(hide: number, gap: number): string[] {
+    PARK_STATES.clear();
+    const buffet = buildBuffet(park, { reducedMotion: false });
+    const P = move(PICNIC);
+    const T = move(THERMOS);
+    const a = { item: "park_picnic_1", start: 1, leave: 1 + P.enter + P.loop * 3 };
+    const b = { item: "park_bench_1", start: a.leave + P.exit + 2, leave: a.leave + P.exit + 2 + T.enter + T.loop * 2 };
+    const end = b.leave + T.exit + 20;
+    const state = (m: typeof P, id: string, o: { start: number; leave: number }, time: number) => {
+      if (time < o.start) return PARK_STATES.delete(id);
+      if (time < o.leave) {
+        const t = time - o.start;
+        return PARK_STATES.set(id, { ...base, move: id === a.item ? PICNIC : THERMOS, phase: t < m.enter ? "enter" : "loop", t: t < m.enter ? t : (t - m.enter) % m.loop, cycle: t < m.enter ? 0 : Math.floor((t - m.enter) / m.loop), started: o.start, origin: o.start, time } as never);
+      }
+      if (time < o.leave + m.exit) return PARK_STATES.set(id, { ...base, move: id === a.item ? PICNIC : THERMOS, phase: "exit", t: time - o.leave, started: o.start, origin: o.start, stopped: { phase: "loop", t: 0 }, time } as never);
+      return PARK_STATES.set(id, { ...base, move: null, phase: "idle", t: 0, time } as never);
+    };
+    let prev: { x: number; y: number } | null = null;
+    let walked = 0;
+    const out: string[] = [];
+    for (let k = 0; k <= end * FPS; k++) {
+      const time = k / FPS;
+      state(P, a.item, a, time);
+      state(T, b.item, b, time);
+      if (time >= hide && time < hide + gap) {
+        prev = null;
+        continue;
+      }
+      buffet.update?.(time, DT / 1000, []);
+      for (const r of buffet.roots?.() ?? []) {
+        const d = prev ? Math.hypot(r.x - prev.x, r.y - prev.y) : 0;
+        if (d > STEP + 1e-6 && !out.length) out.push(`${r.id}: ${d.toFixed(2)} m in a frame at ${time.toFixed(2)} s`);
+        walked += d;
+        prev = { x: r.x, y: r.y };
+      }
+    }
+    PARK_STATES.clear();
+    // The robot really works both orders (rack, prep line, counter and back), so the check has motion to hold.
+    if (gap === 0 && walked < 4) out.push(`the robot only moved ${walked.toFixed(2)} m`);
+    return out;
+  }
+
+  it("draws the present after the return, with no glide racing through the missed time", () => {
+    const found: string[] = [];
+    for (const gap of [3, 20]) for (const hide of [6, 20, 45, 90]) found.push(...visit(hide, gap).map((x) => `hidden ${gap} s from ${hide} s: ${x}`));
+    expect(found).toEqual([]);
+  });
+
+  it("moves at walk pace through both orders and the change between them while the window is shown", () => {
+    expect(visit(Infinity, 0)).toEqual([]);
   });
 });
