@@ -99,6 +99,17 @@ const AT_CAFE: Record<string, Phrase> = Object.fromEntries([
   ...BEVERAGES.map((b) => [`kafe_drink.${b.id}`, { tr: `Kafede ${b.tr} içiyor`, en: `Drinking ${b.a} at the café` }]),
 ]);
 
+// The restaurant and the bar of Kafe sokak: the same, said where they happen.
+const anA = (en: string) => `${/^[aeiou]/i.test(en) ? "an" : "a"} ${en}`;
+const AT_RESTORAN: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.map((m) => [`restoran_eat.${m.id}`, { tr: `Restoranda ${m.tr} yiyor`, en: `Having ${m.en_a} at the restaurant` }]),
+  ...BEVERAGES.map((b) => [`restoran_drink.${b.id}`, { tr: `Restoranda ${b.tr} içiyor`, en: `Drinking ${b.a} at the restaurant` }]),
+]);
+const AT_BAR: Record<string, Phrase> = Object.fromEntries([
+  ...DRINKS.map((d) => [`barsokak_drink.${d.id}`, { tr: `Barda tezgâhta ${d.tr} içiyor`, en: `Drinking ${anA(d.en)} at the bar counter` }]),
+  ...DRINKS.map((d) => [`barsokak_table.${d.id}`, { tr: `Barda yüksek masada ${d.tr} içiyor`, en: `Drinking ${anA(d.en)} at a high table in the bar` }]),
+]);
+
 // In the park the buffet packs a picnic or fills a thermos: the same dishes and drinks, said where they happen.
 const AT_PARK: Record<string, Phrase> = Object.fromEntries([
   ...SERVED.map((m) => [`park_picnic.${m.id}`, { tr: `Parkta piknikte ${m.tr} yiyor`, en: `Having ${m.en_a} on a picnic in the park` }]),
@@ -302,6 +313,8 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   ...MEAL_PHRASES,
   ...EATING,
   ...AT_CAFE,
+  ...AT_RESTORAN,
+  ...AT_BAR,
   ...AT_PARK,
 };
 

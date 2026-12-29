@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { FRAME_STATS, FrameStats, frameReport, heapMb, panelsOpen, quantile, reportFrames, type FrameScene } from "../src/scene/frame-stats";
 import type { FrameReport } from "../src/protocol/FrameReport";
 
-const scene: FrameScene = { geometries: 400, textures: 200, programs: 90, heapMb: -1, width: 2112, height: 2000, pixelRatio: 2, quality: "high", focused: true, follow: false, warming: false, panels: ["chat", "games", "go"] };
+const scene: FrameScene = { geometries: 400, textures: 200, programs: 90, heapMb: -1, width: 2112, height: 2000, pixelRatio: 2, quality: "high", focused: true, follow: false, warming: false, restores: 0, panels: ["chat", "games", "go"] };
 
 describe("the frame stats keep fixed bins", () => {
   it("counts frame gaps and frame work into the same two arrays however many frames pass", () => {
