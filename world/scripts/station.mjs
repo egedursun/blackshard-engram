@@ -40,29 +40,6 @@ function subtract(span, cuts) {
   return out;
 }
 
-// Fills one gap of a verge run with the run's pattern. Pieces with len 0 share what is left equally.
-function pattern(gap, kind, rhythm) {
-  const [a, b] = gap;
-  const len = b - a;
-  if (len < EPS) return [];
-  const list = rhythm[kind];
-  const fixed = list.reduce((s, p) => s + p.len, 0);
-  const flex = list.filter((p) => p.len === 0).length;
-  const share = flex ? (len - fixed) / flex : 0;
-  if (flex ? share >= 0.75 : Math.abs(len - fixed) < EPS) {
-    const out = [];
-    let at = a;
-    for (const p of list) {
-      const l = p.len || share;
-      out.push({ name: p.name, from: at, to: at + l });
-      at += l;
-    }
-    out[out.length - 1].to = b;
-    return out;
-  }
-  return [{ name: len >= 2.4 ? rhythm.fill : rhythm.short, from: a, to: b }];
-}
-
 export function buildStation(layout, plan, recipes = RECIPES) {
   const P = plan;
   const pathW = r2(P.path_corridors * P.corridor);
@@ -132,6 +109,9 @@ export function buildStation(layout, plan, recipes = RECIPES) {
 
   // Junctions. Both roads run through a crossing; a road that ends on another one only opens its paving there.
   const cutsOf = new Map(bands.map((b) => [b.id, { lo: [], hi: [] }]));
+  // Where a verge run stops at a junction, and what kind of corner it is: the landscape marks each one.
+  const edgesOf = new Map(bands.map((b) => [b.id, { lo: [], hi: [] }]));
+  const edge = (id, side, at, kind, corner) => edgesOf.get(id)[side].push({ at: r3(at), kind, corner });
   const crossing = [];
   for (const a of bands.filter((b) => b.axis === "x"))
     for (const c of bands.filter((b) => b.axis === "y")) {
@@ -147,6 +127,12 @@ export function buildStation(layout, plan, recipes = RECIPES) {
         for (const k of ["lo", "hi"]) {
           cutsOf.get(a.id)[k].push([sq[0], sq[2]]);
           cutsOf.get(c.id)[k].push([sq[1], sq[3]]);
+          const ns = k === "lo" ? "N" : "S";
+          const we = k === "lo" ? "W" : "E";
+          edge(a.id, k, sq[0], "crossing", `${ns}W`);
+          edge(a.id, k, sq[2], "crossing", `${ns}E`);
+          edge(c.id, k, sq[1], "crossing", `N${we}`);
+          edge(c.id, k, sq[3], "crossing", `S${we}`);
         }
         continue;
       }
@@ -155,6 +141,10 @@ export function buildStation(layout, plan, recipes = RECIPES) {
       const ec = mid(end);
       const fromLo = end.axis === "y" ? end.box[1] < sq[1] - EPS : end.box[0] < sq[0] - EPS;
       cutsOf.get(run.id)[fromLo ? "lo" : "hi"].push([ec - half, ec + half]);
+      edge(run.id, fromLo ? "lo" : "hi", ec - half, "tee-run");
+      edge(run.id, fromLo ? "lo" : "hi", ec + half, "tee-run");
+      const meet = fromLo ? (end.axis === "y" ? end.box[3] : end.box[2]) : end.axis === "y" ? end.box[1] : end.box[0];
+      for (const k of ["lo", "hi"]) edge(end.id, k, meet, "tee-end");
       const rc = mid(run);
       const near = fromLo ? [across(run)[0], rc - half] : [rc + half, across(run)[1]];
       paving.push(run.axis === "x" ? box(ec - half, near[0], ec + half, near[1]) : box(near[0], ec - half, near[1], ec + half));
@@ -225,8 +215,68 @@ export function buildStation(layout, plan, recipes = RECIPES) {
     g.band = band.id;
   }
 
-  // Verges: lamps on one rhythm shared by both sides, beds and benches between them, flanked openings, viewpoints at dead ends.
-  const R = P.rhythm;
+  // Verges: the streetscape. Lamps on one 7.2 m rhythm shared by both sides; each opening flanked with intent; each run
+  // end marked by its corner (crossing, tee mouth, road end); every gap between them takes the next bay of its street.
+  const LS = P.landscape;
+  const promenade = (() => {
+    const pb = bands.find((q) => q.id === LS.promenade.band);
+    const i0 = pb.axis === "x" ? 0 : 1;
+    const [ra, rc] = LS.promenade.between.map((id) => bands.find((q) => q.id === id)).map((q) => [q.box[i0], q.box[i0 + 2]]);
+    return { band: pb.id, span: ra[1] < rc[0] ? [ra[1], rc[0]] : [rc[1], ra[0]] };
+  })();
+  const streetOf = (b, what, a) => {
+    const promo = b.id === promenade.band && a > promenade.span[0] - EPS && a < promenade.span[1] + EPS;
+    if (what.kind === "house") return promo ? "avenue" : "garden";
+    return promo ? "promenade" : "meadow";
+  };
+  const counters = new Map();
+  const tick = (key, start = 0) => {
+    const k = counters.get(key) ?? start;
+    counters.set(key, k + 1);
+    return k;
+  };
+  const schemeFor = (street, what, key) => {
+    if (street === "meadow" && what.venue) {
+      const list = LS.venue_schemes[what.venue];
+      return list[tick(`scheme:${key}`) % list.length];
+    }
+    return LS.schemes[tick(`scheme:${street}`) % LS.schemes.length];
+  };
+  const legacy = new Set([LS.gate.sign.name, LS.gate.rack.name, LS.landing.sign.name]);
+  const specimen = (species, len = LS.end.len) => ({ name: `istasyon ornek agaci:${species}`, len });
+  // One bay: the street's next recipe whose flexible beds still get a useful length; a single bed when none fits.
+  const bay = (gap, street, key, scheme) => {
+    const len = gap[1] - gap[0];
+    const recipes = LS.streets[street];
+    const k = tick(`bay:${key}`, recipes.length > 1 ? (key.length * 7) % recipes.length : 0);
+    const lay = (list) => {
+      const fixed = list.reduce((s, q) => s + q.len, 0);
+      const flex = list.filter((q) => q.len === 0).length;
+      const share = flex ? (len - fixed) / flex : 0;
+      if (flex ? share < LS.flex : Math.abs(len - fixed) > EPS) return null;
+      let at = gap[0];
+      return list.map((q) => {
+        const l = q.len || share;
+        const out = { name: q.name.replace("{scheme}", scheme()), from: at, to: at + l };
+        at += l;
+        return out;
+      });
+    };
+    for (let t = 0; t < recipes.length; t++) {
+      const got = lay(recipes[(k + t) % recipes.length]);
+      if (got) return got;
+    }
+    const flexName = recipes[0].find((q) => q.len === 0).name;
+    return [{ name: flexName.replace("{scheme}", scheme()), from: gap[0], to: gap[1] }];
+  };
+  const fill = (gap, street, key, scheme) => {
+    const len = gap[1] - gap[0];
+    if (len < EPS) return [];
+    const parts = len > LS.split ? Math.ceil(len / (LS.step - LS.lamp.len)) : 1;
+    const out = [];
+    for (let k = 0; k < parts; k++) out.push(...bay([gap[0] + (len * k) / parts, gap[0] + (len * (k + 1)) / parts], street, key, scheme));
+    return out;
+  };
   for (const b of bands) {
     const [s0, s1] = along(b);
     const [c0, c1] = across(b);
@@ -238,55 +288,105 @@ export function buildStation(layout, plan, recipes = RECIPES) {
       const face = faceOf(b, side);
       const runs = subtract([lo0, hi0], cutsOf.get(b.id)[side]);
       for (const run of runs) {
-        const what = beyond(b, side, (run[0] + run[1]) / 2);
+        const centre = (run[0] + run[1]) / 2;
+        const what = beyond(b, side, centre);
+        const street = streetOf(b, what, centre);
+        const key = `${street}:${b.id}:${side}:${what.venue ?? what.kind}`;
+        const scheme = () => schemeFor(street, what, key);
         const depth = side === "lo" ? [c0, rc - half] : [rc + half, c1 - (what.kind === "house" ? P.parapet : 0)];
-        const piece = (name, a0, a1, extra = {}) => put(name, b.axis === "x" ? box(a0, depth[0], a1, depth[1]) : box(depth[0], a0, depth[1], a1), what.kind === "house" ? flip[face] : face, extra);
+        // Planting faces the road (low at the front, tall at the back); signs and racks keep the side they always had.
+        const towardRoad = flip[face];
+        const piece = (name, a0, a1, extra = {}) => put(name, b.axis === "x" ? box(a0, depth[0], a1, depth[1]) : box(depth[0], a0, depth[1], a1), legacy.has(name.split(":")[0]) ? (what.kind === "house" ? flip[face] : face) : towardRoad, extra);
         const fixed = [];
+        const at = (name, from, to, extra = {}) => fixed.push({ name, from, to, extra });
+        // A stone end curb where the planted verge meets paving: the beds themselves only curb their long sides.
+        const cap = (a, dir) => {
+          const [a0, a1] = dir > 0 ? [a, a + LS.cap] : [a - LS.cap, a];
+          at(null, a0, a1);
+          walls.push({ box: b.axis === "x" ? box(a0, depth[0], a1, depth[1]) : box(depth[0], a0, depth[1], a1), kind: "verge", side: towardRoad });
+        };
         for (const o of openings.get(b.id)[side]) {
           if (o.span[1] <= run[0] + EPS || o.span[0] >= run[1] - EPS) continue;
-          const flank = o.kind === "landing" ? P.landing_flank : P.gate_flank;
-          const [first, second] = o.kind === "landing" ? [flank.sign, flank.planter] : [flank.sign, flank.rack];
-          fixed.push({ name: o.venue ? `${first.name}:${o.venue}` : first.name, from: o.span[0] - first.len, to: o.span[0], extra: o.venue ? { venue: o.venue } : {} });
-          fixed.push({ name: null, from: o.span[0], to: o.span[1] });
-          fixed.push({ name: second.name, from: o.span[1], to: o.span[1] + second.len, extra: {} });
+          at(null, o.span[0], o.span[1]);
+          if (o.kind === "landing") {
+            const { sign, water } = LS.landing;
+            const l0 = o.span[0] - LS.cap;
+            const l1 = o.span[1] + LS.cap;
+            cap(o.span[0], -1);
+            cap(o.span[1], 1);
+            at(water.name, l0 - water.len, l0);
+            at(LS.lamp.name, l0 - water.len - LS.lamp.len, l0 - water.len);
+            at(sign.name, l0 - water.len - LS.lamp.len - sign.len, l0 - water.len - LS.lamp.len);
+            at(water.name, l1, l1 + water.len);
+            at(LS.lamp.name, l1 + water.len, l1 + water.len + LS.lamp.len);
+            continue;
+          }
+          const { sign, rack } = LS.gate;
+          const [t0, t1] = LS.gate.trees[o.venue] ?? [null, null];
+          at(`${sign.name}:${o.venue}`, o.span[0] - sign.len, o.span[0], { venue: o.venue });
+          at(rack.name, o.span[1], o.span[1] + rack.len);
+          if (t0) at(specimen(t0).name, o.span[0] - sign.len - LS.gate.tree, o.span[0] - sign.len);
+          if (t1) at(specimen(t1).name, o.span[1] + rack.len, o.span[1] + rack.len + LS.gate.tree);
         }
-        const atStart = !hullAt(s0) || run[0] > lo0 + EPS;
-        const atEnd = !hullAt(s1) || run[1] < hi0 - EPS;
-        if (atStart && run[1] - run[0] > P.run_end.len * 2 + R.min) fixed.push({ name: P.run_end.name, from: run[0], to: run[0] + P.run_end.len, extra: {} });
-        if (atEnd && run[1] - run[0] > P.run_end.len * 2 + R.min) fixed.push({ name: P.run_end.name, from: run[1] - P.run_end.len, to: run[1], extra: {} });
+        // Run ends: the crossing's corners, a side road's mouth, the road's end at the hull.
+        const ends = [
+          [run[0], 1],
+          [run[1], -1],
+        ];
+        for (const [a, dir] of ends) {
+          if (fixed.some((f) => f.from < a + EPS && f.to > a - EPS)) continue;
+          let p = null;
+          let from = a;
+          const e = edgesOf.get(b.id)[side].find((q) => Math.abs(q.at - a) < 1e-3);
+          if (e) {
+            cap(a, dir);
+            from = a + dir * LS.cap;
+          }
+          if (e?.kind === "crossing") p = LS.crossing[e.corner][b.id];
+          else if (e?.kind === "tee-run") p = LS.tee.run;
+          else if (e?.kind === "tee-end") p = LS.tee.end;
+          else if (hullAt(a - dir * P.hull)) {
+            const species = (LS.ends[`${b.id}:${dir > 0 ? "start" : "end"}`] ?? [null, null])[side === "lo" ? 0 : 1];
+            p = species ? specimen(species) : LS.end.other;
+          }
+          if (!p || run[1] - run[0] < p.len * 2 + LS.flex) continue;
+          const name = p.name.replace("{scheme}", scheme());
+          if (dir > 0) at(name, from, from + p.len);
+          else at(name, from - p.len, from);
+        }
         const taken = (a0, a1) => fixed.some((f) => f.from < a1 - EPS && f.to > a0 + EPS);
         for (let k = 0; ; k++) {
-          const c = s0 + R.step / 2 + k * R.step;
+          const c = s0 + LS.step / 2 + k * LS.step;
           if (c > run[1]) break;
-          const a0 = c - R.lamp / 2;
-          const a1 = c + R.lamp / 2;
-          if (a0 < run[0] + R.min || a1 > run[1] - R.min || taken(a0 - R.min, a1 + R.min)) continue;
-          fixed.push({ name: "istasyon lambasi", from: a0, to: a1, extra: {} });
+          const a0 = c - LS.lamp.len / 2;
+          const a1 = c + LS.lamp.len / 2;
+          if (a0 < run[0] + LS.min || a1 > run[1] - LS.min || taken(a0 - LS.min, a1 + LS.min)) continue;
+          at(LS.lamp.name, a0, a1);
         }
         fixed.sort((p, q) => p.from - q.from);
-        let at = run[0];
+        let cursor = run[0];
         const list = [];
         for (const f of fixed) {
           const from = Math.max(f.from, run[0]);
           const to = Math.min(f.to, run[1]);
-          if (from > at + EPS) list.push(...pattern([at, from], what.kind === "house" ? "house" : "venue", R));
+          if (from > cursor + EPS) list.push(...fill([cursor, from], street, key, scheme));
           if (f.name && to > from + EPS) list.push({ name: f.name, from, to, extra: f.extra });
-          at = Math.max(at, to);
+          cursor = Math.max(cursor, to);
         }
-        if (run[1] > at + EPS) list.push(...pattern([at, run[1]], what.kind === "house" ? "house" : "venue", R));
+        if (run[1] > cursor + EPS) list.push(...fill([cursor, run[1]], street, key, scheme));
         const merged = [];
         for (const p of list) {
           const prev = merged[merged.length - 1];
-          if (p.to - p.from < R.min && prev && prev.name !== "istasyon lambasi") prev.to = p.to;
+          if (p.to - p.from < LS.min && prev && prev.name !== LS.lamp.name && !legacy.has(prev.name.split(":")[0])) prev.to = p.to;
           else merged.push({ ...p });
         }
         for (const p of merged) {
           piece(p.name, p.from, p.to, p.extra ?? {});
-          if (p.name === "istasyon lambasi") {
-            const lc = (p.from + p.to) / 2;
-            const dc = (depth[0] + depth[1]) / 2;
-            lights.push({ at: b.axis === "x" ? [r3(lc), r3(dc)] : [r3(dc), r3(lc)], height: 3.4, kind: "lamp" });
-          }
+          const lc = (p.from + p.to) / 2;
+          const dc = (depth[0] + depth[1]) / 2;
+          const spot = b.axis === "x" ? [r3(lc), r3(dc)] : [r3(dc), r3(lc)];
+          const glow = LS.lights[p.name.split(":")[0]];
+          if (glow) lights.push({ at: spot, height: glow.height, kind: glow.kind });
         }
       }
     }
@@ -361,29 +461,33 @@ export function buildStation(layout, plan, recipes = RECIPES) {
       const face = { south: "south", north: "north", east: "east", west: "west" }[P.gates[v.id]];
       put(`${I.name}:${v.id}`, box(cx - isl / 2, cy - isl / 2, cx + isl / 2, cy + isl / 2), face, { venue: v.id, soon: true });
       lights.push({ at: [r3(cx), r3(cy)], height: 2.6, kind: "soon", venue: v.id });
-      const TR = P.soon.tree;
-      for (const [fx, fy] of [
-        [TR.at, TR.at],
-        [1 - TR.at, TR.at],
-        [TR.at, 1 - TR.at],
-        [1 - TR.at, 1 - TR.at],
-      ]) {
-        const tx = sb[0] + (sb[2] - sb[0]) * fx;
-        const ty = sb[1] + (sb[3] - sb[1]) * fy;
-        put(TR.name, box(tx - TR.size / 2, ty - TR.size / 2, tx + TR.size / 2, ty + TR.size / 2), face, { venue: v.id, soon: true });
-      }
-      const L = P.soon.lamp;
-      for (const [sx, sy] of [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [1, 1],
-      ]) {
-        const lx = sx ? sb[2] - L.inset : sb[0] + L.inset;
-        const ly = sy ? sb[3] - L.inset : sb[1] + L.inset;
-        put(L.name, box(lx - L.size / 2, ly - L.size / 2, lx + L.size / 2, ly + L.size / 2), face, { venue: v.id, soon: true });
-        lights.push({ at: [r3(lx), r3(ly)], height: 3.4, kind: "lamp", venue: v.id });
-      }
+      // A garden room around the island: four two-sided beds with open corners, each with a lamp at its middle and
+      // stone end curbs, in the venue's colours.
+      const F = P.soon.frame;
+      const gap = Math.max(F.min_gap, Math.min(F.gap, ((Math.min(sb[2] - sb[0], sb[3] - sb[1]) * F.reach - isl) / 2 - F.depth)));
+      const near = isl / 2 + gap;
+      const far = near + F.depth;
+      const schemes = P.landscape.venue_schemes[v.id] ?? P.landscape.schemes;
+      const lamp = P.landscape.lamp;
+      [
+        ["x", cy - far, cy - near, "south"],
+        ["x", cy + near, cy + far, "north"],
+        ["y", cx - far, cx - near, "east"],
+        ["y", cx + near, cx + far, "west"],
+      ].forEach(([axis, c0, c1, side], k) => {
+        const [a0, a1] = axis === "x" ? [cx - near, cx + near] : [cy - near, cy + near];
+        const at = (p0, p1) => (axis === "x" ? box(p0, c0, p1, c1) : box(c0, p0, c1, p1));
+        const m = (a0 + a1) / 2;
+        const cap = P.landscape.cap;
+        walls.push({ box: at(a0, a0 + cap), kind: "verge", side, venue: v.id });
+        walls.push({ box: at(a1 - cap, a1), kind: "verge", side, venue: v.id });
+        const scheme = schemes[k % schemes.length];
+        put(F.bed.replace("{scheme}", scheme), at(a0 + cap, m - lamp.len / 2), side, { venue: v.id, soon: true });
+        put(lamp.name, at(m - lamp.len / 2, m + lamp.len / 2), side, { venue: v.id, soon: true });
+        put(F.bed.replace("{scheme}", schemes[(k + 1) % schemes.length]), at(m + lamp.len / 2, a1 - cap), side, { venue: v.id, soon: true });
+        const lc = (c0 + c1) / 2;
+        lights.push({ at: axis === "x" ? [r3(m), r3(lc)] : [r3(lc), r3(m)], height: 3.4, kind: "lamp", venue: v.id });
+      });
     }
     out.push({ id: v.id, kind: v.kind, box: b, gates: gateList, sections, pending: !got, soon });
   }

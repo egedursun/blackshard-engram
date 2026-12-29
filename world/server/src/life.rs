@@ -810,6 +810,10 @@ pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
     if let Some(s) = cook_stops(name, None, copy) {
         return s;
     }
+    // A served seat is the whole visit: never the home route of the same kind (eat: synthesizer, then table).
+    if crate::kafe::served_seat(Some(copy)) {
+        return vec![point(copy.stand)];
+    }
     let key = if name == READ {
         anim_of(READ, Some(&copy.item))
     } else {

@@ -1,4 +1,5 @@
 import { COALESCE, KEPT, type ActorFrame } from "../anim/actor";
+import { noteKafeOrder } from "./kafe-orders";
 import { groupOf } from "../anim/moves";
 import { BAYS } from "../anim/bays";
 import { Feed, FEED } from "../anim/feed";
@@ -105,6 +106,9 @@ export class LiveState {
         break;
       case "capsule":
         if (this.live) this.feed.event(e);
+        break;
+      case "activity_state":
+        if (this.live) noteKafeOrder(e, (Math.max(e.at, this.clock.now()) - this.epoch) / 1000);
         break;
       case "robot_state":
         this.docks.set(e.dock, { robots: [...e.robots], light: e.light });

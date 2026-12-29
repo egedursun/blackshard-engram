@@ -576,8 +576,11 @@ export class Actor {
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = handoffOf(m.id);
         const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - HANDOFF_SLACK);
+        // A second order served at the seat the guest already sits at (the café): no exit and no sitting down; the
+        // new move starts at its `seated` offset the moment the last one ended (the server's life_finish does the same).
+        const seated = !same && !handoff && m.seated !== undefined && prev.kind === "play" && prev.play.move.seated !== undefined && prev.spot !== null && prev.spot.id === e.item && (prev.play.stop === null || (!prev.play.cut && Math.abs(prev.play.stop - e.start) <= COALESCE));
         let t0 = e.start;
-        if (handoff && prev.kind === "play") {
+        if ((handoff || seated) && prev.kind === "play") {
           segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: false } };
         } else if (prev.kind === "play" && !same) {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true, fresh: e.start - prev.play.start < prev.play.move.enter } };
@@ -589,15 +592,15 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        let ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, track: e.track ?? null, dish: e.dish ?? null, walk: e.walk ?? null, started: t0 };
+        let ctx = { ...buildCtx(m, e.item, (same || seated) && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, track: e.track ?? null, dish: e.dish ?? null, walk: e.walk ?? null, started: t0 };
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
+        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         // The segment boundary rule: a play starts where the rendered root is. When its first frame stands
         // elsewhere (the body was never walked there, or an exit left it off the stand), the screen walks a short
         // gap at the walk's own pace, or fades across a long one as teleport mode does, and starts the play on
         // arrival, instead of blending or planting the root across in a few frames.
-        if (!fresh && !same && !handoff && from.opacity >= 1) {
+        if (!fresh && !same && !handoff && !seated && from.opacity >= 1) {
           let b = this.bridges.get(i);
           if (b === undefined) {
             const first = playAt(play, t0).frame;
@@ -804,6 +807,7 @@ export class Actor {
         walk: seg.play.ctx.walk ?? null,
         dish: seg.play.ctx.dish ?? null,
         started: seg.play.start,
+        origin: seg.play.start - (seg.play.offset ?? 0),
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,

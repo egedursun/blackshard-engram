@@ -222,17 +222,26 @@ export function kafe(v, at) {
   deco("kafe menu panosu", [14.4, 22.8, 14.85, 23.4], "west");
   deco("kafe sokak saksisi", [14.4, 23.8, 14.85, 29.15], "west");
 
-  // Gate street: a planted median with benches and lamp planters; a sign totem marks its south tip.
+  // Gate street: a planted median in the station's streetscape language. A flowering cherry at its north tip,
+  // facing the restaurant's entrance and echoing the two at the café gate; two-sided layered beds; a seat wall facing
+  // each walk; lamps on the same spots as before. Stone end curbs close it; a sign totem marks its south tip.
   const M = [16.95, 18.55];
   const run = [
-    ["kafe medyan agaci", 18.0, 20.6],
-    ["kafe medyan banki", 21.0, 22.8],
-    ["kafe medyan lambasi", 23.2, 25.0],
-    ["kafe medyan banki", 25.4, 27.2],
-    ["kafe medyan agaci", 27.6, 30.2],
-    ["kafe medyan lambasi", 30.6, 32.2],
+    ["istasyon ornek agaci:sakura", 18.09, 20.29, "east"],
+    ["istasyon oturma duvari:altin", 20.29, 22.69, "west"],
+    ["istasyon ada tarhi:mercan", 22.69, 23.65, "east"],
+    ["istasyon lambasi", 23.65, 24.55, "east"],
+    ["istasyon ada tarhi:altin", 24.55, 26.6, "east"],
+    ["istasyon oturma duvari:mercan", 26.6, 29.0, "east"],
+    ["istasyon ada tarhi:gul", 29.0, 30.95, "east"],
+    ["istasyon lambasi", 30.95, 31.85, "east"],
   ];
-  for (const [name, a, b] of run) deco(name, [M[0], a, M[1], b], "south");
+  for (const [name, a, b, face] of run) deco(name, [M[0], a, M[1], b], face);
+  for (const [a, b] of [
+    [18.0, 18.09],
+    [31.85, 31.94],
+  ])
+    out.walls.push({ box: bx([M[0], a, M[1], b]), kind: "verge", side: "east" });
   deco("kafe tabela", [17.4, 32.6, 18.1, 33.1], "south");
 
   // Warm light at night: the hall's table rows, the counter, the kitchen and WC, under both awnings, the second
@@ -253,6 +262,7 @@ export function kafe(v, at) {
   out.lights.push({ at: pt([6.4, 31.0]), height: 2.7, kind: "feature" });
   out.lights.push({ at: pt([17.75, 24.1]), height: 3.4, kind: "lamp" });
   out.lights.push({ at: pt([17.75, 31.4]), height: 3.4, kind: "lamp" });
+  out.lights.push({ at: pt([17.75, 19.19]), height: 0.5, kind: "feature" });
 
   for (const r of KAFE.robots) {
     const seats = tables

@@ -9,12 +9,20 @@ export const STATION = {
   paving: { tile: 0.9, row: 0.65, gap: 0.012, top: 0.012, vary: 0.035, edge: 0.18 },
   plaza: { cell: 0.45 },
   ground: { top: 0.008 },
-  kerb: { height: 0.16, hedge: 0.72, lobe: 1.2 },
+  kerb: { height: 0.16, hedge: 0.52, lobe: 1.2, pier: { height: 1.0, len: 0.7, step: 7.2, clear: 0.6 } },
   gate: { post: 0.28, height: 3.0, beam: 0.18, lap: 0.04 },
   pavilion: { inset: 0.35, height: 6.2, rise: 1.4, step: 0.24, bay: 3.2, post: 0.16, beam: 0.2, mullion: 0.06, sill: 0.62, transom: 2.7, rail: 1.05 },
   pool: { size: 4.6, lift: 0.03, opacity: 0.62 },
   view: { venueTop: 4.0, mapTop: 7.2 },
   season: 0.35,
+  // Streetscape fixtures set into the verges: the pergola over a seat, the water rill and the low seat wall.
+  landscape: {
+    pergola: { post: 0.08, height: 2.25, beam: 0.12 },
+    rill: { width: 0.22, wall: 0.06, height: 0.3 },
+    seatWall: { height: 0.46, depth: 0.3 },
+    // A venue still to come: its raised planted island.
+    island: { wall: 0.32, rim: { w: 0.1, h: 0.07, sink: 0.02 } },
+  },
 };
 
 export const BED = {
