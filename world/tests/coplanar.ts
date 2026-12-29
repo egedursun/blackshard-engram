@@ -15,7 +15,9 @@ function drawn(m: THREE.Material): boolean {
   return m.visible && m.colorWrite !== false && m.depthTest !== false && !(m.transparent && m.opacity <= 0);
 }
 
-export function facesOf(roots: THREE.Object3D[]): Face[] {
+// colours: tell apart faces of one merged mesh by their vertex or instance colour, as the station's merged floors and
+// kerbs carry many surfaces in one mesh that z-fight with each other just like separate meshes would.
+export function facesOf(roots: THREE.Object3D[], opts: { colours?: boolean } = {}): Face[] {
   const out: Face[] = [];
   let part = 0;
   const a = new THREE.Vector3();
@@ -42,10 +44,16 @@ export function facesOf(roots: THREE.Object3D[]): Face[] {
         }
       } else matrices.push(mesh.matrixWorld);
       const name = mesh.name || `${mesh.parent?.name || "mesh"}/${mesh.geometry.name || mesh.geometry.type}`;
-      const paint = mesh.geometry.attributes.color ? `${mesh.uuid}` : "";
+      // A merged, vertex-coloured mesh is told apart by colour (and glow) when colours are on: two of them drawing the
+      // same colour with the same material on one plane look the same whichever wins the depth test.
+      const paint = mesh.geometry.attributes.color && !opts.colours ? `${mesh.uuid}` : "";
       const tone = JSON.stringify([mesh.userData.tints ?? null, mesh.userData.season ?? null, paint]);
-      for (const m of matrices) {
+      const colour = opts.colours ? (mesh.geometry.attributes.color as THREE.BufferAttribute | undefined) : undefined;
+      const glow = opts.colours ? (mesh.geometry.attributes.glow as THREE.BufferAttribute | undefined) : undefined;
+      const tinted = opts.colours && inst.isInstancedMesh && inst.instanceColor ? inst.instanceColor : null;
+      for (const [mi, m] of matrices.entries()) {
         part++;
+        const own = tinted ? `#${[tinted.getX(mi), tinted.getY(mi), tinted.getZ(mi)].map((v) => v.toFixed(3)).join(",")}` : "";
         const flip = m.determinant() < 0;
         for (const gr of groups) {
           const material = mats[gr.materialIndex ?? 0];
@@ -64,7 +72,8 @@ export function facesOf(roots: THREE.Object3D[]): Face[] {
             if (material.side === THREE.BackSide) n.negate();
             const both = material.side === THREE.DoubleSide;
             if (!both && n.y < COPLANAR.down) continue;
-            out.push({ mesh: name, part, material, look: `${material.uuid}|${tone}`, n, d: n.dot(a), pts: [a.clone(), b.clone(), c.clone()], both });
+            const vc = colour ? `#${[colour.getX(at(0)), colour.getY(at(0)), colour.getZ(at(0)), glow ? glow.getX(at(0)) : 0].map((v) => v.toFixed(3)).join(",")}` : "";
+            out.push({ mesh: name, part, material, look: `${material.uuid}|${tone}${own}${vc}`, n, d: n.dot(a), pts: [a.clone(), b.clone(), c.clone()], both });
           }
         }
       }

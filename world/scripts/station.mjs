@@ -192,8 +192,10 @@ export function buildStation(layout, plan, recipes = RECIPES) {
   // The airlock landing and the gates open the verges; each opening is flanked with intent.
   const openings = new Map(bands.map((b) => [b.id, { lo: [], hi: [] }]));
   const kz = bands[0];
-  openings.get(kz.id).hi.push({ span: [bridge[0], bridge[2]], kind: "landing" });
-  paving.push(box(bridge[0], mid(kz) + half, bridge[2], yN));
+  // The landing opens a little wider than the bridge, so the airlock's outer door frame stands on paving, clear of the beds.
+  const landing = [bridge[0] - P.bridge.clear, bridge[2] + P.bridge.clear];
+  openings.get(kz.id).hi.push({ span: landing, kind: "landing" });
+  paving.push(box(landing[0], mid(kz) + half, landing[1], yN));
   details.push({ name: P.welcome.name, box: box(bridge[0], mid(kz) - half, bridge[2], mid(kz) + half) });
   for (const g of gates) {
     const v = venues.find((q) => q.id === g.venue);
@@ -316,9 +318,12 @@ export function buildStation(layout, plan, recipes = RECIPES) {
   const e = P.venue_edge;
   for (const v of venues) {
     const b = v.box;
+    // Kerbs stop at the hull wall instead of running into it.
+    const k0 = onHull("west", b) ? b[0] + t : b[0];
+    const k1 = onHull("east", b) ? b[2] - t : b[2];
     const sides = [
-      ["north", box(b[0], b[1], b[2], b[1] + e), "x"],
-      ["south", box(b[0], b[3] - e, b[2], b[3]), "x"],
+      ["north", box(k0, b[1], k1, b[1] + e), "x"],
+      ["south", box(k0, b[3] - e, k1, b[3]), "x"],
       ["west", box(b[0], b[1] + e, b[0] + e, b[3] - e), "y"],
       ["east", box(b[2] - e, b[1] + e, b[2], b[3] - e), "y"],
     ];

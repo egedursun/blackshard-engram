@@ -23,6 +23,8 @@ SOLID.onBeforeCompile = (shader) => {
 SOLID.customProgramCacheKey = () => "station-solid";
 const GLASS = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
 
+const GLASS_CLEAR = 0.003;
+
 function paint(g: THREE.BufferGeometry, c: THREE.Color, glow: number): void {
   const n = g.attributes.position.count;
   const col = new Float32Array(n * 3);
@@ -41,6 +43,13 @@ class Kit {
     if (!g.attributes.normal) g.computeVertexNormals();
     g.translate(x, y, z);
     if (material.transparent) {
+      // Glass stands a few millimetres clear of the frames, rails and roofs it meets, so no pane shares a face with them.
+      g.computeBoundingBox();
+      const b = g.boundingBox!;
+      const c = b.getCenter(new THREE.Vector3());
+      const size = b.getSize(new THREE.Vector3());
+      const k = (v: number) => (v > GLASS_CLEAR * 4 ? (v - GLASS_CLEAR * 2) / v : 1);
+      g.translate(-c.x, -c.y, -c.z).scale(k(size.x), k(size.y), k(size.z)).translate(c.x, c.y, c.z);
       this.glass.push(g);
       return;
     }
@@ -138,12 +147,41 @@ function split(r: Box, along: number, across: number, horizontal: boolean): Box[
   return out;
 }
 
+// A rectangle less the parts another covers, as up to four rectangles.
+function minus(r: Box, o: Box): Box[] {
+  if (o[0] >= r[2] || o[2] <= r[0] || o[1] >= r[3] || o[3] <= r[1]) return [r];
+  const out: Box[] = [];
+  if (o[1] > r[1]) out.push([r[0], r[1], r[2], o[1]]);
+  if (o[3] < r[3]) out.push([r[0], o[3], r[2], r[3]]);
+  const y0 = Math.max(r[1], o[1]);
+  const y1 = Math.min(r[3], o[3]);
+  if (o[0] > r[0]) out.push([r[0], y0, o[0], y1]);
+  if (o[2] < r[2]) out.push([o[2], y0, r[2], y1]);
+  return out.filter((b) => b[2] - b[0] > 1e-6 && b[3] - b[1] > 1e-6);
+}
+
+// The same floor area as the list, with no two rectangles overlapping: overlapping beds of one stone would z-fight.
+function disjoint(list: Box[]): Box[] {
+  const out: Box[] = [];
+  for (const r of list) {
+    let parts = [r];
+    for (const o of out) parts = parts.flatMap((p) => minus(p, o));
+    out.push(...parts);
+  }
+  return out;
+}
+
 // Paving: running-bond stone along the roads with darker edge courses, a finer square grid on the crossing.
 function pavingTiles(): Tile[] {
   const P = STATION.paving;
   const out: Tile[] = [];
   const done: Box[] = [];
-  const taken = (b: Box) => done.some((d) => (b[0] + b[2]) / 2 > d[0] + 1e-6 && (b[0] + b[2]) / 2 < d[2] - 1e-6 && (b[1] + b[3]) / 2 > d[1] + 1e-6 && (b[1] + b[3]) / 2 < d[3] - 1e-6);
+  // A stone is cut back to the part no earlier strip or plaza has paved, so no two stones lie on top of each other.
+  const free = (b: Box): Box[] => {
+    let parts = [b];
+    for (const d of done) parts = parts.flatMap((p) => minus(p, d));
+    return parts.filter((p) => p[2] - p[0] > 0.02 && p[3] - p[1] > 0.02);
+  };
   for (const r of station.plazas) {
     for (const b of split(r, STATION.plaza.cell, STATION.plaza.cell, true)) out.push({ box: b, color: shade((Math.round(b[0] / STATION.plaza.cell) + Math.round(b[1] / STATION.plaza.cell)) % 2 ? T.plaza : T.pavingAlt, (hashed(b[0] * 7, b[1] * 7) - 0.5) * P.vary) });
     done.push(r);
@@ -163,7 +201,7 @@ function pavingTiles(): Tile[] {
           [r[0], r[1], r[0] + edge, r[3]],
           [r[2] - edge, r[1], r[2], r[3]],
         ];
-    for (const e of edges) for (const b of split(e, P.row, edge, horizontal)) if (!taken(b)) out.push({ box: b, color: shade(T.pavingEdge, (hashed(b[0] * 3, b[1] * 3) - 0.5) * P.vary) });
+    for (const e of edges) for (const b of split(e, P.row, edge, horizontal)) for (const c of free(b)) out.push({ box: c, color: shade(T.pavingEdge, (hashed(b[0] * 3, b[1] * 3) - 0.5) * P.vary) });
     const rows = Math.max(1, Math.round((wid - edge * 2) / P.row));
     const across = (wid - edge * 2) / rows;
     for (let j = 0; j < rows; j++) {
@@ -177,8 +215,7 @@ function pavingTiles(): Tile[] {
         const a1 = Math.min(a + P.tile, start + len);
         if (a1 - a0 < 0.05) continue;
         const b: Box = horizontal ? [a0, lane[1], a1, lane[3]] : [lane[0], a0, lane[2], a1];
-        if (taken(b)) continue;
-        out.push({ box: b, color: shade((j + Math.round(a / P.tile)) % 3 ? T.paving : T.pavingAlt, (hashed(b[0] * 5, b[1] * 5) - 0.5) * P.vary) });
+        for (const c of free(b)) out.push({ box: c, color: shade((j + Math.round(a / P.tile)) % 3 ? T.paving : T.pavingAlt, (hashed(b[0] * 5, b[1] * 5) - 0.5) * P.vary) });
       }
     }
     done.push(r);
@@ -249,7 +286,7 @@ function far(k: Chunks, w: StationWall, m: Mats): void {
     const p = a0 + i * step;
     const q = p + step;
     k.bevel(m.base, span(p, q, s0, s1), 0, F.base, 0.02);
-    k.box(m.glow, span(p + 0.1, q - 0.1, s1, s1 + 0.012), F.base - 0.09, F.base - 0.06);
+    k.box(m.glow, span(p + 0.1, q - 0.1, s1 + 0.002, s1 + 0.014), F.base - 0.09, F.base - 0.06);
     k.bevel(m.post, span(p - F.post / 2, p + F.post / 2, s0 - 0.02, s1 + 0.02), F.base, F.height, 0.02);
     k.bevel(m.rail, span(p, q, s0 - 0.03, s1 + 0.03), F.height - F.rail, F.height, 0.02);
     k.bevel(m.rail, span(p, q, s0, s1), F.transom - 0.03, F.transom + 0.03, 0.01);
@@ -296,7 +333,8 @@ function gate(k: Chunks, v: Venue, g: Venue["gates"][number], m: Mats): void {
   const [s0, s1] = horizontal ? [b[1], b[3]] : [b[0], b[2]];
   const span = (p: number, q: number, u0: number, u1: number): Box => (horizontal ? [p, u0, q, u1] : [u0, p, u1, q]);
   const mid = (s0 + s1) / 2;
-  for (const p of [a0 - Gt.post, a1]) k.bevel(m.frame, span(p, p + Gt.post, mid - Gt.post / 2, mid + Gt.post / 2), 0, Gt.height, 0.02);
+  // The posts straddle the kerb ends rather than stopping flush with them.
+  for (const p of [a0 - Gt.post + Gt.lap, a1 - Gt.lap]) k.bevel(m.frame, span(p, p + Gt.post, mid - Gt.post / 2, mid + Gt.post / 2), 0, Gt.height, 0.02);
   k.bevel(m.frame, span(a0 - Gt.post, a1 + Gt.post, mid - Gt.beam / 2, mid + Gt.beam / 2), Gt.height - Gt.beam, Gt.height, 0.02);
   const out = g.side === "south" || g.side === "east" ? 1 : -1;
   const face = mid + out * (Gt.beam / 2 + 0.006);
@@ -336,8 +374,9 @@ function pavilion(k: Chunks, v: Venue, m: Mats): void {
   beamZ(z0, z1, x0, H);
   beamX(x0, x1, z1, H);
   beamZ(z0, z1, x1, H);
-  k.box(m.ribDeep, [x0, z0, x1, z0 + 0.04], 0, Pv.sill);
-  k.box(m.ribDeep, [x0, z0, x0 + 0.04, z1], 0, Pv.sill);
+  const plinth = Pv.sill - Pv.mullion - 0.004;
+  k.box(m.ribDeep, [x0 + 0.01, z0, x1 - 0.01, z0 + 0.04], 0, plinth);
+  k.box(m.ribDeep, [x0, z0 + 0.04, x0 + 0.04, z1 - 0.01], 0, plinth);
   // Camera side: a low glazed rail, open above so the venue stays visible, broken at the gate.
   const lowX = (z: number) => {
     const cuts = gaps.filter((b) => b[1] <= z + 1 && b[3] >= z - 1).map((b) => [b[0] - 0.3, b[2] + 0.3] as const);
@@ -421,8 +460,13 @@ export function buildStationScene(options: { reducedMotion?: boolean } = {}): St
   const hb = station.house_block;
   // The station floor's edge over the house deck: a light rim and a cyan line, like the house's own deck edge.
   const [xW, yN] = [hb[0], hb[1]];
-  k.box(std(T.deckEdge, 0.6), [xW - 0.03, yN, xW, hb[3]], -0.3, -0.004);
-  k.box(std(T.deckEdge, 0.6), [xW, yN - 0.03, hb[2], yN], -0.3, -0.004);
+  // The rim stands just outside the station floor and a couple of millimetres below its top.
+  k.box(std(T.deckEdge, 0.6), [xW, yN, xW + 0.03, hb[3]], -0.3, -0.006);
+  for (const [a, b] of [
+    [xW + 0.03, station.airlock.bridge[0] - 0.1],
+    [station.airlock.bridge[2] + 0.1, hb[2]],
+  ])
+    k.box(std(T.deckEdge, 0.6), [a, yN, b, yN + 0.03], -0.3, -0.006);
   k.box(hullGlow, [xW - 0.012, yN + 0.2, xW + 0.004, hb[3] - 0.2], -0.62, -0.58);
   k.box(hullGlow, [xW + 0.2, yN - 0.012, hb[2] - 0.2, yN + 0.004], -0.62, -0.58);
 
@@ -478,16 +522,18 @@ export function buildStationScene(options: { reducedMotion?: boolean } = {}): St
     [door[0], door[2], door[3]],
     [br[0], br[2], outer[1]],
   ] as const) {
-    k.bevel(m.frame, [x0 - A.frame, z - 0.08, x0, z + 0.08], 0, A.head, 0.01);
-    k.bevel(m.frame, [x1, z - 0.08, x1 + A.frame, z + 0.08], 0, A.head, 0.01);
-    k.bevel(m.frame, [x0 - A.frame, z - 0.09, x1 + A.frame, z + 0.09], A.head - 0.1, A.head, 0.01);
+    // The jambs stand a little into the opening, clear of the house wall's own reveal.
+    const j = A.reveal;
+    k.bevel(m.frame, [x0 - A.frame + j, z - 0.08, x0 + j, z + 0.08], 0, A.head, 0.01);
+    k.bevel(m.frame, [x1 - j, z - 0.08, x1 + A.frame - j, z + 0.08], 0, A.head, 0.01);
+    k.bevel(m.frame, [x0 - A.frame + j, z - 0.09, x1 + A.frame - j, z + 0.09], A.head - 0.1, A.head, 0.01);
     k.box(glowing(T.hullLight, 1.1), [x0, z + 0.09, x1, z + 0.1], A.head - 0.07, A.head - 0.04);
   }
   // Floors: the joint bed under the paving, the stones with a hairline gap, the inlays above them, the venue floors.
   const P = S.paving;
   const joint = new THREE.Color(T.joint);
   const tile = (t: Tile, y: number, gap: number) => k.quad([t.box[0] + gap / 2, t.box[1] + gap / 2, t.box[2] - gap / 2, t.box[3] - gap / 2], y, t.color);
-  for (const b of [...station.paving, ...station.plazas]) k.quad(b, 0.004, joint);
+  for (const b of disjoint([...station.plazas, ...station.paving])) k.quad(b, 0.004, joint);
   for (const t of pavingTiles()) tile(t, P.top, P.gap);
   for (const t of detailTiles()) tile(t, P.top * 2, 0.01);
   for (const t of groundTiles()) tile(t, S.ground.top, 0.004);
