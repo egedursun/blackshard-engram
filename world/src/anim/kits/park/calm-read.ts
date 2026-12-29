@@ -10,7 +10,7 @@ import { openFrom, READ, upright } from "../salon/multistop";
 import type { Ctx, MoveDef, Spot } from "../types";
 import { bookSlot, bookSlotFor, D, GROUND, HANDOVER, SHELF_BOOKS, TRIPS } from "./calm-geo";
 import { BENCH_REST, gaze } from "./calm-rest";
-import { benchSeat, grassSit, groundDown, onFloor, towards, upAt } from "./calm-pose";
+import { benchSeat, grassSit, groundDown, onFloor, reachTo, towards, upAt } from "./calm-pose";
 import { lawnRoot } from "./calm-rest";
 import { lingerTime, tripMove, type Stages } from "./calm-trip";
 
@@ -75,7 +75,9 @@ function atShelf(ctx: Ctx, src: Spot, s: Spot, t: number, d: number, r: number, 
     const q = smooth(u - 1);
     hand = add3(lerp3(out, side, q), [0, 0.06 * Math.sin(Math.PI * q), 0]);
   }
-  f.hands.R = grip(hand, { w: 1, elbow: [-0.8, -0.8, -0.2], wrist: [-0.3 + 0.5 * smooth(clamp01(u - 1)), 0, 0] });
+  // The hand is on the book on its shelf (a world place) from the reach until it lifts the book toward the body.
+  const fixed = u <= 0 ? smooth(clamp01(r)) : 1 - smooth(clamp01(u - 1));
+  f.hands.R = grip(reachTo(f, hand, fixed), { w: 1, elbow: [-0.8, -0.8, -0.2], wrist: [-0.3 + 0.5 * smooth(clamp01(u - 1)), 0, 0] });
   f.look = { p: slot.at, w: 0.7 * (1 - clamp01(u - 1)) };
   if (u > 0 || inHand) f.held = [held(kindsIn(ctx).book, null, 1, { at: add3(hand, [0, -dropOf(lookIn(ctx)), 0]) })];
   return f;

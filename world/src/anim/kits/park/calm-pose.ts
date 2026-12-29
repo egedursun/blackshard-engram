@@ -18,6 +18,13 @@ export function onFloor(f: Frame, abs: number): Frame {
   return f;
 }
 
+// A standing hand's target for a point fixed in the world (a shelf's book, the cubby's pad): hand targets are in root
+// space and the screen lifts the root onto the local floor (spots.floorAt), so the target is that much lower; `w`
+// blends it in as the hand comes from a body-relative place.
+export function reachTo(f: Frame, p: Vec3, w = 1): Vec3 {
+  return [p[0], p[1] - floorAt(f.x, f.y) * w, p[2]];
+}
+
 // Standing at a point on the local floor (the Actor puts the root on floorAt).
 export function upAt(p: Point, heading: number, t: number): Frame {
   return standing(p.x, p.y, heading, t, calmBody(t));

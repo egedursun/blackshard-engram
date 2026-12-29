@@ -8,7 +8,7 @@ import { bow, crouchTo, grip, sm } from "../salon/common";
 import type { Ctx, MoveDef, Spot } from "../types";
 import { D, HANDOVER, pencilOn, sketchStack, TRIPS } from "./calm-geo";
 import { BENCH_REST, gaze } from "./calm-rest";
-import { benchSeat, upAt } from "./calm-pose";
+import { benchSeat, reachTo, upAt } from "./calm-pose";
 import { lingerTime, tripMove, type Stages } from "./calm-trip";
 
 // Sketching the view from a bench: a sketchbook and its pencil from the book exchange's lowest cubby, the pad open on
@@ -165,7 +165,9 @@ function atCubby(src: Spot, t: number, d: number, kn: number, r: number, u: numb
       hand = lerp3(front.at, c.hand, q);
     }
   }
-  f.hands.R = grip(hand, { elbow: [-0.8, -0.8, -0.2], wrist: [-0.3 + 0.5 * smooth(clamp01(u - 1)), 0, 0] });
+  // The hand is on the pad in the cubby (a world place) from the reach until it lifts the pad toward the body.
+  const fixed = u <= 0 ? smooth(clamp01(r)) : 1 - smooth(clamp01(u - 1));
+  f.hands.R = grip(reachTo(f, hand, fixed), { elbow: [-0.8, -0.8, -0.2], wrist: [-0.3 + 0.5 * smooth(clamp01(u - 1)), 0, 0] });
   f.look = { p: home.at, w: 0.7 * (1 - clamp01(u - 1)) };
   if (u > 0 || inHand) f.held = padSet(f, pad, u > 0 ? pencilOnPad(pad) : stockPencil(src), 0, 0);
   return f;

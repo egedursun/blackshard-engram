@@ -11,7 +11,7 @@ import { YOGA, yogaAt } from "../hobby/floor";
 import { bow, crouchTo, grip, sm } from "../salon/common";
 import type { Ctx, MoveDef, Spot } from "../types";
 import { D, HANDOVER, MAT_TOP, rackSlot, rackSlotFor, TRIPS } from "./calm-geo";
-import { grassSit, onFloor, upAt } from "./calm-pose";
+import { grassSit, onFloor, reachTo, upAt } from "./calm-pose";
 import { rotOf, type Pose3 } from "./calm-sketch";
 import { lingerTime, tripMove, type Stages } from "./calm-trip";
 
@@ -83,10 +83,16 @@ function hands(f: Frame, centre: Vec3, heading: number, w = 1, up = RACK_UP): Fr
   return f;
 }
 
+// The roll is drawn in the world while the hands' targets are in root space, which the screen lifts onto the local
+// floor (spots.floorAt): a roll carried at the body rides that much higher, one on the rack or the mat place does not.
+function lifted(f: Frame, p: Vec3, k = 1): Vec3 {
+  return [p[0], p[1] + floorAt(f.x, f.y) * k, p[2]];
+}
+
 function carryRoll(_ctx: Ctx, f: Frame): Frame {
   const c = carryAt(f);
   hands(f, c, f.heading);
-  f.held = [rollHeld(f, c, f.heading)];
+  f.held = [rollHeld(f, lifted(f, c), f.heading)];
   return f;
 }
 
@@ -106,16 +112,19 @@ function atRack(src: Spot, s: Spot, t: number, d: number, r: number, u: number, 
   else if (u <= 1) at = lerp3(home, out, smooth(u));
   else at = lerp3(out, carry, smooth(u - 1));
   const rest = upAt(src.stand, src.look, t);
+  // On the rack and sliding out the roll is at its world place; lifted toward the carry it goes with the body.
+  const fixed = u <= 1 ? 1 : 1 - smooth(clamp01(u - 1));
+  const hold = reachTo(f, at, fixed);
   if (u <= 0) {
     const reach = smooth(clamp01(r));
-    const g = hands(blend(rest, f, 1), at, src.look, 1, RACK_UP);
+    const g = hands(blend(rest, f, 1), hold, src.look, 1, RACK_UP);
     for (const side of ["L", "R"] as const) {
       const h = g.hands[side]!;
       g.hands[side] = { ...h, w: reach };
     }
-  } else hands(f, at, src.look);
+  } else hands(f, hold, src.look);
   f.look = { p: home, w: 0.6 * (1 - clamp01(u - 1)) };
-  if (u > 0 || inHand) f.held = [rollHeld(f, at, src.look)];
+  if (u > 0 || inHand) f.held = [rollHeld(f, lifted(f, at, 1 - fixed), src.look)];
   return f;
 }
 
@@ -157,7 +166,8 @@ function unroll(s: Spot, k: number, t: number): Frame {
   bow(at, 0.6 * kn + 2.0 * reach);
   const { west } = matEnds(s);
   const fw = forwardOf(HEAD);
-  const ground = MAT_TOP - floorAt(west.x, west.y);
+  // Heights in the kneeling body's root space (its floor lifted off): the hands' targets; the roll is drawn lifted back.
+  const ground = MAT_TOP - floorAt(at.x, at.y);
   const down = sm(k, 0.12, 0.3);
   const spread = sm(k, 0.32, 0.78);
   // The rolled-up part shrinks as the mat comes off it: its section goes from the full roll to the mat's thickness.
@@ -183,7 +193,7 @@ function unroll(s: Spot, k: number, t: number): Frame {
   // The roll gives way to the spread mat: the flat part fades in while it is a sliver, the roll's last turn fades out
   // as it lies down at the far end.
   const rollAlpha = 1 - sm(k, 0.74, 0.78);
-  if (rollAlpha > 0.001) list.push({ ...rollHeld(at, roll, HEAD, k < 0.3 ? 1 : size), opacity: rollAlpha });
+  if (rollAlpha > 0.001) list.push({ ...rollHeld(at, lifted(at, roll), HEAD, k < 0.3 ? 1 : size), opacity: rollAlpha });
   if (spread > 0) list.push({ ...flatHeld(at, s, spread * M.len), opacity: sm(k, 0.32, 0.37) });
   at.held = list;
   at.look = { p: onGround, w: 0.7 };
