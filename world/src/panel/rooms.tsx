@@ -107,6 +107,7 @@ import { cn } from "../ui/utils";
 import { fill, type PlanCopy } from "./info-copy";
 import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
+import type { StationPlan } from "../station/plan";
 import { CORRIDOR, HOUSE_STATS, ROOM_FACTS, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, spaceRects, windowsOf, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
@@ -412,11 +413,63 @@ function ariaOf(r: RoomFacts, lang: Lang, p: PlanCopy): string {
   return [name(ROOM_NAMES, r.key, lang), s ? fill(p.size, { v: s.dims }) : p.between, p.purposes[r.purpose].title].join(", ");
 }
 
+const VENUE_ICON: Record<string, LucideIcon> = { kafe: Coffee, park: TreePine, kamp: Flame, plaj: Waves, galeri: Images };
+
+// The station loads after the house; the plan grows to show it once it has.
+function useStationPlan(): StationPlan | null {
+  const [plan, setPlan] = useState<StationPlan | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import("../station/plan")
+      .then((m) => {
+        if (live) setPlan(m.stationPlan());
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return plan;
+}
+
+function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
+  return (
+    <g data-plan-station role="group" aria-label={p.station.label}>
+      {plan.deck.map((d, i) => (
+        <polygon key={`d${i}`} points={pts(d[0], d[1], d[2] - d[0], d[3] - d[1])} className="fill-foreground/[0.025]" />
+      ))}
+      {plan.paving.map((d, i) => (
+        <rect key={`p${i}`} x={d[0]} y={d[1]} width={d[2] - d[0]} height={d[3] - d[1]} className="fill-foreground/[0.08]" />
+      ))}
+      <rect data-plan-airlock x={plan.airlock[0]} y={plan.airlock[1]} width={plan.airlock[2] - plan.airlock[0]} height={plan.airlock[3] - plan.airlock[1]} className="fill-brand-cyan/30 stroke-brand-cyan/80" strokeWidth={1.25} vectorEffect="non-scaling-stroke">
+        <title>{p.station.airlock}</title>
+      </rect>
+      {plan.venues.map((v) => {
+        const [vx0, vy0, vx1, vy1] = v.box;
+        const name = p.station.venues[v.id as keyof PlanCopy["station"]["venues"]] ?? v.id;
+        return (
+          <g key={v.id} data-plan-venue={v.id} aria-label={v.pending ? `${name}, ${p.station.soon}` : name} role="img">
+            <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={TONE.soon.fill} />
+            <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={cn("fill-none", TONE.soon.line)} strokeWidth={1.25} strokeDasharray={v.pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
+            {v.gates.map((g, i) => (
+              <rect key={i} x={g[0]} y={g[1]} width={g[2] - g[0]} height={g[3] - g[1]} className="fill-brand-cyan/70" />
+            ))}
+            <Label x={(vx0 + vx1) / 2} y={(vy0 + vy1) / 2} width={vx1 - vx0} icon={VENUE_ICON[v.id] ?? Layers} text={name} on={false} tone={TONE.soon} />
+          </g>
+        );
+      })}
+      <polygon points={pts(plan.hull[0], plan.hull[1], plan.hull[2] - plan.hull[0], plan.hull[3] - plan.hull[1])} className="fill-none stroke-foreground/30" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+    </g>
+  );
+}
+
 export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
+  const station = useStationPlan();
   const b = bounds();
   const pad = 1.4;
   const foot = 3.4;
   const [x0, y0, x1, y1] = b;
+  const [vx0, vy0, vx1, vy1] = station ? [Math.min(x0, station.hull[0]), Math.min(y0, station.hull[1]), Math.max(x1, station.hull[2]), Math.max(y1, station.hull[3])] : b;
   const corridor = ROOM_FACTS.find((r) => r.key === CORRIDOR);
   const spot = corridorSpot();
   const lines: string[] = [];
@@ -424,7 +477,8 @@ export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
   for (let y = Math.ceil(y0 / 5) * 5; y <= y1; y += 5) lines.push(`M${x0} ${y}L${x1} ${y}`);
   const corridorOn = active === CORRIDOR;
   return (
-    <svg data-plan viewBox={`${x0 - pad} ${y0 - pad} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2 + foot}`} role="group" aria-label={p.label} className="block h-auto w-full select-none">
+    <svg data-plan viewBox={`${vx0 - pad} ${vy0 - pad} ${vx1 - vx0 + pad * 2} ${vy1 - vy0 + pad * 2 + foot}`} role="group" aria-label={p.label} className="block h-auto w-full select-none">
+      {station && <StationLayer plan={station} p={p} />}
       <g
         {...(corridor ? interactive(CORRIDOR, ariaOf(corridor, lang, p), { onActive, onOpen }) : {})}
         className="group cursor-pointer outline-none"
@@ -465,11 +519,11 @@ export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
         );
       })}
       <g className="pointer-events-none" aria-hidden="true">
-        <path d={`M${x0} ${y1 + 1.6}L${x0 + 10} ${y1 + 1.6}M${x0} ${y1 + 1.1}L${x0} ${y1 + 2.1}M${x0 + 10} ${y1 + 1.1}L${x0 + 10} ${y1 + 2.1}M${x0 + 5} ${y1 + 1.35}L${x0 + 5} ${y1 + 1.85}`} className="stroke-foreground/45" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
-        <text x={x0 + 10.8} y={y1 + 1.95} fontSize={0.95} className="fill-muted-foreground">
+        <path d={`M${vx0} ${vy1 + 1.6}L${vx0 + 10} ${vy1 + 1.6}M${vx0} ${vy1 + 1.1}L${vx0} ${vy1 + 2.1}M${vx0 + 10} ${vy1 + 1.1}L${vx0 + 10} ${vy1 + 2.1}M${vx0 + 5} ${vy1 + 1.35}L${vx0 + 5} ${vy1 + 1.85}`} className="stroke-foreground/45" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
+        <text x={vx0 + 10.8} y={vy1 + 1.95} fontSize={0.95} className="fill-muted-foreground">
           {p.scale}
         </text>
-        <text x={x1} y={y1 + 1.95} fontSize={0.95} textAnchor="end" className="fill-muted-foreground">
+        <text x={vx1} y={vy1 + 1.95} fontSize={0.95} textAnchor="end" className="fill-muted-foreground">
           {fill(p.size, { v: stationDims(lang) })}
         </text>
       </g>
