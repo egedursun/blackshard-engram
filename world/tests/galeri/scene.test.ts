@@ -62,14 +62,17 @@ const pictures = (g: THREE.Group) => g.children.find((c) => c.name === "galeri.d
 const quads = (g: THREE.Group) => ((pictures(g).geometry.index?.count ?? 0) / 6) | 0;
 
 describe("the engram's drawings on the gallery wall", () => {
-  it("asks for nothing until the station has been up a few seconds or the wall comes on screen", async () => {
+  it("asks for nothing until the station's first frame, or the wall coming on screen, and then every two minutes", async () => {
     const w = wall(async () => DRAWINGS.slice(0, 2));
-    w.d.update(0);
-    w.d.update(GALLERY_ATLAS.first - 0.1);
     expect(w.asked()).toBe(0);
-    w.d.update(0.1);
+    w.d.update(0);
     await w.d.wake();
     expect(w.asked()).toBe(1);
+    w.d.update(GALLERY_ATLAS.poll - 1);
+    expect(w.asked()).toBe(1);
+    w.d.update(1);
+    await w.d.wake();
+    expect(w.asked()).toBe(2);
     const v = wall(async () => []);
     v.d.moving(() => false);
     expect(v.asked()).toBe(0);
@@ -145,7 +148,7 @@ describe("the engram's drawings on the gallery wall", () => {
   it("follows the drawings as they change: new ones are hung on the next look, and the card returns when none are left", async () => {
     let now: Hung[] = [];
     const w = wall(async () => now);
-    w.d.update(GALLERY_ATLAS.first);
+    w.d.update(0);
     await w.d.wake();
     expect(w.d.state()).toBe("none");
     now = DRAWINGS.slice(0, 2);

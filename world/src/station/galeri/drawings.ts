@@ -11,12 +11,12 @@ import { GALERI_TONES as T } from "./theme";
 // list the server reads to know which slots are hung (server/src/galeri.rs). When new drawings appear they are hung
 // on the next look; with none, or with BlackShard out of reach, the wall shows one quiet card instead of empty frames.
 //
-// Cost: nothing is fetched until the station has been up a few seconds (or the gallery comes on screen first); the images are decoded once, drawn down into one
-// size-capped atlas (GALLERY_ATLAS: six cells of 384 px, 3.5 MB of texture) and dropped; the frames, mats and labels
-// are one merged mesh in the house's matte class and every picture plane plus the card is one textured mesh, so the
-// whole wall is two draws.
+// Cost: nothing is fetched before the station's first frame (the station itself loads after the house); the images
+// are decoded once, drawn down into one size-capped atlas (GALLERY_ATLAS: six cells of 384 px, 3.5 MB of texture)
+// and dropped; the frames, mats and labels are one merged mesh in the house's matte class and every picture plane
+// plus the card is one textured mesh, so the whole wall is two draws.
 
-export const GALLERY_ATLAS = { cols: 3, rows: 2, cell: 384, first: 3, poll: 120, slots: 5 };
+export const GALLERY_ATLAS = { cols: 3, rows: 2, cell: 384, poll: 120, slots: 5 };
 export const GALLERY_HANG = { mat: 0.07, bar: 0.045, depth: 0.04, min: 0.7, face: HANG.panel.t };
 
 export type Hung = { id: string; title: string; width: number | null; height: number | null };
@@ -284,8 +284,8 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
     update(dt) {
       // Its own clock, from the frames' steps: the screen's time can stand still (a frozen still, reduced motion).
       clock += Math.max(0, dt);
-      // The first look: a few seconds after the station is up (it loads after the house), then every `poll` seconds.
-      if (!pending && slots.length && (state === "idle" ? clock >= A.first : clock - asked >= A.poll)) void wake();
+      // The first look on the station's first drawn frame (the station loads after the house), then every `poll` seconds.
+      if (!pending && slots.length && (state === "idle" || clock - asked >= A.poll)) void wake();
     },
     moving(seen) {
       if (state === "idle" && !pending && slots.length && (!seen || seen(sphere))) void wake();
