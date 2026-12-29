@@ -138,8 +138,8 @@ impl Stage {
     }
 
     /// Until when the screen draws a dock move: a settle has no server time, but the screen plays the robot's way
-    /// into its bay after it, so a snapshot keeps the settle (and the bay not yet occupied) until that ends and a
-    /// screen that connects meanwhile draws the robot where a watching one does.
+    /// into its bay after it, so a snapshot keeps the settle until that ends and a screen that connects meanwhile
+    /// draws the robot where a watching one does.
     fn drawn_until(&self, m: &DockMove) -> i64 {
         let drawn = if matches!(m.kind, DockMoveKind::Settle) && m.actor.is_some() {
             let t = anims::timing(anims::DOCK_IN);
@@ -153,14 +153,11 @@ impl Stage {
     pub(crate) fn dock_state(&self, d: usize, now: i64) -> RobotState {
         let dock = &self.docks[d];
         let moves: Vec<DockMove> = dock.moves.iter().filter(|m| self.drawn_until(m) >= now).cloned().collect();
-        let settling = moves
-            .iter()
-            .any(|m| matches!(m.kind, DockMoveKind::Settle) && m.actor.is_some() && m.start <= now);
         RobotState {
             dock: dock.id.to_string(),
             index: d,
             light: self.dock_light(d),
-            occupied: dock.occupied && dock.ready_at <= now && !settling,
+            occupied: dock.occupied && dock.ready_at <= now,
             robots: dock.robots.clone(),
             moves,
         }

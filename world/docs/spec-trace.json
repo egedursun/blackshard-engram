@@ -55,7 +55,7 @@
      "has": "event("
     },
     {
-     "at": "src/anim/feed.ts:231",
+     "at": "src/anim/feed.ts:233",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -1845,7 +1845,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:231",
+     "at": "src/anim/feed.ts:233",
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
@@ -2895,7 +2895,7 @@
      "has": "const state"
     },
     {
-     "at": "src/anim/feed.ts:295",
+     "at": "src/anim/feed.ts:297",
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
@@ -2965,7 +2965,7 @@
      "has": "let from"
     },
     {
-     "at": "server/src/body/robots.rs:621",
+     "at": "server/src/body/robots.rs:618",
      "has": "let from"
     }
    ],
@@ -3433,7 +3433,7 @@
      "has": "pub fn robot_started"
     },
     {
-     "at": "server/src/body/robots.rs:189",
+     "at": "server/src/body/robots.rs:186",
      "has": "pub(crate) fn robot_out"
     }
    ],
@@ -3455,7 +3455,7 @@
      "has": "if aid != AGENT {"
     },
     {
-     "at": "server/src/body/robots.rs:595",
+     "at": "server/src/body/robots.rs:592",
      "has": "pub(crate) fn robot_home"
     }
    ],
@@ -3576,11 +3576,11 @@
    "text": "The robot leaves via the middle path toward the wide door and comes back the same way.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:212",
+     "at": "server/src/body/robots.rs:209",
      "has": "let (stand, middle) ="
     },
     {
-     "at": "server/src/body/robots.rs:224",
+     "at": "server/src/body/robots.rs:221",
      "has": "let mut"
     }
    ],
@@ -3602,11 +3602,11 @@
      "has": "export function bayState"
     },
     {
-     "at": "server/src/body/robots.rs:221",
+     "at": "server/src/body/robots.rs:220",
      "has": "self.dock_move("
     },
     {
-     "at": "src/anim/feed.ts:153",
+     "at": "src/anim/feed.ts:155",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -3631,7 +3631,7 @@
      "has": "pub(crate) fn pick_dock"
     },
     {
-     "at": "server/src/body/robots.rs:200",
+     "at": "server/src/body/robots.rs:197",
      "has": "if fetched {"
     }
    ],
@@ -3683,7 +3683,7 @@
    "text": "Out of the dock the robot stops on the middle path and thinks, then sets off with its first tool.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:247",
+     "at": "server/src/body/robots.rs:244",
      "has": "self.play("
     }
    ],
@@ -3738,7 +3738,7 @@
    "text": "Several docks work at once; robots on the same dock leave in turn.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:201",
+     "at": "server/src/body/robots.rs:198",
      "has": "let start"
     }
    ],
@@ -3772,7 +3772,7 @@
    "text": "If the dock is full, its robot goes down to storage, the platform comes up empty and the returning robot settles.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:630",
+     "at": "server/src/body/robots.rs:627",
      "has": "let swap"
     }
    ],
@@ -3790,7 +3790,7 @@
    "text": "In teleport mode and while no screen sees it, nothing waits for the lift.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:209",
+     "at": "server/src/body/robots.rs:206",
      "has": "let lift"
     },
     {
@@ -3933,7 +3933,7 @@
      "has": "Some(st) => (st.has(from) &&"
     },
     {
-     "at": "server/src/body/robots.rs:754",
+     "at": "server/src/body/robots.rs:751",
      "has": "pub(crate) fn at_station"
     },
     {
@@ -3941,7 +3941,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:306",
+     "at": "src/anim/feed.ts:308",
      "has": "capsule("
     },
     {
@@ -4004,7 +4004,7 @@
    "text": "If the world closes, robots continue bodiless in BlackShard.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:676",
+     "at": "server/src/body/robots.rs:673",
      "has": "pub(crate) fn robots_close"
     },
     {
@@ -4029,7 +4029,7 @@
      "has": "self.capsule("
     },
     {
-     "at": "src/anim/feed.ts:306",
+     "at": "src/anim/feed.ts:308",
      "has": "capsule("
     },
     {
@@ -12194,7 +12194,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:295",
+     "at": "src/anim/feed.ts:297",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12223,7 +12223,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:295",
+     "at": "src/anim/feed.ts:297",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12250,7 +12250,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:231",
+     "at": "src/anim/feed.ts:233",
      "has": "private known(q: Extract<Timed, { type:"
     }
    ],
@@ -12278,7 +12278,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:295",
+     "at": "src/anim/feed.ts:297",
      "has": "private shifted(q: Timed, lag: number):"
     }
    ],
@@ -12383,11 +12383,11 @@
      "has": "pub struct RobotState"
     },
     {
-     "at": "server/src/body/robots.rs:176",
+     "at": "server/src/body/robots.rs:173",
      "has": "out.events.push("
     },
     {
-     "at": "src/anim/feed.ts:153",
+     "at": "src/anim/feed.ts:155",
      "has": "private dockMove(dock: string, m:"
     },
     {
@@ -12421,7 +12421,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/anim/feed.ts:306",
+     "at": "src/anim/feed.ts:308",
      "has": "capsule("
     }
    ],
@@ -14744,7 +14744,7 @@
    "text": "A robot shows its job title above it.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:227",
+     "at": "server/src/body/robots.rs:224",
      "has": "actor.title ="
     },
     {
@@ -16994,11 +16994,11 @@
      "has": "pub(crate) fn pick_dock"
     },
     {
-     "at": "server/src/body/robots.rs:189",
+     "at": "server/src/body/robots.rs:186",
      "has": "pub(crate) fn robot_out"
     },
     {
-     "at": "server/src/body/robots.rs:595",
+     "at": "server/src/body/robots.rs:592",
      "has": "pub(crate) fn robot_home"
     },
     {
@@ -17006,7 +17006,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/anim/feed.ts:153",
+     "at": "src/anim/feed.ts:155",
      "has": "private dockMove(dock: string, m:"
     }
    ],
@@ -18311,7 +18311,7 @@
    "text": "When BlackShard drops, robots return to their docks.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:676",
+     "at": "server/src/body/robots.rs:673",
      "has": "pub(crate) fn robots_close"
     }
    ],
@@ -24893,7 +24893,7 @@
      "has": "pub fn seats(stored: Option<&RoomRow>, tool: &str, input: &Value)"
     },
     {
-     "at": "src/anim/feed.ts:302",
+     "at": "src/anim/feed.ts:304",
      "has": "seats: q.e.people === undefined ? null"
     }
    ],

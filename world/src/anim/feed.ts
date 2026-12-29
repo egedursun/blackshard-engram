@@ -72,7 +72,9 @@ export class Feed {
   snapshot(s: Pick<Snapshot, "docks" | "actors">): void {
     for (const d of s.docks) {
       this.lights.set(d.dock, d.light);
-      if (d.occupied && !this.resident.has(d.dock)) this.addResident(d.dock, -Infinity);
+      // A bay whose robot is still being drawn on its way in gets that robot as its resident from the settle below.
+      const settling = d.moves.some((m) => m.kind === "settle" && !!m.actor && s.actors.some((a) => a.actor === m.actor));
+      if (d.occupied && !settling && !this.resident.has(d.dock)) this.addResident(d.dock, -Infinity);
     }
     for (const d of s.docks) for (const m of d.moves) if (m.kind !== "settle") this.dockMove(d.dock, m);
     for (const a of s.actors) {
