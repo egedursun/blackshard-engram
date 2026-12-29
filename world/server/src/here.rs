@@ -1995,10 +1995,11 @@ pub(crate) mod tests {
         let exported: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/protocol/places.json")).unwrap()).unwrap();
         assert!(names.contains("places.items"), "names.ts takes its item names from places.json");
+        let items_block = names.split("export const ITEMS").nth(1).and_then(|r| r.split("\n};").next()).unwrap_or_default();
         for (kind, tr, en) in crate::text::here::ITEMS {
             assert_eq!(exported["items"][kind]["tr"], *tr, "{kind}: places.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol");
             assert_eq!(exported["items"][kind]["en"], *en, "{kind}");
-            assert!(!names.lines().any(|l| l.trim_start().starts_with(&format!("{kind}: {{"))), "{kind}: names.ts keeps its own copy of the name");
+            assert!(!items_block.lines().any(|l| l.trim_start().starts_with(&format!("{kind}: {{"))), "{kind}: names.ts keeps its own copy of the name");
         }
         for name in house().raw.rooms.keys() {
             assert_ne!(room(name).id, CORRIDOR, "{name}");

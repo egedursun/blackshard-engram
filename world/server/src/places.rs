@@ -154,6 +154,19 @@ pub enum Rule {
 
 /// Every word, in either language, that names places or items in more than one place, with how it is taken.
 pub const RESOLVE: &[(&str, Rule)] = &[
+    ("book", Rule::HereFirst),
+    ("kitap", Rule::HereFirst),
+    ("lounger", Rule::HereFirst),
+    ("place", Rule::Generic),
+    ("soyunma", Rule::HereFirst),
+    ("spot", Rule::Generic),
+    ("swimming", Rule::HereFirst),
+    ("yeri", Rule::Generic),
+    ("yüzme", Rule::HereFirst),
+    ("şezlong", Rule::HereFirst),
+    ("büfesi", Rule::HereFirst),
+    ("changing", Rule::HereFirst),
+    ("buffet", Rule::HereFirst),
     ("alanı", Rule::Generic),
     ("armchair", Rule::Generic),
     ("atölye", Rule::HereFirst),

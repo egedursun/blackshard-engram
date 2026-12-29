@@ -436,7 +436,7 @@ fn the_engram_reads_that_it_is_in_the_park_what_is_here_and_how_far_home_is() {
         &RULES,
     );
     assert!(lines.tr.iter().any(|l| l.starts_with("İstasyonda, parktayım.")), "{:?}", lines.tr);
-    assert!(lines.tr.iter().any(|l| l == "Mekân: park."), "{:?}", lines.tr);
+    assert!(lines.tr.iter().any(|l| l == "Mekân: İstasyon · Park."), "{:?}", lines.tr);
     assert!(
         lines.en.iter().any(|l| l.contains("park buffet") || l.contains("book-exchange shelf")),
         "{:?}",

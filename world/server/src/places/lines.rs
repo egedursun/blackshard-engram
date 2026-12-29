@@ -137,7 +137,7 @@ pub const KIND_LINES: [(&str, &str, &str); 136] = [
     ("fold", "ütü masasında çamaşırları katlarsın", "you fold the laundry at the ironing board"),
     ("iron", "ütü masasında çamaşırları ütülersin", "you iron the laundry at the ironing board"),
     ("trash", "çöpü koridordaki çöp şutuna götürürsün", "you take the trash to the chute in the corridor"),
-    ("sweep", "salonu süpürürsün", "you sweep the living room"),
+    ("sweep", "süpürgeyle yerleri süpürürsün", "you sweep the floors with the broom"),
     ("dust", "mobilyaların tozunu alırsın", "you dust the furniture"),
     ("mop", "yerleri paspaslarsın", "you mop the floor"),
     ("clean_bathroom", "banyoyu temizlersin", "you clean the bathroom"),
