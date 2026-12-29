@@ -172,6 +172,9 @@ export const PHONES = (() => {
   return { cup, crown, pad: ear + K.cup.gap + K.pad / 2 };
 })();
 
+// How far the band's pieces stand off the cup and off each other (above the coplanar gate's 0.3 mm).
+const LAP = 0.001;
+
 export function parkHeadphones(): THREE.Group {
   const o = group("park_headphones");
   const K = CUT.headphones;
@@ -181,9 +184,12 @@ export function parkHeadphones(): THREE.Group {
   for (const sx of [-1, 1]) {
     put(o, G.box(K.cup.w, K.cup.h, K.cup.d), shell, [sx * P.cup, 0, 0], { name: "prop.cup" });
     put(o, G.box(K.pad, K.cup.h - 0.016, K.cup.d - 0.016), dark, [sx * P.pad, 0, 0], { name: "prop.pad" });
-    put(o, G.box(K.band.h, P.crown - K.cup.h / 2 + K.band.h, K.band.w), dark, [sx * (P.cup + K.cup.w / 2 - K.band.h / 2), (K.cup.h / 2 + P.crown) / 2, 0], { name: "prop.band" });
+    // Each side of the band runs up the cup's outer face a millimetre proud of it, so the two never share a face.
+    put(o, G.box(K.band.h, P.crown - K.cup.h / 2 + K.band.h, K.band.w), dark, [sx * (P.cup + K.cup.w / 2 + LAP + K.band.h / 2), (K.cup.h / 2 + P.crown) / 2, 0], { name: "prop.band" });
   }
-  put(o, G.box(2 * (P.cup + K.cup.w / 2), K.band.h, K.band.w), dark, [0, P.crown + K.band.h / 2, 0], { name: "prop.band" });
+  // The crown piece ends a millimetre inside each side and is a millimetre thinner front to back, so where it meets
+  // the sides every face lies inside the other piece or clear of it.
+  put(o, G.box(2 * (P.cup + K.cup.w / 2 + K.band.h), K.band.h, K.band.w - 2 * LAP), dark, [0, P.crown + K.band.h / 2, 0], { name: "prop.band" });
   return o;
 }
 
