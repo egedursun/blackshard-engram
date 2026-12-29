@@ -73,6 +73,19 @@ export const TENT = {
 
 const T = TENT;
 
+// The shares of the crawl in at which the head and then the hips pass the door (the stand 0.94 m out from the front
+// wall, the crawl 1.6 m long, eased in and out): for the sounds of the body brushing through it.
+export const TENT_DOOR = { head: 0.18, hips: 0.58 };
+
+// The way in's length, and when it sits down by the bag, lies back on it and has settled onto it.
+export const TENT_IN = T.kneel + T.crawl + T.turn + T.lie + T.shuffle;
+export const TENT_AT = {
+  door: (share: number) => T.kneel + T.crawl * share,
+  sit: T.kneel + T.crawl + T.turn * T.sitDown,
+  lie: T.kneel + T.crawl + T.turn + T.lie * 0.75,
+  bag: T.kneel + T.crawl + T.turn + T.lie + T.shuffle * 0.5,
+};
+
 // The width of a support's soft edge (m).
 const EDGE = 0.06;
 
@@ -250,7 +263,7 @@ export function asleep(g: Geo, t: number, x = g.bagX): Frame {
 
 // ---- the way in -----------------------------------------------------------------------------------------------------
 
-const IN = T.kneel + T.crawl + T.turn + T.lie + T.shuffle;
+const IN = TENT_IN;
 
 type Path = { from: { x: number; y: number }; to: { x: number; y: number }; heading: number; length: number; at(d: number): { x: number; y: number } };
 
