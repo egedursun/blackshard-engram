@@ -822,7 +822,6 @@ impl App {
         crate::mops::warm();
         let quiet = open && self.is_quiet_now(world);
         self.with_stage(world, |st, out| {
-            st.life.drones.quiet = quiet;
             st.mops.set_quiet(quiet, now);
             st.life.bearded = bearded;
             st.life.look = Some(look);

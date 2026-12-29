@@ -5,7 +5,7 @@ use crate::anims::{IDLE, STOPPED, THINK};
 use crate::layout::{house, point, Rect};
 use crate::life::Seeded;
 use crate::path::{distance, to_rect, to_segment};
-use crate::protocol::{DayPart, DroneFlight, DroneMission, DroneView, DroneWork, DroneWorkKind, DronesView, Point, ServerEvent};
+use crate::protocol::{DroneFlight, DroneMission, DroneView, DroneWork, DroneWorkKind, DronesView, Point, ServerEvent};
 use crate::rules::drones as R;
 use crate::rules::AGENT;
 
@@ -33,11 +33,20 @@ pub struct Mission {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Flight {
+pub struct Part {
     pub mission: DroneMission,
     pub index: Option<usize>,
     pub room: &'static str,
     pub target: String,
+    pub until: i64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flight {
+    pub mission: DroneMission,
+    pub room: &'static str,
+    pub target: String,
+    pub parts: Vec<Part>,
     pub points: Vec<P3>,
     pub times: Vec<i64>,
     pub works: Vec<DroneWork>,
@@ -48,7 +57,7 @@ pub struct Flight {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Drone {
-    pub next_at: i64,
+    pub next_round: i64,
     pub docked_at: i64,
     pub flight: Option<Flight>,
 }
@@ -59,7 +68,6 @@ pub struct Fleet {
     pub drones: [Drone; R::COUNT],
     pub done_at: Vec<i64>,
     pub last_greet: Option<i64>,
-    pub quiet: bool,
     pub watched: bool,
     pub rng: Seeded,
 }
@@ -89,7 +97,7 @@ impl Fleet {
             return;
         }
         for d in self.drones.iter_mut() {
-            d.next_at = d.next_at.saturating_add(ms);
+            d.next_round = d.next_round.saturating_add(ms);
             d.docked_at = d.docked_at.saturating_add(ms);
         }
         for at in self.done_at.iter_mut() {
@@ -125,7 +133,18 @@ impl Flight {
             w.start += ms;
             w.end += ms;
         }
+        for p in f.parts.iter_mut() {
+            p.until += ms;
+        }
         f
+    }
+
+    pub fn indices(&self) -> Vec<usize> {
+        self.parts.iter().filter_map(|p| p.index).collect()
+    }
+
+    pub fn part_at(&self, t: i64) -> Option<&Part> {
+        self.parts.iter().find(|p| t < p.until)
     }
 
     pub fn view(&self) -> DroneFlight {
@@ -452,6 +471,21 @@ pub fn missions() -> &'static [Mission] {
                 stops: salon,
             });
         }
+        let planters: Vec<(&'static str, Point)> = house().copies_of(R::PLANTER).map(|i| (i.id.as_str(), point(i.stand))).collect();
+        for group in serpentine(planters).chunks(R::PLANTER_STOPS) {
+            let stops: Vec<Stop> = group
+                .iter()
+                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.8, R::MIST_MS, R::HOVER_Z))
+                .collect();
+            if let Some(first) = stops.first() {
+                out.push(Mission {
+                    kind: DroneMission::Mist,
+                    room: room_of(first.at),
+                    target: group.join(","),
+                    stops,
+                });
+            }
+        }
         for (kind, z) in [(R::AQUARIUM, 1.0), (R::TELESCOPE, 1.3)] {
             for i in house().copies_of(kind) {
                 if let Some(s) = item_stop(&i.id, DroneWorkKind::Scan, z, R::CHECK_MS, R::HOVER_Z) {
@@ -747,7 +781,7 @@ impl Builder {
         }
     }
 
-    fn finish(self, mission: DroneMission, index: Option<usize>, room: &'static str, target: String, anchor: Option<Point>) -> Flight {
+    fn finish(self, parts: Vec<Part>, anchor: Option<Point>) -> Flight {
         let mut times: Vec<i64> = Vec::with_capacity(self.times.len());
         for t in &self.times {
             let r = t.round() as i64;
@@ -757,11 +791,12 @@ impl Builder {
             };
             times.push(r);
         }
+        let first = parts.first();
         Flight {
-            mission,
-            index,
-            room,
-            target,
+            mission: first.map_or(DroneMission::Mist, |p| p.mission),
+            room: first.map_or("", |p| p.room),
+            target: first.map(|p| p.target.clone()).unwrap_or_default(),
+            parts,
             points: self.points.iter().map(|p| [round_mm(p[0]), round_mm(p[1]), round_mm(p[2])]).collect(),
             times,
             works: self.works,
@@ -773,26 +808,41 @@ impl Builder {
 }
 
 pub fn plan(drone: usize, mission: &Mission, index: Option<usize>, start: i64, anchor: Option<Point>) -> Option<Flight> {
+    plan_round(drone, &[(mission.clone(), index)], start, anchor)
+}
+
+pub fn plan_round(drone: usize, chain: &[(Mission, Option<usize>)], start: i64, anchor: Option<Point>) -> Option<Flight> {
     let dock = *docks().get(drone)?;
     let lane = R::LANES_Z[drone];
     let mut b = Builder::new(dock, start);
     b.rise(lane);
-    let mut first = true;
-    for s in &mission.stops {
-        if first {
-            if !b.cruise(s.at, lane) {
+    let mut parts = Vec::with_capacity(chain.len());
+    for (mission, index) in chain {
+        for s in &mission.stops {
+            let here = xy(b.here());
+            let z = if (b.here()[2] - lane).abs() < 1e-6 || room_of(here) != room_of(s.at) {
+                b.rise(lane);
+                lane
+            } else {
+                b.here()[2]
+            };
+            if !b.cruise(s.at, z) {
                 return None;
             }
-            first = false;
-        } else if !b.cruise(s.at, b.here()[2]) {
-            return None;
+            b.rise(s.z);
+            b.hold(R::SETTLE_MS);
+            b.work(s.work, s.aim, s.ms);
         }
-        b.rise(s.z);
-        b.hold(R::SETTLE_MS);
-        b.work(s.work, s.aim, s.ms);
+        parts.push(Part {
+            mission: mission.kind,
+            index: *index,
+            room: mission.room,
+            target: mission.target.clone(),
+            until: b.now().round() as i64,
+        });
     }
     home(&mut b, drone)?;
-    Some(b.finish(mission.kind, index, mission.room, mission.target.clone(), anchor))
+    Some(b.finish(parts, anchor))
 }
 
 fn home(b: &mut Builder, drone: usize) -> Option<()> {
@@ -927,9 +977,9 @@ impl Stage {
                             dock,
                             at: xy(p),
                             z: p[2],
-                            mission: Some(f.mission),
-                            room: f.room,
-                            target: f.target.clone(),
+                            mission: f.part_at(now).map(|p| p.mission),
+                            room: f.part_at(now).map_or(f.room, |p| p.room),
+                            target: f.part_at(now).map(|p| p.target.clone()).unwrap_or_default(),
                             doing: doing_at(f, now),
                         }
                     }
@@ -983,16 +1033,6 @@ impl Stage {
         })
     }
 
-    fn drones_night(&self, now: i64) -> bool {
-        let hour = ((now + self.life.offset_ms).rem_euclid(24 * 3_600_000) / 3_600_000) as u32;
-        self.life.drones.quiet || crate::calendar::part_of(hour, &crate::rules::calendar::CALENDAR) == DayPart::Night
-    }
-
-    fn drone_gap(&mut self, night: bool) -> i64 {
-        let [lo, hi] = if night { R::NIGHT_GAP_MS } else { R::DAY_GAP_MS };
-        lo + self.life.drones.rng.below((hi - lo) as usize + 1) as i64
-    }
-
     fn engram_rest_room(&self) -> Option<&'static str> {
         let act = self.life.running.as_ref()?;
         R::SLEEPS.contains(&act.kind.name).then(|| act.copy.map(|c| room_of(point(c.stand)))).flatten()
@@ -1005,52 +1045,62 @@ impl Stage {
             .all(|s| rest.is_none_or(|r| room_of(s.at) != r) && engram.is_none_or(|e| distance(e, s.at) >= R::AWAY_M))
     }
 
-    fn launch(&mut self, k: usize, now: i64, night: bool) -> Option<Flight> {
+    fn launch(&mut self, k: usize, now: i64) -> Option<Flight> {
         let engram = self.actors.get(AGENT).map(|a| a.position(now));
-        let taken: Vec<Option<usize>> = self.life.drones.drones.iter().filter_map(|d| d.flight.as_ref().map(|f| f.index)).collect();
+        let taken: Vec<usize> = self
+            .life
+            .drones
+            .drones
+            .iter()
+            .filter_map(|d| d.flight.as_ref())
+            .flat_map(Flight::indices)
+            .collect();
         let greeting_out = self
             .life
             .drones
             .drones
             .iter()
-            .any(|d| d.flight.as_ref().is_some_and(|f| f.mission == DroneMission::Greet));
-        let greet_due = !night
-            && self.life.drones.watched
-            && !greeting_out
-            && self.life.drones.last_greet.is_none_or(|g| now - g >= R::GREET_EVERY_MS)
-            && self.engram_idle(now);
-        let mut choices: Vec<(Mission, Option<usize>)> = Vec::new();
+            .any(|d| d.flight.as_ref().is_some_and(|f| f.parts.iter().any(|p| p.mission == DroneMission::Greet)));
+        let greet_due =
+            self.life.drones.watched && !greeting_out && self.life.drones.last_greet.is_none_or(|g| now - g >= R::GREET_EVERY_MS) && self.engram_idle(now);
+        let mut chain: Vec<(Mission, Option<usize>)> = Vec::new();
+        let mut anchor = None;
+        let mut best: Option<Flight> = None;
         if greet_due && self.life.drones.rng.below(2) == 0 {
             if let Some(m) = engram.and_then(greeting) {
-                choices.push((m, None));
-            }
-        }
-        let dock = xy(docks()[k]);
-        let mut order: Vec<usize> = (0..missions().len()).filter(|i| !taken.contains(&Some(*i))).collect();
-        order.sort_by(|a, b| {
-            let (ma, mb) = (&missions()[*a], &missions()[*b]);
-            let age = |i: usize| self.life.drones.done_at.get(i).copied().unwrap_or(i64::MIN);
-            age(*a)
-                .cmp(&age(*b))
-                .then(distance(dock, ma.stops[0].at).total_cmp(&distance(dock, mb.stops[0].at)))
-        });
-        for i in order {
-            let m = &missions()[i];
-            if self.mission_open(m, engram) {
-                choices.push((m.clone(), Some(i)));
-            }
-        }
-        for (m, index) in choices.into_iter().take(R::CHOICES) {
-            let anchor = (m.kind == DroneMission::Greet).then_some(engram).flatten();
-            let Some(f) = plan(k, &m, index, now, anchor) else { continue };
-            for d in 0..=R::DELAYS {
-                let later = f.delayed(d as i64 * R::DELAY_MS);
-                if self.drone_clear(k, &later) {
-                    return Some(later);
+                chain.push((m, None));
+                anchor = engram;
+                best = plan_round(k, &chain, now, anchor);
+                if best.is_none() {
+                    chain.clear();
+                    anchor = None;
                 }
             }
         }
-        None
+        let mut left: Vec<usize> = (0..missions().len())
+            .filter(|i| !taken.contains(i) && self.mission_open(&missions()[*i], engram))
+            .collect();
+        while best.as_ref().is_none_or(|f| f.end() - f.start() < R::ROUND_MIN_MS) && !left.is_empty() {
+            let at = chain.last().and_then(|(m, _)| m.stops.last()).map_or(xy(docks()[k]), |s| s.at);
+            let age = |i: usize| self.life.drones.done_at.get(i).copied().unwrap_or(i64::MIN);
+            left.sort_by(|a, b| {
+                age(*a)
+                    .cmp(&age(*b))
+                    .then(distance(at, missions()[*a].stops[0].at).total_cmp(&distance(at, missions()[*b].stops[0].at)))
+            });
+            let i = left.remove(0);
+            chain.push((missions()[i].clone(), Some(i)));
+            match plan_round(k, &chain, now, anchor) {
+                Some(f) => best = Some(f),
+                None => {
+                    chain.pop();
+                }
+            }
+        }
+        let f = best?;
+        (0..=R::DELAYS)
+            .map(|d| f.delayed(d as i64 * R::DELAY_MS))
+            .find(|later| self.drone_clear(k, later))
     }
 
     fn drone_cut(&mut self, k: usize, now: i64) -> bool {
@@ -1067,7 +1117,8 @@ impl Stage {
         if home(&mut b, k).is_none() {
             return false;
         }
-        let mut cut = b.finish(f.mission, f.index, f.room, f.target.clone(), f.anchor);
+        let until = f.times[rest];
+        let mut cut = b.finish(f.parts.iter().filter(|p| p.until <= until).cloned().collect(), f.anchor);
         cut.cut = true;
         if !self.drone_clear(k, &cut) {
             return false;
@@ -1080,35 +1131,28 @@ impl Stage {
         if !self.life.loaded {
             return;
         }
+        self.life.drones.watched = watched;
+        if !self.life.open || self.life.frozen > 0 {
+            return;
+        }
         if !self.life.drones.seeded {
             let world = self.life.world;
             let fleet = &mut self.life.drones;
             fleet.rng = Seeded::new(SEED, world);
             fleet.done_at = vec![i64::MIN; missions().len()];
             for (k, d) in fleet.drones.iter_mut().enumerate() {
-                let [lo, hi] = R::FIRST_MS;
-                let span = (hi - lo) / R::COUNT as i64;
-                d.next_at = now + lo + k as i64 * span + fleet.rng.below(span as usize) as i64;
+                d.next_round = now + R::FIRST_MS + k as i64 * R::STAGGER_MS;
                 d.docked_at = now - R::CHARGE_MS;
                 d.flight = None;
             }
             fleet.seeded = true;
         }
-        self.life.drones.watched = watched;
-        if !self.life.open || self.life.frozen > 0 {
-            return;
-        }
-        let night = self.drones_night(now);
         let mut changed = false;
-        for k in 0..docks().len() {
-            let ended = self.life.drones.drones[k].flight.as_ref().is_some_and(|f| now >= f.end());
-            if ended {
-                let end = self.life.drones.drones[k].flight.as_ref().map(Flight::end).unwrap_or(now);
-                let gap = self.drone_gap(night);
-                let d = &mut self.life.drones.drones[k];
+        for d in self.life.drones.drones.iter_mut().take(docks().len()) {
+            let end = d.flight.as_ref().map(Flight::end).filter(|end| now >= *end);
+            if let Some(end) = end {
                 d.flight = None;
                 d.docked_at = end;
-                d.next_at = end + R::CHARGE_MS.max(gap);
                 changed = true;
             }
         }
@@ -1118,7 +1162,7 @@ impl Stage {
             let watch = self.life.drones.drones[k]
                 .flight
                 .as_ref()
-                .filter(|f| f.mission == DroneMission::Greet && !f.cut)
+                .filter(|f| !f.cut && f.parts.first().is_some_and(|p| p.mission == DroneMission::Greet && now < p.until))
                 .map(|f| f.anchor);
             if let Some(anchor) = watch {
                 let left = match (anchor, engram) {
@@ -1131,30 +1175,28 @@ impl Stage {
             }
         }
         let mut order: Vec<usize> = (0..docks().len()).collect();
-        order.sort_by_key(|k| self.life.drones.drones[*k].next_at);
+        order.sort_by_key(|k| self.life.drones.drones[*k].next_round);
         for k in order {
             let d = &self.life.drones.drones[k];
-            if d.flight.is_some() || now < d.next_at {
+            if d.flight.is_some() || now < d.next_round {
                 continue;
             }
-            if night && self.life.drones.out() >= R::NIGHT_OUT_MAX {
-                self.life.drones.drones[k].next_at = now + R::RETRY_MS;
-                continue;
-            }
-            match self.launch(k, now, night) {
+            match self.launch(k, now) {
                 Some(f) => {
-                    if let Some(i) = f.index {
+                    for i in f.indices() {
                         if let Some(at) = self.life.drones.done_at.get_mut(i) {
                             *at = now;
                         }
                     }
-                    if f.mission == DroneMission::Greet {
+                    if f.parts.iter().any(|p| p.mission == DroneMission::Greet) {
                         self.life.drones.last_greet = Some(now);
                     }
-                    self.life.drones.drones[k].flight = Some(f);
+                    let d = &mut self.life.drones.drones[k];
+                    d.flight = Some(f);
+                    d.next_round = now + R::ROUND_MS;
                     changed = true;
                 }
-                None => self.life.drones.drones[k].next_at = now + R::RETRY_MS,
+                None => self.life.drones.drones[k].next_round = now + R::RETRY_MS,
             }
         }
         if changed {
@@ -1165,12 +1207,14 @@ impl Stage {
     pub(crate) fn drones_close(&mut self, now: i64, out: &mut Out) {
         let fleet = &mut self.life.drones;
         let mut changed = false;
-        for d in fleet.drones.iter_mut() {
+        for (k, d) in fleet.drones.iter_mut().enumerate() {
             if let Some(f) = d.flight.take() {
                 d.docked_at = now.min(f.end());
                 changed = true;
             }
-            d.next_at = d.next_at.max(now + R::FIRST_MS[0]);
+            if fleet.seeded {
+                d.next_round = now + R::FIRST_MS + k as i64 * R::STAGGER_MS;
+            }
         }
         if changed {
             out.events.push(ServerEvent::Drones(self.drones_view()));
