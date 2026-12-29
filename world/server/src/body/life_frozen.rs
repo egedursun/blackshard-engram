@@ -418,6 +418,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         seen,
         ways,
         drones,
+        castle,
     } = st.life;
     let moved_by_the_closed_span = (needs, frozen, garden, drunk, used, visits, drones);
     let set_again_on_open = (free_at, leisure_at, moved_at, spot_at, long_at);
@@ -427,7 +428,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
     let no_time_in_it = (
         (chore_robots, worked, kept, loaded, world, open, settings, last_leisure, rng, recent),
         (then, seat, last_beat, last_pick, beats, board, left, wide, widened, ids),
-        (books, works, screenings, bearded, look, dry, opponent, partner, seen, ways),
+        (books, works, screenings, bearded, look, dry, opponent, partner, seen, ways, castle),
         go_level,
     );
     drop((

@@ -29,15 +29,16 @@ pub const LIFE: [(&str, &str, &str, bool); 7] = [
     ("exercise", "movement", "", false),
 ];
 
-pub const EXERCISES: [(&str, &str); 5] = [
+pub const EXERCISES: [(&str, &str); 6] = [
     ("pull_up", "pull_up_bar"),
     ("weights", "weight_bench"),
     ("jump_rope", "jump_rope"),
     ("punch_bag", "punch_bag"),
     ("treadmill", "treadmill"),
+    ("plaj_swim", "plaj_lane"),
 ];
 
-pub const LEISURE: [(&str, &str); 95] = [
+pub const LEISURE: [(&str, &str); 100] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -133,6 +134,11 @@ pub const LEISURE: [(&str, &str); 95] = [
     ("steam_room", "steam_room"),
     ("jacuzzi", "jacuzzi"),
     ("massage", "massage_table"),
+    ("plaj_sunbathe", "plaj_lounger"),
+    ("plaj_towel", "plaj_towel"),
+    ("plaj_sandcastle", "plaj_sandcastle"),
+    ("plaj_sunset", "plaj_sunset_bench"),
+    ("plaj_skip", "plaj_skip"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -174,7 +180,7 @@ pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)
 }
 
-pub const STOPS: [(&str, &[(&str, bool)]); 12] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 15] = [
     (
         crate::rules::music::RECORD_MOVE,
         &[
@@ -213,6 +219,17 @@ pub const STOPS: [(&str, &[(&str, bool)]); 12] = [
         ],
     ),
     ("dance_practice", &[("ballet_barre", false), ("dance_mark", false)]),
+    // The beach: a book from the buffet's shelf, a towel from the towel shelf, a bucket and spade from the rack, and
+    // each taken back where it came from.
+    (
+        "read.plaj_lounger",
+        &[("plaj_book_shelf", false), ("plaj_lounger", false), ("plaj_book_shelf", false)],
+    ),
+    ("plaj_towel", &[("plaj_towel_shelf", false), ("plaj_towel", false), ("plaj_towel_shelf", false)]),
+    (
+        "plaj_sandcastle",
+        &[("plaj_toy_rack", false), ("plaj_sandcastle", false), ("plaj_toy_rack", false)],
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -694,6 +711,7 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if crate::kafe::serves(name) && variant.is_none_or(|v| choices::named(name, v).is_some()) {
         out.extend(crate::kafe::seats_for(name));
     }
+    out.extend(crate::plaj::served_spots(name, variant));
     out
 }
 
@@ -755,6 +773,9 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
     if let Some(m) = crate::kafe::move_of(name, variant, copy) {
         return m;
     }
+    if let Some(m) = crate::plaj::move_of(name, variant, copy) {
+        return m;
+    }
     if name == MUSIC && copy.is_some_and(|c| c.item == crate::rules::music::RECORD) {
         return crate::rules::music::RECORD_MOVE.to_string();
     }
@@ -776,6 +797,7 @@ pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) 
     match copy {
         Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
+        Some(c) if crate::plaj::served(name, variant, Some(c)) => Some(c.item.as_str()),
         _ => item_of(name, variant),
     }
 }
@@ -788,14 +810,47 @@ pub fn music_spot(copy: Option<&str>) -> &'static str {
     }
 }
 
+/// The copy of a stop's item a visit to `copy` uses: the copy itself, else one in the same room or venue, else the
+/// first. A venue's visit never takes a stop from the house (a beach book comes from the beach's shelf).
+fn stop_copy(item: &str, copy: &'static Item) -> Option<&'static Item> {
+    if item == copy.item {
+        return Some(copy);
+    }
+    let all = copies(item);
+    let same = all.iter().copied().find(|c| c.room == copy.room);
+    if crate::here::outdoors(&copy.room) {
+        return same;
+    }
+    same.or_else(|| all.first().copied())
+}
+
+/// The STOPS key of a visit to `copy`: a reading place names its own reading move.
+fn stops_key(name: &str, copy: &Item) -> String {
+    if name == READ {
+        anim_of(READ, Some(&copy.item))
+    } else {
+        act_anim(name, None, Some(copy))
+    }
+}
+
+/// The beach buffet's served orders: to the counter, to the lounger, and back to the counter with the empties.
+fn plaj_served_stops(name: &str, copy: &'static Item) -> Option<Vec<&'static Item>> {
+    if !crate::plaj::at_plaj(copy) || copy.item != crate::plaj::LOUNGER || !crate::plaj::serves(name) {
+        return None;
+    }
+    let counter = stop_copy(crate::plaj::BUFFET, copy)?;
+    Some(vec![counter, copy, counter])
+}
+
 pub fn stop_items(name: &str, copy: &'static Item) -> Vec<&'static Item> {
-    let key = act_anim(name, None, Some(copy));
+    if let Some(list) = plaj_served_stops(name, copy) {
+        return list;
+    }
+    let key = stops_key(name, copy);
     let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![copy];
     };
-    list.iter()
-        .filter_map(|(item, _)| if *item == copy.item { Some(copy) } else { copies(item).first().copied() })
-        .collect()
+    list.iter().filter_map(|(item, _)| stop_copy(item, copy)).collect()
 }
 
 pub fn cook_stops(name: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<Point>> {
@@ -806,25 +861,24 @@ pub fn cook_stops(name: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<
     Some(crate::cooking::stops(m))
 }
 
-pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
+pub fn stops(name: &str, copy: &'static Item) -> Vec<Point> {
     if let Some(s) = cook_stops(name, None, copy) {
         return s;
+    }
+    if let Some(list) = plaj_served_stops(name, copy) {
+        return list.iter().map(|c| point(c.stand)).collect();
     }
     // A served seat is the whole visit: never the home route of the same kind (eat: synthesizer, then table).
     if crate::kafe::served_seat(Some(copy)) {
         return vec![point(copy.stand)];
     }
-    let key = if name == READ {
-        anim_of(READ, Some(&copy.item))
-    } else {
-        act_anim(name, None, Some(copy))
-    };
+    let key = stops_key(name, copy);
     let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };
     list.iter()
         .filter_map(|(item, alt)| {
-            let found = if *item == copy.item { Some(copy) } else { copies(item).first().copied() }?;
+            let found = stop_copy(item, copy)?;
             Some(match (alt, &found.alt) {
                 (true, Some(a)) => point(a.stand),
                 _ => point(found.stand),
@@ -1071,6 +1125,7 @@ fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, 
     let phrase = named_of(&t.kind)?;
     let phrase = match crate::kafe::table_section(t.copy.as_deref()) {
         Some(section) => crate::text::kafe::drank(section),
+        None if crate::plaj::served_copy_id(&t.kind, t.copy.as_deref()) => &crate::text::plaj::DRANK,
         None => phrase,
     };
     Some((phrase, beverage_words(t.variant.as_deref()?)?))
@@ -1106,6 +1161,8 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let named = named_line(t);
     let p = match &named {
         Some((p, _)) => *p,
+        None if t.kind == EXERCISE && t.variant.as_deref() == Some(crate::plaj::SWIM) => &crate::text::plaj::SWAM,
+        None if t.kind == crate::plaj::ICE_CREAM && crate::plaj::served_copy_id(&t.kind, t.copy.as_deref()) => &crate::text::plaj::ICE_CREAM,
         None => crate::text::greenhouse::room_phrase(&t.kind, t.copy.as_deref()).or_else(|| phrase_of(&t.kind))?,
     };
     let paced = t.kind == SLEEP;
@@ -1136,6 +1193,13 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (_, w) => w,
     };
     let (rt, re) = reason_words(t.reason.as_deref());
+    let beach = crate::plaj::served_copy_id(&t.kind, t.copy.as_deref());
+    if let Some(s) = eaten(t).filter(|_| beach) {
+        return Some(plaj_snack_line(s, words, (rt, re)));
+    }
+    if let Some(m) = served(t).filter(|_| beach) {
+        return Some(plaj_meal_line(m, words, (rt, re)));
+    }
     if let Some(s) = eaten(t) {
         let picked = crate::greenhouse::produce_plant(s.id).filter(|_| matches!(words, LifeWords::Done | LifeWords::Forced));
         if let Some(line) = picked.and_then(crate::greenhouse::eaten_line) {
@@ -1293,6 +1357,35 @@ pub fn doing_tr(kind: &str, variant: Option<&str>) -> String {
         Some((tr, _)) => tr.to_string(),
         None => String::new(),
     }
+}
+
+/// A snack from the beach buffet, eaten on a lounger at the beach.
+fn plaj_snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::plaj::{snack_said as said, SnackWords};
+    match words {
+        LifeWords::Cut => said(SnackWords::Left, s),
+        LifeWords::Interrupted => said(SnackWords::LeftForJob, s),
+        _ => {
+            let (pt, pe) = said(SnackWords::Ate, s);
+            let (nt, ne) = said(SnackWords::Noun, s);
+            let (dt, _) = said(SnackWords::Eating, s);
+            let (tt, te) = life_words(words);
+            let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+            let en = fill(te, &pe, &ne, 0, reason.1, "");
+            (capital_tr(&tr), capital(&en))
+        }
+    }
+}
+
+/// A cold meal from the beach buffet, had on a lounger at the beach.
+fn plaj_meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::plaj::{said, PlajWords};
+    let (pt, pe) = said(PlajWords::Ate, m);
+    let (nt, ne) = crate::text::meals::said(crate::text::meals::MealWords::Noun, m);
+    let (dt, _) = said(PlajWords::Eating, m);
+    let (tt, te) = life_words(words);
+    let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+    (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
 }
 
 fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
@@ -2000,8 +2093,16 @@ mod tests {
         assert_eq!(anim_of(READ, Some("bed")), "read.bed");
         assert_eq!(item_of(READ, Some("bed")), Some("bed"));
         assert_eq!(item_of(READ, None), Some("bookshelf"));
-        let spots: Vec<&str> = spots_of(READ, None).iter().map(|i| i.item.as_str()).collect();
-        assert_eq!(spots, vec!["bookshelf", "bed"]);
+        let mut spots: Vec<&str> = spots_of(READ, None).iter().map(|i| i.item.as_str()).collect();
+        spots.dedup();
+        assert_eq!(spots, vec!["bookshelf", "bed", "plaj_lounger"]);
+        let lounger = house().copies_of("plaj_lounger").next().unwrap();
+        let beach_shelf = house().copies_of("plaj_book_shelf").next().unwrap();
+        assert_eq!(
+            stops("read", lounger),
+            vec![point(beach_shelf.stand), point(lounger.stand), point(beach_shelf.stand)],
+            "a book read on a beach lounger comes from the beach's shelf and goes back to it"
+        );
         let wine = house().copies_of("wine_corner").next().unwrap();
         assert_eq!(stops("wine", wine), vec![point(wine.stand), point(wine.alt.as_ref().unwrap().stand)]);
         let ashtray = house().copies_of("ashtray_stand").next().unwrap();
