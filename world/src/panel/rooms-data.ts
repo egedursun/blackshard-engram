@@ -304,28 +304,6 @@ export function itemBoxes(key?: string, h: HouseData = house): Box[] {
   return h.items.filter((i) => !key || i.room === key).map((i) => i.box);
 }
 
-// Every piece of furniture the world draws in a room, as the plan's silhouettes: its items and its decor. Decor carries
-// no room, so it belongs to the room whose floor holds its centre; what no room holds stands in the corridor.
-const decorRooms = new WeakMap<HouseData, string[]>();
-function decorRoomsOf(h: HouseData): string[] {
-  let out = decorRooms.get(h);
-  if (!out) {
-    const rooms = Object.entries(h.rooms);
-    out = h.obstacles.map((o) => {
-      const cx = (o.box[0] + o.box[2]) / 2;
-      const cy = (o.box[1] + o.box[3]) / 2;
-      return rooms.find(([, r]) => cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h)?.[0] ?? CORRIDOR;
-    });
-    decorRooms.set(h, out);
-  }
-  return out;
-}
-
-export function furnitureBoxes(key: string, h: HouseData = house): Box[] {
-  const rooms = decorRoomsOf(h);
-  return [...itemBoxes(key, h), ...h.obstacles.filter((_, k) => rooms[k] === key).map((o) => o.box)];
-}
-
 export function spaceRects(h: HouseData = house): { key: string; kind: HouseSpace["kind"]; x: number; y: number; w: number; h: number }[] {
   return Object.entries(h.spaces).map(([key, r]) => ({ key, kind: r.kind, x: r.x, y: r.y, w: r.w, h: r.h }));
 }
