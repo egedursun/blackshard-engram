@@ -3,6 +3,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { ledger } from "../scripts/chat-copies.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TOKENS = join("src", "ui", "theme.css");
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
@@ -23,9 +25,16 @@ const screens = () => [...UI_FOLDERS.flatMap(code), ...UI_FILES.map((f) => join(
 const find = (list: string[], pattern: RegExp) => list.flatMap((f) => (readFileSync(f, "utf8").match(pattern) ?? []).map((m) => `${relative(root, f)}: ${m}`));
 
 describe("the screen wears BlackShard's design system", () => {
-  it("has no raw colours outside the copied tokens file", () => {
+  it("has no raw colours outside the copied tokens file and BlackShard's own copied chat files", () => {
     const scanned = [...screens(), ...code("src/ui").filter((f) => relative(root, f) !== TOKENS)];
-    expect(find(scanned, HEX)).toEqual([]);
+    // A chat file World copies byte for byte from BlackShard (world/chat-copies.json, held by the chat copy check) wears
+    // BlackShard's design system by being BlackShard's file, so every colour it carries must be one its BlackShard file has.
+    const copied = new Map(ledger().copies.map((c) => [c.world.replace(/^world\//, ""), c.blackshard]));
+    expect(find(scanned.filter((f) => !copied.has(relative(root, f))), HEX)).toEqual([]);
+    for (const f of scanned.filter((f) => copied.has(relative(root, f)))) {
+      const theirs = readFileSync(join(root, "..", copied.get(relative(root, f))!), "utf8");
+      for (const m of readFileSync(f, "utf8").match(HEX) ?? []) expect(theirs, `${relative(root, f)}: ${m}`).toContain(m);
+    }
     expect(find([...screens(), join(root, "src", "ui", "world.css")], RAW_COLOUR)).toEqual([]);
   });
 
@@ -48,7 +57,7 @@ describe("the screen wears BlackShard's design system", () => {
   it("builds the panel from the shared ui kit", () => {
     const kit = new Set<string>();
     for (const f of code("src/panel")) for (const m of readFileSync(f, "utf8").matchAll(/from "\.\.\/ui\/([\w/-]+)"/g)) kit.add(m[1]);
-    for (const part of ["button", "input", "password-input", "select", "search-field", "alert", "alert-dialog", "badge", "settings-shell", "master-detail", "skeleton", "load-error", "no-results", "tip", "toggle", "fields", "header-button", "icons", "language-select", "copy-value", "show-more", "chat/composer", "chat/session-list", "chat/markdown", "chat/controls", "chat/code-block", "utils", "i18n"]) {
+    for (const part of ["button", "input", "password-input", "select", "search-field", "alert", "alert-dialog", "badge", "settings-shell", "master-detail", "skeleton", "load-error", "no-results", "tip", "toggle", "fields", "header-button", "icons", "language-select", "copy-value", "show-more", "chat/composer", "chat/session-list", "chat/markdown", "chat/controls", "chat/code", "utils", "i18n"]) {
       expect(kit.has(part), part).toBe(true);
     }
   });

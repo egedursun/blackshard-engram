@@ -87,7 +87,8 @@ export function buildMic(): THREE.Group {
   const M = MIC;
   put(g, G.facet(M.handle / 2, M.handle * 0.38, M.len, 8), P.mic(), [0, M.len / 2, 0], { name: "mic.handle" });
   put(g, G.facet(M.handle * 0.62, M.handle * 0.62, 0.012, 8), P.chrome(), [0, M.len - 0.004, 0], { name: "mic.collar" });
-  put(g, G.ico(M.head, 1), P.grille(), [0, M.len + M.head * 0.7, 0], { name: "mic.head" });
+  put(g, G.facet(M.head * 0.92, M.head * 0.72, M.head * 1.25, 8), P.grille(), [0, M.len + M.head * 0.625, 0], { name: "mic.head" });
+  put(g, G.facet(M.head * 0.62, M.head * 0.92, M.head * 0.3, 8), P.grille(), [0, M.len + M.head * 1.4, 0], { name: "mic.head.cap" });
   put(g, G.bev(0.012, 0.03, 0.006), P.ledPink(), [0, M.len * 0.55, M.handle * 0.45], { name: "mic.led", shadow: false });
   return g;
 }
@@ -277,14 +278,30 @@ export function discoModel(): THREE.Group {
   const g = new THREE.Group();
   g.name = "karaoke.disco";
   const D = DISCO;
-  put(g, G.bev(0.045, D.rod, 0.045), P.rod(), [0, D.y + D.size / 2 + D.rod / 2, 0], { name: "karaoke.disco.rod" });
+  const half = D.cube / 2;
+  const rod = D.size / 2 + D.rod - half - D.tileT;
+  put(g, G.bev(0.045, rod, 0.045), P.rod(), [0, D.y + half + D.tileT + rod / 2, 0], { name: "karaoke.disco.rod" });
   put(g, G.bev(0.12, 0.04, 0.12), P.rod(), [0, D.y + D.size / 2 + D.rod, 0], { name: "karaoke.disco.mount" });
   const ball = group(g, [0, D.y, 0], 0, "karaoke.disco.ball");
-  put(ball, G.ico(D.size / 2, 1), P.disco(), [0, 0, 0], { name: "karaoke.disco.core" });
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    put(ball, G.bev(D.tile, D.tile, 0.01), k % 3 === 0 ? P.ledCyan() : k % 3 === 1 ? P.ledPink() : P.disco(), [Math.sin(a) * D.size * 0.46, ((k % 3) - 1) * D.size * 0.18, Math.cos(a) * D.size * 0.46], { name: "karaoke.disco.tile", rot: [0, a, 0] });
+  // The mirrored cube: a dark core under a grid of mirror tiles on all six faces, the grout showing between them, with
+  // cyan and pink tiles among the mirrors like the room's lights.
+  put(ball, G.bev(D.cube, D.cube, D.cube), P.rod(), [0, 0, 0], { name: "karaoke.disco.core" });
+  const step = D.cube / D.grid;
+  const tile = step - D.grout;
+  const out = half + D.tileT / 2;
+  const tone = (k: number) => (k % 7 === 2 ? P.ledCyan() : k % 7 === 5 ? P.ledPink() : P.disco());
+  const along = (i: number) => (i - (D.grid - 1) / 2) * step;
+  let k = 0;
+  for (let f = 0; f < 4; f++) {
+    const a = (f * Math.PI) / 2;
+    for (let i = 0; i < D.grid; i++)
+      for (let j = 0; j < D.grid; j++) {
+        const u = along(i);
+        put(ball, G.edged(tile, tile, D.tileT), tone(k++), [Math.sin(a) * out + Math.cos(a) * u, along(j), Math.cos(a) * out - Math.sin(a) * u], { name: "karaoke.disco.tile", rot: [0, a, 0] });
+      }
   }
+  for (const sy of [1, -1])
+    for (let i = 0; i < D.grid; i++) for (let j = 0; j < D.grid; j++) put(ball, G.edged(tile, D.tileT, tile), tone(k++), [along(i), sy * out, along(j)], { name: "karaoke.disco.tile" });
   const spots = group(g, [0, 0.012, 0], 0, "karaoke.disco.spots");
   for (let k = 0; k < D.spots; k++) {
     const a = (k / D.spots) * Math.PI * 2;

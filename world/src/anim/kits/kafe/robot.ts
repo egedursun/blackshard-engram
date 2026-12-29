@@ -1,18 +1,19 @@
 import type { Vec3 } from "../../../character/pose";
-import { vesselOrigin } from "../../../fx/props/beverages";
-import type { Poured } from "../../../items/beverages";
-import type { Meal } from "../../../items/meals";
 import type { Point } from "../../../layout";
 import { slice } from "../../path";
 import { clonePose, dirToWorld, type Frame, type Held } from "../../frame";
 import { inHand } from "../../face";
 import { nudge } from "../../stance";
 import { offsetBy, vesselGrip } from "../drinks/plan";
+import { vesselOrigin } from "../../../fx/props/beverages";
 import { add3, body, clamp01, easedWalk, lerp3, pathOf, standing, stepBetween } from "../kit";
-import { mealStyle } from "../salon/meals";
 import { TABLE_H } from "../../../items/salon";
 import { pivot, sm } from "../salon/common";
 import { SERVE, departOf, railLength, walkSeconds, type P2 } from "./plan";
+import { itemHeld, type Order } from "./order";
+import { timesOf } from "./times";
+
+export type { Order } from "./order";
 
 // A café service robot's motion. Every function here is a pure function of time, so a served order looks the
 // same every time and the tests can sample it. The robot uses the house robot rig and the same walking, pivoting
@@ -30,8 +31,6 @@ export const ROBOT = {
   rest: 1.0,
   unload: 1.0,
 };
-
-export type Order = { kind: "meal"; meal: Meal } | { kind: "drink"; drink: Poured };
 
 // One robot's rail to one table: its post, the dish point on its pass, its fixed route and the spot it serves
 // from, plus where the order lands and which way the guest faces.
@@ -62,11 +61,14 @@ export function railOf(route: P2[], pass: [number, number, number], plate: Vec3,
 
 // The order's held props, oriented for the guest once it is on the table. While the robot carries it, it turns
 // with the robot by the same offset, so the hand-over at the table is seamless.
-function orderHeld(o: Order, rail: Rail, robotHeading: number, at: Vec3, hand: "L" | "R" | null, opacity = 1): Held[] {
-  const yaw = robotHeading + (rail.guest - rail.serve.heading);
-  if (o.kind === "meal") return mealStyle(o.meal).whole({ heading: yaw } as Frame, at, opacity, 1);
-  const grip = offsetBy(at, vesselOrigin(o.drink.vessel), yaw);
-  return [{ kind: `bev.${o.drink.id}`, hand, opacity, at: grip, rot: [0, yaw - robotHeading, 0] }];
+function orderHeld(o: Order, rail: Rail, robotHeading: number, at: Vec3, _hand: "L" | "R" | null, opacity = 1): Held[] {
+  return itemHeld(o, at, robotHeading + (rail.guest - rail.serve.heading), robotHeading, 1, opacity);
+}
+
+// The order's yaw on the pass, where the kitchen sets it down for this rail: the yaw the service robot carries it
+// at when it faces the pass.
+export function passYaw(rail: Rail): number {
+  return passHeading(rail) + (rail.guest - rail.serve.heading);
 }
 
 // The point the order is held by: the dish centre, or the base of the drink.
@@ -99,7 +101,7 @@ function carrying(f: Frame, o: Order, rail: Rail, opacity = 1): Frame {
   return f;
 }
 
-function crouch(f: Frame, k: number): Frame {
+export function crouch(f: Frame, k: number): Frame {
   if (k <= 0) return f;
   const C = ROBOT.crouch;
   f.body = clonePose(f.body);
@@ -115,9 +117,20 @@ function target(o: Order, rail: Rail): Vec3 {
   return o.kind === "meal" ? rail.plate : rail.cup;
 }
 
-function eyes(f: Frame): Frame {
+export function eyes(f: Frame): Frame {
   f.eyes = 1;
   return f;
+}
+
+// When the service robot starts taking the order off the pass, `since` the guest began to sit: until then the
+// order stands on the pass, drawn by the kitchen.
+export function loadAt(rail: Rail, o: Order): number {
+  return (
+    departOf(
+      rail.route.map((p) => [p.x, p.y]),
+      timesOf(o).arrive,
+    ) - SERVE.load
+  );
 }
 
 // Stand at the post; the pass is behind.
@@ -129,11 +142,11 @@ const passHeading = (rail: Rail) => rail.rest + Math.PI;
 
 // The heading the walk itself has at its start and end, so a turn in place hands over to the walk (and back)
 // without a snap, whatever the length of the rail's first or last segment.
-function walkStart(points: Point[]): number {
+export function walkStart(points: Point[]): number {
   return easedWalk(pathOf(points), 0, 1, 0).heading;
 }
 
-function walkEnd(points: Point[]): number {
+export function walkEnd(points: Point[]): number {
   return easedWalk(pathOf(points), 1, 1, 0).heading;
 }
 
@@ -163,9 +176,10 @@ function loadFrame(rail: Rail, o: Order, k: number, t: number, out: number): Fra
   crouch(f, ROBOT.lean * sm(q, L.turnIn, L.over) * (1 - sm(q, L.up, L.high)));
   const over = overPass(rail);
   const high = highPoint(o, f);
-  const appear = sm(q, 0, 0.15);
+  // The order is already standing on the pass, set there by the kitchen (kitchen.ts): it is never faded in.
   if (q < L.reach) {
-    f.held = orderHeld(o, rail, pass, rail.pass, null, appear);
+    // Still standing on the pass, at the yaw the kitchen set it down at, whichever way the robot is turning.
+    f.held = itemHeld(o, rail.pass, passYaw(rail), f.heading);
     const p = q < L.turnIn ? high : q < L.over ? lerp3(high, over, sm(q, L.turnIn, L.over)) : lerp3(over, rail.pass, sm(q, L.over, L.reach));
     handsOn(f, o, rail, p, sm(q, 0.05, L.turnIn));
     return eyes(f);
@@ -206,11 +220,11 @@ function placeFrame(rail: Rail, o: Order, s: number, t: number, handed: boolean)
   return eyes(f);
 }
 
-function walkFrame(points: Point[], q: number, seconds: number, t: number, end: number | undefined): Frame {
+export function walkFrame(points: Point[], q: number, seconds: number, t: number, end: number | undefined): Frame {
   return eyes(easedWalk(pathOf(points), q, seconds, t, end));
 }
 
-function turnFrame(at: Point, from: number, to: number, k: number, t: number): Frame {
+export function turnFrame(at: Point, from: number, to: number, k: number, t: number): Frame {
   return eyes(pivot(standing(at.x, at.y, from, t), from, to, k));
 }
 
@@ -222,14 +236,15 @@ function reversed(points: Point[]): Point[] {
 export function serveFrame(rail: Rail, o: Order, since: number, t: number): RobotFrame {
   const L = railLength(rail.route.map((p) => [p.x, p.y]));
   const walk = walkSeconds(L);
-  const depart = SERVE.arrive - walk;
+  const arrive = timesOf(o).arrive;
+  const depart = arrive - walk;
   const load = depart - SERVE.load;
   const out = walkStart(rail.route);
   if (since < load) return { frame: idleFrame(rail, t), carrying: false, busy: false };
   if (since < depart) return { frame: loadFrame(rail, o, (since - load) / SERVE.load, t, out), carrying: true, busy: true };
-  if (since < SERVE.arrive) return { frame: carrying(walkFrame(rail.route, (since - depart) / walk, walk, t, rail.serve.heading), o, rail), carrying: true, busy: true };
-  const placed = SERVE.arrive + SERVE.place;
-  if (since < placed) return { frame: placeFrame(rail, o, since - SERVE.arrive, t, since >= SERVE.arrive + SERVE.hand), carrying: since < SERVE.arrive + SERVE.hand, busy: true };
+  if (since < arrive) return { frame: carrying(walkFrame(rail.route, (since - depart) / walk, walk, t, rail.serve.heading), o, rail), carrying: true, busy: true };
+  const placed = arrive + SERVE.place;
+  if (since < placed) return { frame: placeFrame(rail, o, since - arrive, t, since >= arrive + SERVE.hand), carrying: since < arrive + SERVE.hand, busy: true };
   return { frame: homeward(rail, rail.route, since - placed, t, null).frame, carrying: false, busy: since - placed < homeSeconds(rail.route, false) };
 }
 
@@ -292,20 +307,27 @@ export function homeward(rail: Rail, route: Point[], s: number, t: number, o: Or
 }
 
 // Where a cut caught the robot on its way out: the part of the rail already walked.
-export function walkedRoute(rail: Rail, since: number): Point[] | null {
-  const depart = departOf(rail.route.map((p) => [p.x, p.y]));
+export function walkedRoute(rail: Rail, o: Order, since: number): Point[] | null {
+  const arrive = timesOf(o).arrive;
+  const depart = departOf(
+    rail.route.map((p) => [p.x, p.y]),
+    arrive,
+  );
   if (since <= depart) return null;
   const path = pathOf(rail.route);
-  const q = clamp01((since - depart) / (SERVE.arrive - depart));
+  const q = clamp01((since - depart) / (arrive - depart));
   const d = path.length * (3 * q * q - 2 * q * q * q);
   return d < 1e-3 ? null : slice(path, 0, d);
 }
 
 // After a cut before the hand-over: the order goes back to the pass.
 export function abortFrame(rail: Rail, o: Order, cutSince: number, s: number, t: number): RobotFrame {
-  const walked = walkedRoute(rail, cutSince);
+  const walked = walkedRoute(rail, o, cutSince);
   if (walked) return homeward(rail, walked, s, t, o, false);
-  const depart = departOf(rail.route.map((p) => [p.x, p.y]));
+  const depart = departOf(
+    rail.route.map((p) => [p.x, p.y]),
+    timesOf(o).arrive,
+  );
   const load = depart - SERVE.load;
   if (cutSince < load) return { frame: idleFrame(rail, t), carrying: false, busy: false };
   // Caught while loading: the load plays backwards, the order goes back on the pass and is taken away.
@@ -320,8 +342,9 @@ export function abortFrame(rail: Rail, o: Order, cutSince: number, s: number, t:
 }
 
 // The order left on the table, drawn by the robot's layer until it is cleared.
-export function leftHeld(rail: Rail, o: Order): Held[] {
-  return orderHeld(o, rail, rail.serve.heading, target(o, rail), null);
+// `heading` is the heading of the body that draws it (held props turn with their body).
+export function leftHeld(rail: Rail, o: Order, heading = rail.serve.heading): Held[] {
+  return itemHeld(o, target(o, rail), rail.guest, heading);
 }
 
 export function clearSeconds(rail: Rail): number {
@@ -334,7 +357,7 @@ export function clearFrame(rail: Rail, o: Order, s: number, t: number): RobotFra
   const left = leftHeld(rail, o);
   if (s < walk) {
     const f = walkFrame(rail.route, s / walk, walk, t, rail.serve.heading);
-    f.held = left;
+    f.held = leftHeld(rail, o, f.heading);
     return { frame: f, carrying: false, busy: true };
   }
   const p = s - walk;
