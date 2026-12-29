@@ -18,6 +18,8 @@ const { runFor } = await import("../anim/harness");
 // short on the way in. Checked on the rigs' own vertices, for both builds, every frame.
 
 const DT = 1 / 30;
+// The most the cloth may sag away from the hips of a body lying in the hammock (m).
+const GAP = 0.035;
 const BODIES = ["male", "female"] as const;
 
 type Frame = ReturnType<ReturnType<typeof runFor>["actor"]["at"]>;
@@ -102,11 +104,11 @@ describe("the hammock", () => {
           if (p.y < y - 0.002) sunk.push(`${(y - p.y).toFixed(3)} under at ${t.toFixed(2)}`);
           if (Math.abs(p.x) < 0.3) low = Math.min(low, p.y - y);
         }
-        // Lying: the hips rest on the cloth (within 5 cm: the bed is laid for the bigger build's parts), never above it.
+        // Lying: the hips rest on the cloth (within 3.5 cm: the bed is laid under this body's own parts), never above it.
         if (af.phase === "loop") lyingGap = Math.max(lyingGap, low);
       }
       expect(sunk.slice(0, 5)).toEqual([]);
-      expect(lyingGap).toBeLessThan(0.05);
+      expect(lyingGap).toBeLessThan(GAP);
     });
 
     it(`moves the ${body} body in and out without a jump, also cut short on the way in`, () => {

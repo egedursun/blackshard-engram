@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
+import { lookFor, type BodyType, type Build } from "../../../character/outfit";
+import { buildRig, JOINTS } from "../../../character/rig";
 import { KAMP_DIMS } from "../../../station/kamp/dims";
 import { hammockBed, hammockRest } from "../../../station/kamp/models";
 import { blend, rootMatrix, toRoot, toWorld, type Frame, type Solved } from "../../frame";
@@ -186,7 +188,7 @@ export const HAMMOCK_MOVES: MoveDef[] = [
 // The body's parts as boxes in their own joints' frames: the union of the male and the female rig's meshes (hair
 // included) with a centimetre to spare, measured from the rigs. The bed is laid under every corner, edge middle and
 // face middle of these boxes, so the cloth never cuts into a body of either build.
-export const PARTS: Record<string, [number, number, number, number, number, number]> = {
+export const PARTS: Parts = {
   hips: [-0.174, -0.105, -0.116, 0.174, 0.105, 0.121],
   spine: [-0.166, -0.04, -0.095, 0.166, 0.2, 0.106],
   chest: [-0.18, -0.055, -0.11, 0.18, 0.29, 0.117],
@@ -213,11 +215,54 @@ const ALONG = [0, 0.25, 0.5, 0.75, 1];
 export const GRIDS: [number, number, number][] = GRID.flatMap((u) => ALONG.flatMap((v) => GRID.map((w) => [u, v, w] as [number, number, number])));
 
 // Points on the body's underside in the bed's own frame: every part box's grid points (the bed takes the lowest).
-export function bodyPoints(solved: Pick<Solved, "x" | "y" | "heading" | "rootY" | "skeleton">, toBed: THREE.Matrix4): THREE.Vector3[] {
+export type Parts = Record<string, [number, number, number, number, number, number]>;
+
+// One body's parts as boxes in their joints' frames, measured once from its own rig (its build, its hair and clothes
+// as the screen draws it) with half a centimetre to spare: the bed is laid under the body actually in it, so a smaller
+// body is not left floating over a bed shaped for a bigger one.
+const MEASURED = new Map<string, Parts>();
+export const OWN_SPARE = 0.005;
+
+export function partsFor(body: BodyType | undefined, build?: Build): Parts {
+  if (!body) return PARTS;
+  const key = `${body}|${build ?? "medium"}`;
+  const known = MEASURED.get(key);
+  if (known) return known;
+  const rig = buildRig(lookFor(body, undefined, build));
+  rig.root.updateMatrixWorld(true);
+  const boxes = new Map<string, THREE.Box3>();
+  const joints = new Set<string>(JOINTS);
+  rig.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    let j: THREE.Object3D | null = mesh;
+    while (j && !joints.has(j.name)) j = j.parent;
+    if (!j) return;
+    mesh.geometry.computeBoundingBox();
+    const b = mesh.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(j.matrixWorld.clone().invert(), mesh.matrixWorld));
+    boxes.set(j.name, (boxes.get(j.name) ?? b.clone()).union(b));
+  });
+  rig.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry.dispose();
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m.dispose();
+  });
+  const out: Parts = {};
+  for (const j of Object.keys(PARTS)) {
+    const b = boxes.get(j);
+    const e = OWN_SPARE;
+    out[j] = b ? [b.min.x - e, b.min.y - e, b.min.z - e, b.max.x + e, b.max.y + e, b.max.z + e] : PARTS[j];
+  }
+  MEASURED.set(key, out);
+  return out;
+}
+
+export function bodyPoints(solved: Pick<Solved, "x" | "y" | "heading" | "rootY" | "skeleton">, toBed: THREE.Matrix4, parts: Parts = PARTS): THREE.Vector3[] {
   const root = rootMatrix(solved.x, solved.y, solved.heading, solved.rootY);
   const out: THREE.Vector3[] = [];
   const half = H.width / 2 + 0.06;
-  for (const [j, b] of Object.entries(PARTS)) {
+  for (const [j, b] of Object.entries(parts)) {
     const m = new THREE.Matrix4().multiplyMatrices(toBed, root).multiply(solved.skeleton[j as keyof Solved["skeleton"]]);
     for (const [u, v, w] of GRIDS) {
       const p = new THREE.Vector3(b[0] + (b[3] - b[0]) * u, b[1] + (b[4] - b[1]) * v, b[2] + (b[5] - b[2]) * w).applyMatrix4(m);
@@ -257,7 +302,7 @@ export function hammockFx(live: Live) {
     }
     live.root.updateMatrixWorld(true);
     const toBed = shape.matrixWorld.clone().invert();
-    hammockBed(shape, span, bedUnder(bodyPoints(st.actor, toBed)));
+    hammockBed(shape, span, bedUnder(bodyPoints(st.actor, toBed, partsFor(st.body, st.build))));
     shaped = true;
   };
 }

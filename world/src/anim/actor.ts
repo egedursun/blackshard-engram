@@ -825,6 +825,8 @@ export class Actor {
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,
+        body: seg.play.ctx.body,
+        build: seg.play.ctx.build,
         time: t,
         robot: this.robot,
       });
