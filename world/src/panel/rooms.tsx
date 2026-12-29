@@ -123,6 +123,10 @@ import {
   Mountain,
   Milestone,
   Square,
+  Trash2,
+  ShoppingBasket,
+  SprayCan,
+  Recycle,
   type LucideIcon,
 } from "lucide-react";
 
@@ -171,6 +175,13 @@ export const ROOM_ICON: Record<string, LucideIcon> = {
 };
 
 export const ITEM_ICON: Record<string, Glyph> = {
+  kitchen_sink: Droplets,
+  trash_bin: Trash2,
+  trash_chute: Recycle,
+  cleaning_closet: SprayCan,
+  ironing_board: Shirt,
+  laundry_basket: ShoppingBasket,
+  mop_dock: SprayCan,
   cafe_table: Coffee,
   restoran_table: UtensilsCrossed,
   bar_stool: Martini,

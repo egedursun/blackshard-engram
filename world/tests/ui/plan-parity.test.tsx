@@ -153,6 +153,10 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
     for (const r of [...PLAN_DATA.facts.filter((f) => f.rect), ...places]) expect(shown(r.key), r.key).toBe(named(r.key));
   });
 
+  it("gives every piece a room card lists an icon of its own, not the default square", () => {
+    for (const r of PLAN_DATA.facts) for (const i of r.items) expect(itemIcon(i.kind), `${r.key}: ${i.kind} icon`).toBeDefined();
+  });
+
   it("names every piece a venue lists in both languages and gives it an icon of its own", () => {
     for (const r of places)
       for (const i of r.items) {
