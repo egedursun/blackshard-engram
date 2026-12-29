@@ -48,6 +48,7 @@ export const USE: Record<string, UseSide | null> = {
   ballet_barre: null,
   studio_sound: null,
   studio_bench: null,
+  studio_stove: { face: FRONT, ahead: "studio_stove.top", at: "enter" },
   swimming_pool: null,
   pool_lounger: null,
   sauna: null,
