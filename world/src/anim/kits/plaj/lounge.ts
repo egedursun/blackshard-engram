@@ -9,8 +9,8 @@ import { BOOK, bookAt, dropOf, halves, kindsIn, lookIn, openHands, turnPage } fr
 import { bow, grip, sm } from "../salon/common";
 import { carrying, openFrom, upright } from "../salon/multistop";
 import { loungeSeat, poolside, reclined, LOUNGE } from "../spa/rest";
-import type { Ctx, MoveDef, Spot } from "../types";
-import { HANDOVER, tripMove, upAt, type Stages, type TripTimes } from "./trip";
+import type { Ctx, MoveDef, Spot, Stopped } from "../types";
+import { HANDOVER, tripEnter, tripMove, upAt, type Stages, type TripTimes } from "./trip";
 
 // The lounger: sunbathing (the spa's poolside, on the beach lounger, which has the spa lounger's profile), and
 // reading on it with a book from the buffet's book shelf (the house's book: its genre's look, the house's open-book
@@ -172,7 +172,16 @@ function settleBook(ctx: Ctx, s: Spot, q: number, t: number, closing = false): F
   return f;
 }
 
+// Whether the book had begun to open when the play stopped (the settle's last part opens it).
+function opened(stopped: Stopped | null | undefined): boolean {
+  if (!stopped || stopped.phase !== "enter") return true;
+  const swing = (LOUNGE.sit + LOUNGE.swing) / READ_TRIP.settle;
+  const settleStart = tripEnter(READ_TRIP, null) - READ_TRIP.settle;
+  return stopped.t >= settleStart + READ_TRIP.settle * swing;
+}
+
 const READ_STAGES: Stages = {
+  undo: "leave",
   take: takeBook,
   wait: (ctx, src, _s, _lt, _slack, t) => carrying(ctx, upAt(src.stand, src.look, t)),
   carry: (ctx, f) => carrying(ctx, f),
@@ -180,9 +189,12 @@ const READ_STAGES: Stages = {
   settle: settleBook,
   work: (ctx, s, t) => readingOn(ctx, s, t % READ_LOOP),
   linger: (ctx, s, t) => readingOn(ctx, s, t % READ_LOOP, false),
-  leave: (ctx, s, q, t) => shutAll(ctx, settleBook(ctx, s, 1 - q, t, true)),
-  put: (ctx, src, s, lt, t) => shutAll(ctx, putBook(ctx, src, s, lt, t)),
-  back: (ctx, f) => shutAll(ctx, carrying(ctx, f)),
+  // On the way back the book stays as it was when the play stopped: shut in its halves once it had been opened
+  // (from the loop, or a stop after it opened), or the closed book itself when the stop came before it opened (a
+  // stop on the way, or while lying back). So after a stop it never changes from one to the other.
+  leave: (ctx, s, q, t, stopped) => (opened(stopped) ? shutAll(ctx, settleBook(ctx, s, 1 - q, t, true)) : settleBook(ctx, s, 1 - q, t)),
+  put: (ctx, src, s, lt, t, stopped) => (opened(stopped) ? shutAll(ctx, putBook(ctx, src, s, lt, t)) : putBook(ctx, src, s, lt, t)),
+  back: (ctx, f, stopped) => (opened(stopped) ? shutAll(ctx, carrying(ctx, f)) : carrying(ctx, f)),
 };
 
 const LOUNGER_ALLOW = [

@@ -59,11 +59,14 @@ export type Stages = {
   // into view (a page turning), since after a stop held things may only fade.
   linger?(ctx: Ctx, s: Spot, t: number, cycle: number): Frame;
   // 0..1 from the loop's first frame back up to standing at the place's stand, thing in hand.
-  leave(ctx: Ctx, s: Spot, q: number, t: number): Frame;
+  leave(ctx: Ctx, s: Spot, q: number, t: number, stopped?: Stopped | null): Frame;
   // 0..put at the source's stand: the hand lets go at trip.release; ends standing at the stand facing the source.
-  put(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame;
+  put(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number, stopped?: Stopped | null): Frame;
   // The thing carried on the way back, when it is carried differently from the way out (default: carry).
-  back?(ctx: Ctx, f: Frame): Frame;
+  back?(ctx: Ctx, f: Frame, stopped?: Stopped | null): Frame;
+  // A stop while settling in is undone by the settle run back (default) or, for a move whose leave is its settle
+  // run back, by the leave from where the settle had got (so the leave's own rules for held things apply).
+  undo?: "settle" | "leave";
 };
 
 const routes = new Map<string, { path: Path; seconds: number }>();
@@ -255,20 +258,21 @@ export const TURN_BACK = 0.5;
 // The exit, from wherever the play was stopped (exitShape). Its first half second eases from the frame the play
 // was stopped on, so a stop between two of the move's own frames never jumps.
 function goBack(trip: TripTimes, stages: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, info: Info): Frame {
-  const st: Stages = stages.back ? { ...stages, carry: stages.back } : stages;
   const stp = info.stopped;
+  const carryBack = stages.back;
+  const st: Stages = carryBack ? { ...stages, carry: (c, f) => carryBack(c, f, stp) } : stages;
   const from = info.from;
   const ease = (f: Frame) => (from && t < 0.5 ? blend(from, f, smooth(t / 0.5)) : f);
   const shape = exitShape(trip, src, s, stp, ctx.walk);
-  if (shape.kind === "source") return ease(st.put(ctx, src, s, trip.put, t));
+  if (shape.kind === "source") return ease(st.put(ctx, src, s, trip.put, t, stp));
   if (shape.kind === "way") {
     const way = wayAt(trip, src, s, stp, ctx.walk);
-    if (way.d <= 0) return ease(st.put(ctx, src, s, Math.min(trip.put, t), t));
+    if (way.d <= 0) return ease(st.put(ctx, src, s, Math.min(trip.put, t), t, stp));
     const here = way.path.points[0];
     if (t < shape.turn) return ease(st.carry(ctx, pivot(upAt(here, way.heading, t), way.heading, headingOut(way.path), t / shape.turn)));
     const lt = t - shape.turn;
     if (lt < shape.walk) return st.carry(ctx, stroll(way.path, lt / shape.walk, shape.walk, t, src.look));
-    return st.put(ctx, src, s, Math.min(trip.put, lt - shape.walk), t);
+    return st.put(ctx, src, s, Math.min(trip.put, lt - shape.walk), t, stp);
   }
   const back = route(s.stand, src.stand);
   const linger = st.linger ?? st.work;
@@ -280,16 +284,17 @@ function goBack(trip: TripTimes, stages: Stages, ctx: Ctx, src: Spot, s: Spot, t
     // the settle run back from where it had got.
     if (stp && stp.phase === "enter") {
       const q0 = clamp01((stp.t - (tripEnter(trip, ctx.walk) - trip.settle)) / trip.settle);
-      return ease(st.settle(ctx, s, q0 * (1 - lt / Math.max(1e-6, up)), t));
+      const q = q0 * (1 - lt / Math.max(1e-6, up));
+      return ease(st.undo === "leave" ? st.leave(ctx, s, 1 - q, t, stp) : st.settle(ctx, s, q, t));
     }
-    const g = st.leave(ctx, s, lt / Math.max(1e-6, up), t);
+    const g = st.leave(ctx, s, lt / Math.max(1e-6, up), t, stp);
     if (shape.linger > 0 && lt < 0.5) return blend(linger(ctx, s, (stp?.t ?? 0) + shape.linger, info.cycle), g, smooth(lt / 0.5));
     return ease(g);
   }
   if (lt < shape.up) return st.carry(ctx, pivot(upAt(s.stand, s.look, t), s.look, headingOut(back.path), (lt - up) / TURN_BACK));
   const a = shape.linger + shape.up;
   if (t < a + shape.walk) return st.carry(ctx, stroll(back.path, (t - a) / shape.walk, shape.walk, t, src.look));
-  return st.put(ctx, src, s, Math.min(trip.put, t - a - shape.walk), t);
+  return st.put(ctx, src, s, Math.min(trip.put, t - a - shape.walk), t, stp);
 }
 
 // The move's legs for the server (anims::paced): the walk legs at the act's pace, the rest fixed.

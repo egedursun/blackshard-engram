@@ -301,7 +301,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   plaj_towel: [once("cloth", "enter", 1.3, 0.22), ...[15.5, 17.2, 18.8].map((at) => once("cloth", "enter", at, 0.26)), once("sheets", "enter", 22.0, 0.2), once("sheets", "enter", 24.0, 0.22), once("sheets", "exit", 1.2, 0.2), once("cloth", "exit", 29.0, 0.22)],
   plaj_sandcastle: [beats("scoop", 13, [0.57, 2.47, 4.37], 0.26)],
   plaj_sunset: [once("chair-sit", "enter", 2.0, 0.26), once("chair-sit", "exit", 2.2, 0.2)],
-  plaj_skip: [beats("stone", 7.2, [0.9], 0.3), beats("water-step", 7.2, [4.05], 0.3), beats("water-step", 7.2, [4.35], 0.24), beats("water-step", 7.2, [4.61], 0.19), beats("water-step", 7.2, [4.83], 0.15), beats("water-step", 7.2, [5.01, 5.2], 0.11)],
+  plaj_skip: [beats("stone", 7.2, [1.3], 0.3), beats("water-step", 7.2, [4.05], 0.3), beats("water-step", 7.2, [4.35], 0.24), beats("water-step", 7.2, [4.61], 0.19), beats("water-step", 7.2, [4.83], 0.15), beats("water-step", 7.2, [5.01, 5.2], 0.11)],
   sauna: [once("chair-sit", "enter", 5.4, 0.28), once("sauna-hiss", "loop", 11.3, 0.4), once("cloth", "exit", 0.4, 0.2)],
   steam_room: [once("chair-sit", "enter", 4.2, 0.26), bed("steam-hiss", 0.16, ["loop"], 1.6), once("cloth", "exit", 0.4, 0.2)],
   jacuzzi: [once("water-step", "enter", 3.0, 0.34), once("water-step", "enter", 4.0, 0.3), bed("jacuzzi-bubbles", 0.26, ["loop"], 1.4), once("water-step", "exit", 3.4, 0.3), once("water-step", "exit", 4.4, 0.32)],

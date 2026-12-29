@@ -60,9 +60,9 @@ export const PLAJ_CONTACT = {
   // folded edge facing out and standing `out` past the shelf's front) in stacks of `per`, two stacks a board at
   // `stacks` along it; the engram takes the top towel of the middle board's first stack, which the stock layer
   // draws (the shelf's model leaves that stack out).
-  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, depth: 0.45, folded: { w: 0.45, d: 0.85, t: 0.048 }, per: 4, stacks: [-0.25, 0.25], out: 0.15, take: { board: 1, stack: 0 } },
+  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, folded: { w: 0.45, d: 0.85, t: 0.048 }, per: 4, stacks: [-0.25, 0.25], out: 0.15, take: { board: 1, stack: 0 } },
   // The toy rack: the square sand pails on its shelf, the spades hanging from hooks above them.
-  toyRack: { shelf: 0.45, hooks: 1.2, top: 1.4, depth: 0.45, sets: [-0.22, 0.22], take: 0 },
+  toyRack: { shelf: 0.45, hooks: 1.2, top: 1.4, sets: [-0.22, 0.22], take: 0 },
   // The sand pail (square, tapered) and the spade (a flat blade on a square shaft).
   pail: { base: 0.15, top: 0.2, h: 0.18, wall: 0.008, handle: { h: 0.12, t: 0.008 } },
   spade: { blade: { w: 0.11, len: 0.13, t: 0.006 }, shaft: { len: 0.34, t: 0.018 }, grip: { w: 0.08, t: 0.022 } },

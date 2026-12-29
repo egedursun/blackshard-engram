@@ -131,7 +131,7 @@ export function buildPlajStock(v: Venue): PlajPart {
     pail.o.children.forEach((c, i) => (c.visible = i === 0));
     pail.o.name = `stock.${r.id}.pail`;
     const sp = rackSpade(r);
-    const h = spadeIn(sp.hand, sp.tip, false, 0);
+    const h = spadeIn(sp.hand, sp.tip, false, 0, r.place.yaw);
     const spade = buildProp("plaj.spade");
     cloneMaterials(spade);
     spade.children.forEach((c, i) => (c.visible = i === 0));
