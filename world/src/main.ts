@@ -5,6 +5,7 @@ import { buildRig } from "./character/rig";
 import { lookFor } from "./character/outfit";
 import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
+import { STATION_VIEW_TOP, onStationFloor, stationHull } from "./station/registry";
 import { hint, label, show } from "./hud";
 import { loadLateItems, pieces, placements } from "./items/catalog";
 import type { HobbyView } from "./protocol/HobbyView";
@@ -12,7 +13,7 @@ import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
-import { FOLLOW_HEIGHT, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
+import { FOLLOW_HEIGHT, FOLLOW_WIDTH, attachControls, blendToZone, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches, setGlow, type Piece } from "./scene/instancer";
 import type { Mirror } from "./scene/mirror";
 import type { Views } from "./scene/views";
@@ -72,8 +73,9 @@ import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { SCENE_INSET_EVENT } from "./ui/scene-inset";
 import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
+import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
 import { loadMoves, whenMoves } from "./anim/moves";
-import { Primer, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
+import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -94,6 +96,11 @@ declare global {
 
 const ITEM_VIEW_MIN_TOP = 1.0;
 const PORTRAIT = 0.45;
+const EYE_HEIGHT = 1.5;
+const EYE_TILT = 10;
+const EYE_WIDTH = 12;
+// The eye-level still looks at a point this far ahead of where it stands; what is behind the viewer stays out of the frame.
+const EYE_AHEAD = 7;
 const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM = { under: -40 };
@@ -139,6 +146,7 @@ function sky(dt: number): boolean {
   pools.set(l.pools);
   poolLevel = l.pools;
   latePools?.set(l.pools);
+  outdoor?.setNight(l.pools);
   building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet, daylight.input));
   backdrop?.sky(daylight.input);
   if (mixMoved(seasonSeen, daylight.input.mix)) {
@@ -187,6 +195,26 @@ const lateItems = loadLateItems()
   })
   .catch(() => {});
 let cinema: import("./cinema/stage").CinemaStage | null = null;
+// The station around the house loads after the house is on screen; until then the house is the whole map.
+let outdoor: import("./station").StationLayer | null = null;
+let outdoorAt: { x: number; y: number } | null = null;
+void lateItems
+  .then(() => import("./station"))
+  .then(({ loadStation }) => {
+    const layer = loadStation({ reducedMotion: opts.reducedMotion });
+    stage.scene.add(layer.group);
+    items.extend(layer.pieces);
+    if (seasonSeen) items.setSeason(seasonSeen);
+    for (const [k, v] of ownerBounds(layer.pieces, items.prototype)) bounds.set(k, v);
+    for (const [k, v] of ownerParts(layer.pieces, items.prototype)) ghostParts.set(k, v);
+    layer.setNight(poolLevel);
+    outdoor = layer;
+    if (sfx) layer.listen(audio, sfx.bank);
+    if (opts.focus && !focused) focused = focusView(opts.focus);
+    if (opts.frozenAt === null) loop.wake();
+    else render();
+  })
+  .catch(() => {});
 let cinemaDemo: TvView | null = null;
 let cinemaStill: Show | null = null;
 const screen = new ScreenLayer();
@@ -240,7 +268,7 @@ let primed = false;
 const gpu = probe ? gpuWatch(stage.renderer) : null;
 
 function warmUp(robots: () => void): Warm {
-  const under = new THREE.Group();
+  const under = new StillGroup();
   under.name = "warm";
   under.position.y = WARM.under;
   under.visible = false;
@@ -265,6 +293,7 @@ function warmUp(robots: () => void): Warm {
     .catch(() => {})
     .then(() => drawnSoon(stage.scene, pause))
     .then((targets) => {
+      under.settle();
       primer.load(targets);
       loop.wake();
     });
@@ -559,24 +588,42 @@ const charPos = new THREE.Vector3();
 
 const hull = siteBox();
 const houseView = () => fitBox(hull, stage.aspect(), undefined, undefined, SITE_FLOOR);
+const mapBox = (): Box => stationHull() ?? hull;
+const mapView = () => fitBox(mapBox(), stage.aspect(), STATION_VIEW_TOP, undefined, SITE_FLOOR);
+const zoneView = () => (outdoorAt && onStationFloor(outdoorAt) ? mapView() : houseView());
 const first = opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
   canvas,
   controls,
   {
-    max: () => houseView().width,
+    max: () => mapView().width,
     aspect: () => stage.aspect(),
     clamp: (v) => {
-      v.x = Math.min(Math.max(v.x, hull[0]), hull[2]);
-      v.z = Math.min(Math.max(v.z, hull[1]), hull[3]);
+      const b = mapBox();
+      v.x = Math.min(Math.max(v.x, b[0]), b[2]);
+      v.z = Math.min(Math.max(v.z, b[1]), b[3]);
     },
   },
   () => {},
 );
 
-function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
+function focusView(f: Focus): { target: THREE.Vector3; width: number; direction?: THREE.Vector3; distance?: number } | null {
   const aspect = stage.aspect();
+  if (f.kind === "top" || f.kind === "eye") {
+    const n = f.id.split(",").map(Number);
+    if (n.some((v) => !Number.isFinite(v))) return null;
+    if (f.kind === "top" && n.length >= 4) return { target: new THREE.Vector3((n[0] + n[2]) / 2, 0, (n[1] + n[3]) / 2), width: Math.max(n[2] - n[0], (n[3] - n[1]) * aspect) * 1.04, direction: new THREE.Vector3(0, 1, 1e-3).normalize() };
+    if (f.kind === "eye" && n.length >= 3) {
+      const a = (n[2] * Math.PI) / 180;
+      const e = (EYE_TILT * Math.PI) / 180;
+      const back = new THREE.Vector3(-Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+      const width = n[3] ?? EYE_WIDTH;
+      const target = new THREE.Vector3(n[0], Math.max(EYE_HEIGHT, width / aspect / 2), n[1]).addScaledVector(back, -EYE_AHEAD);
+      return { target, width, direction: back, distance: EYE_AHEAD };
+    }
+    return null;
+  }
   if (f.kind === "room" && house.rooms[f.id]) return fitBox(roomBox(f.id), aspect, 2.2, 1.06);
   if (f.kind === "corridor") {
     const m = /^([1-4])([we]?)$/.exec(f.id);
@@ -605,6 +652,11 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
   return null;
 }
 let focused = opts.focus ? focusView(opts.focus) : null;
+// A still from straight above (`view=top:x0,y0,x1,y1`) or at eye height looking along a heading (`view=eye:x,y,deg[,width]`).
+function frameFocus(f: { target: THREE.Vector3; width: number; direction?: THREE.Vector3; distance?: number }): void {
+  if (f.direction) stage.frame(f.target, f.width / stage.aspect(), f.direction, f.distance);
+  else stage.frameWidth(f.target, f.width);
+}
 
 window.addEventListener("resize", () => stage.resize());
 void import("./panel").then(({ startPanel }) => {
@@ -622,7 +674,7 @@ const pace = makePace();
 const followFrame = (dt: number) => {
   const right = stepInset(inset, dt, opts.reducedMotion);
   const width = controls.view.width;
-  stage.frameWidth(insetTarget(blendToHouse({ target: controls.view.target.clone().add(lift.at), width }, houseView()), width, canvas.clientWidth || window.innerWidth, right), width);
+  stage.frameWidth(insetTarget(blendToZone({ target: controls.view.target.clone().add(lift.at), width }, zoneView(), mapView()), width, canvas.clientWidth || window.innerWidth, right), width);
 };
 const deltas: number[] = [];
 const audio = worldAudio();
@@ -639,6 +691,7 @@ if (live && opts.frozenAt === null) {
   void import("./sfx/start").then(({ startSfx }) => {
     sfx = startSfx(audio, musicAt.part);
     hearDrones();
+    outdoor?.listen(audio, sfx.bank);
   });
   void import("./sky/backdrop").then(({ mountBackdrop }) => {
     backdrop = mountBackdrop(document, { reducedMotion: opts.reducedMotion, centre: houseView().target.clone() });
@@ -656,6 +709,27 @@ const hearFrom = (lead: { x: number; y: number } | null) => {
 const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
+const frameStats = new FrameStats(performance.now());
+if (live)
+  reportFrames(
+    frameStats,
+    () => ({
+      geometries: stage.renderer.info.memory.geometries,
+      textures: stage.renderer.info.memory.textures,
+      programs: stage.renderer.info.programs?.length ?? 0,
+      heapMb: heapMb(performance),
+      width: canvas.width,
+      height: canvas.height,
+      pixelRatio: stage.renderer.getPixelRatio(),
+      quality,
+      focused: !loop.blurred,
+      follow: controls.follow,
+      warming: !primed,
+      panels: panelsOpen(document),
+    }),
+    () => document.visibilityState === "visible" && !loop.resting,
+    postFrames(),
+  );
 stage.restored(() => loop.wake());
 const ghosts = new Map<string, THREE.Object3D>();
 const stillness = new Motion();
@@ -709,6 +783,7 @@ function stepScreen(time: number): void {
 
 function render(): void {
   const nowMs = performance.now();
+  const gap = loop.steady && frames > 0 ? nowMs - last : null;
   const dt = Math.min((nowMs - last) / 1000, 0.1);
   if (frames > 0) {
     deltas.push(nowMs - last);
@@ -727,12 +802,14 @@ function render(): void {
     drones?.update(bus.clock.now(), animTime);
     mops?.update(mopsNow());
     building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
+    outdoor?.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(animTime);
     station?.update(animTime);
   spa?.update(animTime);
     spa?.update(animTime);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
-    if (focused) stage.frameWidth(focused.target, focused.width);
+    if (focused) frameFocus(focused);
     else {
       const fresh = live.snapshots !== seenSnapshots;
       seenSnapshots = live.snapshots;
@@ -748,6 +825,7 @@ function render(): void {
     backdrop?.follow(stage.camera.position);
     hearFrom(lead);
     sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
+    if (outdoor) sfx?.director.airlock(outdoor.doorOpen(), outdoor.doorCentres());
     sfx?.mops(mops?.heard ?? [], mops?.quiet ?? false);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
@@ -757,7 +835,7 @@ function render(): void {
     cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(outdoor ? [outdoor] : []), ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     const fresh = views?.due(stage.camera) ?? false;
     if (!moved && !fresh && loop.idling) {
@@ -780,6 +858,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
+    frameStats.frame(gap, performance.now() - nowMs, stage.renderer.info.render.calls, stage.renderer.info.render.triangles);
     loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
     return;
   }
@@ -795,6 +874,8 @@ function render(): void {
     drones?.update(DRONE_STILL_MS + time * 1000, time);
     mops?.update(mopsNow());
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
+    outdoor?.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(opts.reducedMotion ? 0 : time);
     station?.update(opts.reducedMotion ? 0 : time);
     spa?.update(opts.reducedMotion ? 0 : time);
@@ -826,11 +907,13 @@ function render(): void {
   drones?.update(DRONE_STILL_MS + time * 1000, animTime);
   mops?.update(mopsNow());
   building.update(animTime, opts.frozenAt === null ? dt : 1, doorwayActors([{ x: state.x, y: state.y }]));
+  outdoor?.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
+  outdoorAt = { x: state.x, y: state.y };
   items.update(animTime);
   station?.update(animTime);
   updateGhosts(state.x, state.y, time);
 
-  if (focused) stage.frameWidth(focused.target, focused.width);
+  if (focused) frameFocus(focused);
   else if (opts.view === "close") stage.frame(closeTarget, CLOSE_VIEW_HEIGHT);
   else if (opts.view === "behind") stage.frame(seatTarget, CLOSE_VIEW_HEIGHT, behindDir, 2.4);
   else if (opts.view === "side") stage.frame(seatTarget, CLOSE_VIEW_HEIGHT, sideDir, 1.15);

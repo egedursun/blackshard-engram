@@ -16,6 +16,23 @@ type Renderer = Pick<THREE.WebGLRenderer, "compileAsync" | "render" | "info" | "
 
 export type Later = () => Promise<void>;
 
+export class StillGroup extends THREE.Group {
+  private held = true;
+
+  settle(): void {
+    this.held = false;
+    try {
+      this.updateMatrixWorld(true);
+    } finally {
+      this.held = true;
+    }
+  }
+
+  override updateMatrixWorld(force?: boolean): void {
+    if (!this.held) super.updateMatrixWorld(force);
+  }
+}
+
 export function sliced(later: Later, budget = PRIME.budget, now: () => number = () => performance.now()): () => Promise<void> {
   let since = now();
   return async () => {

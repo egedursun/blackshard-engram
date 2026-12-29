@@ -72,6 +72,7 @@ mod dictation;
 mod gates_body;
 mod layout;
 mod life;
+mod outdoor;
 mod questions;
 mod robots;
 mod speech;

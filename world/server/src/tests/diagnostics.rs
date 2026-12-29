@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::diagnostics::AUDIO_STATE_ROUTE;
+use crate::diagnostics::{AUDIO_STATE_ROUTE, FRAME_STATS_ROUTE};
 use crate::testkit::start;
 
 fn report(state: &str, resume: &str) -> Value {
@@ -142,4 +142,117 @@ async fn a_rebuild_is_logged_as_audio_rebuilt_with_its_reason() {
     let last = w.logs.all().lines().rfind(|l| l.contains("\"audio_rebuilt\"")).map(str::to_string).unwrap();
     let v: Value = serde_json::from_str(&last).unwrap();
     assert_eq!(v["reason"], "other");
+}
+
+fn frames(panels: Value, quality: &str) -> Value {
+    json!({
+        "window_ms": 30012.4,
+        "frames": 1790,
+        "paced": 1780,
+        "p50_ms": 16.75,
+        "p95_ms": 21.25,
+        "p99_ms": 34.5,
+        "max_ms": 61.37,
+        "long": 4,
+        "work_p50_ms": 3.5,
+        "work_p95_ms": 5.25,
+        "work_p99_ms": 7.75,
+        "work_max_ms": 19.12,
+        "draws": 251,
+        "draws_max": 812,
+        "triangles": 655291,
+        "triangles_max": 2829557,
+        "geometries": 4651,
+        "textures": 315,
+        "programs": 92,
+        "heap_mb": -1,
+        "width": 2112,
+        "height": 2000,
+        "pixel_ratio": 2,
+        "quality": quality,
+        "focused": true,
+        "follow": false,
+        "warming": false,
+        "panels": panels,
+    })
+}
+
+#[tokio::test]
+async fn the_screen_reports_its_frame_stats_into_the_log_as_numbers_and_known_panels() {
+    let w = start().await;
+    let sent = w
+        .http
+        .post(w.url(FRAME_STATS_ROUTE))
+        .header("origin", w.origin())
+        .json(&frames(json!(["go", "chat", "<script>", "games"]), "high"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(sent.status().as_u16(), 204);
+    let line = w.logs.all().lines().find(|l| l.contains("\"frame_stats\"")).map(str::to_string).unwrap();
+    assert!(!line.contains("script"));
+    let v: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(v["window_ms"], 30012);
+    assert_eq!(v["frames"], 1790);
+    assert_eq!(v["paced"], 1780);
+    assert_eq!(v["fps"], 60);
+    assert_eq!(v["p50_us"], 16750);
+    assert_eq!(v["p95_us"], 21250);
+    assert_eq!(v["p99_us"], 34500);
+    assert_eq!(v["max_us"], 61370);
+    assert_eq!(v["long"], 4);
+    assert_eq!(v["work_p50_us"], 3500);
+    assert_eq!(v["work_max_us"], 19120);
+    assert_eq!(v["draws"], 251);
+    assert_eq!(v["draws_max"], 812);
+    assert_eq!(v["triangles_max"], 2829557);
+    assert_eq!(v["geometries"], 4651);
+    assert_eq!(v["programs"], 92);
+    assert_eq!(v["heap_mb"], -1);
+    assert_eq!(v["canvas_w"], 2112);
+    assert_eq!(v["dpr_pct"], 200);
+    assert_eq!(v["quality"], "high");
+    assert_eq!(v["focused"], 1);
+    assert_eq!(v["follow"], 0);
+    assert_eq!(v["warming"], 0);
+    assert_eq!(v["panels"], "chat-games-go");
+
+    let odd = w
+        .http
+        .post(w.url(FRAME_STATS_ROUTE))
+        .header("origin", w.origin())
+        .json(&frames(json!([]), "ultra"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(odd.status().as_u16(), 204);
+    let last = w.logs.all().lines().rfind(|l| l.contains("\"frame_stats\"")).map(str::to_string).unwrap();
+    let v: Value = serde_json::from_str(&last).unwrap();
+    assert_eq!(v["quality"], "other");
+    assert_eq!(v["panels"], "none");
+}
+
+#[tokio::test]
+async fn frame_stats_from_another_origin_or_a_broken_body_write_nothing() {
+    let w = start().await;
+    let foreign = w
+        .http
+        .post(w.url(FRAME_STATS_ROUTE))
+        .header("origin", "https://example.com")
+        .json(&frames(json!(["chat"]), "high"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(foreign.status().as_u16(), 403);
+    let broken = w
+        .http
+        .post(w.url(FRAME_STATS_ROUTE))
+        .header("origin", w.origin())
+        .header("content-type", "application/json")
+        .body("{\"frames\":")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(broken.status().as_u16(), 400);
+    assert!(!w.logs.all().contains("frame_stats"));
 }

@@ -341,9 +341,10 @@ struct Open {
     forced: bool,
     engine: bool,
     started_at: Option<i64>,
-    planned_ms: i64,
     requested_at: i64,
     input: String,
+    gained: Option<f64>,
+    planned_ms: i64,
 }
 
 fn last_alive(conn: &Connection, world: i64) -> Sql<Option<i64>> {
@@ -360,22 +361,25 @@ fn recovered_need(conn: &Connection, o: &Open, need: usize, ended: i64, rules: &
         )
         .optional()?;
     let Some((value, at)) = stored else { return Ok(None) };
-    let full = rules.need_full as f64;
-    let to = match crate::life::gain_ms(&o.kind, rules) {
-        Some(whole) => {
-            let end = o.started_at.unwrap_or(ended) + o.planned_ms;
-            let left = (end - ended).max(0) as f64;
-            value + left * full / crate::needs::paced(whole, rules).max(1.0)
-        }
-        None => full,
-    }
-    .min(full)
-    .max(value);
+    let (to, gained) = recovered_gain(&o.kind, value, o.gained, o.planned_ms, rules);
     conn.execute(
         "UPDATE needs SET value = ?3, updated_at = ?4 WHERE world_id = ?1 AND need = ?2",
         params![o.world, key, to, at.max(ended)],
     )?;
-    Ok(Some(to - value))
+    Ok(Some(gained))
+}
+
+fn recovered_gain(kind: &str, value: f64, logged: Option<f64>, planned_ms: i64, rules: &Rules) -> (f64, f64) {
+    let full = rules.need_full as f64;
+    if let Some(whole) = crate::life::gain_ms(kind, rules) {
+        let ran = logged.unwrap_or(0.0).max(0.0);
+        let begin = (value - ran).max(0.0);
+        let planned = (planned_ms.max(0) as f64 * full / crate::needs::paced(whole, rules).max(1.0)).min(full - begin);
+        let to = (begin + crate::life::cut_gain(kind, ran, planned)).min(full).max(value);
+        return (to, to - begin);
+    }
+    let to = full.max(value);
+    (to, to - value)
 }
 
 fn mid_cook(o: &Open, ended: i64, rules: &Rules, speed: u64) -> bool {
@@ -396,7 +400,7 @@ pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
     recover_robots(conn, now)?;
     let open: Vec<Open> = {
         let mut stmt = conn.prepare(
-            "SELECT id, world_id, type, status, forced, engine, started_at, coalesce(planned_ms, 0), coalesce(requested_at, coalesce(started_at, 0)), coalesce(input, '{}') FROM life_activities WHERE status IN ('planned', 'walking', 'running')",
+            "SELECT id, world_id, type, status, forced, engine, started_at, gained, coalesce(requested_at, coalesce(started_at, 0)), coalesce(input, '{}'), coalesce(planned_ms, 0) FROM life_activities WHERE status IN ('planned', 'walking', 'running')",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok(Open {
@@ -407,9 +411,10 @@ pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
                 forced: r.get::<_, i64>(4)? == 1,
                 engine: r.get::<_, i64>(5)? == 1,
                 started_at: r.get(6)?,
-                planned_ms: r.get(7)?,
+                gained: r.get(7)?,
                 requested_at: r.get(8)?,
                 input: r.get(9)?,
+                planned_ms: r.get(10)?,
             })
         })?;
         rows.collect::<Sql<_>>()?
@@ -938,6 +943,41 @@ mod tests {
         assert_eq!(summary_of("shell_run", "{\"output\": \"cut"), None);
         assert_eq!(summary_of("web_fetch", "{}"), None);
         assert_eq!(summary_of("web_search", "no json"), None);
+    }
+
+    #[test]
+    fn a_crash_mid_sleep_keeps_what_it_slept_at_least_the_floor_while_a_started_workout_or_meal_still_counts_in_full() {
+        let rules = crate::rules::RULES;
+        let half_hour_sleep = 30 * 60_000;
+        assert_eq!(
+            recovered_gain("sleep", 75.0, Some(35.0), half_hour_sleep, &rules),
+            (75.0, 35.0),
+            "a sleep that had gained 35 of its 50 keeps them"
+        );
+        assert_eq!(
+            recovered_gain("sleep", 42.0, Some(2.0), half_hour_sleep, &rules),
+            (50.0, 10.0),
+            "one that had gained 2 of 50 keeps the floor of 10"
+        );
+        assert_eq!(
+            recovered_gain("sleep", 40.0, None, half_hour_sleep, &rules),
+            (50.0, 10.0),
+            "no gain logged: the floor"
+        );
+        assert_eq!(
+            recovered_gain("sleep", 95.0, None, half_hour_sleep, &rules),
+            (96.0, 1.0),
+            "never more than the need maximum allows"
+        );
+        let two_minute_workout = 2 * 60_000;
+        assert_eq!(recovered_gain("exercise", 70.0, Some(30.0), two_minute_workout, &rules), (80.0, 40.0));
+        assert_eq!(
+            recovered_gain("exercise", 41.0, Some(1.0), two_minute_workout, &rules),
+            (80.0, 40.0),
+            "a started workout counts its whole planned span"
+        );
+        assert_eq!(recovered_gain("eat", 30.0, Some(2.0), 120_000, &rules), (100.0, 70.0));
+        assert_eq!(recovered_gain("toilet", 100.0, None, 30_000, &rules), (100.0, 0.0));
     }
 
     #[test]

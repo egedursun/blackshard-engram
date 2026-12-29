@@ -60,6 +60,32 @@ The corridor holds the chess table, a planet model, galleries, showcases, a scul
   <img src="../screenshots/gameroom.jpg" alt="The game room" width="49%" />
 </p>
 
+## The station
+
+The house is docked inside a larger space station, and the station wraps the house on its north and west sides. House and station together make one flush square, 108.75 m on each side. The house keeps its whole outer deck; the station starts where the deck ends. Outside is on the same map as the house, with no separate scene: the walking grid runs from the house through the airlock to every venue gate, and the camera follows the engram there as it does indoors. Outings themselves arrive with the venues. Zoom all the way out to see the whole station. The guide's floor plan in About draws the station around the house, with its roads, venues, gates and the airlock.
+
+- **Airlock.** A glazed bridge, 2.4 m wide, crosses the house deck from the north end of the corridor between the library and the command room. It has a glass door at each end that slides open as someone comes near, with a short pressure hiss.
+- **Roads.** Every road is 4.83 m wide, 1.7 times a corridor. In the middle is a 2.6 m walk of limestone paving laid in running bond, with darker edge courses. On each side is a planted verge:
+  - Lamps stand on one 7.2 m rhythm, mirrored on both sides, and light the paving at night.
+  - Along the house side, benches face out over the house deck, each with a bin, between flower beds and tree planters.
+  - Along the venues, a lawn with a row of trees runs in front of a clipped hedge.
+- **Junctions and road ends.**
+  - The crossing north-west of the house has a stepped square water basin.
+  - The two T-junctions each end on a vista piece: a tree island, and a sculpture of stacked cubes.
+  - Each of the six road ends at the hull has a viewpoint bench looking out through the glass.
+- **Gates.** Every venue gate has a lit frame in the venue's colour, a name pylon and a bike rack. Two clipped hedge blocks frame the paved threshold. A directory pylon stands at the airlock landing.
+- **Venues.** There are five, all close to square:
+  - **Café street** (café, restaurant and bar), straight across the road from the airlock.
+  - **Park.**
+  - **Camp.**
+  - **Artificial beach.**
+  - **Sculpture garden.**
+
+  The park and the camp stand under angular glass pavilions. Every venue has a finished floor, a planted kerb, a lit gate and lamps. Until a venue opens, a planted island with a pylon in its colour stands in its middle.
+- **Light and seasons.** The station's light follows the real time of day like the house. Its planting takes on a slight tint of the season.
+
+When the engram is outside, its notes say where it is (a venue, a road or the airlock), what the venue holds or that it is not open yet, and how far it is to walk home through the airlock.
+
 ## A tool step, step by step
 
 When the engram uses a tool in BlackShard, its character walks to that tool's item and the tool runs when it gets there. The walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. In **Settings › Movement and items** you can set the walking speed (0.5 to 4.8 m/s, 2 by default) or switch to teleporting, where each change of item takes one second. A new speed applies at once, also to a walk already under way. When no screen is visible, nothing waits at all.
@@ -76,7 +102,7 @@ When a need drops below 10, the world starts the activity on its own, the lowest
 
 **Cooking in the cooking studio.** About one hungry meal in four, and whenever you ask ("cook it yourself this time"), the engram cooks its meal in the cooking studio instead of taking it from the synthesizer. The live tool's `eat` with the place `mutfak` (or `studio_stove`) cooks there, and `meal` names the dish; without a dish the world picks one from the menu that suits the time of day, and a dish that isn't on the menu is refused with a plain reason. Without a place a meal still comes from the synthesizer. The menu has 42 of the 123 dishes, four to six for each of eight methods: in the pan (omelette, shakshuka, fried eggs, fried rice, pad thai, steak), in the pot (lentil stew, tomato soup, spaghetti, pilaf, curry, bean stew), in the oven (pizza, lasagne, baked potato, moussaka, apple pie), on the grill pan (köfte, kebab, grilled chicken, grilled salmon, grilled vegetables), dough work (ravioli, pierogi, empanadas, naan), wraps and rolls (sushi, kimbap, wrap, burrito, dolma), frying (fries, fried chicken, fish and chips, samosas, donuts) and preparing without cooking (Greek salad, Caesar salad, tabbouleh, ceviche, poke bowl, avocado toast). Every meal starts the same way, taking the ingredients from the fridge or the pantry, washing them at the sink unless it is dough, and setting them on the counter, then follows its method's steps, such as chopping on the board, oil in the pan, pouring in, stirring or flipping once and turning the stove off, and ends the same way: plating, a final touch, carrying the plate to the table, eating and leaving the plate at the sink. Each step is one short move shared by every dish that uses it, and the chopped food is small blocky pieces in the dish's colours. The meal meets hunger exactly like a synthesizer meal, and the plate adds one to the dishes waiting on the kitchen island, washed at the kitchen sink by the engram or a robot; the salon table needs no wiping after a studio meal. A meal cut while it is still cooking was never eaten: hunger stays as it was and no dish is added. Cut while eating, it counts as eaten, as any meal does. The facts say what is cooking and how ("I am cooking an omelette in the pan in the cooking studio"), and the log keeps it ("I cooked an omelette in the pan in the cooking studio and ate it").
 
-A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. What was left unfinished is mentioned once to the next job, whether a message, a wake, a trigger or a robot report, and the engram decides whether to go back to it.
+A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. A sleep cut short gives what the time slept gave, at the pace a whole one gains, and at least a fifth of what the whole sleep would have given, so a sleep woken after a few minutes leaves the sleep need far from full; the engram goes back to bed on its own once the need falls below the threshold again. A started meal, drink, shower, brushing, toilet visit or workout still counts in full. What was left unfinished is mentioned once to the next job, whether a message, a wake, a trigger or a robot report, and the engram decides whether to go back to it.
 
 ### Pastimes
 
