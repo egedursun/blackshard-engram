@@ -4,12 +4,13 @@ import { toWorld } from "../items/place";
 import type { Placement } from "../items/spec";
 import { forwardOf, headingOf, rightOf, type Point } from "../layout";
 import { route } from "../nav";
+import { stationItems, stationPlacements } from "../station/registry";
 import type { Spot } from "./kits/types";
 
 let placements: Map<string, Placement> | null = null;
 
 function placementOf(id: string): Placement {
-  if (!placements?.has(id)) placements = new Map(itemPlacements().map((p) => [p.id, p]));
+  if (!placements?.has(id)) placements = new Map([...itemPlacements(), ...stationPlacements()].map((p) => [p.id, p]));
   const p = placements.get(id);
   if (!p) throw new Error(`unknown item copy: ${id}`);
   return p;
@@ -22,7 +23,7 @@ const cache = new Map<string, Spot>();
 export function spot(id: string): Spot {
   const hit = cache.get(id);
   if (hit) return hit;
-  const h = house.items.find((i) => i.id === id);
+  const h = house.items.find((i) => i.id === id) ?? stationItems().find((i) => i.id === id);
   if (!h) throw new Error(`unknown item copy: ${id}`);
   const s = makeSpot(h, placementOf(id));
   cache.set(id, s);
@@ -68,12 +69,17 @@ function makeSpot(h: HouseItem, place: Placement): Spot {
   };
 }
 
+// Every copy of a kind: the house's first, then the station venues' once the station has loaded.
+function copies(kind: string): HouseItem[] {
+  return [...house.items, ...stationItems()].filter((i) => i.item === kind);
+}
+
 export function copiesOf(kind: string): Spot[] {
-  return house.items.filter((i) => i.item === kind).map((i) => spot(i.id));
+  return copies(kind).map((i) => spot(i.id));
 }
 
 export function copyId(kind: string, copy: number): string {
-  const list = house.items.filter((i) => i.item === kind);
+  const list = copies(kind);
   const h = list[Math.min(Math.max(copy, 0), list.length - 1)];
   if (!h) throw new Error(`no copy of ${kind}`);
   return h.id;

@@ -2,6 +2,7 @@ import { findPath, isFree, makeGrid, type Grid } from "./anim/planner";
 import { house, houseBounds, type Box, type Pair } from "./house";
 import { WALK_IN } from "./items/catalog";
 import type { Point } from "./layout";
+import { onStationLoaded, stationBlockers, stationHull } from "./station/registry";
 
 export const NAV_SNAP = 0.15;
 
@@ -10,9 +11,18 @@ export function houseBlockers(): Box[] {
 }
 
 let cached: Grid | null = null;
+onStationLoaded(() => {
+  cached = null;
+});
 
+// One grid for the house and, once it has loaded, the station around it: the engram walks both on the same map.
 export function houseGrid(): Grid {
-  if (!cached) cached = makeGrid(houseBounds(), houseBlockers(), house.actor_radius, house.grid);
+  if (!cached) {
+    const hull = stationHull();
+    const h = houseBounds();
+    const bounds: Box = hull ? [Math.min(h[0], hull[0]), Math.min(h[1], hull[1]), Math.max(h[2], hull[2]), Math.max(h[3], hull[3])] : h;
+    cached = makeGrid(bounds, [...houseBlockers(), ...stationBlockers()], house.actor_radius, house.grid);
+  }
   return cached;
 }
 

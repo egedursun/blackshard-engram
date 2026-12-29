@@ -17,7 +17,7 @@ import type { ItemFx } from "../anim/actor";
 import { aheadHits, aheadMove, dressingHits, flowing, watcherFor } from "./ahead";
 import { CHORE_CUES, CHORE_EDGES, CHORE_FLOWS, edgeHit, type Edge } from "./chores";
 import { hitsFor, timedFor, type Hit } from "./games";
-import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CINEMA_CHANNEL, CINEMA_SCORE, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, MOPS, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CINEMA_CHANNEL, CINEMA_SCORE, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, MOPS, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When, AIRLOCK } from "./rules";
 
 export type Later = (run: () => void, ms: number) => void;
 
@@ -628,6 +628,26 @@ export class SfxDirector {
       return;
     }
     this.player.once(this.pick(STEPS[surfaceAt(p.x, p.y)], t), at, STEPS.gain * this.duck);
+  }
+
+  private lockWas: number[] = [];
+  private lockDir: number[] = [];
+
+  /// The station airlock's two doors, at `centres`, each opening (rising) or sealing (falling) as `open` says.
+  airlock(open: number[], centres: { x: number; y: number }[]): void {
+    open.forEach((v, k) => {
+      const was = this.lockWas[k];
+      this.lockWas[k] = v;
+      if (was === undefined) return;
+      const dir = v - was > DOORS.rising ? 1 : was - v > DOORS.rising ? -1 : 0;
+      if (dir === 0 || dir === this.lockDir[k]) return;
+      this.lockDir[k] = dir;
+      const c = centres[k];
+      if (!c) return;
+      const at = { x: c.x, z: c.y };
+      this.player.once(dir > 0 ? AIRLOCK.open : AIRLOCK.close, at, AIRLOCK.gain * this.duck);
+      this.player.once(AIRLOCK.hiss, at, AIRLOCK.hissGain * this.duck);
+    });
   }
 
   private door(open: number[]): void {

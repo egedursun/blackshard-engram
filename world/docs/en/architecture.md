@@ -112,6 +112,7 @@ One SQLite database, `world.db`, in WAL mode, holds every world, conversation, m
 world/src/
 ├── main.ts, world.ts, boot.ts    Start-up, the scene loop, loading
 ├── house.ts, layout.ts           The house built from layout/ev-yerlesimi.json
+├── station/                      The station around the house from layout/istasyon.json, loaded after the house; registry.ts is the only part at startup
 ├── scene/                        three.js stage, camera, daylight, seasons, GPU warm-up
 ├── sky/                          The space backdrop around the station, loaded after the scene starts
 ├── items/                        Furniture and the items tools are used at; items/mops/ draws the mop robots, loaded after startup
@@ -128,6 +129,9 @@ world/src/
 - **Drawing only when needed.** The scene stops drawing while the window is hidden or nothing moves. It draws at about 30 frames a second while the window is in the background. An open 3D game pane draws on its own canvas beside it, and the house keeps its full frame rate while anything in it moves.
 - **Warm-up in batches.** After the world opens, every shader the house can show is compiled and drawn once off screen, a batch at a time within the frame budget. Each batch touches only its own objects, so the warm-up ends within seconds and a first use never stalls a frame.
 - **Same layout everywhere.** `world/layout/ev-yerlesimi.json` is read by both the server (paths, items, rooms) and the screen (walls, furniture).
+- **The station.** `world/scripts/station.mjs` generates `world/layout/istasyon.json` from `world/layout/station-plan.json`, the house outline, and the venue recipes in `world/scripts/venues/`. It holds the roads, the venues, the airlock, every dressing piece, and the night lights. Run `node scripts/station.mjs` after changing any of them; `tests/station.test.ts` fails when the JSON is stale.
+  - The server adds the station's walls, pieces and venue items to the house's walk grid. The grid's lattice is anchored on the house, so house cells stay where they were. `House::item` and `copies_of` also find venue items.
+  - The screen loads the station after the house is drawn. It adds the dressing to the house's batched meshes using only materials the house already draws, so the dressing adds no draw calls. The floor, hull and glass merge into two meshes for each arm of the station (north and west), and the camera skips an arm it does not see.
 - **Wire types.** `world/src/protocol/*.ts` are generated from `protocol.rs`; regenerate them with `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol` in `world/server`.
 
 ## The desktop app

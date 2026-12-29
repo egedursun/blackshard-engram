@@ -32,6 +32,7 @@ export type PlanCopy = {
   emptyTitle: string;
   emptyBody: string;
   scale: string;
+  station: { label: string; airlock: string; road: string; soon: string; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string> };
 };
 
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
@@ -363,6 +364,13 @@ const tr: InfoCopy = {
       emptyTitle: "Boş, yakında",
       emptyBody: "Oda yerinde ve kapısı açık; içine henüz eşya konmadı.",
       scale: "10 m",
+      station: {
+        label: "Evin çevresindeki istasyon",
+        airlock: "Hava kilidi",
+        road: "İstasyon yolu",
+        soon: "yakında açılacak",
+        venues: { kafe: "Kafe sokak", park: "Park", kamp: "Kamp", plaj: "Yapay plaj", galeri: "Heykel bahçesi" },
+      },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -716,6 +724,13 @@ const en: InfoCopy = {
       emptyTitle: "Empty for now",
       emptyBody: "The room is in place and its door is open; nothing has been put in it yet.",
       scale: "10 m",
+      station: {
+        label: "The station around the house",
+        airlock: "Airlock",
+        road: "Station road",
+        soon: "opening soon",
+        venues: { kafe: "Café street", park: "Park", kamp: "Camp", plaj: "Artificial beach", galeri: "Sculpture garden" },
+      },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {

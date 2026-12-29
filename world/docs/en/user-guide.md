@@ -60,6 +60,32 @@ The corridor holds the chess table, a planet model, galleries, showcases, a scul
   <img src="../screenshots/gameroom.jpg" alt="The game room" width="49%" />
 </p>
 
+## The station
+
+The house is docked inside a larger space station, and the station wraps the house on its north and west sides. House and station together make one flush square, 108.75 m on each side. The house keeps its whole outer deck; the station starts where the deck ends. Outside is on the same map as the house, with no separate scene: the walking grid runs from the house through the airlock to every venue gate, and the camera follows the engram there as it does indoors. Outings themselves arrive with the venues. Zoom all the way out to see the whole station. The guide's floor plan in About draws the station around the house, with its roads, venues, gates and the airlock.
+
+- **Airlock.** A glazed bridge, 2.4 m wide, crosses the house deck from the north end of the corridor between the library and the command room. It has a glass door at each end that slides open as someone comes near, with a short pressure hiss.
+- **Roads.** Every road is 4.83 m wide, 1.7 times a corridor. In the middle is a 2.6 m walk of limestone paving laid in running bond, with darker edge courses. On each side is a planted verge:
+  - Lamps stand on one 7.2 m rhythm, mirrored on both sides, and light the paving at night.
+  - Along the house side, benches face out over the house deck, each with a bin, between flower beds and tree planters.
+  - Along the venues, a lawn with a row of trees runs in front of a clipped hedge.
+- **Junctions and road ends.**
+  - The crossing north-west of the house has a stepped square water basin.
+  - The two T-junctions each end on a vista piece: a tree island, and a sculpture of stacked cubes.
+  - Each of the six road ends at the hull has a viewpoint bench looking out through the glass.
+- **Gates.** Every venue gate has a lit frame in the venue's colour, a name pylon and a bike rack. Two clipped hedge blocks frame the paved threshold. A directory pylon stands at the airlock landing.
+- **Venues.** There are five, all close to square:
+  - **Café street** (café, restaurant and bar), straight across the road from the airlock.
+  - **Park.**
+  - **Camp.**
+  - **Artificial beach.**
+  - **Sculpture garden.**
+
+  The park and the camp stand under angular glass pavilions. Every venue has a finished floor, a planted kerb, a lit gate and lamps. Until a venue opens, a planted island with a pylon in its colour stands in its middle.
+- **Light and seasons.** The station's light follows the real time of day like the house. Its planting takes on a slight tint of the season.
+
+When the engram is outside, its notes say where it is (a venue, a road or the airlock), what the venue holds or that it is not open yet, and how far it is to walk home through the airlock.
+
 ## A tool step, step by step
 
 When the engram uses a tool in BlackShard, its character walks to that tool's item and the tool runs when it gets there. The walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. In **Settings › Movement and items** you can set the walking speed (0.5 to 4.8 m/s, 2 by default) or switch to teleporting, where each change of item takes one second. A new speed applies at once, also to a walk already under way. When no screen is visible, nothing waits at all.
