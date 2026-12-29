@@ -344,6 +344,20 @@ export function furnitureBoxes(key: string, h: HouseData = house): Box[] {
   return [...itemBoxes(key, h), ...h.obstacles.filter((_, k) => rooms[k] === key).map((o) => o.box)];
 }
 
+// Walls standing inside a room (a partition that splits it, such as a lobby from its hall), which no room outline draws.
+export function innerWalls(key: string, h: HouseData = house): Box[] {
+  const r = h.rooms[key];
+  if (!r) return [];
+  const m = 0.2;
+  return h.walls
+    .map((w) => w.box)
+    .filter((b) => {
+      const cx = (b[0] + b[2]) / 2;
+      const cy = (b[1] + b[3]) / 2;
+      return cx > r.x + m && cx < r.x + r.w - m && cy > r.y + m && cy < r.y + r.h - m;
+    });
+}
+
 export function spaceRects(h: HouseData = house): { key: string; kind: HouseSpace["kind"]; x: number; y: number; w: number; h: number }[] {
   return Object.entries(h.spaces).map(([key, r]) => ({ key, kind: r.kind, x: r.x, y: r.y, w: r.w, h: r.h }));
 }

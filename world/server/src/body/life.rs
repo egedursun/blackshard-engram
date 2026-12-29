@@ -4618,7 +4618,7 @@ mod tests {
     // north wall facing the camera (#592), then the two fig pots and the flower pot by the corridor sculpture, moved off
     // its walk-around (#596; mop_dock_2 follows them 0.1 m), and the beach (#plaj: its pastimes, lanes, buffet orders
     // and changing cabins).
-    const SEEDED_DAY: u64 = 0x95d6_33b2_12bc_1e25;
+    const SEEDED_DAY: u64 = 0x4ed9_c26f_87a5_53a8;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

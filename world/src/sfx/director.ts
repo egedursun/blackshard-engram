@@ -9,6 +9,7 @@ import type { LegTime } from "../anim/kits/types";
 import { hearingDistance, type Point } from "../audio/mix";
 import { REACH, type Category } from "../audio/rules";
 import { animations } from "../anim/animations";
+import { move as moveOf } from "../anim/kits";
 import { EXTRA_IDS } from "../anim/ekb";
 import { house, inside } from "../house";
 import type { DayPart } from "../protocol/DayPart";
@@ -45,11 +46,17 @@ export function variantCues(move: string): Cue[] | null {
   return base && items.has(move) ? MOVE_CUES[base] : null;
 }
 
+// The house meal's legs (its walk from the synthesizer to the table), from the move itself: the shipped timing table
+// keeps timings only (vite.config.ts shippedAnimations).
+function eatMove(): { legs?: LegTime[] } {
+  return moveOf("eat");
+}
+
 export function cuesFor(move: string | null, program?: string | null, walkMms: number | null = null): Cue[] {
   if (!move) return [];
   const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move) ?? kafeCues(move) ?? parkCues(move, walkMms) ?? plajCues(move, walkMms) ?? cookCues(move, walkMms);
   const score = program && MOVE_CUES[move] && !move.includes(".") ? CINEMA_SCORE[program] : undefined;
-  const shift = eatCueShift(move, walkMms, (animations.find((x) => x.id === "eat") as { legs?: LegTime[] } | undefined)?.legs);
+  const shift = eatCueShift(move, walkMms, eatMove().legs);
   if (own && score) return shiftCues([...own, ...score], shift);
   if (own) return shiftCues(own, shift);
   const item = items.get(move);
