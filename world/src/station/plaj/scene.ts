@@ -190,16 +190,18 @@ function lagoon(parts: Parts, v: Venue): void {
   // The sand floor, with the low ripples a calm current leaves, and the west wall under the horizon's plinth.
   slab(parts, tone.sandWet(), x0, base, z0, x1, floor, z1);
   for (let z = z0 + rim + step + 0.35; z < z1 - rim - step - 0.2; z += 0.55) slab(parts, tone.sandDamp(), x0 + 0.3, floor, z, x1 - rim - step - 0.1, floor + 0.006, z + 0.12);
-  slab(parts, tone.rimDeep(), x0, floor, z0, x0 + 0.06, 0, z1);
+  // The west wall, between the rim and step blocks that run to the hole's edge at each end, stays under the water
+  // line: above it the water meets the painted sea with nothing between.
+  slab(parts, tone.rimDeep(), x0, floor, z0 + rim + step, x0 + 0.06, Lg.water - 0.01, z1 - rim - step);
   // The stone rim on the shore sides and the shallow step inside it; the rim stops at the jetty, which crosses it.
   const rimBlock = (a: Box) => slab(parts, tone.rim(), a[0], floor, a[1], a[2], Lg.rim.top, a[3], 0.008);
   const stepBlock = (a: Box) => slab(parts, tone.rimDeep(), a[0], floor, a[1], a[2], Lg.step.top, a[3], 0.006);
-  rimBlock([x0 + 0.06, z0, x1, z0 + rim]);
-  rimBlock([x0 + 0.06, z1 - rim, x1, z1]);
+  rimBlock([x0, z0, x1, z0 + rim]);
+  rimBlock([x0, z1 - rim, x1, z1]);
   rimBlock([x1 - rim, z0 + rim, x1, jz0]);
   rimBlock([x1 - rim, jz1, x1, z1 - rim]);
-  stepBlock([x0 + 0.06, z0 + rim, x1 - rim, z0 + rim + step]);
-  stepBlock([x0 + 0.06, z1 - rim - step, x1 - rim, z1 - rim]);
+  stepBlock([x0, z0 + rim, x1 - rim, z0 + rim + step]);
+  stepBlock([x0, z1 - rim - step, x1 - rim, z1 - rim]);
   stepBlock([x1 - rim - step, z0 + rim + step, x1 - rim, jz0]);
   stepBlock([x1 - rim - step, jz1, x1 - rim, z1 - rim - step]);
 
@@ -283,14 +285,16 @@ function sheet(b: Box, y: number, color: string, scale: number): THREE.BufferGeo
   return g;
 }
 
-type Water = { meshes: THREE.Mesh[]; scrolled: { tex: THREE.Texture; v: [number, number] }[] };
+type Water = { meshes: THREE.Mesh[]; scrolled: { tex: THREE.Texture; v: [number, number] }[]; caustic: THREE.MeshBasicMaterial };
 
 function water(v: Venue): Water {
   const P = C.pool;
   const W = D.water;
   const poolBox = featureOf(v, "plaj havuzu");
   const lagoonBox = featureOf(v, "plaj lagunu");
-  const lag: Box = [lagoonBox[0] + 0.06, lagoonBox[1], lagoonBox[2], lagoonBox[3]];
+  // The water runs west to the horizon's sky, which stands `sky` inside the horizon's footprint.
+  const skyX = featureOf(v, "plaj ufku")[0] + HORIZON.sky;
+  const lag: Box = [skyX, lagoonBox[1], lagoonBox[2], lagoonBox[3]];
   const normal = normalTexture(W.tex);
   const a = normal.clone();
   a.needsUpdate = true;
@@ -336,6 +340,7 @@ function water(v: Venue): Water {
       { tex: b, v: W.scroll2 },
       { tex: cm.map!, v: [W.scroll[0] * 0.6, -W.scroll[1] * 0.8] },
     ],
+    caustic: cm,
   };
 }
 
@@ -421,7 +426,7 @@ void main() {
     sea = mix(sea, seaDusk, glow);
     sea *= 0.82 + 0.18 * (1.0 - down);
     // Near the panel's foot the painted sea turns to the lagoon's shallows, so the lagoon runs on into it.
-    sea = mix(sea, shallows * mix(0.25, 1.0, daylight) * (1.0 - 0.35 * glow), smoothstep(0.35, 1.0, down) * 0.85);
+    sea = mix(sea, shallows * mix(0.1, 1.0, daylight) * (1.0 - 0.35 * glow), smoothstep(0.35, 1.0, down) * mix(0.5, 0.85, daylight));
     float lines = step(0.85, fract(m.y * 6.0 + 0.5 * floor(m.x * 0.6)));
     sea = mix(sea, sea * 1.12, lines * 0.5);
     // The sun's reflection: short horizontal dashes under it, wider near the horizon.
@@ -448,7 +453,9 @@ function sky(v: Venue): Sky {
   const [x0, z0, , z1] = featureOf(v, "plaj ufku");
   const H = HORIZON;
   const w = z1 - z0;
-  const h = H.top - H.plinth;
+  // From the lagoon's water line, which runs on into the painted sea, up to the cornice.
+  const foot = C.lagoon.water;
+  const h = H.top - foot;
   const S = T.sky;
   const col = (c: string) => new THREE.Color(c);
   const m = new THREE.ShaderMaterial({
@@ -472,14 +479,15 @@ function sky(v: Venue): Sky {
       daylight: { value: 1 },
       glow: { value: 0 },
       evening: { value: 1 },
-      horizon: { value: D.horizon.line - H.plinth },
+      horizon: { value: D.horizon.line - foot },
       size: { value: new THREE.Vector2(w, h) },
     },
   });
   m.name = "plaj.sky";
-  // A plane facing east (+x), standing in the frame's posts just behind their front faces.
+  // A plane facing east (+x), just inside the lagoon's west edge: in front of the hull's glazing and its posts, behind
+  // nothing but the frame's end piers and cornice.
   const geo = new THREE.PlaneGeometry(w, h).rotateY(Math.PI / 2);
-  geo.translate(x0 + H.sky, H.plinth + h / 2, (z0 + z1) / 2);
+  geo.translate(x0 + H.sky, foot + h / 2, (z0 + z1) / 2);
   const mesh = new THREE.Mesh(geo, m);
   mesh.name = "plaj.sky";
   mesh.userData.noSeeThrough = true;
@@ -585,6 +593,11 @@ export function buildPlaj(v: Venue, options: { reducedMotion?: boolean } = {}): 
       sound = new PlajSound(audio, bank, soundSpots(v));
     },
     roots: () => [],
-    sky: (i) => s.set(i),
+    // The caustics are light the sun throws through the water: they fade with the daylight to a faint shimmer at
+    // night, when only the pool's own lights and the lanterns are on.
+    sky: (i) => {
+      s.set(i);
+      w.caustic.opacity = D.water.caustic * (0.25 + 0.75 * i.daylight);
+    },
   };
 }

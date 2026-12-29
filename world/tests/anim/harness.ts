@@ -23,6 +23,7 @@ import { PARTITIONS } from "../../src/items/catalog";
 import { nonSolid } from "../../src/scene/occlusion";
 import { builtAll, shrink } from "../models";
 import { useStation } from "../station-setup";
+import { station } from "../../src/station/layout";
 import { intersects, obbFrom, partsOf, type OBB } from "../obb";
 
 export const FPS = 30;
@@ -133,6 +134,13 @@ function near(a: Box, b: Box, d: number): boolean {
 
 const staticCache = new Map<string, Solid[]>();
 
+// The station's water cut into its deck (the beach's pool and lagoon: features of kind "sunk"), open below the floor
+// like the house's sunken spa pool.
+function stationSunk(): Box[] {
+  const g = station as unknown as { features?: { kind: string; box: Box }[] };
+  return (g.features ?? []).filter((f) => f.kind === "sunk").map((f) => f.box);
+}
+
 export function staticSolids(area: Box, skip: Set<string>): Solid[] {
   const key = `${area.map((v) => v.toFixed(2)).join(",")}|${[...skip].sort().join(",")}`;
   const hit = staticCache.get(key);
@@ -145,7 +153,7 @@ export function staticSolids(area: Box, skip: Set<string>): Solid[] {
   }
   for (const w of house.walls) if (near(w.box, area, NEAR)) out.push(boxSolid("wall", w.box, 0, w.height === "full" ? FULL_WALL : house.wall_cut_height));
   for (const o of house.obstacles) if (PARTITIONS[o.name] && near(o.box, area, NEAR)) out.push(boxSolid(`partition.${o.name}`, o.box, 0, FULL_WALL));
-  for (const b of minusBoxes([area[0] - NEAR, area[1] - NEAR, area[2] + NEAR, area[3] + NEAR], sunkenBoxes())) out.push(boxSolid("floor", b, -0.5, -0.004));
+  for (const b of minusBoxes([area[0] - NEAR, area[1] - NEAR, area[2] + NEAR, area[3] + NEAR], [...sunkenBoxes(), ...stationSunk()])) out.push(boxSolid("floor", b, -0.5, -0.004));
   staticCache.set(key, out);
   return out;
 }
