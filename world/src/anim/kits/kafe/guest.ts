@@ -8,6 +8,7 @@ import { lipsOf, offsetBy, vesselGrip } from "../drinks/plan";
 import { add3, atStand, bump, clamp01, seated, spotOf, standing, stepBetween, type Seat } from "../kit";
 import { mealStyle } from "../salon/meals";
 import { sm } from "../salon/common";
+import { cutSeconds } from "../../play";
 import { deskFrame, rise, type ChairPlan } from "../seat";
 import type { Allow, Ctx, Info, MoveDef, Origin, Phase, Spot, Stopped } from "../types";
 import { KAFE_TABLE, SERVE } from "./plan";
@@ -27,7 +28,14 @@ export const WAIT = {
   out: 0.3,
 };
 
-export const SETTLE = { down: 0.18, release: 0.15 };
+// Setting the cup back down when the guest is stopped: shares of the exit, but never quicker than `seconds` in
+// real time, since a cut plays the whole exit in under a second (play.ts cutSeconds) and the cup may be at the lips.
+export const SETTLE = { down: 0.18, release: 0.15, seconds: { down: 0.34, release: 0.3 } };
+
+// The settle's spans as shares of an exit that really lasts `span` seconds.
+export function settleSpans(span: number): { down: number; release: number } {
+  return { down: Math.max(SETTLE.down, SETTLE.seconds.down / span), release: Math.max(SETTLE.release, SETTLE.seconds.release / span) };
+}
 
 export const SIP_K = {
   marks: [0.35, 1.25, 2.35, 3.05],
@@ -107,7 +115,7 @@ type Serving = {
   work: Work;
   laid: (f: Frame, s: Spot, q: number) => Held[];
   left: (s: Spot) => Held[];
-  settle?: (f: Frame, s: Spot, from: Frame | null, k: number) => void;
+  settle?: (f: Frame, s: Spot, from: Frame | null, k: number, span: number) => void;
   allow: Allow[];
 };
 
@@ -145,7 +153,7 @@ function guestFrame(o: Serving) {
     const kept = o.left(s).map((h) => ({ ...h, opacity: h.opacity * show }));
     const keys = new Set(kept.map((h) => h.kind));
     f.held = [...kept, ...from.filter((h) => !keys.has(h.kind)).map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001)];
-    o.settle?.(f, s, info.from, k);
+    o.settle?.(f, s, info.from, k, info.cut ? cutSeconds({ exit: SERVE.exit }) : SERVE.exit);
     return f;
   };
 }
@@ -202,17 +210,18 @@ function drinkOrder(b: Poured): Serving {
     work: (f, t, plan) => work(f, t, plan),
     laid: (_f, s) => [standingVessel(b, cupBase(s), guestHeading(s))],
     left: (s) => [standingVessel(b, cupBase(s), guestHeading(s))],
-    settle: (f, s, from, k) => {
+    settle: (f, s, from, k, span) => {
+      const S = settleSpans(span);
       const lifted = from?.held.find((h) => h.kind === `bev.${b.id}` && h.at);
       const rest = standingVessel(b, cupBase(s), guestHeading(s));
       if (!lifted?.at || !rest.at) return;
-      const q = sm(k, 0, SETTLE.down);
+      const q = sm(k, 0, S.down);
       const at: Vec3 = [lifted.at[0] + (rest.at[0] - lifted.at[0]) * q, lifted.at[1] + (rest.at[1] - lifted.at[1]) * q, lifted.at[2] + (rest.at[2] - lifted.at[2]) * q];
       const r = lifted.rot ?? [0, 0, 0];
       const rot: Vec3 = [r[0] * (1 - q), r[1] * (1 - q), r[2] * (1 - q)];
       f.held = f.held.map((h) => (h.kind === rest.kind ? { ...h, at, rot } : h));
       const under = f.hands.R;
-      const let_go = sm(k, SETTLE.down, SETTLE.down + SETTLE.release);
+      const let_go = sm(k, S.down, S.down + S.release);
       const w = 1 + ((under?.w ?? 0) - 1) * let_go;
       const p: Vec3 = under && let_go > 0 ? [at[0] + (under.p[0] - at[0]) * let_go, at[1] + (under.p[1] - at[1]) * let_go, at[2] + (under.p[2] - at[2]) * let_go] : at;
       f.hands.R = { p, w, elbow: under?.elbow ?? SIP_K.elbow, wrist: under?.wrist ?? [-0.3, 0, 0.3] };
