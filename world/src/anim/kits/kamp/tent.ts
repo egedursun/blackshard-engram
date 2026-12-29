@@ -9,9 +9,9 @@ import { calmBody, nudge, seatBody } from "../../stance";
 import { ARM_LOWER, ARM_UPPER, fk, jointPoint } from "../../ik";
 import { clamp01, spotOf, standing } from "../kit";
 import { lying, reachTo } from "../private/util";
-import { pivot } from "../salon/common";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { GRIDS, PARTS } from "./hammock";
+import { seeThrough } from "../../../station/seethrough";
 
 // Sleeping in a tent (the owner's decision of 29 Dec: when the engram stays the night at the camp it sleeps in a tent,
 // in a sleeping bag, under the house's sleep rules, which are the server's). The tents are always pitched. From the
@@ -31,41 +31,50 @@ export const TENT = {
   kneel: 2.0,
   crawl: 4.6,
   turn: 2.8,
-  lie: 2.2,
-  // Out: the bag opened and sitting up, onto all fours facing out, the crawl out, standing up, and a breath.
-  sitUp: 2.2,
-  four: 1.8,
-  rise: 2.0,
+  lie: 2.4,
+  shuffle: 1.4,
+  // Out (the way in backwards), then a breath standing.
   hold: 0.4,
   loop: 8.0,
   breath: 4.0,
   // The crawl: hips over the knees, the stride, the reach from hips to the hands, the hands' and knees' spread.
-  crawlHips: 0.54,
+  crawlHips: 0.56,
   stride: 0.3,
   shoulders: 0.5,
-  handSide: 0.13,
+  handSide: 0.12,
   kneeSide: 0.08,
   lift: 0.06,
   // The ankles' height off the ground on all fours, and the share of kneeling down spent going down upright.
   ankle: 0.14,
   upright: 0.55,
   // Where the crawl in ends (model x, z), where the hips lie on the bag (model z), and the bag's top.
-  inside: [0.03, 0.3] as [number, number],
-  hipsZ: -0.15,
-  sitX: -0.06,
+  inside: [0.08, 0.3] as [number, number],
+  hipsZ: -0.08,
+  sitX: -0.04,
   // Sitting: how far back from all fours it sits down, the share of the turn spent sitting down, the knees up for the
   // turn round on the bottom and bent a little after, and the hunch under the roof.
-  sitBack: 0.22,
+  sitBack: 0.34,
   sitDown: 0.35,
   kneesUp: 1.2,
-  knees: 0.35,
-  hunch: 0.16,
+  knees: 0.5,
+  hunch: 0.26,
+  stoop: 0.35,
+  hug: 0.32,
+  curl: 0.8,
+  curlPeak: 0.7,
+  // The head's tilt up onto the pillow (neck and head).
+  pillowNeck: 0.42,
+  pillowHead: 0.14,
+  pillowTilt: 0.12,
   // How far over the body the bag's top rises (the body's top plus this), and how it slopes to its rest beside it.
   bagClear: 0.02,
   bagEase: 0.8,
 };
 
 const T = TENT;
+
+// The width of a support's soft edge (m).
+const EDGE = 0.06;
 
 type Geo = {
   s: Spot;
@@ -86,7 +95,10 @@ function geoOf(s: Spot): Geo {
   const hw = s.place.w / 2 - P.inset;
   const len = s.place.d - P.inset * 2 - 0.3;
   const bagX = B.x * hw;
-  const inRect = (mx: number, mz: number, cx: number, cz: number, w: number, d: number) => Math.abs(mx - cx) <= w / 2 && Math.abs(mz - cz) <= d / 2;
+  // A soft-edged box (its height falls off over a few centimetres at its edges), so a hand or a knee moving onto the
+  // pad or the bag rises onto it smoothly rather than in a step.
+  const soft = (d: number, half: number) => smooth(clamp01((half - Math.abs(d)) / EDGE + 0.5));
+  const rect = (mx: number, mz: number, cx: number, cz: number, w: number, d: number, h: number) => h * soft(mx - cx, w / 2) * soft(mz - cz, d / 2);
   return {
     s,
     at: (x, zz) => {
@@ -102,11 +114,12 @@ function geoOf(s: Spot): Geo {
       const dz = z - o[2];
       const mx = dx * (ex[0] - o[0]) + dz * (ex[2] - o[2]);
       const mz = dx * (ez[0] - o[0]) + dz * (ez[2] - o[2]);
-      if (inRect(mx, mz, bagX, -0.1 + 0.16, B.w, B.len - 0.32)) return 0.012 + P.mat + B.h;
-      if (inRect(mx, mz, bagX, -0.1, B.w, B.len)) return 0.012 + P.mat + B.h * 0.5;
-      if (inRect(mx, mz, bagX, -0.1, B.w + 0.08, B.len + 0.1)) return 0.012 + P.mat;
-      if (inRect(mx, mz, 0, -0.1, hw * 2, len)) return 0.012;
-      return 0;
+      return Math.max(
+        rect(mx, mz, bagX, -0.1 + 0.16, B.w, B.len - 0.32, 0.012 + P.mat + B.h),
+        rect(mx, mz, bagX, -0.1, B.w, B.len, 0.012 + P.mat + B.h * 0.5),
+        rect(mx, mz, bagX, -0.1, B.w + 0.08, B.len + 0.1, 0.012 + P.mat),
+        rect(mx, mz, 0, -0.1, hw * 2, len, 0.012),
+      );
     },
   };
 }
@@ -116,6 +129,14 @@ function underAt(g: Geo, p: Vec3, r: number): number {
   let h = 0;
   for (const dx of [-r, 0, r]) for (const dz of [-r, 0, r]) h = Math.max(h, g.under(p[0] + dx, p[2] + dz));
   return h;
+}
+
+// A hand's place in the root's frame, brought in along the line from its shoulder to what the arm can reach.
+function reachable(body: Frame["body"], side: "L" | "R", want: THREE.Vector3): THREE.Vector3 {
+  const shoulder = jointPoint(fk(body), `upperArm.${side}`);
+  const reach = ARM_UPPER + ARM_LOWER - 0.02;
+  const d = want.clone().sub(shoulder);
+  return d.length() > reach ? shoulder.addScaledVector(d.normalize(), reach) : want;
 }
 
 // ---- poses ---------------------------------------------------------------------------------------------------------
@@ -149,7 +170,6 @@ export function onAllFours(g: Geo, p: { x: number; y: number }, heading: number,
   nudge(body, "head", 0.3 * l);
   const f = frame(p.x, p.y, heading, body);
   const cycle = dist / T.stride;
-  const sk = fk(body);
   const hand = (side: "L" | "R", ph: number): Vec3 => {
     const s = limb(ph);
     const k = side === "L" ? 1 : -1;
@@ -161,11 +181,8 @@ export function onAllFours(g: Geo, p: { x: number; y: number }, heading: number,
     const q = smooth(clamp01((l - 0.25) / 0.75));
     const arc = 0.12 * Math.sin(Math.PI * q);
     const want = new THREE.Vector3(up[0] + (down[0] - up[0]) * q, up[1] + (down[1] - up[1]) * q + arc, up[2] + (down[2] - up[2]) * q);
-    const shoulder = jointPoint(sk, `upperArm.${side}`);
-    const reach = ARM_UPPER + ARM_LOWER - 0.02;
-    const d = want.clone().sub(shoulder);
-    if (d.length() > reach) want.copy(shoulder).addScaledVector(d.normalize(), reach);
-    return toWorld(f, [want.x, want.y, want.z]);
+    const r = reachable(body, side, want);
+    return toWorld(f, [r.x, r.y, r.z]);
   };
   reachTo(f, "L", hand("L", cycle), 1, { elbow: [0.15, 0, -1], wrist: [-0.4 * l, 0, 0] });
   reachTo(f, "R", hand("R", cycle + 0.5), 1, { elbow: [-0.15, 0, -1], wrist: [-0.4 * l, 0, 0] });
@@ -190,9 +207,11 @@ export function longSit(g: Geo, t: number, knees: number, at: { x: number; y: nu
   nudge(body, "shin.R", -Math.PI / 2 + 0.25 + knees);
   nudge(body, "thigh.L", -0.12 + -knees * 0.5);
   nudge(body, "thigh.R", -0.12 + -knees * 0.5);
-  nudge(body, "spine", T.hunch);
-  nudge(body, "chest", T.hunch * 0.6 - 0.01 * Math.sin((t / T.breath) * Math.PI * 2));
-  nudge(body, "neck", 0.1);
+  // Hunched more with the knees drawn up (arms round them, the back rounded), so the head stays under the roof.
+  const hunch = T.hunch + T.hug * clamp01(knees / T.kneesUp);
+  nudge(body, "spine", hunch);
+  nudge(body, "chest", hunch * 0.6 - 0.01 * Math.sin((t / T.breath) * Math.PI * 2));
+  nudge(body, "neck", 0.2);
   const f = frame(at.x, at.y, heading, body);
   for (const [side, k] of [
     ["L", 1],
@@ -200,7 +219,8 @@ export function longSit(g: Geo, t: number, knees: number, at: { x: number; y: nu
   ] as const) {
     const local: Vec3 = [k * 0.27, 0, -0.08];
     const h = underAt(g, toWorld(f, local), 0.05);
-    reachTo(f, side, toWorld(f, [local[0], h + 0.03, local[2]]), 1, { elbow: [k * 0.6, -0.2, -1], wrist: [0, 0, 0] });
+    const r = reachable(body, side, new THREE.Vector3(local[0], h + 0.03, local[2]));
+    reachTo(f, side, toWorld(f, [r.x, r.y, r.z]), 1, { elbow: [k * 0.6, -0.2, -1], wrist: [0, 0, 0] });
   }
   return f;
 }
@@ -210,24 +230,27 @@ export function asleep(g: Geo, t: number, x = g.bagX): Frame {
   const p = g.at(x, T.hipsZ);
   const f = lying(p.x, p.y, g.outward, g.surface, t);
   const breath = Math.sin((t / T.breath) * Math.PI * 2);
-  nudge(f.body, "neck", 0.28);
-  nudge(f.body, "head", 0.06);
+  // The head up on the pillow.
+  nudge(f.body, "neck", T.pillowNeck);
+  nudge(f.body, "head", T.pillowHead);
   nudge(f.body, "chest", -0.012 * breath);
-  nudge(f.body, "thigh.L", -0.04, 0, 0.02);
-  nudge(f.body, "thigh.R", -0.04, 0, -0.02);
+  // The back a little up toward the pillow, the legs level along the bag.
+  nudge(f.body, "hips", T.pillowTilt);
+  nudge(f.body, "thigh.L", -0.04 - T.pillowTilt, 0, 0.02);
+  nudge(f.body, "thigh.R", -0.04 - T.pillowTilt, 0, -0.02);
   const y = g.surface + 0.13;
   for (const [side, k] of [
     ["L", 1],
     ["R", -1],
   ] as const)
-    reachTo(f, side, toWorld(f, [k * 0.08, y + 0.12 + 0.004 * breath, -0.3]), 1, { elbow: [k * 0.9, -0.3, 0.2], wrist: [0, 0, 0] });
+    reachTo(f, side, toWorld(f, [k * 0.08, y + 0.12 + 0.004 * breath, -0.3]), 1, { elbow: [k * 0.4, -0.3, 0.5], wrist: [0, 0, 0] });
   f.lids = 1;
   return f;
 }
 
 // ---- the way in -----------------------------------------------------------------------------------------------------
 
-const IN = T.kneel + T.crawl + T.turn + T.lie;
+const IN = T.kneel + T.crawl + T.turn + T.lie + T.shuffle;
 
 type Path = { from: { x: number; y: number }; to: { x: number; y: number }; heading: number; length: number; at(d: number): { x: number; y: number } };
 
@@ -277,27 +300,52 @@ function turning(g: Geo, k: number, t: number): Frame {
   const c = crawlPath(g, true);
   const q = clamp01(k);
   if (q < T.sitDown) {
+    // Down and back onto the bottom with the back still bent over (the head low under the roof), then sitting up.
     const four = onAllFours(g, c.to, c.heading, c.length, t);
-    return blend(four, longSit(g, t, T.kneesUp, backAt(g), c.heading), smooth(q / T.sitDown));
+    const sit = longSit(g, t, T.kneesUp, backAt(g), c.heading);
+    const mid = blend(four, sit, 0.55);
+    nudge(mid.body, "spine", T.stoop);
+    nudge(mid.body, "chest", T.stoop * 0.6);
+    const k = q / T.sitDown;
+    return k < 0.5 ? blend(four, mid, smooth(k / 0.5)) : blend(mid, sit, smooth((k - 0.5) / 0.5));
   }
   const u = smooth((q - T.sitDown) / (1 - T.sitDown));
-  const a = backAt(g);
-  const b = seatAt(g);
-  const at = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
-  // Round by the bag's side: the feet swing over the middle of the tent, not over the bag.
+  const knees = T.kneesUp + (T.knees - T.kneesUp) * smooth(clamp01((u - 0.7) / 0.3));
+  // Round by the bag's side (the feet swing over the middle of the tent, not over the bag), about the head: the head
+  // stays under the ridge while the hips go round it, from where it sat down to the bag's edge.
   const heading = c.heading - Math.PI * u;
-  return longSit(g, t, T.kneesUp + (T.knees - T.kneesUp) * smooth(clamp01((u - 0.7) / 0.3)), at, heading);
+  const head = (at: { x: number; y: number }, h: number, kn: number) => {
+    const o = jointPoint(fk(longSit(g, t, kn, { x: 0, y: 0 }, 0).body), "head");
+    return { x: at.x + o.x * Math.cos(h) + o.z * Math.sin(h), y: at.y - o.x * Math.sin(h) + o.z * Math.cos(h), o };
+  };
+  const h0 = head(backAt(g), c.heading, T.kneesUp);
+  const h1 = head(seatAt(g), g.outward, T.knees);
+  const hx = h0.x + (h1.x - h0.x) * u;
+  const hy = h0.y + (h1.y - h0.y) * u;
+  const o = head({ x: 0, y: 0 }, heading, knees);
+  return longSit(g, t, knees, { x: hx - o.x, y: hy - o.y }, heading);
 }
 
-// From sitting with the knees up to lying back, the legs straightening into the bag; the body slides over onto the bag
-// as it goes down (late, once the head is low enough for the roof beside the ridge).
+// From sitting by the bag with the knees up to lying back on its inner edge, rolling down the back (curled forward on
+// the way, the pelvis going back first, so the head never rises up through the upright into the roof), the knees going
+// down as the back does.
 function lyingDown(g: Geo, k: number, t: number): Frame {
   const q = smooth(clamp01((k - 0.25) / 0.75));
-  const x = T.sitX + (g.bagX - T.sitX) * q * q;
-  const a = longSit(g, t, T.knees * (1 - smooth(clamp01(k / 0.4))), g.at(x, T.hipsZ), g.outward);
-  const b = asleep(g, t, x);
-  const f = blend(a, b, q);
-  if (q > 0.001) f.lids = smooth(clamp01((k - 0.7) / 0.3));
+  const knees = T.knees * (1 - smooth(clamp01((k - 0.25) / 0.5)));
+  // Most curled where the back passes upright (late: about `curlPeak` of the way down).
+  const curl = q < T.curlPeak ? Math.sin(((Math.PI / 2) * q) / T.curlPeak) : Math.cos(((Math.PI / 2) * (q - T.curlPeak)) / (1 - T.curlPeak));
+  const f = blend(longSit(g, t, knees, seatAt(g), g.outward), asleep(g, t, T.sitX), q);
+  nudge(f.body, "spine", T.curl * curl);
+  nudge(f.body, "chest", T.curl * 0.6 * curl);
+  nudge(f.body, "neck", T.curl * 0.5 * curl);
+  f.lids = 0;
+  return f;
+}
+
+// Lying, over onto the bag: low now, clear of the roof; the eyes close as it settles.
+function shuffling(g: Geo, k: number, t: number): Frame {
+  const f = asleep(g, t, T.sitX + (g.bagX - T.sitX) * smooth(clamp01(k)));
+  f.lids = smooth(clamp01((k - 0.5) / 0.5));
   return f;
 }
 
@@ -305,66 +353,29 @@ function inFrame(g: Geo, s: number, t: number): Frame {
   if (s < T.kneel) return kneeling(g, true, s / T.kneel, t);
   if (s < T.kneel + T.crawl) return crawling(g, true, (s - T.kneel) / T.crawl, t);
   if (s < T.kneel + T.crawl + T.turn) return turning(g, (s - T.kneel - T.crawl) / T.turn, t);
-  if (s < IN) return lyingDown(g, (s - T.kneel - T.crawl - T.turn) / T.lie, t);
+  if (s < T.kneel + T.crawl + T.turn + T.lie) return lyingDown(g, (s - T.kneel - T.crawl - T.turn) / T.lie, t);
+  if (s < IN) return shuffling(g, (s - T.kneel - T.crawl - T.turn - T.lie) / T.shuffle, t);
   return asleep(g, t);
 }
 
 // ---- the way out ----------------------------------------------------------------------------------------------------
 
-const OUT = T.sitUp + T.four + T.crawl + T.rise;
-
-// From sitting up by the bag facing the door: the knees up, then forward over the feet onto the hands and knees, at
-// the start of the crawl out.
-function goingOnFours(g: Geo, k: number, t: number): Frame {
-  const c = crawlPath(g, false);
-  const q = clamp01(k);
-  if (q < 0.35) return longSit(g, t, T.knees + (T.kneesUp - T.knees) * smooth(q / 0.35), seatAt(g), g.outward);
-  const sit = longSit(g, t, T.kneesUp, seatAt(g), g.outward);
-  const four = onAllFours(g, c.from, c.heading, 0, t);
-  return blend(sit, four, smooth((q - 0.35) / 0.65));
-}
-
-function outFrame(g: Geo, u: number, t: number): Frame {
-  if (u < T.sitUp) {
-    const k = u / T.sitUp;
-    const q = smooth(clamp01(k / 0.85));
-    // Over off the bag first, while still low; then sitting up in the middle.
-    const x = g.bagX + (T.sitX - g.bagX) * (1 - (1 - q) * (1 - q));
-    const f = blend(asleep(g, t, x), longSit(g, t, T.knees * smooth(clamp01((k - 0.4) / 0.6)), g.at(x, T.hipsZ), g.outward), q);
-    f.lids = 1 - smooth(clamp01(k / 0.3));
-    return f;
-  }
-  if (u < T.sitUp + T.four) return goingOnFours(g, (u - T.sitUp) / T.four, t);
-  if (u < T.sitUp + T.four + T.crawl) return crawling(g, false, (u - T.sitUp - T.four) / T.crawl, t);
-  if (u < OUT) {
-    const k = (u - T.sitUp - T.four - T.crawl) / T.rise;
-    return kneeling(g, false, 1 - k, t);
-  }
-  const c = crawlPath(g, false);
-  return standing(c.to.x, c.to.y, c.heading, t);
-}
-
-// How far in the play was when it stopped: a stop on the way in goes back out the way it came, from there.
-function stoppedIn(stopped: { phase: Phase; t: number } | null): number | null {
-  if (!stopped || stopped.phase !== "enter" || stopped.t >= T.kneel + T.crawl) return null;
-  return stopped.t;
+// Out is the way in backwards: the bag opened and sitting up by it, round on the bottom to face the back, forward onto
+// the hands and knees, backing out through the door on all fours (a small tent's way out), kneeling up and standing
+// at the stand. A stop on the way in goes back out from wherever it got to.
+function stoppedAt(stopped: { phase: Phase; t: number } | null): number {
+  if (stopped?.phase === "enter") return Math.min(IN, stopped.t);
+  return IN;
 }
 
 function sleepFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = geoOf(spotOf(ctx));
   if (phase === "loop") return asleep(g, t);
   if (phase === "enter") return inFrame(g, Math.min(IN, t), t);
-  const back = stoppedIn(info.stopped);
-  if (back !== null) {
-    // Stopped on the way in, still outside or in the doorway: back out the way it came, then standing up, facing in.
-    const s = back - t * ((T.kneel + T.crawl) / OUT) * 1.6;
-    if (s > 0) return inFrame(g, s, t);
-    const c = crawlPath(g, true);
-    return pivot(standing(c.from.x, c.from.y, c.heading, t), c.heading, g.s.look, 1);
-  }
-  // A stop while turning or lying down: up from where it got to (the sit up starts from the bag either way).
-  const u = Math.min(OUT, t);
-  return outFrame(g, u, t);
+  const s = stoppedAt(info.stopped) - t;
+  if (s > 0) return inFrame(g, s, t);
+  const c = crawlPath(g, true);
+  return standing(c.from.x, c.from.y, c.heading, t);
 }
 
 export const TENT_MOVES: MoveDef[] = [
@@ -375,7 +386,7 @@ export const TENT_MOVES: MoveDef[] = [
     held: null,
     enter: IN,
     loop: T.loop,
-    exit: OUT + T.hold,
+    exit: IN + T.hold,
     walkOut: true,
     facing: "free",
     exitBlend: 0.15,
@@ -434,7 +445,7 @@ export function inBag(st: Pick<FxState, "move" | "phase" | "t">): boolean {
   if (st.move !== SLEEP_MOVE || st.phase === "idle") return false;
   if (st.phase === "loop") return true;
   if (st.phase === "enter") return st.t >= T.kneel + T.crawl;
-  return st.t <= T.sitUp + T.four;
+  return st.t <= IN - (T.kneel + T.crawl);
 }
 
 // The tent's fx: while the engram is in it, the bag's resting top hands over to an identical top that rises over the
@@ -456,6 +467,11 @@ export function tentFx(live: Live) {
   });
   const lining = put(cover, G.box(B.w - 0.06, 0.012, 0.3), mat(KAMP_TONES.lining, { rough: 0.6 }), [0, B.h * 0.5 + 0.004, -B.len / 2 + 0.47], { name: "fx.tent.bag.lining" });
   cover.visible = false;
+  // Made after the station's load: the see-through cut is added here (station/seethrough.ts).
+  cover.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    if (m) seeThrough(m);
+  });
   return (st: FxState) => {
     const used = inBag(st) && !!st.actor;
     rest.visible = !used;

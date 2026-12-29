@@ -5,6 +5,7 @@ import { cube, merged, type Parts } from "../kafe/scene";
 import { KAMP_DIMS as D } from "./dims";
 import { doorAt } from "./models";
 import { KAMP_TONES as T } from "./theme";
+import { STATION } from "../rules";
 
 // The tents' door flaps. A flap is a door: it rolls up for whoever comes to its tent's door, the engram or anything
 // that passes through doors (the house's own rule, scene/doorway.ts: the camp scene gets `doorwayActors`), and rolls
@@ -12,9 +13,11 @@ import { KAMP_TONES as T } from "./theme";
 // (the house's matte class, coloured per vertex), hung from its top at the front wall of its tent.
 
 export const FLAP = {
-  // How near the door's middle (on the floor) someone has to be for it to open, and how fast it rolls (1/s).
+  // How near the door's middle (on the floor) someone has to be for it to open (a tent's door is small: nearer than
+  // the station's doors, so it is shut while the engram sits or sleeps inside), and how fast it rolls, at the
+  // station's door rate (1/s).
   trigger: 1.0,
-  rate: 4,
+  rate: STATION.airlock.rate,
   // How much of the flap is rolled away when it is open, and the roll's size.
   rolled: 0.86,
   roll: 0.07,
