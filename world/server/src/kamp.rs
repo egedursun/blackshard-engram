@@ -65,6 +65,11 @@ pub const EVENTS: [(&str, &str); 4] = [(crate::choices::EAT, "eat.kamp"), ("drin
 pub const DIM_MS: i64 = 60_000;
 pub const OUT_MS: i64 = 300_000;
 
+/// Whether a live call's place names the camp (the camp itself or one of its pieces).
+pub fn is_place(place: &str) -> bool {
+    place == ROOM || [CHAIR, FISHING, TENT, HAMMOCK].contains(&place)
+}
+
 pub fn at_kamp(item: &Item) -> bool {
     item.room == ROOM
 }
@@ -164,6 +169,21 @@ fn nearest(item: &str, to: &Item) -> Option<&'static Item> {
         .min_by(|a, b| crate::path::distance(at, crate::layout::point(a.stand)).total_cmp(&crate::path::distance(at, crate::layout::point(b.stand))))
 }
 
+/// How far a fire chair's seat may be from the fire pit's centre: a seated engram's roasting stick reaches the flames.
+pub const FIRE_REACH: f64 = 1.6;
+
+/// Whether a chair is one of the two at the fire.
+pub fn at_fire(c: &Item) -> bool {
+    let Some(fire) = crate::life::copies(FIRE).into_iter().find(|f| at_kamp(f)) else { return false };
+    let mid = |r: [f64; 4]| Point { x: (r[0] + r[2]) / 2.0, y: (r[1] + r[3]) / 2.0 };
+    c.item == CHAIR && crate::path::distance(crate::layout::point(c.pose), mid(fire.rect)) <= FIRE_REACH
+}
+
+/// Whether a pastime can be had at this copy: the fire pastimes only in a chair at the fire.
+pub fn usable(name: &str, c: &Item) -> bool {
+    !(name == MARSHMALLOW || name == GUITAR) || at_fire(c)
+}
+
 /// Whether a camp move is timed by its walking legs (between the cooler, the grill, the stove, the chests, the chair
 /// and the tent door): the server reads its enter and exit at the act's walking speed, as the screen does.
 pub fn paced_move(anim: &str) -> bool {
@@ -195,7 +215,8 @@ pub fn stop_items(kind: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<
     let copy = house().item(&copy.id)?;
     let near = |item: &str| nearest(item, copy);
     let list: Vec<Option<&'static Item>> = match (kind, copy.item.as_str()) {
-        (crate::choices::EAT, CHAIR) => vec![near(COOLER), near(GRILL), Some(copy), near(GRILL)],
+        // The grill dish's tin plate came out of the cooler with the raw food on it and goes back there empty.
+        (crate::choices::EAT, CHAIR) => vec![near(COOLER), near(GRILL), Some(copy), near(COOLER)],
         // The chair the trout is eaten in: the one nearest the deck (the screen resolves a move's stops the same way,
         // by the nearest copy of each kind to the act's own copy).
         (crate::choices::EAT, FISHING) => vec![Some(copy), near(GRILL), near(CHAIR), near(GRILL)],
@@ -288,6 +309,17 @@ mod tests {
     }
 
     #[test]
+    fn the_fire_pastimes_are_had_only_in_the_two_chairs_at_the_fire() {
+        let chairs = crate::life::copies(CHAIR);
+        let near: Vec<&str> = chairs.iter().filter(|c| at_fire(c)).map(|c| c.id.as_str()).collect();
+        assert_eq!(near.len(), 2, "{near:?}");
+        for c in &chairs {
+            assert_eq!(usable(MARSHMALLOW, c), near.contains(&c.id.as_str()));
+            assert!(usable("drink", c));
+        }
+    }
+
+    #[test]
     fn the_fire_burns_until_the_engram_leaves_then_dies_down_and_is_out_five_minutes_later() {
         let mut c = Camp { lit_at: Some(1000), ..Camp::default() };
         assert!(!c.burning(999) && c.burning(1000));
@@ -298,3 +330,5 @@ mod tests {
         assert_eq!(c.shifted(5).lit_at, Some(1005));
     }
 }
+
+

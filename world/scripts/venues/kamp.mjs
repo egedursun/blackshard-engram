@@ -10,19 +10,21 @@ export const KAMP = {
   // The gate's centre on the south kerb (venue-local x), and the trail that runs north from it.
   gate: 14.028,
   trail: 1.66,
-  fire: { box: [13.25, 16.85, 14.75, 18.35], stand: 0.36 },
-  // Camp chairs: [centre x, centre y, facing]; the seat looks the way it faces, the engram stands beside it.
-  chair: { half: 0.34, front: 0.66 },
-  // Three along the north side and one on the west, every seat turned toward the camera side of the fire.
+  fire: { box: [13.25, 16.85, 14.75, 18.35], stand: 0.5 },
+  // Camp chairs: [centre x, centre y, facing, stand]. Two sit close at the fire, turned to it (a seated engram's
+  // roasting stick reaches the flames from them): the north one and the west one, each with its stand at its side,
+  // away from the fire. Two more stand back at the north corners, for eating and drinking, their stands in front.
+  // Every seat looks toward the camera side.
+  chair: { half: 0.34, front: 0.74, side: 0.74 },
   chairs: [
-    [12.25, 15.72, "south"],
-    [14.0, 15.72, "south"],
-    [15.75, 15.72, "south"],
-    [11.95, 17.6, "east"],
+    [14.0, 16.12, "south", "east"],
+    [12.52, 17.6, "east", "south"],
+    [12.05, 15.6, "south", "front"],
+    [15.95, 15.6, "south", "front"],
   ],
   // The two chests south of the pit: matches, kindling, roasting sticks and marshmallows; the guitar.
-  chest: [12.75, 19.0, 13.95, 19.48],
-  guitarChest: [14.35, 19.0, 15.75, 19.42],
+  chest: [12.75, 19.15, 13.95, 19.63],
+  guitarChest: [14.35, 19.15, 15.75, 19.57],
   // The kitchen row, fronts to the north: the cooler (raw food and the cold drinks), the grill, the stove table.
   cooler: [17.4, 20.2, 18.8, 20.78],
   grill: [19.3, 20.14, 20.74, 20.8],
@@ -73,8 +75,9 @@ export const TRAILS = [
   [13.2, 6.65, 14.86, 14.6],
   // East along the tent row's front, and the spur down from the west tents.
   [5.0, 6.65, 13.2, 8.1],
-  // From the kitchen down to the fishing deck.
-  [20.95, 21.35, 22.6, 23.7],
+  // From the gate trail east to the fishing deck, and the deck's own short spur.
+  [14.86, 22.3, 21.0, 23.5],
+  [21.0, 22.3, 22.6, 23.7],
   // The kitchen's walk to the clearing.
   [17.35, 18.6, 18.0, 19.25],
 ];
@@ -120,24 +123,25 @@ export function kamp(v, at) {
   for (const [name, b] of FLOORS) out.features.push({ kind: "floor", name, box: bx(b) });
   for (const t of TRAILS) out.features.push({ kind: "trail", name: "kamp patikasi", box: bx(t) });
 
-  // The fire pit: the engram lights it from the chest's stand (south of the pit), so its own stand is there too.
+  // The fire pit: the engram lights it from the chest's stand (south of the pit); its own stand is on its free east
+  // side, where nothing stands.
   const [fx, fy] = centre(K.fire.box);
-  item("kamp_fire", "kamp ateşi", K.fire.box, "south", K.fire.stand);
+  item("kamp_fire", "kamp ateşi", K.fire.box, "east", K.fire.stand);
   // Chairs: the seat is the pose, looking the way the chair faces; the engram stands in front of the seat, facing it,
   // and turns to sit down.
   const C = K.chair;
-  for (const [cx, cy, face] of K.chairs) {
+  for (const [cx, cy, face, at] of K.chairs) {
     const d = DIR[face];
     const b = [cx - C.half, cy - C.half, cx + C.half, cy + C.half];
-    const stand = [cx + d[0] * C.front, cy + d[1] * C.front];
+    const stand = at === "front" ? [cx + d[0] * C.front, cy + d[1] * C.front] : [cx + DIR[at][0] * C.side, cy + DIR[at][1] * C.side];
     item("kamp_chair", "kamp sandalyesi", b, face, 0, { stand, look: [cx, cy], pose: [cx, cy], poseLook: [cx + d[0] * 2, cy + d[1] * 2] });
   }
   // The chests: fronts to the north, opened from the strip between them and the pit.
-  item("kamp_chest", "kamp sandığı", K.chest, "north", 0.32);
-  item("kamp_guitar_chest", "gitar sandığı", K.guitarChest, "north", 0.32);
+  item("kamp_chest", "kamp sandığı", K.chest, "north", 0.36);
+  item("kamp_guitar_chest", "gitar sandığı", K.guitarChest, "north", 0.36);
   // Log benches and the woodpile close the clearing's south-west and south-east corners.
-  deco("kamp kutuk bank", [10.85, 19.35, 12.35, 19.8], "north");
-  deco("kamp kutuk bank", [16.2, 19.35, 17.25, 19.8], "north");
+  deco("kamp kutuk bank", [10.85, 19.35, 11.95, 19.8], "north");
+  deco("kamp kutuk bank", [16.55, 19.35, 17.3, 19.8], "north");
   deco("kamp odun yigini", [10.85, 14.8, 12.3, 15.45], "south");
   deco("kamp kutuk", [16.4, 14.85, 16.95, 15.4], "south");
   deco("kamp feneri", [10.85, 16.3, 11.2, 16.65], "east");
@@ -150,7 +154,7 @@ export function kamp(v, at) {
   deco("kamp hazirlik masasi", [22.9, 20.2, 24.1, 20.8], "north");
   deco("kamp odun yigini", [18.0, 21.0, 19.4, 21.55], "north");
   deco("kamp su bidonu", [23.0, 19.4, 23.35, 19.85], "west");
-  deco("kamp feneri", [20.85, 21.0, 21.2, 21.35], "north");
+  deco("kamp feneri", [23.5, 21.0, 23.85, 21.35], "north");
 
   // The pond and its fishing deck: the deck is a floor (walked on), the rod rack beside it is where the rod lives.
   deco("kamp golu", K.pond, "north");
@@ -186,7 +190,8 @@ export function kamp(v, at) {
     [12.75, 10.0],
     [14.95, 12.6],
     [9.0, 16.55],
-    [17.0, 22.2],
+    [17.0, 21.9],
+    [19.9, 22.0],
   ])
     deco("kamp feneri", [x - 0.175, y - 0.175, x + 0.175, y + 0.175], "south");
 

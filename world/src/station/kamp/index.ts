@@ -2,7 +2,7 @@ import type { Box } from "../../house";
 import { station, type Venue } from "../layout";
 import { VENUE_SCENES, type VenueLayer } from "../venues";
 import { buildKamp, type KampData, type KampFeature } from "./scene";
-import { CAMP, fireParam } from "./fire";
+import { CAMP, STILL, fireParam } from "./fire";
 
 // The camp's scene in its footprint, built from what scripts/venues/kamp.mjs wrote into the station layout: its
 // floors and trails (features) and the fire pit's place (the kamp_fire item).
@@ -25,6 +25,6 @@ export function kampScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
   };
 }
 
-if (typeof window !== "undefined") CAMP.still = fireParam(window.location.search);
+if (typeof window !== "undefined") STILL.fire = fireParam(window.location.search);
 
 VENUE_SCENES.kamp = (v) => kampScene(v, { reducedMotion: typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches });

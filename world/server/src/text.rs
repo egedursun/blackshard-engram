@@ -861,7 +861,7 @@ pub const PHRASES: [Phrase; 106] = [
     phrase(
         "kamp_marshmallow",
         ("kamp alanında ateşi yakıp marshmallow kızarttım", "lit the campfire at the camp and toasted marshmallows"),
-        ("marshmallow kızartmam", "my marshmallow toasting"),
+        ("ateş başında marshmallow keyfim", "my marshmallows by the fire"),
     ),
     phrase(
         "kamp_guitar",
@@ -871,7 +871,7 @@ pub const PHRASES: [Phrase; 106] = [
     phrase(
         "kamp_hammock",
         ("kamp alanında hamakta uzandım", "lay in the hammock at the camp"),
-        ("hamak keyfim", "my time in the hammock"),
+        ("hamaktaki molam", "my rest in the hammock"),
     ),
 ];
 

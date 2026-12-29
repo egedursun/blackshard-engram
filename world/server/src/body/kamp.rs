@@ -32,6 +32,19 @@ impl Stage {
         }
     }
 
+    /// A variant the camp serves for a kind asked at a camp place by name.
+    pub(crate) fn kamp_pick(&mut self, kind: &str, place: Option<&str>) -> Option<&'static str> {
+        if kind == crate::choices::EAT && place == Some(kamp::FISHING) {
+            return Some(kamp::TROUT);
+        }
+        let offered: Vec<(&'static str, u64)> = match kind {
+            crate::choices::EAT => kamp::GRILL_MEALS.iter().map(|m| (*m, 1)).collect(),
+            "drink" => kamp::cooler_drinks().into_iter().map(|b| (b, crate::rules::beverages::weight(b).max(1))).collect(),
+            _ => return None,
+        };
+        self.life.rng.weighted(&offered)
+    }
+
     /// When a camp move that lights the fire starts: the fire is lit from the strike of the match.
     pub(crate) fn kamp_started(&mut self, act: &Act, start: i64, out: &mut Out) {
         let Some(copy) = act.copy.filter(|c| kamp::at_kamp(c)) else { return };

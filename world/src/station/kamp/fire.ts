@@ -3,12 +3,14 @@
 // GROW seconds; from `dim_at` it falls to embers by the midpoint to `out_at`, and the embers fade out by `out_at`.
 // Times are server milliseconds; the screen reads them against its server clock.
 
-export type CampFire = { lit_at: number | null; dim_at: number | null; out_at: number | null };
+import { CAMP, type CampFire } from "../../live/camp";
+
 export type FireShown = { flame: number; ember: number };
 
 export const FIRE = { grow: 8, catch: 0.15 };
 
-export const CAMP: { view: CampFire | null; now: () => number; still: FireShown | null } = { view: null, now: () => Date.now(), still: null };
+// A still's fire (`?fire=`), set once when the camp loads.
+export const STILL: { fire: FireShown | null } = { fire: null };
 
 const smooth = (k: number) => {
   const x = Math.max(0, Math.min(1, k));
@@ -29,8 +31,10 @@ export function fireOf(v: CampFire | null, now: number): FireShown {
 }
 
 export function fireAt(now: number): FireShown {
-  return CAMP.still ?? fireOf(CAMP.view, now);
+  return STILL.fire ?? fireOf(CAMP.view, now);
 }
+
+export { CAMP };
 
 // `?fire=lit` (or `embers`) on the URL shows the fire that way in a still, without a server.
 export function fireParam(search: string): FireShown | null {
