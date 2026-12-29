@@ -21,6 +21,7 @@ export function parkScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
     listen: (audio, bank) => {
       for (const p of parts) p.listen?.(audio, bank);
     },
+    roots: () => parts.flatMap((p) => p.roots?.() ?? []),
   };
 }
 

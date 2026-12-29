@@ -83,9 +83,9 @@ export function hasCutlery(m: Pick<Meal, "utensil">): boolean {
 // --- the buffet robot's beats, in seconds ---------------------------------------------------------------------------
 // Every walk inside the kiosk has a fixed budget, so the same order always takes the same time.
 export const ROBOT_STEPS = {
-  out: 2.4,
-  take: 1.6,
-  move: 1.6,
+  out: 3.4,
+  take: 1.8,
+  move: 2.8,
   set: 1.0,
   lid: 0.9,
   dish: 1.6,
@@ -94,17 +94,17 @@ export const ROBOT_STEPS = {
   plate: 3.6,
   cutlery: 1.0,
   lay: 0.8,
-  pick: 0.8,
-  carry: 3.6,
+  pick: 1.0,
+  carry: 3.8,
   put: 1.4,
-  home: 2.6,
+  home: 3.4,
   thermosTake: 1.4,
-  thermosMove: 1.4,
+  thermosMove: 2.4,
   unscrew: 1.4,
   fill: { machine: 4.6, kettle: 5.2 } as Record<Filler, number>,
   screw: 1.4,
   // Taking a returned basket or thermos back to the rack: to the counter, take it, to the rack, put it, home.
-  back: { reach: 1.6, take: 1.2, carry: 3.6, put: 1.4, home: 2.6 },
+  back: { reach: 1.6, take: 1.2, carry: 4.2, put: 1.4, home: 3.6 },
 };
 
 export type RobotStep = { id: string; dur: number };

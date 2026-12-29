@@ -107,7 +107,8 @@ export const FILL_ASIDE = 0.24;
 // Where the cup waits on the prep line while the thermos is open: beside the thermos, toward the robot's right.
 export function cupAside(k: Kiosk, filler: "machine" | "kettle"): Vec3 {
   const f = fillSpot(k, filler);
-  const m = filler === "machine" ? k.at(K.coffee.x - 0.16, K.prep + FLUSH, K.coffee.grate.z) : k.at(K.kettle.x - FILL_ASIDE - 0.12, K.prep + FLUSH, K.stockZ);
+  // At the machine the cup waits in front of its left side, clear of the group head.
+  const m = filler === "machine" ? k.at(K.coffee.x - 0.22, K.prep + FLUSH, K.coffee.grate.z + 0.1) : k.at(K.kettle.x - FILL_ASIDE - 0.12, K.prep + FLUSH, K.stockZ + 0.1);
   return [m[0], filler === "machine" ? f[1] - K.coffee.grate.h : f[1], m[2]];
 }
 
@@ -222,6 +223,18 @@ export function thermosHeld(base: Vec3, yaw: number, closed: boolean, opacity = 
 
 export function cupHeld(id: string | null, level: number, base: Vec3, yaw: number, opacity = 1, flip = 0): Held {
   return { kind: cupKind(id, level), hand: null, opacity, at: base, rot: [flip, yaw, 0] };
+}
+
+// The cup placed by its centre (half its height over its bottom when upright), turned over by `flip` about its own
+// x axis: a cup turned in the hand turns about its middle, so its centre is where the hand moves it.
+export function cupAtCentre(id: string | null, level: number, centre: Vec3, yaw: number, flip = 0, opacity = 1): Held {
+  const half = turn([0, PP.cup.h / 2, 0], yaw, flip);
+  return cupHeld(id, level, [centre[0] - half[0], centre[1] - half[1], centre[2] - half[2]], yaw, opacity, flip);
+}
+
+// The cup's centre for a cup standing upright with its bottom at `base`, or upside down with its bottom at `top`.
+export function cupCentre(base: Vec3, flipped = false): Vec3 {
+  return [base[0], base[1] + (flipped ? -1 : 1) * (PP.cup.h / 2), base[2]];
 }
 
 export const THERMOS_AT = {

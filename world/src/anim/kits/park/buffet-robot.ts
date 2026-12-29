@@ -1,18 +1,18 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { TOOL, streamKind } from "../../../fx/props/beverages";
+import { STREAM_LENGTHS, TOOL, streamKind } from "../../../fx/props/beverages";
 import { KNIFE, mealKind } from "../../../fx/props/meals";
 import { PARK_PROPS } from "../../../fx/props/park";
 import type { Meal } from "../../../items/meals";
 import { PARK_DIMS } from "../../../station/park/dims";
 import type { Point } from "../../../layout";
 import { blend, type Frame, type Held } from "../../frame";
-import { bodyRot, inHand } from "../../face";
+import { inHand } from "../../face";
 import { toolGrip } from "../drinks/plan";
 import { emptyKind } from "../kafe/kitchen";
 import { crouch, eyes, turnFrame, walkFrame, walkEnd, walkStart } from "../kafe/robot";
 import { cookingOf } from "../kafe/times";
-import { add3, body, lerp3, standing, stepBetween } from "../kit";
+import { add3, body, lerp3, pathOf, standing, stepBetween } from "../kit";
 import { mealStyle } from "../salon/meals";
 import { sm } from "../salon/common";
 import { ROBOT_STEPS, fillerOf, hasCutlery, robotSteps, type BuffetOrder, type Filler } from "./buffet-plan";
@@ -24,6 +24,8 @@ import {
   burner,
   counterSpot,
   cupAside,
+  cupAtCentre,
+  cupCentre,
   cupHeld,
   dishIn,
   fillSpot,
@@ -61,18 +63,28 @@ export const BOT = {
   side: 0.5,
   sideTime: 0.8,
   // The basket carried in front at waist height (base point, body-local), the thermos at the right hand.
-  basket: [0, 0.8, 0.42] as Vec3,
-  thermos: [-0.14, 0.86, 0.34] as Vec3,
+  basket: [0, 0.95, 0.27] as Vec3,
+  thermos: [-0.14, 0.95, 0.3] as Vec3,
+  // How far from the prep line the robot's walks along it bow out.
+  away: 0.3,
+  // How much higher the carry is at the counter, from how far off.
+  rise: 0.14,
+  near: 0.7,
   // Raised clear of every surface while turning over the counter or the rack's lip.
   over: 0.07,
   lean: 0.45,
+  back: { step: 0.25, time: 0.7 },
+  // Leaning further over the hob, the burners being the deepest reach on the prep line.
+  hob: 0.6,
   arms: { L: { elbow: [0.7, -1, -0.2] as Vec3, wrist: [-0.2, 0, -0.4] as Vec3 }, R: { elbow: [-0.7, -1, -0.2] as Vec3, wrist: [-0.2, 0, 0.4] as Vec3 } },
   // The basket held by its two short ends, this high over its base; the thermos round its body.
-  ends: 0.12,
+  ends: 0.18,
   palm: 0.012,
   pan: { ear: 0.117, earY: 0.022 },
   pot: { ear: 0.094, earY: 0.056 },
-  button: [0.1, 0, 0.005] as Vec3,
+  button: [0.125, 0, 0.005] as Vec3,
+  // The palm stops this far in front of the machine's face as the finger presses its button.
+  press: 0.035,
 };
 
 export type RobotAt = {
@@ -172,7 +184,7 @@ function turnTime(from: number, to: number): number {
 
 // A move in a fixed budget: a short one is a side-step that keeps the heading; a longer one turns to the walk, walks,
 // turns to `end` and waits out the budget. `with` dresses each frame (what the hands hold).
-function moveSteps(a: Point, start: number, b: Point, end: number, budget: number, t: number, dress: (f: Frame) => Held[]): Step[] {
+function moveSteps(a: Point, start: number, b: Point, end: number, budget: number, t: number, dress: (f: Frame) => Held[], via: Point[] = []): Step[] {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   const out = (f: Frame): Out => ({ f, item: dress(f) });
   const wait = (p: Point, h: number, dur: number): Step => ({ dur, frame: (u) => out(eyes(standing(p.x, p.y, h, t + u))) });
@@ -181,8 +193,8 @@ function moveSteps(a: Point, start: number, b: Point, end: number, budget: numbe
     const d = BOT.sideTime;
     return [{ dur: d, frame: (u) => out(eyes(stepBetween(standing(a.x, a.y, start, t + u), standing(b.x, b.y, end, t + u), u / d))) }, wait(b, end, budget - d)];
   }
-  const pts = [a, b];
-  const walk = len / BOT.speed;
+  const pts = [a, ...via, b];
+  const walk = pathOf(pts).length / BOT.speed;
   const dir = walkStart(pts);
   const fin = walkEnd(pts);
   const t0 = turnTime(start, dir);
@@ -195,11 +207,19 @@ function moveSteps(a: Point, start: number, b: Point, end: number, budget: numbe
   ];
 }
 
-export function moveSeconds(a: Point, start: number, b: Point, end: number): number {
+export function moveSeconds(a: Point, start: number, b: Point, end: number, via: Point[] = []): number {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   if (len < 1e-3) return 0;
   if (len < BOT.side) return BOT.sideTime;
-  return turnTime(start, walkStart([a, b])) + len / BOT.speed + turnTime(walkEnd([a, b]), end);
+  const pts = [a, ...via, b];
+  return turnTime(start, walkStart(pts)) + pathOf(pts).length / BOT.speed + turnTime(walkEnd(pts), end);
+}
+
+// Along the prep line the robot walks a shallow arc away from it, so nothing it carries or swings meets the racks.
+export function alongLine(k: Kiosk, a: Point, b: Point): Point[] {
+  const o = k.pt(0, 0);
+  const c = k.pt(0, BOT.away);
+  return [{ x: (a.x + b.x) / 2 + c.x - o.x, y: (a.y + b.y) / 2 + c.y - o.y }];
 }
 
 function play(steps: Step[], s: number): { out: Out; done: boolean } {
@@ -210,6 +230,28 @@ function play(steps: Step[], s: number): { out: Out; done: boolean } {
   }
   const last = steps[steps.length - 1];
   return { out: last.frame(last.dur), done: true };
+}
+
+// From the counter the robot first steps back, so it never turns with its arms over the counter.
+function backOff(k: Kiosk): Point {
+  return k.pt(K.hand.x, K.serveZ - BOT.back.step);
+}
+
+function stepBack(k: Kiosk, t: number, dress: (f: Frame) => Held[]): Step {
+  const a = serveAt(k);
+  const b = backOff(k);
+  const C = k.toCounter;
+  return { dur: BOT.back.time, frame: (u) => { const f = eyes(stepBetween(standing(a.x, a.y, C, t + u), standing(b.x, b.y, C, t + u), u / BOT.back.time)); return { f, item: dress(f) }; } };
+}
+
+// Carried from one point to another: up off it, straight across, down onto the other (each leg eased), `k` 0..1.
+function carry3(a: Vec3, b: Vec3, k: number, up: number): Vec3 {
+  const q = Math.max(0, Math.min(1, k));
+  const a1 = add3(a, [0, up, 0]);
+  const b1 = add3(b, [0, up, 0]);
+  if (q < 0.2) return lerp3(a, a1, sm(q, 0, 0.2));
+  if (q < 0.8) return lerp3(a1, b1, sm(q, 0.2, 0.8));
+  return lerp3(b1, b, sm(q, 0.8, 1));
 }
 
 // One budgeted step made of an inner sequence (a move).
@@ -235,8 +277,15 @@ function basketHands(f: Frame, base: Vec3, yaw: number, w = 1): void {
   hold(f, "R", da > db ? b : a, w);
 }
 
-function carryBase(f: Frame): Vec3 {
-  return body(f, BOT.basket);
+// Near the counter, whatever is carried rises clear of the counter's top before the robot reaches it.
+function rise(f: Pick<Frame, "x" | "y">, k?: Kiosk): number {
+  if (!k) return 0;
+  const s = serveAt(k);
+  return BOT.rise * sm(Math.hypot(f.x - s.x, f.y - s.y), BOT.near, 0.1);
+}
+
+function carryBase(f: Frame, k?: Kiosk): Vec3 {
+  return add3(body(f, BOT.basket), [0, rise(f, k), 0]);
 }
 
 function carryYaw(f: Frame): number {
@@ -247,8 +296,8 @@ function thermosHands(f: Frame, base: Vec3, yaw: number, w = 1): void {
   hold(f, "R", add3(base, turn3([0, THERMOS_AT.hold, PP.flask.w / 2 + BOT.palm], yaw)), w);
 }
 
-function thermosCarry(f: Frame): Vec3 {
-  return body(f, BOT.thermos);
+function thermosCarry(f: Frame, k?: Kiosk): Vec3 {
+  return add3(body(f, BOT.thermos), [0, rise(f, k), 0]);
 }
 
 // Up from a surface, across and down, clear of whatever stands between.
@@ -261,9 +310,21 @@ function arc(a: Vec3, b: Vec3, k: number, lift = BOT.over): Vec3 {
   return lerp3(down, b, sm(k, 0.7, 1));
 }
 
+// Off a shelf: up clear of the board, then straight out and down to the carry point (a long, even move: the rack is
+// higher than the carry, so an up-across-down arc would drop it fast).
+function lift(from: Vec3, to: Vec3, u: number, a: number, b: number): Vec3 {
+  const up = add3(from, [0, 0.03, 0]);
+  const k = (u - a) / (b - a);
+  if (k < 0.2) return lerp3(from, up, sm(k, 0, 0.2));
+  return lerp3(up, to, sm(k, 0.2, 1));
+}
+
 // --- the picnic basket --------------------------------------------------------------------------------------------
 
 export const LID_OPEN = 1.65;
+
+// A lid is held by its edge up to this opening angle (comfortably within reach over the basket).
+export const LID_HOLD = 1.0;
 
 export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number): RobotAt {
   const R = ROBOT_STEPS;
@@ -279,7 +340,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
   const bowls = how === "pot";
   const stackStand = workAt(k, bowls ? K.bowls.x : K.plates.x);
   const stack = stackTop(k, bowls);
-  const cookStand = workAt(k, (K.hob[how] + K.pack) / 2);
+  const cookStand = workAt(k, how === "pan" ? (K.hob.pan + K.pack) / 2 : K.hob.pot - 0.22);
   const trayStand = workAt(k, K.cutlery.x);
   const tray = trayAt(k);
   const serve = serveAt(k);
@@ -298,7 +359,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
     ...(laid > 0 ? toolsInBasket(m, pack, yaw) : []),
   ];
   const carried = (f: Frame): Held[] => {
-    const b = carryBase(f);
+    const b = carryBase(f, k);
     basketHands(f, b, carryYaw(f));
     return packedBasket(m, b, carryYaw(f));
   };
@@ -321,17 +382,17 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
           return { f, item: [] };
         }
         taken = true;
-        const b = arc(rack, carryBase(f), sm(u, R.take * 0.4, R.take), 0.03);
+        const b = lift(rack, carryBase(f, k), u, R.take * 0.4, R.take);
         basketHands(f, b, yaw);
         return { f, item: basketHeld(b, yaw, CLOSED) };
       },
     },
-    within(R.move, moveSteps(rackStand, P, packStand, P, R.move, t, (f) => basketCarry(f))),
+    within(R.move, moveSteps(rackStand, P, packStand, P, R.move, t, (f) => basketCarry(f), alongLine(k, rackStand, packStand))),
     {
       dur: R.set,
       frame: (u) => {
         const f = crouch(at(packStand, P, u), BOT.lean * sm(u, 0, R.set * 0.6));
-        const b = arc(carryBase(at(packStand, P, 0)), pack, sm(u, 0, R.set * 0.8), 0.02);
+        const b = arc(carryBase(at(packStand, P, 0), k), pack, sm(u, 0, R.set * 0.8), 0.02);
         basketHands(f, b, yaw, 1 - sm(u, R.set * 0.8, R.set));
         return { f, item: basketHeld(b, yaw, CLOSED) };
       },
@@ -341,12 +402,13 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
       dur: R.lid,
       frame: (u) => {
         const f = crouch(at(packStand, P, u), BOT.lean);
+        // Lifted by its edge past upright, the lid falls open on its own; the hand lets it go there.
         const lid = LID_OPEN * sm(u, R.lid * 0.25, R.lid * 0.85);
-        hold(f, "R", lidEdge(pack, yaw, lid), sm(u, 0, R.lid * 0.25) * (1 - sm(u, R.lid * 0.85, R.lid)));
+        hold(f, "R", lidEdge(pack, yaw, Math.min(lid, LID_HOLD)), sm(u, 0, R.lid * 0.25) * (1 - sm(lid, LID_HOLD * 0.8, LID_OPEN)));
         return { f, item: inBasket(lid, 0, false, 0) };
       },
     },
-    within(R.move, moveSteps(packStand, P, stackStand, P, R.move, t, () => inBasket(LID_OPEN, 0, false, 0))),
+    within(R.move, moveSteps(packStand, P, stackStand, P, R.move, t, () => inBasket(LID_OPEN, 0, false, 0), alongLine(k, packStand, stackStand))),
     {
       // Under the rack board: a plate or a bowl off the top of its stack, by its rim, out and up to the carry point.
       dur: R.dish,
@@ -362,7 +424,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
         const b = lerp3(stack, dishCarry(f), sm(u, R.dish * 0.4, R.dish));
         hold(f, "L", add3(b, rim.L));
         hold(f, "R", add3(b, rim.R));
-        return { f, item: [...inBasket(LID_OPEN, 0, false, 0), emptyHeld(m, b, yaw)] };
+        return { f, item: [...inBasket(LID_OPEN, 0, false, 0), emptyHeld(m, b, carryYaw(f))] };
       },
     },
     within(
@@ -372,8 +434,8 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
         const rim = dishRim(f);
         hold(f, "L", add3(b, rim.L));
         hold(f, "R", add3(b, rim.R));
-        return [...inBasket(LID_OPEN, 0, false, 0), emptyHeld(m, b, yaw)];
-      }),
+        return [...inBasket(LID_OPEN, 0, false, 0), emptyHeld(m, b, carryYaw(f))];
+      }, alongLine(k, stackStand, packStand)),
     ),
     {
       dur: R.set,
@@ -396,7 +458,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
       // Both hands on the handles: the pan shaken, the pot held steady on the burner.
       dur: R.stir,
       frame: (u) => {
-        const f = crouch(at(cookStand, P, u), BOT.lean);
+        const f = crouch(at(cookStand, P, u), BOT.hob);
         const shake = how === "pan" ? Math.sin(u * 9) * 0.012 * sm(u, 0.3, 0.6) * (1 - sm(u, R.stir - 0.5, R.stir - 0.2)) : 0;
         const base = add3(fire, turn3([0, Math.abs(shake), shake], P));
         const ears = handles(k, how, base, 0);
@@ -414,11 +476,15 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
       dur: R.plate,
       frame: (u) => {
         const D = R.plate;
-        const f = crouch(at(cookStand, P, u), BOT.lean);
+        // With the pot, the robot steps toward the basket as it lifts it over, and back as it returns it.
+        const plateStand = how === "pan" ? cookStand : workAt(k, K.pack + 0.22);
+        const side = sm(u, 0.1, 1.0) * (1 - sm(u, D - 1.1, D - 0.2));
+        const f = crouch(side > 0 && side < 1 ? eyes(stepBetween(at(cookStand, P, u), at(plateStand, P, u), side)) : at(side >= 1 ? plateStand : cookStand, P, u), BOT.hob);
         const toward = Math.sign(K.pack - K.hob[how]);
         const over = add3(add3(dish, k.at(-0.13 * toward, 0, 0)), [-k.at(0, 0, 0)[0], 0.3 - k.at(0, 0, 0)[1], -k.at(0, 0, 0)[2]]);
         const tilt = 0.9 * sm(u, 1.1, 1.6) * (1 - sm(u, D - 1.6, D - 1.2));
-        const p = u < D / 2 ? arc(fire, over, sm(u, 0.1, 1.0), 0.12) : arc(over, fire, sm(u, D - 1.1, D - 0.2), 0.12);
+        // Linear along the arc (the arc eases each of its legs), so the pot never swings faster than it can be carried.
+        const p = u < D / 2 ? arc(fire, over, Math.min(1, u / 1.05), 0) : arc(over, fire, Math.max(0, Math.min(1, (u - (D - 1.1)) / 1.05)), 0);
         const ears = handles(k, how, p, tilt);
         const w = 1 - sm(u, D - 0.2, D);
         hold(f, "L", ears.L, w);
@@ -435,7 +501,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
       frame: (u) => {
         const f = crouch(at(packStand, P, u), BOT.lean);
         const lid = LID_OPEN * (1 - sm(u, R.lid * 0.15, R.lid * 0.85));
-        hold(f, "R", lidEdge(pack, yaw, lid), sm(u, 0, R.lid * 0.15) * (1 - sm(u, R.lid * 0.85, R.lid)));
+        hold(f, "R", lidEdge(pack, yaw, Math.min(lid, LID_HOLD)), sm(lid, LID_OPEN, LID_HOLD * 0.8) * (1 - sm(u, R.lid * 0.85, R.lid)));
         return { f, item: [...basketHeld(pack, yaw, { lid, bundle: true, buckled: 1 }), ...mealHeld(m, dish, yaw), ...toolsInBasket(m, pack, yaw)] };
       },
     },
@@ -447,7 +513,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
           basketHands(f, pack, yaw, sm(u, 0, R.pick * 0.35));
           return { f, item: packedBasket(m, pack, yaw) };
         }
-        const b = arc(pack, carryBase(at(packStand, P, 0)), sm(u, R.pick * 0.35, R.pick), 0.02);
+        const b = lift(pack, carryBase(at(packStand, P, 0), k), u, R.pick * 0.35, R.pick);
         basketHands(f, b, yaw);
         return { f, item: packedBasket(m, b, yaw) };
       },
@@ -459,7 +525,7 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
       frame: (u) => {
         const D = R.put;
         const f = at(serve, C, u);
-        const from = carryBase(at(serve, C, 0));
+        const from = carryBase(at(serve, C, 0), k);
         const b = arc(from, counter, sm(u, 0, D * 0.6), BOT.over);
         const y = carryYaw(f);
         basketHands(f, b, y, 1);
@@ -476,9 +542,9 @@ export function picnicPrep(k: Kiosk, m: Meal, slot: number, s: number, t: number
   ];
   // The basket carried between two places, the right way round.
   function basketCarry(f: Frame): Held[] {
-    const b = carryBase(f);
-    basketHands(f, b, yaw);
-    return basketHeld(b, yaw, CLOSED);
+    const b = carryBase(f, k);
+    basketHands(f, b, carryYaw(f));
+    return basketHeld(b, carryYaw(f), CLOSED);
   }
   const { out, done } = play(steps, s);
   if (s >= R.take * 0.4 + R.out) taken = true;
@@ -513,7 +579,7 @@ function cutlerySteps(k: Kiosk, m: Meal, t: number, cookStand: Point, trayStand:
     {
       dur: R.cutlery,
       frame: (u) => {
-        const f = crouch(at(trayStand, u), BOT.lean * sm(u, 0, 0.3) * (1 - sm(u, 0.6, 1.0)));
+        const f = crouch(at(trayStand, u), BOT.hob * sm(u, 0, 0.3) * (1 - sm(u, 0.6, 1.0)));
         if (u < R.cutlery * 0.4) {
           hold(f, "R", add3(tray, [0, 0.012, 0]), sm(u, 0, R.cutlery * 0.4));
           return { f, item: inBasket(0) };
@@ -556,23 +622,28 @@ export function thermosPrep(k: Kiosk, b: { id: string; colour: string; prep: str
   const filler: Filler = fillerOf(b as never);
   const post = postOf(k);
   const rack = rackThermos(k, slot);
-  const rackStand = workAt(k, K.thermoses[slot]);
+  const rackStand = workAt(k, Math.min(K.thermoses[slot], RACK_REACH));
   const base = fillSpot(k, filler);
-  const fillStand = workAt(k, filler === "machine" ? K.coffee.x : K.kettle.x - FILL_ASIDE + 0.12);
+  // At the machine the flask is opened and closed pulled forward from under the group head, and slid under the
+  // spout to fill; beside the kettle it stands in one place.
+  const out = k.at(0, 0, PULL);
+  const zero = k.at(0, 0, 0);
+  const open = filler === "machine" ? add3(base, [out[0] - zero[0], 0, out[2] - zero[2]]) : base;
+  const fillStand = workAt(k, filler === "machine" ? K.coffee.x - 0.15 : K.kettle.x - FILL_ASIDE);
   const aside = cupAside(k, filler);
   const serve = serveAt(k);
   const counter = counterSpot(k);
-  const capAt = add3(base, [0, THERMOS_AT.top, 0]);
+  const capAt = add3(open, [0, THERMOS_AT.top, 0]);
   const tools = restTools(k);
   let kettle = null as Held | null;
   let taken = false;
   const at = (p: Point, h: number, u: number) => eyes(standing(p.x, p.y, h, t + u));
   const carried = (f: Frame): Held[] => {
-    const c = thermosCarry(f);
+    const c = thermosCarry(f, k);
     thermosHands(f, c, carryYaw(f));
     return [thermosHeld(c, carryYaw(f), true)];
   };
-  const open = (cup: Held): Held[] => [thermosHeld(base, yaw, false), cup];
+  const opened = (where: Vec3, cup: Held): Held[] => [thermosHeld(where, yaw, false), cup];
   const steps: Step[] = [
     within(R.out, moveSteps(post.p, post.heading, rackStand, P, R.out, t, () => [])),
     {
@@ -585,25 +656,18 @@ export function thermosPrep(k: Kiosk, b: { id: string; colour: string; prep: str
           return { f, item: [] };
         }
         taken = true;
-        const c = arc(rack, thermosCarry(f), sm(u, D * 0.4, D), 0.03);
+        const c = lift(rack, thermosCarry(f, k), u, D * 0.4, D);
         thermosHands(f, c, yaw);
         return { f, item: [thermosHeld(c, yaw, true)] };
       },
     },
-    within(
-      R.thermosMove,
-      moveSteps(rackStand, P, fillStand, P, R.thermosMove, t, (f) => {
-        const c = thermosCarry(f);
-        thermosHands(f, c, yaw);
-        return [thermosHeld(c, yaw, true)];
-      }),
-    ),
+    within(R.thermosMove, moveSteps(rackStand, P, fillStand, P, R.thermosMove, t, carried, alongLine(k, rackStand, fillStand))),
     {
       dur: R.set,
       frame: (u) => {
         const f = crouch(at(fillStand, P, u), BOT.lean * sm(u, 0, R.set * 0.6));
-        const c = arc(thermosCarry(at(fillStand, P, 0)), base, sm(u, 0, R.set * 0.8), 0.03);
-        thermosHands(f, c, yaw, 1 - sm(u, R.set * 0.8, R.set) * 0);
+        const c = arc(thermosCarry(at(fillStand, P, 0), k), open, sm(u, 0, R.set * 0.8), 0.03);
+        thermosHands(f, c, yaw);
         return { f, item: [thermosHeld(c, yaw, true)] };
       },
     },
@@ -613,57 +677,80 @@ export function thermosPrep(k: Kiosk, b: { id: string; colour: string; prep: str
       frame: (u) => {
         const D = R.unscrew;
         const f = crouch(at(fillStand, P, u), BOT.lean);
-        hold(f, "L", add3(base, turn3([0, THERMOS_AT.hold, -(PP.flask.w / 2 + BOT.palm)], yaw)), 1);
-        const twist = u < D * 0.4 ? Math.sin((u / (D * 0.4)) * Math.PI * 2) * 0.5 : 0;
-        if (u < D * 0.4) {
-          const cup = cupHeld(null, 0, capAt, yaw + twist, 1, Math.PI);
-          hold(f, "R", add3(capAt, [0, -0.03, 0]), sm(u, 0, D * 0.15));
-          return { f, item: open(cup) };
+        hold(f, "L", add3(open, turn3([-(PP.flask.w / 2 + BOT.palm), THERMOS_AT.hold, 0], yaw)), sm(u, 0, D * 0.25));
+        const grip = add3(open, turn3([0, THERMOS_AT.hold, PP.flask.w / 2 + BOT.palm], yaw));
+        const twist = u < D * 0.45 ? Math.sin(sm(u, D * 0.25, D * 0.45) * Math.PI * 2) * 0.5 : 0;
+        const side = turn3([0, 0, PP.cup.w / 2 + BOT.palm], yaw);
+        const capC = cupCentre(capAt, true);
+        if (u < D * 0.45) {
+          // The right hand moves from the flask's body up to its cap; the closed look gives way to the open flask
+          // and its cup as the twist starts.
+          hold(f, "R", lerp3(grip, add3(capC, side), sm(u, 0, D * 0.25)));
+          const q = sm(u, D * 0.25, D * 0.25 + 0.16);
+          const items = [thermosHeld(open, yaw, true, 1 - q), thermosHeld(open, yaw, false, q), cupAtCentre(null, 0, capC, yaw + twist, Math.PI, q)].filter((h) => h.opacity > 0.001);
+          return { f, item: items };
         }
-        const k2 = sm(u, D * 0.4, D * 0.9);
-        const p = arc(capAt, aside, k2, 0.08);
+        const c = carry3(capC, cupCentre(aside), (u - D * 0.45) / (D * 0.45), 0.05);
         const flip = Math.PI * (1 - sm(u, D * 0.5, D * 0.8));
-        const cup = cupHeld(null, 0, flip > 0.01 ? add3(p, [0, PP.cup.h * Math.sin(flip / 2) ** 2, 0]) : p, yaw, 1, flip);
-        hold(f, "R", add3(p, [0, PP.cup.h * 0.5, PP.cup.w / 2 + BOT.palm]), 1 - sm(u, D * 0.9, D));
+        const cup = cupAtCentre(null, 0, c, yaw, flip);
+        hold(f, "R", add3(c, side), 1 - sm(u, D * 0.9, D));
         f.hands.L!.w = 1 - sm(u, D * 0.85, D);
-        return { f, item: open(cup) };
+        return { f, item: opened(open, cup) };
       },
     },
     {
       dur: R.fill[filler],
       frame: (u) => {
+        const D = R.fill[filler];
         const f = crouch(at(fillStand, P, u), BOT.lean);
         const cup = cupHeld(null, 0, aside, yaw);
-        const mouth = add3(base, [0, THERMOS_AT.mouth, 0]);
-        const D = R.fill[filler];
         if (filler === "machine") {
-          const button = k.at(K.coffee.x + BOT.button[0], K.coffee.button, K.coffee.z + K.coffee.d / 2 + BOT.button[2]);
-          hold(f, "R", button, sm(u, 0.05, 0.45) * (1 - sm(u, 0.9, 1.4)));
+          // Slid in under the spout, the button pressed, the coffee runs; slid back out.
+          const slide = sm(u, 0.3, 0.7) * (1 - sm(u, D - 0.9, D - 0.5));
+          const where = lerp3(open, base, slide);
+          const grip = add3(where, turn3([0, THERMOS_AT.hold, PP.flask.w / 2 + BOT.palm], yaw));
+          const button = k.at(K.coffee.x + BOT.button[0], K.coffee.button, K.coffee.z + K.coffee.d / 2 + BOT.press);
+          // To the button round the group head's side: out to the right, up, in to the button; and back.
+          const outR = add3(grip, local3(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, P, 0, "YXZ")), [-0.16, 0, 0]));
+          const upR: Vec3 = [outR[0], button[1], outR[2]];
+          const pathTo = (q: number): Vec3 => (q < 0.4 ? lerp3(grip, outR, sm(q, 0, 0.4)) : q < 0.7 ? lerp3(outR, upR, sm(q, 0.4, 0.7)) : lerp3(upR, button, sm(q, 0.7, 1)));
+          const toButton = Math.max(0, Math.min(1, (u - 0.7) / 0.8));
+          const fromButton = Math.max(0, Math.min(1, (u - 1.7) / 0.8));
+          const rest = fromButton > 0 ? pathTo(1 - fromButton) : pathTo(toButton);
+          hold(f, "R", rest, sm(u, 0, 0.3));
           const spout = k.at(K.coffee.x, K.coffee.spout, K.coffee.grate.z);
-          const items = open(cup);
-          if (u > 0.6 && u < D - 0.4) items.push({ kind: streamKind(b.colour, spout[1] - mouth[1]), hand: null, opacity: 1, at: spout, rot: [0, 0, 0] });
+          const mouth = add3(where, [0, THERMOS_AT.mouth, 0]);
+          const items = opened(where, cup);
+          const run = sm(u, 1.6, 1.76) * (1 - sm(u, D - 1.2, D - 1.04));
+          if (run > 0.001) items.push({ ...pour(b.colour, spout, spout[1] - mouth[1]), opacity: run });
           f.look = { p: mouth, w: 0.5 };
           return { f, item: items };
         }
-        // The kettle by its handle, over the flask's mouth, tipped to pour, and back on its base.
-        const lift = sm(u, 0.2, 1.0) * (1 - sm(u, D - 1.0, D - 0.2));
-        const tilt = 0.95 * sm(u, 1.1, 1.7) * (1 - sm(u, D - 1.6, D - 1.0));
+        // The kettle by its handle, over the flask's mouth, tipped to pour (its spout kept over the mouth as it
+        // tips), and back on its base.
         const T = TOOL.teapot;
-        const hover = add3(mouth, add3(turn3([-T.mouth[0], 0, 0], P), [0, 0.04, 0]));
-        const kb = lerp3(kettleRest(k), hover, lift);
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, P, tilt, "YXZ"));
+        const mouth = add3(base, [0, THERMOS_AT.mouth, 0]);
+        const target = add3(mouth, [0, 0.04, 0]);
+        const tilt = 0.95 * sm(u, 1.1, 1.7) * (1 - sm(u, D - 1.6, D - 1.0));
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, P, -tilt, "YXZ"));
+        const ml = new THREE.Vector3(T.mouth[0], T.mouth[1], T.mouth[2]);
+        const over = (qq: THREE.Quaternion): Vec3 => {
+          const m2 = ml.clone().applyQuaternion(qq);
+          return [target[0] - m2.x, target[1] - m2.y, target[2] - m2.z];
+        };
+        const lift = sm(u, 0.2, 1.0) * (1 - sm(u, D - 1.0, D - 0.2));
+        const kb = tilt > 1e-4 ? over(q) : lerp3(kettleRest(k), over(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, P, 0, "YXZ"))), lift);
         const g = toolGrip("teapot");
         const gripLocal = new THREE.Vector3(-(T.r + 0.012), T.grip, 0).applyQuaternion(q);
         const handP: Vec3 = [kb[0] + gripLocal.x, kb[1] + gripLocal.y, kb[2] + gripLocal.z];
-        const h = inHand(g, handP, f.heading, [0, P - f.heading, tilt]);
+        const h = inHand(g, handP, f.heading, [0, P - f.heading, -tilt]);
         hold(f, "R", h.grip, sm(u, 0, 0.25) * (1 - sm(u, D - 0.25, D)));
-        kettle = { kind: "bev.teapot", hand: null, opacity: 1, at: kb, rot: [0, P, tilt] };
-        void bodyRot;
-        const items = open(cup);
-        if (tilt > 0.7) {
-          const mq = new THREE.Vector3(T.mouth[0], T.mouth[1], T.mouth[2]).applyQuaternion(q);
-          const spout: Vec3 = [kb[0] + mq.x, kb[1] + mq.y, kb[2] + mq.z];
-          items.push({ kind: streamKind(b.colour, Math.max(0.05, spout[1] - mouth[1])), hand: null, opacity: 1, at: spout, rot: [0, 0, 0] });
+        kettle = { kind: "bev.teapot", hand: null, opacity: 1, at: kb, rot: [0, P, -tilt] };
+        const items = opened(base, cup);
+        const run = sm(tilt, 0.7, 0.85);
+        if (run > 0.001) {
+          const spout = add3(kb, local3(q, T.mouth));
+          items.push({ ...pour(b.colour, spout, Math.max(0.01, spout[1] - mouth[1])), opacity: run });
         }
         f.look = { p: mouth, w: 0.5 };
         return { f, item: items };
@@ -675,30 +762,32 @@ export function thermosPrep(k: Kiosk, b: { id: string; colour: string; prep: str
       frame: (u) => {
         const D = R.screw;
         const f = crouch(at(fillStand, P, u), BOT.lean);
-        hold(f, "L", add3(base, turn3([0, THERMOS_AT.hold, -(PP.flask.w / 2 + BOT.palm)], yaw)), sm(u, D * 0.3, D * 0.5));
+        hold(f, "L", add3(open, turn3([-(PP.flask.w / 2 + BOT.palm), THERMOS_AT.hold, 0], yaw)), sm(u, D * 0.3, D * 0.5));
+        const grip = add3(open, turn3([0, THERMOS_AT.hold, PP.flask.w / 2 + BOT.palm], yaw));
+        const side = turn3([0, 0, PP.cup.w / 2 + BOT.palm], yaw);
         if (u < D * 0.6) {
-          const k2 = sm(u, 0.1, D * 0.6);
-          const p = arc(aside, capAt, k2, 0.08);
-          const flip = Math.PI * sm(u, D * 0.15, D * 0.45);
-          hold(f, "R", add3(p, [0, PP.cup.h * 0.5, PP.cup.w / 2 + BOT.palm]), sm(u, 0, 0.15));
-          return { f, item: [thermosHeld(base, yaw, false), cupHeld(null, 0, flip > 0.01 ? add3(p, [0, PP.cup.h * Math.sin(flip / 2) ** 2, 0]) : p, yaw, 1, flip)] };
+          const c = carry3(cupCentre(aside), cupCentre(capAt, true), (u - 0.4) / (D * 0.6 - 0.4), 0.05);
+          const flip = Math.PI * sm(u, 0.45, D * 0.55);
+          // From the flask's body (at the machine) or from the kettle's handle (it was let go), to the cup.
+          hold(f, "R", lerp3(grip, add3(c, side), sm(u, 0, 0.4)), filler === "machine" ? 1 : sm(u, 0, 0.3));
+          return { f, item: opened(open, cupAtCentre(null, 0, c, yaw, flip)) };
         }
-        const twist = Math.sin(((u - D * 0.6) / (D * 0.3)) * Math.PI * 2) * 0.4 * (1 - sm(u, D * 0.85, D * 0.9));
-        hold(f, "R", add3(capAt, [0, -0.03, 0]), 1 - sm(u, D * 0.9, D));
-        if (u < D * 0.9) return { f, item: [thermosHeld(base, yaw, false), cupHeld(null, 0, capAt, yaw + twist, 1, Math.PI)] };
-        return { f, item: [thermosHeld(base, yaw, true)] };
+        const twist = Math.sin(sm(u, D * 0.6, D * 0.85) * Math.PI * 2) * 0.4;
+        hold(f, "R", lerp3(add3(cupCentre(capAt, true), side), grip, sm(u, D * 0.85, D)));
+        const q = sm(u, D * 0.85, D * 0.85 + 0.16);
+        return { f, item: [thermosHeld(open, yaw, false, 1 - q), cupAtCentre(null, 0, cupCentre(capAt, true), yaw + twist, Math.PI, 1 - q), thermosHeld(open, yaw, true, q)].filter((h) => h.opacity > 0.001) };
       },
     },
     {
       dur: R.pick,
       frame: (u) => {
         const f = crouch(at(fillStand, P, u), BOT.lean * (1 - sm(u, R.pick * 0.4, R.pick)));
+        hold(f, "L", add3(open, turn3([-(PP.flask.w / 2 + BOT.palm), THERMOS_AT.hold, 0], yaw)), 1 - sm(u, 0, R.pick * 0.35));
         if (u < R.pick * 0.35) {
-          thermosHands(f, base, yaw, sm(u, 0, R.pick * 0.35));
-          f.hands.L = undefined;
-          return { f, item: [thermosHeld(base, yaw, true)] };
+          thermosHands(f, open, yaw);
+          return { f, item: [thermosHeld(open, yaw, true)] };
         }
-        const c = arc(base, thermosCarry(at(fillStand, P, 0)), sm(u, R.pick * 0.35, R.pick), 0.02);
+        const c = lift(open, thermosCarry(at(fillStand, P, 0), k), u, R.pick * 0.35, R.pick);
         thermosHands(f, c, yaw);
         return { f, item: [thermosHeld(c, yaw, true)] };
       },
@@ -709,7 +798,7 @@ export function thermosPrep(k: Kiosk, b: { id: string; colour: string; prep: str
       frame: (u) => {
         const D = R.put;
         const f = at(serve, C, u);
-        const c = arc(thermosCarry(at(serve, C, 0)), counter, sm(u, 0, D * 0.6), BOT.over);
+        const c = arc(thermosCarry(at(serve, C, 0), k), counter, sm(u, 0, D * 0.6), BOT.over);
         const y = carryYaw(f);
         thermosHands(f, c, y);
         const back = sm(u, D * 0.62, D * 0.85);
@@ -719,10 +808,27 @@ export function thermosPrep(k: Kiosk, b: { id: string; colour: string; prep: str
       },
     },
   ];
-  const { out, done } = play(steps, s);
+  const { out: o2, done } = play(steps, s);
   if (s >= R.out + R.thermosTake * 0.4) taken = true;
   const moved = kettle ? [kettle] : [];
-  return { frame: out.f, item: out.item, tools: [...tools.filter((h) => !(kettle && h.kind === "bev.teapot")), ...moved], taken, done };
+  return { frame: o2.f, item: o2.item, tools: [...tools.filter((h) => !(kettle && h.kind === "bev.teapot")), ...moved], taken, done };
+}
+
+// The robot stands no further toward the kiosk's east wall than this, reaching sideways to the outer thermoses.
+export const RACK_REACH = 1.62;
+
+// The flask pulled this far forward (model z) from under the coffee machine's group head to open and close it.
+export const PULL = 0.09;
+
+function local3(q: THREE.Quaternion, v: readonly number[]): Vec3 {
+  const p = new THREE.Vector3(v[0], v[1], v[2]).applyQuaternion(q);
+  return [p.x, p.y, p.z];
+}
+
+// A stream from a spout straight down `len` metres: the house's stream prop stretched to land exactly there.
+export function pour(colour: string, from: Vec3, len: number): Held {
+  const base = STREAM_LENGTHS[0];
+  return { kind: streamKind(colour, base), hand: null, opacity: 1, at: from, rot: [0, 0, 0], stretch: Math.max(0.01, len) / base };
 }
 
 // --- after the order: home, idle, and the return to the rack --------------------------------------------------------
@@ -734,9 +840,9 @@ export function idleFrame(k: Kiosk, t: number): Frame {
 
 // From the counter, after setting the order down: back to the post.
 export function homeFrame(k: Kiosk, s: number, t: number): { frame: Frame; done: boolean } {
-  const serve = serveAt(k);
   const post = postOf(k);
-  const r = play(moveSteps(serve, k.toCounter, post.p, post.heading, ROBOT_STEPS.home, t, () => []), s);
+  const back = backOff(k);
+  const r = play([stepBack(k, t, () => []), ...moveSteps(back, k.toCounter, post.p, post.heading, ROBOT_STEPS.home - BOT.back.time, t, () => [])], s);
   return { frame: r.out.f, done: r.done };
 }
 
@@ -757,13 +863,13 @@ export function returnFrame(k: Kiosk, kind: "picnic" | "thermos", slot: number, 
   const counter = counterSpot(k);
   const picnic = kind === "picnic";
   const rack = picnic ? rackBasket(k, slot) : rackThermos(k, slot);
-  const rackStand = workAt(k, picnic ? K.baskets[slot] : K.thermoses[slot]);
+  const rackStand = workAt(k, picnic ? K.baskets[slot] : Math.min(K.thermoses[slot], RACK_REACH));
   const yaw = stockYaw(k);
   const at = (p: Point, h: number, u: number) => eyes(standing(p.x, p.y, h, t + u));
   // What the guest set down, turned as it lies; while carried it turns to the rack's yaw.
   const thing = (base: Vec3, y: number): Held[] => (picnic ? basketHeld(base, y, CLOSED) : [thermosHeld(base, y, true)]);
   const handsOn = (f: Frame, base: Vec3, y: number, w = 1) => (picnic ? basketHands(f, base, y, w) : thermosHands(f, base, y, w));
-  const carry = (f: Frame) => (picnic ? carryBase(f) : thermosCarry(f));
+  const carry = (f: Frame) => (picnic ? carryBase(f, k) : thermosCarry(f, k));
   const steps: Step[] = [
     within(B.reach, moveSteps(post.p, post.heading, serve, C, B.reach, t, () => thing(counter, yaw0))),
     {
@@ -771,7 +877,8 @@ export function returnFrame(k: Kiosk, kind: "picnic" | "thermos", slot: number, 
       frame: (u) => {
         const f = at(serve, C, u);
         // The guest set it down at its own yaw; the robot's hands go to it at that yaw and bring it round to its own.
-        const y = yaw0 + (carryYaw(f) - yaw0) * sm(u, B.take * 0.4, B.take);
+        const gap = Math.atan2(Math.sin(carryYaw(f) - yaw0), Math.cos(carryYaw(f) - yaw0));
+        const y = yaw0 + gap * sm(u, B.take * 0.4, B.take);
         if (u < B.take * 0.4) {
           handsOn(f, counter, yaw0, sm(u, 0, B.take * 0.4));
           return { f, item: thing(counter, yaw0) };
@@ -781,19 +888,25 @@ export function returnFrame(k: Kiosk, kind: "picnic" | "thermos", slot: number, 
         return { f, item: thing(b, y) };
       },
     },
-    within(
-      B.carry,
-      moveSteps(serve, C, rackStand, P, B.carry, t, (f) => {
+    within(B.carry, [
+      stepBack(k, t, (f) => {
         const b = carry(f);
         handsOn(f, b, carryYaw(f));
         return thing(b, carryYaw(f));
       }),
-    ),
+      ...moveSteps(backOff(k), C, rackStand, P, B.carry - BOT.back.time, t, (f) => {
+        const b = carry(f);
+        handsOn(f, b, carryYaw(f));
+        return thing(b, carryYaw(f));
+      }),
+    ]),
     {
       dur: B.put,
       frame: (u) => {
         const f = at(rackStand, P, u);
-        const b = arc(carry(at(rackStand, P, 0)), rack, sm(u, 0, B.put * 0.7), 0.03);
+        const k2 = sm(u, 0, B.put * 0.7);
+        const over = add3(rack, [0, 0.03, 0]);
+        const b = k2 < 0.8 ? lerp3(carry(at(rackStand, P, 0)), over, sm(k2, 0, 0.8)) : lerp3(over, rack, sm(k2, 0.8, 1));
         handsOn(f, b, yaw, 1 - sm(u, B.put * 0.75, B.put));
         if (!picnic) f.hands.L = undefined;
         return { f, item: thing(b, yaw) };

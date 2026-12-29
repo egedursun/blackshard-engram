@@ -1,7 +1,7 @@
 import { addThermosCups } from "../../../fx/props/park";
 import { SERVED } from "../../../items/meals";
 import type { FxState, FxUpdate, Live, MoveDef } from "../types";
-import { BENCH, PICNIC, THERMOS_BEVERAGES, buffetMove } from "./buffet-plan";
+import { BENCH, PICNIC, THERMOS_BEVERAGES } from "./buffet-plan";
 import { picnicMoveDef } from "./buffet-picnic";
 import { thermosMoveDef } from "./buffet-thermos";
 import { notePark } from "./states";
@@ -24,11 +24,10 @@ export const THERMOS_MOVES: MoveDef[] = THERMOS_BEVERAGES.map(thermosMoveDef);
 
 export const MOVES: MoveDef[] = [...PICNIC_MOVES, ...THERMOS_MOVES];
 
-// The picnic place's and the bench's live state, published for the buffet robot's layer (anim/kits/park/states.ts).
+// The picnic place's and the bench's live state, published for the buffet robot's layer (anim/kits/park/states.ts):
+// every state, so the layer also sees a buffet move end.
 function publish(live: Live): FxUpdate {
-  return (st: FxState) => {
-    if (buffetMove(st.move)) notePark(live.id, st);
-  };
+  return (st: FxState) => notePark(live.id, st);
 }
 
 export const FX: Record<string, (live: Live) => FxUpdate> = { [PICNIC]: publish, [BENCH]: publish };

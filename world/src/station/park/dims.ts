@@ -52,7 +52,7 @@ export const PARK_DIMS = {
     prepFront: -1.15,
     prepX: 1.9,
     // The robot's work line facing the prep line, and its stand facing the counter; the walkway between is free.
-    robotZ: -0.85,
+    robotZ: -0.8,
     serveZ: 0.8,
     // The stock racks standing on the prep top (board top y, board z span, the two racks' x spans), the baskets'
     // and the thermoses' places on them (centred at z).
