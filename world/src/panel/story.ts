@@ -44,10 +44,14 @@ export const ROOMS: Record<string, Name> = {
   mutfak: { tr: "Mutfak atölyesi", en: "Cooking studio" },
   koridor: { tr: "Koridor", en: "Corridor" },
   kafe: { tr: "Kafe", en: "Café" },
+  kamp: { tr: "Kamp alanı", en: "Camp" },
 };
 
 // Items that only stand outside, in the station's venues (the station layout loads later than the house).
-const VENUE_ITEMS: Record<string, string> = { cafe_table: "kafe" };
+const VENUE_ITEMS: Record<string, string> = {
+  cafe_table: "kafe",
+  ...Object.fromEntries(["kamp_chair", "kamp_fire", "kamp_chest", "kamp_guitar_chest", "kamp_cooler", "kamp_grill", "kamp_stove", "kamp_fishing", "kamp_tent", "kamp_hammock"].map((i) => [i, "kamp"])),
+};
 
 const ROOM_OF: Record<string, string> = {};
 for (const i of house.items) if (!ROOM_OF[i.item]) ROOM_OF[i.item] = i.room;
@@ -294,6 +298,9 @@ const LIFE_LINES: Record<string, Name> = {
   massage: { tr: "Spa merkezinde masaj yaptırdı", en: "Had a massage in the spa center" },
   "massage.chair": { tr: "Spa merkezinde masaj koltuğunda masaj yaptırdı", en: "Had a massage in the massage chair in the spa center" },
   "massage.robot": { tr: "Spa merkezinde masaj yaptı", en: "Gave a massage in the spa center" },
+  kamp_marshmallow: { tr: "Kamp alanında ateşin başında marshmallow kızarttı", en: "Toasted marshmallows by the campfire at the camp" },
+  kamp_guitar: { tr: "Kamp alanında ateşin başında gitar çaldı", en: "Played the guitar by the campfire at the camp" },
+  kamp_hammock: { tr: "Kamp alanında hamakta uzandı", en: "Lay in the hammock at the camp" },
   arcade: { tr: "Arcade makinesinde oynadı", en: "Played the arcade cabinet" },
   pinball: { tr: "Pinball oynadı", en: "Played pinball" },
   knitting: { tr: "Örgü ördü", en: "Knitted" },
@@ -455,6 +462,9 @@ const LIFE_NOW: Record<string, Name> = {
   massage: { tr: "Spa merkezinde masaj yaptırıyor", en: "Having a massage in the spa center" },
   "massage.chair": { tr: "Spa merkezinde masaj koltuğunda masaj yaptırıyor", en: "Having a massage in the massage chair in the spa center" },
   "massage.robot": { tr: "Spa merkezinde masaj yapıyor", en: "Giving a massage in the spa center" },
+  kamp_marshmallow: { tr: "Kamp alanında ateşin başında marshmallow kızartıyor", en: "Toasting marshmallows by the campfire at the camp" },
+  kamp_guitar: { tr: "Kamp alanında ateşin başında gitar çalıyor", en: "Playing the guitar by the campfire at the camp" },
+  kamp_hammock: { tr: "Kamp alanında hamakta uzanıyor", en: "Lying in the hammock at the camp" },
   arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
   pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
   ...HOBBY_DOING,
