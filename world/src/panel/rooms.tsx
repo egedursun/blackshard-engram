@@ -108,7 +108,8 @@ import { fill, type PlanCopy } from "./info-copy";
 import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
 import type { StationPlan } from "../station/plan";
-import { CORRIDOR, HOUSE_STATS, ROOM_FACTS, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, spaceRects, windowsOf, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
+import type { Box as Rect, HouseSpace } from "../house";
+import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, spaceRects, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
 
@@ -278,7 +279,7 @@ const TOOLS_SHOWN = 4;
 
 type Tone = { tile: IconTone; fill: string; fillOn: string; line: string; lineOn: string; item: string; text: string; swatch: string; ring: string; wash: string };
 
-const TONE: Record<Purpose, Tone> = {
+export const TONE: Record<Purpose, Tone> = {
   life: {
     tile: "cyan",
     fill: "fill-brand-cyan/[0.07]",
@@ -330,15 +331,18 @@ const TONE: Record<Purpose, Tone> = {
 };
 
 function name(table: Record<string, Name>, id: string, lang: Lang): string {
-  return table[id]?.[lang] ?? "";
+  return table[id]?.[lang] ?? id;
 }
 
 function number(lang: Lang, v: number, digits = 1): string {
   return new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: digits }).format(v);
 }
 
-export function stationDims(lang: Lang): string {
-  const [x0, y0, x1, y1] = bounds();
+export function stationDims(lang: Lang, h: HouseData = PLAN_DATA.house): string {
+  return extentDims(lang, bounds(h));
+}
+
+export function extentDims(lang: Lang, [x0, y0, x1, y1]: Rect): string {
   return `${number(lang, Math.round(x1 - x0), 0)} × ${number(lang, Math.round(y1 - y0), 0)}`;
 }
 
@@ -347,8 +351,8 @@ export function sizeOf(r: RoomFacts, lang: Lang): { dims: string; area: string }
   return { dims: `${number(lang, r.rect.w)} × ${number(lang, r.rect.h)}`, area: number(lang, r.rect.w * r.rect.h, 0) };
 }
 
-function roomArea(): number {
-  return ROOM_FACTS.reduce((a, r) => a + (r.rect ? r.rect.w * r.rect.h : 0), 0);
+function roomArea(facts: RoomFacts[]): number {
+  return facts.reduce((a, r) => a + (r.rect ? r.rect.w * r.rect.h : 0), 0);
 }
 
 const pts = (x: number, y: number, w: number, h: number) => `${x},${y} ${x + w},${y} ${x + w},${y + h} ${x},${y + h}`;
@@ -374,7 +378,7 @@ function Label({ x, y, width, icon: Icon, text, on, tone }: { x: number; y: numb
   const icon = 1.9;
   const top = y - (icon + 0.45 + lines.length * size * 1.15) / 2;
   return (
-    <g className="pointer-events-none">
+    <g className="pointer-events-none" data-label={text} data-icon={Icon.displayName}>
       <Icon x={x - icon / 2} y={top} width={icon} height={icon} strokeWidth={1.75} className={cn("transition-colors duration-200", on ? tone.text : "text-foreground/55")} aria-hidden="true" />
       <text x={x} y={top + icon + 0.45 + size * 0.85} textAnchor="middle" fontSize={size} fontWeight={600} paintOrder="stroke" strokeWidth={0.24} strokeLinejoin="bevel" className={cn("stroke-card transition-colors duration-200", on ? "fill-foreground" : "fill-foreground/75")}>
         {lines.map((l, i) => (
@@ -387,7 +391,8 @@ function Label({ x, y, width, icon: Icon, text, on, tone }: { x: number; y: numb
   );
 }
 
-type PlanProps = { lang: Lang; p: PlanCopy; active: string | null; onActive: (key: string | null) => void; onOpen: (key: string) => void };
+// data and station default to the live house and station; tests pass changed data to prove the plan follows it.
+type PlanProps = { lang: Lang; p: PlanCopy; active: string | null; onActive: (key: string | null) => void; onOpen: (key: string) => void; data?: PlanData; station?: StationPlan | null };
 
 function interactive(key: string, label: string, { onActive, onOpen }: Pick<PlanProps, "onActive" | "onOpen">) {
   return {
@@ -413,7 +418,16 @@ function ariaOf(r: RoomFacts, lang: Lang, p: PlanCopy): string {
   return [name(ROOM_NAMES, r.key, lang), s ? fill(p.size, { v: s.dims }) : p.between, p.purposes[r.purpose].title].join(", ");
 }
 
-const VENUE_ICON: Record<string, LucideIcon> = { kafe: Coffee, park: TreePine, kamp: Flame, plaj: Waves, galeri: Images };
+// Open spaces between the rooms take their look from their kind in the layout: a courtyard is a finished garden, drawn
+// solid in the house's success green; a reserved space is not built yet and keeps the grey, dashed "coming soon" look.
+const COURT_TONE: Tone = { ...TONE.soon, fill: "fill-success/[0.07]", fillOn: "fill-success/[0.16]", line: "stroke-success/50", lineOn: "stroke-success", text: "text-success", swatch: "bg-success", ring: "ring-success/50" };
+export const SPACE_LOOK: Record<HouseSpace["kind"], { off: string; on: string; dashed: boolean; tone: Tone }> = {
+  court: { off: "fill-success/[0.07] stroke-success/50", on: "fill-success/[0.16] stroke-success", dashed: false, tone: COURT_TONE },
+  reserved: { off: "fill-foreground/[0.025] stroke-foreground/20", on: "fill-foreground/[0.06] stroke-foreground/40", dashed: true, tone: TONE.soon },
+};
+export const SPACE_ICON: Record<HouseSpace["kind"], LucideIcon> = { court: Leaf, reserved: Layers };
+
+export const VENUE_ICON: Record<string, LucideIcon> = { kafe: Coffee, park: TreePine, kamp: Flame, plaj: Waves, galeri: Images };
 
 // The station loads after the house; the plan grows to show it once it has.
 function useStationPlan(): StationPlan | null {
@@ -432,7 +446,28 @@ function useStationPlan(): StationPlan | null {
   return plan;
 }
 
-function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
+// The station's open places wear the house's leisure tone (they are where pastimes happen); what is not open yet stays
+// grey with a dashed outline, like a house room still to come. Both come straight from the station data.
+export function venueTone(pending: boolean): { purpose: Purpose; tone: Tone } {
+  return pending ? { purpose: "soon", tone: TONE.soon } : { purpose: "leisure", tone: TONE.leisure };
+}
+
+function Place({ id, box, pending, name, icon, p, part }: { id: string; box: Rect; pending: boolean; name: string; icon: LucideIcon; p: PlanCopy; part?: string }) {
+  const [x0, y0, x1, y1] = box;
+  const { purpose, tone } = venueTone(pending);
+  const said = `${name}, ${pending ? p.station.soon : p.station.open}`;
+  return (
+    <g {...(part ? { "data-plan-section": part } : { "data-plan-place": id })} data-tone={purpose} data-pending={pending ? "1" : "0"} aria-label={said} role="img">
+      <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={tone.fill} />
+      <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none", tone.line)} strokeWidth={1.25} strokeDasharray={pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
+      <Label x={(x0 + x1) / 2} y={(y0 + y1) / 2} width={x1 - x0} icon={icon} text={pending ? `${name} · ${p.station.soon}` : name} on={!pending} tone={tone} />
+    </g>
+  );
+}
+
+export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini };
+
+export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
   return (
     <g data-plan-station role="group" aria-label={p.station.label}>
       {plan.deck.map((d, i) => (
@@ -445,16 +480,26 @@ function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
         <title>{p.station.airlock}</title>
       </rect>
       {plan.venues.map((v) => {
-        const [vx0, vy0, vx1, vy1] = v.box;
         const name = p.station.venues[v.id as keyof PlanCopy["station"]["venues"]] ?? v.id;
+        const { purpose, tone } = venueTone(v.pending);
+        const parts = v.sections.map((s) => `${p.station.sections[s.id as keyof PlanCopy["station"]["sections"]] ?? s.id} (${s.pending ? p.station.soon : p.station.open})`);
+        const said = [`${name}, ${v.pending ? p.station.soon : p.station.open}`, ...parts].join("; ");
+        const [vx0, vy0, vx1, vy1] = v.box;
         return (
-          <g key={v.id} data-plan-venue={v.id} aria-label={v.pending ? `${name}, ${p.station.soon}` : name} role="img">
-            <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={TONE.soon.fill} />
-            <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={cn("fill-none", TONE.soon.line)} strokeWidth={1.25} strokeDasharray={v.pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
+          <g key={v.id} data-plan-venue={v.id} data-tone={purpose} data-pending={v.pending ? "1" : "0"} aria-label={said} role="group">
+            {v.sections.length ? (
+              <>
+                <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={cn("fill-none", tone.line)} strokeWidth={1.25} strokeDasharray={v.pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
+                {v.sections.map((s) => (
+                  <Place key={s.id} id={v.id} part={s.id} box={s.box} pending={v.pending || s.pending} name={p.station.sections[s.id as keyof PlanCopy["station"]["sections"]] ?? s.id} icon={SECTION_ICON[s.id] ?? Layers} p={p} />
+                ))}
+              </>
+            ) : (
+              <Place id={v.id} box={v.box} pending={v.pending} name={name} icon={VENUE_ICON[v.id] ?? Layers} p={p} />
+            )}
             {v.gates.map((g, i) => (
               <rect key={i} x={g[0]} y={g[1]} width={g[2] - g[0]} height={g[3] - g[1]} className="fill-brand-cyan/70" />
             ))}
-            <Label x={(vx0 + vx1) / 2} y={(vy0 + vy1) / 2} width={vx1 - vx0} icon={VENUE_ICON[v.id] ?? Layers} text={name} on={false} tone={TONE.soon} />
           </g>
         );
       })}
@@ -463,15 +508,17 @@ function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
   );
 }
 
-export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
-  const station = useStationPlan();
-  const b = bounds();
+export function Plan({ lang, p, active, onActive, onOpen, data = PLAN_DATA, station: given }: PlanProps) {
+  const loaded = useStationPlan();
+  const station = given === undefined ? loaded : given;
+  const h = data.house;
+  const b = bounds(h);
   const pad = 1.4;
   const foot = 3.4;
   const [x0, y0, x1, y1] = b;
   const [vx0, vy0, vx1, vy1] = station ? [Math.min(x0, station.hull[0]), Math.min(y0, station.hull[1]), Math.max(x1, station.hull[2]), Math.max(y1, station.hull[3])] : b;
-  const corridor = ROOM_FACTS.find((r) => r.key === CORRIDOR);
-  const spot = corridorSpot();
+  const corridor = data.facts.find((r) => r.key === CORRIDOR);
+  const spot = corridorSpot(0.5, h);
   const lines: string[] = [];
   for (let x = Math.ceil(x0 / 5) * 5; x <= x1; x += 5) lines.push(`M${x} ${y0}L${x} ${y1}`);
   for (let y = Math.ceil(y0 / 5) * 5; y <= y1; y += 5) lines.push(`M${x0} ${y}L${x1} ${y}`);
@@ -485,29 +532,36 @@ export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
       >
         <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/[0.07]" : "fill-foreground/[0.03]")} />
         <path d={lines.join("")} className="stroke-foreground/[0.05]" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        {spaceRects().map((r) => (
-          <polygon key={r.key} data-space={r.key} points={pts(r.x, r.y, r.w, r.h)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/[0.06] stroke-foreground/40" : "fill-foreground/[0.025] stroke-foreground/20")} strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        ))}
-        {itemBoxes(CORRIDOR).map((box, i) => (
+        {spaceRects(h).map((r) => {
+          const look = SPACE_LOOK[r.kind];
+          const label = p.spaces[r.kind];
+          return (
+            <g key={r.key} data-space={r.key} data-kind={r.kind} data-dashed={look.dashed ? "1" : "0"}>
+              <polygon points={pts(r.x, r.y, r.w, r.h)} className={cn("transition-colors duration-200", corridorOn ? look.on : look.off)} strokeWidth={1} strokeDasharray={look.dashed ? "4 3" : undefined} vectorEffect="non-scaling-stroke" />
+              <Label x={r.x + r.w / 2} y={r.y + r.h / 2} width={r.w} icon={SPACE_ICON[r.kind]} text={label} on={corridorOn} tone={look.tone} />
+            </g>
+          );
+        })}
+        {itemBoxes(CORRIDOR, h).map((box, i) => (
           <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/40" : "fill-foreground/[0.09]")} />
         ))}
         <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none transition-colors duration-200", corridorOn ? "stroke-foreground/70" : "stroke-foreground/30")} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
         <polygon points={pts(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1)} className="fill-none stroke-ring opacity-0 group-focus-visible:opacity-100" strokeWidth={2} vectorEffect="non-scaling-stroke" />
         {corridor && <Label x={spot.x} y={spot.y} width={9} icon={ROOM_ICON[CORRIDOR]} text={name(ROOM_NAMES, CORRIDOR, lang)} on={corridorOn} tone={TONE[corridor.purpose]} />}
       </g>
-      <path d={segPath(windowsOf(b))} className="stroke-brand-cyan/70" strokeWidth={3} vectorEffect="non-scaling-stroke" />
-      {ROOM_FACTS.filter((r) => r.rect).map((r) => {
+      <path d={segPath(windowsOf(b, h))} className="stroke-brand-cyan/70" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+      {data.facts.filter((r) => r.rect).map((r) => {
         const rect = r.rect!;
         const on = active === r.key;
         const tone = TONE[r.purpose];
         return (
-          <g key={r.key} {...interactive(r.key, ariaOf(r, lang, p), { onActive, onOpen })} data-active={on || undefined} className="group cursor-pointer outline-none">
+          <g key={r.key} {...interactive(r.key, ariaOf(r, lang, p), { onActive, onOpen })} data-tone={r.purpose} data-dashed={r.purpose === "soon" ? "1" : "0"} data-active={on || undefined} className="group cursor-pointer outline-none">
             <polygon points={pts(rect.x, rect.y, rect.w, rect.h)} className={cn("transition-colors duration-200", on ? tone.fillOn : tone.fill)} />
-            {itemBoxes(r.key).map((box, i) => (
+            {itemBoxes(r.key, h).map((box, i) => (
               <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", on ? tone.item : "fill-foreground/[0.09]")} />
             ))}
             <path
-              d={segPath(outlineOf(r.key))}
+              d={segPath(outlineOf(r.key, h))}
               className={cn("fill-none transition-colors duration-200", on ? tone.lineOn : tone.line)}
               strokeWidth={on ? 2 : 1.25}
               strokeDasharray={r.purpose === "soon" ? "5 4" : undefined}
@@ -524,23 +578,24 @@ export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
           {p.scale}
         </text>
         <text x={vx1} y={vy1 + 1.95} fontSize={0.95} textAnchor="end" className="fill-muted-foreground">
-          {fill(p.size, { v: stationDims(lang) })}
+          {fill(p.size, { v: extentDims(lang, [vx0, vy0, vx1, vy1]) })}
         </text>
       </g>
     </svg>
   );
 }
 
-function MiniPlan({ r, tone }: { r: RoomFacts; tone: Tone }) {
+function MiniPlan({ r, tone, data }: { r: RoomFacts; tone: Tone; data: PlanData }) {
+  const hd = data.house;
   if (!r.rect) {
-    const [x0, y0, x1, y1] = bounds();
+    const [x0, y0, x1, y1] = bounds(hd);
     return (
       <svg viewBox={`${x0 - 1} ${y0 - 1} ${x1 - x0 + 2} ${y1 - y0 + 2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
         <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn(tone.fill, tone.lineOn)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        {ROOM_FACTS.filter((x) => x.rect).map((x) => (
+        {data.facts.filter((x) => x.rect).map((x) => (
           <polygon key={x.key} points={pts(x.rect!.x, x.rect!.y, x.rect!.w, x.rect!.h)} className="fill-card stroke-foreground/20" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
         ))}
-        {itemBoxes(r.key).map((box, i) => (
+        {itemBoxes(r.key, hd).map((box, i) => (
           <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
         ))}
       </svg>
@@ -550,10 +605,10 @@ function MiniPlan({ r, tone }: { r: RoomFacts; tone: Tone }) {
   return (
     <svg viewBox={`${x - 0.6} ${y - 0.6} ${w + 1.2} ${h + 1.2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
       <polygon points={pts(x, y, w, h)} className={tone.fill} />
-      {itemBoxes(r.key).map((box, i) => (
+      {itemBoxes(r.key, hd).map((box, i) => (
         <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
       ))}
-      <path d={segPath(outlineOf(r.key))} className={cn("fill-none", tone.lineOn)} strokeWidth={1.25} strokeDasharray={r.purpose === "soon" ? "3 2.5" : undefined} vectorEffect="non-scaling-stroke" />
+      <path d={segPath(outlineOf(r.key, hd))} className={cn("fill-none", tone.lineOn)} strokeWidth={1.25} strokeDasharray={r.purpose === "soon" ? "3 2.5" : undefined} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -582,7 +637,7 @@ function Row({ icon: Icon, label, count, children, tone }: { icon: Glyph; label:
   );
 }
 
-function RoomCard({ r, lang, p, role, on, onActive }: { r: RoomFacts; lang: Lang; p: PlanCopy; role: string; on: boolean; onActive: (key: string | null) => void }) {
+function RoomCard({ r, lang, p, role, on, onActive, data }: { r: RoomFacts; lang: Lang; p: PlanCopy; role: string; on: boolean; onActive: (key: string | null) => void; data: PlanData }) {
   const tone = TONE[r.purpose];
   const size = sizeOf(r, lang);
   const empty = r.items.length === 0;
@@ -591,6 +646,7 @@ function RoomCard({ r, lang, p, role, on, onActive }: { r: RoomFacts; lang: Lang
     <article
       data-room={r.key}
       data-purpose={r.purpose}
+      data-icon={(ROOM_ICON[r.key] ?? Layers).displayName}
       data-active={on || undefined}
       tabIndex={-1}
       aria-label={name(ROOM_NAMES, r.key, lang)}
@@ -610,7 +666,7 @@ function RoomCard({ r, lang, p, role, on, onActive }: { r: RoomFacts; lang: Lang
           <p className="mt-1 text-[13px] leading-5 text-pretty text-muted-foreground">{role}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <MiniPlan r={r} tone={tone} />
+          <MiniPlan r={r} tone={tone} data={data} />
           <p data-room-size className="text-[11.5px] leading-none font-medium whitespace-nowrap text-foreground/60 tabular-nums">
             {size ? (
               <>
@@ -765,7 +821,7 @@ function Stat({ label, value, caption }: { label: string; value: number; caption
   );
 }
 
-export function RoomsSection({ lang, p, title, body, kicker, roles }: { lang: Lang; p: PlanCopy; title: string; body: string; kicker: string; roles: Record<string, string> }) {
+export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_DATA, station }: { lang: Lang; p: PlanCopy; title: string; body: string; kicker: string; roles: Record<string, string>; data?: PlanData; station?: StationPlan | null }) {
   const [hover, setHover] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -782,9 +838,9 @@ export function RoomsSection({ lang, p, title, body, kicker, roles }: { lang: La
     timer.current = window.setTimeout(() => setPicked(null), 1800);
   };
   const active = hover ?? picked;
-  const shown = ROOM_FACTS.find((r) => r.key === active) ?? null;
-  const groups = byPurpose();
-  const s = HOUSE_STATS;
+  const shown = data.facts.find((r) => r.key === active) ?? null;
+  const groups = byPurpose(data.facts);
+  const s = data.stats;
   return (
     <section ref={root} data-rooms-section className="space-y-8">
       <div className="space-y-7">
@@ -794,7 +850,7 @@ export function RoomsSection({ lang, p, title, body, kicker, roles }: { lang: La
           <p className="text-[14px] leading-6 text-pretty text-muted-foreground">{body}</p>
         </div>
         <dl data-rooms-stats className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
-          <Stat label={p.stats.rooms.label} value={s.rooms} caption={fill(p.stats.rooms.caption, { n: number(lang, Math.round(roomArea()), 0) })} />
+          <Stat label={p.stats.rooms.label} value={s.rooms} caption={fill(p.stats.rooms.caption, { n: number(lang, Math.round(roomArea(data.facts)), 0) })} />
           <Stat label={p.stats.items.label} value={s.items} caption={fill(p.stats.items.caption, { n: s.kinds })} />
           <Stat label={p.stats.pastimes.label} value={s.pastimes} caption={fill(p.stats.pastimes.caption, { n: s.pastimeRooms })} />
           <Stat label={p.stats.needs.label} value={s.needs} caption={fill(p.stats.needs.caption, { n: s.needRooms })} />
@@ -803,12 +859,12 @@ export function RoomsSection({ lang, p, title, body, kicker, roles }: { lang: La
 
       <div className="grid gap-6 rounded-[22px] bg-card/30 p-5 ring-1 ring-inset ring-border/70 lg:grid-cols-[minmax(0,1fr)_260px] lg:p-6">
         <div className="min-w-0">
-          <Plan lang={lang} p={p} active={active} onActive={setHover} onOpen={open} />
+          <Plan lang={lang} p={p} active={active} onActive={setHover} onOpen={open} data={data} station={station} />
         </div>
         <aside className="flex min-w-0 flex-col gap-5">
           <ul data-plan-legend className="space-y-3.5">
             {groups.map((g) => (
-              <li key={g.purpose} className="flex items-start gap-3">
+              <li key={g.purpose} data-legend={g.purpose} data-count={g.rooms.length} className="flex items-start gap-3">
                 <span className={cn("mt-[5px] size-2.5 shrink-0", TONE[g.purpose].swatch)} aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="flex items-baseline gap-2 text-[13.5px] font-semibold text-foreground">
@@ -837,7 +893,7 @@ export function RoomsSection({ lang, p, title, body, kicker, roles }: { lang: La
             </div>
             <div className="gap-4 md:columns-2">
               {g.rooms.map((r) => (
-                <RoomCard key={r.key} r={r} lang={lang} p={p} role={roles[r.key] ?? ""} on={active === r.key} onActive={setHover} />
+                <RoomCard key={r.key} r={r} lang={lang} p={p} role={roles[r.key] ?? ""} on={active === r.key} onActive={setHover} data={data} />
               ))}
             </div>
           </div>
