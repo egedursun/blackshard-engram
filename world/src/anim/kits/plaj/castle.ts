@@ -5,7 +5,7 @@ import { smooth } from "../../sequence";
 import { body, clamp01, held, lerp3 } from "../kit";
 import { grip, kneelTo, sm } from "../salon/common";
 import { dirOf } from "../spa/common";
-import { kneelReach } from "./pose";
+import { kneelLow, kneelReach, leanTo } from "./pose";
 import { HANDOVER, tripMove, upAt, type Stages, type TripTimes } from "./trip";
 import type { Ctx, MoveDef, Spot } from "../types";
 
@@ -169,7 +169,7 @@ function overPail(s: Spot): Vec3 {
 }
 
 // A frame of the build at loop time t of loop c (the pieces' pail work, or the walls).
-function building(s: Spot, t: number, c: number): Frame {
+function buildingFrame(s: Spot, t: number, c: number): Frame {
   const f = kneelAt(s, 0, t);
   kneelReach(f, 1, 0.55);
   f.held = [];
@@ -303,6 +303,55 @@ function building(s: Spot, t: number, c: number): Frame {
   const tip = lerp3(down, spadeTip(f, hand, 0.4), k);
   f.hands.R = grip(hand, { w: 1, elbow: [-0.8, -0.6, -0.3], wrist: [0.3, 0, 0] });
   f.held.push(spadeIn(hand, tip, false, f.heading));
+  return f;
+}
+
+// Turning a piece out of the pail (the pail picked up from beside the knees, turned over onto its place, tapped,
+// lifted off and set back) is done down on both knees, leaning out over the castle as far as the pail's place needs:
+// on one knee a hand reaches the sand only by the knee. `LOW_IN` seconds to go down onto both knees and back up.
+const LOW_IN = 0.4;
+
+function lowAt(t: number): number {
+  const B = CASTLE;
+  return smooth(clamp01((t - B.turn[0]) / LOW_IN)) * (1 - smooth(clamp01((t - (B.back[1] - LOW_IN)) / LOW_IN)));
+}
+
+function building(s: Spot, t: number, c: number): Frame {
+  const f = buildingFrame(s, t, c);
+  const u = lowAt(t);
+  const piece = PIECES[Math.min(c, PIECES.length)];
+  if (u <= 0 || !piece || !piece.pail) return f;
+  // The body leans so the shoulders bring both hands within reach of the pail they hold.
+  // Each hand's own lean, weighted by how much it holds (so the lean never jumps as a hand lets go).
+  let pitch = 0;
+  let weight = 0;
+  for (const [side, sgn] of [
+    ["L", -1],
+    ["R", 1],
+  ] as const) {
+    const h = f.hands[side];
+    if (!h || h.w <= 0) continue;
+    pitch += leanTo({ x: f.x, y: f.y }, f.heading, h.p, sgn) * h.w;
+    weight += h.w;
+  }
+  pitch = weight > 0 ? pitch / weight : 0;
+  const g = kneelAt(s, 0, t);
+  kneelReach(g, 1, 0.55 * (1 - u));
+  kneelLow(g, u, pitch);
+  f.body = g.body;
+  f.feet = g.feet;
+  // Leaning out, the arms hang down to the pail: the elbows point out and back (a pole straight down would lie along
+  // the arm and let the elbow flip).
+  for (const [side, out] of [
+    ["L", 1],
+    ["R", -1],
+  ] as const) {
+    const h = f.hands[side];
+    if (!h) continue;
+    const e = h.elbow ?? ([out * 0.8, -1, -0.2] as Vec3);
+    const want: Vec3 = [out, 0, -0.4];
+    f.hands[side] = { ...h, elbow: [e[0] + (want[0] - e[0]) * u, e[1] + (want[1] - e[1]) * u, e[2] + (want[2] - e[2]) * u] };
+  }
   return f;
 }
 
