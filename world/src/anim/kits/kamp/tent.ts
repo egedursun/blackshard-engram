@@ -11,7 +11,6 @@ import { clamp01, spotOf, standing } from "../kit";
 import { lying, reachTo } from "../private/util";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { GRIDS, PARTS } from "./hammock";
-import { seeThrough } from "../../../station/seethrough";
 
 // Sleeping in a tent (the owner's decision of 29 Dec: when the engram stays the night at the camp it sleeps in a tent,
 // in a sleeping bag, under the house's sleep rules, which are the server's). The tents are always pitched. From the
@@ -45,7 +44,7 @@ export const TENT = {
   kneeSide: 0.08,
   lift: 0.06,
   // The ankles' height off the ground on all fours, and the share of kneeling down spent going down upright.
-  ankle: 0.14,
+  ankle: 0.15,
   upright: 0.55,
   // Where the crawl in ends (model x, z), where the hips lie on the bag (model z), and the bag's top.
   inside: [0.08, 0.3] as [number, number],
@@ -66,6 +65,8 @@ export const TENT = {
   pillowNeck: 0.42,
   pillowHead: 0.14,
   pillowTilt: 0.12,
+  // How far toward the head of the hips the body's place is while it lies (m).
+  lyingRoot: 0.3,
   // How far over the body the bag's top rises (the body's top plus this), and how it slopes to its rest beside it.
   bagClear: 0.02,
   bagEase: 0.8,
@@ -88,6 +89,9 @@ export const TENT_AT = {
 
 // The width of a support's soft edge (m).
 const EDGE = 0.06;
+
+// The top of the tent's groundsheet (models.ts tent(): 12 mm thick, its middle at 16 mm).
+const FLOOR = 0.022;
 
 type Geo = {
   s: Spot;
@@ -131,7 +135,7 @@ function geoOf(s: Spot): Geo {
         rect(mx, mz, bagX, -0.1 + 0.16, B.w, B.len - 0.32, 0.012 + P.mat + B.h),
         rect(mx, mz, bagX, -0.1, B.w, B.len, 0.012 + P.mat + B.h * 0.5),
         rect(mx, mz, bagX, -0.1, B.w + 0.08, B.len + 0.1, 0.012 + P.mat),
-        rect(mx, mz, 0, -0.1, hw * 2, len, 0.012),
+        rect(mx, mz, 0, -0.1, hw * 2, len, FLOOR),
       );
     },
   };
@@ -240,8 +244,11 @@ export function longSit(g: Geo, t: number, knees: number, at: { x: number; y: nu
 
 // Lying on the back in the bag, the head on the pillow at the back of the tent, the hands on the chest.
 export function asleep(g: Geo, t: number, x = g.bagX): Frame {
-  const p = g.at(x, T.hipsZ);
+  // Lying, the body's place (its root) is the middle of the torso, not the hips: where the screen centres what it
+  // sees through the tent for it (station/seethrough.ts), so the face is inside that window.
+  const p = g.at(x, T.hipsZ - T.lyingRoot);
   const f = lying(p.x, p.y, g.outward, g.surface, t);
+  f.body.hips = [f.body.hips[0], f.body.hips[1], f.body.hips[2] + T.lyingRoot];
   const breath = Math.sin((t / T.breath) * Math.PI * 2);
   // The head up on the pillow.
   nudge(f.body, "neck", T.pillowNeck);
@@ -256,7 +263,7 @@ export function asleep(g: Geo, t: number, x = g.bagX): Frame {
     ["L", 1],
     ["R", -1],
   ] as const)
-    reachTo(f, side, toWorld(f, [k * 0.08, y + 0.12 + 0.004 * breath, -0.3]), 1, { elbow: [k * 0.4, -0.3, 0.5], wrist: [0, 0, 0] });
+    reachTo(f, side, toWorld(f, [k * 0.08, y + 0.12 + 0.004 * breath, -0.3 + T.lyingRoot]), 1, { elbow: [k * 0.4, -0.3, 0.5], wrist: [0, 0, 0] });
   f.lids = 1;
   return f;
 }
@@ -466,25 +473,21 @@ export function inBag(st: Pick<FxState, "move" | "phase" | "t">): boolean {
 export function tentFx(live: Live) {
   const rest = live.part("kamp_tent.bag");
   if (!rest) return () => {};
+  // Drawn with the resting top's and lining's own materials, so it looks the same and carries whatever the screen gave
+  // them (the station's see-through cut).
   const tone = live.part("kamp_tent.bag.top") as THREE.Mesh | null;
-  const colour = tone ? `#${((tone.material as THREE.MeshStandardMaterial).color as THREE.Color).getHexString()}` : KAMP_TONES.bag[0];
+  const liner = live.part("kamp_tent.bag.lining") as THREE.Mesh | null;
+  const topMat = tone ? (tone.material as THREE.Material) : mat(KAMP_TONES.bag[0]);
+  const linerMat = liner ? (liner.material as THREE.Material) : mat(KAMP_TONES.lining);
   const cover = new THREE.Group();
   cover.name = "fx.tent.bag";
   cover.position.copy(rest.position);
   rest.parent!.add(cover);
   const len = B.len - 0.32;
   const seg = len / BAG_SEGMENTS;
-  const boxes = Array.from({ length: BAG_SEGMENTS }, (_, i) => {
-    const m = put(cover, G.bev(B.w, 1, seg + 0.002, 0.008), mat(colour, { rough: 0.6 }), [0, 0.5, 0.16 - len / 2 + (i + 0.5) * seg], { name: "fx.tent.bag.top" });
-    return m;
-  });
-  const lining = put(cover, G.box(B.w - 0.06, 0.012, 0.3), mat(KAMP_TONES.lining, { rough: 0.6 }), [0, B.h * 0.5 + 0.004, -B.len / 2 + 0.47], { name: "fx.tent.bag.lining" });
+  const boxes = Array.from({ length: BAG_SEGMENTS }, (_, i) => put(cover, G.bev(B.w, 1, seg + 0.002, 0.008), topMat, [0, 0.5, 0.16 - len / 2 + (i + 0.5) * seg], { name: "fx.tent.bag.top" }));
+  const lining = put(cover, G.box(B.w - 0.06, 0.012, 0.3), linerMat, [0, B.h * 0.5 + 0.004, -B.len / 2 + 0.47], { name: "fx.tent.bag.lining" });
   cover.visible = false;
-  // Made after the station's load: the see-through cut is added here (station/seethrough.ts).
-  cover.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-    if (m) seeThrough(m);
-  });
   return (st: FxState) => {
     const used = inBag(st) && !!st.actor;
     rest.visible = !used;

@@ -107,6 +107,15 @@ export function seesThrough(material: THREE.Material): boolean {
   return !!material.userData[PATCHED];
 }
 
+// How much of a surface drawn with `material` at world point `p` the screen keeps this frame, the engram at `at` on
+// the station floor (null when it is not, so nothing is cut): the shader's own rule (seeKeep) for a material that
+// carries the cut, 1 for any other (a house piece, a noSeeThrough backdrop with its own material). For the gates, so
+// they see what the screen shows; the cut eased fully in, as it is while the engram stays on the station floor.
+export function keptAt(material: THREE.Material, p: THREE.Vector3, at: { x: number; z: number } | null): number {
+  if (!at || !seesThrough(material)) return 1;
+  return seeKeep(p, new THREE.Vector3(at.x, 0, at.z), 1);
+}
+
 // Every material drawn under `root`. A mesh that must never be cut (a backdrop) sets `userData.noSeeThrough = true` and
 // draws with a material of its own, since the cut belongs to the material.
 export const NO_SEE_THROUGH = "noSeeThrough";

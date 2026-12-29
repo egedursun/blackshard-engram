@@ -135,6 +135,8 @@ describe("the tent", () => {
   const hw = s.place.w / 2 - P.inset;
   const len = s.place.d - P.inset * 2 - 0.3;
   const front = -0.1 + len / 2;
+  // The groundsheet's top (models.ts tent()).
+  const FLOOR = 0.022;
   const back = -0.1 - len / 2;
   // A world point in the tent's own frame (x across, z toward the door), from the spot's own model axes.
   const o = s.model(0, 0, 0);
@@ -157,7 +159,7 @@ describe("the tent", () => {
           // Inside: under the roof's slope (the flysheet's inner face), over the groundsheet, inside the back wall.
           const roof = hw * (1 - p.y / P.ridge) - 0.017;
           if (Math.abs(p.x) > roof) out.push(`roof ${(Math.abs(p.x) - roof).toFixed(3)} at ${t.toFixed(2)}`);
-          if (p.y < 0.012 - 0.002) out.push(`floor ${(0.012 - p.y).toFixed(3)} at ${t.toFixed(2)}`);
+          if (p.y < FLOOR - 0.002) out.push(`floor ${(FLOOR - p.y).toFixed(3)} at ${t.toFixed(2)}`);
           if (p.z < back + 0.0125) out.push(`back wall at ${t.toFixed(2)}`);
         }
         if (out.length > 5) break;
