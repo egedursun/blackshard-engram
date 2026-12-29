@@ -613,10 +613,12 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const hd = hull[3] - hull[1];
   const sunk = sunkenBoxes();
   const cut = { at: [(hull[0] + hull[2]) / 2, (hull[1] + hull[3]) / 2] as [number, number], boxes: sunk };
-  const hullGeo = roundedRect(hw, hd, 0.5, HULL_DEPTH - 0.06, cut);
+  // The hull stops where the deck plate starts (-0.07), so the walls of a sunken pit are not drawn twice on one plane.
+  const hullGeo = roundedRect(hw, hd, 0.5, HULL_DEPTH - 0.07, cut);
   solid.add(hullMat, hullGeo, (hull[0] + hull[2]) / 2, -HULL_DEPTH, (hull[1] + hull[3]) / 2);
   tops.add(deckMat, roundedRect(hw - 0.08, hd - 0.08, 0.46, 0.05, cut), (hull[0] + hull[2]) / 2, -0.07, (hull[1] + hull[3]) / 2);
-  for (const b of minusBoxes(bounds, sunk)) solid.box(slabMat, b, -0.07, -0.004);
+  // The slab starts where the deck plate stops (-0.02), so a sunken pit's walls are not drawn twice on one plane.
+  for (const b of minusBoxes(bounds, sunk)) solid.box(slabMat, b, -0.02, -0.004);
   const markX = (hull[0] + hull[2]) / 2;
   const R = HULL_DECK;
   const faceX = hull[2];
@@ -679,7 +681,9 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   for (const d of doorInfos()) {
     const t = WALL_T / 2 + 0.02;
     const plate: Box = d.horizontal ? [d.a, d.line - t, d.b, d.line + t] : [d.line - t, d.a, d.line + t, d.b];
-    flat.box(thresholdMat, plate, -0.004, 0.004);
+    // The plate stops 2 mm short of the jambs, so its ends never lie on a door leaf's edge.
+    const inset: Box = d.horizontal ? [plate[0] + 0.002, plate[1], plate[2] - 0.002, plate[3]] : [plate[0], plate[1] + 0.002, plate[2], plate[3] - 0.002];
+    flat.box(thresholdMat, inset, -0.004, 0.004);
   }
   for (const line of roomLines()) glow.box(accentLine(line.room), line.box, 0.0, ROOM_LINE.height);
 
@@ -695,14 +699,18 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       const band = (a: number, b: number, w: number): Box => (hz ? [a, sd.line - w, b, sd.line + w] : [sd.line - w, a, sd.line + w, b]);
       for (const [a, b] of sd.spans) {
         if (b - a < 0.05) continue;
+        // Every run of the terrace's shell stops 3 mm short of the walls it meets, so no end of it lies on a wall's end.
+        const ia = a + 0.003;
+        const ib = b - 0.003;
         if (sd.y0 === TERRACE.curb) {
-          solid.box(wallMat, band(a, b, half), 0, TERRACE.curb);
-          tops.box(cutMat, band(a, b, half), TERRACE.curb, TERRACE.curb + 0.0015);
+          solid.box(wallMat, band(ia, ib, half), 0, TERRACE.curb);
+          tops.box(cutMat, band(ia + 0.001, ib - 0.001, half), TERRACE.curb, TERRACE.curb + 0.0015);
           glow.box(cutStripMat, band(a + 0.04, b - 0.04, TERRACE.strip / 2), TERRACE.curb + 0.0015, TERRACE.curb + 0.004);
         }
-        clear.box(terraceGlass, band(a, b, 0.008), sd.y0, TERRACE.head);
-        tops.box(shellFrame, band(a, b, TERRACE.rail / 2), TERRACE.head - TERRACE.rail, TERRACE.head);
-        solid.box(shellFrame, band(a, b, TERRACE.rail / 2), sd.y0, sd.y0 + TERRACE.rail);
+        // The glass stops 2 mm under the head rail's top, inside the rail, and a little shorter than the rails at its ends.
+        clear.box(terraceGlass, band(ia + 0.002, ib - 0.002, 0.008), sd.y0, TERRACE.head - 0.002);
+        tops.box(shellFrame, band(ia, ib, TERRACE.rail / 2), TERRACE.head - TERRACE.rail, TERRACE.head);
+        solid.box(shellFrame, band(ia, ib, TERRACE.rail / 2), sd.y0, sd.y0 + TERRACE.rail);
         const n = Math.max(1, Math.round((b - a) / TERRACE.bay));
         for (let k = 0; k <= n; k++) {
           const at = a + ((b - a) * k) / n;
@@ -716,6 +724,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   }
   const greenhouse = house.rooms[GREENHOUSE_ROOM];
   if (greenhouse) void import("./greenhouse").then((m) => group.add(m.greenhouseShell(greenhouse)));
+  const fullBoxes = pieces.filter((q) => q.height === "full" && !q.glass).map((q) => q.box);
   for (const p of pieces) {
     if (shell && onTerraceGlass(p.box)) continue;
     if (p.kind === "glass-partition") {
@@ -742,7 +751,13 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       tops.box(frameMat, p.box, p.y1, p.y1 + 0.008);
       continue;
     }
-    solid.box(p.height === "full" && !horizontal(p.box) ? sideWallMat : wallMat, p.box, p.y0, p.y1);
+    const side = p.height === "full" && !horizontal(p.box);
+    // A low wall that runs into a full-height wall stops at its face instead of sharing its end faces inside it.
+    const into = p.height === "cut" ? fullBoxes.filter((f) => f[0] < p.box[2] && f[2] > p.box[0] && f[1] < p.box[3] && f[3] > p.box[1]).map((f): Box => [Math.max(f[0], p.box[0]), Math.max(f[1], p.box[1]), Math.min(f[2], p.box[2]), Math.min(f[3], p.box[3])]) : [];
+    // A wall's own top stops 2 mm under its cap, which covers it: two walls meeting at a corner, or a piece of furniture
+    // as tall as a low wall, never share a plane with it.
+    const capped = p.y1 === (p.height === "full" ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
+    for (const b of into.length ? minusBoxes(p.box, into) : [p.box]) solid.box(side ? sideWallMat : wallMat, b, p.y0, capped ? p.y1 - (side ? 0.003 : 0.002) : p.y1);
     const top = p.y1 === (p.height === "full" ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
     if (top) tops.add(cutMat, new THREE.PlaneGeometry(p.box[2] - p.box[0], p.box[3] - p.box[1]).rotateX(-Math.PI / 2), (p.box[0] + p.box[2]) / 2, p.y1 + 0.0015, (p.box[1] + p.box[3]) / 2);
     if (top && p.height === "cut") {
@@ -766,6 +781,12 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     const s1 = Math.min(a1, along ? INNER[2] : INNER[3]);
     if (s1 - s0 < 0.2) continue;
     const strip = (a: number, b: number, y0: number, y1: number, t: number, m: THREE.Material, target: Collector = solid) => {
+      // A side wall's strips start and stop clear of the front wall's strips where the two meet in a corner.
+      if (!along) {
+        if (a <= s0 + 1e-6 && s0 <= 1e-6) a += t + 0.001;
+        if (b >= s1 - 1e-6 && s1 >= INNER[3] - 1e-6) b -= t + 0.001;
+        if (b - a <= 0) return;
+      }
       const bx: Box = along ? [a, face, b, face + t] : [face, a, face + t, b];
       target.box(m, bx, y0, y1);
     };
@@ -781,7 +802,10 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       }
     }
     if (s1 > cur) segs.push([cur, s1]);
-    for (const [a, b] of segs) strip(a, b, 0, 0.08, 0.02, baseMat);
+    // The skirting stops 1 mm short of wherever it ends away from a corner of the house (an opening, the end of the wall
+    // piece), clear of the low wall that may meet the wall there.
+    const lim = along ? INNER[2] : INNER[3];
+    for (const [a, b] of segs) strip(a > 1e-6 ? a + 0.001 : a, b < lim - 1e-6 ? b - 0.001 : b, 0, 0.08, 0.02, baseMat);
     strip(s0 + 0.05, s1 - 0.05, FULL_WALL_HEIGHT - 0.24, FULL_WALL_HEIGHT - 0.215, 0.02, stripMat, glow);
     const panel = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 0.12 || y1 - y0 < 0.08) return;
