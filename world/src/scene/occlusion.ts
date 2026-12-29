@@ -77,7 +77,12 @@ export const GHOSTING = {
   reach: 9,
 };
 
-export type OwnerParts = { box: THREE.Box3; parts: THREE.Box3[] };
+// floor: the parts standing near the floor, which is where an actor can be inside the piece (seated in it, lying on it);
+// a crown or canopy overhead does not hold anyone.
+// A part starting below this height stands on the floor.
+export const HOLD_BELOW = 0.5;
+
+export type OwnerParts = { box: THREE.Box3; parts: THREE.Box3[]; floor?: THREE.Box3 };
 
 export function partBoxes(root: THREE.Object3D): THREE.Box3[] {
   root.updateMatrixWorld(true);
@@ -118,11 +123,12 @@ export function ownerParts(pieces: Piece[], proto: (key: string) => THREE.Object
       local.set(p.key, list);
     }
     if (!list.length) continue;
-    const entry = out.get(p.owner) ?? { box: new THREE.Box3(), parts: [] };
+    const entry = out.get(p.owner) ?? { box: new THREE.Box3(), parts: [], floor: new THREE.Box3() };
     for (const b of list) {
       const w = b.clone().applyMatrix4(p.matrix);
       entry.parts.push(w);
       entry.box.union(w);
+      if (w.min.y < HOLD_BELOW) entry.floor!.union(w);
     }
     out.set(p.owner, entry);
   }
@@ -162,7 +168,7 @@ export function coverage(parts: OwnerParts, points: THREE.Vector3[]): number {
 }
 
 export function holds(parts: OwnerParts, x: number, z: number): boolean {
-  const b = parts.box;
+  const b = parts.floor && !parts.floor.isEmpty() ? parts.floor : parts.box;
   const k = GHOSTING.seatShrink;
   return x > b.min.x + k && x < b.max.x - k && z > b.min.z + k && z < b.max.z - k;
 }
@@ -178,28 +184,32 @@ export class Ghosting {
   private readonly since = new Map<string, number>();
   readonly shown = new Set<string>();
 
-  constructor(private readonly index: Map<string, OwnerParts>) {}
+  constructor(
+    private readonly index: Map<string, OwnerParts>,
+    private readonly rules: typeof GHOSTING = GHOSTING,
+    private readonly measure: (id: string, parts: OwnerParts, points: THREE.Vector3[]) => number = (_id, parts, points) => coverage(parts, points),
+  ) {}
 
   update(points: THREE.Vector3[], at: { x: number; z: number }, time: number, keep: Set<string>): Set<string> {
     const scores = new Map<string, number>();
     for (const [id, parts] of this.index) {
       if (keep.has(id)) continue;
       const c = parts.box.getCenter(new THREE.Vector3());
-      if (Math.abs(c.x - at.x) > GHOSTING.reach || Math.abs(c.z - at.z) > GHOSTING.reach) continue;
+      if (Math.abs(c.x - at.x) > this.rules.reach || Math.abs(c.z - at.z) > this.rules.reach) continue;
       if (holds(parts, at.x, at.z)) continue;
-      const k = coverage(parts, points);
+      const k = this.measure(id, parts, points);
       if (k > 0) scores.set(id, k);
     }
     for (const id of [...this.shown]) {
       const k = keep.has(id) ? 0 : scores.get(id) ?? 0;
-      if (k > GHOSTING.exit) this.since.set(id, time);
-      else if (keep.has(id) || time - (this.since.get(id) ?? -Infinity) > GHOSTING.hold || time < (this.since.get(id) ?? 0)) {
+      if (k > this.rules.exit) this.since.set(id, time);
+      else if (keep.has(id) || time - (this.since.get(id) ?? -Infinity) > this.rules.hold || time < (this.since.get(id) ?? 0)) {
         this.shown.delete(id);
         this.since.delete(id);
       }
     }
     for (const [id, k] of scores)
-      if (!this.shown.has(id) && k >= GHOSTING.enter) {
+      if (!this.shown.has(id) && k >= this.rules.enter) {
         this.shown.add(id);
         this.since.set(id, time);
       }

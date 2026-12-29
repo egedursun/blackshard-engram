@@ -1273,7 +1273,8 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 35] = [
+    const TR_OPENERS: [&str; 36] = [
+        "Bulunduğum bölüm:",
         "Paspas robotları:",
         "Göstergeler:",
         "İstasyon:",
@@ -1310,7 +1311,8 @@ pub(crate) mod tests {
         "Mekân:",
         "Eve uzaklık:",
     ];
-    const EN_OPENERS: [&str; 34] = [
+    const EN_OPENERS: [&str; 35] = [
+        "The part I am in:",
         "The mop robots:",
         "The gauges:",
         "The station:",

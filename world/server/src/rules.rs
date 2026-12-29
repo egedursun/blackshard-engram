@@ -484,7 +484,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 106] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 111] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -589,6 +589,12 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 106] = [
     ("park_meditation", [2, 6, 3, 5]),
     ("park_music", [2, 3, 5, 6]),
     ("park_pond", [2, 4, 5, 6]),
+    // The gallery: an afternoon and evening outing, a little in the morning, rarely at night.
+    ("galeri_painting", [1, 3, 5, 5]),
+    ("galeri_drawing", [1, 3, 5, 5]),
+    ("galeri_sculpture", [0, 3, 5, 4]),
+    ("galeri_bench", [1, 2, 4, 5]),
+    ("galeri_pool", [1, 2, 4, 6]),
     // The camp: the fire in the evening and at night, the hammock in the afternoon.
     ("kamp_marshmallow", [3, 0, 2, 8]),
     ("kamp_guitar", [3, 0, 3, 7]),
@@ -676,7 +682,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 106] = [
+pub const LEISURE_MS: [(&str, u64); 111] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -780,6 +786,11 @@ pub const LEISURE_MS: [(&str, u64); 106] = [
     ("park_meditation", 2 * 60 * 1000),
     ("park_music", 2 * 60 * 1000),
     ("park_pond", 90 * 1000),
+    ("galeri_painting", 60 * 1000),
+    ("galeri_drawing", 60 * 1000),
+    ("galeri_sculpture", 90 * 1000),
+    ("galeri_bench", 2 * 60 * 1000),
+    ("galeri_pool", 2 * 60 * 1000),
     ("kamp_marshmallow", 3 * 60 * 1000),
     ("kamp_guitar", 4 * 60 * 1000),
     ("kamp_hammock", 5 * 60 * 1000),

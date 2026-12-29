@@ -33,7 +33,7 @@ export type PlanCopy = {
   emptyBody: string;
   scale: string;
   spaces: Record<"court" | "reserved", string>;
-  station: { label: string; airlock: string; road: string; soon: string; open: string; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar", string> };
+  station: { label: string; airlock: string; road: string; soon: string; open: string; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
 };
 
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
@@ -167,7 +167,7 @@ const tr: InfoCopy = {
       rooms: { value: "25", label: "oda, kütüphaneden spa merkezine" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "107", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "112", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -288,7 +288,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 107 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 112 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -372,8 +372,8 @@ const tr: InfoCopy = {
         road: "İstasyon yolu",
         soon: "yakında açılacak",
         open: "açık",
-        venues: { kafe: "Kafe sokak", park: "Park", kamp: "Kamp", plaj: "Yapay plaj", galeri: "Heykel bahçesi" },
-        sections: { kafe: "Kafe", restoran: "Restoran", bar: "Bar" },
+        venues: { kafe: "Kafe sokak", park: "Park", kamp: "Kamp", plaj: "Yapay plaj", galeri: "Galeri" },
+        sections: { kafe: "Kafe", restoran: "Restoran", bar: "Bar", galeri_salon: "Galeri salonu", galeri_havuz: "Yansıma havuzu", galeri_bahce: "Heykel bahçesi" },
       },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
@@ -530,7 +530,7 @@ const en: InfoCopy = {
       rooms: { value: "25", label: "rooms, from the library to the spa center" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "107", label: "pastimes that touch no need" },
+      pastimes: { value: "112", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -651,7 +651,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope, the piano: 107 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 112 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -735,8 +735,8 @@ const en: InfoCopy = {
         road: "Station road",
         soon: "opening soon",
         open: "open",
-        venues: { kafe: "Café street", park: "Park", kamp: "Camp", plaj: "Artificial beach", galeri: "Sculpture garden" },
-        sections: { kafe: "Café", restoran: "Restaurant", bar: "Bar" },
+        venues: { kafe: "Café street", park: "Park", kamp: "Camp", plaj: "Artificial beach", galeri: "Gallery" },
+        sections: { kafe: "Café", restoran: "Restaurant", bar: "Bar", galeri_salon: "Gallery hall", galeri_havuz: "Reflection pool", galeri_bahce: "Sculpture garden" },
       },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },

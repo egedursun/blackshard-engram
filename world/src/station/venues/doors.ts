@@ -1,14 +1,17 @@
 import * as THREE from "three";
 import type { Box } from "../../house";
+import { surfaceMaterial, type LeafPart, type Surface } from "../kafe/scene";
 import { STATION } from "../rules";
 
 // Sliding doors for the venues' doorways, on the station's door rule (the airlock's): a door opens while anyone,
 // the engram or a robot, is within `trigger` of its centre, and closes when nobody is. The leaves run just inside
 // the wall's face on `face`'s side and slide along it: two leaves part from the middle, one slides to `slide`.
 //
-// A door's leaves are drawn by the venue (`leaf` builds one leaf, centred on x = 0 and z = 0, standing on the
-// floor, `width` wide and `height` tall, as the venue's own merged meshes); every leaf of a door is an instance of
-// those meshes, so a door costs a draw per material however many leaves it has.
+// A door's leaves are described by the venue (`leaf` lists the blocks of one leaf, centred on x = 0 and z = 0,
+// standing on the floor, `width` wide and `height` tall) and drawn by the station: `doorLeaves` draws every venue's
+// leaves together as one instanced unit block per material, so all the station's doors cost a draw per material
+// (and its shadow), however many venues, doors and leaves there are. A venue with doors hands its `VenueDoors` to
+// the station through its layer's `sliding`.
 export const VENUE_DOOR = {
   trigger: STATION.airlock.trigger,
   rate: STATION.airlock.rate,
@@ -27,28 +30,28 @@ export type DoorSpec = {
   // slides (-1 or 1 along the wall).
   face: -1 | 1;
   slide?: -1 | 1;
-  leaf: (width: number, height: number) => THREE.Mesh[];
+  leaf: (width: number, height: number) => LeafPart[];
 };
 
 export type DoorLeafAt = { door: string; box: Box };
 
 export type VenueDoors = {
-  group: THREE.Group;
   update(dt: number, actors: readonly { x: number; y: number }[]): void;
   moving(): boolean;
   // Each door's name, centre, doorway and how far open it is (0 shut, 1 open).
   doors(): { name: string; center: { x: number; y: number }; box: Box; open: number }[];
   // Every leaf's floor box as it stands now.
   leaves(): DoorLeafAt[];
+  // Every leaf's blocks and where the leaf stands now, for the station's door leaves to draw.
+  blocks(): { parts: LeafPart[]; at: THREE.Matrix4 }[];
+  // The station's door leaves hear of every leaf that moves (by its index in `blocks`), so they redraw it.
+  attach(moved: (leaf: number, at: THREE.Matrix4) => void): void;
 };
 
 type Leaf = { door: number; closed: number; dir: number; travel: number; width: number };
 
 export function venueDoors(specs: DoorSpec[], options: { still?: boolean } = {}): VenueDoors {
   const still = options.still ?? false;
-  const group = new THREE.Group();
-  group.name = "venue.doors";
-  const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
   const one = new THREE.Vector3(1, 1, 1);
@@ -65,7 +68,7 @@ export function venueDoors(specs: DoorSpec[], options: { still?: boolean } = {})
   });
 
   const leaves: Leaf[] = [];
-  const meshes: THREE.InstancedMesh[][] = [];
+  const parts: LeafPart[][] = [];
   specs.forEach((s, d) => {
     const g = geo[d];
     const span = g.b - g.a;
@@ -78,16 +81,11 @@ export function venueDoors(specs: DoorSpec[], options: { still?: boolean } = {})
           ]
         : [{ door: d, closed: (g.a + g.b) / 2, dir: s.slide ?? 1, travel: width * VENUE_DOOR.travel, width }];
     leaves.push(...mine);
-    const list = s.leaf(width, s.height).map((m) => {
-      const inst = new THREE.InstancedMesh(m.geometry, m.material, mine.length);
-      inst.name = `venue.door.${s.name}.${m.name}`;
-      inst.castShadow = m.castShadow;
-      inst.receiveShadow = m.receiveShadow;
-      group.add(inst);
-      return inst;
-    });
-    meshes.push(list);
+    const leaf = s.leaf(width, s.height);
+    for (const _ of mine) parts.push(leaf);
   });
+  const at = leaves.map(() => new THREE.Matrix4());
+  let heard: ((leaf: number, at: THREE.Matrix4) => void) | null = null;
 
   const centerOf = (l: Leaf) => {
     const s = open[l.door];
@@ -95,26 +93,20 @@ export function venueDoors(specs: DoorSpec[], options: { still?: boolean } = {})
     return l.closed + l.dir * l.travel * e;
   };
 
+  const spot = new THREE.Vector3();
   const place = () => {
-    specs.forEach((_, d) => {
-      const g = geo[d];
-      const mine = leaves.filter((l) => l.door === d);
-      mine.forEach((l, i) => {
-        const c = centerOf(l);
-        const at = g.along ? new THREE.Vector3(c, 0, g.line) : new THREE.Vector3(g.line, 0, c);
-        m4.compose(at, g.along ? q : turn, one);
-        for (const inst of meshes[d]) inst.setMatrixAt(i, m4);
-      });
-      for (const inst of meshes[d]) {
-        inst.instanceMatrix.needsUpdate = true;
-        inst.computeBoundingSphere();
-      }
+    leaves.forEach((l, i) => {
+      const g = geo[l.door];
+      const c = centerOf(l);
+      if (g.along) spot.set(c, 0, g.line);
+      else spot.set(g.line, 0, c);
+      at[i].compose(spot, g.along ? q : turn, one);
+      heard?.(i, at[i]);
     });
   };
   place();
 
   return {
-    group,
     update(dt, actors) {
       moved = false;
       geo.forEach((g, d) => {
@@ -137,5 +129,76 @@ export function venueDoors(specs: DoorSpec[], options: { still?: boolean } = {})
         const t = VENUE_DOOR.leaf / 2;
         return { door: specs[l.door].name, box: g.along ? [c - h, g.line - t, c + h, g.line + t] : [g.line - t, c - h, g.line + t, c + h] };
       }),
+    blocks: () => leaves.map((_, i) => ({ parts: parts[i], at: at[i] })),
+    attach(moved) {
+      heard = moved;
+    },
   };
+}
+
+// Every venue's door leaves, drawn as one instanced unit block per material: each block of each leaf is an
+// instance, placed by its leaf's transform times its own box. A leaf that slides rewrites only its own blocks. The
+// painted classes take each block's colour per instance; glass keeps its own colour. Blocks that cast a shadow are
+// the solid ones (frames, panels, pulls), as the venues' merged shells do.
+// update() returns the instanced meshes whose leaves moved since the last call, for the walls' ghosting to follow.
+export type DoorLeaves = { group: THREE.Group; meshes: THREE.InstancedMesh[]; update(): THREE.InstancedMesh[] };
+
+export function doorLeaves(all: VenueDoors[]): DoorLeaves {
+  const group = new THREE.Group();
+  group.name = "station.doors";
+  type Slot = { surface: Surface; mesh: number; index: number; local: THREE.Matrix4 };
+  const bySurface = new Map<Surface, { paint: string; local: THREE.Matrix4 }[]>();
+  const slots: Slot[][][] = all.map((d) =>
+    d.blocks().map(({ parts }) =>
+      parts.map((p) => {
+        const [x0, y0, z0, x1, y1, z1] = p.box;
+        const local = new THREE.Matrix4().compose(
+          new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+          new THREE.Quaternion(),
+          new THREE.Vector3(Math.max(1e-3, x1 - x0), Math.max(1e-3, y1 - y0), Math.max(1e-3, z1 - z0)),
+        );
+        const list = bySurface.get(p.paint.surface) ?? [];
+        bySurface.set(p.paint.surface, list);
+        list.push({ paint: p.paint.color, local });
+        return { surface: p.paint.surface, mesh: -1, index: list.length - 1, local } as Slot;
+      }),
+    ),
+  );
+  const surfaces = [...bySurface.keys()];
+  const meshes = surfaces.map((surface) => {
+    const list = bySurface.get(surface)!;
+    const sheer = surface === "glass" || surface === "frosted";
+    const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    box.deleteAttribute("uv");
+    if (!sheer) box.setAttribute("color", new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 3).fill(1), 3));
+    const mesh = new THREE.InstancedMesh(box, surfaceMaterial(surface), list.length);
+    mesh.name = `station.doors.${surface}`;
+    mesh.castShadow = !sheer;
+    mesh.receiveShadow = true;
+    if (!sheer) list.forEach((b, i) => mesh.setColorAt(i, new THREE.Color(b.paint)));
+    group.add(mesh);
+    return mesh;
+  });
+  for (const leaves of slots) for (const blocks of leaves) for (const b of blocks) b.mesh = surfaces.indexOf(b.surface);
+  const m4 = new THREE.Matrix4();
+  let dirty = false;
+  all.forEach((d, k) => {
+    const write = (leaf: number, at: THREE.Matrix4) => {
+      for (const b of slots[k][leaf]) meshes[b.mesh].setMatrixAt(b.index, m4.multiplyMatrices(at, b.local));
+      dirty = true;
+    };
+    d.blocks().forEach(({ at }, leaf) => write(leaf, at));
+    d.attach(write);
+  });
+  const flush = (): THREE.InstancedMesh[] => {
+    if (!dirty) return [];
+    dirty = false;
+    for (const m of meshes) {
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+    return meshes;
+  };
+  flush();
+  return { group, meshes, update: flush };
 }

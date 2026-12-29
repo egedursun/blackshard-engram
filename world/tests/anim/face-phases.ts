@@ -4,6 +4,7 @@ import { foosWindows } from "../../src/anim/kits/gameroom/foosball";
 import { inWindows } from "../../src/anim/kits/gameroom/sight";
 import { tennisWindows } from "../../src/anim/kits/gameroom/tennis";
 import { YOGA_DOWN } from "../../src/anim/kits/hobby/floor";
+import { BENCH_WALL, facingWork } from "../../src/anim/kits/galeri";
 
 export type FacePhase = { reason: string; during: (loopT: number) => boolean };
 
@@ -21,7 +22,15 @@ const FIELD =
 const FOLD =
   "In yoga the raised-arms stretch lifts the gaze to the hands, the swan dive and the forward fold hang the head below the hips toward the mat, and the crescent lunge reaches both arms overhead past the face, so from the raised arms through the dive, the fold, the lunge and the second fold the face turns from the camera; it opens toward the camera again on rising to mountain, in warrior II and in tree.";
 
+const WORK =
+  "In the gallery the works hang on the hall's far walls, the ones the camera sees, so looking at a work, stepping in to read its label and stepping back are done facing that wall with the back to the camera; the visitor turns three-quarter to the camera again before and after, taking in the room with the work in the corner of the eye.";
+const WALL =
+  "A gallery bench faces the wall of works it is there for, on the hall's far side, so while the sitter looks along those works and leans in to them the face is turned from the camera; before and after, the sitter sits three-quarter and looks out across the room toward the glass and the terrace, the face toward the camera.";
+
 export const FACE_PHASES: Record<string, FacePhase> = {
+  galeri_painting: { reason: WORK, during: facingWork },
+  galeri_drawing: { reason: WORK, during: facingWork },
+  galeri_bench: { reason: WALL, during: (t) => t >= BENCH_WALL[0] && t < BENCH_WALL[1] },
   yoga: { reason: FOLD, during: (t) => YOGA_DOWN.some(([a, b]) => t >= a && t < b) },
   pool: { reason: CUE, during: (t) => sighting("pool", t) },
   "pool.duel": { reason: CUE, during: (t) => sighting("pool.duel", t) },

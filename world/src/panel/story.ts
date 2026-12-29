@@ -48,6 +48,7 @@ export const ROOMS: Record<string, Name> = {
   park: { tr: "Park", en: "Park" },
   restoran: { tr: "Restoran", en: "Restaurant" },
   barsokak: { tr: "Kafe sokak barı", en: "Café street bar" },
+  galeri: { tr: "Galeri", en: "Gallery" },
 };
 
 // Items that only stand outside, in the station's venues (the station layout loads later than the house).
@@ -56,6 +57,7 @@ const VENUE_ITEMS: Record<string, string> = {
   ...Object.fromEntries(["kamp_chair", "kamp_fire", "kamp_chest", "kamp_guitar_chest", "kamp_cooler", "kamp_grill", "kamp_stove", "kamp_fishing", "kamp_tent", "kamp_hammock"].map((i) => [i, "kamp"])),
   restoran_table: "restoran",
   ...Object.fromEntries(["bar_stool", "bar_high_table", "bar_station"].map((i) => [i, "barsokak"])),
+  ...Object.fromEntries(["galeri_artwork", "galeri_drawing", "galeri_sculpture", "galeri_bench", "galeri_pool_seat"].map((k) => [k, "galeri"])),
   ...Object.fromEntries(["park_bench", "park_lawn", "park_picnic", "park_mat", "park_mat_rack", "park_kiosk", "park_book_shelf", "park_pull_up_bar", "park_parallel_bars", "park_stretch", "park_track", "park_trail", "park_jetty"].map((i) => [i, "park"])),
 };
 
@@ -304,6 +306,11 @@ const LIFE_LINES: Record<string, Name> = {
   massage: { tr: "Spa merkezinde masaj yaptırdı", en: "Had a massage in the spa center" },
   "massage.chair": { tr: "Spa merkezinde masaj koltuğunda masaj yaptırdı", en: "Had a massage in the massage chair in the spa center" },
   "massage.robot": { tr: "Spa merkezinde masaj yaptı", en: "Gave a massage in the spa center" },
+  galeri_painting: { tr: "Galeride koleksiyondan bir esere baktı", en: "Looked at a work of the collection in the gallery" },
+  galeri_drawing: { tr: "Galeride kendi çizimlerinden birine baktı", en: "Looked at one of its own drawings in the gallery" },
+  galeri_sculpture: { tr: "Heykel bahçesinde bir heykelin çevresinde yavaşça dolaştı", en: "Walked slowly round a sculpture in the sculpture garden" },
+  galeri_bench: { tr: "Galeri salonunda bankta oturup duvarlara baktı", en: "Sat on a bench in the gallery hall, looking at the walls" },
+  galeri_pool: { tr: "Yansıma havuzunun kenarında oturup heykel bahçesini izledi", en: "Sat at the edge of the reflection pool, watching the sculpture garden" },
   kamp_marshmallow: { tr: "Kamp alanında ateşin başında marshmallow kızarttı", en: "Toasted marshmallows by the campfire at the camp" },
   kamp_guitar: { tr: "Kamp alanında ateşin başında gitar çaldı", en: "Played the guitar by the campfire at the camp" },
   kamp_hammock: { tr: "Kamp alanında hamakta uzandı", en: "Lay in the hammock at the camp" },
@@ -496,6 +503,11 @@ const LIFE_NOW: Record<string, Name> = {
   massage: { tr: "Spa merkezinde masaj yaptırıyor", en: "Having a massage in the spa center" },
   "massage.chair": { tr: "Spa merkezinde masaj koltuğunda masaj yaptırıyor", en: "Having a massage in the massage chair in the spa center" },
   "massage.robot": { tr: "Spa merkezinde masaj yapıyor", en: "Giving a massage in the spa center" },
+  galeri_painting: { tr: "Galeride koleksiyondan bir esere bakıyor", en: "Looking at a work of the collection in the gallery" },
+  galeri_drawing: { tr: "Galeride kendi çizimlerinden birine bakıyor", en: "Looking at one of its own drawings in the gallery" },
+  galeri_sculpture: { tr: "Heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyor", en: "Walking slowly round a sculpture in the sculpture garden" },
+  galeri_bench: { tr: "Galeri salonunda bankta oturup duvarlara bakıyor", en: "Sitting on a bench in the gallery hall, looking at the walls" },
+  galeri_pool: { tr: "Yansıma havuzunun kenarında oturup heykel bahçesini izliyor", en: "Sitting at the edge of the reflection pool, watching the sculpture garden" },
   kamp_marshmallow: { tr: "Kamp alanında ateşin başında marshmallow kızartıyor", en: "Toasting marshmallows by the campfire at the camp" },
   kamp_guitar: { tr: "Kamp alanında ateşin başında gitar çalıyor", en: "Playing the guitar by the campfire at the camp" },
   kamp_hammock: { tr: "Kamp alanında hamakta uzanıyor", en: "Lying in the hammock at the camp" },

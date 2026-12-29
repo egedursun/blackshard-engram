@@ -8,8 +8,6 @@ import { heldLayer } from "../../src/fx/held";
 import { buildLive } from "../../src/fx/live";
 import { angleGap } from "../../src/items/place";
 import { ISO } from "../../src/scene/camera";
-import { onStationFloor } from "../../src/station/registry";
-import { keptAt, seeThroughAll } from "../../src/station/seethrough";
 import type { Live } from "../../src/anim/kits/types";
 import { nearestOf, spot } from "../../src/anim/spots";
 import { runFor, staticSolids } from "./harness";
@@ -46,9 +44,6 @@ export function quality(m: MoveDef, item: string | null, body: BodyType, dress: 
   scene.add(rig.root);
   const live = item ? buildLive(spot(item).place) : null;
   if (live) prepare?.(live);
-  // The screen gives every item's materials the station's see-through cut (main.ts: seeThroughAll(items.group)); it
-  // only cuts while the engram is on the station floor, and only where its window lies (keptAt, below).
-  if (live) seeThroughAll(live.root);
   if (live) scene.add(live.root);
   const held = heldLayer();
   scene.add(held.group);
@@ -122,14 +117,11 @@ export function quality(m: MoveDef, item: string | null, body: BodyType, dress: 
     ray.far = 40;
     const targets: THREE.Object3D[] = [held.group];
     if (live) targets.push(live.root.children[0]);
-    // Where the engram is on the station floor, the screen's cut (station/seethrough.ts) thins what is in front of it:
-    // a surface hides the face only as much as the screen keeps of it there.
-    const cutAt = onStationFloor({ x: af.x, y: af.y }) ? { x: af.x, z: af.y } : null;
     const hit = ray.intersectObjects(targets, true).find((h) => {
       const mesh = h.object as THREE.Mesh;
       for (let q: THREE.Object3D | null = mesh; q; q = q.parent) if (!q.visible) return false;
       const mat = mesh.material as THREE.Material & { opacity?: number };
-      return !Array.isArray(mat) && (mat.opacity ?? 1) * keptAt(mat, h.point, cutAt) > 0.35 && h.distance > 0.02;
+      return !Array.isArray(mat) && (mat.opacity ?? 1) > 0.35 && h.distance > 0.02;
     });
     if (hit) out.occluded++;
   }

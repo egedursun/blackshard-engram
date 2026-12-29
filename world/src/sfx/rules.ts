@@ -54,8 +54,9 @@ export const SFX = {
 const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${base}-${i + 1}`);
 
 export const STEPS = {
-  // Moves whose sound is their footsteps (the director hears every planted foot, on the floor's surface).
-  moves: ["walk", "park_walk", "exercise.park_run"],
+  // Moves whose sound is their footsteps (the director hears every planted foot, on the floor's surface): the park's
+  // walking lap and run, the gallery's steps in to a label and back and its slow walk round a sculpture.
+  moves: ["walk", "park_walk", "exercise.park_run", "galeri_painting", "galeri_drawing", "galeri_sculpture"],
   wood: pick("step-wood", 4),
   tile: pick("step-tile", 4),
   carpet: pick("step-carpet", 4),
@@ -232,6 +233,10 @@ export const BUFFET_CUES: Record<string, Cue[]> = Object.fromEntries(BUFFET_LINE
 
 export const MOVE_CUES: Record<string, Cue[]> = {
   ...BUFFET_CUES,
+  // The gallery (station/galeri/sound.ts has its pool water, its hall's hush and its doors): the hall bench's leather
+  // cushion taking the weight and the rise; the pool's teak seat on stone as a hard seat.
+  galeri_bench: [sitSoft, rise],
+  galeri_pool: [sitHard, rise],
   stretch: [once("cloth", "enter", 0.3, 0.25)],
   "sit_brief.bench": [sitHard, rise],
   "sit_brief.sofa": [sitSoft, rise],
