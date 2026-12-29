@@ -6,10 +6,11 @@ import { FLUSH, M } from "../../../items/kit";
 import { forwardOf, type Point } from "../../../layout";
 import type { Frame } from "../../frame";
 import { smooth } from "../../sequence";
-import { bump, lerp3, spotOf } from "../kit";
+import { hunch } from "../../stance";
+import { body, bump, lerp3, spotOf } from "../kit";
 import { spot } from "../../spots";
 import { CHESS, beckon, reachMove, seatOfSide, seatedAt, type Side } from "../corridor/chess";
-import { carryHands, origin, plantStep, posed, sitDown, travel } from "../corridor/common";
+import { origin, plantStep, posed, reachTo, sitDown, travel } from "../corridor/common";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot, Staged, Stopped } from "../types";
 import { GO_ENTER, GO_EXIT, GO_GAME_ENTER, GO_GAME_LOOP, GO_LOOP, GO_PLAY, placing, seedOf, sizeOf, stonesAt, goSequence, windowAt, type GoSide } from "./go-plan";
 
@@ -21,6 +22,7 @@ const GO = {
   look: 0.45,
   base: 0.6,
   tap: 5,
+  lean: 0.6,
 };
 
 export const GO_STONE_PROPS = { b: "go_black", w: "go_white" } as const;
@@ -74,9 +76,7 @@ function ponder(s: Spot, sd: Side, u: number, t: number): Frame {
   f.face = GO.base;
   const k = bump(u, 0, GO_PLAY.think, 0.9);
   const tap = Math.sin(t * GO.tap) * 0.01;
-  const chin: Vec3 = [f.x + Math.sin(f.heading) * 0.17 + Math.cos(f.heading) * 0.03, 1.2 + tap, f.y + Math.cos(f.heading) * 0.17 - Math.sin(f.heading) * 0.03];
-  f.hands.R = k > 0 ? { p: chin, w: k, elbow: [-0.4, -1, 0.3], wrist: [0.6, 0, 0.3] } : f.hands.R;
-  return f;
+  return reachTo(f, "R", body(f, [-0.03, 1.2 + tap, 0.17]), k, { elbow: [-0.4, -1, 0.3], wrist: [0.6, 0, 0.3] });
 }
 
 function place(s: Spot, sd: Side, who: GoSide, p: number, size: number, shade: "b" | "w", k: number, t: number): Frame {
@@ -85,7 +85,12 @@ function place(s: Spot, sd: Side, who: GoSide, p: number, size: number, shade: "
   const near = s.model(0, 0, who === "engram" ? 1 : -1);
   const c = center(s);
   const far = Math.hypot(to[0] - c[0], to[2] - c[2]) > GO.far && (to[0] - c[0]) * (near[0] - c[0]) + (to[2] - c[2]) * (near[2] - c[2]) < 0;
-  return reachMove(seatedAt(sd, t), from, to, far, GO_STONE_PROPS[shade], k);
+  const f = reachMove(seatedAt(sd, t), from, to, far, GO_STONE_PROPS[shade], k);
+  const c2 = center(s);
+  const depth = Math.max(0, ((to[0] - c2[0]) * (c2[0] - near[0]) + (to[2] - c2[2]) * (c2[2] - near[2])) / Math.hypot(c2[0] - near[0], c2[2] - near[2]));
+  const reach = bump(k, 0, 1, 0.2) * Math.min(1, depth / (GO_TABLE.grid.d / 2));
+  if (reach > 0) f.body = hunch(f.body, GO.lean * reach);
+  return f;
 }
 
 function enterAt(sd: Side, u: number, t: number, s: Spot): Frame {
@@ -96,6 +101,17 @@ function enterAt(sd: Side, u: number, t: number, s: Spot): Frame {
   u -= P.beckon;
   if (u < P.sit) return sitDown(posed(sd.front, t), seatOfSide(sd), CHESS.front, u / P.sit, t);
   return ponder(s, sd, u - P.sit, t);
+}
+
+function settle(f: Frame, from: Frame | null, k: number): Frame {
+  const a = from?.hands.R;
+  if (!a || a.w <= 0) return f;
+  const e = smooth(Math.min(1, Math.max(0, k)));
+  const rest = body(f, [-0.03, 1.2, 0.17]);
+  const q = smooth(Math.min(1, Math.max(0, k * 2)));
+  const p: Vec3 = [a.p[0] + (rest[0] - a.p[0]) * q, a.p[1] + (rest[1] - a.p[1]) * q, a.p[2] + (rest[2] - a.p[2]) * q];
+  f.hands.R = { ...a, p, w: a.w * (1 - e) };
+  return f;
 }
 
 export function seatedAtStop(st: Stopped | null, enter: number): boolean {
@@ -109,10 +125,17 @@ function exitAt(sd: Side, t: number, info: Info, enter: number): Frame {
   const P = GO_PLAY;
   if (info.cut && !seatedAtStop(info.stopped, enter)) {
     const from = info.from;
-    return from ? posed(origin(from.x, from.y, from.heading), t) : posed(sd.stand, t);
+    const here = from ? posed(origin(from.x, from.y, from.heading), t) : posed(sd.stand, t);
+    const k = Math.min(1, t / GO_EXIT);
+    return settle(plantStep(here, posed(sd.stand, t), k), from, k);
+  }
+  if (info.cut) {
+    const k = Math.min(1, t / GO_EXIT);
+    if (k < CHESS.cutRise) return settle(sitDown(posed(sd.front, t), seatOfSide(sd), CHESS.front, 1 - k / CHESS.cutRise, t), info.from, k / CHESS.cutRise);
+    return plantStep(posed(sd.front, t), posed(sd.stand, t), (k - CHESS.cutRise) / (1 - CHESS.cutRise));
   }
   let u = t;
-  if (u < P.rise) return carryHands(sitDown(posed(sd.front, t), seatOfSide(sd), CHESS.front, 1 - u / P.rise, t), info.from, u / P.rise / CHESS.handBlend);
+  if (u < P.rise) return settle(sitDown(posed(sd.front, t), seatOfSide(sd), CHESS.front, 1 - u / P.rise, t), info.from, u / P.rise);
   u -= P.rise;
   if (u < P.aside) return beckon(posed(sd.front, t), sd, bump(u, 0, P.aside, 0.4), t);
   u -= P.aside;
@@ -131,7 +154,7 @@ function hobbyLoop(ctx: Ctx, who: GoSide, solo: boolean, t: number, cycle: numbe
   const win = windowAt(size, cycle, t);
   const mine = solo || (who === "engram" ? win?.index === 0 : win?.index === 1);
   if (win && mine) {
-    const n = stonesAt(size, cycle, GO_PLAY.windows[win.index], 0);
+    const n = stonesAt(size, cycle, GO_PLAY.windows[win.index], 1);
     if (n < seq.length) return place(s, sd, who, seq[n], size, n % 2 === 0 ? "b" : "w", win.k, t);
   }
   const before = GO_PLAY.windows.map((w) => w - GO_PLAY.think);
@@ -186,7 +209,7 @@ export function goTimes(move: string, cycle: number, board: Staged | null, start
   const size = sizeOf(board?.view.cells.length ?? 361);
   const seq = goSequence(size, seedOf(started));
   if (!placing(size, cycle)) return [];
-  return GO_PLAY.windows.filter((w) => stonesAt(size, cycle, w, 0) < seq.length).map((w) => w + drop);
+  return GO_PLAY.windows.filter((w) => stonesAt(size, cycle, w, 1) < seq.length).map((w) => w + drop);
 }
 
 function gameFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
@@ -240,6 +263,7 @@ function stoolAt(s: Spot, who: GoSide, st: Pick<FxState, "phase" | "t" | "cut" |
   const stop = st.stopped;
   const from = stop && stop.phase === "enter" ? inAt(stop.t) : sd.stoolSeat;
   if (st.cut && !seatedAtStop(stop, enter)) return sd.stoolAside;
+  if (st.cut) return lerp(from, sd.stoolAside, (st.t / GO_EXIT - CHESS.cutAside) / (CHESS.cutRise - CHESS.cutAside));
   return lerp(from, sd.stoolAside, (st.t - P.rise) / P.aside);
 }
 

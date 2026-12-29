@@ -2,7 +2,7 @@ import { hoshiOf } from "../../../items/go";
 
 export const GO_PLAY = {
   think: 1.6,
-  move: 1.6,
+  move: 2.0,
   wait: 1.6,
   enterStep: 0.6,
   beckon: 1.0,
@@ -10,7 +10,7 @@ export const GO_PLAY = {
   rise: 0.75,
   aside: 0.9,
   back: 0.65,
-  windows: [1.6, 4.8] as const,
+  windows: [1.6, 5.2] as const,
   pace: { 9: 3, 13: 2, 19: 1 } as Record<number, number>,
   fill: 0.62,
   near: 2,

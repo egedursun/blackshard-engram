@@ -52,7 +52,7 @@ describe("the Go table in the game room", () => {
     }
     expect(move(GO_MOVES.robot).group).toBe("robot");
     expect(goGame.enter).toBe(GO_GAME_ENTER);
-    expect(GO_LOOP).toBeCloseTo(8, 6);
+    expect(GO_LOOP).toBeCloseTo(8.8, 6);
   });
 
   it("lays points, hoshi and stones on the board's grid for every size, row one on the owner's side", () => {
@@ -63,7 +63,7 @@ describe("the Go table in the game room", () => {
       expect(Math.abs(corner[1])).toBeCloseTo(GO_TABLE.grid.d / 2, 6);
       expect(far[0]).toBeCloseTo(-corner[0], 6);
       expect(corner[1]).toBeLessThan(0);
-      expect(hoshiOf(size).length).toBe(9);
+      expect(hoshiOf(size).length).toBe(size === 19 ? 9 : 5);
       for (const p of hoshiOf(size)) expect(p).toBeLessThan(size * size);
       expect(sizeOf(size * size)).toBe(size);
     }
@@ -101,7 +101,7 @@ describe("the Go table in the game room", () => {
     const w = GO_PLAY.windows[0];
     const at = (k: number) => GO_ENTER + cycle * GO_LOOP + w + k * GO_PLAY.move;
     const seq = goSequence(19, 0);
-    const n = stonesAt(19, cycle, w, 0);
+    const n = stonesAt(19, cycle, w, 1);
     const grab = engram.at(at(CHESS.grab[0] + 0.02));
     const bowl = bowlAt(s, "engram", 0.032);
     expect(palmWorld(grab, "R").distanceTo(new THREE.Vector3(...bowl))).toBeLessThan(0.14);
@@ -135,7 +135,9 @@ describe("the Go table in the game room", () => {
     expect(goTimes(GO_MOVES.robot, 0, board, 0)).toEqual([]);
     const at = GO_GAME_ENTER + GO_GAME_LOOP * 3 + 1;
     const game = { view: goView(13, [[84, "b"]], 84), at };
-    expect(goTimes(GO_MOVES.game, 3, game, 0)).toEqual([1 + CHESS.drop[0] * GO_PLAY.move]);
+    const once = goTimes(GO_MOVES.game, 3, game, 0);
+    expect(once.length).toBe(1);
+    expect(once[0]).toBeCloseTo(1 + CHESS.drop[0] * GO_PLAY.move, 9);
     expect(goTimes(GO_MOVES.game, 2, game, 0)).toEqual([]);
   });
 

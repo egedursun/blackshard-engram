@@ -15,7 +15,7 @@ export const GO_TABLE = {
   line: 0.0014,
   lift: 0.0006,
   stone: { fill: 0.47, h: 0.42 },
-  bowl: { r: 0.062, h: 0.05, lid: 0.014, x: 0.3, z: 0.23 },
+  bowl: { r: 0.062, h: 0.05, lid: 0.014, x: 0.27, z: 0.31 },
   sizes: [9, 13, 19] as const,
   shown: 19,
 };
