@@ -173,6 +173,7 @@ fn frames(panels: Value, quality: &str) -> Value {
         "focused": true,
         "follow": false,
         "warming": false,
+        "restores": 1,
         "panels": panels,
     })
 }
@@ -215,6 +216,7 @@ async fn the_screen_reports_its_frame_stats_into_the_log_as_numbers_and_known_pa
     assert_eq!(v["focused"], 1);
     assert_eq!(v["follow"], 0);
     assert_eq!(v["warming"], 0);
+    assert_eq!(v["restores"], 1);
     assert_eq!(v["panels"], "chat-games-go");
 
     let odd = w
@@ -276,6 +278,8 @@ fn snapped(phase: &str) -> Value {
         "activity": "eat <b>",
         "reconnect_ms": -1,
         "return_ms": 4200,
+        "frames": 12,
+        "span_ms": 410,
     })
 }
 
@@ -307,6 +311,8 @@ async fn the_screen_reports_a_snap_into_the_log_with_its_actor_positions_segment
     assert_eq!(v["activity"], "eat-b");
     assert_eq!(v["reconnect_ms"], -1);
     assert_eq!(v["return_ms"], 4200);
+    assert_eq!(v["frames"], 12);
+    assert_eq!(v["span_ms"], 410);
 
     let odd = w
         .http

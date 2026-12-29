@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { blend, solve, type Frame, type Held } from "../../anim/frame";
+import { solve, type Frame, type Held } from "../../anim/frame";
+import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
-import { TABLE_CLOCK, TABLE_STATES } from "../../anim/kits/kafe/plan";
+import { TABLE_STATES, readTableClock } from "../../anim/kits/kafe/plan";
 import { loadAt, passYaw, railOf, type Rail } from "../../anim/kits/kafe/robot";
 import { barLeft, barLevel } from "../../anim/kits/bar/moves";
 import { sampleAt, type Beat } from "../../anim/kits/bar/common";
@@ -39,7 +40,6 @@ export function isTender(e: ServiceEntry | BarEntry): e is TenderEntry {
 export const BAR_LIVERY: Record<string, string> = { plate: T.navy, shade: T.copper, joint: T.iron, visor: "#0d1118", eyes: T.amber, core: T.amber };
 export const TENDER_LIVERY: Record<string, string> = { ...BAR_LIVERY, plate: T.teal, shade: T.navy, joint: T.copper };
 
-const GLIDE = 0.8;
 const FADE = 0.6;
 
 type Job = { seat: string; drink: Drink; started: number; counter: boolean; del: Delivery; rail: Rail | null; dropped: number | null };
@@ -50,7 +50,7 @@ export type TenderState = { job: string | null; seat: string | null; frame: Fram
 export type BarService = {
   group: THREE.Group;
   waiter: Service;
-  update(time: number, actors?: { x: number; y: number }[]): void;
+  update(time: number, actors?: { x: number; y: number }[], seats?: number): void;
   moving(): boolean;
   tender(): TenderState;
   // The waiter's and the bartender's floor positions after the last update, for the screen's snap log.
@@ -130,7 +130,10 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   const leftovers = new Map<string, Left>();
   let clearing: { left: Left; from: number } | null = null;
   let fading: { held: Held[]; from: number }[] = [];
-  let glide: { from: Frame; at: number } | null = null;
+  let glide: Glide | null = null;
+  // When the bartender was last drawn, and the draw before this one (the catch-up rule: no glide after an unseen gap).
+  let drawnAt: number | null = null;
+  let before: number | null = null;
   let shown: Frame | null = null;
   let state: TenderState = { job: null, seat: null, frame: null, held: [], out: new Set(), bottle: null, pull: 0, blend: 0 };
   let sounds: { sound: string; gain: number }[] = [];
@@ -183,9 +186,9 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   const draw = (f: Frame, extra: Held[], time: number) => {
     let s = f;
     if (glide) {
-      const k = (time - glide.at) / GLIDE;
-      if (k >= 1) glide = null;
-      else s = blend(glide.from, f, smooth(k));
+      const g = glided(glide, f, time);
+      if (g.done) glide = null;
+      else s = g.frame;
     }
     shown = s;
     const fades = fading.flatMap((x) => x.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth((time - x.from) / FADE)) })));
@@ -200,7 +203,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   const drop = (time: number) => {
     if (shown) {
       fading.push({ held: toWorld(shown.held, shown.heading), from: time });
-      glide = { from: { ...shown, held: [] }, at: time };
+      glide = glideFrom({ ...shown, held: [] }, time, before);
     }
     job = null;
   };
@@ -250,7 +253,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
         if (clearing) {
           if (shown) {
             fading.push({ held: toWorld(shown.held, shown.heading), from: time });
-            glide = { from: { ...shown, held: [] }, at: time };
+            glide = glideFrom({ ...shown, held: [] }, time, before);
           }
           clearing = null;
         }
@@ -268,11 +271,13 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   return {
     group,
     waiter,
-    update(animTime, actors = []) {
+    update(animTime, actors = [], seats) {
       guests = actors;
-      // The seats' clock, read before the waiter's service moves the frame count on.
-      const time = TABLE_CLOCK.frame === TABLE_CLOCK.now ? TABLE_CLOCK.time : animTime;
-      waiter.update(animTime, actors);
+      // The seats' clock, read once: the bartender and the waiter run on it together.
+      const time = seats ?? readTableClock(animTime);
+      before = drawnAt;
+      drawnAt = time;
+      waiter.update(animTime, actors, time);
       if (!rig || !geo) return;
       observe(time);
       let frame: Frame;

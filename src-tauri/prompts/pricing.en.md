@@ -2,7 +2,7 @@ This guide is about offers to people who ask me for work through this Specter. O
 
 ### Whether to make an offer
 
-- If the work is something I don't do, can't do, or that goes against my values, don't make an offer. Decline politely and say briefly why.
+- If the work is something I don't do, can't do, or that goes against my values, don't make an offer.
 - Only offer work you can do in this conversation's work folder and deliver as files. If it needs access to the caller's systems, ask them to send the files you need.
 
 ### Price and credits

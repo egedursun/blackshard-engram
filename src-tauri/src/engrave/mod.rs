@@ -461,25 +461,6 @@ async fn run_once<R: Runtime>(shared: &Shared<'_, R>, workdir: &std::path::Path,
     (outcome, answer.text())
 }
 
-async fn shorten<R: Runtime>(shared: &Shared<'_, R>, section: &schema::Section, workdir: &std::path::Path, values: card::Values) -> card::Values {
-    let long = card::overflow(section, &values);
-    if long.is_empty() || shared.stopped() {
-        return values;
-    }
-    let (outcome, text) = run_once(shared, workdir, &format!("{}{}-short", shared.target.tag(), section.key), agent::shorten_task_for(section, &values, &long, shared.lang, shared.target.mask())).await;
-    if !outcome.ok || shared.stopped() {
-        return values;
-    }
-    let parsed = match shared.target.mask() {
-        Some(mask) => card::parse_for(&text, section, true, mask),
-        None => card::parse(&text, section, true),
-    };
-    match parsed {
-        Ok(shorter) if card::keeps_every_field(&values, &shorter) => shorter,
-        _ => values,
-    }
-}
-
 async fn run_section<R: Runtime>(shared: &Shared<'_, R>, section: &schema::Section) {
     let workdir = crate::chat::chat_dir(&shared.launch.data).join("workspace");
     let _ = std::fs::create_dir_all(&workdir);
@@ -516,7 +497,6 @@ async fn run_section<R: Runtime>(shared: &Shared<'_, R>, section: &schema::Secti
         };
         match parsed {
             Ok(values) => {
-                let values = shorten(shared, section, &workdir, values).await;
                 if shared.stopped() {
                     return;
                 }

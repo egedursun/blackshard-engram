@@ -112,6 +112,17 @@ const AT_CAMP: Record<string, Phrase> = Object.fromEntries([
   ["kamp_hammock", { tr: "Kamp alanında hamakta uzanıyor", en: "Lying in the hammock at the camp" }],
 ]);
 
+// The restaurant and the bar of Kafe sokak: the same, said where they happen.
+const anA = (en: string) => `${/^[aeiou]/i.test(en) ? "an" : "a"} ${en}`;
+const AT_RESTORAN: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.map((m) => [`restoran_eat.${m.id}`, { tr: `Restoranda ${m.tr} yiyor`, en: `Having ${m.en_a} at the restaurant` }]),
+  ...BEVERAGES.map((b) => [`restoran_drink.${b.id}`, { tr: `Restoranda ${b.tr} içiyor`, en: `Drinking ${b.a} at the restaurant` }]),
+]);
+const AT_BAR: Record<string, Phrase> = Object.fromEntries([
+  ...DRINKS.map((d) => [`barsokak_drink.${d.id}`, { tr: `Barda tezgâhta ${d.tr} içiyor`, en: `Drinking ${anA(d.en)} at the bar counter` }]),
+  ...DRINKS.map((d) => [`barsokak_table.${d.id}`, { tr: `Barda yüksek masada ${d.tr} içiyor`, en: `Drinking ${anA(d.en)} at a high table in the bar` }]),
+]);
+
 const EATING: Record<string, Phrase> = Object.fromEntries(
   SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
 );
@@ -295,6 +306,8 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   ...EATING,
   ...AT_CAFE,
   ...AT_CAMP,
+  ...AT_RESTORAN,
+  ...AT_BAR,
 };
 
 export const STATES = {

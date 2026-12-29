@@ -368,7 +368,7 @@ for line in sys.stdin:
             engine_files(resources.path(), "dna-engine", DNA_WORKER, &[]);
             fake_uv(tools.path(), false);
             dna::mark_unpacked_for_tests(&desk.models());
-            let status = install_rejects_tampering_then_succeeds(&desk, &server, "dna_install", &dna::test_assets(&desk.models()), &crate::t!("core.dna.download_unverified"));
+            let status = install_rejects_tampering_then_succeeds(&desk, &server, "dna_install", &dna::test_assets(&desk.models()), "core.dna.download_unverified");
             assert_eq!(status["ready"], true, "{status}");
             assert!(uv_calls(tools.path())[0].starts_with("venv --python 3.12"));
             desk.state().dna_installing.store(true, Ordering::SeqCst);

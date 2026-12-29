@@ -109,7 +109,7 @@ import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
 import type { StationPlan } from "../station/plan";
 import type { Box as Rect, HouseSpace } from "../house";
-import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, spaceRects, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
+import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, outlineOf, spaceRects, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
 
@@ -446,24 +446,40 @@ function useStationPlan(): StationPlan | null {
   return plan;
 }
 
+// Furniture silhouettes: one rectangle per item or decor piece the world draws, in a room, the corridor, a venue, a
+// section or the street. Every one is tagged so the plan's test can match them one-to-one with the data.
+function Silhouettes({ boxes, className }: { boxes: Rect[]; className: string }) {
+  return (
+    <>
+      {boxes.map((box, i) => (
+        <rect key={i} data-silhouette={box.join(",")} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={className} />
+      ))}
+    </>
+  );
+}
+
 // The station's open places wear the house's leisure tone (they are where pastimes happen); what is not open yet stays
 // grey with a dashed outline, like a house room still to come. Both come straight from the station data.
 export function venueTone(pending: boolean): { purpose: Purpose; tone: Tone } {
   return pending ? { purpose: "soon", tone: TONE.soon } : { purpose: "leisure", tone: TONE.leisure };
 }
 
-function Place({ id, box, pending, name, icon, p, part }: { id: string; box: Rect; pending: boolean; name: string; icon: LucideIcon; p: PlanCopy; part?: string }) {
+function Place({ id, box, pending, name, icon, p, part, items }: { id: string; box: Rect; pending: boolean; name: string; icon: LucideIcon; p: PlanCopy; part?: string; items: Rect[] }) {
   const [x0, y0, x1, y1] = box;
   const { purpose, tone } = venueTone(pending);
   const said = `${name}, ${pending ? p.station.soon : p.station.open}`;
   return (
     <g {...(part ? { "data-plan-section": part } : { "data-plan-place": id })} data-tone={purpose} data-pending={pending ? "1" : "0"} aria-label={said} role="img">
       <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={tone.fill} />
+      <Silhouettes boxes={items} className={SILHOUETTE} />
       <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none", tone.line)} strokeWidth={1.25} strokeDasharray={pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
       <Label x={(x0 + x1) / 2} y={(y0 + y1) / 2} width={x1 - x0} icon={icon} text={pending ? `${name} · ${p.station.soon}` : name} on={!pending} tone={tone} />
     </g>
   );
 }
+
+// The resting tone of every furniture silhouette on the plan, house and station alike.
+export const SILHOUETTE = "fill-foreground/[0.09]";
 
 export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini };
 
@@ -476,6 +492,9 @@ export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
       {plan.paving.map((d, i) => (
         <rect key={`p${i}`} x={d[0]} y={d[1]} width={d[2] - d[0]} height={d[3] - d[1]} className="fill-foreground/[0.08]" />
       ))}
+      <g data-plan-street>
+        <Silhouettes boxes={plan.street} className={SILHOUETTE} />
+      </g>
       <rect data-plan-airlock x={plan.airlock[0]} y={plan.airlock[1]} width={plan.airlock[2] - plan.airlock[0]} height={plan.airlock[3] - plan.airlock[1]} className="fill-brand-cyan/30 stroke-brand-cyan/80" strokeWidth={1.25} vectorEffect="non-scaling-stroke">
         <title>{p.station.airlock}</title>
       </rect>
@@ -491,12 +510,18 @@ export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
               <>
                 <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={cn("fill-none", tone.line)} strokeWidth={1.25} strokeDasharray={v.pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
                 {v.sections.map((s) => (
-                  <Place key={s.id} id={v.id} part={s.id} box={s.box} pending={v.pending || s.pending} name={p.station.sections[s.id as keyof PlanCopy["station"]["sections"]] ?? s.id} icon={SECTION_ICON[s.id] ?? Layers} p={p} />
+                  <Place key={s.id} id={v.id} part={s.id} box={s.box} pending={v.pending || s.pending} name={p.station.sections[s.id as keyof PlanCopy["station"]["sections"]] ?? s.id} icon={SECTION_ICON[s.id] ?? Layers} p={p} items={s.items} />
                 ))}
+                <g data-plan-venue-rest>
+                  <Silhouettes boxes={v.items} className={SILHOUETTE} />
+                </g>
               </>
             ) : (
-              <Place id={v.id} box={v.box} pending={v.pending} name={name} icon={VENUE_ICON[v.id] ?? Layers} p={p} />
+              <Place id={v.id} box={v.box} pending={v.pending} name={name} icon={VENUE_ICON[v.id] ?? Layers} p={p} items={v.items} />
             )}
+            {v.walls.map((w, i) => (
+              <rect key={`w${i}`} data-plan-wall={w.join(",")} x={w[0]} y={w[1]} width={w[2] - w[0]} height={w[3] - w[1]} className="fill-foreground/45" />
+            ))}
             {v.gates.map((g, i) => (
               <rect key={i} x={g[0]} y={g[1]} width={g[2] - g[0]} height={g[3] - g[1]} className="fill-brand-cyan/70" />
             ))}
@@ -542,9 +567,7 @@ export function Plan({ lang, p, active, onActive, onOpen, data = PLAN_DATA, stat
             </g>
           );
         })}
-        {itemBoxes(CORRIDOR, h).map((box, i) => (
-          <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/40" : "fill-foreground/[0.09]")} />
-        ))}
+        <Silhouettes boxes={furnitureBoxes(CORRIDOR, h)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/40" : SILHOUETTE)} />
         <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none transition-colors duration-200", corridorOn ? "stroke-foreground/70" : "stroke-foreground/30")} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
         <polygon points={pts(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1)} className="fill-none stroke-ring opacity-0 group-focus-visible:opacity-100" strokeWidth={2} vectorEffect="non-scaling-stroke" />
         {corridor && <Label x={spot.x} y={spot.y} width={9} icon={ROOM_ICON[CORRIDOR]} text={name(ROOM_NAMES, CORRIDOR, lang)} on={corridorOn} tone={TONE[corridor.purpose]} />}
@@ -557,9 +580,7 @@ export function Plan({ lang, p, active, onActive, onOpen, data = PLAN_DATA, stat
         return (
           <g key={r.key} {...interactive(r.key, ariaOf(r, lang, p), { onActive, onOpen })} data-tone={r.purpose} data-dashed={r.purpose === "soon" ? "1" : "0"} data-active={on || undefined} className="group cursor-pointer outline-none">
             <polygon points={pts(rect.x, rect.y, rect.w, rect.h)} className={cn("transition-colors duration-200", on ? tone.fillOn : tone.fill)} />
-            {itemBoxes(r.key, h).map((box, i) => (
-              <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", on ? tone.item : "fill-foreground/[0.09]")} />
-            ))}
+            <Silhouettes boxes={furnitureBoxes(r.key, h)} className={cn("transition-colors duration-200", on ? tone.item : SILHOUETTE)} />
             <path
               d={segPath(outlineOf(r.key, h))}
               className={cn("fill-none transition-colors duration-200", on ? tone.lineOn : tone.line)}
@@ -595,7 +616,7 @@ function MiniPlan({ r, tone, data }: { r: RoomFacts; tone: Tone; data: PlanData 
         {data.facts.filter((x) => x.rect).map((x) => (
           <polygon key={x.key} points={pts(x.rect!.x, x.rect!.y, x.rect!.w, x.rect!.h)} className="fill-card stroke-foreground/20" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
         ))}
-        {itemBoxes(r.key, hd).map((box, i) => (
+        {furnitureBoxes(r.key, hd).map((box, i) => (
           <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
         ))}
       </svg>
@@ -605,7 +626,7 @@ function MiniPlan({ r, tone, data }: { r: RoomFacts; tone: Tone; data: PlanData 
   return (
     <svg viewBox={`${x - 0.6} ${y - 0.6} ${w + 1.2} ${h + 1.2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
       <polygon points={pts(x, y, w, h)} className={tone.fill} />
-      {itemBoxes(r.key, hd).map((box, i) => (
+      {furnitureBoxes(r.key, hd).map((box, i) => (
         <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
       ))}
       <path d={segPath(outlineOf(r.key, hd))} className={cn("fill-none", tone.lineOn)} strokeWidth={1.25} strokeDasharray={r.purpose === "soon" ? "3 2.5" : undefined} vectorEffect="non-scaling-stroke" />

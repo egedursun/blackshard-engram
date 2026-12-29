@@ -68,30 +68,6 @@ pub fn task_for(section: &Section, answers: &HashMap<String, String>, lang: Lang
     crate::tf_in!(lang, "ai.engrave.task.body", part = section.part_title(lang), section = section.title(lang), fields = fields(section, lang, mask), questions = questions, skeleton = skeleton)
 }
 
-#[cfg(test)]
-pub fn shorten_task(section: &Section, values: &[serde_json::Value], long: &[String], lang: Lang) -> String {
-    shorten_task_for(section, values, long, lang, None)
-}
-
-pub fn shorten_task_for(section: &Section, values: &[serde_json::Value], long: &[String], lang: Lang, mask: Option<&BTreeSet<u16>>) -> String {
-    let keyed: serde_json::Map<String, serde_json::Value> = section.fields.iter().zip(values).filter(|(f, _)| open(f, mask)).map(|(f, v)| (super::card::key(f), v.clone())).collect();
-    let answer = serde_json::to_string_pretty(&keyed).unwrap_or_default();
-    let keys = long.join(", ");
-    crate::tf_in!(
-        lang,
-        "ai.engrave.task.shorten",
-        part = section.part_title(lang),
-        section = section.title(lang),
-        fields = fields(section, lang, mask),
-        keys = keys,
-        text_words = super::card::TEXT_WORDS,
-        items = super::card::MAX_ITEMS,
-        wide = super::card::WIDE_ITEMS,
-        item_words = super::card::ITEM_WORDS,
-        answer = answer
-    )
-}
-
 pub fn retry_note(lang: Lang, problem: &super::card::ParseError) -> String {
     match problem {
         super::card::ParseError::NotJson => crate::i18n::t_in(lang, "ai.engrave.task.retry_json"),
@@ -161,18 +137,6 @@ mod tests {
         let en = task(section, &answers, Lang::En);
         assert!(en.contains("`f1` **Names and birth** · `text`") && en.contains("## Identity and belonging"), "{en}");
         assert!(["{part}", "{section}", "{fields}", "{questions}", "{skeleton}", "{id}", "{answer}"].iter().all(|p| !en.contains(p)), "every placeholder is filled: {en}");
-    }
-
-    #[test]
-    fn the_shortening_task_names_the_long_fields_and_carries_the_whole_previous_answer() {
-        let section = schema::find("C05.01").unwrap();
-        let mut values = vec![serde_json::Value::Null; section.fields.len()];
-        values[3] = json!(["Kısa bir yürüyüşe çıkarsın."]);
-        for lang in Lang::ALL {
-            let text = shorten_task(section, &values, &["f100".to_string(), "f103".to_string()], lang);
-            assert!(text.contains("f100, f103") && text.contains("Kısa bir yürüyüşe çıkarsın.") && text.contains("\"f105\": null"), "{text}");
-            assert!(["{part}", "{section}", "{fields}", "{keys}", "{text_words}", "{items}", "{wide}", "{item_words}", "{answer}"].iter().all(|p| !text.contains(p)), "{text}");
-        }
     }
 
     #[test]
