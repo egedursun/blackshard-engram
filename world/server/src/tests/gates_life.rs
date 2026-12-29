@@ -134,7 +134,13 @@ const PASTIMES: [(&str, &str, u64); 108] = [
     ("galeri_pool", "galeri_pool_seat", 120),
 ];
 
-const MANY: [&str; 17] = [
+const MANY: [&str; 23] = [
+    "park_bench",
+    "park_lawn",
+    "park_sketch",
+    "park_yoga",
+    "park_meditation",
+    "park_music",
     "galeri_painting",
     "galeri_drawing",
     "galeri_sculpture",

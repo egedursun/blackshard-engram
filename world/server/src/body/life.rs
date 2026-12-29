@@ -4492,8 +4492,9 @@ mod tests {
     // Last moved by: #579 (six mop docks in the corridors), #583 (the planet model's stand on its north side), #588 (the
     // station around the house: the corridor's airlock door, the outdoor grid and items) and bench_7 on the corridor's
     // north wall facing the camera (#592), then the two fig pots and the flower pot by the corridor sculpture, moved off
-    // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the gallery's five pastimes in the station (#614).
-    const SEEDED_DAY: u64 = 0x78d5_c0ef_88a8_6517;
+    // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the park's pastimes (#613) and the gallery's five pastimes
+    // in the station (#614).
+    const SEEDED_DAY: u64 = 0x619b_3b44_872d_65e7;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
