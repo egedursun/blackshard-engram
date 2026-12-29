@@ -66,6 +66,8 @@ export const FISH = {
   // the reel, the lift, the trout in hand, off the hook, to the rack, the rod in, back to the stand.
   marks: [0, 1.3, 2.1, 2.5, 3.4, 4.8, 6.2, 6.6, 7.8, 13.1, 14.0, 14.4, 17.6, 18.8, 19.6, 20.2, 21.5, 22.5, 23.0, 24.3],
   rackGap: 0.4,
+  // How far in from the stand the engram steps to the rack.
+  stepIn: 0.12,
   // Where the float lands (m ahead of the stand) and where the reel brings it (still on the water, past the rim).
   cast: 3.1,
   near: 1.15,
@@ -110,9 +112,11 @@ export function headingTo(a: Point, b: Point): number {
   return Math.atan2(b.x - a.x, b.y - a.y);
 }
 
-// Where the engram takes the rod and stands it back: its stand on the deck, in front of the rack, facing it.
+// Where the engram takes the rod and stands it back: a step in from its stand on the deck (the stand is out on the free
+// floor for the walking grid), facing the rack.
 export function rackStand(rack: Spot): { at: Point; heading: number } {
-  return { at: rack.stand, heading: rack.look };
+  const f = forwardOf(rack.look);
+  return { at: { x: rack.stand.x + f.x * F.stepIn, y: rack.stand.y + f.y * F.stepIn }, heading: rack.look };
 }
 
 // The way to the pond from the stand (the rack is behind the engram as it fishes).
@@ -254,21 +258,28 @@ function fishBody(rack: Spot, lt: number, t: number): Frame {
     const [p0, h0, p1, h1] = toRack ? [stand, pond, rs.at, rs.heading] : [rs.at, rs.heading, stand, pond];
     const dur = lt1 - lt0;
     const k = clamp01((lt - lt0) / dur);
-    if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.05) return pivot(standing(p0.x, p0.y, h0, t), h0, h1, k);
+    // A step in or out and a turn together (the step plants the feet, the pivot keeps the turn's heading).
+    if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.3) {
+      const turned = pivot(standing(p0.x, p0.y, h0, t), h0, h1, k);
+      const f = plantedStep({ ...turned, heading: h1 }, standing(p1.x, p1.y, h1, t), k);
+      f.heading = turned.heading;
+      return f;
+    }
     const out = headingTo(p0, p1);
     const turn = 0.35;
     if (k < turn) return pivot(standing(p0.x, p0.y, h0, t), h0, out, k / turn);
     return stroll(pathOf([p0, p1]), (k - turn) / (1 - turn), dur * (1 - turn), t, h1);
   };
   const bow = (a: number, b: number, c: number, lean: number) => bowed(rs.at, rs.heading, lt < b ? lean * smooth((lt - a) / (b - a)) : lean * (1 - smooth((lt - b) / (c - b))), t);
-  // It comes to the deck facing the rack (the move's start), and leaves it so.
-  if (lt < m[S.reach]) return standing(rs.at.x, rs.at.y, rs.heading, t);
+  // It comes to the stand facing the rack (the move's start) and steps in; at the end it steps back out to the stand.
+  const step = (a: Point, b: Point, k: number) => plantedStep(standing(a.x, a.y, rs.heading, t), standing(b.x, b.y, rs.heading, t), k);
+  if (lt < m[S.reach]) return step(stand, rs.at, lt / m[S.reach]);
   if (lt < m[S.back]) return bow(m[S.reach], m[S.lift], m[S.back], 0.22);
   if (lt < m[S.swing]) return go(m[S.back], m[S.swing], false);
   if (lt < m[S.toRack2]) return standing(stand.x, stand.y, pond, t);
   if (lt < m[S.rodIn]) return go(m[S.toRack2], m[S.rodIn], true);
   if (lt < m[S.home]) return bow(m[S.rodIn], m[S.letGo], m[S.home], 0.22);
-  return standing(rs.at.x, rs.at.y, rs.heading, t);
+  return step(rs.at, stand, clamp01((lt - m[S.home]) / (m[S.home + 1] - m[S.home])));
 }
 
 // The fishing's segments (FISH.marks): what each one is.
@@ -828,7 +839,7 @@ function tossFrame(rack: Spot, lt: number, t: number): Frame {
   const start = carriedMouth(standing(rack.stand.x, rack.stand.y, pond, t));
   // The left hand out over the rim, and where the trout, let go from it with a little toss, goes into the water.
   const over = beside(rack.stand, pond, -0.16, 0.42, 1.02);
-  const water = onWater(rack, 1.05, W - 0.12);
+  const water = onWater(rack, 1.2, W - 0.12);
   const q = fishRot(pond + Math.PI / 2, 1, 0.2 * Math.sin(lt * 9));
   let mouth: Vec3;
   let o = 1;
@@ -864,21 +875,25 @@ function deckTidy(rack: Spot, from: CutFrom, q: number, t: number): Frame {
     const turned = pivot(standing(f0.x, f0.y, f0.heading, t), f0.heading, rs.heading, k);
     f = plantedStep({ ...turned, heading: rs.heading }, standing(rs.at.x, rs.at.y, rs.heading, t), k);
     f.heading = turned.heading;
-  } else f = bowed(rs.at, rs.heading, 0.15 * Math.sin(Math.PI * clamp01((q - 0.35) / 0.6)), t);
+  } else if (q < 0.86) f = bowed(rs.at, rs.heading, 0.15 * Math.sin(Math.PI * clamp01((q - 0.35) / 0.5)), t);
+  else {
+    // Back out to the stand.
+    f = plantedStep(standing(rs.at.x, rs.at.y, rs.heading, t), standing(rack.stand.x, rack.stand.y, rs.heading, t), (q - 0.86) / 0.14);
+  }
   const held: Held[] = [];
   let R: Vec3 | null = null;
   let wR = 1;
   if (s0.hand === "R") {
     // The rod from where it was to the rack, let go there; the float comes in to hang under the tip as it goes.
-    const k = clamp01((q - 0.1) / 0.7);
+    const k = clamp01((q - 0.1) / 0.6);
     const rod = mixRod(s0.rod, inRack, k, 0.05);
     const w = MEAL.handover / MEAL.rise;
-    const o = s0.o * (1 - clamp01((q - (0.87 - w / 2)) / w));
+    const o = s0.o * (1 - clamp01((q - (0.76 - w / 2)) / w));
     const hang = dangling(rodHands(rod).tip);
     const eye = mix3(s0.eye, hang.eye, smooth(clamp01(q / 0.6)), 0.05);
-    held.push(...tackleHelds({ rod, hand: q < 0.87 ? "R" : null, eye, hook: [eye[0], eye[1] - FLOAT.h - FLOAT.drop, eye[2]], fish: null, o, floatYaw: rack.place.yaw }, f.heading, stopped.toward));
-    R = q < 0.87 ? rodHands(rod).R : mix3(rodHands(inRack).R, restHand(f, "R"), (q - 0.87) / 0.13);
-    wR = q < 0.87 ? 1 : 1 - smooth((q - 0.87) / 0.13);
+    held.push(...tackleHelds({ rod, hand: q < 0.76 ? "R" : null, eye, hook: [eye[0], eye[1] - FLOAT.h - FLOAT.drop, eye[2]], fish: null, o, floatYaw: rack.place.yaw }, f.heading, stopped.toward));
+    R = q < 0.76 ? rodHands(rod).R : mix3(rodHands(inRack).R, restHand(f, "R"), clamp01((q - 0.76) / 0.1));
+    wR = q < 0.76 ? 1 : 1 - smooth(clamp01((q - 0.76) / 0.1));
   } else if (s0.o > 0.001) {
     // Stopped as the hand reached the rod in its rack: it stays there.
     const o = s0.o * (1 - smooth(clamp01(q / 0.1)));
