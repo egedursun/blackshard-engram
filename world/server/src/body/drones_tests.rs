@@ -566,7 +566,7 @@ fn the_snapshot_and_events_carry_the_drones() {
     assert_eq!(view.drones.len(), R::COUNT);
     let mut stages = std::collections::HashMap::new();
     stages.insert(1, sim.st);
-    let (_, _, _, _, drones) = crate::body::life_in(&stages, 1);
+    let (_, _, _, _, _, drones) = crate::body::life_in(&stages, 1);
     assert_eq!(drones, Some(view));
     assert_eq!(docked_view().drones.iter().filter(|d| d.flight.is_none()).count(), R::COUNT);
 }

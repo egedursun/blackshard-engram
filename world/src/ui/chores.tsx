@@ -7,6 +7,10 @@ import { cn } from "./utils";
 
 export type ChoreRow = { chore: string; label: string; when: string; due: boolean; stage: number; part?: string };
 
+export type MopRow = { id: string; label: string; when: string; busy: boolean };
+
+export type MopsSection = { title: string; summary: string; rows: MopRow[] };
+
 export type ChoresWords = { title: string; summary: string; none: string; upcoming: string; stage: (stage: number) => string };
 
 export const STAGE_TOP = 3;
@@ -27,7 +31,7 @@ function Stage({ stage, label }: { stage: number; label: string }) {
   );
 }
 
-export function Chores({ rows, words }: { rows: ChoreRow[]; words: ChoresWords }) {
+export function Chores({ rows, words, mops }: { rows: ChoreRow[]; words: ChoresWords; mops?: MopsSection }) {
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -109,6 +113,24 @@ export function Chores({ rows, words }: { rows: ChoreRow[]; words: ChoresWords }
                       <span className="min-w-0 flex-1 truncate text-[12px] text-foreground/80">{r.label}</span>
                       <span aria-hidden="true" className="text-muted-foreground">·</span>
                       <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{r.when}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {mops && (
+              <>
+                <p className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-border/60 px-1 pt-2 pb-1">
+                  <span className="text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/80 uppercase">{mops.title}</span>
+                  <span data-mops-summary className="text-[11.5px] text-foreground/70 tabular-nums">{mops.summary}</span>
+                </p>
+                <ul data-mops className="space-y-0.5">
+                  {mops.rows.map((r) => (
+                    <li key={r.id} data-mop-row={r.id} data-busy={r.busy ? "1" : "0"} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
+                      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.busy ? "bg-brand-cyan" : "bg-foreground/20")} />
+                      <span className="shrink-0 text-[12px] text-foreground/80">{r.label}</span>
+                      <span aria-hidden="true" className="text-muted-foreground">·</span>
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{r.when}</span>
                     </li>
                   ))}
                 </ul>

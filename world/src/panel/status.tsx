@@ -97,7 +97,7 @@ export function StatusLayer() {
   const needs = meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null;
   const chores = presence.chores ? (
     <Suspense fallback={null}>
-      <ChoresSlot chores={presence.chores} lang={lang} />
+      <ChoresSlot chores={presence.chores} mops={presence.mops} lang={lang} />
     </Suspense>
   ) : null;
   const name = engram?.name?.trim() || tr("agent");
