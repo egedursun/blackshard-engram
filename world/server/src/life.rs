@@ -35,10 +35,10 @@ pub const EXERCISES: [(&str, &str); 9] = [
     ("jump_rope", "jump_rope"),
     ("punch_bag", "punch_bag"),
     ("treadmill", "treadmill"),
-    (crate::park::EXERCISES[0].0, crate::park::EXERCISES[0].1),
-    (crate::park::EXERCISES[1].0, crate::park::EXERCISES[1].1),
-    (crate::park::EXERCISES[2].0, crate::park::EXERCISES[2].1),
-    (crate::park::EXERCISES[3].0, crate::park::EXERCISES[3].1),
+    ("park_run", "park_track"),
+    ("park_pull_up", "park_pull_up_bar"),
+    ("park_dips", "park_parallel_bars"),
+    ("park_stretch", "park_stretch"),
 ];
 
 pub const LEISURE: [(&str, &str); 103] = [
@@ -138,12 +138,12 @@ pub const LEISURE: [(&str, &str); 103] = [
     ("jacuzzi", "jacuzzi"),
     ("massage", "massage_table"),
     ("park_walk", "park_trail"),
-    ("park_bench", crate::park::BENCH),
-    ("park_lawn", crate::park::LAWN),
-    ("park_sketch", crate::park::BENCH),
-    ("park_yoga", crate::park::MAT),
-    ("park_meditation", crate::park::MAT),
-    (crate::park::MUSIC, crate::park::BENCH),
+    ("park_bench", "park_bench"),
+    ("park_lawn", "park_lawn"),
+    ("park_sketch", "park_bench"),
+    ("park_yoga", "park_mat"),
+    ("park_meditation", "park_mat"),
+    ("park_music", "park_bench"),
     ("park_pond", "park_jetty"),
 ];
 
@@ -228,23 +228,23 @@ pub const STOPS: [(&str, &[(&str, bool)]); 17] = [
     // The park: a book or a sketchbook from the book-exchange shelf and back, a mat from the rack and back.
     (
         "read.park_bench",
-        &[(crate::park::SHELF, false), (crate::park::BENCH, false), (crate::park::SHELF, false)],
+        &[("park_book_shelf", false), ("park_bench", false), ("park_book_shelf", false)],
     ),
     (
         "read.park_lawn",
-        &[(crate::park::SHELF, false), (crate::park::LAWN, false), (crate::park::SHELF, false)],
+        &[("park_book_shelf", false), ("park_lawn", false), ("park_book_shelf", false)],
     ),
     (
         "park_sketch",
-        &[(crate::park::SHELF, false), (crate::park::BENCH, false), (crate::park::SHELF, false)],
+        &[("park_book_shelf", false), ("park_bench", false), ("park_book_shelf", false)],
     ),
     (
         "park_yoga",
-        &[(crate::park::MAT_RACK, false), (crate::park::MAT, false), (crate::park::MAT_RACK, false)],
+        &[("park_mat_rack", false), ("park_mat", false), ("park_mat_rack", false)],
     ),
     (
         "park_meditation",
-        &[(crate::park::MAT_RACK, false), (crate::park::MAT, false), (crate::park::MAT_RACK, false)],
+        &[("park_mat_rack", false), ("park_mat", false), ("park_mat_rack", false)],
     ),
 ];
 
