@@ -2,7 +2,10 @@ import type { Box, HouseItem } from "../house";
 import type { Placement } from "../items/spec";
 
 // The station loads after the house. Until then this registry is empty; it is the only station module the startup bundle carries.
-export type StationBrief = { hull: Box; site: Box; items: HouseItem[]; placements: Placement[]; blockers: Box[] };
+// surfaces: what a bare or shod foot steps on where it is not the station's stone paving (the beach's sand, its
+// water and its decks), first match wins; the footstep sounds read it.
+export type StationSurface = "sand" | "water" | "tile";
+export type StationBrief = { hull: Box; site: Box; items: HouseItem[]; placements: Placement[]; blockers: Box[]; surfaces?: { box: Box; kind: StationSurface }[] };
 
 // How tall a whole-map view frames: the hull's glazed wall tops out at 7.2 m.
 export const STATION_VIEW_TOP = 7.2;
@@ -41,6 +44,12 @@ export function stationPlacements(): Placement[] {
 
 export function stationBlockers(): Box[] {
   return brief?.blockers ?? [];
+}
+
+/// What the ground is underfoot at a station floor point, where it is not plain stone paving (null).
+export function stationSurface(x: number, y: number): StationSurface | null {
+  for (const s of brief?.surfaces ?? []) if (x >= s.box[0] && x <= s.box[2] && y >= s.box[1] && y <= s.box[3]) return s.kind;
+  return null;
 }
 
 export function onStationLoaded(f: () => void): () => void {

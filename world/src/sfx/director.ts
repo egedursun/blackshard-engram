@@ -20,6 +20,7 @@ import { aheadHits, aheadMove, dressingHits, flowing, watcherFor } from "./ahead
 import { CHORE_CUES, CHORE_EDGES, CHORE_FLOWS, edgeHit, type Edge } from "./chores";
 import { hitsFor, timedFor, type Hit } from "./games";
 import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CINEMA_CHANNEL, CINEMA_SCORE, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, MOPS, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When, AIRLOCK } from "./rules";
+import { stationSurface } from "../station/registry";
 
 export type Later = (run: () => void, ms: number) => void;
 
@@ -77,7 +78,9 @@ export function cueSounds(): string[] {
   return [...out].sort();
 }
 
-export function surfaceAt(x: number, y: number): "wood" | "tile" | "carpet" {
+export function surfaceAt(x: number, y: number): "wood" | "tile" | "carpet" | "sand" | "water" {
+  const out = stationSurface(x, y);
+  if (out) return out;
   if (RUGS.some((r) => r.kind !== "platform" && inside(x, y, r.box))) return "carpet";
   const room = Object.entries(house.rooms).find(([, r]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)?.[0];
   const kind = room ? FLOOR_PATTERNS[room]?.kind ?? "tile" : "tile";

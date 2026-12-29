@@ -57,6 +57,10 @@ export const STEPS = {
   wood: pick("step-wood", 4),
   tile: pick("step-tile", 4),
   carpet: pick("step-carpet", 4),
+  // The beach's sand takes the soft, muffled carpet steps (the house has no sand step; a footfall in dry sand is a
+  // soft thud with no click), and a foot in the pool's or the lagoon's water the splash of a bare foot stepping in.
+  sand: pick("step-carpet", 4),
+  water: ["water-step"],
   robot: pick("robot-step", 4),
   gain: 0.32,
   robotGain: 0.3,
