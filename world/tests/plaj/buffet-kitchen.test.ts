@@ -152,6 +152,18 @@ function clearFrames(o: PlajOrder): { s: number; f: Frame }[] {
   return out;
 }
 
+describe("beach buffet: the drinks the robot makes stay upright", () => {
+  it("never tips a glass with a drink in it, from the shelf to the counter (the liquid inside its vessel, as tests/anim/liquids.test.ts holds the engram's)", () => {
+    const problems: string[] = [];
+    for (const o of BEACH_ORDERS.filter((x) => x.kind === "drink"))
+      for (let s = 0; s <= prepSeconds(o); s += 1 / 30) {
+        const r = robotFrame(k, o, s, 0);
+        for (const h of mine(o, r.held)) if (Math.abs(h.rot?.[0] ?? 0) > 1e-6 || Math.abs(h.rot?.[2] ?? 0) > 1e-6) problems.push(`${orderId(o)}: ${h.kind} tipped at ${s.toFixed(2)}`);
+      }
+    expect(problems.slice(0, 6)).toEqual([]);
+  });
+});
+
 describe("beach buffet: the robot moves continuously", () => {
   it("never jumps or snaps round: root, heading and the hands on what they hold, making, going home and clearing", () => {
     const problems: string[] = [];
