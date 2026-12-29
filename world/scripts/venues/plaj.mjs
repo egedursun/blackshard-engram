@@ -27,11 +27,13 @@ export const PLAJ = {
   stones: { box: [6.3, 19.35, 6.9, 19.65], stand: [6.6, 20.15] },
   // The sunset benches on the shore, facing the horizon over the lagoon.
   benches: { x: [10.0, 10.5], ys: [11.6, 15.2, 23.4], len: 1.6, reach: 0.45 },
-  // Sun loungers in two columns, three rows north and three south of the walk from the gate; each lies east-west, its
-  // head at the east end, its foot towards the horizon, got onto from its south side.
-  loungers: { cols: [13.4, 17.6], rows: [9.4, 11.2, 13.0, 18.4, 20.2, 22.0], len: 2.1, w: 0.8, reach: 0.45 },
-  // The towel places on the sand: a towel from the shelf is spread on each.
-  towels: { cols: [13.4, 17.6], rows: [25.0, 27.4], len: 1.9, w: 0.9, reach: 0.4 },
+  // Sun loungers in two rows of six, one north and one south of the walk from the gate, and the towel places in a row
+  // south of them. Each lies as the spa's loungers do, facing the camera: its head to the north, its feet to the south,
+  // used from its east side (`spa`: the spa lounger's stand, look, pose and pose look relative to its box). A row's
+  // loungers stand `pitch` apart, so each one's stand has the strip between it and the next.
+  loungers: { cols: [11.2, 12.8, 14.4, 16.0, 17.6, 19.2], rows: [12.3, 18.85], w: 0.8, len: 2.1 },
+  towels: { cols: [12.8, 14.8, 16.8, 18.8], rows: [22.6], w: 0.9, len: 1.9 },
+  spa: { stand: [0.45, 1.0], pose: [0.4, 0.63], look: 0.6 },
   // The sandcastle's place; the engram kneels on its north side facing south.
   castle: { box: [11.0, 25.2, 12.2, 26.4], reach: 0.45 },
   // By the gate: the two changing cabins (the spa's cabin, door on the south), the towel shelf and the rack of
@@ -71,15 +73,19 @@ export function plajItems() {
   const [wx0, wy0, wx1, wy1] = P.pool.water;
   const lane = (wy1 - wy0) / P.pool.lanes;
   for (let k = 0; k < P.pool.lanes; k++) add("plaj_lane", "yüzme kulvarı", itemOf([wx0, wy0 + k * lane, wx1, wy0 + (k + 1) * lane], "east", P.pool.reach));
-  // The loungers: long side east-west, used from the south side; the body lies head east, feet west.
+  // The loungers and the towel places, placed exactly as the spa places its loungers: the stand off the east side at
+  // mid-length, the look at the east edge, the pose on the body's line and the pose look past the feet, so the body
+  // lies looking south and placeItem turns the item's front (+z) to the feet.
+  const lie = (b, len) => {
+    const S = P.spa;
+    const mid = b[1] + (S.stand[1] * len) / 2.1;
+    const cx = b[0] + S.pose[0] * ((b[2] - b[0]) / 0.8);
+    return { box: b, stand: [r3(b[2] + S.stand[0]), r3(mid)], look: [b[2], r3(mid)], pose: [r3(cx), r3(b[1] + S.pose[1])], pose_look: [r3(cx), r3(b[3] + S.look)] };
+  };
   const L = P.loungers;
-  for (const y of L.rows)
-    for (const x of L.cols) {
-      const b = [x, y, x + L.len, y + L.w];
-      add("plaj_lounger", "şezlong", itemOf(b, "south", L.reach, { pose: [r3(x + L.len / 2), r3(y + L.w / 2)], pose_look: [r3(x - 1), r3(y + L.w / 2)] }));
-    }
+  for (const y of L.rows) for (const x of L.cols) add("plaj_lounger", "şezlong", lie([x, y, x + L.w, y + L.len], L.len));
   const T = P.towels;
-  for (const y of T.rows) for (const x of T.cols) add("plaj_towel", "havlu yeri", itemOf([x, y, x + T.len, y + T.w], "south", T.reach, { pose: [r3(x + T.len / 2), r3(y + T.w / 2)], pose_look: [r3(x - 1), r3(y + T.w / 2)] }));
+  for (const y of T.rows) for (const x of T.cols) add("plaj_towel", "havlu yeri", lie([x, y, x + T.w, y + T.len], T.len));
   add("plaj_sandcastle", "kumdan kale yeri", itemOf(P.castle.box, "north", P.castle.reach));
   const B = P.benches;
   for (const y of B.ys) {

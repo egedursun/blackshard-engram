@@ -8,8 +8,9 @@ export declare const PLAJ: {
   shore: Box;
   stones: { box: Box; stand: P2 };
   benches: { x: P2; ys: number[]; len: number; reach: number };
-  loungers: { cols: number[]; rows: number[]; len: number; w: number; reach: number };
-  towels: { cols: number[]; rows: number[]; len: number; w: number; reach: number };
+  loungers: { cols: number[]; rows: number[]; len: number; w: number };
+  towels: { cols: number[]; rows: number[]; len: number; w: number };
+  spa: { stand: P2; pose: P2; look: number };
   castle: { box: Box; reach: number };
   cabins: Box[];
   towelShelf: { box: Box; reach: number };
