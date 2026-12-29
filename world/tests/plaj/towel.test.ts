@@ -1,12 +1,12 @@
 import "./fixture";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { LEAVE_SECONDS, SETTLE, SETTLE_SECONDS, TOWEL_PANEL, TOWEL_ROLL, TOWEL_TRIP, plajTowel, towelUndoSeconds, towelWalks } from "../../src/anim/kits/plaj/towel";
+import { HAIR_REST, LEAVE_SECONDS, SETTLE, SETTLE_SECONDS, TOWEL_PANEL, TOWEL_ROLL, TOWEL_TRIP, plajTowel, towelUndoSeconds, towelWalks } from "../../src/anim/kits/plaj/towel";
 import { TURN_BACK, route, sourceOf } from "../../src/anim/kits/plaj/trip";
 import { copiesOf, spot } from "../../src/anim/spots";
 import { applyPose } from "../../src/character/pose";
 import { buildRig } from "../../src/character/rig";
-import { BODIES, lookFor } from "../../src/character/outfit";
+import { BODIES, HAIR_STYLES, lookFor } from "../../src/character/outfit";
 import { PLAJ_CONTACT as C } from "../../src/station/plaj/contact";
 import { runFor } from "../anim/harness";
 
@@ -15,8 +15,10 @@ const TOP = C.ground + T.t;
 const ROLL_TOP = C.ground + T.roll.side;
 // The roll's span along the towel when fully rolled (towel frame z), and how close the skull rests on it.
 const ROLL_Z: [number, number] = [-T.len / 2 + T.roll.len - T.roll.side, -T.len / 2 + T.roll.len];
-const REST = 0.015;
 const PALM = 0.07;
+// How far a bare or short-haired skull rests into the soft roll (the measured 1.02 cm, a short-haired male head) and
+// how far it may stand above its top.
+const SKULL = { into: 0.0102, above: 0.005 };
 
 describe("the towel on the sand", () => {
   it("lasts as its trip says: the settle and the leave are their stages' own lengths", () => {
@@ -31,42 +33,56 @@ describe("the towel on the sand", () => {
     expect(over).toEqual([]);
   });
 
-  // Lying, the head and hair never go into the towel or the sand, and the back of the head rests on the roll.
-  it("lies with the head on the rolled pillow, nothing of the head or hair in the towel or the sand", () => {
+  // Lying, on every body and hair style across the whole loop: no head or hair vertex goes into the sand or the flat
+  // towel, except long hair under the upper back within HAIR_REST.under; into the rolled pillow by at most
+  // HAIR_REST.roll; and every bare or short-haired skull rests on the roll's top, at most SKULL.into into it and never
+  // more than SKULL.above above it.
+  it("lies with the head on the rolled pillow, hair into nothing but the pillow and under the back, within bounds", () => {
     const s = spot("plaj_towel_1");
     const c = Math.cos(s.place.yaw);
     const n = Math.sin(s.place.yaw);
     const problems: string[] = [];
+    const U = HAIR_REST.under;
     for (const body of BODIES) {
       const run = runFor(plajTowel, "plaj_towel_1", { body });
-      const rig = buildRig(lookFor(body));
-      let lowestOnRoll = Infinity;
-      for (let t = plajTowel.enter + 0.5; t < plajTowel.enter + plajTowel.loop; t += 0.5) {
-        const af = run.actor.at(t);
-        rig.root.position.set(af.x, af.rootY, af.y);
-        rig.root.rotation.y = af.heading;
-        applyPose(rig, af.pose);
-        rig.root.updateMatrixWorld(true);
-        rig.root.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          const name = mesh.parent?.name ?? "";
-          if (!mesh.isMesh || !/^(head|body\.hair\.)/.test(name)) return;
-          const pos = mesh.geometry.getAttribute("position");
-          const v = new THREE.Vector3();
-          for (let i = 0; i < pos.count; i++) {
-            v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
-            const dx = v.x - s.place.x;
-            const dz = v.z - s.place.z;
-            const x = dx * c - dz * n;
-            const z = dx * n + dz * c;
-            const onTowel = Math.abs(x) <= T.w / 2 && Math.abs(z) <= T.len / 2;
-            const floor = onTowel ? TOP : C.ground;
-            if (v.y < floor - 1e-3) problems.push(`${body} ${name} at ${t.toFixed(1)}: ${(floor - v.y).toFixed(3)} m into the ${onTowel ? "towel" : "sand"}`);
-            if (name === "head" && onTowel && z >= ROLL_Z[0] && z <= ROLL_Z[1]) lowestOnRoll = Math.min(lowestOnRoll, v.y);
-          }
-        });
+      for (const style of HAIR_STYLES) {
+        const base = lookFor(body);
+        const rig = buildRig({ ...base, outfit: { ...base.outfit, hair: { ...base.outfit.hair, style } } });
+        let skull = Infinity;
+        for (let t = plajTowel.enter + 0.5; t < plajTowel.enter + plajTowel.loop; t += 0.5) {
+          const af = run.actor.at(t);
+          rig.root.position.set(af.x, af.rootY, af.y);
+          rig.root.rotation.y = af.heading;
+          applyPose(rig, af.pose);
+          rig.root.updateMatrixWorld(true);
+          rig.root.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            const name = mesh.parent?.name ?? "";
+            if (!mesh.isMesh || !/^(head|body\.hair\.)/.test(name)) return;
+            const pos = mesh.geometry.getAttribute("position");
+            const v = new THREE.Vector3();
+            for (let i = 0; i < pos.count; i++) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+              const dx = v.x - s.place.x;
+              const dz = v.z - s.place.z;
+              const x = dx * c - dz * n;
+              const z = dx * n + dz * c;
+              const across = Math.abs(x) <= T.w / 2;
+              const where = `${body} ${style} ${name} at ${t.toFixed(1)} (x ${x.toFixed(2)}, z ${z.toFixed(2)})`;
+              if (across && z >= ROLL_Z[0] && z <= ROLL_Z[1]) {
+                if (ROLL_TOP - v.y > HAIR_REST.roll + 1e-4) problems.push(`${where}: ${(ROLL_TOP - v.y).toFixed(3)} m into the roll`);
+                if (name === "head") skull = Math.min(skull, v.y);
+              } else if (across && z > ROLL_Z[1] && z <= T.len / 2) {
+                const into = TOP - v.y;
+                if (into <= 1e-4) continue;
+                const under = name !== "head" && Math.abs(x) <= U.x && z >= U.z[0] && z <= U.z[1];
+                if (!under || into > U.depth) problems.push(`${where}: ${into.toFixed(4)} m into the flat towel`);
+              } else if (v.y < C.ground - 1e-4) problems.push(`${where}: ${(C.ground - v.y).toFixed(3)} m into the sand`);
+            }
+          });
+        }
+        if (["bald", "short", "bun"].includes(style) && !(skull >= ROLL_TOP - SKULL.into - 1e-4 && skull <= ROLL_TOP + SKULL.above)) problems.push(`${body} ${style}: the skull's lowest point is ${(skull - ROLL_TOP).toFixed(4)} m from the roll's top`);
       }
-      if (body === "male" && !(lowestOnRoll <= ROLL_TOP + REST)) problems.push(`${body}: the head rests ${(lowestOnRoll - ROLL_TOP).toFixed(3)} m above the roll`);
     }
     expect([...new Set(problems)].slice(0, 12)).toEqual([]);
   });

@@ -940,6 +940,13 @@ const STAGES: Stages = {
   put: putTowel,
 };
 
+// Where hair may rest into what the head and back lie on, measured over the whole lying loop for every hair style on
+// both bodies (tests/plaj/towel.test.ts holds it). The head rests on the soft rolled towel; hair presses into it as
+// into the spa lounger's cushion, at most `roll` deep. Long hair lies between the upper back and the towel, hidden by
+// the body, at most `under.depth` deep and only within `under` (towel frame: across x, along z, between the shoulders
+// and the shoulder blades). Nowhere else: not into the sand, not beside the head, not beside the body.
+export const HAIR_REST = { roll: 0.0715, under: { x: 0.15, z: [-0.6, -0.51] as [number, number], depth: 0.0135 } };
+
 // Lying on the towel, the body lies on it and the hands rest on it; kneeling, the hands are on the sand by the towel.
 // The head rests on the rolled pillow, so hair never reaches the sand (tests/plaj/towel.test.ts measures it).
 const ALLOW = [
