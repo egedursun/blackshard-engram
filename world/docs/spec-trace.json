@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:1232",
+     "at": "server/src/text.rs:1233",
      "has": "pub enum Lang"
     }
    ],
@@ -4805,7 +4805,7 @@
      "has": "let (tr, en) ="
     },
     {
-     "at": "server/src/life.rs:1462",
+     "at": "server/src/life.rs:1481",
      "has": "pub fn note_lines"
     },
     {
@@ -4827,7 +4827,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:455",
+     "at": "server/src/text.rs:456",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4874,7 +4874,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:457",
+     "at": "server/src/text.rs:458",
      "has": "(\"Tokum\""
     }
    ],
@@ -4891,7 +4891,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:463",
+     "at": "server/src/text.rs:464",
      "has": "(\"Susamadım\""
     },
     {
@@ -4914,7 +4914,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:469",
+     "at": "server/src/text.rs:470",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4937,7 +4937,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:475",
+     "at": "server/src/text.rs:476",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4961,7 +4961,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:481",
+     "at": "server/src/text.rs:482",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4984,7 +4984,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:487",
+     "at": "server/src/text.rs:488",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -5007,7 +5007,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:493",
+     "at": "server/src/text.rs:494",
      "has": "(\"Zindeyim\""
     },
     {
@@ -5705,7 +5705,7 @@
    "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
-     "at": "server/src/life.rs:1491",
+     "at": "server/src/life.rs:1510",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -8565,7 +8565,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:334",
+     "at": "server/src/text.rs:335",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8607,7 +8607,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:340",
+     "at": "server/src/text.rs:341",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -9012,7 +9012,7 @@
    "text": "First come the seven needs' sentences, only when the world is open.",
    "impl": [
     {
-     "at": "server/src/life.rs:1462",
+     "at": "server/src/life.rs:1481",
      "has": "pub fn note_lines"
     },
     {
@@ -9034,7 +9034,7 @@
    "text": "Then activities since the last job, forced ones and agent-requested pastimes included, with only the last engine pastime.",
    "impl": [
     {
-     "at": "server/src/life.rs:1476",
+     "at": "server/src/life.rs:1495",
      "has": "for t in told_since(&facts.since) {"
     },
     {
@@ -9078,7 +9078,7 @@
      "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
-     "at": "server/src/life.rs:1491",
+     "at": "server/src/life.rs:1510",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -9129,7 +9129,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:333",
+     "at": "server/src/text.rs:334",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9151,7 +9151,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:1326",
+     "at": "server/src/text.rs:1327",
      "has": "pub fn wake_words"
     }
    ],
@@ -9661,7 +9661,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:1283",
+     "at": "server/src/text.rs:1284",
      "has": "pub fn memory_words"
     }
    ],
@@ -9988,7 +9988,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:412",
+     "at": "server/src/text.rs:413",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -10106,7 +10106,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:342",
+     "at": "server/src/text.rs:343",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10337,7 +10337,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:384",
+     "at": "server/src/text.rs:385",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10414,7 +10414,7 @@
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:343",
+     "at": "server/src/text.rs:344",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -17329,7 +17329,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:455",
+     "at": "server/src/text.rs:456",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -17727,7 +17727,7 @@
    "text": "Only the last engine pastime is mentioned in the job note.",
    "impl": [
     {
-     "at": "server/src/life.rs:1462",
+     "at": "server/src/life.rs:1481",
      "has": "pub fn note_lines"
     }
    ],
@@ -17745,7 +17745,7 @@
    "text": "Leftover (unfinished) activities are told only once.",
    "impl": [
     {
-     "at": "server/src/life.rs:1462",
+     "at": "server/src/life.rs:1481",
      "has": "pub fn note_lines"
     }
    ],
