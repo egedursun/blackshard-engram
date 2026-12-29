@@ -28,6 +28,8 @@ export const SETTLE = { down: 0.18, release: 0.15 };
 
 export const SIP_K = {
   marks: [0.35, 1.25, 2.35, 3.05],
+  // The vessel is at the lips (fully raised) between the second and third marks.
+  lips: [1.3, 2.3] as [number, number],
   tilt: 0.11,
   elbow: [-0.55, -1, 0.3] as Vec3,
 };
@@ -184,7 +186,7 @@ function sipWork(b: Poured): Work {
     const e = SIP_K.elbow;
     f.hands.R = { p: hold.grip, w: 1, elbow: [-0.8 + (e[0] + 0.8) * up, -1, -0.3 + (e[2] + 0.3) * up], wrist: [-0.3, 0, 0.3] };
     f.hands.L = { p: add3([base[0], base[1], base[2]], dirToWorld(h, [0.42, 0.04, -0.12])), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
-    f.look = { p: up > 0.5 ? add3(base, [0, 0.5, 0]) : base, w: 0.4 };
+    f.look = { p: base, w: 0.4 * (1 - up) };
     f.held = [{ kind: `bev.${b.id}`, hand: null, opacity: 1, at: hold.at, rot: bodyRot(hold, h) }];
     return f;
   };

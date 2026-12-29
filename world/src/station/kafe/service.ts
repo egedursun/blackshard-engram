@@ -2,14 +2,15 @@ import * as THREE from "three";
 import { blend, solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
 import { drinkOfKafe, mealOfKafe } from "../../anim/kits/kafe/guest";
-import { KAFE_HANDED, SERVE, TABLE_STATES, kafeMove, type P2 } from "../../anim/kits/kafe/plan";
-import { abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
+import { KAFE_HANDED, SERVE, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
+import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
 import { cupBase, guestHeading, platePoint } from "../../anim/kits/kafe/table";
 import { spot } from "../../anim/spots";
 import { applyPose } from "../../character/pose";
 import { buildRobotRig, type RobotRig } from "../../character/robot";
 import { heldLayer, type HeldLayer } from "../../fx/held";
 import type { FxState } from "../../anim/kits/types";
+import { KAFE_ROBOT_SOUND, type RobotHeard } from "./sound";
 import { KAFE_TONES as T } from "./theme";
 
 // The café's own service robots. Each one owns a few tables. It reads the table's live state (published by the
@@ -37,6 +38,8 @@ type Bot = {
   glide: { from: Frame; at: number } | null;
   shown: Frame | null;
   idle: boolean;
+  clock: { key: string; at: number } | null;
+  sounds: { sound: string; gain: number }[];
 };
 
 export const GLIDE = 0.8;
@@ -59,11 +62,34 @@ function dress(rig: RobotRig): void {
   rig.setEyes(1, T.lamp);
 }
 
+// The moments a robot's job sounds (the guest-side sounds come from the guest's move): taking the order off the
+// pass, picking it up from the table when clearing, and putting it back on the pass. A cut that sends the order
+// back from the pass is silent: it is the reverse of a take that was itself barely begun.
+function moments(job: Job, rail: Rail): { at: number; sound: string; gain: number }[] {
+  const S = KAFE_ROBOT_SOUND;
+  const length = railLength(rail.route.map((p) => [p.x, p.y]));
+  if (job.kind === "serve") return [{ at: departOf(rail.route.map((p) => [p.x, p.y])) - SERVE.load * (1 - LOAD.reach), sound: S.set.sound, gain: S.set.gain }];
+  if (job.kind === "clear") {
+    const walk = walkSeconds(length);
+    const home = walk + SERVE.clear.pick + ROBOT.back.time + SERVE.turn + walkSeconds(length - ROBOT.back.step) + SERVE.turn + ROBOT.unload * 0.5;
+    return [
+      { at: walk + SERVE.clear.pick * 0.45, sound: job.order.kind === "meal" ? S.clear.meal : S.clear.drink, gain: S.clear.gain },
+      { at: home, sound: S.set.sound, gain: S.set.gain },
+    ];
+  }
+  return [];
+}
+
+function jobClock(job: Job, time: number): number {
+  return job.kind === "serve" ? time - job.started : job.kind === "clear" ? time - job.from : time - job.started - job.cut;
+}
+
 export type Service = {
   group: THREE.Group;
   update(time: number): void;
   moving(): boolean;
   probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean }[];
+  heard(): RobotHeard[];
 };
 
 export function buildService(robots: ServiceRobot[], options: { reducedMotion?: boolean } = {}): Service {
@@ -81,7 +107,7 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
       rails.set(s.item, railOf(s.route, r.pass, platePoint(sp), cupBase(sp), guestHeading(sp)));
     }
     const home = rails.get(r.seats[0].item)!;
-    return { id: r.id, rig, held, rails, home, job: null, leftovers: new Map(), fading: [], glide: null, shown: null, idle: false };
+    return { id: r.id, rig, held, rails, home, job: null, leftovers: new Map(), fading: [], glide: null, shown: null, idle: false, clock: null, sounds: [] };
   });
   const last = new Map<Bot, { frame: RobotFrame; job: string | null; table: string | null }>();
   const tables = bots.flatMap((b) => [...b.rails.keys()]);
@@ -190,6 +216,13 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
       for (const b of bots) {
         observe(b, time);
         const { frame, extra } = step(b, time);
+        const job = b.job;
+        if (job) {
+          const key = `${job.kind}:${job.table}:${"started" in job ? job.started : job.from}`;
+          const now = jobClock(job, time);
+          if (b.clock?.key === key) for (const m of moments(job, b.rails.get(job.table)!)) if (b.clock.at < m.at && now >= m.at) b.sounds.push({ sound: m.sound, gain: m.gain });
+          b.clock = { key, at: now };
+        } else b.clock = null;
         const rest = !b.job && !frame.busy && !b.glide && b.fading.length === 0;
         if (rest && b.idle && extra.length === 0) continue;
         draw(b, frame.frame, extra, time);
@@ -197,6 +230,13 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
         last.set(b, { frame, job: b.job?.kind ?? null, table: b.job?.table ?? null });
       }
     },
+    heard: () =>
+      bots.map((b) => {
+        const sounds = b.sounds;
+        b.sounds = [];
+        const f = b.shown;
+        return { id: b.id, x: f?.x ?? b.home.post.x, y: f?.y ?? b.home.post.y, heading: f?.heading ?? b.home.rest, sounds };
+      }),
     moving: () => bots.some((b) => b.job !== null || b.leftovers.size > 0 || b.glide !== null || b.fading.length > 0),
     probe: () =>
       bots.map((b) => {

@@ -21,6 +21,7 @@ export const ITEMS: Record<string, Name> = {
   bed: { tr: "Yatak", en: "Bed" },
   bench: { tr: "Bank", en: "Bench" },
   bookshelf: { tr: "Kitaplık", en: "Bookshelf" },
+  cafe_table: { tr: "Kafe masası", en: "Café table" },
   chess_table: { tr: "Satranç masası", en: "Chess table" },
   coffee_machine: { tr: "Kahve makinesi", en: "Coffee machine" },
   coffee_table: { tr: "Sehpa", en: "Coffee table" },

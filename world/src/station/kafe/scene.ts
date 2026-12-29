@@ -2,7 +2,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Box } from "../../house";
 import { mat } from "../../items/kit";
+import type { AudioEngine } from "../../audio/engine";
+import type { SoundBank } from "../../sfx/bank";
 import { buildService, type Service, type ServiceRobot } from "./service";
+import { KafeSound } from "./sound";
 import { KAFE_TONES as T } from "./theme";
 
 // The café building and its frontage, drawn from the same recipe data the walkers use (walls and features of
@@ -338,7 +341,13 @@ function awning(f: KafeFeature, facadeZ: number): { mesh: THREE.Mesh; frame: THR
   return { mesh, frame, glow, box: [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)] };
 }
 
-export type KafeScene = { group: THREE.Group; service: Service; update(time: number, dt: number, actors: { x: number; y: number }[]): void; moving(): boolean };
+export type KafeScene = {
+  group: THREE.Group;
+  service: Service;
+  update(time: number, dt: number, actors: { x: number; y: number }[]): void;
+  moving(): boolean;
+  listen(audio: AudioEngine, bank: SoundBank): void;
+};
 
 export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } = {}): KafeScene {
   const group = new THREE.Group();
@@ -363,6 +372,7 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
   group.add(service.group);
   const shade = bays.map(() => 1);
   let fading = false;
+  let sound: KafeSound | null = null;
   return {
     group,
     service,
@@ -380,7 +390,12 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
         m.depthWrite = shade[i] > 0.99;
       });
       service.update(time);
+      const heard = service.heard();
+      sound?.update(heard, time);
     },
     moving: () => fading || service.moving(),
+    listen(audio, bank) {
+      sound ??= new KafeSound(audio, bank);
+    },
   };
 }
