@@ -46,6 +46,7 @@ import { KaraokePlayer } from "./karaoke/player";
 import { DEMO_SONG } from "./karaoke/demo";
 import { setKaraoke } from "./karaoke/now";
 import { FEED } from "./anim/feed";
+import { postSnap, SnapWatch } from "./live/snaps";
 import { parseView, type Focus } from "./view";
 import { buildWorld } from "./world";
 import type { ActorFrame } from "./anim/actor";
@@ -563,10 +564,31 @@ if (live) {
 share({ bus, view });
 window.__engram = { bus, view, live };
 watchVisibility(document, (v) => bus.setVisible(v));
-const motion = () => void honourMotion(httpApi(), media.matches, storeOf(window)).catch(() => {});
+let teleportMode = false;
+const motion = () =>
+  void honourMotion(httpApi(), media.matches, storeOf(window))
+    .then((mode) => {
+      if (mode) teleportMode = mode === "teleport";
+    })
+    .catch(() => {});
+let reconnectedAt = -Infinity;
+let returnedAt = -Infinity;
 bus.onState((s) => {
-  if (s === "open") motion();
+  if (s === "open") {
+    reconnectedAt = performance.now();
+    motion();
+  }
 });
+watchVisibility(document, (v) => {
+  if (v) returnedAt = performance.now();
+});
+const sinceMs = (at: number) => (Number.isFinite(at) ? Math.round(performance.now() - at) : -1);
+const snaps = live
+  ? new SnapWatch(postSnap(), () => {
+      const m = view.get();
+      return { teleport: teleportMode, activity: m.life ? `${m.life.activity}${m.life.variant ? `.${m.life.variant}` : ""} ${m.life.status}` : m.agent.activity ?? "none", reconnectMs: sinceMs(reconnectedAt), returnMs: sinceMs(returnedAt) };
+    })
+  : null;
 media.addEventListener?.("change", () => {
   if (bus.state === "open") motion();
 });
@@ -800,6 +822,14 @@ function render(): void {
     const animTime = opts.reducedMotion ? 0 : time;
     drones?.update(bus.clock.now(), animTime);
     mops?.update(mopsNow());
+    if (snaps) {
+      const at = nowMs / 1000;
+      const t = live.time();
+      for (const [name, f] of frames) snaps.see(name, at, { x: f.x, y: f.y, opacity: f.opacity, trail: () => live.feed.cast.get(name)?.actor.trail(t) ?? null });
+      for (const h of mops?.heard ?? []) snaps.see(`mop:${h.robot}`, at, h);
+      drones?.poses().forEach((p, k) => (p.docked ? snaps.forget(`drone:${k}`) : snaps.see(`drone:${k}`, at, { x: p.x, y: p.z })));
+      for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, at, r);
+    }
     building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoor?.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;

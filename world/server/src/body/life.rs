@@ -2858,6 +2858,10 @@ mod cooked;
 mod kafe_tests;
 
 #[cfg(test)]
+#[path = "boundary.rs"]
+mod boundary;
+
+#[cfg(test)]
 #[path = "life_facts.rs"]
 mod facts_follow_body;
 
