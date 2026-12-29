@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { blend, solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
 import { drinkOfKafe, mealOfKafe } from "../../anim/kits/kafe/guest";
-import { KAFE_HANDED, SERVE, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
+import { KAFE_HANDED, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
 import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
 import { cupBase, guestHeading, platePoint } from "../../anim/kits/kafe/table";
 import { spot } from "../../anim/spots";
@@ -11,6 +11,7 @@ import { buildRobotRig, type RobotRig } from "../../character/robot";
 import { heldLayer, type HeldLayer } from "../../fx/held";
 import type { FxState } from "../../anim/kits/types";
 import { KAFE_ROBOT_SOUND, type RobotHeard } from "./sound";
+import type { Box } from "../../house";
 import { KAFE_TONES as T } from "./theme";
 
 // The café's own service robots. Each one owns a few tables. It reads the table's live state (published by the
@@ -86,13 +87,15 @@ function jobClock(job: Job, time: number): number {
 
 export type Service = {
   group: THREE.Group;
-  update(time: number): void;
+  update(time: number, actors?: { x: number; y: number }[]): void;
   moving(): boolean;
   probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean }[];
   heard(): RobotHeard[];
 };
 
-export function buildService(robots: ServiceRobot[], options: { reducedMotion?: boolean } = {}): Service {
+// Leftovers are cleared once nobody is in the café (`zone`): the guest's old table is bussed after it has left,
+// so a robot is never asked to serve while it is still clearing.
+export function buildService(robots: ServiceRobot[], options: { reducedMotion?: boolean; zone?: Box } = {}): Service {
   const still = options.reducedMotion ?? false;
   const group = new THREE.Group();
   group.name = "kafe.service";
@@ -172,7 +175,10 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
     }
   };
 
-  const quiet = () => !tables.some((t) => active(TABLE_STATES.get(t)));
+  let guests: { x: number; y: number }[] = [];
+  const zone = options.zone;
+  const inside = (p: { x: number; y: number }) => !!zone && p.x >= zone[0] && p.x <= zone[2] && p.y >= zone[1] && p.y <= zone[3];
+  const quiet = () => !tables.some((t) => active(TABLE_STATES.get(t))) && !guests.some(inside);
 
   const step = (b: Bot, time: number): { frame: RobotFrame; extra: Frame["held"] } => {
     const job = b.job;
@@ -212,7 +218,10 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
 
   return {
     group,
-    update(time) {
+    update(animTime, actors = []) {
+      guests = actors;
+      const time = TABLE_CLOCK.frame === TABLE_CLOCK.now ? TABLE_CLOCK.time : animTime;
+      TABLE_CLOCK.now++;
       for (const b of bots) {
         observe(b, time);
         const { frame, extra } = step(b, time);

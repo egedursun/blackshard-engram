@@ -17,7 +17,7 @@ import { KAFE_TONES as T } from "./theme";
 
 export type KafeWall = { box: Box; height: "full" | "cut"; side: string };
 export type KafeFeature = { kind: string; name: string; box: Box };
-export type KafeData = { walls: KafeWall[]; features: KafeFeature[]; service: ServiceRobot[] };
+export type KafeData = { walls: KafeWall[]; features: KafeFeature[]; service: ServiceRobot[]; zone: Box };
 
 export const SHELL = {
   full: 3.0,
@@ -368,7 +368,7 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
     group.add(b.mesh);
   }
   for (const m of merged(parts, "kafe.shell")) group.add(m);
-  const service = buildService(data.service, options);
+  const service = buildService(data.service, { ...options, zone: data.zone });
   group.add(service.group);
   const shade = bays.map(() => 1);
   let fading = false;
@@ -389,7 +389,7 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
         m.opacity = shade[i];
         m.depthWrite = shade[i] > 0.99;
       });
-      service.update(time);
+      service.update(time, actors);
       const heard = service.heard();
       sound?.update(heard, time);
     },

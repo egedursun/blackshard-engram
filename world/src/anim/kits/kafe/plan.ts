@@ -62,3 +62,7 @@ export function departOf(route: P2[]): number {
 // The latest live state of every café guest table, written by the table's kit effect each frame and read by the
 // service robots.
 export const TABLE_STATES = new Map<string, FxState>();
+
+// The actors' clock as the café tables last saw it, stamped with the service's frame count: while a café table is
+// live this frame, the robots run on exactly the clock the guest's move runs on (also in frozen captures).
+export const TABLE_CLOCK = { time: 0, frame: -1, now: 0 };

@@ -1,7 +1,7 @@
 import { chairAt, placeChair } from "./seat";
 import { spot } from "../spots";
 import { KAFE_DRINKS, KAFE_MEALS, cutChair, deskStop, seatedCut } from "./kafe/guest";
-import { KAFE_TABLE, SERVE, TABLE_STATES, kafeMove } from "./kafe/plan";
+import { KAFE_TABLE, SERVE, TABLE_CLOCK, TABLE_STATES, kafeMove } from "./kafe/plan";
 import { kafePlan } from "./kafe/table";
 import type { FxState, Kit, Live } from "./types";
 
@@ -12,6 +12,8 @@ function tableFx(live: Live) {
   const plan = kafePlan(s);
   return (st: FxState) => {
     TABLE_STATES.set(live.id, st);
+    TABLE_CLOCK.time = st.time;
+    TABLE_CLOCK.frame = TABLE_CLOCK.now;
     const used = kafeMove(st.move) && st.phase !== "idle";
     const at = !used
       ? plan.tucked
