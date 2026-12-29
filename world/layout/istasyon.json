@@ -133,15 +133,8 @@
     }
    ],
    "sections": [],
-   "pending": true,
-   "soon": [
-    [
-     36.915,
-     -43.53,
-     71.933,
-     -8.512
-    ]
-   ]
+   "pending": false,
+   "soon": []
   },
   {
    "id": "kamp",
@@ -1635,94 +1628,6 @@
    "kind": "verge",
    "side": "east",
    "venue": "kafe"
-  },
-  {
-   "box": [
-    50.124,
-    -31.221,
-    50.214,
-    -30.321
-   ],
-   "kind": "verge",
-   "side": "south",
-   "venue": "park"
-  },
-  {
-   "box": [
-    58.634,
-    -31.221,
-    58.724,
-    -30.321
-   ],
-   "kind": "verge",
-   "side": "south",
-   "venue": "park"
-  },
-  {
-   "box": [
-    50.124,
-    -21.721,
-    50.214,
-    -20.821
-   ],
-   "kind": "verge",
-   "side": "north",
-   "venue": "park"
-  },
-  {
-   "box": [
-    58.634,
-    -21.721,
-    58.724,
-    -20.821
-   ],
-   "kind": "verge",
-   "side": "north",
-   "venue": "park"
-  },
-  {
-   "box": [
-    49.224,
-    -30.321,
-    50.124,
-    -30.231
-   ],
-   "kind": "verge",
-   "side": "east",
-   "venue": "park"
-  },
-  {
-   "box": [
-    49.224,
-    -21.811,
-    50.124,
-    -21.721
-   ],
-   "kind": "verge",
-   "side": "east",
-   "venue": "park"
-  },
-  {
-   "box": [
-    58.724,
-    -30.321,
-    59.624,
-    -30.231
-   ],
-   "kind": "verge",
-   "side": "west",
-   "venue": "park"
-  },
-  {
-   "box": [
-    58.724,
-    -21.811,
-    59.624,
-    -21.721
-   ],
-   "kind": "verge",
-   "side": "west",
-   "venue": "park"
   },
   {
    "box": [
@@ -6435,160 +6340,1060 @@
    "venue": "kafe"
   },
   {
-   "name": "istasyon yakinda adasi:park",
+   "name": "istasyon ornek agaci:servi",
    "box": [
-    51.924,
-    -28.521,
-    56.924,
-    -23.521
+    37.215,
+    -43.13,
+    38.815,
+    -40.83
    ],
    "face": "south",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
   },
   {
-   "name": "istasyon ada tarhi:gul",
+   "name": "istasyon tarhi:gul",
    "box": [
-    50.214,
-    -31.221,
-    53.974,
-    -30.321
+    38.815,
+    -43.13,
+    42.046,
+    -40.83
    ],
    "face": "south",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    53.974,
-    -31.221,
-    54.874,
-    -30.321
+    42.046,
+    -43.13,
+    42.946,
+    -40.83
    ],
    "face": "south",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "istasyon tarhi:kar",
    "box": [
-    54.874,
-    -31.221,
-    58.634,
-    -30.321
+    42.946,
+    -43.13,
+    46.178,
+    -40.83
    ],
    "face": "south",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "istasyon ornek agaci:cinar",
    "box": [
-    50.214,
-    -21.721,
-    53.974,
-    -20.821
+    46.178,
+    -43.13,
+    47.978,
+    -40.83
    ],
-   "face": "north",
-   "venue": "park",
-   "soon": true
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    47.978,
+    -43.13,
+    51.209,
+    -40.83
+   ],
+   "face": "south",
+   "venue": "park"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    53.974,
-    -21.721,
-    54.874,
-    -20.821
+    51.209,
+    -43.13,
+    52.109,
+    -40.83
    ],
-   "face": "north",
-   "venue": "park",
-   "soon": true
+   "face": "south",
+   "venue": "park"
   },
   {
-   "name": "istasyon ada tarhi:gul",
+   "name": "istasyon tarhi:kar",
    "box": [
-    54.874,
-    -21.721,
-    58.634,
-    -20.821
+    52.109,
+    -43.13,
+    55.341,
+    -40.83
    ],
-   "face": "north",
-   "venue": "park",
-   "soon": true
+   "face": "south",
+   "venue": "park"
   },
   {
-   "name": "istasyon ada tarhi:gul",
+   "name": "istasyon tarhi:kar",
    "box": [
-    49.224,
-    -30.231,
-    50.124,
-    -26.471
+    55.341,
+    -43.13,
+    57.541,
+    -41.68
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    57.541,
+    -43.13,
+    60.772,
+    -40.83
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:cinar",
+   "box": [
+    60.772,
+    -43.13,
+    62.572,
+    -40.83
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    62.572,
+    -43.13,
+    65.804,
+    -40.83
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    65.804,
+    -43.13,
+    66.704,
+    -40.83
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    66.704,
+    -43.13,
+    69.935,
+    -40.83
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:servi",
+   "box": [
+    69.935,
+    -43.13,
+    71.535,
+    -40.83
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    37.215,
+    -40.83,
+    39.515,
+    -37.11
    ],
    "face": "east",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:hus",
+   "box": [
+    37.215,
+    -37.11,
+    39.515,
+    -35.41
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    37.215,
+    -35.41,
+    39.515,
+    -31.69
+   ],
+   "face": "east",
+   "venue": "park"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    49.224,
-    -26.471,
-    50.124,
-    -25.571
+    37.215,
+    -31.69,
+    39.515,
+    -30.79
    ],
    "face": "east",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "istasyon cayiri:gul",
    "box": [
-    49.224,
-    -25.571,
-    50.124,
-    -21.811
+    37.215,
+    -30.79,
+    39.515,
+    -27.07
    ],
    "face": "east",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "istasyon tarhi:kar",
    "box": [
-    58.724,
-    -30.231,
-    59.624,
-    -26.471
+    37.215,
+    -27.07,
+    38.665,
+    -24.87
    ],
-   "face": "west",
-   "venue": "park",
-   "soon": true
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    37.215,
+    -24.87,
+    39.515,
+    -21.15
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:hus",
+   "box": [
+    37.215,
+    -21.15,
+    39.515,
+    -19.45
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    37.215,
+    -19.45,
+    39.515,
+    -15.73
+   ],
+   "face": "east",
+   "venue": "park"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    58.724,
-    -26.471,
-    59.624,
-    -25.571
+    37.215,
+    -15.73,
+    39.515,
+    -14.83
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    37.215,
+    -14.83,
+    39.515,
+    -11.11
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    69.235,
+    -40.83,
+    71.535,
+    -35.966
    ],
    "face": "west",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:fistik",
+   "box": [
+    69.235,
+    -35.966,
+    71.535,
+    -34.166
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    69.235,
+    -34.166,
+    71.535,
+    -29.302
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    69.235,
+    -29.302,
+    71.535,
+    -28.402
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    69.235,
+    -28.402,
+    71.535,
+    -23.538
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:fistik",
+   "box": [
+    69.235,
+    -23.538,
+    71.535,
+    -21.738
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    69.235,
+    -21.738,
+    71.535,
+    -16.874
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    69.235,
+    -16.874,
+    71.535,
+    -15.974
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    69.235,
+    -15.974,
+    71.535,
+    -11.11
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:servi",
+   "box": [
+    37.215,
+    -11.11,
+    38.815,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    38.815,
+    -11.11,
+    43.37,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    43.37,
+    -11.11,
+    44.27,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    44.27,
+    -11.11,
+    48.824,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    48.824,
+    -10.61,
+    50.124,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    50.124,
+    -11.11,
+    50.724,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    50.724,
+    -11.11,
+    52.524,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    56.224,
+    -11.11,
+    58.024,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    58.024,
+    -11.11,
+    63.53,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    63.53,
+    -11.11,
+    64.43,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    64.43,
+    -11.11,
+    69.935,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:servi",
+   "box": [
+    69.935,
+    -11.11,
+    71.535,
+    -8.81
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "park kapi saksisi",
+   "box": [
+    52.574,
+    -11.11,
+    53.174,
+    -8.81
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "park kapi saksisi",
+   "box": [
+    55.574,
+    -11.11,
+    56.174,
+    -8.81
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:cinar",
+   "box": [
+    53.175,
+    -27.17,
+    55.575,
+    -24.77
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    42.115,
+    -38.23,
+    53.075,
+    -37.78
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    42.115,
+    -37.78,
+    44.965,
+    -37.18
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    47.165,
+    -37.78,
+    48.065,
+    -37.18
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    50.265,
+    -37.78,
+    53.075,
+    -37.18
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "park goleti",
+   "box": [
+    43.665,
+    -35.68,
+    51.565,
+    -30.48
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "park kamis tarhi",
+   "box": [
+    42.115,
+    -37.08,
+    43.565,
+    -30.48
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "park kamis tarhi",
+   "box": [
+    51.665,
+    -35.68,
+    53.075,
+    -30.48
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:hus",
+   "box": [
+    42.115,
+    -30.28,
+    44.015,
+    -28.28
+   ],
+   "face": "south",
+   "venue": "park"
   },
   {
    "name": "istasyon ada tarhi:gul",
    "box": [
-    58.724,
-    -25.571,
-    59.624,
-    -21.811
+    47.365,
+    -30.28,
+    49.165,
+    -28.73
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    49.565,
+    -30.28,
+    51.365,
+    -28.63
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    51.815,
+    -30.28,
+    53.075,
+    -28.93
    ],
    "face": "west",
-   "venue": "park",
-   "soon": true
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    42.115,
+    -27.88,
+    51.875,
+    -27.27
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    55.675,
+    -38.23,
+    66.635,
+    -37.78
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    66.185,
+    -37.78,
+    66.635,
+    -30.43
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    55.675,
+    -37.03,
+    56.575,
+    -36.13
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    55.675,
+    -35.13,
+    58.615,
+    -33.53
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:hus",
+   "box": [
+    59.615,
+    -35.23,
+    61.615,
+    -33.33
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    62.615,
+    -35.13,
+    66.185,
+    -33.53
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    55.675,
+    -33.13,
+    56.515,
+    -30.43
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    55.675,
+    -30.33,
+    59.415,
+    -27.27
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cakil bahcesi",
+   "box": [
+    59.715,
+    -30.33,
+    61.615,
+    -27.27
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    61.915,
+    -30.33,
+    66.635,
+    -27.27
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    42.115,
+    -24.67,
+    51.875,
+    -24.13
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    42.115,
+    -14.16,
+    53.075,
+    -13.71
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:fistik",
+   "box": [
+    42.115,
+    -23.73,
+    44.015,
+    -21.73
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    51.465,
+    -23.83,
+    53.075,
+    -22.03
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    42.115,
+    -20.13,
+    47.215,
+    -19.33
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    47.615,
+    -20.33,
+    49.015,
+    -19.33
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:hus",
+   "box": [
+    51.215,
+    -20.73,
+    53.075,
+    -18.83
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    42.115,
+    -18.63,
+    43.015,
+    -17.73
+   ],
+   "face": "east",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    42.115,
+    -16.33,
+    44.015,
+    -14.16
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    45.215,
+    -15.43,
+    51.815,
+    -14.16
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    51.615,
+    -18.13,
+    53.075,
+    -15.53
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    55.675,
+    -24.67,
+    61.515,
+    -24.13
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    61.615,
+    -24.67,
+    64.515,
+    -24.13
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    57.015,
+    -23.23,
+    60.215,
+    -22.43
+   ],
+   "face": "south",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    64.615,
+    -24.67,
+    66.635,
+    -22.73
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    66.185,
+    -22.43,
+    66.635,
+    -13.71
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    55.675,
+    -14.16,
+    58.225,
+    -13.71
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    58.925,
+    -14.16,
+    60.115,
+    -13.71
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    60.115,
+    -14.16,
+    61.015,
+    -13.71
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "park citi",
+   "box": [
+    61.015,
+    -14.16,
+    66.185,
+    -13.71
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:gul",
+   "box": [
+    60.615,
+    -22.33,
+    66.185,
+    -20.13
+   ],
+   "face": "north",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ornek agaci:fistik",
+   "box": [
+    60.615,
+    -19.73,
+    62.515,
+    -17.73
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    62.915,
+    -19.43,
+    66.185,
+    -17.33
+   ],
+   "face": "west",
+   "venue": "park"
+  },
+  {
+   "name": "istasyon cayiri:kar",
+   "box": [
+    60.615,
+    -16.73,
+    66.185,
+    -14.16
+   ],
+   "face": "north",
+   "venue": "park"
   },
   {
    "name": "istasyon yakinda adasi:kamp",
@@ -9131,6 +9936,594 @@
     27.867,
     -16.53
    ]
+  },
+  {
+   "id": "park_track_1",
+   "item": "park_track",
+   "room": "park",
+   "name": "koşu parkuru",
+   "box": [
+    58.325,
+    -14.21,
+    58.825,
+    -13.71
+   ],
+   "stand": [
+    58.575,
+    -13.11
+   ],
+   "look": [
+    58.575,
+    -13.96
+   ],
+   "pose": [
+    58.575,
+    -13.11
+   ],
+   "pose_look": [
+    58.575,
+    -14.41
+   ]
+  },
+  {
+   "id": "park_pull_up_bar_1",
+   "item": "park_pull_up_bar",
+   "room": "park",
+   "name": "barfiks",
+   "box": [
+    57.765,
+    -37.56,
+    58.465,
+    -35.8
+   ],
+   "stand": [
+    57.265,
+    -36.68
+   ],
+   "look": [
+    58.115,
+    -36.68
+   ],
+   "pose": [
+    57.815,
+    -36.68
+   ],
+   "pose_look": [
+    59.115,
+    -36.68
+   ]
+  },
+  {
+   "id": "park_parallel_bars_1",
+   "item": "park_parallel_bars",
+   "room": "park",
+   "name": "paralel bar",
+   "box": [
+    60.715,
+    -37.28,
+    62.915,
+    -36.28
+   ],
+   "stand": [
+    60.215,
+    -36.78
+   ],
+   "look": [
+    61.815,
+    -36.78
+   ],
+   "pose": [
+    61.615,
+    -36.78
+   ],
+   "pose_look": [
+    62.915,
+    -36.78
+   ]
+  },
+  {
+   "id": "park_stretch_1",
+   "item": "park_stretch",
+   "room": "park",
+   "name": "esneme barı",
+   "box": [
+    64.065,
+    -37.68,
+    65.465,
+    -35.68
+   ],
+   "stand": [
+    63.665,
+    -36.68
+   ],
+   "look": [
+    64.765,
+    -36.68
+   ],
+   "pose": [
+    64.565,
+    -36.68
+   ],
+   "pose_look": [
+    65.865,
+    -36.68
+   ]
+  },
+  {
+   "id": "park_mat_rack_1",
+   "item": "park_mat_rack",
+   "room": "park",
+   "name": "minder rafı",
+   "box": [
+    63.865,
+    -32.08,
+    65.165,
+    -31.58
+   ],
+   "stand": [
+    64.515,
+    -31.13
+   ],
+   "look": [
+    64.515,
+    -31.83
+   ],
+   "pose": [
+    64.515,
+    -31.83
+   ],
+   "pose_look": [
+    64.515,
+    -33.13
+   ]
+  },
+  {
+   "id": "park_mat_1",
+   "item": "park_mat",
+   "room": "park",
+   "name": "minder yeri",
+   "box": [
+    56.715,
+    -32.28,
+    58.915,
+    -31.38
+   ],
+   "stand": [
+    57.815,
+    -30.93
+   ],
+   "look": [
+    57.815,
+    -31.83
+   ],
+   "pose": [
+    57.815,
+    -31.83
+   ],
+   "pose_look": [
+    57.815,
+    -30.53
+   ]
+  },
+  {
+   "id": "park_mat_2",
+   "item": "park_mat",
+   "room": "park",
+   "name": "minder yeri",
+   "box": [
+    60.115,
+    -32.28,
+    62.315,
+    -31.38
+   ],
+   "stand": [
+    61.215,
+    -30.93
+   ],
+   "look": [
+    61.215,
+    -31.83
+   ],
+   "pose": [
+    61.215,
+    -31.83
+   ],
+   "pose_look": [
+    61.215,
+    -30.53
+   ]
+  },
+  {
+   "id": "park_kiosk_1",
+   "item": "park_kiosk",
+   "room": "park",
+   "name": "park büfesi",
+   "box": [
+    56.015,
+    -19.43,
+    59.615,
+    -15.23
+   ],
+   "stand": [
+    55.565,
+    -17.33
+   ],
+   "look": [
+    57.815,
+    -17.33
+   ],
+   "pose": [
+    55.565,
+    -17.33
+   ],
+   "pose_look": [
+    56.865,
+    -17.33
+   ]
+  },
+  {
+   "id": "park_book_shelf_1",
+   "item": "park_book_shelf",
+   "room": "park",
+   "name": "kitap değişim rafı",
+   "box": [
+    56.015,
+    -21.63,
+    56.515,
+    -20.03
+   ],
+   "stand": [
+    55.565,
+    -20.83
+   ],
+   "look": [
+    56.265,
+    -20.83
+   ],
+   "pose": [
+    55.565,
+    -20.83
+   ],
+   "pose_look": [
+    56.865,
+    -20.83
+   ]
+  },
+  {
+   "id": "park_bench_1",
+   "item": "park_bench",
+   "room": "park",
+   "name": "park bankı",
+   "box": [
+    45.065,
+    -37.78,
+    46.665,
+    -37.18
+   ],
+   "stand": [
+    45.865,
+    -36.73
+   ],
+   "look": [
+    45.865,
+    -37.48
+   ],
+   "pose": [
+    45.865,
+    -37.48
+   ],
+   "pose_look": [
+    45.865,
+    -36.18
+   ]
+  },
+  {
+   "id": "park_bench_2",
+   "item": "park_bench",
+   "room": "park",
+   "name": "park bankı",
+   "box": [
+    48.565,
+    -37.78,
+    50.165,
+    -37.18
+   ],
+   "stand": [
+    49.365,
+    -36.73
+   ],
+   "look": [
+    49.365,
+    -37.48
+   ],
+   "pose": [
+    49.365,
+    -37.48
+   ],
+   "pose_look": [
+    49.365,
+    -36.18
+   ]
+  },
+  {
+   "id": "park_bench_3",
+   "item": "park_bench",
+   "room": "park",
+   "name": "park bankı",
+   "box": [
+    62.215,
+    -24.08,
+    63.815,
+    -23.48
+   ],
+   "stand": [
+    63.015,
+    -23.03
+   ],
+   "look": [
+    63.015,
+    -23.78
+   ],
+   "pose": [
+    63.015,
+    -23.78
+   ],
+   "pose_look": [
+    63.015,
+    -22.48
+   ]
+  },
+  {
+   "id": "park_jetty_1",
+   "item": "park_jetty",
+   "room": "park",
+   "name": "iskele",
+   "box": [
+    46.915,
+    -35.68,
+    48.315,
+    -34.08
+   ],
+   "stand": [
+    47.615,
+    -36.13
+   ],
+   "look": [
+    47.615,
+    -34.88
+   ],
+   "pose": [
+    47.615,
+    -34.28
+   ],
+   "pose_look": [
+    47.615,
+    -32.98
+   ]
+  },
+  {
+   "id": "park_lawn_1",
+   "item": "park_lawn",
+   "room": "park",
+   "name": "çimen",
+   "box": [
+    44.865,
+    -29.93,
+    46.965,
+    -28.93
+   ],
+   "stand": [
+    45.915,
+    -28.48
+   ],
+   "look": [
+    45.915,
+    -29.43
+   ],
+   "pose": [
+    45.915,
+    -29.43
+   ],
+   "pose_look": [
+    45.915,
+    -28.13
+   ]
+  },
+  {
+   "id": "park_lawn_2",
+   "item": "park_lawn",
+   "room": "park",
+   "name": "çimen",
+   "box": [
+    48.965,
+    -23.23,
+    51.065,
+    -22.23
+   ],
+   "stand": [
+    50.015,
+    -21.78
+   ],
+   "look": [
+    50.015,
+    -22.73
+   ],
+   "pose": [
+    50.015,
+    -22.73
+   ],
+   "pose_look": [
+    50.015,
+    -21.43
+   ]
+  },
+  {
+   "id": "park_lawn_3",
+   "item": "park_lawn",
+   "room": "park",
+   "name": "çimen",
+   "box": [
+    43.565,
+    -18.23,
+    45.665,
+    -17.23
+   ],
+   "stand": [
+    44.615,
+    -16.78
+   ],
+   "look": [
+    44.615,
+    -17.73
+   ],
+   "pose": [
+    44.615,
+    -17.73
+   ],
+   "pose_look": [
+    44.615,
+    -16.43
+   ]
+  },
+  {
+   "id": "park_picnic_1",
+   "item": "park_picnic",
+   "room": "park",
+   "name": "piknik yeri",
+   "box": [
+    44.715,
+    -23.43,
+    46.915,
+    -21.23
+   ],
+   "stand": [
+    45.815,
+    -20.78
+   ],
+   "look": [
+    45.815,
+    -22.33
+   ],
+   "pose": [
+    45.815,
+    -22.33
+   ],
+   "pose_look": [
+    45.815,
+    -21.03
+   ]
+  },
+  {
+   "id": "park_picnic_2",
+   "item": "park_picnic",
+   "room": "park",
+   "name": "piknik yeri",
+   "box": [
+    48.415,
+    -18.83,
+    50.615,
+    -16.63
+   ],
+   "stand": [
+    49.515,
+    -16.18
+   ],
+   "look": [
+    49.515,
+    -17.73
+   ],
+   "pose": [
+    49.515,
+    -17.73
+   ],
+   "pose_look": [
+    49.515,
+    -16.43
+   ]
+  },
+  {
+   "id": "park_bench_4",
+   "item": "park_bench",
+   "room": "park",
+   "name": "park bankı",
+   "box": [
+    55.641,
+    -41.58,
+    57.241,
+    -40.98
+   ],
+   "stand": [
+    56.441,
+    -40.53
+   ],
+   "look": [
+    56.441,
+    -41.28
+   ],
+   "pose": [
+    56.441,
+    -41.28
+   ],
+   "pose_look": [
+    56.441,
+    -39.98
+   ]
+  },
+  {
+   "id": "park_bench_5",
+   "item": "park_bench",
+   "room": "park",
+   "name": "park bankı",
+   "box": [
+    38.765,
+    -26.77,
+    39.365,
+    -25.17
+   ],
+   "stand": [
+    39.815,
+    -25.97
+   ],
+   "look": [
+    39.065,
+    -25.97
+   ],
+   "pose": [
+    39.065,
+    -25.97
+   ],
+   "pose_look": [
+    40.365,
+    -25.97
+   ]
+  },
+  {
+   "id": "park_trail_1",
+   "item": "park_trail",
+   "room": "park",
+   "name": "yürüyüş yolu",
+   "box": [
+    49.024,
+    -11.11,
+    49.924,
+    -10.71
+   ],
+   "stand": [
+    49.474,
+    -11.56
+   ],
+   "look": [
+    49.474,
+    -10.91
+   ],
+   "pose": [
+    49.474,
+    -10.91
+   ],
+   "pose_look": [
+    49.474,
+    -9.61
+   ]
   }
  ],
  "features": [
@@ -9496,6 +10889,193 @@
     -9.38
    ],
    "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "park yuruyus seridi",
+   "box": [
+    39.615,
+    -40.73,
+    69.135,
+    -39.53
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park yuruyus seridi",
+   "box": [
+    39.615,
+    -12.41,
+    69.135,
+    -11.21
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park yuruyus seridi",
+   "box": [
+    39.615,
+    -39.53,
+    40.815,
+    -12.41
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park yuruyus seridi",
+   "box": [
+    67.935,
+    -39.53,
+    69.135,
+    -12.41
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park kosu seridi",
+   "box": [
+    40.815,
+    -39.53,
+    67.935,
+    -38.33
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park kosu seridi",
+   "box": [
+    40.815,
+    -13.61,
+    67.935,
+    -12.41
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park kosu seridi",
+   "box": [
+    40.815,
+    -38.33,
+    42.015,
+    -13.61
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park kosu seridi",
+   "box": [
+    66.735,
+    -38.33,
+    67.935,
+    -13.61
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park giris yolu",
+   "box": [
+    52.574,
+    -11.21,
+    56.174,
+    -8.51
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park meydani",
+   "box": [
+    51.975,
+    -28.37,
+    56.775,
+    -23.57
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park yolu",
+   "box": [
+    53.175,
+    -38.33,
+    55.575,
+    -28.37
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park yolu",
+   "box": [
+    53.175,
+    -23.57,
+    55.575,
+    -13.61
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park yolu",
+   "box": [
+    42.015,
+    -27.17,
+    51.975,
+    -24.77
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park yolu",
+   "box": [
+    56.775,
+    -27.17,
+    66.735,
+    -24.77
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park spor zemini",
+   "box": [
+    55.875,
+    -38.03,
+    66.435,
+    -30.53
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "floor",
+   "name": "park bufe onu",
+   "box": [
+    55.575,
+    -21.93,
+    60.815,
+    -13.61
+   ],
+   "venue": "park"
+  },
+  {
+   "kind": "pond",
+   "name": "park goleti",
+   "box": [
+    43.665,
+    -35.68,
+    51.565,
+    -30.48
+   ],
+   "venue": "park"
   }
  ],
  "lights": [
@@ -10739,47 +12319,146 @@
   },
   {
    "at": [
-    54.424,
-    -26.021
+    42.496,
+    -41.98
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    51.659,
+    -41.98
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    66.254,
+    -41.98
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    38.365,
+    -31.24
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    38.365,
+    -15.28
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    70.385,
+    -28.852
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    70.385,
+    -16.424
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    43.82,
+    -9.96
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    63.98,
+    -9.96
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    54.375,
+    -25.97
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "park"
+  },
+  {
+   "at": [
+    47.615,
+    -37.48
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    47.615,
+    -33.08
+   ],
+   "height": 0.4,
+   "kind": "feature",
+   "venue": "park"
+  },
+  {
+   "at": [
+    56.125,
+    -36.58
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    42.565,
+    -18.18
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    60.565,
+    -13.935
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "park"
+  },
+  {
+   "at": [
+    57.815,
+    -17.33
    ],
    "height": 2.6,
-   "kind": "soon",
-   "venue": "park"
-  },
-  {
-   "at": [
-    54.424,
-    -30.771
-   ],
-   "height": 3.4,
-   "kind": "lamp",
-   "venue": "park"
-  },
-  {
-   "at": [
-    54.424,
-    -21.271
-   ],
-   "height": 3.4,
-   "kind": "lamp",
-   "venue": "park"
-  },
-  {
-   "at": [
-    49.674,
-    -26.021
-   ],
-   "height": 3.4,
-   "kind": "lamp",
-   "venue": "park"
-  },
-  {
-   "at": [
-    59.174,
-    -26.021
-   ],
-   "height": 3.4,
-   "kind": "lamp",
+   "kind": "feature",
    "venue": "park"
   },
   {
@@ -13113,6 +14792,48 @@
     ]
    },
    "venue": "kafe"
+  },
+  {
+   "id": "park_loops",
+   "loops": {
+    "run": [
+     [
+      41.415,
+      -13.01
+     ],
+     [
+      41.415,
+      -38.93
+     ],
+     [
+      67.335,
+      -38.93
+     ],
+     [
+      67.335,
+      -13.01
+     ]
+    ],
+    "walk": [
+     [
+      40.215,
+      -11.81
+     ],
+     [
+      40.215,
+      -40.13
+     ],
+     [
+      68.535,
+      -40.13
+     ],
+     [
+      68.535,
+      -11.81
+     ]
+    ]
+   },
+   "venue": "park"
   }
  ]
 }

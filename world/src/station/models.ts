@@ -3,6 +3,7 @@ import { G, foliage, mat as kitMat, put } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
 import { BED, STATION } from "./rules";
 import * as kafeModels from "./kafe/models";
+import * as parkModels from "./park/models";
 import * as restoranModels from "./restoran/models";
 import * as barModels from "./barsokak/models";
 import * as landscape from "./landscape";
@@ -193,4 +194,4 @@ export const DECOR: Record<string, ModelSpec> = Object.fromEntries(Object.entrie
 export const ITEMS: Record<string, ModelSpec> = {};
 
 /// Model groups the station registers on load; a venue adds its own { ITEMS, DECOR } module here.
-export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }, landscape, kafeModels, restoranModels, barModels];
+export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }, landscape, kafeModels, restoranModels, barModels, parkModels];

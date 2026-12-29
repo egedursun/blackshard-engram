@@ -327,7 +327,7 @@ const STATION_FIELDS = {
     details: "floor inlays (the crossing mosaic, the welcome strip)",
     features: "a venue's floor finishes and overhead parts, by kind below",
     lights: "night light, nothing on a floor plan",
-    service: "the café robots' rails",
+    service: "the café robots' rails and the park's running and walking loops",
   },
 };
 const WALL_KINDS = { far: "station outline", near: "station outline", parapet: "the house's edge", bridge: "the airlock", venue: "venue outline", verge: "drawn with the street furniture", building: "venue walls" };
@@ -340,6 +340,7 @@ const FEATURE_KINDS = {
   blade: "a sign on a wall",
   pass: "the ledge along a kitchen partition, which is drawn",
   pergola: "overhead; its posts are furniture and drawn",
+  pond: "the park pond's water, a floor finish inside the park; the venue tone covers it",
 };
 
 describe("the About plan leaves out nothing it has not decided to leave out", () => {
