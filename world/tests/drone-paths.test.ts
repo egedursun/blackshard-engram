@@ -91,6 +91,13 @@ function triBox(t: Tri, c: THREE.Vector3, h: number[]): boolean {
   return true;
 }
 
+const TURN = new THREE.Matrix4().makeRotationY(Math.PI / 4);
+
+function turned(t: Tri, c: THREE.Vector3): Tri {
+  const r = (v: THREE.Vector3) => v.clone().sub(c).applyMatrix4(TURN).add(c);
+  return { name: t.name, a: r(t.a), b: r(t.b), c: r(t.c) };
+}
+
 function hits(x: number, y: number, z: number): string[] {
   const drop = DRONES.radius * Math.sin(DRONES.tilt_max);
   const c = new THREE.Vector3(x, y, z);
@@ -99,7 +106,7 @@ function hits(x: number, y: number, z: number): string[] {
   for (let i = Math.floor((x - 0.5) / CELL); i <= Math.floor((x + 0.5) / CELL); i++)
     for (let j = Math.floor((z - 0.5) / CELL); j <= Math.floor((z + 0.5) / CELL); j++)
       for (const t of grid.get(`${i},${j}`) ?? [])
-        if (!out.has(t.name) && triBox(t, c, h)) {
+        if (!out.has(t.name) && triBox(t, c, h) && triBox(turned(t, c), c, h)) {
           out.add(t.name);
           if (process.env.DRONE_TRI) console.error("TRI", t.name, [t.a, t.b, t.c].map((v) => v.toArray().map((n) => n.toFixed(2)).join(",")).join(" | "));
         }

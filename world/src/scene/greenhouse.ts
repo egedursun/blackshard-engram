@@ -28,6 +28,7 @@ export const SHELL = {
   purlins: 0,
   vents: [0.3, 0.7] as [number, number],
   ventLift: 0.32,
+  ventLen: 1.2,
   finial: { every: 2.0, r: 0.035, h: 0.16 },
   facet: { side: 4, turn: Math.PI / 4, corner: Math.SQRT2, leaf: [4, 2] as [number, number] },
   path: { w: 1.6, brick: [0.2, 0.1] as [number, number], joint: 0.008, edge: 0.06, lip: 0.012, y: 0.004 },
@@ -123,7 +124,7 @@ function walls(r: HouseRoom, openings: Opening[], frame: THREE.BufferGeometry[],
       bar(b, b + S.post, 0, S.eave, S.post * 1.6);
       bar(a - S.post, b + S.post, S.doorHead, S.doorHead + S.post, S.post * 1.6);
       const [gx, gy, gz] = at((a + b) / 2, (S.doorHead + S.post + S.eave) / 2);
-      glass.push(sd.hz ? piece(b - a, S.eave - S.transom - 0.35 - S.post, 0.012, gx, gy, gz) : piece(0.012, S.eave - S.transom - 0.35 - S.post, b - a, gx, gy, gz));
+      glass.push(sd.hz ? piece(b - a, S.eave - S.doorHead - S.post, 0.012, gx, gy, gz) : piece(0.012, S.eave - S.doorHead - S.post, b - a, gx, gy, gz));
     }
   }
 }
@@ -177,8 +178,8 @@ function roof(r: HouseRoom, frame: THREE.BufferGeometry[], glass: THREE.BufferGe
   for (const v of S.vents) {
     const x = x0 + (x1 - x0) * v;
     const w = S.bay * 1.6;
-    const len = (ridge.distanceTo(eaveN) / (S.purlins + 1)) * 1.1;
-    const tilt = Math.atan2(ridge.y - eaveN.y, ridge.z - eaveN.z) + S.ventLift;
+    const len = S.ventLen;
+    const tilt = Math.atan2(ridge.y - eaveN.y, ridge.z - eaveN.z) - S.ventLift;
     const hinge = new THREE.Vector3(x, S.ridge - 0.02, mid - 0.05);
     const pane = new THREE.BoxGeometry(w, 0.012, len);
     pane.translate(0, 0, -len / 2);

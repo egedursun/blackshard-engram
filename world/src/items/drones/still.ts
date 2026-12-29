@@ -1,4 +1,3 @@
-import { house } from "../../house";
 import type { DroneFlight } from "../../protocol/DroneFlight";
 import type { DroneMission } from "../../protocol/DroneMission";
 import type { DroneWorkKind } from "../../protocol/DroneWorkKind";
@@ -24,13 +23,10 @@ function hover(mission: DroneMission, kind: DroneWorkKind, room: string, target:
   return { mission, room, target, points: [at, at], times: [0, STILL.end], works: [{ kind, start: 0, end: STILL.end, aim }] };
 }
 
-function atItem(id: string, mission: DroneMission, kind: DroneWorkKind, aimZ: number): { k: number; flight: DroneFlight } | null {
-  const item = house.items.find((i) => i.id === id);
-  if (!item) return null;
-  const c: [number, number] = [(item.box[0] + item.box[2]) / 2, (item.box[1] + item.box[3]) / 2];
-  const at: P3 = [item.stand[0], item.stand[1], DRONES.hover_z];
-  const aim: P3 = kind === "hologram" ? [(item.stand[0] + c[0]) / 2, (item.stand[1] + c[1]) / 2, aimZ] : [c[0], c[1], aimZ];
-  return { k: nearest(item.stand), flight: hover(mission, kind, item.room, id, at, aim) };
+function atItem(id: string, mission: DroneMission): { k: number; flight: DroneFlight } | null {
+  const stop = DRONES.stops.find((s) => s.item === id);
+  if (!stop) return null;
+  return { k: nearest([stop.at[0], stop.at[1]]), flight: hover(mission, stop.work, stop.room, id, stop.at, stop.aim) };
 }
 
 export function dronesParam(search: string): DronesView | null {
@@ -40,9 +36,9 @@ export function dronesParam(search: string): DronesView | null {
   const view = docked();
   view.drones.forEach((d) => (d.docked_at = STILL.at - DRONES.charge_ms / 2));
   let picked: { k: number; flight: DroneFlight } | null = null;
-  if (scene === "mist") picked = atItem(q.get("item") ?? "plant_bed_3", "mist", "mist", 0.9);
-  else if (scene === "scan") picked = atItem(q.get("item") ?? "aquarium_1", "check", "scan", 1.0);
-  else if (scene === "holo") picked = atItem(q.get("item") ?? "control_console_1", "inspect", "hologram", 1.45);
+  if (scene === "mist") picked = atItem(q.get("item") ?? "plant_bed_3", "mist");
+  else if (scene === "scan") picked = atItem(q.get("item") ?? "aquarium_1", "check");
+  else if (scene === "holo") picked = atItem(q.get("item") ?? "control_console_1", "inspect");
   else if (scene === "greet") {
     const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(q.get("actor") ?? "");
     if (m) {

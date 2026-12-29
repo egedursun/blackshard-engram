@@ -17,6 +17,7 @@ const EPS: f64 = 1e-9;
 
 #[derive(Clone, Debug)]
 pub struct Stop {
+    pub item: String,
     pub at: Point,
     pub z: f64,
     pub aim: P3,
@@ -221,7 +222,11 @@ fn greenhouse_extras() -> Vec<Rect> {
             spans.push((at, hi));
         }
         for (a, b) in spans {
-            out.push(if band[0] == 0.0 && band[2] == 0.0 { [a, band[1], b, band[3]] } else { [band[0], a, band[2], b] });
+            out.push(if band[0] == 0.0 && band[2] == 0.0 {
+                [a, band[1], b, band[3]]
+            } else {
+                [band[0], a, band[2], b]
+            });
         }
     }
     out
@@ -440,21 +445,19 @@ fn hover_by(r: Rect) -> Option<Point> {
         let (x0, y0, x1, y1) = (r[0] - d, r[1] - d, r[2] + d, r[3] + d);
         let n = (((x1 - x0) + (y1 - y0)) * 2.0 / 0.05).ceil() as usize;
         for k in 0..n {
-            let mut u = k as f64 * 0.05;
-            let p = if u < x1 - x0 {
+            let u = k as f64 * 0.05;
+            let (w, h) = (x1 - x0, y1 - y0);
+            let p = if u < w {
                 Point { x: x0 + u, y: y0 }
-            } else if {
-                u -= x1 - x0;
-                u < y1 - y0
-            } {
-                Point { x: x1, y: y0 + u }
-            } else if {
-                u -= y1 - y0;
-                u < x1 - x0
-            } {
-                Point { x: x1 - u, y: y1 }
+            } else if u < w + h {
+                Point { x: x1, y: y0 + u - w }
+            } else if u < 2.0 * w + h {
+                Point { x: x1 - (u - w - h), y: y1 }
             } else {
-                Point { x: x0, y: y1 - (u - (x1 - x0)) }
+                Point {
+                    x: x0,
+                    y: y1 - (u - 2.0 * w - h),
+                }
             };
             if drone_grid().is_free(p) && drone_clearance(p) >= R::GRID_M {
                 let score = distance(p, c);
@@ -468,7 +471,10 @@ fn hover_by(r: Rect) -> Option<Point> {
         }
         d += 0.04;
     }
-    best.map(|(_, p)| Point { x: round_mm(p.x), y: round_mm(p.y) })
+    best.map(|(_, p)| Point {
+        x: round_mm(p.x),
+        y: round_mm(p.y),
+    })
 }
 
 fn aim_at(r: Rect, from: Point, inward: f64, z: f64) -> P3 {
@@ -482,7 +488,7 @@ fn aim_at(r: Rect, from: Point, inward: f64, z: f64) -> P3 {
     [near.x + (c.x - near.x) * k, near.y + (c.y - near.y) * k, z]
 }
 
-fn rect_stop(r: Rect, work: DroneWorkKind, aim_z: f64, ms: i64) -> Option<Stop> {
+fn rect_stop(item: &str, r: Rect, work: DroneWorkKind, aim_z: f64, ms: i64) -> Option<Stop> {
     let at = hover_by(r)?;
     let aim = match work {
         DroneWorkKind::Hologram => {
@@ -493,6 +499,7 @@ fn rect_stop(r: Rect, work: DroneWorkKind, aim_z: f64, ms: i64) -> Option<Stop> 
         _ => aim_at(r, at, R::AIM_IN_M.min((r[2] - r[0]).min(r[3] - r[1]) / 2.0), aim_z),
     };
     Some(Stop {
+        item: item.to_string(),
         at,
         z: R::HOVER_Z,
         aim,
@@ -502,7 +509,7 @@ fn rect_stop(r: Rect, work: DroneWorkKind, aim_z: f64, ms: i64) -> Option<Stop> 
 }
 
 fn item_stop(id: &str, work: DroneWorkKind, aim_z: f64, ms: i64) -> Option<Stop> {
-    rect_stop(house().item(id)?.rect, work, aim_z, ms)
+    rect_stop(id, house().item(id)?.rect, work, aim_z, ms)
 }
 
 fn serpentine(mut ids: Vec<(&'static str, Point)>) -> Vec<&'static str> {
@@ -536,10 +543,7 @@ pub fn missions() -> &'static [Mission] {
             .map(|i| (i.id.as_str(), point(i.stand)))
             .collect();
         for group in serpentine(beds).chunks(R::MIST_STOPS) {
-            let stops: Vec<Stop> = group
-                .iter()
-                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.97, R::MIST_MS))
-                .collect();
+            let stops: Vec<Stop> = group.iter().filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.97, R::MIST_MS)).collect();
             if !stops.is_empty() {
                 out.push(Mission {
                     kind: DroneMission::Mist,
@@ -561,11 +565,11 @@ pub fn missions() -> &'static [Mission] {
             .filter(|o| o.name == R::SALON_POT && room_of(box_centre(o.rect)) == R::SALON_ROOM)
             .map(|o| o.rect)
             .collect();
-        for r in pots {
+        for (n, r) in pots.into_iter().enumerate() {
             if salon.len() >= R::MIST_STOPS {
                 break;
             }
-            salon.extend(rect_stop(r, DroneWorkKind::Mist, 0.75, R::MIST_MS));
+            salon.extend(rect_stop(&format!("{}{}", R::SALON_POT, n + 1), r, DroneWorkKind::Mist, 0.75, R::MIST_MS));
         }
         if !salon.is_empty() {
             out.push(Mission {
@@ -577,10 +581,7 @@ pub fn missions() -> &'static [Mission] {
         }
         let planters: Vec<(&'static str, Point)> = house().copies_of(R::PLANTER).map(|i| (i.id.as_str(), point(i.stand))).collect();
         for group in serpentine(planters).chunks(R::PLANTER_STOPS) {
-            let stops: Vec<Stop> = group
-                .iter()
-                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.8, R::MIST_MS))
-                .collect();
+            let stops: Vec<Stop> = group.iter().filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.8, R::MIST_MS)).collect();
             if let Some(first) = stops.first() {
                 out.push(Mission {
                     kind: DroneMission::Mist,
@@ -687,7 +688,11 @@ fn fillet(route: &[Point]) -> Vec<Point> {
                 })
                 .collect();
             let first = [a, s].into_iter().chain(pts.iter().copied()).chain([e, b]).collect::<Vec<Point>>();
-            if first.windows(2).all(|w| drone_blockers().iter().all(|r| crate::path::segment_to_rect(w[0], w[1], *r) >= R::CLEAR_M + R::KEEP_M + 0.002)) {
+            if first.windows(2).all(|w| {
+                drone_blockers()
+                    .iter()
+                    .all(|r| crate::path::segment_to_rect(w[0], w[1], *r) >= R::CLEAR_M + R::KEEP_M + 0.002)
+            }) {
                 arc = Some(pts);
                 break;
             }
@@ -990,6 +995,7 @@ pub fn greeting(engram: Point) -> Option<Mission> {
         room: room_of(engram),
         target: AGENT.to_string(),
         stops: vec![Stop {
+            item: AGENT.to_string(),
             at,
             z: R::GREET_Z,
             aim,
@@ -1371,6 +1377,13 @@ pub fn catalog() -> serde_json::Value {
         "tilt_max": R::TILT_MAX,
         "charge_ms": R::CHARGE_MS,
         "door_heads": R::DOOR_HEADS.iter().map(|(room, head)| serde_json::json!({ "room": room, "head": head })).collect::<Vec<_>>(),
+        "stops": missions().iter().flat_map(|m| m.stops.iter().map(move |s| serde_json::json!({
+            "item": s.item,
+            "room": m.room,
+            "work": s.work,
+            "at": [round_mm(s.at.x), round_mm(s.at.y), s.z],
+            "aim": [round_mm(s.aim[0]), round_mm(s.aim[1]), round_mm(s.aim[2])],
+        }))).collect::<Vec<_>>(),
     })
 }
 
