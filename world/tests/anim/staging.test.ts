@@ -6,6 +6,10 @@ import { copiesOf } from "../../src/anim/spots";
 import { angleGap } from "../../src/items/place";
 import { pending } from "./pending";
 import { SURFACE_EXCEPTIONS } from "./surface-exceptions";
+import { useStation } from "../station-setup";
+
+// Station items (the café tables and its WC) are checked like the house's.
+useStation();
 
 export const SURFACE = (100 * Math.PI) / 180;
 
