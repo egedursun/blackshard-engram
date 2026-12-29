@@ -270,6 +270,7 @@ pub struct Desk {
     pub webview: tauri::WebviewWindow<tauri::test::MockRuntime>,
     _dir: TempDir,
     pub profile: String,
+    _turn: tokio::sync::OwnedMutexGuard<()>,
 }
 
 impl Drop for Desk {
@@ -280,6 +281,7 @@ impl Drop for Desk {
 
 impl Desk {
     pub fn open(tag: &str) -> Self {
+        let turn = crate::collective::testkit::turn_blocking();
         std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
         let dir = TempDir::new(tag);
         let state = crate::state::AppState::open(dir.join("data")).unwrap();
@@ -354,7 +356,7 @@ impl Desk {
             .unwrap();
         tauri::Manager::manage(&app, state);
         let webview = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default()).build().unwrap();
-        Self { app, webview, _dir: dir, profile: profile.id }
+        Self { app, webview, _dir: dir, profile: profile.id, _turn: turn }
     }
 
     pub fn handle(&self) -> tauri::AppHandle<tauri::test::MockRuntime> {
@@ -512,7 +514,8 @@ pub fn place_assets(assets: &[TestAsset]) {
     }
 }
 
-pub fn install_rejects_tampering_then_succeeds(desk: &Desk, server: &FileServer, command: &str, assets: &[TestAsset], unverified: &str) -> serde_json::Value {
+pub fn install_rejects_tampering_then_succeeds(desk: &Desk, server: &FileServer, command: &str, assets: &[TestAsset], unverified_key: &str) -> serde_json::Value {
+    let unverified: Vec<String> = crate::i18n::Lang::ALL.iter().map(|lang| crate::i18n::t_in(*lang, unverified_key)).collect();
     let smallest = assets.iter().enumerate().min_by_key(|(_, a)| a.bytes).map(|(i, _)| i).unwrap();
     for (i, asset) in assets.iter().enumerate() {
         if i != smallest {
@@ -522,10 +525,12 @@ pub fn install_rejects_tampering_then_succeeds(desk: &Desk, server: &FileServer,
     let target = &assets[smallest];
     server.put(&target.url, Served::file(vec![b'x'; target.bytes as usize]));
     let failed = desk.call::<serde_json::Value>(command, serde_json::json!({}));
-    assert_eq!(failed.unwrap_err(), unverified, "{command}: a tampered file is refused");
+    let refused = failed.unwrap_err();
+    assert!(unverified.contains(&refused), "{command}: a tampered file is refused: {refused}");
     assert!(!target.path.exists(), "{command}: a tampered file never lands");
     place(&target.path, target.bytes);
-    assert_eq!(desk.call::<serde_json::Value>(command, serde_json::json!({})).unwrap_err(), unverified, "{command}: a placed file that was never verified is hashed and refused");
+    let refused = desk.call::<serde_json::Value>(command, serde_json::json!({})).unwrap_err();
+    assert!(unverified.contains(&refused), "{command}: a placed file that was never verified is hashed and refused: {refused}");
     assert!(!target.path.exists(), "{command}: the unverified file is removed so it downloads again");
     target.place_verified();
     desk.call::<serde_json::Value>(command, serde_json::json!({})).unwrap()

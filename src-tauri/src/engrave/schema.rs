@@ -33,14 +33,6 @@ impl Kind {
     pub fn is_text(self) -> bool {
         self == Kind::Text
     }
-
-    pub fn cap(self) -> Option<usize> {
-        match self {
-            Kind::Text | Kind::Distribution => None,
-            Kind::People | Kind::Timeline => Some(super::card::WIDE_ITEMS),
-            Kind::List | Kind::Rules | Kind::Range => Some(super::card::MAX_ITEMS),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

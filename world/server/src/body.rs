@@ -498,16 +498,11 @@ impl Stage {
         self.walked.retain(|id, _| actors.contains_key(id));
     }
 
-    /// Adds a walk to the actor's chain, keeping only the walks and halts it takes over while they are under way.
+    /// Adds a walk to the actor's chain, keeping the walks and halts it takes over while they are under way or that it
+    /// directly follows (a walk planned ahead to start where the current one ends).
     fn walked_on(&mut self, m: ActorMove) {
         let chain = self.walked.entry(m.actor.clone()).or_default();
-        let mut kept: Vec<ActorMove> = chain
-            .drain(..)
-            .filter(|w| m.start < w.start + w.duration_ms || (w.duration_ms == 0 && w.start == m.start))
-            .collect();
-        if kept.last().is_some_and(|w| w.duration_ms > 0 && m.start >= w.start + w.duration_ms) {
-            kept.clear();
-        }
+        let mut kept: Vec<ActorMove> = chain.drain(..).filter(|w| m.start <= w.start + w.duration_ms).collect();
         kept.push(m);
         *chain = kept;
     }

@@ -113,14 +113,19 @@ fn well_formed(url: &str) -> bool {
     url::Url::parse(url).ok().is_some_and(|u| u.host_str().is_some_and(|h| !h.is_empty()) && matches!(u.scheme(), "http" | "https"))
 }
 
-pub fn set(state: &AppState, url: Option<&str>, now: i64) -> AppResult<View> {
-    if client::current_source() == Source::Env {
+fn changeable(state: &AppState, source: Source) -> AppResult<()> {
+    if source == Source::Env {
         return Err(AppError::Validation(crate::t!("core.collective.server.locked_by_admin")));
     }
     let syncing = locked_by_sync(state);
     if !syncing.is_empty() {
         return Err(AppError::Validation(crate::t!("core.collective.server.locked_by_sync", profiles = syncing.join(", "))));
     }
+    Ok(())
+}
+
+pub fn set(state: &AppState, url: Option<&str>, now: i64) -> AppResult<View> {
+    changeable(state, client::current_source())?;
     let url = client::clean(url);
     if let Some(url) = &url {
         if !client::acceptable_url(url) {
