@@ -25,7 +25,13 @@ pub const POOL: &str = "galeri_pool";
 pub const ARTWORK: &str = "galeri_artwork";
 pub const POOL_SEAT: &str = "galeri_pool_seat";
 /// The gallery's pastimes and their items.
-pub const PASTIMES: [(&str, &str); 5] = [(PAINTING, ARTWORK), (DRAWING, DRAWING), (SCULPTURE, SCULPTURE), (BENCH, BENCH), (POOL, POOL_SEAT)];
+pub const PASTIMES: [(&str, &str); 5] = [
+    (PAINTING, ARTWORK),
+    (DRAWING, DRAWING),
+    (SCULPTURE, SCULPTURE),
+    (BENCH, BENCH),
+    (POOL, POOL_SEAT),
+];
 /// How many of the engram's drawings the wall hangs (scripts/venues/galeri.mjs GALERI.slots).
 pub const SLOTS: usize = 5;
 pub const REFRESH_MS: i64 = 2 * 60 * 1000;
@@ -41,7 +47,9 @@ pub fn at_galeri(item: &Item) -> bool {
 
 /// The slot a drawing copy is (`galeri_drawing_3` is the third), counted from 0.
 pub fn slot_of(item: &Item) -> Option<usize> {
-    (item.item == DRAWING).then(|| item.id.rsplit('_').next()?.parse::<usize>().ok()?.checked_sub(1)).flatten()
+    (item.item == DRAWING)
+        .then(|| item.id.rsplit('_').next()?.parse::<usize>().ok()?.checked_sub(1))
+        .flatten()
 }
 
 /// The engram's drawings hung on the wall, newest first as BlackShard lists them.
@@ -92,7 +100,11 @@ pub fn ids_of(page: &Value) -> Option<Vec<String>> {
 
 /// Reads the newest drawings from BlackShard (read-only). `None` when BlackShard cannot be reached or refuses.
 pub async fn fetch(http: &reqwest::Client, base: &str, key: &str, most: usize) -> Option<Vec<String>> {
-    let url = format!("{}{}drawings?offset=0&limit={SLOTS}", base.trim_end_matches('/'), crate::rules::BLACKSHARD_STATE);
+    let url = format!(
+        "{}{}drawings?offset=0&limit={SLOTS}",
+        base.trim_end_matches('/'),
+        crate::rules::BLACKSHARD_STATE
+    );
     let response = http.get(&url).bearer_auth(key).timeout(Duration::from_millis(FETCH_MS)).send().await.ok()?;
     if !response.status().is_success() {
         return None;

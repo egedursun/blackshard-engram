@@ -553,11 +553,31 @@ pub const DOING: [(&str, &str, &str); 148] = [
         "gölet iskelesinde oturup suyu izliyorum",
         "I am sitting on the pond's jetty, watching the water",
     ),
-    ("galeri_painting", "galeride koleksiyondan bir esere bakıyorum", "I am looking at a work of the collection in the gallery"),
-    ("galeri_drawing", "galeride kendi çizimlerimden birine bakıyorum", "I am looking at one of my own drawings in the gallery"),
-    ("galeri_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum", "I am walking slowly round a sculpture in the sculpture garden"),
-    ("galeri_bench", "galeri salonunda bir bankta oturup duvarlara bakıyorum", "I am sitting on a bench in the gallery hall, looking at the walls"),
-    ("galeri_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum", "I am sitting at the edge of the reflection pool, watching the sculpture garden"),
+    (
+        "galeri_painting",
+        "galeride koleksiyondan bir esere bakıyorum",
+        "I am looking at a work of the collection in the gallery",
+    ),
+    (
+        "galeri_drawing",
+        "galeride kendi çizimlerimden birine bakıyorum",
+        "I am looking at one of my own drawings in the gallery",
+    ),
+    (
+        "galeri_sculpture",
+        "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum",
+        "I am walking slowly round a sculpture in the sculpture garden",
+    ),
+    (
+        "galeri_bench",
+        "galeri salonunda bir bankta oturup duvarlara bakıyorum",
+        "I am sitting on a bench in the gallery hall, looking at the walls",
+    ),
+    (
+        "galeri_pool",
+        "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum",
+        "I am sitting at the edge of the reflection pool, watching the sculpture garden",
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

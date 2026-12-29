@@ -1446,7 +1446,10 @@ impl Stage {
             )
         };
         // One of the engram's drawings is looked at only where one hangs; with none hung there is nothing to look at.
-        let copies: Vec<&'static Item> = copies.into_iter().filter(|c| crate::kamp::usable(act.kind.name, c) && self.life.hung.shows(c)).collect();
+        let copies: Vec<&'static Item> = copies
+            .into_iter()
+            .filter(|c| crate::kamp::usable(act.kind.name, c) && self.life.hung.shows(c))
+            .collect();
         if act.kind.name == crate::galeri::DRAWING && act.copy.is_none() && copies.is_empty() {
             return;
         }

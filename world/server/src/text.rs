@@ -935,17 +935,26 @@ pub const PHRASES: [Phrase; 119] = [
     ),
     phrase(
         "galeri_sculpture",
-        ("heykel bahçesinde bir heykelin çevresinde yavaşça dolaştım", "walked slowly round a sculpture in the sculpture garden"),
+        (
+            "heykel bahçesinde bir heykelin çevresinde yavaşça dolaştım",
+            "walked slowly round a sculpture in the sculpture garden",
+        ),
         ("heykel gezintim", "my walk round a sculpture"),
     ),
     phrase(
         "galeri_bench",
-        ("galeri salonunda bir bankta oturup duvarlara baktım", "sat on a bench in the gallery hall, looking at the walls"),
+        (
+            "galeri salonunda bir bankta oturup duvarlara baktım",
+            "sat on a bench in the gallery hall, looking at the walls",
+        ),
         ("galeri bankında oturma", "a sit in the gallery"),
     ),
     phrase(
         "galeri_pool",
-        ("yansıma havuzunun kenarında oturup heykel bahçesini izledim", "sat at the edge of the reflection pool, watching the sculpture garden"),
+        (
+            "yansıma havuzunun kenarında oturup heykel bahçesini izledim",
+            "sat at the edge of the reflection pool, watching the sculpture garden",
+        ),
         ("havuz kenarında oturma", "a sit by the pool"),
     ),
 ];
