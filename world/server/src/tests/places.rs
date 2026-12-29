@@ -154,4 +154,3 @@ async fn a_live_call_naming_each_place_of_a_kind_with_many_spots_lands_there_and
     }
     sc.fake.job_end(&job, "done", "").await.unwrap();
 }
-

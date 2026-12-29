@@ -15,6 +15,7 @@ pub mod greenhouse;
 pub mod here;
 pub mod hobby;
 pub mod kafe;
+pub mod kamp;
 pub mod karaoke;
 pub mod meals;
 pub mod minigames;
