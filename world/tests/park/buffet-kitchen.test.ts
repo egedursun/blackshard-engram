@@ -22,6 +22,8 @@ import { placed } from "../../src/items/catalog";
 import { stationPlacements } from "../../src/station/registry";
 import { intersects, partsOf } from "../obb";
 import { shrink } from "../models";
+import { Motion } from "../../src/live/hitch";
+import { knownHitch } from "../anim/hitches";
 
 // The park buffet's robot (anim/kits/park/buffet-robot.ts, buffet-service.ts), held to the café kitchen's rules
 // (tests/kafe/kitchen.test.ts): every order is made in view from things that are already in the kiosk, the order
@@ -195,6 +197,30 @@ describe("park buffet: the robot moves continuously and reaches what it holds", 
         }
       }
     expect([...new Set(problems)].slice(0, 12)).toEqual([]);
+  });
+
+  // The screen's hitch detector (src/live/hitch.ts) over the same runs, root, pose and soles.
+  it("moves without a hitch: no start or stop at full speed, no sharp turn, no popping pose or sliding foot", () => {
+    const problems: string[] = [];
+    for (const o of SAMPLE)
+      for (let slot = 0; slot < slotsOf(o); slot++) {
+        const total = prepTotal(o);
+        const span = total + ROBOT_STEPS.home + backSeconds();
+        const m = new Motion();
+        const seen = new Set<string>();
+        for (let i = 0; i <= span * 60; i++) {
+          const s = i / 60;
+          const f = s <= total ? prepFrame(k, o, slot, s, s).frame : s <= total + ROBOT_STEPS.home ? homeFrame(k, s - total, s).frame : returnFrame(k, o.kind, slot, counterYaw(k), s - total - ROBOT_STEPS.home, s).frame;
+          const sol = solve(f, null);
+          for (const h of m.push(s, { x: sol.x, y: sol.y, heading: sol.heading, rootY: sol.rootY, skeleton: sol.skeleton, planted: !!f.planted })) {
+            const key = `${name(o)} ${slot}: hitch ${h.kind} ${h.part}`;
+            if (seen.has(key) || knownHitch(key)) continue;
+            seen.add(key);
+            problems.push(`${key} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${s.toFixed(2)}`);
+          }
+        }
+      }
+    expect(problems.slice(0, 12)).toEqual([]);
   });
 
   it("reaches every basket, thermos, cup, dish, handle, lid, button and kettle it holds", () => {

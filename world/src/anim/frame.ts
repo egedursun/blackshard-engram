@@ -383,19 +383,25 @@ function armShare(w: number): number {
 }
 const armQ = { a: new THREE.Quaternion(), b: new THREE.Quaternion(), e: new THREE.Euler() };
 
-function armFrom(pose: Pose, side: Side, own: Vec3[], w: number): void {
+// `share` (armShare of the weight) for the arm's reach, the upper arm and the elbow bend, so the palm keeps its path;
+// the plain weight `w` for the forearm's twist and the wrist, which turn in place and are eased over the whole reach.
+function armFrom(pose: Pose, side: Side, own: Vec3[], share: number, w: number): void {
   ARM.forEach((j, k) => {
     const name = `${j}.${side}` as const;
     const solved = pose.joints[name];
     const a = own[k];
-    if (j !== "upperArm") {
+    if (j === "hand") {
       pose.joints[name] = lerp3(a, solved, w);
+      return;
+    }
+    if (j === "forearm") {
+      pose.joints[name] = [a[0] + (solved[0] - a[0]) * share, a[1] + (solved[1] - a[1]) * w, a[2] + (solved[2] - a[2]) * share];
       return;
     }
     const order = ORDER[name] ?? "XYZ";
     armQ.a.setFromEuler(armQ.e.set(a[0], a[1], a[2], order));
     armQ.b.setFromEuler(armQ.e.set(solved[0], solved[1], solved[2], order));
-    armQ.e.setFromQuaternion(armQ.a.slerp(armQ.b, w), order);
+    armQ.e.setFromQuaternion(armQ.a.slerp(armQ.b, share), order);
     pose.joints[name] = [armQ.e.x, armQ.e.y, armQ.e.z];
   });
 }
@@ -412,10 +418,10 @@ export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: n
       const local = toRoot(f, h.p);
       const target = rest.clone().lerp(new THREE.Vector3(local[0], local[1], local[2]), Math.min(1, Math.max(0, h.w)));
       const e = h.elbow ?? elbowDefault(side);
-      const w = armShare(Math.min(1, Math.max(0, h.arm ?? h.w)));
+      const w = Math.min(1, Math.max(0, h.arm ?? h.w));
       const own = w < 1 ? ARM.map((j) => [...pose.joints[`${j}.${side}`]] as Vec3) : null;
       reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
-      if (own) armFrom(pose, side, own, w);
+      if (own) armFrom(pose, side, own, armShare(w), w);
     }
   }
   if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });
