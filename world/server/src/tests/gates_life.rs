@@ -197,6 +197,9 @@ impl Sim {
         let ids = Arc::clone(&w.app.life_ids);
         let sim = Sim { w, t };
         sim.on(|st| st.life_load(SIM, ids, LifeSettings::defaults(&rules), None, t));
+        // The gallery's drawings wall holds five of the engram's drawings, as BlackShard's list would hang them
+        // (galeri.rs), so looking at one can run like every other pastime.
+        sim.on(|st| st.set_hung(Some((1..=5).map(|k| format!("d{k}")).collect()), t));
         sim.tick(t, None);
         sim
     }
@@ -1029,6 +1032,8 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
 async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps_the_rest_of_the_queue() {
     let mut sc = scene(lively(100, 1000)).await;
     quiet(&sc).await;
+    // One of the engram's drawings hangs in the gallery, so looking at it can be asked for (galeri.rs).
+    sc.w.app.with_stage(sc.world, |st, _| st.set_hung(Some(vec!["d1".into()]), now_ms()));
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
     let far = PASTIMES
         .iter()
@@ -1625,8 +1630,6 @@ fn board_of(game: &str) -> crate::protocol::BoardView {
 async fn a_staged_game_cuts_every_activity_kind_and_goes_first() {
     let sim = Sim::new(RULES).await;
     sim.on(|st| st.life.settings.leisure = false);
-    // One of the engram's drawings hangs, so looking at it can run (galeri.rs).
-    sim.on(|st| st.set_hung(Some(vec!["d1".into()]), 0));
     let games: Vec<&str> = ["chess", "dama", "tavla"]
         .into_iter()
         .chain(life::STAGED_GAMES.iter().map(|(g, _)| *g))
