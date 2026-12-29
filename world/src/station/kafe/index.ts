@@ -1,3 +1,4 @@
+import { readTableClock } from "../../anim/kits/kafe/plan";
 import type { Box } from "../../house";
 import { station, type Venue } from "../layout";
 import { VENUE_SCENES, type VenueLayer } from "../venues";
@@ -44,10 +45,12 @@ export function kafeScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
   scene.group.add(restoran.group, bar.group);
   return {
     group: scene.group,
+    // One seats' clock per frame for the three sections' robots, so none of them lags or leads the guests.
     update: (time, dt, actors) => {
-      scene.update(time, dt, actors);
-      restoran.update(time, dt, actors);
-      bar.update(time, dt, actors);
+      const clock = readTableClock(time);
+      scene.update(time, dt, actors, clock);
+      restoran.update(time, dt, actors, clock);
+      bar.update(time, dt, actors, clock);
     },
     moving: () => scene.moving() || restoran.moving() || bar.moving(),
     listen: (audio, bank) => {

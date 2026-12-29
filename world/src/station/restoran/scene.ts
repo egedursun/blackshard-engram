@@ -262,7 +262,7 @@ function pergola(parts: Parts, f: RestoranFeature): void {
 export type RestoranScene = {
   group: THREE.Group;
   service: Service;
-  update(time: number, dt: number, actors: { x: number; y: number }[]): void;
+  update(time: number, dt: number, actors: { x: number; y: number }[], clock?: number): void;
   moving(): boolean;
   listen(audio: AudioEngine, bank: SoundBank): void;
 };
@@ -289,8 +289,8 @@ export function buildRestoran(data: RestoranData, options: { reducedMotion?: boo
   return {
     group,
     service,
-    update(time, _dt, actors) {
-      service.update(time, actors);
+    update(time, _dt, actors, clock) {
+      service.update(time, actors, clock);
       const heard = service.heard();
       sound?.update(heard, time);
     },

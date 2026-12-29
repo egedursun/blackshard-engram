@@ -338,7 +338,7 @@ function houseModel(p: Placement, kind: string, item: boolean): HouseModel {
 export type BarScene = {
   group: THREE.Group;
   service: BarService;
-  update(time: number, dt: number, actors: { x: number; y: number }[]): void;
+  update(time: number, dt: number, actors: { x: number; y: number }[], clock?: number): void;
   moving(): boolean;
   listen(audio: AudioEngine, bank: SoundBank): void;
 };
@@ -392,8 +392,8 @@ export function buildBarsokak(data: BarData, options: { reducedMotion?: boolean 
   return {
     group,
     service,
-    update(time, _dt, actors) {
-      service.update(time, actors);
+    update(time, _dt, actors, clock) {
+      service.update(time, actors, clock);
       const st = service.tender();
       for (const o of counter?.moving ?? []) {
         const name = o.name;

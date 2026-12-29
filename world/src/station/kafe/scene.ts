@@ -410,7 +410,7 @@ function awning(f: KafeFeature, facadeZ: number): { mesh: THREE.Mesh; frame: THR
 export type KafeScene = {
   group: THREE.Group;
   service: Service;
-  update(time: number, dt: number, actors: { x: number; y: number }[]): void;
+  update(time: number, dt: number, actors: { x: number; y: number }[], clock?: number): void;
   moving(): boolean;
   listen(audio: AudioEngine, bank: SoundBank): void;
 };
@@ -441,7 +441,7 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
   return {
     group,
     service,
-    update(time, dt, actors) {
+    update(time, dt, actors, clock) {
       fading = false;
       bays.forEach((b, i) => {
         // Under the awning, or in the hall's south rows behind it: from the camera's side the awning covers both.
@@ -455,7 +455,7 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
         m.opacity = shade[i];
         m.depthWrite = shade[i] > 0.99;
       });
-      service.update(time, actors);
+      service.update(time, actors, clock);
       const heard = service.heard();
       sound?.update(heard, time);
     },
