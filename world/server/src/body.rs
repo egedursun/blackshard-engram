@@ -18,9 +18,10 @@ use crate::db::now_ms;
 use crate::layout::{house, point};
 use crate::path::{distance, length, segment_to_rect, to_segment};
 use crate::protocol::{
-    ActorMove, ActorTeleport, ActorView, AnimationStart, AnimationStop, ApprovalState, ApprovalView, CopyView, ItemState, Point, ServerEvent, WalkMode,
+    ActorMove, ActorTeleport, ActorView, AnimationStart, AnimationStop, ApprovalState, ApprovalView, CopyView, EndedPlay, ItemState, Point, ServerEvent,
+    WalkMode,
 };
-use crate::rules::{Rules, AGENT, AGENT_HOME, ROBOT_PREFIX};
+use crate::rules::{Rules, AGENT, AGENT_HOME, HALT_M, ROBOT_PREFIX};
 use crate::text::Code;
 use crate::tools::{self, Rule};
 
@@ -156,6 +157,10 @@ pub struct Stage {
     clock: Option<fn() -> i64>,
     pub(crate) life: life::Life,
     pub(crate) mops: mops::Mops,
+    /// Every actor's last stopped play and the play running now, as the screen was sent them (see `remember`).
+    played: HashMap<String, (Option<EndedPlay>, Option<AnimationStart>)>,
+    /// Every actor's last walk as sent, after the walks and halts it took over while they were still under way.
+    walked: HashMap<String, Vec<ActorMove>>,
 }
 
 #[derive(Default)]
@@ -229,6 +234,8 @@ pub fn asleep_agent(now: i64) -> ActorView {
             walk_mms: None,
         }),
         title: None,
+        ended: None,
+        replanned: None,
     }
 }
 
@@ -407,6 +414,8 @@ impl Stage {
             clock: None,
             life: life::Life::default(),
             mops: mops::Mops::default(),
+            played: HashMap::new(),
+            walked: HashMap::new(),
         }
     }
 
@@ -448,25 +457,101 @@ impl Stage {
         }
     }
 
+    /// Keeps every actor's last play and its stop from the events about to be sent, so a snapshot can hand a fresh
+    /// screen the exit a watching screen is drawing (the segment boundary rule: a reconnect never moves a root).
+    pub(crate) fn remember(&mut self, events: &[ServerEvent]) {
+        for e in events {
+            match e {
+                // The screen never plays `idle` (it is the absence of a play), so it is not a last play either.
+                ServerEvent::AnimationStart(a) if a.animation != IDLE => {
+                    self.played.entry(a.actor.clone()).or_default().1 = Some((**a).clone());
+                }
+                ServerEvent::AnimationStop(s) => {
+                    if let Some((ended, running)) = self.played.get_mut(&s.actor) {
+                        if running.as_ref().is_some_and(|r| r.animation == s.animation && s.at >= r.start) {
+                            *ended = running.take().map(|start| EndedPlay { start, stop: s.clone() });
+                        }
+                    }
+                }
+                ServerEvent::ActorMove(m) => self.walked_on(m.clone()),
+                // A halt (a zero-length teleport where the actor stands) is drawn as a stop in place, so it stays in
+                // the chain; any other teleport starts a new one.
+                ServerEvent::ActorTeleport(t) if t.duration_ms == 0 && distance(t.from, t.at) < HALT_M => self.walked_on(ActorMove {
+                    actor: t.actor.clone(),
+                    path: vec![t.at],
+                    start: t.start,
+                    duration_ms: 0,
+                    hold_ms: 0,
+                    teleport: false,
+                }),
+                ServerEvent::ActorTeleport(t) => {
+                    self.walked.remove(&t.actor);
+                }
+                _ => {}
+            }
+        }
+        let actors = &self.actors;
+        self.played.retain(|id, _| actors.contains_key(id));
+        self.walked.retain(|id, _| actors.contains_key(id));
+    }
+
+    /// Adds a walk to the actor's chain, keeping only the walks and halts it takes over while they are under way.
+    fn walked_on(&mut self, m: ActorMove) {
+        let chain = self.walked.entry(m.actor.clone()).or_default();
+        let mut kept: Vec<ActorMove> = chain
+            .drain(..)
+            .filter(|w| m.start < w.start + w.duration_ms || (w.duration_ms == 0 && w.start == m.start))
+            .collect();
+        if kept.last().is_some_and(|w| w.duration_ms > 0 && m.start >= w.start + w.duration_ms) {
+            kept.clear();
+        }
+        kept.push(m);
+        *chain = kept;
+    }
+
+    /// The walks a snapshot hands over besides `walking`: the last walk and the walks and halts it took over, so a
+    /// fresh screen replays the same last segments a watching one drew (where an exit, a halt or a play began).
+    fn replanned_of(&self, id: &str, walking: Option<&ActorMove>) -> Option<Vec<ActorMove>> {
+        let chain = self.walked.get(id)?;
+        let (last, before) = chain.split_last()?;
+        let kept = if walking.is_some_and(|w| w.start == last.start && w.path == last.path) {
+            before
+        } else {
+            chain.as_slice()
+        };
+        (!kept.is_empty()).then(|| kept.to_vec())
+    }
+
+    /// The actor's last stopped play and its stop.
+    fn ended_of(&self, id: &str) -> Option<EndedPlay> {
+        self.played.get(id)?.0.clone()
+    }
+
     fn actor_view(&self, id: &str, a: &Actor, now: i64) -> ActorView {
+        let ended = self.ended_of(id);
+        let walking = a.walk.as_ref().filter(|w| now < w.start + w.duration).map(|w| ActorMove {
+            actor: id.to_string(),
+            path: w.path.clone(),
+            start: w.start,
+            duration_ms: w.duration,
+            hold_ms: w.hold,
+            teleport: w.jump,
+        });
+        let replanned = self.replanned_of(id, walking.as_ref());
         ActorView {
             actor: id.to_string(),
             robot: a.robot,
             job_id: a.job.clone(),
             at: a.position(now),
-            walking: a.walk.as_ref().filter(|w| now < w.start + w.duration).map(|w| ActorMove {
-                actor: id.to_string(),
-                path: w.path.clone(),
-                start: w.start,
-                duration_ms: w.duration,
-                hold_ms: w.hold,
-                teleport: w.jump,
-            }),
+            walking,
             animation: a
                 .pose
                 .clone()
-                .or_else(|| a.playing.as_ref().filter(|p| !(p.tool && p.told)).map(|p| self.start_event(id, p))),
+                .or_else(|| a.playing.as_ref().filter(|p| !(p.tool && p.told)).map(|p| self.start_event(id, p)))
+                .filter(|s| ended.as_ref().is_none_or(|e| !(e.start.animation == s.animation && e.start.start == s.start))),
             title: a.title.clone(),
+            ended,
+            replanned,
         }
     }
 
@@ -710,17 +795,29 @@ impl Stage {
     fn walk(&mut self, aid: &str, path: Vec<Point>, now: i64, out: &mut Out) -> i64 {
         let now = self.told(now);
         let teleport = self.settings.walk_mode == WalkMode::Teleport;
+        let Some(a) = self.actors.get(aid) else { return now };
+        let now = now.max(a.leave_at);
+        // The segment boundary rule: a walk starts where the actor's last planned walk leaves it at the walk's start.
+        // A path planned from where the actor was when the walk was decided (a robot turned back while still on its
+        // way, a return planned before the outward walk ends) gets the missing leg in front of it, so the server's
+        // timeline and the screen's walk agree and nothing is drawn faster than a walk.
+        let path = match a.walk.as_ref().map(|_| a.position(now)) {
+            Some(here) if path.first().is_some_and(|p| distance(*p, here) > crate::rules::REJOIN_M) => {
+                let mut lead = self.route(here, path[0]);
+                lead.pop();
+                lead.extend(path);
+                lead
+            }
+            _ => path,
+        };
         let metres = length(&path);
         let moving = if metres < 1e-6 {
             0
         } else if teleport {
             self.scaled(self.rules.teleport_ms as i64)
         } else {
-            let start = self.actors.get(aid).map_or(now, |a| now.max(a.leave_at));
-            self.stride_of(aid, &path, start)
+            self.stride_of(aid, &path, now)
         };
-        let Some(a) = self.actors.get(aid) else { return now };
-        let now = now.max(a.leave_at);
         if moving > 0 && self.waking(aid, now) {
             self.cut(aid, now, out);
         }
@@ -1419,6 +1516,7 @@ impl App {
         for kind in kinds {
             out.events.push(ServerEvent::ItemState(stage.item_state(kind)));
         }
+        stage.remember(&out.events);
         for event in out.events.drain(..) {
             self.emit(world, event);
         }

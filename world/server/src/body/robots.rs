@@ -137,15 +137,29 @@ impl Stage {
         }
     }
 
+    /// Until when the screen draws a dock move: a settle has no server time, but the screen plays the robot's way
+    /// into its bay after it, so a snapshot keeps the settle until that ends and a screen that connects meanwhile
+    /// draws the robot where a watching one does.
+    fn drawn_until(&self, m: &DockMove) -> i64 {
+        let drawn = if matches!(m.kind, DockMoveKind::Settle) && m.actor.is_some() {
+            let t = anims::timing(anims::DOCK_IN);
+            self.scaled(t.first_ms + t.exit_ms)
+        } else {
+            0
+        };
+        m.start + m.duration_ms.max(drawn)
+    }
+
     pub(crate) fn dock_state(&self, d: usize, now: i64) -> RobotState {
         let dock = &self.docks[d];
+        let moves: Vec<DockMove> = dock.moves.iter().filter(|m| self.drawn_until(m) >= now).cloned().collect();
         RobotState {
             dock: dock.id.to_string(),
             index: d,
             light: self.dock_light(d),
             occupied: dock.occupied && dock.ready_at <= now,
             robots: dock.robots.clone(),
-            moves: dock.moves.iter().filter(|m| m.start + m.duration_ms >= now).cloned().collect(),
+            moves,
         }
     }
 
@@ -154,7 +168,8 @@ impl Stage {
     }
 
     fn tell_dock(&mut self, d: usize, now: i64, out: &mut Out) {
-        self.docks[d].moves.retain(|m| m.start + m.duration_ms >= now);
+        let kept: Vec<DockMove> = self.docks[d].moves.iter().filter(|m| self.drawn_until(m) >= now).cloned().collect();
+        self.docks[d].moves = kept;
         out.events.push(ServerEvent::RobotState(self.dock_state(d, now)));
     }
 
@@ -563,7 +578,10 @@ impl Stage {
         let Some(aid) = self.life.opponent.take() else { return };
         let middle = self.actors.get(&aid).and_then(|a| a.dock).map(|d| self.docks[d].out);
         if let (Some(a), Some(middle)) = (self.actors.get_mut(&aid), middle) {
-            if now < a.leave_at {
+            // Still in its dock: it turns back from the dock's mouth, unless its walk out was already sent to the
+            // screen, which plays it; then it comes back from where that walk ends (the segment boundary rule).
+            let sent = a.walk.as_ref().is_some_and(|w| w.start + w.duration > now);
+            if now < a.leave_at && !sent {
                 a.at = middle;
             }
         }

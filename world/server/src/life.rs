@@ -35,10 +35,10 @@ pub const EXERCISES: [(&str, &str); 9] = [
     ("jump_rope", "jump_rope"),
     ("punch_bag", "punch_bag"),
     ("treadmill", "treadmill"),
-    (crate::park::EXERCISES[0].0, crate::park::EXERCISES[0].1),
-    (crate::park::EXERCISES[1].0, crate::park::EXERCISES[1].1),
-    (crate::park::EXERCISES[2].0, crate::park::EXERCISES[2].1),
-    (crate::park::EXERCISES[3].0, crate::park::EXERCISES[3].1),
+    ("park_run", "park_track"),
+    ("park_pull_up", "park_pull_up_bar"),
+    ("park_dips", "park_parallel_bars"),
+    ("park_stretch", "park_stretch"),
 ];
 
 pub const LEISURE: [(&str, &str); 103] = [
@@ -138,12 +138,12 @@ pub const LEISURE: [(&str, &str); 103] = [
     ("jacuzzi", "jacuzzi"),
     ("massage", "massage_table"),
     ("park_walk", "park_trail"),
-    ("park_bench", crate::park::BENCH),
-    ("park_lawn", crate::park::LAWN),
-    ("park_sketch", crate::park::BENCH),
-    ("park_yoga", crate::park::MAT),
-    ("park_meditation", crate::park::MAT),
-    (crate::park::MUSIC, crate::park::BENCH),
+    ("park_bench", "park_bench"),
+    ("park_lawn", "park_lawn"),
+    ("park_sketch", "park_bench"),
+    ("park_yoga", "park_mat"),
+    ("park_meditation", "park_mat"),
+    ("park_music", "park_bench"),
     ("park_pond", "park_jetty"),
 ];
 
@@ -228,24 +228,15 @@ pub const STOPS: [(&str, &[(&str, bool)]); 17] = [
     // The park: a book or a sketchbook from the book-exchange shelf and back, a mat from the rack and back.
     (
         "read.park_bench",
-        &[(crate::park::SHELF, false), (crate::park::BENCH, false), (crate::park::SHELF, false)],
+        &[("park_book_shelf", false), ("park_bench", false), ("park_book_shelf", false)],
     ),
     (
         "read.park_lawn",
-        &[(crate::park::SHELF, false), (crate::park::LAWN, false), (crate::park::SHELF, false)],
+        &[("park_book_shelf", false), ("park_lawn", false), ("park_book_shelf", false)],
     ),
-    (
-        "park_sketch",
-        &[(crate::park::SHELF, false), (crate::park::BENCH, false), (crate::park::SHELF, false)],
-    ),
-    (
-        "park_yoga",
-        &[(crate::park::MAT_RACK, false), (crate::park::MAT, false), (crate::park::MAT_RACK, false)],
-    ),
-    (
-        "park_meditation",
-        &[(crate::park::MAT_RACK, false), (crate::park::MAT, false), (crate::park::MAT_RACK, false)],
-    ),
+    ("park_sketch", &[("park_book_shelf", false), ("park_bench", false), ("park_book_shelf", false)]),
+    ("park_yoga", &[("park_mat_rack", false), ("park_mat", false), ("park_mat_rack", false)]),
+    ("park_meditation", &[("park_mat_rack", false), ("park_mat", false), ("park_mat_rack", false)]),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -624,6 +615,9 @@ pub struct Recent {
     pub kinds: std::collections::VecDeque<&'static str>,
     pub spots: std::collections::VecDeque<String>,
     pub rooms: std::collections::VecDeque<String>,
+    /// A short outing the engine chose (DISARI.md "Kim karar verir"): the station venue it went out to and how many
+    /// more of its own pastimes it stays for before the usual pick takes it elsewhere, home in practice.
+    pub outing: Option<(String, usize)>,
 }
 
 impl Recent {
@@ -650,6 +644,12 @@ pub fn is_long(name: &str, rules: &Rules) -> bool {
     base_ms(name) > rules.leisure_long_ms
 }
 
+/// The venue an outing keeps the engine's picks in: while it lasts and the engram is still there.
+pub fn outing_room(recent: &Recent, here: Option<Point>) -> Option<&str> {
+    let (room, left) = recent.outing.as_ref()?;
+    (*left > 0 && here.is_some_and(|p| crate::here::region(p) == room.as_str())).then_some(room.as_str())
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn pick_pastime(
     rng: &mut Seeded,
@@ -661,6 +661,7 @@ pub fn pick_pastime(
     long_ok: bool,
     sings: bool,
 ) -> Option<(&'static str, &'static Item)> {
+    let stay = outing_room(recent, here);
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
         if recent.kinds.contains(name) || !offered(name, bearded) || (!long_ok && is_long(name, rules)) || (*name == crate::rules::karaoke::KARAOKE && !sings) {
@@ -669,13 +670,15 @@ pub fn pick_pastime(
         let base = leisure_weight(name, hour);
         let spots: Vec<&'static Item> = copies(item)
             .into_iter()
-            .filter(|c| !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c))
+            .filter(|c| !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c) && stay.is_none_or(|r| c.room == r))
             .collect();
         if spots.is_empty() || base == 0 {
             continue;
         }
         let spot = spots[rng.below(spots.len())];
-        let room = if recent.rooms.back() == Some(&spot.room) {
+        let room = if stay.is_some() {
+            1000
+        } else if recent.rooms.back() == Some(&spot.room) {
             rules.leisure_same_room_permille
         } else if recent.rooms.contains(&spot.room) {
             rules.leisure_recent_room_permille
@@ -689,7 +692,7 @@ pub fn pick_pastime(
         choices.push(((*name, spot), base * room * near));
     }
     let elsewhere = choices.iter().any(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
-    if elsewhere {
+    if elsewhere && stay.is_none() {
         choices.retain(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
     }
     rng.weighted(&choices)
