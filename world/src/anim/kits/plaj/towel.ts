@@ -107,7 +107,7 @@ export const STACK = { mid: -PANEL.d / 2, top: 4 * LAYER };
 
 // ---- at the shelf --------------------------------------------------------------------------------------------------
 
-export const TOWEL_TRIP: TripTimes = { kind: "plaj_towel", source: "plaj_towel_shelf", core: 2.2, grip: 1.1, pivot: 0.6, budget: 11.5, settle: 29.3, leave: 33.5, put: 2.4, release: 1.3, slackAt: "source" };
+export const TOWEL_TRIP: TripTimes = { kind: "plaj_towel", source: "plaj_towel_shelf", core: 2.2, grip: 1.1, pivot: 0.6, budget: 11.5, settle: 29.3, leave: 33.5, put: 2.4, release: 1.3, slackAt: "source", undoSeconds: (q, s) => towelUndoSeconds(q, s) };
 
 // The towel is always held by the folded stack's near short edge (its +x end, 0.45 m long, where the towel's
 // width folds round), both hands on it: on the shelf that edge faces out, carried it is towards the body with the
@@ -491,8 +491,8 @@ const HOME: At = { x: NaN, z: NaN };
 
 // The stages laying the towel out, in order, each with its length in seconds. A stop while settling in plays them
 // back from where it got.
-type Stage = { name: string; dur: number };
-const SETTLE: Stage[] = [
+export type Stage = { name: string; dur: number };
+export const SETTLE: Stage[] = [
   { name: "approach", dur: 1.4 },
   { name: "kneel", dur: 0.9 },
   { name: "lay", dur: 1.6 },
@@ -729,42 +729,199 @@ function settleTowel(_ctx: Ctx, s: Spot, q: number, t: number): Frame {
 
 // The leave (q 0..1). After a stop while settling in, the trip calls it from 1 - (where the settle got) to 1: the
 // settle played back from there.
-// The settle's walks: where each begins, the heading it begins with, and what is carried or lies spread meanwhile.
-const WALKS: Record<string, { from: At; h0: (s: Spot) => number; deco: (s: Spot, f: Frame) => Frame }> = {
-  approach: { from: HOME, h0: (s) => s.look, deco: (_s, f) => carrying(f) },
-  toP: { from: KM, h0: side, deco: (s, f) => laidAs(s, f, HEAD_OPEN, 0) },
-  toHead: { from: KP, h0: side, deco: (s, f) => laidAs(s, f, OPEN, 0) },
-  toStand: { from: KH, h0: along, deco: (s, f) => laidAs(s, f, OPEN, 1) },
-};
-const TURN_ROUND_WALK = 0.6;
 
-function laidAs(s: Spot, f: Frame, a: Folds, roll: number): Frame {
-  const o = towelOrigin(s);
-  f.held = towelHeld(o.origin, o.yaw, f.heading, a, roll);
-  return f;
+// ---- folding up after a stop while laying out -----------------------------------------------------------------------
+
+// A step of the fold-up after a stop, its length and its frame at k 0..1.
+type Step = { dur: number; frame: (k: number, t: number) => Frame };
+
+// How the towel lies at a point of the settle: its folds, how far its head end is rolled, and whether it is on the
+// sand at all (before that it is still carried or being laid down).
+function towelAt(name: string, k: number): { a: Folds; roll: number; down: boolean } {
+  const i = SETTLE.findIndex((x) => x.name === name);
+  const at = (n: string) => SETTLE.findIndex((x) => x.name === n);
+  if (i < at("lay") || (name === "lay" && k < 0.8)) return { a: LAID, roll: 0, down: false };
+  if (name === "lay") return { a: LAID, roll: 0, down: true };
+  if (name === "open2") return { a: folds(LAID, k, 2, true).a, roll: 0, down: true };
+  if (name === "open0") return { a: folds(ENDS_IN, k, 0, true).a, roll: 0, down: true };
+  if (i < at("open1")) return { a: HEAD_OPEN, roll: 0, down: true };
+  if (name === "open1") return { a: folds(HEAD_OPEN, k, 1, true).a, roll: 0, down: true };
+  if (i < at("roll")) return { a: OPEN, roll: 0, down: true };
+  if (name === "roll") return { a: OPEN, roll: smooth(clamp01((k - 0.15) / 0.7)), down: true };
+  return { a: OPEN, roll: 1, down: true };
+}
+
+const OPEN_LEAD = 0.72;
+const ROLL_STEP = 1.8;
+
+// The fold-up from a stop at settle progress q0. Before the towel is down: the settle played back (the towel is still
+// in the hands). After: whatever is moving is first finished the way it was going (an edge still in the hand is laid
+// back down, one already let go falls the rest of the way, a half-rolled pillow is unrolled with both hands), the
+// engram gets up (or back up from sitting or lying), then, as when folding it up after lying on it, it unrolls the
+// pillow and folds the head end in from beyond the head, the foot end from beyond the foot, the half fold from beside
+// the foot half, picks the towel up from beside it and walks back to the stand with it, doing only what is undone.
+function undoPlan(s: Spot, q0: number): Step[] {
+  const at = stageAt(SETTLE, q0);
+  const lie = towelAt(at.name, at.k);
+  if (!lie.down) return [{ dur: q0 * SETTLE_SECONDS, frame: (k, t) => settleTowelBack(s, q0 * (1 - k), t) }];
+  const steps: Step[] = [];
+  let a = lie.a;
+  let roll = lie.roll;
+  const shown = (f: Frame, folds: Folds, r: number) => {
+    const o = towelOrigin(s);
+    f.held = towelHeld(o.origin, o.yaw, f.heading, folds, r);
+    return f;
+  };
+  // 1. Finish what is moving, and get up.
+  let place: At | null = null;
+  let point: Point | null = null;
+  let heading = s.look;
+  const name = at.name;
+  const k0 = at.k;
+  const span = (from: number, to: number, dur: number, f: (k: number, t: number) => Frame) => steps.push({ dur: Math.abs(to - from) * dur, frame: (k, t) => f(from + (to - from) * k, t) });
+  const fold = (st: string): [number, At, Folds] | null =>
+    st === "open2" ? [2, KM, LAID] : st === "open0" ? [0, KM, ENDS_IN] : st === "open1" ? [1, KP, HEAD_OPEN] : null;
+  const f0 = fold(name);
+  if (name === "lay") {
+    span(k0, 1, stageDur("lay"), (k, t) => laying(s, k, t));
+    place = KM;
+  } else if (f0) {
+    const [n, p, start] = f0;
+    const dur = stageDur(name);
+    if (k0 < OPEN_LEAD) {
+      span(k0, 0, dur, (k, t) => working(s, p, folds(start, k, n, true).a, n, folds(start, k, n, true).hand, t, start));
+      a = start;
+    } else {
+      span(k0, 1, dur, (k, t) => working(s, p, folds(start, k, n, true).a, n, folds(start, k, n, true).hand, t, start));
+      a = folds(start, 1, n, true).a;
+    }
+    place = p;
+  } else if (name === "roll") {
+    span(k0, 0, ROLL_STEP, (k, t) => rollStage(s, k, t));
+    roll = 0;
+    place = KH;
+  } else if (name === "kneelH" || name === "kneelP") {
+    const p = name === "kneelH" ? KH : KP;
+    const now = a;
+    span(k0, 1, stageDur(name), (k, t) => shown(lowAt(s, p, facingAt(s, p), smooth(k), restLean(s, p), t), now, roll));
+    place = p;
+  } else if (name === "riseM" || name === "riseP" || name === "riseH") {
+    const p = name === "riseM" ? KM : name === "riseP" ? KP : KH;
+    const now = a;
+    const r = roll;
+    span(k0, 1, stageDur(name), (k, t) => shown(lowAt(s, p, facingAt(s, p), 1 - smooth(k), restLean(s, p), t), now, r));
+    point = ptOf(s, p);
+    heading = facingAt(s, p);
+  } else if (name === "toP" || name === "toHead" || name === "toStand") {
+    // Walking on: the walk carries on to where it was going.
+    const to = name === "toP" ? KP : name === "toHead" ? KH : HOME;
+    const now = a;
+    const r = roll;
+    span(k0, 1, stageDur(name), (k, t) => shown(settleStage(s, name, k, stageDur(name), t, false), now, r));
+    point = to === HOME ? s.stand : ptOf(s, to);
+    heading = to === HOME ? s.look : facingAt(s, to);
+  } else {
+    // Sitting down or lying back on it: back up to standing at the stand.
+    if (name === "lie") span(k0, 0, stageDur("lie"), (k, t) => spread(s, lieBack(s, k, t)));
+    const from = name === "lie" ? 1 : k0;
+    span(from, 0, stageDur("sit"), (k, t) => spread(s, sitPhase(upAt(s.stand, s.look, t), lieSeat(s), k, t, true)));
+    point = s.stand;
+    heading = s.look;
+  }
+  // A kneeling place reached above stays kneeling for the next action there, or gets up.
+  const needs: [At, string][] = [];
+  if (roll > 0) needs.push([KH, "unroll"]);
+  if (a[0] < Math.PI - 1e-6) needs.push([KH, "close0"]);
+  if (a[1] < Math.PI - 1e-6) needs.push([KE, "close1"]);
+  if (a[2] < Math.PI - 1e-6) needs.push([KP, "close2"]);
+  needs.push([KM, "pick"]);
+  const rise = (p: At, folds: Folds, r: number) => steps.push({ dur: 0.7, frame: (k, t) => shown(lowAt(s, p, facingAt(s, p), 1 - smooth(k), restLean(s, p), t), folds, r) });
+  for (const [p, act] of needs) {
+    if (place !== p) {
+      if (place) {
+        rise(place, a, roll);
+        point = ptOf(s, place);
+        heading = facingAt(s, place);
+        place = null;
+      }
+      // Walk round the towel to the place, and kneel.
+      const from = point!;
+      const way = route(from, ptOf(s, p)).path;
+      const dur = Math.max(1.0, way.length / PACE_ROUND + TURN);
+      const h0 = heading;
+      const folds0 = a;
+      const r0 = roll;
+      steps.push({ dur, frame: (k, t) => shown(walkWay(way, h0, facingAt(s, p), k, dur, t), folds0, r0) });
+      steps.push({ dur: 0.8, frame: (k, t) => shown(lowAt(s, p, facingAt(s, p), smooth(k), restLean(s, p), t), folds0, r0) });
+      place = p;
+    }
+    const start = a;
+    if (act === "unroll") {
+      steps.push({ dur: ROLL_STEP, frame: (k, t) => rollStage(s, 1 - k, t) });
+      roll = 0;
+    } else if (act === "close0" || act === "close1" || act === "close2") {
+      const n = Number(act.slice(-1));
+      steps.push({ dur: n === 2 ? 1.7 : 1.6, frame: (k, t) => working(s, p, folds(start, k, n, false).a, n, folds(start, k, n, false).hand, t, start) });
+      a = folds(start, 1, n, false).a;
+    } else {
+      steps.push({ dur: 1.6, frame: (k, t) => laying(s, 1 - k, t) });
+      steps.push({ dur: 0.9, frame: (k, t) => carrying(kneelOn(s, KM, side(s), 1 - smooth(k), 0, t)) });
+      const way = route(ptOf(s, KM), s.stand).path;
+      const dur = Math.max(1.0, way.length / PACE_ROUND + TURN);
+      steps.push({ dur, frame: (k, t) => carrying(walkWay(way, side(s), s.look, k, dur, t)) });
+    }
+  }
+  return steps;
+}
+
+// The pace of the walks round the towel in a fold-up (m/s), as the settle's own.
+const PACE_ROUND = 1.2;
+
+function stageDur(name: string): number {
+  return SETTLE.find((x) => x.name === name)!.dur;
+}
+
+function settleTowelBack(s: Spot, q: number, t: number): Frame {
+  const { name, k, dur } = stageAt(SETTLE, q);
+  return settleStage(s, name, k, dur, t, true);
+}
+
+function planFrame(steps: Step[], e: number, t: number): Frame {
+  let at = 0;
+  for (const st of steps) {
+    if (e < at + st.dur) return st.frame(clamp01((e - at) / Math.max(1e-6, st.dur)), t);
+    at += st.dur;
+  }
+  const last = steps[steps.length - 1];
+  return last.frame(1, t);
+}
+
+const plans = new Map<string, { steps: Step[]; total: number }>();
+
+function planOf(s: Spot, q0: number): { steps: Step[]; total: number } {
+  const key = `${s.id}|${q0.toFixed(5)}`;
+  let p = plans.get(key);
+  if (!p) {
+    const steps = undoPlan(s, q0);
+    p = { steps, total: steps.reduce((a, x) => a + x.dur, 0) };
+    if (plans.size > 256) plans.clear();
+    plans.set(key, p);
+  }
+  return p;
+}
+
+// The fold-up's length after a stop at settle progress q (TOWEL_TRIP.undoSeconds).
+export function towelUndoSeconds(q: number, s: Spot): number {
+  return planOf(s, q).total;
 }
 
 function leaveTowel(ctx: Ctx, s: Spot, q: number, t: number, stopped?: Stopped | null): Frame {
   if (stopped && stopped.phase === "enter") {
-    const { name, k, dur } = stageAt(SETTLE, 1 - q);
-    const f = settleStage(s, name, k, dur, t, true);
-    // Stopped part-way along one of the settle's walks: it turns on the spot to the way back and walks back from where
-    // it stands to where that walk began, in the time the walk had taken so far.
+    // The trip calls the leave from 1 - q0 to 1 over the undo: its progress through the fold-up plan.
     const q0 = clamp01((stopped.t - (tripEnter(TOWEL_TRIP, ctx.walk) - TOWEL_TRIP.settle)) / TOWEL_TRIP.settle);
-    const at = stageAt(SETTLE, q0);
-    const w = WALKS[name];
-    if (at.name === name && w) {
-      const stop = settleStage(s, name, at.k, dur, t, false);
-      const here = { x: stop.x, y: stop.y };
-      const way = route(here, w.from === HOME ? s.stand : ptOf(s, w.from)).path;
-      const total = at.k * dur;
-      const e = (at.k - k) * dur;
-      const turn = Math.min(TURN_ROUND_WALK, 0.4 * total);
-      const out = sample(way, 0).heading;
-      const g = e < turn ? pivot(upAt(here, stop.heading, t), stop.heading, out, e / turn) : stroll(way, (e - turn) / Math.max(1e-6, total - turn), total - turn, t, w.h0(s));
-      return w.deco(s, g);
-    }
-    return f;
+    const plan = planOf(s, q0);
+    const e = q0 > 0 ? ((q - (1 - q0)) / q0) * plan.total : 0;
+    return planFrame(plan.steps, clamp01(e / Math.max(1e-6, plan.total)) * plan.total, t);
   }
   const { name, k, dur } = stageAt(LEAVE, q);
   return leaveStage(s, name, k, dur, t);
@@ -772,6 +929,7 @@ function leaveTowel(ctx: Ctx, s: Spot, q: number, t: number, stopped?: Stopped |
 
 const STAGES: Stages = {
   undo: "leave",
+  seamless: true,
   take: takeTowel,
   wait: (_ctx, src, _s, _lt, _slack, t) => carrying(upAt(src.stand, src.look, t)),
   carry: (_ctx, f) => carrying(f),
@@ -789,6 +947,8 @@ const ALLOW = [
   { body: /^(hand|forearm)\.[LR]$/, part: /^shelf\.(board|towels|carcass)/ },
 ];
 
-export const plajTowel: MoveDef = tripMove("plaj_towel", TOWEL_TRIP, TOWEL_PANEL, TOWEL_LOOP, STAGES, { allow: ALLOW });
+// Every exit starts on the very frame the stop was made on (the leave from the loop, the fold-up from the settle), so
+// the play's blend from the stopped frame is kept to a few frames: a longer one would let the hands lag the towel.
+export const plajTowel: MoveDef = tripMove("plaj_towel", TOWEL_TRIP, TOWEL_PANEL, TOWEL_LOOP, STAGES, { allow: ALLOW, exitBlend: 0.002 });
 
 export type { Point };

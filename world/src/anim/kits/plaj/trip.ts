@@ -41,6 +41,10 @@ export type TripTimes = {
   release: number;
   // Where a nearer copy spends its spare walk time: at the source before setting off, or at the place on arrival.
   slackAt: "source" | "place";
+  // How long the way back up takes after a stop while settling in at settle progress q (default: the settle run
+  // back, q * settle): a move whose undo is not the settle played back (the towel folds itself up from wherever it
+  // had got) says so here, and the exit, the stock layer and the put all follow it.
+  undoSeconds?: (q: number, s: Spot) => number;
 };
 
 export type Stages = {
@@ -67,6 +71,9 @@ export type Stages = {
   // A stop while settling in is undone by the settle run back (default) or, for a move whose leave is its settle
   // run back, by the leave from where the settle had got (so the leave's own rules for held things apply).
   undo?: "settle" | "leave";
+  // The undo's first frame is the frame the stop was made on, so it needs no ease from it (an ease from a still
+  // frame would let the hands lag what they carry).
+  seamless?: boolean;
 };
 
 const routes = new Map<string, { path: Path; seconds: number }>();
@@ -192,7 +199,8 @@ export function exitShape(trip: TripTimes, src: Spot, s: Spot, stopped: Stopped 
     }
     const q = clamp01((stopped.t - (enter - trip.settle)) / trip.settle);
     const w = route(s.stand, src.stand).seconds / scale;
-    return { kind: "place", linger: 0, up: q * trip.settle + TURN_BACK, turn: 0, walk: w, putAt: q * trip.settle + TURN_BACK + w };
+    const undo = trip.undoSeconds ? trip.undoSeconds(q, s) : q * trip.settle;
+    return { kind: "place", linger: 0, up: undo + TURN_BACK, turn: 0, walk: w, putAt: undo + TURN_BACK + w };
   }
   const w = route(s.stand, src.stand).seconds / scale;
   const linger = Math.max(0, budget - w);
@@ -289,7 +297,8 @@ function goBack(trip: TripTimes, stages: Stages, ctx: Ctx, src: Spot, s: Spot, t
     if (stp && stp.phase === "enter") {
       const q0 = clamp01((stp.t - (tripEnter(trip, ctx.walk) - trip.settle)) / trip.settle);
       const q = q0 * (1 - lt / Math.max(1e-6, up));
-      return ease(st.undo === "leave" ? st.leave(ctx, s, 1 - q, t, stp) : st.settle(ctx, s, q, t));
+      const g = st.undo === "leave" ? st.leave(ctx, s, 1 - q, t, stp) : st.settle(ctx, s, q, t);
+      return st.seamless ? g : ease(g);
     }
     const g = st.leave(ctx, s, lt / Math.max(1e-6, up), t, stp);
     if (shape.linger > 0 && lt < 0.5) return blend(linger(ctx, s, (stp?.t ?? 0) + shape.linger, info.cycle), g, smooth(lt / 0.5));
