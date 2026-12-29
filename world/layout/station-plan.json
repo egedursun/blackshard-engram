@@ -136,7 +136,6 @@
  "welcome": { "name": "istasyon karsilama seridi" },
  "soon": {
   "island": { "name": "istasyon yakinda adasi", "size": 5.0 },
-  "lamp": { "name": "istasyon yakinda lambasi", "size": 0.9, "inset": 2.2 },
-  "tree": { "name": "istasyon agac saksisi", "size": 1.4, "at": 0.25 }
+  "frame": { "bed": "istasyon ada tarhi:{scheme}", "gap": 1.8, "min_gap": 1.2, "depth": 0.9, "reach": 0.8 }
  }
 }

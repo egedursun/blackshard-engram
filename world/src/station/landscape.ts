@@ -81,20 +81,23 @@ function grasses(g: THREE.Group, a: Area, h: number, tones: string[], seed: numb
 }
 
 // Flowering perennials: a leafy mound with flower heads held above it on short stems, one colour per drift.
-function perennials(g: THREE.Group, a: Area, h: number, color: string, seed: number): void {
+function perennials(g: THREE.Group, a: Area, h: number, color: string, seed: number, step = 0.26): void {
   const leafM = mat(P.stem);
   const head = mat(color);
-  for (const [x, z, k] of grid(a, 0.26, seed)) {
+  for (const [x, z, k] of grid(a, step, seed)) {
     const mh = h * 0.45;
+    // The mound stays inside its drift, so it never meets the next band's planting face to face.
+    const md = Math.min(0.17, a.z1 - a.z0 - 0.01);
+    const mz = Math.min(Math.max(z, a.z0 + md / 2), a.z1 - md / 2);
     leaf(
-      put(g, G.box(0.19, mh, 0.17), leafM, [x, TOP - 0.005 + mh / 2, z], {
+      put(g, G.box(0.19, mh, md), leafM, [x, TOP - 0.005 + mh / 2, mz], {
         name: "plant.mound",
       }),
     );
     for (let i = 0; i < 3; i++) {
       const ang = seed + k + i * 2.1;
       const hx = x + Math.cos(ang) * 0.06;
-      const hz = z + Math.sin(ang) * 0.06;
+      const hz = mz + Math.sin(ang) * Math.min(0.06, md / 2 - 0.025);
       const top = TOP + Math.max(mh + 0.06, h * (0.75 + 0.25 * rnd(seed, k * 3 + i)));
       const s0 = TOP + mh - 0.03;
       const s1 = top - 0.012;
@@ -112,10 +115,10 @@ function perennials(g: THREE.Group, a: Area, h: number, color: string, seed: num
 }
 
 // Flower spikes (salvia, lavender, iris): slim stems topped by a long block of colour.
-function spikes(g: THREE.Group, a: Area, h: number, color: string, seed: number): void {
+function spikes(g: THREE.Group, a: Area, h: number, color: string, seed: number, step = 0.2): void {
   const stem = mat(P.stem);
   const head = mat(color);
-  for (const [x, z, k] of grid(a, 0.2, seed)) {
+  for (const [x, z, k] of grid(a, step, seed)) {
     leaf(
       put(g, G.box(0.12, 0.08, 0.1), stem, [x, TOP - 0.005 + 0.04, z], {
         name: "plant.mound",
@@ -408,6 +411,120 @@ function border(scheme: string): (s: Size) => THREE.Group {
   };
 }
 
+// A two-sided bed for a median or a free-standing run, seen from both long sides: a spine of tall grass, clipped
+// shrubs or flower spikes along the middle, perennial drifts either side of it and ground cover or fine grass along
+// both curbs.
+function islandBorder(scheme: string): (s: Size) => THREE.Group {
+  const pal = SCHEMES[scheme];
+  return (s) => {
+    const g = new THREE.Group();
+    const a = bed(g, s);
+    const depth = a.z1 - a.z0;
+    const mid = (a.z0 + a.z1) / 2;
+    const spine = depth * 0.17;
+    const edge = depth * 0.22;
+    const v = s.variant;
+    drifts(a.x0, a.x1, v * 3 + scheme.length + 1, 0.6, 1.2).forEach(([x0, x1], i) => {
+      const kind = (i + v) % 3;
+      const band = { x0, x1, z0: mid - spine, z1: mid + spine };
+      if (kind === 0) grasses(g, band, 0.85, [P.grassTall, P.grassStraw], v * 5 + i, 0.34);
+      else if (kind === 1) shrubs(g, band, 0.5, [P.box, P.boxLight], v * 7 + i);
+      else spikes(g, band, 0.66, pal[0], v * 9 + i, 0.3);
+    });
+    for (const side of [-1, 1]) {
+      const inner = side < 0 ? [a.z0 + edge, mid - spine] : [mid + spine, a.z1 - edge];
+      const outer = side < 0 ? [a.z0, a.z0 + edge] : [a.z1 - edge, a.z1];
+      drifts(a.x0, a.x1, v * 5 + 2 + side, 0.5, 1.0).forEach(([x0, x1], i) =>
+        perennials(g, { x0, x1, z0: inner[0], z1: inner[1] }, 0.34 + 0.1 * rnd(v, i + 20 + side), pal[1 + ((i + (side > 0 ? 1 : 0)) % 2)], v * 11 + i + side * 7, 0.36),
+      );
+      drifts(a.x0, a.x1, v * 7 + 3 + side, 0.5, 1.1).forEach(([x0, x1], i) => {
+        if ((i + v + side) % 2) cover(g, { x0, x1, z0: outer[0], z1: outer[1] }, [P.cover, P.coverSilver], v * 13 + i + side);
+        else grasses(g, { x0, x1, z0: outer[0], z1: outer[1] }, 0.24, [P.grassBlue, P.grass], v * 17 + i + side, 0.3);
+      });
+    }
+    return g;
+  };
+}
+
+// What a venue still to come shows on its own floor: one raised, stone-walled island planted in layers, with the
+// venue's name pylon and one specimen tree of the venue's species. The beds and lamps framing it are separate pieces.
+export const SOON: Record<string, { species: Species; scheme: string }> = {
+  kafe: { species: "cinar", scheme: "altin" },
+  park: { species: "sakura", scheme: "gul" },
+  kamp: { species: "hus", scheme: "mercan" },
+  plaj: { species: "fistik", scheme: "deniz" },
+  galeri: { species: "servi", scheme: "kar" },
+};
+
+function soonIsland(venue: string): (s: Size) => THREE.Group {
+  const { species, scheme } = SOON[venue] ?? SOON.kafe;
+  const pal = SCHEMES[scheme];
+  return (s) => {
+    const g = new THREE.Group();
+    const I = L.island;
+    put(g, G.bev(s.w, I.wall, s.d, 0.02), mat(T.stone), [0, I.wall / 2, 0], { name: "island.wall" });
+    // The rim: a frame of four bars standing proud of the soil, which fills the opening just below its top.
+    const r = I.rim;
+    const inset = 0.004;
+    for (const z of [-1, 1]) put(g, G.box(s.w - inset * 2, r.h, r.w), mat(T.stoneDeep), [0, I.wall + r.h / 2 - r.sink, z * (s.d / 2 - inset - r.w / 2)], { name: "island.planter.rim" });
+    for (const x of [-1, 1]) put(g, G.box(r.w, r.h, s.d - inset * 2 - r.w * 2), mat(T.stoneDeep), [x * (s.w / 2 - inset - r.w / 2), I.wall + r.h / 2 - r.sink, 0], { name: "island.planter.rim" });
+    const soilTop = I.wall + r.h - r.sink - 0.012;
+    put(g, G.box(s.w - inset * 2 - r.w * 2, soilTop - I.wall + 0.01, s.d - inset * 2 - r.w * 2), mat(T.mulch), [0, (I.wall - 0.01 + soilTop) / 2, 0], { name: "island.planter.soil" }).userData.season =
+      "ground";
+    // The planting stands on the soil: built at bed level, then lifted as one.
+    const p = new THREE.Group();
+    p.position.y = soilTop - TOP;
+    g.add(p);
+    const ix = s.w / 2 - r.w - 0.03;
+    const iz = s.d / 2 - r.w - 0.03;
+    const ring = Math.min(0.4, ix * 0.16);
+    const band = Math.min(0.45, ix * 0.18);
+    // Outer ring: ground cover and fine grass, alternating by side.
+    const sides: Area[] = [
+      { x0: -ix, x1: ix, z0: iz - ring, z1: iz },
+      { x0: -ix, x1: ix, z0: -iz, z1: -iz + ring },
+      { x0: -ix, x1: -ix + ring, z0: -iz + ring, z1: iz - ring },
+      { x0: ix - ring, x1: ix, z0: -iz + ring, z1: iz - ring },
+    ];
+    sides.forEach((a, k) => (k % 2 ? grasses(p, a, 0.24, [P.grassBlue, P.grass], k + 3, 0.32) : cover(p, a, [P.cover, P.coverSilver], k + 5)));
+    // Second ring: perennial drifts in the scheme's colours, spikes on the back side.
+    const jx = ix - ring;
+    const jz = iz - ring;
+    const second: Area[] = [
+      { x0: -jx, x1: jx, z0: jz - band, z1: jz },
+      { x0: -jx, x1: jx, z0: -jz, z1: -jz + band },
+      { x0: -jx, x1: -jx + band, z0: -jz + band, z1: jz - band },
+      { x0: jx - band, x1: jx, z0: -jz + band, z1: jz - band },
+    ];
+    second.forEach((a, k) => (k === 1 ? spikes(p, a, 0.62, pal[0], 41, 0.3) : perennials(p, a, 0.36, pal[1 + (k % 2)], 50 + k, 0.34)));
+    // The core: tall grass behind, low cover in front, the tree at the back and the pylon to the front.
+    const kx = jx - band;
+    const kz = jz - band;
+    grasses(p, { x0: -kx, x1: kx, z0: -kz, z1: -0.1 }, 0.8, [P.grassTall, P.grassStraw], 61, 0.42);
+    cover(p, { x0: -kx, x1: kx, z0: 0.35, z1: kz }, [P.coverDeep, P.cover], 63);
+    const t = new THREE.Group();
+    t.position.set(-kx * 0.4, 0, -kz * 0.45);
+    p.add(t);
+    TREES[species](t, species === "servi" ? 1.15 : 1.1, 77);
+    const S = BED.sign;
+    const px = kx * 0.35;
+    const pz = kz * 0.55;
+    const h = S.height + 0.4;
+    put(g, G.bev(0.5, h, 0.5, 0.02), mat(T.signFrame), [px, soilTop - 0.01 + h / 2, pz], { name: "pylon.body" });
+    for (const [x, z] of [
+      [0, 0.251],
+      [0.251, 0],
+      [0, -0.251],
+      [-0.251, 0],
+    ])
+      put(g, G.box(Math.abs(z) > 0 ? 0.32 : 0.01, S.band * 2, Math.abs(x) > 0 ? 0.32 : 0.01), mat(T.venues[venue] ?? T.hullLight, true), [px + x, soilTop + S.height + 0.05, pz + z], {
+        name: "glow.pylon.band",
+      });
+    put(g, G.box(0.2, 0.04, 0.05), mat(T.lamp, true), [t.position.x, I.wall + r.h - r.sink + 0.02, s.d / 2 - inset - r.w / 2], { name: "glow.uplight" });
+    return g;
+  };
+}
+
 // A meadow for the quieter roads between venues: grasses in two tones swaying over sparse flower spikes.
 function meadow(scheme: string): (s: Size) => THREE.Group {
   const pal = SCHEMES[scheme];
@@ -582,6 +699,8 @@ function each<K extends string>(base: string, build: (k: K) => (s: Size) => THRE
 const RAW: Record<string, ModelSpec> = {
   ...each("istasyon tarhi", border, SCHEME_NAMES, 3),
   ...each("istasyon cayiri", meadow, SCHEME_NAMES, 3),
+  ...each("istasyon ada tarhi", islandBorder, SCHEME_NAMES, 3),
+  ...each("istasyon yakinda adasi", soonIsland, Object.keys(T.venues), 1),
   ...each("istasyon oturma duvari", seatWall, SCHEME_NAMES, 2),
   ...each("istasyon ornek agaci", specimen, SPECIES, 2),
   "istasyon cakil bahcesi": { build: gravel, front: "south", variants: 3 },

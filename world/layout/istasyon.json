@@ -947,6 +947,556 @@
    "height": "cut",
    "side": "partition",
    "venue": "kafe"
+  },
+  {
+   "box": [
+    13.217,
+    -25.73,
+    14.817,
+    -25.64
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    13.217,
+    -11.88,
+    14.817,
+    -11.79
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    9.727,
+    -40.005,
+    9.817,
+    -39.105
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.237,
+    -40.005,
+    18.327,
+    -39.105
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    9.727,
+    -30.505,
+    9.817,
+    -29.605
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.237,
+    -30.505,
+    18.327,
+    -29.605
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.827,
+    -39.105,
+    9.727,
+    -39.015
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.827,
+    -30.595,
+    9.727,
+    -30.505
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.327,
+    -39.105,
+    19.227,
+    -39.015
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.327,
+    -30.595,
+    19.227,
+    -30.505
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    19.802,
+    -22.62,
+    19.892,
+    -21.72
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    28.312,
+    -22.62,
+    28.402,
+    -21.72
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    19.802,
+    -13.12,
+    19.892,
+    -12.22
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    28.312,
+    -13.12,
+    28.402,
+    -12.22
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.902,
+    -21.72,
+    19.802,
+    -21.63
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.902,
+    -13.21,
+    19.802,
+    -13.12
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    28.402,
+    -21.72,
+    29.302,
+    -21.63
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    28.402,
+    -13.21,
+    29.302,
+    -13.12
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    50.124,
+    -31.221,
+    50.214,
+    -30.321
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "park"
+  },
+  {
+   "box": [
+    58.634,
+    -31.221,
+    58.724,
+    -30.321
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "park"
+  },
+  {
+   "box": [
+    50.124,
+    -21.721,
+    50.214,
+    -20.821
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "park"
+  },
+  {
+   "box": [
+    58.634,
+    -21.721,
+    58.724,
+    -20.821
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "park"
+  },
+  {
+   "box": [
+    49.224,
+    -30.321,
+    50.124,
+    -30.231
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "park"
+  },
+  {
+   "box": [
+    49.224,
+    -21.811,
+    50.124,
+    -21.721
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "park"
+  },
+  {
+   "box": [
+    58.724,
+    -30.321,
+    59.624,
+    -30.231
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "park"
+  },
+  {
+   "box": [
+    58.724,
+    -21.811,
+    59.624,
+    -21.721
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "park"
+  },
+  {
+   "box": [
+    -26.941,
+    -31.221,
+    -26.851,
+    -30.321
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -18.431,
+    -31.221,
+    -18.341,
+    -30.321
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -26.941,
+    -21.721,
+    -26.851,
+    -20.821
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -18.431,
+    -21.721,
+    -18.341,
+    -20.821
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -27.841,
+    -30.321,
+    -26.941,
+    -30.231
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -27.841,
+    -21.811,
+    -26.941,
+    -21.721
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -18.341,
+    -30.321,
+    -17.441,
+    -30.231
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -18.341,
+    -21.811,
+    -17.441,
+    -21.721
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kamp"
+  },
+  {
+   "box": [
+    -26.941,
+    7.312,
+    -26.851,
+    8.212
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -18.431,
+    7.312,
+    -18.341,
+    8.212
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -26.941,
+    16.812,
+    -26.851,
+    17.712
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -18.431,
+    16.812,
+    -18.341,
+    17.712
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -27.841,
+    8.212,
+    -26.941,
+    8.302
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -27.841,
+    16.722,
+    -26.941,
+    16.812
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -18.341,
+    8.212,
+    -17.441,
+    8.302
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -18.341,
+    16.722,
+    -17.441,
+    16.812
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "plaj"
+  },
+  {
+   "box": [
+    -26.941,
+    43.979,
+    -26.851,
+    44.879
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -18.431,
+    43.979,
+    -18.341,
+    44.879
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -26.941,
+    53.479,
+    -26.851,
+    54.379
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -18.431,
+    53.479,
+    -18.341,
+    54.379
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -27.841,
+    44.879,
+    -26.941,
+    44.969
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -27.841,
+    53.388,
+    -26.941,
+    53.479
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -18.341,
+    44.879,
+    -17.441,
+    44.969
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -18.341,
+    53.388,
+    -17.441,
+    53.479
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
   }
  ],
  "obstacles": [
@@ -4053,69 +4603,91 @@
    "venue": "kafe"
   },
   {
-   "name": "kafe medyan agaci",
+   "name": "istasyon ornek agaci:sakura",
    "box": [
     13.217,
-    -25.73,
+    -25.64,
     14.817,
-    -23.13
+    -23.44
    ],
-   "face": "south",
+   "face": "east",
    "venue": "kafe"
   },
   {
-   "name": "kafe medyan banki",
+   "name": "istasyon oturma duvari:altin",
    "box": [
     13.217,
-    -22.73,
+    -23.44,
     14.817,
-    -20.93
+    -21.04
    ],
-   "face": "south",
+   "face": "west",
    "venue": "kafe"
   },
   {
-   "name": "kafe medyan lambasi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
     13.217,
-    -20.53,
+    -21.04,
     14.817,
-    -18.73
+    -20.08
    ],
-   "face": "south",
+   "face": "east",
    "venue": "kafe"
   },
   {
-   "name": "kafe medyan banki",
+   "name": "istasyon lambasi",
    "box": [
     13.217,
-    -18.33,
+    -20.08,
     14.817,
-    -16.53
+    -19.18
    ],
-   "face": "south",
+   "face": "east",
    "venue": "kafe"
   },
   {
-   "name": "kafe medyan agaci",
+   "name": "istasyon ada tarhi:altin",
    "box": [
     13.217,
-    -16.13,
+    -19.18,
     14.817,
-    -13.53
+    -17.13
    ],
-   "face": "south",
+   "face": "east",
    "venue": "kafe"
   },
   {
-   "name": "kafe medyan lambasi",
+   "name": "istasyon oturma duvari:mercan",
    "box": [
     13.217,
-    -13.13,
+    -17.13,
     14.817,
-    -11.53
+    -14.73
    ],
-   "face": "south",
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    13.217,
+    -14.73,
+    14.817,
+    -12.78
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    13.217,
+    -12.78,
+    14.817,
+    -11.88
+   ],
+   "face": "east",
    "venue": "kafe"
   },
   {
@@ -4142,98 +4714,146 @@
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:altin",
    "box": [
-    4.672,
-    -39.743,
-    6.072,
-    -38.342
+    9.817,
+    -40.005,
+    13.577,
+    -39.105
    ],
    "face": "south",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon lambasi",
    "box": [
-    21.982,
-    -39.743,
-    23.382,
-    -38.342
+    13.577,
+    -40.005,
+    14.477,
+    -39.105
    ],
    "face": "south",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
-    4.672,
-    -31.267,
-    6.072,
-    -29.867
+    14.477,
+    -40.005,
+    18.237,
+    -39.105
    ],
    "face": "south",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
-    21.982,
-    -31.267,
-    23.382,
-    -29.867
+    9.817,
+    -30.505,
+    13.577,
+    -29.605
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    -1.533,
-    -41.53,
-    -0.633,
-    -40.63
+    13.577,
+    -30.505,
+    14.477,
+    -29.605
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:altin",
    "box": [
-    28.687,
-    -41.53,
-    29.587,
-    -40.63
+    14.477,
+    -30.505,
+    18.237,
+    -29.605
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:altin",
    "box": [
-    -1.533,
-    -28.98,
-    -0.633,
-    -28.08
+    8.827,
+    -39.015,
+    9.727,
+    -35.255
    ],
-   "face": "south",
+   "face": "east",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    28.687,
-    -28.98,
-    29.587,
-    -28.08
+    8.827,
+    -35.255,
+    9.727,
+    -34.355
    ],
-   "face": "south",
+   "face": "east",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:mercan",
+   "box": [
+    8.827,
+    -34.355,
+    9.727,
+    -30.595
+   ],
+   "face": "east",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:mercan",
+   "box": [
+    18.327,
+    -39.015,
+    19.227,
+    -35.255
+   ],
+   "face": "west",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    18.327,
+    -35.255,
+    19.227,
+    -34.355
+   ],
+   "face": "west",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:altin",
+   "box": [
+    18.327,
+    -34.355,
+    19.227,
+    -30.595
+   ],
+   "face": "west",
    "venue": "kafe",
    "soon": true
   },
@@ -4250,98 +4870,146 @@
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:altin",
    "box": [
-    19.785,
-    -22.5,
-    21.185,
-    -21.1
+    19.892,
+    -22.62,
+    23.652,
+    -21.72
    ],
    "face": "south",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon lambasi",
    "box": [
-    27.02,
-    -22.5,
-    28.42,
-    -21.1
+    23.652,
+    -22.62,
+    24.552,
+    -21.72
    ],
    "face": "south",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
-    19.785,
-    -13.74,
-    21.185,
-    -12.34
+    24.552,
+    -22.62,
+    28.312,
+    -21.72
    ],
    "face": "south",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
-    27.02,
-    -13.74,
-    28.42,
-    -12.34
+    19.892,
+    -13.12,
+    23.652,
+    -12.22
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    18.617,
-    -24.43,
-    19.517,
-    -23.53
+    23.652,
+    -13.12,
+    24.552,
+    -12.22
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:altin",
    "box": [
-    28.687,
-    -24.43,
-    29.587,
-    -23.53
+    24.552,
+    -13.12,
+    28.312,
+    -12.22
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:altin",
    "box": [
-    18.617,
-    -11.31,
-    19.517,
-    -10.41
+    18.902,
+    -21.63,
+    19.802,
+    -17.87
    ],
-   "face": "south",
+   "face": "east",
    "venue": "kafe",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    28.687,
-    -11.31,
-    29.587,
-    -10.41
+    18.902,
+    -17.87,
+    19.802,
+    -16.97
    ],
-   "face": "south",
+   "face": "east",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:mercan",
+   "box": [
+    18.902,
+    -16.97,
+    19.802,
+    -13.21
+   ],
+   "face": "east",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:mercan",
+   "box": [
+    28.402,
+    -21.63,
+    29.302,
+    -17.87
+   ],
+   "face": "west",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    28.402,
+    -17.87,
+    29.302,
+    -16.97
+   ],
+   "face": "west",
+   "venue": "kafe",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:altin",
+   "box": [
+    28.402,
+    -16.97,
+    29.302,
+    -13.21
+   ],
+   "face": "west",
    "venue": "kafe",
    "soon": true
   },
@@ -4358,98 +5026,146 @@
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:gul",
    "box": [
-    44.97,
-    -35.476,
-    46.37,
-    -34.075
+    50.214,
+    -31.221,
+    53.974,
+    -30.321
    ],
    "face": "south",
    "venue": "park",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon lambasi",
    "box": [
-    62.479,
-    -35.476,
-    63.879,
-    -34.075
+    53.974,
+    -31.221,
+    54.874,
+    -30.321
    ],
    "face": "south",
    "venue": "park",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:kar",
    "box": [
-    44.97,
-    -17.966,
-    46.37,
-    -16.566
+    54.874,
+    -31.221,
+    58.634,
+    -30.321
    ],
    "face": "south",
    "venue": "park",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:kar",
    "box": [
-    62.479,
-    -17.966,
-    63.879,
-    -16.566
+    50.214,
+    -21.721,
+    53.974,
+    -20.821
    ],
-   "face": "south",
+   "face": "north",
    "venue": "park",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    38.665,
-    -41.78,
-    39.565,
-    -40.88
+    53.974,
+    -21.721,
+    54.874,
+    -20.821
    ],
-   "face": "south",
+   "face": "north",
    "venue": "park",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:gul",
    "box": [
-    69.283,
-    -41.78,
-    70.183,
-    -40.88
+    54.874,
+    -21.721,
+    58.634,
+    -20.821
    ],
-   "face": "south",
+   "face": "north",
    "venue": "park",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:gul",
    "box": [
-    38.665,
-    -11.162,
-    39.565,
-    -10.262
+    49.224,
+    -30.231,
+    50.124,
+    -26.471
    ],
-   "face": "south",
+   "face": "east",
    "venue": "park",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    69.283,
-    -11.162,
-    70.183,
-    -10.262
+    49.224,
+    -26.471,
+    50.124,
+    -25.571
    ],
-   "face": "south",
+   "face": "east",
+   "venue": "park",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    49.224,
+    -25.571,
+    50.124,
+    -21.811
+   ],
+   "face": "east",
+   "venue": "park",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    58.724,
+    -30.231,
+    59.624,
+    -26.471
+   ],
+   "face": "west",
+   "venue": "park",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    58.724,
+    -26.471,
+    59.624,
+    -25.571
+   ],
+   "face": "west",
+   "venue": "park",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    58.724,
+    -25.571,
+    59.624,
+    -21.811
+   ],
+   "face": "west",
    "venue": "park",
    "soon": true
   },
@@ -4466,98 +5182,146 @@
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
-    -30.23,
-    -35.476,
-    -28.83,
-    -34.075
+    -26.851,
+    -31.221,
+    -23.091,
+    -30.321
    ],
    "face": "south",
    "venue": "kamp",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon lambasi",
    "box": [
-    -16.452,
-    -35.476,
-    -15.052,
-    -34.075
+    -23.091,
+    -31.221,
+    -22.191,
+    -30.321
    ],
    "face": "south",
    "venue": "kamp",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:gun",
    "box": [
-    -30.23,
-    -17.966,
-    -28.83,
-    -16.566
+    -22.191,
+    -31.221,
+    -18.431,
+    -30.321
    ],
    "face": "south",
    "venue": "kamp",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:gun",
    "box": [
-    -16.452,
-    -17.966,
-    -15.052,
-    -16.566
+    -26.851,
+    -21.721,
+    -23.091,
+    -20.821
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kamp",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    -34.669,
-    -41.78,
-    -33.769,
-    -40.88
+    -23.091,
+    -21.721,
+    -22.191,
+    -20.821
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kamp",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
-    -11.513,
-    -41.78,
-    -10.613,
-    -40.88
+    -22.191,
+    -21.721,
+    -18.431,
+    -20.821
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kamp",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:mercan",
    "box": [
-    -34.669,
-    -11.162,
-    -33.769,
-    -10.262
+    -27.841,
+    -30.231,
+    -26.941,
+    -26.471
    ],
-   "face": "south",
+   "face": "east",
    "venue": "kamp",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    -11.513,
-    -11.162,
-    -10.613,
-    -10.262
+    -27.841,
+    -26.471,
+    -26.941,
+    -25.571
    ],
-   "face": "south",
+   "face": "east",
+   "venue": "kamp",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:gun",
+   "box": [
+    -27.841,
+    -25.571,
+    -26.941,
+    -21.811
+   ],
+   "face": "east",
+   "venue": "kamp",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:gun",
+   "box": [
+    -18.341,
+    -30.231,
+    -17.441,
+    -26.471
+   ],
+   "face": "west",
+   "venue": "kamp",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -18.341,
+    -26.471,
+    -17.441,
+    -25.571
+   ],
+   "face": "west",
+   "venue": "kamp",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:mercan",
+   "box": [
+    -18.341,
+    -25.571,
+    -17.441,
+    -21.811
+   ],
+   "face": "west",
    "venue": "kamp",
    "soon": true
   },
@@ -4574,98 +5338,146 @@
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:deniz",
    "box": [
-    -30.23,
-    4.015,
-    -28.83,
-    5.415
+    -26.851,
+    7.312,
+    -23.091,
+    8.212
+   ],
+   "face": "south",
+   "venue": "plaj",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -23.091,
+    7.312,
+    -22.191,
+    8.212
+   ],
+   "face": "south",
+   "venue": "plaj",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    -22.191,
+    7.312,
+    -18.431,
+    8.212
+   ],
+   "face": "south",
+   "venue": "plaj",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:kar",
+   "box": [
+    -26.851,
+    16.812,
+    -23.091,
+    17.712
+   ],
+   "face": "north",
+   "venue": "plaj",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -23.091,
+    16.812,
+    -22.191,
+    17.712
+   ],
+   "face": "north",
+   "venue": "plaj",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -22.191,
+    16.812,
+    -18.431,
+    17.712
+   ],
+   "face": "north",
+   "venue": "plaj",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -27.841,
+    8.302,
+    -26.941,
+    12.062
    ],
    "face": "east",
    "venue": "plaj",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon lambasi",
    "box": [
-    -16.452,
-    4.015,
-    -15.052,
-    5.415
+    -27.841,
+    12.062,
+    -26.941,
+    12.962
    ],
    "face": "east",
    "venue": "plaj",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:kar",
    "box": [
-    -30.23,
-    19.608,
-    -28.83,
-    21.008
+    -27.841,
+    12.962,
+    -26.941,
+    16.722
    ],
    "face": "east",
    "venue": "plaj",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:kar",
    "box": [
-    -16.452,
-    19.608,
-    -15.052,
-    21.008
+    -18.341,
+    8.302,
+    -17.441,
+    12.062
    ],
-   "face": "east",
+   "face": "west",
    "venue": "plaj",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    -34.669,
-    -1.332,
-    -33.769,
-    -0.432
+    -18.341,
+    12.062,
+    -17.441,
+    12.962
    ],
-   "face": "east",
+   "face": "west",
    "venue": "plaj",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:deniz",
    "box": [
-    -11.513,
-    -1.332,
-    -10.613,
-    -0.432
+    -18.341,
+    12.962,
+    -17.441,
+    16.722
    ],
-   "face": "east",
-   "venue": "plaj",
-   "soon": true
-  },
-  {
-   "name": "istasyon yakinda lambasi",
-   "box": [
-    -34.669,
-    25.455,
-    -33.769,
-    26.355
-   ],
-   "face": "east",
-   "venue": "plaj",
-   "soon": true
-  },
-  {
-   "name": "istasyon yakinda lambasi",
-   "box": [
-    -11.513,
-    25.455,
-    -10.613,
-    26.355
-   ],
-   "face": "east",
+   "face": "west",
    "venue": "plaj",
    "soon": true
   },
@@ -4682,98 +5494,146 @@
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:gul",
    "box": [
-    -30.23,
-    40.657,
-    -28.83,
-    42.057
+    -26.851,
+    43.979,
+    -23.091,
+    44.879
+   ],
+   "face": "south",
+   "venue": "galeri",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -23.091,
+    43.979,
+    -22.191,
+    44.879
+   ],
+   "face": "south",
+   "venue": "galeri",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -22.191,
+    43.979,
+    -18.431,
+    44.879
+   ],
+   "face": "south",
+   "venue": "galeri",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -26.851,
+    53.479,
+    -23.091,
+    54.379
+   ],
+   "face": "north",
+   "venue": "galeri",
+   "soon": true
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -23.091,
+    53.479,
+    -22.191,
+    54.379
+   ],
+   "face": "north",
+   "venue": "galeri",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    -22.191,
+    53.479,
+    -18.431,
+    54.379
+   ],
+   "face": "north",
+   "venue": "galeri",
+   "soon": true
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    -27.841,
+    44.969,
+    -26.941,
+    48.729
    ],
    "face": "east",
    "venue": "galeri",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon lambasi",
    "box": [
-    -16.452,
-    40.657,
-    -15.052,
-    42.057
+    -27.841,
+    48.729,
+    -26.941,
+    49.629
    ],
    "face": "east",
    "venue": "galeri",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:deniz",
    "box": [
-    -30.23,
-    56.3,
-    -28.83,
-    57.7
+    -27.841,
+    49.629,
+    -26.941,
+    53.388
    ],
    "face": "east",
    "venue": "galeri",
    "soon": true
   },
   {
-   "name": "istasyon agac saksisi",
+   "name": "istasyon ada tarhi:deniz",
    "box": [
-    -16.452,
-    56.3,
-    -15.052,
-    57.7
+    -18.341,
+    44.969,
+    -17.441,
+    48.729
    ],
-   "face": "east",
+   "face": "west",
    "venue": "galeri",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon lambasi",
    "box": [
-    -34.669,
-    35.285,
-    -33.769,
-    36.185
+    -18.341,
+    48.729,
+    -17.441,
+    49.629
    ],
-   "face": "east",
+   "face": "west",
    "venue": "galeri",
    "soon": true
   },
   {
-   "name": "istasyon yakinda lambasi",
+   "name": "istasyon ada tarhi:gul",
    "box": [
-    -11.513,
-    35.285,
-    -10.613,
-    36.185
+    -18.341,
+    49.629,
+    -17.441,
+    53.388
    ],
-   "face": "east",
-   "venue": "galeri",
-   "soon": true
-  },
-  {
-   "name": "istasyon yakinda lambasi",
-   "box": [
-    -34.669,
-    62.172,
-    -33.769,
-    63.072
-   ],
-   "face": "east",
-   "venue": "galeri",
-   "soon": true
-  },
-  {
-   "name": "istasyon yakinda lambasi",
-   "box": [
-    -11.513,
-    62.172,
-    -10.613,
-    63.072
-   ],
-   "face": "east",
+   "face": "west",
    "venue": "galeri",
    "soon": true
   }
@@ -6401,6 +7261,15 @@
   },
   {
    "at": [
+    14.017,
+    -24.54
+   ],
+   "height": 0.5,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
     14.027,
     -34.805
    ],
@@ -6410,8 +7279,8 @@
   },
   {
    "at": [
-    -1.083,
-    -41.08
+    14.027,
+    -39.555
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6419,8 +7288,8 @@
   },
   {
    "at": [
-    29.137,
-    -41.08
+    14.027,
+    -30.055
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6428,8 +7297,8 @@
   },
   {
    "at": [
-    -1.083,
-    -28.53
+    9.277,
+    -34.805
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6437,8 +7306,8 @@
   },
   {
    "at": [
-    29.137,
-    -28.53
+    18.777,
+    -34.805
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6455,8 +7324,8 @@
   },
   {
    "at": [
-    19.067,
-    -23.98
+    24.102,
+    -22.17
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6464,8 +7333,8 @@
   },
   {
    "at": [
-    29.137,
-    -23.98
+    24.102,
+    -12.67
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6473,8 +7342,8 @@
   },
   {
    "at": [
-    19.067,
-    -10.86
+    19.352,
+    -17.42
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6482,8 +7351,8 @@
   },
   {
    "at": [
-    29.137,
-    -10.86
+    28.852,
+    -17.42
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6500,8 +7369,8 @@
   },
   {
    "at": [
-    39.115,
-    -41.33
+    54.424,
+    -30.771
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6509,8 +7378,8 @@
   },
   {
    "at": [
-    69.733,
-    -41.33
+    54.424,
+    -21.271
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6518,8 +7387,8 @@
   },
   {
    "at": [
-    39.115,
-    -10.712
+    49.674,
+    -26.021
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6527,8 +7396,8 @@
   },
   {
    "at": [
-    69.733,
-    -10.712
+    59.174,
+    -26.021
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6545,8 +7414,8 @@
   },
   {
    "at": [
-    -34.219,
-    -41.33
+    -22.641,
+    -30.771
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6554,8 +7423,8 @@
   },
   {
    "at": [
-    -11.063,
-    -41.33
+    -22.641,
+    -21.271
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6563,8 +7432,8 @@
   },
   {
    "at": [
-    -34.219,
-    -10.712
+    -27.391,
+    -26.021
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6572,8 +7441,8 @@
   },
   {
    "at": [
-    -11.063,
-    -10.712
+    -17.891,
+    -26.021
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6590,8 +7459,8 @@
   },
   {
    "at": [
-    -34.219,
-    -0.882
+    -22.641,
+    7.762
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6599,8 +7468,8 @@
   },
   {
    "at": [
-    -11.063,
-    -0.882
+    -22.641,
+    17.261
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6608,8 +7477,8 @@
   },
   {
    "at": [
-    -34.219,
-    25.905
+    -27.391,
+    12.512
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6617,8 +7486,8 @@
   },
   {
    "at": [
-    -11.063,
-    25.905
+    -17.891,
+    12.512
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6635,8 +7504,8 @@
   },
   {
    "at": [
-    -34.219,
-    35.735
+    -22.641,
+    44.429
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6644,8 +7513,8 @@
   },
   {
    "at": [
-    -11.063,
-    35.735
+    -22.641,
+    53.929
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6653,8 +7522,8 @@
   },
   {
    "at": [
-    -34.219,
-    62.622
+    -27.391,
+    49.179
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -6662,8 +7531,8 @@
   },
   {
    "at": [
-    -11.063,
-    62.622
+    -17.891,
+    49.179
    ],
    "height": 3.4,
    "kind": "lamp",

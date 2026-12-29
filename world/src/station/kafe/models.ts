@@ -498,28 +498,6 @@ function signTotem(s: Size): THREE.Group {
   return g;
 }
 
-function medianTree(s: Size): THREE.Group {
-  return hedgeBox(s, { h: 0.45, trees: true, bloom: true, shell: stoneDeep });
-}
-
-function medianBench(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  const { len, dep, turn } = long(s);
-  const h = holder(g, turn);
-  block(h, len, 0.45, dep * 0.34, stoneDeep(), [0, 0, 0], { name: "kafe.median.core" });
-  put(h, G.bev(len - 0.1, 0.36, dep * 0.3, 0.02), mat(T.leaf), [0, 0.45 + 0.18, 0], { name: "kafe.median.hedge" });
-  for (const side of [-1, 1]) {
-    const z = side * (dep / 2 - dep * 0.17);
-    for (const x of [-len / 2 + 0.12, len / 2 - 0.12]) block(h, 0.08, 0.42, dep * 0.3, iron(), [x, 0, z], { name: "kafe.bench.leg" });
-    for (let k = 0; k < 3; k++) block(h, len, 0.04, dep * 0.09, oak(), [0, 0.42, z + side * (-dep * 0.1 + k * dep * 0.1)], { name: "kafe.bench.slat" });
-  }
-  return g;
-}
-
-function medianLamp(s: Size): THREE.Group {
-  return hedgeBox(s, { h: 0.45, lamp: true, bloom: true, shell: stoneDeep });
-}
-
 export const ITEMS: Record<string, ModelSpec> = {
   cafe_table: { build: kafeTable, extras: tableExtras },
 };
@@ -551,9 +529,6 @@ export const DECOR: Record<string, ModelSpec> = {
   "kafe sokak banki": { build: streetBench, front: "east" },
   "kafe gazete standi": { build: newsStand, front: "east" },
   "kafe menu panosu": { build: menuBoard, front: "west" },
-  "kafe medyan agaci": { build: medianTree, front: "none" },
-  "kafe medyan banki": { build: medianBench, front: "none" },
-  "kafe medyan lambasi": { build: medianLamp, front: "none" },
   "kafe tabela": { build: signTotem, front: "south" },
 };
 
