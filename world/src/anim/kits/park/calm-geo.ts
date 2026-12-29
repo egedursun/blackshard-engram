@@ -129,7 +129,7 @@ export function rackSlotFor(s: Spot): number {
 // (`pivot`), walk to the spot within the budget (what the walk leaves over is spent at the source), settle in
 // (`settle`), the loop, then in the exit linger at the spot (what the walk back will leave over), get up and turn to
 // the route (`leave`), walk back, and put the copy back (`put`, the hand letting go at `release`).
-export type TripTimes = { kind: Kind; source: "park_book_shelf" | "park_mat_rack"; core: number; grip: number; pivot: number; settle: number; leave: number; put: number; release: number; cutRise?: number; slackAt?: "source" | "spot" };
+export type TripTimes = { kind: Kind; source: "park_book_shelf" | "park_mat_rack"; core: number; grip: number; pivot: number; settle: number; leave: number; put: number; release: number; cutRise?: number; cutTake?: number; slackAt?: "source" | "spot" };
 
 export const TRIPS: Record<string, TripTimes> = {
   "read.park_bench": { kind: "park_bench", source: "park_book_shelf", core: 2.0, grip: 1.1, pivot: 0.6, settle: 3.4, leave: 3.1, put: 2.2, release: 1.2 },
@@ -137,7 +137,8 @@ export const TRIPS: Record<string, TripTimes> = {
   park_sketch: { kind: "park_bench", source: "park_book_shelf", core: 3.0, grip: 1.5, pivot: 0.6, settle: 3.6, leave: 3.2, put: 3.0, release: 1.5 },
   // The mat moves get up from the mat at their own pace even when cut (rolling a mat up cannot be hurried), and spend
   // the walk's spare time at the mat place, looking it over, rather than at the rack.
-  park_yoga: { kind: "park_mat", source: "park_mat_rack", core: 2.2, grip: 1.0, pivot: 0.6, settle: 6.0, leave: 7.4, put: 2.2, release: 1.2, cutRise: 1, slackAt: "spot" },
+  // A cut in the yoga flow eases out of a lunge or a warrior over a second (cutTake): the arms come down from overhead.
+  park_yoga: { kind: "park_mat", source: "park_mat_rack", core: 2.2, grip: 1.0, pivot: 0.6, settle: 6.0, leave: 7.4, put: 2.2, release: 1.2, cutRise: 1, cutTake: 1.0, slackAt: "spot" },
   park_meditation: { kind: "park_mat", source: "park_mat_rack", core: 2.2, grip: 1.0, pivot: 0.6, settle: 6.2, leave: 6.2, put: 2.2, release: 1.2, cutRise: 1, slackAt: "spot" },
 };
 
@@ -167,8 +168,9 @@ export function tripExit(trip: TripTimes, walk: number | null | undefined): numb
   return trip.leave + budgetAt(trip, walk) + trip.put;
 }
 
-// A cut runs the whole exit (walkOut) but the screen fades what is in hand over its first HELD_FADE (play.ts), so a
-// cut brings the copy home sooner: it lets go at CUT_PUT of the exit, walking back at CUT_PACE (scaled by the pace).
+// A cut runs the whole exit (walkOut) and the copy stays solid in hand until it is put back (play.ts keepsHeld), so a
+// cut brings it home briskly: it lets go at CUT.put of the exit, walking back at CUT.pace (scaled by the pace), and
+// stands at the source for the rest of the exit.
 export const CUT = { put: 0.66, pace: 2.0, take: 0.4, rise: 0.7 };
 
 export function releaseAt(trip: TripTimes, walk: number | null | undefined, cut: boolean): number {

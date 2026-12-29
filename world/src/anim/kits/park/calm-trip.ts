@@ -1,4 +1,3 @@
-import { HELD_FADE } from "../../play";
 import { blend, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { nearestOf } from "../../spots";
@@ -93,9 +92,7 @@ function tripStage(trip: TripTimes, st: Stages) {
       if (t < c) return st.carry(ctx, upAt(s.stand, s.look, t));
       return st.settle(ctx, s, clamp01((t - c) / trip.settle), t);
     }
-    const exit = tripExit(trip, ctx.walk);
-    const f = info.cut ? cutExit(trip, st, ctx, src, s, t, info, exit, scale) : backHome(trip, st, ctx, src, s, t, slack, w, info.cycle);
-    return info.cut ? unfaded(f, t / exit) : f;
+    return info.cut ? cutExit(trip, st, ctx, src, s, t, info, scale) : backHome(trip, st, ctx, src, s, t, slack, w, info.cycle);
   };
 }
 
@@ -133,13 +130,28 @@ function settled(trip: TripTimes, ctx: Ctx, info: Pick<Info, "stopped">): boolea
 
 // A cut runs the whole exit (walkOut): up from the spot or from where the walk was stopped, back to the source at a
 // brisk pace, the copy put back at CUT.put of the exit, then standing there to the exit's end.
-function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, info: Info, exit: number, scale: number): Frame {
+function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, info: Info, scale: number): Frame {
   const from = info.from;
   const home = upAt(src.stand, src.look, t);
   if (!took(trip, info)) return from ? blend(from, home, smooth(clamp01(t / CUT.take))) : home;
   const release = releaseAt(trip, ctx.walk, true);
   const putAt = release - trip.release;
-  const ease = (f: Frame) => (from && t < CUT.take ? blend(from, f, smooth(t / CUT.take)) : f);
+  const take = trip.cutTake ?? CUT.take;
+  const ease = (f: Frame, fromPose = false) => {
+    if (!from || t >= take) return f;
+    const q = t / take;
+    const g = blend(from, f, smooth(q));
+    // A long ease out of a wide pose (yoga's warrior) lowers the arms on the way in, as arms are brought down, so the
+    // hands never pass close by the rising shoulders with the elbows folded tight.
+    if (trip.cutTake && fromPose) {
+      const drop = 0.2 * Math.sin(Math.PI * q);
+      for (const side of ["L", "R"] as const) {
+        const h = g.hands[side];
+        if (h) g.hands[side] = { ...h, p: [h.p[0], h.p[1] - drop, h.p[2]] };
+      }
+    }
+    return g;
+  };
   let start: { x: number; y: number };
   let a: number;
   if (settled(trip, ctx, info)) {
@@ -151,7 +163,7 @@ function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: n
     const up = (trip.leave - TURN_BACK) * (trip.cutRise ?? CUT.rise);
     if (t < up) {
       const f = st.leave(ctx, s, q0 + (1 - q0) * (t / up), t);
-      return q0 > 0 ? f : ease(f);
+      return q0 > 0 ? f : ease(f, true);
     }
     start = s.stand;
     a = up;
@@ -182,17 +194,7 @@ function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: n
   if (t < b + w) return st.carry(ctx, stroll(back.path, (t - b) / w, w, t, src.look));
   if (t < putAt) return st.carry(ctx, upAt(src.stand, src.look, t));
   if (t < putAt + trip.put) return st.put(ctx, src, s, t - putAt, t);
-  void exit;
   return st.put(ctx, src, s, trip.put, t);
-}
-
-// The screen fades a cut move's held things over HELD_FADE of its exit (play.ts); a trip's copy stays solid in hand
-// until it is put back, before then, so its opacity is raised by exactly the fade it is about to get.
-export function unfaded(f: Frame, k: number): Frame {
-  const fade = 1 - smooth(k / HELD_FADE);
-  if (fade >= 1 || !f.held.length) return f;
-  f.held = f.held.map((h) => ({ ...h, opacity: fade > 1e-4 ? h.opacity / fade : h.opacity }));
-  return f;
 }
 
 // The move's legs for the server (anims::paced): the walk legs at the act's pace, the rest fixed.

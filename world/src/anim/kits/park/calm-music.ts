@@ -8,13 +8,12 @@ import { headWorld } from "../../face";
 import { fk, jointPoint } from "../../ik";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { add3, body, bump, clamp01, held, lerp3, spotOf } from "../kit";
+import { add3, body, bump, held, lerp3, spotOf } from "../kit";
 import { grip, sm } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 import { GROUND } from "./calm-geo";
 import { BENCH_REST, benchDown, cameraTurn, fromStop, gaze, LAWN_REST, lawnDown, lawnRoot, leaving } from "./calm-rest";
-import { unfaded } from "./calm-trip";
-import { grassSit, onBench } from "./calm-pose";
+import { grassSit, lieFit, onBench } from "./calm-pose";
 import { rotOf } from "./calm-sketch";
 import { PHONES as PHONES_SIZE } from "../../../fx/props/park-calm";
 
@@ -161,16 +160,16 @@ function benchFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const k = leaving(info, enter, exit, t, true);
   // Off: the phones come off and go back in the pocket (k from 1 down to the sitting point), then up off the bench.
   const sitK = B.enter / enter;
-  if (k > sitK) return cutHeld(fromStop(putOn(sat(t), (k - sitK) / (1 - sitK)), info, exit, t), info, exit, t);
+  if (k > sitK) return fromStop(putOn(sat(t), (k - sitK) / (1 - sitK)), info, exit, t);
   return benchDown(s, k / sitK, t, sat);
 }
 
 // ---- on the grass ------------------------------------------------------------------------------------------------
 
 // Sitting up on the grass, knees up, the hands on the knees: the lawn's way down stopped at sitting.
-function grassUp(s: Spot, t: number): Frame {
+function grassUp(s: Spot, t: number, lift = 0): Frame {
   const r = lawnRoot(s);
-  return grassSit(r.x, r.y, r.heading, GROUND.lawn, t);
+  return grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lift);
 }
 
 const LAWN_SIT = 3.6;
@@ -178,8 +177,9 @@ const LAWN_SIT = 3.6;
 function lawnFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const M = MUSIC_MOVE;
-  const sat = (lt: number) => grassUp(s, lt);
-  const down = (k: number, lt: number) => lawnDown(s, k * LAWN_REST.in.sit, lt, sat);
+  const seat = lieFit(ctx.body, ctx.build).seat;
+  const sat = (lt: number) => grassUp(s, lt, seat);
+  const down = (k: number, lt: number) => lawnDown(s, k * LAWN_REST.in.sit, lt, sat, LAWN_REST.in.sit, true, seat);
   if (phase === "loop") return listen(sat(t), t);
   const enter = LAWN_SIT + M.phones;
   if (phase === "enter") {
@@ -191,14 +191,8 @@ function lawnFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const exit = M.off + 3.0;
   const k = leaving(info, enter, exit, t, true);
   const sitK = LAWN_SIT / enter;
-  if (k > sitK) return cutHeld(fromStop(putOn(sat(t), (k - sitK) / (1 - sitK)), info, exit, t), info, exit, t);
+  if (k > sitK) return fromStop(putOn(sat(t), (k - sitK) / (1 - sitK)), info, exit, t);
   return down(k / sitK, t);
-}
-
-// A cut runs the whole exit (walkOut), and the pair is pocketed before the screen's held fade would take it (play.ts
-// HELD_FADE), so it stays solid in hand until the pocket has it.
-function cutHeld(f: Frame, info: Info, exit: number, t: number): Frame {
-  return info.cut ? unfaded(f, clamp01(t / exit)) : f;
 }
 
 void smooth;
