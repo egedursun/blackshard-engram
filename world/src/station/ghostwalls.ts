@@ -33,7 +33,7 @@ export const NOT_WALLS = /(^|[ >.])(robot|held|service|space)([ >.]|$)/;
 // A mesh that must never ghost (a backdrop) sets userData.noGhost.
 export const NO_GHOST = "noGhost";
 
-type Piece = { id: number; mesh: THREE.Mesh; instance: number; tris: number[]; parts: OwnerParts; world: Float32Array };
+type Piece = { id: number; mesh: THREE.Mesh; instance: number; tris: number[]; parts: OwnerParts; world: Float32Array; local: THREE.Box3[] };
 
 const uniforms = { uHidden: { value: new Float32Array(WALL_GHOST.max) } };
 const PATCHED = "ghostWalls";
@@ -187,7 +187,7 @@ export class StationWalls {
               world3.set([v.x, v.y, v.z], i * 9 + c * 3);
             }
           });
-          this.pieces.set(`w${id}`, { id, mesh, instance: k, tris, parts: { box, parts: boxes }, world: world3 });
+          this.pieces.set(`w${id}`, { id, mesh, instance: k, tris, parts: { box, parts: boxes }, world: world3, local: members.map((p) => p.box.clone()) });
           this.index.set(`w${id}`, { box, parts: boxes });
           if (perInstance) perInstance[k] = id;
           else for (const t of tris) for (let v = 0; v < 3; v++) ids[mesh.geometry.index ? mesh.geometry.index.getX(t * 3 + v) : t * 3 + v] = id;
@@ -197,6 +197,36 @@ export class StationWalls {
       else mesh.geometry.setAttribute("pieceId", new THREE.BufferAttribute(ids, 1));
       hideable(mesh.material as THREE.Material);
     }
+  }
+
+  // An instanced mesh whose instances move (the station's sliding door leaves, station/venues/doors.ts) tells the walls
+  // after they moved, so each of its pieces is measured, hit and ghosted where it stands now, not where it stood at load.
+  moved(mesh: THREE.InstancedMesh): void {
+    mesh.updateMatrixWorld();
+    const mi = new THREE.Matrix4();
+    const v = new THREE.Vector3();
+    const pos = mesh.geometry.attributes.position;
+    const index = mesh.geometry.index;
+    let shownMoved = false;
+    for (const [key, p] of this.pieces) {
+      if (p.mesh !== mesh) continue;
+      mesh.getMatrixAt(p.instance, mi);
+      const world = mesh.matrixWorld.clone().multiply(mi);
+      const boxes = p.local.map((b) => b.clone().applyMatrix4(world));
+      p.parts = { box: boxes.reduce((a, b) => a.union(b), new THREE.Box3()), parts: boxes };
+      this.index.set(key, p.parts);
+      p.tris.forEach((t, i) => {
+        for (let c = 0; c < 3; c++) {
+          v.fromBufferAttribute(pos, index ? index.getX(t * 3 + c) : t * 3 + c).applyMatrix4(world);
+          p.world.set([v.x, v.y, v.z], i * 9 + c * 3);
+        }
+      });
+      this.geometries.get(key)?.dispose();
+      this.geometries.delete(key);
+      if (this.ghosts.has(key)) shownMoved = true;
+    }
+    // A ghost of a moved piece is drawn again where the piece now stands on the next update.
+    if (shownMoved) this.ghosts.clear();
   }
 
   // The pieces that stand between the camera and these body points right now, before any hold or fade.

@@ -10,8 +10,10 @@ import { onStationFloor, registerStation, type StationBrief } from "./registry";
 import type { Box } from "../house";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
+import { doorLeaves } from "./venues/doors";
 import "./kafe";
 import "./plaj";
+import "./galeri";
 import { StationWalls } from "./ghostwalls";
 import "./park";
 import type { AudioEngine } from "../audio/engine";
@@ -47,7 +49,16 @@ export function stationPlacements(): Placement[] {
   return out;
 }
 
-export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; walls: StationWalls; outside(p: { x: number; y: number }): boolean; listen(audio: AudioEngine, bank: SoundBank): void; sky(i: SkyInput): void };
+export type StationLayer = StationScene & {
+  placements: Placement[];
+  pieces: Piece[];
+  venues: VenueLayer[];
+  walls: StationWalls;
+  outside(p: { x: number; y: number }): boolean;
+  listen(audio: AudioEngine, bank: SoundBank): void;
+  redraw(ask: () => void): void;
+  sky(i: SkyInput): void;
+};
 
 // The beach underfoot: its water (the pool's and the lagoon's sunk features), its decks and walks (floor, jetty and
 // kiosk features), and its sand everywhere else in the venue.
@@ -76,6 +87,9 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
   const scene = buildStationScene(options);
   const venues = station.venues.flatMap((v) => (VENUE_SCENES[v.id] ? [VENUE_SCENES[v.id](v)] : []));
   for (const v of venues) scene.group.add(v.group);
+  // Every venue's door leaves, drawn together: a draw per material for all the station's doors.
+  const doors = doorLeaves(venues.flatMap((v) => (v.sliding ? [v.sliding] : [])));
+  scene.group.add(doors.group);
   // Every wall, partition, frame and kerb of the station and of every venue's scene ghosts like house furniture when it
   // stands between the camera and the engram (ghostwalls.ts).
   const walls = new StationWalls(scene.group);
@@ -91,6 +105,8 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
     update(time, dt, actors) {
       scene.update(time, dt, actors);
       for (const v of venues) v.update?.(time, dt, actors);
+      // Sliding leaves are ghosted where they stand now.
+      for (const m of doors.update()) walls.moved(m);
     },
     moving: (seen) => scene.moving(seen) || venues.some((v) => v.moving?.(seen) ?? false),
     listen(audio, bank) {
@@ -100,6 +116,9 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
     },
     sky(i) {
       for (const v of venues) v.sky?.(i);
+    },
+    redraw(ask) {
+      for (const v of venues) v.redraw?.(ask);
     },
   };
 }

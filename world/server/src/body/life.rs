@@ -178,6 +178,8 @@ pub struct Life {
     pub garden: crate::greenhouse::Garden,
     pub screenings: Vec<crate::cinema::Watched>,
     pub songs: crate::karaoke::Book,
+    /// The engram's drawings hung in the gallery (galeri.rs), read from BlackShard every few minutes.
+    pub hung: crate::galeri::Hung,
     pub listeners: Vec<(String, Partner)>,
     pub bearded: bool,
     pub look: Option<crate::wardrobe::Look>,
@@ -1463,6 +1465,11 @@ impl Stage {
                 here,
             )
         };
+        // One of the engram's drawings is looked at only where one hangs; with none hung there is nothing to look at.
+        let copies: Vec<&'static Item> = copies.into_iter().filter(|c| self.life.hung.shows(c)).collect();
+        if act.kind.name == crate::galeri::DRAWING && act.copy.is_none() && copies.is_empty() {
+            return;
+        }
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
         let copy = if reading {
             let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
@@ -2241,6 +2248,16 @@ impl Stage {
         self.life.songs.fill(songs, now);
     }
 
+    /// What the last read of BlackShard's drawings found: `None` (out of reach) hangs nothing.
+    pub(crate) fn set_hung(&mut self, ids: Option<Vec<String>>, now: i64) {
+        self.life.hung.fill(ids, now);
+    }
+
+    /// The gallery's drawing slots no drawing hangs in: never offered, never walked to.
+    fn unhung(&self) -> impl Iterator<Item = &'static Item> + '_ {
+        life::copies(crate::galeri::DRAWING).into_iter().filter(|c| !self.life.hung.shows(c))
+    }
+
     fn choose_made(&mut self, act: &mut Act) {
         let Some(made) = crate::hobby::choose(act.kind.name, act.variant, &mut self.life.rng) else {
             return;
@@ -2562,11 +2579,17 @@ impl Stage {
         for item in house().raw.items.iter().filter(|i| !self.may_visit(point(i.stand), Some(i), now)) {
             avoid.spots.push_back(item.id.clone());
         }
+        // An empty slot of the gallery's drawings wall is no place to look at a drawing, on either pick.
+        let mut recent = self.life.recent.clone();
+        for slot in self.unhung() {
+            avoid.spots.push_back(slot.id.clone());
+            recent.spots.push_back(slot.id.clone());
+        }
         let here = self.actors.get(AGENT).map(|a| a.position(now));
         let long_ok = self.life.long_at.is_none_or(|at| now - at >= rules.leisure_long_gap_ms);
         let sings = !self.life.songs.songs.is_empty();
         let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, self.life.bearded, &rules, here, long_ok, sings)
-            .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, self.life.bearded, &rules, here, long_ok, sings));
+            .or_else(|| life::pick_pastime(&mut self.life.rng, &recent, hour, self.life.bearded, &rules, here, long_ok, sings));
         self.outing_after(picked.map(|(_, s)| s));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
@@ -3112,6 +3135,10 @@ mod kafe_tests;
 #[cfg(test)]
 #[path = "life_park.rs"]
 mod park_tests;
+
+#[cfg(test)]
+#[path = "life_galeri.rs"]
+mod galeri_tests;
 
 #[cfg(test)]
 #[path = "boundary.rs"]
@@ -4466,16 +4493,34 @@ mod tests {
 
     #[test]
     fn the_time_of_day_weighs_the_pastime_choice() {
+        // Each pastime's own time-of-day weight, from the picker's weight function: independent of every other pastime.
+        // (This replaces a check on coffee's share of each hour's draw, which every new pastime shifted: it sat on its
+        // bound at a ratio of 3.12 and tipped as the park and the gallery came in.)
         let rules = RULES;
-        let count = |hour: u32, name: &str| {
+        let weight = |hour: u32, name: &str| life::leisure_weight(name, hour);
+        assert!(weight(8, "coffee") >= weight(2, "coffee") * 3, "coffee belongs to the morning");
+        assert!(weight(23, "stargaze") >= weight(9, "stargaze") * 3, "stargazing belongs to the night");
+        assert_eq!(weight(9, "wine"), 0, "no wine in the morning");
+        let share = |hour: u32, name: &str| {
             let mut rng = life::Seeded::new(rules.life_seed, 1);
-            (0..3000)
-                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true).map(|p| p.0) == Some(name))
-                .count()
+            let choices = life::pastime_choices(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true);
+            let total: u64 = choices.iter().map(|(_, w)| w).sum();
+            let mine: u64 = choices.iter().filter(|((n, _), _)| *n == name).map(|(_, w)| w).sum();
+            mine as f64 / total as f64
         };
-        assert!(count(8, "coffee") > count(2, "coffee") * 3, "coffee belongs to the morning");
-        assert!(count(23, "stargaze") > count(9, "stargaze") * 3, "stargazing belongs to the night");
-        assert_eq!(count(9, "wine"), 0, "no wine in the morning");
+        assert_eq!(share(9, "wine"), 0.0, "no wine in the morning's draw");
+        // The picker draws by those shares: a large seeded sample lands within five standard deviations of each.
+        let n = 20_000;
+        for (hour, name) in [(8, "coffee"), (2, "coffee"), (23, "stargaze")] {
+            let mut rng = life::Seeded::new(rules.life_seed, 7);
+            let hits = (0..n)
+                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true).map(|p| p.0) == Some(name))
+                .count();
+            let p = share(hour, name);
+            let sigma = (p * (1.0 - p) / n as f64).sqrt();
+            let got = hits as f64 / n as f64;
+            assert!((got - p).abs() < 5.0 * sigma, "{name} at {hour}: drawn {got:.4}, weighted {p:.4}");
+        }
         let (_, morning) = seen(5, 1, 8 * 3_600_000);
         assert!(pastimes(&morning).iter().all(|(_, kind, _)| kind != "wine"), "the person's local morning");
     }
@@ -4625,9 +4670,10 @@ mod tests {
     // Last moved by: #579 (six mop docks in the corridors), #583 (the planet model's stand on its north side), #588 (the
     // station around the house: the corridor's airlock door, the outdoor grid and items) and bench_7 on the corridor's
     // north wall facing the camera (#592), then the two fig pots and the flower pot by the corridor sculpture, moved off
-    // its walk-around (#596; mop_dock_2 follows them 0.1 m), and the beach (#plaj: its pastimes, lanes, buffet orders
-    // and changing cabins).
-    const SEEDED_DAY: u64 = 0x4ed9_c26f_87a5_53a8;
+    // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the park's pastimes (#613) and the gallery's five pastimes
+    // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
+    // changing cabins).
+    const SEEDED_DAY: u64 = 0x04f7_4022_958a_6de1;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

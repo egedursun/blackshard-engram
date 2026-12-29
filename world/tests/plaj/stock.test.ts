@@ -11,7 +11,7 @@ import { station } from "../../src/station/layout";
 import { buildPlajStock } from "../../src/station/plaj/stock";
 import type { TripTimes } from "../../src/anim/kits/plaj/trip";
 import { runFor } from "../anim/harness";
-import { SKIP } from "../../src/anim/kits/plaj/skip";
+import { SKIP, STONE_SLOTS } from "../../src/anim/kits/plaj/skip";
 
 // The beach's stock hands over to the hand in one crossfade at one place: at the frame the hand closes on the book,
 // the top towel, or the pail, the held copy stands where the stock copy stood, and while one fades in the other fades
@@ -130,7 +130,7 @@ describe("the sandcastle after its build", () => {
 });
 
 describe("the stock layer's cost", () => {
-  it("draws its idle stock in two meshes: every copy at rest merged into one, and the stones one instanced mesh", () => {
+  it("draws its idle stock in one mesh: every copy and every stone at rest merged together", () => {
     const stock = buildPlajStock(venue);
     setPlajCastle(null, 0);
     stock.moving(() => true);
@@ -143,10 +143,12 @@ describe("the stock layer's cost", () => {
       for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) return;
       shown.push(m.name);
     });
-    expect(shown.sort()).toEqual(["plaj.stock.rest", "plaj.stones"]);
-    // The merged mesh holds every copy at rest: the book, the towels under the top one, the top towel, the pail and spade.
+    expect(shown).toEqual(["plaj.stock.rest"]);
+    // The merged mesh holds every copy at rest (the book, the towels under the top one, the top towel, the pail and
+    // spade) and both layers of the crate's stones.
     const count = (name: string) => ((stock.group.getObjectByName(name) as THREE.Mesh).geometry.getAttribute("position").count);
     const copies = ["stock.plaj_book_shelf_1.book", "stock.plaj_towel_shelf_1.towels", "stock.plaj_towel_shelf_1.towel.3", "stock.plaj_toy_rack_1.pail"];
-    expect(count("plaj.stock.rest")).toBe(copies.reduce((a, n) => a + count(n), 0));
+    const stones = count("plaj.stones") * STONE_SLOTS.length * 2;
+    expect(count("plaj.stock.rest")).toBe(copies.reduce((a, n) => a + count(n), 0) + stones);
   });
 });

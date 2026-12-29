@@ -146,8 +146,10 @@ describe("the beach buffet's cost", () => {
       const T = timesOf(o);
       const layer = buildPlajBuffet(v);
       const rest = layer.group.getObjectByName("plaj.buffet.rest")!;
-      // The kiosk's still copy: its meshes drawing the tools' vertices (their whole draw range) with the jar's glass.
-      const still = () => (layer.group.getObjectByName("plaj.buffet.rest.glass")!.visible ? 1 : 0);
+      // The kiosk's still copy: its class meshes drawing the tools' vertices (their whole draw range, the jar's glass in
+      // the glass class).
+      const glass = layer.group.getObjectByName("plaj.buffet.glass") as THREE.Mesh;
+      const still = () => (glass.geometry.drawRange.count >= glass.geometry.getAttribute("position").count ? 1 : 0);
       const copy = () => (rest.visible ? shownOpacity(rest.children.find((c) => c.name.startsWith(name))) : 0);
       const held = layer.group.getObjectByName("held")!;
       const bad: string[] = [];

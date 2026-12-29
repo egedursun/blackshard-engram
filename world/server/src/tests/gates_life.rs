@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 108] = [
+const PASTIMES: [(&str, &str, u64); 113] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -127,6 +127,11 @@ const PASTIMES: [(&str, &str, u64); 108] = [
     ("park_meditation", "park_mat", 120),
     ("park_music", "park_bench", 120),
     ("park_pond", "park_jetty", 90),
+    ("galeri_painting", "galeri_artwork", 60),
+    ("galeri_drawing", "galeri_drawing", 60),
+    ("galeri_sculpture", "galeri_sculpture", 90),
+    ("galeri_bench", "galeri_bench", 120),
+    ("galeri_pool", "galeri_pool_seat", 120),
     ("plaj_sunbathe", "plaj_lounger", 900),
     ("plaj_towel", "plaj_towel", 900),
     ("plaj_sandcastle", "plaj_sandcastle", 660),
@@ -134,7 +139,12 @@ const PASTIMES: [(&str, &str, u64); 108] = [
     ("plaj_skip", "plaj_skip", 360),
 ];
 
-const MANY: [&str; 21] = [
+const MANY: [&str; 26] = [
+    "galeri_painting",
+    "galeri_drawing",
+    "galeri_sculpture",
+    "galeri_bench",
+    "galeri_pool",
     "showcase",
     "gallery",
     "window_seat",
@@ -196,6 +206,9 @@ impl Sim {
         let ids = Arc::clone(&w.app.life_ids);
         let sim = Sim { w, t };
         sim.on(|st| st.life_load(SIM, ids, LifeSettings::defaults(&rules), None, t));
+        // The gallery's drawings wall holds five of the engram's drawings, as BlackShard's list would hang them
+        // (galeri.rs), so looking at one can run like every other pastime.
+        sim.on(|st| st.set_hung(Some((1..=5).map(|k| format!("d{k}")).collect()), t));
         sim.tick(t, None);
         sim
     }
@@ -1029,6 +1042,8 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
 async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps_the_rest_of_the_queue() {
     let mut sc = scene(lively(100, 1000)).await;
     quiet(&sc).await;
+    // One of the engram's drawings hangs in the gallery, so looking at it can be asked for (galeri.rs).
+    sc.w.app.with_stage(sc.world, |st, _| st.set_hung(Some(vec!["d1".into()]), now_ms()));
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
     let far = PASTIMES
         .iter()

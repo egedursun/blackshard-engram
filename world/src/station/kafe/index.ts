@@ -64,7 +64,7 @@ export function kafeScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
   const restoran = buildRestoran(restoranData(v), options);
   const bar = buildBarsokak(barData(v), options);
   const doors = venueDoors(kafeDoorSpecs(v), { still: options.reducedMotion });
-  scene.group.add(restoran.group, bar.group, doors.group);
+  scene.group.add(restoran.group, bar.group);
   const roots = () => [...scene.service.roots(), ...restoran.service.roots(), ...bar.service.roots()];
   // The robots open the doors like the engram does, the house's way (scene/doorway.ts).
   passThroughDoors("kafe-sokak", roots);
@@ -90,6 +90,7 @@ export function kafeScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
     roots,
     doors: () => doors.doors(),
     leaves: () => doors.leaves(),
+    sliding: doors,
   };
 }
 

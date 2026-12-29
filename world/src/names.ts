@@ -185,6 +185,11 @@ export const ITEMS: Record<string, Name> = {
   park_track: { tr: "Koşu parkuru", en: "Running track" },
   park_trail: { tr: "Yürüyüş yolu", en: "Walking lane" },
   park_jetty: { tr: "Gölet iskelesi", en: "Pond jetty" },
+  galeri_artwork: { tr: "Koleksiyondan bir eser", en: "A work of the collection" },
+  galeri_drawing: { tr: "Çizim duvarı", en: "Drawings wall" },
+  galeri_sculpture: { tr: "Bahçe heykeli", en: "Garden sculpture" },
+  galeri_bench: { tr: "Galeri bankı", en: "Gallery bench" },
+  galeri_pool_seat: { tr: "Havuz kenarı oturağı", en: "Pool-edge seat" },
 };
 
 export const HOBBY_DOING: Record<string, Name> = {
@@ -430,6 +435,11 @@ export const ACTIVITIES: Record<string, Name> = {
   steam_room: { tr: "Buhar odası", en: "Steam room" },
   jacuzzi: { tr: "Jakuzi", en: "Jacuzzi" },
   massage: { tr: "Masaj", en: "Massage" },
+  galeri_painting: { tr: "Galeride esere bakma", en: "Looking at a work in the gallery" },
+  galeri_drawing: { tr: "Galeride kendi çizimine bakma", en: "Looking at its own drawing in the gallery" },
+  galeri_sculpture: { tr: "Heykelin çevresinde dolaşma", en: "Walking round a sculpture" },
+  galeri_bench: { tr: "Galeri bankında oturma", en: "Sitting on a gallery bench" },
+  galeri_pool: { tr: "Havuz kenarında oturma", en: "Sitting at the pool's edge" },
   "massage.chair": { tr: "Masaj · Masaj koltuğu", en: "Massage · Massage chair" },
   "wardrobe.cabin": { tr: "Gardırop · Soyunma kabini", en: "Wardrobe · Changing cabin" },
   "massage.robot": { tr: "Masaj · Masaj yapan robot", en: "Massage · Robot giving the massage" },

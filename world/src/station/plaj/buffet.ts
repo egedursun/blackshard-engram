@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { solve, type Frame, type Held } from "../../anim/frame";
 import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
@@ -262,10 +261,10 @@ function trayBoxes(id: string): Piece[] {
 
 // The kiosk's whole equipment, still and moving, as one mesh per surface class (the house's class materials, coloured
 // per vertex, as the café's merged shell): the fittings, the cabinet, its two doors, the ice cream well's lid, the ten
-// cold trays, and the blender jar's base parts and the scoop at rest. Five meshes; the matte and metal ones cast the
-// kiosk's shadow, the sheer ones and the lit strips cast none (as the merged shell's). A moving box (a door, the lid,
+// cold trays, and the blender jar (its glass in the glass class) and the scoop at rest. One mesh a class, none casting a
+// shadow (the fittings stand behind the counter, whose station model casts the kiosk's). A moving box (a door, the lid,
 // a tray) is written again into its mesh when it moves; a tray out of its slot and the tools off their rest are drawn
-// by the robot instead, and the jar's glass, a material of its own, is its own small mesh.
+// by the robot instead.
 const UNIT = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 const UNIT_N = UNIT.getAttribute("position").count;
 
@@ -360,9 +359,8 @@ const shift = (b: Box6, x: number, y: number, z: number): Box6 => [b[0] + x, b[1
 // The blender jar on its base and the ice cream scoop in its cup, as the props themselves (fx/props) where they rest:
 // their solid parts by the kiosk class nearest their own material (to merge into the kiosk's meshes), their glass
 // apart with its own material. No shadow: they are small and stand in the kiosk's own shadow.
-function restParts(k: Kiosk): { solid: Map<Surface, THREE.BufferGeometry[]>; glass: { geo: THREE.BufferGeometry; material: THREE.Material }[] } {
+function restParts(k: Kiosk): { solid: Map<Surface, THREE.BufferGeometry[]> } {
   const solid = new Map<Surface, THREE.BufferGeometry[]>();
-  const glass: { geo: THREE.BufferGeometry; material: THREE.Material }[] = [];
   for (const h of restHeld(k, 0)) {
     const o = buildProp(h.kind);
     const r = h.rot ?? [0, 0, 0];
@@ -376,19 +374,17 @@ function restParts(k: Kiosk): { solid: Map<Surface, THREE.BufferGeometry[]>; gla
       const g0 = m.geometry.clone().applyMatrix4(m.matrixWorld);
       const g = g0.index ? g0.toNonIndexed() : g0;
       for (const a of Object.keys(g.attributes)) if (a !== "position" && a !== "normal") g.deleteAttribute(a);
-      if (mt.transparent) {
-        glass.push({ geo: g, material: mt });
-        return;
-      }
       const n = g.getAttribute("position").count;
       const col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) col.set([mt.color.r, mt.color.g, mt.color.b], i * 3);
+      // The jar's glass joins the kiosk's own glass class (the house glass), so at rest it costs no draw of its own.
+      const tint = mt.transparent ? new THREE.Color("#ffffff") : mt.color;
+      for (let i = 0; i < n; i++) col.set([tint.r, tint.g, tint.b], i * 3);
       g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      const cls: Surface = mt.emissiveIntensity > 0 && mt.emissive.getHex() !== 0 ? "lit" : mt.metalness >= 0.25 ? "metal" : "matte";
+      const cls: Surface = mt.transparent ? "glass" : mt.emissiveIntensity > 0 && mt.emissive.getHex() !== 0 ? "lit" : mt.metalness >= 0.25 ? "metal" : "matte";
       solid.set(cls, [...(solid.get(cls) ?? []), g]);
     });
   }
-  return { solid, glass };
+  return { solid };
 }
 
 // The same tools as props of their own, drawn only over a hand-over: fading out under the robot's copies as one is
@@ -451,14 +447,6 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
   const parts = restParts(k);
   const boxes = new KioskMeshes([...pieces, ...west, ...east, { name: "plaj.buffet.ice.lid", cls: "glass", color: T.glass, box: lidBox }, ...trayPieces.flat()], parts.solid);
   for (const m of boxes.meshes) group.add(m);
-  // The jar's glass at rest: its own material, faded with the hand-over itself (no still copy to hide).
-  const jarGlass = [...new Set(parts.glass.map((p) => p.material))].map((material) => {
-    const mesh = new THREE.Mesh(mergeGeometries(parts.glass.filter((p) => p.material === material).map((p) => p.geo), false)!, material.clone());
-    mesh.name = "plaj.buffet.rest.glass";
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
-  });
   const rest = restCopy(k);
   group.add(rest.group);
   // Each moving box is written into its mesh only when it has moved (no upload while the kiosk stands still).
@@ -693,7 +681,6 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
       boxes.settle();
       rest.group.visible = over;
       if (over) rest.fade(toolsOut ? 1 - q : q);
-      for (const g of jarGlass) g.visible = !toolsOut && !over;
       if (toolsOut && q < 1) at.frame.held = at.frame.held.map((h) => (h.kind === "bev.jar" || h.kind.startsWith("ice_cream_scoop") ? { ...h, opacity: h.opacity * q } : h));
       if (!toolsOut && q < 1) at.extra = [...at.extra, ...restHeld(k, 0).map((h) => ({ ...h, opacity: 1 - q }))];
       // The robot's sounds: the order's beats while it is made, the clearing's while it clears.

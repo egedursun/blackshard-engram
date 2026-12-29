@@ -182,6 +182,22 @@ export function buildPlajStock(v: Venue): PlajPart {
     group.add(set.o);
     racks.push({ rack: r, set });
   }
+  // ---- the jetty's crate of flat stones: the layer under, and the top layer one a throw (STONE_SLOTS); the stone
+  // the hand is taking or putting back is its own mesh, the rest one instanced mesh
+  const crates = copiesOf("plaj_skip");
+  const stoneGeo = (() => {
+    const o = buildProp(STONE);
+    const m = bake(o, "stone");
+    return m.geometry;
+  })();
+  const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
+  const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, Math.max(1, crates.length) * STONE_SLOTS.length * 2);
+  stones.name = "plaj.stones";
+  stones.castShadow = false;
+  // The crate's stones at rest are drawn in the merged rest mesh with the shelves' copies; this mesh stays empty.
+  stones.visible = false;
+  stones.receiveShadow = true;
+  group.add(stones);
   // ---- every copy at rest, drawn together: one merged, vertex-coloured matte mesh, rebuilt only when a copy leaves or
   // comes back to rest (as the park's stock does). A copy on its way into or out of a hand is drawn on its own, faded to
   // its share. So the shelves' and the rack's copies cost one draw at rest, not one each (tests/station-budget.test.ts).
@@ -199,9 +215,11 @@ export function buildPlajStock(v: Venue): PlajPart {
   }
   let restKey = "";
   // Draws `atRest` and the copies that never leave in the merged mesh, and every other copy on its own at its share.
+  // `lying`: the crate's stones at rest, each a matrix for the stone's geometry, and a key that names that set.
+  let lying: { key: string; at: THREE.Matrix4[] } = { key: "", at: [] };
   const settle = (shares: [THREE.Object3D, number][]) => {
     const resting = [...fixed, ...shares.filter(([, k]) => k >= 1).map(([o]) => o)];
-    const key = resting.map((o) => o.uuid).join("|");
+    const key = resting.map((o) => o.uuid).join("|") + "#" + lying.key;
     if (key !== restKey) {
       restKey = key;
       const geos = resting.map((o) => {
@@ -209,6 +227,7 @@ export function buildPlajStock(v: Venue): PlajPart {
         m.updateMatrix();
         return m.geometry.clone().applyMatrix4(m.matrix);
       });
+      for (const at of lying.at) geos.push(stoneGeo.clone().applyMatrix4(at));
       rest.geometry.dispose();
       rest.geometry = geos.length ? mergeGeometries(geos, false)! : new THREE.BufferGeometry();
       rest.visible = geos.length > 0;
@@ -225,20 +244,6 @@ export function buildPlajStock(v: Venue): PlajPart {
     }
   };
   settle([...[...books.values()].map((b) => [b.copy.o, 1] as [THREE.Object3D, number]), ...towels.map((t) => [t.top.o, 1] as [THREE.Object3D, number]), ...racks.map((r) => [r.set.o, 1] as [THREE.Object3D, number])]);
-  // ---- the jetty's crate of flat stones: the layer under, and the top layer one a throw (STONE_SLOTS); the stone
-  // the hand is taking or putting back is its own mesh, the rest one instanced mesh
-  const crates = copiesOf("plaj_skip");
-  const stoneGeo = (() => {
-    const o = buildProp(STONE);
-    const m = bake(o, "stone");
-    return m.geometry;
-  })();
-  const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
-  const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, Math.max(1, crates.length) * STONE_SLOTS.length * 2);
-  stones.name = "plaj.stones";
-  stones.castShadow = false;
-  stones.receiveShadow = true;
-  group.add(stones);
   const current = new THREE.Mesh(stoneGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
   current.name = "plaj.stones.current";
   current.visible = false;
@@ -335,9 +340,10 @@ export function buildPlajStock(v: Venue): PlajPart {
         for (const p of places) k = Math.min(k, left(CASTLE_TRIP, "plaj_sandcastle", PLAJ_STATES.get(p.id), p));
         shares.push([r.set.o, k]);
       }
-      settle(shares);
       // The stones.
       let n = 0;
+      const stoneAt: THREE.Matrix4[] = [];
+      const stoneKey: string[] = [];
       current.visible = false;
       for (const c of crates) {
         const st = PLAJ_STATES.get(c.id);
@@ -375,9 +381,11 @@ export function buildPlajStock(v: Venue): PlajPart {
             // under it lies every which way.
             quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), top ? c.look : yaw + 0.4 + k * 0.7);
             m4.compose(pos, quat, scale.set(1, 1, 1));
-            stones.setMatrixAt(n++, m4);
+            stoneAt.push(m4.clone());
+            n++;
           }
         }
+        stoneKey.push(`${c.id}:${gone}:${inHand}`);
         if (inHand >= 0 && left > 0.001) {
           const p = stoneSlot(c, inHand);
           current.position.set(p[0], p[1], p[2]);
@@ -386,8 +394,9 @@ export function buildPlajStock(v: Venue): PlajPart {
           current.visible = true;
         }
       }
-      stones.count = n;
-      stones.instanceMatrix.needsUpdate = true;
+      void n;
+      lying = { key: stoneKey.join(","), at: stoneAt };
+      settle(shares);
       stones.computeBoundingSphere();
       // The castle.
       const s = places[0];

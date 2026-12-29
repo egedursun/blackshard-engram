@@ -1878,6 +1878,46 @@
       ]
     },
     {
+      "name": "galeri_painting",
+      "table": "pastime",
+      "item": "galeri_artwork",
+      "moves": [
+        "galeri_painting"
+      ]
+    },
+    {
+      "name": "galeri_drawing",
+      "table": "pastime",
+      "item": "galeri_drawing",
+      "moves": [
+        "galeri_drawing"
+      ]
+    },
+    {
+      "name": "galeri_sculpture",
+      "table": "pastime",
+      "item": "galeri_sculpture",
+      "moves": [
+        "galeri_sculpture"
+      ]
+    },
+    {
+      "name": "galeri_bench",
+      "table": "pastime",
+      "item": "galeri_bench",
+      "moves": [
+        "galeri_bench"
+      ]
+    },
+    {
+      "name": "galeri_pool",
+      "table": "pastime",
+      "item": "galeri_pool_seat",
+      "moves": [
+        "galeri_pool"
+      ]
+    },
+    {
       "name": "plaj_sunbathe",
       "table": "pastime",
       "item": "plaj_lounger",
@@ -2098,5 +2138,5 @@
       ]
     }
   ],
-  "pastimes": 109
+  "pastimes": 114
 }

@@ -146,7 +146,8 @@ function pool(parts: Parts, v: Venue): void {
     for (let i = 0; i < n; i++) {
       const cx = x0 + 0.2 + i * pitch;
       const c = T.float[Math.floor(i / 3) % T.float.length];
-      slab(parts, paint("matte", c), cx - F / 2, P.water - F / 2, z - F / 2, cx + F / 2, P.water + F / 2, z + F / 2, 0.012);
+      // A plain cube: hundreds of floats, each a few centimetres, read square without a chamfer (a twelfth of its triangles).
+      slab(parts, paint("matte", c), cx - F / 2, P.water - F / 2, z - F / 2, cx + F / 2, P.water + F / 2, z + F / 2);
     }
   }
   // Underwater lights on the long walls, between the lanes' ends.
@@ -570,9 +571,10 @@ export function buildPlaj(v: Venue, options: { reducedMotion?: boolean } = {}): 
   const ring = P.wall + D.pool.copingBand;
   deck(parts, featureOf(v, "plaj havuz guvertesi"), "pavers", [pb[0] - ring, pb[1] - ring, pb[2] + ring, pb[3] + ring]);
   deck(parts, featureOf(v, "plaj kiyi yolu"), "boards", null);
-  // The lit parts (the underwater lights, the cornice's light strip) glow and cast no shadow worth a pass.
+  // The lit parts (the underwater lights, the cornice's light strip) glow, and the metal ones are the steps' thin rails
+  // and the lane lines' wires over the water: none casts a shadow worth a pass of its own.
   for (const m of merged(parts, "plaj")) {
-    if (m.name === "plaj.lit") m.castShadow = false;
+    if (m.name === "plaj.lit" || m.name === "plaj.metal") m.castShadow = false;
     group.add(m);
   }
   const w = water(v);

@@ -215,6 +215,8 @@ const stationDone = lateItems
     layer.setNight(poolLevel);
     layer.sky(daylight.input);
     outdoor = layer;
+    // A venue's late content (the gallery's drawings) asks for a frame when it is ready.
+    layer.redraw(() => (opts.frozenAt === null ? loop.wake() : render()));
     if (sfx) layer.listen(audio, sfx.bank);
     if (opts.focus && !focused) focused = focusView(opts.focus);
     if (opts.frozenAt === null) loop.wake();

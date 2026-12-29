@@ -42,7 +42,7 @@ pub const EXERCISES: [(&str, &str); 10] = [
     ("plaj_swim", "plaj_lane"),
 ];
 
-pub const LEISURE: [(&str, &str); 108] = [
+pub const LEISURE: [(&str, &str); 113] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -146,6 +146,12 @@ pub const LEISURE: [(&str, &str); 108] = [
     ("park_meditation", "park_mat"),
     ("park_music", "park_bench"),
     ("park_pond", "park_jetty"),
+    // The gallery (galeri.rs): only the gallery has these copies, so they always happen there.
+    ("galeri_painting", "galeri_artwork"),
+    ("galeri_drawing", "galeri_drawing"),
+    ("galeri_sculpture", "galeri_sculpture"),
+    ("galeri_bench", "galeri_bench"),
+    ("galeri_pool", "galeri_pool_seat"),
     ("plaj_sunbathe", "plaj_lounger"),
     ("plaj_towel", "plaj_towel"),
     ("plaj_sandcastle", "plaj_sandcastle"),
@@ -678,6 +684,23 @@ pub fn pick_pastime(
     long_ok: bool,
     sings: bool,
 ) -> Option<(&'static str, &'static Item)> {
+    let choices = pastime_choices(rng, recent, hour, bearded, rules, here, long_ok, sings);
+    rng.weighted(&choices)
+}
+
+/// The engine's weighted pastime choices at an hour: each offered pastime with one of its copies (drawn from `rng`)
+/// and its weight, after the same-room rule. `pick_pastime` draws from exactly these.
+#[allow(clippy::too_many_arguments)]
+pub fn pastime_choices(
+    rng: &mut Seeded,
+    recent: &Recent,
+    hour: u32,
+    bearded: bool,
+    rules: &Rules,
+    here: Option<Point>,
+    long_ok: bool,
+    sings: bool,
+) -> Vec<((&'static str, &'static Item), u64)> {
     let stay = outing_room(recent, here);
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
@@ -712,7 +735,7 @@ pub fn pick_pastime(
     if elsewhere && stay.is_none() {
         choices.retain(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
     }
-    rng.weighted(&choices)
+    choices
 }
 
 pub fn pick_leisure(last: Option<&str>, roll: usize, bearded: bool, long_ok: bool, sings: bool) -> &'static str {
