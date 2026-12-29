@@ -6,7 +6,7 @@ import { smooth } from "../../sequence";
 import { body, clamp01, held, lerp3 } from "../kit";
 import { grip, kneelTo, sm } from "../salon/common";
 import { dirOf } from "../spa/common";
-import { kneelReach, leanLow, leanSmooth } from "./pose";
+import { kneelReach, leanLow, leanSmooth, restHand } from "./pose";
 import { HANDOVER, tripMove, upAt, type Stages, type TripTimes } from "./trip";
 import type { Ctx, MoveDef, Spot } from "../types";
 
@@ -93,7 +93,8 @@ function kneelAt(s: Spot, depth: number, t: number): Frame {
 }
 
 // The pail's place beside the knees (on the engram's left) and the spade's when it is set down (on its right).
-const PAIL_AT = { x: -0.3, z: 0.34 };
+// It stands clear of the near tower on that side, which is built where the pail would otherwise stand.
+const PAIL_AT = { x: -0.3, z: 0.41 };
 const SPADE_AT = { x: 0.26, z: 0.42 };
 
 function pailHeld(s: Spot, x: number, y: number, z: number, full: boolean, over = 0, opacity = 1): Held {
@@ -228,13 +229,13 @@ function buildingFrame(s: Spot, t: number, c: number): Frame {
   }
   f.held.push(spadeDown(s));
   const spot = s.model(piece.x, 0, piece.z);
-  const handsOn = (centre: Vec3, top: number, w = 1) => {
+  const handsOn = (centre: Vec3, top: number, w = 1, wR = w) => {
     const L = body(f, [0.12, 0, 0]);
     const R = body(f, [-0.12, 0, 0]);
     const dx = (L[0] - R[0]) / 2;
     const dz = (L[2] - R[2]) / 2;
     f.hands.L = grip([centre[0] + dx, top, centre[2] + dz], { w, elbow: [0.8, -1, -0.2] });
-    f.hands.R = grip([centre[0] - dx, top, centre[2] - dz], { w, elbow: [-0.8, -1, -0.2] });
+    f.hands.R = grip([centre[0] - dx, top, centre[2] - dz], { w: wR, elbow: [-0.8, -1, -0.2] });
   };
   if (t < B.turn[1]) {
     // Lifted by its sides, turned over and set down on its place, base up.
@@ -246,10 +247,12 @@ function buildingFrame(s: Spot, t: number, c: number): Frame {
     const move = sm(q, 0.25, 0.9);
     const down = sm(q, 0.85, 1);
     const from = s.model(PAIL_AT.x, 0, PAIL_AT.z);
-    // Carried across, the pail comes in towards the chest on its way, so the arms stay bent.
+    // Carried across to a far place, the pail comes in towards the chest on its way, so the arms stay bent.
     const o = s.model(0, 0, 0);
     const toward = s.model(0, 0, 1);
-    const pull = CARRY_IN * Math.sin(Math.PI * move);
+    // Only for a far place: to a near one the pail is carried straight, the arms already bent.
+    const far = clamp01((KNEEL_Z - piece.z - 0.4) / 0.3);
+    const pull = CARRY_IN * far * Math.sin(Math.PI * move);
     const x = from[0] + (spot[0] - from[0]) * move + (toward[0] - o[0]) * pull;
     const z = from[2] + (spot[2] - from[2]) * move + (toward[2] - o[2]) * pull;
     const y0 = C.castle.patch + piece.base;
@@ -257,8 +260,9 @@ function buildingFrame(s: Spot, t: number, c: number): Frame {
     // Turned over, the pail's base is up: its origin (the base) is P.h above the place.
     const baseY = y0 + h + P.h * over;
     f.held.push(held(PAIL, null, 1, { at: [x, baseY, z], rot: [Math.PI * over, s.place.yaw, 0], pose: 1 }));
-    // The hands hold the pail by its sides at its middle, which turns over with it.
-    handsOn([x, 0, z], baseY + (P.h / 2) * Math.cos(Math.PI * over), reachIn);
+    // The hands hold the pail by its sides at its middle, which turns over with it. The left hand, on the pail's
+    // side, takes it up; the right joins it once it is up and coming across in front.
+    handsOn([x, 0, z], baseY + (P.h / 2) * Math.cos(Math.PI * over), reachIn, reachIn * sm(q, 0.28, 0.42));
     return f;
   }
   const y0 = C.castle.patch + piece.base;
@@ -289,7 +293,8 @@ function buildingFrame(s: Spot, t: number, c: number): Frame {
     const over = 1 - sm(q, 0.1, 0.7);
     const y = (y0 + P.h + 0.3) * (1 - k) + C.ground * k + P.h * over * k;
     f.held.push(held(PAIL, null, 1, { at: [x, y, z], rot: [Math.PI * over, s.place.yaw, 0], pose: 0 }));
-    handsOn([x, 0, z], y + (P.h / 2) * Math.cos(Math.PI * over), 1 - sm(q, 0.55, 1));
+    // The right hand lets go while it is still in front; the left sets it down by the knees.
+    handsOn([x, 0, z], y + (P.h / 2) * Math.cos(Math.PI * over), 1 - sm(q, 0.55, 1), 1 - sm(q, 0.2, 0.6));
     return f;
   }
   // The spade pulled up again from the sand and brought over the pit.
@@ -322,7 +327,7 @@ function lowAt(t: number): number {
 }
 
 // Holding the pail out over the castle the elbows stay bent: the lean keeps each shoulder this close to its hand.
-const PAIL_REACH = 0.44;
+const PAIL_REACH = 0.42;
 const CARRY_IN = 0.15;
 
 function building(s: Spot, t: number, c: number): Frame {
@@ -358,16 +363,22 @@ function building(s: Spot, t: number, c: number): Frame {
   f.body = g.body;
   f.feet = g.feet;
   // Leaning out, the arms hang down to the pail: the elbows point out and back (a pole straight down would lie along
-  // the arm and let the elbow flip).
-  for (const [side, out] of [
-    ["L", 1],
-    ["R", -1],
+  // the arm and let the elbow flip). A hand that holds nothing, or lets go, goes to its rest below its shoulder
+  // (on the sand when the lean brings it there) instead of swinging back to the standing arm.
+  for (const [side, out, sgn] of [
+    ["L", 1, -1],
+    ["R", -1, 1],
   ] as const) {
     const h = f.hands[side];
-    if (!h) continue;
-    const e = h.elbow ?? ([out * 0.8, -1, -0.2] as Vec3);
+    const rest = restHand(root, f.heading, pitch, sgn, C.ground);
     const want: Vec3 = [out, 0, -0.4];
-    f.hands[side] = { ...h, elbow: [e[0] + (want[0] - e[0]) * u, e[1] + (want[1] - e[1]) * u, e[2] + (want[2] - e[2]) * u] };
+    if (!h) {
+      f.hands[side] = grip(rest, { w: u, elbow: want });
+      continue;
+    }
+    const e = h.elbow ?? ([out * 0.8, -1, -0.2] as Vec3);
+    const held = lerp3(rest, h.p, h.w);
+    f.hands[side] = { ...h, p: lerp3(h.p, held, u), w: h.w + (1 - h.w) * u, elbow: [e[0] + (want[0] - e[0]) * u, e[1] + (want[1] - e[1]) * u, e[2] + (want[2] - e[2]) * u] };
   }
   return f;
 }
@@ -469,7 +480,7 @@ function settle(_ctx: Ctx, s: Spot, q: number, t: number): Frame {
   const low = (lean: number) => kneelReach(kneelAt(s, 0, t), 1, lean);
   if (q < 0.45) return carrying(blend(upAt(s.stand, s.look, t), low(0), smooth(q / 0.45)));
   // Leaning well down while the pail goes down to the sand, then back to the build's own lean.
-  const lean = 0.55 * smooth(clamp01((q - 0.45) / 0.25)) + 0.55 * Math.sin(Math.PI * clamp01((q - 0.45) / 0.45));
+  const lean = 0.55 * smooth(clamp01((q - 0.45) / 0.25)) + 0.65 * Math.sin(Math.PI * clamp01((q - 0.45) / 0.45));
   const f = low(lean);
   const first = building(s, 0, 0);
   const carried = carrying(low(lean));
