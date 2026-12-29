@@ -34,8 +34,11 @@ export const KAMP = {
   // The pond, its fishing deck (a floor the engram stands on) and the rod rack beside the deck.
   pond: [18.3, 25.3, 26.9, 33.9],
   deck: [20.9, 23.7, 22.9, 25.3],
-  rack: [23.05, 23.85, 23.4, 24.35],
-  fishStand: [21.9, 24.75],
+  rack: [22.5, 23.75, 22.85, 24.25],
+  // The engram stands on the deck in front of the rod rack (it faces the rack to take the rod, turns round to the pond).
+  fishStand: [22.675, 24.5],
+  // The engram stands at the grill in front of the grate's right half and the shelf (dims.ts grill.stand).
+  grillStand: [19.84, 19.9],
   // Tents along the north, doors to the south.
   tents: [3.2, 7.4, 11.6],
   tent: { w: 2.5, d: 2.7, y: 2.6, stand: 0.55 },
@@ -149,7 +152,7 @@ export function kamp(v, at) {
 
   // The kitchen row.
   item("kamp_cooler", "kamp soğutucusu", K.cooler, "north", K.coolerStand);
-  item("kamp_grill", "kamp mangalı", K.grill, "north", K.kitchenStand);
+  item("kamp_grill", "kamp mangalı", K.grill, "north", 0, { stand: K.grillStand, look: [K.grillStand[0], centre(K.grill)[1]] });
   item("kamp_stove", "kamp ocağı", K.stove, "north", K.kitchenStand);
   deco("kamp hazirlik masasi", [22.9, 20.2, 24.1, 20.8], "north");
   deco("kamp odun yigini", [18.0, 21.0, 19.4, 21.55], "north");
@@ -158,7 +161,7 @@ export function kamp(v, at) {
 
   // The pond and its fishing deck: the deck is a floor (walked on), the rod rack beside it is where the rod lives.
   deco("kamp golu", K.pond, "north");
-  item("kamp_fishing", "balık tutma iskelesi", K.rack, "west", 0, { stand: K.fishStand, look: [K.fishStand[0], K.pond[1] + 1.5], pose: K.fishStand, poseLook: [K.fishStand[0], K.pond[1] + 1.5] });
+  item("kamp_fishing", "balık tutma iskelesi", K.rack, "west", 0, { stand: K.fishStand });
   deco("kamp kaya", [19.6, 23.9, 20.4, 24.5], "south");
   deco("kamp sazlik", [18.35, 24.55, 20.7, 25.2], "south");
   deco("kamp sazlik", [23.5, 24.55, 26.85, 25.2], "south");

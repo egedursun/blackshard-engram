@@ -11,7 +11,7 @@ import { ISO } from "../../src/scene/camera";
 import { onStationFloor } from "../../src/station/registry";
 import { keptAt, seeThroughAll } from "../../src/station/seethrough";
 import type { Live } from "../../src/anim/kits/types";
-import { spot } from "../../src/anim/spots";
+import { nearestOf, spot } from "../../src/anim/spots";
 import { runFor, staticSolids } from "./harness";
 import type { DressView } from "../../src/protocol/DressView";
 
@@ -53,13 +53,22 @@ export function quality(m: MoveDef, item: string | null, body: BodyType, dress: 
   const held = heldLayer();
   scene.add(held.group);
   const area = run.spot ? ([...run.spot.box] as [number, number, number, number]) : null;
+  // A trip between places (a camp meal: the deck, the grill, a chair) has its loop at one of its stops: every stop it
+  // goes to is in the area, as actor.ts resolves them (the nearest of each kind).
+  const stops = run.spot && m.stops?.length ? m.stops.map((k) => k.replace(/\.alt$/, "")).map((k) => (k === run.spot!.kind ? run.spot! : nearestOf(k, run.spot!.stand))) : [];
   if (area && run.spot)
-    for (const p of [run.spot.stand, run.spot.pose]) {
-      area[0] = Math.min(area[0], p.x);
-      area[1] = Math.min(area[1], p.y);
-      area[2] = Math.max(area[2], p.x);
-      area[3] = Math.max(area[3], p.y);
+    for (const s of [run.spot, ...stops]) {
+      const b = s.box;
+      for (const p of [s.stand, s.pose, { x: b[0], y: b[1] }, { x: b[2], y: b[3] }]) {
+        area[0] = Math.min(area[0], p.x);
+        area[1] = Math.min(area[1], p.y);
+        area[2] = Math.max(area[2], p.x);
+        area[3] = Math.max(area[3], p.y);
+      }
     }
+  // The other places of a trip, built as the screen builds them (the chair a camp meal is eaten in).
+  const others = stops.filter((x) => x.id !== run.spot?.id).filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i).map((x) => buildLive(x.place));
+  for (const o of others) o.root.updateMatrixWorld(true);
   const statics = area ? staticSolids([area[0] - 1, area[1] - 1, area[2] + 1, area[3] + 1], new Set(live ? live.owners : [])) : [];
   const out: Quality = { limits: [], squats: [], facing: 0, occluded: 0, frames: 0, seam: 0 };
   const ray = new THREE.Raycaster();
@@ -101,7 +110,7 @@ export function quality(m: MoveDef, item: string | null, body: BodyType, dress: 
       const pelvis = new THREE.Vector3().setFromMatrixPosition(rig.joints.hips.matrixWorld);
       pelvis.y -= 0.1;
       const dyn: THREE.Box3[] = [];
-      if (live) live.root.traverse((o) => {
+      for (const l of [live, ...others]) if (l) l.root.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh && mesh.visible) dyn.push(new THREE.Box3().setFromObject(mesh));
       });

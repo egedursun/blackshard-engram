@@ -4,8 +4,8 @@ import type { ModelSpec, Size } from "../../items/spec";
 import { STATION } from "../rules";
 import { KAMP_DIMS as D } from "./dims";
 import { KAMP_TONES as T } from "./theme";
-import { PLATE, STOCK, container, cup, rawPlate, type Container } from "./stock";
-import { bag, cezve, fork, kindling, matchbox, spoon } from "./fire-stock";
+import { PLATE, STOCK, TIN, container, cup, cutleryTin, fork, plate, rawPlate, rod as rodPiece, float as floatPiece, line as linePiece, FLOAT, ROD, tongs, type Container } from "./stock";
+import { bag, cezve, fork as toastingFork, kindling, matchbox, spoon } from "./fire-stock";
 import { buildGuitar } from "../../items/music";
 
 // The camp's pieces. Everything is built from boxes and chamfered blocks, nothing round: a log is a bark block and the
@@ -287,7 +287,7 @@ export function supplyChest(s: Size): THREE.Group {
   put(g, G.box(inner, 0.02, d - C.wall * 2 - 0.006), mat(T.chairDeep[2]), [0, C.tray - 0.01, 0], { name: "chest.tray" });
   stock(g, matchbox(), "kamp_chest.matchbox", C.matchbox);
   stock(g, kindling(), "kamp_chest.kindling", C.kindling);
-  C.forks.forEach((f, k) => stock(g, fork(), `kamp_chest.fork.${k}`, f));
+  C.forks.forEach((f, k) => stock(g, toastingFork(), `kamp_chest.fork.${k}`, f));
   stock(g, bag(), "kamp_chest.bag", C.bag);
   chestLid(g, "kamp_chest.lid", w, d, C.h, C.lid, T.woodDeep);
   return g;
@@ -335,6 +335,33 @@ export function cupHook(k: number): { cup: V3; hook: V3 } {
   return { hook, cup: [cx, P.hooks[k] - U.h * 0.78 - 0.004, hook[2]] };
 }
 
+// Where camp fork `k` stands in the grill shelf's cutlery tin (model frame: its grip point), tines down.
+export function forkInTin(k: number): V3 {
+  const [x, , z] = D.grill.tin;
+  return [x - 0.018 + k * 0.018, D.grill.shelf.y - SINK + TIN.h + 0.035, z + (k % 2 ? 0.008 : -0.008)];
+}
+
+// The cooler's lid, its origin on the hinge line at its back edge (a meal's play draws it in the hand's time while
+// the engram works at the cooler: anim/kits/kamp/grill.ts).
+export function coolerLid(): THREE.Group {
+  const B = D.cooler.body;
+  const bw = B.x1 - B.x0;
+  const hinge = new THREE.Group();
+  hinge.name = "kamp_cooler.lid";
+  put(hinge, G.bev(bw + 0.02, B.lid, B.d + 0.02, 0.012), mat(T.coolerLid), [0, B.lid / 2, B.d / 2], { name: "kamp_cooler.lid.board" });
+  put(hinge, G.box(0.14, 0.03, 0.03), mat(T.cooler), [0, B.lid * 0.4, B.d + 0.02], { name: "kamp_cooler.lid.latch" });
+  return hinge;
+}
+
+// How far the cooler's raw plates sit down in the ice (the food group's base under the ice top).
+export const COOLER_FOOD_SINK = 0.006;
+
+// The lid's hinge in the cooler's frame.
+export function coolerHinge(): V3 {
+  const B = D.cooler.body;
+  return [(B.x0 + B.x1) / 2, D.cooler.stand.top - SINK + B.h + 0.001, -B.d / 2];
+}
+
 export function cooler(s: Size): THREE.Group {
   const g = new THREE.Group();
   const C = D.cooler;
@@ -359,12 +386,9 @@ export function cooler(s: Size): THREE.Group {
   for (const x of [-1, 1]) put(g, G.box(0.04, 0.05, 0.16), lidTone, [cx + x * (bw / 2 + 0.016), y0 + B.h * 0.66, 0], { name: "cooler.handle" });
   put(g, G.box(bw - B.wall * 2 - 0.004, 0.02, B.d - B.wall * 2 - 0.004), mat(T.ice), [cx, C.ice - 0.01, 0], { name: "kamp_cooler.ice" });
   for (let i = 0; i < 9; i++) put(g, G.bev(0.045, 0.03, 0.045, 0.006), mat(T.ice), [cx - bw / 2 + 0.07 + (i % 5) * 0.12, C.ice + 0.002 + (i % 3) * 0.0015, -0.14 + Math.floor(i / 5) * 0.27], { name: "kamp_cooler.cube", rot: [0, i, 0] });
-  const hinge = new THREE.Group();
-  hinge.name = "kamp_cooler.lid";
-  hinge.position.set(cx, y0 + B.h + 0.001, -B.d / 2);
+  const hinge = coolerLid();
+  hinge.position.set(...coolerHinge());
   g.add(hinge);
-  put(hinge, G.bev(bw + 0.02, B.lid, B.d + 0.02, 0.012), lidTone, [0, B.lid / 2, B.d / 2], { name: "kamp_cooler.lid.board" });
-  put(hinge, G.box(0.14, 0.03, 0.03), shell, [0, B.lid * 0.4, B.d + 0.02], { name: "kamp_cooler.lid.latch" });
   // The stock in the ice: one plain container of each kind in its slot, the raw food on its plates.
   for (const [slot, [x, z]] of Object.entries(C.slots)) {
     const c = slot === "can2" ? "can" : (slot as Container);
@@ -376,7 +400,7 @@ export function cooler(s: Size): THREE.Group {
   }
   const food = new THREE.Group();
   food.name = "kamp_cooler.food";
-  food.position.set(C.food[0], C.ice - 0.006, C.food[1]);
+  food.position.set(C.food[0], C.ice - COOLER_FOOD_SINK, C.food[1]);
   g.add(food);
   for (let i = 0; i < C.plates; i++) {
     const p = rawPlate(COOLER_FOODS[i % COOLER_FOODS.length]);
@@ -447,17 +471,35 @@ export function grill(_s: Size): THREE.Group {
   put(g, G.box(0.03, S.y - 0.006, 0.03), body, [S.x + S.w / 2 - 0.03, (S.y - 0.006) / 2, id / 2 - 0.05], { name: "grill.shelf.leg" });
   put(g, G.box(0.03, S.y - 0.006, 0.03), body, [S.x + S.w / 2 - 0.03, (S.y - 0.006) / 2, -id / 2 + 0.05], { name: "grill.shelf.leg" });
   put(g, G.bev(S.w, 0.03, id, 0.006), mat(T.wood), [S.x, S.y - 0.015, 0], { name: "grill.shelf" });
+  // The plate stack: the camp's tin plates (stock.ts plate, the same piece the hand takes), the top one turned as the
+  // hand will hold it (STOCK_TURN).
   const plates = new THREE.Group();
   plates.name = "kamp_grill.plates";
   plates.position.set(R.plates[0], S.y, R.plates[2]);
   g.add(plates);
-  for (let i = 0; i < 4; i++) put(plates, G.bev(0.24, 0.012, 0.24, 0.004), mat(T.tin, { metal: true }), [0, 0.006 + i * 0.011 - SINK, 0], { name: `kamp_grill.plate.${i}`, rot: [0, i * 0.12, 0] });
-  const tongs = new THREE.Group();
-  tongs.name = "kamp_grill.tongs";
-  tongs.position.set(R.tongs[0], S.y, R.tongs[2]);
-  g.add(tongs);
-  for (const z of [-0.012, 0.012]) put(tongs, G.box(0.3, 0.008, 0.012), mat(T.steel, { metal: true }), [0, 0.004 - SINK, z], { name: "kamp_grill.tongs.arm" });
-  put(tongs, G.box(0.08, 0.016, 0.04), mat(T.woodDeep), [-0.12, 0.008 - SINK, 0], { name: "kamp_grill.tongs.grip" });
+  for (let i = 0; i < 4; i++) {
+    const p = plate();
+    p.name = `kamp_grill.plate.${i}`;
+    p.position.set(0, i * (PLATE.h - 0.002) - SINK, 0);
+    p.rotation.y = i === 3 ? STOCK_TURN : i * 0.12;
+    plates.add(p);
+  }
+  // The tongs along the shelf's right edge, tips away, grip to the front.
+  const tg = tongs();
+  tg.name = "kamp_grill.tongs";
+  tg.position.set(R.tongs[0], S.y - SINK, R.tongs[2]);
+  g.add(tg);
+  // The cutlery tin with the camp forks standing in it, tines down.
+  const tin = cutleryTin();
+  tin.position.set(R.tin[0], S.y - SINK, R.tin[2]);
+  g.add(tin);
+  for (let k = 0; k < R.forks; k++) {
+    const f = fork(null);
+    f.name = `kamp_grill.fork.${k}`;
+    f.position.set(...forkInTin(k));
+    f.rotation.set(Math.PI / 2, STOCK_TURN, 0, "YXZ");
+    g.add(f);
+  }
   return g;
 }
 
@@ -544,21 +586,45 @@ function waterCan(s: Size): THREE.Group {
 
 // ---- the fishing deck ------------------------------------------------------------------------------------------
 
+// Where the rod rests in its rack (model frame: its butt) and its lean back: hung in the upper hook in front of the
+// post, its grip at the hand's height, its tip just behind the post so the float hangs clear of it.
+export const ROD_IN_RACK = { at: [0, D.rack.hooks[1] - 0.7, 0.18] as V3, tilt: D.rack.tilt };
+
+// The rod's tip in the rack (model frame), and the float's eye hanging under it.
+export function rackTip(): V3 {
+  const [x, y, z] = ROD_IN_RACK.at;
+  return [x, y + ROD.len * Math.cos(ROD_IN_RACK.tilt), z - ROD.len * Math.sin(ROD_IN_RACK.tilt)];
+}
+
 export function rodRack(s: Size): THREE.Group {
   const g = new THREE.Group();
   const R = D.rack;
   const post = mat(T.woodDeep);
   put(g, G.bev(0.07, R.post, 0.07, 0.008), post, [0, R.post / 2, 0], { name: "rack.post" });
   for (const y of R.hooks) put(g, G.box(0.03, 0.03, 0.12), mat(T.frame, { metal: true }), [0, y, 0.05], { name: "rack.hook" });
-  // The rod, resting in the two hooks and leaning up past the post: its own group, so its fx can hide it in hand.
-  const rod = new THREE.Group();
-  rod.name = "kamp_fishing.rod";
-  rod.position.set(0, R.hooks[0] - 0.42, 0.08);
-  rod.rotation.x = -R.tilt;
-  g.add(rod);
-  put(rod, G.box(0.022, R.rod * 0.28, 0.022), mat(T.woodDeep), [0, R.rod * 0.14, 0], { name: "kamp_fishing.rod.butt" });
-  put(rod, G.box(0.012, R.rod * 0.74, 0.012), mat(T.rod), [0, R.rod * 0.28 + R.rod * 0.37, 0], { name: "kamp_fishing.rod.blank" });
-  put(rod, G.bev(0.05, 0.05, 0.04, 0.006), mat(T.reel, { metal: true }), [0, R.rod * 0.2, 0.035], { name: "kamp_fishing.rod.reel" });
+  // The rod (stock.ts rod, the piece the hands take), resting in the two hooks and leaning up past the post.
+  const r = rodPiece();
+  r.name = "kamp_fishing.rod";
+  r.position.set(...ROD_IN_RACK.at);
+  r.rotation.x = -R.tilt;
+  g.add(r);
+  // The float on its line, hanging from the rod's tip, the hook line under it (the pieces the hands take with the rod).
+  const tip = rackTip();
+  const eye: V3 = [tip[0], tip[1] - FLOAT.dangle, tip[2]];
+  const fl = floatPiece();
+  fl.name = "kamp_fishing.float";
+  fl.position.set(...eye);
+  g.add(fl);
+  const ln = linePiece();
+  ln.name = "kamp_fishing.line";
+  ln.position.set(...eye);
+  ln.scale.y = FLOAT.dangle;
+  g.add(ln);
+  const hook = linePiece();
+  hook.name = "kamp_fishing.hook";
+  hook.position.set(eye[0], eye[1] - FLOAT.h - FLOAT.drop, eye[2]);
+  hook.scale.y = FLOAT.drop;
+  g.add(hook);
   put(g, G.bev(Math.min(0.32, s.w + 0.1), 0.12, 0.2, 0.01), mat(T.jerry), [0, 0.06, -0.1], { name: "rack.tackle" });
   return g;
 }

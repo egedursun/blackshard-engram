@@ -192,3 +192,136 @@ export function rawPlate(meal: GrillMeal, cooked = 0): THREE.Group {
   g.add(f);
   return g;
 }
+
+// ---- one piece at a time ----------------------------------------------------------------------------------------
+
+// One piece of a grill meal (pieces(meal)[i]) alone, centred on its own base, unturned: `cooked` 0..1 in quarter
+// steps, `bitten` 0 whole .. 2 two bites gone (a third of its length each). The meal moves lay, flip, slide and eat
+// the pieces one by one, so each is its own prop.
+export const BITES = 3;
+
+// A trout is a single piece, so it is eaten in more, smaller bites (each a sixth of it).
+export const TROUT_BITES = 6;
+
+export function bitesOf(meal: GrillMeal | "trout"): number {
+  return meal === "trout" ? TROUT_BITES : BITES;
+}
+
+export function piece(meal: GrillMeal, i: number, cooked: number, bitten = 0): THREE.Group {
+  const g = new THREE.Group();
+  const step = Math.round(Math.max(0, Math.min(1, cooked)) * 4) / 4;
+  const [, , w0, h, d] = pieces(meal)[i];
+  const left = 1 - Math.max(0, Math.min(BITES - 1, bitten)) / BITES;
+  const w = w0 * left;
+  // A bitten piece keeps its far end: it shortens from its near (+x) end.
+  const cx = -(w0 - w) / 2;
+  const tone = meal === "grilled_vegetables" ? mixTone(["#d9462e", "#8fae4a", "#e8c84a", "#f0e6d0"][i % 4], COOKED[meal], step * 0.6) : mixTone(T.raw[meal], COOKED[meal], step);
+  const body = put(g, G.bev(w, h, d, Math.min(0.006, h * 0.3)), mat(tone), [cx, h / 2, 0], { name: "kamp.food" });
+  if (meal === "kebab") {
+    put(g, G.box(w0 + 0.08, 0.005, 0.005), mat(T.steel, { metal: true }), [0, h / 2, 0], { name: "kamp.skewer" });
+    const cubes = Math.max(1, Math.round(4 * left));
+    for (let c = 0; c < cubes; c++) put(g, G.box(0.006, h * 0.7, d + 0.002), mat(mixTone("#d9462e", "#6f8a3a", c / 3)), [-w0 / 2 + 0.03 + c * 0.047, h / 2, 0], { name: "kamp.food.veg" });
+  }
+  if (step >= 0.5) for (let m = 0; m < 3; m++) if (-w0 / 3 + m * (w0 / 3) < cx + w / 2 - 0.01) put(body, G.box(0.006, 0.002, d * 0.8), mat(T.char), [-w0 / 3 + m * (w0 / 3) - cx, h / 2 + 0.0005, 0], { name: "kamp.food.mark", rot: [0, 0.5, 0] });
+  return g;
+}
+
+// ---- the trout ---------------------------------------------------------------------------------------------------
+
+// A brown trout lying on its side: length along x (head to +x), its side up (y), its back to -z. Its own base at
+// y 0. Raw it is olive with dark spots and a pale belly; cooked, golden brown with grill marks.
+export const TROUT = { len: 0.27, thick: 0.038, deep: 0.07, mouth: [0.135, 0.019, 0] as [number, number, number] };
+
+export function trout(cooked: number, bitten = 0): THREE.Group {
+  const g = new THREE.Group();
+  const step = Math.round(Math.max(0, Math.min(1, cooked)) * 4) / 4;
+  const T0 = TROUT;
+  const left = 1 - Math.max(0, Math.min(TROUT_BITES - 1, bitten)) / TROUT_BITES;
+  const skin = mixTone(T.trout, T.troutCooked, step);
+  const belly = mixTone(T.troutBelly, "#e3b980", step);
+  const body = T0.len * 0.72 * left;
+  const cx = -(T0.len * 0.72 - body) / 2 + 0.01;
+  put(g, G.bev(body, T0.thick, T0.deep, 0.012), mat(skin), [cx, T0.thick / 2, 0], { name: "kamp.fish.body" });
+  put(g, G.box(body * 0.9, T0.thick * 0.7, 0.014), mat(belly), [cx, T0.thick * 0.45, T0.deep / 2 - 0.004], { name: "kamp.fish.belly" });
+  if (left > 0.99) {
+    put(g, G.bev(0.05, T0.thick * 0.85, T0.deep * 0.78, 0.01), mat(skin), [T0.len / 2 - 0.035, T0.thick * 0.43, 0], { name: "kamp.fish.head" });
+    // The eye just proud of the head's top, inside the body's thickness (turned over, the fish lies as flat).
+    put(g, G.box(0.012, 0.006, 0.012), mat(T.char), [T0.len / 2 - 0.03, T0.thick * 0.86 - 0.002, -0.012], { name: "kamp.fish.eye" });
+  }
+  put(g, G.box(0.05, T0.thick * 0.3, T0.deep * 1.1), mat(skin), [-T0.len / 2 + 0.03, T0.thick * 0.5, 0], { name: "kamp.fish.tail", rot: [0, 0, 0] });
+  put(g, G.box(0.06, T0.thick * 0.3, 0.02), mat(skin), [cx, T0.thick * 0.5, -T0.deep / 2 - 0.008], { name: "kamp.fish.fin" });
+  for (let k = 0; k < 5; k++) {
+    const x = cx - body / 2 + 0.02 + k * (body / 5);
+    put(g, G.box(0.012, 0.002, 0.01), mat(step >= 0.5 ? T.char : T.troutSpot), [x, T0.thick + 0.0008, -0.012 + (k % 2) * 0.016], { name: step >= 0.5 ? "kamp.food.mark" : "kamp.fish.spot", rot: [0, 0.5, 0] });
+  }
+  return g;
+}
+
+// ---- tools -------------------------------------------------------------------------------------------------------
+
+// The grill tongs lying along z, their grip end to +z (toward the one who takes them), hinge at the grip.
+export const TONGS = { len: 0.3, grip: [0, 0.008, 0.12] as [number, number, number], tips: [0, 0.004, -0.14] as [number, number, number] };
+
+export function tongs(open = 0): THREE.Group {
+  const g = new THREE.Group();
+  const steel = mat(T.steel, { metal: true });
+  for (const x of [-1, 1]) put(g, G.box(0.012, 0.008, TONGS.len), steel, [x * (0.012 + 0.012 * open), 0.004, 0], { name: "kamp.tongs.arm", rot: [0, -x * 0.06 * open, 0] });
+  put(g, G.box(0.04, 0.016, 0.08), mat(T.woodDeep), [0, 0.008, TONGS.len / 2 - 0.044], { name: "kamp.tongs.grip" });
+  return g;
+}
+
+// A camp fork: origin at the hand's grip on the handle, tines to +z, its face up; with a bite of `meal` on the tines
+// (its working end, prop.tip, for the face-contact gate) or bare.
+export const FORK = { tip: [0, 0.008, 0.13] as [number, number, number], len: 0.17 };
+
+export function fork(bite: string | null): THREE.Group {
+  const g = new THREE.Group();
+  const steel = mat(T.steel, { metal: true });
+  put(g, G.box(0.012, 0.005, 0.12), steel, [0, 0, 0.0], { name: "prop.handle" });
+  put(g, G.box(0.018, 0.004, 0.03), steel, [0, 0.002, 0.075], { name: "kamp.fork.neck" });
+  for (let k = 0; k < 3; k++) put(g, G.box(0.004, 0.003, 0.04), steel, [-0.007 + k * 0.007, 0.003, 0.108], { name: "kamp.fork.tine" });
+  if (bite) put(g, G.bev(0.022, 0.016, 0.022, 0.004), mat(bite), [0, 0.012, FORK.tip[2] - 0.012], { name: "prop.tip" });
+  return g;
+}
+
+// The fishing rod: butt at the origin, the blank up +y to its tip, the reel on its front (+z). The hands hold it at
+// GRIP.R (above the reel) and GRIP.L (the butt); the line leaves the tip.
+export const ROD = { len: 2.1, tip: [0, 2.1, 0] as [number, number, number], reel: [0, 0.42, 0.035] as [number, number, number], R: [0, 0.52, 0] as [number, number, number], L: [0, 0.12, 0] as [number, number, number] };
+
+export function rod(): THREE.Group {
+  const g = new THREE.Group();
+  const L = ROD.len;
+  put(g, G.box(0.024, L * 0.28, 0.024), mat(T.woodDeep), [0, L * 0.14, 0], { name: "kamp.rod.butt" });
+  put(g, G.box(0.012, L * 0.72 + 0.004, 0.012), mat(T.rod), [0, L * 0.28 + (L * 0.72) / 2 - 0.002, 0], { name: "kamp.rod.blank" });
+  put(g, G.bev(0.05, 0.05, 0.04, 0.006), mat(T.reel, { metal: true }), [0, ROD.reel[1], ROD.reel[2]], { name: "kamp.rod.reel" });
+  for (let k = 0; k < 4; k++) put(g, G.box(0.02, 0.004, 0.02), mat(T.reel, { metal: true }), [0, L * 0.4 + k * L * 0.15, 0.008], { name: "kamp.rod.ring" });
+  return g;
+}
+
+// The float, red over white, its eye at the top (where the line from the rod ties on), its hook line hanging below.
+// Out of the water it hangs `dangle` under the rod's tip (a rod held up brings it to the hand at chest height), the
+// hook `drop` under its base.
+export const FLOAT = { h: 0.07, w: 0.024, drop: 0.16, dangle: 1.25 };
+
+export function float(): THREE.Group {
+  const g = new THREE.Group();
+  put(g, G.box(FLOAT.w, FLOAT.h / 2, FLOAT.w), mat(T.float), [0, -FLOAT.h / 4, 0], { name: "kamp.float.top" });
+  put(g, G.box(FLOAT.w * 0.9, FLOAT.h / 2, FLOAT.w * 0.9), mat(T.pillow), [0, -FLOAT.h * 0.75, 0], { name: "kamp.float.base" });
+  return g;
+}
+
+// A length of fishing line, one metre along +y from the origin (Held.stretch sets its length).
+export function line(): THREE.Group {
+  const g = new THREE.Group();
+  put(g, G.box(0.0025, 1, 0.0025), mat(T.line), [0, 0.5, 0], { name: "kamp.line" });
+  return g;
+}
+
+// The cutlery tin on the grill shelf: a square tin with camp forks standing in it, handles up.
+export const TIN = { w: 0.07, h: 0.1, forks: 3 };
+
+export function cutleryTin(): THREE.Group {
+  const g = new THREE.Group();
+  put(g, G.bev(TIN.w, TIN.h, TIN.w, 0.006), mat(T.tin, { metal: true }), [0, TIN.h / 2, 0], { name: "tin.body" });
+  return g;
+}

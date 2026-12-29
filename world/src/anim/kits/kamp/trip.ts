@@ -50,6 +50,15 @@ export type TripDef = {
     // Stopped where it is put back from (at its last stop, mid-work): no walk, the put starts at once from the stopped
     // frame.
     here?(c: TripCtx, from: CutFrom): boolean;
+    // On the way back, work at another of the trip's stops first (a meal's fork back in its tin at the grill before
+    // the plate goes back into the cooler): which stop (null for none from where it was stopped), how long the work
+    // there lasts, its frame, and what the body carries on from there to the last stop.
+    via?: {
+      stop(c: TripCtx, from: CutFrom): number | null;
+      dur: number;
+      frame(c: TripCtx, from: CutFrom, lt: number, t: number): Frame;
+      carry(c: TripCtx, from: CutFrom, f: Frame, t: number): Frame;
+    };
   };
   extra?: Partial<MoveDef>;
 };
@@ -170,11 +179,14 @@ function cutFrame(def: TripDef, c: TripCtx, t: number, info: Info, exit: number)
     start = stopped ? { x: stopped.x, y: stopped.y } : home.stand;
     h0 = stopped ? stopped.heading : home.look;
   }
+  const ease0 = (f: Frame) => (stopped && !rise && t < CUT.ease ? blend(stopped, f, smooth(t / CUT.ease)) : f);
+  const via = def.cut.via?.stop(c, from);
+  if (via !== null && via !== undefined) return cutVia(def, c, from, t, exit, start, h0, a, via, ease0);
   const near = Math.hypot(start.x - home.stand.x, start.y - home.stand.y);
   // Stopped at or beside the last stop: a planted step back onto its stand, turning to face it, then the put at once.
   // Walking back from further: the put waits for the walk.
   const putAt = near < CUT.step ? a + CUT.stepTime : Math.max(a, exit - def.cut.putDur - CUT.settle);
-  const ease = (f: Frame) => (stopped && !rise && t < CUT.ease ? blend(stopped, f, smooth(t / CUT.ease)) : f);
+  const ease = ease0;
   if (near < CUT.step) {
     const k = clamp01((t - a) / CUT.stepTime);
     const turned = pivot(standing(start.x, start.y, h0, t), h0, home.look, k);
@@ -190,6 +202,44 @@ function cutFrame(def: TripDef, c: TripCtx, t: number, info: Info, exit: number)
   if (t < a + turn) return ease(def.cut.carry(c, from, pivot(standing(start.x, start.y, h0, t), h0, out, (t - a) / turn), t));
   if (t < a + turn + w) return def.cut.carry(c, from, stroll(r.path, (t - a - turn) / w, w, t, home.look), t);
   if (t < putAt) return def.cut.carry(c, from, standing(home.stand.x, home.stand.y, home.look, t), t);
+  return def.cut.put(c, from, Math.min(def.cut.putDur, t - putAt), t);
+}
+
+// A cut's way from `start` to a stop's stand from `t0`: a planted step when it is beside it, else a turn and a brisk
+// walk. The frame at `t` (null once there) and when it gets there.
+function cutWay(c: TripCtx, start: Point, h0: number, to: Spot, t0: number, t: number, carry: (f: Frame) => Frame): { f: Frame | null; end: number } {
+  if (Math.hypot(start.x - to.stand.x, start.y - to.stand.y) < CUT.step) {
+    const end = t0 + CUT.stepTime;
+    if (t >= end) return { f: null, end };
+    const k = clamp01((t - t0) / CUT.stepTime);
+    const turned = pivot(standing(start.x, start.y, h0, t), h0, to.look, k);
+    const here = plantedStep({ ...turned, heading: to.look }, standing(to.stand.x, to.stand.y, to.look, t), k);
+    here.heading = turned.heading;
+    return { f: carry(here), end };
+  }
+  const r = routeOf(start, to.stand);
+  const out = headingOut(r.path);
+  const turn = turnSeconds(h0, out);
+  const w = strideSeconds(r.length, CUT.pace * c.scale);
+  const end = t0 + turn + w;
+  if (t >= end) return { f: null, end };
+  if (t < t0 + turn) return { f: carry(pivot(standing(start.x, start.y, h0, t), h0, out, (t - t0) / turn)), end };
+  return { f: carry(stroll(r.path, (t - t0 - turn) / w, w, t, to.look)), end };
+}
+
+// A cut by way of another stop: there first, its work, then on to the last stop, the put when the exit's end is near.
+function cutVia(def: TripDef, c: TripCtx, from: CutFrom, t: number, exit: number, start: Point, h0: number, a: number, via: number, ease: (f: Frame) => Frame): Frame {
+  const v = def.cut.via!;
+  const mid = c.spots[via];
+  const home = c.spots[c.spots.length - 1];
+  const one = cutWay(c, start, h0, mid, a, t, (f) => def.cut.carry(c, from, f, t));
+  if (one.f) return ease(one.f);
+  const b = one.end + v.dur;
+  if (t < b) return v.frame(c, from, t - one.end, t);
+  const two = cutWay(c, mid.stand, mid.look, home, b, t, (f) => v.carry(c, from, f, t));
+  if (two.f) return two.f;
+  const putAt = Math.max(two.end, exit - def.cut.putDur - CUT.settle);
+  if (t < putAt) return v.carry(c, from, standing(home.stand.x, home.stand.y, home.look, t), t);
   return def.cut.put(c, from, Math.min(def.cut.putDur, t - putAt), t);
 }
 
