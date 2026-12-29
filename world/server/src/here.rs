@@ -25,6 +25,7 @@ pub enum Doing {
     Music(&'static str, &'static str),
     /// A gallery pastime and what it looks at (galeri.rs `object_line`): a work's or sculpture's copy, or a drawing.
     Galeri(&'static str, Option<&'static str>),
+    Plaj(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -523,6 +524,10 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
                 Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
                 None => w(lang, HereWords::Standing).to_string(),
             },
+        },
+        Doing::Plaj(kind, id) => match crate::text::plaj::doing(kind, id) {
+            Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
+            None => w(lang, HereWords::Standing).to_string(),
         },
         Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),

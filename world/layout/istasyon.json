@@ -188,15 +188,8 @@
     }
    ],
    "sections": [],
-   "pending": true,
-   "soon": [
-    [
-     -36.419,
-     -3.082,
-     -8.863,
-     28.105
-    ]
-   ]
+   "pending": false,
+   "soon": []
   },
   {
    "id": "galeri",
@@ -1743,90 +1736,35 @@
   },
   {
    "box": [
-    -26.941,
-    7.312,
-    -26.851,
-    8.212
+    -35.819,
+    6.618,
+    -27.819,
+    15.918
    ],
-   "kind": "verge",
-   "side": "south",
-   "venue": "plaj"
-  },
-  {
-   "box": [
-    -18.431,
-    7.312,
-    -18.341,
-    8.212
-   ],
-   "kind": "verge",
-   "side": "south",
-   "venue": "plaj"
-  },
-  {
-   "box": [
-    -26.941,
-    16.812,
-    -26.851,
-    17.712
-   ],
-   "kind": "verge",
+   "kind": "water",
    "side": "north",
    "venue": "plaj"
   },
   {
    "box": [
-    -18.431,
-    16.812,
-    -18.341,
-    17.712
+    -35.819,
+    15.918,
+    -30.619,
+    17.518
    ],
-   "kind": "verge",
-   "side": "north",
-   "venue": "plaj"
-  },
-  {
-   "box": [
-    -27.841,
-    8.212,
-    -26.941,
-    8.302
-   ],
-   "kind": "verge",
-   "side": "east",
-   "venue": "plaj"
-  },
-  {
-   "box": [
-    -27.841,
-    16.722,
-    -26.941,
-    16.812
-   ],
-   "kind": "verge",
-   "side": "east",
-   "venue": "plaj"
-  },
-  {
-   "box": [
-    -18.341,
-    8.212,
-    -17.441,
-    8.302
-   ],
-   "kind": "verge",
+   "kind": "water",
    "side": "west",
    "venue": "plaj"
   },
   {
    "box": [
-    -18.341,
-    16.722,
-    -17.441,
-    16.812
+    -35.819,
+    17.518,
+    -27.819,
+    27.518
    ],
-   "kind": "verge",
-   "side": "west",
+   "kind": "water",
+   "side": "south",
    "venue": "plaj"
   },
   {
@@ -8261,160 +8199,818 @@
    "soon": true
   },
   {
-   "name": "istasyon yakinda adasi:plaj",
+   "name": "plaj ufuk siniri",
    "box": [
-    -25.141,
-    10.012,
-    -20.141,
-    15.012
+    -36.419,
+    -3.082,
+    -35.819,
+    28.105
    ],
    "face": "east",
-   "venue": "plaj",
-   "soon": true
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:deniz",
+   "name": "plaj bufe arka tezgahi",
    "box": [
-    -26.851,
-    7.312,
-    -23.091,
-    8.212
+    -14.319,
+    5.418,
+    -9.219,
+    6.118
    ],
    "face": "south",
-   "venue": "plaj",
-   "soon": true
+   "venue": "plaj"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "plaj bufe soguk ucu",
    "box": [
-    -23.091,
-    7.312,
-    -22.191,
-    8.212
+    -10.619,
+    7.168,
+    -9.219,
+    7.768
    ],
    "face": "south",
-   "venue": "plaj",
-   "soon": true
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "plaj sehpasi",
    "box": [
-    -22.191,
-    7.312,
-    -18.431,
-    8.212
+    -25.244,
+    8.368,
+    -24.794,
+    8.818
    ],
    "face": "south",
-   "venue": "plaj",
-   "soon": true
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "plaj semsiyesi",
    "box": [
-    -26.851,
-    16.812,
-    -23.091,
-    17.712
+    -24.444,
+    8.368,
+    -23.994,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -23.644,
+    8.368,
+    -23.194,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -22.044,
+    8.368,
+    -21.594,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj semsiyesi",
+   "box": [
+    -21.244,
+    8.368,
+    -20.794,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -20.444,
+    8.368,
+    -19.994,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -18.844,
+    8.368,
+    -18.394,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj semsiyesi",
+   "box": [
+    -18.044,
+    8.368,
+    -17.594,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -17.244,
+    8.368,
+    -16.794,
+    8.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -25.244,
+    14.918,
+    -24.794,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj semsiyesi",
+   "box": [
+    -24.444,
+    14.918,
+    -23.994,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -23.644,
+    14.918,
+    -23.194,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -22.044,
+    14.918,
+    -21.594,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj semsiyesi",
+   "box": [
+    -21.244,
+    14.918,
+    -20.794,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -20.444,
+    14.918,
+    -19.994,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -18.844,
+    14.918,
+    -18.394,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj semsiyesi",
+   "box": [
+    -18.044,
+    14.918,
+    -17.594,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj sehpasi",
+   "box": [
+    -17.244,
+    14.918,
+    -16.794,
+    15.368
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj semsiyesi",
+   "box": [
+    -22.594,
+    18.668,
+    -22.144,
+    19.118
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj semsiyesi",
+   "box": [
+    -18.594,
+    18.668,
+    -18.144,
+    19.118
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj cankurtaran kulesi",
+   "box": [
+    -24.119,
+    -3.052,
+    -23.119,
+    -2.152
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj saksisi",
+   "box": [
+    -33.019,
+    -2.932,
+    -32.419,
+    -2.332
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj saksisi",
+   "box": [
+    -28.419,
+    -2.932,
+    -27.819,
+    -2.332
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj saksisi",
+   "box": [
+    -19.219,
+    -2.932,
+    -18.619,
+    -2.332
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj saksisi",
+   "box": [
+    -14.719,
+    -2.932,
+    -14.119,
+    -2.332
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -25.319,
+    13.518,
+    -22.219,
+    14.518
    ],
    "face": "north",
-   "venue": "plaj",
-   "soon": true
+   "venue": "plaj"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "plaj kumul tarhi",
    "box": [
-    -23.091,
-    16.812,
-    -22.191,
-    17.712
+    -21.819,
+    13.518,
+    -18.919,
+    14.518
    ],
    "face": "north",
-   "venue": "plaj",
-   "soon": true
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:deniz",
+   "name": "plaj kumul tarhi",
    "box": [
-    -22.191,
-    16.812,
-    -18.431,
-    17.712
+    -18.519,
+    13.518,
+    -15.919,
+    14.518
    ],
    "face": "north",
-   "venue": "plaj",
-   "soon": true
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:deniz",
+   "name": "plaj lambasi",
    "box": [
-    -27.841,
-    8.302,
-    -26.941,
-    12.062
+    -22.169,
+    13.868,
+    -21.869,
+    14.168
    ],
-   "face": "east",
-   "venue": "plaj",
-   "soon": true
+   "face": "south",
+   "venue": "plaj"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "plaj lambasi",
    "box": [
-    -27.841,
-    12.062,
-    -26.941,
-    12.962
+    -18.869,
+    13.868,
+    -18.569,
+    14.168
    ],
-   "face": "east",
-   "venue": "plaj",
-   "soon": true
+   "face": "south",
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "plaj lambasi",
    "box": [
-    -27.841,
-    12.962,
-    -26.941,
-    16.722
+    -23.569,
+    11.168,
+    -23.269,
+    11.468
    ],
-   "face": "east",
-   "venue": "plaj",
-   "soon": true
+   "face": "south",
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:kar",
+   "name": "plaj lambasi",
    "box": [
-    -18.341,
-    8.302,
-    -17.441,
-    12.062
+    -20.369,
+    11.168,
+    -20.069,
+    11.468
    ],
-   "face": "west",
-   "venue": "plaj",
-   "soon": true
+   "face": "south",
+   "venue": "plaj"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "plaj lambasi",
    "box": [
-    -18.341,
-    12.062,
-    -17.441,
-    12.962
+    -17.169,
+    11.168,
+    -16.869,
+    11.468
    ],
-   "face": "west",
-   "venue": "plaj",
-   "soon": true
+   "face": "south",
+   "venue": "plaj"
   },
   {
-   "name": "istasyon ada tarhi:deniz",
+   "name": "plaj palmiyesi",
    "box": [
-    -18.341,
-    12.962,
-    -17.441,
-    16.722
+    -15.719,
+    13.618,
+    -14.519,
+    14.818
    ],
-   "face": "west",
-   "venue": "plaj",
-   "soon": true
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -14.319,
+    9.018,
+    -10.319,
+    11.218
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -14.319,
+    13.818,
+    -10.319,
+    16.518
+   ],
+   "face": "north",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj saksisi",
+   "box": [
+    -10.119,
+    10.818,
+    -9.519,
+    11.418
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj saksisi",
+   "box": [
+    -10.119,
+    13.618,
+    -9.519,
+    14.218
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -9.969,
+    8.468,
+    -9.669,
+    8.768
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -9.969,
+    15.468,
+    -9.669,
+    15.768
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -26.019,
+    5.618,
+    -23.319,
+    7.968
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -23.119,
+    6.218,
+    -21.919,
+    7.418
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -21.719,
+    5.618,
+    -19.119,
+    7.968
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -18.919,
+    6.218,
+    -17.719,
+    7.418
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -17.519,
+    5.618,
+    -16.019,
+    7.968
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -26.519,
+    10.468,
+    -26.219,
+    10.768
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -26.519,
+    18.368,
+    -26.219,
+    18.668
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -35.619,
+    5.368,
+    -30.619,
+    6.468
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -30.319,
+    5.318,
+    -29.119,
+    6.518
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -35.719,
+    27.568,
+    -27.919,
+    28.018
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -30.619,
+    4.918,
+    -30.319,
+    5.218
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -27.369,
+    4.918,
+    -27.069,
+    5.218
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -23.819,
+    22.018,
+    -21.419,
+    23.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -20.919,
+    22.218,
+    -19.719,
+    23.418
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -19.219,
+    22.018,
+    -16.819,
+    23.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -26.219,
+    26.018,
+    -23.019,
+    27.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -22.719,
+    26.218,
+    -21.519,
+    27.418
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -21.219,
+    26.018,
+    -18.019,
+    27.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -17.719,
+    26.218,
+    -16.519,
+    27.418
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -16.219,
+    26.018,
+    -15.019,
+    27.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -16.019,
+    20.618,
+    -14.819,
+    21.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -16.319,
+    22.218,
+    -15.019,
+    25.218
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -26.019,
+    23.518,
+    -24.019,
+    25.518
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -20.469,
+    24.668,
+    -20.169,
+    24.968
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -26.469,
+    24.468,
+    -26.169,
+    24.768
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj dusu",
+   "box": [
+    -14.419,
+    19.818,
+    -13.719,
+    20.518
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj dusu",
+   "box": [
+    -13.319,
+    19.818,
+    -12.619,
+    20.518
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -14.419,
+    23.018,
+    -9.169,
+    25.418
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj palmiyesi",
+   "box": [
+    -14.419,
+    25.918,
+    -13.219,
+    27.118
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj kumul tarhi",
+   "box": [
+    -12.819,
+    25.818,
+    -9.169,
+    27.818
+   ],
+   "face": "south",
+   "venue": "plaj"
+  },
+  {
+   "name": "plaj lambasi",
+   "box": [
+    -9.819,
+    22.468,
+    -9.519,
+    22.768
+   ],
+   "face": "south",
+   "venue": "plaj"
   },
   {
    "name": "galeri vitrini",
@@ -12113,6 +12709,874 @@
    ]
   },
   {
+   "id": "plaj_lane_1",
+   "item": "plaj_lane",
+   "name": "yüzme kulvarı",
+   "box": [
+    -35.019,
+    -1.682,
+    -10.019,
+    -0.432
+   ],
+   "stand": [
+    -9.469,
+    -1.057
+   ],
+   "look": [
+    -22.519,
+    -1.057
+   ],
+   "pose": [
+    -9.469,
+    -1.057
+   ],
+   "pose_look": [
+    -22.519,
+    -1.057
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lane_2",
+   "item": "plaj_lane",
+   "name": "yüzme kulvarı",
+   "box": [
+    -35.019,
+    -0.432,
+    -10.019,
+    0.818
+   ],
+   "stand": [
+    -9.469,
+    0.193
+   ],
+   "look": [
+    -22.519,
+    0.193
+   ],
+   "pose": [
+    -9.469,
+    0.193
+   ],
+   "pose_look": [
+    -22.519,
+    0.193
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lane_3",
+   "item": "plaj_lane",
+   "name": "yüzme kulvarı",
+   "box": [
+    -35.019,
+    0.818,
+    -10.019,
+    2.068
+   ],
+   "stand": [
+    -9.469,
+    1.443
+   ],
+   "look": [
+    -22.519,
+    1.443
+   ],
+   "pose": [
+    -9.469,
+    1.443
+   ],
+   "pose_look": [
+    -22.519,
+    1.443
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lane_4",
+   "item": "plaj_lane",
+   "name": "yüzme kulvarı",
+   "box": [
+    -35.019,
+    2.068,
+    -10.019,
+    3.318
+   ],
+   "stand": [
+    -9.469,
+    2.693
+   ],
+   "look": [
+    -22.519,
+    2.693
+   ],
+   "pose": [
+    -9.469,
+    2.693
+   ],
+   "pose_look": [
+    -22.519,
+    2.693
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_1",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -25.419,
+    8.918,
+    -24.619,
+    11.018
+   ],
+   "stand": [
+    -24.169,
+    9.918
+   ],
+   "look": [
+    -24.619,
+    9.918
+   ],
+   "pose": [
+    -25.019,
+    9.548
+   ],
+   "pose_look": [
+    -25.019,
+    11.618
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_2",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -23.819,
+    8.918,
+    -23.019,
+    11.018
+   ],
+   "stand": [
+    -22.569,
+    9.918
+   ],
+   "look": [
+    -23.019,
+    9.918
+   ],
+   "pose": [
+    -23.419,
+    9.548
+   ],
+   "pose_look": [
+    -23.419,
+    11.618
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_3",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -22.219,
+    8.918,
+    -21.419,
+    11.018
+   ],
+   "stand": [
+    -20.969,
+    9.918
+   ],
+   "look": [
+    -21.419,
+    9.918
+   ],
+   "pose": [
+    -21.819,
+    9.548
+   ],
+   "pose_look": [
+    -21.819,
+    11.618
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_4",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -20.619,
+    8.918,
+    -19.819,
+    11.018
+   ],
+   "stand": [
+    -19.369,
+    9.918
+   ],
+   "look": [
+    -19.819,
+    9.918
+   ],
+   "pose": [
+    -20.219,
+    9.548
+   ],
+   "pose_look": [
+    -20.219,
+    11.618
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_5",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -19.019,
+    8.918,
+    -18.219,
+    11.018
+   ],
+   "stand": [
+    -17.769,
+    9.918
+   ],
+   "look": [
+    -18.219,
+    9.918
+   ],
+   "pose": [
+    -18.619,
+    9.548
+   ],
+   "pose_look": [
+    -18.619,
+    11.618
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_6",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -17.419,
+    8.918,
+    -16.619,
+    11.018
+   ],
+   "stand": [
+    -16.169,
+    9.918
+   ],
+   "look": [
+    -16.619,
+    9.918
+   ],
+   "pose": [
+    -17.019,
+    9.548
+   ],
+   "pose_look": [
+    -17.019,
+    11.618
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_7",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -25.419,
+    15.468,
+    -24.619,
+    17.568
+   ],
+   "stand": [
+    -24.169,
+    16.468
+   ],
+   "look": [
+    -24.619,
+    16.468
+   ],
+   "pose": [
+    -25.019,
+    16.098
+   ],
+   "pose_look": [
+    -25.019,
+    18.168
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_8",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -23.819,
+    15.468,
+    -23.019,
+    17.568
+   ],
+   "stand": [
+    -22.569,
+    16.468
+   ],
+   "look": [
+    -23.019,
+    16.468
+   ],
+   "pose": [
+    -23.419,
+    16.098
+   ],
+   "pose_look": [
+    -23.419,
+    18.168
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_9",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -22.219,
+    15.468,
+    -21.419,
+    17.568
+   ],
+   "stand": [
+    -20.969,
+    16.468
+   ],
+   "look": [
+    -21.419,
+    16.468
+   ],
+   "pose": [
+    -21.819,
+    16.098
+   ],
+   "pose_look": [
+    -21.819,
+    18.168
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_10",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -20.619,
+    15.468,
+    -19.819,
+    17.568
+   ],
+   "stand": [
+    -19.369,
+    16.468
+   ],
+   "look": [
+    -19.819,
+    16.468
+   ],
+   "pose": [
+    -20.219,
+    16.098
+   ],
+   "pose_look": [
+    -20.219,
+    18.168
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_11",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -19.019,
+    15.468,
+    -18.219,
+    17.568
+   ],
+   "stand": [
+    -17.769,
+    16.468
+   ],
+   "look": [
+    -18.219,
+    16.468
+   ],
+   "pose": [
+    -18.619,
+    16.098
+   ],
+   "pose_look": [
+    -18.619,
+    18.168
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_lounger_12",
+   "item": "plaj_lounger",
+   "name": "şezlong",
+   "box": [
+    -17.419,
+    15.468,
+    -16.619,
+    17.568
+   ],
+   "stand": [
+    -16.169,
+    16.468
+   ],
+   "look": [
+    -16.619,
+    16.468
+   ],
+   "pose": [
+    -17.019,
+    16.098
+   ],
+   "pose_look": [
+    -17.019,
+    18.168
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_towel_1",
+   "item": "plaj_towel",
+   "name": "havlu yeri",
+   "box": [
+    -23.819,
+    19.218,
+    -22.919,
+    21.118
+   ],
+   "stand": [
+    -22.469,
+    20.123
+   ],
+   "look": [
+    -22.919,
+    20.123
+   ],
+   "pose": [
+    -23.369,
+    19.848
+   ],
+   "pose_look": [
+    -23.369,
+    21.718
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_towel_2",
+   "item": "plaj_towel",
+   "name": "havlu yeri",
+   "box": [
+    -21.819,
+    19.218,
+    -20.919,
+    21.118
+   ],
+   "stand": [
+    -20.469,
+    20.123
+   ],
+   "look": [
+    -20.919,
+    20.123
+   ],
+   "pose": [
+    -21.369,
+    19.848
+   ],
+   "pose_look": [
+    -21.369,
+    21.718
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_towel_3",
+   "item": "plaj_towel",
+   "name": "havlu yeri",
+   "box": [
+    -19.819,
+    19.218,
+    -18.919,
+    21.118
+   ],
+   "stand": [
+    -18.469,
+    20.123
+   ],
+   "look": [
+    -18.919,
+    20.123
+   ],
+   "pose": [
+    -19.369,
+    19.848
+   ],
+   "pose_look": [
+    -19.369,
+    21.718
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_towel_4",
+   "item": "plaj_towel",
+   "name": "havlu yeri",
+   "box": [
+    -17.819,
+    19.218,
+    -16.919,
+    21.118
+   ],
+   "stand": [
+    -16.469,
+    20.123
+   ],
+   "look": [
+    -16.919,
+    20.123
+   ],
+   "pose": [
+    -17.369,
+    19.848
+   ],
+   "pose_look": [
+    -17.369,
+    21.718
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_sandcastle_1",
+   "item": "plaj_sandcastle",
+   "name": "kumdan kale yeri",
+   "box": [
+    -25.619,
+    21.818,
+    -24.419,
+    23.018
+   ],
+   "stand": [
+    -25.019,
+    21.368
+   ],
+   "look": [
+    -25.019,
+    22.418
+   ],
+   "pose": [
+    -25.019,
+    21.368
+   ],
+   "pose_look": [
+    -25.019,
+    22.418
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_sunset_bench_1",
+   "item": "plaj_sunset_bench",
+   "name": "gün batımı bankı",
+   "box": [
+    -26.619,
+    8.218,
+    -26.119,
+    9.818
+   ],
+   "stand": [
+    -27.069,
+    9.018
+   ],
+   "look": [
+    -26.369,
+    9.018
+   ],
+   "pose": [
+    -26.369,
+    9.018
+   ],
+   "pose_look": [
+    -27.919,
+    9.018
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_sunset_bench_2",
+   "item": "plaj_sunset_bench",
+   "name": "gün batımı bankı",
+   "box": [
+    -26.619,
+    11.818,
+    -26.119,
+    13.418
+   ],
+   "stand": [
+    -27.069,
+    12.618
+   ],
+   "look": [
+    -26.369,
+    12.618
+   ],
+   "pose": [
+    -26.369,
+    12.618
+   ],
+   "pose_look": [
+    -27.919,
+    12.618
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_sunset_bench_3",
+   "item": "plaj_sunset_bench",
+   "name": "gün batımı bankı",
+   "box": [
+    -26.619,
+    20.018,
+    -26.119,
+    21.618
+   ],
+   "stand": [
+    -27.069,
+    20.818
+   ],
+   "look": [
+    -26.369,
+    20.818
+   ],
+   "pose": [
+    -26.369,
+    20.818
+   ],
+   "pose_look": [
+    -27.919,
+    20.818
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_skip_1",
+   "item": "plaj_skip",
+   "name": "taş sektirme yeri",
+   "box": [
+    -30.319,
+    15.968,
+    -29.719,
+    16.268
+   ],
+   "stand": [
+    -30.019,
+    16.768
+   ],
+   "look": [
+    -30.019,
+    16.118
+   ],
+   "pose": [
+    -30.019,
+    16.768
+   ],
+   "pose_look": [
+    -31.019,
+    16.768
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_cabin_1",
+   "item": "changing_cabin",
+   "name": "soyunma kabini",
+   "box": [
+    -14.419,
+    17.218,
+    -12.819,
+    18.518
+   ],
+   "stand": [
+    -13.319,
+    18.918
+   ],
+   "look": [
+    -13.319,
+    18.318
+   ],
+   "pose": [
+    -13.319,
+    17.888
+   ],
+   "pose_look": [
+    -13.319,
+    18.518
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_cabin_2",
+   "item": "changing_cabin",
+   "name": "soyunma kabini",
+   "box": [
+    -12.219,
+    17.218,
+    -10.619,
+    18.518
+   ],
+   "stand": [
+    -11.119,
+    18.918
+   ],
+   "look": [
+    -11.119,
+    18.318
+   ],
+   "pose": [
+    -11.119,
+    17.888
+   ],
+   "pose_look": [
+    -11.119,
+    18.518
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_towel_shelf_1",
+   "item": "plaj_towel_shelf",
+   "name": "havlu rafı",
+   "box": [
+    -9.869,
+    19.518,
+    -9.169,
+    20.718
+   ],
+   "stand": [
+    -10.319,
+    20.118
+   ],
+   "look": [
+    -9.519,
+    20.118
+   ],
+   "pose": [
+    -10.319,
+    20.118
+   ],
+   "pose_look": [
+    -9.519,
+    20.118
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_toy_rack_1",
+   "item": "plaj_toy_rack",
+   "name": "kova ve kürek rafı",
+   "box": [
+    -9.869,
+    21.218,
+    -9.169,
+    22.218
+   ],
+   "stand": [
+    -10.319,
+    21.718
+   ],
+   "look": [
+    -9.519,
+    21.718
+   ],
+   "pose": [
+    -10.319,
+    21.718
+   ],
+   "pose_look": [
+    -9.519,
+    21.718
+   ],
+   "room": "plaj"
+  },
+  {
+   "id": "plaj_buffet_1",
+   "item": "plaj_buffet",
+   "room": "plaj",
+   "name": "plaj büfesi",
+   "box": [
+    -14.019,
+    7.168,
+    -10.619,
+    7.768
+   ],
+   "stand": [
+    -12.319,
+    8.218
+   ],
+   "look": [
+    -12.319,
+    7.468
+   ],
+   "pose": [
+    -12.319,
+    8.218
+   ],
+   "pose_look": [
+    -12.319,
+    7.468
+   ]
+  },
+  {
+   "id": "plaj_book_shelf_1",
+   "item": "plaj_book_shelf",
+   "room": "plaj",
+   "name": "plaj kitap rafı",
+   "box": [
+    -14.769,
+    6.218,
+    -14.369,
+    7.418
+   ],
+   "stand": [
+    -15.219,
+    6.818
+   ],
+   "look": [
+    -14.569,
+    6.818
+   ],
+   "pose": [
+    -15.219,
+    6.818
+   ],
+   "pose_look": [
+    -14.569,
+    6.818
+   ]
+  },
+  {
    "id": "galeri_drawing_1",
    "item": "galeri_drawing",
    "room": "galeri",
@@ -13548,6 +15012,127 @@
     -30.48
    ],
    "venue": "park"
+  },
+  {
+   "kind": "horizon",
+   "name": "plaj ufku",
+   "box": [
+    -36.419,
+    -3.082,
+    -35.819,
+    28.105
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "deck",
+   "name": "plaj havuz guvertesi",
+   "box": [
+    -35.819,
+    -3.082,
+    -8.863,
+    5.218
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "sunk",
+   "name": "plaj havuzu",
+   "box": [
+    -35.019,
+    -1.682,
+    -10.019,
+    3.318
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "hole",
+   "name": "plaj havuz cukuru",
+   "box": [
+    -35.099,
+    -1.762,
+    -9.939,
+    3.398
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "hole",
+   "name": "plaj lagun cukuru",
+   "box": [
+    -35.819,
+    6.618,
+    -27.819,
+    27.518
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "steps",
+   "name": "plaj havuz basamaklari",
+   "box": [
+    -11.219,
+    -1.682,
+    -10.019,
+    3.318
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "rails",
+   "name": "plaj havuz tutamaklari",
+   "box": [
+    -10.019,
+    -1.682,
+    -9.769,
+    3.318
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "sunk",
+   "name": "plaj lagunu",
+   "box": [
+    -35.819,
+    6.618,
+    -27.819,
+    27.518
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "jetty",
+   "name": "plaj iskelesi",
+   "box": [
+    -30.619,
+    15.918,
+    -27.819,
+    17.518
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "deck",
+   "name": "plaj kiyi yolu",
+   "box": [
+    -27.819,
+    5.218,
+    -26.619,
+    28.105
+   ],
+   "venue": "plaj"
+  },
+  {
+   "kind": "kiosk",
+   "name": "plaj bufesi",
+   "box": [
+    -14.319,
+    5.418,
+    -9.219,
+    7.768
+   ],
+   "venue": "plaj"
   },
   {
    "kind": "door",
@@ -15450,46 +17035,127 @@
   },
   {
    "at": [
-    -22.641,
-    12.512
+    -22.019,
+    14.018
    ],
-   "height": 2.6,
-   "kind": "soon",
-   "venue": "plaj"
-  },
-  {
-   "at": [
-    -22.641,
-    7.762
-   ],
-   "height": 3.4,
+   "height": 0.95,
    "kind": "lamp",
    "venue": "plaj"
   },
   {
    "at": [
-    -22.641,
-    17.261
+    -18.719,
+    14.018
    ],
-   "height": 3.4,
+   "height": 0.95,
    "kind": "lamp",
    "venue": "plaj"
   },
   {
    "at": [
-    -27.391,
-    12.512
+    -23.419,
+    11.318
    ],
-   "height": 3.4,
+   "height": 0.95,
    "kind": "lamp",
    "venue": "plaj"
   },
   {
    "at": [
-    -17.891,
-    12.512
+    -20.219,
+    11.318
    ],
-   "height": 3.4,
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -17.019,
+    11.318
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -9.819,
+    8.618
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -9.819,
+    15.618
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -26.369,
+    10.618
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -26.369,
+    18.518
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -30.469,
+    5.068
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -27.219,
+    5.068
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -20.319,
+    24.818
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -26.319,
+    24.618
+   ],
+   "height": 0.95,
+   "kind": "lamp",
+   "venue": "plaj"
+  },
+  {
+   "at": [
+    -9.669,
+    22.618
+   ],
+   "height": 0.95,
    "kind": "lamp",
    "venue": "plaj"
   },
@@ -18172,6 +19838,72 @@
     ]
    },
    "venue": "park"
+  },
+  {
+   "id": "plaj_robot",
+   "counter": "plaj_buffet_1",
+   "kiosk": {
+    "back": [
+     -14.319,
+     5.418,
+     -9.219,
+     6.118
+    ],
+    "drinks": [
+     -14.319,
+     5.518,
+     -11.119,
+     6.218
+    ],
+    "counter": [
+     -14.019,
+     7.168,
+     -10.619,
+     7.768
+    ],
+    "end": [
+     -10.619,
+     7.168,
+     -9.219,
+     7.768
+    ],
+    "bin": {
+     "x": -14.039,
+     "w": 0.3,
+     "d": 0.3,
+     "depth": 0.45
+    },
+    "glasses": -13.179,
+    "ice": {
+     "x": -12.419,
+     "cup": -12.229
+    },
+    "board": {
+     "x": -11.389,
+     "w": 0.3,
+     "d": 0.3
+    },
+    "cutlery": -12.019,
+    "plates": -11.659,
+    "bowls": -11.879,
+    "cabinet": {
+     "box": [
+      -11.019,
+      5.418,
+      -9.269,
+      6.118
+     ],
+     "split": -9.969,
+     "height": 1.9
+    },
+    "post": [
+     -12.319,
+     6.418
+    ],
+    "work": 6.418,
+    "walk": 6.818
+   },
+   "venue": "plaj"
   }
  ]
 }

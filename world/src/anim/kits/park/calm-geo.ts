@@ -3,6 +3,7 @@ import type { Point } from "../../../layout";
 import { PARK_DIMS } from "../../../station/park/dims";
 import { copiesOf, nearestOf, walkRoute } from "../../spots";
 import { pathOf } from "../kit";
+import { GAIT_IK } from "../../gait";
 import type { Path } from "../../path";
 import type { Phase, Spot, Stopped } from "../types";
 import { STAGE_WALK_MMS, paceOf, walkMs, type WalkSpec } from "../../paced";
@@ -173,10 +174,43 @@ export function tripExit(trip: TripTimes, walk: number | null | undefined): numb
 // A cut runs the whole exit (walkOut) and the copy stays solid in hand until it is put back (play.ts keepsHeld), so a
 // cut brings it home briskly: it lets go at CUT.put of the exit, walking back at CUT.pace (scaled by the pace), and
 // stands at the source for the rest of the exit.
-export const CUT = { put: 0.66, pace: 2.0, take: 0.4, rise: 0.7 };
+export const CUT = { put: 0.66, pace: 2.0, take: 0.4, rise: 0.7, turn: 0.9, turnBack: 0.5 };
+
+// The latest a cut's way home reaches the source: up from the spot at the trip's own pace (a mat is rolled up at its
+// own pace, CUT.rise or the trip's cutRise), the turn round (at most CUT.turn) and the walk back at CUT.pace scaled
+// by the pace over the kind's longest way back (from any copy to its nearest source). At a fast pace the exit
+// shrinks with its walk while the rise does not, so the put must wait for the way home, or it would start already
+// under way, a step away (park_yoga cut at 3.5 m/s: 0.45 m in a frame).
+export function cutHome(trip: TripTimes, walk: number | null | undefined): number {
+  const rise = (trip.leave - CUT.turnBack) * (trip.cutRise ?? CUT.rise);
+  const metres = longestBack(trip);
+  const v = CUT.pace * paceScale(walk);
+  const ramp = GAIT_IK.ramp;
+  const stroll = metres < v * ramp ? 2 * Math.sqrt((metres * ramp) / v) : metres / v + ramp;
+  return rise + CUT.turn + stroll;
+}
+
+const backs = new Map<string, number>();
+
+// The longest walk back from any copy of the trip's kind to its nearest source, the one a cut must allow for.
+export function longestBack(trip: TripTimes): number {
+  const key = `${trip.kind}>${trip.source}`;
+  let most = backs.get(key);
+  if (most === undefined) {
+    const copies = copiesOf(trip.kind);
+    most = 0;
+    for (const s of copies) most = Math.max(most, route(s.stand, nearestOf(trip.source, s.stand).stand).path.length);
+    // Kept once the station's copies are known (the park is a station venue, registered after the house loads).
+    if (copies.length) backs.set(key, most);
+  }
+  return most;
+}
 
 export function releaseAt(trip: TripTimes, walk: number | null | undefined, cut: boolean): number {
-  return cut ? CUT.put * tripExit(trip, walk) : trip.leave + budgetAt(trip, walk) + trip.release;
+  if (!cut) return trip.leave + budgetAt(trip, walk) + trip.release;
+  // The put waits for the way home, and still ends within the exit the server times.
+  const exit = tripExit(trip, walk);
+  return Math.min(Math.max(CUT.put * exit, cutHome(trip, walk) + trip.release), exit - trip.put + trip.release);
 }
 
 // The hand-over between the stock copy and the held one is a crossfade this long at the copy's place (the hand closed on

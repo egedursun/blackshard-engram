@@ -280,6 +280,7 @@ fn snapped(phase: &str) -> Value {
         "return_ms": 4200,
         "frames": 12,
         "span_ms": 410,
+        "segment_speed_mms": 2150,
     })
 }
 
@@ -313,6 +314,7 @@ async fn the_screen_reports_a_snap_into_the_log_with_its_actor_positions_segment
     assert_eq!(v["return_ms"], 4200);
     assert_eq!(v["frames"], 12);
     assert_eq!(v["span_ms"], 410);
+    assert_eq!(v["segment_speed_mms"], 2150);
 
     let odd = w
         .http

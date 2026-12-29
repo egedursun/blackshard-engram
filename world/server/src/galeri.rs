@@ -255,7 +255,11 @@ pub fn ids_of(page: &Value) -> Option<Vec<String>> {
 
 /// Reads the newest drawings from BlackShard (read-only). `None` when BlackShard cannot be reached or refuses.
 pub async fn fetch(http: &reqwest::Client, base: &str, key: &str, most: usize) -> Option<Vec<String>> {
-    let url = format!("{}{}drawings?offset=0&limit={SLOTS}", base.trim_end_matches('/'), crate::rules::BLACKSHARD_STATE);
+    let url = format!(
+        "{}{}drawings?offset=0&limit={SLOTS}",
+        base.trim_end_matches('/'),
+        crate::rules::BLACKSHARD_STATE
+    );
     let response = http.get(&url).bearer_auth(key).timeout(Duration::from_millis(FETCH_MS)).send().await.ok()?;
     if !response.status().is_success() {
         return None;

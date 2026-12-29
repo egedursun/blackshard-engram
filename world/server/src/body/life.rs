@@ -190,6 +190,8 @@ pub struct Life {
     pub seen: bool,
     pub ways: Option<Field>,
     pub drones: super::drones::Fleet,
+    /// The beach's last sandcastle, from the activity records (its time is a record: it is not moved on a close).
+    pub castle: Option<crate::plaj::Castle>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -532,6 +534,33 @@ impl Stage {
             .filter(|a| matches!(a.phase, Phase::Running { .. }))
             .and_then(|a| a.made.as_ref());
         self.life.works.view(making)
+    }
+
+    pub(crate) fn life_castle(&mut self, castle: Option<crate::plaj::Castle>) {
+        self.life.castle = castle;
+    }
+
+    pub(crate) fn plaj_view(&self, now: i64) -> crate::protocol::PlajView {
+        crate::plaj::view(self.life.castle.as_ref(), now)
+    }
+
+    /// The enter of the sandcastle move at the default walking speed: what a stored build must have run past to have
+    /// left a castle.
+    pub(crate) fn castle_enter_ms(&self) -> i64 {
+        self.scaled(crate::plaj::enter_ms(crate::plaj::SANDCASTLE, self.rules.walk_speed_mms))
+    }
+
+    /// A sandcastle build that ended (done or cut) leaves its castle on the sand, replacing the last one.
+    fn castle_done(&mut self, act: &Act, end: i64, out: &mut Out) {
+        let Phase::Running { start, .. } = act.phase else { return };
+        if act.kind.name != crate::plaj::SANDCASTLE {
+            return;
+        }
+        let enter = self.scaled(crate::plaj::enter_ms(crate::plaj::SANDCASTLE, self.walk_of(act)));
+        if let Some(c) = crate::plaj::castle_of(act.copy, start, end, enter) {
+            self.life.castle = Some(c);
+            out.events.push(ServerEvent::Plaj(self.plaj_view(end)));
+        }
     }
 
     pub(crate) fn life_screenings(&mut self, watched: Vec<crate::cinema::Watched>) {
@@ -1114,7 +1143,9 @@ impl Stage {
             Some(m) => crate::cooking::exit_ms(m, self.walk_of(act)),
             None => {
                 let anim = life::act_anim(act.kind.name, act.variant, act.copy);
-                match anims::paced(&anim, self.walk_of(act)).filter(|_| crate::rules::spa::is_kind(act.kind.name) || crate::park::paced_move(&anim)) {
+                match anims::paced(&anim, self.walk_of(act))
+                    .filter(|_| crate::rules::spa::is_kind(act.kind.name) || crate::park::paced_move(&anim) || crate::plaj::paced_move(&anim))
+                {
                     Some(p) => p.exit_ms,
                     None => anims::timing(&anim).exit_ms,
                 }
@@ -1351,6 +1382,18 @@ impl Stage {
             };
             return self.scaled(crate::park::enter_ms(&park, speed_mms)) - self.scaled(at_home);
         }
+        if let Some(plaj) = crate::plaj::move_of(kind, variant, Some(copy)) {
+            // The beach buffet's order: the walk to the counter, the robot's making of it, the walk to the lounger and
+            // settling down with it, in place of the house's synthesizer and table.
+            let at_home = if crate::cooking::is_meal(kind) {
+                crate::cooking::eat_enter_ms(self.rules.walk_speed_mms)
+            } else {
+                anims::get(&life::anim_of(kind, variant))
+                    .and_then(|a| a.enter)
+                    .map_or(0, |e| (e * 1000.0).round() as i64)
+            };
+            return self.scaled(crate::plaj::enter_ms(&plaj, speed_mms)) - self.scaled(at_home);
+        }
         if let Some(kafe) = crate::kafe::move_of(kind, variant, Some(copy)) {
             let enter = |id: &str| anims::get(id).and_then(|a| a.enter).map_or(0, |e| (e * 1000.0).round() as i64);
             let at_home = if crate::cooking::is_meal(kind) {
@@ -1416,7 +1459,11 @@ impl Stage {
         let copies = if act.copy.is_some() {
             life::spots_of(act.kind.name, act.variant)
         } else {
-            crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), here), here)
+            crate::plaj::local_spots(
+                act.kind.name,
+                crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), here), here),
+                here,
+            )
         };
         // One of the engram's drawings is looked at only where one hangs; with none hung there is nothing to look at.
         let copies: Vec<&'static Item> = copies.into_iter().filter(|c| self.life.hung.shows(c)).collect();
@@ -1466,6 +1513,15 @@ impl Stage {
         if crate::park::at_park(copy) && life::spots_of(act.kind.name, act.variant).iter().all(|c| c.id != copy.id) {
             act.variant = self.park_variant(act.kind, copy, now).or(act.variant);
         }
+        // A beach lounger asked for by name for an order: one the buffet serves.
+        if crate::plaj::at_plaj(copy)
+            && copy.item == crate::plaj::LOUNGER
+            && crate::plaj::serves(act.kind.name)
+            && !crate::plaj::serves_order(act.kind.name, act.variant)
+        {
+            let offered: Vec<(&'static str, u64)> = crate::plaj::offered(act.kind.name).into_iter().map(|v| (v, 1)).collect();
+            act.variant = self.life.rng.weighted(&offered);
+        }
         if act.kind.name == life::NAP {
             act.variant = life::item_of(life::NAP, Some(copy.item.as_str()));
         }
@@ -1480,11 +1536,13 @@ impl Stage {
             _ => {}
         }
         act.stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
-        let paced_park = crate::park::paced_move(&life::act_anim(act.kind.name, act.variant, Some(copy)));
-        if paced_park && !crate::park::served(act.kind.name, act.variant, Some(copy)) {
-            // A park pastime with walking legs (to the shelf or the rack and back): timed at the act's walking speed.
+        let anim = life::act_anim(act.kind.name, act.variant, Some(copy));
+        let served = crate::park::served(act.kind.name, act.variant, Some(copy)) || crate::plaj::served(act.kind.name, act.variant, Some(copy));
+        if (crate::park::paced_move(&anim) || crate::plaj::paced_move(&anim)) && !served {
+            // A park or beach pastime with walking legs (to the shelf or the rack and back, the lane's steps): timed at
+            // the act's walking speed.
             act.walk_mms = Some(self.speed_of(AGENT, now));
-        } else if crate::cooking::is_meal(act.kind.name) || crate::kafe::table_copy(Some(copy)) || crate::park::served(act.kind.name, act.variant, Some(copy)) {
+        } else if crate::cooking::is_meal(act.kind.name) || crate::kafe::table_copy(Some(copy)) || served {
             let speed = self.speed_of(AGENT, now);
             act.walk_mms = Some(speed);
             act.planned_ms += self.meal_enter_delta(act.kind.name, act.variant, copy, speed);
@@ -1694,6 +1752,7 @@ impl Stage {
             }
         }
         self.garden_done(&mut act, end, out);
+        self.castle_done(&act, end, out);
         self.opponent_home(end, out);
         self.listeners_home(end, false, out);
         if let Some(id) = act.variant.filter(|_| act.kind.name == KARAOKE) {
@@ -1842,6 +1901,7 @@ impl Stage {
         match act.phase {
             Phase::Running { start, .. } => {
                 self.drank(&act, now, out);
+                self.castle_done(&act, now, out);
                 if act.made.is_some() {
                     out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
                 }
@@ -1852,8 +1912,9 @@ impl Stage {
                     Class::Leisure | Class::Chore => None,
                 };
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
-                // A cut move that walks out with stops (the park's trips to the shelf, the rack or the buffet) plays
-                // its whole exit back to its last stop, where the screen's body ends: the server puts it there too.
+                // A cut move that walks out with stops (the park's and the beach's trips to the shelf, the rack or the
+                // buffet) plays its whole exit back to its last stop, where the screen's body ends: the server puts it
+                // there too.
                 let walked_back =
                     (act.stops.len() > 1 && anims::walks_out(&life::act_anim(act.kind.name, act.variant, act.copy))).then(|| act.stops[act.stops.len() - 1]);
                 let at = walked_back.or_else(|| self.cook_stop(&act, now)).unwrap_or_else(|| Self::stop_at(&act, now));
@@ -2029,7 +2090,9 @@ impl Stage {
             None => act.engine = true,
         }
         let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
-        choose_place(&mut act, Some(spa::CABIN), here);
+        // Only a change into swimwear is made where the water is; a change back is made where the engram stands.
+        let into = like.filter(|_| crate::swimwear::wearing(to));
+        choose_place(&mut act, Some(spa::CABIN), self.cabin_from(into, here));
         act.copy?;
         self.choose_look(&mut act, Some(&crate::wardrobe::dressing(from, to)));
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
@@ -2037,15 +2100,39 @@ impl Stage {
         Some(act)
     }
 
+    /// Where the cabin for a change of clothes ahead of `like` is looked for: a change into swimwear for a spa pastime
+    /// is made at the spa and one for the lane swim at the beach, wherever the engram stands when it is planned; any
+    /// other change (back into dry clothes) in the cabin nearest to where it stands.
+    fn cabin_from(&self, like: Option<&Act>, here: Point) -> Point {
+        let into = |room: &str| {
+            life::copies(spa::CABIN)
+                .into_iter()
+                .filter(|c| c.room == room)
+                .min_by(|a, b| distance(here, point(a.stand)).total_cmp(&distance(here, point(b.stand))))
+                .map(|c| point(c.stand))
+        };
+        match like {
+            Some(a) if crate::plaj::in_water(a.kind.name, a.variant) && !crate::plaj::here(here) => into(crate::plaj::ROOM).unwrap_or(here),
+            Some(a) if spa::in_water(a.kind.name) && crate::here::region(here) != spa::ROOM => into(spa::ROOM).unwrap_or(here),
+            _ => here,
+        }
+    }
+
     fn spa_change(&mut self, act: &Act, now: i64, out: &mut Out) -> Option<Act> {
         let look = self.life.look.clone()?;
         let wet = crate::swimwear::wearing(&look);
-        if spa::in_water(act.kind.name) && !wet {
+        let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
+        let at_beach = crate::plaj::here(here);
+        let beach = crate::plaj::keeps_swimwear(act.kind.name, act.variant, act.copy, here);
+        if (spa::in_water(act.kind.name) || crate::plaj::in_water(act.kind.name, act.variant)) && !wet {
             let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
             let next = crate::swimwear::into_swimwear(&look, &mut |n| rng.below(n))?;
             return self.change_act(&look, &next, Some(act), now, out);
         }
-        if wet && act.kind.name != life::WARDROBE && !spa::is_kind(act.kind.name) {
+        // In swimwear the engram stays in it for the spa's pastimes in the spa and the beach's at the beach; before
+        // anything else, and before it leaves either for the other, it changes back where it is.
+        let stays = if at_beach { beach } else { spa::is_kind(act.kind.name) && !beach };
+        if wet && act.kind.name != life::WARDROBE && !stays {
             let back = crate::swimwear::dry_or_default(self.life.dry.as_ref(), &look);
             return self.change_act(&look, &back, Some(act), now, out);
         }
@@ -2068,6 +2155,10 @@ impl Stage {
     fn dry_off(&mut self, now: i64, out: &mut Out) -> Option<Act> {
         let look = self.life.look.clone()?;
         if !crate::swimwear::wearing(&look) || self.life.running.is_some() || !self.life.queue.is_empty() {
+            return None;
+        }
+        // At the beach the swimwear stays on between the beach's pastimes; the next activity elsewhere changes back.
+        if self.actors.get(AGENT).is_some_and(|a| crate::plaj::here(a.position(now))) {
             return None;
         }
         let back = crate::swimwear::dry_or_default(self.life.dry.as_ref(), &look);
@@ -2329,6 +2420,19 @@ impl Stage {
                 offered.retain(|(v, _)| life::default_spots(kind.name, Some(v)).iter().any(|c| !crate::park::at_park(c)));
             }
         }
+        if kind.name == life::EXERCISE || crate::plaj::serves(kind.name) {
+            // The same at the beach: its lanes and the buffet's cold meals, drinks and snacks; anywhere else, never
+            // what only the beach has.
+            let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
+            if crate::plaj::here(here) {
+                let mine = self.plaj_offered(kind, now);
+                if !mine.is_empty() {
+                    offered = mine;
+                }
+            } else {
+                offered.retain(|(v, _)| life::default_spots(kind.name, Some(v)).iter().any(|c| !crate::plaj::at_plaj(c)));
+            }
+        }
         self.life.rng.weighted(&offered)
     }
 
@@ -2358,9 +2462,25 @@ impl Stage {
                 }
             }
         }
+        // Asked at the beach: the beach's own offer too, its lane swim and the buffet's cold menu, out of hours as well.
+        let beach = place == crate::plaj::ROOM || life::copies(place).iter().any(|c| crate::plaj::at_plaj(c));
+        if beach && (kind.name == life::EXERCISE || crate::plaj::serves(kind.name)) {
+            for v in self.plaj_offered(kind, now) {
+                if !offered.iter().any(|(o, _)| *o == v.0) {
+                    offered.push(v);
+                }
+            }
+        }
+        // A variant fits when it is had at the place, at one of the kind's own spots there when the kind has any: a snack
+        // asked at the salon comes from its fridge, not from a pantry that only shares the room. A kind whose spots are
+        // its variants' (an exercise) fits wherever its variant is had.
+        let spots: Vec<&str> = life::at_place(kind.name, None, place).iter().map(|c| c.id.as_str()).collect();
         let fits: Vec<(&'static str, u64)> = offered
             .into_iter()
-            .filter(|(v, _)| !life::at_place(kind.name, Some(v), place).is_empty())
+            .filter(|(v, _)| {
+                let here = life::at_place(kind.name, Some(v), place);
+                !here.is_empty() && (spots.is_empty() || here.iter().any(|c| spots.contains(&c.id.as_str())))
+            })
             .collect();
         if fits.is_empty() {
             return self.random_variant(kind, now);
@@ -2376,6 +2496,27 @@ impl Stage {
             .filter(|(v, _)| life::spots_of(kind.name, Some(v)).iter().any(|c| c.id == copy.id))
             .collect();
         self.life.rng.weighted(&fits)
+    }
+
+    /// What the beach offers for a kind: its lane swim, the buffet's meals, drinks and snacks.
+    fn plaj_offered(&self, kind: Kind, now: i64) -> Vec<(&'static str, u64)> {
+        if crate::plaj::serves(kind.name) {
+            let now_fits: Vec<(&'static str, u64)> = self
+                .offered(kind, now)
+                .into_iter()
+                .filter(|(v, _)| crate::plaj::serves_variant(kind.name, v))
+                .collect();
+            // Out of its hours the buffet still has its cold menu: what it serves, when nothing of it suits the hour.
+            return if now_fits.is_empty() {
+                crate::plaj::offered(kind.name).into_iter().map(|v| (v, 1)).collect()
+            } else {
+                now_fits
+            };
+        }
+        self.offered(kind, now)
+            .into_iter()
+            .filter(|(v, _)| life::default_spots(kind.name, Some(v)).iter().any(|c| crate::plaj::at_plaj(c)))
+            .collect()
     }
 
     fn garden_done(&mut self, act: &mut Act, end: i64, out: &mut Out) {
@@ -2762,9 +2903,13 @@ impl Stage {
                 continue;
             }
             let Some(copy) = act.copy.or_else(|| {
-                crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), pos), pos)
-                    .into_iter()
-                    .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
+                crate::plaj::local_spots(
+                    act.kind.name,
+                    crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), pos), pos),
+                    pos,
+                )
+                .into_iter()
+                .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
             }) else {
                 found.push((act.id, None));
                 continue;
@@ -3013,6 +3158,10 @@ mod facts_follow_body;
 #[cfg(test)]
 #[path = "life_spa.rs"]
 mod spa_center;
+
+#[cfg(test)]
+#[path = "life_plaj.rs"]
+mod beach;
 
 #[cfg(test)]
 #[path = "life_pace.rs"]
@@ -4211,6 +4360,11 @@ mod tests {
                 ServerEvent::ActivityState(a) if a.status == LifeStatus::Running => {
                     marks.push((a.started_at.unwrap_or(0), a.ends_at.unwrap_or(0)));
                 }
+                // A move that walks out plays its whole exit after the act ends (the walk back from the towel to the
+                // towel shelf, say), and the body is busy for all of it.
+                ServerEvent::ActivityState(a) if matches!(a.status, LifeStatus::Done | LifeStatus::Cut) && anims::walks_out(&a.animation) => {
+                    marks.push((a.at, a.at + anims::timing(&a.animation).exit_ms));
+                }
                 _ => {}
             }
         }
@@ -4504,7 +4658,8 @@ mod tests {
                     }
                 }
             }
-            let idle = st.life.running.is_none();
+            // A move that walks out keeps the body busy until its exit ends (free_at), back to its last stop.
+            let idle = st.life.running.is_none() && t >= st.life.free_at;
             still = if idle && last.is_some_and(|p| distance(p, here) < 1e-6) {
                 still + 1_000
             } else {
@@ -4523,8 +4678,9 @@ mod tests {
     // station around the house: the corridor's airlock door, the outdoor grid and items) and bench_7 on the corridor's
     // north wall facing the camera (#592), then the two fig pots and the flower pot by the corridor sculpture, moved off
     // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the park's pastimes (#613) and the gallery's five pastimes
-    // in the station, with its hall's one entrance (#614).
-    const SEEDED_DAY: u64 = 0x5733_d8bf_f932_88e1;
+    // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
+    // changing cabins).
+    const SEEDED_DAY: u64 = 0x04f7_4022_958a_6de1;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -5047,11 +5203,14 @@ mod tests {
                     let here = a.position(t);
                     let walking = a.walk.as_ref().is_some_and(|w| t < w.start + w.duration);
                     let idle = a.playing.as_ref().is_none_or(|p| p.id == IDLE);
-                    let stands = !walking && idle && st.life.settle_at.is_none() && t >= st.life.free_at && t >= a.stopped_until;
+                    // A walk-out move's exit (until free_at and stopped_until) plays its own walk on the screen, so the
+                    // body is busy there, not holding a spot, as `stands` already counts it.
+                    let past = t >= st.life.free_at && t >= a.stopped_until;
+                    let stands = !walking && idle && st.life.settle_at.is_none() && past;
                     let room = a.facing.is_some_and(|f| faces_room(here, f, &st.rules));
                     for (span, on) in [
                         (&mut stood, stands),
-                        (&mut root, idle && distance(here, last) < 1e-6),
+                        (&mut root, idle && past && distance(here, last) < 1e-6),
                         (&mut wrong, stands && !room),
                     ] {
                         span.0 = if on { span.0 + 500 } else { 0 };

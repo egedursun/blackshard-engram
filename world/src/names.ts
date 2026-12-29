@@ -3,6 +3,7 @@ import { drink as barDrink } from "./items/drinks";
 import { SERVED } from "./items/meals";
 import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
+import { BEACH_MEAL_IDS, BEACH_SNACKS } from "./items/plaj-menu";
 import { THERMOS_DRINKS } from "./items/park-menu";
 import places from "./protocol/places.json";
 
@@ -101,6 +102,7 @@ export const ACTIVITIES: Record<string, Name> = {
   "exercise.park_pull_up": { tr: "Spor · Parkta barfiks", en: "Exercise · Pull-ups in the park" },
   "exercise.park_dips": { tr: "Spor · Paralel bar", en: "Exercise · Parallel bars" },
   "exercise.park_stretch": { tr: "Spor · Parkta esneme", en: "Exercise · Stretching in the park" },
+  "exercise.plaj_swim": { tr: "Spor · Plajda kulvarda yüzme", en: "Exercise · Lane swimming at the beach" },
   cryo_in: { tr: "Kriyo kapsülüne giriş", en: "Into the cryo pod" },
   cryo_out: { tr: "Kriyo kapsülünden çıkış", en: "Out of the cryo pod" },
   coffee: { tr: "Kahve", en: "Coffee" },
@@ -175,6 +177,12 @@ export const ACTIVITIES: Record<string, Name> = {
   "park_listen_music.park_bench": { tr: "Kulaklıkla müzik · Park bankı", en: "Music on headphones · Park bench" },
   "park_listen_music.park_lawn": { tr: "Kulaklıkla müzik · Ağaç altında çimen", en: "Music on headphones · Lawn under a tree" },
   park_pond: { tr: "Gölet iskelesi", en: "Pond jetty" },
+  "read.plaj_lounger": { tr: "Kitap okuma · Şezlong", en: "Reading · Sun lounger" },
+  plaj_sunbathe: { tr: "Şezlongda güneşlenme", en: "Sunbathing on a lounger" },
+  plaj_towel: { tr: "Havluda uzanma", en: "Lying on a towel" },
+  plaj_sandcastle: { tr: "Kumdan kale", en: "Sandcastle" },
+  plaj_sunset: { tr: "Gün batımını izleme", en: "Watching the sunset" },
+  plaj_skip: { tr: "Taş sektirme", en: "Skipping stones" },
   "music.record_shelf": { tr: "Müzik · Plak rafı", en: "Music · Record shelf" },
   "music.jukebox": { tr: "Müzik · Müzik kutusu", en: "Music · Jukebox" },
   "cook.pan": { tr: "Yemek · Tavada pişirme", en: "Meal · Cooking in the pan" },
@@ -294,6 +302,10 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("restoran_drink", { tr: "Restoranda içecek", en: "Drink at the restaurant" }, [...COLD, ...HOT]),
   ...variantNames("barsokak_drink", { tr: "Barda, tezgâhta", en: "At the bar counter" }, DRINKS),
   ...variantNames("barsokak_table", { tr: "Barda, yüksek masada", en: "At a high bar table" }, DRINKS),
+  ...variantNames("plaj_eat", { tr: "Plajda yemek", en: "Meal at the beach" }, SERVED.filter((m) => BEACH_MEAL_IDS.includes(m.id))),
+  ...variantNames("plaj_drink", { tr: "Plajda içecek", en: "Drink at the beach" }, COLD),
+  ...variantNames("plaj_snack", { tr: "Plajda atıştırma", en: "Snack at the beach" }, BEACH_SNACKS),
+  plaj_ice_cream: { tr: "Plajda dondurma", en: "Ice cream at the beach" },
 };
 
 export const TOOLS: Record<string, Name> = {

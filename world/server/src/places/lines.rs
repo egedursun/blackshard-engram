@@ -2,7 +2,7 @@
 //! text lists every kind under each place it happens at with this line, so the line says what the body does there
 //! (looks at, sits on, plays, makes) and never where: the place it stands under says that.
 
-pub const KIND_LINES: [(&str, &str, &str); 131] = [
+pub const KIND_LINES: [(&str, &str, &str); 136] = [
     // The needs.
     ("eat", "bir yemek yersin; açlığı giderir", "you eat a meal; it ends hunger"),
     ("drink", "su içersin; susuzluğu giderir", "you drink water; it ends thirst"),
@@ -123,6 +123,12 @@ pub const KIND_LINES: [(&str, &str, &str); 131] = [
     ("galeri_view_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıp ona bakarsın; heykel yapmazsın", "you walk slowly round a sculpture in the sculpture garden, looking at it; you make no sculpture"),
     ("galeri_sit_bench", "galeri salonunda bir bankta oturup duvarlardaki eserlere bakarsın", "you sit on a bench in the gallery hall and look at the works on the walls"),
     ("galeri_sit_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izlersin", "you sit at the edge of the reflection pool and watch the sculpture garden"),
+    // Pastimes on the station's artificial beach.
+    ("plaj_sunbathe", "plajda bir şezlongda güneşlenirsin", "you sunbathe on a lounger at the beach"),
+    ("plaj_towel", "raftan bir havlu alıp kuma serer, üstünde uzanırsın", "you take a towel from the shelf, spread it on the sand and lie on it"),
+    ("plaj_sandcastle", "kova ve kürekle kumdan bir kale yaparsın", "you build a sandcastle with a bucket and spade"),
+    ("plaj_sunset", "bir bankta oturup yapay ufukta gün batımını izlersin", "you sit on a bench and watch the sunset on the artificial horizon"),
+    ("plaj_skip", "iskeleden lagüne taş sektirirsin", "you skip stones on the lagoon from the jetty"),
     // The house's chores and the life support checks.
     ("dishes", "lavaboda bulaşıkları yıkarsın", "you wash the dishes at the sink"),
     ("wipe_table", "yemek masasını silersin", "you wipe the dining table"),

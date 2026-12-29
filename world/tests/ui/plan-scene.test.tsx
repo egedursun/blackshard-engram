@@ -20,6 +20,9 @@ import { stationPlan } from "../../src/station/plan";
 // venue, section, station hull). A new source of things in the world that the plan does not draw fails here.
 const LOW = 0.6;
 const FLAT = 0.08;
+// A surface whose top is at or under the floor line rises from nothing: the station floor slab's own body where it is cut
+// around the beach's water, or a pool's shell under its water.
+const UNDER = 0.005;
 const NEAR_OUTLINE = 0.5;
 const IN_RECT = 0.06;
 
@@ -31,8 +34,9 @@ export const NOT_ON_PLAN: { kind: string; reason: string; match: (chain: string)
   { kind: "the sky around the house", reason: "a backdrop beyond the hull, not on any floor", match: (c) => /(^| > )space( > |$)/.test(c) },
   { kind: "the house's outer deck and its equipment", reason: "outside every room; the plan draws the deck's edge around the house", match: (c) => /(^| > )exterior( > |$|\.)/.test(c) },
 ];
-// Geometric exclusions (not object kinds): a surface no taller than FLAT is a floor finish (paving, rugs, turf runners), and one starting above LOW
-// hangs overhead (canopies, awnings, tree crowns, pergola roofs, lamp heads, shelves' contents high up).
+// Geometric exclusions (not object kinds): a surface no taller than FLAT is a floor finish (paving, rugs, turf runners), one starting above LOW
+// hangs overhead (canopies, awnings, tree crowns, pergola roofs, lamp heads, shelves' contents high up), and one whose top is under UNDER lies
+// below the floor.
 
 type Rect = [number, number, number, number];
 type Seg = [number, number, number, number];
@@ -128,7 +132,7 @@ function standing(roots: THREE.Object3D[]): Map<string, { x: number; y: number }
           at(2, c);
           const lo = Math.min(a.y, b.y, c.y);
           const hi = Math.max(a.y, b.y, c.y);
-          if (lo > LOW || hi - lo <= FLAT) continue;
+          if (lo > LOW || hi - lo <= FLAT || hi <= UNDER) continue;
           const x = (a.x + b.x + c.x) / 3;
           const y = (a.z + b.z + c.z) / 3;
           const k = `${Math.round(x * 4)}:${Math.round(y * 4)}`;

@@ -187,6 +187,7 @@ pub type LifeView = (
     Option<crate::protocol::GreenhouseView>,
     Option<crate::protocol::MopsView>,
     Option<crate::protocol::DronesView>,
+    Option<crate::protocol::PlajView>,
 );
 
 pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
@@ -200,9 +201,10 @@ pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
                 st.life.loaded.then(|| st.garden_view()),
                 st.mops.started.then(|| st.mops_view()),
                 st.life.loaded.then(|| st.drones_view()),
+                st.life.loaded.then(|| st.plaj_view(now_ms())),
             )
         }
-        None => (None, None, None, None, None, None),
+        None => (None, None, None, None, None, None, None),
     }
 }
 

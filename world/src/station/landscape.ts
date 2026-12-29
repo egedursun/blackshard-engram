@@ -10,23 +10,23 @@ import { STATION_TONES as T } from "./theme";
 // rills and pergola seats set into them. Every piece is built from boxes, fills its footprint and faces the road with +z.
 // Two surfaces only, matte and lit, both ones the house already draws: the variety adds no draw call.
 const P = T.plants;
-const TOP = BED.base + BED.turf;
+export const TOP = BED.base + BED.turf;
 const L = STATION.landscape;
 
 function mat(color: string, glow = false): THREE.MeshStandardMaterial {
   return glow ? kitMat(color, { rough: 0.4, glow: 1.0 }) : kitMat(color, { rough: 0.6 });
 }
 
-const rnd = (seed: number, k: number) => hash(seed * 7.13 + k * 3.71 + 0.5);
+export const rnd = (seed: number, k: number) => hash(seed * 7.13 + k * 3.71 + 0.5);
 const leaf = (m: THREE.Mesh) => ((m.userData.season = "leaf"), m);
 const bloom = (m: THREE.Mesh) => ((m.userData.season = "bloom"), m);
 
-type Area = { x0: number; x1: number; z0: number; z1: number };
+export type Area = { x0: number; x1: number; z0: number; z1: number };
 
 // The bed: soil and a mulch top just under a stone curb along the road and along the back. Beds have no end curbs, so
 // neighbouring beds read as one continuous planted verge; the verge's ends are curbed by the station (walls of kind
 // "verge"). The curb is the bed's rim and the mulch its soil, so the station's planter gate checks every bed.
-function bed(g: THREE.Group, s: Size, top: string = T.mulch): Area {
+export function bed(g: THREE.Group, s: Size, top: string = T.mulch): Area {
   put(g, G.box(s.w - 0.004, BED.base, s.d - 0.04), mat(T.soil), [0, BED.base / 2, 0], { name: "bed.soil" });
   put(g, G.box(s.w, BED.turf, s.d - BED.curb * 2), mat(top), [0, BED.base + BED.turf / 2, 0], { name: "bed.planter.soil" }).userData.season = "ground";
   for (const z of [-1, 1]) put(g, G.box(s.w, BED.rim, BED.curb), mat(T.curb), [0, BED.rim / 2, z * (s.d / 2 - BED.curb / 2)], { name: "bed.planter.rim" });
@@ -51,7 +51,7 @@ function grid(a: Area, step: number, seed: number, jitter = 0.25): [number, numb
 }
 
 // Ground cover: low leafy cushions in two tones.
-function cover(g: THREE.Group, a: Area, tones: string[], seed: number): void {
+export function cover(g: THREE.Group, a: Area, tones: string[], seed: number): void {
   const n = Math.max(1, Math.round((a.x1 - a.x0) / 0.26));
   const m = Math.max(1, Math.round((a.z1 - a.z0) / 0.26));
   const sx = (a.x1 - a.x0) / n;
@@ -76,12 +76,12 @@ function clump(g: THREE.Group, x: number, z: number, h: number, tones: string[],
   }
 }
 
-function grasses(g: THREE.Group, a: Area, h: number, tones: string[], seed: number, step = 0.28): void {
+export function grasses(g: THREE.Group, a: Area, h: number, tones: string[], seed: number, step = 0.28): void {
   for (const [x, z, k] of grid(a, step, seed)) clump(g, x, z, h * (0.85 + 0.3 * rnd(seed, k + 3)), tones, seed + k, h > 0.5 ? 5 : 4);
 }
 
 // Flowering perennials: a leafy mound with flower heads held above it on short stems, one colour per drift.
-function perennials(g: THREE.Group, a: Area, h: number, color: string, seed: number, step = 0.26): void {
+export function perennials(g: THREE.Group, a: Area, h: number, color: string, seed: number, step = 0.26): void {
   const leafM = mat(P.stem);
   const head = mat(color);
   for (const [x, z, k] of grid(a, step, seed)) {
@@ -115,7 +115,7 @@ function perennials(g: THREE.Group, a: Area, h: number, color: string, seed: num
 }
 
 // Flower spikes (salvia, lavender, iris): slim stems topped by a long block of colour.
-function spikes(g: THREE.Group, a: Area, h: number, color: string, seed: number, step = 0.2): void {
+export function spikes(g: THREE.Group, a: Area, h: number, color: string, seed: number, step = 0.2): void {
   const stem = mat(P.stem);
   const head = mat(color);
   for (const [x, z, k] of grid(a, step, seed)) {
@@ -136,7 +136,7 @@ function spikes(g: THREE.Group, a: Area, h: number, color: string, seed: number,
 }
 
 // Clipped shrubs: chamfered blocks of a few sizes.
-function shrubs(g: THREE.Group, a: Area, size: number, tones: string[], seed: number): void {
+export function shrubs(g: THREE.Group, a: Area, size: number, tones: string[], seed: number): void {
   const n = Math.max(1, Math.round((a.x1 - a.x0) / (size * 1.1)));
   const sx = (a.x1 - a.x0) / n;
   for (let i = 0; i < n; i++) {
@@ -148,7 +148,7 @@ function shrubs(g: THREE.Group, a: Area, size: number, tones: string[], seed: nu
 }
 
 // Splits [x0, x1] into drifts of uneven widths between min and max.
-function drifts(x0: number, x1: number, seed: number, min: number, max: number): [number, number][] {
+export function drifts(x0: number, x1: number, seed: number, min: number, max: number): [number, number][] {
   const out: [number, number][] = [];
   let at = x0;
   let k = 0;
@@ -681,7 +681,7 @@ function lamp(s: Size): THREE.Group {
 }
 
 // Station planting shifts only slightly with the season.
-function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
+export function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
   return (s) => {
     const g = build(s);
     g.traverse((o) => {

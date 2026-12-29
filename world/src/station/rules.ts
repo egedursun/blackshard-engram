@@ -12,7 +12,9 @@ export const STATION = {
   kerb: { height: 0.16, hedge: 0.52, lobe: 1.2, pier: { height: 1.0, len: 0.7, step: 7.2, clear: 0.6 } },
   gate: { post: 0.28, height: 3.0, beam: 0.18, lap: 0.04 },
   pavilion: { inset: 0.35, height: 6.2, rise: 1.4, step: 0.24, bay: 3.2, post: 0.16, beam: 0.2, mullion: 0.06, sill: 0.62, transom: 2.7, rail: 1.05 },
-  pool: { size: 4.6, lift: 0.03, opacity: 0.62 },
+  // lift: the light pools lie 26 mm up, a height no floor, plate or base uses (the scene's z-fighting gate checks it at
+  // night): at 30 mm they met every stool and planter base and flickered on them.
+  pool: { size: 4.6, lift: 0.026, opacity: 0.62 },
   view: { venueTop: 4.0, mapTop: 7.2 },
   season: 0.35,
   // Streetscape fixtures set into the verges: the pergola over a seat, the water rill and the low seat wall.

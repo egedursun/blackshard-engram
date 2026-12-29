@@ -944,6 +944,46 @@
       "tr": "masa tenisi",
       "en": "table tennis table"
     },
+    "plaj_book_shelf": {
+      "tr": "plaj kitap rafı",
+      "en": "beach book shelf"
+    },
+    "plaj_buffet": {
+      "tr": "plaj büfesi",
+      "en": "beach buffet"
+    },
+    "plaj_lane": {
+      "tr": "yüzme kulvarı",
+      "en": "swimming lane"
+    },
+    "plaj_lounger": {
+      "tr": "şezlong",
+      "en": "sun lounger"
+    },
+    "plaj_sandcastle": {
+      "tr": "kumdan kale yeri",
+      "en": "sandcastle place"
+    },
+    "plaj_skip": {
+      "tr": "taş sektirme yeri",
+      "en": "stone-skipping spot"
+    },
+    "plaj_sunset_bench": {
+      "tr": "gün batımı bankı",
+      "en": "sunset bench"
+    },
+    "plaj_towel": {
+      "tr": "havlu yeri",
+      "en": "towel place"
+    },
+    "plaj_towel_shelf": {
+      "tr": "havlu rafı",
+      "en": "towel shelf"
+    },
+    "plaj_toy_rack": {
+      "tr": "kova ve kürek rafı",
+      "en": "bucket-and-spade rack"
+    },
     "planet_model": {
       "tr": "gezegen maketi",
       "en": "planet model"

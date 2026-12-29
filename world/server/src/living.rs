@@ -739,6 +739,7 @@ impl App {
         let ids = Arc::clone(&self.life_ids);
         let look = self.look_of(world);
         let dry = crate::swimwear::dry_of(&self.db(), world).ok().flatten();
+        let castle = crate::plaj::stored_castle(&self.db(), world).ok().flatten();
         let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
@@ -758,6 +759,8 @@ impl App {
                 st.life_screenings(watched);
                 st.life_chores(worked);
                 st.life_go_level(go_level);
+                let built = crate::plaj::castle_from(castle.as_ref(), st.castle_enter_ms());
+                st.life_castle(built);
             }
         });
     }

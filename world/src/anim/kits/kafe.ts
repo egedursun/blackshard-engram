@@ -11,9 +11,11 @@ function tableFx(live: Live) {
   const s = spot(live.id);
   const plan = kafePlan(s);
   return (st: FxState) => {
-    TABLE_STATES.set(live.id, st);
-    TABLE_CLOCK.time = st.time;
-    TABLE_CLOCK.frame = TABLE_CLOCK.now;
+    if (!live.detached) {
+      TABLE_STATES.set(live.id, st);
+      TABLE_CLOCK.time = st.time;
+      TABLE_CLOCK.frame = TABLE_CLOCK.now;
+    }
     const used = servedMove(st.move) && st.phase !== "idle";
     const at = !used
       ? plan.tucked
