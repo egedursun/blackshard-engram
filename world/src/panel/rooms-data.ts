@@ -1,6 +1,7 @@
 import { EK_B, IN_PLACE } from "../anim/ekb";
 import { DOOR_SIDE, house, type Box, type HouseRoom, type HouseSpace, type Side } from "../house";
 import { baseId } from "../names";
+import type { PlaceKinds, StationPlan } from "../station/plan";
 
 export const LIFE_RULES: readonly (readonly [activity: string, need: string, item: string])[] = [
   ["eat", "hunger", "synthesizer_food"],
@@ -163,9 +164,14 @@ export const PURPOSES: Purpose[] = ["life", "work", "leisure", "soon"];
 
 export type RoomItem = { kind: string; count: number };
 
+// A station venue or section on the plan: the venue's id, the section's (if any), whether it is open yet, and what it
+// draws (its outline, furniture silhouettes and its walls inside it).
+export type PlaceFacts = { venue: string; section: string | null; pending: boolean; box: Box; silhouettes: Box[]; walls: Box[] };
+
 export type RoomFacts = {
   key: string;
   rect: HouseRoom | null;
+  place?: PlaceFacts;
   items: RoomItem[];
   placed: number;
   needs: string[];
@@ -231,6 +237,26 @@ export function roomFacts(h: HouseData = house): RoomFacts[] {
 }
 
 export const ROOM_FACTS = roomFacts();
+
+// The station's venues and sections as places on the plan, in the same shape as the house's rooms, so the plan, the
+// side panel, the cards, the legend and the stats treat them the same way. A venue split into sections shows its
+// sections; one that is not shows itself. Keys are "venue" or "venue/section", which no house room uses.
+export function stationFacts(plan: StationPlan | null): RoomFacts[] {
+  if (!plan) return [];
+  const out: RoomFacts[] = [];
+  const add = (key: string, venue: string, section: string | null, pending: boolean, box: Box, silhouettes: Box[], k: PlaceKinds) => {
+    const items = pending ? [] : k.kinds;
+    const needs = pending ? [] : k.needs;
+    const pastimes = pending ? [] : k.pastimes;
+    const walls = plan.venues.find((v) => v.id === venue)!.walls.filter((w) => (w[0] + w[2]) / 2 >= box[0] && (w[0] + w[2]) / 2 <= box[2] && (w[1] + w[3]) / 2 >= box[1] && (w[1] + w[3]) / 2 <= box[3]);
+    out.push({ key, rect: { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] } as HouseRoom, place: { venue, section, pending, box, silhouettes, walls }, items, placed: items.reduce((a, i) => a + i.count, 0), needs, pastimes, tools: [], purpose: pending ? "soon" : "leisure" });
+  };
+  for (const v of plan.venues) {
+    if (!v.sections.length) add(v.id, v.id, null, v.pending, v.box, v.items, v);
+    for (const s of v.sections) add(`${v.id}/${s.id}`, v.id, s.id, v.pending || s.pending, s.box, s.items, s);
+  }
+  return out;
+}
 
 export function byPurpose(list: RoomFacts[] = ROOM_FACTS): { purpose: Purpose; rooms: RoomFacts[] }[] {
   return PURPOSES.map((purpose) => ({ purpose, rooms: list.filter((r) => r.purpose === purpose) })).filter((g) => g.rooms.length > 0);

@@ -1,5 +1,7 @@
 import type { Box } from "../house";
+import kinds from "../protocol/kinds.json";
 import { station as live, type Station } from "./layout";
+import { VENUE_ITEMS } from "./venue-items";
 
 // What the house map panel draws of the station: outline, roads with their street furniture, venues with their gates,
 // walls and furniture (and the placeholder of what is still to come), and the airlock. Furniture is every item, decor
@@ -14,9 +16,28 @@ export type StationPlan = {
   street: Box[];
   // Marks over the street furniture so the landscape reads on the map: the crown of every specimen tree and every lamp.
   marks: { box: Box; kind: "tree" | "lamp" }[];
-  venues: { id: string; box: Box; gates: Box[]; pending: boolean; items: Box[]; walls: Box[]; sections: { id: string; box: Box; pending: boolean; items: Box[] }[] }[];
+  venues: ({ id: string; box: Box; gates: Box[]; pending: boolean; items: Box[]; walls: Box[]; sections: ({ id: string; box: Box; pending: boolean; items: Box[] } & PlaceKinds)[] } & PlaceKinds)[];
   airlock: Box;
 };
+
+// What a venue or section holds and offers, read from the station data and the server's kinds table: its items by
+// kind, and the needs and pastimes whose moves its items' venue kit plays (a café table's "kafe_" moves, say).
+export type PlaceKinds = { kinds: { kind: string; count: number }[]; needs: string[]; pastimes: string[] };
+
+type Kind = { name: string; table: string; moves: string[] };
+const TABLE = (kinds as { kinds: Kind[] }).kinds;
+
+function placeKinds(items: string[]): PlaceKinds {
+  const out: { kind: string; count: number }[] = [];
+  for (const k of items) {
+    const f = out.find((x) => x.kind === k);
+    if (f) f.count++;
+    else out.push({ kind: k, count: 1 });
+  }
+  const kits = [...new Set(items.map((k) => VENUE_ITEMS[k]).filter(Boolean))];
+  const plays = (k: Kind) => k.moves.some((m) => kits.some((kit) => new RegExp(`(^|\\.)${kit}_`).test(m)));
+  return { kinds: out, needs: TABLE.filter((k) => k.table === "need" && plays(k)).map((k) => k.name), pastimes: TABLE.filter((k) => k.table === "pastime" && plays(k)).map((k) => k.name) };
+}
 
 // Street pieces that get a mark: specimen trees (a crown) and lamps (a dot); sizes in metres.
 const TREE = /^istasyon ornek agaci:/;
@@ -39,9 +60,17 @@ export function stationPlan(station: Station = live): StationPlan {
       taken.add(k);
       return [f];
     });
+  const things = station.items.map((i) => ({ kind: i.item, box: i.box }));
+  const kept = new Set<number>();
+  const claimKinds = (b: Box) =>
+    things.flatMap((t, k) => {
+      if (kept.has(k) || !holds(b, t.box)) return [];
+      kept.add(k);
+      return [t.kind];
+    });
   const venues = station.venues.map((v) => {
-    const sections = v.sections.map((s) => ({ id: s.id, box: s.box, pending: s.pending, items: claim(s.box) }));
-    return { id: v.id, box: v.box, gates: v.gates.map((g) => g.box), pending: v.pending, items: claim(v.box), walls: station.walls.filter((w) => w.kind === "building" && w.venue === v.id).map((w) => w.box), sections };
+    const sections = v.sections.map((s) => ({ id: s.id, box: s.box, pending: s.pending, items: claim(s.box), ...placeKinds(claimKinds(s.box)) }));
+    return { id: v.id, box: v.box, gates: v.gates.map((g) => g.box), pending: v.pending, items: claim(v.box), walls: station.walls.filter((w) => w.kind === "building" && w.venue === v.id).map((w) => w.box), sections, ...placeKinds(claimKinds(v.box)) };
   });
   return {
     hull: station.hull,

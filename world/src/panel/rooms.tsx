@@ -111,7 +111,7 @@ import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
 import type { StationPlan } from "../station/plan";
 import type { Box as Rect, HouseSpace } from "../house";
-import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, innerWalls, outlineOf, spaceRects, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
+import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, innerWalls, outlineOf, spaceRects, stationFacts, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
 
@@ -415,9 +415,34 @@ function interactive(key: string, label: string, { onActive, onOpen }: Pick<Plan
   };
 }
 
+// A place's name and icon: a house room's from the room maps, a station venue's or section's from the station copy and
+// the venue and section icon maps. Everything that names or marks a place on the plan, its card and the side panel
+// goes through these, so a venue is named and marked the way a room is.
+function placeName(r: RoomFacts, lang: Lang, p: PlanCopy): string {
+  const pl = r.place;
+  if (!pl) return name(ROOM_NAMES, r.key, lang);
+  return pl.section ? (p.station.sections[pl.section as keyof PlanCopy["station"]["sections"]] ?? pl.section) : (p.station.venues[pl.venue as keyof PlanCopy["station"]["venues"]] ?? pl.venue);
+}
+
+function placeIcon(r: RoomFacts): LucideIcon {
+  const pl = r.place;
+  if (!pl) return ROOM_ICON[r.key] ?? Layers;
+  return (pl.section ? SECTION_ICON[pl.section] : VENUE_ICON[pl.venue]) ?? Layers;
+}
+
+// A venue's or section's role line, from its data: where it is, whether it is open, and what happens there.
+function placeRole(r: RoomFacts, lang: Lang, p: PlanCopy, roles: Record<string, string>): string {
+  const pl = r.place;
+  if (!pl) return roles[r.key] ?? "";
+  const where = pl.section ? fill(p.station.role.inVenue, { v: p.station.venues[pl.venue as keyof PlanCopy["station"]["venues"]] ?? pl.venue }) : p.station.role.outside;
+  const state = pl.pending ? p.station.soon : p.station.open;
+  const doing = [...r.needs, ...r.pastimes].map((a) => name(ACTIVITIES, a, lang));
+  return [`${where}, ${state}.`, doing.length ? fill(p.station.role.here, { v: doing.join(", ") }) : ""].filter(Boolean).join(" ");
+}
+
 function ariaOf(r: RoomFacts, lang: Lang, p: PlanCopy): string {
   const s = sizeOf(r, lang);
-  return [name(ROOM_NAMES, r.key, lang), s ? fill(p.size, { v: s.dims }) : p.between, p.purposes[r.purpose].title].join(", ");
+  return [placeName(r, lang, p), s ? fill(p.size, { v: s.dims }) : p.between, p.purposes[r.purpose].title, ...(r.place ? [r.place.pending ? p.station.soon : p.station.open] : [])].join(", ");
 }
 
 // Open spaces between the rooms take their look from their kind in the layout: a courtyard is a finished garden, drawn
@@ -466,16 +491,33 @@ export function venueTone(pending: boolean): { purpose: Purpose; tone: Tone } {
   return pending ? { purpose: "soon", tone: TONE.soon } : { purpose: "leisure", tone: TONE.leisure };
 }
 
-function Place({ id, box, pending, name, icon, p, part, items }: { id: string; box: Rect; pending: boolean; name: string; icon: LucideIcon; p: PlanCopy; part?: string; items: Rect[] }) {
-  const [x0, y0, x1, y1] = box;
-  const { purpose, tone } = venueTone(pending);
-  const said = `${name}, ${pending ? p.station.soon : p.station.open}`;
+// A station venue or section drawn exactly as a house room is: the same interactive group (hover, focus, click and
+// Enter open its card), the same fill, silhouette, wall, outline, focus ring and label, each with the same "on" state.
+function PlaceShape({ r, lang, p, active, onActive, onOpen }: { r: RoomFacts; lang: Lang; p: PlanCopy } & Pick<PlanProps, "active" | "onActive" | "onOpen">) {
+  const pl = r.place!;
+  const [x0, y0, x1, y1] = pl.box;
+  const on = active === r.key;
+  const tone = TONE[r.purpose];
+  const label = placeName(r, lang, p);
   return (
-    <g {...(part ? { "data-plan-section": part } : { "data-plan-place": id })} data-tone={purpose} data-pending={pending ? "1" : "0"} aria-label={said} role="img">
-      <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={tone.fill} />
-      <Silhouettes boxes={items} className={SILHOUETTE} />
-      <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none", tone.line)} strokeWidth={1.25} strokeDasharray={pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
-      <Label x={(x0 + x1) / 2} y={(y0 + y1) / 2} width={x1 - x0} icon={icon} text={pending ? `${name} · ${p.station.soon}` : name} on={!pending} tone={tone} />
+    <g
+      key={r.key}
+      {...interactive(r.key, ariaOf(r, lang, p), { onActive, onOpen })}
+      {...(pl.section ? { "data-plan-section": pl.section } : { "data-plan-place": pl.venue })}
+      data-tone={r.purpose}
+      data-dashed={r.purpose === "soon" ? "1" : "0"}
+      data-pending={pl.pending ? "1" : "0"}
+      data-active={on || undefined}
+      className="group cursor-pointer outline-none"
+    >
+      <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("transition-colors duration-200", on ? tone.fillOn : tone.fill)} />
+      <Silhouettes boxes={pl.silhouettes} className={cn("transition-colors duration-200", on ? tone.item : SILHOUETTE)} />
+      {pl.walls.map((w, i) => (
+        <rect key={`w${i}`} data-plan-wall={w.join(",")} x={w[0]} y={w[1]} width={w[2] - w[0]} height={w[3] - w[1]} className={cn("transition-colors duration-200", on ? tone.item : "fill-foreground/45")} />
+      ))}
+      <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none transition-colors duration-200", on ? tone.lineOn : tone.line)} strokeWidth={on ? 2 : 1.25} strokeDasharray={r.purpose === "soon" ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
+      <polygon points={pts(x0 - 0.35, y0 - 0.35, x1 - x0 + 0.7, y1 - y0 + 0.7)} className="fill-none stroke-ring opacity-0 group-focus-visible:opacity-100" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      <Label x={(x0 + x1) / 2} y={(y0 + y1) / 2} width={x1 - x0} icon={placeIcon(r)} text={pl.pending ? `${label} · ${p.station.soon}` : label} on={on} tone={tone} />
     </g>
   );
 }
@@ -487,7 +529,7 @@ export const STREET = "fill-foreground/[0.2]";
 
 export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini, galeri_salon: Frame, galeri_havuz: Waves, galeri_bahce: Shapes };
 
-export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
+export function StationLayer({ plan, p, lang, places, active, onActive, onOpen }: { plan: StationPlan; p: PlanCopy; lang: Lang; places: RoomFacts[] } & Pick<PlanProps, "active" | "onActive" | "onOpen">) {
   return (
     <g data-plan-station role="group" aria-label={p.station.label}>
       {plan.deck.map((d, i) => (
@@ -511,24 +553,24 @@ export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
         const parts = v.sections.map((s) => `${p.station.sections[s.id as keyof PlanCopy["station"]["sections"]] ?? s.id} (${s.pending ? p.station.soon : p.station.open})`);
         const said = [`${name}, ${v.pending ? p.station.soon : p.station.open}`, ...parts].join("; ");
         const [vx0, vy0, vx1, vy1] = v.box;
+        const mine = places.filter((r) => r.place?.venue === v.id);
+        const inPlace = new Set(mine.flatMap((r) => r.place!.walls.map((w) => w.join(","))));
         return (
           <g key={v.id} data-plan-venue={v.id} data-tone={purpose} data-pending={v.pending ? "1" : "0"} aria-label={said} role="group">
-            {v.sections.length ? (
-              <>
-                <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={cn("fill-none", tone.line)} strokeWidth={1.25} strokeDasharray={v.pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
-                {v.sections.map((s) => (
-                  <Place key={s.id} id={v.id} part={s.id} box={s.box} pending={v.pending || s.pending} name={p.station.sections[s.id as keyof PlanCopy["station"]["sections"]] ?? s.id} icon={SECTION_ICON[s.id] ?? Layers} p={p} items={s.items} />
-                ))}
-                <g data-plan-venue-rest>
-                  <Silhouettes boxes={v.items} className={SILHOUETTE} />
-                </g>
-              </>
-            ) : (
-              <Place id={v.id} box={v.box} pending={v.pending} name={name} icon={VENUE_ICON[v.id] ?? Layers} p={p} items={v.items} />
+            {v.sections.length > 0 && <polygon points={pts(vx0, vy0, vx1 - vx0, vy1 - vy0)} className={cn("fill-none", tone.line)} strokeWidth={1.25} strokeDasharray={v.pending ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />}
+            {v.sections.length > 0 && (
+              <g data-plan-venue-rest>
+                <Silhouettes boxes={v.items} className={SILHOUETTE} />
+              </g>
             )}
-            {v.walls.map((w, i) => (
-              <rect key={`w${i}`} data-plan-wall={w.join(",")} x={w[0]} y={w[1]} width={w[2] - w[0]} height={w[3] - w[1]} className="fill-foreground/45" />
+            {mine.map((r) => (
+              <PlaceShape key={r.key} r={r} lang={lang} p={p} active={active} onActive={onActive} onOpen={onOpen} />
             ))}
+            {v.walls
+              .filter((w) => !inPlace.has(w.join(",")))
+              .map((w, i) => (
+                <rect key={`w${i}`} data-plan-wall={w.join(",")} x={w[0]} y={w[1]} width={w[2] - w[0]} height={w[3] - w[1]} className="fill-foreground/45" />
+              ))}
             {v.gates.map((g, i) => (
               <rect key={i} data-plan-gate={g.join(",")} x={g[0]} y={g[1]} width={g[2] - g[0]} height={g[3] - g[1]} className="fill-brand-cyan/70" />
             ))}
@@ -558,7 +600,7 @@ export function Plan({ lang, p, active, onActive, onOpen, data = PLAN_DATA, stat
   const corridorOn = active === CORRIDOR;
   return (
     <svg data-plan viewBox={`${vx0 - pad} ${vy0 - pad} ${vx1 - vx0 + pad * 2} ${vy1 - vy0 + pad * 2 + foot}`} role="group" aria-label={p.label} className="block h-auto w-full select-none">
-      {station && <StationLayer plan={station} p={p} />}
+      {station && <StationLayer plan={station} p={p} lang={lang} places={stationFacts(station)} active={active} onActive={onActive} onOpen={onOpen} />}
       <g
         {...(corridor ? interactive(CORRIDOR, ariaOf(corridor, lang, p), { onActive, onOpen }) : {})}
         className="group cursor-pointer outline-none"
@@ -619,10 +661,25 @@ export function Plan({ lang, p, active, onActive, onOpen, data = PLAN_DATA, stat
 
 function MiniPlan({ r, tone, data }: { r: RoomFacts; tone: Tone; data: PlanData }) {
   const hd = data.house;
+  if (r.place) {
+    const [x0, y0, x1, y1] = r.place.box;
+    return (
+      <svg data-mini-plan viewBox={`${x0 - 0.6} ${y0 - 0.6} ${x1 - x0 + 1.2} ${y1 - y0 + 1.2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
+        <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={tone.fill} />
+        {r.place.silhouettes.map((box, i) => (
+          <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
+        ))}
+        {r.place.walls.map((w, i) => (
+          <rect key={`w${i}`} x={w[0]} y={w[1]} width={w[2] - w[0]} height={w[3] - w[1]} className={tone.item} />
+        ))}
+        <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none", tone.lineOn)} strokeWidth={1.25} strokeDasharray={r.purpose === "soon" ? "3 2.5" : undefined} vectorEffect="non-scaling-stroke" />
+      </svg>
+    );
+  }
   if (!r.rect) {
     const [x0, y0, x1, y1] = bounds(hd);
     return (
-      <svg viewBox={`${x0 - 1} ${y0 - 1} ${x1 - x0 + 2} ${y1 - y0 + 2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
+      <svg data-mini-plan viewBox={`${x0 - 1} ${y0 - 1} ${x1 - x0 + 2} ${y1 - y0 + 2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
         <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn(tone.fill, tone.lineOn)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
         {data.facts.filter((x) => x.rect).map((x) => (
           <polygon key={x.key} points={pts(x.rect!.x, x.rect!.y, x.rect!.w, x.rect!.h)} className="fill-card stroke-foreground/20" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
@@ -635,7 +692,7 @@ function MiniPlan({ r, tone, data }: { r: RoomFacts; tone: Tone; data: PlanData 
   }
   const { x, y, w, h } = r.rect;
   return (
-    <svg viewBox={`${x - 0.6} ${y - 0.6} ${w + 1.2} ${h + 1.2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
+    <svg data-mini-plan viewBox={`${x - 0.6} ${y - 0.6} ${w + 1.2} ${h + 1.2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
       <polygon points={pts(x, y, w, h)} className={tone.fill} />
       {furnitureBoxes(r.key, hd).map((box, i) => (
         <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
@@ -678,10 +735,10 @@ function RoomCard({ r, lang, p, role, on, onActive, data }: { r: RoomFacts; lang
     <article
       data-room={r.key}
       data-purpose={r.purpose}
-      data-icon={(ROOM_ICON[r.key] ?? Layers).displayName}
+      data-icon={placeIcon(r).displayName}
       data-active={on || undefined}
       tabIndex={-1}
-      aria-label={name(ROOM_NAMES, r.key, lang)}
+      aria-label={placeName(r, lang, p)}
       onMouseEnter={() => onActive(r.key)}
       onMouseLeave={() => onActive(null)}
       className={cn(
@@ -692,9 +749,9 @@ function RoomCard({ r, lang, p, role, on, onActive, data }: { r: RoomFacts; lang
     >
       <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 top-0 h-24", tone.wash)} />
       <div className="relative flex items-start gap-4 px-5 pt-5">
-        <IconTile icon={ROOM_ICON[r.key] ?? Layers} tone={tone.tile} className="size-11 rounded-xl" />
+        <IconTile icon={placeIcon(r)} tone={tone.tile} className="size-11 rounded-xl" />
         <div className="min-w-0 flex-1">
-          <h5 className="text-[16px] leading-tight font-semibold tracking-[-0.01em] text-foreground">{name(ROOM_NAMES, r.key, lang)}</h5>
+          <h5 className="text-[16px] leading-tight font-semibold tracking-[-0.01em] text-foreground">{placeName(r, lang, p)}</h5>
           <p className="mt-1 text-[13px] leading-5 text-pretty text-muted-foreground">{role}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -803,9 +860,9 @@ function Inspector({ r, lang, p, role }: { r: RoomFacts | null; lang: Lang; p: P
   return (
     <div data-plan-inspect={r.key} className="flex h-full flex-col gap-4 border-t border-border/60 pt-5" aria-live="polite">
       <div className="flex items-center gap-3">
-        <IconTile icon={ROOM_ICON[r.key] ?? Layers} tone={tone.tile} className="size-10 rounded-xl" />
+        <IconTile icon={placeIcon(r)} tone={tone.tile} className="size-10 rounded-xl" />
         <div className="min-w-0">
-          <p className="truncate text-[15.5px] font-semibold tracking-[-0.01em] text-foreground">{name(ROOM_NAMES, r.key, lang)}</p>
+          <p className="truncate text-[15.5px] font-semibold tracking-[-0.01em] text-foreground">{placeName(r, lang, p)}</p>
           <p className={cn("text-[12px] font-medium", tone.text)}>{p.purposes[r.purpose].title}</p>
         </div>
       </div>
@@ -853,7 +910,13 @@ function Stat({ label, value, caption }: { label: string; value: number; caption
   );
 }
 
-export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_DATA, station }: { lang: Lang; p: PlanCopy; title: string; body: string; kicker: string; roles: Record<string, string>; data?: PlanData; station?: StationPlan | null }) {
+export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_DATA, station: given }: { lang: Lang; p: PlanCopy; title: string; body: string; kicker: string; roles: Record<string, string>; data?: PlanData; station?: StationPlan | null }) {
+  const loaded = useStationPlan();
+  const station = given === undefined ? loaded : given;
+  // The house's rooms and the station's venues and sections, one list: the plan, side panel, legend, stats and cards
+  // all read it, so a venue gets everything a room gets.
+  const places = stationFacts(station);
+  const facts = [...data.facts, ...places];
   const [hover, setHover] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -870,8 +933,8 @@ export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_
     timer.current = window.setTimeout(() => setPicked(null), 1800);
   };
   const active = hover ?? picked;
-  const shown = data.facts.find((r) => r.key === active) ?? null;
-  const groups = byPurpose(data.facts);
+  const shown = facts.find((r) => r.key === active) ?? null;
+  const groups = byPurpose(facts);
   const s = data.stats;
   return (
     <section ref={root} data-rooms-section className="space-y-8">
@@ -881,8 +944,9 @@ export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_
           <h3 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] text-balance text-foreground">{title}</h3>
           <p className="text-[14px] leading-6 text-pretty text-muted-foreground">{body}</p>
         </div>
-        <dl data-rooms-stats className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
+        <dl data-rooms-stats className={cn("grid grid-cols-2 gap-x-6 gap-y-6", places.length > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
           <Stat label={p.stats.rooms.label} value={s.rooms} caption={fill(p.stats.rooms.caption, { n: number(lang, Math.round(roomArea(data.facts)), 0) })} />
+          {places.length > 0 && <Stat label={p.stats.venues.label} value={places.length} caption={fill(p.stats.venues.caption, { n: places.filter((r) => !r.place!.pending).length })} />}
           <Stat label={p.stats.items.label} value={s.items} caption={fill(p.stats.items.caption, { n: s.kinds })} />
           <Stat label={p.stats.pastimes.label} value={s.pastimes} caption={fill(p.stats.pastimes.caption, { n: s.pastimeRooms })} />
           <Stat label={p.stats.needs.label} value={s.needs} caption={fill(p.stats.needs.caption, { n: s.needRooms })} />
@@ -909,7 +973,7 @@ export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_
             ))}
           </ul>
           <div className="min-h-[236px] flex-1">
-            <Inspector r={shown} lang={lang} p={p} role={shown ? (roles[shown.key] ?? "") : ""} />
+            <Inspector r={shown} lang={lang} p={p} role={shown ? placeRole(shown, lang, p, roles) : ""} />
           </div>
         </aside>
       </div>
@@ -925,7 +989,7 @@ export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_
             </div>
             <div className="gap-4 md:columns-2">
               {g.rooms.map((r) => (
-                <RoomCard key={r.key} r={r} lang={lang} p={p} role={roles[r.key] ?? ""} on={active === r.key} onActive={setHover} data={data} />
+                <RoomCard key={r.key} r={r} lang={lang} p={p} role={placeRole(r, lang, p, roles)} on={active === r.key} onActive={setHover} data={data} />
               ))}
             </div>
           </div>

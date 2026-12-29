@@ -17,7 +17,7 @@ export type PlanCopy = {
   idleTitle: string;
   idleBody: string;
   open: string;
-  stats: Record<"rooms" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
+  stats: Record<"rooms" | "venues" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
   purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
   size: string;
   area: string;
@@ -33,7 +33,7 @@ export type PlanCopy = {
   emptyBody: string;
   scale: string;
   spaces: Record<"court" | "reserved", string>;
-  station: { label: string; airlock: string; road: string; soon: string; open: string; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
+  station: { label: string; airlock: string; road: string; soon: string; open: string; role: { inVenue: string; outside: string; here: string }; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
 };
 
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
@@ -342,6 +342,7 @@ const tr: InfoCopy = {
       open: "Kartına git",
       stats: {
         rooms: { label: "Oda", caption: "{n} m² oda alanı" },
+        venues: { label: "Mekân", caption: "istasyonda, {n} tanesi açık" },
         items: { label: "Eşya", caption: "{n} çeşit" },
         pastimes: { label: "Oyalanma", caption: "{n} yerde" },
         needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
@@ -372,6 +373,7 @@ const tr: InfoCopy = {
         road: "İstasyon yolu",
         soon: "yakında açılacak",
         open: "açık",
+        role: { inVenue: "{v} içinde", outside: "Evin dışında, istasyonda", here: "Burada: {v}." },
         venues: { kafe: "Kafe sokak", park: "Park", kamp: "Kamp", plaj: "Yapay plaj", galeri: "Galeri" },
         sections: { kafe: "Kafe", restoran: "Restoran", bar: "Bar", galeri_salon: "Galeri salonu", galeri_havuz: "Yansıma havuzu", galeri_bahce: "Heykel bahçesi" },
       },
@@ -705,6 +707,7 @@ const en: InfoCopy = {
       open: "Go to its card",
       stats: {
         rooms: { label: "Rooms", caption: "{n} m² of rooms" },
+        venues: { label: "Venues", caption: "on the station, {n} open" },
         items: { label: "Items", caption: "{n} kinds" },
         pastimes: { label: "Pastimes", caption: "in {n} places" },
         needs: { label: "Needs", caption: "met in {n} rooms" },
@@ -735,6 +738,7 @@ const en: InfoCopy = {
         road: "Station road",
         soon: "opening soon",
         open: "open",
+        role: { inVenue: "Part of {v}", outside: "Outside the house, on the station", here: "Here: {v}." },
         venues: { kafe: "Café street", park: "Park", kamp: "Camp", plaj: "Artificial beach", galeri: "Gallery" },
         sections: { kafe: "Café", restoran: "Restaurant", bar: "Bar", galeri_salon: "Gallery hall", galeri_havuz: "Reflection pool", galeri_bahce: "Sculpture garden" },
       },
