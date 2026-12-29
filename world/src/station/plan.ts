@@ -1,6 +1,7 @@
 import type { Box } from "../house";
 import kinds from "../protocol/kinds.json";
 import { station as live, type Station } from "./layout";
+import { decorKind } from "./decor-names";
 import { VENUE_ITEMS } from "./venue-items";
 
 // What the house map panel draws of the station: outline, roads with their street furniture, venues with their gates,
@@ -20,22 +21,25 @@ export type StationPlan = {
   airlock: Box;
 };
 
-// What a venue or section holds and offers, read from the station data and the server's kinds table: its items by
-// kind, and the needs and pastimes whose moves its items' venue kit plays (a café table's "kafe_" moves, say).
+// What a venue or section holds and offers, read from the station data and the server's kinds table: everything its
+// silhouettes draw, by kind (items by their item kind, decor pieces as "decor:<name>", see decor-names.ts), and the
+// needs and pastimes the server offers there: those whose item has a copy in it, and those whose moves its items'
+// venue kit plays (a café table's "kafe_" moves, say).
 export type PlaceKinds = { kinds: { kind: string; count: number }[]; needs: string[]; pastimes: string[] };
 
-type Kind = { name: string; table: string; moves: string[] };
+type Kind = { name: string; table: string; item: string; moves: string[] };
 const TABLE = (kinds as { kinds: Kind[] }).kinds;
 
-function placeKinds(items: string[]): PlaceKinds {
+function placeKinds(things: string[]): PlaceKinds {
+  const items = things.filter((k) => !k.startsWith("decor:"));
   const out: { kind: string; count: number }[] = [];
-  for (const k of items) {
+  for (const k of things) {
     const f = out.find((x) => x.kind === k);
     if (f) f.count++;
     else out.push({ kind: k, count: 1 });
   }
   const kits = [...new Set(items.map((k) => VENUE_ITEMS[k]).filter(Boolean))];
-  const plays = (k: Kind) => k.moves.some((m) => kits.some((kit) => new RegExp(`(^|\\.)${kit}_`).test(m)));
+  const plays = (k: Kind) => items.includes(k.item) || k.moves.some((m) => kits.some((kit) => new RegExp(`(^|\\.)${kit}_`).test(m)));
   return { kinds: out, needs: TABLE.filter((k) => k.table === "need" && plays(k)).map((k) => k.name), pastimes: TABLE.filter((k) => k.table === "pastime" && plays(k)).map((k) => k.name) };
 }
 
@@ -70,7 +74,7 @@ export function stationPlan(station: Station = live): StationPlan {
       taken.add(k);
       return [f];
     });
-  const things = station.items.map((i) => ({ kind: i.item, box: i.box }));
+  const things = [...station.items.map((i) => ({ kind: i.item, box: i.box })), ...station.obstacles.map((o) => ({ kind: `decor:${decorKind(o.name)}`, box: o.box }))];
   const kept = new Set<number>();
   const claimKinds = (b: Box) =>
     things.flatMap((t, k) => {

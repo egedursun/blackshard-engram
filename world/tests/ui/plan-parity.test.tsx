@@ -1,7 +1,14 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ACTIVITIES, NEEDS } from "../../src/names";
+import kindsTable from "../../src/protocol/kinds.json";
+import { house } from "../../src/house";
+import { ACTIVITIES, ITEMS, NEEDS } from "../../src/names";
+import { itemIcon } from "../../src/panel/rooms";
+import { LIFE_RULES } from "../../src/panel/rooms-data";
+import { DECOR_NAMES } from "../../src/station/decor-names";
+import { station } from "../../src/station/layout";
+import { VENUE_ITEMS } from "../../src/station/venue-items";
 import { INFO } from "../../src/panel/info-copy";
 import { RoomsSection } from "../../src/panel/rooms";
 import { PLAN_DATA, stationFacts } from "../../src/panel/rooms-data";
@@ -134,4 +141,40 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
       unmount();
     }
   });
+
+  it("lists on every card, room or venue, exactly the named pieces its plan silhouettes draw", () => {
+    const { container: c } = show("en");
+    const itemBoxes = new Set([...house.items.map((i) => i.box.join(",")), ...station.items.map((i) => i.box.join(",")), ...station.obstacles.map((o) => o.box.join(","))]);
+    const named = (key: string) => [...c.querySelector(sel(key))!.querySelectorAll("[data-silhouette]")].filter((e) => itemBoxes.has(e.getAttribute("data-silhouette")!)).length;
+    const shown = (key: string) => {
+      const items = c.querySelector(`${card(key)} [data-room-items]`);
+      return items ? Number(items.querySelector("p span")!.textContent) : 0;
+    };
+    for (const r of [...PLAN_DATA.facts.filter((f) => f.rect), ...places]) expect(shown(r.key), r.key).toBe(named(r.key));
+  });
+
+  it("names every piece a venue lists in both languages and gives it an icon of its own", () => {
+    for (const r of places)
+      for (const i of r.items) {
+        expect(itemIcon(i.kind), `${r.key}: ${i.kind} icon`).toBeDefined();
+        if (i.kind.startsWith("decor:")) for (const lang of LANGS) expect(DECOR_NAMES[i.kind.slice(6)]?.[lang], `${r.key}: ${i.kind} ${lang}`).toBeTruthy();
+        else for (const lang of LANGS) expect((ITEMS as Record<string, Record<string, string>>)[i.kind]?.[lang], `${r.key}: ${i.kind} ${lang}`).toBeTruthy();
+      }
+  });
+
+  it("lists every need and pastime the server offers in each venue: those whose item stands there and those its kit plays", () => {
+    type Kind = { name: string; table: string; item: string; moves: string[] };
+    for (const r of places.filter((x) => !x.place!.pending)) {
+      const items = r.items.filter((i) => !i.kind.startsWith("decor:")).map((i) => i.kind);
+      const kits = [...new Set(items.map((k) => VENUE_ITEMS[k]).filter(Boolean))];
+      const offered = (kindsTable as { kinds: Kind[] }).kinds.filter((k) => items.includes(k.item) || k.moves.some((m) => kits.some((kit) => new RegExp(`(^|\\.)${kit}_`).test(m))));
+      const needs = offered.filter((k) => k.table === "need").map((k) => LIFE_RULES.find(([a]) => a === k.name)?.[1] ?? k.name);
+      const pastimes = offered.filter((k) => k.table === "pastime").map((k) => k.name);
+      for (const n of needs) expect(r.needs, `${r.key} need ${n}`).toContain(n);
+      for (const a of pastimes) expect(r.pastimes, `${r.key} pastime ${a}`).toContain(a);
+    }
+    const park = places.find((x) => x.key === "park");
+    if (park) expect(park.pastimes.length).toBeGreaterThanOrEqual(10);
+  });
 });
+

@@ -98,6 +98,31 @@ import {
   Wine,
   Wrench,
   Zap,
+  Umbrella,
+  Flower2,
+  TreePalm,
+  Lamp,
+  CakeSlice,
+  GlassWater,
+  Newspaper,
+  BookOpen,
+  Signpost,
+  ClipboardList,
+  Fence,
+  Landmark,
+  Store,
+  Heater,
+  Sandwich,
+  Sun,
+  Sunset,
+  LifeBuoy,
+  Castle,
+  Shell,
+  Anchor,
+  Columns3,
+  Mountain,
+  Milestone,
+  Square,
   type LucideIcon,
 } from "lucide-react";
 
@@ -110,6 +135,7 @@ import { fill, type PlanCopy } from "./info-copy";
 import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
 import type { StationPlan } from "../station/plan";
+import { DECOR_NAMES } from "../station/decor-names";
 import type { Box as Rect, HouseSpace } from "../house";
 import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, innerWalls, outlineOf, spaceRects, stationFacts, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
@@ -145,6 +171,39 @@ export const ROOM_ICON: Record<string, LucideIcon> = {
 };
 
 export const ITEM_ICON: Record<string, Glyph> = {
+  cafe_table: Coffee,
+  restoran_table: UtensilsCrossed,
+  bar_stool: Martini,
+  bar_high_table: Wine,
+  bar_station: GlassWater,
+  galeri_artwork: Image,
+  galeri_drawing: Palette,
+  galeri_sculpture: Shapes,
+  galeri_bench: Armchair,
+  galeri_pool_seat: Waves,
+  park_bench: Armchair,
+  park_lawn: Leaf,
+  park_picnic: Sandwich,
+  park_mat: PersonStanding,
+  park_mat_rack: Archive,
+  park_kiosk: Store,
+  park_book_shelf: BookOpen,
+  park_pull_up_bar: Dumbbell,
+  park_parallel_bars: Dumbbell,
+  park_stretch: PersonStanding,
+  park_track: Footprints,
+  park_trail: Footprints,
+  park_jetty: Anchor,
+  plaj_lane: Waves,
+  plaj_lounger: Sun,
+  plaj_towel: Shirt,
+  plaj_sandcastle: Castle,
+  plaj_sunset_bench: Sunset,
+  plaj_skip: Shell,
+  plaj_towel_shelf: Archive,
+  plaj_toy_rack: Package,
+  plaj_buffet: Store,
+  plaj_book_shelf: BookOpen,
   coffee_machine: Coffee,
   synthesizer_food: UtensilsCrossed,
   fridge: Refrigerator,
@@ -527,6 +586,98 @@ export const SILHOUETTE = "fill-foreground/[0.09]";
 // Street furniture sits on the bare station deck, so it is drawn a little stronger, each piece kept apart by a hairline.
 export const STREET = "fill-foreground/[0.2]";
 
+// Icons for the decor pieces that stand in the station's venues, keyed like decor-names.ts.
+export const DECOR_ICON: Record<string, Glyph> = {
+  "ada tarhi": Sprout,
+  "anit heykeli": Landmark,
+  "arka rafi": Archive,
+  "ates masasi": Flame,
+  "ayakli menu": ClipboardList,
+  "bahce kanepesi": Sofa,
+  "banket": Sofa,
+  "bufe arka tezgahi": Store,
+  "bufe soguk ucu": Refrigerator,
+  "bulasik hatti": Droplets,
+  "cakil bahcesi": Mountain,
+  "cam paravan": Columns3,
+  "cankurtaran kulesi": LifeBuoy,
+  "cayiri": Leaf,
+  "cicek masasi": Flower2,
+  "citi": Fence,
+  "dergi rafi": Newspaper,
+  "dusu": ShowerHead,
+  "duvar rafi": Archive,
+  "gazete standi": Newspaper,
+  "goleti": Waves,
+  "havlu dolabi": Archive,
+  "ic bitkisi": Sprout,
+  "icecek istasyonu": GlassWater,
+  "isitici": Heater,
+  "kaidesi": Square,
+  "kamis tarhi": Leaf,
+  "kanepe": Sofa,
+  "kapi saksisi": Sprout,
+  "karsilama kursusu": Presentation,
+  "kokteyl panosu": Martini,
+  "koltuk": Armchair,
+  "kumul tarhi": Leaf,
+  "lambasi": Lamp,
+  "menu panosu": ClipboardList,
+  "mutfak adasi": ChefHat,
+  "mutfak rafi": Archive,
+  "ocak istasyonu": CookingPot,
+  "ornek agaci": TreePine,
+  "oturma duvari": Armchair,
+  "palmiyesi": TreePalm,
+  "parapet saksisi": Sprout,
+  "pasta dolabi": CakeSlice,
+  "pencere saksisi": Sprout,
+  "pergola banki": Armchair,
+  "pergola dikmesi": Columns3,
+  "pilonu": Milestone,
+  "piyano": Piano,
+  "piyano taburesi": Piano,
+  "saksi": Sprout,
+  "saksisi": Sprout,
+  "sarap duvari": Wine,
+  "sarap kasasi": Wine,
+  "sarap kulesi": Wine,
+  "sehpa": Table2,
+  "sehpasi": Table2,
+  "semsiyesi": Umbrella,
+  "sergi masasi": Table2,
+  "servis dolabi": Archive,
+  "servis istasyonu": Utensils,
+  "sise dolabi": Wine,
+  "sogutucu": Refrigerator,
+  "sokak banki": Armchair,
+  "su kanali": Waves,
+  "tabela": Signpost,
+  "tarhi": Flower2,
+  "teras citi": Fence,
+  "teras grubu": Sofa,
+  "teras masasi": Table2,
+  "tezgah ucu": Utensils,
+  "tezgahi": Utensils,
+  "ufuk siniri": Sunset,
+  "vestiyer": Shirt,
+  "vitrini": Gem,
+  "wc bitkisi": Sprout,
+  "wc lavabosu": Droplets,
+  "yakinda adasi": Sprout,
+  "yan sehpa": Table2,
+  "yansima havuzu": Waves,
+};
+
+// A piece's name and icon on a card or the side panel: an item by its item kind, a venue's decor piece by its decor name.
+function itemName(kind: string, lang: Lang): string {
+  return kind.startsWith("decor:") ? (DECOR_NAMES[kind.slice(6)]?.[lang] ?? kind.slice(6)) : name(ITEMS, kind, lang);
+}
+
+export function itemIcon(kind: string): Glyph | undefined {
+  return kind.startsWith("decor:") ? DECOR_ICON[kind.slice(6)] : ITEM_ICON[kind];
+}
+
 export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini, galeri_salon: Frame, galeri_havuz: Waves, galeri_bahce: Shapes };
 
 export function StationLayer({ plan, p, lang, places, active, onActive, onOpen }: { plan: StationPlan; p: PlanCopy; lang: Lang; places: RoomFacts[] } & Pick<PlanProps, "active" | "onActive" | "onOpen">) {
@@ -826,8 +977,8 @@ function RoomCard({ r, lang, p, role, on, onActive, data }: { r: RoomFacts; lang
             </p>
             <ul className="flex flex-wrap gap-1.5">
               {r.items.map((i) => (
-                <Chip key={i.kind} icon={ITEM_ICON[i.kind]} className="bg-foreground/[0.035] text-foreground/85 ring-border/70" iconClass="text-muted-foreground">
-                  {name(ITEMS, i.kind, lang)}
+                <Chip key={i.kind} icon={itemIcon(i.kind)} className="bg-foreground/[0.035] text-foreground/85 ring-border/70" iconClass="text-muted-foreground">
+                  {itemName(i.kind, lang)}
                   {i.count > 1 && <span className="text-[11px] text-foreground/40 tabular-nums">×{i.count}</span>}
                 </Chip>
               ))}
@@ -870,11 +1021,11 @@ function Inspector({ r, lang, p, role }: { r: RoomFacts | null; lang: Lang; p: P
       {r.items.length > 0 && (
         <ul className="flex flex-wrap gap-1">
           {r.items.slice(0, 6).map((i) => {
-            const Icon = ITEM_ICON[i.kind];
+            const Icon = itemIcon(i.kind);
             return (
               <li key={i.kind} className="inline-flex items-center gap-1.5 bg-foreground/[0.04] px-1.5 py-0.5 text-[11.5px] text-foreground/75 ring-1 ring-inset ring-border/60">
                 {Icon && <Icon className="size-3 text-muted-foreground" aria-hidden="true" />}
-                {name(ITEMS, i.kind, lang)}
+                {itemName(i.kind, lang)}
               </li>
             );
           })}
