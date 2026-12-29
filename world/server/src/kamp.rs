@@ -196,10 +196,9 @@ pub fn stop_items(kind: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<
     let near = |item: &str| nearest(item, copy);
     let list: Vec<Option<&'static Item>> = match (kind, copy.item.as_str()) {
         (crate::choices::EAT, CHAIR) => vec![near(COOLER), near(GRILL), Some(copy), near(GRILL)],
-        (crate::choices::EAT, FISHING) => {
-            let grill = near(GRILL)?;
-            vec![Some(copy), Some(grill), nearest(CHAIR, grill), Some(grill)]
-        }
+        // The chair the trout is eaten in: the one nearest the deck (the screen resolves a move's stops the same way,
+        // by the nearest copy of each kind to the act's own copy).
+        (crate::choices::EAT, FISHING) => vec![Some(copy), near(GRILL), near(CHAIR), near(GRILL)],
         ("drink", CHAIR) => vec![near(COOLER), Some(copy), near(COOLER)],
         ("coffee" | "turkish_coffee", CHAIR) => vec![near(STOVE), Some(copy), near(STOVE)],
         (MARSHMALLOW, CHAIR) => vec![near(CHEST), Some(copy), near(CHEST)],

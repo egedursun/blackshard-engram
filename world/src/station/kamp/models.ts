@@ -4,6 +4,7 @@ import type { ModelSpec, Size } from "../../items/spec";
 import { STATION } from "../rules";
 import { KAMP_DIMS as D } from "./dims";
 import { KAMP_TONES as T } from "./theme";
+import { PLATE, STOCK, container, cup, rawPlate, type Container } from "./stock";
 
 // The camp's pieces. Everything is built from boxes and chamfered blocks, nothing round: a log is a bark block and the
 // same block turned an eighth, so it reads octagonal, with end-grain caps standing 4 mm proud of the bark; a pine is
@@ -222,8 +223,9 @@ export function campChair(s: Size): THREE.Group {
   put(g, G.box(w - 0.04, t, t), frame, [0, C.seat - 0.06, zf - 0.002], { name: "chair.brace" });
   put(g, G.box(w - 0.04, t, t), frame, [0, C.seat - 0.06, zb + 0.002], { name: "chair.brace" });
   // The sling seat, sagging a little at the middle, and the back on two raked uprights.
-  put(g, G.box(w - 0.06, 0.03, C.depth - 0.06), canvas, [0, C.seat - 0.02, 0.01], { name: "chair.seat" });
-  put(g, G.box(w - 0.12, 0.012, C.depth - 0.14), deep, [0, C.seat - 0.003, 0.012], { name: "chair.seam" });
+  // The sling seat sags a little under the sitter: its top 2 cm under the seat height the body sits at.
+  put(g, G.box(w - 0.06, 0.03, C.depth - 0.06), canvas, [0, C.seat - 0.035, 0.01], { name: "chair.seat" });
+  put(g, G.box(w - 0.12, 0.012, C.depth - 0.14), deep, [0, C.seat - 0.026, 0.012], { name: "chair.seam" });
   const backY = C.seat + C.back / 2;
   for (const x of [-1, 1]) put(g, G.box(t, C.back + 0.06, t), frame, [x * (w / 2 - 0.01), backY, zb - Math.sin(C.backTilt) * (C.back / 2) + 0.004], { name: "chair.upright", rot: [-C.backTilt, 0, 0] });
   put(g, G.box(w - 0.05, C.back - 0.04, 0.025), canvas, [0, backY, zb - Math.sin(C.backTilt) * (C.back / 2) + 0.02], { name: "chair.back", rot: [-C.backTilt, 0, 0] });
@@ -309,34 +311,110 @@ export function guitarChest(s: Size): THREE.Group {
 
 export const COOLER_FOODS = ["kofte", "kebab", "grilled_chicken", "grilled_salmon", "grilled_vegetables"] as const;
 
+// The stock a drink kind is taken in: its slot in the cooler.
+export const SLOT_OF: Record<Container, string> = { can: "can", bottle: "bottle", carton: "carton", jug: "jug", sport: "sport", coconut: "coconut" };
+
+// Where a stock slot's container stands in the cooler (model frame: its base centre).
+export function coolerSlot(slot: string): V3 {
+  const C = D.cooler;
+  const [x, z] = C.slots[slot];
+  return [x, C.ice - C.sink, z];
+}
+
+// Where camp cup `k` hangs on the post (its base centre), and the hook it hangs from. Stock in the camp's pieces is
+// turned half round (STOCK_TURN): its back, where the hand closes, faces the one who comes to take it, so the piece in
+// the hand keeps the very turn it had in place.
+export const STOCK_TURN = Math.PI;
+
+export function cupHook(k: number): { cup: V3; hook: V3 } {
+  const P = D.cooler.post;
+  const U = STOCK.cup;
+  const hook: V3 = [P.x, P.hooks[k], P.z + 0.03 + P.reach];
+  const cx = P.x - (U.w / 2 + U.handle - 0.004);
+  return { hook, cup: [cx, P.hooks[k] - U.h * 0.78 - 0.004, hook[2]] };
+}
+
 export function cooler(s: Size): THREE.Group {
   const g = new THREE.Group();
   const C = D.cooler;
-  const w = s.w - 0.02;
   const d = s.d - 0.02;
+  const B = C.body;
+  const S = C.stand;
+  const wood = mat(T.wood);
   const shell = mat(T.cooler);
   const lidTone = mat(T.coolerLid);
-  put(g, G.box(w - 0.01, 0.05, d - 0.01), mat(T.coolerDeep), [0, 0.025, 0], { name: "cooler.base" });
-  for (const z of [-1, 1]) put(g, G.bev(w, C.h - 0.04, C.wall, 0.01), shell, [0, 0.04 + (C.h - 0.04) / 2, z * (d / 2 - C.wall / 2)], { name: "cooler.wall" });
-  for (const x of [-1, 1]) put(g, G.bev(C.wall, C.h - 0.044, d - C.wall * 2 + 0.004, 0.01), shell, [x * (w / 2 - C.wall / 2), 0.04 + (C.h - 0.04) / 2 - 0.002, 0], { name: "cooler.wall" });
-  for (const x of [-1, 1]) put(g, G.box(0.04, 0.05, 0.16), lidTone, [x * (w / 2 + 0.016), C.h * 0.7, 0], { name: "cooler.handle" });
-  // The ice the food and drinks stand in.
-  put(g, G.box(w - C.wall * 2 - 0.004, 0.01, d - C.wall * 2 - 0.004), mat(T.ice), [0, C.ice, 0], { name: "kamp_cooler.ice" });
+  // The stand: four legs, rails and a slatted top.
+  for (const x of [S.x0 + S.leg / 2, S.x1 - S.leg / 2])
+    for (const z of [-1, 1]) put(g, G.box(S.leg, S.top - 0.03, S.leg), mat(T.woodDeep), [x, (S.top - 0.03) / 2, z * (d / 2 - 0.05)], { name: "cooler.leg" });
+  for (let i = 0; i < 4; i++) put(g, G.bev(S.x1 - S.x0, 0.03, d / 4 - 0.008, 0.004), wood, [(S.x0 + S.x1) / 2, S.top - 0.015, -d / 2 + (i + 0.5) * (d / 4)], { name: "cooler.slat" });
+  for (const z of [-1, 1]) put(g, G.box(S.x1 - S.x0 - 0.1, 0.04, 0.03), mat(T.woodDeep), [(S.x0 + S.x1) / 2, 0.12, z * (d / 2 - 0.05)], { name: "cooler.rail" });
+  // The cooler body: base, four walls, handles; the ice inside; the lid on its back hinge.
+  const cx = (B.x0 + B.x1) / 2;
+  const bw = B.x1 - B.x0;
+  const y0 = S.top - SINK;
+  put(g, G.box(bw - 0.01, 0.04, B.d - 0.01), mat(T.coolerDeep), [cx, y0 + 0.02, 0], { name: "cooler.base" });
+  for (const z of [-1, 1]) put(g, G.bev(bw, B.h - 0.03, B.wall, 0.008), shell, [cx, y0 + 0.03 + (B.h - 0.03) / 2, z * (B.d / 2 - B.wall / 2)], { name: "cooler.wall" });
+  for (const x of [-1, 1]) put(g, G.bev(B.wall, B.h - 0.034, B.d - B.wall * 2 + 0.004, 0.008), shell, [cx + x * (bw / 2 - B.wall / 2), y0 + 0.03 + (B.h - 0.03) / 2 - 0.002, 0], { name: "cooler.wall" });
+  for (const x of [-1, 1]) put(g, G.box(0.04, 0.05, 0.16), lidTone, [cx + x * (bw / 2 + 0.016), y0 + B.h * 0.66, 0], { name: "cooler.handle" });
+  put(g, G.box(bw - B.wall * 2 - 0.004, 0.02, B.d - B.wall * 2 - 0.004), mat(T.ice), [cx, C.ice - 0.01, 0], { name: "kamp_cooler.ice" });
+  for (let i = 0; i < 9; i++) put(g, G.bev(0.045, 0.03, 0.045, 0.006), mat(T.ice), [cx - bw / 2 + 0.07 + (i % 5) * 0.12, C.ice + 0.004, -0.14 + Math.floor(i / 5) * 0.27], { name: "kamp_cooler.cube", rot: [0, i, 0] });
   const hinge = new THREE.Group();
   hinge.name = "kamp_cooler.lid";
-  hinge.position.set(0, C.h + 0.001, -d / 2);
+  hinge.position.set(cx, y0 + B.h + 0.001, -B.d / 2);
   g.add(hinge);
-  put(hinge, G.bev(w + 0.02, C.lid, d + 0.02, 0.015), lidTone, [0, C.lid / 2, d / 2], { name: "kamp_cooler.lid.board" });
-  put(hinge, G.box(0.14, 0.03, 0.03), shell, [0, C.lid * 0.4, d + 0.02], { name: "kamp_cooler.lid.latch" });
-  // Slots for the raw food plates and the drinks: the camp scene's cooler layer fills them (always stocked).
+  put(hinge, G.bev(bw + 0.02, B.lid, B.d + 0.02, 0.012), lidTone, [0, B.lid / 2, B.d / 2], { name: "kamp_cooler.lid.board" });
+  put(hinge, G.box(0.14, 0.03, 0.03), shell, [0, B.lid * 0.4, B.d + 0.02], { name: "kamp_cooler.lid.latch" });
+  // The stock in the ice: one plain container of each kind in its slot, the raw food on its plates.
+  for (const [slot, [x, z]] of Object.entries(C.slots)) {
+    const c = slot === "can2" ? "can" : (slot as Container);
+    const piece = container(c);
+    piece.name = `kamp_cooler.slot.${slot}`;
+    piece.position.set(x, C.ice - C.sink, z);
+    piece.rotation.y = STOCK_TURN;
+    g.add(piece);
+  }
   const food = new THREE.Group();
   food.name = "kamp_cooler.food";
-  food.position.set(C.plate[0] * w, C.ice, C.plate[2]);
+  food.position.set(C.food[0], C.ice - 0.004, C.food[1]);
   g.add(food);
-  const drinks = new THREE.Group();
-  drinks.name = "kamp_cooler.drinks";
-  drinks.position.set(C.drinks[0] * w, C.ice, C.drinks[2]);
-  g.add(drinks);
+  for (let i = 0; i < C.plates; i++) {
+    const p = rawPlate(COOLER_FOODS[i % COOLER_FOODS.length]);
+    p.name = `kamp_cooler.plate.${i}`;
+    p.position.set(0, i * (PLATE.h - 0.002), (i - 0.5) * 0.004);
+    food.add(p);
+  }
+  // The empties crate on the ground at the left, a few empties in it.
+  const X = C.bin;
+  put(g, G.box(X.w, 0.02, X.d), mat(T.woodDeep), [X.x, 0.01, 0], { name: "bin.floor" });
+  for (const z of [-1, 1]) for (let k = 0; k < 3; k++) put(g, G.box(X.w, 0.07, 0.02), wood, [X.x, 0.04 + k * 0.1, z * (X.d / 2 - 0.01)], { name: "bin.slat" });
+  for (const x of [-1, 1]) for (let k = 0; k < 3; k++) put(g, G.box(0.02, 0.07, X.d - 0.04), wood, [X.x + x * (X.w / 2 - 0.01), 0.04 + k * 0.1, 0], { name: "bin.slat" });
+  const empties: [Container, number, number, number][] = [
+    ["can", -0.1, -0.06, 0.3],
+    ["can", 0.06, 0.07, -0.5],
+    ["bottle", 0.02, -0.05, 1.2],
+  ];
+  for (const [c, x, z, turn] of empties) {
+    const e = container(c, { open: true, cap: false });
+    e.position.set(X.x + x, 0.02 - SINK, z);
+    e.rotation.y = turn;
+    if (c === "bottle") {
+      e.rotation.z = Math.PI / 2;
+      e.position.y = 0.02 + STOCK.bottle.w / 2 - SINK;
+    }
+    g.add(e);
+  }
+  // The cup post at the right with its hooks and the camp cups hanging on them.
+  const P = C.post;
+  put(g, G.bev(0.05, P.h, 0.05, 0.006), mat(T.woodDeep), [P.x, P.h / 2, P.z], { name: "post.body" });
+  P.hooks.forEach((_, k) => {
+    const { hook, cup: at } = cupHook(k);
+    put(g, G.box(0.012, 0.012, P.reach + 0.03), mat(T.frame, { metal: true }), [P.x, hook[1], P.z + 0.025 + (P.reach + 0.03) / 2 - 0.02], { name: "post.hook" });
+    const c = cup(null, 0);
+    c.name = `kamp_cooler.cup.${k}`;
+    c.position.set(...at);
+    c.rotation.y = STOCK_TURN;
+    g.add(c);
+  });
   return g;
 }
 

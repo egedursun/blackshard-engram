@@ -50,6 +50,15 @@ export const KAMP_TONES = {
   stove: "#c43c2c",
   jerry: "#2f6f3f",
   copper: "#b06a3a",
+  // The cooler's plain containers.
+  bottleGlass: "#5f8a5a",
+  capTin: "#c8c2b4",
+  canBand: "#c8402e",
+  cartonBand: "#3f7fb8",
+  sportBottle: "#4fb0c8",
+  husk: "#7a5232",
+  pith: "#efe6d2",
+  straw: "#e8d27a",
   coffee: "#4a2c1c",
   board: "#c49a68",
   // Food in the cooler, raw.

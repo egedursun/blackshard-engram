@@ -8,7 +8,7 @@ export const KAMP_DIMS = {
   // nest at its heart. The flames (scene.ts) rise from `flameBase`.
   fire: { ash: 0.035, course: 0.16, courses: 2, block: 0.3, wall: 0.2, log: 0.11, lay: 0.56, layers: 3, nest: [0.0, 0.0] as [number, number], flameBase: 0.2, embers: 0.42 },
   // The folding camp chair: canvas sling seat and back on a steel frame, armrests with a cup pocket.
-  chair: { seat: 0.44, depth: 0.42, width: 0.5, back: 0.5, backTilt: 0.2, arm: 0.62, armW: 0.06, tube: 0.026, pocket: [0.25, 0.62, 0.14] as V3 },
+  chair: { seat: 0.44, depth: 0.46, width: 0.64, back: 0.5, backTilt: 0.2, arm: 0.62, armW: 0.06, tube: 0.026, pocket: [0.25, 0.62, 0.14] as V3 },
   // The supply chest: body, lid hinged along the back top edge; what lies in its trays.
   chest: {
     h: 0.44,
@@ -23,9 +23,21 @@ export const KAMP_DIMS = {
   },
   // The guitar chest: a long shallow chest, the guitar lying in a felt bed along it, neck to the right.
   guitarChest: { h: 0.36, lid: 0.05, wall: 0.03, open: 1.7, guitar: [0.0, 0.16, 0.0] as V3, floor: 0.05 },
-  // The cooler: an insulated box, lid hinged at the back; a tray of raw food on tin plates on the left, the drinks
-  // standing in ice on the right.
-  cooler: { h: 0.46, lid: 0.08, wall: 0.04, open: 1.85, ice: 0.3, plate: [-0.2, 0.0, 0.02] as V3, drinks: [0.12, 0.0, 0.0] as V3 },
+  // The cooler: an insulated box on a timber stand, lid hinged along its back; the drinks stand in its ice in two
+  // rows, the raw food on tin plates at its right; the empties crate on the ground at its left; the camp cups hang on
+  // the hooks of the post at its right. x across the piece (the engram's right is +x), z toward the engram.
+  cooler: {
+    stand: { x0: -0.28, x1: 0.54, top: 0.48, leg: 0.05 },
+    body: { x0: -0.24, x1: 0.5, d: 0.5, h: 0.4, wall: 0.035, lid: 0.06, open: 1.25 },
+    ice: 0.68,
+    sink: 0.03,
+    // The left hand's (poured) containers at the left, the right hand's at the right front, the food at the right back.
+    slots: { bottle: [-0.15, -0.1], carton: [-0.15, 0.1], jug: [-0.02, -0.1], coconut: [-0.02, 0.11], can: [0.2, 0.12], can2: [0.27, 0.12], sport: [0.37, 0.12] } as Record<string, [number, number]>,
+    food: [0.3, -0.09] as [number, number],
+    plates: 2,
+    bin: { x: -0.5, w: 0.34, d: 0.32, h: 0.3 },
+    post: { x: 0.64, z: 0.12, h: 1.08, hooks: [0.98, 0.86, 0.74], reach: 0.07 },
+  },
   // The charcoal grill: the firebox, the grate the food lies on, the side shelf with the tin plates and the tongs.
   grill: { legs: 0.6, box: 0.2, grate: 0.82, inner: [0.9, 0.46] as [number, number], left: -0.22, shelf: { x: 0.52, y: 0.8, w: 0.36 }, plates: [0.52, 0.0, 0.04] as V3, tongs: [0.52, 0.0, -0.16] as V3 },
   // The stove table: a single-burner camp stove, the cezve beside it, the coffee tin, the water can with its tap, the

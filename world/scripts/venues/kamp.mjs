@@ -12,10 +12,10 @@ export const KAMP = {
   trail: 1.66,
   fire: { box: [13.25, 16.85, 14.75, 18.35], stand: 0.36 },
   // Camp chairs: [centre x, centre y, facing]; the seat looks the way it faces, the engram stands beside it.
-  chair: { half: 0.31, side: 0.62 },
+  chair: { half: 0.34, front: 0.66 },
   chairs: [
-    [13.05, 15.8, "south"],
-    [14.95, 15.8, "south"],
+    [13.05, 15.72, "south"],
+    [14.95, 15.72, "south"],
     [11.95, 17.6, "east"],
     [16.05, 17.6, "west"],
   ],
@@ -23,10 +23,11 @@ export const KAMP = {
   chest: [12.75, 19.0, 13.95, 19.48],
   guitarChest: [14.35, 19.0, 15.75, 19.42],
   // The kitchen row, fronts to the north: the cooler (raw food and the cold drinks), the grill, the stove table.
-  cooler: [17.95, 20.2, 18.8, 20.78],
+  cooler: [17.4, 20.2, 18.8, 20.78],
   grill: [19.3, 20.14, 20.74, 20.8],
   stove: [21.3, 20.18, 22.6, 20.8],
   kitchenStand: 0.42,
+  coolerStand: 0.32,
   // The pond, its fishing deck (a floor the engram stands on) and the rod rack beside the deck.
   pond: [18.3, 25.3, 26.9, 33.9],
   deck: [20.9, 23.7, 22.9, 25.3],
@@ -121,14 +122,14 @@ export function kamp(v, at) {
   // The fire pit: the engram lights it from the chest's stand (south of the pit), so its own stand is there too.
   const [fx, fy] = centre(K.fire.box);
   item("kamp_fire", "kamp ateşi", K.fire.box, "south", K.fire.stand);
-  // Chairs: the seat is the pose, looking the way the chair faces; the engram stands at the chair's right-hand side.
+  // Chairs: the seat is the pose, looking the way the chair faces; the engram stands in front of the seat, facing it,
+  // and turns to sit down.
   const C = K.chair;
   for (const [cx, cy, face] of K.chairs) {
     const d = DIR[face];
-    const right = [-d[1], d[0]];
     const b = [cx - C.half, cy - C.half, cx + C.half, cy + C.half];
-    const stand = [cx - right[0] * C.side, cy - right[1] * C.side];
-    item("kamp_chair", "kamp sandalyesi", b, face, 0, { stand, look: [cx + d[0], cy + d[1]], pose: [cx, cy], poseLook: [cx + d[0] * 2, cy + d[1] * 2] });
+    const stand = [cx + d[0] * C.front, cy + d[1] * C.front];
+    item("kamp_chair", "kamp sandalyesi", b, face, 0, { stand, look: [cx, cy], pose: [cx, cy], poseLook: [cx + d[0] * 2, cy + d[1] * 2] });
   }
   // The chests: fronts to the north, opened from the strip between them and the pit.
   item("kamp_chest", "kamp sandığı", K.chest, "north", 0.32);
@@ -142,7 +143,7 @@ export function kamp(v, at) {
   deco("kamp feneri", [16.9, 16.3, 17.25, 16.65], "west");
 
   // The kitchen row.
-  item("kamp_cooler", "kamp soğutucusu", K.cooler, "north", K.kitchenStand);
+  item("kamp_cooler", "kamp soğutucusu", K.cooler, "north", K.coolerStand);
   item("kamp_grill", "kamp mangalı", K.grill, "north", K.kitchenStand);
   item("kamp_stove", "kamp ocağı", K.stove, "north", K.kitchenStand);
   deco("kamp hazirlik masasi", [22.9, 20.2, 24.1, 20.8], "north");
