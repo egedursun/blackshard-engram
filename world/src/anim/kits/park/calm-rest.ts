@@ -186,7 +186,7 @@ export function reclined(x: number, y: number, heading: number, ground: number, 
   nudge(f.body, "chest", -0.1);
   nudge(f.body, "neck", 0.35);
   for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
-    f.hands[side] = { p: towardsV(f, [sx * 0.2, ANKLE * 0.5, -0.32]), w: 1, elbow: [sx * 0.3, -1, -1], wrist: [0, 0, 0] };
+    f.hands[side] = { p: towardsV(f, [sx * 0.2, 0.06, -0.32]), w: 1, elbow: [sx * 0.3, -1, -1], wrist: [0, 0, 0] };
     const ft = f.feet[side]!;
     f.feet[side] = { ...ft, p: [ft.p[0], ft.p[1], ft.p[2] + 0.2], knee: [sx * 0.15, 1, 0.5] };
   }

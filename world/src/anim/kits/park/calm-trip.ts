@@ -162,7 +162,7 @@ function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: n
 
 // The screen fades a cut move's held things over HELD_FADE of its exit (play.ts); a trip's copy stays solid in hand
 // until it is put back, before then, so its opacity is raised by exactly the fade it is about to get.
-function unfaded(f: Frame, k: number): Frame {
+export function unfaded(f: Frame, k: number): Frame {
   const fade = 1 - smooth(k / HELD_FADE);
   if (fade >= 1 || !f.held.length) return f;
   f.held = f.held.map((h) => ({ ...h, opacity: fade > 1e-4 ? h.opacity / fade : h.opacity }));
