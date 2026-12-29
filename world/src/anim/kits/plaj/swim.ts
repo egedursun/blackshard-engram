@@ -1,11 +1,12 @@
 import type { Vec3 } from "../../../character/pose";
-import type { Point } from "../../../layout";
+import { headingOf, type Point } from "../../../layout";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
 import { smooth } from "../../sequence";
 import { STAGE_WALK_MMS } from "../../paced";
-import { spotOf } from "../kit";
+import { CAMERA_HEADING, spotOf } from "../kit";
+import { angleGap } from "../../../items/place";
 import { dirOf, ease, pt, upright } from "../spa/common";
-import { backLegs, legsTotal, legTimes, pathLegs, runLegs, whereAt, type Gait, type Leg, type Node, type Pace, type Span } from "../spa/route";
+import { climbLeg, legsTotal, legTimes, pathLegs, reversed, runLegs, STAIR, stairs, whereAt, type Gait, type Leg, type Node, type Pace, type Span, type Where } from "../spa/route";
 import { enterNodes, localZ, railHands, stairPlan, STAIRS, strokeAdvance, SWIM, swimmer, WADE } from "../spa/swim";
 import { toWorld, type Frame } from "../../frame";
 import type { Ctx, Info, LegTime, MoveDef, Phase, Spot } from "../types";
@@ -258,6 +259,84 @@ function outLegs(s: Spot, from: Point, speed: number): Leg[] {
   return pathLegs(nodes, east, east, steps(m), gaitAt(speed));
 }
 
+// A stop in the enter turns the body round to go back out, and play.ts blends the exit in from the stopped frame over
+// exitBlend of the whole exit (about 2.5 s of the swim's long walk-out exit). A 180° turn made under that blend crosses
+// the stopped heading's opposite, where the blend's shortest way round flips sides from one frame to the next (the
+// heading jumped 1.8 rad and both arms with it). So no turn starts before the blend is done: the body stands where it
+// stopped until then (on the deck letting go of the rails, in the water sculling), then turns on the spot by a turn
+// whose end is numerically the walk's own start, towards the camera, and goes back out (from the deck with its hands
+// free, from the water up the steps on the rails).
+const HOLD = { margin: 0.1, release: 0.6 };
+
+function blendWindow(speed: number): number {
+  return (plajSwim.exitBlend ?? 0) * exitAt(speed) + HOLD.margin;
+}
+
+// Turning round where the body stands (the deck, or the water at the foot of the steps) and going back out: it stands
+// for `hold` (on the deck letting go of the rails, in the water sculling), turns on the spot by a turn whose end is
+// numerically the walk's start (half a turn goes round towards the camera), and walks the nodes out (from the deck
+// with its hands free, from the water up the steps on the rails).
+function turnBack(s: Spot, here: Node, rest: Node[], was: number, hold: number, grip: (f: Frame, t: number) => Frame, speed: number): Leg[] {
+  const m = spaFrame(s);
+  const out = dirOf(s, 0);
+  const deck = here.h > -0.01;
+  const fin = deck ? (f: Frame) => f : steps(m);
+  const all = [here, ...rest];
+  const go = all.length > 1 && !all[1].step ? headingOf(all[1].p.x - here.p.x, all[1].p.y - here.p.y) : out;
+  const d0 = Math.atan2(Math.sin(go - was), Math.cos(go - was));
+  const d = Math.abs(Math.abs(d0) - Math.PI) < 1e-3 ? [Math.PI, -Math.PI].sort((a, b) => angleGap(go - a / 2, CAMERA_HEADING) - angleGap(go - b / 2, CAMERA_HEADING))[0] : d0;
+  const h0 = go - d;
+  const still = (t: number) => fin(upright(here.p, h0, t, here.h), t);
+  const first: Leg = deck
+    ? { dur: hold, frame: (k, t) => ease(grip(upright(here.p, h0, t, here.h), t), still(t), (k * hold) / HOLD.release) }
+    : { dur: hold, frame: (_k, t) => still(t) };
+  const legs: Leg[] = [first, { dur: STAIRS.turn, kind: "turn", frame: (k, t) => fin(upright(here.p, h0 + d * smooth(k), t, here.h), t) }];
+  if (all.length > 1) legs.push(...pathLegs(all, go, out, deck ? undefined : steps(m), gaitAt(speed)));
+  return legs;
+}
+
+// Stopped walking on the deck or wading at the foot of the steps (no foot on a tread): it waits out the blend.
+function standBack(s: Spot, nodes: Node[], w: Where, from: Frame | null, speed: number): Leg[] {
+  const m = spaFrame(s);
+  const back = reversed(nodes.slice(0, w.node + 1));
+  const here: Node = { p: w.p, h: w.h };
+  const near = Math.hypot(back[0].p.x - here.p.x, back[0].p.y - here.p.y) < STAIR.near;
+  return turnBack(s, here, back.slice(near ? 1 : 0), from?.heading ?? dirOf(m, 0), blendWindow(speed), steps(m), speed);
+}
+
+// Climbing back up the steps facing the pool, the rails are beside and a little behind the shoulders, low at the top
+// treads: there the spa's elbow hint (out, down, back) lies along the arm, and the elbow flipped over the hand (0.32 m
+// in one frame). Backwards, the elbows point back and a little up, away from the arm.
+const BACK_ELBOW: Vec3 = [0.4, 0.3, -1];
+
+function backGrip(m: Spot) {
+  const rails = steps(m);
+  return (f: Frame, t: number) => {
+    const g = rails(f, t);
+    for (const [side, k] of [
+      ["L", 1],
+      ["R", -1],
+    ] as const) {
+      const h = g.hands[side];
+      if (h) g.hands[side] = { ...h, elbow: [k * BACK_ELBOW[0], BACK_ELBOW[1], BACK_ELBOW[2]] };
+    }
+    return g;
+  };
+}
+
+// Stopped on the steps: back up them the way it came, facing the pool, then turn round on the deck as above.
+function climbBack(s: Spot, nodes: Node[], w: Where, speed: number): Leg[] {
+  const m = spaFrame(s);
+  const facing = dirOf(m, 0);
+  const back = reversed(nodes.slice(0, w.node + 1));
+  let j = 1;
+  while (j < back.length && back[j].step) j++;
+  const grip = backGrip(m);
+  const climb = climbLeg(w.feet!, stairs(back.slice(1, j), facing, w.lead!, { L: w.feet!.L.h, R: w.feet!.R.h }), facing, grip, STAIRS.stride);
+  const hold = Math.max(HOLD.release, blendWindow(speed) - climb.dur);
+  return [climb, ...turnBack(s, back[j - 1], back.slice(j), facing, hold, grip, speed)];
+}
+
 export function exitPlan(s: Spot, info: Info, speed = STAGE_WALK_MMS): Leg[] {
   const st = info.stopped;
   const m = spaFrame(s);
@@ -269,7 +348,10 @@ export function exitPlan(s: Spot, info: Info, speed = STAGE_WALK_MMS): Leg[] {
     const spans = enterSpans(s, speed);
     // Stopped on the deck or on the steps: back up the way it came. Stopped wading in at the foot of the steps: turn
     // round there and climb out.
-    if (st.t < legsTotal(spans)) return backLegs(nodes, whereAt(nodes, spans, st.t), dirOf(m, 0), east, STAIRS.turn, info.from, steps(m), gaitAt(speed));
+    if (st.t < legsTotal(spans)) {
+      const w = whereAt(nodes, spans, st.t);
+      return w.feet && w.lead ? climbBack(s, nodes, w, speed) : standBack(s, nodes, w, info.from, speed);
+    }
     return [{ dur: STAIRS.rise, frame: (q, t) => ease(info.from ?? wade(upright(out, east, t, P.floor), t), wade(upright(out, east, t, P.floor), t), q) }, ...outLegs(s, out, speed)];
   }
   const ct = st ? st.t : LANE_LOOP;
