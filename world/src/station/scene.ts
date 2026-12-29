@@ -230,11 +230,28 @@ const GROUND: Record<Venue["kind"], { tile: number; a: string; b: string; vary: 
   garden: { tile: 0.9, a: T.gravel, b: T.gravelDeep, vary: 0.015 },
 };
 
+// A venue's own floor plan beyond its ground: open water sunk into the deck (kind "hole", the shell's outer box, which
+// the venue scene lines) and decks it lays itself (kind "deck"). The station deck is cut back to every hole's edge and
+// the ground is left off both, so no floor is drawn twice and none covers the water.
+type Feature = { kind: string; name: string; box: Box; venue?: string };
+const FEATURES = ((station as unknown as { features?: Feature[] }).features ?? []) as Feature[];
+export const HOLES: Box[] = FEATURES.filter((f) => f.kind === "hole").map((f) => f.box);
+const BARE: Box[] = FEATURES.filter((f) => f.kind === "hole" || f.kind === "deck").map((f) => f.box);
+
+function cut(list: Box[], by: Box[]): Box[] {
+  let out = list;
+  for (const o of by) out = out.flatMap((r) => minus(r, o));
+  return out;
+}
+
 function groundTiles(): Tile[] {
   const out: Tile[] = [];
   for (const v of station.venues) {
     const g = v.id === "kamp" ? { ...GROUND.pavilion, a: T.forest, b: T.forestDeep } : GROUND[v.kind];
-    for (const b of split(v.box, g.tile, g.tile, true)) out.push({ box: b, color: shade(hashed(Math.round(b[0] / g.tile) * 3, Math.round(b[1] / g.tile) * 7) < 0.5 ? g.a : g.b, (hashed(b[0], b[1]) - 0.5) * g.vary) });
+    for (const t of split(v.box, g.tile, g.tile, true)) {
+      const color = shade(hashed(Math.round(t[0] / g.tile) * 3, Math.round(t[1] / g.tile) * 7) < 0.5 ? g.a : g.b, (hashed(t[0], t[1]) - 0.5) * g.vary);
+      for (const b of cut([t], BARE)) out.push({ box: b, color });
+    }
   }
   return out;
 }
@@ -463,7 +480,7 @@ export function buildStationScene(options: { reducedMotion?: boolean } = {}): St
   const deckTop = std(T.deck, 0.7);
   const deckSide = std(T.deckSide, 0.55);
   const hullGlow = glowing(T.hullLight, 1.4);
-  for (const d of station.deck) {
+  for (const d of cut(station.deck, HOLES)) {
     k.box(deckSide, d, TERRACE_FLOOR, S.deck.top - 0.012);
     k.box(deckTop, d, S.deck.top - 0.012, S.deck.top - 0.004);
   }

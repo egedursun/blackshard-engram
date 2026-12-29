@@ -8,7 +8,7 @@ export type KitchenEntry = {
 };
 export type TenderEntry = { id: string; bar: { station: string; shelf: Box; line: number; front: number; pass: [number, number, number]; stools: { item: string; x: number }[] } };
 export type Recipe = {
-  walls: ({ box: Box; kind: "building"; height: "full" | "cut"; side: string; venue: string; part?: "restoran" | "bar" } | { box: Box; kind: "verge"; side: string })[];
+  walls: ({ box: Box; kind: "building"; height: "full" | "cut"; side: string; venue: string; part?: "restoran" | "bar" } | { box: Box; kind: "verge"; side: string } | { box: Box; kind: "water"; side: string; venue: string })[];
   obstacles: { name: string; box: Box; face: "north" | "south" | "east" | "west" }[];
   items: { id: string; item: string; room: string; name?: string; box: Box; stand: P2; look: P2; pose: P2; pose_look: P2 }[];
   details: { name: string; box: Box }[];
