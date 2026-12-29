@@ -4755,7 +4755,7 @@ mod tests {
     // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
     // changing cabins), then the camp (#622: its pastimes in the engine's picks, the camp's chairs, tents and stands on
     // the walking grid).
-    const SEEDED_DAY: u64 = 0x04f7_4022_958a_6de1;
+    const SEEDED_DAY: u64 = 0x2b2c_45ff_5b9c_d1b3;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
