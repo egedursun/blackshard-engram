@@ -5,7 +5,7 @@ import { blend, type Frame, type Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { nearestOf } from "../../spots";
 import { restHand } from "../bar/common";
-import { body, clamp01, plantedStep } from "../kit";
+import { body, clamp01, plantedStep, standing } from "../kit";
 import { lookTo } from "../private/util";
 import { pivot } from "../salon/common";
 import type { Spot } from "../types";
@@ -616,4 +616,106 @@ export function atFire(chair: Spot): boolean {
   const fire = nearestOf("kamp_fire", chair.pose);
   const c = fire.model(0, 0, 0);
   return Math.hypot(chair.pose.x - c[0], chair.pose.y - c[2]) <= FIRE_REACH + 1e-6;
+}
+
+// ---- a cut that ends at another stop (the guitar: its last stop is the guitar chest) -----------------------------
+
+// Up out of where the cut found the lighting, for the trip's cut rise (it then walks to the chest, tidies there and
+// walks on, trip.ts cut.via): the match dropped into the pit and an unlit bundle picked up again (as the tidy does),
+// up off the knee or knees, the bundle and the matchbox held in the carry. It ends standing where it got up.
+export function fireRise(g: Lighting, st: FireState, from: Frame | null, lt: number, t: number): Frame {
+  const X = FIRE_TIDY;
+  if (st.atPit) return fireTidy(g, st, from, Math.min(lt, X.rise[1]), t);
+  const was = lightBody(g, st.t);
+  const up = standing(was.x, was.y, was.heading, t);
+  const f = blend(was, up, smooth(clamp01(lt / 1.2)));
+  const held: Held[] = [];
+  const k = smooth(clamp01(lt / 0.9));
+  if (st.kindling) {
+    const p = mixPose(kindlingPose(g, was, st.t), carryKindling(f), k, 0.03);
+    reach(f, "R", onPose(p, GRIP.kindling), 1);
+    held.push(heldPose("kamp.kindling", "R", p, f.heading));
+  } else if (from?.hands.R && from.hands.R.w > 0.01) {
+    const h = from.hands.R;
+    reach(f, "R", mix3([h.p[0], h.p[1] + (from.rootY ?? 0), h.p[2]], restHand(f, "R"), k), h.w * (1 - k));
+  }
+  if (st.box) {
+    const p = mixPose(boxPose(g, was, st.t), carryBox(f), k, 0.03);
+    reach(f, "L", onPose(p, GRIP.box), 1);
+    held.push(heldPose("kamp.matchbox", "L", p, f.heading));
+  } else if (from?.hands.L && from.hands.L.w > 0.01) {
+    const h = from.hands.L;
+    reach(f, "L", mix3([h.p[0], h.p[1] + (from.rootY ?? 0), h.p[2]], restHand(f, "L"), k), h.w * (1 - k));
+  }
+  if (st.laid) {
+    const left = 1 - smooth(clamp01((lt + Math.max(0, st.t - L.burnOut[0])) / (L.burnOut[1] - L.burnOut[0])));
+    if (left > 0.001) held.push(heldPose("kamp.kindling.burning", null, pitOf(g).nest, f.heading, left));
+  }
+  f.held = held;
+  return f;
+}
+
+// What the hands carry on the way from where it got up to the chest.
+export function fireCarry(_g: Lighting, st: FireState, f: Frame): Frame {
+  const held: Held[] = [];
+  if (st.kindling || (st.laid && !st.caught)) {
+    const p = carryKindling(f);
+    reach(f, "R", onPose(p, GRIP.kindling), 1);
+    held.push(heldPose("kamp.kindling", "R", p, f.heading));
+  }
+  if (st.box) {
+    const p = carryBox(f);
+    reach(f, "L", onPose(p, GRIP.box), 1);
+    held.push(heldPose("kamp.matchbox", "L", p, f.heading));
+  }
+  f.held = held;
+  return f;
+}
+
+// At the chest, standing: down on the knee, the bundle and the matchbox back on the tray together, the lid shut, up.
+export const FIRE_BACK = { kneel: [0, 0.6] as Band, put: [0.6, 1.8] as Band, lid: [2.8, 3.8] as Band, up: [3.9, 4.7] as Band, dur: 4.7 };
+
+export function fireBack(g: Lighting, st: FireState, lt: number, t: number): Frame {
+  const B = FIRE_BACK;
+  const ch = g.ch;
+  const s = stockPoses(g);
+  // Bowed to the tray for the put, back up after it; then, as for any shut, a little over the chest for the lid.
+  const bow = L.bow * bump(lt, [0.1, 0.7], [B.put[1], B.put[1] + 0.8]) + 0.2 * bump(lt, [B.lid[0] - 1.0, B.lid[0] - 0.5], [B.lid[0] + 0.3, B.lid[1]]);
+  const down = lt < B.up[0] ? smooth(inBand(lt, B.kneel)) : 1 - smooth(inBand(lt, B.up));
+  const f = kneeling(ch.stand, ch.look, down, KNEEL.lean + bow, t);
+  const rest = { R: restHand(f, "R"), L: restHand(f, "L") };
+  const held: Held[] = [];
+  const kin = st.kindling || (st.laid && !st.caught);
+  const putAt = at(B.put, 0.75);
+  const lid0 = lidAt(st.t);
+  const lid = (tt: number) => lid0 * (1 - smooth(Math.min(1, inBand(tt, B.lid) / 0.7)));
+  const kp = (tt: number) => mixPose(carryKindling(f), s.kindling, Math.min(1, inBand(tt, B.put) / 0.75), 0.04);
+  const bp = (tt: number) => mixPose(carryBox(f), s.box, Math.min(1, inBand(tt, B.put) / 0.75), 0.04);
+  const R: Key[] = [];
+  if (kin) R.push({ at: 0, ease: 0, to: (tt) => onPose(kp(tt), GRIP.kindling) }, { at: putAt + 0.05, ease: 0.6, to: () => null });
+  if (lid0 > 0.01) R.push({ at: B.lid[0] - 1.0, ease: 1.0, to: (tt) => lidHand(ch, CHEST_LID, lid(tt)) }, { at: at(B.lid, 0.7), ease: 0.8, to: () => null });
+  const Lk: Key[] = st.box ? [{ at: 0, ease: 0, to: (tt) => onPose(bp(tt), GRIP.box) }, { at: putAt + 0.05, ease: 0.8, to: () => null }] : [];
+  const r = track(R, rest.R, lt);
+  const l = track(Lk, rest.L, lt);
+  reach(f, "R", r.p, r.w);
+  reach(f, "L", l.p, l.w);
+  if (kin && 1 - cross(lt, putAt) > 0.001) held.push(heldPose("kamp.kindling", "R", kp(lt), f.heading, 1 - cross(lt, putAt)));
+  if (st.box && 1 - cross(lt, putAt) > 0.001) held.push(heldPose("kamp.matchbox", "L", bp(lt), f.heading, 1 - cross(lt, putAt)));
+  f.held = held;
+  return f;
+}
+
+// The chest through a fire cut that ends elsewhere: nothing changes until the engram is back at the chest (`back` is
+// the time from the cut, FIRE_BACK's lt there; below 0 before it).
+export function chestBack(st: FireState, back: number): { lid: number; kindling: number; box: number } {
+  const B = FIRE_BACK;
+  const was = chestLight(st.t);
+  const kin = st.kindling || (st.laid && !st.caught);
+  const putAt = at(B.put, 0.75);
+  const lid0 = lidAt(st.t);
+  return {
+    lid: back < 0 ? lid0 : lid0 * (1 - smooth(Math.min(1, inBand(back, B.lid) / 0.7))),
+    kindling: kin ? (back < 0 ? 0 : cross(back, putAt)) : was.kindling,
+    box: st.box ? (back < 0 ? 0 : cross(back, putAt)) : was.box,
+  };
 }

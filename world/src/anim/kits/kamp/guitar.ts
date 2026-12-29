@@ -10,9 +10,9 @@ import { restHand } from "../bar/common";
 import type { FxState, MoveDef, Spot } from "../types";
 import { GUITAR_LID, KNEEL, kneeling, lidHand, mixPose, poseOf, type Pose } from "./chest";
 import { SEAT, chairSit, seatOf } from "./seat";
-import { CLOSE, FIRE_TIDY, LIGHT, chestLight, closeFrame, closeLidAt, chestTidy, fireLegs, fireOf, fireSpan, fireState, fireTidy, type FireState } from "./fire";
+import { CLOSE, FIRE_BACK, LIGHT, chestBack, chestLight, closeFrame, closeLidAt, fireCarry, fireLegs, fireOf, fireRise, fireSpan, fireState, fireBack, type FireState } from "./fire";
 import { D, mix3, reach } from "./geo";
-import { legAt, spanOf, tripMove, type CutFrom, type Leg, type TripCtx, type TripDef, type Walk } from "./trip";
+import { CUT, legAt, spanOf, tripMove, type CutFrom, type Leg, type TripCtx, type TripDef, type Walk } from "./trip";
 
 // The guitar by the fire (the owner's decision of 29 Dec). The guitar comes out of its chest: kneeling at the guitar
 // chest the engram lifts the lid and takes the guitar out of its felt bed by the neck and the body, gets up with it,
@@ -278,21 +278,39 @@ export function guitarDef(light: boolean): TripDef {
     cut: {
       riseDur: C.rise,
       rise: (c, from, q, t) => {
+        // In the fire part (the trip's last stop is the guitar chest): up out of the lighting with what is in hand, or
+        // the supply chest shut as it was being shut; then the walk (by way of the supply chest, `via`) to the last stop.
+        if (inFire(from)) {
+          const ch = c.spots[0];
+          if (from.leg === fireLegCount) return closeFrame(ch, Math.min(CLOSE.dur, from.lt + q * C.rise));
+          return fireRise({ ch, fp: fireOf(ch) }, fireAtCut(c, from), from.info.from, q * C.rise, t);
+        }
         const seatedThen = from.phase === "loop" || (from.phase === "enter" && enter[from.leg]?.kind === "sit") || (from.phase === "exit" && from.leg === 0);
         return seatedThen ? rising(c.spots[chairAt], q, t) : null;
       },
-      carry: (_c, from, f) => (hasGuitar(from) ? carrying(f) : f),
-      putDur: Math.max(C.put, FIRE_TIDY.total),
-      here: (_c, from) => inFire(from) || (from.phase === "enter" && enter[from.leg]?.kind === "take" && !hasGuitar(from)),
-      put: (c, from, lt, t) => {
-        if (inFire(from)) {
-          if (from.leg === fireLegCount) {
-            // Stopped shutting the chest: it goes on shutting it, and up.
-            return closeFrame(c.spots[0], Math.min(CLOSE.dur, from.lt + lt));
-          }
+      carry: (c, from, f) => {
+        if (inFire(from) && from.leg < fireLegCount) {
           const ch = c.spots[0];
-          return fireTidy({ ch, fp: fireOf(ch) }, fireAtCut(c, from), from.info.from, lt, t);
+          return fireCarry({ ch, fp: fireOf(ch) }, fireAtCut(c, from), f);
         }
+        return hasGuitar(from) ? carrying(f) : f;
+      },
+      putDur: C.put,
+      here: (_c, from) => from.phase === "enter" && enter[from.leg]?.kind === "take" && !hasGuitar(from),
+      // Stopped while lighting: the matches and the kindling go back in the supply chest on the way.
+      via: {
+        stop: (_c, from) => (inFire(from) && from.leg < fireLegCount ? 0 : null),
+        dur: FIRE_BACK.dur,
+        frame: (c, from, lt, t) => {
+          const ch = c.spots[0];
+          return fireBack({ ch, fp: fireOf(ch) }, fireAtCut(c, from), lt, t);
+        },
+        carry: (_c, _from, f) => {
+          f.held = [];
+          return f;
+        },
+      },
+      put: (c, from, lt, t) => {
         const ch = c.spots[light ? 3 : 2];
         if (!hasGuitar(from) && enter[from.leg]?.kind !== "take") {
           // On the way to the guitar chest, the chests already shut: it stands where it walked back to.
@@ -343,7 +361,7 @@ export function guitarChestShown(st: Pick<FxState, "move" | "phase" | "t" | "cut
       return { lid: shutAngle(lid0, C.release[1] + Math.min(st.t, C.put - C.release[1])), guitar: 1 };
     }
   }
-  const putAt = st.cut ? exit - Math.max(C.put, FIRE_TIDY.total) - 0.3 : exit - C.put;
+  const putAt = st.cut ? exit - C.put - CUT.settle : exit - C.put;
   const lt = st.t - putAt;
   if (lt < 0) return { lid: OPEN, guitar: 0 };
   return { lid: shutAngle(OPEN, lt), guitar: cross(lt, LET_GO) };
@@ -359,7 +377,8 @@ export function supplyChestShown(st: Pick<FxState, "move" | "phase" | "t" | "cut
     if (close < CLOSE.dur) return { lid: closeLidAt(D.chest.open, close), kindling: 1, box: 1 };
     return { lid: 0, kindling: 1, box: 1 };
   }
-  if (st.phase === "exit" && st.cut && st.stopped?.phase === "enter" && st.stopped.t < fire) return chestTidy(fireState(true, st.stopped.t), st.t);
+  // A cut in the lighting: the matches and kindling go back once it is at the chest again (after the rise and the step).
+  if (st.phase === "exit" && st.cut && st.stopped?.phase === "enter" && st.stopped.t < fire) return chestBack(fireState(true, st.stopped.t), st.t - (CAMP_GUITAR.rise + CUT.stepTime));
   if (st.phase === "exit" && st.cut && st.stopped?.phase === "enter" && st.stopped.t < fire + CLOSE.dur) return { lid: closeLidAt(D.chest.open, Math.min(CLOSE.dur, st.stopped.t - fire + st.t)), kindling: 1, box: 1 };
   void def;
   return { lid: 0, kindling: 1, box: 1 };
