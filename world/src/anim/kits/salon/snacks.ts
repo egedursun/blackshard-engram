@@ -40,7 +40,7 @@ export const SNACKING = {
   turnBack: [0.35, 1] as [number, number],
 };
 
-type Src = {
+export type Src = {
   item: string;
   enter: number;
   exit: number;
@@ -51,6 +51,8 @@ type Src = {
   restL(f: Frame): Vec3;
   allow: Allow[];
   exitBlend?: number;
+  // Where the pack is held as its opening begins, when not the house's own (the beach lounger's seated chest).
+  chest?: (f: Frame) => Vec3;
 };
 
 function standRestL(f: Frame): Vec3 {
@@ -181,7 +183,7 @@ export function shapeOf(kind: string, palm?: Vec3): Shape {
 
 const AIM: Aim = { point: "mouth", axis: [0, 0, -1], up: [0, 1, 0], shift: SNACKING.shift };
 
-function prepOf(s: Snack): number {
+export function prepOf(s: Snack): number {
   const P = SNACKING.prep;
   switch (coverOf(s)) {
     case "strip":
@@ -330,18 +332,18 @@ function spoonLoop(src: Src, f: Frame, s: Snack, t: number): Frame {
   return f;
 }
 
-function loopWork(src: Src, s: Snack, f: Frame, t: number): Frame {
+export function loopWork(src: Src, s: Snack, f: Frame, t: number): Frame {
   if (s.eat === "pick") return pickLoop(src, f, s, t);
   if (s.eat === "spoon") return spoonLoop(src, f, s, t);
   return biteLoop(src, f, s, t);
 }
 
-function startHold(src: Src, f: Frame, s: Snack): Hold {
-  const p = src.item === "kitchen_island" ? fruitHold(f) : chestHold(f);
+export function startHold(src: Src, f: Frame, s: Snack): Hold {
+  const p = src.chest ? src.chest(f) : src.item === "kitchen_island" ? fruitHold(f) : chestHold(f);
   return inRight(f, s, p, [0, 0, 0]);
 }
 
-function prepWork(src: Src, s: Snack, f: Frame, t: number): Frame {
+export function prepWork(src: Src, s: Snack, f: Frame, t: number): Frame {
   const P = prepOf(s);
   const cover = coverOf(s);
   const start = startHold(src, f, s);
