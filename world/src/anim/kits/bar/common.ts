@@ -4,7 +4,7 @@ import { decorPlacements } from "../../../items/catalog";
 import { toLocal, toWorld as placeToWorld } from "../../../items/place";
 import type { Placement } from "../../../items/spec";
 import type { GlassKind } from "../../../items/drinks";
-import { BAR_PROP, GLASS, vesselTop } from "../../../fx/props/bar";
+import { BAR_LEVELS, BAR_PROP, GLASS, drinkKind, drinkOfKind, vesselTop } from "../../../fx/props/bar";
 import { forwardOf, rightOf, type Point } from "../../../layout";
 import { restHands, toRoot, toWorld, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, type Aim, type Grip } from "../../face";
@@ -263,6 +263,15 @@ export function elbowOf(side: Side): Vec3 {
   return side === "R" ? BAR_MOVE.elbowR : BAR_MOVE.elbowL;
 }
 
+export const FILLING = new Set(["pour", "fill"]);
+
+function filling(sm: Sample, kind: string, was: string | undefined): string {
+  const d = drinkOfKind(kind);
+  if (!d || !sm.tag || !FILLING.has(sm.tag) || was === kind) return kind;
+  return drinkKind(d, Math.max(1 / BAR_LEVELS, sm.k));
+}
+
+
 export function prepFrame(beats: Beat[], t: number): Frame {
   const sm = sampleAt(beats, t);
   const a = rootFrame(sm.prev.root, t);
@@ -286,10 +295,10 @@ export function prepFrame(beats: Beat[], t: number): Frame {
     const was = side === "R" ? sm.prev.inR : sm.prev.inL;
     if (prop) {
       const ta = was?.kind === prop.kind ? (was.tilt ?? 0) : (prop.tilt ?? 0);
-      held.push(propHeld(f, prop, side, p, ta + ((prop.tilt ?? 0) - ta) * q));
+      held.push(propHeld(f, { ...prop, kind: filling(sm, prop.kind, was?.kind) }, side, p, ta + ((prop.tilt ?? 0) - ta) * q));
     }
   }
-  if (sm.glass) held.push(standingOn(sm.glass.kind, sm.glass.at, f.heading));
+  if (sm.glass) held.push(standingOn(filling(sm, sm.glass.kind, sm.prev.glass?.kind), sm.glass.at, f.heading));
   const look = sm.look ?? sm.prev.look;
   if (look) lookTo(f, sm.prev.look && sm.look ? lerp(sm.prev.look, sm.look, q) : look, 0.8);
   f.held = held;

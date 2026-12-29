@@ -7305,7 +7305,7 @@
      "has": "wine: [\"wine_corner\","
     },
     {
-     "at": "src/anim/kits/private/wine.ts:407",
+     "at": "src/anim/kits/private/wine.ts:428",
      "has": "stops:"
     }
    ],
@@ -19102,7 +19102,7 @@
      "has": "\"id\": \"drink\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:257",
+     "at": "src/anim/kits/salon/kitchen.ts:274",
      "has": "id: \"drink\","
     }
    ],
@@ -19135,7 +19135,7 @@
      "has": "\"id\": \"coffee\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:271",
+     "at": "src/anim/kits/salon/kitchen.ts:288",
      "has": "id: \"coffee\","
     }
    ],
@@ -19492,7 +19492,7 @@
      "has": "\"id\": \"wine\""
     },
     {
-     "at": "src/anim/kits/private/wine.ts:400",
+     "at": "src/anim/kits/private/wine.ts:421",
      "has": "id: \"wine\","
     }
    ],
@@ -19506,7 +19506,9 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
-    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order"
+    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
+    "tests/anim/liquids.test.ts::the wine glass is full after the pour, goes down one sip at a time while the engram drinks, and goes back to the counter at the level it was left",
+    "tests/anim/liquids.test.ts::${m.id}: liquids stay inside"
    ],
    "status": "OK"
   },

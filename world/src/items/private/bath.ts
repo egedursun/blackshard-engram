@@ -333,7 +333,7 @@ function bathtub(s: Size): THREE.Group {
   const rimW = wt + 0.02;
   for (const sz of [-1, 1]) block(g, s.w + 0.006, 0.024, rimW, white, [0, TUB_H - 0.024, sz * (s.d / 2 - rimW / 2 + 0.003)], { name: "tub.rim" });
   for (const sx of [-1, 1]) block(g, rimW, 0.024, s.d - 2 * rimW + 0.012, white, [sx * (s.w / 2 - rimW / 2 + 0.003), TUB_H - 0.024, 0], { name: "tub.rim" });
-  block(g, s.w - 2 * wt + 0.004, 0.08, s.d - 2 * wt + 0.004, white, [0, TUB_PLINTH, 0], { name: "tub.floor" });
+  block(g, s.w - 2 * wt + 0.004, 0.08, s.d - 2 * wt + 0.004, white, [0, TUB_PLINTH, 0], { sharp: true, name: "tub.floor" });
   put(g, G.bev(0.05, 0.44, s.d - 2 * wt - 0.004 - 2 * FLUSH), white, [-s.w / 2 + wt + 0.13, TUB_PLINTH + 0.27, 0], { rot: [0, 0, 0.55], name: "tub.slope" });
   block(g, s.w - 2 * wt - 0.004, 0.01, s.d - 2 * wt - 0.004, mat(T.water, { rough: 0.05, opacity: 0.45 }), [0, TUB_H - 0.15, 0], { sharp: true, name: "tub.water" });
   const chrome = M.chrome();

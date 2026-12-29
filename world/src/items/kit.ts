@@ -77,6 +77,8 @@ export function shared<T extends THREE.BufferGeometry>(key: string, make: () => 
 
 const r3 = (v: number) => Math.round(v * 1e4) / 1e4;
 
+const profileKey = (pts: [number, number][]) => pts.map(([x, y]) => `${r3(x)},${r3(y)}`).join(";");
+
 export const BEVEL = { max: 0.016, ratio: 0.16, min: 0.002 };
 
 export const FLUSH = 0.001;
@@ -208,7 +210,7 @@ export const G = {
   facetRing: (r: number, t: number, h: number, sides: number = FACET.sides, arc = 1): THREE.BufferGeometry =>
     shared(`facet:${Facet.facets(sides)}:ring:${r3(r)}:${r3(t)}:${r3(h)}:${r3(arc)}`, () => Facet.flatten(ring(r, t, h, Facet.facets(sides), arc))),
   facetPrism: (key: string, points: [number, number][], depth: number): THREE.BufferGeometry =>
-    shared(`facet:poly:${key}:${r3(depth)}`, () => {
+    shared(`facet:poly:${key}:${r3(depth)}:${profileKey(points)}`, () => {
       const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false, curveSegments: FACET.curve });
       g.translate(0, 0, -depth / 2);
       return Facet.flatten(g);
@@ -217,7 +219,7 @@ export const G = {
   circle: (r: number, seg = 32) => shared(`ci:${r3(r)}:${Facet.facets(seg)}`, () => Facet.disc(r, seg)),
   ring: (ri: number, ro: number, seg = 40) => shared(`ri:${r3(ri)}:${r3(ro)}:${Facet.facets(seg)}`, () => Facet.ring(ri, ro, seg)),
   cone: (r: number, h: number, seg = 20) => shared(`co:${r3(r)}:${r3(h)}:${Facet.facets(seg)}`, () => Facet.cone(r, h, seg)),
-  lathe: (key: string, pts: [number, number][], seg = 28) => shared(`la:${key}`, () => Facet.lathe(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg)),
+  lathe: (key: string, pts: [number, number][], seg = 28) => shared(`la:${key}:${Facet.facets(seg)}:${profileKey(pts)}`, () => Facet.lathe(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg)),
   extrude: (key: string, shape: () => THREE.Shape, depth: number) =>
     shared(`ex:${key}:${r3(depth)}`, () => {
       const g = new THREE.ExtrudeGeometry(shape(), { depth, bevelEnabled: false, curveSegments: FACET.curve });
