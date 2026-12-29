@@ -153,8 +153,10 @@ impl Stage {
                 .zip(a.copy.and_then(|c| crate::kafe::table_section(Some(c.id.as_str()))))
                 .filter(|_| a.copy.is_some_and(|c| crate::kafe::seat_serves(c, a.kind.name)));
             let park = a.variant.filter(|_| crate::park::served(a.kind.name, a.variant, a.copy));
+            let plaj = crate::plaj::served(a.kind.name, a.variant, a.copy).then(|| a.variant.unwrap_or_default());
             let doing = match (food, sip) {
                 _ if park.is_some() => Doing::Park(a.kind.name, park.unwrap_or_default()),
+                _ if plaj.is_some() => Doing::Plaj(a.kind.name, plaj.unwrap_or_default()),
                 _ if kafe.is_some() => {
                     let (id, section) = kafe.unwrap_or_default();
                     Doing::Kafe(a.kind.name, id, section)
@@ -176,6 +178,10 @@ impl Stage {
                     Doing::Life(crate::rules::spa::CHAIR_MOVE)
                 }
                 (None, None) if a.kind.name == crate::rules::spa::MASSAGE && !super::life::robot_side(a) => Doing::Life(crate::rules::spa::ALONE),
+                (None, None) if crate::plaj::in_water(a.kind.name, a.variant) => Doing::Life(crate::plaj::SWIM_MOVE),
+                (None, None) if a.kind.name == crate::life::READ && a.copy.is_some_and(|c| crate::plaj::at_plaj(c) && c.item == crate::plaj::LOUNGER) => {
+                    Doing::Life("read.plaj_lounger")
+                }
                 (None, None) => Doing::Life(a.kind.name),
             };
             (doing, act_item)

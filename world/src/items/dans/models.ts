@@ -167,8 +167,10 @@ export function mirrorWall(s: Size): THREE.Group {
   g.name = "studio_mirror";
   const M = MIRROR;
   const w = s.w;
-  const back = -s.d / 2;
-  const gw = w - 2 * M.edge;
+  // The mirror hangs 3 mm proud of the wall's own panels and skirting, and its glass and slats stop short of the
+  // panels' joints, so no face of it lies on a face of the wall.
+  const back = -s.d / 2 + 0.003;
+  const gw = w - 2 * M.edge - 0.004;
   const gh = M.top - M.bottom;
   put(g, G.bev(gw + 0.06, gh + 0.06, M.back), P.graphite(), [0, M.bottom + gh / 2, back + M.back / 2], { name: "mirror.backer" });
   const glass = put(g, G.box(gw, gh, M.glass), P.glass(), [0, M.bottom + gh / 2, back + M.back + M.glass / 2], { name: MIRROR_GLASS, shadow: false });
@@ -178,7 +180,7 @@ export function mirrorWall(s: Size): THREE.Group {
   for (let k = 0; k <= M.panes; k++) put(g, G.bev(M.frame, gh + 0.04, 0.016, 0.004), P.frame(), [-gw / 2 + (k * gw) / M.panes, M.bottom + gh / 2, fz], { name: "mirror.frame" });
   for (const x of [-w / 2 + M.edge / 2, w / 2 - M.edge / 2]) {
     put(g, G.bev(M.edge - 0.02, M.column.h, 0.03, 0.006), P.graphite(), [x, M.column.h / 2, back + 0.015], { name: "mirror.column" });
-    for (let k = 0; k < 6; k++) put(g, G.box(M.edge - 0.12, 0.012, 0.006), P.steelDeep(), [x, 0.4 + k * 0.28, back + 0.033], { name: "mirror.column.slat", shadow: false });
+    for (let k = 0; k < 6; k++) put(g, G.box(M.edge - 0.124, 0.012, 0.006), P.steelDeep(), [x, 0.4 + k * 0.28, back + 0.033], { name: "mirror.column.slat", shadow: false });
   }
   put(g, G.bev(w - 0.04, 0.025, 0.03, 0.006), P.neon(1.4), [0, M.led, back + 0.03], { name: "mirror.led", shadow: false });
   const S = M.speaker;

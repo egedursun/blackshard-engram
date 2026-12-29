@@ -2094,7 +2094,7 @@ function placePiece(parent: THREE.Object3D, base: number, p: Piece): THREE.Group
   return holder;
 }
 
-function buildDish(m: Meal, part: "dish" | "rest"): THREE.Group {
+export function buildDish(m: Meal, part: "dish" | "rest"): THREE.Group {
   const l = lookOf(m.id);
   const o = g(mealKind(m, part));
   const c = vessel(o, l.vessel, l.tone);
@@ -2161,7 +2161,7 @@ function knifeModel(o: THREE.Object3D): void {
   put(o, G.box(0.004, 0.0026, K.blade), mat(F.white, { rough: 0.15, metal: 0.2 }), [0.0105, 0, (K.len - K.blade) / 2]);
 }
 
-function buildTool(m: Meal): THREE.Group {
+export function buildTool(m: Meal): THREE.Group {
   const o = g(mealKind(m, "tool"));
   const bite = lookOf(m.id).bite;
   if (m.utensil === "spoon") spoonModel(o, bite);
