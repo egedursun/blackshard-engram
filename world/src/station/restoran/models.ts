@@ -177,7 +177,7 @@ function wineWall(s: Size): THREE.Group {
   for (let k = 0; k < doors; k++) {
     const x = -inner / 2 + dw * (k + 0.5);
     block(h, dw - 0.03, H - 0.3, 0.008, glass(), [x, 0.14, front - 0.012], { name: "restoran.wine.door" });
-    block(h, 0.02, H - 0.3, 0.018, brass(), [x - dw / 2 + 0.015, 0.14, front - 0.009], { name: "restoran.wine.frame" });
+    block(h, 0.02, H - 0.28, 0.018, brass(), [x - dw / 2 + 0.015, 0.13, front - 0.009], { name: "restoran.wine.frame" });
     block(h, 0.012, 0.35, 0.02, brass(), [x + dw / 2 - 0.06, 1.0, front + 0.006], { name: "restoran.wine.handle" });
   }
   block(h, len + 0.04, 0.05, dep + 0.03, walnut(), [0, H - SINK, 0.005], { name: "restoran.wine.cap" });
@@ -398,7 +398,7 @@ function glassScreen(s: Size): THREE.Group {
   const { h, len, dep } = holder(g, s);
   for (const x of [-len / 2 + 0.03, len / 2 - 0.03]) block(h, 0.04, 0.03, dep, brass(), [x, 0, 0], { name: "restoran.screen.foot" });
   for (const x of [-len / 2 + 0.03, len / 2 - 0.03]) block(h, 0.025, 1.6, 0.025, brass(), [x, 0.03 - SINK, 0], { name: "restoran.screen.post" });
-  block(h, len - 0.08, 1.4, 0.01, M.frosted(), [0, 0.12, 0], { name: "restoran.screen.pane" });
+  block(h, len - 0.08, 1.4, 0.01, glass(), [0, 0.12, 0], { name: "restoran.screen.pane" });
   block(h, len, 0.025, 0.03, brass(), [0, 1.62, 0], { name: "restoran.screen.rail" });
   return g;
 }

@@ -58,7 +58,7 @@ function run(service: Service, visits: Visit[], until: number) {
     service.update(time, [guest(visits, time)]);
     log.push({
       time,
-      robots: [...service.probe(), ...service.kitchen().map((c) => ({ id: c.id, job: c.job, table: c.table, x: c.frame?.x ?? 0, y: c.frame?.y ?? 0, heading: c.frame?.heading ?? 0, carrying: false }))],
+      robots: [...service.probe(), ...service.kitchen().map((c) => ({ id: c.id, job: c.job, table: c.table, x: c.frame?.x ?? 0, y: c.frame?.y ?? 0, heading: c.frame?.heading ?? 0, carrying: false, left: 0 }))],
       kitchen: service.kitchen(),
     });
   }

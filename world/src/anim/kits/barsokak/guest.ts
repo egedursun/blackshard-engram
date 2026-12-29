@@ -149,6 +149,8 @@ function moveOf(id: string, item: string, d: Drink, at: BarSeat, T: BarTimes): M
     exit: BAR_SEAT_EXIT,
     facing: "free",
     exitBlend: 0.1,
+    // A second drink at the same seat is handed over seated, as at the café's tables.
+    seated: SEAT_BAR.mount,
     allow: at === "counter" ? BAR_ALLOW : TABLE_ALLOW,
     frame: (ctx: Ctx, phase: Phase, t: number, info: Info) => {
       const g = seatGeo(spotOf(ctx), at);

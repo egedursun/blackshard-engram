@@ -190,9 +190,14 @@ export function restoran(v, at, out) {
 
   // The garden: a planted bed and seat niche along the hull, specimen trees at its corners, a water rill down its
   // east side and beds on the road kerb, the dining tables under the pergola.
-  deco("istasyon tarhi:gul", [22.5, 0.65, 26.8, 1.6], "south");
-  deco("istasyon pergola banki", [26.8, 0.65, 29.0, 1.6], "south");
-  deco("istasyon tarhi:gul", [29.0, 0.65, 33.3, 1.6], "south");
+  deco("istasyon tarhi:gul", [22.59, 0.65, 26.7, 1.57], "south");
+  deco("istasyon pergola banki", [26.7, 0.65, 29.1, 1.57], "south");
+  deco("istasyon tarhi:kar", [29.1, 0.65, 33.3, 1.57], "south");
+  for (const [x, d] of [
+    [22.5, 1.57],
+    [34.9, 2.25],
+  ])
+    out.walls.push({ box: bx([x, 0.65, x + 0.09, d]), kind: "verge", side: "south" });
   deco("istasyon ornek agaci:sakura", [33.3, 0.65, 34.9, 2.25], "south");
   deco("restoran sarap kasasi", [23.0, 2.35, 23.8, 3.15], "south");
   deco("restoran bahce kanepesi", [24.6, 2.0, 27.0, 2.7], "south");

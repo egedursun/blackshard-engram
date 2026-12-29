@@ -92,6 +92,19 @@ pub fn table_copy(copy: Option<&Item>) -> bool {
     copy.is_some_and(is_table)
 }
 
+/// A seat where orders are served to the engram (a café or restaurant table, a bar stool or high table): the engram
+/// walks straight to it, and a further order it serves, asked while the engram sits there, is served at the same seat
+/// without it standing up in between.
+pub fn served_seat(copy: Option<&Item>) -> bool {
+    table_copy(copy)
+}
+
+/// How far into a served move's enter the guest is seated (the served move's `seated` in animations.json): an
+/// order chained at the same seat starts its move there, so both sides skip the sitting down.
+pub fn seated_ms(anim: &str) -> i64 {
+    crate::anims::get(anim).and_then(|a| a.seated).map_or(0, |s| (s * 1000.0).round() as i64)
+}
+
 pub fn table_id(copy: Option<&str>) -> bool {
     copy.and_then(|id| house().item(id)).is_some_and(is_table)
 }

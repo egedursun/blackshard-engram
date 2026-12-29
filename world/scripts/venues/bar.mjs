@@ -1,3 +1,5 @@
+import { bedRun } from "./beds.mjs";
+
 // Kafe sokak: the bar section, the block east of the gate street, mirroring the café across it. A cocktail bar with a
 // long counter and its stools, a back bar of bottles, high tables and a lounge by the windows, a terrace on the main
 // road and a frontage on the gate street. The bartender works at the house bar's own station (the same counter model,
@@ -163,24 +165,47 @@ export function bar(v, at, out) {
     const P = 0.18;
     for (const x of [21.45, 34.55 - P]) for (const y of [30.35, 34.35 - P]) deco("barsokak pergola dikmesi", [x, y, x + P, y + P], "none");
   }
-  for (const [a, b] of [
-    [20.65, 25.4],
-    [25.6, 30.2],
-    [30.4, 35.0],
+  for (const [a, b, scheme] of [
+    [20.65, 25.4, "gun"],
+    [25.6, 30.2, "gul"],
+    [30.4, 35.0, "gun"],
   ])
-    deco("barsokak teras saksisi", [a, 34.6, b, 35.05], "north");
-  deco("barsokak teras citi", [34.74, 29.55, 35.0, 30.9], "west");
-  deco("barsokak sokak saksisi", [20.65, 31.2, 21.1, 34.45], "east");
+    bedRun(out, bx, [[`istasyon tarhi:${scheme}`, a, b]], [34.6, 35.05], "north");
+  bedRun(out, bx, [["istasyon tarhi:kar", 29.55, 30.85]], [34.56, 35.0], "west");
+  bedRun(out, bx, [["istasyon tarhi:altin", 31.2, 34.45]], [20.65, 21.1], "east");
 
-  // The frontage on the gate street.
-  deco("barsokak cephe saksisi", [22.32, 17.75, 22.87, 20.9], "west");
+  // The frontage on the gate street: layered beds against the wall and on the street edge, with their lamps, a
+  // bench and the boards, mirroring the café's across the street.
+  bedRun(out, bx, [["istasyon tarhi:gun", 17.75, 20.9]], [22.32, 22.87], "west");
   deco("barsokak sokak banki", [22.37, 21.3, 22.87, 23.3], "west");
-  deco("barsokak cephe saksisi", [22.32, 23.7, 22.87, 25.1], "west");
+  bedRun(out, bx, [["istasyon tarhi:kar", 23.7, 25.1]], [22.32, 22.87], "west");
   deco("barsokak kokteyl panosu", [22.37, 25.5, 22.87, 27.4], "west");
-  deco("barsokak cephe saksisi", [22.32, 27.8, 22.87, 29.3], "west");
-  deco("barsokak sokak saksisi", [20.65, 17.75, 21.1, 22.4], "east");
+  bedRun(out, bx, [["istasyon tarhi:gul", 27.8, 29.3]], [22.32, 22.87], "west");
+  bedRun(
+    out,
+    bx,
+    [
+      ["istasyon tarhi:gun", 17.75, 19.6],
+      ["istasyon lambasi", 19.6, 20.5],
+      ["istasyon tarhi:altin", 20.5, 22.4],
+    ],
+    [20.65, 21.1],
+    "east",
+  );
+  bedRun(
+    out,
+    bx,
+    [
+      ["istasyon tarhi:kar", 23.8, 26.0],
+      ["istasyon lambasi", 26.0, 26.9],
+      ["istasyon tarhi:gun", 26.9, 29.15],
+    ],
+    [20.65, 21.1],
+    "east",
+  );
+  // Each lamp bed lights the walk at night.
+  for (const y of [20.05, 26.45]) out.lights.push({ at: pt([20.875, y]), height: 3.4, kind: "lamp" });
   deco("barsokak menu panosu", [20.65, 22.8, 21.1, 23.4], "east");
-  deco("barsokak sokak saksisi", [20.65, 23.8, 21.1, 29.15], "east");
 
   // Night light: the back bar, over the counter, the high tables, the lounge, the terrace and the frontage.
   for (const [x, y, h] of [

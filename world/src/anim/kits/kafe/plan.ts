@@ -34,12 +34,9 @@ export const SERVE = {
 
 export const KAFE_TABLE = "cafe_table";
 
-export const KAFE_EAT = "kafe_eat.";
-export const KAFE_DRINK = "kafe_drink.";
+import { KAFE_DRINK, KAFE_EAT, RESTORAN_DRINK, RESTORAN_EAT } from "../../../live/kafe-orders";
 
-export function kafeMove(move: string | null | undefined): boolean {
-  return !!move && (move.startsWith(KAFE_EAT) || move.startsWith(KAFE_DRINK));
-}
+export { KAFE_DRINK, KAFE_EAT, kafeMove } from "../../../live/kafe-orders";
 
 // The table-served places of Kafe sokak: the café and the restaurant serve the same menus on the same timeline, each
 // under its own move names, at its own guest table, with its own longest rail (`reach`, seconds at SERVE.speed).
@@ -47,7 +44,7 @@ export type Served = { id: "kafe" | "restoran"; eat: string; drink: string; item
 
 export const KAFE_SERVED: Served = { id: "kafe", eat: KAFE_EAT, drink: KAFE_DRINK, item: KAFE_TABLE, reach: SERVE.reach };
 
-export const RESTORAN_SERVED: Served = { id: "restoran", eat: "restoran_eat.", drink: "restoran_drink.", item: "restoran_table", reach: 18.5 };
+export const RESTORAN_SERVED: Served = { id: "restoran", eat: RESTORAN_EAT, drink: RESTORAN_DRINK, item: "restoran_table", reach: 18.5 };
 
 export const SERVED_PLACES: Served[] = [KAFE_SERVED, RESTORAN_SERVED];
 
@@ -86,3 +83,5 @@ export const TABLE_STATES = new Map<string, FxState>();
 // The actors' clock as the café tables last saw it, stamped with the service's frame count: while a café table is
 // live this frame, the robots run on exactly the clock the guest's move runs on (also in frozen captures).
 export const TABLE_CLOCK = { time: 0, frame: -1, now: 0 };
+
+export { KAFE_ORDER_KEEP, KAFE_ORDERS, noteKafeOrder, type KafeOrder } from "../../../live/kafe-orders";

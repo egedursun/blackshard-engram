@@ -3,7 +3,7 @@ import { blend, solve, type Frame, type Held } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
 import { TABLE_CLOCK, TABLE_STATES } from "../../anim/kits/kafe/plan";
 import { loadAt, passYaw, railOf, type Rail } from "../../anim/kits/kafe/robot";
-import { barLeft } from "../../anim/kits/bar/moves";
+import { barLeft, barLevel } from "../../anim/kits/bar/moves";
 import { sampleAt, type Beat } from "../../anim/kits/bar/common";
 import { BAR_REACH, SEAT_BAR, STREET_BAR, atCounter, barSeatMove, drinkOfBar } from "../../anim/kits/barsokak/plan";
 import { stoolTimes, tableTimes } from "../../anim/kits/barsokak/times";
@@ -43,7 +43,7 @@ const GLIDE = 0.8;
 const FADE = 0.6;
 
 type Job = { seat: string; drink: Drink; started: number; counter: boolean; del: Delivery; rail: Rail | null; dropped: number | null };
-type Left = { seat: string; drink: Drink; level: number; del: Delivery; since: number };
+type Left = { seat: string; drink: Drink; level: number; del: Delivery; since: number; until: number | null };
 
 export type TenderState = { job: string | null; seat: string | null; frame: Frame | null; held: Held[]; out: Set<string>; bottle: number | null; pull: number; blend: number };
 
@@ -139,6 +139,9 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   const inside = (p: { x: number; y: number }) => !!zone && p.x >= zone[0] && p.x <= zone[2] && p.y >= zone[1] && p.y <= zone[3];
   const active = (st: FxState | undefined) => !!st && barSeatMove(st.move) && st.phase !== "idle" && st.started !== undefined;
   const seats = [...stools.keys(), ...rails.keys()];
+  // The level in each seat's glass as the guest last sipped it, for a glass left at the seat by a second order.
+  const levels = new Map<string, number>();
+  const clockOf = (st: FxState) => st.origin ?? st.started!;
   const quiet = () => !seats.some((s) => active(TABLE_STATES.get(s))) && !guests.some(inside);
 
   const deliveryFor = (seat: string, counter: boolean): { del: Delivery; rail: Rail | null } => {
@@ -207,9 +210,11 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
       if (active(st)) {
         const d = drinkOfBar(st!.move);
         if (!d) continue;
-        const key = `${seat}:${st!.started}`;
+        const clock = clockOf(st!);
+        const key = `${seat}:${clock}`;
         const T = counter ? stoolTimes(d) : tableTimes(d);
-        if (job && job.seat === seat && job.started === st!.started) {
+        if (st!.phase === "loop") levels.set(seat, barLevel(st!.t, st!.cycle));
+        if (job && job.seat === seat && job.started === clock) {
           // The guest left before the glass was set down (or before the waiter took it from the pass): it goes.
           if (st!.phase === "exit" && st!.cut && job.dropped === null) {
             const at = time - st!.t - job.started;
@@ -219,21 +224,28 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
               drop(time);
             }
           }
-          if (counter && st!.phase === "exit" && !leftovers.has(seat) && time - st!.t - st!.started >= T.set) leftovers.set(seat, { seat, drink: d, level: barLeft(st!.stopped, st!.cycle), del: job?.del ?? deliveryFor(seat, true).del, since: Infinity });
+          if (counter && st!.phase === "exit" && !leftovers.has(seat) && time - st!.t - clock >= T.set) leftovers.set(seat, { seat, drink: d, level: barLeft(st!.stopped, st!.cycle), del: job?.del ?? deliveryFor(seat, true).del, since: Infinity, until: null });
           continue;
         }
         if (seen.has(key)) continue;
         seen.add(key);
+        // A second drink at the same stool, handed over seated: the first glass stays where it stands until the new
+        // one is set down there.
+        const prev = job;
+        if (prev && prev.seat === seat && prev.counter && counter && time - prev.started >= stoolTimes(prev.drink).set) {
+          leftovers.set(seat, { seat, drink: prev.drink, level: levels.get(seat) ?? 1, del: prev.del, since: time, until: clock + T.set });
+          job = null;
+        }
         if (job) drop(time);
         const old = leftovers.get(seat);
-        if (old) {
+        if (old && old.until === null) {
           fading.push({ held: [{ kind: drinkKind(old.drink, old.level), hand: null, opacity: 1, at: old.del.at, rot: [0, old.del.yaw, 0] }], from: time });
           leftovers.delete(seat);
         }
         if (clearing && clearing.left.seat === seat) clearing = null;
         const { del, rail } = deliveryFor(seat, counter);
         if (shown && !job) glide = { from: { ...shown, held: [] }, at: time };
-        job = { seat, drink: d, started: st!.started!, counter, del, rail, dropped: null };
+        job = { seat, drink: d, started: clock, counter, del, rail, dropped: null };
       } else {
         const l = leftovers.get(seat);
         if (l && l.since === Infinity) l.since = time;
@@ -255,6 +267,11 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
       let frame: Frame;
       let extra: Held[] = [];
       let parts: ReturnType<typeof partsOut> | null = null;
+      for (const [seat, l] of leftovers)
+        if (l.until !== null && time >= l.until) {
+          fading.push({ held: [{ kind: drinkKind(l.drink, l.level), hand: null, opacity: 1, at: l.del.at, rot: [0, l.del.yaw, 0] }], from: time });
+          leftovers.delete(seat);
+        }
       const lefts = (skip: string | null): Held[] => [...leftovers.values()].filter((l) => l.seat !== skip && l.since !== Infinity).map((l) => ({ kind: drinkKind(l.drink, l.level), hand: null, opacity: 1, at: l.del.at, rot: [0, l.del.yaw, 0] }));
       if (job) {
         const at = tenderAt(job, time);
@@ -278,7 +295,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
         } else frame = clearFrame(geo, c.drink, c.del, c.level, u, time).frame;
         extra = lefts(c.seat);
       } else {
-        const next = [...leftovers.values()].filter((l) => l.since !== Infinity).sort((a, b) => a.since - b.since)[0];
+        const next = [...leftovers.values()].filter((l) => l.since !== Infinity && l.until === null).sort((a, b) => a.since - b.since)[0];
         if (next && quiet() && time >= next.since + 1.0) {
           leftovers.delete(next.seat);
           clearing = { left: next, from: time };

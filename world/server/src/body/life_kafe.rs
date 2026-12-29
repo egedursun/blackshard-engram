@@ -42,6 +42,10 @@ fn at_cafe() -> Point {
 }
 
 fn ask(st: &mut Stage, kind: &str, variant: Option<&'static str>, place: Option<&'static str>, out: &mut Out) {
+    ask_at(st, kind, variant, place, 0, out);
+}
+
+fn ask_at(st: &mut Stage, kind: &str, variant: Option<&'static str>, place: Option<&'static str>, now: i64, out: &mut Out) {
     let asked = [Request {
         kind: life::kind(kind).unwrap(),
         variant,
@@ -62,7 +66,7 @@ fn ask(st: &mut Stage, kind: &str, variant: Option<&'static str>, place: Option<
         holder: Some("j1"),
         hold: true,
     };
-    st.life_request(&ask, 0, out);
+    st.life_request(&ask, now, out);
 }
 
 fn arrive(st: &mut Stage, out: &mut Out) -> i64 {
@@ -314,4 +318,128 @@ fn every_restaurant_table_bar_stool_and_high_table_is_walked_to_from_the_house_a
             assert!(crate::kafe::here(stand), "{}: its stand counts as being at Kafe sokak", c.id);
         }
     }
+#[derive(Debug)]
+#[allow(dead_code)]
+enum Ev {
+    Start(String, Option<String>, i64),
+    Stop(String, i64),
+    Move(Point, Point, i64, i64),
+}
+
+fn agent_events(out: &Out) -> Vec<Ev> {
+    out.events
+        .iter()
+        .filter_map(|e| match e {
+            ServerEvent::AnimationStart(a) if a.actor == AGENT => Some(Ev::Start(a.animation.clone(), a.item.clone(), a.start)),
+            ServerEvent::AnimationStop(a) if a.actor == AGENT => Some(Ev::Stop(a.animation.clone(), a.at)),
+            ServerEvent::ActorMove(m) if m.actor == AGENT && m.path.len() > 1 => Some(Ev::Move(m.path[0], *m.path.last().unwrap(), m.start, m.duration_ms)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn starts(ev: &[Ev]) -> Vec<(String, Option<String>, i64)> {
+    ev.iter()
+        .filter_map(|e| match e {
+            Ev::Start(a, i, t) if a != IDLE => Some((a.clone(), i.clone(), *t)),
+            _ => None,
+        })
+        .collect()
+}
+
+// Two orders at the café: the first, then the second asked `after` ms into the first while the engram sits there
+// (or, with `other`, at another table by place). Returns the event stream and when the first act ended.
+fn two_orders(first: (&str, &'static str), second: (&str, &'static str), after: i64) -> (Vec<Ev>, i64, Stage, Option<(i64, i64)>) {
+    let mut st = stage();
+    place_at(&mut st, at_cafe());
+    let mut out = Out::default();
+    ask(&mut st, first.0, Some(first.1), None, &mut out);
+    let at = arrive(&mut st, &mut out);
+    let end = match st.life.running.as_ref().unwrap().phase {
+        Phase::Running { end, .. } => end,
+        _ => unreachable!(),
+    };
+    let mut t = at + after;
+    st.life_tick(&tick(t), &mut out);
+    let mut asked = Out::default();
+    ask_at(&mut st, second.0, Some(second.1), None, t, &mut asked);
+    // The screen hears of the second order the moment it is asked, with its table and café move, so the café's
+    // kitchen starts making it right away (station/kafe/service.ts).
+    let table = st.life.running.as_ref().and_then(|a| a.copy).map(|c| c.id.clone());
+    let planned = asked.events.iter().find_map(|e| match e {
+        ServerEvent::ActivityState(v) if v.status == LifeStatus::Planned => Some(v.clone()),
+        _ => None,
+    });
+    let planned = planned.expect("the second order is told to the screen when asked");
+    assert_eq!(planned.item, table, "planned at the table the engram sits at");
+    assert!(planned.animation.starts_with("kafe_"), "planned as a café move: {}", planned.animation);
+    assert_eq!(planned.at, t);
+    out.events.extend(asked.events);
+    let mut next = None;
+    while t < end + 120_000 {
+        t += 250;
+        st.life_tick(&tick(t), &mut out);
+        if let Some(Phase::Running { start, end: e2 }) = st.life.running.as_ref().map(|a| a.phase) {
+            if start >= end && next.is_none() {
+                next = Some((start, e2));
+            }
+        }
+    }
+    (agent_events(&out), end, st, next)
+}
+
+// The engram never walks anywhere between two orders at the same café table: the second order's café move starts
+// at the same table the moment the first ends (no exit, no idle, no walk), and its enter is shortened by exactly the
+// seated offset, so the client (which starts it seated, anim/actor.ts) and the server agree.
+#[test]
+fn a_second_order_asked_while_seated_at_the_cafe_is_served_at_the_same_table_without_standing_up() {
+    for (first, second) in [
+        (("coffee", "latte"), ("eat", "omelette")),
+        (("eat", "ramen"), ("drink", "lemonade")),
+        (("drink", "lemonade"), ("coffee", "latte")),
+    ] {
+        let (ev, end, st, next) = two_orders(first, second, 20_000);
+        let s = starts(&ev);
+        let what = format!("{first:?} then {second:?}: {ev:?}");
+        assert!(s.len() >= 2, "{what}");
+        let (a, b) = (&s[s.len() - 2], &s[s.len() - 1]);
+        assert!(a.0.starts_with("kafe_") && b.0.starts_with("kafe_"), "{what}");
+        assert_eq!(a.1, b.1, "the same table: {what}");
+        assert_eq!(b.2, end, "the second order's move starts the moment the first ends: {what}");
+        assert!(!ev.iter().any(|e| matches!(e, Ev::Move(..))), "no walk at all: {what}");
+        assert!(
+            !ev.iter().any(|e| matches!(e, Ev::Start(x, _, t) if x == IDLE && *t == end)),
+            "no idle between: {what}"
+        );
+        let (start, e2) = next.unwrap_or_else(|| panic!("{what}"));
+        assert_eq!(start, end);
+        let anim = &b.0;
+        let enter = (anims::get(anim).unwrap().enter.unwrap() * 1000.0).round() as i64 - crate::kafe::seated_ms(anim);
+        assert!(crate::kafe::seated_ms(anim) > 0);
+        assert!(e2 - start > st.scaled(enter), "the order is served after the seated hand-over: {what}");
+    }
+}
+
+// Not seated (the first order was cut by a stop, so the engram stood up): the next café order walks to its table
+// from wherever the engram is, never the home route, and starts only on arrival.
+#[test]
+fn a_cafe_meal_walks_to_its_table_never_by_way_of_home() {
+    let mut st = stage();
+    place_at(&mut st, house().item("kafe_toilet_1").map(|t| point(t.stand)).unwrap());
+    let mut out = Out::default();
+    ask(&mut st, "eat", Some("omelette"), None, &mut out);
+    arrive(&mut st, &mut out);
+    let ev = agent_events(&out);
+    let act = st.life.running.as_ref().unwrap();
+    let table = point(act.copy.unwrap().stand);
+    for e in &ev {
+        if let Ev::Move(_, to, ..) = e {
+            assert!(crate::kafe::here(*to), "walks only inside Kafe sokak: {ev:?}");
+        }
+    }
+    let s = starts(&ev);
+    let last = s.last().unwrap();
+    assert!(last.0.starts_with("kafe_eat."), "{ev:?}");
+    let here = st.actors.get(AGENT).unwrap().position(last.2);
+    assert!(distance(here, table) < 1e-3, "the move starts where the engram stands: {ev:?}");
 }

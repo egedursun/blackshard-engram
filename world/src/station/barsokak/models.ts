@@ -132,7 +132,7 @@ function highTable(): THREE.Group {
   block(g, 0.1, top - 0.08, 0.1, H.walnutDeep(), [0, 0.03 - SINK, 0], { name: "bartable.column" });
   block(g, 0.5, 0.03, 0.5, H.walnutDeep(), [0, top - 0.08, 0], { name: "bartable.column" });
   block(g, w, 0.05, w, H.marble(), [0, top - 0.05, 0], { name: "bartable.top" });
-  block(g, w + 0.008, 0.012, w + 0.008, H.brass(), [0, top - 0.062, 0], { sharp: true, name: "bartable.edge" });
+  block(g, w + 0.008, 0.012, w + 0.008, H.brass(), [0, top - 0.048, 0], { sharp: true, name: "bartable.edge" });
   const lx = -0.22;
   const lz = 0.22;
   block(g, 0.07, 0.012, 0.07, copper(), [lx, top - SINK, lz], { name: "bartable.lamp" });
@@ -309,7 +309,7 @@ function cocktailBoard(s: Size): THREE.Group {
   for (const x of [-len / 2 + 0.04, len / 2 - 0.04]) block(h, 0.05, 1.9, 0.05, H.walnutDeep(), [x, 0, 0], { name: "barsokak.board.leg" });
   block(h, len - 0.1, 1.1, 0.03, mat(T.chalk), [0, 0.7, 0], { name: "barsokak.board.slate" });
   for (let k = 0; k < 6; k++) block(h, (len - 0.4) * (k % 2 ? 0.55 : 0.8), 0.025, 0.006, mat(T.cream), [0, 1.62 - k * 0.15, 0.017], { name: "barsokak.board.line" });
-  block(h, len, 0.04, 0.08, copper(), [0, 1.86, 0.02], { name: "barsokak.board.lamp" });
+  block(h, len, 0.04, 0.08, copper(), [0, 1.875, 0.02], { name: "barsokak.board.lamp" });
   block(h, len - 0.2, 0.012, 0.02, warm(), [0, 1.85, 0.06], { name: "glow.barsokak.board" });
   return g;
 }

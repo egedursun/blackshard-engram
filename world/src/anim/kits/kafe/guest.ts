@@ -239,6 +239,7 @@ function moveOf(id: string, item: string, held: string, o: Serving, loop: number
     exit: SERVE.exit,
     facing: "free",
     exitBlend: 0.25,
+    seated: SERVE.sit,
     allow: o.allow,
     frame,
   };

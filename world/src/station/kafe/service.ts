@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { blend, solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
-import { SERVE, TABLE_CLOCK, TABLE_STATES, departOf, railLength, servedMove, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
+import { KAFE_ORDER_KEEP, KAFE_ORDERS, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, railLength, servedMove, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
 import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, passYaw, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
+import { orderOf, timesOf } from "../../anim/kits/kafe/times";
 import type { AnyOrder } from "../../anim/kits/kafe/order";
 import { barLeft } from "../../anim/kits/bar/moves";
-import { orderOf, timesOf } from "../../anim/kits/kafe/times";
+import type { Spot as SeatSpot } from "../../anim/kits/types";
+import type { Vec3 } from "../../character/pose";
 import { baristaFrame, cookFrame, homeFrame, kitchenIdle, kitchenMoments, restTools, type Kitchen, type KitchenFrame, type Spot } from "../../anim/kits/kafe/kitchen";
 import { itemHeld } from "../../anim/kits/kafe/order";
 import { loadAt } from "../../anim/kits/kafe/robot";
@@ -13,8 +15,6 @@ import { prepKind, prepSeconds } from "../../anim/kits/kafe/times";
 import type { Held } from "../../anim/frame";
 import { cupBase, guestHeading, platePoint } from "../../anim/kits/kafe/table";
 import { spot } from "../../anim/spots";
-import type { Spot as SeatSpot } from "../../anim/kits/types";
-import type { Vec3 } from "../../character/pose";
 import { applyPose } from "../../character/pose";
 import { buildRobotRig, type RobotRig } from "../../character/robot";
 import { heldLayer, type HeldLayer } from "../../fx/held";
@@ -49,7 +49,9 @@ type Bot = {
   rails: Map<string, Rail>;
   home: Rail;
   job: Job | null;
-  leftovers: Map<string, { order: AnyOrder; since: number }>;
+  // What a guest left on its tables, by table and place (plate or cup), drawn until it is cleared; `until` is
+  // when a new order for the same place replaces it.
+  leftovers: Map<string, Leftover>;
   fading: { held: Frame["held"]; from: number }[];
   glide: { from: Frame; at: number } | null;
   shown: Frame | null;
@@ -57,6 +59,13 @@ type Bot = {
   clock: { key: string; at: number } | null;
   sounds: { sound: string; gain: number }[];
 };
+
+type Leftover = { table: string; order: AnyOrder; since: number; until: number | null };
+
+const placeOf = (table: string, o: AnyOrder) => `${table}:${o.kind === "meal" ? "plate" : "cup"}`;
+
+// The clock a café move runs on: its start less the offset it began at (a seated hand-over starts at `seated`).
+const clockOf = (st: FxState) => st.origin ?? st.started!;
 
 export const GLIDE = 0.8;
 export const FADE = 0.6;
@@ -120,14 +129,14 @@ export type Service = {
   group: THREE.Group;
   update(time: number, actors?: { x: number; y: number }[]): void;
   moving(): boolean;
-  probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean }[];
+  probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean; left: number }[];
   heard(): RobotHeard[];
   kitchen(): { id: string; who: "barista" | "chef"; job: string | null; table: string | null; frame: Frame | null; pass: Held[] }[];
 };
 
 // Leftovers are cleared once nobody is in the café (`zone`): the guest's old table is bussed after it has left,
 // so a robot is never asked to serve while it is still clearing. The restaurant runs the same service with its own
-// name, liveries and longest rail (`reach`).
+// name, liveries and longest rail (`reach`); the bar's waiter with its own seats and orders.
 export type ServiceOptions = {
   reducedMotion?: boolean;
   zone?: Box;
@@ -184,9 +193,16 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
     b.held.update(s);
   };
 
-  const left = (b: Bot, skip: string | null): Frame["held"] => {
+  const left = (b: Bot, skip: string | null, time: number): Frame["held"] => {
     const out: Frame["held"] = [];
-    for (const [table, l] of b.leftovers) if (table !== skip) out.push(...leftHeld(b.rails.get(table)!, l.order, 0));
+    for (const [key, l] of b.leftovers) {
+      if (l.until !== null && time >= l.until) {
+        b.fading.push({ held: leftHeld(b.rails.get(l.table)!, l.order, 0), from: time });
+        b.leftovers.delete(key);
+        continue;
+      }
+      if (key !== skip) out.push(...leftHeld(b.rails.get(l.table)!, l.order, 0));
+    }
     return out;
   };
 
@@ -194,12 +210,12 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
   const active = (st: FxState | undefined) => !!st && serves(st.move) && st.phase !== "idle" && st.started !== undefined;
 
   const begin = (b: Bot, table: string, order: AnyOrder, started: number, time: number) => {
-    const old = b.leftovers.get(table);
-    if (old) {
-      b.fading.push({ held: leftHeld(b.rails.get(table)!, old.order, 0), from: time });
-      b.leftovers.delete(table);
-    }
     const prev = b.job;
+    // A second order at the same table while the guest stays seated: the first one stays on the table.
+    if (prev && prev.kind === "serve" && prev.table === table && prev.cut === null && time - prev.started >= timesOf(prev.order, reach).set) b.leftovers.set(placeOf(table, prev.order), { table, order: prev.order, since: time, until: null });
+    // Whatever stands where the new order goes is taken away as the robot arrives with it.
+    const old = b.leftovers.get(placeOf(table, order));
+    if (old) old.until = Math.max(time, started + timesOf(order, reach).arrive);
     if (prev && prev.kind === "clear") {
       const s = time - prev.from;
       const f = clearFrame(b.rails.get(prev.table)!, prev.order, s, time).frame;
@@ -217,8 +233,9 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
       if (active(st)) {
         const order = orderOf(st!.move);
         if (!order) continue;
-        if (!mine || mine.started !== st!.started) begin(b, table, order, st!.started!, time);
+        if (!mine || mine.started !== clockOf(st!)) begin(b, table, order, clockOf(st!), time);
         const j = b.job;
+        // A bar glass keeps what the guest left in it.
         if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && j.order.kind === "bar" && j.order.left === undefined) j.order = { ...j.order, left: barLeft(st!.stopped, st!.cycle) };
         if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && st!.cut && j.cut === null) {
           const at = time - st!.t;
@@ -240,32 +257,32 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
       const next = [...b.leftovers.entries()].sort((a, c) => a[1].since - c[1].since)[0];
       if (next && quiet() && time >= next[1].since + SERVE.clear.wait) {
         b.leftovers.delete(next[0]);
-        b.job = { kind: "clear", table: next[0], order: next[1].order, from: time };
+        b.job = { kind: "clear", table: next[1].table, order: next[1].order, from: time };
         return step(b, time);
       }
-      return { frame: { frame: idleFrame(b.home, time), carrying: false, busy: false }, extra: left(b, null) };
+      return { frame: { frame: idleFrame(b.home, time), carrying: false, busy: false }, extra: left(b, null, time) };
     }
     const rail = b.rails.get(job.table)!;
     if (job.kind === "serve") {
       const since = time - job.started;
       const f = serveFrame(rail, job.order, still ? Math.max(since, timesOf(job.order, reach).arrive + SERVE.place + 60) : since, time);
       if (job.left !== null && !f.busy) {
-        b.leftovers.set(job.table, { order: job.order, since: job.left });
+        b.leftovers.set(placeOf(job.table, job.order), { table: job.table, order: job.order, since: job.left, until: null });
         b.job = null;
       }
-      return { frame: f, extra: left(b, job.table) };
+      return { frame: f, extra: left(b, null, time) };
     }
     if (job.kind === "abort") {
       const f = abortFrame(rail, job.order, job.cut, still ? 1e3 : time - job.started - job.cut, time);
       if (!f.busy) b.job = null;
-      return { frame: f, extra: left(b, job.table) };
+      return { frame: f, extra: left(b, null, time) };
     }
     const s = time - job.from;
     if (still || s >= clearSeconds(rail)) {
       b.job = null;
-      return { frame: { frame: idleFrame(b.home, time), carrying: false, busy: false }, extra: left(b, null) };
+      return { frame: { frame: idleFrame(b.home, time), carrying: false, busy: false }, extra: left(b, null, time) };
     }
-    return { frame: clearFrame(rail, job.order, s, time), extra: left(b, job.table) };
+    return { frame: clearFrame(rail, job.order, s, time), extra: left(b, null, time) };
   };
 
   // The kitchen: the barista makes every drink and the cook every meal, each a pure function of the order's clock
@@ -280,7 +297,9 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
     idle: boolean;
     last: KitchenAt | null;
   };
-  type KJob = { table: string; order: Order; started: number; rail: Rail; spot: Spot };
+  // `started` is the kitchen's clock (preparation begins at started + SERVE.sit); `serve` the clock of the guest's
+  // move the order is served on, once it is known (an order asked while seated is made before its move starts).
+  type KJob = { table: string; order: Order; move: string; started: number; serve: number | null; planned: number | null; rail: Rail; spot: Spot };
   type KitchenAt = { frame: Frame; pass: Held[]; busy: boolean; job: string | null };
   const K = kitchenData;
   const railFor = new Map<string, Rail>();
@@ -313,7 +332,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
     }
     const home = homeFrame(K!, c.who, j.spot.at[0], s - prep, time);
     home.frame.held = restTools(K!, home.frame.heading, c.who);
-    const waiting = since < loadAt(j.rail, j.order);
+    const waiting = j.serve === null || time < j.serve + loadAt(j.rail, j.order);
     return { frame: home.frame, pass: waiting ? itemHeld(j.order, j.spot.at, j.spot.yaw, 0) : [], busy: !home.done || waiting, job: home.done ? null : "home" };
   };
 
@@ -338,24 +357,52 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
     c.job = null;
   };
 
+  const mineKind = (c: Cook, o: AnyOrder): o is Order => o.kind !== "bar" && (o.kind === "drink") === (c.who === "barista");
+  const jobOf = (table: string, rail: Rail, order: Order, move: string, started: number, serve: number | null, planned: number | null): KJob => ({ table, order, move, started, serve, planned, rail, spot: { at: rail.pass, yaw: passYaw(rail) } });
+
   const observeKitchen = (time: number) => {
     for (const c of cooks) {
+      // An order asked while the guest sits at its table: made from the moment it is asked.
+      for (const o of KAFE_ORDERS.values()) {
+        const rail = railFor.get(o.table);
+        const order = orderOf(o.move);
+        if (!rail || !order || !mineKind(c, order)) continue;
+        const j = c.job;
+        if (o.status === "gone") {
+          if (j && j.planned === o.id && j.serve === null) drop(c, time);
+          continue;
+        }
+        const key = `order:${o.id}`;
+        if (c.seen.has(key)) continue;
+        c.seen.add(key);
+        if (j) drop(c, time);
+        c.job = jobOf(o.table, rail, order, o.move, o.at - SERVE.sit, null, o.id);
+      }
       for (const [table, rail] of railFor) {
         const st = TABLE_STATES.get(table);
         if (!active(st)) continue;
         const order = orderOf(st!.move);
-        if (!order || order.kind === "bar" || (order.kind === "drink") !== (c.who === "barista")) continue;
-        const key = `${table}:${st!.started}`;
+        if (!order || !mineKind(c, order)) continue;
+        const clock = clockOf(st!);
+        const key = `${table}:${clock}`;
         const j = c.job;
-        if (j && j.table === table && j.started === st!.started) {
-          if (st!.phase === "exit" && st!.cut && time - st!.t - j.started < loadAt(j.rail, j.order)) drop(c, time);
+        // The guest's move for an order already being made (or made) starts: it is served on that move's clock.
+        if (j && j.table === table && j.serve === null && j.move === st!.move) {
+          j.serve = clock;
+          c.seen.add(key);
+        }
+        if (j && j.table === table && j.serve === clock) {
+          if (st!.phase === "exit" && st!.cut && time - st!.t - clock < loadAt(j.rail, j.order)) drop(c, time);
           continue;
         }
         if (c.seen.has(key)) continue;
         c.seen.add(key);
         if (j) drop(c, time);
-        c.job = { table, order, started: st!.started!, rail, spot: { at: rail.pass, yaw: passYaw(rail) } };
+        c.job = jobOf(table, rail, order, st!.move!, clock, clock, null);
       }
+      // Never served (the order was never started and never cancelled): it does not wait on the pass for ever.
+      const j = c.job;
+      if (j && j.serve === null && time - j.started > KAFE_ORDER_KEEP) drop(c, time);
     }
   };
 
@@ -430,7 +477,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
       bots.map((b) => {
         const l = last.get(b);
         const f = l?.frame.frame;
-        return { id: b.id, job: l?.job ?? null, table: l?.table ?? null, x: f?.x ?? 0, y: f?.y ?? 0, heading: f?.heading ?? 0, carrying: l?.frame.carrying ?? false };
+        return { id: b.id, job: l?.job ?? null, table: l?.table ?? null, x: f?.x ?? 0, y: f?.y ?? 0, heading: f?.heading ?? 0, carrying: l?.frame.carrying ?? false, left: b.leftovers.size };
       }),
   };
 }

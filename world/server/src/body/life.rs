@@ -70,6 +70,8 @@ pub struct Act {
     pub watch: Option<crate::cinema::Screening>,
     pub tended: Option<crate::greenhouse::Tended>,
     pub walk_mms: Option<u64>,
+    /// The act this one follows seated at the same served seat (a second order asked while the engram sits there).
+    pub chain: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1450,6 +1452,10 @@ impl Stage {
             let speed = self.speed_of(AGENT, now);
             act.walk_mms = Some(speed);
             act.planned_ms += self.meal_enter_delta(act.kind.name, act.variant, copy, speed);
+            if act.chain.is_some() {
+                // Seated already: the served move starts where its guest has sat down.
+                act.planned_ms -= self.scaled(crate::kafe::seated_ms(&life::act_anim(act.kind.name, act.variant, Some(copy))));
+            }
         } else if crate::rules::spa::is_kind(act.kind.name) {
             act.walk_mms = Some(self.speed_of(AGENT, now));
         }
@@ -1684,13 +1690,20 @@ impl Stage {
             }
             _ => self.gained_now(&act, &values),
         };
-        self.life.free_at = end + self.exit_of(&act, false);
+        let seated = self
+            .life
+            .queue
+            .front()
+            .is_some_and(|n| n.chain == Some(act.id) && n.copy.map(|c| &c.id) == act.copy.map(|c| &c.id) && self.agent_free(end, n.seq));
+        self.life.free_at = if seated { end } else { end + self.exit_of(&act, false) };
         self.after_water(&act, end, out);
         self.chore_done(act.kind.name);
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.at = act.stops.last().copied().unwrap_or(a.at);
         }
-        self.play(AGENT, IDLE, None, None, end, out);
+        if !seated {
+            self.play(AGENT, IDLE, None, None, end, out);
+        }
         self.life.moved_at = end;
         self.life.spot_at = end;
         self.rest_beats();
@@ -1701,6 +1714,12 @@ impl Stage {
             self.life.leisure_at = Some(self.life.free_at + self.gap_ms());
         }
         out.kicks.push(AGENT.to_string());
+        if seated {
+            // Handed over seated: the next order's move starts the moment this one ends, at the same seat.
+            if let Some(next) = self.life.queue.pop_front() {
+                self.life_start(next, end, true, out);
+            }
+        }
     }
 
     fn dress_due(&mut self, now: i64, out: &mut Out) {
@@ -1889,9 +1908,26 @@ impl Stage {
         if !ok || !self.agent_free(now, front.seq) {
             return false;
         }
-        let Some(act) = self.life.queue.pop_front() else { return false };
+        let Some(mut act) = self.life.queue.pop_front() else { return false };
+        // Started on its own, not handed over seated (life_finish does that): a chain that did not happen.
+        act.chain = None;
         self.life_start(act, now, hold, out);
         true
+    }
+
+    /// A served order asked while the engram sits at a served seat for another order is served at the same seat
+    /// right after it, without standing up in between (life_finish hands it over seated).
+    fn chain_seated(&self, act: &mut Act) {
+        let Some(cur) = self.life.running.as_ref() else { return };
+        // Only an order this seat serves is chained there: a meal asked at a bar stool is served at a table.
+        if cur.engine || !crate::kafe::served_seat(cur.copy) || !cur.copy.is_some_and(|c| crate::kafe::seat_serves(c, act.kind.name)) {
+            return;
+        }
+        if act.copy.is_some_and(|c| cur.copy.is_none_or(|k| k.id != c.id)) {
+            return;
+        }
+        act.copy = cur.copy;
+        act.chain = Some(cur.id);
     }
 
     fn free_for(&self, act: &Act, holder: Option<&str>) -> bool {
@@ -2061,6 +2097,7 @@ impl Stage {
             watch: None,
             tended: None,
             walk_mms: None,
+            chain: None,
         }
     }
 
@@ -2479,6 +2516,9 @@ impl Stage {
             self.choose_watch(&mut act, r.watch.as_ref(), now);
             let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
             choose_place(&mut act, r.place, here);
+            if !first && ids.is_empty() && self.life.queue.is_empty() {
+                self.chain_seated(&mut act);
+            }
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds
