@@ -5076,6 +5076,29 @@
       "lufs": -20.0,
       "peak": -6.8,
       "seam_db": -5.94
+    },
+    {
+      "id": "fire-crackle",
+      "category": "ambience",
+      "what": "A wood fire burning: low flames with small crackles and pops (loop)",
+      "title": "fire ambience, flames, crackles, pops, burning",
+      "author": "ahriik",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licence_name": "Creative Commons Zero 1.0 Universal",
+      "source": "https://freesound.org/people/ahriik/sounds/508110/",
+      "origin": "https://cdn.freesound.org/previews/508/508110_6657854-hq.ogg",
+      "attribution": false,
+      "checked": "2026-12-29",
+      "evidence": "freesound sound page licence: \"Creative Commons 0\" linking to http://creativecommons.org/publicdomain/zero/1.0/ (page fetched 2026-12-29)",
+      "changes": "Took 1.50-14.50 s, made a seamless 12 s loop (1 s equal-power crossfade of tail into head); transient peaks softly limited (up to 9.0 dB) so the sound can sit near -20 LUFS; loudnorm could not stay linear; applied plain -1.6 dB gain (true peak capped at -2 dBTP); mixed to mono, normalised to -20 LUFS (two-pass loudnorm, linear); gain adjusted +1.5 dB after encoding to compensate the codec level change; encoded as Ogg Opus 48 kbps (loop encoded with 20 ms of wrapped audio on both ends, hidden by pre-skip and end trimming, so the codec has no edge artefacts at the wrap)",
+      "loop": true,
+      "seconds": 12.0,
+      "loop_seconds": 12.0,
+      "bytes": 67720,
+      "lufs": -32.4,
+      "peak": -3.2,
+      "seam_db": -16.93
     }
   ]
 }
