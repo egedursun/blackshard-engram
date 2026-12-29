@@ -7,12 +7,21 @@ import { station as live, type Station } from "./layout";
 // the street.
 export type StationPlan = {
   hull: Box;
+  // The house with its outer deck: where the station's floor meets it, behind the glass parapet.
+  houseBlock: Box;
   deck: Box[];
   paving: Box[];
   street: Box[];
+  // Marks over the street furniture so the landscape reads on the map: the crown of every specimen tree and every lamp.
+  marks: { box: Box; kind: "tree" | "lamp" }[];
   venues: { id: string; box: Box; gates: Box[]; pending: boolean; items: Box[]; walls: Box[]; sections: { id: string; box: Box; pending: boolean; items: Box[] }[] }[];
   airlock: Box;
 };
+
+// Street pieces that get a mark: specimen trees (a crown) and lamps (a dot); sizes in metres.
+const TREE = /^istasyon ornek agaci:/;
+const LAMP = /^istasyon (yakinda )?lambasi$/;
+const MARK = { crown: 1.9, lamp: 0.35 };
 
 const holds = (b: Box, p: Box) => {
   const cx = (p[0] + p[2]) / 2;
@@ -36,10 +45,19 @@ export function stationPlan(station: Station = live): StationPlan {
   });
   return {
     hull: station.hull,
+    houseBlock: station.house_block,
     deck: station.deck,
     paving: [...station.paving, ...station.plazas],
     street: furniture.filter((_, k) => !taken.has(k)),
+    marks: station.obstacles.flatMap((o) => {
+      const kind = TREE.test(o.name) ? "tree" : LAMP.test(o.name) ? "lamp" : null;
+      if (!kind) return [];
+      const [cx, cy] = [(o.box[0] + o.box[2]) / 2, (o.box[1] + o.box[3]) / 2];
+      const r = kind === "tree" ? MARK.crown / 2 : MARK.lamp / 2;
+      return [{ box: [cx - r, cy - r, cx + r, cy + r] as Box, kind }];
+    }),
     venues,
-    airlock: station.airlock.bridge,
+    // The airlock: its glazed bridge with the side rails along it.
+    airlock: station.walls.filter((w) => w.kind === "bridge").reduce<Box>((b, w) => [Math.min(b[0], w.box[0]), Math.min(b[1], w.box[1]), Math.max(b[2], w.box[2]), Math.max(b[3], w.box[3])], station.airlock.bridge),
   };
 }
