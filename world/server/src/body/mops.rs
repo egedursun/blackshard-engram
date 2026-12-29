@@ -60,12 +60,18 @@ pub struct Mops {
     pub last_tick: Option<i64>,
     pub quiet: bool,
     pub quiet_at: Option<i64>,
+    pub quiet_open: bool,
     pub rounds: Vec<Round>,
 }
 
 impl Mops {
-    pub fn set_quiet(&mut self, quiet: bool, now: i64) {
+    pub fn quiet_due(&self, open: bool, now: i64) -> bool {
+        self.quiet_open != open || self.quiet_at.is_none_or(|at| now - at >= QUIET_CHECK_MS)
+    }
+
+    pub fn set_quiet(&mut self, quiet: bool, open: bool, now: i64) {
         self.quiet = quiet;
+        self.quiet_open = open;
         self.quiet_at = Some(now);
     }
 

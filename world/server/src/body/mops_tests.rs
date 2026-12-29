@@ -203,7 +203,11 @@ fn closed_the_robots_freeze_where_they_are_and_reopened_they_go_on_with_no_wall_
 fn quiet_hours_keep_the_same_cadence_every_robot_wakes_every_30_minutes_for_about_5_minutes_and_the_first_leaves_40_s_after_opening() {
     let mut quiet = stage();
     let mut day = stage();
-    quiet.mops.set_quiet(true, 0);
+    quiet.mops.set_quiet(true, true, 0);
+    assert!(
+        !quiet.mops.quiet_due(true, QUIET_CHECK_MS - 1) && quiet.mops.quiet_due(true, QUIET_CHECK_MS) && quiet.mops.quiet_due(false, 1),
+        "quiet hours are read at most once a minute, and again when the world opens or closes"
+    );
     let mut busiest = 0;
     let mut t = 0;
     while t < 4 * 60 * MIN {

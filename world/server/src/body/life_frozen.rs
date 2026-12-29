@@ -340,7 +340,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         item: None,
     });
     st.life.drones.seeded = true;
-    st.life.drones.drones[0].next_at = T0;
+    st.life.drones.drones[0].next_round = T0;
     st.life.drones.drones[0].docked_at = T0 - H;
     st.life.drones.done_at = vec![T0 - 2 * H];
     st.life.drones.last_greet = Some(T0 - 3 * H);
@@ -352,7 +352,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
     assert_eq!(st.life.drunk.since, T0 + H);
     assert_eq!(st.life.used, vec![("stay", T0 + H)]);
     assert_eq!(st.life.visits[0].at, T0 + H);
-    assert_eq!(st.life.drones.drones[0].next_at, T0 + H);
+    assert_eq!(st.life.drones.drones[0].next_round, T0 + H);
     assert_eq!(st.life.drones.drones[0].docked_at, T0);
     assert_eq!(st.life.drones.done_at, vec![T0 - H]);
     assert_eq!(st.life.drones.last_greet, Some(T0 - 2 * H));
