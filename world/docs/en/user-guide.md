@@ -76,12 +76,12 @@ The house is docked inside a larger space station, and the station wraps the hou
 - **Gates.** Every venue gate has a lit frame in the venue's colour, a name pylon and a bike rack. Two clipped hedge blocks frame the paved threshold. A directory pylon stands at the airlock landing.
 - **Venues.** There are five, all close to square:
   - **Café street** (café, restaurant and bar), straight across the road from the airlock.
-  - **Park.**
+  - **Park:** a running and walking loop, a pond with a jetty, a fitness corner, a picnic lawn and a buffet with a book exchange.
   - **Camp.**
   - **Artificial beach.**
   - **Gallery** (gallery hall, reflection pool and sculpture garden).
 
-  The park and the camp stand under angular glass pavilions. Every venue has a finished floor, a planted kerb, a lit gate and lamps. Until a venue opens, a planted island with a pylon in its colour stands in its middle.
+  The park and the camp stand under angular glass pavilions. Every venue has a finished floor, a planted kerb, a lit gate and lamps. Until a venue opens, a planted island with a pylon in its colour stands in its middle; the park is open.
 - **Light and seasons.** The station's light follows the real time of day like the house. Its planting takes on a slight tint of the season.
 
 When the engram is outside, its notes say where it is (a venue, a road or the airlock), what the venue holds or that it is not open yet, and how far it is to walk home through the airlock.
@@ -119,12 +119,13 @@ Nothing there meets a need and no robot works in the gallery. If a need comes up
 
 **Doors in Kafe sokak.** Every doorway of the street has sliding doors: the café's shopfront (glass, sliding along the terrace side) and its WC (a walnut panel), the restaurant's front door and its garden door, and the bar's door. Like the house doors and the airlock, a door opens while anyone is at it, the engram or one of the street's own robots (the café's terrace robot and the restaurant's garden robot carry orders through them), and shuts once nobody is.
 
+**The park.** The park is the glass pavilion at the east end of the north road. A rubber loop runs round it, with a walking lane outside and a running lane inside, and a cross of paths leads from the gate to a plaza with a plane tree. Its four gardens hold a rectangular pond with a timber jetty and benches, a fitness corner (pull-up bar, parallel bars, a stretching rail and a rack of mats), a picnic lawn with places in the shade of trees, and by the gate a small buffet kiosk with a book-exchange shelf. While the engram is in the park, it exercises there (laps on the running lane, pull-ups, dips or stretching), and a hungry or thirsty engram goes to the buffet: its robot packs a picnic basket with a meal from the house menu, or fills a thermos with tea or coffee from the house drinks, while the engram waits at the counter. The engram carries the basket to the lawn, spreads the blanket and eats, or takes the thermos to a bench and sips, and then brings it back. Everything else (a shower, brushing, the toilet, sleep, a cold drink) means walking home. Its pastimes in the park are a lap of the walking lane, a bench, lying on the grass, a book from the exchange shelf on a bench or the grass, sketching the view (nothing is kept), yoga or meditation on a mat from the rack, music on headphones and sitting at the end of the jetty, watching the water. Now and then, when it has nothing to do, the engram goes out to the park by itself and stays for a few of these before it comes home. The live tool's `exercise`, `eat` and `drink` with the place `park` go to the park; the facts only say where the engram is, what the park has and how far home is.
 
 A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. A sleep cut short gives what the time slept gave, at the pace a whole one gains, and at least a fifth of what the whole sleep would have given, so a sleep woken after a few minutes leaves the sleep need far from full; the engram goes back to bed on its own once the need falls below the threshold again. A started meal, drink, shower, brushing, toilet visit or workout still counts in full. What was left unfinished is mentioned once to the next job, whether a message, a wake, a trigger or a robot report, and the engram decides whether to go back to it.
 
 ### Pastimes
 
-With no work to do, the engram passes the time with one of its 101 pastimes, none of which changes a need. Every few minutes (1 to 3 by default) it picks one, weighted by the time of day; it naps only when asked, and you can ask it for any of them. Long pastimes come at most once an hour.
+With no work to do, the engram passes the time with one of its 109 pastimes, none of which changes a need. Every few minutes (1 to 3 by default) it picks one, weighted by the time of day; it naps only when asked, and you can ask it for any of them. Long pastimes come at most once an hour.
 
 - **Hot drinks and wine:** one of 23 hot drinks from the coffee machine, or red, white or rosé at the bedroom's wine corner, each made in its own vessel. Every drink stays inside its glass, cup or bottle at any tilt; the wine rises in the glass as it is poured, goes down a sip at a time, and the glass goes back to the counter at the level it was left.
 - **Around the house:** lounging on the sofa, a spin on the swivel chair, a puzzle, stargazing, the plants, a handheld game, the wardrobe, the mirror, the aquarium, the hanging chair, the telescope, the chess table, the planet model, the galleries, the garden, the water wall, the showcases, the sculpture, a window seat, a bench, a console and the planters.

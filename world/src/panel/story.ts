@@ -44,11 +44,16 @@ export const ROOMS: Record<string, Name> = {
   mutfak: { tr: "Mutfak atölyesi", en: "Cooking studio" },
   koridor: { tr: "Koridor", en: "Corridor" },
   kafe: { tr: "Kafe", en: "Café" },
+  park: { tr: "Park", en: "Park" },
   galeri: { tr: "Galeri", en: "Gallery" },
 };
 
 // Items that only stand outside, in the station's venues (the station layout loads later than the house).
-const VENUE_ITEMS: Record<string, string> = { cafe_table: "kafe", galeri_artwork: "galeri", galeri_drawing: "galeri", galeri_sculpture: "galeri", galeri_bench: "galeri", galeri_pool_seat: "galeri" };
+const VENUE_ITEMS: Record<string, string> = {
+  cafe_table: "kafe",
+  ...Object.fromEntries(["galeri_artwork", "galeri_drawing", "galeri_sculpture", "galeri_bench", "galeri_pool_seat"].map((k) => [k, "galeri"])),
+  ...Object.fromEntries(["park_bench", "park_lawn", "park_picnic", "park_mat", "park_mat_rack", "park_kiosk", "park_book_shelf", "park_pull_up_bar", "park_parallel_bars", "park_stretch", "park_track", "park_trail", "park_jetty"].map((i) => [i, "park"])),
+};
 
 const ROOM_OF: Record<string, string> = {};
 for (const i of house.items) if (!ROOM_OF[i.item]) ROOM_OF[i.item] = i.room;
@@ -333,6 +338,20 @@ const LIFE_LINES: Record<string, Name> = {
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
   robot_lift_down: { tr: "Depoya indi", en: "Went down to storage" },
   "read.bed": { tr: "Yatakta kitap okudu", en: "Read a book in bed" },
+  "read.park_bench": { tr: "Parkta bankta kitap okudu", en: "Read a book on a park bench" },
+  "read.park_lawn": { tr: "Parkta çimende kitap okudu", en: "Read a book on the grass in the park" },
+  park_run: { tr: "Parkta koşu parkurunda koştu", en: "Ran on the park's running track" },
+  park_pull_up: { tr: "Parkta barfiks çekti", en: "Did pull-ups in the park" },
+  park_dips: { tr: "Parkta paralel barda çalıştı", en: "Worked out on the parallel bars in the park" },
+  park_stretch: { tr: "Parkta esneme yaptı", en: "Stretched in the park" },
+  park_walk: { tr: "Parkta yürüyüş yaptı", en: "Walked a lap of the park" },
+  park_bench: { tr: "Parkta bir bankta oturdu", en: "Sat on a bench in the park" },
+  park_lawn: { tr: "Parkta çimenlere uzandı", en: "Lay on the grass in the park" },
+  park_sketch: { tr: "Parkta manzarayı çizdi", en: "Sketched the view in the park" },
+  park_yoga: { tr: "Parkta minderde yoga yaptı", en: "Did yoga on a mat in the park" },
+  park_meditation: { tr: "Parkta minderde meditasyon yaptı", en: "Meditated on a mat in the park" },
+  park_music: { tr: "Parkta kulaklıkla müzik dinledi", en: "Listened to music on headphones in the park" },
+  park_pond: { tr: "Gölet iskelesinde oturup suyu izledi", en: "Sat on the pond's jetty and watched the water" },
   "music.record_shelf": { tr: "Müzik odasında plak dinledi", en: "Listened to a record in the music room" },
   "music.jukebox": { tr: "Karaoke lobisinde müzik kutusundan müzik açıp dans etti", en: "Danced to the jukebox in the karaoke lobby" },
   "nap.sofa": { tr: "Köşe koltukta kestirdi", en: "Napped on the corner sofa" },
@@ -425,6 +444,20 @@ const LIFE_NOW: Record<string, Name> = {
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
   "read.bed": { tr: "Yatakta kitap okuyor", en: "Reading a book in bed" },
+  "read.park_bench": { tr: "Parkta bankta kitap okuyor", en: "Reading a book on a park bench" },
+  "read.park_lawn": { tr: "Parkta çimende kitap okuyor", en: "Reading a book on the grass in the park" },
+  park_run: { tr: "Parkta koşu parkurunda koşuyor", en: "Running on the park's running track" },
+  park_pull_up: { tr: "Parkta barfiks çekiyor", en: "Doing pull-ups in the park" },
+  park_dips: { tr: "Parkta paralel barda çalışıyor", en: "Working out on the parallel bars in the park" },
+  park_stretch: { tr: "Parkta esneme yapıyor", en: "Stretching in the park" },
+  park_walk: { tr: "Parkta yürüyüş yapıyor", en: "Walking a lap of the park" },
+  park_bench: { tr: "Parkta bir bankta oturuyor", en: "Sitting on a bench in the park" },
+  park_lawn: { tr: "Parkta çimenlere uzanmış", en: "Lying on the grass in the park" },
+  park_sketch: { tr: "Parkta manzarayı çiziyor", en: "Sketching the view in the park" },
+  park_yoga: { tr: "Parkta minderde yoga yapıyor", en: "Doing yoga on a mat in the park" },
+  park_meditation: { tr: "Parkta minderde meditasyon yapıyor", en: "Meditating on a mat in the park" },
+  park_music: { tr: "Parkta kulaklıkla müzik dinliyor", en: "Listening to music on headphones in the park" },
+  park_pond: { tr: "Gölet iskelesinde oturup suyu izliyor", en: "Sitting on the pond's jetty, watching the water" },
   "music.record_shelf": { tr: "Müzik odasında plak dinliyor", en: "Listening to a record in the music room" },
   "music.jukebox": { tr: "Karaoke lobisinde müzik kutusuyla dans ediyor", en: "Dancing to the jukebox in the karaoke lobby" },
   "nap.sofa": { tr: "Köşe koltukta kestiriyor", en: "Napping on the corner sofa" },

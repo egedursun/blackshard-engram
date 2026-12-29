@@ -706,8 +706,9 @@ export function bend(pose: Pose, b: Bend, w: number): void {
     for (const j of [`upperArm.${side}`, `forearm.${side}`, `hand.${side}`] as JointName[]) pose.joints[j] = out.joints[j];
   }
   if (b.drape) {
-    const d: Record<string, number> = {};
-    for (const [key, v] of Object.entries(b.drape)) if (v) d[key] = w * v;
+    // On top of the move's own drape (hair it lays out), if it has one.
+    const d: Record<string, number> = { ...pose.drape };
+    for (const [key, v] of Object.entries(b.drape)) if (v) d[key] = (d[key] ?? 0) + w * v;
     if (Object.keys(d).length) pose.drape = d;
   }
 }

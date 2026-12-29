@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 100] = [
+const PASTIMES: [(&str, &str, u64); 108] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -119,6 +119,14 @@ const PASTIMES: [(&str, &str, u64); 100] = [
     ("steam_room", "steam_room", 600),
     ("jacuzzi", "jacuzzi", 720),
     ("massage", "massage_table", 900),
+    ("park_walk", "park_trail", 180),
+    ("park_bench", "park_bench", 60),
+    ("park_lawn", "park_lawn", 120),
+    ("park_sketch", "park_bench", 120),
+    ("park_yoga", "park_mat", 120),
+    ("park_meditation", "park_mat", 120),
+    ("park_music", "park_bench", 120),
+    ("park_pond", "park_jetty", 90),
     ("galeri_painting", "galeri_artwork", 60),
     ("galeri_drawing", "galeri_drawing", 60),
     ("galeri_sculpture", "galeri_sculpture", 90),

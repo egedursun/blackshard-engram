@@ -4,6 +4,7 @@ import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
+import { THERMOS_DRINKS } from "../items/park-menu";
 
 export type Lang = "tr" | "en";
 export type Phrase = { tr: string; en: string };
@@ -109,6 +110,12 @@ const AT_BAR: Record<string, Phrase> = Object.fromEntries([
   ...DRINKS.map((d) => [`barsokak_table.${d.id}`, { tr: `Barda yüksek masada ${d.tr} içiyor`, en: `Drinking ${anA(d.en)} at a high table in the bar` }]),
 ]);
 
+// In the park the buffet packs a picnic or fills a thermos: the same dishes and drinks, said where they happen.
+const AT_PARK: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.map((m) => [`park_picnic.${m.id}`, { tr: `Parkta piknikte ${m.tr} yiyor`, en: `Having ${m.en_a} on a picnic in the park` }]),
+  ...BEVERAGES.filter((b) => (THERMOS_DRINKS as readonly string[]).includes(b.id)).map((b) => [`park_thermos.${b.id}`, { tr: `Parkta termostan ${b.tr} içiyor`, en: `Drinking ${b.a} from a thermos in the park` }]),
+]);
+
 const EATING: Record<string, Phrase> = Object.fromEntries(
   SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
 );
@@ -208,6 +215,21 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   planter: { tr: "Saksıları suluyor", en: "Watering the planters" },
   nap: { tr: "Kestiriyor", en: "Napping" },
   "read.bed": { tr: "Yatakta kitap okuyor", en: "Reading a book on the bed" },
+  "read.park_bench": { tr: "Parkta bankta kitap okuyor", en: "Reading a book on a park bench" },
+  "read.park_lawn": { tr: "Ağaç altında çimende kitap okuyor", en: "Reading a book on the grass under a tree" },
+  "exercise.park_run": { tr: "Parkta koşu parkurunda koşuyor", en: "Running on the park's track" },
+  "exercise.park_pull_up": { tr: "Parkta barfiks çekiyor", en: "Doing pull-ups in the park" },
+  "exercise.park_dips": { tr: "Paralel barda çalışıyor", en: "Working out on the parallel bars" },
+  "exercise.park_stretch": { tr: "Parkta esneme yapıyor", en: "Stretching in the park" },
+  park_walk: { tr: "Parkta yürüyüş yapıyor", en: "Walking a lap of the park" },
+  park_bench: { tr: "Parkta bankta oturuyor", en: "Sitting on a park bench" },
+  park_lawn: { tr: "Çimenlere uzanmış", en: "Lying on the grass" },
+  park_sketch: { tr: "Parkta manzarayı çiziyor", en: "Sketching the view in the park" },
+  park_yoga: { tr: "Parkta yoga yapıyor", en: "Doing yoga in the park" },
+  park_meditation: { tr: "Parkta meditasyon yapıyor", en: "Meditating in the park" },
+  "park_music.park_bench": { tr: "Bankta kulaklıkla müzik dinliyor", en: "Listening to music on headphones on a bench" },
+  "park_music.park_lawn": { tr: "Çimende kulaklıkla müzik dinliyor", en: "Listening to music on headphones on the grass" },
+  park_pond: { tr: "İskelede oturup suyu izliyor", en: "Sitting on the jetty, watching the water" },
   "music.record_shelf": { tr: "Müzik odasında plak dinliyor", en: "Listening to a record in the music room" },
   "music.jukebox": { tr: "Karaoke lobisinde müzik kutusuyla dans ediyor", en: "Dancing to the jukebox in the karaoke lobby" },
   "cook.pan": { tr: "Mutfak atölyesinde tavada yemek pişiriyor", en: "Cooking in the pan in the cooking studio" },
@@ -298,6 +320,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   ...AT_CAFE,
   ...AT_RESTORAN,
   ...AT_BAR,
+  ...AT_PARK,
 };
 
 export const STATES = {

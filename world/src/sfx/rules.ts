@@ -1,4 +1,5 @@
 import type { DayPart } from "../protocol/DayPart";
+import { BUFFET_LINES, buffetCues, orderOfPark } from "../anim/kits/park/buffet-plan";
 
 export type When = "enter" | "loop" | "exit";
 
@@ -53,9 +54,9 @@ export const SFX = {
 const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${base}-${i + 1}`);
 
 export const STEPS = {
-  // The gallery's steps in to a label and back, and its slow walk round a sculpture, on the terrace's stone and the
-  // hall's oak: the footstep layer hears every planted foot.
-  moves: ["walk", "galeri_painting", "galeri_drawing", "galeri_sculpture"],
+  // Moves whose sound is their footsteps (the director hears every planted foot, on the floor's surface): the park's
+  // walking lap and run, the gallery's steps in to a label and back and its slow walk round a sculpture.
+  moves: ["walk", "park_walk", "exercise.park_run", "galeri_painting", "galeri_drawing", "galeri_sculpture"],
   wood: pick("step-wood", 4),
   tile: pick("step-tile", 4),
   carpet: pick("step-carpet", 4),
@@ -218,7 +219,20 @@ const deskSit = once("chair-sit", "enter", 1.9, 0.3);
 const toolOut = once("cup-set", "enter", 1.3, 0.16);
 const toolBack = once("cup-set", "exit", 2.7, 0.16);
 
+// The park buffet's picnic and thermos (anim/kits/park/buffet-plan.ts buffetCues): the basket's creak or the flask
+// taken off the counter, the house meal's cutlery and chewing or the sips and the re-pours on the bench, the meal and
+// the cup put away; the robot's work and the moments that move with the way's length are the buffet's layer
+// (anim/kits/park/buffet-sound.ts).
+function buffetMoveCues(id: string): Cue[] {
+  const o = orderOfPark(id)!;
+  const c = buffetCues(o);
+  return [...c.enter.map((x) => once(x.sound, "enter", x.at, x.gain)), ...c.loop.at.map((x) => beats(x.sound, c.loop.len, [x.at], x.gain)), ...c.exit.map((x) => once(x.sound, "exit", x.at, x.gain))];
+}
+
+export const BUFFET_CUES: Record<string, Cue[]> = Object.fromEntries(BUFFET_LINES.map((l) => [l.id, buffetMoveCues(l.id)]));
+
 export const MOVE_CUES: Record<string, Cue[]> = {
+  ...BUFFET_CUES,
   // The gallery (station/galeri/sound.ts has its pool water, its hall's hush and its doors): the hall bench's leather
   // cushion taking the weight and the rise; the pool's teak seat on stone as a hard seat.
   galeri_bench: [sitSoft, rise],
@@ -234,6 +248,20 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   brush: [bed("tap-loop", 0.22, ["loop"], 0.4), bed("toothbrush", 0.3, ["loop"], 0.3)],
   toilet: [once("toilet-flush", "exit", 0.4, 0.4)],
   "exercise.pull_up": [once("cloth", "enter", 0.6, 0.25), every("cloth", [3, 5], 0.18, 1.5)],
+  // The park's fitness corner: the house bar's cues on the park bar; a grip and a rustle on the parallel bars and the
+  // stretching rails, their steps heard by the footstep layer (STEPS).
+  "exercise.park_pull_up": [once("cloth", "enter", 0.6, 0.25), every("cloth", [3, 5], 0.18, 1.5)],
+  "exercise.park_dips": [once("cloth", "enter", 1.75, 0.25), every("cloth", [2.4, 4], 0.18, 1.2), once("cloth", "exit", 1.3, 0.22)],
+  "exercise.park_stretch": [every("cloth", [5, 8], 0.16, 2.5)],
+  // The park's calm pastimes off a trip (the trips are sfx/park.ts): the bench as the house bench, a rustle getting
+  // down onto the grass or the jetty's planks and up again, and the headphones' cloth as they come out of the pocket,
+  // go over the head and back. The headphones play nothing into the world, and the lying, the looking at the water and
+  // the listening are quiet under the park's birds.
+  park_bench: [sitHard, rise],
+  park_lawn: [once("cloth", "enter", 3.6, 0.24), once("cloth", "enter", 5.6, 0.2), once("cloth", "loop", 3.2, 0.12), once("cloth", "exit", 0.3, 0.22), once("cloth", "exit", 3.2, 0.24)],
+  "park_music.park_bench": [sitHard, once("cloth", "enter", 3.3, 0.16), once("cloth", "enter", 5.1, 0.2), once("cloth", "exit", 0.8, 0.2), once("cloth", "exit", 2.4, 0.16), once("cloth", "exit", 3.3, 0.24)],
+  "park_music.park_lawn": [once("cloth", "enter", 2.8, 0.24), once("cloth", "enter", 4.3, 0.16), once("cloth", "enter", 6.1, 0.2), once("cloth", "exit", 0.7, 0.2), once("cloth", "exit", 2.3, 0.16), once("cloth", "exit", 3.6, 0.24)],
+  park_pond: [once("cloth", "enter", 5.0, 0.24), once("cloth", "enter", 6.8, 0.18), once("cloth", "exit", 0.4, 0.18), once("cloth", "exit", 2.4, 0.24)],
   "exercise.weights": [once("weights", "enter", 5, 0.35), every("weights", [2.6, 4.2], 0.3, 1.4), once("weights", "exit", 5, 0.35)],
   "exercise.jump_rope": [bed("jump-rope", 0.32, ["loop"], 0.3)],
   "exercise.punch_bag": [every("punch-bag", [0.7, 1.3], 0.34, 0.3)],
