@@ -2,6 +2,7 @@ import { coolerShown } from "./kamp/drink";
 import { DRINK_MOVES } from "./kamp/drink";
 import type { FxState, Kit, Live } from "./types";
 import "../../fx/props/kamp";
+import { FIRE_KITS } from "./kamp/fire-kits";
 
 // The camp's moves (anim/kits/kamp/) and the camp pieces they use. A piece's fx follows the play that uses it: the
 // cooler's lid and the stock in it (the drink's container in its slot, the cup on its hook) as the engram takes and
@@ -34,6 +35,7 @@ function slotTaken(slot: string, id: string): boolean {
 export const KAMP_KITS: Kit[] = [
   { kind: "kamp_chair", moves: [...DRINK_MOVES] },
   { kind: "kamp_cooler", moves: [], fx: coolerFx },
+  ...FIRE_KITS,
 ];
 
 export const KITS: Kit[] = KAMP_KITS;

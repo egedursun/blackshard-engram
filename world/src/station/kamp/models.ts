@@ -5,6 +5,8 @@ import { STATION } from "../rules";
 import { KAMP_DIMS as D } from "./dims";
 import { KAMP_TONES as T } from "./theme";
 import { PLATE, STOCK, container, cup, rawPlate, type Container } from "./stock";
+import { bag, cezve, fork, kindling, matchbox, spoon } from "./fire-stock";
+import { buildGuitar } from "../../items/music";
 
 // The camp's pieces. Everything is built from boxes and chamfered blocks, nothing round: a log is a bark block and the
 // same block turned an eighth, so it reads octagonal, with end-grain caps standing 4 mm proud of the bark; a pine is
@@ -264,29 +266,30 @@ function chestLid(g: THREE.Object3D, part: string, w: number, d: number, h: numb
   return hinge;
 }
 
+// A stock piece set in a model at its model-local place and turn (dims.ts), named so the piece's fx can hide it while
+// it is in the hand.
+function stock(g: THREE.Object3D, piece: THREE.Object3D, name: string, place: { at: V3; rot: V3 }): THREE.Object3D {
+  piece.name = name;
+  piece.position.set(...place.at);
+  piece.rotation.set(place.rot[0], place.rot[1], place.rot[2], "YXZ");
+  g.add(piece);
+  return piece;
+}
+
 export function supplyChest(s: Size): THREE.Group {
   const g = new THREE.Group();
   const C = D.chest;
   const w = s.w - 0.02;
   const d = s.d - 0.02;
   chestBody(g, w, d, C.h, C.wall, C.floor, T.woodDeep);
-  // The contents, on a felt tray: the matchbox, the kindling bundle, the roasting sticks, the bag of marshmallows.
-  const top = C.floor;
-  const [mx, , mz] = C.matchbox;
-  put(g, G.bev(0.1, 0.03, 0.065, 0.004), mat(T.matchbox), [mx * w, top + 0.015 - SINK, mz], { name: "kamp_chest.matchbox" });
-  put(g, G.box(0.104, 0.008, 0.05), mat(T.paper), [mx * w, top + 0.026, mz + 0.003], { name: "kamp_chest.matchbox.label" });
-  const [kx, , kz] = C.kindling;
-  const kind = new THREE.Group();
-  kind.name = "kamp_chest.kindling";
-  kind.position.set(kx * w, top, kz);
-  g.add(kind);
-  for (let i = 0; i < 7; i++) put(kind, G.box(0.26, 0.022, 0.022), mat(i % 2 ? T.woodPale : T.wood), [0, 0.012 + (i % 3) * 0.022 - SINK, -0.035 + (i % 4) * 0.022], { name: "kamp_chest.kindling.stick", rot: [0, (i - 3) * 0.04, 0] });
-  put(kind, G.box(0.05, 0.08, 0.1), mat(T.rope), [0, 0.04, 0.005], { name: "kamp_chest.kindling.tie" });
-  const [sx, , sz] = C.sticks;
-  for (let i = 0; i < 4; i++) put(g, G.box(0.92 * Math.min(1, w / 1.25) * 0.4, 0.014, 0.014), mat(T.woodPale), [sx * w + 0.02 * i, top + 0.007 + (i % 2) * 0.014 - SINK, sz - 0.03 + i * 0.022], { name: `kamp_chest.stick.${i}` });
-  const [bx, , bz] = C.bag;
-  put(g, G.bev(0.2, 0.1, 0.14, 0.01), mat(T.bagPaper), [bx * w, top + 0.05 - SINK, bz], { name: "kamp_chest.bag" });
-  for (let i = 0; i < 3; i++) put(g, G.bev(0.04, 0.04, 0.04, 0.005), mat(T.marsh), [bx * w - 0.05 + i * 0.05, top + 0.1 + 0.018, bz + 0.03], { name: `kamp_chest.marsh.${i}` });
+  // The felt tray hung just under the lid, on two battens; the stock lies on it.
+  const inner = w - C.wall * 2 - 0.006;
+  for (const z of [-1, 1]) put(g, G.box(inner, 0.03, 0.03), mat(T.wood), [0, C.tray - 0.035, z * (d / 2 - C.wall - 0.02)], { name: "chest.batten" });
+  put(g, G.box(inner, 0.02, d - C.wall * 2 - 0.006), mat(T.chairDeep[2]), [0, C.tray - 0.01, 0], { name: "chest.tray" });
+  stock(g, matchbox(), "kamp_chest.matchbox", C.matchbox);
+  stock(g, kindling(), "kamp_chest.kindling", C.kindling);
+  C.forks.forEach((f, k) => stock(g, fork(), `kamp_chest.fork.${k}`, f));
+  stock(g, bag(), "kamp_chest.bag", C.bag);
   chestLid(g, "kamp_chest.lid", w, d, C.h, C.lid, T.woodDeep);
   return g;
 }
@@ -297,12 +300,11 @@ export function guitarChest(s: Size): THREE.Group {
   const w = s.w - 0.02;
   const d = s.d - 0.02;
   chestBody(g, w, d, C.h, C.wall, C.floor, T.wood);
-  // The felt bed and the guitar lying in it (the guitar's own model is the guitar prop's: fx/props).
-  put(g, G.box(w - C.wall * 2 - 0.01, 0.03, d - C.wall * 2 - 0.01), mat(T.chairDeep[1]), [0, C.floor + 0.015 - SINK, 0], { name: "kamp_guitar_chest.felt" });
-  const slot = new THREE.Group();
-  slot.name = "kamp_guitar_chest.guitar";
-  slot.position.set(...C.guitar);
-  g.add(slot);
+  // The raised felt bed and the guitar lying in it face up, the music room's own guitar (items/music.ts buildGuitar,
+  // the guitar prop's model).
+  put(g, G.box(w - C.wall * 2 - 0.01, C.bed - C.floor, d - C.wall * 2 - 0.01), mat(T.woodDeep), [0, C.floor + (C.bed - C.floor) / 2 - SINK, 0], { name: "guitar_chest.bed" });
+  put(g, G.box(w - C.wall * 2 - 0.03, 0.006, d - C.wall * 2 - 0.03), mat(T.chairDeep[1]), [0, C.bed + 0.001, 0], { name: "kamp_guitar_chest.felt" });
+  stock(g, buildGuitar(), "kamp_guitar_chest.guitar", C.guitar);
   chestLid(g, "kamp_guitar_chest.lid", w, d, C.h, C.lid, T.wood);
   return g;
 }
@@ -468,32 +470,39 @@ export function stoveTable(s: Size): THREE.Group {
     for (const z of [-1, 1]) put(g, G.box(0.03, S.top - 0.02, 0.03), frame, [x * (w / 2 - 0.04), (S.top - 0.02) / 2, z * (d / 2 - 0.04)], { name: "table.leg" });
   for (const x of [-1, 1]) put(g, G.box(0.03, 0.03, d - 0.1), frame, [x * (w / 2 - 0.04), 0.2, 0], { name: "table.brace" });
   for (let i = 0; i < 6; i++) put(g, G.bev(w, 0.025, d / 6 - 0.006, 0.004), mat(i % 2 ? T.wood : T.woodPale), [0, S.top - 0.0125, -d / 2 + (i + 0.5) * (d / 6)], { name: "table.slat" });
-  // The camp stove: a red body, a burner head and a pan support of four arms; its flame is the camp scene's.
+  // The camp stove: a red body, the knob at its front, a burner head and a pan support of four arms; its flame is the
+  // stove's fx (kits/kamp.ts), lit while the coffee is on.
   const [bx, bz] = S.burner;
-  put(g, G.bev(0.26, 0.07, 0.24, 0.01), mat(T.stove), [bx * w, S.top + 0.035 - SINK, bz], { name: "stove.body" });
-  put(g, G.box(0.06, 0.025, 0.04), mat(T.frame), [bx * w, S.top + 0.04, bz + 0.12], { name: "kamp_stove.knob" });
-  put(g, G.bev(0.1, 0.025, 0.1, 0.006), mat(T.steel, { metal: true }), [bx * w, S.top + 0.07 + 0.0125 - SINK, bz], { name: "stove.burner" });
+  put(g, G.bev(0.26, 0.07, 0.24, 0.01), mat(T.stove), [bx, S.top + 0.035 - SINK, bz], { name: "stove.body" });
+  const knob = new THREE.Group();
+  knob.name = "kamp_stove.knob";
+  knob.position.set(...S.knob);
+  g.add(knob);
+  put(knob, G.bev(0.05, 0.05, 0.03, 0.006), mat(T.frame), [0, 0, 0], { name: "kamp_stove.knob.cap" });
+  put(knob, G.box(0.012, 0.04, 0.006), mat(T.steel, { metal: true }), [0, 0, 0.016], { name: "kamp_stove.knob.mark" });
+  put(g, G.bev(0.1, 0.025, 0.1, 0.006), mat(T.steel, { metal: true }), [bx, S.top + 0.07 + 0.0125 - SINK, bz], { name: "stove.burner" });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    put(g, G.box(0.075, 0.012, 0.012), frame, [bx * w + Math.cos(a) * 0.07, S.burnerTop - 0.006, bz + Math.sin(a) * 0.07], { name: "stove.arm", rot: [0, -a, 0] });
+    put(g, G.box(0.075, 0.012, 0.012), frame, [bx + Math.cos(a) * 0.07, S.burnerTop - 0.006, bz + Math.sin(a) * 0.07], { name: "stove.arm", rot: [0, -a, 0] });
   }
-  // A coffee tin with a spoon, the water can with its tap, the stack of enamel cups and the cezve's place.
+  // The coffee tin, open, the grounds in it and the spoon standing in them.
   const [tx, , tz] = S.tin;
-  put(g, G.bev(0.1, 0.13, 0.1, 0.008), mat(T.copper, { metal: true }), [tx * w, S.top + 0.065 - SINK, tz], { name: "stove.tin" });
-  put(g, G.box(0.106, 0.02, 0.106), mat(T.frame), [tx * w, S.top + 0.12, tz], { name: "stove.tin.lid" });
+  const copper = mat(T.copper, { metal: true });
+  for (const z of [-1, 1]) put(g, G.box(0.1, 0.13, 0.008), copper, [tx, S.top + 0.065 - SINK, tz + z * 0.046], { name: "stove.tin" });
+  for (const x of [-1, 1]) put(g, G.box(0.008, 0.13 - 0.002, 0.084), copper, [tx + x * 0.046, S.top + 0.065 - SINK - 0.001, tz], { name: "stove.tin" });
+  put(g, G.box(0.088, 0.1, 0.088), mat(T.coffee), [tx, S.top + 0.05 - SINK, tz], { name: "stove.tin.grounds" });
+  stock(g, spoon(), "kamp_stove.spoon", S.spoon);
   const [wx, , wz] = S.water;
-  put(g, G.bev(0.2, 0.3, 0.13, 0.015), mat(T.jerry), [wx * w, S.top + 0.15 - SINK, wz], { name: "stove.water" });
-  put(g, G.box(0.08, 0.04, 0.05), mat(T.jerry), [wx * w, S.top + 0.32, wz - 0.03], { name: "stove.water.handle" });
-  const [px, py, pz] = S.tap;
-  put(g, G.box(0.03, 0.03, 0.06), mat(T.frame), [px * w, S.top + py, pz], { name: "kamp_stove.tap" });
-  const cups = new THREE.Group();
-  cups.name = "kamp_stove.cups";
-  cups.position.set(S.cups[0] * w, S.top, S.cups[2]);
-  g.add(cups);
-  const cezve = new THREE.Group();
-  cezve.name = "kamp_stove.cezve";
-  cezve.position.set(S.cezve[0] * w, S.top, S.cezve[2]);
-  g.add(cezve);
+  put(g, G.bev(0.2, 0.3, 0.13, 0.015), mat(T.jerry), [wx, S.top + 0.15 - SINK, wz], { name: "stove.water" });
+  put(g, G.box(0.08, 0.04, 0.05), mat(T.jerry), [wx, S.top + 0.32, wz - 0.03], { name: "stove.water.handle" });
+  const tap = new THREE.Group();
+  tap.name = "kamp_stove.tap";
+  tap.position.set(...S.tap);
+  g.add(tap);
+  put(tap, G.box(0.03, 0.03, 0.08), mat(T.frame), [0, 0, -0.005], { name: "kamp_stove.tap.spout" });
+  put(tap, G.box(0.05, 0.012, 0.012), mat(T.steel, { metal: true }), [0, 0.022, -0.01], { name: "kamp_stove.tap.lever" });
+  S.cups.forEach((c, k) => stock(g, cup(null, 0), `kamp_stove.cup.${k}`, c));
+  stock(g, cezve(), "kamp_stove.cezve", S.cezve);
   return g;
 }
 
