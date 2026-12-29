@@ -546,6 +546,14 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     sc.s.until("the coffee", state("coffee", "walking")).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
+    // The fake BlackShard keeps no drawings: an empty gallery wall refuses looking at one of them, a hung one is looked at.
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": crate::galeri::DRAWING }], "stop": true }), &job)
+        .await;
+    let refused = crate::text::say(crate::text::Code::GaleriNoDrawings, crate::text::Lang::Tr);
+    assert!(failed && answer.as_str() == Some(refused.as_str()), "no drawing hangs: {answer}");
+    sc.w.app.with_stage(sc.world, |st, _| st.set_hung(Some(vec!["d1".into()]), crate::db::now_ms()));
     for (name, _) in crate::life::LEISURE {
         if crate::rules::FACIAL_HAIR_KINDS.contains(&name) {
             let (failed, answer) = sc

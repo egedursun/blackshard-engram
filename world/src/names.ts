@@ -3,6 +3,7 @@ import { drink as barDrink } from "./items/drinks";
 import { SERVED } from "./items/meals";
 import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
+import { THERMOS_DRINKS } from "./items/park-menu";
 
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
@@ -160,6 +161,24 @@ export const ITEMS: Record<string, Name> = {
   trash_bin: { tr: "Çöp kutusu", en: "Kitchen bin" },
   trash_chute: { tr: "Çöp şutu", en: "Trash chute" },
   bar_counter: { tr: "Bar tezgahı", en: "Bar counter" },
+  park_bench: { tr: "Park bankı", en: "Park bench" },
+  park_lawn: { tr: "Ağaç altında çimen", en: "Lawn under a tree" },
+  park_picnic: { tr: "Piknik çimeni", en: "Picnic lawn" },
+  park_mat: { tr: "Minder yeri", en: "Mat place" },
+  park_mat_rack: { tr: "Minder rafı", en: "Mat rack" },
+  park_kiosk: { tr: "Park büfesi", en: "Park buffet" },
+  park_book_shelf: { tr: "Kitap değişim rafı", en: "Book-exchange shelf" },
+  park_pull_up_bar: { tr: "Park barfiksi", en: "Park pull-up bar" },
+  park_parallel_bars: { tr: "Paralel bar", en: "Parallel bars" },
+  park_stretch: { tr: "Esneme barı", en: "Stretching rail" },
+  park_track: { tr: "Koşu parkuru", en: "Running track" },
+  park_trail: { tr: "Yürüyüş yolu", en: "Walking lane" },
+  park_jetty: { tr: "Gölet iskelesi", en: "Pond jetty" },
+  galeri_artwork: { tr: "Koleksiyondan bir eser", en: "A work of the collection" },
+  galeri_drawing: { tr: "Çizim duvarı", en: "Drawings wall" },
+  galeri_sculpture: { tr: "Bahçe heykeli", en: "Garden sculpture" },
+  galeri_bench: { tr: "Galeri bankı", en: "Gallery bench" },
+  galeri_pool_seat: { tr: "Havuz kenarı oturağı", en: "Pool-edge seat" },
 };
 
 export const HOBBY_DOING: Record<string, Name> = {
@@ -230,6 +249,10 @@ export const ACTIVITIES: Record<string, Name> = {
   "exercise.jump_rope": { tr: "Spor · İp atlama", en: "Exercise · Jump rope" },
   "exercise.punch_bag": { tr: "Spor · Kum torbası", en: "Exercise · Punching bag" },
   "exercise.treadmill": { tr: "Spor · Koşu bandı", en: "Exercise · Treadmill" },
+  "exercise.park_run": { tr: "Spor · Parkta koşu", en: "Exercise · Running in the park" },
+  "exercise.park_pull_up": { tr: "Spor · Parkta barfiks", en: "Exercise · Pull-ups in the park" },
+  "exercise.park_dips": { tr: "Spor · Paralel bar", en: "Exercise · Parallel bars" },
+  "exercise.park_stretch": { tr: "Spor · Parkta esneme", en: "Exercise · Stretching in the park" },
   cryo_in: { tr: "Kriyo kapsülüne giriş", en: "Into the cryo pod" },
   cryo_out: { tr: "Kriyo kapsülünden çıkış", en: "Out of the cryo pod" },
   coffee: { tr: "Kahve", en: "Coffee" },
@@ -292,6 +315,18 @@ export const ACTIVITIES: Record<string, Name> = {
   planter: { tr: "Saksılık sulama", en: "Watering the planter" },
   nap: { tr: "Kestirme", en: "Nap" },
   "read.bed": { tr: "Kitap okuma · Yatak", en: "Reading · Bed" },
+  "read.park_bench": { tr: "Kitap okuma · Park bankı", en: "Reading · Park bench" },
+  "read.park_lawn": { tr: "Kitap okuma · Ağaç altında çimen", en: "Reading · Lawn under a tree" },
+  park_walk: { tr: "Parkta yürüyüş", en: "Walk in the park" },
+  park_bench: { tr: "Park bankında oturma", en: "Sitting on a park bench" },
+  park_lawn: { tr: "Çimenlere uzanma", en: "Lying on the grass" },
+  park_sketch: { tr: "Parkta çizim", en: "Sketching in the park" },
+  park_yoga: { tr: "Parkta yoga", en: "Yoga in the park" },
+  park_meditation: { tr: "Parkta meditasyon", en: "Meditation in the park" },
+  park_music: { tr: "Kulaklıkla müzik", en: "Music on headphones" },
+  "park_music.park_bench": { tr: "Kulaklıkla müzik · Park bankı", en: "Music on headphones · Park bench" },
+  "park_music.park_lawn": { tr: "Kulaklıkla müzik · Ağaç altında çimen", en: "Music on headphones · Lawn under a tree" },
+  park_pond: { tr: "Gölet iskelesi", en: "Pond jetty" },
   "music.record_shelf": { tr: "Müzik · Plak rafı", en: "Music · Record shelf" },
   "music.jukebox": { tr: "Müzik · Müzik kutusu", en: "Music · Jukebox" },
   "cook.pan": { tr: "Yemek · Tavada pişirme", en: "Meal · Cooking in the pan" },
@@ -382,6 +417,11 @@ export const ACTIVITIES: Record<string, Name> = {
   steam_room: { tr: "Buhar odası", en: "Steam room" },
   jacuzzi: { tr: "Jakuzi", en: "Jacuzzi" },
   massage: { tr: "Masaj", en: "Massage" },
+  galeri_painting: { tr: "Galeride esere bakma", en: "Looking at a work in the gallery" },
+  galeri_drawing: { tr: "Galeride kendi çizimine bakma", en: "Looking at its own drawing in the gallery" },
+  galeri_sculpture: { tr: "Heykelin çevresinde dolaşma", en: "Walking round a sculpture" },
+  galeri_bench: { tr: "Galeri bankında oturma", en: "Sitting on a gallery bench" },
+  galeri_pool: { tr: "Havuz kenarında oturma", en: "Sitting at the pool's edge" },
   "massage.chair": { tr: "Masaj · Masaj koltuğu", en: "Massage · Massage chair" },
   "wardrobe.cabin": { tr: "Gardırop · Soyunma kabini", en: "Wardrobe · Changing cabin" },
   "massage.robot": { tr: "Masaj · Masaj yapan robot", en: "Massage · Robot giving the massage" },
@@ -399,6 +439,8 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
   ...variantNames("kafe_eat", { tr: "Kafede yemek", en: "Meal at the café" }, SERVED),
   ...variantNames("kafe_drink", { tr: "Kafede içecek", en: "Drink at the café" }, [...COLD, ...HOT]),
+  ...variantNames("park_picnic", { tr: "Piknik", en: "Picnic" }, SERVED),
+  ...variantNames("park_thermos", { tr: "Termos", en: "Thermos" }, HOT.filter((b) => (THERMOS_DRINKS as readonly string[]).includes(b.id))),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
   ...variantNames("restoran_eat", { tr: "Restoranda yemek", en: "Meal at the restaurant" }, SERVED),
   ...variantNames("restoran_drink", { tr: "Restoranda içecek", en: "Drink at the restaurant" }, [...COLD, ...HOT]),

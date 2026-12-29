@@ -2,6 +2,7 @@ import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { SERVED, mealMove } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { DRINKS } from "../items/drinks";
+import { BUFFET_LINES, BUFFET_STOPS } from "../items/park-menu";
 import type { Group } from "./kits/types";
 
 export type EkbLine = { id: string; group: Group; item: string | null; section: "B.0" | "B.1" | "B.2" };
@@ -249,6 +250,19 @@ export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
 }
 
+export const PARK_CALM: [string, string][] = [
+  ["park_bench", "park_bench"],
+  ["park_lawn", "park_lawn"],
+  ["read.park_bench", "park_bench"],
+  ["read.park_lawn", "park_lawn"],
+  ["park_sketch", "park_bench"],
+  ["park_yoga", "park_mat"],
+  ["park_meditation", "park_mat"],
+  ["park_music.park_bench", "park_bench"],
+  ["park_music.park_lawn", "park_lawn"],
+  ["park_pond", "park_jetty"],
+];
+
 export const COOK_MOVE_IDS = ["cook.pan", "cook.pot", "cook.oven", "cook.grill", "cook.dough", "cook.wrap", "cook.fry", "cook.prep"];
 
 export const EXTRA_IDS: EkbLine[] = [
@@ -265,6 +279,22 @@ export const EXTRA_IDS: EkbLine[] = [
   ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
   ...COOK_MOVE_IDS.map((id): EkbLine => ({ id, group: "activity", item: "studio_stove", section: "B.1" })),
+  // The park's calm pastimes (anim/kits/park/calm.ts), on the park's own items.
+  ...PARK_CALM.map(([id, item]): EkbLine => ({ id, group: "idle_time", item, section: "B.1" })),
+  // The park's exercise moves (anim/kits/park/exercise.ts): the walking lap is a pastime, the rest meet movement.
+  { id: "park_walk", group: "idle_time", item: "park_trail", section: "B.1" },
+  { id: "exercise.park_run", group: "activity", item: "park_track", section: "B.1" },
+  { id: "exercise.park_pull_up", group: "activity", item: "park_pull_up_bar", section: "B.1" },
+  { id: "exercise.park_dips", group: "activity", item: "park_parallel_bars", section: "B.1" },
+  { id: "exercise.park_stretch", group: "activity", item: "park_stretch", section: "B.1" },
+  // The park buffet: a picnic of every house meal, a thermos of every hot tea and black coffee.
+  ...BUFFET_LINES.map((l): EkbLine => ({ ...l, group: "activity", section: "B.1" })),
+  // The gallery's pastimes (anim/kits/galeri.ts), on the gallery's own items in the station.
+  { id: "galeri_painting", group: "idle_time", item: "galeri_artwork", section: "B.1" },
+  { id: "galeri_drawing", group: "idle_time", item: "galeri_drawing", section: "B.1" },
+  { id: "galeri_sculpture", group: "idle_time", item: "galeri_sculpture", section: "B.1" },
+  { id: "galeri_bench", group: "idle_time", item: "galeri_bench", section: "B.1" },
+  { id: "galeri_pool", group: "idle_time", item: "galeri_pool_seat", section: "B.1" },
 ];
 
 export const CONTINUES = ["result_page"];
@@ -295,4 +325,10 @@ export const MULTI_STOP: Record<string, string[]> = {
   plant_walk: ["water_recycler", "oxygen_scrubber", "battery_bank", "power_panel", "water_recycler"],
   make_bed: ["bed", "bed.alt"],
   dance_practice: ["ballet_barre", "dance_mark"],
+  ...BUFFET_STOPS,
+  "read.park_bench": ["park_book_shelf", "park_bench", "park_book_shelf"],
+  "read.park_lawn": ["park_book_shelf", "park_lawn", "park_book_shelf"],
+  park_sketch: ["park_book_shelf", "park_bench", "park_book_shelf"],
+  park_yoga: ["park_mat_rack", "park_mat", "park_mat_rack"],
+  park_meditation: ["park_mat_rack", "park_mat", "park_mat_rack"],
 };

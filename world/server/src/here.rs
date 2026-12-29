@@ -20,6 +20,7 @@ pub enum Doing {
     Cooking(&'static str, bool),
     Drinking(&'static str, &'static str),
     Kafe(&'static str, &'static str, &'static str),
+    Park(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -480,6 +481,16 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
             let words = match crate::rules::meals::meal_of(id).filter(|_| *kind == crate::choices::EAT) {
                 Some(m) => Some(crate::text::kafe::said(crate::text::kafe::KafeWords::Eating, section, m)),
                 None => crate::text::kafe::drinking(section, id),
+            };
+            match words {
+                Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
+                None => w(lang, HereWords::Standing).to_string(),
+            }
+        }
+        Doing::Park(kind, id) => {
+            let words = match crate::rules::meals::meal_of(id).filter(|_| *kind == crate::choices::EAT) {
+                Some(m) => Some(crate::text::park::said(crate::text::park::ParkWords::Eating, m)),
+                None => crate::text::park::drinking(id),
             };
             match words {
                 Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
@@ -1256,7 +1267,8 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 35] = [
+    const TR_OPENERS: [&str; 36] = [
+        "Bulunduğum bölüm:",
         "Paspas robotları:",
         "Göstergeler:",
         "İstasyon:",
@@ -1293,7 +1305,8 @@ pub(crate) mod tests {
         "Mekân:",
         "Eve uzaklık:",
     ];
-    const EN_OPENERS: [&str; 34] = [
+    const EN_OPENERS: [&str; 35] = [
+        "The part I am in:",
         "The mop robots:",
         "The gauges:",
         "The station:",

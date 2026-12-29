@@ -91,6 +91,8 @@ import {
   Volleyball,
   WashingMachine,
   Waves,
+  Frame,
+  Shapes,
   Waypoints,
   Wind,
   Wine,
@@ -109,7 +111,7 @@ import { ROOMS as ROOM_NAMES } from "./story";
 import type { Lang } from "./strings";
 import type { StationPlan } from "../station/plan";
 import type { Box as Rect, HouseSpace } from "../house";
-import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, outlineOf, spaceRects, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
+import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, innerWalls, outlineOf, spaceRects, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
 
@@ -448,11 +450,11 @@ function useStationPlan(): StationPlan | null {
 
 // Furniture silhouettes: one rectangle per item or decor piece the world draws, in a room, the corridor, a venue, a
 // section or the street. Every one is tagged so the plan's test can match them one-to-one with the data.
-function Silhouettes({ boxes, className }: { boxes: Rect[]; className: string }) {
+function Silhouettes({ boxes, className, inset = 0 }: { boxes: Rect[]; className: string; inset?: number }) {
   return (
     <>
       {boxes.map((box, i) => (
-        <rect key={i} data-silhouette={box.join(",")} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={className} />
+        <rect key={i} data-silhouette={box.join(",")} x={box[0] + inset} y={box[1] + inset} width={Math.max(0.02, box[2] - box[0] - inset * 2)} height={Math.max(0.02, box[3] - box[1] - inset * 2)} className={className} />
       ))}
     </>
   );
@@ -480,8 +482,10 @@ function Place({ id, box, pending, name, icon, p, part, items }: { id: string; b
 
 // The resting tone of every furniture silhouette on the plan, house and station alike.
 export const SILHOUETTE = "fill-foreground/[0.09]";
+// Street furniture sits on the bare station deck, so it is drawn a little stronger, each piece kept apart by a hairline.
+export const STREET = "fill-foreground/[0.2]";
 
-export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini };
+export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini, galeri_salon: Frame, galeri_havuz: Waves, galeri_bahce: Shapes };
 
 export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
   return (
@@ -493,7 +497,10 @@ export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
         <rect key={`p${i}`} x={d[0]} y={d[1]} width={d[2] - d[0]} height={d[3] - d[1]} className="fill-foreground/[0.08]" />
       ))}
       <g data-plan-street>
-        <Silhouettes boxes={plan.street} className={SILHOUETTE} />
+        <Silhouettes boxes={plan.street} className={STREET} inset={0.04} />
+        {plan.marks.map((m, i) => (
+          <rect key={`m${i}`} data-plan-mark={m.kind} x={m.box[0]} y={m.box[1]} width={m.box[2] - m.box[0]} height={m.box[3] - m.box[1]} className={m.kind === "tree" ? "fill-success/35 stroke-success/70" : "fill-warning/90"} strokeWidth={m.kind === "tree" ? 1 : 0} vectorEffect="non-scaling-stroke" />
+        ))}
       </g>
       <rect data-plan-airlock x={plan.airlock[0]} y={plan.airlock[1]} width={plan.airlock[2] - plan.airlock[0]} height={plan.airlock[3] - plan.airlock[1]} className="fill-brand-cyan/30 stroke-brand-cyan/80" strokeWidth={1.25} vectorEffect="non-scaling-stroke">
         <title>{p.station.airlock}</title>
@@ -523,11 +530,12 @@ export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
               <rect key={`w${i}`} data-plan-wall={w.join(",")} x={w[0]} y={w[1]} width={w[2] - w[0]} height={w[3] - w[1]} className="fill-foreground/45" />
             ))}
             {v.gates.map((g, i) => (
-              <rect key={i} x={g[0]} y={g[1]} width={g[2] - g[0]} height={g[3] - g[1]} className="fill-brand-cyan/70" />
+              <rect key={i} data-plan-gate={g.join(",")} x={g[0]} y={g[1]} width={g[2] - g[0]} height={g[3] - g[1]} className="fill-brand-cyan/70" />
             ))}
           </g>
         );
       })}
+      <polygon data-plan-deck-edge points={pts(plan.houseBlock[0], plan.houseBlock[1], plan.houseBlock[2] - plan.houseBlock[0], plan.houseBlock[3] - plan.houseBlock[1])} className="fill-none stroke-brand-cyan/40" strokeWidth={1} vectorEffect="non-scaling-stroke" />
       <polygon points={pts(plan.hull[0], plan.hull[1], plan.hull[2] - plan.hull[0], plan.hull[3] - plan.hull[1])} className="fill-none stroke-foreground/30" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
     </g>
   );
@@ -581,6 +589,9 @@ export function Plan({ lang, p, active, onActive, onOpen, data = PLAN_DATA, stat
           <g key={r.key} {...interactive(r.key, ariaOf(r, lang, p), { onActive, onOpen })} data-tone={r.purpose} data-dashed={r.purpose === "soon" ? "1" : "0"} data-active={on || undefined} className="group cursor-pointer outline-none">
             <polygon points={pts(rect.x, rect.y, rect.w, rect.h)} className={cn("transition-colors duration-200", on ? tone.fillOn : tone.fill)} />
             <Silhouettes boxes={furnitureBoxes(r.key, h)} className={cn("transition-colors duration-200", on ? tone.item : SILHOUETTE)} />
+            {innerWalls(r.key, h).map((w, i) => (
+              <rect key={`w${i}`} data-plan-wall={w.join(",")} x={w[0]} y={w[1]} width={w[2] - w[0]} height={w[3] - w[1]} className={cn("transition-colors duration-200", on ? tone.item : "fill-foreground/30")} />
+            ))}
             <path
               d={segPath(outlineOf(r.key, h))}
               className={cn("fill-none transition-colors duration-200", on ? tone.lineOn : tone.line)}

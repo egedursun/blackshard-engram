@@ -828,12 +828,42 @@ impl App {
         });
     }
 
+    /// Reads the engram's drawings from BlackShard (read-only) when the last read is a few minutes old, for the
+    /// gallery's drawings wall (galeri.rs). BlackShard out of reach hangs nothing, as the screen shows its card then.
+    fn drawings_due(self: &Arc<Self>, world: i64, now: i64) {
+        let due = self.body.guard().get_mut(&world).is_some_and(|st| {
+            let due = st.life.loaded && st.life.hung.stale(now);
+            if due {
+                st.life.hung.asking = true;
+            }
+            due
+        });
+        if !due {
+            return;
+        }
+        let reach = self.reach_world(world).filter(|_| tokio::runtime::Handle::try_current().is_ok());
+        let Some((base, key)) = reach else {
+            if let Some(st) = self.body.guard().get_mut(&world) {
+                st.set_hung(None, now);
+            }
+            return;
+        };
+        let app = Arc::clone(self);
+        crate::app::spawn_off(async move {
+            let ids = crate::galeri::fetch(&app.http, &base, &key, app.rules.upstream_json_bytes).await;
+            if let Some(st) = app.body.guard().get_mut(&world) {
+                st.set_hung(ids, now_ms());
+            }
+        });
+    }
+
     pub fn life_tick_world(self: &Arc<Self>, world: i64) {
         let Some(row) = store::world(&self.db(), world).ok().flatten() else { return };
         self.life_ensure(world);
         let open = self.is_open(world);
         if open {
             self.songs_due(world, now_ms());
+            self.drawings_due(world, now_ms());
         }
         let visible = self.screens(world).1 > 0;
         let alive = self.link(row.connection_id).is_some_and(|l| l.alive);
@@ -1159,6 +1189,13 @@ impl App {
             self.life_ensure(world);
             let book = self.song_book(world, &titles).await;
             sing_requests(&mut asked, &titles, &book)?;
+        }
+        // One of the engram's own drawings is looked at only where one hangs (galeri.rs): with none on the wall, say so.
+        if asked.iter().any(|r| r.kind.name == crate::galeri::DRAWING) {
+            self.life_ensure(world);
+            if !self.with_stage(world, |st, _| st.life.hung.any()) {
+                return Err(Code::GaleriNoDrawings);
+            }
         }
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);

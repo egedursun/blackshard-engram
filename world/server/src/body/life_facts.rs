@@ -118,7 +118,7 @@ fn agree(st: &Stage, now: i64, at: &str) {
     let standing = here_words(HereWords::Standing);
     match &seen.doing {
         Doing::Walking { .. } => assert!(walks, "{at} at {now}: the facts say walking, the body stands"),
-        Doing::Life(kind) | Doing::Drinking(kind, _) | Doing::Kafe(kind, _, _) => {
+        Doing::Life(kind) | Doing::Drinking(kind, _) | Doing::Kafe(kind, _, _) | Doing::Park(kind, _) => {
             let p = plays.unwrap_or_else(|| panic!("{at} at {now}: the facts say {kind}, the body plays no activity"));
             let act = running(st).unwrap_or_else(|| panic!("{at} at {now}: the facts say {kind} with no activity running"));
             let anim = life::act_anim(act.kind.name, act.variant, act.copy);
@@ -224,6 +224,10 @@ fn for_every_activity_the_here_facts_follow_the_body_while_it_walks_works_and_is
             );
             let mut st = stage();
             let t0 = 1_000;
+            // The gallery's drawings are looked at only where one hangs (galeri.rs): hang one for that pastime.
+            if name == crate::galeri::DRAWING {
+                st.set_hung(Some(vec!["d1".into()]), 0);
+            }
             assert!(ask(&mut st, name, variant, t0), "{at}: the engram does not start");
             agree(&st, t0, &at);
             let mut t = if cut_walking {
@@ -250,6 +254,10 @@ fn a_staged_game_cuts_every_pastime_and_the_facts_follow_the_body_to_the_table_a
         let staged = life::STAGED[n % life::STAGED.len()].0;
         let at = format!("{staged} over {pastime}");
         let mut st = stage();
+        // The gallery's drawings are looked at only where one hangs (galeri.rs): hang one for that pastime.
+        if *pastime == crate::galeri::DRAWING {
+            st.set_hung(Some(vec!["d1".into()]), 0);
+        }
         assert!(ask(&mut st, pastime, None, 1_000), "{at}: the pastime does not start");
         let mut t = until(&mut st, 1_000, 120_000, &at, |st| running(st).is_some());
         assert!(running(&st).is_some_and(|a| a.kind.name == *pastime), "{at}: the pastime never ran");

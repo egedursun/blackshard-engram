@@ -27,6 +27,12 @@ export function spanOf(play: Play): number {
   return Math.min(span, Math.max(FRESH_CUT, play.stop - play.start));
 }
 
+// A move that walks out to its stops carries what it holds back to where it came from and puts it there itself (a
+// park trip's book goes back on the shelf), so a cut never fades it: it stays solid in hand until the put-back.
+export function keepsHeld(m: Pick<MoveDef, "walkOut" | "stops">): boolean {
+  return !!m.walkOut && !!m.stops?.length;
+}
+
 export function exitSeconds(m: Pick<MoveDef, "exit" | "walkOut">, cut: boolean): number {
   return cut && !m.walkOut ? cutSeconds(m) : m.exit;
 }
@@ -210,7 +216,7 @@ export function playAt(play: Play, time: number): PlayFrame {
   };
   if (span <= 0 || dt >= span) {
     const end = exitAt(m.exit);
-    if (cut) end.held = [];
+    if (cut && !keepsHeld(m)) end.held = [];
     return { frame: end, phase: "done", t: m.exit, cycle, k: 1, cut, lit: 0, stopped, after: dt - span };
   }
   const k = dt / span;
@@ -232,7 +238,7 @@ export function playAt(play: Play, time: number): PlayFrame {
     const b = h0 + wrapAngle(target.heading - h0);
     f.heading = a + (b - a) * w;
   }
-  if (cut) {
+  if (cut && !keepsHeld(m)) {
     const fade = 1 - smooth(k / HELD_FADE);
     f.held = f.held.map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001);
   }

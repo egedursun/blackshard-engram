@@ -67,7 +67,7 @@ const tone = {
 };
 
 // The restaurant's door leaves: tall glass in charcoal frames with brass pulls.
-export const RESTORAN_LEAF = glassLeaf(tone.charcoal(), tone.brass(), tone.glass(), "restoran.door");
+export const RESTORAN_LEAF = glassLeaf(tone.charcoal(), tone.brass(), tone.glass());
 
 function along(w: RestoranWall): { a: number; b: number; c0: number; c1: number; x: boolean } {
   const [x0, z0, x1, z1] = w.box;

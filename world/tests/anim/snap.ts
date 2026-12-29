@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Actor, ActorFrame } from "../../src/anim/actor";
 import { heldLayer } from "../../src/fx/held";
 import { JOINTS } from "../../src/character/rig";
+import { stationFloorAt } from "../../src/station/registry";
 import { rule } from "../rules";
 import { SLIDES } from "./pending";
 import { Motion, type Trail } from "../../src/live/hitch";
@@ -68,7 +69,8 @@ export function snapSampler(): { push(f: ActorFrame, t: number, trail?: Trail | 
         if ((f.phase === "loop" && prev.f.phase === "loop") || (f.phase === "walking" && prev.f.phase === "walking"))
           s.forEach((p, k) => {
             const q = prev!.s[k];
-            if (Math.abs(p.y) > SNAP.contact || Math.abs(q.y) > SNAP.contact) return;
+            // On the floor under it: the station's raised floors (the park's lanes, paths and turf) count as floor.
+            if (Math.abs(p.y - stationFloorAt(p.x, p.z)) > SNAP.contact || Math.abs(q.y - stationFloorAt(q.x, q.z)) > SNAP.contact) return;
             const foot = k < POINTS.length ? "L" : "R";
             if (SLIDES[f.move ?? ""] && (f.frame.feet[foot]?.slide || prev!.f.frame.feet[foot]?.slide)) return;
             const d = Math.hypot(p.x - q.x, p.z - q.z);

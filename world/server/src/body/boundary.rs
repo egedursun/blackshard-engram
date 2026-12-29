@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 const TICK_MS: i64 = 1_000;
 const ARRIVE_CAP_MS: i64 = 4 * 60_000;
 const HOLD_MS: i64 = 4_000;
+const RESTART_MS: i64 = 1_000;
 const SKIP_AFTER_MS: i64 = 6_000;
 /// A tick never jumps further than this: a clock gap over a minute counts as the computer sleeping (closed time).
 const SKIP_MAX_MS: i64 = 20_000;
@@ -102,12 +103,31 @@ struct Rec {
     views: Vec<Value>,
     closed: Option<(i64, i64)>,
     remembered: usize,
+    halted: bool,
+    walking_until: i64,
 }
 
 impl Rec {
     /// What `Asked::with_stage` does before it sends a batch: the stage keeps each actor's last play and its stop.
     fn sent(&mut self, st: &mut Stage) {
         st.remember(&self.out.events[self.remembered..]);
+        // A screen also reconnects at the instant each of the engram's walks starts after it halted or while another
+        // was under way (the boundary a snapshot must hand over exactly), whatever kind pairs with whatever.
+        for e in &self.out.events[self.remembered..] {
+            if let ServerEvent::ActorMove(m) = e {
+                if m.actor == AGENT {
+                    if std::mem::take(&mut self.halted) || self.walking_until > m.start {
+                        self.due.push(m.start);
+                    }
+                    self.walking_until = m.start + m.duration_ms;
+                }
+            } else if let ServerEvent::ActorTeleport(t) = e {
+                if t.actor == AGENT {
+                    self.halted = t.duration_ms == 0;
+                    self.walking_until = 0;
+                }
+            }
+        }
         self.remembered = self.out.events.len();
     }
 
@@ -181,6 +201,9 @@ enum Mode {
     Cut(At),
     /// The chat's stop.
     Stop(At),
+    /// Stopped on its way, and a second of standing later the second activity is asked: a halt, then a new walk
+    /// that starts after it, with a reconnect at the walk's start.
+    Restart,
     /// The world closes while the first activity runs and opens again.
     Close,
 }
@@ -272,6 +295,16 @@ fn run(s: &Scenario) -> Ran {
             t = reach(&mut st, t, a, at, out);
             ask(&mut st, None, true, false, t, out);
         }
+        Mode::Restart => {
+            t = reach(&mut st, t, a, At::Walk, out);
+            ask(&mut st, None, true, false, t, out);
+            t = idle(&mut st, t, RESTART_MS, true, out);
+            let b = s.second.as_ref().map(|r| r.kind.name).unwrap_or(a);
+            ask(&mut st, s.second.clone(), false, false, t, out);
+            t = until(&mut st, t, ARRIVE_CAP_MS, out, |x| running(x, b));
+            t = idle(&mut st, t, HOLD_MS, true, out);
+            ask(&mut st, None, true, false, t, out);
+        }
         Mode::Close => {
             t = reach(&mut st, t, a, At::Loop, out);
             let from = t;
@@ -301,15 +334,35 @@ fn scenarios() -> Vec<Scenario> {
     let all: Vec<Kind> = life::kinds().collect();
     let home = house().home_door();
     let cafe = crate::kafe::tables().first().map(|t| point(t.stand)).unwrap_or(home);
+    // The park's kinds also start in the park (on its loop by the buffet), where their walks are the park's own.
+    let park = house().item("park_kiosk_1").map(|t| point(t.stand)).unwrap_or(home);
+    let in_park = |name: &str| {
+        name == life::EXERCISE
+            || name == life::READ
+            || crate::park::serves(name)
+            || life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("park_"))
+    };
+    let park_kinds: Vec<Kind> = all.iter().copied().filter(|x| in_park(x.name)).collect();
     let n = all.len();
     let ats = [At::Walk, At::Enter, At::Loop];
     let mut out = Vec::new();
     for (i, k) in all.iter().enumerate() {
         let next = all[(i * 7 + 3) % n];
-        let from = |p: Point| if crate::kafe::serves(k.name) && p == cafe { "cafe" } else { "home" };
+        let from = |p: Point| {
+            if crate::kafe::serves(k.name) && p == cafe {
+                "cafe"
+            } else if p == park {
+                "park"
+            } else {
+                "home"
+            }
+        };
         let mut starts = vec![home];
         if crate::kafe::serves(k.name) {
             starts.push(cafe);
+        }
+        if in_park(k.name) {
+            starts.push(park);
         }
         for start in starts {
             let first = request(*k, None, None);
@@ -317,10 +370,22 @@ fn scenarios() -> Vec<Scenario> {
             // At the café a served order chains into the next served kind (a latte, then an omelette).
             let served: Vec<Kind> = all.iter().copied().filter(|x| crate::kafe::serves(x.name)).collect();
             let order = served.iter().position(|x| x.name == k.name).map(|p| served[(p + 1) % served.len()]);
-            let chained = if start == cafe { order.unwrap_or(next) } else { next };
+            // In the park a kind chains into the next park kind (a bench, then the jetty, then a run).
+            let park_next = park_kinds.iter().position(|x| x.name == k.name).map(|p| park_kinds[(p + 1) % park_kinds.len()]);
+            let chained = if start == cafe {
+                order.unwrap_or(next)
+            } else if start == park {
+                park_next.unwrap_or(next)
+            } else {
+                next
+            };
             let modes = [
                 (Mode::Chain, Some(chained)),
                 (Mode::Cut(at), Some(next)),
+                // Every kind is also cut on its way by another, and stopped on its way and followed a second later by
+                // another, so a halt and a new walk (at once or after it) meet every kind, whatever the pairings.
+                (Mode::Cut(At::Walk), Some(all[(i * 11 + 5) % n])),
+                (Mode::Restart, Some(all[(i * 11 + 5) % n])),
                 (Mode::Stop(ats[(i + 1) % ats.len()]), None),
             ];
             for (mode, second) in modes {
@@ -363,10 +428,29 @@ fn scenarios() -> Vec<Scenario> {
             // Every variant runs, cut in its enter by the next variant of the same kind (the boundary between one
             // variant's exit and another's enter). A third of the café's are ordered at the café (its routes are
             // the costly ones), the rest at home; each kind's natural-end chain runs in the per-kind pass above.
-            let start = if crate::kafe::serves(k.name) && j % 3 == 0 { cafe } else { home };
+            let parked = (k.name == life::EXERCISE && crate::park::EXERCISES.iter().any(|(e, _)| e == v))
+                || (crate::park::serves(k.name) && (crate::park::picnic_meal(v) || crate::park::thermos_drink(v)) && j % 3 == 1)
+                || crate::park::SEATS.contains(v) && k.name == life::READ;
+            let start = if parked {
+                park
+            } else if crate::kafe::serves(k.name) && j % 3 == 0 {
+                cafe
+            } else {
+                home
+            };
             let then = vs[(j + 1) % vs.len()];
             out.push(Scenario {
-                name: format!("{}.{v} from {} cut by {then}", k.name, if start == cafe { "cafe" } else { "home" }),
+                name: format!(
+                    "{}.{v} from {} cut by {then}",
+                    k.name,
+                    if start == cafe {
+                        "cafe"
+                    } else if start == park {
+                        "park"
+                    } else {
+                        "home"
+                    }
+                ),
                 start,
                 first: request(*k, Some(v), None),
                 second: Some(request(*k, Some(then), None)),

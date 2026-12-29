@@ -31,6 +31,12 @@ export function mix(a: Pose, b: Pose, t: number): Pose {
     out.joints[n] = [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t];
   }
   out.hips = [a.hips[0] + (b.hips[0] - a.hips[0]) * t, a.hips[1] + (b.hips[1] - a.hips[1]) * t, a.hips[2] + (b.hips[2] - a.hips[2]) * t];
+  // A pose's own drape (hair laid out by a move) blends like a joint, from and to none.
+  if (a.drape || b.drape) {
+    const d: Record<string, number> = {};
+    for (const k of new Set([...Object.keys(a.drape ?? {}), ...Object.keys(b.drape ?? {})])) d[k] = (a.drape?.[k] ?? 0) + ((b.drape?.[k] ?? 0) - (a.drape?.[k] ?? 0)) * t;
+    out.drape = d;
+  }
   return out;
 }
 

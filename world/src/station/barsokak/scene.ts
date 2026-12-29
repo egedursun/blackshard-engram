@@ -70,7 +70,7 @@ const tone = {
 };
 
 // The bar's door leaves: glass in iron frames with copper pulls.
-export const BAR_LEAF = glassLeaf(tone.iron(), tone.copper(), tone.glass(), "bar.door");
+export const BAR_LEAF = glassLeaf(tone.iron(), tone.copper(), tone.glass());
 
 function along(w: BarWall): { a: number; b: number; c0: number; c1: number; x: boolean } {
   const [x0, z0, x1, z1] = w.box;

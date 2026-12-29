@@ -18,6 +18,10 @@ export const EXERCISE_RULES: readonly (readonly [exercise: string, item: string]
   ["jump_rope", "jump_rope"],
   ["punch_bag", "punch_bag"],
   ["treadmill", "treadmill"],
+  ["park_run", "park_track"],
+  ["park_pull_up", "park_pull_up_bar"],
+  ["park_dips", "park_parallel_bars"],
+  ["park_stretch", "park_stretch"],
 ];
 
 export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
@@ -136,6 +140,19 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["steam_room", "steam_room"],
   ["jacuzzi", "jacuzzi"],
   ["massage", "massage_table"],
+  ["park_walk", "park_trail"],
+  ["park_bench", "park_bench"],
+  ["park_lawn", "park_lawn"],
+  ["park_sketch", "park_bench"],
+  ["park_yoga", "park_mat"],
+  ["park_meditation", "park_mat"],
+  ["park_music", "park_bench"],
+  ["park_pond", "park_jetty"],
+  ["galeri_painting", "galeri_artwork"],
+  ["galeri_drawing", "galeri_drawing"],
+  ["galeri_sculpture", "galeri_sculpture"],
+  ["galeri_bench", "galeri_bench"],
+  ["galeri_pool", "galeri_pool_seat"],
 ];
 
 export const CORRIDOR = "koridor";
@@ -324,6 +341,20 @@ function decorRoomsOf(h: HouseData): string[] {
 export function furnitureBoxes(key: string, h: HouseData = house): Box[] {
   const rooms = decorRoomsOf(h);
   return [...itemBoxes(key, h), ...h.obstacles.filter((_, k) => rooms[k] === key).map((o) => o.box)];
+}
+
+// Walls standing inside a room (a partition that splits it, such as a lobby from its hall), which no room outline draws.
+export function innerWalls(key: string, h: HouseData = house): Box[] {
+  const r = h.rooms[key];
+  if (!r) return [];
+  const m = 0.2;
+  return h.walls
+    .map((w) => w.box)
+    .filter((b) => {
+      const cx = (b[0] + b[2]) / 2;
+      const cy = (b[1] + b[3]) / 2;
+      return cx > r.x + m && cx < r.x + r.w - m && cy > r.y + m && cy < r.y + r.h - m;
+    });
 }
 
 export function spaceRects(h: HouseData = house): { key: string; kind: HouseSpace["kind"]; x: number; y: number; w: number; h: number }[] {

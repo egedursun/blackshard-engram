@@ -302,7 +302,7 @@ describe("the About plan follows the house and station data", () => {
 // Every field of the house and station data the world turns into something on screen is either drawn by the plan or
 // listed here with the reason it is not. A new field, wall kind or venue feature kind fails this until it is decided.
 const HOUSE_FIELDS = {
-  drawn: { rooms: "room outlines, tones, labels", spaces: "open spaces", doors: "gaps in room outlines", walls: "the house outline", items: "furniture silhouettes", obstacles: "furniture silhouettes", windows: "window strokes" },
+  drawn: { rooms: "room outlines, tones, labels", spaces: "open spaces", doors: "gaps in room outlines", walls: "the house outline, room outlines, and walls inside a room", items: "furniture silhouettes", obstacles: "furniture silhouettes", windows: "window strokes" },
   ignored: {
     unit: "metadata",
     origin: "metadata",
@@ -327,7 +327,7 @@ const STATION_FIELDS = {
     details: "floor inlays (the crossing mosaic, the welcome strip)",
     features: "a venue's floor finishes and overhead parts, by kind below",
     lights: "night light, nothing on a floor plan",
-    service: "the café robots' rails",
+    service: "the café robots' rails and the park's running and walking loops",
   },
 };
 const WALL_KINDS = { far: "station outline", near: "station outline", parapet: "the house's edge", bridge: "the airlock", venue: "venue outline", verge: "drawn with the street furniture", building: "venue walls" };
@@ -340,6 +340,12 @@ const FEATURE_KINDS = {
   blade: "a sign on a wall",
   pass: "the ledge along a kitchen partition, which is drawn",
   pergola: "overhead; its posts are furniture and drawn",
+  pond: "the park pond's water, a floor finish inside the park; the venue tone covers it",
+  slot: "a drawing's hanging place on the gallery's wall, which is drawn; its panel is furniture",
+  card: "the gallery's 'no works yet' card on a wall, which is drawn",
+  work: "a work hung on the gallery's wall; its panel is furniture and drawn",
+  pool: "the reflection pool's water inside its coping, which is furniture and drawn",
+  pad: "a floor finish under a sculpture; the section tone covers it",
 };
 
 describe("the About plan leaves out nothing it has not decided to leave out", () => {

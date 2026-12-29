@@ -83,6 +83,7 @@ export function clonePose(p: Pose): Pose {
   const out = emptyPose();
   for (const n of JOINTS) out.joints[n] = [...p.joints[n]] as Vec3;
   out.hips = [...p.hips] as Vec3;
+  if (p.drape) out.drape = { ...p.drape };
   return out;
 }
 
