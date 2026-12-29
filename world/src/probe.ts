@@ -29,7 +29,9 @@ export type WorldProbe = {
   tv?: ScreenStats;
   game?: ScreenStats;
   cinema?: { level: number; beam: boolean; veil: number; screen: ScreenStats } | null;
+  drones?: { flying: number; mist: number; scans: number; holograms: number; waves: number; shown: boolean } | null;
   memory?: { geometries: number; textures: number; programs: number };
+  mops?: { shown: boolean; robots: number; trail: number; scans: number; at: { x: number; y: number; kind: string }[] };
 };
 
 declare global {

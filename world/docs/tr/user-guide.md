@@ -111,7 +111,7 @@ Engram arada bir kendiliğinden uyanır ve yapacak bir şey arar: varsayılan ol
 
 ### Kapanış ve kriyo
 
-Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne yürür, süren etkinlik durur, ihtiyaçları, evin işleri, sera ve sarhoşluğu donar. Bekleyen bir iş aynı aşamada geri gelir; süpürme ya da yaşam destek kontrolleri gibi zamanlı bir işin sırası da evrenin kapalı kaldığı süre kadar ileri kayar. Her bitki sahip olduğu suyu korur; çakırkeyif bir engram kapsülden yine çakırkeyif çıkar. Yaşam destek makineleri kendi başına çalıştığı için göstergeleri evren kapalıyken de değişmeye devam eder. Bilgisayar uyursa ya da saat bir dakikadan uzun durursa o süre de kapalı sayılır; böylece engram hiçbir zaman açlıktan ölmek üzere ya da kirli bir eve geri dönmez.
+Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne yürür, süren etkinlik durur, ihtiyaçları, evin işleri, sera, bakım dronlarının turları, paspas robotları ve sarhoşluğu donar. Bekleyen bir iş aynı aşamada geri gelir; süpürme ya da yaşam destek kontrolleri gibi zamanlı bir işin sırası da evrenin kapalı kaldığı süre kadar ileri kayar. Her bitki sahip olduğu suyu korur; çakırkeyif bir engram kapsülden yine çakırkeyif çıkar. Yaşam destek makineleri kendi başına çalıştığı için göstergeleri evren kapalıyken de değişmeye devam eder. Bilgisayar uyursa ya da saat bir dakikadan uzun durursa o süre de kapalı sayılır; böylece engram hiçbir zaman açlıktan ölmek üzere ya da kirli bir eve geri dönmez.
 
 ### Mevsimler ve günün saati
 
@@ -125,6 +125,25 @@ BlackShard bir yardımcı başlatınca robot odasındaki bölmesinden bir robot 
 <p align="center">
   <img src="../screenshots/robots.jpg" alt="Komuta odasının yanında on bölmesi ve asansörüyle robot odası" width="100%" />
 </p>
+
+### Bakım dronları
+
+Evin bakımına üç küçük bakım dronu bakar. Her biri koridor tavanından sarkan bir yuvada yaşar; evren üç yuvayı ev planından, evin en uzak köşesi bile bir yuvaya olabildiğince yakın olacak biçimde yerleştirir ve her yuva altındaki koridor zeminine yumuşak bir ışık düşürür. Bir dron zaman zaman yuvasından bir tura çıkar, baş yüksekliğinin üstünde, kapılardan geçerek ve hiçbir eşyanın üstünden geçmeden uçar, sonra şarj olmak için yuvasına döner; şarj olurken yuvası yeşil parlar. Dronlar birbirinden uzak durur ve her dönüşte yumuşakça yavaşlar. Bir tur şunlardan biridir:
+
+- **Bitkileri nemlendirmek:** seradaki on iki yataktan sıradaki üçü ya da salondaki bitki duvarı ve saksılar. Nemlendirme yalnızca yaprakları ıslatır: sulama değildir, bir bitkinin suyunu ya da büyümesini hiç değiştirmez; solan bir bitki engram onu sulayana kadar solgun kalır.
+- **Akvaryumu ya da teleskopu kontrol etmek:** yatak odasında kısa bir tarama ışınıyla. Hiçbir şey değişmez; bu bir bakıştır.
+- **Sistem denetimi:** yaşam destek konsolunda dron, istasyonun gerçek su, oksijen ve akü değerlerini gösteren üç çubuklu bir hologram yansıtır; normaldeyken yeşil, normalin altındayken sarıdır. Değerler ve bakım işleri olduğu gibi kalır.
+- **Engramı selamlamak:** yanında kısa bir süre havada durup el sallamak. Dron yalnızca boşta, ayakta ve hiçbir şey yapmayan bir engramı selamlar; en fazla 25 dakikada bir; gece ve sessiz saatlerde hiç. Dron yoldayken engram bir şeye başlarsa selam iptal olur ve dron el sallamadan yuvasına döner.
+
+Gündüz her dronun turları arasında 6 ile 14 dakika olur. Gece ve sessiz saatlerinde bu 40 ile 80 dakikaya çıkar ve aynı anda yalnızca bir dron uçar; hiçbir dron engramın uyuduğu ya da kestirdiği odaya girmez ve durduğu yerden uzak kalır. Evren kapanınca her dron yuvasına döner ve sıradaki turuna kalan süre evrenle birlikte donar. Engram dronlarını olgu olarak bilir: kaçı yuvasında şarj oluyor, turdaki her dron nerede ve ne yapıyor. Uçan bir dron hafifçe vızıldar; yaklaştıkça sesi artar, 14 metre kadar ötede duyulmaz olur. Yuvaya girerken ve çıkarken tık sesi, nemlendirirken fıs sesi, hologramda uğultu, taramada tek bir bip duyulur; el sallamak sessizdir. Vızıltı Robotlar kaydırıcısına bağlıdır.
+
+### Paspas robotları
+
+Evin geri kalanını altı küçük, köşeli paspas robotu temiz tutar. Her biri koridor duvarına gömülü bir yuvada yaşar; evren altı yuvayı ev planından hesaplar: yuvalar koridorlara eşit dağılır, kapılardan, camlardan, kullanım noktalarından ve insanların yürüdüğü yollardan uzak durur, önlerinde geçecek yer bırakır. Her robotun bir bölgesi vardır: yuvasına en yakın koridor parçası ve çevresindeki odalar. Salon, yatak odası, banyo ve yaşam destek odası hiçbir robotun bölgesi değildir: oraların zemini ve lekeleri ev işlerinindir; engram bunları kendisi yapar ya da robot istasyonunda bir robota verir. Böylece süpürme ve yer silme hiçbir zaman iki kez ya da engramın haberi olmadan yapılmaz.
+
+Her paspas robotu gece gündüz 30 dakikada bir uyanır ve yaklaşık beş dakika dışarıda kalır; ilk tur evren açıldıktan yaklaşık 40 saniye sonra başlar ve altısı aynı anda çalışabilir. Robot yuvasından çıkar, bölgesindeki odaları ve koridor parçalarını art arda temizler. Her yeni odaya, zemini baştan sona tarayan bir hologramla başlar; sonra zemini şeritler hâlinde siler ve yarım dakikada kaybolan hafif, ıslak bir parıltı bırakır. Yürüme hızı ayarınızın 0,3 katıyla ilerler, eşyaların içinden asla geçmez. Engrama, robotlara ve diğer paspas robotlarına kenara çekilerek ya da geri çekilerek yol verir, onlar geçene kadar bekler; bir kapının önünde ya da bir eşyanın kullanıldığı yerde asla durmaz, engramın girdiği odadan çıkar ve engramın bulunduğu odaya hiç başlamaz. Durum ışığı ne yaptığını söyler: yuvasında dinlenirken yeşil ve nefes alır gibi, silerken camgöbeği, tararken mor, yol verirken kehribar.
+
+Evren kapanınca robotlar oldukları yerde durur, açılınca hiç zaman geçmemiş gibi oradan devam eder. Engram onları olgu olarak bilir: kaçının hangi odalarda temizlik yaptığını ve hangi odaların onların olmadığını. Ev işleri panelinde, işlerin altında her robot listelenir: turda ve hangi odalarda ya da yuvasında dinleniyor. Hareket eden bir robot hafifçe vınlar, yaklaştıkça ses yükselir; yuvaya girmek bir çan sesi, yuvadan çıkmak ve taramaya başlamak kısa bir bip, silmek yumuşak paspas sesleri çıkarır. Sessiz saatlerde sesler kısılır ama iş sürer. Beklemek ve dinlenmek sessizdir. Sesler Robotlar kaydırıcısına bağlıdır.
 
 ## Sohbet
 

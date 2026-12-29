@@ -11,6 +11,7 @@ import * as corridorDecor from "./corridor-decor";
 import * as gameroom from "./gameroom";
 import * as gameroomGear from "./gameroom-gear";
 import * as library from "./library";
+import * as mopDock from "./mop-dock";
 import * as muster from "./muster";
 import * as pantry from "./pantry";
 import { LATE_ROOMS, isLateRoom } from "./late";
@@ -23,7 +24,7 @@ import * as terrace from "./terrace";
 import * as tv from "./tv";
 import * as workshop from "./workshop";
 
-const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, barroom, court, gameroom, gameroomGear, corridorDecor, pantry, chores];
+const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, barroom, court, gameroom, gameroomGear, corridorDecor, pantry, chores, mopDock];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));

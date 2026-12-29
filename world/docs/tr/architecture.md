@@ -79,6 +79,8 @@ world/server/src/
 ├── conversations.rs, messages.rs, memory.rs   Sohbetler, ekler ve özetler
 ├── mirror.rs, collective.rs, controls.rs      BlackShard sohbetleri, Obsidian Collective, kabuklar, yardımcılar, onaylar ve geri dönme
 ├── body.rs, body/, path.rs, layout.rs         Bedenler, yürüme, evin yerleşimi
+├── body/drones.rs                              Üç bakım dronu: plandan yerleşen yuvalar, turlar, uçuşlar, olgular
+├── mops.rs, body/mops.rs                       Altı paspas robotu: plandan hesaplanan yuvalar, bölgeler ve şeritler, turlar, yol verme, olgular
 ├── needs.rs, life.rs, living.rs, drunk.rs     İhtiyaçlar, etkinlikler, oyalanmalar ve evren araçları
 ├── timers.rs                                  Evren kapalıyken donan yaşam zamanlayıcıları
 ├── calendar.rs, greenhouse.rs                 Tarih, mevsim, günün saati ve bitkiler
@@ -95,7 +97,7 @@ world/server/src/
 2. **Dinleme.** `127.0.0.1:7740`'a bağlanır. Tek başına çalışan sunucu `--host` ve `--port` alır; geri döngü dışındaki bir adres, `--tls-cert` ve `--tls-key` verilmedikçe reddedilir.
 3. **Bağlantı.** Her bağlantı için BlackShard'ı 10 saniyede bir denetler. 30 saniye cevap gelmezse o bağlantıdaki evrenler, ekran açık olsa da kapalı sayılır ve panel nedenini söyler.
 4. **Giriş.** Bir ekran BlackShard API anahtarıyla girer. Sunucu anahtarı BlackShard'a sorar (`GET /v1/models`) ve o anahtara ya da anahtarın sahibi olan kişiye bağlı evreni açar.
-5. **Yaşam.** Bir ekran görünür olduğu sürece evren açıktır: ihtiyaçlar azalır, engram vakit geçirir, ara sıra uyanır ve cevap verir. Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne girer; ihtiyaçları, evin işleri, seradaki suyu ve sarhoşluğu donar. Bilgisayar uyurken olduğu gibi saatte 60 saniyeden uzun bir boşluk kapalı zaman sayılır. Kapalı sürenin tek bir kaynağı vardır. `Stage::freeze_to` ihtiyaçların zamanını azalma olmadan ileri alır. Sonraki ihtiyaç kaydı bu süreyi canlı zamanlayıcılara uygular (`Stage::shift_timers`: bitkilerin sulanma zamanları, sarhoşluk, hareket ve ziyaret hafızası) ve süreyi kayda taşır; kayıt da aynı işlemde saklanan zamanlayıcıları bu süre kadar kaydırır (`timers::freeze`: ev işlerinin zaman çapaları, `plants.watered_at` ve `life_timers` tablosunun her satırı). Yaşam durumuna eklenen her yeni duvar saati zamanlayıcısı da aynı noktada kaydırılmalıdır. Bunu iki koruma sağlar: `timers::tests`, ne dondurulan ne de kayıt olarak listelenen bir zaman sütununda başarısız olur; `body::life::frozen` ise sınıflandırılmadan eklenen bir `Life` alanında derlenmez. Yalnızca bir şeyin ne zaman olduğunu kaydeden zamanlar (etkinlik satırları, okunan kitaplar, izlenen filmler, yapılan işler, toplananlar) olduğu gibi kalır. Yaşam destek istasyonunun okumaları saatin saf fonksiyonlarıdır ve kendi başına çalışan makineleri temsil eder; bu yüzden duvar saatinde kalır ve evren kapalıyken de çalışmaya devam eder.
+5. **Yaşam.** Bir ekran görünür olduğu sürece evren açıktır: ihtiyaçlar azalır, engram vakit geçirir, ara sıra uyanır ve cevap verir. Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne girer, bakım dronları yuvalarına döner; ihtiyaçları, evin işleri, seradaki suyu ve sarhoşluğu donar. Bilgisayar uyurken olduğu gibi saatte 60 saniyeden uzun bir boşluk kapalı zaman sayılır. Kapalı sürenin tek bir kaynağı vardır. `Stage::freeze_to` ihtiyaçların zamanını azalma olmadan ileri alır. Sonraki ihtiyaç kaydı bu süreyi canlı zamanlayıcılara uygular (`Stage::shift_timers`: bitkilerin sulanma zamanları, sarhoşluk, hareket ve ziyaret hafızası, bakım dronlarının sıradaki turları) ve süreyi kayda taşır; kayıt da aynı işlemde saklanan zamanlayıcıları bu süre kadar kaydırır (`timers::freeze`: ev işlerinin zaman çapaları, `plants.watered_at` ve `life_timers` tablosunun her satırı). Yaşam durumuna eklenen her yeni duvar saati zamanlayıcısı da aynı noktada kaydırılmalıdır. Paspas robotları planlarını `Life` dışında tutar: kapanıştan itibaren durur, yeniden açılışta her bacak kapalı kalınan süre kadar kayar (`body::mops`); böylece ne kayarlar ne sıçrarlar. Bunu iki koruma sağlar: `timers::tests`, ne dondurulan ne de kayıt olarak listelenen bir zaman sütununda başarısız olur; `body::life::frozen` ise sınıflandırılmadan eklenen bir `Life` alanında derlenmez. Yalnızca bir şeyin ne zaman olduğunu kaydeden zamanlar (etkinlik satırları, okunan kitaplar, izlenen filmler, yapılan işler, toplananlar) olduğu gibi kalır. Yaşam destek istasyonunun okumaları saatin saf fonksiyonlarıdır ve kendi başına çalışan makineleri temsil eder; bu yüzden duvar saatinde kalır ve evren kapalıyken de çalışmaya devam eder.
 6. **Bakım.** Saatte bir eski kanca cevaplarını temizler ve son günlük yedek 24 saatten eskiyse `VACUUM INTO` ile yenisini alır.
 
 ### Kalıcılık
@@ -112,7 +114,7 @@ world/src/
 ├── house.ts, layout.ts           layout/ev-yerlesimi.json'dan kurulan ev
 ├── scene/                        three.js sahnesi, kamera, gün ışığı, mevsimler, GPU ısınması
 ├── sky/                          İstasyonun çevresindeki uzay arka planı, sahne açıldıktan sonra yüklenir
-├── items/                        Mobilyalar ve araçların kullanıldığı eşyalar
+├── items/                        Mobilyalar ve araçların kullanıldığı eşyalar; items/mops/ paspas robotlarını çizer, açılıştan sonra yüklenir
 ├── character/, anim/             İskelet, kıyafetler, yürüyüş, ters kinematik ve animasyon setleri
 ├── fx/, garden/, tv/             Aksesuarlar ve efektler, bitkiler, televizyonun kanalları ve programları
 ├── live/                         Canlı durum, saat, hareket ve görünürlük
@@ -139,7 +141,7 @@ world/desktop/src/
 ├── screen.rs      Paketlenmiş ekranı, ses efektlerini ve müziği sabit bir CSP ile sunmak
 ├── bridge.rs      Ekranın çağırabildiği komutlar: anahtarlar, bildirimler, yönetici belirteci, dil
 ├── devices.rs     macOS çıkış aygıtı değişikliklerini, uyanmayı ve kilit açılmasını duyar ve ekrana sesini yeniden kurmasını söyler
-├── stuck.rs       Sayfa ses üretirken WebKit'in ses çıkışının takıldığını fark eder ve adım adım kurtarır
+├── stuck.rs       WebKit'in ses çıkışının takıldığını fark edip adım adım kurtarır; dönüşte, uyanınca ve kilit açılınca World'ün kendi GPU sürecini yeniler
 ├── menu.rs        Tepsi ve uygulama menüleri
 ├── updater.rs     Güncelleme denetimi ve kurulumu
 ├── launch.rs      Oturum açılışında başlatma

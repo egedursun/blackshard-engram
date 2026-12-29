@@ -1,4 +1,4 @@
-import type { CalendarView, ChoreView, DressView, ServerEnvelope } from "../protocol";
+import type { CalendarView, ChoreView, DressView, MopsView, ServerEnvelope } from "../protocol";
 
 export const AGENT = "agent";
 const LEAVING = new Set(["robot_dock_in", "robot_lift_down"]);
@@ -20,9 +20,10 @@ export type Presence = {
   robots: Robot[];
   calendar: CalendarView | null;
   chores: ChoreView[] | null;
+  mops: MopsView | null;
 };
 
-export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, dressing: false, restyle: false, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null, chores: null };
+export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, dressing: false, restyle: false, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null, chores: null, mops: null };
 
 function same(a: Presence, b: Presence): boolean {
   return (
@@ -39,7 +40,8 @@ function same(a: Presence, b: Presence): boolean {
     a.robots.length === b.robots.length &&
     a.robots.every((r, i) => r.id === b.robots[i].id && r.title === b.robots[i].title) &&
     JSON.stringify(a.calendar) === JSON.stringify(b.calendar) &&
-    JSON.stringify(a.chores) === JSON.stringify(b.chores)
+    JSON.stringify(a.chores) === JSON.stringify(b.chores) &&
+    JSON.stringify(a.mops) === JSON.stringify(b.mops)
   );
 }
 
@@ -71,10 +73,13 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
         robots: e.actors.filter((a) => a.robot && !homeward.has(a.actor)).map((a) => ({ id: a.actor, title: a.title ?? (a.job_id ? (titles.get(a.job_id) ?? null) : null) })),
         calendar: e.calendar ?? null,
         chores: e.chores?.chores ?? null,
+        mops: e.mops ?? null,
       };
     }
     case "chores":
       return { ...p, chores: e.chores };
+    case "mops":
+      return { ...p, mops: { robots: e.robots, frozen_at: e.frozen_at, quiet: e.quiet } };
     case "calendar": {
       const { type, ...calendar } = e;
       void type;

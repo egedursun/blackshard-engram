@@ -50,11 +50,29 @@ pub struct Opponent {
     pub seated: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MopDoing {
+    Docked,
+    Going,
+    Scanning,
+    Mopping,
+    Yielding,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MopSeen {
+    pub robot: usize,
+    pub at: Point,
+    pub doing: MopDoing,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fleet {
     pub bays: usize,
     pub idle: usize,
     pub opponent: Option<Opponent>,
+    pub mops: Vec<MopSeen>,
+    pub drones: Vec<crate::body::drones::DroneSeen>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -529,10 +547,119 @@ fn fleet_lines(seen: &Seen, lang: Lang) -> Vec<String> {
     out
 }
 
+fn mop_title(robot: usize, lang: Lang) -> String {
+    fill(lang.pick(crate::text::mops::TITLE), &[("n", &robot.to_string())])
+}
+
+fn mop_words(m: &MopSeen, lang: Lang) -> String {
+    use crate::text::mops::*;
+    let doing = lang.pick(match m.doing {
+        MopDoing::Docked => DOCKED,
+        MopDoing::Going => GOING,
+        MopDoing::Scanning => SCANNING,
+        MopDoing::Mopping => MOPPING,
+        MopDoing::Yielding => YIELDING,
+    });
+    fill(w(lang, HereWords::Robot), &[("title", &mop_title(m.robot, lang)), ("doing", doing)])
+}
+
+fn mops_line(seen: &Seen, lang: Lang) -> Option<String> {
+    use crate::text::mops::*;
+    let mops = &seen.fleet.mops;
+    if mops.is_empty() {
+        return None;
+    }
+    let skipped: Vec<&str> = crate::mops::chore_rooms().into_iter().map(|r| lang.pick(room(r).name)).collect();
+    let skip = match skipped.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{}{}{last}", rest.join(", "), lang.pick(AND)),
+        Some((last, _)) => last.to_string(),
+        None => String::new(),
+    };
+    let busy: Vec<&MopSeen> = mops.iter().filter(|m| m.doing != MopDoing::Docked).collect();
+    let now = if busy.is_empty() {
+        lang.pick(ALL_DOCKED).to_string()
+    } else {
+        let mut rooms: Vec<&str> = Vec::new();
+        for m in &busy {
+            let name = lang.pick(room(region(m.at)).name);
+            if !rooms.contains(&name) {
+                rooms.push(name);
+            }
+        }
+        fill(
+            lang.pick(BUSY),
+            &[
+                ("busy", &busy.len().to_string()),
+                ("rooms", &rooms.join(", ")),
+                ("idle", &(mops.len() - busy.len()).to_string()),
+            ],
+        )
+    };
+    Some(fill(lang.pick(FLEET), &[("count", &mops.len().to_string()), ("skip", &skip), ("now", &now)]))
+}
+
+fn drone_lines(seen: &Seen, lang: Lang) -> Vec<String> {
+    use crate::body::drones::DroneDoing;
+    use crate::text::drones as words;
+    let all = &seen.fleet.drones;
+    if all.is_empty() {
+        return Vec::new();
+    }
+    let out: Vec<&crate::body::drones::DroneSeen> = all.iter().filter(|d| d.doing != DroneDoing::Docked).collect();
+    let mut lines = vec![fill(
+        lang.pick(words::FLEET),
+        &[
+            ("count", &all.len().to_string()),
+            ("docked", &(all.len() - out.len()).to_string()),
+            ("out", &out.len().to_string()),
+        ],
+    )];
+    if out.is_empty() {
+        return lines;
+    }
+    let entries: Vec<String> = out
+        .iter()
+        .map(|d| {
+            let item = house()
+                .item(&d.target)
+                .and_then(|i| item_name(&i.item))
+                .map(|n| lang.pick(n).to_string())
+                .unwrap_or_default();
+            let doing = match (d.doing, d.mission) {
+                (DroneDoing::Working(k), _) => lang.pick(words::work_words(k)),
+                (DroneDoing::Out, Some(m)) => lang.pick(words::out_words(m)),
+                _ => lang.pick(words::BACK),
+            };
+            fill(
+                lang.pick(words::ENTRY),
+                &[
+                    ("n", &(d.dock + 1).to_string()),
+                    ("room", lang.pick(room(d.room).name)),
+                    ("doing", &fill(doing, &[("item", &item)])),
+                ],
+            )
+        })
+        .collect();
+    lines.push(fill(lang.pick(words::OUT_LIST), &[("drones", &entries.join("; "))]));
+    lines
+}
+
 fn robots_line(seen: &Seen, lang: Lang) -> String {
     let here = region(seen.at);
     let corridor = here == CORRIDOR;
-    let near: Vec<String> = seen.robots.iter().filter(|r| region(r.at) == here).map(|r| robot_words(r, lang)).collect();
+    let near: Vec<String> = seen
+        .robots
+        .iter()
+        .filter(|r| region(r.at) == here)
+        .map(|r| robot_words(r, lang))
+        .chain(
+            seen.fleet
+                .mops
+                .iter()
+                .filter(|m| m.doing != MopDoing::Docked && region(m.at) == here)
+                .map(|m| mop_words(m, lang)),
+        )
+        .collect();
     match (near.is_empty(), corridor) {
         (true, false) => w(lang, HereWords::NoRobotsRoom).to_string(),
         (true, true) => w(lang, HereWords::NoRobotsCorridor).to_string(),
@@ -614,6 +741,8 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     );
     out.push(robots_line(seen, lang));
     out.extend(fleet_lines(seen, lang));
+    out.extend(mops_line(seen, lang));
+    out.extend(drone_lines(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
     out.extend(neighbours_line(seen, lang));
     out
@@ -1056,7 +1185,8 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 31] = [
+    const TR_OPENERS: [&str; 32] = [
+        "Paspas robotları:",
         "Göstergeler:",
         "İstasyon:",
         "Bekleyen ev işleri:",
@@ -1089,7 +1219,8 @@ pub(crate) mod tests {
         "Bulunduğum yerin komşuları:",
         "Evdeki odalar:",
     ];
-    const EN_OPENERS: [&str; 31] = [
+    const EN_OPENERS: [&str; 32] = [
+        "The mop robots:",
         "The gauges:",
         "The station:",
         "Chores waiting:",
@@ -1161,6 +1292,34 @@ pub(crate) mod tests {
                 item: "foosball_table_1",
                 seated,
             }),
+            mops: vec![
+                MopSeen {
+                    robot: 1,
+                    at: Point { x: 0.5, y: 0.5 },
+                    doing: MopDoing::Mopping,
+                },
+                MopSeen {
+                    robot: 2,
+                    at: Point { x: 13.5, y: 10.5 },
+                    doing: MopDoing::Scanning,
+                },
+                MopSeen {
+                    robot: 3,
+                    at: Point { x: 13.5, y: 10.5 },
+                    doing: MopDoing::Yielding,
+                },
+                MopSeen {
+                    robot: 4,
+                    at: Point { x: 13.5, y: 10.5 },
+                    doing: MopDoing::Going,
+                },
+                MopSeen {
+                    robot: 5,
+                    at: Point { x: 13.5, y: 10.5 },
+                    doing: MopDoing::Docked,
+                },
+            ],
+            drones: Vec::new(),
         }
     }
 
@@ -1219,6 +1378,8 @@ pub(crate) mod tests {
                     bays: 10,
                     idle: 10,
                     opponent: None,
+                    mops: Vec::new(),
+                    drones: Vec::new(),
                 },
                 ..bedroom()
             },
@@ -1248,6 +1409,8 @@ pub(crate) mod tests {
                     bays: 10,
                     idle: 0,
                     opponent: None,
+                    mops: Vec::new(),
+                    drones: Vec::new(),
                 },
                 ..bedroom()
             },
@@ -1428,6 +1591,8 @@ pub(crate) mod tests {
                 bays: 10,
                 idle: 0,
                 opponent: None,
+                mops: Vec::new(),
+                drones: Vec::new(),
             },
             ..bedroom()
         });

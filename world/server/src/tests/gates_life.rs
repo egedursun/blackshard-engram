@@ -956,9 +956,10 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
         .map(|w| crate::text::Lang::Tr.pick(here_words(w)).split('{').next().unwrap());
     let since = crate::text::Lang::Tr.pick(here_words(HereWords::Since)).split('{').next().unwrap();
     let gauges = [crate::text::station::ROOM_LINE.0, crate::text::station::SHORT_LINE.0].map(|w| w.split('{').next().unwrap().split('%').next().unwrap());
+    let drones = [crate::text::drones::FLEET.0, crate::text::drones::OUT_LIST.0].map(|w| w.split('{').next().unwrap());
     let told: String = note
         .lines()
-        .filter(|l| !l.starts_with(opening) && !robots.iter().any(|r| l.starts_with(r)) && !gauges.iter().any(|g| l.starts_with(g)))
+        .filter(|l| !l.starts_with(opening) && !robots.iter().chain(drones.iter()).any(|r| l.starts_with(r)) && !gauges.iter().any(|g| l.starts_with(g)))
         .map(|l| match l.find(since) {
             Some(at) => format!("{}{}", &l[..at], l[at..].split_once(')').map_or("", |(_, rest)| rest)),
             None => l.to_string(),
@@ -971,7 +972,7 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     );
     assert!(
         !told.chars().any(|c| c.is_ascii_digit()),
-        "apart from today's date and time, the start time of the running activity, the robot counts and the station's gauge readings the note carries no number: {note}"
+        "apart from today's date and time, the start time of the running activity, the robot and drone counts and the station's gauge readings the note carries no number: {note}"
     );
     let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
     assert!(!failed, "{page}");

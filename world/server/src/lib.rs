@@ -46,6 +46,7 @@ pub mod messages;
 pub mod metrics;
 pub mod minigames;
 pub mod mirror;
+pub mod mops;
 pub mod music;
 pub mod needs;
 pub mod note;

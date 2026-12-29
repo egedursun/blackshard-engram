@@ -121,6 +121,7 @@ export const ITEMS: Record<string, Name> = {
   pull_up_bar: { tr: "Barfiks barı", en: "Pull-up bar" },
   punch_bag: { tr: "Kum torbası", en: "Punching bag" },
   robot_bay: { tr: "Robot yuvası", en: "Robot bay" },
+  mop_dock: { tr: "Paspas robotu yuvası", en: "Mop robot dock" },
   robot_station: { tr: "Robot istasyonu", en: "Robot station" },
   scan_cabin: { tr: "Tarama kabini", en: "Scan cabin" },
   sculpture: { tr: "Heykel", en: "Sculpture" },

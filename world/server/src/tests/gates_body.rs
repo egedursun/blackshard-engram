@@ -756,7 +756,17 @@ fn corridor_pastimes_take_every_copy_the_layout_file_has() {
     let chores: BTreeSet<&str> = CHORE_FIXTURES.into_iter().collect();
     let fixtures: BTreeSet<&str> = corridor.iter().map(|i| i["item"].as_str().unwrap()).filter(|k| chores.contains(k)).collect();
     assert_eq!(fixtures, BTreeSet::from(["cleaning_closet", "trash_chute"]), "the corridor's chore fixtures");
-    let kinds: BTreeSet<&str> = corridor.iter().map(|i| i["item"].as_str().unwrap()).filter(|k| !chores.contains(k)).collect();
+    let docks = corridor.iter().filter(|i| i["item"] == crate::rules::mops::DOCK).count();
+    assert_eq!(
+        docks,
+        crate::rules::mops::COUNT,
+        "the corridors hold the mop robots' docks, which are no pastime"
+    );
+    let kinds: BTreeSet<&str> = corridor
+        .iter()
+        .map(|i| i["item"].as_str().unwrap())
+        .filter(|k| !chores.contains(k) && *k != crate::rules::mops::DOCK)
+        .collect();
     let pastimes: BTreeSet<&str> = LEISURE.iter().map(|(_, item)| *item).collect();
     assert!(kinds.is_subset(&pastimes), "every other corridor item is a pastime: {kinds:?}");
     let mut many = 0;
