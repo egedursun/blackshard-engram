@@ -356,8 +356,8 @@ pub struct AnimationStart {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct BoardMove {
     pub at: i64,
-    pub from: u8,
-    pub to: u8,
+    pub from: u16,
+    pub to: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

@@ -1,6 +1,6 @@
 use super::chess::{self, Color, Piece, Position};
 use super::facts::{chess_cell, dama_cell, hop_view};
-use super::{dama, tavla, ChessFrame, DamaFrame, Game, Player, TavlaFrame, TavlaPosition};
+use super::{dama, go, tavla, ChessFrame, DamaFrame, Game, GoFrame, Player, TavlaFrame, TavlaPosition};
 
 pub fn chess_start() -> Vec<String> {
     Position::start().board.iter().map(|c| chess_cell(*c)).collect()
@@ -108,6 +108,18 @@ pub fn tavla_frames(game: &Game, t: &tavla::Tavla) -> Vec<TavlaFrame> {
     out
 }
 
+pub fn go_frames(game: &Game, g: &go::Go) -> Vec<GoFrame> {
+    g.moves
+        .iter()
+        .map(|m| GoFrame {
+            by: game.player_of(m.by),
+            text: m.text.clone(),
+            at: m.at,
+            taken: m.taken.clone(),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,6 +153,38 @@ mod tests {
             c.position().board.iter().map(|x| crate::minigames::facts::chess_cell(*x)).collect::<Vec<_>>()
         );
         assert_eq!(chess_start()[4], "wk");
+    }
+
+    #[test]
+    fn go_frames_carry_each_stone_the_passes_and_the_stones_each_move_took() {
+        let mut g = Game::fresh(GameKind::Go, Color::White, Player::Owner, 0);
+        if let Board::Go(b) = &mut g.board {
+            *b = go::Go::from_rows(
+                &[
+                    ".........",
+                    ".........",
+                    ".........",
+                    ".........",
+                    ".........",
+                    ".........",
+                    ".........",
+                    "XO.......",
+                    ".........",
+                ],
+                Color::Black,
+            );
+            for m in ["pass", "A1", "B1"] {
+                let actor = b.turn;
+                b.play(m, actor).unwrap();
+            }
+        }
+        let Board::Go(b) = &g.board else { unreachable!() };
+        let frames = go_frames(&g, b);
+        assert_eq!(frames.len(), 3);
+        assert_eq!((frames[0].by, frames[0].text.as_str(), frames[0].at), (Player::Engram, "pass", None));
+        assert_eq!(frames[1].by, Player::Owner);
+        assert_eq!(frames[1].at, go::parse_point("A1", 9));
+        assert_eq!(frames[2].taken, vec![go::parse_point("A1", 9).unwrap()]);
     }
 
     #[test]

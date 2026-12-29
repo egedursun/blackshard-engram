@@ -1,6 +1,6 @@
 import type { GameView } from "../../protocol";
 
-export type GameCue = "move" | "capture" | "check" | "dice" | "checker" | "hit" | "off" | "draw" | "win" | "loss" | "drawn";
+export type GameCue = "move" | "capture" | "check" | "dice" | "checker" | "hit" | "off" | "stone" | "stones" | "draw" | "win" | "loss" | "drawn";
 
 export const GAME_CUE_SOUNDS: Record<GameCue, string> = {
   move: "chess-piece",
@@ -10,6 +10,8 @@ export const GAME_CUE_SOUNDS: Record<GameCue, string> = {
   checker: "checker-place",
   hit: "checker-hit",
   off: "checker-off",
+  stone: "go-stone",
+  stones: "checker-off",
   draw: "draw-offer",
   win: "game-win",
   loss: "game-loss",
@@ -38,6 +40,11 @@ export function cuesFor(before: GameView | null, after: GameView | null): GameCu
     if (placed.some((h) => h.hit)) out.push("hit");
     if (placed.some((h) => h.to === 0)) out.push("off");
     if (placed.length > 0 && !placed.some((h) => h.hit || h.to === 0)) out.push("checker");
+  }
+  if (after.go && before.go && after.go.history.length > before.go.history.length) {
+    const f = after.go.history[after.go.history.length - 1];
+    if (f.at !== null) out.push("stone");
+    if (f.taken.length > 0) out.push("stones");
   }
   if (after.draw && !before.draw) out.push("draw");
   if (after.outcome && !before.outcome) out.push(after.outcome.winner === "owner" ? "win" : after.outcome.winner === "engram" ? "loss" : "drawn");

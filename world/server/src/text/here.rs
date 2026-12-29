@@ -67,7 +67,7 @@ pub const ROOMS: [Room; 26] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 136] = [
+pub const ITEMS: [(&str, &str, &str); 137] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -104,6 +104,7 @@ pub const ITEMS: [(&str, &str, &str); 136] = [
     ("dartboard", "dart tahtası", "dartboard"),
     ("arcade_cabinet", "arcade makinesi", "arcade cabinet"),
     ("pinball_machine", "pinball makinesi", "pinball machine"),
+    ("go_table", "Go masası", "Go table"),
     ("craft_table", "el işi masası", "craft table"),
     ("easel", "şövale", "easel"),
     ("juggling_spot", "hokkabazlık alanı", "juggling spot"),
@@ -206,7 +207,7 @@ pub const ITEMS: [(&str, &str, &str); 136] = [
     ("studio_table", "atölye yemek masası", "studio dining table"),
 ];
 
-pub const DOING: [(&str, &str, &str); 130] = [
+pub const DOING: [(&str, &str, &str); 132] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -282,6 +283,11 @@ pub const DOING: [(&str, &str, &str); 130] = [
         "satranç masasında bir masa oyunu oynuyorum",
         "I am playing a board game at the chess table",
     ),
+    (
+        "go_game",
+        "oyun odasındaki Go masasında Go oynuyorum",
+        "I am playing Go at the Go table in the game room",
+    ),
     ("darts_game", "dart tahtasında dart oynuyorum", "I am playing darts at the dartboard"),
     ("pool_game", "bilardo masasında bilardo oynuyorum", "I am playing pool at the pool table"),
     ("bowling_game", "bowling salonunda bowling oynuyorum", "I am bowling in the bowling alley"),
@@ -344,6 +350,7 @@ pub const DOING: [(&str, &str, &str); 130] = [
     ("table_tennis", "masa tenisi oynuyorum", "I am playing table tennis"),
     ("arcade", "arcade makinesinde oynuyorum", "I am playing on the arcade cabinet"),
     ("pinball", "pinball oynuyorum", "I am playing pinball"),
+    ("go", "Go oynuyorum", "I am playing Go"),
     ("knitting", "örgü örüyorum", "I am knitting"),
     ("sewing", "dikiş dikiyorum", "I am sewing"),
     ("jewellery", "takı yapıyorum", "I am making jewellery"),
@@ -642,8 +649,9 @@ pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
     Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
 }
 
-pub const QUEUED: [(&str, &str, &str); 5] = [
+pub const QUEUED: [(&str, &str, &str); 6] = [
     ("board_game", "masa oyunu", "a board game"),
+    ("go_game", "Go oyunu", "a game of Go"),
     ("darts_game", "dart oyunu", "a game of darts"),
     ("pool_game", "bilardo oyunu", "a game of pool"),
     ("bowling_game", "bowling oyunu", "a game of bowling"),

@@ -5,6 +5,7 @@ import { addProps } from "./index";
 
 export const CAN = { body: 0.11, height: 0.15, top: -0.05, handle: 0.05, spout: [0, -0.04, 0.21] as [number, number, number] };
 export const PIECE = { r: 0.014, h: 0.05 };
+export const GO_STONE = { r: 0.0108, h: 0.0046 };
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
@@ -21,6 +22,13 @@ function piece(color: () => THREE.MeshStandardMaterial): THREE.Group {
 function disc(name: string, color: () => THREE.MeshStandardMaterial, r: number, h: number): THREE.Group {
   const o = g(`${name}_piece`);
   put(o, G.cyl(r, r, h, 20), color(), [0, -0.02 + h / 2, 0]);
+  return o;
+}
+
+function stone(color: () => THREE.MeshStandardMaterial): THREE.Group {
+  const o = g("go_stone");
+  const { r, h } = GO_STONE;
+  put(o, G.lathe("prop.go.stone", [[0, 0], [r * 0.62, h * 0.18], [r, h], [r * 0.62, h * 1.82], [0, h * 2]], 16), color(), [0, -0.02, 0]);
   return o;
 }
 
@@ -45,6 +53,8 @@ export const PROPS: Record<string, PropBuild> = {
   dama_black: () => disc("dama", M.ink, 0.015, 0.007),
   checker_white: () => disc("checker", M.white, 0.0115, 0.006),
   checker_black: () => disc("checker", M.ink, 0.0115, 0.006),
+  go_black: () => stone(M.ink),
+  go_white: () => stone(M.white),
 };
 
 addProps(PROPS);

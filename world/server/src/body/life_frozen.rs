@@ -412,6 +412,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         look,
         dry,
         opponent,
+        go_level,
         partner,
         seen,
         ways,
@@ -426,6 +427,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         (chore_robots, worked, kept, loaded, world, open, settings, last_leisure, rng, recent),
         (then, seat, last_beat, last_pick, beats, board, left, wide, widened, ids),
         (books, works, screenings, bearded, look, dry, opponent, partner, seen, ways),
+        go_level,
     );
     drop((
         moved_by_the_closed_span,

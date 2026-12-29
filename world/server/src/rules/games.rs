@@ -7,8 +7,9 @@ pub const FOOSBALL: &str = "foosball";
 pub const TABLE_TENNIS: &str = "table_tennis";
 pub const ARCADE: &str = "arcade";
 pub const PINBALL: &str = "pinball";
-pub const KINDS: [&str; 7] = [VIDEO_GAME, POOL, DARTS, FOOSBALL, TABLE_TENNIS, ARCADE, PINBALL];
-pub const DUELS: [&str; 3] = [POOL, TABLE_TENNIS, FOOSBALL];
+pub const GO: &str = "go";
+pub const KINDS: [&str; 8] = [VIDEO_GAME, POOL, DARTS, FOOSBALL, TABLE_TENNIS, ARCADE, PINBALL, GO];
+pub const DUELS: [&str; 4] = [POOL, TABLE_TENNIS, FOOSBALL, GO];
 pub const DUEL: &str = "duel";
 pub const ROBOT_SIDE: &str = "robot";
 pub const OPPONENT: &str = "opponent-";
@@ -35,6 +36,14 @@ pub const ARCADE_POINTS: (u32, u32) = (500, 25_000);
 pub const PINBALL_FORMS: [(Form, u64); 2] = [(Form::Points, 9), (Form::Record, 1)];
 pub const PINBALL_POINTS: (u32, u32) = (20_000, 500_000);
 pub const POINTS_STEP: u32 = 10;
+
+pub const GO_SIZES: [(u8, u64); 3] = [(9, 3), (13, 3), (19, 4)];
+pub const GO_LEVEL_DEFAULT: usize = 2;
+pub const GO_EDGE_PER_LEVEL: f64 = 0.9;
+pub const GO_MARGIN_HALVES: [(u8, u32); 3] = [(9, 40), (13, 80), (19, 160)];
+pub const GO_RESIGN_PERMILLE: (u32, u32) = (150, 400);
+pub const GO_RESIGN_GAP: usize = 2;
+pub const GO_PROBLEMS: (u32, u32) = (4, 18);
 
 pub const SPORTS_FORMS: [(Form, u64); 3] = [(Form::Beat, 2), (Form::Lost, 2), (Form::Draw, 1)];
 pub const SPORTS_GOALS: u32 = 5;

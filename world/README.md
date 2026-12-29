@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day, and now and then the engram cooks one of 42 of them itself in the cooking studio; thirst is met from 35 cold drinks. In free time it has 95 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, six kinds of gardening in the greenhouse, dancing and barre practice in the dance studio, singing its own songs in the karaoke room, swimming, the sauna, the steam room, the jacuzzi and a massage in the spa center, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day, and now and then the engram cooks one of 42 of them itself in the cooking studio; thirst is met from 35 cold drinks. In free time it has 96 pastimes, from one of 23 hot drinks and a book to the piano, the telescope, fifteen hobbies, six kinds of gardening in the greenhouse, dancing and barre practice in the dance studio, singing its own songs in the karaoke room, swimming, the sauna, the steam room, the jacuzzi and a massage in the spa center, grooming at the washbasin and the vanity table, and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>
@@ -82,11 +82,11 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <tr>
     <td valign="top">
       <h3>The game room, the bar and the terrace</h3>
-      <p>Console games, pool, darts, foosball, table tennis, arcade cabinets and pinball, with a robot as the opponent where it takes two. A bar with 28 drinks the engram makes itself, red, white or rosé at the wine corner, 89 named snacks and fruits, and a terrace with tea from the samovar, Turkish coffee on hot sand, ice cream, a cigarette and a cigar.</p>
+      <p>Console games, pool, darts, foosball, table tennis, arcade cabinets, pinball and Go at a Go table, with a robot as the opponent where it takes two. A bar with 28 drinks the engram makes itself, red, white or rosé at the wine corner, 89 named snacks and fruits, and a terrace with tea from the samovar, Turkish coffee on hot sand, ice cream, a cigarette and a cigar.</p>
     </td>
     <td valign="top">
       <h3>Games with you</h3>
-      <p>Play chess, Turkish draughts, backgammon, darts, pool, bowling or archery against the engram from the Games pane. Every game follows its full rules, an illegal move is refused with the reason, and the engram picks its own moves and shots. Finished games go into the activity log, and the engram remembers them.</p>
+      <p>Play chess, Turkish draughts, backgammon, Go, darts, pool, bowling or archery against the engram from the Games pane. Every game follows its full rules, an illegal move is refused with the reason, and the engram picks its own moves and shots. Finished games go into the activity log, and the engram remembers them.</p>
     </td>
   </tr>
   <tr>

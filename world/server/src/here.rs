@@ -1275,6 +1275,21 @@ pub(crate) mod tests {
             .collect()
     }
 
+    fn listed(text: &str) -> String {
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some(at) = rest.find("(live: ") {
+            out.push_str(&rest[..at]);
+            rest = rest[at..].split_once(')').map_or("", |(_, r)| r);
+        }
+        out.push_str(rest);
+        out
+    }
+
+    fn named(text: &str) -> String {
+        text.split(' ').filter(|w| !w.starts_with("Go")).collect::<Vec<_>>().join(" ")
+    }
+
     fn sentences(line: &str) -> Vec<String> {
         unquoted(line)
             .split(". ")
@@ -1784,7 +1799,7 @@ pub(crate) mod tests {
                     checked += 1;
                 }
                 for line in &l.en {
-                    for w in words(&unquoted(line)) {
+                    for w in words(&named(&listed(&unquoted(line)))) {
                         assert!(!EN_BANNED.contains(&w.as_str()), "{w}: {line}");
                     }
                     for s in sentences(line) {
@@ -1813,7 +1828,7 @@ pub(crate) mod tests {
                 match c.next() {
                     Some('İ') => format!("i{}", c.as_str()),
                     Some('I') => format!("ı{}", c.as_str()),
-                    Some(f) if !t.starts_with("DNA") => format!("{}{}", f.to_lowercase(), c.as_str()),
+                    Some(f) if !t.starts_with("DNA") && !t.starts_with("Go ") => format!("{}{}", f.to_lowercase(), c.as_str()),
                     _ => t.to_string(),
                 }
             };
@@ -1822,7 +1837,7 @@ pub(crate) mod tests {
             let lower_en = |t: &str| {
                 let mut c = t.chars();
                 match c.next() {
-                    Some(f) if !t.starts_with("DNA") => format!("{}{}", f.to_lowercase(), c.as_str()),
+                    Some(f) if !t.starts_with("DNA") && !t.starts_with("Go ") => format!("{}{}", f.to_lowercase(), c.as_str()),
                     _ => t.to_string(),
                 }
             };

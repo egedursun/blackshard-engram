@@ -10,6 +10,7 @@ pub mod chess;
 pub mod dama;
 pub mod darts;
 pub mod facts;
+pub mod go;
 pub mod history;
 pub mod level;
 pub mod play;
@@ -32,6 +33,7 @@ pub enum GameKind {
     Chess,
     Dama,
     Tavla,
+    Go,
     Darts,
     Pool,
     Bowling,
@@ -39,10 +41,11 @@ pub enum GameKind {
 }
 
 impl GameKind {
-    pub const ALL: [GameKind; 7] = [
+    pub const ALL: [GameKind; 8] = [
         GameKind::Chess,
         GameKind::Dama,
         GameKind::Tavla,
+        GameKind::Go,
         GameKind::Darts,
         GameKind::Pool,
         GameKind::Bowling,
@@ -58,6 +61,7 @@ impl GameKind {
             GameKind::Chess => "chess",
             GameKind::Dama => "dama",
             GameKind::Tavla => "tavla",
+            GameKind::Go => "go",
             GameKind::Darts => "darts",
             GameKind::Pool => "pool",
             GameKind::Bowling => "bowling",
@@ -74,6 +78,7 @@ impl GameKind {
             GameKind::Chess => GameWords::Chess,
             GameKind::Dama => GameWords::Dama,
             GameKind::Tavla => GameWords::Tavla,
+            GameKind::Go => GameWords::Go,
             GameKind::Darts => GameWords::Darts,
             GameKind::Pool => GameWords::Pool,
             GameKind::Bowling => GameWords::Bowling,
@@ -168,6 +173,7 @@ pub enum Board {
     Chess(chess::Chess),
     Dama(dama::Dama),
     Tavla(tavla::Tavla),
+    Go(go::Go),
     Darts(darts::Darts),
     Pool(pool::Pool),
     Bowling(bowling::Bowling),
@@ -259,6 +265,7 @@ impl Game {
             GameKind::Chess => Board::Chess(chess::Chess::new()),
             GameKind::Dama => Board::Dama(dama::Dama::new()),
             GameKind::Tavla => Board::Tavla(tavla::Tavla::new(tavla::opening())),
+            GameKind::Go => Board::Go(go::Go::new(crate::rules::minigames::GO_SIZE)),
             GameKind::Darts => Board::Darts(darts::Darts::new(0)),
             GameKind::Pool => Board::Pool(pool::Pool::new(0)),
             GameKind::Bowling => Board::Bowling(bowling::Bowling::new(0)),
@@ -294,6 +301,16 @@ impl Game {
         }
     }
 
+    pub fn configure(&mut self, options: GameOptions) {
+        self.options = options;
+        if let Board::Go(g) = &mut self.board {
+            let size = options.size.unwrap_or(crate::rules::minigames::GO_SIZE);
+            if g.size != size && g.moves.is_empty() {
+                *g = go::Go::new(size);
+            }
+        }
+    }
+
     pub fn player_of(&self, c: Color) -> Player {
         if c == self.owner_color {
             Player::Owner
@@ -314,6 +331,7 @@ impl Game {
             Board::Chess(c) => c.position().turn,
             Board::Dama(d) => d.turn,
             Board::Tavla(t) => t.turn,
+            Board::Go(g) => g.to_move(self.owner_color),
             Board::Darts(d) => seat(d.turn),
             Board::Pool(p) => seat(p.turn),
             Board::Bowling(b) => seat(b.turn),
@@ -392,6 +410,7 @@ impl Game {
             Board::Chess(c) => c.moves.len(),
             Board::Dama(d) => d.moves.len(),
             Board::Tavla(t) => t.moves.len(),
+            Board::Go(g) => g.moves.len(),
             Board::Darts(d) => d.visits.iter().map(|v| v.hits.len()).sum::<usize>() + d.visit.len(),
             Board::Pool(p) => p.shots as usize,
             Board::Bowling(b) => b.cards.iter().flat_map(|c| c.frames.iter()).map(Vec::len).sum(),
@@ -408,10 +427,12 @@ impl Game {
         if text.is_empty() || text.chars().count() > crate::rules::minigames::MOVE_CHARS {
             return Err(GameWords::Unreadable);
         }
+        let actor = self.to_move();
         match &mut self.board {
             Board::Chess(c) => c.play(text).map(|p| p.san).map_err(facts::chess_reason),
             Board::Dama(d) => d.play(text).map(|p| p.text).map_err(facts::dama_reason),
             Board::Tavla(t) => t.play(text).map(|p| tavla::hops_text(&p.hops)).map_err(facts::tavla_reason),
+            Board::Go(g) => g.play(text, actor).map_err(facts::go_reason),
             _ => Err(GameWords::BadAim),
         }
     }
@@ -441,6 +462,11 @@ impl Game {
                 winner: Some(self.player_of(winner)),
                 end: serde_plain(&end),
                 points: end.points(),
+            }),
+            Board::Go(g) => g.end().map(|end| Outcome {
+                winner: Some(self.player_of(g.count().winner())),
+                end: serde_plain(&end),
+                points: 1,
             }),
             Board::Darts(d) => d.winner.map(|w| Outcome {
                 winner: Some(self.player_of(seat(w))),
@@ -715,6 +741,50 @@ pub struct TavlaFrame {
     pub after: TavlaPosition,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct GoFrame {
+    pub by: Player,
+    pub text: String,
+    pub at: Option<u16>,
+    pub taken: Vec<u16>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct GoCount {
+    pub owner: f64,
+    pub engram: f64,
+    pub owner_area: u32,
+    pub engram_area: u32,
+    pub komi: f64,
+    pub winner: Player,
+    pub margin: f64,
+    pub territory: Vec<String>,
+    pub dead: Vec<u16>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct GoScoring {
+    pub dead: Vec<u16>,
+    pub owner_accepted: bool,
+    pub engram_accepted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct GoView {
+    pub size: u8,
+    pub cells: Vec<String>,
+    pub last: Option<u16>,
+    pub ko: Option<u16>,
+    pub legal: Vec<u16>,
+    pub captures: Vec<u32>,
+    pub passes: u8,
+    pub komi: f64,
+    pub moves: Vec<String>,
+    pub scoring: Option<GoScoring>,
+    pub count: Option<GoCount>,
+    pub history: Vec<GoFrame>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct GameView {
     pub game_id: i64,
@@ -737,6 +807,7 @@ pub struct GameView {
     pub chess: Option<ChessView>,
     pub dama: Option<DamaView>,
     pub tavla: Option<TavlaView>,
+    pub go: Option<GoView>,
     pub darts: Option<darts::view::DartsView>,
     pub archery: Option<archery::view::ArcheryView>,
     pub bowling: Option<bowling::BowlingView>,
@@ -778,16 +849,24 @@ pub struct GameOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub start: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub size: Option<u8>,
 }
 
 impl GameOptions {
     pub fn is_empty(&self) -> bool {
-        self.start.is_none()
+        self.start.is_none() && self.size.is_none()
     }
 
     pub fn check(self, kind: GameKind) -> Result<GameOptions, GameWords> {
         if let Some(start) = self.start {
             if kind != GameKind::Darts || !crate::rules::minigames::DART_STARTS.contains(&start) {
+                return Err(GameWords::BadOptions);
+            }
+        }
+        if let Some(size) = self.size {
+            if kind != GameKind::Go || !go::valid_size(size) {
                 return Err(GameWords::BadOptions);
             }
         }
@@ -903,14 +982,21 @@ mod tests {
 
     #[test]
     fn options_are_checked_per_kind() {
-        let darts = GameOptions { start: Some(501) };
+        let darts = GameOptions { start: Some(501), size: None };
         assert_eq!(darts.check(GameKind::Darts), Ok(darts));
-        assert_eq!(GameOptions { start: Some(301) }.check(GameKind::Darts), Ok(GameOptions { start: Some(301) }));
-        assert_eq!(GameOptions { start: Some(401) }.check(GameKind::Darts), Err(GameWords::BadOptions));
+        let three = GameOptions { start: Some(301), size: None };
+        assert_eq!(three.check(GameKind::Darts), Ok(three));
+        assert_eq!(GameOptions { start: Some(401), size: None }.check(GameKind::Darts), Err(GameWords::BadOptions));
         assert_eq!(darts.check(GameKind::Chess), Err(GameWords::BadOptions));
         assert_eq!(GameOptions::default().check(GameKind::Pool), Ok(GameOptions::default()));
+        for size in [9, 13, 19] {
+            let go = GameOptions { start: None, size: Some(size) };
+            assert_eq!(go.check(GameKind::Go), Ok(go));
+            assert_eq!(go.check(GameKind::Chess), Err(GameWords::BadOptions), "only Go has a board size");
+        }
+        assert_eq!(GameOptions { start: None, size: Some(11) }.check(GameKind::Go), Err(GameWords::BadOptions));
         assert!(
-            serde_json::from_value::<GameOptions>(serde_json::json!({ "size": 9 })).is_err(),
+            serde_json::from_value::<GameOptions>(serde_json::json!({ "handicap": 2 })).is_err(),
             "an unknown option is refused"
         );
         assert_eq!(serde_json::to_value(GameOptions::default()).unwrap(), serde_json::json!({}));

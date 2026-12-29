@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { createPortal } from "react-dom";
 import {
   Armchair,
+  Grid3x3,
   Ban,
   BrushCleaning,
   BookOpen,
@@ -199,6 +200,7 @@ const NAME_ICON: Record<string, LucideIcon> = {
   video_game: Gamepad2,
   arcade: Joystick,
   pinball: Trophy,
+  go: Grid3x3,
   knitting: Shirt,
   sewing: Scissors,
   jewellery: Gem,

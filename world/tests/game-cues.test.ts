@@ -24,6 +24,7 @@ function view(over: Partial<GameView>): GameView {
     chess: null,
     dama: null,
     tavla: null,
+    go: null,
     darts: null,
     archery: null,
     bowling: null,
@@ -50,8 +51,10 @@ function tavla(over: Partial<TavlaView>): GameView {
 
 describe("board game sound cues", () => {
   it("names a cue for every moment and maps each to a sound", () => {
-    expect(Object.keys(GAME_CUE_SOUNDS).sort()).toEqual(["capture", "check", "checker", "dice", "draw", "drawn", "hit", "loss", "move", "off", "win"]);
+    expect(Object.keys(GAME_CUE_SOUNDS).sort()).toEqual(["capture", "check", "checker", "dice", "draw", "drawn", "hit", "loss", "move", "off", "stone", "stones", "win"]);
     expect(GAME_CUE_SOUNDS.move).toBe("chess-piece");
+    expect(GAME_CUE_SOUNDS.stone).toBe("go-stone");
+    expect(GAME_CUE_SOUNDS.stones).toBe("checker-off");
   });
 
   it("plays a move, a capture with check, a draw offer and each ending", () => {

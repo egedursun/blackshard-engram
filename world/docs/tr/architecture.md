@@ -87,7 +87,7 @@ world/server/src/
 ├── wake.rs, continuity.rs                     Kendiliğinden uyanma, sessiz saatler, saat dilimi
 ├── robots.rs, crew.rs                         Robot raporları ve arka plan paneli
 ├── books.rs, tv.rs, music.rs, games.rs, wardrobe.rs   Kataloglar
-├── minigames.rs, minigames/                   Satranç, dama, tavla, dart, bilardo, bowling ve okçuluk
+├── minigames.rs, minigames/                   Satranç, dama, tavla, Go, dart, bilardo, bowling ve okçuluk
 └── tests/, testkit/                            Bütünleşik testler ve sahte bir BlackShard
 ```
 

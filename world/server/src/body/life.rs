@@ -179,6 +179,7 @@ pub struct Life {
     pub look: Option<crate::wardrobe::Look>,
     pub dry: Option<crate::wardrobe::Look>,
     pub opponent: Option<String>,
+    pub go_level: Option<crate::minigames::level::Level>,
     pub partner: Option<Partner>,
     pub seen: bool,
     pub ways: Option<Field>,
@@ -529,6 +530,10 @@ impl Stage {
 
     pub(crate) fn life_screenings(&mut self, watched: Vec<crate::cinema::Watched>) {
         self.life.screenings = watched;
+    }
+
+    pub(crate) fn life_go_level(&mut self, level: Option<crate::minigames::level::Level>) {
+        self.life.go_level = level;
     }
 
     fn drank(&mut self, act: &Act, at: i64, out: &mut Out) {
@@ -1526,7 +1531,10 @@ impl Stage {
         let shown = act.show.clone().or(screen);
         let anim = life::act_anim(act.kind.name, act.variant, act.copy);
         let exit_ms = self.rules.pace_permille as i64 * self.act_exit_ms(&act) / 1000;
-        let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
+        let board = life::is_staged(act.kind.name)
+            .then(|| self.life.board.clone())
+            .flatten()
+            .or_else(|| act.game.as_ref().and_then(games::table_view));
         let item = act.copy.map(|c| c.id.clone());
         let dress = act.wear.as_deref().map(crate::wardrobe::view_of);
         let track = act.variant.filter(|_| crate::dance::is_kind(act.kind.name));
@@ -1580,7 +1588,7 @@ impl Stage {
             lit: None,
             tv: shown.as_ref().map(crate::protocol::TvView::from),
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
-            board,
+            board: board.clone(),
             dress,
             track: track.map(str::to_string),
             dish: dish.map(str::to_string),
@@ -1588,7 +1596,7 @@ impl Stage {
         })));
         if robot_side(&act) {
             if let Some(copy) = act.copy {
-                self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, out);
+                self.opponent_play(&life::robot_anim(act.kind.name), copy, at, end, board.clone(), out);
             }
         }
         if crate::cinema::is_watch(act.kind.name) || act.kind.name == crate::rules::dance::DANCE {
@@ -1619,6 +1627,7 @@ impl Stage {
         let Some(mut act) = self.life.running.take() else { return };
         self.drank(&act, end, out);
         if let Some(g) = act.game.as_mut() {
+            games::meet(g, &mut self.life.rng);
             g.score = games::draw(g, &mut self.life.rng);
         }
         if let Some(m) = act.made.as_mut() {
@@ -2093,7 +2102,16 @@ impl Stage {
             }
             act.input = input.to_string();
         }
-        act.game = Some(Played::new(act.kind.name, genre, title));
+        let mut played = Played::new(act.kind.name, genre, title);
+        if act.kind.name == crate::rules::games::GO {
+            let size = asked.and_then(|a| a.size).unwrap_or_else(|| games::pick_go_size(&mut self.life.rng));
+            played.size = Some(size);
+            played.level = self.life.go_level;
+            let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+            input["game"] = serde_json::json!({ "size": size });
+            act.input = input.to_string();
+        }
+        act.game = Some(played);
     }
 
     fn choose_watch(&self, act: &mut Act, asked: Option<&crate::cinema::Asked>, now: i64) {

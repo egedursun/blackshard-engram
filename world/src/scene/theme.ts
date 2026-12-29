@@ -218,6 +218,7 @@ export const RUG_TONES = {
   arcade: { color: "#9b91d8", inner: "#b1a8e2" },
   felt: { color: "#a493b8", inner: "#b8aac8" },
   mat: { color: "#8fa6c9", inner: "#a5b9d6" },
+  tatami: { color: "#b9b27c", inner: "#cbc48f" },
   terrace: { color: "#d9a184", inner: "#e6b89c" },
   turf: { color: "#7a9a6a", inner: "#7a9a6a" },
   karaoke: { color: "#a27fba", inner: "#b897cc" },
@@ -1511,6 +1512,15 @@ export const TONES = {
       ["#2a1240", "#ff8a65", "#fbbf24", "#34d399"],
       ["#0f2a3a", "#22d3ee", "#f472b6", "#fbbf24"],
     ],
+  },
+  go: {
+    kaya: "#e3b46c",
+    kayaSide: "#c48d48",
+    line: "#3a2716",
+    hoshi: "#2a1a0e",
+    bowl: "#7a4a2a",
+    bowlLid: "#8f5a33",
+    rim: "#22d3ee",
   },
 };
 

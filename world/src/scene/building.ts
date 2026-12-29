@@ -92,6 +92,7 @@ const RUG_SPOTS: RugSpot[] = [
   rug("oyun", [0.22, 2.0, 4.4, 5.2], "arcade", 0.2),
   rug("oyun", [7.4, 1.1, 10.6, 4.95], "felt", 0.2),
   rug("oyun", [5.6, 8.02, 11.2, 11.22], "mat", 0.12),
+  rug("oyun", [4.75, 1.88, 6.45, 4.02], "tatami", 0.12),
   rug("muzik", [3.3, 2.54, 6.4, 7.24], "music", 0.22),
   rug("teras", [0.3, 4.93, 2.85, 6.68], "terrace", 0.2),
   rug("teras", [4.05, 1.43, 6.45, 3.43], "terrace", 0.2),

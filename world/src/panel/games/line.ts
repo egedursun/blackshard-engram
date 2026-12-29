@@ -1,4 +1,4 @@
-import type { ChessFrame, DamaFrame, HopView, TavlaFrame } from "../../protocol";
+import type { ChessFrame, DamaFrame, GoFrame, HopView, TavlaFrame } from "../../protocol";
 import { squareName } from "../../ui/game-board";
 import { fillIn, type GameLang, type GameWords } from "./words";
 
@@ -80,4 +80,11 @@ export function tavlaLine(w: GameWords, name: string, f: TavlaFrame): string {
   if (hits > 0) text += hits === 1 ? w.line.hitOne : fill(w.line.hit, { n: hits });
   if (off > 0) text += fill(w.line.bore, { n: off });
   return text;
+}
+
+export function goLine(w: GameWords, name: string, f: GoFrame): string {
+  if (f.at === null) return fill(w.line.goPass, { name });
+  const text = fill(w.line.goStone, { name, pt: f.text });
+  if (f.taken.length === 0) return text;
+  return text + (f.taken.length === 1 ? w.line.goTakeOne : fill(w.line.goTake, { n: f.taken.length }));
 }
