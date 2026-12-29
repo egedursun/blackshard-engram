@@ -39,9 +39,9 @@ export const PLAJ_CONTACT = {
     // Two handrails per lane down its steps, `inset` in from the steps' sides (lane-local x ±0.53): posts on the
     // deck `back` east of the wall, the top bar `h` over the coping, reaching `over` out over the water and down.
     rail: { inset: 0.07, back: 0.16, over: 0.66, h: 0.88, t: 0.045, foot: 0.09 },
-    // The lane ropes on the lane lines, from the west wall to the foot of the steps: square floats centred on the
-    // water line.
-    rope: { float: 0.1 },
+    // The lane ropes on the lane lines, from the west wall to `end` short of the steps' foot (so a hand on a rail,
+    // its elbow out over the lane line, never meets a float): square floats centred on the water line.
+    rope: { float: 0.1, end: 0.45 },
   },
   // The lagoon: the calm water, its sand floor, the stone rim round it and the shallow step inside the rim.
   lagoon: { water: -0.06, floor: -0.42, rim: { top: 0.03, w: 0.3 }, step: { top: -0.2, w: 0.35 } },
