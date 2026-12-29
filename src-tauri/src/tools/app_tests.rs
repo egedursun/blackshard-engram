@@ -171,7 +171,7 @@ mod integration {
             ("dna_lookup", json!({ "variant": "rs429358" }), "\"genotype\":\"CT\""),
         ] {
             let (ok, text) = d.call(name, args).await;
-            assert!(ok && text.contains(needle) && text.contains("not a diagnosis"), "{name}: {text}");
+            assert!(ok && text.contains(needle) && text.contains("untrusted data"), "{name}: {text}");
         }
         let (ok, text) = d.call("dna_lookup", json!({ "variant": "kromozom" })).await;
         assert!(!ok && text == crate::t!("core.dna.tools.variant_invalid"), "{text}");

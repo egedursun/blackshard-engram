@@ -194,10 +194,10 @@ export function kafe(v, at) {
   for (const cy of KAFE.hall.rows) for (const cx of KAFE.hall.cols) add("hall", cx, cy);
   for (const cy of KAFE.terrace.rows) for (const cx of KAFE.terrace.cols) add("terrace", cx, cy);
 
-  // Terrace frontage: a slim service station by the door, a planter rail on the road side, a hedge on the
+  // Terrace frontage: a slim service station by the door (clear of the sliding leaf), a planter rail on the road side, a hedge on the
   // west end and a planter line on the street side with an opening for the entrance. No posts on the floor:
   // the awning is cantilevered from the facade.
-  deco("kafe servis istasyonu", [7.45, 29.42, 8.35, 29.82], "south");
+  deco("kafe servis istasyonu", [8.05, 29.42, 8.95, 29.82], "south");
   deco("kafe ayakli menu", [5.0, 29.5, 5.4, 29.78], "south");
   // The terrace's road edge and its street side are low layered beds in the station's streetscape language.
   for (const [a, b, scheme] of [

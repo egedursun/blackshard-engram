@@ -84,4 +84,16 @@ export const TABLE_STATES = new Map<string, FxState>();
 // live this frame, the robots run on exactly the clock the guest's move runs on (also in frozen captures).
 export const TABLE_CLOCK = { time: 0, frame: -1, now: 0 };
 
+// The seats' clock for one frame of the venue robots, read once and shared by every service that frame (the café,
+// the restaurant and the bar run on the same clock as the guests' moves). While a seat published this frame it is
+// the guests' own time; otherwise it carries on from the last offset to the frame clock, so the robots never jump
+// when the guests stop publishing (or start again).
+let tableOffset = 0;
+export function readTableClock(animTime: number): number {
+  const fresh = TABLE_CLOCK.frame === TABLE_CLOCK.now;
+  TABLE_CLOCK.now++;
+  if (fresh) tableOffset = TABLE_CLOCK.time - animTime;
+  return animTime + tableOffset;
+}
+
 export { KAFE_ORDER_KEEP, KAFE_ORDERS, noteKafeOrder, type KafeOrder } from "../../../live/kafe-orders";

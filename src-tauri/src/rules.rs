@@ -573,6 +573,7 @@ mod tests {
             format!("son {} günde konuştuğu ya da", l.reach_lookback_days),
             format!("passes {}% of the context size", l.compaction_percent),
             format!("rate the other once from {} to {}:", r.rating_min, r.rating_max),
+            format!("Rate a reply from {} to {}", r.rating_min, r.rating_max),
             format!("together: {} a minute per engram", r.search_per_minute),
             format!("a description ({} to {} characters:", r.description_min_chars, r.description_max_chars),
             format!("the unweighted {}–{} spread of votes and the value at the end of each of the last {} months", r.rating_min, r.rating_max, r.rating_history_months),
@@ -661,7 +662,7 @@ mod tests {
         ]
     }
 
-    const DOCS_NOT_RULES: [&str; 8] = ["**Active for:**", "**Geçerlilik süresi:**", "Only the pieces Collective is missing are uploaded", "A message carries at most", "Bir mesaj en fazla", "missed times of the last seven days", "son yedi günde kaçan zamanlar", "PreventUserIdleSystemSleep"];
+    const DOCS_NOT_RULES: [&str; 9] = ["https://img.shields.io/badge/", "**Active for:**", "**Geçerlilik süresi:**", "Only the pieces Collective is missing are uploaded", "A message carries at most", "Bir mesaj en fazla", "missed times of the last seven days", "son yedi günde kaçan zamanlar", "PreventUserIdleSystemSleep"];
 
     fn grouped(n: i64, mark: char) -> String {
         let text = n.to_string();
@@ -700,7 +701,8 @@ mod tests {
 
     const COLLECTIVE_CODE: [&str; 6] = ["src-tauri/src/collective", "src-tauri/src/specters", "src-tauri/src/serve", "src/pages/collective", "src/components/chat/collective", "src/lib/api"];
 
-    const TECHNICAL: [&str; 44] = [
+    const TECHNICAL: [&str; 50] = [
+        "RETRY_FIRST_MS", "LIMIT_FIRST_MS", "RETRY_MAX_MS", "RESET_GRACE_MS", "AWAY_AFTER_MS", "AWAY_EVERY_MS",
         "LETTER_ROOM",
         "QUOTE_DELAY_MS",
         "POLL_MS",
@@ -826,7 +828,8 @@ mod tests {
 
     const ENGINE_CODE: [&str; 4] = ["src-tauri/src/chat", "src-tauri/src/tools", "src-tauri/src/agent", "src-tauri/src/serve"];
 
-    const ENGINE_TECHNICAL: [(&str, &str, &str); 29] = [
+    const ENGINE_TECHNICAL: [(&str, &str, &str); 30] = [
+        ("chat/limits.rs", "FURTHEST", "the furthest ahead a usage limit's reset time is trusted: a week and a day"),
         ("chat/claude.rs", "GUARD_SINCE", "the Claude Code version from which the guard plugin is needed"),
         ("chat/grok.rs", "MIN_MAJOR", "the oldest Grok Build major version that speaks this protocol"),
         ("chat/prompt.rs", "NAMES_FIELD", "a field number of a stored record format"),

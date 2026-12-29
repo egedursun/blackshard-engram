@@ -2,7 +2,7 @@ import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
 import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
-import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, TOOLS, baseId, worldTool } from "../names";
+import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, KAMP_GRILL, KAMP_HOME_DRINKS, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
 
 export type Lang = "tr" | "en";
@@ -96,6 +96,31 @@ export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.ma
 const AT_CAFE: Record<string, Phrase> = Object.fromEntries([
   ...SERVED.map((m) => [`kafe_eat.${m.id}`, { tr: `Kafede ${m.tr} yiyor`, en: `Having ${m.en_a} at the café` }]),
   ...BEVERAGES.map((b) => [`kafe_drink.${b.id}`, { tr: `Kafede ${b.tr} içiyor`, en: `Drinking ${b.a} at the café` }]),
+]);
+
+// At the camp the engram serves itself: from the cooler, the grill and the stove, in a camp chair.
+const AT_CAMP: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.filter((m) => KAMP_GRILL.includes(m.id)).map((m) => [`kamp_grill.${m.id}`, { tr: `Kamp alanında mangalda ${m.tr} pişirip yiyor`, en: `Grilling ${m.en_a} at the camp and eating it` }]),
+  ...BEVERAGES.filter((b) => b.served === "cold" && !KAMP_HOME_DRINKS.includes(b.prep)).map((b) => [`kamp_drink.${b.id}`, { tr: `Kamp alanında soğutucudan ${b.tr} içiyor`, en: `Drinking ${b.a} from the cooler at the camp` }]),
+  ["kamp_fish", { tr: "Kamp alanında balık tutup mangalda pişiriyor", en: "Catching a trout at the camp and grilling it" }],
+  ["kamp_coffee", { tr: "Kamp ocağında cezvede kahve yapıp içiyor", en: "Making coffee in the cezve on the camp stove and drinking it" }],
+  ["kamp_sleep", { tr: "Kamp alanında çadırda uyuyor", en: "Sleeping in a tent at the camp" }],
+  ["kamp_marshmallow", { tr: "Kamp ateşinde marshmallow kızartıyor", en: "Toasting marshmallows at the campfire" }],
+  ["kamp_marshmallow.light", { tr: "Kamp ateşini yakıp marshmallow kızartıyor", en: "Lighting the campfire and toasting marshmallows" }],
+  ["kamp_guitar", { tr: "Kamp ateşinin başında gitar çalıyor", en: "Playing the guitar by the campfire" }],
+  ["kamp_guitar.light", { tr: "Kamp ateşini yakıp başında gitar çalıyor", en: "Lighting the campfire and playing the guitar by it" }],
+  ["kamp_hammock", { tr: "Kamp alanında hamakta uzanıyor", en: "Lying in the hammock at the camp" }],
+]);
+
+// The restaurant and the bar of Kafe sokak: the same, said where they happen.
+const anA = (en: string) => `${/^[aeiou]/i.test(en) ? "an" : "a"} ${en}`;
+const AT_RESTORAN: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.map((m) => [`restoran_eat.${m.id}`, { tr: `Restoranda ${m.tr} yiyor`, en: `Having ${m.en_a} at the restaurant` }]),
+  ...BEVERAGES.map((b) => [`restoran_drink.${b.id}`, { tr: `Restoranda ${b.tr} içiyor`, en: `Drinking ${b.a} at the restaurant` }]),
+]);
+const AT_BAR: Record<string, Phrase> = Object.fromEntries([
+  ...DRINKS.map((d) => [`barsokak_drink.${d.id}`, { tr: `Barda tezgâhta ${d.tr} içiyor`, en: `Drinking ${anA(d.en)} at the bar counter` }]),
+  ...DRINKS.map((d) => [`barsokak_table.${d.id}`, { tr: `Barda yüksek masada ${d.tr} içiyor`, en: `Drinking ${anA(d.en)} at a high table in the bar` }]),
 ]);
 
 const EATING: Record<string, Phrase> = Object.fromEntries(
@@ -280,6 +305,9 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   ...MEAL_PHRASES,
   ...EATING,
   ...AT_CAFE,
+  ...AT_CAMP,
+  ...AT_RESTORAN,
+  ...AT_BAR,
 };
 
 export const STATES = {

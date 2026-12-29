@@ -526,7 +526,7 @@ mod tests {
             let engine = voice_engine(resources.path());
             fake_uv(tools.path(), false);
             let l = voice::layout(&desk.models());
-            let status = crate::media_harness::install_rejects_tampering_then_succeeds(&desk, &server, "install_voice_model", &voice::sealed_test_assets(&desk.models()), &crate::t!("core.voice.download_unverified"));
+            let status = crate::media_harness::install_rejects_tampering_then_succeeds(&desk, &server, "install_voice_model", &voice::sealed_test_assets(&desk.models()), "core.voice.download_unverified");
             assert!(!desk.state().voice_installing.load(Ordering::SeqCst), "a failed install releases the lock");
             assert_eq!(status["ready"], true, "{status}");
             let calls = uv_calls(tools.path());

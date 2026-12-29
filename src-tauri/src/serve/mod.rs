@@ -2067,6 +2067,8 @@ S(('127.0.0.1', port), H).serve_forever()
             assert_eq!(response.status(), 409);
             let body: Value = response.json().await.unwrap();
             assert_eq!(body["error"]["code"], "no_voice_clone");
+            drop(data);
+            drop(server);
         }
 
         #[tokio::test(flavor = "multi_thread")]
