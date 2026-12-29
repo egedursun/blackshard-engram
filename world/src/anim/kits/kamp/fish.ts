@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { forwardOf, type Point } from "../../../layout";
+import { forwardOf, rightOf, type Point } from "../../../layout";
 import { FLOAT_KIND, LINE_KIND, ROD_KIND, TONGS_KIND, pieceKind } from "../../../fx/props/kamp-meals";
 import { ROD_IN_RACK } from "../../../station/kamp/models";
 import { FLOAT, PLATE, ROD, TONGS, TROUT } from "../../../station/kamp/stock";
@@ -89,9 +89,17 @@ export const FISH = {
 const F = FISH;
 
 // Where the right hand takes the rod out of the rack: up its blank, at the height of the hand.
-const TAKE: Vec3 = [0.035, 0.62, 0];
+const TAKE_AT = { side: 0.035, up: 0.62 };
 // The hand open beside the rod there, just before it closes on it (or once it has let go).
-const OPEN: Vec3 = [0.085, 0.62, 0];
+const OPEN_SIDE = 0.085;
+
+// Which way along the rod's model x is the right hand's side for the engram facing the rack.
+export function rackSide(rack: Spot): number {
+  const a = rack.model(1, 0, 0);
+  const c = rack.model(0, 0, 0);
+  const r = rightOf(rack.look);
+  return (a[0] - c[0]) * r.x + (a[2] - c[2]) * r.y >= 0 ? 1 : -1;
+}
 const W = D.pond.level;
 const DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -101,17 +109,19 @@ export function headingTo(a: Point, b: Point): number {
   return Math.atan2(b.x - a.x, b.y - a.y);
 }
 
-// The point beside the rack, on the deck, where the engram takes the rod and stands it back, facing the rod.
+// Where the engram takes the rod and stands it back: its stand on the deck, in front of the rack, facing it.
 export function rackStand(rack: Spot): { at: Point; heading: number } {
-  const v = rack.model(F.rackGap, 0, ROD_IN_RACK.at[2] + 0.02);
-  const c = rack.model(0, 0, ROD_IN_RACK.at[2] - 0.04);
-  const at = { x: v[0], y: v[2] };
-  return { at, heading: headingTo(at, { x: c[0], y: c[2] }) };
+  return { at: rack.stand, heading: rack.look };
+}
+
+// The way to the pond from the stand (the rack is behind the engram as it fishes).
+export function pondLook(rack: Spot): number {
+  return rack.look + Math.PI;
 }
 
 // A point on the water `ahead` m in front of the stand.
 export function onWater(rack: Spot, ahead: number, y = W): Vec3 {
-  const f = forwardOf(rack.look);
+  const f = forwardOf(pondLook(rack));
   return [rack.stand.x + f.x * ahead, y, rack.stand.y + f.y * ahead];
 }
 
@@ -237,23 +247,27 @@ function fishBody(rack: Spot, lt: number, t: number): Frame {
   const m = F.marks;
   const rs = rackStand(rack);
   const stand = rack.stand;
+  const pond = pondLook(rack);
+  // Round from the rack to the pond or back: a turn on the spot (a few steps along the deck if the two are apart).
   const go = (lt0: number, lt1: number, toRack: boolean) => {
-    const [p0, h0, p1, h1] = toRack ? [stand, rack.look, rs.at, rs.heading] : [rs.at, rs.heading, stand, rack.look];
+    const [p0, h0, p1, h1] = toRack ? [stand, pond, rs.at, rs.heading] : [rs.at, rs.heading, stand, pond];
     const dur = lt1 - lt0;
     const k = clamp01((lt - lt0) / dur);
+    if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.05) return pivot(standing(p0.x, p0.y, h0, t), h0, h1, k);
     const out = headingTo(p0, p1);
     const turn = 0.35;
     if (k < turn) return pivot(standing(p0.x, p0.y, h0, t), h0, out, k / turn);
     return stroll(pathOf([p0, p1]), (k - turn) / (1 - turn), dur * (1 - turn), t, h1);
   };
   const bow = (a: number, b: number, c: number, lean: number) => bowed(rs.at, rs.heading, lt < b ? lean * smooth((lt - a) / (b - a)) : lean * (1 - smooth((lt - b) / (c - b))), t);
-  if (lt < m[S.reach]) return go(0, m[S.reach], true);
-  if (lt < m[S.back]) return bow(m[S.reach], m[S.lift], m[S.back], 0.15);
+  // It comes to the deck facing the rack (the move's start), and leaves it so.
+  if (lt < m[S.reach]) return standing(rs.at.x, rs.at.y, rs.heading, t);
+  if (lt < m[S.back]) return bow(m[S.reach], m[S.lift], m[S.back], 0.22);
   if (lt < m[S.swing]) return go(m[S.back], m[S.swing], false);
-  if (lt < m[S.toRack2]) return standing(stand.x, stand.y, rack.look, t);
+  if (lt < m[S.toRack2]) return standing(stand.x, stand.y, pond, t);
   if (lt < m[S.rodIn]) return go(m[S.toRack2], m[S.rodIn], true);
-  if (lt < m[S.home]) return bow(m[S.rodIn], m[S.letGo], m[S.home], 0.15);
-  return go(m[S.home], m[S.home + 1], false);
+  if (lt < m[S.home]) return bow(m[S.rodIn], m[S.letGo], m[S.home], 0.22);
+  return standing(rs.at.x, rs.at.y, rs.heading, t);
 }
 
 // The fishing's segments (FISH.marks): what each one is.
@@ -270,10 +284,18 @@ export function fishingAt(rack: Spot, lt: number, t: number): { f: Frame; k: Tac
   const inRack = rodInRack(rack);
   const restR = restHand(f, "R");
   const restL = restHand(f, "L");
-  const toward = rack.look + Math.PI;
+  const toward = rack.look;
   const upHand = holdHand(f);
+  // The hand's hold on the rod's blank to take it out of the rack (on the deck's side of it), and open beside it.
+  const side = rackSide(rack);
+  const TAKE: Vec3 = [TAKE_AT.side * side, TAKE_AT.up, 0];
+  const OPEN: Vec3 = [OPEN_SIDE * side, TAKE_AT.up, 0];
   const up = rodAtHand(upHand, heading, F.up);
   const upT = rodAtGrip(upHand, heading, F.up, TAKE);
+  // The rod just out of the rack's hook, drawn toward the stand.
+  const out = rack.model(0, 0, 0.14);
+  const base = rack.model(0, 0, 0);
+  const pulled: RodPose = { ...inRack, at: [inRack.at[0] + out[0] - base[0], inRack.at[1], inRack.at[2] + out[2] - base[2]] };
   // Held up and turned a little to the left, so the trout hangs where the left hand takes it.
   const aside = F.aside;
   const upLeft: RodPose = { at: originFor(upHand, ROD.R, heading + aside, F.leftTilt), yaw: heading + aside, pitch: F.leftTilt };
@@ -315,7 +337,8 @@ export function fishingAt(rack: Spot, lt: number, t: number): { f: Frame; k: Tac
     // Out of the rack and up in front, upright in the right hand.
     const k = (lt - m[S.lift]) / (m[S.back] - m[S.lift]);
     hand = "R";
-    rod = mixRod(inRack, upT, k, 0.08);
+    // Drawn out of the hook toward the engram first, then up and round in front.
+    rod = k < 0.25 ? mixRod(inRack, pulled, k / 0.25) : mixRod(pulled, upT, (k - 0.25) / 0.75, 0.06);
     R = handFor(rod.at, TAKE, rod.yaw, rod.pitch);
   } else if (q.i === S.back) {
     hand = "R";
@@ -404,7 +427,7 @@ export function fishingAt(rack: Spot, lt: number, t: number): { f: Frame; k: Tac
       rod = mixRod(upLeft, upHigh, q.k);
     } else if (q.i === S.rodIn) {
       hand = "R";
-      rod = mixRod(upHigh, inRack, q.k / 0.7, 0.06);
+      rod = q.k < 0.5 ? mixRod(upHigh, pulled, q.k / 0.5, 0.06) : mixRod(pulled, inRack, (q.k - 0.5) / 0.2);
       // In the rack, the hand opens a little, then the rack's own rod takes over from it.
       o = 1 - handover(m[S.letGo] - 0.1, lt);
     } else {
@@ -780,18 +803,32 @@ function fishPutFrom(grill: Spot, from: CutFrom, lt: number, t: number): Frame {
 
 // ---- a cut at the pond: the trout back into the water, the rod back in its rack ------------------------------------------
 
-export const RELEASE = { dur: 2.4 };
+export const RELEASE = { turn: 0.7, toss: 2.4, dur: 3.8 };
 
 // At the stand facing the pond: the trout (from the left hand, or from the hook) lowered over the rim and let go into
 // the water, where it goes under.
 function releaseFrame(rack: Spot, lt: number, t: number): Frame {
-  const f = bowed(rack.stand, rack.look, 0.4 * Math.sin(Math.PI * clamp01(lt / RELEASE.dur)), t);
-  const k = clamp01(lt / RELEASE.dur);
-  const start = carriedMouth(standing(rack.stand.x, rack.stand.y, rack.look, t));
+  // Round from the rack to the pond with the trout in hand, the toss, round to the rack again.
+  const pond = pondLook(rack);
+  const R0 = RELEASE;
+  if (lt < R0.turn) return carryTrout(pivot(standing(rack.stand.x, rack.stand.y, rack.look, t), rack.look, pond, lt / R0.turn));
+  if (lt > R0.turn + R0.toss) {
+    const f = pivot(standing(rack.stand.x, rack.stand.y, pond, t), pond, rack.look, (lt - R0.turn - R0.toss) / (R0.dur - R0.turn - R0.toss));
+    f.held = [];
+    return f;
+  }
+  return tossFrame(rack, lt - R0.turn, t);
+}
+
+function tossFrame(rack: Spot, lt: number, t: number): Frame {
+  const pond = pondLook(rack);
+  const f = bowed(rack.stand, pond, 0.4 * Math.sin(Math.PI * clamp01(lt / RELEASE.toss)), t);
+  const k = clamp01(lt / RELEASE.toss);
+  const start = carriedMouth(standing(rack.stand.x, rack.stand.y, pond, t));
   // The left hand out over the rim, and where the trout, let go from it with a little toss, goes into the water.
-  const over = onWater(rack, 0.6, 0.86);
+  const over = beside(rack.stand, pond, -0.16, 0.42, 1.02);
   const water = onWater(rack, 1.05, W - 0.12);
-  const q = fishRot(rack.look + Math.PI / 2, 1, 0.2 * Math.sin(lt * 9));
+  const q = fishRot(pond + Math.PI / 2, 1, 0.2 * Math.sin(lt * 9));
   let mouth: Vec3;
   let o = 1;
   let hand: "L" | null = "L";
@@ -800,7 +837,7 @@ function releaseFrame(rack: Spot, lt: number, t: number): Frame {
     // Let go over the water: it drops in and goes under.
     hand = null;
     const d = clamp01((k - 0.5) / 0.3);
-    mouth = mix3(over, water, d, 0.12 * (1 - d));
+    mouth = mix3(over, water, d, 0.18);
     o = 1 - smooth(clamp01((k - 0.62) / 0.2));
   }
   const at = fishOrigin(mouth, q);
@@ -834,7 +871,8 @@ function deckTidy(rack: Spot, from: CutFrom, q: number, t: number): Frame {
     // The rod from where it was to the rack, let go there; the float comes in to hang under the tip as it goes.
     const k = clamp01((q - 0.1) / 0.7);
     const rod = mixRod(s0.rod, inRack, k, 0.05);
-    const o = s0.o * (1 - handover(0.87, q));
+    const w = MEAL.handover / MEAL.rise;
+    const o = s0.o * (1 - clamp01((q - (0.87 - w / 2)) / w));
     const hang = dangling(rodHands(rod).tip);
     const eye = mix3(s0.eye, hang.eye, smooth(clamp01(q / 0.6)), 0.05);
     held.push(...tackleHelds({ rod, hand: q < 0.87 ? "R" : null, eye, hook: [eye[0], eye[1] - FLOAT.h - FLOAT.drop, eye[2]], fish: null, o, floatYaw: rack.place.yaw }, f.heading, stopped.toward));

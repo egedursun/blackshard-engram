@@ -516,6 +516,12 @@ function takeBack(meal: CampMeal, cooler: Spot, stopped: number, lt: number, t: 
   return f;
 }
 
+// A hand-over in the tidy (q of its whole span): the usual short crossfade, centred on `at`.
+function letGo(at: number, q: number): number {
+  const w = MEAL.handover / MEAL.rise;
+  return clamp01((q - (at - w / 2)) / w);
+}
+
 // A cut at the grill: the food (as cooked as it was) scooped back onto the plate with the tongs, the tongs back on the
 // shelf, a fork already out back into its tin; the plate to the carry.
 function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: number, t: number): Frame {
@@ -572,7 +578,7 @@ function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: num
       at = home.at;
       yaw = home.yaw;
       pt = 0;
-      o *= 1 - handover(0.87, q);
+      o *= 1 - letGo(0.87, q);
     }
     R = q < 0.87 ? handFor(at, TONGS.grip, yaw, pt) : mix3(home.hand, rest, (q - 0.87) / 0.13);
     wR = q < 0.87 ? 1 : 1 - smooth((q - 0.87) / 0.13);
@@ -589,7 +595,7 @@ function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: num
     else if (q < 0.6) at = mix3(over, fh.at, smooth((q - 0.4) / 0.2));
     else {
       at = fh.at;
-      o = 1 - handover(0.72, q);
+      o = 1 - letGo(0.72, q);
     }
     const kk = smooth(clamp01(q / 0.5));
     const yaw0 = heading + (fk?.rot?.[1] ?? 0);

@@ -245,7 +245,8 @@ export function trout(cooked: number, bitten = 0): THREE.Group {
   put(g, G.box(body * 0.9, T0.thick * 0.7, 0.014), mat(belly), [cx, T0.thick * 0.45, T0.deep / 2 - 0.004], { name: "kamp.fish.belly" });
   if (left > 0.99) {
     put(g, G.bev(0.05, T0.thick * 0.85, T0.deep * 0.78, 0.01), mat(skin), [T0.len / 2 - 0.035, T0.thick * 0.43, 0], { name: "kamp.fish.head" });
-    put(g, G.box(0.012, 0.006, 0.012), mat(T.char), [T0.len / 2 - 0.03, T0.thick + 0.001, -0.012], { name: "kamp.fish.eye" });
+    // The eye just proud of the head's top, inside the body's thickness (turned over, the fish lies as flat).
+    put(g, G.box(0.012, 0.006, 0.012), mat(T.char), [T0.len / 2 - 0.03, T0.thick * 0.86 - 0.002, -0.012], { name: "kamp.fish.eye" });
   }
   put(g, G.box(0.05, T0.thick * 0.3, T0.deep * 1.1), mat(skin), [-T0.len / 2 + 0.03, T0.thick * 0.5, 0], { name: "kamp.fish.tail", rot: [0, 0, 0] });
   put(g, G.box(0.06, T0.thick * 0.3, 0.02), mat(skin), [cx, T0.thick * 0.5, -T0.deep / 2 - 0.008], { name: "kamp.fish.fin" });

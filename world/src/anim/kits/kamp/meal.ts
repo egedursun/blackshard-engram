@@ -76,7 +76,9 @@ export function pieceHelds(meal: CampMeal, i: number, cooked: number, bite: numb
   if (opacity <= 0.001) return out;
   const c = clamp01(cooked) * 4;
   const lo = Math.floor(c);
-  const kc = c - lo;
+  // Each cooking step shows whole until the last tenth of its time, when it crosses over to the next (a short
+  // crossfade, as every hand-over is, so a cut almost never finds two steps half shown).
+  const kc = clamp01((c - lo - 0.9) / 0.1);
   const b = Math.max(0, Math.min(bitesOf(meal) - 1, bite));
   const bl = Math.floor(b);
   const kb = b - bl;

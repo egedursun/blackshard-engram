@@ -4,6 +4,10 @@ import { legDur, type Leg } from "../anim/kits/kamp/trip";
 import { BEVERAGE, once, beats, every, type Cue } from "./rules";
 import { HAMMOCK, HAMMOCK_MOVE } from "../anim/kits/kamp/hammock";
 import { SLEEP_MOVE, TENT_AT, TENT_DOOR, TENT_IN } from "../anim/kits/kamp/tent";
+import { GRILL, grillDef, grillMealOf } from "../anim/kits/kamp/grill";
+import { FISH, FISHING, FISH_MOVE, STACK_BACK, fishDef } from "../anim/kits/kamp/fish";
+import { FORK_BACK, MEAL, cookMarks } from "../anim/kits/kamp/meal";
+import { pieceCount, type CampMeal } from "../fx/props/kamp-meals";
 
 // The camp's drink sounds, all from the house sound set, each on the frame where it happens in the move
 // (anim/kits/kamp/drink.ts): the cooler lid opening and shutting (the house fridge), the cup taken off its hook and
@@ -127,6 +131,113 @@ function tentCues(): Cue[] {
   ];
 }
 
+// The camp meals (anim/kits/kamp/grill.ts, fish.ts, meal.ts), from the house sound set. At the cooler the lid as it
+// opens and shuts (the house fridge) and the tin plate off and onto the ice; at the grill each piece (or the trout)
+// sizzling as it goes onto the grate and as it is turned, the second side's sizzle, each piece onto the tin plate, the
+// tongs off and back on the shelf and the fork out of its tin (cutlery); the chair as the body comes down and as it gets
+// up; a fork's pick and a chew on every bite, the fork laid on the plate; at the end the fork back into its tin, the
+// plate back onto the ice or the stack. Fishing: the float landing on the water, the strike and the trout coming out
+// (the house's water steps, quiet). SILENT, with reasons: the rod lifted off and hung back on its rack (a rod on a
+// rubber hook makes next to no sound), the float riding and dipping (no sound at three metres), the reel (the house
+// set has no reel or ratchet; a switch or button click would read as a device), the trout taken off the hook (a hand
+// on a wet fish), the trout let back into the pond on a cut (its splash is the cut's, and the director plays no cues
+// for a cut). The eating loop's pick and chew are its beats, so the resting turns once only the last two bites are
+// left keep them too (the director's beats play every turn of the loop); the finish's two bites have their own.
+export const KAMP_MEAL_SOUND = {
+  sizzle: { sound: "sizzle", gain: 0.24 },
+  tongs: { sound: "cutlery-1", gain: 0.16 },
+  fork: { sound: "cutlery-2", gain: 0.16 },
+  pick: { sound: "cutlery-3", gain: 0.12 },
+  chew: { sound: "chew-soft", gain: 0.2 },
+  plate: { sound: "dish-clink", gain: 0.18 },
+  water: { sound: "water-step", gain: 0.14 },
+};
+
+const MS = KAMP_MEAL_SOUND;
+
+// The cooking at the grill from `at` (the cook leg's start) for `meal`: the turns, the second side, the serving, the
+// tongs back, the fork out.
+function cookCues(meal: CampMeal, at: number): Cue[] {
+  const n = pieceCount(meal);
+  const m = cookMarks(n);
+  const out: Cue[] = [once(MS.sizzle.sound, "enter", at + MEAL.cook * 0.5, MS.sizzle.gain * 0.8)];
+  for (let i = 0; i < n; i++) out.push(once(MS.sizzle.sound, "enter", at + m[1 + i] + MEAL.turn * 0.5, MS.sizzle.gain));
+  out.push(once(MS.sizzle.sound, "enter", at + m[1 + n] + MEAL.cook * 0.5, MS.sizzle.gain * 0.8));
+  for (let i = 0; i < n; i++) out.push(once(MS.plate.sound, "enter", at + m[2 + n + i] + MEAL.serve * 0.6, MS.plate.gain * 0.7));
+  const back = 2 * n + 2;
+  out.push(once(MS.tongs.sound, "enter", at + m[back] + MEAL.tongsBack * 0.6, MS.tongs.gain), once(MS.fork.sound, "enter", at + m[back + 1] + MEAL.forkTake * 0.45, MS.fork.gain));
+  return out;
+}
+
+// Seated: the chair, every bite, the last two bites, the fork laid down, the chair as it gets up.
+function eatCues(sitAt: number, finishAt: number, riseAt: number): Cue[] {
+  const L = MEAL.loopMarks;
+  const loop = L[L.length - 1];
+  const pick = (L[1] + L[2]) / 2;
+  const chew = L[4];
+  const span = MEAL.finish - 1.2;
+  const inFinish = (t: number, k: number) => finishAt + ((k * loop + t) / (2 * loop)) * span;
+  return [
+    once(S.chair.sound, "enter", sitAt + MEAL.sit * S.chair.sit, S.chair.gain),
+    beats([MS.pick.sound], loop, [pick], MS.pick.gain),
+    beats([MS.chew.sound], loop, [chew], MS.chew.gain),
+    once(MS.pick.sound, "exit", inFinish(pick, 0), MS.pick.gain),
+    once(MS.chew.sound, "exit", inFinish(chew, 0), MS.chew.gain),
+    once(MS.pick.sound, "exit", inFinish(pick, 1), MS.pick.gain),
+    once(MS.chew.sound, "exit", inFinish(chew, 1), MS.chew.gain),
+    once(MS.plate.sound, "exit", finishAt + span + 0.72, MS.plate.gain * 0.7),
+    once(S.chair.sound, "exit", riseAt + MEAL.rise * S.chair.rise, S.chair.gain * 0.75),
+  ];
+}
+
+function grillCues(meal: CampMeal, walk: number | null): Cue[] {
+  const def = grillDef(meal);
+  const enter = starts(def.enter, walk);
+  const exit = starts(def.exit, walk);
+  const T = GRILL.takeMarks;
+  const P = GRILL.putMarks;
+  const n = pieceCount(meal);
+  const out: Cue[] = [
+    once(S.lid.open.sound, "enter", T[1], S.lid.open.gain),
+    once(S.ice.sound, "enter", half(T, 3), S.ice.gain),
+    once(S.lid.close.sound, "enter", T[8], S.lid.close.gain),
+    once(MS.tongs.sound, "enter", enter[2] + GRILL.loadStart * 0.32, MS.tongs.gain),
+  ];
+  for (let i = 0; i < n; i++) out.push(once(MS.sizzle.sound, "enter", enter[2] + GRILL.loadStart + (i + 0.55) * GRILL.load, MS.sizzle.gain));
+  out.push(...cookCues(meal, enter[3]), ...eatCues(enter[5], exit[0], exit[1]));
+  const F = FORK_BACK.marks;
+  out.push(
+    once(MS.fork.sound, "exit", exit[3] + F[5] - 0.1, MS.fork.gain),
+    once(S.lid.open.sound, "exit", exit[5] + P[1], S.lid.open.gain),
+    once(S.ice.sound, "exit", exit[5] + half(P, 4), S.ice.gain),
+    once(S.lid.close.sound, "exit", exit[5] + P[6], S.lid.close.gain),
+  );
+  return out;
+}
+
+function fishCues(walk: number | null): Cue[] {
+  const def = fishDef();
+  const enter = starts(def.enter, walk);
+  const exit = starts(def.exit, walk);
+  const m = FISH.marks;
+  const K = FISHING;
+  const L = FISH.load;
+  const F = FORK_BACK.marks;
+  const B = STACK_BACK.marks;
+  return [
+    once(MS.water.sound, "enter", m[K.wait], MS.water.gain * 0.6),
+    once(MS.water.sound, "enter", m[K.strike] + 0.1, MS.water.gain),
+    once(MS.water.sound, "enter", m[K.land] + 0.35, MS.water.gain * 1.2),
+    once(MS.sizzle.sound, "enter", enter[2] + L[1] + 0.3, MS.sizzle.gain),
+    once(MS.plate.sound, "enter", enter[2] + L[3], MS.plate.gain * 0.7),
+    once(MS.tongs.sound, "enter", enter[2] + L[6] - 0.1, MS.tongs.gain),
+    ...cookCues("trout", enter[3]),
+    ...eatCues(enter[5], exit[0], exit[1]),
+    once(MS.fork.sound, "exit", exit[3] + F[5] - 0.1, MS.fork.gain),
+    once(MS.plate.sound, "exit", exit[3] + F[F.length - 1] + B[4], MS.plate.gain),
+  ];
+}
+
 const REST: Record<string, () => Cue[]> = { [HAMMOCK_MOVE]: hammockCues, [SLEEP_MOVE]: tentCues };
 
 // Built once per move and walking speed: the director keeps track of a once cue that has played by the cue itself.
@@ -138,10 +249,11 @@ export function kampCues(move: string, walk: number | null = null): Cue[] | null
     if (!BUILT.has(move)) BUILT.set(move, rest());
     return BUILT.get(move)!;
   }
-  if (!move.startsWith(`${DRINK_MOVE}.`)) return null;
+  const meal = grillMealOf(move);
+  if (!move.startsWith(`${DRINK_MOVE}.`) && !meal && move !== FISH_MOVE) return null;
   const key = `${move}|${walk ?? ""}`;
-  if (!BUILT.has(key)) BUILT.set(key, build(move, walk));
+  if (!BUILT.has(key)) BUILT.set(key, meal ? grillCues(meal, walk) : move === FISH_MOVE ? fishCues(walk) : build(move, walk));
   return BUILT.get(key)!;
 }
 
-export const KAMP_CUE_SOUNDS = ["fridge-open", "fridge-close", "cup-set", "ice-glass", "jar-open", "jar-close", "pour-glass", "pour-fizzy", "beer-cap", "chair-sit", "sip", "dish-clink", "cushion-sit", "cloth", "swing-creak", "sheets"];
+export const KAMP_CUE_SOUNDS = ["fridge-open", "fridge-close", "cup-set", "ice-glass", "jar-open", "jar-close", "pour-glass", "pour-fizzy", "beer-cap", "chair-sit", "sip", "dish-clink", "cushion-sit", "cloth", "swing-creak", "sheets", "sizzle", "cutlery-1", "cutlery-2", "cutlery-3", "chew-soft", "water-step"];
