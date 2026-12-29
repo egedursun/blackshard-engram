@@ -129,6 +129,8 @@ pub enum LifeWrite {
 pub struct Life {
     pub chore_robots: u64,
     pub errands: Vec<super::chores::RobotChore>,
+    /// When the errands pass last ran (the life tick's `now`): the clock a robot's errand is judged stuck against.
+    pub errands_at: Option<i64>,
     pub worked: crate::chores::Worked,
     pub kept: crate::chores::Worked,
     pub credit_until: Option<i64>,
