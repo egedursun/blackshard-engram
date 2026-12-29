@@ -381,7 +381,7 @@ void main() {
 const SKY_FRAG = /* glsl */ `
 uniform vec3 dayTop; uniform vec3 dayLow; uniform vec3 duskTop; uniform vec3 duskMid; uniform vec3 duskLow;
 uniform vec3 nightTop; uniform vec3 nightLow; uniform vec3 seaDay; uniform vec3 seaDusk; uniform vec3 seaNight;
-uniform vec3 sunColor; uniform vec3 sunCore; uniform vec3 starColor;
+uniform vec3 sunColor; uniform vec3 sunCore; uniform vec3 starColor; uniform vec3 shallows;
 uniform float daylight; uniform float glow; uniform float evening; uniform float horizon; uniform vec2 size;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -420,6 +420,8 @@ void main() {
     vec3 sea = mix(seaNight, seaDay, daylight);
     sea = mix(sea, seaDusk, glow);
     sea *= 0.82 + 0.18 * (1.0 - down);
+    // Near the panel's foot the painted sea turns to the lagoon's shallows, so the lagoon runs on into it.
+    sea = mix(sea, shallows * mix(0.25, 1.0, daylight) * (1.0 - 0.35 * glow), smoothstep(0.35, 1.0, down) * 0.85);
     float lines = step(0.85, fract(m.y * 6.0 + 0.5 * floor(m.x * 0.6)));
     sea = mix(sea, sea * 1.12, lines * 0.5);
     // The sun's reflection: short horizontal dashes under it, wider near the horizon.
@@ -466,6 +468,7 @@ function sky(v: Venue): Sky {
       sunColor: { value: col(S.sun) },
       sunCore: { value: col(S.sunCore) },
       starColor: { value: col(S.star) },
+      shallows: { value: col(T.waterLagoon) },
       daylight: { value: 1 },
       glow: { value: 0 },
       evening: { value: 1 },

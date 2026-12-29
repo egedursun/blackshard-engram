@@ -200,9 +200,10 @@ export const CRATE_FLOOR = C.stones.top - 2 * C.stones.stone.t;
 
 // ---- parasol, side table, shower, lifeguard chair, lantern, planter ---------------------------------------------
 
-// A square parasol: a weighted teak base, a square pole and a canopy of four sloping canvas panels with a valance,
-// striped in the venue's sea blue (variant 0) or coral (variant 1). The canopy is wider than the base it stands on.
-export const PARASOL = { canopy: 2.3, rim: 2.15, peak: 2.62, valance: 0.14, pole: 0.05 };
+// A square parasol: a weighted teak base, a square pole and a stepped canopy of square canvas tiers, each smaller than
+// the one under it, alternating white with the venue's sea blue (variant 0) or coral (variant 1), with a valance
+// round the lowest tier. Solid from below and from above; the canopy is wider than the base it stands on.
+export const PARASOL = { canopy: 2.3, rim: 2.15, peak: 2.62, valance: 0.14, pole: 0.05, tiers: 5, top: 0.45 };
 function parasol(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "plaj semsiyesi";
@@ -211,30 +212,19 @@ function parasol(s: Size): THREE.Group {
   const base = Math.min(s.w, s.d) - 0.04;
   slab(g, -base / 2, 0, -base / 2, base / 2, 0.08, base / 2, teakDeep(), "parasol.base", true);
   slab(g, -base / 2 + 0.06, 0.08, -base / 2 + 0.06, base / 2 - 0.06, 0.11, base / 2 - 0.06, teak(), "parasol.base.top");
-  slab(g, -P.pole / 2, 0.11, -P.pole / 2, P.pole / 2, P.peak, P.pole / 2, mat(T.teakPale), "parasol.pole");
-  const half = P.canopy / 2;
-  const rise = P.peak - P.rim;
-  const slope = Math.atan2(rise, half);
-  const len = Math.hypot(half, rise);
-  // Four triangular panels read as stepped bands: each panel is a stack of strips, shorter towards the peak.
-  const bands = 6;
-  for (let side = 0; side < 4; side++) {
-    const turn = new THREE.Group();
-    turn.rotation.y = (side * Math.PI) / 2;
-    g.add(turn);
-    for (let k = 0; k < bands; k++) {
-      const u0 = k / bands;
-      const u1 = (k + 1) / bands;
-      const w = P.canopy * (1 - (u0 + u1) / 2) + 0.02;
-      const along = len * (1 - (u0 + u1) / 2);
-      const m = k % 2 ? canvas() : stripe;
-      const strip = put(turn, G.box(w, 0.012, len / bands + 0.004), m, [0, P.rim + rise * ((u0 + u1) / 2), half - (half * (u0 + u1)) / 2], { name: "parasol.canopy" });
-      strip.rotation.x = -slope;
-      void along;
-    }
-    slab(turn, -half, P.rim - P.valance, half - 0.008, half, P.rim, half, stripe, "parasol.valance");
+  slab(g, -P.pole / 2, 0.11, -P.pole / 2, P.pole / 2, P.rim, P.pole / 2, mat(T.teakPale), "parasol.pole");
+  const t = (P.peak - P.rim) / P.tiers;
+  for (let k = 0; k < P.tiers; k++) {
+    const h = (P.canopy - (P.canopy - P.top) * (k / (P.tiers - 1))) / 2;
+    slab(g, -h, P.rim + k * t, -h, h, P.rim + (k + 1) * t, h, k % 2 ? canvas() : stripe, "parasol.canopy", false);
   }
-  slab(g, -0.05, P.peak - 0.02, -0.05, 0.05, P.peak + 0.06, 0.05, teak(), "parasol.finial");
+  const half = P.canopy / 2;
+  const v = 0.012;
+  slab(g, -half, P.rim - P.valance, half - v, half, P.rim, half, stripe, "parasol.valance");
+  slab(g, -half, P.rim - P.valance, -half, half, P.rim, -half + v, stripe, "parasol.valance");
+  slab(g, -half, P.rim - P.valance, -half + v, -half + v, P.rim, half - v, stripe, "parasol.valance");
+  slab(g, half - v, P.rim - P.valance, -half + v, half, P.rim, half - v, stripe, "parasol.valance");
+  slab(g, -0.05, P.peak, -0.05, 0.05, P.peak + 0.08, 0.05, teak(), "parasol.finial");
   return g;
 }
 
@@ -356,7 +346,7 @@ function palm(s: Size): THREE.Group {
   g.name = "plaj palmiyesi";
   const a = bed(g, s, T.sand);
   grasses(g, { x0: a.x0, x1: a.x1, z0: a.z0, z1: a.z1 * -0.2 }, 0.42, [T.marram, T.marramGreen], s.variant + 4, 0.24);
-  cover(g, { x0: a.x0, x1: a.x1, z0: a.z1 * 0.35, z1: a.z1 }, [ST.plants.coverSilver, ST.plants.succulent], s.variant + 8);
+  cover(g, { x0: a.x0, x1: a.x1, z0: a.z1 * 0.35, z1: a.z1 }, [ST.plants.cover, ST.plants.coverDeep], s.variant + 8);
   const P = PALM;
   const lean = s.variant % 2 ? 1 : -1;
   const tr = mat(T.palmTrunk);
@@ -424,7 +414,7 @@ function dune(s: Size): THREE.Group {
   if (a.z1 - a.z0 < 0.4) {
     const cut = a.z0 + (a.z1 - a.z0) * 0.55;
     grasses(g, { ...a, z1: cut }, 0.6, [T.marram, T.marramGreen], v + 21, 0.22);
-    cover(g, { ...a, z0: cut + 0.03 }, [ST.plants.coverSilver, ST.plants.succulent], v + 13);
+    cover(g, { ...a, z0: cut + 0.03 }, [ST.plants.cover, ST.plants.coverDeep], v + 13);
     return g;
   }
   const back: Area = { x0: a.x0, x1: a.x1, z0: a.z0, z1: a.z0 + (a.z1 - a.z0) * 0.45 };
@@ -440,7 +430,7 @@ function dune(s: Size): THREE.Group {
     if (k === 0) spikes(g, d, 0.46, T.seaHolly, v + i);
     else perennials(g, d, 0.36, k === 1 ? T.thrift : T.beachRose, v + i + 9);
   });
-  cover(g, front, [ST.plants.coverSilver, ST.plants.succulent], v + 13);
+  cover(g, front, [ST.plants.cover, ST.plants.coverDeep], v + 13);
   if (a.x1 - a.x0 > 1.2) {
     const len = Math.min(1.4, (a.x1 - a.x0) * 0.6);
     put(g, G.bev(len, 0.08, 0.1, 0.02), mat(T.driftwood), [(a.x0 + a.x1) / 2 + (rnd(v, 3) - 0.5) * 0.3, TOP + 0.04, (mid.z0 + mid.z1) / 2], { name: "dune.driftwood", rot: [0, 0.08 * (v % 3) - 0.08, 0.05] });
@@ -470,7 +460,7 @@ function horizonFrame(s: Size): THREE.Group {
   const H = HORIZON;
   const hw = s.w / 2;
   const hd = s.d / 2;
-  slab(g, -hw, 0, -hd, hw, H.plinth, hd, mat(T.rim), "horizon.plinth", true);
+  slab(g, -hw, 0, -hd, hw, H.plinth, hd, steelDark(), "horizon.plinth", true);
   const n = Math.max(1, Math.round(s.w / H.step));
   const frame = steelDark();
   for (let k = 0; k <= n; k++) {
