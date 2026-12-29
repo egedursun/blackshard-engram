@@ -37,8 +37,9 @@ export const KAMP = {
   rack: [22.5, 23.75, 22.85, 24.25],
   // The engram stands on the deck in front of the rod rack (it faces the rack to take the rod, turns round to the pond).
   fishStand: [22.675, 24.5],
-  // The engram stands at the grill in front of the grate's right half and the shelf (dims.ts grill.stand).
-  grillStand: [19.84, 19.9],
+  // The engram stands at the grill in front of the grate's right half and the shelf (dims.ts grill.stand), on free
+  // floor for the walking grid (0.36 m clear of the grill); the moves step in to work at the grate.
+  grillStand: [19.84, 19.78],
   // Tents along the north, doors to the south.
   tents: [3.2, 7.4, 11.6],
   tent: { w: 2.5, d: 2.7, y: 2.6, stand: 0.55 },
