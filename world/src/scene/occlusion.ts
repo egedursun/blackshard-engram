@@ -82,12 +82,21 @@ export const GHOSTING = {
 // A part starting below this height stands on the floor.
 export const HOLD_BELOW = 0.5;
 
-export type OwnerParts = { box: THREE.Box3; parts: THREE.Box3[]; floor?: THREE.Box3 };
+// parts: each solid part's box in the world's axes; solids, when known, the same parts as they really stand: the part's
+// own box and the inverse of its placement, so a turned part (a palm frond, a leaning trunk, a crown's tilted block) is
+// measured by itself, not by the much larger axis-aligned box around it.
+export type Solid = { box: THREE.Box3; inv: THREE.Matrix4 };
+export type OwnerParts = { box: THREE.Box3; parts: THREE.Box3[]; floor?: THREE.Box3; solids?: Solid[] };
 
 export function partBoxes(root: THREE.Object3D): THREE.Box3[] {
+  return partSolids(root).map((p) => p.aabb);
+}
+
+// Each solid part of a piece: its box in the piece's axes (aabb), and its own box and placement in the piece (local, at).
+export function partSolids(root: THREE.Object3D): { aabb: THREE.Box3; local: THREE.Box3; at: THREE.Matrix4 }[] {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
-  const out: THREE.Box3[] = [];
+  const out: { aabb: THREE.Box3; local: THREE.Box3; at: THREE.Matrix4 }[] = [];
   const mi = new THREE.Matrix4();
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -100,7 +109,7 @@ export function partBoxes(root: THREE.Object3D): THREE.Box3[] {
     const add = (mat: THREE.Matrix4) => {
       const b = mesh.geometry.boundingBox!.clone().applyMatrix4(mat);
       const s = b.getSize(new THREE.Vector3());
-      if (Math.max(s.x, s.y, s.z) >= GHOSTING.minPart) out.push(b);
+      if (Math.max(s.x, s.y, s.z) >= GHOSTING.minPart) out.push({ aabb: b, local: mesh.geometry.boundingBox!.clone(), at: mat.clone() });
     };
     const inst = mesh as THREE.InstancedMesh;
     if (inst.isInstancedMesh) {
@@ -114,19 +123,20 @@ export function partBoxes(root: THREE.Object3D): THREE.Box3[] {
 }
 
 export function ownerParts(pieces: Piece[], proto: (key: string) => THREE.Object3D): Map<string, OwnerParts> {
-  const local = new Map<string, THREE.Box3[]>();
+  const local = new Map<string, ReturnType<typeof partSolids>>();
   const out = new Map<string, OwnerParts>();
   for (const p of pieces) {
     let list = local.get(p.key);
     if (!list) {
-      list = partBoxes(proto(p.key));
+      list = partSolids(proto(p.key));
       local.set(p.key, list);
     }
     if (!list.length) continue;
-    const entry = out.get(p.owner) ?? { box: new THREE.Box3(), parts: [], floor: new THREE.Box3() };
-    for (const b of list) {
-      const w = b.clone().applyMatrix4(p.matrix);
+    const entry = out.get(p.owner) ?? { box: new THREE.Box3(), parts: [], floor: new THREE.Box3(), solids: [] };
+    for (const { aabb, local: own, at } of list) {
+      const w = aabb.clone().applyMatrix4(p.matrix);
       entry.parts.push(w);
+      entry.solids!.push({ box: own, inv: p.matrix.clone().multiply(at).invert() });
       entry.box.union(w);
       if (w.min.y < HOLD_BELOW) entry.floor!.union(w);
     }
@@ -149,6 +159,9 @@ export function framePoints(f: Solved): THREE.Vector3[] {
   return out;
 }
 
+// The share of body points whose ray to the camera meets one of the piece's solid parts: the part as it really stands
+// when its placement is known (a cheap axis-aligned reject first), else its axis-aligned box.
+const own = new THREE.Ray();
 export function coverage(parts: OwnerParts, points: THREE.Vector3[]): number {
   if (!points.length) return 0;
   const ray = new THREE.Ray(new THREE.Vector3(), ISO);
@@ -156,12 +169,17 @@ export function coverage(parts: OwnerParts, points: THREE.Vector3[]): number {
   for (const p of points) {
     ray.origin.copy(p);
     if (!parts.box.containsPoint(p) && !ray.intersectsBox(parts.box)) continue;
-    for (const b of parts.parts) {
+    for (let i = 0; i < parts.parts.length; i++) {
+      const b = parts.parts[i];
       if (b.containsPoint(p)) continue;
-      if (ray.intersectsBox(b)) {
-        hit++;
-        break;
+      if (!ray.intersectsBox(b)) continue;
+      const s = parts.solids?.[i];
+      if (s) {
+        own.copy(ray).applyMatrix4(s.inv);
+        if (s.box.containsPoint(own.origin) || !own.intersectsBox(s.box)) continue;
       }
+      hit++;
+      break;
     }
   }
   return hit / points.length;

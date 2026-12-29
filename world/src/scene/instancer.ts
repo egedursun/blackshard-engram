@@ -15,6 +15,13 @@ export type Piece = {
 };
 
 export const GHOST_OPACITY = 0.26;
+// Foliage (a tree's crown, a palm's fronds, a bed's flowers) ghosts as one soft crown: fainter than furniture, and in
+// the colour its leaves show this season, so a crown in the way reads as a veil rather than as loose translucent blades.
+export const FOLIAGE_GHOST_OPACITY = 0.12;
+// How many pieces' ghosts are kept ready once made. A ghost merges its piece's parts into new geometries (two or so per
+// material), so keeping every one ever made would grow the GPU's geometry count as the engram walks; the least
+// recently used ones beyond this are disposed (never one on screen), and made again if the engram walks behind them.
+export const GHOST_CACHE = 64;
 export const ROUGH_STEP = 0.2;
 export const METAL_STEP = 0.25;
 export const DETAIL = { size: 0.05, width: 26 };
@@ -34,6 +41,11 @@ export type Batches = {
   setDetail(on: boolean): void;
   detailInstances(): number;
   ghost(owner: string): THREE.Object3D;
+  // One small mesh for every ghost material and attribute layout any piece's ghost can use, for the shader warm-up:
+  // drawing these compiles every ghost program without making (and uploading) a ghost for every piece.
+  ghostSamples(): THREE.Object3D;
+  // How many pieces' ghosts are cached right now (at most GHOST_CACHE beyond those on screen).
+  ghostsCached(): number;
   update(time: number): void;
   setSeason(mix: SeasonMix): void;
   seasonal(): number;
@@ -219,6 +231,7 @@ function mergedGhost(g: THREE.Object3D): THREE.Group {
     const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
     if (!merged) continue;
     const m = new THREE.Mesh(merged, material);
+    m.userData.ownGeometry = true;
     m.name = material === ghostDepth ? "ghost.depth" : "ghost";
     m.renderOrder = order;
     m.castShadow = false;
@@ -235,17 +248,18 @@ function mergedGhost(g: THREE.Object3D): THREE.Group {
   return out;
 }
 
-export function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>): THREE.Material {
-  let g = cache.get(m.uuid);
+export function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>, opacity = GHOST_OPACITY): THREE.Material {
+  const key = opacity === GHOST_OPACITY ? m.uuid : `${m.uuid}|${opacity}`;
+  let g = cache.get(key);
   if (!g) {
     g = m.clone();
     g.transparent = true;
-    g.opacity = Math.min(m.opacity, GHOST_OPACITY);
+    g.opacity = Math.min(m.opacity, opacity);
     g.depthWrite = false;
     g.depthFunc = THREE.LessEqualDepth;
     g.side = THREE.FrontSide;
     g.polygonOffset = false;
-    cache.set(m.uuid, g);
+    cache.set(key, g);
   }
   return g;
 }
@@ -310,6 +324,7 @@ export function buildBatches(pieces: Piece[]): Batches {
   let spun: THREE.Sphere[] | null = null;
   const color = new THREE.Color();
   const seasonal: { batch: number; instance: number; role: Role; base: THREE.Color; k: number; soft: number }[] = [];
+  const seasonalOf = new Map<string, { batch: number; instance: number; role: Role }[]>();
   const place = (piece: Piece, slots: Slot[]) => {
     const mine = owned.get(piece.owner) ?? [];
     for (const s of slots) {
@@ -323,6 +338,7 @@ export function buildBatches(pieces: Piece[]): Batches {
       if (s.season) {
         const base = s.tints ? new THREE.Color(s.tints[piece.index % s.tints.length]) : (s.base ?? WHITE).clone();
         seasonal.push({ batch: s.batch, instance, role: s.season, base, k: seasonal.length, soft: s.soft });
+        seasonalOf.set(piece.owner, [...(seasonalOf.get(piece.owner) ?? []), { batch: s.batch, instance, role: s.season }]);
         b.mesh.setColorAt(instance, base);
       }
       mine.push({ batch: s.batch, instance, detail: s.detail });
@@ -334,6 +350,47 @@ export function buildBatches(pieces: Piece[]): Batches {
 
   const ghosts = new Map<string, THREE.Object3D>();
   const ghostMats = new Map<string, THREE.Material>();
+  // A cached ghost's own foliage materials, recoloured when the season moves.
+  const crowns = new Map<string, { material: THREE.MeshStandardMaterial; role: Role }[]>();
+  // The colour a piece's leaves (or flowers) show now: the mean of its instances of that role in the batches.
+  const crownColor = (owner: string, role: Role, out: THREE.Color): THREE.Color | null => {
+    const list = (seasonalOf.get(owner) ?? []).filter((s) => s.role === role);
+    if (!list.length) return null;
+    out.setRGB(0, 0, 0);
+    const c = new THREE.Color();
+    for (const s of list) {
+      batches[s.batch].mesh.getColorAt(s.instance, c);
+      out.r += c.r / list.length;
+      out.g += c.g / list.length;
+      out.b += c.b / list.length;
+    }
+    return out;
+  };
+  const release = (owner: string) => {
+    const g = ghosts.get(owner);
+    if (!g) return;
+    g.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && mesh.userData.ownGeometry) mesh.geometry.dispose();
+    });
+    for (const c of crowns.get(owner) ?? []) c.material.dispose();
+    crowns.delete(owner);
+    ghosts.delete(owner);
+  };
+  const SAMPLE_ATTRS = ["position", "normal", "color", "uv"];
+  const sampleGeos = new Map<string, THREE.BufferGeometry>();
+  const sampleGeometry = (layout: string): THREE.BufferGeometry => {
+    let g = sampleGeos.get(layout);
+    if (!g) {
+      g = new THREE.BufferGeometry();
+      for (const part of layout.split(",")) {
+        const [name, size] = part.split(":");
+        g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * Number(size)), Number(size)));
+      }
+      sampleGeos.set(layout, g);
+    }
+    return g;
+  };
   const pieceByOwner = new Map<string, Piece[]>();
   for (const p of pieces) pieceByOwner.set(p.owner, [...(pieceByOwner.get(p.owner) ?? []), p]);
   const hiddenOwners = new Set<string>();
@@ -361,9 +418,14 @@ export function buildBatches(pieces: Piece[]): Batches {
     detailInstances: () => [...owned.values()].reduce((a, l) => a + l.filter((o) => o.detail).length, 0),
     ghost(owner) {
       let g = ghosts.get(owner);
-      if (!g) {
+      if (g) {
+        ghosts.delete(owner);
+        ghosts.set(owner, g);
+      } else {
         g = new THREE.Group();
         g.name = `ghost.${owner}`;
+        const ownCrowns = new Map<string, THREE.MeshStandardMaterial>();
+        const color = new THREE.Color();
         for (const piece of pieceByOwner.get(owner) ?? []) {
           const copy = protos.get(piece.key)!.clone(true);
           const solid: THREE.Mesh[] = [];
@@ -375,7 +437,21 @@ export function buildBatches(pieces: Piece[]): Batches {
             if (Array.isArray(mesh.material)) return;
             const src = mesh.material as THREE.Material;
             if (!src.transparent && src.opacity >= 1 && !(src as THREE.ShaderMaterial).isShaderMaterial) solid.push(mesh);
-            mesh.material = ghostMaterial(src, ghostMats);
+            const role = roleOf(mesh);
+            const foliage = role === "leaf" || role === "bloom";
+            mesh.material = ghostMaterial(src, ghostMats, foliage ? FOLIAGE_GHOST_OPACITY : GHOST_OPACITY);
+            if (role && crownColor(owner, role, color) && (mesh.material as THREE.MeshStandardMaterial).color) {
+              const key = `${mesh.material.uuid}|${role}`;
+              let own = ownCrowns.get(key);
+              if (!own) {
+                own = (mesh.material as THREE.MeshStandardMaterial).clone();
+                own.color.copy(color);
+                own.userData.crownOf = mesh.material.uuid;
+                ownCrowns.set(key, own);
+                crowns.set(owner, [...(crowns.get(owner) ?? []), { material: own, role }]);
+              }
+              mesh.material = own;
+            }
             mesh.renderOrder = 1;
           });
           for (const mesh of solid) {
@@ -401,15 +477,52 @@ export function buildBatches(pieces: Piece[]): Batches {
         g.renderOrder = 4;
         g = mergedGhost(g);
         ghosts.set(owner, g);
+        for (const old of ghosts.keys()) {
+          if (ghosts.size <= GHOST_CACHE) break;
+          if (old !== owner && !hiddenOwners.has(old)) release(old);
+        }
       }
       return g;
     },
+    ghostSamples() {
+      const out = new THREE.Group();
+      out.name = "ghost.samples";
+      const seen = new Set<string>();
+      const add = (material: THREE.Material, layout: string, instanced: boolean, order: number) => {
+        const key = `${material.uuid}|${layout}|${instanced}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const geo = sampleGeometry(layout);
+        const m = instanced ? new THREE.InstancedMesh(geo, material, 1) : new THREE.Mesh(geo, material);
+        m.renderOrder = order;
+        m.castShadow = false;
+        m.receiveShadow = false;
+        out.add(m);
+      };
+      for (const proto of protos.values())
+        proto.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+          const src = mesh.material as THREE.Material;
+          const role = roleOf(mesh);
+          const material = ghostMaterial(src, ghostMats, role === "leaf" || role === "bloom" ? FOLIAGE_GHOST_OPACITY : GHOST_OPACITY);
+          const instanced = !!(mesh as THREE.InstancedMesh).isInstancedMesh;
+          // A merged ghost keeps only these attributes; an instanced part keeps its own geometry.
+          const attrs = (instanced ? Object.keys(mesh.geometry.attributes) : SAMPLE_ATTRS.filter((n) => mesh.geometry.attributes[n])).sort();
+          const layout = attrs.map((n) => `${n}:${mesh.geometry.attributes[n].itemSize}`).join(",");
+          add(material, layout, instanced, 1);
+          if (!src.transparent && src.opacity >= 1 && !(src as THREE.ShaderMaterial).isShaderMaterial) add(ghostDepth, layout, instanced, 0);
+        });
+      return out;
+    },
+    ghostsCached: () => ghosts.size,
     setSeason(mix) {
       for (const p of seasonal) {
         seasonColor(p.role, p.base, p.k, mix, color);
         if (p.soft < 1) color.lerpColors(p.base, color, p.soft);
         batches[p.batch].mesh.setColorAt(p.instance, color);
       }
+      for (const [owner, list] of crowns) for (const c of list) crownColor(owner, c.role, c.material.color);
     },
     seasonal: () => seasonal.length,
     moving(seen) {
