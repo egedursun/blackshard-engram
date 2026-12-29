@@ -72,8 +72,8 @@ export const PLAJ_CONTACT = {
   stones: { crate: { h: 0.22, wall: 0.02 }, top: 0.18, stone: { w: 0.06, d: 0.045, t: 0.014 }, count: 9 },
   // The sandcastle: built on its place's damp patch (top `patch`), a square base, four corner towers turned out of
   // the pail, the walls between them and a keep in the middle, all within `foot` square; the sand for it is dug from
-  // a square pit at the place's west side.
-  castle: { patch: 0.012, foot: 0.7, base: { w: 0.62, h: 0.05 }, tower: { at: 0.24, h: 0.17 }, wall: { h: 0.09, t: 0.06 }, keep: { w: 0.16, h: 0.26 }, pit: { x: -0.42, z: 0.0, w: 0.22, d: 0.2 } },
+  // a square pit on the builder's right, at the place's west side.
+  castle: { patch: 0.012, foot: 0.7, base: { w: 0.62, h: 0.05 }, tower: { at: 0.24, h: 0.17 }, wall: { h: 0.09, t: 0.06 }, keep: { w: 0.16, h: 0.26 }, pit: { x: 0.36, z: 0.2, w: 0.22, d: 0.2 } },
 } as const;
 
 export type PlajContact = typeof PLAJ_CONTACT;
