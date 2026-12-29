@@ -10,43 +10,133 @@
  "gate": 3.6,
  "threshold": { "name": "istasyon kapi citi", "len": 0.35 },
  "bridge": { "between": ["kutuphane", "komuta"], "door": 1.4, "width": 2.4, "rail": 0.1, "clear": 0.2 },
- "north": [
-  { "id": "kafe", "kind": "street" },
-  { "id": "park", "kind": "pavilion" }
- ],
+ "north": [{ "id": "kafe", "kind": "street" }, { "id": "park", "kind": "pavilion" }],
  "corner": { "id": "kamp", "kind": "pavilion" },
- "west": [
-  { "id": "plaj", "kind": "beach" },
-  { "id": "galeri", "kind": "garden" }
- ],
+ "west": [{ "id": "plaj", "kind": "beach" }, { "id": "galeri", "kind": "garden" }],
  "gates": { "kafe": "south", "park": "south", "kamp": "south", "plaj": "east", "galeri": "east" },
- "rhythm": {
-  "lamp": 0.9,
+ "landscape": {
+  "note": "Streetscape: a plane-tree avenue on the house side of the promenade (the north road from the crossing to the park lane, airlock and café gate on it), layered gardens along the rest of the house frontage, meadows in each venue's colours along the venue sides, specimen trees only at focal points (gates, the crossing, tee mouths, road ends), lamps on one 7.2 m rhythm. Each gap between lamps and openings takes the next bay of its street's sequence; flex pieces (len 0) share what is left.",
+  "lamp": { "name": "istasyon lambasi", "len": 0.9 },
   "step": 7.2,
   "min": 0.5,
-  "house": [
-   { "name": "istasyon agac saksisi", "len": 1.2 },
-   { "name": "istasyon cicek tarhi", "len": 0 },
-   { "name": "istasyon banki", "len": 2.2 },
-   { "name": "istasyon cicek tarhi", "len": 0 },
-   { "name": "istasyon agac saksisi", "len": 1.2 }
-  ],
-  "venue": [
-   { "name": "istasyon agac tarhi", "len": 0 }
-  ],
-  "fill": "istasyon cicek tarhi",
-  "short": "istasyon citi tarhi"
+  "flex": 1.2,
+  "split": 9.0,
+  "cap": 0.09,
+  "promenade": { "band": "kuzey", "between": ["bati", "kuzey-1"] },
+  "schemes": ["gul", "altin", "deniz", "mercan", "kar", "gun"],
+  "venue_schemes": { "kafe": ["altin", "mercan"], "park": ["gul", "kar"], "kamp": ["mercan", "gun"], "plaj": ["deniz", "kar"], "galeri": ["gul", "deniz"] },
+  "streets": {
+   "avenue": [
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon ornek agaci:cinar", "len": 1.6 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ],
+    [
+     { "name": "istasyon pergola banki", "len": 2.4 },
+     { "name": "istasyon ornek agaci:cinar", "len": 1.6 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ],
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon ornek agaci:cinar", "len": 1.6 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ],
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon ornek agaci:cinar", "len": 1.6 },
+     { "name": "istasyon pergola banki", "len": 2.4 }
+    ]
+   ],
+   "promenade": [
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ],
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon cakil bahcesi", "len": 1.9 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ],
+    [{ "name": "istasyon tarhi:{scheme}", "len": 0 }],
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ]
+   ],
+   "garden": [
+    [{ "name": "istasyon tarhi:{scheme}", "len": 0 }],
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon pergola banki", "len": 2.4 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ],
+    [{ "name": "istasyon cakil bahcesi", "len": 1.9 }, { "name": "istasyon tarhi:{scheme}", "len": 0 }],
+    [
+     { "name": "istasyon tarhi:{scheme}", "len": 0 },
+     { "name": "istasyon ornek agaci:fistik", "len": 1.8 },
+     { "name": "istasyon tarhi:{scheme}", "len": 0 }
+    ],
+    [{ "name": "istasyon tarhi:{scheme}", "len": 0 }, { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 }]
+   ],
+   "meadow": [
+    [{ "name": "istasyon cayiri:{scheme}", "len": 0 }],
+    [
+     { "name": "istasyon cayiri:{scheme}", "len": 0 },
+     { "name": "istasyon cakil bahcesi", "len": 1.9 },
+     { "name": "istasyon cayiri:{scheme}", "len": 0 }
+    ],
+    [{ "name": "istasyon cayiri:{scheme}", "len": 0 }],
+    [
+     { "name": "istasyon cayiri:{scheme}", "len": 0 },
+     { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 },
+     { "name": "istasyon cayiri:{scheme}", "len": 0 }
+    ]
+   ]
+  },
+  "gate": {
+   "sign": { "name": "istasyon tabelasi", "len": 0.9 },
+   "rack": { "name": "istasyon bisiklet parki", "len": 2.0 },
+   "tree": 1.7,
+   "trees": { "kafe": ["sakura", "sakura"], "park": [null, "sakura"], "kamp": [null, "hus"], "plaj": [null, "fistik"], "galeri": [null, "servi"] }
+  },
+  "landing": { "sign": { "name": "istasyon yon panosu", "len": 1.2 }, "water": { "name": "istasyon su kanali", "len": 2.4 } },
+  "crossing": {
+   "SE": { "kuzey": { "name": "istasyon ornek agaci:hus", "len": 1.7 }, "bati": { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 } },
+   "NW": { "kuzey": { "name": "istasyon ornek agaci:hus", "len": 1.7 }, "bati": { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 } },
+   "NE": { "kuzey": { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 }, "bati": { "name": "istasyon cakil bahcesi", "len": 1.9 } },
+   "SW": { "kuzey": { "name": "istasyon cakil bahcesi", "len": 1.9 }, "bati": { "name": "istasyon oturma duvari:{scheme}", "len": 2.4 } }
+  },
+  "tee": { "end": { "name": "istasyon ornek agaci:servi", "len": 1.4 }, "run": { "name": "istasyon cakil bahcesi", "len": 1.9 } },
+  "ends": {
+   "kuzey:start": ["servi", "servi"],
+   "kuzey:end": ["sakura", "sakura"],
+   "bati:start": ["hus", null],
+   "bati:end": ["servi", null],
+   "kuzey-1:start": ["hus", "hus"],
+   "bati-1:start": ["fistik", "fistik"]
+  },
+  "end": { "len": 1.6, "other": { "name": "istasyon cakil bahcesi", "len": 1.9 } },
+  "lights": {
+   "istasyon lambasi": { "height": 3.4, "kind": "lamp" },
+   "istasyon ornek agaci": { "height": 0.5, "kind": "feature" },
+   "istasyon pergola banki": { "height": 2.2, "kind": "feature" },
+   "istasyon su kanali": { "height": 0.4, "kind": "feature" }
+  }
  },
- "gate_flank": { "sign": { "name": "istasyon tabelasi", "len": 0.9 }, "rack": { "name": "istasyon bisiklet parki", "len": 2.0 } },
- "landing_flank": { "sign": { "name": "istasyon yon panosu", "len": 1.2 }, "planter": { "name": "istasyon agac saksisi", "len": 1.2 } },
- "run_end": { "name": "istasyon agac saksisi", "len": 1.2 },
  "features": {
   "cross": { "name": "istasyon havuzu", "size": 1.6 },
-  "tee-north": { "name": "istasyon agac adasi", "size": 1.4 },
+  "tee-north": { "name": "istasyon ornek agaci:fistik", "size": 1.4 },
   "tee-west": { "name": "istasyon heykeli", "size": 1.3 }
  },
  "viewpoint": { "name": "istasyon seyir banki", "depth": 1.0 },
  "inlay": { "name": "istasyon mozaigi", "ring": 0.45 },
  "welcome": { "name": "istasyon karsilama seridi" },
- "soon": { "island": { "name": "istasyon yakinda adasi", "size": 5.0 }, "lamp": { "name": "istasyon yakinda lambasi", "size": 0.9, "inset": 2.2 }, "tree": { "name": "istasyon agac saksisi", "size": 1.4, "at": 0.25 } }
+ "soon": {
+  "island": { "name": "istasyon yakinda adasi", "size": 5.0 },
+  "lamp": { "name": "istasyon yakinda lambasi", "size": 0.9, "inset": 2.2 },
+  "tree": { "name": "istasyon agac saksisi", "size": 1.4, "at": 0.25 }
+ }
 }
