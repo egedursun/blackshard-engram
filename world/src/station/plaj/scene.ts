@@ -283,7 +283,7 @@ function sheet(b: Box, y: number, color: string, scale: number): THREE.BufferGeo
   return g;
 }
 
-type Water = { meshes: THREE.Mesh[]; scrolled: { tex: THREE.Texture; v: [number, number] }[] };
+type Water = { meshes: THREE.Mesh[]; scrolled: { tex: THREE.Texture; v: [number, number] }[]; caustic: THREE.MeshBasicMaterial };
 
 function water(v: Venue): Water {
   const P = C.pool;
@@ -336,6 +336,7 @@ function water(v: Venue): Water {
       { tex: b, v: W.scroll2 },
       { tex: cm.map!, v: [W.scroll[0] * 0.6, -W.scroll[1] * 0.8] },
     ],
+    caustic: cm,
   };
 }
 
@@ -585,6 +586,11 @@ export function buildPlaj(v: Venue, options: { reducedMotion?: boolean } = {}): 
       sound = new PlajSound(audio, bank, soundSpots(v));
     },
     roots: () => [],
-    sky: (i) => s.set(i),
+    // The caustics are light the sun throws through the water: they fade with the daylight to a faint shimmer at
+    // night, when only the pool's own lights and the lanterns are on.
+    sky: (i) => {
+      s.set(i);
+      w.caustic.opacity = D.water.caustic * (0.25 + 0.75 * i.daylight);
+    },
   };
 }
