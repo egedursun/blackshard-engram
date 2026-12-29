@@ -101,6 +101,17 @@ describe("the cinema", () => {
       ...Object.fromEntries([...WATCH_IDS, ROBOT_WATCH].map((id) => [id, tiers])),
       bowling_game:
         "The exit either rises from the bucket seat, which takes a second on its own, and walks to the alley's stand point, or walks up to 1.8 m back from the ball return, the address or the foul line; a cut's 0.8 to 1 second cannot hold that without gliding.",
+      // The park's calm pastimes (anim/kits/park/calm-*.ts).
+      ...Object.fromEntries(
+        ["read.park_bench", "read.park_lawn", "park_sketch", "park_yoga", "park_meditation"].map((id) => [
+          id,
+          "A park trip carries its book, sketchbook or mat home: it gets up, walks back to the book exchange or the mat rack (up to the move's walk budget, several metres) and puts the copy back in its place; the walk back alone cannot fit a cut's second.",
+        ]),
+      ),
+      park_lawn: "Getting up from lying on the grass takes several seconds: sitting up from the back, drawing the knees in and standing up off the ground; squeezed into a cut's second the body would fold through the turf.",
+      park_pond: "Getting up from the jetty's end takes several seconds: the legs swing back in over the edge from above the water, the body turns and stands up on the deck and walks off it; a cut's second would pass the feet through the planks.",
+      "park_music.park_bench": "Taking the headphones off, folding them into the pocket and standing up off the bench takes a few seconds; a cut's second would leave the pair hanging in the air.",
+      "park_music.park_lawn": "Taking the headphones off, folding them into the pocket and getting up from sitting on the grass takes a few seconds; a cut's second would leave the pair hanging in the air and fold the legs through the turf.",
     };
     const walking = MOVES.filter((m) => m.walkOut).map((m) => m.id).sort();
     expect(walking).toEqual(Object.keys(reasons).sort());
