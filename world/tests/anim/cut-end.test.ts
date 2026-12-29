@@ -22,7 +22,9 @@ describe("an interrupted animation ends where its normal exit ends", () => {
       const normal = runFor(m, item, { loops: 1 });
       const end = normal.actor.at(normal.end);
       const ctx = buildCtx(m, item, { x: 0, y: 0, heading: 0 }, null, false);
-      const points = m.stops?.length ? m.stops.map((k, i) => (k.endsWith(".alt") ? ctx.stops[i].alt!.stand : ctx.stops[i].stand)) : [];
+      // A quick cut ends at the stop it was nearest; a walk-out move plays its whole exit even when cut (the park's
+      // trips carry their prop home), so it ends where its normal exit ends.
+      const points = m.stops?.length && !m.walkOut ? m.stops.map((k, i) => (k.endsWith(".alt") ? ctx.stops[i].alt!.stand : ctx.stops[i].stand)) : [];
       const problems: string[] = [];
       for (const at of [m.enter * 0.3, m.enter * 0.8, m.enter + m.loop * 0.5].filter((x) => x > 0.05)) {
         const run = runFor(m, item, { stop: at, cut: true });

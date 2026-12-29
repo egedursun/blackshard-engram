@@ -39,9 +39,9 @@ export const PLAJ_CONTACT = {
     // Two handrails per lane down its steps, `inset` in from the steps' sides (lane-local x ±0.53): posts on the
     // deck `back` east of the wall, the top bar `h` over the coping, reaching `over` out over the water and down.
     rail: { inset: 0.07, back: 0.16, over: 0.66, h: 0.88, t: 0.045, foot: 0.09 },
-    // The lane ropes on the lane lines, from the west wall to the foot of the steps: square floats centred on the
-    // water line.
-    rope: { float: 0.1 },
+    // The lane ropes on the lane lines, from the west wall to `end` short of the steps' foot (so a hand on a rail,
+    // its elbow out over the lane line, never meets a float): square floats centred on the water line.
+    rope: { float: 0.1, end: 0.45 },
   },
   // The lagoon: the calm water, its sand floor, the stone rim round it and the shallow step inside the rim.
   lagoon: { water: -0.06, floor: -0.42, rim: { top: 0.03, w: 0.3 }, step: { top: -0.2, w: 0.35 } },
@@ -49,16 +49,20 @@ export const PLAJ_CONTACT = {
   lounger: { seat: 0.36, pad: 0.06, frame: 0.05, back: { len: 0.72, tilt: 0.62 } },
   // The station bench (station/rules.ts BED.bench) facing the horizon.
   bench: { seat: 0.45, back: 0.84, d: 0.5 },
-  // A towel spread on its place: its size and thickness on the sand (its top at ground + t).
+  // A towel spread on its place: its size and thickness on the sand (its top at ground + t). It folds in quarters
+  // along its length (both ends to the middle, then in half), 0.85 × 0.45 and four layers thick.
   towel: { w: 0.85, len: 1.8, t: 0.012 },
-  // The book shelf: a low open shelf, the takeable book standing on the middle board at x 0, the rest of the boards
-  // filled with the shelf's own books.
-  bookShelf: { boards: [0.42, 0.82, 1.22], top: 1.5, depth: 0.3, take: { board: 1, x: 0 } },
-  // The towel shelf: folded towels in stacks of `per` on its boards; the takeable stack on the middle board, the
-  // engram takes the top towel.
-  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, depth: 0.45, folded: { w: 0.42, d: 0.34, t: 0.035 }, per: 4, stacks: [-0.27, 0.27], take: { board: 1, stack: 0 } },
+  // The book shelf: a low open shelf, the takeable book standing on the middle board at x 0 with its spine `front`
+  // along local z (the shelf's front face is at +d/2), the rest of the boards filled with the shelf's own books. The
+  // shelf's model leaves the takeable book's place empty: the stock layer draws that book.
+  bookShelf: { boards: [0.42, 0.82, 1.22], top: 1.5, depth: 0.3, take: { board: 1, x: 0, front: 0.14, gap: 0.3 } },
+  // The towel shelf: folded towels (the towel folded in quarters, 0.45 wide along the shelf and 0.85 deep, the
+  // folded edge facing out and standing `out` past the shelf's front) in stacks of `per`, two stacks a board at
+  // `stacks` along it; the engram takes the top towel of the middle board's first stack, which the stock layer
+  // draws (the shelf's model leaves that stack out).
+  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, folded: { w: 0.45, d: 0.85, t: 0.048 }, per: 4, stacks: [-0.25, 0.25], out: 0.15, take: { board: 1, stack: 0 } },
   // The toy rack: the square sand pails on its shelf, the spades hanging from hooks above them.
-  toyRack: { shelf: 0.45, hooks: 1.2, top: 1.4, depth: 0.45, sets: [-0.22, 0.22], take: 0 },
+  toyRack: { shelf: 0.45, hooks: 1.2, top: 1.4, sets: [-0.22, 0.22], take: 0 },
   // The sand pail (square, tapered) and the spade (a flat blade on a square shaft).
   pail: { base: 0.15, top: 0.2, h: 0.18, wall: 0.008, handle: { h: 0.12, t: 0.008 } },
   spade: { blade: { w: 0.11, len: 0.13, t: 0.006 }, shaft: { len: 0.34, t: 0.018 }, grip: { w: 0.08, t: 0.022 } },

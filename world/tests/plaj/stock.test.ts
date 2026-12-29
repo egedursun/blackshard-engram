@@ -1,0 +1,87 @@
+import "./fixture";
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { move } from "../../src/anim/kits";
+import { PLAJ_STATES } from "../../src/anim/kits/plaj/states";
+import { READ_TRIP } from "../../src/anim/kits/plaj/lounge";
+import { TOWEL_TRIP } from "../../src/anim/kits/plaj/towel";
+import { CASTLE, CASTLE_TRIP, PIECES, builtAt, shownAt } from "../../src/anim/kits/plaj/castle";
+import { heldMatrix } from "../../src/fx/held";
+import { station } from "../../src/station/layout";
+import { buildPlajStock } from "../../src/station/plaj/stock";
+import type { TripTimes } from "../../src/anim/kits/plaj/trip";
+import { runFor } from "../anim/harness";
+
+// The beach's stock hands over to the hand in one crossfade at one place: at the frame the hand closes on the book,
+// the top towel, or the pail, the held copy stands where the stock copy stood, and while one fades in the other fades
+// out by the same amount; the shelf, the shelf and the rack show their copy again from the frame it is let go.
+const venue = station.venues.find((v) => v.id === "plaj")!;
+
+type Case = { move: string; item: string; trip: TripTimes; kind: RegExp; stock: RegExp };
+const CASES: Case[] = [
+  { move: "read.plaj_lounger", item: "plaj_lounger_1", trip: READ_TRIP, kind: /^book/, stock: /\.book$/ },
+  { move: "plaj_towel", item: "plaj_towel_1", trip: TOWEL_TRIP, kind: /^plaj\.towel\.panel$/, stock: /\.towel\.3$/ },
+  { move: "plaj_sandcastle", item: "plaj_sandcastle_1", trip: CASTLE_TRIP, kind: /^plaj\.pail$/, stock: /\.pail$/ },
+];
+
+function opacityOf(o: THREE.Object3D): number {
+  let op = 0;
+  o.traverse((m) => {
+    const mat = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (mat && "opacity" in mat) op = Math.max(op, mat.transparent ? mat.opacity : 1);
+  });
+  return o.visible ? op : 0;
+}
+
+describe("beach stock hand-overs", () => {
+  for (const c of CASES) {
+    it(`${c.move}: the held copy takes over in place and the stock copy comes back when it is let go`, () => {
+      const m = move(c.move);
+      const run = runFor(m, c.item, { stop: m.enter + m.loop * 0.5 });
+      const stock = buildPlajStock(venue);
+      const problems: string[] = [];
+      const at = (t: number) => {
+        const af = run.actor.at(t);
+        const st = af.items.find((i) => i.id === c.item);
+        if (st) PLAJ_STATES.set(c.item, st);
+        stock.update(t, 1 / 30, []);
+        stock.group.updateMatrixWorld(true);
+        const copies: THREE.Object3D[] = [];
+        stock.group.traverse((o) => {
+          if (c.stock.test(o.name)) copies.push(o);
+        });
+        const held = af.frame.held.filter((h) => c.kind.test(h.kind));
+        return { af, copies, held };
+      };
+      const grip = c.trip.grip;
+      // Just after the grip, inside the crossfade: one copy fading out, its held twin fading in at the same place.
+      const mid = at(grip + 0.07);
+      const shown = mid.copies.reduce((a, o) => Math.max(a, opacityOf(o)), 0);
+      const inHand = mid.held.reduce((a, h) => Math.max(a, h.opacity), 0);
+      if (Math.abs(shown + inHand - 1) > 0.05) problems.push(`at the grip the stock shows ${shown.toFixed(2)} and the hand ${inHand.toFixed(2)}`);
+      if (mid.held.length && mid.copies.length) {
+        const p = new THREE.Vector3().setFromMatrixPosition(heldMatrix(mid.af, mid.held[0]));
+        const best = Math.min(...mid.copies.map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).distanceTo(p)));
+        if (best > 0.01) problems.push(`the held copy is ${best.toFixed(3)} m from the stock copy at the grip`);
+      } else problems.push(`no copies to compare (${mid.copies.length} stock, ${mid.held.length} held)`);
+      // Long after the take, the stock copy is gone; at the end, back.
+      const away = at(m.enter + 1);
+      if (away.copies.some((o) => opacityOf(o) > 0.01)) problems.push("the stock copy still shows while it is in hand");
+      const back = at(run.end - 0.05);
+      if (!back.copies.some((o) => opacityOf(o) > 0.99)) problems.push("the stock copy is not back when it has been put back");
+      PLAJ_STATES.delete(c.item);
+      expect(problems).toEqual([]);
+    });
+  }
+});
+
+describe("the sandcastle's pieces", () => {
+  it("count from their loop's start, show from the pail's lift, and never exceed what the build made", () => {
+    expect(builtAt(0)).toEqual({ pieces: 1, walls: 0 });
+    expect(builtAt(CASTLE.loop * 6 + 1)).toEqual({ pieces: PIECES.length, walls: 4 });
+    expect(shownAt(CASTLE.lift[0] - 0.01, CASTLE.loop * 10).towers).toBe(0);
+    expect(shownAt(CASTLE.lift[0] + 0.01, CASTLE.loop * 10).towers).toBe(1);
+    expect(shownAt(CASTLE.loop * 3 + CASTLE.lift[0] + 0.01, CASTLE.loop * 1.5).towers).toBe(2);
+    expect(shownAt(CASTLE.loop * 20, CASTLE.loop * 20)).toEqual({ towers: PIECES.length - 1, walls: 4 });
+  });
+});
