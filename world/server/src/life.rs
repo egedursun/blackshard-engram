@@ -645,7 +645,7 @@ pub fn pick_pastime(
         let base = leisure_weight(name, hour);
         let spots: Vec<&'static Item> = copies(item)
             .into_iter()
-            .filter(|c| !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c))
+            .filter(|c| !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c) && crate::kamp::usable(name, c))
             .collect();
         if spots.is_empty() || base == 0 {
             continue;

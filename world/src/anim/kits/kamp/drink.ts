@@ -7,12 +7,13 @@ import { mouthOf, type Container } from "../../../station/kamp/stock";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
-import { clamp01, plantedStep, sitPhase, standing, type Seat } from "../kit";
+import { clamp01, plantedStep } from "../kit";
 import { lookTo, seg } from "../private/util";
 import { body } from "../kit";
 import type { FxState, Info, Phase, Spot } from "../types";
 import { CUP, D, beside, bowed, capped, containerOf, gripLocal, handFor, heldAt, hookCup, hookFor, lidFront, mix3, originFor, poured, reach, slotBase, stockYaw } from "./geo";
 import { restHand } from "../bar/common";
+import { SEAT, chairSit, lapLeft, lowered } from "./seat";
 import { legAt, spanOf, tripMove, type CutFrom, type Leg, type TripCtx, type TripDef, type Walk } from "./trip";
 import { copiesOf } from "../../spots";
 
@@ -35,9 +36,9 @@ export const DRINK = {
   binSide: 0.6,
   hangSide: 0.36,
   walk: 8.0,
-  sit: 2.6,
+  sit: SEAT.sit,
   finish: 4.4,
-  rise: 2.2,
+  rise: SEAT.sit,
   hang: 2.2,
   drop: 1.8,
   loopMarks: [0, 1.3, 2.7, 3.8, 6.0, 7.6],
@@ -426,16 +427,12 @@ function keepMaking(a: At, lt: number, t: number): Frame {
 
 // ---- seated ----------------------------------------------------------------------------------------------------
 
-export function seatOf(chair: Spot): Seat {
-  return { x: chair.pose.x, y: chair.pose.y, heading: chair.poseLook, height: D.chair.seat };
-}
-
 function lapHand(f: Frame): Vec3 {
   return body(f, [-P.lap.right, D.chair.seat + P.lap.up, P.lap.fwd]);
 }
 
-export function seatedAt(chair: Spot, t: number, k = 1): Frame {
-  return sitPhase(standing(chair.stand.x, chair.stand.y, chair.look, t), seatOf(chair), k, t, true);
+function seatedAt(chair: Spot, t: number, k = 1): Frame {
+  return chairSit(chair, k, t);
 }
 
 // How much drink is left: each sip takes a little, down to a last swallow the engram finishes before it gets up.
@@ -550,19 +547,13 @@ function returnFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
   return f;
 }
 
-// The free left hand while sitting down or getting up: in front of the thigh, inside the chair's arms, to the lap.
-export function lapLeft(f: Frame, k: number): Vec3 {
-  const from: Vec3 = [0.2, 0.86, 0.12];
-  const to: Vec3 = [0.14, D.chair.seat + 0.16, 0.27];
-  return body(f, mix3(from, to, k));
-}
-
 function sitFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
   const chair = c.spots[1];
   const k = clamp01(lt / P.sit);
   const f = seatedAt(chair, t, k);
-  const out = holding(d, f, upright(d, f, mix3(carryHand(f), lapHand(f), smooth((k - 0.4) / 0.6))));
-  return reach(out, "L", lapLeft(out, smooth((k - 0.35) / 0.65)), smooth(k / 0.35));
+  const down = lowered(k);
+  const out = holding(d, f, upright(d, f, mix3(carryHand(f), lapHand(f), smooth((down - 0.3) / 0.7))));
+  return reach(out, "L", lapLeft(out, smooth((down - 0.25) / 0.75)), smooth(clamp01((k - 0.4) / 0.2)));
 }
 
 function riseFrame(c: TripCtx, d: Drink, lt: number, t: number, level = 0): Frame {
@@ -570,8 +561,9 @@ function riseFrame(c: TripCtx, d: Drink, lt: number, t: number, level = 0): Fram
   const k = clamp01(lt / P.rise);
   // Getting up is sitting down played back: the same planted steps, so the feet never slide.
   const f = seatedAt(chair, t, 1 - k);
-  const out = holding(d, f, upright(d, f, mix3(carryHand(f), lapHand(f), smooth((1 - k - 0.4) / 0.6))), 1, level);
-  return reach(out, "L", lapLeft(out, 1 - smooth(k / 0.65)), 1 - smooth((k - 0.65) / 0.35));
+  const down = lowered(1 - k);
+  const out = holding(d, f, upright(d, f, mix3(carryHand(f), lapHand(f), smooth((down - 0.3) / 0.7))), 1, level);
+  return reach(out, "L", lapLeft(out, smooth((down - 0.25) / 0.75)), smooth(clamp01((1 - k - 0.4) / 0.2)));
 }
 
 // What is in hand when a cut found the trip: the made drink, or something half way at the cooler.
