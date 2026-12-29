@@ -14,6 +14,7 @@ import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
 import { titleLayer, type TitleLayer } from "./fx/title";
 import { setFxView } from "./fx/view";
 import { itemPlacements, placementsVersion } from "./items/catalog";
+import { stationPlacements } from "./station/registry";
 import type { Placement } from "./items/spec";
 import { bodyBounds, type Watched } from "./scene/motion";
 import { nonSolid } from "./scene/occlusion";
@@ -154,9 +155,10 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
 
   let placedAt = -1;
   const placementMap = (): Map<string, Placement> => {
-    if (!placements || placedAt !== placementsVersion()) {
-      placements = new Map(itemPlacements().map((p) => [p.id, p]));
-      placedAt = placementsVersion();
+    const version = placementsVersion() + stationPlacements().length * 1e6;
+    if (!placements || placedAt !== version) {
+      placements = new Map([...itemPlacements(), ...stationPlacements()].map((p) => [p.id, p]));
+      placedAt = version;
     }
     return placements;
   };
