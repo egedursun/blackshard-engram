@@ -4316,7 +4316,7 @@ mod tests {
     // this moves only when the house, its items or the life rules move, and each re-pin names the change that moved it.
     // Last moved by: #579 (six mop docks in the corridors), #583 (the planet model's stand on its north side), #588 (the
     // station around the house: the corridor's airlock door, the outdoor grid and items) and bench_7 on the corridor's
-    // north wall facing the camera (this fix).
+    // north wall facing the camera (#592).
     const SEEDED_DAY: u64 = 0x3027_aa2e_49d6_abaa;
 
     fn fingerprint(l: &Lived) -> u64 {
