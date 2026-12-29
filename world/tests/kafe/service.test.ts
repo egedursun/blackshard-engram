@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { solve, type Frame } from "../../src/anim/frame";
 import { move } from "../../src/anim/kits";
 import { kafeDrinkMove, kafeMealMove } from "../../src/anim/kits/kafe/guest";
-import { KAFE_ENTER, KAFE_HANDED, KAFE_SET, SERVE, departOf, railLength } from "../../src/anim/kits/kafe/plan";
+import { SERVE, departOf, railLength, walkSeconds } from "../../src/anim/kits/kafe/plan";
+import { timesOf } from "../../src/anim/kits/kafe/times";
 import { LOAD, abortFrame, clearFrame, clearSeconds, homeSeconds, railOf, serveFrame, type Order, type Rail } from "../../src/anim/kits/kafe/robot";
 import { cupBase, guestHeading, platePoint } from "../../src/anim/kits/kafe/table";
 import { spot } from "../../src/anim/spots";
@@ -15,6 +16,7 @@ import { angleGap } from "../../src/items/place";
 import { aabbOf, FACING_TOL, REACH_TOL, runFor, solidsOf, staticSolids, type Solid } from "../anim/harness";
 import { intersects, obbFrom, partsOf } from "../obb";
 import { SHELL } from "../../src/station/kafe/scene";
+import { isKitchen, type ServiceRobot } from "../../src/station/kafe/service";
 import { shrink } from "../models";
 import { installKafe } from "./fixture";
 import { DRINKS, MEALS } from "./orders";
@@ -23,12 +25,14 @@ const recipe = installKafe();
 
 type Seat = { robot: string; table: string; rail: Rail };
 
-const SEATS: Seat[] = recipe.service.flatMap((r) =>
-  r.seats.map((s) => {
-    const sp = spot(s.item);
-    return { robot: r.id, table: s.item, rail: railOf(s.route, r.pass, platePoint(sp), cupBase(sp), guestHeading(sp)) };
-  }),
-);
+const SEATS: Seat[] = recipe.service
+  .filter((r): r is ServiceRobot => !isKitchen(r))
+  .flatMap((r) =>
+    r.seats.map((s) => {
+      const sp = spot(s.item);
+      return { robot: r.id, table: s.item, rail: railOf(s.route, r.pass, platePoint(sp), cupBase(sp), guestHeading(sp)) };
+    }),
+  );
 
 const MEAL: Order = { kind: "meal", meal: MEALS.find((m) => m.utensil === "knife_fork")! };
 const HANDS: Order = { kind: "meal", meal: MEALS.find((m) => m.utensil === "hands")! };
@@ -39,9 +43,11 @@ const ORDERS = [MEAL, HANDS, MUG, GLASS];
 const RATE = 60;
 const STEP = { move: 2.4 / RATE, turn: 0.2 };
 
-function serveSpan(rail: Rail): number {
-  return SERVE.arrive + SERVE.place + homeSeconds(rail.route, false) + 0.5;
+function serveSpan(rail: Rail, o: Order): number {
+  return timesOf(o).arrive + SERVE.place + homeSeconds(rail.route, false) + 0.5;
 }
+
+const route = (rail: Rail) => rail.route.map((p) => [p.x, p.y] as [number, number]);
 
 function trail(f: (s: number) => Frame, span: number): { s: number; f: Frame }[] {
   const out: { s: number; f: Frame }[] = [];
@@ -67,20 +73,25 @@ describe("café service: the robots' rails and timeline", () => {
     expect(SEATS.map((s) => s.table).sort()).toEqual([...tables].sort());
   });
 
-  it("fits every rail into the fixed arrival, so every order arrives at the same moment", () => {
+  it("fits every rail into the fixed reach, so an order arrives at the same moment at every table and is never taken before it is on the pass", () => {
     for (const s of SEATS) {
-      const L = railLength(s.rail.route.map((p) => [p.x, p.y]));
-      expect(departOf(s.rail.route.map((p) => [p.x, p.y])) - SERVE.load, `${s.table} (${L.toFixed(2)} m)`).toBeGreaterThanOrEqual(0);
+      const L = railLength(route(s.rail));
+      expect(walkSeconds(L), `${s.table} (${L.toFixed(2)} m)`).toBeLessThanOrEqual(SERVE.reach);
+      for (const o of ORDERS) {
+        const T = timesOf(o);
+        expect(departOf(route(s.rail), T.arrive) - SERVE.load, `${s.table} ${o.kind}: taken off the pass before it is ready`).toBeGreaterThanOrEqual(T.ready - 1e-9);
+      }
     }
   });
 
   it("brings the order to the serve spot at the arrival and faces the table while placing", () => {
     for (const s of SEATS)
       for (const o of ORDERS) {
-        const at = serveFrame(s.rail, o, SERVE.arrive, 0).frame;
+        const arrive = timesOf(o).arrive;
+        const at = serveFrame(s.rail, o, arrive, 0).frame;
         expect(Math.hypot(at.x - s.rail.serve.x, at.y - s.rail.serve.y), s.table).toBeLessThan(1e-3);
         for (let u = 0; u <= SERVE.place; u += 0.1) {
-          const f = serveFrame(s.rail, o, SERVE.arrive + u, 0).frame;
+          const f = serveFrame(s.rail, o, arrive + u, 0).frame;
           const want = Math.atan2(s.rail.plate[0] - f.x, s.rail.plate[2] - f.y);
           expect(angleGap(f.heading, want), `${s.table} at ${u.toFixed(1)}`).toBeLessThan(FACING_TOL);
         }
@@ -91,10 +102,11 @@ describe("café service: the robots' rails and timeline", () => {
     const problems: string[] = [];
     for (const s of SEATS)
       for (const o of [MEAL, MUG]) {
-        problems.push(...jumps(trail((t) => serveFrame(s.rail, o, t, t).frame, serveSpan(s.rail))).map((p) => `${s.table} serve: ${p}`));
+        const arrive = timesOf(o).arrive;
+        problems.push(...jumps(trail((t) => serveFrame(s.rail, o, t, t).frame, serveSpan(s.rail, o))).map((p) => `${s.table} serve: ${p}`));
         problems.push(...jumps(trail((t) => clearFrame(s.rail, o, t, t).frame, clearSeconds(s.rail) + 0.5)).map((p) => `${s.table} clear: ${p}`));
-        const depart = departOf(s.rail.route.map((p) => [p.x, p.y]));
-        for (const cut of [depart - SERVE.load * 0.5, depart + 0.3, (depart + SERVE.arrive) / 2, SERVE.arrive + SERVE.hand * 0.5]) {
+        const depart = departOf(route(s.rail), arrive);
+        for (const cut of [depart - SERVE.load * 0.5, depart + 0.3, (depart + arrive) / 2, arrive + SERVE.hand * 0.5]) {
           const before = serveFrame(s.rail, o, cut, cut).frame;
           const after = trail((t) => abortFrame(s.rail, o, cut, t, cut + t).frame, homeSeconds(s.rail.route, true) + 1);
           const first = after[0].f;
@@ -109,11 +121,12 @@ describe("café service: the robots' rails and timeline", () => {
     const problems: string[] = [];
     for (const s of SEATS.filter((_, i) => i % 3 === 0))
       for (const o of ORDERS) {
-        const depart = departOf(s.rail.route.map((p) => [p.x, p.y]));
+        const arrive = timesOf(o).arrive;
+        const depart = departOf(route(s.rail), arrive);
         const spans: [string, (t: number) => Frame, number, number][] = [
           ["load", (t) => serveFrame(s.rail, o, t, t).frame, depart - SERVE.load * (1 - LOAD.over), depart],
-          ["carry", (t) => serveFrame(s.rail, o, t, t).frame, depart, SERVE.arrive],
-          ["place", (t) => serveFrame(s.rail, o, t, t).frame, SERVE.arrive, SERVE.arrive + SERVE.hand],
+          ["carry", (t) => serveFrame(s.rail, o, t, t).frame, depart, arrive],
+          ["place", (t) => serveFrame(s.rail, o, t, t).frame, arrive, arrive + SERVE.hand],
           ["pick", (t) => clearFrame(s.rail, o, t, t).frame, railLength(s.rail.route.map((p) => [p.x, p.y])) / SERVE.speed + SERVE.clear.pick * 0.45, railLength(s.rail.route.map((p) => [p.x, p.y])) / SERVE.speed + SERVE.clear.pick],
         ];
         for (const [what, at, a, b] of spans)
@@ -134,12 +147,13 @@ describe("café service: the robots' rails and timeline", () => {
     for (const s of SEATS.filter((_, i) => i % 4 === 0))
       for (const o of ORDERS) {
         const id = o.kind === "meal" ? kafeMealMove(o.meal) : kafeDrinkMove(o.drink);
-        const robot = serveFrame(s.rail, o, KAFE_HANDED - 1e-4, 0).frame.held;
+        const T = timesOf(o);
+        const robot = serveFrame(s.rail, o, T.handed - 1e-4, 0).frame.held;
         const run = runFor(move(id), s.table);
-        const guest = run.actor.at(KAFE_HANDED + 1e-3).frame.held;
-        const early = run.actor.at(KAFE_SET - 0.05).frame.held;
+        const guest = run.actor.at(T.handed + 1e-3).frame.held;
+        const early = run.actor.at(T.set - 0.05).frame.held;
         expect(early.filter((h) => robot.some((r) => r.kind === h.kind)), `${id} ${s.table}: the order shows on the table before the robot sets it down`).toEqual([]);
-        for (const t of [KAFE_SET + 0.05, KAFE_HANDED - 0.05]) {
+        for (const t of [T.set + 0.05, T.handed - 0.05]) {
           const under = run.actor.at(t).frame.held;
           const over = serveFrame(s.rail, o, t, 0).frame.held;
           for (const r of over) {
@@ -159,10 +173,13 @@ describe("café service: the robots' rails and timeline", () => {
   });
 
   it("orders the guest's served move around the robot: seated before it arrives, eating only after it lets go", () => {
-    expect(SERVE.sit).toBeLessThan(SERVE.arrive);
-    expect(KAFE_HANDED).toBeLessThan(KAFE_ENTER);
-    expect(move(kafeMealMove(MEAL.meal)).enter).toBe(KAFE_ENTER);
-    expect(move(kafeDrinkMove(MUG.drink)).enter).toBe(KAFE_ENTER);
+    for (const o of ORDERS) {
+      const T = timesOf(o);
+      expect(SERVE.sit).toBeLessThanOrEqual(T.prep);
+      expect(T.ready).toBeLessThan(T.arrive);
+      expect(T.handed).toBeLessThan(T.enter);
+      expect(move(o.kind === "meal" ? kafeMealMove(o.meal) : kafeDrinkMove(o.drink)).enter).toBe(T.enter);
+    }
   });
 });
 
@@ -202,13 +219,16 @@ describe("café service: the robot never clips the furniture or the seated guest
   const guestRig = buildRig(lookFor("male"));
   for (const s of SEATS)
     it(`${s.robot} to ${s.table}`, () => {
+      // Only the walk and the work at both ends matter: the robot stands at its post until it takes the order.
+      const from = departOf(route(s.rail), timesOf(MEAL).arrive) - SERVE.load - 0.5;
       const xs = s.rail.route.map((p) => p.x);
       const ys = s.rail.route.map((p) => p.y);
       const props = [...staticSolids([Math.min(...xs) - 0.6, Math.min(...ys) - 0.6, Math.max(...xs) + 0.6, Math.max(...ys) + 0.6], new Set()), ...LEDGES];
       const guestRun = runFor(move(kafeMealMove(MEAL.meal)), s.table, { body: "male" });
       const problems = new Set<string>();
-      const span = serveSpan(s.rail);
-      for (let t = 0; t <= span; t += 1 / 15) {
+      const span = serveSpan(s.rail, MEAL);
+      const T = timesOf(MEAL);
+      for (let t = Math.max(0, from); t <= span; t += 1 / 15) {
         const f = serveFrame(s.rail, MEAL, t, t).frame;
         const sol = solve(f, null);
         rig.root.position.set(sol.x, sol.rootY, sol.y);
@@ -217,7 +237,7 @@ describe("café service: the robot never clips the furniture or the seated guest
         const body = bodySolids(rig.root);
         for (const h of hits(body, props, t, /^(floor|plate|meal|bev)/)) problems.add(h);
         if (t >= SERVE.sit) {
-          const g = guestRun.actor.at(Math.min(t, KAFE_ENTER + 6));
+          const g = guestRun.actor.at(Math.min(t, T.enter + 6));
           guestRig.root.position.set(g.x, g.rootY, g.y);
           guestRig.root.rotation.y = g.heading;
           applyPose(guestRig, g.pose);

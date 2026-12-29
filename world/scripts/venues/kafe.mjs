@@ -16,20 +16,39 @@ export const KAFE = {
   table: { half: 0.35, chair: 0.61, reach: 0.84, side: 0.7, serve: 0.5 },
   hall: { cols: [1.9, 4.2, 8.6, 10.9], rows: [24.4, 27.0] },
   terrace: { cols: [1.9, 4.2, 8.6, 10.9, 13.2], rows: [31.3, 33.7] },
+  // The front counter: three flaps, one under each service robot's post.
   counter: [
     [1.5, 21.6, 2.75, 22.3],
-    [3.45, 21.6, 8.85, 22.3],
-    [9.55, 21.6, 10.4, 22.3],
+    [3.45, 21.6, 4.4, 22.3],
+    [5.1, 21.6, 6.05, 22.3],
+    [6.75, 21.6, 10.4, 22.3],
   ],
   // Service rails: the robots always walk the same fixed lanes.
-  lanes: { aisle: 22.95, front: 30.15, step: 0.3, join: 0.4 },
-  // Each robot waits 0.4 m in front of its pass: the stone ledge on the kitchen partition (1.11 m) for the hall
-  // robots, the top of the service station (1.02 m) for the terrace robot.
+  lanes: { aisle: 22.95, front: 30.15, door: 6.4, step: 0.3, join: 0.4 },
+  // Every order is made in the kitchen and set on the kitchen pass, the stone ledge on the partition (1.11 m).
+  // The three service robots wait in the lane behind the counter, each 0.475 m in front of its own spot on the pass.
   robots: [
-    { id: "kafe_robot_west", post: [3.1, 21.0], pass: [3.1, 20.6, 1.11], zone: "hall", cols: [0, 1] },
-    { id: "kafe_robot_east", post: [9.2, 21.0], pass: [9.2, 20.6, 1.11], zone: "hall", cols: [2, 3] },
-    { id: "kafe_robot_terrace", post: [7.9, 30.15], pass: [7.9, 29.7, 1.02], zone: "terrace", cols: [0, 1, 2, 3, 4] },
+    { id: "kafe_robot_west", post: [3.1, 21.0], pass: [3.1, 20.475, 1.11], zone: "hall", cols: [0, 1] },
+    { id: "kafe_robot_terrace", post: [4.75, 21.0], pass: [4.75, 20.475, 1.11], zone: "terrace", cols: [0, 1, 2, 3, 4] },
+    { id: "kafe_robot_east", post: [6.4, 21.0], pass: [6.4, 20.475, 1.11], zone: "hall", cols: [2, 3] },
   ],
+  pass: [2.5, 20.4, 7.0, 20.55],
+  // The kitchen: a drinks station (blender, drinks fountain, espresso machine, kettle) and a cook station (hob,
+  // oven, sink) along the north wall, each with its shelf of cups, glasses, plates and bowls; the island between
+  // their working corridor (y 18.45..19.35) and the walk to the pass (y 19.75..20.4).
+  kitchen: {
+    drinks: [0.7, 17.75, 3.9, 18.45],
+    cook: [3.95, 17.75, 7.6, 18.45],
+    island: [2.0, 19.28, 6.9, 19.55],
+    rack: [0.7, 18.6, 1.15, 20.3],
+    cold: [7.75, 18.6, 8.5, 19.35],
+    barista: [2.3, 18.9],
+    chef: [5.6, 18.9],
+    work: 18.9,
+    walk: 19.93,
+    west: 1.58,
+    east: 7.33,
+  },
   awnings: [
     [0.6, 29.4, 5.55, 31.9],
     [7.25, 29.4, 12.45, 31.9],
@@ -68,12 +87,14 @@ function hallRoute(robot, cx, cy) {
   return [[px, py], [px, L.aisle], [lane, L.aisle], [lane, cy], s];
 }
 
+// The terrace robot leaves the lane through its flap, crosses the hall to the door and walks the terrace's front
+// lane along the facade before turning down between the tables.
 function terraceRoute(robot, cx, cy) {
   const L = KAFE.lanes;
   const s = [cx - KAFE.table.serve, cy];
   const [px, py] = robot.post;
-  const lane = laneOf(px, s[0]);
-  return [[px, py], [lane, L.front], [lane, cy], s];
+  const lane = s[0] - L.step;
+  return [[px, py], [px, L.aisle], [L.door, L.aisle], [L.door, L.front], [lane, L.front], [lane, cy], s];
 }
 
 function dedupe(points) {
@@ -121,15 +142,16 @@ export function kafe(v, at) {
   feature("canopy", "kafe kapi saçağı", KAFE.canopy);
   feature("fascia", "kafe tabelasi", [X0 + w, Y1 - w, X1 - w, Y1]);
   feature("blade", "kafe bayrak tabela", [X1, 23.2, X1 + 0.06, 24.0]);
-  for (const r of KAFE.robots) if (r.zone === "hall") feature("pass", "kafe servis penceresi", [r.pass[0] - 0.7, 20.4, r.pass[0] + 0.7, 20.55]);
-  for (const x of [2.9, 5.0]) feature("screen", "kafe menu ekrani", [x - 0.45, 20.55, x + 0.45, 20.58]);
-  feature("screen", "kafe menu ekrani", [6.75, 20.55, 7.65, 20.58]);
+  feature("pass", "kafe servis penceresi", KAFE.pass);
 
   // Kitchen behind the pass: a cooking line, a prep island, a cold cabinet and a rack (decor; the robots work at the pass).
-  deco("kafe mutfak hatti", [0.7, 17.75, 8.5, 18.45], "south");
-  deco("kafe mutfak adasi", [1.5, 19.05, 7.1, 19.75], "south");
-  deco("kafe mutfak rafi", [0.7, 18.6, 1.2, 20.3], "east");
-  deco("kafe sogutucu", [7.75, 18.6, 8.5, 19.35], "west");
+  const K = KAFE.kitchen;
+  deco("kafe icecek istasyonu", K.drinks, "south");
+  deco("kafe ocak istasyonu", K.cook, "south");
+  deco("kafe bulasik hatti", [7.65, 17.75, 8.5, 18.45], "south");
+  deco("kafe mutfak adasi", K.island, "north");
+  deco("kafe mutfak rafi", K.rack, "east");
+  deco("kafe sogutucu", K.cold, "west");
 
   // WC: the house toilet cabin as its own copy, a vanity and a towel cabinet.
   const T = KAFE.toilet;
@@ -151,7 +173,7 @@ export function kafe(v, at) {
   deco("kafe wc bitkisi", [8.85, 19.8, 9.35, 20.3], "east");
 
   // Hall: the long counter with two flaps, one per hall robot.
-  for (const [k, c] of KAFE.counter.entries()) deco(k === 1 ? "kafe tezgahi" : "kafe tezgah ucu", c, "south");
+  for (const [k, c] of KAFE.counter.entries()) deco(k === KAFE.counter.length - 1 ? "kafe tezgahi" : "kafe tezgah ucu", c, "south");
   deco("kafe pasta dolabi", [10.75, 21.0, 11.2, 22.3], "west");
   deco("kafe dergi rafi", [11.95, 21.05, 12.4, 22.3], "west");
   deco("kafe pencere saksisi", [0.7, 28.85, 5.45, 29.2], "north");
@@ -237,6 +259,26 @@ export function kafe(v, at) {
       .filter((t) => t.zone === r.zone && r.cols.includes((r.zone === "hall" ? KAFE.hall.cols : KAFE.terrace.cols).indexOf(t.cx)))
       .map((t) => ({ item: t.id, route: dedupe(r.zone === "hall" ? hallRoute(r, t.cx, t.cy) : terraceRoute(r, t.cx, t.cy)).map(pt), table: pt([t.cx, t.cy]) }));
     out.service.push({ id: r.id, post: pt(r.post), pass: [...pt(r.pass), r.pass[2]], seats });
+  }
+  // The kitchen robots: where they stand and the walks they use (world coordinates for the scene). It travels with
+  // the service robots' rails.
+  {
+    const kitchenOf = (b) => bx(b);
+    out.service.push({
+      id: "kafe_kitchen",
+      kitchen: {
+        drinks: kitchenOf(K.drinks),
+        cook: kitchenOf(K.cook),
+        island: kitchenOf(K.island),
+        barista: pt(K.barista),
+        chef: pt(K.chef),
+        work: pt([0, K.work])[1],
+        walk: pt([0, K.walk])[1],
+        west: pt([K.west, 0])[0],
+        east: pt([K.east, 0])[0],
+        pass: { y: pt([0, KAFE.robots[0].pass[1]])[1], top: KAFE.robots[0].pass[2], spots: KAFE.robots.map((r) => ({ robot: r.id, x: pt([r.pass[0], 0])[0] })) },
+      },
+    });
   }
   return out;
 }

@@ -1,4 +1,5 @@
-import { KAFE_DRINK, KAFE_EAT, KAFE_HANDED, SERVE } from "../anim/kits/kafe/plan";
+import { KAFE_DRINK, KAFE_EAT, SERVE } from "../anim/kits/kafe/plan";
+import { timesOfMove } from "../anim/kits/kafe/times";
 import { beverage } from "../items/beverages";
 import { every, once, type Cue } from "./rules";
 
@@ -21,12 +22,12 @@ const sips = every("sip", [SERVE.loop.sip * 1.4, SERVE.loop.sip * 2.4], 0.3, 1.5
 export function kafeCues(move: string): Cue[] | null {
   if (move.startsWith(KAFE_EAT)) {
     const S = KAFE_SOUND.set.plate;
-    return [sit, once(S.sound, "enter", KAFE_HANDED, S.gain), clinks, chew, once("cutlery-1", "exit", 0.2, 0.3), rise];
+    return [sit, once(S.sound, "enter", timesOfMove(move).handed, S.gain), clinks, chew, once("cutlery-1", "exit", 0.2, 0.3), rise];
   }
   if (move.startsWith(KAFE_DRINK)) {
     const b = beverage(move.slice(KAFE_DRINK.length));
     const S = b?.served === "hot" ? KAFE_SOUND.set.cup : KAFE_SOUND.set.glass;
-    return [sit, once(S.sound, "enter", KAFE_HANDED, S.gain), sips, rise];
+    return [sit, once(S.sound, "enter", timesOfMove(move).handed, S.gain), sips, rise];
   }
   return null;
 }

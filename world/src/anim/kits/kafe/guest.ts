@@ -10,11 +10,14 @@ import { mealStyle } from "../salon/meals";
 import { sm } from "../salon/common";
 import { deskFrame, rise, type ChairPlan } from "../seat";
 import type { Allow, Ctx, Info, MoveDef, Origin, Phase, Spot, Stopped } from "../types";
-import { KAFE_DRINK, KAFE_EAT, KAFE_ENTER, KAFE_HANDED, KAFE_SET, KAFE_TABLE, SERVE } from "./plan";
+import { KAFE_TABLE, SERVE } from "./plan";
+import { kafeDrinkMove, kafeMealMove, timesOf, type Times } from "./times";
+
+export { drinkOfKafe, kafeDrinkMove, kafeMealMove, mealOfKafe } from "./times";
 import { cupAt, cupBase, guestHeading, kafePlan, platePoint, serveSpot } from "./table";
 
-// The guest's side of a café order: sit with the house desk sitting, wait while the table's robot brings the
-// order, then eat with the house meal styles or sip with the house drink grips. The order stays on the table
+// The guest's side of a café order: sit with the house desk sitting, wait (looking round at the street and the
+// kitchen) while the barista or the cook makes the order and the table's robot brings it, then eat with the house meal styles or sip with the house drink grips. The order stays on the table
 // when the guest leaves; the robot clears it afterwards (station/kafe/service.ts).
 
 export const WAIT = {
@@ -68,18 +71,18 @@ function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
   return stepBetween(side, stand, (k - CUT.side) / (1 - CUT.side));
 }
 
-function served(st: Stopped | null): boolean {
-  return !st || st.phase !== "enter" || st.t >= KAFE_SET;
+function served(T: Times, st: Stopped | null): boolean {
+  return !st || st.phase !== "enter" || st.t >= T.set;
 }
 
 // How far the guest's copy of the order had faded in when the move was stopped; it carries on fading in.
-function shownAt(st: Stopped | null, k: number): number {
+function shownAt(T: Times, st: Stopped | null, k: number): number {
   if (!st || st.phase !== "enter") return 1;
-  return Math.min(1, sm(st.t, KAFE_SET, KAFE_SET + SERVE.show) + k * SERVE.exit / SERVE.show);
+  return Math.min(1, sm(st.t, T.set, T.set + SERVE.show) + k * SERVE.exit / SERVE.show);
 }
 
 // Seated and empty-handed: forearms on the table edge, a slow look around, then towards the arriving robot.
-function waiting(f: Frame, s: Spot, plan: ChairPlan, t: number): Frame {
+function waiting(T: Times, f: Frame, s: Spot, plan: ChairPlan, t: number): Frame {
   const plate = platePoint(s);
   const h = plan.work.heading;
   f.hands.L = { p: add3(plate, dirToWorld(h, WAIT.hands.L)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
@@ -88,18 +91,19 @@ function waiting(f: Frame, s: Spot, plan: ChairPlan, t: number): Frame {
   const sway = Math.sin((t / L.period) * Math.PI * 2) * L.around;
   const idle = add3([plan.work.x, L.up, plan.work.y], dirToWorld(h + sway, [0, 0, 2]));
   const robot = serveSpot(s);
-  const toward = sm(t, SERVE.arrive - WAIT.glance, SERVE.arrive - WAIT.glance + 0.8) * (1 - sm(t, KAFE_HANDED, KAFE_HANDED + 0.6));
+  const toward = sm(t, T.arrive - WAIT.glance, T.arrive - WAIT.glance + 0.8) * (1 - sm(t, T.handed, T.handed + 0.6));
   const p: Vec3 = toward > 0 ? [idle[0] + (robot.x - idle[0]) * toward, L.up + (plate[1] + 0.3 - L.up) * toward * 0.5, idle[2] + (robot.y - idle[2]) * toward] : idle;
   f.look = { p, w: 0.55 };
   return f;
 }
 
-function waitFrame(s: Spot, plan: ChairPlan, t: number): Frame {
-  return waiting(seated(seatOf(plan), t), s, plan, t);
+function waitFrame(T: Times, s: Spot, plan: ChairPlan, t: number): Frame {
+  return waiting(T, seated(seatOf(plan), t), s, plan, t);
 }
 
 type Work = (f: Frame, t: number, plan: ChairPlan) => Frame;
-type Order = {
+type Serving = {
+  times: Times;
   work: Work;
   laid: (f: Frame, s: Spot, q: number) => Held[];
   left: (s: Spot) => Held[];
@@ -107,36 +111,37 @@ type Order = {
   allow: Allow[];
 };
 
-function guestFrame(o: Order) {
+function guestFrame(o: Serving) {
+  const T = o.times;
   return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
     const s = spotOf(ctx);
     const plan = kafePlan(s);
     const work = (f: Frame, lt: number) => o.work(f, lt, plan);
     if (phase === "loop") return deskFrame(s, plan, "loop", t, SERVE.sit, SERVE.exit, info, work);
     if (phase === "enter") {
-      if (t < SERVE.sit) return deskFrame(s, plan, "enter", t, SERVE.sit, SERVE.exit, info, (f) => waiting(f, s, plan, t));
-      if (t < KAFE_SET) return waitFrame(s, plan, t);
-      if (t < KAFE_HANDED) {
-        const f = waitFrame(s, plan, t);
-        const shown = sm(t, KAFE_SET, KAFE_SET + SERVE.show);
+      if (t < SERVE.sit) return deskFrame(s, plan, "enter", t, SERVE.sit, SERVE.exit, info, (f) => waiting(T, f, s, plan, t));
+      if (t < T.set) return waitFrame(T, s, plan, t);
+      if (t < T.handed) {
+        const f = waitFrame(T, s, plan, t);
+        const shown = sm(t, T.set, T.set + SERVE.show);
         f.held = o.laid(f, s, 0).map((h) => ({ ...h, opacity: h.opacity * shown })).filter((h) => h.opacity > 0.001);
         return f;
       }
-      const q = clamp01((t - KAFE_HANDED) / (KAFE_ENTER - KAFE_HANDED));
-      const f = blend(waitFrame(s, plan, t), work(seated(seatOf(plan), 0), 0), sm(q, 0.2, 1));
+      const q = clamp01((t - T.handed) / (T.enter - T.handed));
+      const f = blend(waitFrame(T, s, plan, t), work(seated(seatOf(plan), 0), 0), sm(q, 0.2, 1));
       f.held = o.laid(f, s, q);
       return f;
     }
     const stopped = info.stopped;
     const f = seatedCut(info.cut, stopped) ? cutFrame(s, plan, clamp01(t / SERVE.exit), t) : deskFrame(s, plan, "exit", t, SERVE.sit, SERVE.exit, { ...info, stopped: deskStop(stopped) }, work);
-    if (!served(stopped)) {
+    if (!served(T, stopped)) {
       f.held = [];
       return f;
     }
     const k = t / SERVE.exit;
     const fade = 1 - sm(k, 0, WAIT.out);
     const from = info.cut ? (info.from?.held ?? []) : o.laid(f, s, 1);
-    const show = shownAt(stopped, k);
+    const show = shownAt(T, stopped, k);
     const kept = o.left(s).map((h) => ({ ...h, opacity: h.opacity * show }));
     const keys = new Set(kept.map((h) => h.kind));
     f.held = [...kept, ...from.filter((h) => !keys.has(h.kind)).map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001)];
@@ -146,10 +151,11 @@ function guestFrame(o: Order) {
 }
 
 // Meals: the house meal style, with the dish on the house plate spot.
-function mealOrder(m: Meal): Order {
+function mealOrder(m: Meal): Serving {
   const style = mealStyle(m);
   const still = (s: Spot) => ({ heading: guestHeading(s) }) as Frame;
   return {
+    times: timesOf({ kind: "meal", meal: m }),
     work: style.work,
     laid: (f, s, q) => style.laid({ ...f, heading: guestHeading(s) }, kafePlan(s), 0.85 + 0.15 * sm(q, 0, 1)),
     left: (s) => style.whole(still(s), platePoint(s), 1, 1),
@@ -158,22 +164,6 @@ function mealOrder(m: Meal): Order {
       { body: /^(hand|forearm)\.[LR]$/, part: /^(table\.(top|edge|runner)|kafe\.table\.)/ },
     ],
   };
-}
-
-export function kafeMealMove(m: Meal): string {
-  return `${KAFE_EAT}${m.id}`;
-}
-
-export function kafeDrinkMove(b: Poured): string {
-  return `${KAFE_DRINK}${b.id}`;
-}
-
-export function mealOfKafe(move: string | null | undefined): Meal | undefined {
-  return move?.startsWith(KAFE_EAT) ? SERVED.find((m) => kafeMealMove(m) === move) : undefined;
-}
-
-export function drinkOfKafe(move: string | null | undefined): Poured | undefined {
-  return move?.startsWith(KAFE_DRINK) ? BEVERAGES.find((b) => kafeDrinkMove(b) === move) : undefined;
 }
 
 // Drinks: the vessel stands on the table; the right hand holds it the house way (vesselGrip), lifts it to the
@@ -205,9 +195,10 @@ function sipWork(b: Poured): Work {
   };
 }
 
-function drinkOrder(b: Poured): Order {
+function drinkOrder(b: Poured): Serving {
   const work = sipWork(b);
   return {
+    times: timesOf({ kind: "drink", drink: b }),
     work: (f, t, plan) => work(f, t, plan),
     laid: (_f, s) => [standingVessel(b, cupBase(s), guestHeading(s))],
     left: (s) => [standingVessel(b, cupBase(s), guestHeading(s))],
@@ -233,14 +224,14 @@ function drinkOrder(b: Poured): Order {
   };
 }
 
-function moveOf(id: string, held: string, o: Order, loop: number): MoveDef {
+function moveOf(id: string, held: string, o: Serving, loop: number): MoveDef {
   const frame = guestFrame(o);
   return {
     id,
     group: "activity",
     item: KAFE_TABLE,
     held,
-    enter: KAFE_ENTER,
+    enter: o.times.enter,
     loop,
     exit: SERVE.exit,
     facing: "free",

@@ -5,7 +5,7 @@ import { M, mat } from "../../items/kit";
 import { materialClass } from "../../scene/instancer";
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
-import { buildService, type Service, type ServiceRobot } from "./service";
+import { buildService, type Service, type ServiceEntry } from "./service";
 import { KafeSound } from "./sound";
 import { KAFE_TONES as T } from "./theme";
 
@@ -18,7 +18,7 @@ import { KAFE_TONES as T } from "./theme";
 
 export type KafeWall = { box: Box; height: "full" | "cut"; side: string };
 export type KafeFeature = { kind: string; name: string; box: Box };
-export type KafeData = { walls: KafeWall[]; features: KafeFeature[]; service: ServiceRobot[]; zone: Box };
+export type KafeData = { walls: KafeWall[]; features: KafeFeature[]; service: ServiceEntry[]; zone: Box };
 
 export const SHELL = {
   full: 3.0,
