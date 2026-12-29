@@ -9,6 +9,7 @@
 // A venue without a recipe is a finished empty shell: floor, edges, gate, lighting and the "coming soon" island.
 import { bar } from "./bar.mjs";
 import { kafe } from "./kafe.mjs";
+import { kamp } from "./kamp.mjs";
 import { restoran } from "./restoran.mjs";
 
 // Kafe sokak: the café's recipe (with the gate street and the venue's sections), then the restaurant and the bar.
@@ -19,4 +20,4 @@ export function kafeSokak(v, at) {
   return out;
 }
 
-export const RECIPES = { kafe: kafeSokak };
+export const RECIPES = { kafe: kafeSokak, kamp };

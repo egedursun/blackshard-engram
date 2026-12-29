@@ -9,6 +9,7 @@ import { registerStation, type StationBrief } from "./registry";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
 import "./kafe";
+import "./kamp";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
 
@@ -65,6 +66,10 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
     update(time, dt, actors) {
       scene.update(time, dt, actors);
       for (const v of venues) v.update?.(time, dt, actors);
+    },
+    setNight(amount) {
+      scene.setNight(amount);
+      for (const v of venues) v.setNight?.(amount);
     },
     moving: (seen) => scene.moving(seen) || venues.some((v) => v.moving?.(seen) ?? false),
     listen(audio, bank) {

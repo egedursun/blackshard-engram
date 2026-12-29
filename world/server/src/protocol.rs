@@ -861,6 +861,9 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub drones: Option<DronesView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub camp: Option<CampView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -871,6 +874,15 @@ pub struct WorkView {
     pub work: String,
     pub colour: String,
     pub made_at: i64,
+}
+
+/// The camp's fire (server ms): when the engram lit it, when it starts to die down after the engram left the camp
+/// and when it is out. None while it has never been lit or once it is out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CampView {
+    pub lit_at: Option<i64>,
+    pub dim_at: Option<i64>,
+    pub out_at: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1240,6 +1252,7 @@ pub enum ServerEvent {
     Sent(SentView),
     Chores(ChoresView),
     Mops(MopsView),
+    Camp(CampView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

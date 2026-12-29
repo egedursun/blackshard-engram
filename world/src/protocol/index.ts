@@ -39,6 +39,7 @@ export type { BowlScore } from "./BowlScore";
 export type { BowlStage } from "./BowlStage";
 export type { BowlingView } from "./BowlingView";
 export type { CalendarView } from "./CalendarView";
+export type { CampView } from "./CampView";
 export type { Capsule } from "./Capsule";
 export type { CapsuleColor } from "./CapsuleColor";
 export type { CardView } from "./CardView";

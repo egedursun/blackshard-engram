@@ -1563,6 +1563,24 @@
       ]
     },
     {
+      "name": "kamp_marshmallow",
+      "table": "pastime",
+      "item": "kamp_chair",
+      "moves": []
+    },
+    {
+      "name": "kamp_guitar",
+      "table": "pastime",
+      "item": "kamp_chair",
+      "moves": []
+    },
+    {
+      "name": "kamp_hammock",
+      "table": "pastime",
+      "item": "kamp_hammock",
+      "moves": []
+    },
+    {
       "name": "nap",
       "table": "asked",
       "item": "sofa",
@@ -1743,5 +1761,5 @@
       ]
     }
   ],
-  "pastimes": 96
+  "pastimes": 99
 }

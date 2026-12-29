@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 95] = [
+pub const LEISURE: [(&str, &str); 98] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -133,6 +133,9 @@ pub const LEISURE: [(&str, &str); 95] = [
     ("steam_room", "steam_room"),
     ("jacuzzi", "jacuzzi"),
     ("massage", "massage_table"),
+    (crate::kamp::MARSHMALLOW, crate::kamp::CHAIR),
+    (crate::kamp::GUITAR, crate::kamp::CHAIR),
+    (crate::kamp::HAMMOCK_KIND, crate::kamp::HAMMOCK),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -299,6 +302,12 @@ pub fn variants(name: &str) -> Vec<Option<&'static str>> {
     }
     if name == crate::rules::spa::MASSAGE {
         all.push(Some(crate::rules::spa::CHAIR));
+    }
+    if name == crate::kamp::MARSHMALLOW || name == crate::kamp::GUITAR {
+        all.push(Some(crate::kamp::LIGHT));
+    }
+    if name == choices::EAT {
+        all.push(Some(crate::kamp::TROUT));
     }
     if crate::greenhouse::is_kind(name) {
         all.extend(crate::greenhouse::ids(name).into_iter().map(Some));
@@ -694,6 +703,10 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if crate::kafe::serves(name) && variant.is_none_or(|v| choices::named(name, v).is_some()) {
         out.extend(crate::kafe::seats_for(name));
     }
+    if variant == Some(crate::kamp::TROUT) {
+        out.clear();
+    }
+    out.extend(crate::kamp::served_spots(name, variant));
     out
 }
 
@@ -752,6 +765,9 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 }
 
 pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> String {
+    if let Some(m) = crate::kamp::move_of(name, variant, copy) {
+        return m;
+    }
     if let Some(m) = crate::kafe::move_of(name, variant, copy) {
         return m;
     }
@@ -774,7 +790,7 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
 
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
-        Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) => Some(c.item.as_str()),
+        Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) || crate::kamp::served(name, variant, Some(c)) => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         _ => item_of(name, variant),
     }
@@ -807,6 +823,9 @@ pub fn cook_stops(name: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<
 }
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
+    if let Some(s) = crate::kamp::stops(name, None, copy) {
+        return s;
+    }
     if let Some(s) = cook_stops(name, None, copy) {
         return s;
     }

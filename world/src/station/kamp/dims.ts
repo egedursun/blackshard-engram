@@ -1,0 +1,44 @@
+// The camp's shared measures, in each model's own frame (metres, centred on its footprint, +z its front, y up from
+// the floor). The models (models.ts), the camp scene (scene.ts) and the camp's moves (anim/kits/kamp/) all read them,
+// so a hand that takes a stick or a lid that lifts meets the piece where it is drawn.
+type V3 = [number, number, number];
+
+export const KAMP_DIMS = {
+  // The square fire pit: an ash bed inside two courses of granite blocks, a log-cabin lay of split logs, the kindling
+  // nest at its heart. The flames (scene.ts) rise from `flameBase`.
+  fire: { ash: 0.035, course: 0.16, courses: 2, block: 0.3, wall: 0.2, log: 0.11, lay: 0.56, layers: 3, nest: [0.0, 0.0] as [number, number], flameBase: 0.2, embers: 0.42 },
+  // The folding camp chair: canvas sling seat and back on a steel frame, armrests with a cup pocket.
+  chair: { seat: 0.44, depth: 0.42, width: 0.5, back: 0.5, backTilt: 0.2, arm: 0.62, armW: 0.06, tube: 0.026, pocket: [0.25, 0.62, 0.14] as V3 },
+  // The supply chest: body, lid hinged along the back top edge; what lies in its trays.
+  chest: {
+    h: 0.44,
+    lid: 0.06,
+    wall: 0.03,
+    open: 1.75,
+    matchbox: [-0.36, 0.0, 0.06] as V3,
+    kindling: [-0.12, 0.0, 0.04] as V3,
+    sticks: [0.18, 0.0, -0.02] as V3,
+    bag: [0.42, 0.0, 0.04] as V3,
+    floor: 0.06,
+  },
+  // The guitar chest: a long shallow chest, the guitar lying in a felt bed along it, neck to the right.
+  guitarChest: { h: 0.36, lid: 0.05, wall: 0.03, open: 1.7, guitar: [0.0, 0.16, 0.0] as V3, floor: 0.05 },
+  // The cooler: an insulated box, lid hinged at the back; a tray of raw food on tin plates on the left, the drinks
+  // standing in ice on the right.
+  cooler: { h: 0.46, lid: 0.08, wall: 0.04, open: 1.85, ice: 0.3, plate: [-0.2, 0.0, 0.02] as V3, drinks: [0.12, 0.0, 0.0] as V3 },
+  // The charcoal grill: the firebox, the grate the food lies on, the side shelf with the tin plates and the tongs.
+  grill: { legs: 0.6, box: 0.2, grate: 0.82, inner: [0.9, 0.46] as [number, number], left: -0.22, shelf: { x: 0.52, y: 0.8, w: 0.36 }, plates: [0.52, 0.0, 0.04] as V3, tongs: [0.52, 0.0, -0.16] as V3 },
+  // The stove table: a single-burner camp stove, the cezve beside it, the coffee tin, the water can with its tap, the
+  // enamel cups.
+  stove: { top: 0.72, burner: [-0.32, 0.0] as [number, number], burnerTop: 0.82, cezve: [-0.06, 0.0, 0.06] as V3, tin: [0.12, 0.0, -0.12] as V3, water: [0.42, 0.0, -0.1] as V3, tap: [0.42, 0.13, 0.03] as V3, cups: [0.18, 0.0, 0.12] as V3 },
+  // The ridge tent: two sloped flysheet planes on two poles; the door flap rolls up; a sleeping bag along the left.
+  tent: { ridge: 1.3, inset: 0.12, door: 0.86, roll: 0.1, bag: { w: 0.66, h: 0.1, len: 1.7, x: -0.42 }, pillow: [0.42, 0.09, 0.26] as V3, mat: 0.03 },
+  // The hammock: two birch trunks, a canvas bed slung between spreader bars on ropes; `sag` its low point.
+  hammock: { trunk: 0.16, tie: 1.55, bar: 0.95, bed: 2.2, width: 0.86, low: 0.62, sag: 0.34, cloth: 0.02 },
+  // The rod rack beside the fishing deck: an upright with two hooks, the rod resting in them, the tackle box below.
+  rack: { post: 1.25, rod: 2.1, hooks: [0.55, 1.05] as [number, number], tilt: 0.12 },
+  // The pond: a granite rim round a sheet of water, `level` under the rim's top; the fishing deck's floor top.
+  pond: { rim: 0.38, cap: 0.06, level: 0.28, wall: 0.32, floor: 0.04 },
+  deck: { top: 0.022, board: 0.16 },
+  lantern: { post: 1.45, head: 0.16 },
+};

@@ -113,7 +113,7 @@ pub fn section_name(id: &str) -> Option<(&'static str, &'static str)> {
     SECTIONS.iter().find(|(k, _, _)| *k == id).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const ITEMS: [(&str, &str, &str); 142] = [
+pub const ITEMS: [(&str, &str, &str); 152] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -121,6 +121,16 @@ pub const ITEMS: [(&str, &str, &str); 142] = [
     ("bench", "bank", "bench"),
     ("bookshelf", "kitaplık", "bookshelf"),
     ("cafe_table", "kafe masası", "café table"),
+    ("kamp_chair", "kamp sandalyesi", "camp chair"),
+    ("kamp_fire", "kamp ateşi", "campfire"),
+    ("kamp_chest", "kamp sandığı (kibrit, çıra, şiş, marshmallow)", "camp chest (matches, kindling, sticks, marshmallows)"),
+    ("kamp_guitar_chest", "gitar sandığı", "guitar chest"),
+    ("kamp_cooler", "kamp soğutucusu (ızgaralık yiyecek, soğuk içecekler)", "camp cooler (food for the grill, cold drinks)"),
+    ("kamp_grill", "mangal", "grill"),
+    ("kamp_stove", "kamp ocağı ve cezve", "camp stove and cezve"),
+    ("kamp_fishing", "balık tutma iskelesi ve olta", "fishing deck and rod"),
+    ("kamp_tent", "çadır ve uyku tulumu", "tent and sleeping bag"),
+    ("kamp_hammock", "iki huş ağacı arasında hamak", "hammock between two birches"),
     ("chess_table", "satranç masası", "chess table"),
     ("cigar_chair", "puro koltuğu", "cigar armchair"),
     ("cleaning_closet", "temizlik dolabı", "cleaning closet"),
@@ -258,7 +268,7 @@ pub const ITEMS: [(&str, &str, &str); 142] = [
     ("bar_station", "barmen istasyonu", "bartender's station"),
 ];
 
-pub const DOING: [(&str, &str, &str); 132] = [
+pub const DOING: [(&str, &str, &str); 135] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -437,6 +447,9 @@ pub const DOING: [(&str, &str, &str); 132] = [
     ("sauna", "spa merkezinde saunadayım", "I am in the sauna in the spa center"),
     ("steam_room", "spa merkezinde buhar odasındayım", "I am in the steam room in the spa center"),
     ("jacuzzi", "spa merkezinde jakuzideyim", "I am in the jacuzzi in the spa center"),
+    ("kamp_marshmallow", "kamp alanında ateşin başında marshmallow kızartıyorum", "I am toasting marshmallows by the campfire at the camp"),
+    ("kamp_guitar", "kamp alanında ateşin başında gitar çalıyorum", "I am playing the guitar by the campfire at the camp"),
+    ("kamp_hammock", "kamp alanında hamakta uzanıyorum", "I am lying in the hammock at the camp"),
     (
         "massage",
         "spa merkezinde masaj masasındayım; bir robot bana masaj yapıyor",

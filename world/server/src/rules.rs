@@ -480,7 +480,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 95] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 98] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -576,6 +576,9 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 95] = [
     ("steam_room", [0, 1, 3, 3]),
     ("jacuzzi", [0, 1, 3, 5]),
     ("massage", [0, 1, 3, 4]),
+    ("kamp_marshmallow", [3, 0, 2, 8]),
+    ("kamp_guitar", [3, 1, 3, 7]),
+    ("kamp_hammock", [1, 4, 7, 4]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -659,7 +662,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 95] = [
+pub const LEISURE_MS: [(&str, u64); 98] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -755,6 +758,9 @@ pub const LEISURE_MS: [(&str, u64); 95] = [
     ("steam_room", spa::base_min(3) * 60 * 1000),
     ("jacuzzi", spa::base_min(4) * 60 * 1000),
     ("massage", spa::base_min(5) * 60 * 1000),
+    ("kamp_marshmallow", 3 * 60 * 1000),
+    ("kamp_guitar", 4 * 60 * 1000),
+    ("kamp_hammock", 5 * 60 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;
