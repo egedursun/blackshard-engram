@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { blend, solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
-import { KAFE_ORDER_KEEP, KAFE_ORDERS, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, railLength, servedMove, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
+import { KAFE_ORDER_KEEP, KAFE_ORDERS, SERVE, TABLE_STATES, readTableClock, departOf, railLength, servedMove, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
 import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, passYaw, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
 import { orderOf, timesOf } from "../../anim/kits/kafe/times";
 import type { AnyOrder } from "../../anim/kits/kafe/order";
@@ -127,7 +127,8 @@ function jobClock(job: Job, time: number): number {
 
 export type Service = {
   group: THREE.Group;
-  update(time: number, actors?: { x: number; y: number }[]): void;
+  // `seats`: the seats' clock for this frame when the venue read it for all its services (readTableClock).
+  update(time: number, actors?: { x: number; y: number }[], seats?: number): void;
   moving(): boolean;
   probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean; left: number }[];
   heard(): RobotHeard[];
@@ -416,10 +417,9 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
 
   return {
     group,
-    update(animTime, actors = []) {
+    update(animTime, actors = [], seats) {
       guests = actors;
-      const time = TABLE_CLOCK.frame === TABLE_CLOCK.now ? TABLE_CLOCK.time : animTime;
-      TABLE_CLOCK.now++;
+      const time = seats ?? readTableClock(animTime);
       for (const b of bots) {
         observe(b, time);
         const { frame, extra } = step(b, time);

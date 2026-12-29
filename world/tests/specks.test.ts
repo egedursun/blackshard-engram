@@ -53,6 +53,6 @@ describe("specks: meshes below a CSS pixel skip both passes", () => {
 
   it("runs on every drawn live frame before the mirror, the views and the main draw", () => {
     const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
-    expect(main).toMatch(/if \(specksDue\(specks, pxPerUnit\)\) cullSpecks\(stage\.scene, specks, pxPerUnit, SPECK\.cssPx \* stage\.renderer\.getPixelRatio\(\)\);\n\s+mirrorStep\(\);\n\s+viewsStep\(\);\n\s+stage\.renderer\.render\(stage\.scene, stage\.camera\);/);
+    expect(main).toMatch(/if \(specksDue\(specks, pxPerUnit\)\) cullSpecks\(stage\.scene, specks, pxPerUnit, SPECK\.cssPx \* stage\.renderer\.getPixelRatio\(\)\);\n\s+mirrorStep\(\);\n\s+viewsStep\(\);\n\s+draw\(dt\);/);
   });
 });
