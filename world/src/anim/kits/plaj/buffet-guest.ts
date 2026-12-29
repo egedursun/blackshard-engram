@@ -6,7 +6,7 @@ import { lookOf, mealKind, pieceRest } from "../../../fx/props/meals";
 import type { Meal } from "../../../items/meals";
 import { kindOf, type Snack } from "../../../items/snacks";
 import type { Point } from "../../../layout";
-import { PLAJ_LOUNGER } from "../../../station/plaj/dims";
+import { PLAJ_CONTACT } from "../../../station/plaj/contact";
 import { blend, dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Hold } from "../../face";
 import { STAGE_WALK_MMS } from "../../paced";
@@ -25,13 +25,16 @@ import { emptiesHeld, orderHeld, snackGrip, toolGripOf, toolRest } from "./buffe
 
 // The engram's side of a beach buffet order: at the counter it steps up, orders and waits watching the robot make it,
 // takes it off the counter with its hands on it, steps back and strolls with it to its lounger, sits up on the
-// lounger's side facing the stand (the spa lounger's seat, station/plaj/dims.ts PLAJ_LOUNGER) and eats the meal off
+// lounger's side facing the stand (the spa lounger's seat, station/plaj/contact.ts) and eats the meal off
 // the plate on its lap with the house meal's utensil, sips the drink with the house drink grip, or opens and eats
 // the snack the house way (salon/snacks.ts). On the way out it gets up, strolls back with the empties and sets them
 // on the counter's middle, where the robot takes them into its bin. Stopped part-way, it carries what it holds back
 // to the counter and sets it down there; nothing is left anywhere else and nothing fades.
 
 const DIMS = BUFFET_DIMS;
+
+// The lounger's cushion top, where the engram sits (station/plaj/contact.ts: the spa lounger's seat and cushion).
+const LOUNGER_TOP = PLAJ_CONTACT.lounger.seat + PLAJ_CONTACT.lounger.pad;
 
 const EAST = Math.PI / 2;
 
@@ -70,7 +73,7 @@ export function counterBack(s: Spot): Vec3 {
 // The sitter on the lounger's side, facing its stand: the spa lounger's seat (spa/rest.ts loungeSeat).
 export function loungerSeat(s: Spot): Seat {
   const p = s.model(0.2, 0, 0);
-  return { x: p[0], y: p[2], heading: s.place.yaw + EAST, height: PLAJ_LOUNGER.surface };
+  return { x: p[0], y: p[2], heading: s.place.yaw + EAST, height: LOUNGER_TOP };
 }
 
 export function geoOf(ctx: Ctx): Geo {
@@ -275,7 +278,7 @@ function sip(o: Extract<PlajOrder, { kind: "drink" }>, f: Frame, t: number, leve
 
 // --- the snack: the house snack's own opening and eating, seated on the lounger ------------------------------------
 
-const SNACK_LEVEL = PLAJ_LOUNGER.surface + 0.504;
+const SNACK_LEVEL = LOUNGER_TOP + 0.504;
 
 function snackSrc(): Src {
   return {
@@ -286,9 +289,9 @@ function snackSrc(): Src {
     enterFrame: (_s, _t, _i, _p) => {
       throw new Error("the beach snack has its own enter");
     },
-    base: (_s, t, _i, work) => work(seated({ x: 0, y: 0, heading: 0, height: PLAJ_LOUNGER.surface }, t), t),
-    exitFrame: (_s, t, _i, work) => work(seated({ x: 0, y: 0, heading: 0, height: PLAJ_LOUNGER.surface }, t), t),
-    restL: (f) => body(f, [0.16, PLAJ_LOUNGER.surface + 0.2, 0.26]),
+    base: (_s, t, _i, work) => work(seated({ x: 0, y: 0, heading: 0, height: LOUNGER_TOP }, t), t),
+    exitFrame: (_s, t, _i, work) => work(seated({ x: 0, y: 0, heading: 0, height: LOUNGER_TOP }, t), t),
+    restL: (f) => body(f, [0.16, LOUNGER_TOP + 0.2, 0.26]),
     allow: [],
     chest: (f) => carryPalm({ kind: "snack", snack: null as never }, f, 1),
   };

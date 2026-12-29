@@ -5,6 +5,7 @@ import { BED, STATION } from "./rules";
 import * as kafeModels from "./kafe/models";
 import * as restoranModels from "./restoran/models";
 import * as barModels from "./barsokak/models";
+import * as plajModels from "./plaj/models";
 import * as plajBuffetModels from "./plaj/buffet-models";
 import * as landscape from "./landscape";
 import { STATION_TONES as T } from "./theme";
@@ -194,4 +195,4 @@ export const DECOR: Record<string, ModelSpec> = Object.fromEntries(Object.entrie
 export const ITEMS: Record<string, ModelSpec> = {};
 
 /// Model groups the station registers on load; a venue adds its own { ITEMS, DECOR } module here.
-export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }, landscape, kafeModels, restoranModels, barModels, plajBuffetModels];
+export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }, landscape, kafeModels, restoranModels, barModels, plajModels, plajBuffetModels];

@@ -26,6 +26,10 @@ export function plajScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
       buffet.listen(audio, bank);
     },
     roots: () => buffet.roots(),
+    sky: (i) => {
+      scene.sky?.(i);
+      buffet.sky?.(i);
+    },
   };
 }
 
