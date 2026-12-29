@@ -68,3 +68,20 @@ export const TABLE_STATES = new Map<string, FxState>();
 // The actors' clock as the café tables last saw it, stamped with the service's frame count: while a café table is
 // live this frame, the robots run on exactly the clock the guest's move runs on (also in frozen captures).
 export const TABLE_CLOCK = { time: 0, frame: -1, now: 0 };
+
+// Orders asked while the guest already sits at a café table (served there right after the current one, without
+// standing up): the server tells the screen the moment they are asked (a planned activity naming the table and
+// the café move), so the kitchen starts making them right away (station/kafe/service.ts). `at` is in actor time.
+export type KafeOrder = { id: number; table: string; move: string; at: number; status: "planned" | "gone" };
+
+export const KAFE_ORDERS = new Map<number, KafeOrder>();
+
+export const KAFE_ORDER_KEEP = 3600;
+
+export function noteKafeOrder(v: { activity_id: number; status: string; item: string | null; animation: string }, at: number): void {
+  const known = KAFE_ORDERS.get(v.activity_id);
+  if (v.status === "planned") {
+    if (v.item && kafeMove(v.animation)) KAFE_ORDERS.set(v.activity_id, { id: v.activity_id, table: v.item, move: v.animation, at, status: "planned" });
+  } else if (known && (v.status === "cancelled" || v.status === "cut")) KAFE_ORDERS.set(v.activity_id, { ...known, status: "gone" });
+  for (const [id, o] of KAFE_ORDERS) if (at - o.at > KAFE_ORDER_KEEP) KAFE_ORDERS.delete(id);
+}
