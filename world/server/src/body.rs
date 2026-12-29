@@ -23,6 +23,9 @@ use crate::protocol::{
     WalkMode,
 };
 use crate::rules::{Rules, AGENT, AGENT_HOME, HALT_M, ROBOT_PREFIX};
+
+/// The most walks and halts a snapshot hands over for one actor (they only ever chain a few).
+const CHAIN_MAX: usize = 8;
 use crate::text::Code;
 use crate::tools::{self, Rule};
 
@@ -500,9 +503,29 @@ impl Stage {
 
     /// Adds a walk to the actor's chain, keeping the walks and halts it takes over while they are under way or that it
     /// directly follows (a walk planned ahead to start where the current one ends).
+    ///
+    /// A walk ends at its own end, or where a halt stops it. A walk that starts while the
+    /// actor stands after a halt keeps the halt and the walk it halted: the screen drew the stop from that walk, so a
+    /// fresh screen needs both to stand the body in the same place.
     fn walked_on(&mut self, m: ActorMove) {
         let chain = self.walked.entry(m.actor.clone()).or_default();
-        let mut kept: Vec<ActorMove> = chain.drain(..).filter(|w| m.start <= w.start + w.duration_ms).collect();
+        let old: Vec<ActorMove> = std::mem::take(chain);
+        let halt = old.last().filter(|w| w.duration_ms == 0 && w.start <= m.start).map(|w| w.start);
+        let ends: Vec<i64> = (0..old.len())
+            .map(|i| {
+                let own = old[i].start + old[i].duration_ms;
+                old.get(i + 1).filter(|next| next.duration_ms == 0).map_or(own, |halt| own.min(halt.start))
+            })
+            .collect();
+        let mut kept: Vec<ActorMove> = old
+            .into_iter()
+            .zip(ends)
+            .filter(|(_, end)| *end >= m.start || halt.is_some_and(|h| *end >= h))
+            .map(|(w, _)| w)
+            .collect();
+        if kept.len() >= CHAIN_MAX {
+            kept.drain(..kept.len() + 1 - CHAIN_MAX);
+        }
         kept.push(m);
         *chain = kept;
     }
