@@ -289,7 +289,8 @@ export const SIP = {
   back: [4.0, 4.8] as [number, number],
   seat: [4.8, 5.8] as [number, number],
   tilt: 1.95,
-  over: 0.05,
+  // The thermos's mouth this high over the cup's rim while it pours: a hand's breadth of stream to see.
+  over: 0.11,
 };
 
 // The cup's level at each loop cycle's start, and whether that cycle pours again instead of sipping: sips take it
