@@ -241,7 +241,7 @@ function kiosk(_s: Size): THREE.Group {
 
   // The counter: a dark plinth, timber body clad in vertical boards on its plain front, a stone top.
   bx(g, [-wall, 0, back + 0.02], [wall, 0.08, front - 0.04], dark, "kiosk.counter.plinth");
-  bx(g, [-wall, 0.08, back], [wall, K.counter - 0.04, front - 0.01], deep, "kiosk.counter");
+  bx(g, [-wall, 0.08, back], [wall, K.counter - 0.04, front - 0.01], wood, "kiosk.counter");
   for (let i = 0, x = -wall; x < wall - 1e-6; i++, x += 0.12) bx(g, [x + 0.006, 0.1, front - 0.01], [Math.min(wall, x + 0.12) - 0.006, K.counter - 0.04, front], i % 3 === 1 ? woodLight : wood, "kiosk.counter.board");
   bx(g, [-wall, K.counter - 0.04, back], [wall, K.counter, front], stoneTop, "kiosk.counter.top", 0.006);
   // Cups upside down on a tray at the north end, a herb pot at the south end; the hand-over spot stays clear.
