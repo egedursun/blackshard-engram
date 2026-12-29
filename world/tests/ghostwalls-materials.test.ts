@@ -4,6 +4,8 @@ import { loadLateItems } from "../src/items/catalog";
 import { buildBatches, classMaterials } from "../src/scene/instancer";
 import { loadStation } from "../src/station";
 import { isHideable } from "../src/station/ghostwalls";
+import { station } from "../src/station/layout";
+import { bodyPoints } from "../src/scene/occlusion";
 
 // The whole-station view fell to about one frame a second in WebKit when the station's wall split patched the class
 // materials the house's item batches share: every batch then drew with the piece-id shader and no pieceId attribute.
@@ -45,5 +47,26 @@ describe("the station's wall ghosting never touches a material the house draws",
     expect(copy.emissive.r).toBeCloseTo(0.25);
     expect(copy.color.getHexString()).toBe("ff0000");
     expect(copy.customProgramCacheKey()).toBe("base-key");
+  });
+});
+
+describe("walking into the station never costs a long main-thread task", () => {
+  it("decides the station's wall ghosts for a body anywhere in the station within a few milliseconds a frame", async () => {
+    await loadLateItems();
+    const layer = loadStation();
+    const [x0, z0, x1, z1] = station.hull;
+    const ms: number[] = [];
+    let t = 0;
+    for (let i = 0; i < 400; i++) {
+      const x = x0 + ((x1 - x0) * (i % 40 + 0.5)) / 40;
+      const z = z0 + ((z1 - z0) * (Math.floor(i / 40) + 0.5)) / 10;
+      const s = performance.now();
+      layer.walls.update(bodyPoints(x, z), { x, z }, (t += 1 / 60));
+      ms.push(performance.now() - s);
+    }
+    ms.sort((a, b) => a - b);
+    // Measured at p50 0.23 ms, p95 2 ms, worst 24 ms on the owner's Mac under load; the budgets leave room for a slower machine.
+    expect(ms[Math.floor(ms.length * 0.95)]).toBeLessThan(8);
+    expect(ms[ms.length - 1]).toBeLessThan(80);
   });
 });
