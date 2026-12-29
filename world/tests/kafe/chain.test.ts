@@ -152,3 +152,33 @@ describe("café: the kitchen starts an order the moment it is asked", () => {
     KAFE_ORDERS.clear();
   });
 });
+
+describe("café: the sounds of an order handed over seated", () => {
+  it("plays no chair for the second order and sets it down on the move's own clock", async () => {
+    const { sfxRig, warm } = await import("../sfx/fake");
+    const { seenOf } = await import("../../src/sfx/start");
+    const { KAFE_SOUND } = await import("../../src/sfx/kafe");
+    const r = sfxRig();
+    await warm(r.bank, ["chair-sit", "cup-set", "glass-set", "sip", "cutlery-1", "cutlery-2", "cutlery-3", "chew-soft"]);
+    const table = "kafe_table_6";
+    const a = guestAt(table);
+    const end = 1 + timesOfMove(HOT).enter + 8;
+    a.push({ type: "animation_start", start: 1, animation: HOT, item: table });
+    a.push({ type: "animation_stop", at: end, animation: HOT });
+    a.push({ type: "animation_start", start: end, animation: MEAL, item: table });
+    const chairs: number[] = [];
+    const sets: number[] = [];
+    const T = timesOfMove(MEAL);
+    const origin = end - move(MEAL).seated!;
+    const count = (id: string) => r.played().filter((x) => x === id).length;
+    for (let t = 0; t <= origin + T.handed + 2; t += 1 / 30) {
+      const before = { chair: count("chair-sit"), set: count(KAFE_SOUND.set.plate.sound) };
+      r.director.frame([seenOf("agent", a.at(t))], [], t);
+      if (count("chair-sit") > before.chair) chairs.push(t);
+      if (count(KAFE_SOUND.set.plate.sound) > before.set && t > end) sets.push(t);
+    }
+    expect(chairs.filter((t) => t > end), "no chair: the guest never stands up or sits down again").toEqual([]);
+    expect(sets.length, "set down once (a cue rebuilt every frame would play every frame)").toBe(1);
+    expect(Math.abs(sets[0] - (origin + T.handed))).toBeLessThan(0.1);
+  });
+});

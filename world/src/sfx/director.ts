@@ -1,6 +1,7 @@
 import type { AudioEngine, Source } from "../audio/engine";
 import { COOK_CUES, cookCues, eatCueShift, shiftCues } from "./cooking";
 import { KAFE_CUE_SOUNDS, kafeCues } from "./kafe";
+import { kafeMove } from "../anim/kits/kafe/plan";
 import type { LegTime } from "../anim/kits/types";
 import { hearingDistance, type Point } from "../audio/mix";
 import { REACH, type Category } from "../audio/rules";
@@ -258,10 +259,20 @@ export class Player {
 
 type FootState = { x: number; y: number; moving: boolean };
 
+// A café move handed over seated starts part-way into its enter (FxState.origin before its start).
+function leadOf(a: Seen): number {
+  const fx = a.play?.fx;
+  if (!fx || a.play!.phase !== "enter" || !kafeMove(a.move) || fx.origin === undefined || fx.started === undefined) return 0;
+  return Math.max(0, fx.started - fx.origin);
+}
+
 type Track = {
   move: string | null;
   phase: string;
   since: number;
+  // How far into its enter the move started (a café order handed over seated starts at its `seated` offset): its
+  // cues run on the move's own clock, and the ones before that point (sitting down) never play.
+  lead: number;
   seen: number;
   fired: Set<Once>;
   next: Map<Every, number>;
@@ -407,7 +418,7 @@ export class SfxDirector {
   private actor(a: Seen, now: number): void {
     let t = this.tracks.get(a.name);
     if (!t) {
-      t = { move: a.move, phase: a.phase, since: now, seen: now, fired: new Set(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null, beat: new Map(), watched: [], flow: null, edges: new Map() };
+      t = { move: a.move, phase: a.phase, since: now - leadOf(a), lead: leadOf(a), seen: now, fired: new Set(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null, beat: new Map(), watched: [], flow: null, edges: new Map() };
       this.tracks.set(a.name, t);
       this.prime(a.move);
     }
@@ -420,7 +431,8 @@ export class SfxDirector {
       t.next.clear();
       t.move = a.move;
       t.phase = a.phase;
-      t.since = now;
+      t.lead = leadOf(a);
+      t.since = now - t.lead;
       t.fired.clear();
       t.beat.clear();
       t.watched = [];
@@ -428,6 +440,7 @@ export class SfxDirector {
     } else if (a.phase !== t.phase) {
       t.phase = a.phase;
       t.since = now;
+      t.lead = 0;
       t.fired.clear();
       t.beat.clear();
     }
@@ -579,7 +592,7 @@ export class SfxDirector {
   }
 
   private onceCue(t: Track, c: Once, phase: When, at: Point, now: number): void {
-    if (c.when !== phase || t.fired.has(c) || now - t.since < c.at) return;
+    if (c.when !== phase || t.fired.has(c) || now - t.since < c.at || c.at < t.lead) return;
     t.fired.add(c);
     this.cue(c, t, at);
   }

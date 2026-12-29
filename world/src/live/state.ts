@@ -1,5 +1,5 @@
 import { COALESCE, KEPT, type ActorFrame } from "../anim/actor";
-import { noteKafeOrder } from "../anim/kits/kafe/plan";
+import { noteKafeOrder } from "./kafe-orders";
 import { groupOf } from "../anim/moves";
 import { BAYS } from "../anim/bays";
 import { Feed, FEED } from "../anim/feed";
