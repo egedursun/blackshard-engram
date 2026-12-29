@@ -17,6 +17,12 @@ export function heldObject(kind: string): string {
   if (/^book(_half|_page)?(\.|$)/.test(kind)) return "book";
   if (/^mat_(roll|flat)$/.test(kind)) return "mat";
   if (/^sketch(book|_cover|_lines|_sheet|_pencil)$/.test(kind)) return "sketchbook";
+  // The park buffet's order: the basket and its lid, the blanket in each of its folds, the thermos and the cup screwed
+  // off it, the meal with its rest, piece and tool.
+  if (/^park\.basket(\.|$)/.test(kind)) return "basket";
+  if (/^park\.blanket(\.|$)/.test(kind)) return "blanket";
+  if (/^park\.(thermos|cup)(\.|$)/.test(kind)) return "thermos";
+  if (/^meal(\.|_|$)/.test(kind)) return "meal";
   return kind;
 }
 
