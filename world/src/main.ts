@@ -23,6 +23,8 @@ import { planetLook } from "./scene/space";
 import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam, stationIn } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
+import { mopsIn, mopsParam } from "./live/mops";
+import type { MopsView } from "./protocol/MopsView";
 import { dronesIn } from "./live/drones";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
 import type { StationView } from "./protocol/StationView";
@@ -305,6 +307,32 @@ if (live || choresFixed) {
     if (!choresFixed) setInterval(() => layer.tick(bus.clock.now()) && loop.wake(), NEGLECT.tick);
   });
 }
+const mopsFixed = mopsParam(window.location.search);
+let mopsView: MopsView | null = null;
+let mops: import("./items/mops/layer").MopLayer | null = null;
+if (live || mopsFixed) {
+  bus.on((batch) => {
+    if (mopsFixed) return;
+    for (const env of batch) {
+      const v = mopsIn(env);
+      if (v === undefined) continue;
+      mopsView = v;
+      mops?.set(v);
+      loop.wake();
+    }
+  });
+  void import("./items/mops/layer")
+    .then(async ({ MopLayer }) => {
+      const layer = new MopLayer(opts.reducedMotion);
+      layer.set(mopsFixed ? (await import("./items/mops/demo")).demoMops(mopsFixed) : mopsView);
+      stage.scene.add(layer.group);
+      mops = layer;
+      if (opts.frozenAt === null) loop.wake();
+      else render();
+    })
+    .catch(() => {});
+}
+const mopsNow = () => (mopsFixed ? mopsFixed.at : bus.clock.now());
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
 if (live) {
@@ -699,6 +727,7 @@ function render(): void {
     station?.update(animTime);
   spa?.update(animTime);
     spa?.update(animTime);
+    mops?.update(mopsNow());
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) stage.frameWidth(focused.target, focused.width);
     else {
@@ -716,6 +745,7 @@ function render(): void {
     backdrop?.follow(stage.camera.position);
     hearFrom(lead);
     sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
+    sfx?.mops(mops?.heard ?? [], nowMs / 1000, mops?.quiet ?? false);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
@@ -724,12 +754,12 @@ function render(): void {
     cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     const fresh = views?.due(stage.camera) ?? false;
     if (!moved && !fresh && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
-      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity));
+      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
       return;
     }
     warm?.primer.step();
@@ -747,7 +777,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
-    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity));
+    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
     return;
   }
   if (opts.demo && world && !demo) {
@@ -764,6 +794,7 @@ function render(): void {
     items.update(opts.reducedMotion ? 0 : time);
     station?.update(opts.reducedMotion ? 0 : time);
     spa?.update(opts.reducedMotion ? 0 : time);
+    mops?.update(mopsNow());
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
@@ -793,6 +824,7 @@ function render(): void {
   building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
   items.update(animTime);
   station?.update(animTime);
+  mops?.update(mopsNow());
   updateGhosts(state.x, state.y, time);
 
   if (focused) stage.frameWidth(focused.target, focused.width);
@@ -856,6 +888,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   memory.geometries = stage.renderer.info.memory.geometries;
   memory.textures = stage.renderer.info.memory.textures;
   memory.programs = stage.renderer.info.programs?.length ?? 0;
+  if (mops) hook.mops = { shown: mops.group.visible, robots: mops.heard.length, ...mops.fx(), at: mops.heard.map((h) => ({ x: h.x, y: h.y, kind: h.kind })) };
   if (live && cast && world) {
     if (gpu) hook.gpu = gpu.gpu(primed);
     hook.live = { serverTime: bus.clock.now(), t: live.time(), offset: bus.clock.offset, seq: bus.seq, gaps: bus.gaps, snapshots: live.snapshots, events: live.events, open: live.world?.open ?? null, serving: live.serving, socket: bus.state };

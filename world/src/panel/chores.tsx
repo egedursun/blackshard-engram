@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
-import type { ChoreView } from "../protocol";
-import { Chores, type ChoreRow } from "../ui/chores";
+import type { ChoreView, MopsView } from "../protocol";
+import { Chores, type ChoreRow, type MopRow } from "../ui/chores";
+import { ROOMS } from "./story";
 import { choreLabel, word as t } from "./chores-words";
 import { useController } from "./hooks";
 import type { Lang } from "./strings";
@@ -51,7 +52,23 @@ export function choreRows(chores: ChoreView[], now: number, lang: Lang): ChoreRo
   return rows.sort((a, b) => (a.due === b.due ? (since.get(a.chore) ?? 0) - (since.get(b.chore) ?? 0) : a.due ? -1 : 1));
 }
 
-export function ChoresSlot({ chores, lang }: { chores: ChoreView[]; lang: Lang }) {
+export function mopRows(view: MopsView | null, now: number, lang: Lang): MopRow[] {
+  if (!view) return [];
+  const at = view.frozen_at === null ? now : Math.min(now, view.frozen_at);
+  return view.robots.map((r) => {
+    const out = r.legs.length > 0 && at >= r.legs[0].start && at < r.legs[r.legs.length - 1].start + r.legs[r.legs.length - 1].duration_ms;
+    const rooms: string[] = [];
+    for (const l of r.legs) {
+      if (l.kind !== "mop") continue;
+      const name = ROOMS[l.room ?? "koridor"]?.[lang] ?? l.room ?? "";
+      if (name && !rooms.includes(name)) rooms.push(name);
+    }
+    const when = view.frozen_at !== null && now >= view.frozen_at ? t(lang, "mopHeld") : out ? t(lang, "mopRound", { rooms: rooms.join(", ") }) : at < r.ready_at ? t(lang, "mopCharging") : t(lang, "mopReady");
+    return { id: r.dock, label: t(lang, "mopName", { n: r.index + 1 }), when, busy: out };
+  });
+}
+
+export function ChoresSlot({ chores, mops = null, lang }: { chores: ChoreView[]; mops?: MopsView | null; lang: Lang }) {
   const c = useController();
   const [now, setNow] = useState(() => c.now());
   useEffect(() => {
@@ -60,6 +77,7 @@ export function ChoresSlot({ chores, lang }: { chores: ChoreView[]; lang: Lang }
     return () => clearInterval(id);
   }, [c, chores]);
   const rows = choreRows(chores, now, lang);
+  const robots = mopRows(mops, now, lang);
   const due = rows.filter((r) => r.due).length;
   return (
     <Chores
@@ -71,6 +89,7 @@ export function ChoresSlot({ chores, lang }: { chores: ChoreView[]; lang: Lang }
         upcoming: t(lang, "choresUpcoming"),
         stage: (n) => t(lang, "choreStage", { n }),
       }}
+      mops={robots.length ? { title: t(lang, "mopsTitle"), summary: t(lang, "mopsBusy", { n: robots.filter((r) => r.busy).length, m: robots.length }), rows: robots } : undefined}
     />
   );
 }

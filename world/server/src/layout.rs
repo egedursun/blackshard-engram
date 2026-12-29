@@ -73,6 +73,8 @@ pub struct Item {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Raw {
     pub rooms: HashMap<String, Room>,
+    #[serde(default)]
+    pub spaces: HashMap<String, Room>,
     pub doors: Vec<Door>,
     pub walls: Vec<Wall>,
     pub items: Vec<Item>,

@@ -281,7 +281,11 @@ fn a_day_of_rounds_never_brings_two_drones_close_and_every_flight_stays_clear() 
             }
         }
     }
-    let kinds: std::collections::BTreeSet<String> = sim.launches.iter().map(|l| format!("{:?}", l.2)).collect();
+    let kinds: std::collections::BTreeSet<String> = sim
+        .flights
+        .iter()
+        .flat_map(|(_, f)| f.parts.iter().map(|p| format!("{:?}", p.mission)))
+        .collect();
     assert_eq!(kinds.len(), 4, "{kinds:?}");
 }
 
@@ -298,14 +302,19 @@ fn misting_only_moistens_leaves_and_never_changes_the_water_or_the_facts_of_the_
     let misting = sim
         .flights
         .iter()
-        .filter(|(_, f)| f.mission == DroneMission::Mist && f.room == R::GREENHOUSE_ROOM)
+        .filter(|(_, f)| f.parts.iter().any(|p| p.mission == DroneMission::Mist && p.room == R::GREENHOUSE_ROOM))
         .count();
     assert!(misting >= 2, "{misting} greenhouse rounds");
     assert_eq!(sim.st.life.garden, garden, "misting changes no plant's water or stage");
     let shifted = crate::greenhouse::seen_lines(&sim.st.life.garden, sim.now, false);
     assert!(shifted.len() >= facts.len(), "the dry plants still droop after the rounds");
-    let (k, f) = sim.flights.iter().find(|(_, f)| f.mission == DroneMission::Mist).cloned().unwrap();
-    let w = f.works[0].clone();
+    let (k, f) = sim
+        .flights
+        .iter()
+        .find(|(_, f)| f.works.iter().any(|w| w.kind == DroneWorkKind::Mist))
+        .cloned()
+        .unwrap();
+    let w = f.works.iter().find(|w| w.kind == DroneWorkKind::Mist).cloned().unwrap();
     sim.st.life.drones.drones[k].flight = Some(f);
     let seen = sim.st.seen((w.start + w.end) / 2);
     let lines = crate::here::lines(
@@ -371,50 +380,77 @@ fn a_drone_greets_only_an_idle_engram_never_mid_activity_and_at_most_once_per_in
 }
 
 #[test]
-fn nights_and_quiet_hours_are_sparse_with_one_drone_out_and_no_greeting() {
-    let mut sim = Sim::new(T0, 0);
-    sim.run(T0 + 24 * H, 2_000, true);
-    let night = |t: i64| {
-        let h = (t.rem_euclid(24 * H) / H) as u32;
-        crate::calendar::part_of(h, &crate::rules::calendar::CALENDAR) == DayPart::Night
-    };
-    let nights: Vec<&(usize, i64, DroneMission, bool)> = sim.launches.iter().filter(|l| night(l.1)).collect();
-    let days = sim.launches.len() - nights.len();
-    let night_hours = (0..24).filter(|h| night(T0 + h * H)).count() as f64;
-    let rate_night = nights.len() as f64 / night_hours;
-    let rate_day = days as f64 / (24.0 - night_hours);
-    assert!(rate_day >= 4.0 * rate_night.max(0.25), "day {rate_day:.1}/h, night {rate_night:.1}/h");
-    assert!(nights.iter().all(|l| l.2 != DroneMission::Greet));
-    for (k, f) in sim.flights.iter().filter(|(_, f)| night(f.start())) {
-        for (j, g) in sim.flights.iter().filter(|(j, g)| j != k && night(g.start())) {
-            let _ = j;
+fn every_drone_starts_a_round_half_a_minute_after_opening_then_every_twenty_minutes_day_and_night() {
+    let start = T0;
+    let mut sim = Sim::new(start, 0);
+    sim.run(start + 24 * H, 1_000, true);
+    for k in 0..R::COUNT {
+        let times: Vec<i64> = sim.launches.iter().filter(|l| l.0 == k).map(|l| l.1).collect();
+        let first = *times.first().expect("a first round");
+        assert!(
+            (start + 30_000..=start + 60_000).contains(&first),
+            "drone {k} starts {} s after opening",
+            (first - start) / 1000
+        );
+        for w in times.windows(2) {
             assert!(
-                g.end() <= f.start() || f.end() <= g.start() || g.start() == f.start(),
-                "two drones out at night"
+                (R::ROUND_MS..=R::ROUND_MS + 3 * R::RETRY_MS).contains(&(w[1] - w[0])),
+                "drone {k}: rounds {} s apart",
+                (w[1] - w[0]) / 1000
             );
         }
+        assert!(times.len() >= 72, "drone {k}: {} rounds in a day", times.len());
+        for h in 0..24 {
+            let n = times.iter().filter(|t| (start + h * H..start + (h + 1) * H).contains(*t)).count();
+            assert!((2..=4).contains(&n), "drone {k}: {n} rounds in hour {h}, night and day alike");
+        }
     }
-    let mut quiet = Sim::new(T0 + 10 * H, 0);
-    quiet.st.life.drones.quiet = true;
-    let mut out = Out::default();
-    quiet.st.drones_tick(quiet.now, true, &mut out);
-    let before = quiet.launches.len();
-    quiet.st.life.drones.quiet = true;
-    let mut t = quiet.now;
-    while t < T0 + 16 * H {
-        t += 2_000;
-        quiet.st.life.drones.quiet = true;
-        quiet.tick(t, true);
-        assert!(quiet.st.life.drones.out() <= R::NIGHT_OUT_MAX);
-    }
-    let rounds = quiet.launches.len() - before;
-    assert!(rounds as f64 <= rate_night.max(1.0) * 6.0 + 3.0, "{rounds} rounds in six quiet hours");
+    let together = sim.flights.iter().enumerate().any(|(i, (k, f))| {
+        sim.flights
+            .iter()
+            .skip(i + 1)
+            .any(|(j, g)| j != k && f.start() < g.end() && g.start() < f.end())
+    });
+    assert!(together, "drones fly their rounds at the same time");
 }
 
 #[test]
-fn a_closed_world_freezes_the_drones_and_opening_moves_every_round_by_exactly_the_closed_span() {
+fn a_round_keeps_a_drone_out_for_three_minutes_chaining_missions_without_repeating_one() {
     let mut sim = Sim::new(T0 + 9 * H, 0);
-    sim.run(sim.now + 40 * 60_000, 1_000, true);
+    sim.run(T0 + 21 * H, 1_000, true);
+    let rounds: Vec<&Flight> = sim.flights.iter().filter(|(_, f)| !f.cut).map(|(_, f)| f).collect();
+    assert!(rounds.len() >= 30, "{} rounds", rounds.len());
+    for f in &rounds {
+        let long = f.end() - f.start();
+        let others: std::collections::BTreeSet<usize> = sim
+            .flights
+            .iter()
+            .filter(|(_, g)| g.start() <= f.start() && g.end() > f.start() && g != *f)
+            .flat_map(|(_, g)| g.indices())
+            .collect();
+        let free = (0..missions().len()).filter(|i| !others.contains(i)).count();
+        if free > f.indices().len() {
+            assert!(long >= R::ROUND_MIN_MS, "a round of {} s with {:?}", long / 1000, f.parts);
+        }
+        let ids = f.indices();
+        let unique: std::collections::BTreeSet<usize> = ids.iter().copied().collect();
+        assert_eq!(unique.len(), ids.len(), "a mission repeats within a round: {:?}", f.parts);
+        let stops: usize = f
+            .parts
+            .iter()
+            .map(|p| p.index.and_then(|i| missions().get(i)).map_or(1, |m| m.stops.len()))
+            .sum();
+        assert_eq!(f.works.len(), stops);
+        assert!(f.parts.windows(2).all(|w| w[0].until <= w[1].until));
+    }
+    assert!(rounds.iter().any(|f| f.parts.len() >= 2), "rounds chain several missions");
+    let short = rounds.iter().filter(|f| f.end() - f.start() < R::ROUND_MIN_MS).count();
+    assert!(short * 10 <= rounds.len(), "{short} of {} rounds are short", rounds.len());
+}
+
+#[test]
+fn a_closed_world_freezes_the_drones_and_the_first_round_after_opening_comes_half_a_minute_later() {
+    let mut sim = Sim::new(T0 + 9 * H, 0);
     while sim.st.life.drones.out() == 0 {
         let t = sim.now + 1_000;
         sim.tick(t, true);
@@ -424,36 +460,34 @@ fn a_closed_world_freezes_the_drones_and_opening_moves_every_round_by_exactly_th
     sim.tick(closed_at, false);
     assert!(sim.events > events, "closing tells the screen that the drones are home");
     assert_eq!(sim.st.life.drones.out(), 0, "closing sends every drone home");
-    let due: Vec<i64> = sim.st.life.drones.drones.iter().map(|d| d.next_at).collect();
-    assert!(due.iter().all(|t| *t >= closed_at + R::FIRST_MS[0]));
+    for (k, d) in sim.st.life.drones.drones.iter().enumerate() {
+        assert_eq!(d.next_round, closed_at + R::FIRST_MS + k as i64 * R::STAGGER_MS);
+    }
     let launched = sim.launches.len();
     let span = 6 * H;
     sim.run(closed_at + span, 60_000, false);
     assert_eq!(sim.launches.len(), launched, "no round while the world is closed");
-    let ahead: Vec<i64> = sim.st.life.drones.drones.iter().map(|d| d.next_at - sim.now).collect();
-    let before: Vec<i64> = due.iter().map(|t| t - closed_at).collect();
-    for (a, b) in ahead.iter().zip(&before) {
-        assert!(
-            (a - b).abs() <= RULES.life_write_ms + 60_000,
-            "closed time does not age the rounds: {a} ahead, {b} before closing"
-        );
-    }
+    let ahead = sim.st.life.drones.drones[0].next_round - sim.now;
+    assert!(
+        (R::FIRST_MS - RULES.life_write_ms..=R::FIRST_MS + 60_000).contains(&ahead),
+        "closed time does not age the round: {ahead} ms ahead"
+    );
     let open_at = closed_at + span;
     sim.tick(open_at, true);
     let mut t = open_at;
-    while sim.st.life.frozen > 0 {
+    while sim.launches.len() < launched + R::COUNT {
         t += 1_000;
         sim.tick(t, true);
+        assert!(t < open_at + 2 * 60_000, "every drone flies within a minute of opening");
     }
-    let after: Vec<i64> = sim.st.life.drones.drones.iter().map(|d| d.next_at).collect();
-    let moved: Vec<i64> = after.iter().zip(&due).map(|(a, b)| a - b).collect();
-    for (k, m) in moved.iter().enumerate() {
-        if sim.st.life.drones.drones[k].flight.is_none() && after[k] > t {
-            assert_eq!(*m, open_at - closed_at, "drone {k} moved by {m} instead of the closed span");
-        }
+    for l in &sim.launches[launched..] {
+        assert!(
+            (open_at + 30_000..=open_at + 60_000).contains(&l.1),
+            "drone {} starts {} s after opening",
+            l.0,
+            (l.1 - open_at) / 1000
+        );
     }
-    let burst = sim.launches.len() - launched;
-    assert!(burst <= 1, "opening brings no burst of rounds: {burst}");
 }
 
 #[test]
@@ -532,7 +566,7 @@ fn the_snapshot_and_events_carry_the_drones() {
     assert_eq!(view.drones.len(), R::COUNT);
     let mut stages = std::collections::HashMap::new();
     stages.insert(1, sim.st);
-    let (_, _, _, _, drones) = crate::body::life_in(&stages, 1);
+    let (_, _, _, _, _, drones) = crate::body::life_in(&stages, 1);
     assert_eq!(drones, Some(view));
     assert_eq!(docked_view().drones.iter().filter(|d| d.flight.is_none()).count(), R::COUNT);
 }

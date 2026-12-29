@@ -2714,6 +2714,8 @@ impl Stage {
             }
         }
         self.life.last_tick = Some(lnow);
+        let open = self.life.open;
+        self.mops_tick(t.now, open, out);
     }
 
     pub(crate) fn life_settings(&mut self, settings: LifeSettings, now: i64, out: &mut Out) {
