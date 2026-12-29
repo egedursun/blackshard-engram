@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, M, block, group, mat, put } from "../kit";
+import { BEVEL, G, M, block, group, mat, put } from "../kit";
 import { TABLE_H, TOE_H, TOE_IN } from "../salon";
 import type { Size } from "../spec";
 import { FRIDGE_STUDIO as F, FRYER_UNIT as FU, OVEN, PANTRY, SINK, STUDIO_TABLE_SIZE as TS, TOP, basketHandleBase } from "./dims";
@@ -111,11 +111,11 @@ export function pantryModel(s: Size): THREE.Group {
   const T = PANTRY;
   const wood = Q.oak();
   const deep = Q.oakDeep();
-  block(g, w - 0.04, T.plinth, d - 0.06, M.dark(), [0, 0, -0.02], { name: "studio_pantry.plinth", sharp: true });
+  block(g, w - 0.04, T.plinth, d - 0.06, M.dark(), [0, 0, -0.02], { name: "studio_pantry.plinth" });
   for (const sx of [-1, 1]) block(g, T.wall, T.h, d, wood, [sx * (w / 2 - T.wall / 2), 0, 0], { name: "studio_pantry.side" });
   block(g, w - 2 * T.wall - 0.002, T.wall, d - T.door, wood, [0, T.h - T.wall, -T.door / 2], { name: "studio_pantry.top" });
   block(g, w - 2 * T.wall - 0.002, T.wall, d - T.door, wood, [0, T.plinth, -T.door / 2], { name: "studio_pantry.bottom" });
-  block(g, w - 2 * T.wall - 0.002, T.h - T.plinth - 2 * T.wall, 0.012, deep, [0, T.plinth + T.wall, back + 0.006], { name: "studio_pantry.back", sharp: true });
+  block(g, w - 2 * T.wall - 0.002, T.h - T.plinth - 2 * T.wall, 0.012, deep, [0, T.plinth + T.wall, back + 0.006], { name: "studio_pantry.back", r: BEVEL.min });
   block(g, w + 0.04, 0.05, d + 0.03, Q.oakEdge(), [0, T.h + 0.002, 0.005], { name: "studio_pantry.crown" });
   const bay = (w - 2 * T.wall) / 3;
   for (const k of [1, 2]) block(g, 0.02, T.h - T.plinth - 2 * T.wall - 0.004, d - T.door - 0.016, wood, [-w / 2 + T.wall + k * bay, T.plinth + T.wall + 0.002, -T.door / 2 + 0.002], { name: "studio_pantry.divider" });
@@ -166,7 +166,7 @@ export function pantryModel(s: Size): THREE.Group {
     const cx = (left ? 1 : -1) * (dw / 2 - 0.0015);
     const pw = dw - 0.004;
     block(door, pw, dh, T.door, wood, [cx, 0, T.door / 2], { name: "studio_pantry.door.panel", r: 0.006 });
-    block(door, pw - 0.07, dh - 0.12, 0.004, deep, [cx, 0.06, T.door + 0.0015], { name: "studio_pantry.door.inset", sharp: true });
+    block(door, pw - 0.07, dh - 0.12, 0.005, deep, [cx, 0.06, T.door + 0.002], { name: "studio_pantry.door.inset", r: BEVEL.min });
     const kx = (left ? 1 : -1) * (dw - 0.035);
     block(door, 0.014, 0.16, 0.014, P.handle(), [kx, dh * 0.46, T.door + 0.012], { name: "studio_pantry.door.knob", r: 0.005 });
   }
@@ -177,10 +177,10 @@ function hollowCabinet(g: THREE.Object3D, w: number, d: number, name: string): n
   const face = d / 2 - 0.024;
   const side = 0.018;
   const body = M.shell();
-  block(g, w - 2 * side, TOE_H, d - 0.05 - TOE_IN, M.dark(), [0, 0, -d / 2 + (d - 0.05 - TOE_IN) / 2], { name: `${name}.toe`, sharp: true });
+  block(g, w - 2 * side, TOE_H, d - 0.05 - TOE_IN, M.dark(), [0, 0, -d / 2 + (d - 0.05 - TOE_IN) / 2], { name: `${name}.toe` });
   for (const sx of [-1, 1]) block(g, side, TOP - 0.05, d - 0.02, body, [sx * (w / 2 - side / 2), 0, -0.01], { name: `${name}.side` });
-  block(g, w - 2 * side - 0.002, 0.018, d - 0.05, body, [0, TOE_H, -0.025], { name: `${name}.bottom`, sharp: true });
-  block(g, w - 2 * side - 0.002, TOP - 0.05 - TOE_H - 0.018, 0.018, body, [0, TOE_H + 0.018, -d / 2 + 0.009], { name: `${name}.back`, sharp: true });
+  block(g, w - 2 * side - 0.002, 0.018, d - 0.05, body, [0, TOE_H, -0.025], { name: `${name}.bottom` });
+  block(g, w - 2 * side - 0.002, TOP - 0.05 - TOE_H - 0.018, 0.018, body, [0, TOE_H + 0.018, -d / 2 + 0.009], { name: `${name}.back` });
   const dw = (w - 2 * side) / 2;
   for (const sx of [-1, 1]) {
     put(g, G.bev(dw - 0.006, TOP - 0.06 - TOE_H - 0.02, 0.02, 0.003), M.shell(), [sx * (dw / 2), (TOP - 0.06 + TOE_H + 0.02) / 2, face - 0.01], { name: `${name}.door` });
@@ -265,14 +265,14 @@ export function fryerModel(s: Size): THREE.Group {
   block(body, U.w, U.h - wy, bz + U.d / 2, steel, [0, wy - 0.002, (bz - U.d / 2) / 2], { name: "fryer.shell" });
   for (const sx of [-1, 1]) block(body, side, U.h - wy, W.d - 0.002, steel, [sx * (U.w / 2 - side / 2), wy - 0.002, W.z], { name: "fryer.shell" });
   block(body, W.w - 0.002, 0.004, W.d - 0.004, Q.oilWell(), [0, U.oil - 0.004, W.z], { name: "fryer.oil", sharp: true });
-  for (const sx of [-1, 1]) block(body, W.w - 0.002, U.oil - wy - 0.004, 0.006, deep, [0, wy, W.z + sx * (W.d / 2 - 0.005)], { name: "fryer.well", sharp: true });
+  for (const sx of [-1, 1]) block(body, W.w - 0.002, U.oil - wy - 0.004, 0.006, deep, [0, wy, W.z + sx * (W.d / 2 - 0.005)], { name: "fryer.well", r: BEVEL.min });
   const bubbles = group(body, [0, U.oil + 0.0015, W.z], 0, "fryer.bubbles");
   for (let k = 0; k < 9; k++) put(bubbles, G.facet(0.008 + (k % 3) * 0.003, 0.008 + (k % 3) * 0.003, 0.003, 6), mat("#f3d27a", { rough: 0.2 }), [((k * 37) % 9 - 4) * 0.03, 0, ((k * 53) % 7 - 3) * 0.035], { name: "fryer.bubble" });
   bubbles.visible = false;
-  for (const sz of [-1, 1]) block(body, W.w + 0.026, 0.01, 0.014, deep, [0, U.h + 0.001, W.z + sz * (W.d / 2 + 0.006)], { name: "fryer.rim", sharp: true });
-  for (const sx of [-1, 1]) block(body, 0.014, 0.01, W.d - 0.002, deep, [sx * (W.w / 2 + 0.006), U.h + 0.001, W.z], { name: "fryer.rim", sharp: true });
+  for (const sz of [-1, 1]) block(body, W.w + 0.026, 0.01, 0.014, deep, [0, U.h + 0.001, W.z + sz * (W.d / 2 + 0.006)], { name: "fryer.rim", r: BEVEL.min });
+  for (const sx of [-1, 1]) block(body, 0.014, 0.01, W.d - 0.002, deep, [sx * (W.w / 2 + 0.006), U.h + 0.001, W.z], { name: "fryer.rim", r: BEVEL.min });
   const panel = group(body, [0, U.h, U.d / 2 - U.panel.d / 2], 0, "fryer.panel");
-  block(panel, U.w - 0.02, 0.014, U.panel.d - 0.01, M.dark(), [0, -0.004, 0], { name: "fryer.panel.face", sharp: true });
+  block(panel, U.w - 0.02, 0.014, U.panel.d - 0.01, M.dark(), [0, -0.004, 0], { name: "fryer.panel.face" });
   for (const dx of [-0.11, 0.11]) {
     put(panel, G.facet(0.02, 0.022, 0.026, 8), P.knob(), [dx, 0.01 + 0.013, 0], { name: "fryer.knob" });
     block(panel, 0.016, 0.004, 0.004, P.handle(), [dx, 0.036, 0.008], { name: "fryer.knob.mark", sharp: true });
@@ -326,17 +326,17 @@ export function ovenModel(s: Size): THREE.Group {
   const c1 = C.y + C.h;
   const cw = w - 2 * C.side;
   const cz = front - C.depth;
-  block(g, w, O.plinth, d - 0.06, M.dark(), [0, 0, -0.03], { name: "studio_oven.plinth", sharp: true });
+  block(g, w, O.plinth, d - 0.06, M.dark(), [0, 0, -0.03], { name: "studio_oven.plinth" });
   block(g, w, c0 - 0.012 - O.plinth, d - 0.02, cab, [0, O.plinth, -0.01], { name: "studio_oven.column" });
   block(g, w, O.top - c1 - 0.012, d - 0.02, cab, [0, c1 + 0.012, -0.01], { name: "studio_oven.column" });
   for (const sx of [-1, 1]) block(g, C.side - 0.003, c1 - c0 + 0.024 - 0.002, d - 0.02, cab, [sx * (w / 2 - (C.side - 0.003) / 2), c0 - 0.011, -0.01], { name: "studio_oven.jamb" });
-  block(g, cw - 0.006, c1 - c0 + 0.02, cz - 0.003 - (back + 0.01), cab, [0, c0 - 0.01, (cz - 0.003 + back + 0.01) / 2], { name: "studio_oven.core", sharp: true });
+  block(g, cw - 0.006, c1 - c0 + 0.02, cz - 0.003 - (back + 0.01), cab, [0, c0 - 0.01, (cz - 0.003 + back + 0.01) / 2], { name: "studio_oven.core" });
   const enamel = Q.enamelDark();
   const lw = 0.008;
-  block(g, cw - 0.006, lw, C.depth - 0.004, enamel, [0, c0 - lw, cz + (C.depth - 0.004) / 2 + 0.002], { name: "studio_oven.cavity.floor", sharp: true });
-  block(g, cw - 0.006, lw, C.depth - 0.004, enamel, [0, c1, cz + (C.depth - 0.004) / 2 + 0.002], { name: "studio_oven.cavity.ceiling", sharp: true });
-  for (const sx of [-1, 1]) block(g, lw, C.h - 0.002, C.depth - 0.004, enamel, [sx * (cw / 2 - 0.003 - lw / 2), c0 + 0.001, cz + (C.depth - 0.004) / 2 + 0.002], { name: "studio_oven.cavity.side", sharp: true });
-  block(g, cw - 0.006 - 2 * lw - 0.002, C.h - 0.002, lw, Q.enamelBack(), [0, c0 + 0.001, cz + lw / 2 + 0.001], { name: "studio_oven.cavity.back", sharp: true });
+  block(g, cw - 0.006, lw, C.depth - 0.004, enamel, [0, c0 - lw, cz + (C.depth - 0.004) / 2 + 0.002], { name: "studio_oven.cavity.floor", r: BEVEL.min });
+  block(g, cw - 0.006, lw, C.depth - 0.004, enamel, [0, c1, cz + (C.depth - 0.004) / 2 + 0.002], { name: "studio_oven.cavity.ceiling", r: BEVEL.min });
+  for (const sx of [-1, 1]) block(g, lw, C.h - 0.002, C.depth - 0.004, enamel, [sx * (cw / 2 - 0.003 - lw / 2), c0 + 0.001, cz + (C.depth - 0.004) / 2 + 0.002], { name: "studio_oven.cavity.side", r: BEVEL.min });
+  block(g, cw - 0.006 - 2 * lw - 0.002, C.h - 0.002, lw, Q.enamelBack(), [0, c0 + 0.001, cz + lw / 2 + 0.001], { name: "studio_oven.cavity.back", r: BEVEL.min });
   put(g, G.facetRing(0.1, 0.012, 0.006, 8), P.steelDeep(), [0, (c0 + c1) / 2, cz + lw + 0.005], { rot: [0, 0, 0], name: "studio_oven.fan" });
   put(g, G.facet(0.03, 0.03, 0.006, 8), P.steel(), [0, (c0 + c1) / 2, cz + lw + 0.005], { rot: [Math.PI / 2, 0, 0], name: "studio_oven.fan.hub" });
   block(g, 0.05, 0.03, 0.006, Q.light(), [cw / 2 - 0.06, c1 - 0.05, cz + lw + 0.004], { name: "studio_oven.lamp", sharp: true }).visible = false;
@@ -350,18 +350,18 @@ export function ovenModel(s: Size): THREE.Group {
     for (const sx of [-1, 1]) block(rack, 0.006, 0.006, rd - 0.008, Q.wire(), [sx * (rw / 2 - 0.003), -0.006, 0], { name: "studio_oven.rack.frame", sharp: true });
     for (let k = 1; k < 8; k++) block(rack, 0.003, 0.003, rd - 0.012, Q.wire(), [-rw / 2 + (k * rw) / 8, -0.0045, 0], { name: "studio_oven.rack.wire", sharp: true });
   }
-  block(g, w - 0.06, O.low - O.plinth - 0.06, 0.014, cdeep, [0, O.plinth + 0.03, front + 0.004], { name: "studio_oven.drawer", sharp: true });
+  block(g, w - 0.06, O.low - O.plinth - 0.06, 0.014, cdeep, [0, O.plinth + 0.03, front + 0.004], { name: "studio_oven.drawer" });
   block(g, 0.22, 0.016, 0.02, P.handle(), [0, O.low - 0.08, front + 0.018], { name: "studio_oven.drawer.pull", r: 0.006 });
   const door = group(g, [0, O.hinge, front + 0.004], 0, "studio_oven.door");
   block(door, w - 0.04, O.door.h, O.door.t, P.steel(), [0, 0, O.door.t / 2], { name: "studio_oven.door.frame", r: 0.01 });
   block(door, w - 0.18, O.door.h - 0.16, 0.004, P.ovenGlass(), [0, 0.07, O.door.t + 0.0015], { name: "studio_oven.door.glass", sharp: true });
   block(door, w - 0.18, O.door.h - 0.16, 0.004, Q.enamelDark(), [0, 0.07, -0.0035], { name: "studio_oven.door.inner", sharp: true });
   block(door, w - 0.16, 0.022, 0.022, P.handle(), [0, O.door.h - 0.05, O.door.t + 0.014], { name: "studio_oven.door.handle", r: 0.008 });
-  for (const sx of [-1, 1]) block(door, 0.02, 0.02, 0.022, P.handle(), [sx * ((w - 0.16) / 2 - 0.03), O.door.h - 0.05, O.door.t + 0.002], { name: "studio_oven.door.mount", sharp: true });
-  block(g, w - 0.06, O.panel.h, 0.014, M.dark(), [0, O.panel.y, front + 0.004], { name: "studio_oven.panel", sharp: true });
+  for (const sx of [-1, 1]) block(door, 0.02, 0.02, 0.022, P.handle(), [sx * ((w - 0.16) / 2 - 0.03), O.door.h - 0.05, O.door.t + 0.002], { name: "studio_oven.door.mount" });
+  block(g, w - 0.06, O.panel.h, 0.014, M.dark(), [0, O.panel.y, front + 0.004], { name: "studio_oven.panel" });
   block(g, 0.14, 0.04, 0.004, M.glow("#ffb35c", 1.1), [0.12, O.panel.y + 0.05, front + 0.0195], { name: "glow.studio_oven.clock", sharp: true });
   for (const dx of [-0.2, -0.1]) put(g, G.facet(0.02, 0.02, 0.02, 8), P.knob(), [dx, O.panel.y + 0.07, front + 0.028], { rot: [Math.PI / 2, 0, 0], name: "studio_oven.knob" });
-  block(g, w - 0.06, O.top - O.panel.y - O.panel.h - 0.06, 0.014, cdeep, [0, O.panel.y + O.panel.h + 0.03, front + 0.004], { name: "studio_oven.upper", sharp: true });
+  block(g, w - 0.06, O.top - O.panel.y - O.panel.h - 0.06, 0.014, cdeep, [0, O.panel.y + O.panel.h + 0.03, front + 0.004], { name: "studio_oven.upper" });
   block(g, 0.016, 0.16, 0.02, P.handle(), [w / 2 - 0.08, O.panel.y + O.panel.h + 0.2, front + 0.02], { name: "studio_oven.upper.pull", r: 0.005 });
   return g;
 }
@@ -417,7 +417,7 @@ export function dishRack(s: Size): THREE.Group {
   const deep = Q.oakDeep();
   const shell = P.cabinet();
   const base = 0.88;
-  block(g, w - 0.04, TOE_H, d - 0.06, M.dark(), [0, 0, -0.02], { name: "mutfak.hutch.toe", sharp: true });
+  block(g, w - 0.04, TOE_H, d - 0.06, M.dark(), [0, 0, -0.02], { name: "mutfak.hutch.toe" });
   block(g, w, base - TOE_H, d - 0.03, shell, [0, TOE_H, -0.015], { name: "mutfak.hutch.base" });
   for (const sx of [-1, 1]) {
     put(g, G.bev(w / 2 - 0.02, base - TOE_H - 0.04, 0.02, 0.003), P.cabinetDeep(), [sx * (w / 4), (base + TOE_H) / 2, front - 0.02], { name: "mutfak.hutch.door" });
@@ -427,7 +427,7 @@ export function dishRack(s: Size): THREE.Group {
   const up = base + 0.04;
   const H = 1.25;
   for (const sx of [-1, 1]) block(g, 0.03, H, 0.3, oak, [sx * (w / 2 - 0.015), up, back + 0.15], { name: "mutfak.hutch.post" });
-  block(g, w - 0.062, H - 0.004, 0.014, deep, [0, up, back + 0.007], { name: "mutfak.hutch.back", sharp: true });
+  block(g, w - 0.062, H - 0.004, 0.014, deep, [0, up, back + 0.007], { name: "mutfak.hutch.back" });
   block(g, w + 0.02, 0.05, 0.33, Q.oakEdge(), [0, up + H, back + 0.155], { name: "mutfak.hutch.crown" });
   const rows = [up + 0.06, up + 0.5, up + 0.92];
   rows.forEach((y, r) => {
@@ -439,8 +439,10 @@ export function dishRack(s: Size): THREE.Group {
       for (let k = 0; k < n; k++) {
         const x = -w / 2 + 0.07 + k * ((w - 0.14) / (n - 1));
         const plate = group(g, [x, y + 0.005, back + 0.15], 0, "mutfak.hutch.plate");
-        put(plate, G.facet(0.115, 0.115, 0.014, 10), k % 4 === 3 ? Q.ceramicRim() : Q.ceramic(), [0, 0.112, 0], { rot: [0, 0, Math.PI / 2 - 0.12], name: "mutfak.hutch.plate.body" });
-        put(plate, G.facet(0.117, 0.117, 0.008, 10), Q.ceramicRim(), [0, 0.112, 0], { rot: [0, 0, Math.PI / 2 - 0.12], name: "mutfak.hutch.plate.rim" });
+        const glazed = k % 4 === 3;
+        put(plate, G.facet(0.115, 0.115, 0.014, 10), glazed ? Q.ceramicRim() : Q.ceramic(), [0, 0.112, 0], { rot: [0, 0, Math.PI / 2 - 0.12], name: "mutfak.hutch.plate.body" });
+        // A fully glazed plate is already the rim's colour, so it needs no separate rim band.
+        if (!glazed) put(plate, G.facet(0.117, 0.117, 0.008, 10), Q.ceramicRim(), [0, 0.112, 0], { rot: [0, 0, Math.PI / 2 - 0.12], name: "mutfak.hutch.plate.rim" });
       }
     } else {
       for (let k = 0; k < 4; k++) {
@@ -452,10 +454,10 @@ export function dishRack(s: Size): THREE.Group {
   block(g, w - 0.1, 0.014, 0.014, M.chrome(), [0, up + 1.12, back + 0.29], { name: "mutfak.hutch.hook.rail", r: 0.005 });
   for (let k = 0; k < 6; k++) {
     const x = -w / 2 + 0.12 + k * ((w - 0.24) / 5);
-    block(g, 0.006, 0.04, 0.006, M.chrome(), [x, up + 1.08, back + 0.29], { name: "mutfak.hutch.hook", sharp: true });
+    block(g, 0.006, 0.04, 0.006, M.chrome(), [x, up + 1.08, back + 0.29], { name: "mutfak.hutch.hook", r: BEVEL.min });
     const cup = group(g, [x, up + 1.0, back + 0.29], 0, "mutfak.hutch.cup");
     put(cup, G.facet(0.034, 0.028, 0.07, 8), k % 2 ? Q.ceramicRim() : Q.ceramic(), [0, 0.0, 0], { name: "mutfak.hutch.cup.body" });
-    block(cup, 0.008, 0.04, 0.026, k % 2 ? Q.ceramicRim() : Q.ceramic(), [0, -0.01, 0.038], { name: "mutfak.hutch.cup.handle", sharp: true });
+    block(cup, 0.008, 0.04, 0.026, k % 2 ? Q.ceramicRim() : Q.ceramic(), [0, -0.01, 0.038], { name: "mutfak.hutch.cup.handle", r: BEVEL.min });
   }
   return g;
 }

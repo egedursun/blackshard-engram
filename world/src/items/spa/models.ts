@@ -43,11 +43,15 @@ export const P = {
   bambooDeep: () => mat(T.bambooDeep, { rough: 0.65 }),
 };
 
-export function slab(parent: THREE.Object3D, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, m: THREE.Material, name: string, bevel = false): THREE.Mesh {
+// A box between two corners, built like the kit's blocks: bevelled with a real chamfer (G.edged) unless it is a light
+// (glow.*) or a pane of glass, which stay sharp; `bevel` true forces the kit's own bevel, false a sharp box.
+export function slab(parent: THREE.Object3D, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, m: THREE.Material, name: string, bevel?: boolean): THREE.Mesh {
   const w = x1 - x0;
   const h = y1 - y0;
   const d = z1 - z0;
-  return put(parent, bevel ? G.bev(w, h, d) : G.box(w, h, d), m, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], { name });
+  const sharp = bevel === false || (bevel === undefined && (name.startsWith("glow.") || /(^|\.)glass(\.|$)/.test(name)));
+  const geo = sharp ? G.box(w, h, d) : bevel ? G.bev(w, h, d) : G.edged(w, h, d);
+  return put(parent, geo, m, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], { name });
 }
 
 function hole(s: Size): { hx: number; hz: number } {

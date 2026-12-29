@@ -87,7 +87,8 @@ export function buildMic(): THREE.Group {
   const M = MIC;
   put(g, G.facet(M.handle / 2, M.handle * 0.38, M.len, 8), P.mic(), [0, M.len / 2, 0], { name: "mic.handle" });
   put(g, G.facet(M.handle * 0.62, M.handle * 0.62, 0.012, 8), P.chrome(), [0, M.len - 0.004, 0], { name: "mic.collar" });
-  put(g, G.ico(M.head, 1), P.grille(), [0, M.len + M.head * 0.7, 0], { name: "mic.head" });
+  put(g, G.facet(M.head * 0.92, M.head * 0.72, M.head * 1.25, 8), P.grille(), [0, M.len + M.head * 0.625, 0], { name: "mic.head" });
+  put(g, G.facet(M.head * 0.62, M.head * 0.92, M.head * 0.3, 8), P.grille(), [0, M.len + M.head * 1.4, 0], { name: "mic.head.cap" });
   put(g, G.bev(0.012, 0.03, 0.006), P.ledPink(), [0, M.len * 0.55, M.handle * 0.45], { name: "mic.led", shadow: false });
   return g;
 }
@@ -277,13 +278,19 @@ export function discoModel(): THREE.Group {
   const g = new THREE.Group();
   g.name = "karaoke.disco";
   const D = DISCO;
-  put(g, G.bev(0.045, D.rod, 0.045), P.rod(), [0, D.y + D.size / 2 + D.rod / 2, 0], { name: "karaoke.disco.rod" });
+  const half = D.cube / 2;
+  const rod = D.size / 2 + D.rod - half;
+  put(g, G.bev(0.045, rod, 0.045), P.rod(), [0, D.y + half + rod / 2, 0], { name: "karaoke.disco.rod" });
   put(g, G.bev(0.12, 0.04, 0.12), P.rod(), [0, D.y + D.size / 2 + D.rod, 0], { name: "karaoke.disco.mount" });
   const ball = group(g, [0, D.y, 0], 0, "karaoke.disco.ball");
-  put(ball, G.ico(D.size / 2, 1), P.disco(), [0, 0, 0], { name: "karaoke.disco.core" });
+  put(ball, G.bev(D.cube, D.cube, D.cube), P.disco(), [0, 0, 0], { name: "karaoke.disco.core" });
   for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    put(ball, G.bev(D.tile, D.tile, 0.01), k % 3 === 0 ? P.ledCyan() : k % 3 === 1 ? P.ledPink() : P.disco(), [Math.sin(a) * D.size * 0.46, ((k % 3) - 1) * D.size * 0.18, Math.cos(a) * D.size * 0.46], { name: "karaoke.disco.tile", rot: [0, a, 0] });
+    const a = (Math.floor(k / 3) * Math.PI) / 2;
+    const j = k % 3;
+    const u = (j - 1) * D.cube * 0.3;
+    const v = (((j * 2) % 3) - 1) * D.cube * 0.28;
+    const out = half + 0.005;
+    put(ball, G.bev(D.tile, D.tile, 0.01), j === 0 ? P.ledCyan() : j === 1 ? P.ledPink() : P.disco(), [Math.sin(a) * out + Math.cos(a) * u, v, Math.cos(a) * out - Math.sin(a) * u], { name: "karaoke.disco.tile", rot: [0, a, 0] });
   }
   const spots = group(g, [0, 0.012, 0], 0, "karaoke.disco.spots");
   for (let k = 0; k < D.spots; k++) {

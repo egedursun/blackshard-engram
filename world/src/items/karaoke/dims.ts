@@ -52,7 +52,7 @@ export const BOOTH = {
   piping: 0.018,
 };
 
-export const DISCO = { y: 2.35, size: 0.5, rod: 0.62, tile: 0.08, spots: 10, turns: 1 };
+export const DISCO = { y: 2.35, size: 0.5, cube: 0.42, rod: 0.62, tile: 0.08, spots: 10, turns: 1 };
 
 export const LIGHTS = { cycle: 4.0, idle: 0.16, beat: 0.5 };
 
