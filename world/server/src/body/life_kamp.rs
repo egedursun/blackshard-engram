@@ -177,7 +177,11 @@ fn at_the_camp_a_meal_is_a_grill_dish_and_the_fishing_deck_serves_the_trout() {
 
 #[test]
 fn asked_for_the_camp_from_home_the_engram_walks_out_to_it() {
-    for (kind, variant, want) in [("eat", None, "kamp_grill."), ("drink", Some("cola"), "kamp_drink.cola"), ("turkish_coffee", None, "kamp_coffee")] {
+    for (kind, variant, want) in [
+        ("eat", None, "kamp_grill."),
+        ("drink", Some("cola"), "kamp_drink.cola"),
+        ("turkish_coffee", None, "kamp_coffee"),
+    ] {
         let mut st = stage();
         place_at(&mut st, house().home_door());
         let mut out = Out::default();
@@ -218,7 +222,10 @@ fn the_fire_pastimes_light_the_fire_when_it_is_out_and_the_fire_dies_once_the_en
     assert!(act.copy.is_some_and(crate::kamp::at_fire), "toasted in a chair at the fire");
     let lit = st.life.camp.lit_at.expect("the fire is lit by the move");
     assert!(lit > t, "the fire catches inside the move, at the end of its light leg");
-    assert!(out.events.iter().any(|e| matches!(e, ServerEvent::Camp(v) if v.lit_at == Some(lit))), "the screen is told");
+    assert!(
+        out.events.iter().any(|e| matches!(e, ServerEvent::Camp(v) if v.lit_at == Some(lit))),
+        "the screen is told"
+    );
     // A second fire pastime while it burns does not light it again.
     let end = running_end(&st);
     run_until(&mut st, t, end + 30_000, &mut out);
@@ -245,9 +252,15 @@ fn only_the_engram_decides_to_stay_the_night_a_sleep_due_on_an_engine_outing_is_
     let tents = crate::kamp::served_spots(life::SLEEP, None);
     let all: Vec<&'static Item> = life::default_spots(life::SLEEP, None);
     let chosen = crate::kamp::local(all.clone(), at, life::SLEEP, None, true);
-    assert!(!chosen.is_empty() && chosen.iter().all(|c| tents.iter().any(|t| t.id == c.id)), "asked at the camp: a tent");
+    assert!(
+        !chosen.is_empty() && chosen.iter().all(|c| tents.iter().any(|t| t.id == c.id)),
+        "asked at the camp: a tent"
+    );
     let engine = crate::kamp::local(all.clone(), at, life::SLEEP, None, false);
-    assert!(!engine.is_empty() && engine.iter().all(|c| !crate::kamp::at_kamp(c)), "the engine's outing: home");
+    assert!(
+        !engine.is_empty() && engine.iter().all(|c| !crate::kamp::at_kamp(c)),
+        "the engine's outing: home"
+    );
     let home = crate::kamp::local(all, house().home_door(), life::SLEEP, None, true);
     assert!(home.iter().all(|c| !crate::kamp::at_kamp(c)), "at home: the bed");
     // Asked by the engram at the camp, the tent and its move, under the house's sleep rules.
@@ -278,7 +291,12 @@ fn chained_camp_acts_walk_from_where_the_last_one_left_the_body_and_never_by_way
     while tt < end + 600_000 {
         tt += 250;
         st.life_tick(&tick(tt), &mut next);
-        if st.life.running.as_ref().is_some_and(|a| a.kind.name == "turkish_coffee" && matches!(a.phase, Phase::Running { .. })) {
+        if st
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "turkish_coffee" && matches!(a.phase, Phase::Running { .. }))
+        {
             break;
         }
     }
@@ -287,7 +305,11 @@ fn chained_camp_acts_walk_from_where_the_last_one_left_the_body_and_never_by_way
     let left = *first.last().unwrap();
     let paths = walks(&next);
     assert!(!paths.is_empty(), "a walk from the cooler to the stove");
-    assert!(distance(paths[0][0], left) < 0.1, "the walk starts where the drink's exit left the body: {:?} vs {left:?}", paths[0][0]);
+    assert!(
+        distance(paths[0][0], left) < 0.1,
+        "the walk starts where the drink's exit left the body: {:?} vs {left:?}",
+        paths[0][0]
+    );
     for p in paths.iter().flatten() {
         assert!(crate::kamp::here(*p), "never by way of home: {p:?}");
     }
@@ -314,7 +336,11 @@ fn every_camp_place_is_walked_to_from_the_house_and_back_on_free_floor() {
         .chain(h.outdoor.items.iter().map(|i| i.rect))
         .collect();
     let mine: Vec<&Item> = h.outdoor.items.iter().filter(|i| crate::kamp::at_kamp(i)).collect();
-    assert_eq!(mine.len(), 15, "the fire, 4 chairs, 2 chests, the cooler, the grill, the stove, the fishing deck, 3 tents, the hammock");
+    assert_eq!(
+        mine.len(),
+        15,
+        "the fire, 4 chairs, 2 chests, the cooler, the grill, the stove, the fishing deck, 3 tents, the hammock"
+    );
     for c in mine {
         let stand = point(c.stand);
         assert!(h.grid.is_free(stand), "{}: its stand is free floor", c.id);

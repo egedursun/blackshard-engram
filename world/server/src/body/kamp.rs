@@ -22,7 +22,10 @@ impl Stage {
             let offered: Vec<(&'static str, u64)> = if kind == crate::choices::EAT {
                 kamp::GRILL_MEALS.iter().map(|m| (*m, 1)).collect()
             } else {
-                kamp::cooler_drinks().into_iter().map(|b| (b, crate::rules::beverages::weight(b).max(1))).collect()
+                kamp::cooler_drinks()
+                    .into_iter()
+                    .map(|b| (b, crate::rules::beverages::weight(b).max(1)))
+                    .collect()
             };
             act.variant = self.life.rng.weighted(&offered);
             return;
@@ -39,7 +42,10 @@ impl Stage {
         }
         let offered: Vec<(&'static str, u64)> = match kind {
             crate::choices::EAT => kamp::GRILL_MEALS.iter().map(|m| (*m, 1)).collect(),
-            "drink" => kamp::cooler_drinks().into_iter().map(|b| (b, crate::rules::beverages::weight(b).max(1))).collect(),
+            "drink" => kamp::cooler_drinks()
+                .into_iter()
+                .map(|b| (b, crate::rules::beverages::weight(b).max(1)))
+                .collect(),
             _ => return None,
         };
         self.life.rng.weighted(&offered)
@@ -68,7 +74,12 @@ impl Stage {
     /// that the engram chose to be there; once the fire is out, it is forgotten.
     pub(crate) fn kamp_tick(&mut self, now: i64, out: &mut Out) {
         let at = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
-        let inside = kamp::here(at) || self.life.running.as_ref().is_some_and(|a| a.copy.is_some_and(kamp::at_kamp) && !matches!(a.phase, Phase::Walking { .. }));
+        let inside = kamp::here(at)
+            || self
+                .life
+                .running
+                .as_ref()
+                .is_some_and(|a| a.copy.is_some_and(kamp::at_kamp) && !matches!(a.phase, Phase::Walking { .. }));
         if inside {
             return;
         }

@@ -1114,7 +1114,9 @@ impl Stage {
             Some(m) => crate::cooking::exit_ms(m, self.walk_of(act)),
             None => {
                 let anim = life::act_anim(act.kind.name, act.variant, act.copy);
-                match anims::paced(&anim, self.walk_of(act)).filter(|_| crate::rules::spa::is_kind(act.kind.name) || crate::kamp::paced_move(&anim) || crate::park::paced_move(&anim)) {
+                match anims::paced(&anim, self.walk_of(act))
+                    .filter(|_| crate::rules::spa::is_kind(act.kind.name) || crate::kamp::paced_move(&anim) || crate::park::paced_move(&anim))
+                {
                     Some(p) => p.exit_ms,
                     None => anims::timing(&anim).exit_ms,
                 }
@@ -1349,7 +1351,9 @@ impl Stage {
             let at_home = if crate::cooking::is_meal(kind) {
                 crate::cooking::eat_enter_ms(self.rules.walk_speed_mms)
             } else {
-                anims::get(&life::anim_of(kind, variant)).and_then(|a| a.enter).map_or(0, |e| (e * 1000.0).round() as i64)
+                anims::get(&life::anim_of(kind, variant))
+                    .and_then(|a| a.enter)
+                    .map_or(0, |e| (e * 1000.0).round() as i64)
             };
             return self.scaled(crate::kamp::enter_ms(&kamp, speed_mms)) - self.scaled(at_home);
         }
@@ -1431,7 +1435,13 @@ impl Stage {
             life::spots_of(act.kind.name, act.variant)
         } else {
             let chosen = !act.engine || self.life.camp.chosen;
-            crate::kamp::local(crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), here), here), here, act.kind.name, act.variant, chosen)
+            crate::kamp::local(
+                crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), here), here),
+                here,
+                act.kind.name,
+                act.variant,
+                chosen,
+            )
         };
         let copies: Vec<&'static Item> = copies.into_iter().filter(|c| crate::kamp::usable(act.kind.name, c)).collect();
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
@@ -2638,7 +2648,32 @@ impl Stage {
                     let offered = self.park_offered(r.kind, now);
                     self.life.rng.weighted(&offered)
                 }
-                None => self.random_variant(r.kind, now),
+                None => {
+                    let v = self.random_variant(r.kind, now);
+                    match r.place {
+                        // A place asked for by name serves what is made there: where the engram stands (the camp's
+                        // cooler, the park's buffet) never picks a variant the named place does not serve.
+                        Some(p) if life::at_place(r.kind.name, v, p).is_empty() => {
+                            let park = if r.kind.name == life::EXERCISE || crate::park::serves(r.kind.name) {
+                                self.park_offered(r.kind, now)
+                            } else {
+                                Vec::new()
+                            };
+                            let served: Vec<(&'static str, u64)> = self
+                                .offered(r.kind, now)
+                                .into_iter()
+                                .chain(park)
+                                .filter(|(o, _)| !life::at_place(r.kind.name, Some(o), p).is_empty())
+                                .collect();
+                            if served.is_empty() {
+                                v
+                            } else {
+                                self.life.rng.weighted(&served)
+                            }
+                        }
+                        _ => v,
+                    }
+                }
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
@@ -2759,9 +2794,15 @@ impl Stage {
                 continue;
             }
             let Some(copy) = act.copy.or_else(|| {
-                crate::kamp::local(crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), pos), pos), pos, act.kind.name, act.variant, !act.engine || self.life.camp.chosen)
-                    .into_iter()
-                    .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
+                crate::kamp::local(
+                    crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), pos), pos),
+                    pos,
+                    act.kind.name,
+                    act.variant,
+                    !act.engine || self.life.camp.chosen,
+                )
+                .into_iter()
+                .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
             }) else {
                 found.push((act.id, None));
                 continue;
