@@ -7,7 +7,7 @@ export type Recipe = {
   items: { id: string; item: string; room: string; name?: string; box: Box; stand: P2; look: P2; pose: P2; pose_look: P2 }[];
   details: { name: string; box: Box }[];
   features: { kind: string; name: string; box: Box }[];
-  lights: { at: P2; height: number; color?: string; intensity?: number }[];
+  lights: { at: P2; height: number; kind: "lamp" | "feature" }[];
   service: { id: string; post: P2; pass: [number, number, number]; seats: { item: string; route: P2[]; table: P2 }[] }[];
   sections: { id: string; box: Box; pending?: true }[];
 };

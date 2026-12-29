@@ -210,9 +210,9 @@ export function kafe(v, at) {
   for (const [name, a, b] of run) deco(name, [M[0], a, M[1], b], "south");
   deco("kafe tabela", [17.4, 32.6, 18.1, 33.1], "south");
 
-  out.lights.push({ at: pt([6.4, 31.0]), height: 2.7, color: "#ffd9a8", intensity: 1 });
-  out.lights.push({ at: pt([17.75, 24.1]), height: 3.4, color: "#ffe2b8", intensity: 0.9 });
-  out.lights.push({ at: pt([17.75, 31.4]), height: 3.4, color: "#ffe2b8", intensity: 0.9 });
+  out.lights.push({ at: pt([6.4, 31.0]), height: 2.7, kind: "feature" });
+  out.lights.push({ at: pt([17.75, 24.1]), height: 3.4, kind: "lamp" });
+  out.lights.push({ at: pt([17.75, 31.4]), height: 3.4, kind: "lamp" });
 
   for (const r of KAFE.robots) {
     const seats = tables

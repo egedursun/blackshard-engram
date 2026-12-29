@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { SEAT_HEIGHT } from "../../items/furniture";
-import { G, block, blooms, foliage, mat, planterPot, put, tree, type V3 } from "../../items/kit";
+import { G, M, block, blooms, foliage, mat as kitMat, planterPot, put, tree, type V3 } from "../../items/kit";
 import { TABLE_H } from "../../items/salon";
 import type { Extra, ModelSpec, Placement, Size } from "../../items/spec";
 import { KAFE_TONES as T } from "./theme";
@@ -9,23 +9,31 @@ import { KAFE_TONES as T } from "./theme";
 // shapes), in walnut, cream plaster, forest green and brushed brass. Repeated pieces share one size per name so
 // the house instancer draws each kind once.
 
-const walnut = () => mat(T.walnut, { rough: 0.55 });
-const walnutDeep = () => mat(T.walnutDeep, { rough: 0.6 });
-const oak = () => mat(T.oak, { rough: 0.6 });
-const plaster = () => mat(T.plaster, { rough: 0.85 });
-const stone = () => mat(T.stone, { rough: 0.35 });
-const stoneDeep = () => mat(T.stoneDeep, { rough: 0.5 });
-const brass = () => mat(T.brass, { rough: 0.3, metal: 0.75 });
-const iron = () => mat(T.iron, { rough: 0.45, metal: 0.4 });
-const green = () => mat(T.green, { rough: 0.7 });
-const greenDeep = () => mat(T.greenDeep, { rough: 0.75 });
-const cane = () => mat(T.cane, { rough: 0.8 });
-const steel = () => mat(T.steel, { rough: 0.3, metal: 0.7 });
-const glass = () => mat(T.glass, { rough: 0.05, opacity: 0.25 });
-const warm = (k = 1.6) => mat(T.lamp, { rough: 0.4, glow: k });
-const screen = () => mat(T.screen, { rough: 0.3, glow: 0.9 });
-const terracotta = () => mat(T.terracotta, { rough: 0.85 });
-const flowers = () => [mat(T.bloomA, { rough: 0.6 }), mat(T.bloomB, { rough: 0.6 }), mat(T.bloomC, { rough: 0.6 })];
+// Three surfaces only, all ones the house already draws, so the café's pieces join the house's batches and add no
+// draw call to any view: matte, lit and brushed metal; glass is the house's own glass.
+const MATTE = 0.6;
+const LIT = { rough: 0.4, glow: 1.0 };
+const METAL = { rough: 0.3, metal: 0.55 };
+function mat(color: string, o: { glow?: boolean; metal?: boolean } = {}) {
+  return o.glow ? kitMat(color, LIT) : o.metal ? kitMat(color, METAL) : kitMat(color, { rough: MATTE });
+}
+const walnut = () => mat(T.walnut);
+const walnutDeep = () => mat(T.walnutDeep);
+const oak = () => mat(T.oak);
+const plaster = () => mat(T.plaster);
+const stone = () => mat(T.stone);
+const stoneDeep = () => mat(T.stoneDeep);
+const brass = () => mat(T.brass, { metal: true });
+const iron = () => mat(T.iron);
+const green = () => mat(T.green);
+const greenDeep = () => mat(T.greenDeep);
+const cane = () => mat(T.cane);
+const steel = () => mat(T.steel, { metal: true });
+const glass = () => M.glass();
+const warm = () => mat(T.lamp, { glow: true });
+const screen = () => mat(T.screen, { glow: true });
+const terracotta = () => mat(T.terracotta);
+const flowers = () => [mat(T.bloomA), mat(T.bloomB), mat(T.bloomC)];
 
 function long(s: Size): { len: number; dep: number; turn: number } {
   return s.w >= s.d ? { len: s.w, dep: s.d, turn: 0 } : { len: s.d, dep: s.w, turn: Math.PI / 2 };
@@ -74,7 +82,7 @@ function kafeTable(): THREE.Group {
       put(g, G.bev(0.05, 0.02, 0.05, 0.004), brass(), [sx * leg, 0.01, sz * leg], { name: "table.leg" });
     }
   const vase = [0.22, top, 0.22] as V3;
-  put(g, G.bev(0.06, 0.11, 0.06, 0.008), mat(T.ceramic, { rough: 0.3 }), [vase[0], top + 0.055, vase[2]], { name: "table.vase" });
+  put(g, G.bev(0.06, 0.11, 0.06, 0.008), mat(T.ceramic), [vase[0], top + 0.055, vase[2]], { name: "table.vase" });
   blooms(g, [vase[0], top + 0.11, vase[2]], 0.025, 3, 2, flowers(), 0.08);
   put(g, G.bev(0.08, 0.05, 0.03, 0.004), brass(), [-0.24, top + 0.025, 0.24], { name: "table.number" });
   return g;
@@ -101,20 +109,20 @@ function kitchenLine(s: Size): THREE.Group {
   const n = Math.max(3, Math.round(len / 0.8));
   for (let k = 0; k < n; k++) {
     const x = -len / 2 + (len / n) * (k + 0.5);
-    block(h, len / n - 0.04, 0.6, 0.01, mat(T.steelDeep, { rough: 0.35, metal: 0.6 }), [x, 0.14, dep / 2], { name: "kafe.kitchen.door" });
+    block(h, len / n - 0.04, 0.6, 0.01, mat(T.steelDeep), [x, 0.14, dep / 2], { name: "kafe.kitchen.door" });
     if (k % 3 === 1) {
       block(h, 0.5, 0.02, 0.42, iron(), [x, 0.9, -0.02], { name: "kafe.kitchen.hob" });
       put(h, G.facet(0.11, 0.11, 0.09, 8), steel(), [x - 0.1, 0.96, -0.02], { name: "kafe.kitchen.pot" });
     } else if (k % 3 === 2) {
-      block(h, 0.4, 0.05, 0.3, mat(T.board, { rough: 0.7 }), [x, 0.9, 0], { name: "kafe.kitchen.board" });
-      put(h, G.bev(0.12, 0.06, 0.12, 0.01), mat(T.produce, { rough: 0.6 }), [x + 0.1, 0.95, 0], { name: "kafe.kitchen.food" });
+      block(h, 0.4, 0.05, 0.3, mat(T.board), [x, 0.9, 0], { name: "kafe.kitchen.board" });
+      put(h, G.bev(0.12, 0.06, 0.12, 0.01), mat(T.produce), [x + 0.1, 0.95, 0], { name: "kafe.kitchen.food" });
     } else {
       block(h, 0.46, 0.18, 0.32, steel(), [x, 0.9, -0.02], { name: "kafe.kitchen.sink" });
     }
   }
-  block(h, len, 0.5, 0.012, mat(T.tile, { rough: 0.4 }), [0, 0.9, -dep / 2 + 0.006], { name: "kafe.kitchen.splash" });
+  block(h, len, 0.5, 0.012, mat(T.tile), [0, 0.9, -dep / 2 + 0.006], { name: "kafe.kitchen.splash" });
   block(h, len, 0.03, 0.3, walnut(), [0, 1.62, -dep / 2 + 0.15], { name: "kafe.kitchen.shelf" });
-  for (let k = 0; k < Math.round(len / 0.32); k++) put(h, G.bev(0.1, 0.12, 0.1, 0.01), k % 2 ? mat(T.ceramic, { rough: 0.3 }) : terracotta(), [-len / 2 + 0.2 + k * 0.32, 1.71, -dep / 2 + 0.15], { name: "kafe.kitchen.jar" });
+  for (let k = 0; k < Math.round(len / 0.32); k++) put(h, G.bev(0.1, 0.12, 0.1, 0.01), k % 2 ? mat(T.ceramic) : terracotta(), [-len / 2 + 0.2 + k * 0.32, 1.71, -dep / 2 + 0.15], { name: "kafe.kitchen.jar" });
   return g;
 }
 
@@ -123,15 +131,15 @@ function kitchenIsland(s: Size): THREE.Group {
   const { len, dep, turn } = long(s);
   const h = holder(g, turn);
   block(h, len, 0.86, dep, steel(), [0, 0, 0], { name: "kafe.island.base" });
-  block(h, len + 0.02, 0.04, dep + 0.02, mat(T.board, { rough: 0.7 }), [0, 0.86, 0], { name: "kafe.island.top" });
+  block(h, len + 0.02, 0.04, dep + 0.02, mat(T.board), [0, 0.86, 0], { name: "kafe.island.top" });
   for (const [x, c] of [
     [-len * 0.35, T.produce],
     [-len * 0.1, T.bloomB],
     [len * 0.15, T.herb],
     [len * 0.38, T.bread],
   ] as [number, string][]) {
-    block(h, 0.32, 0.08, 0.22, mat(T.crate, { rough: 0.8 }), [x, 0.9, 0], { name: "kafe.island.crate" });
-    put(h, G.bev(0.26, 0.05, 0.17, 0.01), mat(c, { rough: 0.7 }), [x, 0.99, 0], { name: "kafe.island.food" });
+    block(h, 0.32, 0.08, 0.22, mat(T.crate), [x, 0.9, 0], { name: "kafe.island.crate" });
+    put(h, G.bev(0.26, 0.05, 0.17, 0.01), mat(c), [x, 0.99, 0], { name: "kafe.island.food" });
   }
   block(h, len - 0.2, 0.02, dep - 0.1, steel(), [0, 0.18, 0], { name: "kafe.island.shelf" });
   return g;
@@ -145,7 +153,7 @@ function kitchenRack(s: Size): THREE.Group {
   for (let k = 0; k < 4; k++) {
     const y = 0.25 + k * 0.45;
     block(h, len, 0.025, dep, steel(), [0, y, 0], { name: "kafe.rack.shelf" });
-    for (let i = 0; i < Math.floor(len / 0.32); i++) put(h, G.bev(0.24, 0.2, dep * 0.8, 0.01), (i + k) % 2 ? mat(T.crate, { rough: 0.8 }) : mat(T.ceramic, { rough: 0.4 }), [-len / 2 + 0.2 + i * 0.32, y + 0.125, 0], { name: "kafe.rack.box" });
+    for (let i = 0; i < Math.floor(len / 0.32); i++) put(h, G.bev(0.24, 0.2, dep * 0.8, 0.01), (i + k) % 2 ? mat(T.crate) : mat(T.ceramic), [-len / 2 + 0.2 + i * 0.32, y + 0.125, 0], { name: "kafe.rack.box" });
   }
   return g;
 }
@@ -154,8 +162,8 @@ function coldCabinet(s: Size): THREE.Group {
   const g = new THREE.Group();
   block(g, s.w, 1.9, s.d, steel(), [0, 0, 0], { name: "kafe.cold.body" });
   block(g, s.w - 0.08, 1.6, 0.01, glass(), [0, 0.18, s.d / 2], { name: "kafe.cold.glass" });
-  for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) put(g, G.bev(0.07, 0.2, 0.07, 0.01), mat([T.bloomA, T.herb, T.bread, T.bloomC][(i + k) % 4], { rough: 0.3 }), [-s.w / 2 + 0.14 + i * ((s.w - 0.28) / 3), 0.3 + k * 0.38, s.d / 2 - 0.12], { name: "kafe.cold.bottle" });
-  block(g, s.w - 0.06, 0.04, 0.02, warm(0.8), [0, 1.82, s.d / 2 - 0.01], { name: "glow.kafe.cold" });
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) put(g, G.bev(0.07, 0.2, 0.07, 0.01), mat([T.bloomA, T.herb, T.bread, T.bloomC][(i + k) % 4]), [-s.w / 2 + 0.14 + i * ((s.w - 0.28) / 3), 0.3 + k * 0.38, s.d / 2 - 0.12], { name: "kafe.cold.bottle" });
+  block(g, s.w - 0.06, 0.04, 0.02, warm(), [0, 1.82, s.d / 2 - 0.01], { name: "glow.kafe.cold" });
   return g;
 }
 
@@ -163,17 +171,17 @@ function vanity(s: Size): THREE.Group {
   const g = new THREE.Group();
   block(g, s.w, 0.8, s.d, walnut(), [0, 0, 0], { name: "kafe.vanity.body" });
   block(g, s.w + 0.01, 0.04, s.d + 0.01, stone(), [0, 0.8, 0], { name: "kafe.vanity.top" });
-  block(g, 0.36, 0.08, 0.28, mat(T.ceramic, { rough: 0.2 }), [0, 0.84, 0.02], { name: "kafe.vanity.basin" });
+  block(g, 0.36, 0.08, 0.28, mat(T.ceramic), [0, 0.84, 0.02], { name: "kafe.vanity.basin" });
   block(g, 0.03, 0.16, 0.03, brass(), [0, 0.92, -s.d / 2 + 0.06], { name: "kafe.vanity.tap" });
-  block(g, s.w - 0.1, 0.62, 0.02, mat(T.mirror, { rough: 0.05, metal: 0.9 }), [0, 1.05, -s.d / 2 + 0.01], { name: "kafe.vanity.mirror" });
-  block(g, s.w - 0.06, 0.03, 0.04, warm(1.2), [0, 1.7, -s.d / 2 + 0.03], { name: "glow.kafe.vanity" });
+  block(g, s.w - 0.1, 0.62, 0.02, mat(T.mirror), [0, 1.05, -s.d / 2 + 0.01], { name: "kafe.vanity.mirror" });
+  block(g, s.w - 0.06, 0.03, 0.04, warm(), [0, 1.7, -s.d / 2 + 0.03], { name: "glow.kafe.vanity" });
   return g;
 }
 
 function towelCabinet(s: Size): THREE.Group {
   const g = new THREE.Group();
   block(g, s.w, 1.2, s.d, walnut(), [0, 0, 0], { name: "kafe.towel.body" });
-  for (let k = 0; k < 3; k++) block(g, s.w - 0.1, 0.1, s.d - 0.12, mat([T.cream, T.green, T.cream][k], { rough: 0.95 }), [0, 0.15 + k * 0.32, 0.02], { name: "kafe.towel.stack" });
+  for (let k = 0; k < 3; k++) block(g, s.w - 0.1, 0.1, s.d - 0.12, mat([T.cream, T.green, T.cream][k]), [0, 0.15 + k * 0.32, 0.02], { name: "kafe.towel.stack" });
   return g;
 }
 
@@ -193,7 +201,7 @@ function counterBody(h: THREE.Group, len: number, dep: number): void {
   for (let k = 0; k < n; k++) block(h, len / n - 0.05, 0.72, 0.012, walnutDeep(), [-len / 2 + (len / n) * (k + 0.5), 0.14, dep / 2], { name: "kafe.counter.panel" });
   block(h, len, 0.06, 0.02, brass(), [0, 0.02, dep / 2 + 0.005], { name: "kafe.counter.kick" });
   block(h, len + 0.06, 0.05, dep + 0.08, stone(), [0, 0.98, 0.02], { name: "kafe.counter.top" });
-  block(h, len, 0.02, 0.02, warm(1.4), [0, 0.9, dep / 2 + 0.03], { name: "glow.kafe.counter" });
+  block(h, len, 0.02, 0.02, warm(), [0, 0.9, dep / 2 + 0.03], { name: "glow.kafe.counter" });
 }
 
 function counter(s: Size): THREE.Group {
@@ -206,19 +214,19 @@ function counter(s: Size): THREE.Group {
   block(h, 0.62, 0.42, 0.46, steel(), [x0 + 0.5, y, -0.08], { name: "kafe.espresso.body" });
   block(h, 0.62, 0.05, 0.46, brass(), [x0 + 0.5, y + 0.42, -0.08], { name: "kafe.espresso.cap" });
   for (const dx of [-0.16, 0.16]) block(h, 0.08, 0.06, 0.12, iron(), [x0 + 0.5 + dx, y + 0.16, 0.18], { name: "kafe.espresso.head" });
-  block(h, 0.5, 0.02, 0.1, warm(1.1), [x0 + 0.5, y + 0.36, 0.16], { name: "glow.kafe.espresso" });
-  for (let k = 0; k < 4; k++) put(h, G.bev(0.07, 0.06, 0.07, 0.01), mat(T.ceramic, { rough: 0.25 }), [x0 + 0.33 + k * 0.11, y + 0.47 + 0.03, -0.12], { name: "kafe.counter.cup" });
+  block(h, 0.5, 0.02, 0.1, warm(), [x0 + 0.5, y + 0.36, 0.16], { name: "glow.kafe.espresso" });
+  for (let k = 0; k < 4; k++) put(h, G.bev(0.07, 0.06, 0.07, 0.01), mat(T.ceramic), [x0 + 0.33 + k * 0.11, y + 0.47 + 0.03, -0.12], { name: "kafe.counter.cup" });
   block(h, 0.18, 0.36, 0.2, iron(), [x0 + 1.02, y, -0.1], { name: "kafe.grinder" });
   block(h, 0.14, 0.16, 0.14, glass(), [x0 + 1.02, y + 0.36, -0.1], { name: "kafe.grinder.hopper" });
   const vx = 0.4;
   block(h, 1.6, 0.45, dep - 0.12, glass(), [vx, y, 0], { name: "kafe.vitrine.glass" });
   block(h, 1.6, 0.02, dep - 0.12, brass(), [vx, y + 0.45, 0], { name: "kafe.vitrine.cap" });
-  block(h, 1.5, 0.015, dep - 0.2, warm(1.0), [vx, y + 0.43, 0], { name: "glow.kafe.vitrine" });
+  block(h, 1.5, 0.015, dep - 0.2, warm(), [vx, y + 0.43, 0], { name: "glow.kafe.vitrine" });
   for (let r = 0; r < 2; r++)
     for (let k = 0; k < 5; k++)
-      put(h, G.bev(0.16, 0.09, 0.12, 0.012), mat([T.cake, T.bloomA, T.bread, T.cream, T.herb][(k + r) % 5], { rough: 0.55 }), [vx - 0.6 + k * 0.3, y + 0.03 + r * 0.2, (r ? -0.1 : 0.1) * 0.9], { name: "kafe.vitrine.cake" });
-  block(h, 0.36, 0.3, 0.24, mat(T.chalk, { rough: 0.9 }), [len / 2 - 0.45, y, -0.1], { name: "kafe.counter.sign" });
-  block(h, 0.3, 0.2, 0.01, mat(T.cream, { rough: 0.9 }), [len / 2 - 0.45, y + 0.06, 0.025], { name: "kafe.counter.sign" });
+      put(h, G.bev(0.16, 0.09, 0.12, 0.012), mat([T.cake, T.bloomA, T.bread, T.cream, T.herb][(k + r) % 5]), [vx - 0.6 + k * 0.3, y + 0.03 + r * 0.2, (r ? -0.1 : 0.1) * 0.9], { name: "kafe.vitrine.cake" });
+  block(h, 0.36, 0.3, 0.24, mat(T.chalk), [len / 2 - 0.45, y, -0.1], { name: "kafe.counter.sign" });
+  block(h, 0.3, 0.2, 0.01, mat(T.cream), [len / 2 - 0.45, y + 0.06, 0.025], { name: "kafe.counter.sign" });
   put(h, G.bev(0.16, 0.14, 0.16, 0.01), terracotta(), [len / 2 - 1.0, y, -0.12], { name: "kafe.counter.pot" });
   foliage(h, [len / 2 - 1.0, y + 0.13, -0.12], 0.22, 4);
   return g;
@@ -239,7 +247,7 @@ function pastryTower(s: Size): THREE.Group {
   block(g, s.w - 0.04, 0.9, s.d - 0.04, glass(), [0, 0.9, 0], { name: "kafe.pastry.glass" });
   for (let k = 0; k < 3; k++) {
     block(g, s.w - 0.08, 0.012, s.d - 0.08, glass(), [0, 1.0 + k * 0.28, 0], { name: "kafe.pastry.shelf" });
-    for (let i = 0; i < 3; i++) put(g, G.bev(0.12, 0.08, 0.12, 0.012), mat([T.cake, T.bread, T.bloomA][(i + k) % 3], { rough: 0.55 }), [0, 1.02 + k * 0.28, -s.d / 2 + 0.2 + i * ((s.d - 0.4) / 2)], { name: "kafe.pastry.cake" });
+    for (let i = 0; i < 3; i++) put(g, G.bev(0.12, 0.08, 0.12, 0.012), mat([T.cake, T.bread, T.bloomA][(i + k) % 3]), [0, 1.02 + k * 0.28, -s.d / 2 + 0.2 + i * ((s.d - 0.4) / 2)], { name: "kafe.pastry.cake" });
   }
   block(g, s.w, 0.04, s.d, brass(), [0, 1.8, 0], { name: "kafe.pastry.cap" });
   return g;
@@ -249,7 +257,7 @@ function magazineRack(s: Size): THREE.Group {
   const g = new THREE.Group();
   block(g, s.w, 1.3, s.d, walnut(), [0, 0, 0], { name: "kafe.rack.body" });
   for (let k = 0; k < 4; k++)
-    for (let i = 0; i < 3; i++) block(g, 0.02, 0.26, 0.3, mat([T.bloomA, T.green, T.cream, T.bloomC][(i + k) % 4], { rough: 0.9 }), [-s.w / 2 + 0.03, 0.12 + k * 0.3, -s.d / 2 + 0.2 + i * 0.38], { name: "kafe.rack.mag" });
+    for (let i = 0; i < 3; i++) block(g, 0.02, 0.26, 0.3, mat([T.bloomA, T.green, T.cream, T.bloomC][(i + k) % 4]), [-s.w / 2 + 0.03, 0.12 + k * 0.3, -s.d / 2 + 0.2 + i * 0.38], { name: "kafe.rack.mag" });
   return g;
 }
 
@@ -262,7 +270,7 @@ function windowPlanter(s: Size): THREE.Group {
   const n = Math.max(2, Math.round(len / 0.55));
   for (let k = 0; k < n; k++) {
     const x = -len / 2 + (len / n) * (k + 0.5);
-    put(h, G.bev(0.2, 0.16, 0.2, 0.012), k % 2 ? terracotta() : mat(T.ceramic, { rough: 0.3 }), [x, 0.53, 0], { name: "kafe.ledge.pot" });
+    put(h, G.bev(0.2, 0.16, 0.2, 0.012), k % 2 ? terracotta() : mat(T.ceramic), [x, 0.53, 0], { name: "kafe.ledge.pot" });
     foliage(h, [x, 0.67, 0], 0.22, k + 7);
   }
   return g;
@@ -280,7 +288,7 @@ function serviceStation(s: Size): THREE.Group {
   // The middle of the top is the pass where the terrace robot picks up and returns orders; the trays and the
   // napkins stand at the ends.
   block(h, 0.12, 0.05, 0.16, brass(), [-len / 2 + 0.09, 1.02, 0], { name: "kafe.station.tray" });
-  block(h, 0.1, 0.12, 0.12, mat(T.ceramic, { rough: 0.3 }), [len / 2 - 0.08, 1.02, 0], { name: "kafe.station.napkins" });
+  block(h, 0.1, 0.12, 0.12, mat(T.ceramic), [len / 2 - 0.08, 1.02, 0], { name: "kafe.station.napkins" });
   return g;
 }
 
@@ -294,8 +302,8 @@ function aFrame(s: Size): THREE.Group {
     leaf.rotation.x = sgn * -0.16;
     h.add(leaf);
     block(leaf, w - 0.02, 0.95, 0.03, walnut(), [0, 0, 0], { name: "kafe.aframe.frame" });
-    block(leaf, w - 0.1, 0.8, 0.012, mat(T.chalk, { rough: 0.95 }), [0, 0.08, sgn * 0.018], { name: "kafe.aframe.board" });
-    for (let k = 0; k < 4; k++) block(leaf, (w - 0.2) * (k % 2 ? 0.6 : 0.85), 0.025, 0.004, mat(T.cream, { rough: 0.9 }), [0, 0.7 - k * 0.15, sgn * 0.026], { name: "kafe.aframe.line" });
+    block(leaf, w - 0.1, 0.8, 0.012, mat(T.chalk), [0, 0.08, sgn * 0.018], { name: "kafe.aframe.board" });
+    for (let k = 0; k < 4; k++) block(leaf, (w - 0.2) * (k % 2 ? 0.6 : 0.85), 0.025, 0.004, mat(T.cream), [0, 0.7 - k * 0.15, sgn * 0.026], { name: "kafe.aframe.line" });
   }
   return g;
 }
@@ -307,12 +315,12 @@ function hedgeBox(s: Size, o: { h: number; trees?: boolean; lamp?: boolean; bloo
   const shell = (o.shell ?? greenDeep)();
   block(hold, len, o.h, dep, shell, [0, 0, 0], { name: "kafe.planter.body" });
   block(hold, len + 0.03, 0.04, dep + 0.03, stone(), [0, o.h, 0], { name: "kafe.planter.rim" });
-  block(hold, len - 0.06, 0.01, dep - 0.06, mat(T.soil, { rough: 0.95 }), [0, o.h + 0.03, 0], { name: "kafe.planter.soil" });
+  block(hold, len - 0.06, 0.01, dep - 0.06, mat(T.soil), [0, o.h + 0.03, 0], { name: "kafe.planter.soil" });
   const n = Math.max(1, Math.round(len / 0.5));
   const hedge = Math.min(0.5, dep * 1.05);
   for (let k = 0; k < n; k++) {
     const x = -len / 2 + (len / n) * (k + 0.5);
-    put(hold, G.bev(len / n + 0.02, 0.42, hedge, 0.03), mat(k % 2 ? T.leaf : T.leafDeep, { rough: 0.8 }), [x, o.h + 0.24, 0], { name: "kafe.planter.hedge" });
+    put(hold, G.bev(len / n + 0.02, 0.42, hedge, 0.03), mat(k % 2 ? T.leaf : T.leafDeep), [x, o.h + 0.24, 0], { name: "kafe.planter.hedge" });
     if (o.bloom && k % 2 === 0) blooms(hold, [x, o.h + 0.44, 0], dep * 0.3, 4, k + 3, flowers(), 0.1);
   }
   if (o.trees) for (const x of [-len * 0.3, len * 0.3]) tree(hold, [x, o.h + 0.03, 0], 2.6, 0.95, Math.round(x * 10) + 7, {});
@@ -323,7 +331,7 @@ function hedgeBox(s: Size, o: { h: number; trees?: boolean; lamp?: boolean; bloo
 function lampColumn(parent: THREE.Object3D, at: V3, height: number): void {
   block(parent, 0.1, height - 0.3, 0.1, iron(), [at[0], at[1], at[2]], { name: "kafe.lamp.column" });
   block(parent, 0.3, 0.05, 0.3, iron(), [at[0], at[1] + height - 0.3, at[2]], { name: "kafe.lamp.cap" });
-  block(parent, 0.22, 0.24, 0.22, warm(2.2), [at[0], at[1] + height - 0.27 + 0.05, at[2]], { name: "glow.kafe.lamp" });
+  block(parent, 0.22, 0.24, 0.22, warm(), [at[0], at[1] + height - 0.27 + 0.05, at[2]], { name: "glow.kafe.lamp" });
   block(parent, 0.3, 0.04, 0.3, iron(), [at[0], at[1] + height - 0.01, at[2]], { name: "kafe.lamp.roof" });
 }
 
@@ -332,7 +340,7 @@ function heater(s: Size): THREE.Group {
   const w = Math.min(s.w, s.d) - 0.02;
   block(g, w, 0.06, w, iron(), [0, 0, 0], { name: "kafe.heater.foot" });
   block(g, 0.08, 1.9, 0.08, steel(), [0, 0.06, 0], { name: "kafe.heater.column" });
-  block(g, w * 0.8, 0.26, w * 0.8, mat(T.heater, { rough: 0.4, glow: 1.3 }), [0, 1.96, 0], { name: "glow.kafe.heater" });
+  block(g, w * 0.8, 0.26, w * 0.8, mat(T.heater, { glow: true }), [0, 1.96, 0], { name: "glow.kafe.heater" });
   block(g, w, 0.05, w, steel(), [0, 2.22, 0], { name: "kafe.heater.hood" });
   return g;
 }
@@ -368,7 +376,7 @@ function newsStand(s: Size): THREE.Group {
   block(h, len, 1.25, dep, green(), [0, 0, 0], { name: "kafe.news.body" });
   block(h, len + 0.06, 0.06, dep + 0.1, brass(), [0, 1.25, 0], { name: "kafe.news.cap" });
   for (let k = 0; k < 3; k++)
-    for (let i = 0; i < Math.floor(len / 0.32); i++) block(h, 0.26, 0.3, 0.02, mat([T.cream, T.paper, T.bloomA][(i + k) % 3], { rough: 0.9 }), [-len / 2 + 0.2 + i * 0.32, 0.2 + k * 0.34, dep / 2 + 0.005], { name: "kafe.news.paper" });
+    for (let i = 0; i < Math.floor(len / 0.32); i++) block(h, 0.26, 0.3, 0.02, mat([T.cream, T.paper, T.bloomA][(i + k) % 3]), [-len / 2 + 0.2 + i * 0.32, 0.2 + k * 0.34, dep / 2 + 0.005], { name: "kafe.news.paper" });
   return g;
 }
 
@@ -389,7 +397,7 @@ function signTotem(s: Size): THREE.Group {
   block(h, len, 0.25, dep, stoneDeep(), [0, 0, 0], { name: "kafe.totem.base" });
   block(h, len * 0.6, 2.6, dep * 0.6, green(), [0, 0.25, 0], { name: "kafe.totem.body" });
   block(h, len * 0.62, 0.05, dep * 0.62, brass(), [0, 2.85, 0], { name: "kafe.totem.cap" });
-  for (const z of [-1, 1]) block(h, len * 0.5, 1.6, 0.004, warm(1.0), [0, 0.95, z * (dep * 0.3 + 0.003)], { name: "glow.kafe.totem" });
+  for (const z of [-1, 1]) block(h, len * 0.5, 1.6, 0.004, warm(), [0, 0.95, z * (dep * 0.3 + 0.003)], { name: "glow.kafe.totem" });
   return g;
 }
 
@@ -402,7 +410,7 @@ function medianBench(s: Size): THREE.Group {
   const { len, dep, turn } = long(s);
   const h = holder(g, turn);
   block(h, len, 0.45, dep * 0.34, stoneDeep(), [0, 0, 0], { name: "kafe.median.core" });
-  put(h, G.bev(len - 0.1, 0.36, dep * 0.3, 0.02), mat(T.leaf, { rough: 0.8 }), [0, 0.45 + 0.18, 0], { name: "kafe.median.hedge" });
+  put(h, G.bev(len - 0.1, 0.36, dep * 0.3, 0.02), mat(T.leaf), [0, 0.45 + 0.18, 0], { name: "kafe.median.hedge" });
   for (const side of [-1, 1]) {
     const z = side * (dep / 2 - dep * 0.17);
     for (const x of [-len / 2 + 0.12, len / 2 - 0.12]) block(h, 0.08, 0.42, dep * 0.3, iron(), [x, 0, z], { name: "kafe.bench.leg" });

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Box } from "../../house";
-import { mat } from "../../items/kit";
+import { M, mat } from "../../items/kit";
+import { materialClass } from "../../scene/instancer";
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import { buildService, type Service, type ServiceRobot } from "./service";
@@ -37,54 +38,80 @@ export const SHELL = {
   letter: { h: 0.26, t: 0.045, gap: 0.08, depth: 0.03 },
 };
 
-type Parts = Map<THREE.Material, THREE.BufferGeometry[]>;
+// A surface of the shell: which house material class it is drawn with, and its colour. The shell is merged into
+// one mesh per class, coloured per vertex, with the house's own class materials (no new shader, a handful of draws).
+type Surface = "matte" | "lit" | "metal" | "glass" | "frosted";
+type Paint = { surface: Surface; color: string };
+type Parts = Map<Surface, { geos: THREE.BufferGeometry[] }>;
 
-function add(parts: Parts, m: THREE.Material, g: THREE.BufferGeometry): void {
-  const list = parts.get(m) ?? [];
-  list.push(g);
-  parts.set(m, list);
+const MATTE = 0.6;
+const CLASS: Record<Exclude<Surface, "glass" | "frosted">, () => THREE.Material> = {
+  matte: () => materialClass(mat(T.plaster, { rough: MATTE }))!,
+  lit: () => materialClass(mat(T.lamp, { rough: 0.4, glow: 1.0 }))!,
+  metal: () => materialClass(mat(T.brass, { rough: 0.3, metal: 0.55 }))!,
+};
+const SHEER: Record<"glass" | "frosted", () => THREE.Material> = {
+  glass: () => M.glass(),
+  frosted: () => M.frosted(),
+};
+
+function add(parts: Parts, p: Paint, g: THREE.BufferGeometry): void {
+  const c = new THREE.Color(p.color);
+  const n = g.getAttribute("position").count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  for (const k of Object.keys(g.attributes)) if (!["position", "normal", "color"].includes(k)) g.deleteAttribute(k);
+  const e = parts.get(p.surface) ?? { geos: [] };
+  e.geos.push(g);
+  parts.set(p.surface, e);
 }
 
-function cube(parts: Parts, m: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
+function cube(parts: Parts, p: Paint, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
   const g = new THREE.BoxGeometry(Math.max(1e-3, x1 - x0), Math.max(1e-3, y1 - y0), Math.max(1e-3, z1 - z0));
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  add(parts, m, g.toNonIndexed());
+  add(parts, p, g.toNonIndexed());
 }
 
 function merged(parts: Parts, name: string): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
-  for (const [m, list] of parts) {
-    const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m);
-    mesh.name = `${name}.${out.length}`;
-    mesh.castShadow = !(m as THREE.MeshStandardMaterial).transparent;
+  for (const [surface, { geos }] of parts) {
+    const sheer = surface === "glass" || surface === "frosted";
+    const m = sheer ? SHEER[surface]() : CLASS[surface]();
+    const geometry = mergeGeometries(geos, false)!;
+    if (sheer) geometry.deleteAttribute("color");
+    const mesh = new THREE.Mesh(geometry, m);
+    mesh.name = `${name}.${surface}`;
+    mesh.castShadow = !sheer;
     mesh.receiveShadow = true;
     out.push(mesh);
-    for (const g of list) g.dispose();
+    for (const g of geos) g.dispose();
   }
   return out;
 }
 
+const paint = (surface: Surface, color: string): Paint => ({ surface, color });
 const tone = {
-  plaster: () => mat(T.plaster, { rough: 0.85 }),
-  walnut: () => mat(T.walnut, { rough: 0.55 }),
-  walnutDeep: () => mat(T.walnutDeep, { rough: 0.6 }),
-  stone: () => mat(T.stone, { rough: 0.35 }),
-  iron: () => mat(T.iron, { rough: 0.45, metal: 0.4 }),
-  brass: () => mat(T.brass, { rough: 0.3, metal: 0.75 }),
-  green: () => mat(T.green, { rough: 0.7 }),
-  glass: () => mat(T.glass, { rough: 0.05, opacity: 0.2 }),
-  frosted: () => mat(T.cream, { rough: 0.3, opacity: 0.7 }),
-  wood: () => mat(T.floorWood, { rough: 0.65 }),
-  woodDeep: () => mat(T.floorWoodDeep, { rough: 0.65 }),
-  tile: () => mat(T.tile, { rough: 0.4 }),
-  tileDeep: () => mat(T.steelDeep, { rough: 0.45 }),
-  paver: () => mat(T.paving, { rough: 0.8 }),
-  paverDeep: () => mat(T.pavingDeep, { rough: 0.8 }),
-  lamp: () => mat(T.lamp, { rough: 0.4, glow: 1.8 }),
-  sign: () => mat(T.sign, { rough: 0.35, metal: 0.2, glow: 1.4 }),
-  screen: () => mat(T.screen, { rough: 0.3, glow: 0.9 }),
-  cream: () => mat(T.cream, { rough: 0.9 }),
-  art: (k: number) => mat([T.bloomA, T.green, T.bloomB, T.terracotta][k % 4], { rough: 0.8 }),
+  plaster: () => paint("matte", T.plaster),
+  walnut: () => paint("matte", T.walnut),
+  walnutDeep: () => paint("matte", T.walnutDeep),
+  stone: () => paint("matte", T.stone),
+  iron: () => paint("matte", T.iron),
+  brass: () => paint("metal", T.brass),
+  green: () => paint("matte", T.green),
+  glass: () => paint("glass", T.glass),
+  frosted: () => paint("frosted", T.cream),
+  wood: () => paint("matte", T.floorWood),
+  woodDeep: () => paint("matte", T.floorWoodDeep),
+  tile: () => paint("matte", T.tile),
+  tileDeep: () => paint("matte", T.steelDeep),
+  paver: () => paint("matte", T.paving),
+  paverDeep: () => paint("matte", T.pavingDeep),
+  lamp: () => paint("lit", T.lamp),
+  sign: () => paint("lit", T.sign),
+  screen: () => paint("lit", T.screen),
+  cream: () => paint("matte", T.cream),
+  art: (k: number) => paint("matte", [T.bloomA, T.green, T.bloomB, T.terracotta][k % 4]),
 };
 
 function floors(parts: Parts, f: KafeFeature): void {
@@ -126,7 +153,7 @@ function along(w: KafeWall): { a: number; b: number; c0: number; c1: number; x: 
   return x1 - x0 >= z1 - z0 ? { a: x0, b: x1, c0: z0, c1: z1, x: true } : { a: z0, b: z1, c0: x0, c1: x1, x: false };
 }
 
-function slab(parts: Parts, m: THREE.Material, w: KafeWall, a: number, b: number, y0: number, y1: number, grow = 0): void {
+function slab(parts: Parts, m: Paint, w: KafeWall, a: number, b: number, y0: number, y1: number, grow = 0): void {
   const L = along(w);
   if (L.x) cube(parts, m, a, y0, L.c0 - grow, b, y1, L.c1 + grow);
   else cube(parts, m, L.c0 - grow, y0, a, L.c1 + grow, y1, b);
@@ -217,7 +244,7 @@ const GLYPHS: Record<string, [number, number, number, number][]> = {
   ],
 };
 
-function word(parts: Parts, text: string, cx: number, y: number, z: number, h: number, m: THREE.Material): void {
+function word(parts: Parts, text: string, cx: number, y: number, z: number, h: number, m: Paint): void {
   const widths = [...text].map((c) => Math.max(...GLYPHS[c].map((s) => s[2])) * h);
   const gap = SHELL.letter.gap;
   const total = widths.reduce((a, b) => a + b, 0) + gap * (text.length - 1);
@@ -363,8 +390,8 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
   const facadeZ = south ? (south.box[1] + south.box[3]) / 2 : 0;
   const bays = data.features.filter((f) => f.kind === "awning" || f.kind === "canopy").map((f) => awning(f, facadeZ));
   for (const b of bays) {
-    for (const g of b.frame) add(parts, tone.iron(), g);
-    for (const g of b.glow) add(parts, tone.lamp(), g);
+    for (const g of b.frame) add(parts, tone.iron(), g.toNonIndexed());
+    for (const g of b.glow) add(parts, tone.lamp(), g.toNonIndexed());
     group.add(b.mesh);
   }
   for (const m of merged(parts, "kafe.shell")) group.add(m);
