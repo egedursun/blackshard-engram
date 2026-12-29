@@ -208,7 +208,7 @@ function waterGeometry(pond: Box): THREE.BufferGeometry {
 }
 
 function waterMaterial(time: { value: number }): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: T.water, roughness: 0.22, metalness: 0.05, transparent: true, opacity: 0.8, depthWrite: false });
+  const m = new THREE.MeshStandardMaterial({ color: T.water, roughness: 0.22, metalness: 0.05, transparent: true, opacity: 0.86, depthWrite: false });
   m.name = "park.water";
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
@@ -223,7 +223,7 @@ uniform float uTime;
 varying float vKind;
 varying vec3 vWorld;
 float parkRipple(vec2 p, float t) {
-  return sin(p.x * 2.1 + t * 0.55) * sin(p.y * 1.7 - t * 0.4) + 0.55 * sin((p.x + p.y) * 3.3 + t * 0.8) + 0.35 * sin((p.x - p.y) * 5.1 - t * 1.0);
+  return 0.5 * sin(dot(p, vec2(0.83, 0.55)) * 1.6 + t * 0.5) + 0.35 * sin(dot(p, vec2(-0.42, 0.91)) * 2.3 - t * 0.42) + 0.2 * sin(dot(p, vec2(0.97, -0.26)) * 3.7 + t * 0.7);
 }`,
       )
       .replace(
@@ -234,13 +234,13 @@ float parkRipple(vec2 p, float t) {
 		float r = parkRipple(p, uTime);
 		if (vKind < 0.5) {
 			vec2 grad = vec2(parkRipple(p + vec2(0.05, 0.0), uTime) - r, parkRipple(p + vec2(0.0, 0.05), uTime) - r) / 0.05;
-			normal = normalize(normal + (viewMatrix * vec4(-grad.x * 0.035, 0.0, -grad.y * 0.035, 0.0)).xyz);
+			normal = normalize(normal + (viewMatrix * vec4(-grad.x * 0.03, 0.0, -grad.y * 0.03, 0.0)).xyz);
 			float fres = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.0);
-			diffuseColor.rgb = mix(diffuseColor.rgb * (0.96 + 0.04 * r), vec3(0.78, 0.88, 0.94), clamp(0.18 + fres * 0.45 + 0.04 * r, 0.0, 0.7));
+			diffuseColor.rgb = mix(diffuseColor.rgb * (0.97 + 0.03 * r), vec3(0.7, 0.82, 0.9), clamp(0.05 + fres * 0.32 + 0.025 * r, 0.0, 0.45));
 		} else if (vKind < 1.5) {
 			float s = fract(vWorld.y * 2.6 + uTime * 1.3 + sin(vWorld.z * 7.0) * 0.35);
-			diffuseColor.rgb = mix(vec3(0.62, 0.8, 0.88), vec3(0.95, 0.98, 1.0), 0.3 + 0.5 * smoothstep(0.55, 1.0, s));
-			diffuseColor.a = 0.72;
+			diffuseColor.rgb = mix(vec3(0.68, 0.84, 0.9), vec3(0.97, 0.99, 1.0), 0.45 + 0.5 * smoothstep(0.5, 1.0, s));
+			diffuseColor.a = 0.85;
 		} else {
 			float f = 0.5 + 0.5 * sin(vWorld.x * 16.0 - uTime * 2.4 + sin(vWorld.z * 6.0) * 2.0);
 			diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.98, 1.0), 0.55 + 0.3 * f);
