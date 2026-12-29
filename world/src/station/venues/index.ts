@@ -19,6 +19,9 @@ export type VenueLayer = {
   // The venue's sliding doors (station/venues/doors.ts): each door and how far open it is, and every leaf's box.
   doors?(): { name: string; center: { x: number; y: number }; box: Box; open: number }[];
   leaves?(): { door: string; box: Box }[];
+  // Asks for a frame when something the venue draws changed between frames (a texture that finished loading), so a
+  // screen that draws only on demand (a still, an idle loop) shows it.
+  redraw?(ask: () => void): void;
 };
 
 export const VENUE_SCENES: Record<string, (venue: Venue) => VenueLayer> = {};

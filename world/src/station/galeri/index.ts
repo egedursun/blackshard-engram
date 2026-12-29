@@ -27,6 +27,7 @@ export function galeriScene(v: Venue, options: { reducedMotion?: boolean } & Dra
     update: (time, dt, actors) => scene.update(time, dt, actors),
     moving: (seen) => scene.moving(seen),
     listen: (audio, bank) => scene.listen(audio, bank),
+    redraw: (ask) => scene.drawings.redraw(ask),
     doors: () => scene.doors.doors(),
     leaves: () => scene.doors.leaves(),
   };

@@ -40,6 +40,8 @@ export type Drawings = {
   wake(): Promise<void>;
   // Every drawn frame, with the frame's step in seconds.
   update(dt: number): void;
+  // Called with no argument whenever the wall is laid out anew, so the screen draws a frame for it.
+  redraw(ask: () => void): void;
   moving(seen?: (s: THREE.Sphere) => boolean): boolean;
   // The frames as they stand, for the gates: each hung drawing's outer frame on the wall, [x0, y0, x1, y1] in metres.
   frames(): { id: string; slot: number; x0: number; x1: number; y0: number; y1: number }[];
@@ -105,6 +107,7 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
   let asked = -Infinity;
   let pending: Promise<void> | null = null;
   let changed = false;
+  let redrawAsk: (() => void) | null = null;
   let clock = 0;
   const centre = new THREE.Vector3();
   const sphere = new THREE.Sphere();
@@ -226,6 +229,7 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
     pictures.geometry = g;
     pictures.visible = idx.length > 0 && !!texture;
     changed = true;
+    redrawAsk?.();
   };
 
   const ask = async () => {
@@ -294,5 +298,8 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
       return was;
     },
     frames: () => laid.map((f) => ({ ...f })),
+    redraw(ask) {
+      redrawAsk = ask;
+    },
   };
 }

@@ -46,7 +46,7 @@ export function stationPlacements(): Placement[] {
   return out;
 }
 
-export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; listen(audio: AudioEngine, bank: SoundBank): void };
+export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; listen(audio: AudioEngine, bank: SoundBank): void; redraw(ask: () => void): void };
 
 /// Loads the station: registers its models, placements and walk blockers, and builds its floor, hull, roads and airlock.
 /// What the rest of the screen needs to know about the station: its outline, items, placements and walk blockers.
@@ -78,6 +78,9 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
       if (heard) return;
       heard = true;
       for (const v of venues) v.listen?.(audio, bank);
+    },
+    redraw(ask) {
+      for (const v of venues) v.redraw?.(ask);
     },
   };
 }

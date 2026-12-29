@@ -107,6 +107,14 @@ describe("the engram's drawings on the gallery wall", () => {
     expect(w.loaded).toEqual(["d1", "d2", "d3"]);
   });
 
+  it("asks the screen for a frame each time it lays the wall out, so a still or an idle screen shows it", async () => {
+    const w = wall(async () => DRAWINGS.slice(0, 1));
+    let frames = 0;
+    w.d.redraw(() => frames++);
+    await w.d.wake();
+    expect(frames).toBe(1);
+  });
+
   it("hangs at most its five slots, however many drawings there are", async () => {
     const w = wall(async () => DRAWINGS);
     await w.d.wake();
