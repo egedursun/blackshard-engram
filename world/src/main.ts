@@ -6,6 +6,7 @@ import { lookFor } from "./character/outfit";
 import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
 import { STATION_VIEW_TOP, onStationFloor, onStationLoaded, stationHull, stationLoaded } from "./station/registry";
+import { CAMP, noteCamp } from "./live/camp";
 import { hint, label, show } from "./hud";
 import { loadLateItems, pieces, placements } from "./items/catalog";
 import type { HobbyView } from "./protocol/HobbyView";
@@ -409,6 +410,16 @@ if (house.rooms.sera)
       if (opts.frozenAt !== null) render();
       loop.wake();
     });
+// The camp's fire (live/camp.ts): the camp scene reads it against the server clock.
+CAMP.now = () => bus.clock.now();
+bus.on((batch) => {
+  for (const env of batch) {
+    const e = env.event;
+    if (!live) continue;
+    if (e.type === "snapshot") noteCamp(e.camp);
+    else if (e.type === "camp") noteCamp(e);
+  }
+});
 let hobbyView: HobbyView | null = null;
 let hobbySet: ((v: HobbyView | null) => void) | null = null;
 bus.on((batch) => {

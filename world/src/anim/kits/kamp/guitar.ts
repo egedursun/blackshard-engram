@@ -9,7 +9,7 @@ import { SCORES, barBeats, beatAt, loopSeconds } from "../music/score";
 import { restHand } from "../bar/common";
 import type { FxState, MoveDef, Spot } from "../types";
 import { GUITAR_LID, KNEEL, kneeling, lidHand, mixPose, poseOf, type Pose } from "./chest";
-import { seatOf, seatedAt } from "./drink";
+import { SEAT, chairSit, seatOf } from "./seat";
 import { FIRE_TIDY, LIGHT, chestLight, chestTidy, fireLegs, fireOf, fireSpan, fireState, fireTidy, type FireState } from "./fire";
 import { D, mix3, reach } from "./geo";
 import { legAt, spanOf, tripMove, type CutFrom, type Leg, type TripCtx, type TripDef, type Walk } from "./trip";
@@ -44,8 +44,9 @@ export const CAMP_GUITAR = {
   // How much further the engram bows over the chest to reach into its bed.
   bow: 0.34,
   close: 1.6,
-  sit: 2.8,
-  rise: 2.6,
+  // The shared camp sit (seat.ts) and, seated, the guitar onto the lap.
+  sit: SEAT.sit / 0.62,
+  rise: SEAT.sit / 0.62,
   walk: 7.0,
   hop: 3.4,
   // The lid lifted by hand to `raise`, then swung on to its stop.
@@ -193,7 +194,7 @@ function playing(chair: Spot, t: number): Frame {
 const SETTLE = 0.62;
 
 function settled(chair: Spot, k: number, t: number): Frame {
-  const f = seatedAt(chair, t, 1);
+  const f = chairSit(chair, 1, t);
   const work = playing(chair, 0);
   const q = smooth(clamp01(k));
   const out = blend(f, work, q);
@@ -206,7 +207,7 @@ function settled(chair: Spot, k: number, t: number): Frame {
 
 function sitting(chair: Spot, q: number, t: number): Frame {
   if (q >= SETTLE) return settled(chair, (q - SETTLE) / (1 - SETTLE), t);
-  const f = seatedAt(chair, t, q / SETTLE);
+  const f = chairSit(chair, q / SETTLE, t);
   const p = carryOf(f);
   grips(f, p);
   f.held = [heldOf(f, p)];
@@ -216,7 +217,7 @@ function sitting(chair: Spot, q: number, t: number): Frame {
 function rising(chair: Spot, q: number, t: number): Frame {
   const off = 1 - SETTLE;
   if (q < off) return settled(chair, 1 - q / off, t);
-  const f = seatedAt(chair, t, 1 - (q - off) / SETTLE);
+  const f = chairSit(chair, 1 - (q - off) / SETTLE, t);
   const p = carryOf(f);
   grips(f, p);
   f.held = [heldOf(f, p)];
