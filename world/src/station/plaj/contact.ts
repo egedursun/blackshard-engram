@@ -51,7 +51,9 @@ export const PLAJ_CONTACT = {
   bench: { seat: 0.45, back: 0.84, d: 0.5 },
   // A towel spread on its place: its size and thickness on the sand (its top at ground + t). It folds in quarters
   // along its length (both ends to the middle, then in half), 0.85 × 0.45 and four layers thick.
-  towel: { w: 0.85, len: 1.8, t: 0.012 },
+  // Lying on it, its head end is rolled into a low pillow: `roll.len` of the towel rolled up from its edge into a
+  // square roll `roll.side` high (the head rests on its top), drawn in `roll.states` steps from flat to rolled.
+  towel: { w: 0.85, len: 1.8, t: 0.012, roll: { len: 0.2, side: 0.07, states: 16 } },
   // The book shelf: a low open shelf, the takeable book standing on the middle board at x 0 with its spine `front`
   // along local z (the shelf's front face is at +d/2), the rest of the boards filled with the shelf's own books. The
   // shelf's model leaves the takeable book's place empty: the stock layer draws that book.
@@ -73,7 +75,7 @@ export const PLAJ_CONTACT = {
   // The sandcastle: built on its place's damp patch (top `patch`), a square base, four corner towers turned out of
   // the pail, the walls between them and a keep in the middle, all within `foot` square; the sand for it is dug from
   // a square pit on the builder's right, at the place's west side.
-  castle: { patch: 0.012, foot: 0.7, base: { w: 0.62, h: 0.05 }, tower: { at: 0.24, h: 0.17 }, wall: { h: 0.09, t: 0.06 }, keep: { w: 0.16, h: 0.26 }, pit: { x: 0.36, z: 0.2, w: 0.22, d: 0.2 } },
+  castle: { patch: 0.012, foot: 0.7, base: { w: 0.62, h: 0.05 }, tower: { at: 0.2, h: 0.17 }, wall: { h: 0.09, t: 0.06 }, keep: { w: 0.16, h: 0.26 }, pit: { x: 0.36, z: 0.2, w: 0.22, d: 0.2 } },
 } as const;
 
 export type PlajContact = typeof PLAJ_CONTACT;

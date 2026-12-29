@@ -23,7 +23,7 @@ const venue = station.venues.find((v) => v.id === "plaj")!;
 type Case = { move: string; item: string; trip: TripTimes; kind: RegExp; stock: RegExp; loop?: boolean; returns?: boolean };
 const CASES: Case[] = [
   { move: "read.plaj_lounger", item: "plaj_lounger_1", trip: READ_TRIP, kind: /^book/, stock: /\.book$/ },
-  { move: "plaj_towel", item: "plaj_towel_1", trip: TOWEL_TRIP, kind: /^plaj\.towel\.panel$/, stock: /\.towel\.3$/ },
+  { move: "plaj_towel", item: "plaj_towel_1", trip: TOWEL_TRIP, kind: /^plaj\.towel\.(roll|panel)$/, stock: /\.towel\.3$/ },
   { move: "plaj_sandcastle", item: "plaj_sandcastle_1", trip: CASTLE_TRIP, kind: /^plaj\.pail$/, stock: /\.pail$/ },
   { move: "plaj_skip", item: "plaj_skip_1", trip: { grip: SKIP.grip } as TripTimes, kind: /^plaj\.stone$/, stock: /^plaj\.stones\.current$/, loop: true, returns: false },
 ];

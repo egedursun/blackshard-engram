@@ -331,7 +331,9 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   ],
   plaj_sunbathe: [once("cushion-sit", "enter", 2.0, 0.3), once("cloth", "enter", 3.6, 0.2), once("cloth", "exit", 1.2, 0.2)],
   "read.plaj_lounger": [once("cushion-sit", "enter", 25.0, 0.3), beats(["page-turn-1", "page-turn-2", "page-turn-3"], 9, [2.9, 7.1], 0.26), once("book-close", "exit", 27.6, 0.24)],
-  plaj_towel: [once("cloth", "enter", 1.3, 0.22), ...[17.5, 19.2, 20.8].map((at) => once("cloth", "enter", at, 0.26)), once("sheets", "enter", 24.0, 0.2), once("sheets", "enter", 26.0, 0.22), once("sheets", "exit", 1.2, 0.2), once("cloth", "exit", 31.0, 0.22)],
+  // The towel: taken off the shelf, laid down, each fold falling open, the head end rolled, sat on and lain on; sat up
+  // from, and put back on the shelf at the exit's fixed put (its walk budget plus the leave).
+  plaj_towel: [once("cloth", "enter", 1.3, 0.22), ...[17.9, 19.5, 21.15, 25.55, 32.6].map((at) => once("cloth", "enter", at, 0.26)), once("sheets", "enter", 40.5, 0.2), once("sheets", "enter", 42.6, 0.22), once("sheets", "exit", 1.2, 0.2), once("cloth", "exit", 45.9, 0.22)],
   plaj_sandcastle: [beats("scoop", 13, [0.57, 2.47, 4.37], 0.26)],
   plaj_sunset: [once("chair-sit", "enter", 2.0, 0.26), once("chair-sit", "exit", 2.2, 0.2)],
   plaj_skip: [beats("stone", 7.2, [1.3], 0.3), beats("water-step", 7.2, [4.05], 0.3), beats("water-step", 7.2, [4.35], 0.24), beats("water-step", 7.2, [4.61], 0.19), beats("water-step", 7.2, [4.83], 0.15), beats("water-step", 7.2, [5.01, 5.2], 0.11)],
