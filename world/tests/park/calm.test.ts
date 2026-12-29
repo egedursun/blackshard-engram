@@ -17,7 +17,7 @@ import { soles } from "../anim/snap";
 import { EAR_X, PHONES } from "../../src/fx/props/park-calm";
 import { EAR } from "../../src/character/rig";
 import { CUT as WEAR_CUT } from "../../src/character/wear-rules";
-import { lowest, pelvisBottom, posed } from "./body";
+import { lowest, partLowest, pelvisBottom, posed } from "./body";
 
 // The park's calm pastimes, measured: every trip fits its budget at every copy, the shelf's and rack's copies hand over
 // to the hand and back without a pop, hands hold what they carry, bodies sit on the bench's slats, the deck and the mat,
@@ -162,22 +162,34 @@ describe("bodies rest on the park's surfaces", () => {
     expect(problems).toEqual([]);
   });
 
-  // The lower back lies on the grass; the upper back eases up a little as the head lies on the hands (and turns to the
-  // side so long hair falls beside it): the hips within 2.5 cm of the grass, the chest within 5 cm.
-  it("lies on the back with the back resting on the grass: the hips within 2.5 cm of the grass top, the chest within 5 cm", () => {
+  // The classic way of lying on the grass: the pelvis and the upper back down on it (each part's lowest skin within
+  // 1.5 cm of the grass top), the head on the hands behind it, and nothing (skin, clothes, long hair) in the turf, for
+  // every body and build, through the loop, the way down and the way up, cut or not.
+  it("lies with the pelvis and the upper back on the grass and the head on the hands, nothing in the turf, every body and build", () => {
     const problems: string[] = [];
     const m = move("park_lawn");
-    for (const body of BODIES) {
-      const run = runFor(m, copiesOf("park_lawn")[0].id, { body, loops: 1 });
-      for (let t = m.enter + 0.5; t < m.enter + m.loop; t += 2) {
-        const r = posed(run.actor.at(t), body);
-        for (const j of ["hips", "chest"] as const) {
-          const lo = lowest(r, (mm) => !hair(mm) && (mm.parent?.name === j || mm.parent === r.joints[j])).y - GROUND.lawn;
-          if (lo < -0.001 || lo > (j === "hips" ? 0.025 : 0.05)) problems.push(`${body} ${t.toFixed(1)}: ${j} ${lo.toFixed(3)} m over the grass`);
+    const item = copiesOf("park_lawn")[0].id;
+    const G = GROUND.lawn;
+    for (const body of BODIES)
+      for (const build of BUILDS as Build[])
+        for (const opts of [{ loops: 1 }, { stop: m.enter + m.loop * 0.4, cut: true }]) {
+          const run = runFor(m, item, { body, build, ...opts });
+          for (let i = 0; i <= Math.ceil(run.end * 10); i++) {
+            const t = i / 10;
+            const af = run.actor.at(t);
+            if (af.phase === "idle" || af.pose.hips[1] > -0.3) continue;
+            const r = posed(af, body, build);
+            const lo = lowest(r);
+            const at = `${body} ${build}${opts.cut ? " cut" : ""} ${af.phase} ${t.toFixed(1)}`;
+            if (lo.y < G - 0.001) problems.push(`${at}: ${lo.part} ${(G - lo.y).toFixed(3)} m into the grass`);
+            if (af.phase !== "loop") continue;
+            const hips = partLowest(r, "hips") - G;
+            const back = Math.min(partLowest(r, "chest"), partLowest(r, "spine")) - G;
+            if (hips < -0.001 || hips > 0.015) problems.push(`${at}: the pelvis ${hips.toFixed(3)} m over the grass`);
+            if (back < -0.001 || back > 0.015) problems.push(`${at}: the upper back ${back.toFixed(3)} m over the grass`);
+          }
         }
-      }
-    }
-    expect(problems).toEqual([]);
+    expect(problems.slice(0, 10)).toEqual([]);
   });
 
   it("sits at the jetty's end on the deck with the legs over the water: the pelvis on the planks, the soles well above the water", () => {

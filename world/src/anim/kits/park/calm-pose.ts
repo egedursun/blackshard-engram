@@ -1,12 +1,13 @@
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../../layout";
 import { blend, clonePose, frame, type Frame } from "../../frame";
-import { ANKLE } from "../../ik";
+import { ANKLE, fk, jointPoint } from "../../ik";
 import { smooth } from "../../sequence";
 import { floorAt } from "../../spots";
 import { calmBody, lieBody, nudge } from "../../stance";
 import { body, clamp01, seated, standing, type Seat } from "../kit";
 import type { Spot } from "../types";
+import { proportionsFor, type BodyType, type Build } from "../../../character/outfit";
 import { D, GROUND } from "./calm-geo";
 
 // The calm park's bodies at rest: on a bench, sitting and lying on the grass, sitting at the jetty's end.
@@ -73,9 +74,10 @@ export const GRASS = {
   hands: { x: 0.13, up: 0.47, z: 0.36 },
 };
 
-export function grassSit(x: number, y: number, heading: number, ground: number, t: number): Frame {
+// `lift` raises a body whose seat lies deeper than its build's medium (lieFit seat), so its thighs stay on the grass.
+export function grassSit(x: number, y: number, heading: number, ground: number, t: number, lift = 0): Frame {
   const p = calmBody(0);
-  p.hips = [0, GRASS.hips - 0.95, -GRASS.back];
+  p.hips = [0, GRASS.hips - 0.95 + lift, -GRASS.back];
   nudge(p, "spine", GRASS.lean);
   nudge(p, "chest", 0.04);
   nudge(p, "neck", -0.08);
@@ -91,26 +93,65 @@ export function grassSit(x: number, y: number, heading: number, ground: number, 
   return onFloor(f, ground);
 }
 
-// Lying on the back on the grass, the head on the hands behind it, the face to the sky; `knee` raises the left knee.
+// Lying on the back on the grass in the classic way: the shoulder blades and the whole back down on the grass, the
+// fingers interlaced under the back of the head with the elbows out to the sides on the grass, and the head resting
+// on the hands, which lifts it clear of the turf (long hair included); `knee` raises the left knee.
 export const LIE = {
-  hips: 0.118,
-  head: 0.3,
-  neck: 0.3,
-  hands: { side: 0.12, back: -0.65, up: 0.08 },
-  // The upper back eases off the grass a little and the head turns to the side: long hair then falls beside the
-  // head instead of through the turf under it.
-  flex: 0.09,
-  turn: 1.1,
+  // The root-relative pelvis height for the reference body (REAR). The chest rolls back a little about its lower
+  // edge, which stays on the grass, so the shoulders rise onto the elbows and the neck clears the turf. A waist that
+  // sits over `deep` deeper behind than the pelvis (a large build's) tilts the pelvis back `tilt` per metre beyond it,
+  // so both rest on the grass.
+  hips: 0.112,
+  spine: 0,
+  chest: 0.08,
+  waist: { deep: 0.01, tilt: 6.2 },
+  // The head bends forward onto the hands (the neck forward, the head back a little: the occiput on the palms, the face
+  // to the sky), turned a little to the camera's side.
+  neck: 1.1,
+  head: -0.6,
+  turn: 0.2,
+  // The palms' meeting point under the back of the head, in the head's frame: `side` apart from the middle, `up` from
+  // the head block's centre, `back` behind its back face.
+  hands: { side: 0.03, up: -0.04, back: 0.03 },
+  elbow: [1, -0.17, -0.3] as Vec3,
+  // Long hair lain on is pressed flat under the head and shoulders: its fold pushed this far toward the body.
+  hair: 0.1,
   knee: { z: 0.42, x: 0.13 },
 };
 
-export function lyingOn(x: number, y: number, heading: number, ground: number, t: number, knee = 0, chest = 0, side = 1): Frame {
+// How far a body's back lies behind its joints: half the part's depth less its forward set (outfit proportions),
+// for the pelvis, the waist and the chest, and the head block's size and place; `seat` is how much deeper its seat
+// (the pelvis or the thighs, whichever is deeper) lies than its body's medium build's.
+export type LieFit = { hips: number; waist: number; chest: number; head: { y: number; z: number; d: number }; seat: number };
+
+type Rear = "hips" | "waist" | "chest" | "thigh";
+
+function rearOf(body: BodyType, build: Build, part: Rear): number {
+  const B = proportionsFor(body, build);
+  return B[part].d / 2 - (B.ahead?.[part] ?? 0);
+}
+
+export function lieFit(body: BodyType = "male", build: Build = "medium"): LieFit {
+  const B = proportionsFor(body, build);
+  const rear = (part: Rear) => rearOf(body, build, part);
+  const seat = (b: Build) => Math.max(rearOf(body, b, "hips"), rearOf(body, b, "thigh"));
+  return { hips: rear("hips"), waist: rear("waist"), chest: rear("chest"), head: { y: B.head.y, z: B.head.z, d: B.head.d }, seat: Math.max(0, seat(build) - seat("medium")) };
+}
+
+// The body LIE is measured on: every other body lies its own back's depth higher or lower.
+const REAR = lieFit("male", "medium");
+
+export function lyingOn(x: number, y: number, heading: number, ground: number, t: number, knee = 0, chest = 0, side = 1, fit: LieFit = REAR): Frame {
   const p = lieBody();
-  p.hips = [0, LIE.hips - 0.95, 0];
+  const deep = Math.max(0, fit.waist - REAR.waist - (fit.hips - REAR.hips) - LIE.waist.deep);
+  p.hips = [0, LIE.hips - 0.95 + (fit.hips - REAR.hips), 0];
+  nudge(p, "hips", LIE.waist.tilt * deep);
+  nudge(p, "spine", -LIE.waist.tilt * deep);
   nudge(p, "neck", 0.18 + LIE.neck, (side * LIE.turn) / 2);
   nudge(p, "head", 0.12 + LIE.head, (side * LIE.turn) / 2);
-  nudge(p, "spine", LIE.flex);
-  nudge(p, "chest", LIE.flex);
+  nudge(p, "spine", LIE.spine);
+  nudge(p, "chest", LIE.chest);
+  p.drape = { "hair:long:press": LIE.hair };
   const breath = Math.sin((t / 4.6) * Math.PI * 2);
   nudge(p, "chest", -0.02 * breath);
   const f = frame(x, y, heading, p);
@@ -124,14 +165,18 @@ export function lyingOn(x: number, y: number, heading: number, ground: number, t
     L: { p: [rest.L.p[0] + (up[0] - rest.L.p[0]) * k, rest.L.p[1] + (up[1] - rest.L.p[1]) * k + 0.06 * Math.sin(Math.PI * k), rest.L.p[2] + (up[2] - rest.L.p[2]) * k], knee: [0.15, 1, 0.3 * k] },
     R: { p: rest.R.p, knee: rest.R.knee },
   };
-  // Hands under the back of the head, elbows out; `chest` folds them on the chest instead.
+  // The hands meet under the back of the head (found on the head as posed, so they cradle it whatever its bend);
+  // `chest` folds them on the chest instead.
   const H = LIE.hands;
+  const sk = fk(p);
   const c = smooth(clamp01(chest));
-  for (const [side, s] of [["L", 1], ["R", -1]] as const) {
-    const head: Vec3 = [s * H.side, H.up, H.back];
+  for (const [hand, s] of [["L", 1], ["R", -1]] as const) {
+    const q = jointPoint(sk, "head", [s * H.side, fit.head.y + H.up, fit.head.z - fit.head.d / 2 - H.back]);
+    const head: Vec3 = [q.x, q.y, q.z];
     const lap: Vec3 = [s * 0.05, 0.2, -0.25];
     const at: Vec3 = [head[0] + (lap[0] - head[0]) * c, head[1] + (lap[1] - head[1]) * c, head[2] + (lap[2] - head[2]) * c];
-    f.hands[side] = { p: body(f, at), w: 1, elbow: [s * (1 - c), 0.2 + 0.6 * c, -0.4 + 0.8 * c], wrist: [0, 0, 0] };
+    const e = LIE.elbow;
+    f.hands[hand] = { p: body(f, at), w: 1, elbow: [s * e[0] * (1 - c), e[1] + (0.8 - e[1]) * c, e[2] + (0.4 - e[2]) * c], wrist: [0, 0, 0] };
   }
   f.lids = 0;
   return onFloor(f, ground);

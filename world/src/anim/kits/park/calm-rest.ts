@@ -1,15 +1,15 @@
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf, type Point } from "../../../layout";
-import { blend, clonePose, toRoot, toWorld, type Frame } from "../../frame";
+import { blend, clonePose, dirToWorld, toRoot, toWorld, type Frame } from "../../frame";
 import { ANKLE } from "../../ik";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { CAMERA_HEADING, bump, clamp01, num, sitPhase, spotOf, plantedStep } from "../kit";
+import { CAMERA_HEADING, add3, bump, clamp01, num, sitPhase, spotOf, plantedStep } from "../kit";
 import { pivot } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase, Spot, Stopped } from "../types";
 import { floorAt } from "../../spots";
 import { D, GROUND } from "./calm-geo";
-import { benchSeat, grassSit, groundDown, JETTY, jettyRoot, jettySit, lyingOn, onBench, onFloor, towards, upAt } from "./calm-pose";
+import { benchSeat, grassSit, groundDown, JETTY, jettyRoot, jettySit, lieFit, lyingOn, onBench, onFloor, towards, upAt, type LieFit } from "./calm-pose";
 
 // Resting in the park: sitting on a bench taking in the view, lying on the grass under the trees, sitting at the end
 // of the pond's jetty watching the water. Each move walks from its item's stand and ends back there.
@@ -170,6 +170,9 @@ export const LAWN_REST = {
   heading: Math.PI / 2,
   shift: -0.08,
   roll: 0.04,
+  // On a cut's way up the hands come out from under the head reaching this far on past it (root space), so the arms
+  // open rather than fold tight past the rising shoulders.
+  wide: [0, 0, -0.1] as Vec3,
 };
 
 export function lawnRoot(s: Spot): Point & { heading: number } {
@@ -179,8 +182,8 @@ export function lawnRoot(s: Spot): Point & { heading: number } {
 }
 
 // Half way between sitting and lying: leaning back on straight arms, the legs sliding out.
-export function reclined(x: number, y: number, heading: number, ground: number, t: number): Frame {
-  const f = grassSit(x, y, heading, ground, t);
+export function reclined(x: number, y: number, heading: number, ground: number, t: number, lift = 0): Frame {
+  const f = grassSit(x, y, heading, ground, t, lift);
   f.body = clonePose(f.body);
   nudge(f.body, "spine", -0.5);
   nudge(f.body, "chest", -0.1);
@@ -197,29 +200,40 @@ function towardsV(f: Pick<Frame, "x" | "y" | "heading">, local: Vec3): Vec3 {
   return body3(f, local);
 }
 
-export function lawnLying(s: Spot, t: number): Frame {
+export function lawnLying(s: Spot, t: number, fit?: LieFit): Frame {
   const r = lawnRoot(s);
   const knee = bump(t, 3.0, 11.5, 5.5);
   const chest = 0;
-  // The head lies turned toward the camera's side; a slow blink now and then.
-  const f = lyingOn(r.x, r.y, r.heading, GROUND.lawn, t, knee, chest, Math.sign(cameraTurn(r.heading)) || 1);
+  // The head on the hands turns a little toward the camera's side; a slow blink now and then.
+  const f = lyingOn(r.x, r.y, r.heading, GROUND.lawn, t, knee, chest, Math.sign(cameraTurn(r.heading)) || 1, fit);
   f.lids = bump(t, 6.2, 6.5, 0.05) + bump(t, 15.0, 15.3, 0.05);
   return f;
 }
 
 // k: 0 standing at the stand, 1 lying; the same path both ways.
-export function lawnDown(s: Spot, k: number, t: number, lying: (t: number) => Frame, seatedK: number = LAWN_REST.in.sit): Frame {
+export function lawnDown(s: Spot, k: number, t: number, lying: (t: number) => Frame, seatedK: number = LAWN_REST.in.sit, roll = true, lift = 0): Frame {
   const r = lawnRoot(s);
   const W = LAWN_REST.in.walk;
   const stand = upAt(s.stand, s.look, t);
   const at = onFloor(upAt(r, r.heading, t), GROUND.lawn);
   if (k < W) return plantedStep(stand, at, k / W);
-  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t);
+  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lift);
   if (k < seatedK) return groundDown(at, sit, (k - W) / (seatedK - W));
   const q = (k - seatedK) / (1 - seatedK);
-  const mid = reclined(r.x, r.y, r.heading, GROUND.lawn, t);
-  const f = q < 0.5 ? blend(sit, mid, smooth(q / 0.5)) : blend(mid, lying(0), smooth((q - 0.5) / 0.5));
-  // The pelvis rolls on the grass as the back goes down: a straight blend would swing its corner into the turf.
+  const mid = reclined(r.x, r.y, r.heading, GROUND.lawn, t, lift);
+  const flat = lying(0);
+  const f = q < 0.5 ? blend(sit, mid, smooth(q / 0.5)) : blend(mid, flat, smooth((q - 0.5) / 0.5));
+  return roll ? rolled(f, sit, flat) : f;
+}
+
+// The pelvis rolls on the grass as the back goes down or comes up: a straight blend would swing its corner into the
+// turf. It rises by how far the pelvis has turned between sitting and lying, so a cut's blend from the stopped pose
+// (fromStop) rolls it the same way.
+function rolled(f: Frame, sit: Frame, flat: Frame): Frame {
+  const a = sit.body.joints.hips[0];
+  const b = flat.body.joints.hips[0];
+  const q = clamp01((f.body.joints.hips[0] - a) / (b - a));
+  if (q <= 0 || q >= 1) return f;
   f.body = clonePose(f.body);
   f.body.hips = [f.body.hips[0], f.body.hips[1] + LAWN_REST.roll * Math.sin(Math.PI * q), f.body.hips[2]];
   return f;
@@ -228,10 +242,23 @@ export function lawnDown(s: Spot, k: number, t: number, lying: (t: number) => Fr
 function lawnFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const L = LAWN_REST;
-  const lying = (lt: number) => lawnLying(s, lt);
+  const fit = lieFit(ctx.body, ctx.build);
+  const lying = (lt: number) => lawnLying(s, lt, fit);
   if (phase === "loop") return lying(t);
-  if (phase === "enter") return lawnDown(s, t / L.enter, t, lying);
-  return fromStop(lawnDown(s, leaving(info, L.enter, L.exit, t, true), t, lying), info, L.exit, t);
+  if (phase === "enter") return lawnDown(s, t / L.enter, t, lying, L.in.sit, true, fit.seat);
+  const k = leaving(info, L.enter, L.exit, t, true);
+  if (!info.cut || !info.from || info.stopped?.phase !== "loop" || k < L.in.sit) return fromStop(lawnDown(s, k, t, lying, L.in.sit, true, fit.seat), info, L.exit, t);
+  // From the stopped pose the roll follows the blended pelvis, not the way up's own, and the hands come out from under
+  // the head over its top on their way to the grass behind (LAWN_REST.wide).
+  const r = lawnRoot(s);
+  const f = rolled(fromStop(lawnDown(s, k, t, lying, L.in.sit, false, fit.seat), info, L.exit, t), grassSit(r.x, r.y, r.heading, GROUND.lawn, t, fit.seat), lying(0));
+  const wide = Math.sin(Math.PI * clamp01(t / L.exit / TAKEOVER));
+  const W = LAWN_REST.wide;
+  for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
+    const h = f.hands[side];
+    if (h) f.hands[side] = { ...h, p: add3(h.p, dirToWorld(f.heading, [sx * W[0] * wide, W[1] * wide, W[2] * wide])) };
+  }
+  return f;
 }
 
 export const parkLawn: MoveDef = {

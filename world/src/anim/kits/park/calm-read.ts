@@ -10,7 +10,7 @@ import { openFrom, READ, upright } from "../salon/multistop";
 import type { Ctx, MoveDef, Spot } from "../types";
 import { bookSlot, bookSlotFor, D, GROUND, HANDOVER, SHELF_BOOKS, TRIPS } from "./calm-geo";
 import { BENCH_REST, gaze } from "./calm-rest";
-import { benchSeat, grassSit, groundDown, onFloor, reachTo, towards, upAt } from "./calm-pose";
+import { benchSeat, grassSit, groundDown, lieFit, onFloor, reachTo, towards, upAt } from "./calm-pose";
 import { lawnRoot } from "./calm-rest";
 import { lingerTime, tripMove, type Stages } from "./calm-trip";
 
@@ -213,7 +213,7 @@ const LAWN_READ = { walk: 0.22, sit: 0.68 };
 
 function grassRead(ctx: Ctx, s: Spot, t: number): Frame {
   const r = lawnRoot(s);
-  const f = grassSit(r.x, r.y, r.heading, GROUND.lawn, t);
+  const f = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lieFit(ctx.body, ctx.build).seat);
   const c = grassCentre(ctx, f);
   return reading(ctx, f, c, t);
 }
@@ -229,7 +229,7 @@ function grassSettle(ctx: Ctx, s: Spot, q: number, t: number): Frame {
   const stand = upAt(s.stand, s.look, t);
   const at = onFloor(upAt(r, r.heading, t), GROUND.lawn);
   if (q < W) return carryBook(ctx, blend(stand, at, smooth(q / W)));
-  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t);
+  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lieFit(ctx.body, ctx.build).seat);
   if (q < LAWN_READ.sit) return carryBook(ctx, groundDown(at, sit, (q - W) / (LAWN_READ.sit - W)));
   if (q >= 0.999) return grassRead(ctx, s, 0);
   return toReading(ctx, sit, grassCentre(ctx, sit), (q - LAWN_READ.sit) / (1 - LAWN_READ.sit));

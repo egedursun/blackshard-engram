@@ -8,6 +8,7 @@ import type { TvView } from "../../protocol/TvView";
 import type { BookView } from "../../protocol/BookView";
 import type { BoardView } from "../../protocol/BoardView";
 import type { DressView } from "../../protocol/DressView";
+import type { BodyType, Build } from "../../character/outfit";
 
 export type Group = "general" | "tool" | "activity" | "idle_time" | "chore" | "robot";
 export type Phase = "enter" | "loop" | "exit";
@@ -48,6 +49,10 @@ export type Ctx = {
   dish?: string | null;
   walk?: number | null;
   started?: number;
+  // The body playing it (none for a robot): a pose that rests the body's own surfaces on something (lying on the
+  // grass) reads its proportions.
+  body?: BodyType;
+  build?: Build;
 };
 
 export type Stopped = { phase: Phase; t: number };
