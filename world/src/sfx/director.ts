@@ -1,3 +1,4 @@
+import { stationSoftAt } from "../station/registry";
 import type { AudioEngine, Source } from "../audio/engine";
 import { COOK_CUES, cookCues, eatCueShift, shiftCues } from "./cooking";
 import { KAFE_CUE_SOUNDS, kafeCues } from "./kafe";
@@ -78,6 +79,9 @@ export function cueSounds(): string[] {
 }
 
 export function surfaceAt(x: number, y: number): "wood" | "tile" | "carpet" {
+  // The station's raised floors: the park's rubber lanes, fitness rubber and turf are soft underfoot, its paths hard.
+  const soft = stationSoftAt(x, y);
+  if (soft !== null) return soft ? "carpet" : "tile";
   if (RUGS.some((r) => r.kind !== "platform" && inside(x, y, r.box))) return "carpet";
   const room = Object.entries(house.rooms).find(([, r]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)?.[0];
   const kind = room ? FLOOR_PATTERNS[room]?.kind ?? "tile" : "tile";

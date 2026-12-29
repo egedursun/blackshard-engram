@@ -280,6 +280,12 @@ export const EXTRA_IDS: EkbLine[] = [
   ...COOK_MOVE_IDS.map((id): EkbLine => ({ id, group: "activity", item: "studio_stove", section: "B.1" })),
   // The park's calm pastimes (anim/kits/park/calm.ts), on the park's own items.
   ...PARK_CALM.map(([id, item]): EkbLine => ({ id, group: "idle_time", item, section: "B.1" })),
+  // The park's exercise moves (anim/kits/park/exercise.ts): the walking lap is a pastime, the rest meet movement.
+  { id: "park_walk", group: "idle_time", item: "park_trail", section: "B.1" },
+  { id: "exercise.park_run", group: "activity", item: "park_track", section: "B.1" },
+  { id: "exercise.park_pull_up", group: "activity", item: "park_pull_up_bar", section: "B.1" },
+  { id: "exercise.park_dips", group: "activity", item: "park_parallel_bars", section: "B.1" },
+  { id: "exercise.park_stretch", group: "activity", item: "park_stretch", section: "B.1" },
 ];
 
 export const CONTINUES = ["result_page"];

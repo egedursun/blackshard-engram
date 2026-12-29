@@ -9,10 +9,14 @@ export const PARK_DIMS = {
   bench: { w: 1.6, d: 0.6, seat: 0.45, seatDepth: 0.42, seatFront: 0.27, back: 0.84, backLean: 0.1 },
   // The outdoor pull-up bar: the house gym's bar height and depth, on two square posts.
   pullUp: { bar: BAR_HEIGHT, z: BAR_Z, span: 1.5, post: 0.1 },
-  // Parallel bars for dips: two rails along the depth, the user enters between them at the front.
-  parallel: { height: 1.2, gap: 0.5, rail: 0.05, from: -0.95, to: 0.95, post: 0.09 },
-  // The stretching rail: a high and a low rail between two posts, along the width.
-  stretch: { high: 1.05, low: 0.6, rail: 0.05, z: 0, span: 1.9, post: 0.09 },
+  // Parallel bars for dips: two rails along the depth, the user enters between them at the front. The rails are 0.6 m
+  // apart centre to centre: a grip just wider than the shoulders, and room for the arms and feet to walk in between;
+  // their tops at waist height, so a standing user grips them and presses up to support with the feet off the floor.
+  parallel: { height: 1.1, gap: 0.6, rail: 0.05, from: -0.95, to: 0.95, post: 0.09 },
+  // The stretching rail: a high and a low rail between two posts, along the width, at the back of a footprint that
+  // holds the standing room in front of them (tops at `high` and `low`). The user stands inside the footprint, so the
+  // placement turns +z the way the user faces (items/place.ts rawFacing): the rails' back is +z.
+  stretch: { high: 1.05, low: 0.6, rail: 0.05, z: 0.45, span: 1.9, post: 0.09 },
   // Yoga and meditation mats: laid out on the grass, rolled square on the rack.
   mat: { len: 1.83, w: 0.61, thick: 0.008, roll: 0.13 },
   // The rack's shelf boards have their tops at `shelves`. Its rolled mats are drawn by the calm moves' stock layer, not
@@ -69,7 +73,8 @@ export const PARK_DIMS = {
     pack: -0.3,
     hob: { x0: -0.02, x1: 0.52, h: 0.025, pan: 0.1, pot: 0.4 },
     kettle: { x: 0.95, z: -1.3, base: 0.03, w: 0.16 },
-    coffee: { x: 1.25, z: -1.55, w: 0.3, h: 0.4, d: 0.3, grate: { z: -1.3, h: 0.012 }, spout: 1.165, button: 1.27 },
+    // The spout stands clear of an open thermos on the grate (prep + grate + 0.257 = 1.189).
+    coffee: { x: 1.25, z: -1.55, w: 0.3, h: 0.48, d: 0.3, grate: { z: -1.3, h: 0.012 }, spout: 1.25, button: 1.33 },
   },
   // The thermos the buffet fills: a square-faceted flask with its cup screwed on as its cap.
   thermos: { w: 0.09, h: 0.3, cup: { w: 0.08, h: 0.075 } },
