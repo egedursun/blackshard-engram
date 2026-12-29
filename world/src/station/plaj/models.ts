@@ -6,6 +6,7 @@ import { bed, cover, drifts, grasses, perennials, rnd, soft, spikes, TOP, type A
 import { STATION_TONES as ST } from "../theme";
 import { PLAJ_CONTACT as C } from "./contact";
 import { PLAJ_TONES as T } from "./theme";
+import { PLAJ_PROP_TONES as PT } from "../../fx/props/plaj";
 
 // Yapay plaj's furniture and planting, in the station's language: everything built from boxes (no round shapes),
 // each piece filling its footprint and facing +z, in three surfaces the house already draws (matte, lit and brushed
@@ -143,19 +144,63 @@ function shelf(g: THREE.Group, s: Size, boards: readonly number[], top: number, 
   slab(g, -hw + 0.04, 0, z1 - 0.04, hw - 0.04, 0.08, z1 - 0.01, frame, "shelf.plinth");
 }
 
+// The buffet's book shelf: the shelf's own books standing on every board, spines out, their fronts on one line; the
+// middle board keeps the take book's place (`take.gap` wide at `take.x`) empty, for the stock layer's book.
+const BOOK_TONES = ["#2f6f8f", "#b5563c", "#e0b84a", "#3f7f5a", "#8a4f7d", "#d9d2c2", "#24425f", "#c77d4a"];
 function bookShelf(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "plaj_book_shelf";
   const B = C.bookShelf;
   shelf(g, s, B.boards, B.top, B.depth);
+  const hw = s.w / 2 - 0.06;
+  B.boards.forEach((board, b) => {
+    let x = -hw;
+    let k = 0;
+    while (x < hw - 0.03) {
+      const t = 0.026 + 0.02 * rnd(b * 31 + 7, k);
+      const h = 0.2 + 0.08 * rnd(b * 17 + 3, k);
+      const d = 0.15 + 0.04 * rnd(b * 13 + 5, k);
+      const x1 = Math.min(hw, x + t);
+      const inGap = b === B.take.board && x1 > B.take.x - B.take.gap / 2 && x < B.take.x + B.take.gap / 2;
+      if (!inGap && x1 - x > 0.015) slab(g, x, board, B.take.front - d, x1, board + h, B.take.front, mat(BOOK_TONES[(b * 3 + k) % BOOK_TONES.length]), "shelf.book");
+      x = inGap ? Math.max(x1, B.take.x + B.take.gap / 2) + 0.003 : x1 + 0.003;
+      k++;
+    }
+  });
   return g;
 }
 
+// The towel shelf, the full depth of its place: on every board two stacks of folded towels (each folded in quarters,
+// four layers, its cream-sea-cream bands across the shelf), their folded edges standing `out` past the shelf's front.
+// The middle board's first stack is the stock layer's take stack, so it is left out here.
 function towelShelf(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "plaj_towel_shelf";
   const B = C.towelShelf;
-  shelf(g, s, B.boards, B.top, B.depth);
+  const hw = s.w / 2;
+  const z0 = -s.d / 2;
+  const z1 = s.d / 2;
+  const frame = teakDeep();
+  for (const x of [-hw, hw - 0.04]) slab(g, x, 0, z0, x + 0.04, B.top - 0.03, z1, frame, "shelf.side");
+  slab(g, -hw + 0.04, 0, z0 - 0.02, hw - 0.04, B.top - 0.03, z0, teakPale(), "shelf.back");
+  for (const b of B.boards) slab(g, -hw + 0.04, b - 0.025, z0, hw - 0.04, b, z1 - 0.01, teak(), "shelf.board");
+  slab(g, -hw - 0.01, B.top - 0.03, z0 - 0.03, hw + 0.01, B.top, z1 + 0.01, teak(), "shelf.top");
+  slab(g, -hw + 0.04, 0, z1 - 0.04, hw - 0.04, 0.08, z1 - 0.01, frame, "shelf.plinth");
+  const F = B.folded;
+  const front = z1 + B.out;
+  const bands = [0.35, 0.3, 0.35].map((k) => k * F.w);
+  B.boards.forEach((board, bi) =>
+    B.stacks.forEach((sx, si) => {
+      if (bi === B.take.board && si === B.take.stack) return;
+      for (let n = 0; n < B.per; n++) {
+        let x = sx - F.w / 2;
+        bands.forEach((w, i) => {
+          slab(g, x, board + n * F.t, front - C.towel.w, x + w, board + (n + 1) * F.t, front, mat(i === 1 ? PT.stripe : PT.towel), "shelf.towel", false);
+          x += w;
+        });
+      }
+    }),
+  );
   return g;
 }
 
@@ -165,16 +210,49 @@ function toyRack(s: Size): THREE.Group {
   g.name = "plaj_toy_rack";
   const R = C.toyRack;
   const hw = s.w / 2;
-  const z0 = s.d / 2 - R.depth;
+  // The back panel stands just behind the pails' backs (the take set's pail is centred at z 0 on the shelf).
+  const z0 = Math.min(s.d / 2 - R.depth, -C.pail.top / 2 - 0.02);
   const z1 = s.d / 2;
   const frame = teakDeep();
   for (const x of [-hw, hw - 0.04]) slab(g, x, 0, z0, x + 0.04, R.top - 0.03, z1, frame, "rack.side");
   slab(g, -hw + 0.04, 0, z0, hw - 0.04, R.top - 0.03, z0 + 0.02, teakPale(), "rack.back");
   slab(g, -hw + 0.04, R.shelf - 0.025, z0 + 0.02, hw - 0.04, R.shelf, z1 - 0.01, teak(), "rack.shelf");
   slab(g, -hw + 0.04, R.hooks + 0.03, z0 + 0.02, hw - 0.04, R.hooks + 0.07, z0 + 0.06, teak(), "rack.rail");
-  for (const x of R.sets) slab(g, x - 0.012, R.hooks, z0 + 0.06, x + 0.012, R.hooks + 0.06, z0 + 0.12, steel(), "rack.hook");
+  // A hook for each set's spade, where the moves hang it (its grip's top at the hook's arm, 0.1 along from the pail).
+  for (const x of R.sets) {
+    const hx = x + 0.1;
+    slab(g, hx - 0.008, R.hooks + 0.03, z0 + 0.06, hx + 0.008, R.hooks + 0.046, 0.04, steel(), "rack.hook");
+    slab(g, hx - 0.008, R.hooks, 0.03, hx + 0.008, R.hooks + 0.03, 0.04, steel(), "rack.hook");
+  }
   slab(g, -hw - 0.01, R.top - 0.03, z0 - 0.01, hw + 0.01, R.top, z1 + 0.01, teak(), "rack.top");
   slab(g, -hw + 0.04, R.top - 0.12, z1 - 0.03, hw - 0.04, R.top - 0.04, z1 - 0.01, mat(T.sea), "rack.band");
+  // The rack's other set (the take set is the stock layer's): a square pail on the shelf and its spade hanging from its
+  // hook, blade down, face to the front.
+  R.sets.forEach((sx, k) => {
+    if (k === R.take) return;
+    const P = C.pail;
+    const w = P.wall;
+    const half = P.top / 2;
+    const body = mat(PT.pail);
+    slab(g, sx - half, R.shelf, -half, sx + half, R.shelf + w, half, body, "rack.pail", false);
+    slab(g, sx - half, R.shelf + w, -half, sx - half + w, R.shelf + P.h - 0.02, half, body, "rack.pail", false);
+    slab(g, sx + half - w, R.shelf + w, -half, sx + half, R.shelf + P.h - 0.02, half, body, "rack.pail", false);
+    slab(g, sx - half + w, R.shelf + w, -half, sx + half - w, R.shelf + P.h - 0.02, -half + w, body, "rack.pail", false);
+    slab(g, sx - half + w, R.shelf + w, half - w, sx + half - w, R.shelf + P.h - 0.02, half, body, "rack.pail", false);
+    const rim = mat(PT.pailRim);
+    slab(g, sx - half - 0.006, R.shelf + P.h - 0.02, -half - 0.006, sx + half + 0.006, R.shelf + P.h, -half + w, rim, "rack.pail.rim", false);
+    slab(g, sx - half - 0.006, R.shelf + P.h - 0.02, half - w, sx + half + 0.006, R.shelf + P.h, half + 0.006, rim, "rack.pail.rim", false);
+    slab(g, sx - half - 0.006, R.shelf + P.h - 0.02, -half + w, sx - half + w, R.shelf + P.h, half - w, rim, "rack.pail.rim", false);
+    slab(g, sx + half - w, R.shelf + P.h - 0.02, -half + w, sx + half + 0.006, R.shelf + P.h, half - w, rim, "rack.pail.rim", false);
+    const S = C.spade;
+    const hx = sx + 0.1;
+    const top = R.hooks;
+    const shaft = mat(PT.shaft);
+    // The grip's top rests on the hook's arm, just in front of the hook's upright.
+    slab(g, hx - S.grip.w / 2, top - S.grip.t, 0.02 - S.grip.t / 2, hx + S.grip.w / 2, top, 0.02 + S.grip.t / 2, shaft, "rack.spade", false);
+    slab(g, hx - S.shaft.t / 2, top - S.grip.t - S.shaft.len, 0.02 - S.shaft.t / 2, hx + S.shaft.t / 2, top - S.grip.t, 0.02 + S.shaft.t / 2, shaft, "rack.spade", false);
+    slab(g, hx - S.blade.w / 2, top - S.grip.t - S.shaft.len - S.blade.len, 0.02 - S.blade.t / 2, hx + S.blade.w / 2, top - S.grip.t - S.shaft.len, 0.02 + S.blade.t / 2, mat(PT.spade), "rack.spade", false);
+  });
   return g;
 }
 
