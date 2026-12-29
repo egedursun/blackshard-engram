@@ -51,7 +51,7 @@ type Segment =
 
 type Entry = { seg: Segment; from: Frame | null };
 
-export type SegmentInfo = { kind: Segment["kind"]; move: string | null; phase: "enter" | "loop" | "exit" | "cut" | "done" | "walk" | "turn" | "idle"; t0: number };
+export type SegmentInfo = { kind: Segment["kind"]; move: string | null; phase: "enter" | "loop" | "exit" | "cut" | "done" | "walk" | "turn" | "idle"; t0: number; speed?: number };
 
 export type Seam = { t0: number; kind: "play" | "walk"; move: string | null; prev: SegmentInfo; gap: number; speed: number; length: number; bridged: boolean };
 
@@ -60,7 +60,8 @@ function infoOf(seg: Segment, t: number): SegmentInfo {
     const pf = playAt(seg.play, t);
     return { kind: "play", move: seg.play.move.id, phase: pf.phase === "exit" && pf.cut ? "cut" : pf.phase, t0: seg.t0 };
   }
-  return { kind: seg.kind, move: null, phase: seg.kind === "walk" ? "walk" : seg.kind, t0: seg.t0 };
+  if (seg.kind === "walk") return { kind: "walk", move: null, phase: "walk", t0: seg.t0, speed: pathOf(seg.points).length / Math.max(seg.t1 - seg.t0, 1e-6) };
+  return { kind: seg.kind, move: null, phase: seg.kind, t0: seg.t0 };
 }
 
 type Fold = { count: number; time: number; segs: Entry[]; lastSpot: Spot | null };

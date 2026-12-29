@@ -154,6 +154,7 @@ Her aktörün hareketi bir parça zinciridir: yürüyüşler, dönüşler ve oyn
 6. **Hiçbir şey hızlanarak yetişmez** (`src/live/catchup.ts`). Ekran sunucunun gerisinde kaldığında (pencere gizli ya da arka planda, takılan bir kare, geç gelen olaylar) aradaki fark kimsenin görmediği yerde kapanır:
    - Ekranın hiç göstermediği bir ana ait olay (pencere gizliyken gelen ya da pencere geri gelmeden başlamış ve o zamandan beri kare çizilmemişken gelen) sunucu zamanlarını korur; geri dönüşteki ilk kare her aktörü şimdi olduğu yerde gösterir.
    - Ekranın gösterdiği sırada geç gelen bir yürüyüş, bir çıkış ne kadar geç biterse bitsin planlanan hızının en çok `CATCH_UP.squeeze` katıyla ve hiçbir zaman en hızlı yürüyüşten hızlı oynamaz; bunun yerine geç biter, farkı bir sonraki parçanın köprüsü kapatır.
+   - Mekânların robotları ve katmanları yalnızca yerleştirilmiş eşyaların durumunu (`TABLE_STATES`, `PARK_STATES` ve saatleri) okur. Isınmanın aydınlatılmış kopyaları gibi sahne dışında çizilen bir kopya `detached` olur ve oraya hiç yazmaz (`tests/live/prime-venues.test.ts`).
    - Mekân robotları görülmeyen bir boşluktan sonra şimdiyi çizer, görünürken bir iş değişiminde yürüyüş hızıyla kayar (`glideFrom`, `glided`).
    - Çizim saati (`ServerClock.smooth`) yeni bir sunucu farkını `CLOCK.slew` hızıyla izler; daha iyi bir saat örneği hiçbir zaman bütün aktörleri birden sıçratmaz.
 

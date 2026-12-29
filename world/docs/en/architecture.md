@@ -160,6 +160,7 @@ Every actor's motion is a chain of segments: walks, turns and plays (a move's en
 6. **Nothing catches up by playing faster** (`src/live/catchup.ts`). When the screen falls behind the server (the window hidden or in the background, a stalled frame, events told late), the gap is resolved where nobody sees it:
    - An event about a moment the screen never showed (it arrives while the window is hidden, or starts before the window came back and no frame was drawn since) keeps its server times, so the first frame back shows every actor where it is now.
    - A late walk the screen was showing for may play at most `CATCH_UP.squeeze` times its planned pace and never above the fastest walk, however late an exit ends; it ends late instead, and the next segment's bridge takes up the difference.
+   - The venues' robots and layers read only the placed items' state (`TABLE_STATES`, `PARK_STATES` and their clocks). A copy drawn off the scene, like the warm-up's lit copies, is `detached` and never publishes to it (`tests/live/prime-venues.test.ts`).
    - The venue robots draw the present after an unseen gap and glide at walk pace through a job change in view (`glideFrom`, `glided`).
    - The drawing clock (`ServerClock.smooth`) follows a new server offset at `CLOCK.slew`, so a better clock sample never steps every actor at once.
 

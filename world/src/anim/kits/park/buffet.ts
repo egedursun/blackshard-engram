@@ -27,7 +27,9 @@ export const MOVES: MoveDef[] = [...PICNIC_MOVES, ...THERMOS_MOVES];
 // The picnic place's and the bench's live state, published for the buffet robot's layer (anim/kits/park/states.ts):
 // every state, so the layer also sees a buffet move end.
 function publish(live: Live): FxUpdate {
-  return (st: FxState) => notePark(live.id, st);
+  return (st: FxState) => {
+    if (!live.detached) notePark(live.id, st);
+  };
 }
 
 export const FX: Record<string, (live: Live) => FxUpdate> = { [PICNIC]: publish, [BENCH]: publish };
