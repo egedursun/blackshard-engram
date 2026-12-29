@@ -87,7 +87,8 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
     update(time, dt, actors) {
       scene.update(time, dt, actors);
       for (const v of venues) v.update?.(time, dt, actors);
-      doors.update();
+      // Sliding leaves are ghosted where they stand now.
+      for (const m of doors.update()) walls.moved(m);
     },
     moving: (seen) => scene.moving(seen) || venues.some((v) => v.moving?.(seen) ?? false),
     listen(audio, bank) {

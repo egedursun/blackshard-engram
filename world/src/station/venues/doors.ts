@@ -140,7 +140,8 @@ export function venueDoors(specs: DoorSpec[], options: { still?: boolean } = {})
 // instance, placed by its leaf's transform times its own box. A leaf that slides rewrites only its own blocks. The
 // painted classes take each block's colour per instance; glass keeps its own colour. Blocks that cast a shadow are
 // the solid ones (frames, panels, pulls), as the venues' merged shells do.
-export type DoorLeaves = { group: THREE.Group; update(): void };
+// update() returns the instanced meshes whose leaves moved since the last call, for the walls' ghosting to follow.
+export type DoorLeaves = { group: THREE.Group; meshes: THREE.InstancedMesh[]; update(): THREE.InstancedMesh[] };
 
 export function doorLeaves(all: VenueDoors[]): DoorLeaves {
   const group = new THREE.Group();
@@ -189,14 +190,15 @@ export function doorLeaves(all: VenueDoors[]): DoorLeaves {
     d.blocks().forEach(({ at }, leaf) => write(leaf, at));
     d.attach(write);
   });
-  const flush = () => {
-    if (!dirty) return;
+  const flush = (): THREE.InstancedMesh[] => {
+    if (!dirty) return [];
     dirty = false;
     for (const m of meshes) {
       m.instanceMatrix.needsUpdate = true;
       m.computeBoundingSphere();
     }
+    return meshes;
   };
   flush();
-  return { group, update: flush };
+  return { group, meshes, update: flush };
 }

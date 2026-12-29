@@ -42,4 +42,28 @@ describe("the station's door leaves", () => {
     expect(moved).toBeGreaterThan(0);
     for (const m of doors) expect(m.boundingSphere).not.toBeNull();
   });
+
+  it("ghosts a leaf where it stands now: the walls' pieces of the leaves follow them as they slide", async () => {
+    await loadLateItems();
+    const s = loadStation();
+    const doors = s.group.getObjectByName("station.doors")!.children as THREE.InstancedMesh[];
+    const mine = [...s.walls.pieces.entries()].filter(([, p]) => doors.includes(p.mesh as THREE.InstancedMesh));
+    expect(mine.length, "every solid leaf block is a ghostable piece").toBeGreaterThan(0);
+    const where = () => new Map(mine.map(([k]) => [k, s.walls.index.get(k)!.box.getCenter(new THREE.Vector3())]));
+    const before = where();
+    const galeri = s.venues.find((v) => v.group.name === "galeri")!;
+    const d = galeri.doors!()[0];
+    for (let f = 0; f < 120; f++) s.update(f / 60, 1 / 60, [{ x: d.center.x, y: d.center.y - 1 }]);
+    expect(galeri.doors!()[0].open).toBeGreaterThan(0.99);
+    const after = where();
+    const moved = mine.filter(([k]) => after.get(k)!.distanceTo(before.get(k)!) > 0.3);
+    expect(moved.length, "the gallery door's leaf blocks moved with it").toBeGreaterThan(0);
+    // Each moved piece is measured from its instance as it stands now.
+    const m4 = new THREE.Matrix4();
+    for (const [k, p] of moved) {
+      (p.mesh as THREE.InstancedMesh).getMatrixAt(p.instance, m4);
+      const c = new THREE.Vector3().setFromMatrixPosition(m4);
+      expect(s.walls.index.get(k)!.box.containsPoint(c), k).toBe(true);
+    }
+  });
 });
