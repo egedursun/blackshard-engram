@@ -4312,7 +4312,12 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0xa2c3_a08b_d91c_1508;
+    // A golden of world 11's first six hours. Picking a beat only records why (last_pick) and changes no choice, so
+    // this moves only when the house, its items or the life rules move, and each re-pin names the change that moved it.
+    // Last moved by: #579 (six mop docks in the corridors), #583 (the planet model's stand on its north side), #588 (the
+    // station around the house: the corridor's airlock door, the outdoor grid and items) and bench_7 on the corridor's
+    // north wall facing the camera (this fix).
+    const SEEDED_DAY: u64 = 0x3027_aa2e_49d6_abaa;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
