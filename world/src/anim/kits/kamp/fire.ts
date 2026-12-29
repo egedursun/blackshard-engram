@@ -444,3 +444,17 @@ export function chestTidy(st: FireState, lt: number): { lid: number; kindling: n
     box: st.box ? back(true, T.box) : chestLight(st.t).box,
   };
 }
+
+// The two chairs at the fire (the server's kamp.rs at_fire, FIRE_REACH): the fire pastimes are had only there.
+export const FIRE_REACH = 1.6;
+export const FIRE_PASTIMES = ["kamp_marshmallow", "kamp_guitar"];
+
+export function firePastime(move: string): boolean {
+  return FIRE_PASTIMES.includes(move.split(".")[0]);
+}
+
+export function atFire(chair: Spot): boolean {
+  const fire = nearestOf("kamp_fire", chair.pose);
+  const c = fire.model(0, 0, 0);
+  return Math.hypot(chair.pose.x - c[0], chair.pose.y - c[2]) <= FIRE_REACH + 1e-6;
+}

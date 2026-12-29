@@ -144,7 +144,9 @@ function putFrame(ch: Spot, t: number, lid0 = OPEN): Frame {
   const k = (b: Band) => inBand(t, b);
   const down = t < C.down[1] ? smooth(k(C.down)) : t < C.up[0] ? 1 : 1 - smooth(k(C.up));
   const bow = bowAt(t, C.down[0] + 0.1, C.down[1] - 0.2, C.shut[0] + 0.3, C.shut[1] - 0.2);
-  const f = kneeling(ch.stand, ch.look, down, KNEEL.lean + 0.15 + bow, t);
+  // A little further over the chest to take the standing lid at its top.
+  const over = 0.16 * (smooth(clamp01((t - C.release[0]) / 0.5)) - smooth(clamp01((t - C.shut[0] - 0.2) / 0.6)));
+  const f = kneeling(ch.stand, ch.look, down, KNEEL.lean + 0.15 + bow + over, t);
   const rest = { R: restHand(f, "R"), L: restHand(f, "L") };
   const stock = stockPose(ch);
   const laid = grips(kneeling(ch.stand, ch.look, 1, KNEEL.lean + 0.15 + bow, t), stock);

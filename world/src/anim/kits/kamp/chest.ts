@@ -70,7 +70,7 @@ export function lidPoint(s: Spot, L: LidDims, angle: number, frac = 1): Vec3 {
 // Where a hand holds the lid as it moves: at its front edge while it is low, sliding toward the hinge as it rises past
 // the kneeling reach, so a hand that lifts a lid never stretches beyond it.
 export function lidHand(s: Spot, L: LidDims, angle: number): Vec3 {
-  const frac = angle <= 0.9 ? 1 : 1 - 0.55 * clamp01((angle - 0.9) / 0.85);
+  const frac = angle <= 0.9 ? 1 : 1 - 0.25 * clamp01((angle - 0.9) / 0.85);
   return lidPoint(s, L, angle, frac);
 }
 
