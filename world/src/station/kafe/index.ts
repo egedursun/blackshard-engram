@@ -25,6 +25,7 @@ export function kafeScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
     update: (time, dt, actors) => scene.update(time, dt, actors),
     moving: () => scene.moving(),
     listen: (audio, bank) => scene.listen(audio, bank),
+    roots: () => scene.service.roots(),
   };
 }
 
