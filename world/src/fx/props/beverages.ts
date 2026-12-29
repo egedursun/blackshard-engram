@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import { BEVERAGES, CORNER_WINES, VESSELS, type Poured, type Vessel } from "../../items/beverages";
 import { drink as barDrink } from "../../items/drinks";
-import { CORE } from "./core";
+import { wineGlassProp } from "./core";
+import { tallGlass } from "./salon";
 import { TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
@@ -20,6 +21,7 @@ export type VesselDims = {
   base: number;
   h: number;
   foot: number;
+  floor?: number;
   grip: number;
   fill: number;
   glass: boolean;
@@ -40,7 +42,7 @@ export const VESSEL: Record<Vessel, VesselDims> = {
   kulhad: { rim: 0.036, base: 0.026, h: 0.08, foot: 0.008, grip: 0.035, fill: 0.82, glass: false, tone: T.clay },
   bubble: { rim: 0.045, base: 0.034, h: 0.14, foot: 0.004, grip: 0.06, fill: 0.86, glass: true, tone: T.plastic, straw: { r: 0.0065, len: 0.2, x: 0.01, tone: 2 } },
   coconut: { rim: 0.03, base: 0.05, h: 0.11, foot: 0, grip: 0.05, fill: 0.7, glass: false, tone: T.husk, straw: { r: 0.0045, len: 0.16, x: 0.008, tone: 1 } },
-  can: { rim: 0.024, base: 0.024, h: 0.15, foot: 0.004, grip: 0.055, fill: 0.9, glass: false, tone: T.tab },
+  can: { rim: 0.024, base: 0.024, h: 0.15, foot: 0.004, floor: 0.012, grip: 0.055, fill: 0.9, glass: false, tone: T.tab },
   sport: { rim: 0.007, base: 0.034, h: 0.215, foot: 0.004, grip: 0.06, fill: 0.7, glass: false, tone: T.plastic },
   demitasse: { rim: 0.032, base: 0.022, h: 0.055, foot: 0.006, grip: 0.03, fill: 0.62, glass: false, tone: T.porcelain, handle: 0.014 },
   cup: { rim: 0.045, base: 0.028, h: 0.07, foot: 0.007, grip: 0.035, fill: 0.8, glass: false, tone: T.porcelain, handle: 0.017 },
@@ -73,9 +75,21 @@ function g(name: string): THREE.Group {
 
 const glassMat = () => mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide });
 
+export const ROUND: Partial<Record<Vessel, { y: number; sy: number; from: number }>> = { coconut: { y: 1, sy: 1.05, from: 0.15 }, gourd: { y: 0.95, sy: 0.95, from: 0.25 } };
+
 function wall(v: Vessel): [number, number][] {
   const d = VESSEL[v];
   if (d.waist) return d.waist;
+  const ball = ROUND[v];
+  if (ball) {
+    const c = d.base * ball.y;
+    const lo = c - d.base * ball.sy * (1 - ball.from);
+    return Array.from({ length: 9 }, (_, i) => {
+      const y = lo + ((d.h - lo) * i) / 8;
+      const u = (y - c) / (d.base * ball.sy);
+      return [d.base * Math.cos(Math.PI / 8) * Math.sqrt(Math.max(0, 1 - u * u)), y];
+    });
+  }
   if (v === "kulhad") return [[d.base, 0], [d.base + 0.004, 0.02], [d.rim, d.h]];
   return [[d.base, 0], [d.rim, d.h]];
 }
@@ -90,14 +104,18 @@ function radiusAt(v: Vessel, y: number): number {
   return pts[pts.length - 1][0];
 }
 
+function floorOf(v: Vessel): number {
+  return Math.max(VESSEL[v].floor ?? VESSEL[v].foot, wall(v)[0][1]);
+}
+
 function fillShape(v: Vessel, level: number): [number, number][] {
-  const d = VESSEL[v];
-  const top = d.foot + (d.h - d.foot) * level;
+  const floor = floorOf(v);
+  const top = surfaceY(v, level);
   const inner = (y: number) => Math.max(0.004, radiusAt(v, y) - 0.003);
-  const out: [number, number][] = [[0, d.foot]];
+  const out: [number, number][] = [[0, floor]];
   const steps = 6;
   for (let i = 0; i <= steps; i++) {
-    const y = d.foot + ((top - d.foot) * i) / steps;
+    const y = floor + ((top - floor) * i) / steps;
     out.push([inner(y), y]);
   }
   out.push([0, top]);
@@ -106,7 +124,8 @@ function fillShape(v: Vessel, level: number): [number, number][] {
 
 export function surfaceY(v: Vessel, level: number): number {
   const d = VESSEL[v];
-  return d.foot + (d.h - d.foot) * level;
+  const floor = floorOf(v);
+  return floor + (d.h - floor) * level;
 }
 
 function handle(o: THREE.Group, d: VesselDims, m: THREE.Material): void {
@@ -295,10 +314,10 @@ function streamProp(colour: string, len: number): PropBuild {
 
 export const TOOL = {
   can: { r: 0.033, h: 0.122, grip: 0.06, lip: 0.122, mouth: [0.018, 0.122, 0] as V3 },
-  bottle: { r: 0.03, body: 0.15, neck: 0.06, lip: 0.24, grip: 0.08, mouth: [0.012, 0.24, 0] as V3 },
+  bottle: { r: 0.03, body: 0.15, neck: 0.06, lip: 0.24, grip: 0.08, base: 0.004, mouth: [0.012, 0.24, 0] as V3 },
   carton: { w: 0.07, h: 0.19, grip: 0.1, lip: 0.195, mouth: [0.01, 0.195, 0] as V3 },
   pitcher: { r: 0.055, h: 0.2, grip: 0.11, lip: 0.2, mouth: [0.072, 0.204, 0] as V3 },
-  jar: { r: 0.055, h: 0.18, grip: 0.1, lip: 0.18, mouth: [0.062, 0.182, 0] as V3 },
+  jar: { r: 0.055, h: 0.18, grip: 0.1, lip: 0.18, base: 0.004, fill: 0.55, mouth: [0.062, 0.182, 0] as V3 },
   base: { w: 0.13, h: 0.09 },
   jug: { r: 0.036, h: 0.11, grip: 0.06, lip: 0.11, mouth: [0.05, 0.11, 0] as V3 },
   teapot: { r: 0.06, h: 0.1, grip: 0.06, lip: 0.083, mouth: [0.109, 0.083, 0] as V3 },
@@ -332,9 +351,10 @@ function bottleOf(b: Poured, open: boolean): THREE.Group {
   const B = TOOL.bottle;
   const glass = mat(C.glass, { rough: 0.08, opacity: 0.45, side: THREE.DoubleSide });
   put(o, G.cyl(B.r, B.r, B.body, 18, true), glass, [0, B.body / 2, 0]);
+  put(o, G.cyl(B.r, B.r, B.base, 18), glass, [0, B.base / 2, 0]);
   put(o, G.cyl(0.012, B.r, B.neck, 16, true), glass, [0, B.body + B.neck / 2, 0]);
   put(o, G.cyl(0.012, 0.012, B.lip - B.body - B.neck, 12, true), glass, [0, (B.body + B.neck + B.lip) / 2, 0]);
-  put(o, G.cyl(B.r - 0.003, B.r - 0.003, B.body * 0.85, 18), mat(b.colour, { rough: 0.2, opacity: 0.9 }), [0, B.body * 0.45, 0], { name: "prop.fill" });
+  put(o, G.cyl(B.r - 0.003, B.r - 0.003, B.body * 0.85, 18), mat(b.colour, { rough: 0.2, opacity: 0.9 }), [0, B.base + 0.001 + B.body * 0.425, 0], { name: "prop.fill" });
   put(o, G.cyl(B.r + 0.001, B.r + 0.001, B.body * 0.4, 18, true), mat(T.label, { rough: 0.7 }), [0, B.body * 0.5, 0]);
   if (!open) put(o, G.cyl(CAP.bottle.r, CAP.bottle.r, CAP.bottle.h, 12), mat(capTone("bottle", b.id), { rough: 0.4 }), [0, B.lip + CAP.bottle.h / 2, 0], { name: "prop.cap" });
   return o;
@@ -382,10 +402,16 @@ function jarOf(b: Poured | null, on: boolean): THREE.Group {
   const K = TOOL.jar;
   const glass = mat(T.jar, { rough: 0.1, opacity: 0.5, side: THREE.DoubleSide });
   put(o, G.cyl(K.r, K.r * 0.7, K.h, 20, true), glass, [0, K.h / 2, 0]);
+  put(o, G.cyl(K.r * 0.7, K.r * 0.7, K.base, 20), glass, [0, K.base / 2 + FLUSH, 0]);
   if (on || !b) put(o, G.cyl(K.r * 1.02, K.r * 1.02, 0.02, 20), mat(T.blender, { rough: 0.4 }), [0, K.h + 0.01, 0], { name: "prop.cap" });
   put(o, G.rbox(0.022, 0.1, 0.03, 0.006), mat(T.blender, { rough: 0.4 }), [-K.r - 0.012, K.h * 0.55, 0]);
   put(o, G.cone(0.012, 0.022, 10), glass, [K.r + 0.004, K.h - 0.002, 0], { rot: [0, 0, -Math.PI / 2 + 0.35] });
-  if (b) put(o, G.cyl(K.r * 0.92, K.r * 0.68, K.h * 0.55, 20), mat(b.colour, { rough: 0.5, opacity: 0.95 }), [0, K.h * 0.28, 0], { name: "prop.fill" });
+  if (b) {
+    const low = K.base + FLUSH + 0.001;
+    const high = low + K.h * K.fill;
+    const r = (y: number) => K.r * 0.7 + ((K.r - K.r * 0.7) * y) / K.h - 0.003;
+    put(o, G.cyl(r(high), r(low), high - low, 20), mat(b.colour, { rough: 0.5, opacity: 0.95 }), [0, (low + high) / 2, 0], { name: "prop.fill" });
+  }
   if (on) put(o, G.cyl(K.r * 0.72, K.r * 0.66, 0.012, 16), mat(T.blender, { rough: 0.4 }), [0, -0.006, 0]);
   return o;
 }
@@ -447,7 +473,8 @@ function bowl(): THREE.Group {
   const m = mat(T.stoneware, { rough: 0.6, side: THREE.DoubleSide });
   put(o, G.lathe("bev.bowl", [[0.026, 0], [0.042, 0.02], [K.r, K.h]], 22), m, [0, 0, 0]);
   put(o, G.cyl(0.026, 0.026, 0.004, 18), m, [0, 0.002, 0]);
-  put(o, G.cyl(K.r * 0.84, 0.03, K.h * 0.5, 20), mat(T.matcha, { rough: 0.7 }), [0, K.h * 0.3, 0], { name: "prop.fill" });
+  const top = K.h * 0.55;
+  put(o, G.lathe("bev.bowl.fill", [[0, 0.005], [0.0276, 0.005], [0.0386, 0.02], [(0.042 + (0.008 * (top - 0.02)) / 0.025) * 0.92, top], [0, top]], 22), mat(T.matcha, { rough: 0.7 }), [0, 0, 0], { name: "prop.fill" });
   return o;
 }
 
@@ -461,19 +488,33 @@ function whisk(): THREE.Group {
 
 const STREAM_TONES = [...new Set([...BEVERAGES.map((b) => b.colour), T.milk, T.shot, T.hotWater, T.tea].map((c) => c.replace("#", "")))];
 
-function wineGlass(id: string): THREE.Group {
-  const o = CORE.wine_glass();
-  o.name = `prop.wine_glass.${id}`;
-  const colour = barDrink(id)?.colour;
-  o.traverse((c) => {
-    const m = c as THREE.Mesh;
-    if (m.isMesh && m.name === "prop.fill" && colour) m.material = mat(colour, { rough: 0.2, opacity: 0.85 });
+export const WINE_TONE = "#8c2440";
+
+export function wineKind(base: string, level: number): string {
+  const n = Math.max(0, Math.min(FILL_STEPS, Math.round(level * FILL_STEPS)));
+  return n >= FILL_STEPS ? base : `${base}.f${n}`;
+}
+
+export function levelOf(base: string, level: number): string {
+  return wineKind(base, level);
+}
+
+function tallGlasses(): [string, PropBuild][] {
+  return Array.from({ length: FILL_STEPS - 1 }, (_, n) => {
+    const kind = levelOf("tall_glass", (n + 1) / FILL_STEPS);
+    return [kind, () => tallGlass(kind, (n + 1) / FILL_STEPS)];
   });
-  return o;
+}
+
+function wineGlasses(base: string, colour: string): [string, PropBuild][] {
+  return Array.from({ length: FILL_STEPS + 1 }, (_, n) => {
+    const kind = wineKind(base, n / FILL_STEPS);
+    return [kind, () => wineGlassProp(kind, colour, n / FILL_STEPS)];
+  });
 }
 
 export const PROPS: Record<string, PropBuild> = {
-  ...Object.fromEntries(CORNER_WINES.map((id) => [`wine_glass.${id}`, () => wineGlass(id)])),
+  ...Object.fromEntries([...tallGlasses(), ...wineGlasses("wine_glass", WINE_TONE), ...CORNER_WINES.flatMap((id) => wineGlasses(`wine_glass.${id}`, barDrink(id)?.colour ?? WINE_TONE))]),
   ...Object.fromEntries(VESSELS.map((v) => [`bev.vessel.${v}`, () => vesselProp(v, null, 0, `bev.vessel.${v}`)])),
   ...Object.fromEntries(BEVERAGES.flatMap((b) => Array.from({ length: FILL_STEPS + 1 }, (_, n) => [levelKind(b.id, n), () => vesselProp(b.vessel, b, n / FILL_STEPS, levelKind(b.id, n))]))),
   ...Object.fromEntries(BEVERAGES.flatMap((b) => [

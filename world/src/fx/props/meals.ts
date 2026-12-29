@@ -281,8 +281,8 @@ export function bowlRadius(y: number): number {
   return y < p[0][1] ? p[0][0] : p[p.length - 1][0];
 }
 
-function fill(c: Ctx, col: string, y: number, r: number, name = "prop.fill"): THREE.Mesh {
-  return put(c.o, G.cyl(r, r * 0.96, 0.006, 28), mat(col, { rough: 0.25 }), [0, y - 0.003, 0], { name });
+function fill(c: Ctx, col: string, y: number, r: number, name = "prop.fill", bottom = r * 0.96): THREE.Mesh {
+  return put(c.o, G.cyl(r, Math.min(bottom, r * 0.96), 0.006, 28), mat(col, { rough: 0.25 }), [0, y - 0.003, 0], { name });
 }
 
 export function vessel(o: THREE.Object3D, kind: Vessel, tone?: string): Ctx {
@@ -344,7 +344,7 @@ export function vessel(o: THREE.Object3D, kind: Vessel, tone?: string): Ctx {
 }
 
 function soup(c: Ctx, col: string, level = 0.042): number {
-  fill(c, col, level, bowlRadius(level) - 0.002);
+  fill(c, col, level, bowlRadius(level) - 0.002, "prop.fill", bowlRadius(level - 0.006) - 0.002);
   return level - c.y;
 }
 
@@ -1179,7 +1179,7 @@ const LOOKS: Record<string, Look> = {
     vessel: "glass",
     food: (c) => {
       const h = soup(c, F.yogurt, 0.048);
-      fill(c, F.berry, 0.03, bowlRadius(0.03) - 0.003, "prop.fill.layer");
+      fill(c, F.berry, 0.03, bowlRadius(0.03) - 0.003, "prop.fill.layer", bowlRadius(0.024) - 0.003);
       bits(c, F.oat, [0, h, 0], 12, 0.04, 0.008, 3);
       bits(c, F.berry, [0, h + 0.003, 0], 4, 0.02, 0.009, 7);
       bits(c, F.blueberry, [0, h + 0.003, 0], 4, 0.02, 0.008, 11);

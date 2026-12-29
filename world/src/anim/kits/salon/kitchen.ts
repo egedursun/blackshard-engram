@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
 import { SALON_PROPS } from "../../../fx/props/salon";
+import { levelOf } from "../../../fx/props/beverages";
 import { COUNTER_H } from "../../../items/salon";
 import { dirToWorld, toRoot, type Frame } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../face";
@@ -45,6 +46,7 @@ export const COFFEE = {
   rest: { x: -0.27, z: 0.25 },
   grate: { x: 0, z: 0.13, y: 0.02 },
   handle: { x: 0.046, y: 0.04 },
+  ring: 0.054,
   palm: 0.03,
   origin: 0.035,
   button: { x: -0.05, y: 0.165, z: 0.077 },
@@ -103,7 +105,18 @@ function drinkEnter(s: Spot, t: number): Frame {
   return f;
 }
 
-function drinkLoop(s: Spot, t: number): Frame {
+export const WATER_SIP = { per: 0.15, low: 0.3, fade: 0.3 };
+
+export function waterLevel(t: number, cycle: number): number {
+  const b = DRINK.sip[1];
+  return Math.max(WATER_SIP.low, 1 - WATER_SIP.per * (cycle + (t >= b ? 1 : 0)));
+}
+
+export function waterLeft(stopped: Stopped | null, cycle: number): number {
+  return stopped?.phase === "loop" ? waterLevel(stopped.t, cycle) : 1;
+}
+
+function drinkLoop(s: Spot, t: number, cycle = 0): Frame {
   const D = DRINK;
   const f = turned(s, s.poseLook, s.poseLook, 1, t);
   const up = bump(t, 0.1, D.loop - 0.2, 1.4);
@@ -114,7 +127,11 @@ function drinkLoop(s: Spot, t: number): Frame {
   const rest = inHand({ ...D.hold, grip: [-D.palm[0], -D.palm[1], -D.palm[2]] }, chestHold(f, D.chest), f.heading, [0, 0, 0]);
   const h = up > 0 ? mixHold(mixHold(rest, toFace(f, D.hold, D.near, { face: D.face }), up), toFace(f, D.hold, D.lips, { face: D.face }), sip) : rest;
   f.hands.R = grip(h.grip, { elbow: [-0.6, -1, 0.2], wrist: [0.1, 0, 0.3 + 0.2 * up] });
-  f.held = [held("tall_glass", null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
+  const at = { at: h.at, rot: bodyRot(h, f.heading) };
+  const now = levelOf("tall_glass", waterLevel(t, cycle));
+  const was = levelOf("tall_glass", waterLevel(t - WATER_SIP.fade, cycle));
+  const k = Math.max(0, Math.min(1, (t - D.sip[1]) / WATER_SIP.fade));
+  f.held = was === now ? [held(now, null, 1, at)] : [held(was, null, 1 - k, at), held(now, null, k, at)];
   return f;
 }
 
@@ -131,14 +148,14 @@ function drinkExit(s: Spot, t: number, info: Info): Frame {
   const p = t >= B.put[1] ? lerp3(atGlass, restR(f), off) : lerp3(chestHold(f, D.chest), atGlass, put);
   f.hands.R = grip(p, { w: 1 - off, elbow: [-0.6, -1, -0.1] });
   f.look = { p: glass, w: 0.7 * put * (1 - off) };
-  if (t < B.put[1]) f.held = [held("tall_glass", null, 1 - fadeIn(t, B.put[1] - FADE), { at: glassAt(f, p) })];
+  if (t < B.put[1]) f.held = [held(levelOf("tall_glass", waterLeft(info.stopped, info.cycle)), null, 1 - fadeIn(t, B.put[1] - FADE), { at: glassAt(f, p) })];
   return f;
 }
 
 function drinkFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   if (phase === "enter") return drinkEnter(s, t);
-  if (phase === "loop") return drinkLoop(s, t);
+  if (phase === "loop") return drinkLoop(s, t, info.cycle);
   return drinkExit(s, t, info);
 }
 
@@ -295,6 +312,8 @@ function heldWhenStopped(st: Stopped | null, from: number, put: number): boolean
   return inHandAt(st.phase, st.t, from, put);
 }
 
+export const SYNTH_WATER = { glass: 0.1, floor: 0.1005, h: 0.085, top: 0.031, inner: [0.031, 0.036], wall: 0.118, gap: 0.001, facet: Math.cos(Math.PI / 8) };
+
 export function synthFx(live: Live) {
   const glass = live.parts("synth.glass");
   const water = live.parts("synth.water");
@@ -321,19 +340,24 @@ export function synthFx(live: Live) {
       if (st.cut) {
         const had = heldWhenStopped(st.stopped, D.reach[1], D.back.put[1]);
         opacity = had ? sm(st.k, 0.7, 1) : 1;
+        if (had) fill = waterLeft(st.stopped, st.cycle);
         if (!had && st.stopped?.phase === "enter") fill = sm(st.stopped.t, D.fill[0], D.fill[1]);
       } else {
         opacity = fadeIn(st.t, D.back.put[1] - FADE);
         shown = opacity > 0.01;
+        fill = waterLeft(st.stopped, st.cycle);
       }
     }
     for (const m of glass) show(m, shown, opacity);
     for (const m of water) show(m, shown && fill > 0.02, opacity);
-    for (const m of water) m.scale.y = Math.max(0.02, fill);
-    for (const m of water) m.position.y = COUNTER_H + 0.131 - (0.085 * (1 - fill)) / 2;
+    const W = SYNTH_WATER;
+    const level = Math.max(0.02, fill);
+    const wide = Math.min(1, ((W.inner[0] + (W.inner[1] - W.inner[0]) * ((W.floor + W.h * level - W.glass) / W.wall)) * W.facet - W.gap) / W.top);
+    for (const m of water) m.scale.set(wide, level, wide);
+    for (const m of water) m.position.y = COUNTER_H + W.floor + (W.h * level) / 2;
     stream.visible = pour > 0.02;
     const top = 1.5 - 0.05;
-    const bottom = COUNTER_H + 0.09 + 0.085 * fill;
+    const bottom = COUNTER_H + W.floor + W.h * fill;
     stream.scale.set(pour, top - bottom, pour);
     stream.position.y = (top + bottom) / 2;
     for (const m of tap) ((m as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 1.2 + 2 * pour;
@@ -367,6 +391,13 @@ export function cupState(st: Pick<FxState, "move" | "phase" | "t" | "k" | "cut" 
   return { at: "rest", opacity: sm(st.k, 0.7, 1), shown: true, fill: 0 };
 }
 
+export const CUP_LIQUID = { low: 0.026, high: 0.063, h: 0.004, top: 0.036, bottom: 0.033, gap: 0.001, wall: [[0.036, 0.022], [0.038, 0.065]] as [number, number][] };
+
+export function cupInner(y: number): number {
+  const [[r0, y0], [r1, y1]] = CUP_LIQUID.wall;
+  return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+}
+
 export function coffeeFx(live: Live) {
   const C = COFFEE;
   const cup = [...live.parts("coffee.cup"), ...live.parts("coffee.cuphandle")];
@@ -378,12 +409,12 @@ export function coffeeFx(live: Live) {
     const y0 = at === "rest" ? 0 : C.grate.y;
     cup.forEach((m, i) => {
       const handle = m.name === "coffee.cuphandle";
-      m.position.set(p.x, home[i].y - C.grate.y + y0, p.z + (handle ? C.handle.x : 0));
+      m.position.set(p.x, home[i].y - C.grate.y + y0, p.z + (handle ? C.ring : 0));
       if (handle) m.rotation.y = -C.handleYaw;
     });
   };
   place("rest");
-  const liquid = new THREE.Mesh(Facet.cylinder(0.036, 0.033, 0.004, 20), new THREE.MeshStandardMaterial({ color: "#5a3a26", roughness: 0.3 }));
+  const liquid = new THREE.Mesh(Facet.cylinder(CUP_LIQUID.top, CUP_LIQUID.bottom, CUP_LIQUID.h, 20), new THREE.MeshStandardMaterial({ color: "#5a3a26", roughness: 0.3 }));
   liquid.name = "fx.coffee";
   live.overlay.add(liquid);
   const stream = new THREE.Mesh(Facet.cylinder(0.004, 0.004, 1, 8), new THREE.MeshStandardMaterial({ color: "#6b4226", roughness: 0.3 }));
@@ -415,10 +446,14 @@ export function coffeeFx(live: Live) {
     const gz = c.at === "rest" ? C.rest.z : C.grate.z;
     const gy = c.at === "rest" ? y : y + C.grate.y;
     show(liquid, c.shown && c.fill > 0.02, c.opacity);
-    liquid.position.set(gx, gy + 0.016 + 0.045 * c.fill, gz);
+    const L = CUP_LIQUID;
+    const surface = L.low + (L.high - L.low) * c.fill;
+    const wide = Math.min((cupInner(surface) - L.gap) / L.top, (cupInner(surface - L.h) - L.gap) / L.bottom);
+    liquid.scale.set(wide, 1, wide);
+    liquid.position.set(gx, gy + surface - L.h / 2, gz);
     stream.visible = pour > 0.02;
     const top = y + C.spout;
-    const bottom = y + 0.04 + 0.045 * c.fill;
+    const bottom = gy + surface;
     stream.scale.set(pour, top - bottom, pour);
     stream.position.set(C.grate.x, (top + bottom) / 2, C.grate.z);
     const cupHeld = st.actor?.held.find((h) => h.kind === "espresso" && h.at);

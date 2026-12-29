@@ -127,17 +127,30 @@ function garnish(o: THREE.Group, drink: Drink): void {
   if (drink.touch === "salt_rim") put(o, G.torus(d.rim, 0.0028, 40), mat(T.salt, { rough: 0.9 }), [0, top - 0.002, 0], { rot: [Math.PI / 2, 0, 0], name: "prop.garnish" });
 }
 
-export function glassProp(kind: GlassKind, drink: Drink | null, level = drink ? GLASS[kind].fill : 0): THREE.Group {
-  const o = g(drink ? `bar.drink.${drink.id}` : `bar.glass.${kind}`);
+export const BAR_LEVELS = 5;
+
+export function drinkKind(d: Drink, level = 1): string {
+  const n = Math.max(0, Math.min(BAR_LEVELS, Math.round(level * BAR_LEVELS)));
+  return n >= BAR_LEVELS ? `bar.drink.${d.id}` : n <= 0 ? `bar.glass.${d.glass}` : `bar.drink.${d.id}.f${n}`;
+}
+
+export function drinkOfKind(kind: string): Drink | null {
+  const m = /^bar\.drink\.([a-z_]+)/.exec(kind);
+  return m ? (DRINKS.find((d) => d.id === m[1]) ?? null) : null;
+}
+
+export function glassProp(kind: GlassKind, drink: Drink | null, level = drink ? GLASS[kind].fill : 0, name = drink ? `bar.drink.${drink.id}` : `bar.glass.${kind}`): THREE.Group {
+  const o = g(name);
   const d = GLASS[kind];
   const glass = glassMat();
   stem(o, d, glass);
   put(o, G.lathe(`bar.vessel.${kind}`, profile(kind), 22), glass, [0, d.stem, 0], { name: "prop.vessel" });
   if (drink && level > 0) {
     put(o, G.lathe(`bar.fill.${kind}.${level.toFixed(2)}`, fillShape(kind, level), 22), mat(drink.colour, { rough: 0.18 }), [0, d.stem, 0], { name: "prop.fill" });
-    if (drink.glass === "pint" && drink.ritual === "beer") put(o, G.cyl(d.rim * 0.96, d.rim * 0.94, 0.016, 22), mat(BAR_TONES.foam, { rough: 0.8 }), [0, d.stem + d.h * level + 0.006, 0], { name: "prop.fill" });
+    const wall = (y: number) => d.base + ((d.rim - d.base) * Math.min(d.h, y)) / d.h;
+    if (drink.glass === "pint" && drink.ritual === "beer") put(o, G.cyl(wall(d.h * level + 0.014) * 0.96, wall(d.h * level - 0.002) * 0.94, 0.016, 22), mat(BAR_TONES.foam, { rough: 0.8 }), [0, d.stem + d.h * level + 0.006, 0], { name: "prop.fill" });
     if (drink.ice) ice(o, kind, level);
-    garnish(o, drink);
+    if (level >= GLASS[kind].fill - 1e-6) garnish(o, drink);
   }
   return o;
 }
@@ -159,6 +172,7 @@ export const BAR_PROP = {
 export const PROPS: Record<string, PropBuild> = {
   ...Object.fromEntries((Object.keys(GLASS) as GlassKind[]).map((k) => [`bar.glass.${k}`, () => glassProp(k, null)])),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.drink.${d.id}`, () => glassProp(d.glass, d)])),
+  ...Object.fromEntries(DRINKS.flatMap((d) => Array.from({ length: BAR_LEVELS - 1 }, (_, i) => [drinkKind(d, (i + 1) / BAR_LEVELS), () => glassProp(d.glass, d, (GLASS[d.glass].fill * (i + 1)) / BAR_LEVELS, drinkKind(d, (i + 1) / BAR_LEVELS))]))),
   "bar.shaker": () => {
     const o = g("bar.shaker");
     const S = BAR_PROP.shaker;
@@ -171,7 +185,8 @@ export const PROPS: Record<string, PropBuild> = {
     const o = g("bar.mixing");
     const S = BAR_PROP.mixing;
     put(o, G.cyl(S.r, S.r * 0.9, S.h, 20, true), glassMat(), [0, S.h / 2, 0]);
-    put(o, G.cyl(S.r * 0.86, S.r * 0.84, S.h * 0.5, 20), mat(BAR_TONES.mixer, { rough: 0.2, opacity: 0.6 }), [0, S.h * 0.27, 0]);
+    put(o, G.cyl(S.r * 0.9, S.r * 0.9, 0.004, 20), glassMat(), [0, 0.002, 0]);
+    put(o, G.cyl(S.r * 0.86, S.r * 0.84, S.h * 0.5, 20), mat(BAR_TONES.mixer, { rough: 0.2, opacity: 0.6 }), [0, 0.005 + S.h * 0.25, 0], { name: "prop.fill" });
     return o;
   },
   "bar.spoon": () => {
@@ -213,7 +228,10 @@ export const PROPS: Record<string, PropBuild> = {
     const o = g("bar.jug");
     const S = BAR_PROP.jug;
     put(o, G.cyl(S.r, S.r * 0.72, S.h, 18, true), glassMat(), [0, S.h / 2, 0]);
-    put(o, G.cyl(S.r * 0.92, S.r * 0.7, S.h * 0.6, 18), mat(BAR_TONES.colada, { rough: 0.5, opacity: 0.9 }), [0, S.h * 0.31, 0]);
+    put(o, G.cyl(S.r * 0.72, S.r * 0.72, 0.004, 18), glassMat(), [0, 0.002, 0]);
+    const wall = (y: number) => S.r * 0.72 + (S.r * 0.28 * y) / S.h - 0.003;
+    const [low, high] = [0.005, 0.005 + S.h * 0.58];
+    put(o, G.cyl(wall(high), wall(low), high - low, 18), mat(BAR_TONES.colada, { rough: 0.5, opacity: 0.9 }), [0, (low + high) / 2, 0], { name: "prop.fill" });
     put(o, G.rbox(0.02, 0.12, 0.03, 0.006), mat(C.dark, { rough: 0.4 }), [S.r + 0.012, S.h * 0.55, 0]);
     return o;
   },
