@@ -1,7 +1,7 @@
 
 export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 
-export const CROUCH = new Set(["trash", "laundry", "dust", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up", "yoga", "bowling_game"]);
+export const CROUCH = new Set(["trash", "laundry", "dust", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up", "yoga", "park_yoga", "bowling_game"]);
 
 export const BENT_KNEES: Record<string, string> = {
   bowling_game:
@@ -10,6 +10,8 @@ export const BENT_KNEES: Record<string, string> = {
     "Dancing to a song keeps the knees soft: the groove bounces down on every beat and each step lands into a slight bend, as street and jazz dance are danced; the bounce passes the straight-knee limit for standing moves on the down beat and comes back up on the off beat, while every other joint limit still applies.",
   dance_practice:
     "Barre work bends the knees on purpose: a demi-plié lowers the hips over turned-out feet with the knees opening over the toes, and the combination drilled at the mirror keeps the same soft-kneed bounce as free dance; the straight-knee rule for standing moves does not hold for these, while every other joint limit still applies.",
+  park_yoga:
+    "The park's yoga is the house's yoga flow (hobby/floor.ts yogaAt) on a mat spread on the grass: the same crescent lunge and warrior II bend the front knee deep while the body stays upright, as yoga is taught; the straight-knee rule for standing moves does not hold for these poses, while every other joint limit still applies.",
   "exercise.park_run":
     "A jog lands on a flexed knee and keeps it bent through the stance, about 35 to 40 degrees at mid-stance as running is measured, so the leg absorbs the landing and pushes off; a straight stance knee would be a stiff-legged hop, while every other joint limit, the foot plants and the flight phase still apply.",
   yoga: "Yoga's crescent lunge and warrior II bend the front knee deep while the body stays upright, and stepping into and out of them softens the standing knee before the hips sink, as yoga is taught; the straight-knee rule for standing moves does not hold for these poses, while every other joint limit still applies.",

@@ -392,19 +392,20 @@ export function foldSwing(y: [number, number], z: [number, number], t: number): 
   return { y: top - (top * c - mid * s), z: mid - (top * s + mid * c) };
 }
 
-function narrow(f: Fold, reach: Reach[], swing = 0): void {
+// `press` pushes the fold toward its parent's front (+z): hair lain on, pressed flat under the head and shoulders.
+function narrow(f: Fold, reach: Reach[], swing = 0, press = 0): void {
   f.fold.scale.x = 1;
   f.fold.position.x = 0;
   const at = swing ? foldSwing(f.y, f.z, swing) : null;
-  if (at || f.fold.rotation.x) {
+  if (at || press || f.fold.rotation.x || f.fold.position.z) {
     f.fold.rotation.x = swing;
     f.fold.position.y = at?.y ?? 0;
-    f.fold.position.z = at?.z ?? 0;
+    f.fold.position.z = (at?.z ?? 0) + press;
   }
   const parent = f.fold.parent!;
   parent.updateWorldMatrix(true, false);
   const inv = parent.matrixWorld.clone().invert();
-  if (at) inv.premultiply(new THREE.Matrix4().makeRotationX(-swing).multiply(new THREE.Matrix4().makeTranslation(0, -at.y, -at.z)));
+  if (at || press) inv.premultiply(new THREE.Matrix4().makeRotationX(-swing).multiply(new THREE.Matrix4().makeTranslation(0, -(at?.y ?? 0), -((at?.z ?? 0) + press))));
   let lo = -f.w;
   let hi = f.w;
   const p = new THREE.Vector3();
@@ -795,7 +796,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
         const sx = side === "L" ? 1 : -1;
         reach.push([S, E, r(B.upperArm), sx], [E, W, r(B.forearm), sx], [W, T, r(B.hand), sx]);
       }
-      for (const f of folds) narrow(f, reach, drape?.[f.key] ?? 0);
+      for (const f of folds) narrow(f, reach, drape?.[f.key] ?? 0, drape?.[`${f.key}:press`] ?? 0);
     },
     setGaze(g: [number, number]) {
       pupils.forEach((m, i) => m.position.set(pupilBase[i].x + g[0] * EYE.shiftX, pupilBase[i].y + g[1] * EYE.shiftY, pupilBase[i].z));
