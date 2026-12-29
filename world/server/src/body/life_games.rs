@@ -161,7 +161,10 @@ fn with_an_idle_robot_both_sides_start_together_on_the_same_table_and_the_robot_
         let done = rows(&out, LifeStatus::Done);
         let played = Played::parse(done[0].shown.as_deref().unwrap()).unwrap();
         assert!(played.robot && played.score.is_some(), "{kind}: {played:?}");
-        assert!(matches!(played.score.unwrap().form, games::Form::Beat | games::Form::Lost));
+        assert!(matches!(
+            played.score.unwrap().form,
+            games::Form::Beat | games::Form::Lost | games::Form::Resign | games::Form::Resigned
+        ));
         st.robot_back(&aid, back, &mut Out::default());
         assert!(!st.actors.contains_key(&aid));
         assert!(st.docks[dock].occupied && st.docks[dock].robots.is_empty(), "{kind}: settled again");
@@ -387,4 +390,115 @@ fn without_a_genre_the_world_picks_one_from_the_life_rng_and_the_minutes_fall_in
         assert_eq!((end - s) % 1000, 0);
     }
     assert!(picked.len() > 10, "{picked:?}");
+}
+
+#[test]
+fn go_against_the_robot_takes_the_asked_size_and_the_stated_level_and_both_seats_see_the_same_board() {
+    let mut st = stage();
+    st.life_go_level(Some(crate::minigames::level::Level::Advanced));
+    let mut out = Out::default();
+    let asked = games::Asked {
+        title: None,
+        genre: None,
+        size: Some(13),
+    };
+    play(&mut st, crate::rules::games::GO, Some(asked), Some(6), 1_000, true, &mut out);
+    let aid = st.life.opponent.clone().expect("an idle robot sits opposite");
+    let act = st.life.running.as_ref().unwrap();
+    let g = act.game.clone().unwrap();
+    assert_eq!((g.size, g.level, g.robot), (Some(13), Some(crate::minigames::level::Level::Advanced), true));
+    let input: serde_json::Value = serde_json::from_str(&act.input).unwrap();
+    assert_eq!(input["game"], serde_json::json!({ "size": 13 }));
+    let Phase::Walking { arrive } = act.phase else { panic!("walking") };
+    run(&mut st, 1_000, arrive, true, &mut out);
+    let both: Vec<AnimationStart> = starts(&out).into_iter().filter(|a| a.animation.starts_with("go")).collect();
+    let me = both.iter().find(|a| a.actor == AGENT).unwrap();
+    let it = both.iter().find(|a| a.actor == aid).unwrap();
+    assert_eq!((me.animation.as_str(), it.animation.as_str()), ("go.duel", "go.robot"));
+    let board = me.board.clone().expect("the table shows a 13x13 board");
+    assert_eq!((board.game.as_str(), board.cells.len()), ("go", 169));
+    assert_eq!(it.board, me.board, "the robot's seat sees the same board");
+    let (_, end) = running_end(&st);
+    assert_eq!(end - me.start, 6 * MIN);
+    let mut out = Out::default();
+    run(&mut st, arrive, end, true, &mut out);
+    let played = Played::parse(rows(&out, LifeStatus::Done)[0].shown.as_deref().unwrap()).unwrap();
+    assert!(played.foe.is_some(), "the robot's level is drawn once the game is played");
+    let (tr, en) = games::told(&played).expect("a told result");
+    assert!(tr.starts_with("13×13 tahtada bir robotla Go oynadım"), "{tr}");
+    assert!(en.starts_with("I played Go with a robot on a 13×13 board"), "{en}");
+}
+
+#[test]
+fn go_alone_picks_a_size_has_no_robot_level_and_solves_problems() {
+    let mut st = stage();
+    let mut out = Out::default();
+    for n in 0..st.docks.len() {
+        st.robot_out(&format!("robot:j{n}"), &format!("j{n}"), None, 0, true, &mut out).unwrap();
+    }
+    let mut out = Out::default();
+    play(&mut st, crate::rules::games::GO, None, None, 1_000, false, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert_eq!(act.variant, None);
+    let g = act.game.clone().unwrap();
+    assert!(g.size.is_some_and(|s| [9, 13, 19].contains(&s)) && !g.robot && g.level.is_none());
+    let (_, end) = running_end(&st);
+    let mut out = Out::default();
+    run(&mut st, 1_000, end, false, &mut out);
+    let played = Played::parse(rows(&out, LifeStatus::Done)[0].shown.as_deref().unwrap()).unwrap();
+    assert_eq!((played.score.unwrap().form, played.foe), (games::Form::Practice, None));
+}
+
+fn go_board(moved: Option<i64>) -> crate::protocol::BoardView {
+    let mut cells = vec![String::new(); 81];
+    cells[40] = "b".into();
+    crate::protocol::BoardView {
+        game: "go".into(),
+        color: "black".into(),
+        cells,
+        mine: Vec::new(),
+        theirs: Vec::new(),
+        moved: moved.map(|at| crate::protocol::BoardMove { at, from: 40, to: 40 }),
+        ply: 1,
+        skill: None,
+    }
+}
+
+#[test]
+fn a_go_game_with_the_owner_seats_the_engram_at_the_go_table_in_the_game_room_and_shows_each_stone() {
+    let mut st = stage();
+    let mut out = Out::default();
+    st.board_sync(Some(go_board(None)), true, 1_000, Some("j1"), true, &mut out);
+    let mut t = 1_000;
+    while st.life.running.is_none() && t < 60_000 {
+        t += 250;
+        st.life_tick(&tick(t, true, true), &mut out);
+    }
+    let act = st.life.running.as_ref().expect("the engram heads for the table");
+    assert_eq!(act.kind.name, crate::life::GO_GAME);
+    let copy = act.copy.unwrap();
+    assert_eq!((copy.item.as_str(), copy.room.as_str()), ("go_table", "oyun"));
+    let arrive = match act.phase {
+        Phase::Walking { arrive } => arrive,
+        _ => t,
+    };
+    run(&mut st, t, arrive, true, &mut out);
+    let sat = starts(&out).into_iter().rfind(|a| a.actor == AGENT).unwrap();
+    assert_eq!(sat.animation, crate::life::GO_GAME);
+    assert_eq!(sat.item.as_deref(), Some(copy.id.as_str()));
+    assert_eq!(sat.board.as_ref().map(|b| b.cells.len()), Some(81));
+    let mut out = Out::default();
+    st.board_sync(Some(go_board(Some(arrive + 500))), true, arrive + 500, Some("j1"), true, &mut out);
+    let shown = starts(&out)
+        .into_iter()
+        .rfind(|a| a.actor == AGENT)
+        .expect("the new stone is shown at the table");
+    assert_eq!(shown.board.and_then(|b| b.moved).map(|m| m.to), Some(40));
+    assert!(st.life.opponent.is_none(), "no robot comes out for a game with the owner");
+    let mut out = Out::default();
+    st.board_sync(None, false, arrive + 2_000, Some("j1"), true, &mut out);
+    assert!(
+        st.life.running.as_ref().is_none_or(|a| a.kind.name != crate::life::GO_GAME),
+        "the game over lets the engram go"
+    );
 }

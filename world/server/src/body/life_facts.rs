@@ -78,7 +78,11 @@ fn board(game: &str) -> BoardView {
 }
 
 fn game_of(staged: &str) -> &'static str {
-    life::STAGED_GAMES.iter().find(|(_, a)| *a == staged).map_or("chess", |(g, _)| *g)
+    life::STAGED_GAMES
+        .iter()
+        .chain(life::STAGED_BOARDS.iter())
+        .find(|(_, a)| *a == staged)
+        .map_or("chess", |(g, _)| *g)
 }
 
 fn stem(id: &str) -> &str {

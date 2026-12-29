@@ -189,12 +189,20 @@ fn go_score(p: &Played, rng: &mut Seeded) -> Score {
     }
     let won = (rng.below(1000) as f64) < go_win_chance(p.level, p.foe) * 1000.0;
     let gap = rank(p.level).abs_diff(rank(p.foe));
-    let quit = if gap >= rules::GO_RESIGN_GAP { rules::GO_RESIGN_PERMILLE.1 } else { rules::GO_RESIGN_PERMILLE.0 };
+    let quit = if gap >= rules::GO_RESIGN_GAP {
+        rules::GO_RESIGN_PERMILLE.1
+    } else {
+        rules::GO_RESIGN_PERMILLE.0
+    };
     if (rng.below(1000) as u32) < quit {
         return score(if won { Form::Resign } else { Form::Resigned }, 0, 0);
     }
     let size = p.size.unwrap_or(rules::GO_SIZES[0].0);
-    let most = rules::GO_MARGIN_HALVES.iter().find(|(s, _)| *s == size).map_or(rules::GO_MARGIN_HALVES[0].1, |(_, h)| *h) / 2;
+    let most = rules::GO_MARGIN_HALVES
+        .iter()
+        .find(|(s, _)| *s == size)
+        .map_or(rules::GO_MARGIN_HALVES[0].1, |(_, h)| *h)
+        / 2;
     let span = (most * (gap as u32 + 1) / 3).clamp(2, most);
     let halves = 2 * rng.below(span as usize) as u32 + 1;
     score(if won { Form::Beat } else { Form::Lost }, halves, 0)
@@ -350,7 +358,10 @@ fn go_told(p: &Played, s: &Score) -> Option<(String, String)> {
     let foe = |l: crate::text::Lang| p.foe.map(|f| l.pick(crate::text::minigames::game_words(f.name()))).unwrap_or_default();
     let with = |t: &str, dec: char, l: crate::text::Lang| {
         let (tr_sep, _) = words::GROUPING;
-        fill(t, s, tr_sep).replace("{size}", &size).replace("{half}", &halves(s.a, dec)).replace("{foe}", foe(l))
+        fill(t, s, tr_sep)
+            .replace("{size}", &size)
+            .replace("{half}", &halves(s.a, dec))
+            .replace("{foe}", foe(l))
     };
     if p.robot && p.foe.is_none() {
         return None;
@@ -444,7 +455,7 @@ mod tests {
 
     #[test]
     fn games_against_the_robot_are_fair_and_their_scores_follow_the_rules_of_each_game() {
-        for kind in rules::DUELS {
+        for kind in rules::DUELS.into_iter().filter(|k| *k != rules::GO) {
             let all = scores(&played(kind, None, true));
             let rate = win_rate(&all);
             assert!((0.45..=0.55).contains(&rate), "{kind}: {rate}");
@@ -468,7 +479,7 @@ mod tests {
 
     #[test]
     fn practice_darts_arcade_and_pinball_stay_in_their_ranges_and_show_every_form() {
-        for kind in rules::DUELS {
+        for kind in rules::DUELS.into_iter().filter(|k| *k != rules::GO) {
             for s in scores(&played(kind, None, false)) {
                 assert_eq!(s.form, Form::Practice, "{kind}");
                 match kind {
@@ -530,6 +541,146 @@ mod tests {
             _ => false,
         }));
         assert_eq!(draw(&played(rules::VIDEO_GAME, None, false), &mut Seeded::new(1, 1)), None);
+    }
+
+    fn go(level: Option<Level>, foe: Option<Level>, size: u8) -> Played {
+        Played {
+            robot: true,
+            size: Some(size),
+            level,
+            foe,
+            ..Played::new(rules::GO, None, None)
+        }
+    }
+
+    fn won(all: &[Score]) -> f64 {
+        all.iter().filter(|s| matches!(s.form, Form::Beat | Form::Resign)).count() as f64 / all.len() as f64
+    }
+
+    #[test]
+    fn go_against_a_robot_is_weighted_by_the_engrams_level_against_the_robots_and_never_asks_anything() {
+        let even = scores(&go(Some(Level::Intermediate), Some(Level::Intermediate), 19));
+        assert!((0.45..=0.55).contains(&won(&even)), "{}", won(&even));
+        let none = scores(&go(None, Some(Level::Intermediate), 13));
+        assert!((0.45..=0.55).contains(&won(&none)), "no stated level counts as the middle one: {}", won(&none));
+        let master = won(&scores(&go(Some(Level::Master), Some(Level::Beginner), 9)));
+        let beginner = won(&scores(&go(Some(Level::Beginner), Some(Level::Master), 9)));
+        assert!(master > 0.95 && beginner < 0.05, "{master} {beginner}");
+        let mut last = 0.0;
+        for mine in Level::ALL {
+            let rate = won(&scores(&go(Some(mine), Some(Level::Casual), 19)));
+            assert!(rate > last, "{mine:?}: {rate} after {last}");
+            last = rate;
+        }
+        for size in [9u8, 13, 19] {
+            let most = rules::GO_MARGIN_HALVES.iter().find(|(s, _)| *s == size).unwrap().1;
+            for s in scores(&go(Some(Level::Advanced), Some(Level::Casual), size)) {
+                match s.form {
+                    Form::Beat | Form::Lost => assert!(s.a % 2 == 1 && s.a < most, "{size}: {s:?}"),
+                    Form::Resign | Form::Resigned => assert_eq!(s.a, 0),
+                    _ => panic!("{s:?}"),
+                }
+            }
+        }
+        let gap = scores(&go(Some(Level::Master), Some(Level::Beginner), 19))
+            .iter()
+            .filter(|s| s.form == Form::Resign)
+            .count();
+        let close = scores(&go(Some(Level::Casual), Some(Level::Casual), 19))
+            .iter()
+            .filter(|s| matches!(s.form, Form::Resign | Form::Resigned))
+            .count();
+        assert!(gap > close, "a lopsided game ends in a resignation more often: {gap} {close}");
+        let alone = scores(&Played {
+            robot: false,
+            ..go(None, None, 9)
+        });
+        assert!(alone.iter().all(|s| s.form == Form::Practice && (4..=18).contains(&s.a)));
+    }
+
+    #[test]
+    fn the_robot_gets_a_random_level_once_and_the_board_size_is_one_of_the_three() {
+        let mut seen = std::collections::BTreeSet::new();
+        for n in 0..400 {
+            let mut p = go(Some(Level::Casual), None, 9);
+            let mut rng = Seeded::new(n, 3);
+            meet(&mut p, &mut rng);
+            let foe = p.foe.expect("the robot has a level");
+            meet(&mut p, &mut rng);
+            assert_eq!(p.foe, Some(foe), "met once");
+            seen.insert(foe.as_str());
+            assert!([9, 13, 19].contains(&pick_go_size(&mut rng)));
+        }
+        assert_eq!(seen.len(), 5, "every level comes up");
+        let mut alone = Played {
+            robot: false,
+            ..go(None, None, 9)
+        };
+        meet(&mut alone, &mut Seeded::new(1, 1));
+        assert_eq!(alone.foe, None, "no robot, no level");
+        assert_eq!(go_size(13), Some(13));
+        assert_eq!(go_size(11), None);
+        let view = table_view(&go(None, None, 13)).unwrap();
+        assert_eq!((view.game.as_str(), view.cells.len(), view.moved), ("go", 169, None));
+        assert!(table_view(&Played::new(rules::POOL, None, None)).is_none());
+    }
+
+    #[test]
+    fn a_go_result_is_a_first_person_fact_with_the_size_the_margin_and_the_robots_level() {
+        let with = |form: Form, a: u32| {
+            told(&Played {
+                score: Some(Score { form, a, b: 0 }),
+                ..go(Some(Level::Advanced), Some(Level::Intermediate), 13)
+            })
+            .unwrap()
+        };
+        assert_eq!(
+            with(Form::Beat, 9),
+            (
+                "13×13 tahtada bir robotla Go oynadım ve 4,5 puan farkla kazandım. Robotun seviyesi: Orta.".into(),
+                "I played Go with a robot on a 13×13 board and won by 4.5 points. The robot's level: Intermediate.".into()
+            )
+        );
+        assert_eq!(
+            with(Form::Lost, 1).1,
+            "I played Go with a robot on a 13×13 board and lost by 0.5 points. The robot's level: Intermediate."
+        );
+        assert_eq!(
+            with(Form::Resign, 0).0,
+            "13×13 tahtada bir robotla Go oynadım; robot oyunu terk etti ve ben kazandım. Robotun seviyesi: Orta."
+        );
+        assert_eq!(
+            with(Form::Resigned, 0).1,
+            "I played Go with a robot on a 13×13 board and resigned. The robot's level: Intermediate."
+        );
+        let alone = told(&Played {
+            robot: false,
+            score: Some(Score {
+                form: Form::Practice,
+                a: 7,
+                b: 0,
+            }),
+            ..go(None, None, 9)
+        })
+        .unwrap();
+        assert_eq!(
+            alone,
+            (
+                "9×9 Go tahtasında tek başıma 7 yaşam-ölüm problemi çözdüm.".into(),
+                "I solved 7 life-and-death problems on a 9×9 Go board on my own.".into()
+            )
+        );
+        let back = Played::parse(&go(Some(Level::Master), Some(Level::Beginner), 19).stored()).unwrap();
+        assert_eq!((back.size, back.level, back.foe), (Some(19), Some(Level::Master), Some(Level::Beginner)));
+        assert!(
+            !Played::new(rules::POOL, None, None).stored().contains("size"),
+            "other games keep their stored shape"
+        );
+        for (tr, en) in [with(Form::Beat, 3), with(Form::Resigned, 0), alone] {
+            for w in ["should", "must", "try", "gerek", "olmalı"] {
+                assert!(!tr.contains(w) && !en.contains(w), "{w}");
+            }
+        }
     }
 
     fn line(kind: &str, genre: Option<&str>, title: Option<&str>, form: Form, a: u32, b: u32) -> (String, String) {

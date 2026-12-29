@@ -390,9 +390,18 @@ fn asked_game(name: &str, v: &Value) -> Result<crate::games::Asked, Code> {
         }
         let size = match o.get("size") {
             None | Some(Value::Null) => None,
-            Some(n) => Some(n.as_u64().and_then(|n| u8::try_from(n).ok()).and_then(crate::games::go_size).ok_or(Code::LiveBadInput)?),
+            Some(n) => Some(
+                n.as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .and_then(crate::games::go_size)
+                    .ok_or(Code::LiveBadInput)?,
+            ),
         };
-        return Ok(crate::games::Asked { title: None, genre: None, size });
+        return Ok(crate::games::Asked {
+            title: None,
+            genre: None,
+            size,
+        });
     }
     if o.get("size").is_some_and(|v| !v.is_null()) {
         return Err(Code::LiveBadInput);
@@ -695,7 +704,9 @@ impl App {
             let drinks = activity::drinks(db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
             let drunk = crate::drunk::Drunk::stored(db, world).ok().flatten();
             let settings = life_settings(db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
-            let go_level = crate::minigames::level::earlier(db, world, crate::minigames::GameKind::Go, i64::MAX).ok().flatten();
+            let go_level = crate::minigames::level::earlier(db, world, crate::minigames::GameKind::Go, i64::MAX)
+                .ok()
+                .flatten();
             let rows = activity::load_needs(db, world).unwrap_or_default();
             let stored = (rows.len() == COUNT).then(|| {
                 let mut values = [0.0; COUNT];
@@ -740,7 +751,9 @@ impl App {
     }
 
     pub fn life_go_level_refresh(self: &Arc<Self>, world: i64) {
-        let level = crate::minigames::level::earlier(&self.db(), world, crate::minigames::GameKind::Go, i64::MAX).ok().flatten();
+        let level = crate::minigames::level::earlier(&self.db(), world, crate::minigames::GameKind::Go, i64::MAX)
+            .ok()
+            .flatten();
         self.with_stage(world, |st, _| st.life_go_level(level));
     }
 

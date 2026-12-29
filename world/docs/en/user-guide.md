@@ -80,7 +80,7 @@ A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pas
 
 ### Pastimes
 
-With no work to do, the engram passes the time with one of its 95 pastimes, none of which changes a need. Every few minutes (1 to 3 by default) it picks one, weighted by the time of day; it naps only when asked, and you can ask it for any of them. Long pastimes come at most once an hour.
+With no work to do, the engram passes the time with one of its 96 pastimes, none of which changes a need. Every few minutes (1 to 3 by default) it picks one, weighted by the time of day; it naps only when asked, and you can ask it for any of them. Long pastimes come at most once an hour.
 
 - **Hot drinks and wine:** one of 23 hot drinks from the coffee machine, or red, white or rosé at the bedroom's wine corner, each made in its own vessel.
 - **Around the house:** lounging on the sofa, a spin on the swivel chair, a puzzle, stargazing, the plants, a handheld game, the wardrobe, the mirror, the aquarium, the hanging chair, the telescope, the chess table, the planet model, the galleries, the garden, the water wall, the showcases, the sculpture, a window seat, a bench, a console and the planters.
