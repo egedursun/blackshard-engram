@@ -132,9 +132,9 @@ const PASTIMES: [(&str, &str, u64); 111] = [
     ("galeri_sculpture", "galeri_sculpture", 90),
     ("galeri_bench", "galeri_bench", 120),
     ("galeri_pool", "galeri_pool_seat", 120),
-    ("kamp_marshmallow", "kamp_chair", 180),
-    ("kamp_guitar", "kamp_chair", 240),
-    ("kamp_hammock", "kamp_hammock", 300),
+    ("kamp_marshmallow", "kamp_chair", 120),
+    ("kamp_guitar", "kamp_chair", 150),
+    ("kamp_hammock", "kamp_hammock", 180),
 ];
 
 const MANY: [&str; 25] = [

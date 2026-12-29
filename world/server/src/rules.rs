@@ -791,9 +791,10 @@ pub const LEISURE_MS: [(&str, u64); 111] = [
     ("galeri_sculpture", 90 * 1000),
     ("galeri_bench", 2 * 60 * 1000),
     ("galeri_pool", 2 * 60 * 1000),
-    ("kamp_marshmallow", 3 * 60 * 1000),
-    ("kamp_guitar", 4 * 60 * 1000),
-    ("kamp_hammock", 5 * 60 * 1000),
+    // The camp is a long walk from home: a stay there is the park's length, the fire's a little longer.
+    ("kamp_marshmallow", 2 * 60 * 1000),
+    ("kamp_guitar", 150 * 1000),
+    ("kamp_hammock", 3 * 60 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

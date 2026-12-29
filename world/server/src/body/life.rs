@@ -4609,7 +4609,7 @@ mod tests {
     // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the park's pastimes (#613) and the gallery's five pastimes
     // in the station, with its hall's one entrance (#614), then the camp (#622: its pastimes in the engine's picks, the
     // camp's chairs, tents and stands on the walking grid).
-    const SEEDED_DAY: u64 = 0x5733_d8bf_f932_88e1;
+    const SEEDED_DAY: u64 = 0xa678_e00b_9869_8ea4;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
