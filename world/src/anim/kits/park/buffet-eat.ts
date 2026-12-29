@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { KNIFE, lookOf, mealKind, pieceRest } from "../../../fx/props/meals";
+import { buildProp } from "../../../fx/props";
 import type { Meal } from "../../../items/meals";
 import { dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
@@ -34,7 +35,7 @@ function mouthAim(side: Side): Aim {
   return side === "R" ? EAT.mouth : { ...EAT.mouth, axis: mirror(EAT.mouth.axis, side) };
 }
 
-const ARM: Record<Side, { elbow: Vec3; wrist: Vec3 }> = {
+export const ARM: Record<Side, { elbow: Vec3; wrist: Vec3 }> = {
   R: { elbow: [-0.8, -1, -0.2], wrist: [-0.3, 0, 0.3] },
   L: { elbow: [0.8, -1, -0.2], wrist: [-0.3, 0, -0.3] },
 };
@@ -132,3 +133,95 @@ export function laidTools(m: Meal, f: Pick<Frame, "heading">, plate: Vec3): { ki
 }
 
 export { toolHand };
+
+// --- eating upright on a blanket -------------------------------------------------------------------------------------
+// On the picnic blanket the engram sits up and eats as people do on a picnic: the plate or bowl held in the left hand
+// at the lap, eaten from with the meal's own utensil in the right hand (a knife-and-fork meal is eaten with the fork
+// alone, the knife left in the basket), and food eaten by hand held in the right hand at the chest between bites.
+
+const HELD = { palm: 0.012, rim: 0.004 };
+
+const widths = new Map<string, number>();
+
+// Half the dish's width across the body (the hand holds it by its left edge).
+export function dishHalf(m: Meal): number {
+  const hit = widths.get(m.id);
+  if (hit !== undefined) return hit;
+  const o = buildProp(mealKind(m, m.utensil === "hands" ? "rest" : "dish"));
+  o.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(o);
+  const half = Math.max(0.06, b.max.x);
+  widths.set(m.id, half);
+  return half;
+}
+
+// The left hand on the held dish's left edge.
+export function dishGrip(m: Meal, f: Pick<Frame, "heading">, plate: Vec3): Vec3 {
+  return add3(plate, dirToWorld(f.heading, [dishHalf(m) + HELD.palm, MEAL.surface[lookOf(m.id).vessel] * 0.5 + HELD.rim, 0]));
+}
+
+function rightTool(m: Meal): Grip {
+  return m.utensil === "spoon" ? MEAL.spoon : m.utensil === "chopsticks" ? MEAL.sticks : MEAL.fork;
+}
+
+// The utensil resting in the held dish, in the right hand.
+export function rightRest(m: Meal) {
+  const g = rightTool(m);
+  const rot = MEAL.rest;
+  const at = MEAL.aim;
+  const surface = MEAL.surface[lookOf(m.id).vessel];
+  const reach = new THREE.Vector3(g.tip[0] - g.grip[0], g.tip[1] - g.grip[1], g.tip[2] - g.grip[2]);
+  return (f: Pick<Frame, "heading">, plate: Vec3, scoop: number): Hold => {
+    const aim = add3(plate, add3(dirToWorld(f.heading, at), [0, surface - MEAL.dip * scoop, 0]));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], f.heading + rot[1], rot[2], "YXZ"));
+    const r = reach.clone().applyQuaternion(q);
+    return inHand(g, [aim[0] - r.x, aim[1] - r.y, aim[2] - r.z], f.heading, rot);
+  };
+}
+
+// The piece of a hand-eaten meal held at the chest between bites.
+export function pieceAtChest(m: Meal, f: Pick<Frame, "heading">, chest: Vec3): Hold {
+  return inHand(pieceGrip(m), chest, f.heading, [0, pieceRest(m).rot, 0]);
+}
+
+// The piece of a hand-eaten meal lying on its plate (the house's rest pose).
+export function pieceOnPlate(m: Meal, f: Pick<Frame, "heading">, plate: Vec3): Hold {
+  return pieceHold(m, f, plate);
+}
+
+export function eatsByHand(m: Meal): boolean {
+  return m.utensil === "hands";
+}
+
+// One bite cycle eating upright from the dish held at `plate` (food eaten by hand: held at `chest` between bites).
+// The face is aimed as it will be drawn (lifted by the floor under it).
+export function eatUpright(m: Meal, f: Frame, t: number, plate: Vec3, chest: Vec3): Frame {
+  const root = f.rootY;
+  f.rootY = (root ?? 0) + floorAt(f.x, f.y);
+  const bite = bump(t, ...EAT.bite);
+  const mo = mouth(f, 0.04);
+  chew(f, t, bite);
+  f.hands.L = { p: dishGrip(m, f, plate), w: 1, elbow: [0.9, -1, -0.1], wrist: [0.4, 0, -0.5] };
+  if (eatsByHand(m)) {
+    const g = pieceGrip(m);
+    const at = pieceAtChest(m, f, chest);
+    const h = bite > 0 ? mixHold(at, toFace(f, g, MEAL.hand), bite) : at;
+    f.hands.R = { p: h.grip, w: 1, ...ARM.R };
+    f.look = { p: bite > 0.5 ? mo : chest, w: 0.4 };
+    f.held = [held_(mealKind(m, "rest"), plate), held_(mealKind(m, "piece"), h.at, bodyRot(h, f.heading))];
+  } else {
+    const g = rightTool(m);
+    const scoop = bump(t, 0.05, 0.5, 0.1);
+    const rest = rightRest(m)(f, plate, scoop);
+    const h = bite > 0 ? mixHold(rest, toFace(f, g, mouthAim("R")), bite) : rest;
+    f.hands.R = { p: h.grip, w: 1, ...ARM.R };
+    f.look = { p: bite > 0.5 ? mo : plate, w: 0.4 };
+    f.held = [held_(mealKind(m, "dish"), plate), held_(mealKind(m, "tool"), h.at, bodyRot(h, f.heading))];
+  }
+  f.rootY = root;
+  return f;
+}
+
+function held_(kind: string, at: Vec3, rot?: Vec3): Held {
+  return held(kind, null, 1, rot ? { at, rot } : { at });
+}

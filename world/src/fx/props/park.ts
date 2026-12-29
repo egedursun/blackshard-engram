@@ -6,15 +6,19 @@ import { PARK_DIMS } from "../../station/park/dims";
 import { FILL_STEPS } from "./beverages";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
+import { STREAM } from "../pour";
+import * as Facet from "../../items/facet";
 
 // The park buffet's props (anim/kits/park/buffet*.ts, station/park/buffet.ts): the picnic basket in its parts (body,
-// lid with the handle and the straps, the folded blanket), the blanket hanging and spread, the thermos and its cup.
+// lid with the handle and the straps, the folded blanket), the blanket's cells as it folds and the spread blanket,
+// the thermos and its cup.
 // Everything is square-cut like the house's furniture. Each prop's origin is where the moves hold or set it:
 // - basket body: the centre of its bottom; its front (+z) is the side away from the lid's hinge;
 // - basket lid: the hinge line's centre (the body's back top edge), the lid lying along +z; it opens by its x turn;
 // - folded blanket: the centre of its bottom;
-// - blanket drape and spread: the middle of the held (near) edge at the bottom of the sheet; the sheet runs along +z
-//   from that edge, up the hands' height H and then flat on the ground (H = 0 is the spread blanket);
+// - blanket cell: its centre;
+// - spread blanket: the middle of its near edge at the bottom of the sheet; the sheet runs along +y from that edge
+//   (turned flat on the ground by a quarter turn about x);
 // - thermos: the centre of its bottom; cup: the centre of its bottom, upright.
 
 const B = PARK_DIMS.basket;
@@ -36,12 +40,12 @@ export const PARK_TONES = {
 export const PARK_PROPS = {
   // The basket's walls and floor, the lid's thickness and how far it overhangs, the handle's posts and bar.
   basket: { wall: 0.012, floor: 0.012, body: B.h - 0.03, lid: 0.03, over: 0.006, post: 0.016, bar: 0.02, postX: 0.2, strap: { w: 0.022, t: 0.003, x: 0.1 } },
-  // The folded blanket strapped on the lid.
-  bundle: { w: B.blanket.w, d: B.blanket.d, h: B.blanket.h },
-  // The sheet hanging from the hands in two folds (half its width, half its depth, two layers), before it opens.
-  half: { w: BL.w / 2, d: BL.d / 2 },
-  // How high the hands hold the sheet's edge when it hangs at its full length, shaken out.
-  hang: 1.2,
+  // The folded blanket strapped on the lid: 2 mm wider all round than the folded cells' stack it fades from and into
+  // on the ground, so no face of one lies on a face of the other.
+  bundle: { w: B.blanket.w + 0.004, d: B.blanket.d + 0.004, h: B.blanket.h },
+  // One cell of the blanket folding on the ground (a quarter of its width by a sixth of its depth, the bundle's top),
+  // one layer of cloth thick; the folded stack of 24 such layers fits inside the bundle.
+  cell: { w: BL.w / 4, d: BL.d / 6, layer: 0.0027 },
   // The thermos: the flask's body, the neck the cup screws over, the cup (upright: its walls, its floor, its fill).
   flask: { w: TH.w, body: TH.h - TH.cup.h + 0.012, neck: 0.05, neckH: 0.02, mouth: 0.036 },
   cup: { w: TH.cup.w, h: TH.cup.h, wall: 0.004, floor: 0.005, fill: 0.8 },
@@ -125,18 +129,17 @@ function bundle(): THREE.Group {
   return o;
 }
 
-// Hanging in its last two folds from the hands, before it opens to its full width.
-function halfSheet(): THREE.Group {
-  const o = g("park.blanket.half");
-  const H = P.half;
-  put(o, G.box(H.w, H.d, BL.thick * 2), cloth(), [0, -H.d / 2, 0], { name: "prop.blanket" });
+// One cell of the blanket as it folds, centred on its origin, one layer thick.
+function cell(): THREE.Group {
+  const o = g("park.blanket.cell");
+  const C = P.cell;
+  put(o, G.box(C.w, C.layer, C.d), cloth(), [0, 0, 0], { name: "prop.blanket" });
   return o;
 }
 
-// One panel of the sheet: the blanket's width, a metre long along +y from the origin (its held edge), its thickness
-// behind the edge (z from -thick to 0). Hanging, it stands up from the edge; turned flat (a quarter turn about x)
-// it lies on the ground with its thickness above the ground. The moves stretch it (Held.stretch) to the length it
-// has: a sheet held up by its edge is the hanging panel and the flat panel together, with no stepped shapes.
+// The spread blanket: the blanket's width, a metre long along +y from the origin (its near edge), its thickness
+// behind the edge (z from -thick to 0). Turned flat (a quarter turn about x) it lies on the ground with its thickness
+// above the ground; the moves stretch it (Held.stretch) to the blanket's depth.
 function panel(): THREE.Group {
   const o = g("park.blanket");
   const t = BL.thick;
@@ -224,7 +227,7 @@ export const PROPS: Record<string, PropBuild> = {
   "park.basket.lid": () => basketLid(true),
   "park.basket.lid.open": () => basketLid(false),
   "park.blanket.folded": bundle,
-  "park.blanket.half": halfSheet,
+  "park.blanket.cell": cell,
   "park.thermos": () => thermos(true),
   "park.thermos.open": () => thermos(false),
   "park.cup": () => cup(null, 0),
@@ -233,6 +236,20 @@ export const PROPS: Record<string, PropBuild> = {
 
 export function addThermosCups(drinks: Poured[]): void {
   addProps(Object.fromEntries(drinks.flatMap((b) => Array.from({ length: FILL_STEPS }, (_, k) => [cupKind(b.id, (k + 1) / FILL_STEPS), () => cup(b, k + 1)]))));
+  addProps(Object.fromEntries([...new Set(drinks.map((b) => b.colour))].map((c) => [pourKind(c), () => pourProp(c)])));
+}
+
+// A drink poured from a spout, drawn as the house's drinks pour (fx/pour.ts: the stream's radius, sides and
+// roughness, opaque, in the drink's colour): a metre long straight down from the origin (the spout), stretched
+// (Held.stretch) to land on the surface it pours onto.
+export function pourKind(colour: string): string {
+  return `park.pour.${colour.replace("#", "")}`;
+}
+
+function pourProp(colour: string): THREE.Group {
+  const o = g(pourKind(colour));
+  put(o, Facet.cylinder(STREAM.r, STREAM.r, 1, STREAM.sides), mat(colour.startsWith("#") ? colour : `#${colour}`, { rough: STREAM.rough }), [0, -0.5, 0], { name: "prop.stream" });
+  return o;
 }
 
 addProps(PROPS);

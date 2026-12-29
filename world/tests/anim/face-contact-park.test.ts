@@ -1,4 +1,3 @@
-import { toolHand } from "../../src/anim/kits/salon/meals";
 import { EAT } from "../../src/anim/kits/salon/multistop";
 import { mealKind, lookOf } from "../../src/fx/props/meals";
 import { cupKind } from "../../src/fx/props/park";
@@ -13,7 +12,7 @@ import { contactSuite, full, type Case } from "./contact";
 const MEALS = [...new Map(SERVED.map((m) => [`${m.utensil}:${lookOf(m.id).vessel}`, m])).values()];
 
 const CASES: Case[] = [
-  ...MEALS.map((m): Case => ({ id: picnicMove(m), prop: mealKind(m, m.utensil === "hands" ? "piece" : "tool"), shape: m.utensil === "hands" ? "ball" : "stick", anchor: ["mouth"], hand: toolHand(m), window: full(EAT.bite) })),
+  ...MEALS.map((m): Case => ({ id: picnicMove(m), prop: mealKind(m, m.utensil === "hands" ? "piece" : "tool"), shape: m.utensil === "hands" ? "ball" : "stick", anchor: ["mouth"], hand: "R", window: full(EAT.bite) })),
   ...THERMOS_BEVERAGES.map((b): Case => ({ id: thermosMove(b), prop: cupKind(b.id, SIP.full), shape: "vessel", anchor: ["mouth"], hand: "L", window: [SIP.up[1], SIP.lips[0] + 0.35] })),
 ];
 

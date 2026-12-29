@@ -10,8 +10,9 @@ import { cookingOf } from "../kafe/times";
 export type Moment = { at: number; sound: string; gain: number; where: "robot" | "kiosk" | "place" };
 
 export const BUFFET_SOUND = {
-  // Wicker creaks when the basket is lifted or its lid moves; it lands softly; the blanket is cloth.
-  lift: { sound: "swing-creak", gain: 0.1 },
+  // The basket lifted or its lid moved is a soft rustle of its straps and cloth (the house's creak is a loop, not a
+  // one-shot); it lands softly; the blanket is cloth.
+  lift: { sound: "cloth", gain: 0.12 },
   land: { sound: "cloth", gain: 0.16 },
   buckle: { sound: "switch-click", gain: 0.12 },
   shake: { sound: "sheets", gain: 0.28 },
@@ -94,7 +95,12 @@ export function engramMoments(o: BuffetOrder, T: Times, own: number): { enter: M
       at += v;
       if (k === "sit") at += pause;
     }
-    enter.push(m(st.set + E.set * 0.7, S.land, "place"), m(st.unstrap + E.unstrap * 0.55, S.buckle, "place"), m(st.unfold + E.unfold * 0.5, S.shake, "place"), m(st.lay + 0.25, S.shake, "place"), m(st.sit + E.sit * 0.8, S.land, "place"), m(st.open + E.open * 0.5, S.lift, "place"), m(st.dish + E.dish * 0.85, S.dish, "place"));
+    // The basket set down, the buckles, the bundle laid on the grass, each fold of the cloth landing, the basket set
+    // on the blanket, sitting down, the lid, the dish.
+    const land = 0.94;
+    enter.push(m(st.set + E.set * 0.7, S.land, "place"), m(st.unstrap + E.unstrap * 0.55, S.buckle, "place"), m(st.place + E.place * 0.62, S.land, "place"));
+    for (const k of ["u1", "u2", "u3", "u4", "u5"] as const) enter.push(m(st[k] + E[k] * land, S.shake, "place"));
+    enter.push(m(st.shift + E.shift * 0.75, S.land, "place"), m(st.sit + E.sit * 0.8, S.land, "place"), m(st.open + E.open * 0.5, S.lift, "place"), m(st.dish + E.dish * 0.7, S.dish, "place"));
     if (hasCutlery(o.meal)) enter.push(m(st.tools + E.tools * 0.85, S.cutlery, "place"));
     const X = PICNIC_STEPS.exit;
     at = 0;
@@ -104,7 +110,9 @@ export function engramMoments(o: BuffetOrder, T: Times, own: number): { enter: M
       at += v;
       if (k === "close") at += pause;
     }
-    exit.push(m(xs.lift + X.lift * 0.6, S.shake, "place"), m(xs.fold + X.fold * 0.7, S.land, "place"), m(xs.strap + X.strap * 0.75, S.buckle, "place"), m(xs.take + X.take * 0.4, S.lift, "place"));
+    exit.push(m(xs.shift + X.shift * 0.75, S.land, "place"));
+    for (const k of ["f1", "f2", "f3", "f4", "f5"] as const) exit.push(m(xs[k] + X[k] * land, S.shake, "place"));
+    exit.push(m(xs.gather + X.gather * 0.3, S.lift, "place"), m(xs.strap + X.strap * 0.75, S.buckle, "place"), m(xs.take + X.take * 0.4, S.lift, "place"));
   } else {
     const E = BENCH_STEPS.enter;
     let at = place;

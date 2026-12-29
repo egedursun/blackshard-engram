@@ -12,7 +12,7 @@ import "../../fx/props/park";
 import { addThermosCups } from "../../fx/props/park";
 import type { FxState } from "../../anim/kits/types";
 import { PARK_STATES, parkTime } from "../../anim/kits/park/states";
-import { KIOSK, THERMOS_BEVERAGES, buffetMove, orderOfPark, timesOf, type BuffetOrder, type Times } from "../../anim/kits/park/buffet-plan";
+import { BENCH_STEPS, KIOSK, THERMOS_BEVERAGES, buffetMove, orderOfPark, thermosLoopCues, timesOf, type BuffetOrder, type Times } from "../../anim/kits/park/buffet-plan";
 import { BUFFET_STEPS, buffetAt, stockHeld, type BuffetJob } from "../../anim/kits/park/buffet-service";
 import { kioskOf, type Kiosk } from "../../anim/kits/park/buffet-kiosk";
 import { buffetSounds, engramMoments, returnMoments, robotMoments, type Moment } from "../../anim/kits/park/buffet-sound";
@@ -169,6 +169,16 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
       const E = engramMoments(j.order, j.T, j.own);
       if (st.phase === "enter") fire(E.enter, prev, now);
       if (st.phase === "exit" && !st.cut) fire(E.exit, st.t - (now - prev), st.t);
+      if (st.phase === "loop" && j.order.kind === "thermos") {
+        // The thermos loop's period of sips and a refill, by the cycle it is in.
+        const P = thermosLoopCues();
+        const L = BENCH_STEPS.loop;
+        const ms = P.at.map((c) => ({ at: c.at, sound: c.sound, gain: c.gain, where: "place" as const }));
+        const b = (st.cycle * L + st.t) % P.len;
+        const a = b - (now - prev);
+        fire(ms, a, b);
+        if (a < 0) fire(ms, a + P.len, P.len);
+      }
 
     }
   };

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { STREAM_LENGTHS, TOOL, streamKind } from "../../../fx/props/beverages";
+import { pourKind } from "../../../fx/props/park";
+import { TOOL } from "../../../fx/props/beverages";
 import { KNIFE, mealKind } from "../../../fx/props/meals";
 import { PARK_PROPS } from "../../../fx/props/park";
 import type { Meal } from "../../../items/meals";
@@ -825,10 +826,9 @@ function local3(q: THREE.Quaternion, v: readonly number[]): Vec3 {
   return [p.x, p.y, p.z];
 }
 
-// A stream from a spout straight down `len` metres: the house's stream prop stretched to land exactly there.
+// A stream from a spout straight down `len` metres, as the house's drinks pour (pourKind), landing exactly there.
 export function pour(colour: string, from: Vec3, len: number): Held {
-  const base = STREAM_LENGTHS[0];
-  return { kind: streamKind(colour, base), hand: null, opacity: 1, at: from, rot: [0, 0, 0], stretch: Math.max(0.01, len) / base };
+  return { kind: pourKind(colour), hand: null, opacity: 1, at: from, rot: [0, 0, 0], stretch: Math.max(0.01, len) };
 }
 
 // --- after the order: home, idle, and the return to the rack --------------------------------------------------------

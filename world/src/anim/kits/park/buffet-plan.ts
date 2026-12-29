@@ -211,8 +211,56 @@ export { paceOf };
 
 // The picnic place's beats (anim/kits/park/buffet-picnic.ts), in seconds.
 export const PICNIC_STEPS = {
-  enter: { toBasket: 1.4, set: 1.6, unstrap: 1.6, lift: 1.4, toSpread: 1.4, unfold: 1.2, lay: 2.4, toSeat: 2.3, sit: 2.6, open: 1.0, dish: 2.2, tools: 1.5, settle: 1.0 },
-  exit: { down: 0.8, tools: 1.3, dish: 1.9, close: 0.8, rise: 2.4, toFold: 2.0, lift: 2.0, fold: 1.2, toStrap: 1.4, strap: 2.4, take: 1.4, toStand: 1.2 },
+  // The place: kneel at the basket on the grass, unstrap and lift the bundle, open the blanket out fold by fold, move
+  // the basket onto it, sit down (the quiet pause after sitting takes up what the way did not use), open the basket,
+  // take the meal onto the lap and its utensil out, settle to eat.
+  enter: {
+    toBasket: 1.4,
+    set: 1.6,
+    unstrap: 1.6,
+    lift: 1.4,
+    toOpen: 2.4,
+    place: 1.8,
+    u1: 1.4,
+    u2: 1.4,
+    u3: 1.5,
+    u4: 1.9,
+    u5: 2.0,
+    smooth: 0.8,
+    toShift: 4.0,
+    shift: 2.4,
+    toSeat: 2.4,
+    sit: 2.6,
+    open: 1.0,
+    dish: 2.2,
+    tools: 1.6,
+    settle: 1.0,
+  },
+  // Packing up undoes it: the meal back in the basket (a pause after closing it), up, the basket off the blanket, the
+  // blanket folded up fold by fold from the side each fold starts on, the bundle strapped back on the lid.
+  exit: {
+    down: 1.2,
+    tools: 1.4,
+    dish: 2.2,
+    close: 0.8,
+    rise: 2.4,
+    toShift: 2.4,
+    shift: 2.4,
+    toSouth: 3.0,
+    f1: 2.4,
+    toWest: 3.8,
+    f2: 2.4,
+    toNear: 3.9,
+    f3: 1.7,
+    f4: 1.5,
+    f5: 1.5,
+    toBundle: 2.6,
+    gather: 2.0,
+    toStrap: 2.4,
+    strap: 2.4,
+    take: 1.4,
+    toStand: 1.2,
+  },
   loop: 3.2,
 };
 
@@ -241,7 +289,8 @@ export const SIP = {
   back: [4.0, 4.8] as [number, number],
   seat: [4.8, 5.8] as [number, number],
   tilt: 1.95,
-  over: 0.05,
+  // The thermos's mouth this high over the cup's rim while it pours: a hand's breadth of stream to see.
+  over: 0.11,
 };
 
 // The cup's level at each loop cycle's start, and whether that cycle pours again instead of sipping: sips take it
@@ -279,12 +328,24 @@ export function buffetCues(o: BuffetOrder): BuffetCues {
     const X = PICNIC_STEPS.exit;
     const cutlery = hasCutlery(o.meal);
     return {
-      enter: [{ at: T.grab, sound: "swing-creak", gain: 0.1 }],
-      exit: [...(cutlery ? [{ at: X.down + X.tools * 0.85, sound: "cutlery-2", gain: 0.2 }] : []), { at: X.down + X.tools + X.dish * 0.85, sound: "dish-clink", gain: 0.17 }, { at: X.down + X.tools + X.dish + X.close * 0.8, sound: "swing-creak", gain: 0.1 }],
-      loop: { len: PICNIC_STEPS.loop * 2, at: [...(cutlery ? [0.3, 0.3 + PICNIC_STEPS.loop].map((at, i) => ({ at, sound: ["cutlery-1", "cutlery-3"][i], gain: 0.22 })) : []), { at: CHEW_AT, sound: "chew-soft", gain: 0.26 }] },
+      enter: [{ at: T.grab, sound: "cloth", gain: 0.1 }],
+      exit: [...(cutlery ? [{ at: X.down + X.tools * 0.85, sound: "cutlery-2", gain: 0.2 }] : []), { at: X.down + X.tools + X.dish * 0.85, sound: "dish-clink", gain: 0.17 }, { at: X.down + X.tools + X.dish + X.close * 0.8, sound: "cloth", gain: 0.1 }],
+      loop: { len: PICNIC_STEPS.loop, at: [...(cutlery ? [{ at: 0.3, sound: "cutlery-1", gain: 0.22 }] : []), { at: CHEW_AT, sound: "chew-soft", gain: 0.26 }] },
     };
   }
   const X = BENCH_STEPS.exit;
+  // The loop's cycles differ (sips, and every few cycles a refill from the thermos), so its sounds are the buffet
+  // layer's moments (thermosLoopCues), not house beat cues, which repeat every cycle alike.
+  return {
+    enter: [{ at: T.grab, sound: "cup-set", gain: 0.15 }],
+    exit: [{ at: 1.0, sound: "sip", gain: 0.3 }, { at: X.drain + 1.5, sound: "jar-close", gain: 0.2 }],
+    loop: { len: BENCH_STEPS.loop, at: [] },
+  };
+}
+
+// The thermos loop's sounds over its whole period (a sip each sipping cycle; the cup set down, the pour and the cup
+// taken up again in a refill cycle), in seconds from the start of a period.
+export function thermosLoopCues(): { len: number; at: CueAt[] } {
   const L = BENCH_STEPS.loop;
   const n = thermosPeriod();
   const at: CueAt[] = [];
@@ -292,11 +353,7 @@ export function buffetCues(o: BuffetOrder): BuffetCues {
     if (!thermosCycle(c).pour) at.push({ at: c * L + SIP.lips[0] + 0.1, sound: "sip", gain: 0.3 });
     else at.push({ at: c * L + SIP.lift[1] - 0.2, sound: "cup-set", gain: 0.15 }, { at: c * L + SIP.pour[0] + 0.05, sound: "pour-cup", gain: 0.28 }, { at: c * L + SIP.seat[1] - 0.2, sound: "cup-set", gain: 0.15 });
   }
-  return {
-    enter: [{ at: T.grab, sound: "cup-set", gain: 0.15 }],
-    exit: [{ at: 1.0, sound: "sip", gain: 0.3 }, { at: X.drain + 1.5, sound: "jar-close", gain: 0.2 }],
-    loop: { len: L * n, at },
-  };
+  return { len: L * n, at };
 }
 
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
