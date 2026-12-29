@@ -11,6 +11,8 @@ import { clamp01, spotOf, standing } from "../kit";
 import { lying, reachTo } from "../private/util";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { GRIDS, PARTS } from "./hammock";
+import { GHOST_OPACITY } from "../../../scene/instancer";
+import { ISO } from "../../../scene/camera";
 
 // Sleeping in a tent (the owner's decision of 29 Dec: when the engram stays the night at the camp it sleeps in a tent,
 // in a sleeping bag, under the house's sleep rules, which are the server's). The tents are always pitched. From the
@@ -244,8 +246,7 @@ export function longSit(g: Geo, t: number, knees: number, at: { x: number; y: nu
 
 // Lying on the back in the bag, the head on the pillow at the back of the tent, the hands on the chest.
 export function asleep(g: Geo, t: number, x = g.bagX): Frame {
-  // Lying, the body's place (its root) is the middle of the torso, not the hips: where the screen centres what it
-  // sees through the tent for it (station/seethrough.ts), so the face is inside that window.
+  // Lying, the body's place (its root) is the middle of the torso, not the hips, the body itself where it was.
   const p = g.at(x, T.hipsZ - T.lyingRoot);
   const f = lying(p.x, p.y, g.outward, g.surface, t);
   f.body.hips = [f.body.hips[0], f.body.hips[1], f.body.hips[2] + T.lyingRoot];
@@ -468,13 +469,63 @@ export function inBag(st: Pick<FxState, "move" | "phase" | "t">): boolean {
   return st.t <= IN - (T.kneel + T.crawl);
 }
 
+// How far into the tent the play has the engram, as a stage of the way in (the way out is the way in backwards).
+function stageOf(st: Pick<FxState, "move" | "phase" | "t" | "stopped">): number | null {
+  if (st.move !== SLEEP_MOVE || st.phase === "idle") return null;
+  if (st.phase === "loop") return IN;
+  if (st.phase === "enter") return Math.min(IN, st.t);
+  return Math.max(0, stoppedAt(st.stopped) - st.t);
+}
+
+// How much the tent's near flysheet is ghosted (0 solid, 1 at the house's ghost opacity): from when the head goes in
+// through the door until the hips are in, and back as it comes out, so the engram inside is seen as the house sees a
+// body behind its furniture.
+export function ghostOf(st: Pick<FxState, "move" | "phase" | "t" | "stopped">): number {
+  const s = stageOf(st);
+  if (s === null) return 0;
+  const a = TENT_AT.door(TENT_DOOR.head);
+  const b = TENT_AT.door(TENT_DOOR.hips);
+  return smooth(clamp01((s - a) / (b - a)));
+}
+
+// The flysheet on the camera's side (its outside facing the camera most), with a material of its own so only this
+// tent's fly fades, and a setter that fades it toward the house's ghost opacity.
+function nearFly(live: Live): ((k: number) => void) | null {
+  const flies: THREE.Mesh[] = [];
+  live.model.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && o.name === "tent.fly") flies.push(o as THREE.Mesh);
+  });
+  if (!flies.length) return null;
+  const P0 = KAMP_DIMS.tent;
+  const hw = live.place.w / 2 - P0.inset;
+  const facing = (m: THREE.Mesh) => {
+    const side = Math.sign(m.position.x) || 1;
+    const n = new THREE.Vector3(side * P0.ridge, hw, 0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), live.place.yaw);
+    return n.dot(ISO);
+  };
+  const fly = flies.reduce((a, b) => (facing(b) > facing(a) ? b : a));
+  const own = (fly.material as THREE.MeshStandardMaterial).clone();
+  fly.material = own;
+  const shadow = fly.castShadow;
+  let was = -1;
+  return (k: number) => {
+    if (k === was) return;
+    const ghost = k > 0.001;
+    if (ghost !== was > 0.001) own.needsUpdate = true;
+    was = k;
+    own.transparent = ghost;
+    own.opacity = 1 + (GHOST_OPACITY - 1) * k;
+    own.depthWrite = !ghost;
+    fly.castShadow = shadow && !ghost;
+  };
+}
+
 // The tent's fx: while the engram is in it, the bag's resting top hands over to an identical top that rises over the
 // body (boxes along the bag, laid over its points), and back when it has gone.
 export function tentFx(live: Live) {
   const rest = live.part("kamp_tent.bag");
   if (!rest) return () => {};
-  // Drawn with the resting top's and lining's own materials, so it looks the same and carries whatever the screen gave
-  // them (the station's see-through cut).
+  // Drawn with the resting top's and lining's own materials, so it looks the same.
   const tone = live.part("kamp_tent.bag.top") as THREE.Mesh | null;
   const liner = live.part("kamp_tent.bag.lining") as THREE.Mesh | null;
   const topMat = tone ? (tone.material as THREE.Material) : mat(KAMP_TONES.bag[0]);
@@ -488,7 +539,9 @@ export function tentFx(live: Live) {
   const boxes = Array.from({ length: BAG_SEGMENTS }, (_, i) => put(cover, G.bev(B.w, 1, seg + 0.002, 0.008), topMat, [0, 0.5, 0.16 - len / 2 + (i + 0.5) * seg], { name: "fx.tent.bag.top" }));
   const lining = put(cover, G.box(B.w - 0.06, 0.012, 0.3), linerMat, [0, B.h * 0.5 + 0.004, -B.len / 2 + 0.47], { name: "fx.tent.bag.lining" });
   cover.visible = false;
+  const near = nearFly(live);
   return (st: FxState) => {
+    near?.(ghostOf(st));
     const used = inBag(st) && !!st.actor;
     rest.visible = !used;
     cover.visible = used;
