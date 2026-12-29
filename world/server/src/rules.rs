@@ -18,6 +18,7 @@ pub mod meals;
 pub mod minigames;
 pub mod mops;
 pub mod music;
+pub mod plaj;
 pub mod pool;
 pub mod snacks;
 pub mod spa;
@@ -484,7 +485,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 108] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 113] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -595,6 +596,11 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 108] = [
     ("galeri_sculpture", [0, 3, 5, 4]),
     ("galeri_bench", [1, 2, 4, 5]),
     ("galeri_pool", [1, 2, 4, 6]),
+    ("plaj_sunbathe", plaj::WEIGHTS[0].1),
+    ("plaj_towel", plaj::WEIGHTS[1].1),
+    ("plaj_sandcastle", plaj::WEIGHTS[2].1),
+    ("plaj_sunset", plaj::WEIGHTS[3].1),
+    ("plaj_skip", plaj::WEIGHTS[4].1),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -678,7 +684,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 108] = [
+pub const LEISURE_MS: [(&str, u64); 113] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -787,6 +793,11 @@ pub const LEISURE_MS: [(&str, u64); 108] = [
     ("galeri_sculpture", 90 * 1000),
     ("galeri_bench", 2 * 60 * 1000),
     ("galeri_pool", 2 * 60 * 1000),
+    ("plaj_sunbathe", plaj::base_min(0) * 60 * 1000),
+    ("plaj_towel", plaj::base_min(1) * 60 * 1000),
+    ("plaj_sandcastle", plaj::base_min(2) * 60 * 1000),
+    ("plaj_sunset", plaj::base_min(3) * 60 * 1000),
+    ("plaj_skip", plaj::base_min(4) * 60 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;
@@ -800,7 +811,7 @@ const GARDEN_SPAN: (u64, u64) = (greenhouse::MINUTES_MIN * 60 * 1000, greenhouse
 const DANCE_MS: u64 = 10 * 60 * 1000;
 const DANCE_SPAN: (u64, u64) = (dance::MINUTES_MIN * 60 * 1000, dance::MINUTES_MAX * 60 * 1000);
 
-pub const LEISURE_SPAN_MS: [(&str, u64, u64); 39] = [
+pub const LEISURE_SPAN_MS: [(&str, u64, u64); 44] = [
     ("cigarette", 3 * 60 * 1000, 5 * 60 * 1000),
     ("cigar", 10 * 60 * 1000, 20 * 60 * 1000),
     ("video_game", GAME_SPAN.0, GAME_SPAN.1),
@@ -840,6 +851,11 @@ pub const LEISURE_SPAN_MS: [(&str, u64, u64); 39] = [
     ("steam_room", spa::SPANS_MIN[3].1 * 60 * 1000, spa::SPANS_MIN[3].2 * 60 * 1000),
     ("jacuzzi", spa::SPANS_MIN[4].1 * 60 * 1000, spa::SPANS_MIN[4].2 * 60 * 1000),
     ("massage", spa::SPANS_MIN[5].1 * 60 * 1000, spa::SPANS_MIN[5].2 * 60 * 1000),
+    ("plaj_sunbathe", plaj::SPANS_MIN[0].1 * 60 * 1000, plaj::SPANS_MIN[0].2 * 60 * 1000),
+    ("plaj_towel", plaj::SPANS_MIN[1].1 * 60 * 1000, plaj::SPANS_MIN[1].2 * 60 * 1000),
+    ("plaj_sandcastle", plaj::SPANS_MIN[2].1 * 60 * 1000, plaj::SPANS_MIN[2].2 * 60 * 1000),
+    ("plaj_sunset", plaj::SPANS_MIN[3].1 * 60 * 1000, plaj::SPANS_MIN[3].2 * 60 * 1000),
+    ("plaj_skip", plaj::SPANS_MIN[4].1 * 60 * 1000, plaj::SPANS_MIN[4].2 * 60 * 1000),
 ];
 
 #[derive(Clone, Copy, Debug)]

@@ -5,5 +5,6 @@ export const VENUE_ITEMS: Record<string, string> = {
   restoran_table: "restoran",
   ...Object.fromEntries(["bar_stool", "bar_high_table", "bar_station"].map((i) => [i, "barsokak"])),
   ...Object.fromEntries(["galeri_artwork", "galeri_drawing", "galeri_sculpture", "galeri_bench", "galeri_pool_seat"].map((k) => [k, "galeri"])),
+  ...Object.fromEntries(["plaj_lane", "plaj_lounger", "plaj_towel", "plaj_sandcastle", "plaj_sunset_bench", "plaj_skip", "plaj_towel_shelf", "plaj_toy_rack", "plaj_buffet", "plaj_book_shelf"].map((i) => [i, "plaj"])),
   ...Object.fromEntries(["park_bench", "park_lawn", "park_picnic", "park_mat", "park_mat_rack", "park_kiosk", "park_book_shelf", "park_pull_up_bar", "park_parallel_bars", "park_stretch", "park_track", "park_trail", "park_jetty"].map((i) => [i, "park"])),
 };
